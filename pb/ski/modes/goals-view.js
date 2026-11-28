@@ -65,7 +65,7 @@ export function goalsPaneHtml({ progress, rid, areaName, extra = {} }) {
     ${distanceMineHtml(progress, rid, areaName(rid))}
     ${ch && ch.rid === rid ? dailyCardHtml(progress, areaName, day) : ch ? `<div class="dailyhint m">Dagesfuerderung haut: ${esc(areaName(ch.rid))}</div>` : ''}
     ${ch ? `<section class="dboard" id="dBoard" data-day="${esc(day)}" data-type="${ch.type}"><h3>Klassement vun haut</h3><div class="dbbody" data-dboard></div></section>` : ''}
-    <section class="dboard" id="distBoard" data-rid="${esc(rid)}"><h3>Wäitste Skifuerer <span class="m">· km gefuer</span></h3><div class="dbbody" data-distboard></div></section>
     <ul class="glist" id="goalList">${rows.map(row).join('')}</ul>
-    <p class="m how2">Eng Pist zielt, wann s de se eng Kéier gefuer hues (Stär 1). E Badge geet ni verluer.</p>`;
+    <p class="m how2">Eng Pist zielt, wann s de se eng Kéier gefuer hues (Stär 1). E Badge geet ni verluer.</p>
+    <section class="dboard" id="distBoard" data-rid="${esc(rid)}"><h3>Wäitste Skifuerer <span class="m">· km gefuer</span></h3><div class="dbbody" data-distboard></div></section>`;
 }

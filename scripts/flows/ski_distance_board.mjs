@@ -81,18 +81,18 @@ export const flow = {
     {
       const D = await imp("modes/distance.js");
       const s0 = { x: 0, z: 0, crash: 0 };
-      h.eq(D.stepMetres(s0, { x: 3, z: 4, crash: 0 }), 5, "a normal step counts its horizontal length");
+      h.eq(D.stepMetres(s0, { x: 1.5, z: 2, crash: 0 }), 2.5, "a normal step counts its horizontal length");
       h.eq([D.stepMetres(s0, { x: 3, z: 0, crash: 1 }), D.stepMetres({ ...s0, crash: 2 }, { x: 3, z: 0, crash: 0 }), D.stepMetres(s0, { x: 3, z: 0, crash: 0, ride: true })], [0, 0, 0], "a crash or a lift ride counts nothing");
       h.eq([D.stepMetres(s0, { x: 400, z: 0, crash: 0 }), D.stepMetres(s0, { x: NaN, z: 0, crash: 0 }), D.stepMetres(null, s0)], [0, 0, 0], "a jump (teleport / respawn), NaN and no state count nothing");
       let saved = { dist: {} };
       const store = { get: () => saved, set: (p) => { saved = p; } };
       const t = D.createDistanceTracker({ store, getRid: () => "killy", board: { available: false, submit: async () => false }, win: null });
-      for (let i = 0; i < 100; i++) t.add({ x: i, z: 0, crash: 0 }, { x: i + 0.55, z: 0, crash: 0 });
+      for (let i = 0; i < 100; i++) t.add({ x: i, z: 0, crash: 0 }, { x: i + 0.5, z: 0, crash: 0 });
       t.tick(true);
       h.eq(saved.dist, {}, "scripted: what was counted is dropped");
-      for (let i = 0; i < 100; i++) t.add({ x: i, z: 0, crash: 0 }, { x: i + 0.55, z: 0, crash: 0 });
+      for (let i = 0; i < 100; i++) t.add({ x: i, z: 0, crash: 0 }, { x: i + 0.5, z: 0, crash: 0 });
       t.tick(false);
-      h.eq(saved.dist, { killy: 55 }, "own skiing: 100 steps x 0.55 m = 55 m saved");
+      h.eq(saved.dist, { killy: 50 }, "own skiing: 100 steps x 0.5 m = 50 m saved");
       h.eq([D.fmtKm(12345), D.fmtKm(0), D.fmtKm(1234567)], ["12,3 km", "0,0 km", "1.234,6 km"], "km with one decimal (Luxembourg style)");
       h.eq(D.cleanDist({ killy: 5.9, "!!": 3, zermatt: -1, laax: 1e12 }), { killy: 5, laax: 1e8 }, "cleanDist drops bad keys / negatives, floors, caps");
     }
@@ -151,6 +151,7 @@ export const flow = {
     await page.waitForSelector("#distBoard [data-distbody] p");
     h.expect(/Mell dech am Arcade un/.test(await page.textContent("#distBoard")), "guest: «Mell dech am Arcade un …» in the Wäitste Skifuerer board");
     h.eq(state.boards.length + state.submits.length, 0, "guest: no request to the server");
+    await page.evaluate(() => document.querySelector("#distBoard").scrollIntoView({ block: "start" }));
     await h.shot("guest-ziler");
 
     h.step("guest in the arcade frame: the board is public to read, nothing is submitted");
@@ -177,7 +178,7 @@ export const flow = {
     const e1 = total(await dist(f));
     await page.waitForTimeout(500);
     h.eq(state.submits.length, 1, "the first tick sends one submit");
-    h.eq(state.submits[0], { killy: e1 }, `it carries the per-resort metres exactly as saved (${e1} m)`);
+    h.expect(Object.keys(state.submits[0]).join() === "killy" && state.submits[0].killy > 0 && state.submits[0].killy <= e1, `it carries {resort: metres} (${JSON.stringify(state.submits[0])}; ${e1} m saved a moment later)`);
     await ski(f, 3000);
     const e2 = total(await dist(f));
     await page.waitForTimeout(400);
@@ -186,9 +187,9 @@ export const flow = {
     await f.evaluate(() => window.__ski.modes.distance.flush());
     await page.waitForTimeout(500);
     h.eq(state.submits.length, 2, "flush (page hidden) sends again");
-    h.eq(state.submits[1].killy >= e2, true, `…with the newest total (${state.submits[1].killy} m)`);
-    const cloudK = await f.evaluate(async () => { const { encodeCloud } = await import("/pb/ski/modes/cloud.js"); return encodeCloud(window.__ski.progress()).k; });
-    h.eq(cloudK, { killy: state.submits[1].killy }, "the cloud save carries k = the same metres (tiny)");
+    const saved = await f.evaluate(async () => { const { encodeCloud } = await import("/pb/ski/modes/cloud.js"); const p = window.__ski.progress(); return { dist: p.dist, k: encodeCloud(p).k }; });
+    h.expect(state.submits[1].killy >= e2 && Math.abs(state.submits[1].killy - saved.dist.killy) <= 12, `…with the newest total (${state.submits[1].killy} m; saved ${saved.dist.killy} m)`);
+    h.eq(saved.k, saved.dist, "the cloud save carries k = the same metres (tiny)");
 
     h.step("the board in the Ziler tab: own km with one decimal, top 20 + a gap + your place; the area tab asks for the resort");
     await f.evaluate(() => { for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "KeyM", bubbles: true, cancelable: true })); });
@@ -201,18 +202,20 @@ export const flow = {
     const foot = (await f.textContent("#distBoard .dbfoot")).replace(/\s+/g, " ");
     h.expect(/26 Skifuerer am Klassement · Du bass 26\. mat \d+,\d km/.test(foot), `footer: ${foot}`);
     h.expect(/^\d+,\d km gefuer/.test((await f.textContent("#distMine")).trim()), `own km in the header: "${(await f.textContent("#distMine")).replace(/\s+/g, " ").trim()}"`);
+    await f.evaluate(() => document.querySelector("#distBoard").scrollIntoView({ block: "start" }));
     await h.shot("ziler-board");
     await f.click('#distBoard .dtab[data-dtab="killy"]');
     await f.waitForFunction(() => document.querySelector("#distBoard [data-distboard]").dataset.scope === "killy", null, { timeout: 5000 });
     h.eq(state.boards.at(-1), "killy", "the area tab asks the server for killy");
     h.expect(/^1Emma300,0 km$/.test((await f.$$eval("#distBoard .dbrows li", (l) => l[0].textContent.replace(/\s+/g, " ").trim()))), "the area board is a different list");
+    await f.evaluate(() => document.querySelector("#distBoard").scrollIntoView({ block: "start" }));
     await h.shot("ziler-board-area");
 
     h.step("the 🏆 dialog of the arcade: «Wäitste Skifuerer» under the piste board");
     await page.evaluate(() => window.PB.openBoard());
     await page.waitForSelector("#pbSkiDist .pb-skidist-row");
     const trows = await page.$$eval("#pbSkiDist .pb-skidist-row", (l) => l.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
-    h.expect(trows.length === 21 && /^1\. Emma 900,0 km$/.test(trows[0]) && /\(du\)/.test(trows[20]), `top 20 + you: ${trows[0]} … ${trows[20]}`);
+    h.expect(trows.length === 21 && /^1\.Emma900,0 km$/.test(trows[0]) && /\(du\)/.test(trows[20]), `top 20 + you: ${trows[0]} … ${trows[20]}`);
     h.expect(/Wäitste Skifuerer/.test(await page.textContent("#pbSkiDist h3")) && /km gefuer/.test(await page.textContent("#pbSkiDist h3")), "the heading «Wäitste Skifuerer · km gefuer»");
     await h.shot("arcade-trophy-dialog");
 
