@@ -34,7 +34,7 @@ const VIEW_KEY = 'pb_ski_mapview';
 const MINOR_NAME = /^Verbindung|\(Variante|^Raccordo|^Liaison|^Verbindungs/i;
 const ARROW_PX = 92;               // painted: one arrowhead per this many px of piste line
 const PAINT_MIN_FILL = 0.6, PAINT_TALL_ZOOM = 2.2;   // painted: the whole sheet opens when it fills this much of the box height, else this much closer
-const ORPHAN_M = 50, ORPHAN_SHARE = 0.5;   // painted: a network way with < half its points near a piste is not printed
+const ORPHAN_M = 30, ORPHAN_SHARE = 0.5;   // painted: a network way with < half its points near a piste is not printed
 const MID_M = 15;                  // painted: a lift's top this near the next lift's bottom = a mid station
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -146,6 +146,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     const net = [], areas = [];
     // painted (owner, 28 Nov: "what is happening here?" left of Sestriere): network ways that belong to no piste of the game (OSM ways
     // clipped at the box edge, or of pistes removed for the official map) were printed as stray red / green bits and a grey "Y"
+    // ski routes (src.route, e.g. the owner's GPS routes in Via Lattea) are printed from their own line, dashed: their network ways go
     const orphan = painted && relief ? pisteNear() : null;
     for (const q of resort.network) {
       const diff = DIFF_OF_LETTER[q.d] || 'blue';
@@ -211,10 +212,11 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     }
     return { net, areas, piste, lift, places, peaks, landmarks, mids: mids.filter((q) => !q.off), vivid: null, inked: null };
   }
-  /** (painted) A test for a network way: true when fewer than ORPHAN_SHARE of its points lie within ~ORPHAN_M of a piste of the game. */
+  /** (painted) A test for a network way: true when fewer than ORPHAN_SHARE of its points lie within ~ORPHAN_M of a piste of the game that
+   *  is not a ski route (routes are drawn dashed from their own line). */
   function pisteNear() {
     const cells = new Set(), key = (i, j) => i * 100003 + j;
-    for (const p of pistes.list) for (let i = 0; i < p.n; i++) {
+    for (const p of pistes.list) if (!isRoute(p)) for (let i = 0; i < p.n; i++) {
       const ci = Math.floor(p.x[i] / ORPHAN_M), cj = Math.floor(p.z[i] / ORPHAN_M);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cells.add(key(ci + a, cj + b));
     }
@@ -224,6 +226,8 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       return near < ORPHAN_SHARE * (pts.length / 2);
     };
   }
+  /** A ski route (printed dashed on the painted map). */
+  const isRoute = (p) => !!(p.src && p.src.route && !p.src.link);
   /** The network's lines as paths, each { q, casing, full, soft }: with the discovery the undiscovered parts go into `soft`. */
   function inkPaths() {
     const gd = sheet.geo, useFog = fog && mode === 'freeride';
@@ -272,14 +276,14 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       sum.insertBefore(br, b);
       for (const [k, l] of [['gondola', 'Gondel'], ['chair', 'Sesselbunn'], ['drag', 'Schlepplift']]) sum.insertBefore(item(k, l), b);
     }
-    if (more) more.insertBefore(item('mid', 'Tëschestatioun'), more.firstChild);
+    if (more) { more.insertBefore(item('route', 'Route'), more.firstChild); more.insertBefore(item('mid', 'Tëschestatioun'), more.firstChild); }
     legendEl.style.maxWidth = 'min(400px, calc(100% - 76px))';          // two lines; never under the compass
   }
   for (const c of box.querySelectorAll('canvas[data-sign]')) {            // the legend's pictograms, the same drawing as on the map
     c.width = c.height = 36;
     const cg = c.getContext('2d'); cg.scale(2, 2);
     const s = c.dataset.sign;
-    if (s === 'mid') midSign(cg, 9, 9, 5); else if (s === 'park') parkSign(cg, 9, 9, 7.5); else if (s === 'race') raceSign(cg, 9, 9, 7.5); else if (s === 'view') landmarkSign(cg, 9, 9, 7); else if (s === 'flag') flag(cg, 5.5, 16, '#c8372d', 0.95); else if (s === 'peak') peakSign(cg, 9, 12); else liftBadge(cg, 9, 9, 8, s);
+    if (s === 'route') { cg.lineWidth = 3; cg.setLineDash([4.5, 3]); cg.strokeStyle = DIFF.red.css; cg.beginPath(); cg.moveTo(1, 13); cg.lineTo(17, 5); cg.stroke(); } else if (s === 'mid') midSign(cg, 9, 9, 5); else if (s === 'park') parkSign(cg, 9, 9, 7.5); else if (s === 'race') raceSign(cg, 9, 9, 7.5); else if (s === 'view') landmarkSign(cg, 9, 9, 7); else if (s === 'flag') flag(cg, 5.5, 16, '#c8372d', 0.95); else if (s === 'peak') peakSign(cg, 9, 12); else liftBadge(cg, 9, 9, 8, s);
   }
 
   function size() {
@@ -441,7 +445,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
 
     // ---- pistes: white edge, softer ink first, full colour on top; areas faintly
     const paint = isPainted();
-    const lw = paint ? clamp(1.1 + m * 7.5, 1.7, 4.6) : clamp(1.8 + m * 11, 2.3, 7.5), ink = inkPaths();
+    const lw = paint ? clamp(2.6 + m * 5, 2.6, 5) : clamp(1.8 + m * 11, 2.3, 7.5), ink = inkPaths();
     g.lineCap = 'round'; g.lineJoin = 'round';
     sheetTransform(sz, k);
     if (m > 0.07) for (const ar of gd.areas) if (onScreen(ar, sz)) { g.fillStyle = DIFF[ar.diff].css + '26'; g.fill(ar.path); }
@@ -452,6 +456,19 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     for (const it of lines) if (it.soft) { g.strokeStyle = SOFT[it.q.diff]; g.stroke(it.soft); }
     g.lineWidth = lw / s;
     for (const it of lines) if (it.full) { g.strokeStyle = DIFF[it.q.diff].css; g.stroke(it.full); }
+    if (paint) {                                                            // ski routes: dashed in their colour on a thin white casing
+      for (const p of pistes.list) {
+        if (!isRoute(p)) continue;
+        const q = gd.piste.get(p);
+        if (!onScreen(q, sz)) continue;
+        g.setLineDash([]); g.strokeStyle = '#ffffffcc'; g.lineWidth = (lw + 1.5) / s; g.stroke(q.path);
+        const mid = Math.floor(p.n / 2);
+        g.setLineDash([lw * 2.2 / s, lw * 1.5 / s]); g.lineCap = 'butt';
+        g.strokeStyle = mode !== 'freeride' || isDone(p.x[mid], p.z[mid]) ? DIFF[p.diff].css : SOFT[p.diff];
+        g.lineWidth = lw / s; g.stroke(q.path);
+        g.setLineDash([]); g.lineCap = 'round';
+      }
+    }
     // locked pistes: a pale dashed veil over their line (round 4A)
     if (marks.locked.size && mode === 'piste') {
       g.setLineDash([5 / s, 5 / s]); g.strokeStyle = '#f6f6f3dd'; g.lineWidth = (lw + 1) / s;
@@ -470,7 +487,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       }
     }
     // ---- lifts
-    const liftW = paint ? clamp(0.65 + m * 2.4, 0.8, 1.6) : clamp(0.85 + m * 3.6, 0.95, 2.4);          // the pistes lead, the lifts stay thin on the whole map
+    const liftW = paint ? clamp(1.15 + m * 2, 1.15, 1.9) : clamp(0.85 + m * 3.6, 0.95, 2.4);          // the pistes lead, the lifts stay thin on the whole map
     const picked = (mode === 'freeride' || ride) && liftSel ? gd.lift.get(resort.lifts[liftSel.index]) : null;
     if (picked) { g.strokeStyle = LIFT_PICK; g.lineWidth = (liftW + 9) / s; g.globalAlpha = 0.9; g.stroke(picked.path); g.globalAlpha = 1; }
     for (const q of gd.lift.values()) if (onScreen(q, sz)) { g.strokeStyle = '#ffffffd9'; g.lineWidth = (liftW + 1.7) / s; g.stroke(q.path); }
@@ -487,7 +504,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       }
     }
     g.setTransform(k, 0, 0, k, 0, 0);
-    const rB = paint ? (m < 0.06 ? 1.8 : m < 0.16 ? 2.4 : 3.2) : m < 0.06 ? 1.7 : m < 0.16 ? 3.2 : 4.6, rT = paint ? rB : rB * 0.72;
+    const rB = paint ? (m < 0.06 ? 2.4 : m < 0.16 ? 2.8 : 3.4) : m < 0.06 ? 1.7 : m < 0.16 ? 3.2 : 4.6, rT = paint ? rB : rB * 0.72;
     for (const q of gd.lift.values()) {
       if (!onScreen(q, sz)) continue;
       const [ax, ay] = toScreen(q.xs[0], q.ys[0], sz), [bx, by] = toScreen(q.xs[q.n - 1], q.ys[q.n - 1], sz);
@@ -701,7 +718,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       if (m > 0.04) cands.push({ tier: 1, d: 1, needs: sign, text: name, x, y, alts: [textAlt(name, x + 14 + tw / 2, y - 12, font, VIOLET, 12), textAlt(name, x - 14 - tw / 2, y - 12, font, VIOLET, 12)] });
     }
     // lifts: the pictogram on the line, the name beside it
-    const badgeR = paint ? (m < 0.055 ? 4.4 : m < 0.12 ? 5.4 : 6.8) : m < 0.055 ? 5.6 : m < 0.12 ? 7.4 : 9.2;
+    const badgeR = paint ? (m < 0.12 ? 6.2 : 7.2) : m < 0.055 ? 5.6 : m < 0.12 ? 7.4 : 9.2;
     const liftOf = new Map(lifts.map((l) => [resort.lifts[l.index], l]));
     for (const [src, q] of gd.lift) {
       if (!onScreen(q, sz, 0)) continue;
@@ -724,8 +741,8 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       });
     }
     // pistes: number discs on the line, names along it
-    const discR = paint ? (m < 0.055 ? 5.6 : m < 0.14 ? 6.8 : 8) : m < 0.055 ? 6.4 : m < 0.14 ? 8 : 9.5;
-    const discFont = paint ? `800 ${m < 0.055 ? 7.5 : m < 0.14 ? 9 : 10.5}px ${FONT}` : `800 ${m < 0.055 ? 8.5 : m < 0.14 ? 10 : 11.5}px ${FONT}`;
+    const discR = paint ? (m < 0.14 ? 9 : 9.5) : m < 0.055 ? 6.4 : m < 0.14 ? 8 : 9.5;
+    const discFont = paint ? `800 ${m < 0.14 ? 11 : 11.5}px ${FONT}` : `800 ${m < 0.055 ? 8.5 : m < 0.14 ? 10 : 11.5}px ${FONT}`;
     for (const p of pistes.list) {
       const q = gd.piste.get(p), L = q.len * s;
       if (!onScreen(q, sz, 0) || L < 30) continue;

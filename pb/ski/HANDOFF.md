@@ -2772,7 +2772,14 @@ The genre, our own rendering (no official artwork looked at for the drawing, tra
   "Y": undiscovered black is grey ink), the removed "Verbindung → 40", a parallel of La Ciclabile, the Pariol -> Cesana link: 12 ways / 5.8 km.
   map.js (painted) skips a network way with < 50 % of its points within ~50 m of a game piste (`pisteNear`). The 3D game still grooms them
   (field.js / props.js use the network): a data prune is open. Other resorts have orphans too (killy 11, 3vallees 17, zermatt 37, arlberg 24 =
-  42 km, davos 4, laax 9, soelden 35 ways; kronplatz, obertauern, livigno 0).
+  42 km, davos 4, laax 9, soelden 35 ways; kronplatz, obertauern, livigno 0). (Now ~30 m and route-aware, see Polish.)
+- **Polish** (owner: "too small at the whole zoom", "blurry", "green sprinkles"): screen-space minimums on the painted map: piste lines
+  2.6-5 px, number badges 18-19 px with 11 px figures, lifts 1.15-1.9 px, station dots 2.4-3.4 px (the collision grid drops badges, never
+  overlaps them). The painting has no tree dabs any more: forests are soft painted areas (mottled green, light-driven, a fine crown stipple, soft
+  edges); the crisp tree stamps (map-decor.js) come only zoomed in. Without the dabs the WebP compresses well: 4.2 Mpx at quality ~81 within
+  `PAINTED_BYTES` 600 KB (Via Lattea 517 KB; was 3.1 Mpx at quality 33; pano-check allows 600 KB for painted). Ski routes (`src.route`, not
+  links; e.g. the owner's GPS routes "Verbindung Pariol -> Cesana", "34 vecchia") are drawn dashed from their own line, their network ways
+  skipped; legend «Route».
 
 ## Goofy + board tricks, online replay, daily board, NPCs on carpets (28 Nov 2026; shots ~/Library/Caches/ski-work/extras-28nov/)
 - **Goofy stance**: «Stand» buttons on the snowboard card (Skier tab and the lift-station card): `Regulär · lénke Fouss vir` / `Goofy · rietse Fouss vir`. Saved `progress.goofy` (true only), cloud `x.f = 1` (absent = regular, +8 bytes), wire flag 16 (`GOOFY_FLAG`, only with the board flag; an old client ignores it and draws the regular stance). skier-model.js `setStance` / `goofy` / `bootsOnBoard()`: the poses mirror (`sf`): stance rotation, front foot = the right one, toe edge = -z, arms / grab hand, skid, drag lift. NPC boarders 30 % goofy (`NPC.goofyShare`): the regular pose MIRRORED in the vertex shader (npc-view.js, +64 on the outfit number in `aPose.w`, material DoubleSide for the flipped winding, normals negated): no extra poses, no draw calls. `isGoofy(pose, id, outfit)` is deterministic.

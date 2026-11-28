@@ -31,6 +31,7 @@ from pano_proj import Projection, S_MAX, S_MIN, hidden_by, load_far, load_resort
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 MAX_BYTES = 300 * 1024
+PAINTED_BYTES = 600 * 1024          # painted style (owner, 28 Nov: "sharper"): no tree dabs in the picture, so a higher quality fits
 PIXELS = 4.2e6                      # output pixels (decoded RGBA = 4 x)
 SUPER = 1.35                        # painted this much larger, then scaled down
 SKY = 0.05                         # of the map's height: sky above the highest point of the skyline
@@ -55,8 +56,8 @@ CAMERAS = {
 STYLES = {"vialattea": "painted"}
 # villages the OSM places lack, printed on the painted map (map.js panorama.places): Sansicario = its ski school area (Campo Scuola, 1700 m)
 PLACES = {"vialattea": [{"name": "Sansicario", "x": 11590, "z": 9010}]}
-# the villages' official altitudes (town signs); without an entry map.js prints the ground height under the OSM place point
-PLACE_ELE = {"vialattea": {"Sestriere": 2035, "Sauze d'Oulx": 1509, "Sansicario": 1700, "Cesana Torinese": 1354, "Claviere": 1760, "Montgenèvre": 1860, "Pragelato": 1524, "Sauze di Cesana": 1560}}
+# villages printed on the painted map even without a piste of the game near them (Pragelato: its pistes lie outside the box)
+SHOW = {"vialattea": ["Pragelato"]}
 
 
 def log(*a):
@@ -361,9 +362,13 @@ def paint(rid, resort, far, cam, w, h, data_dir, classes, draft):
     tree_line = float(np.percentile(hgt[inbox & (forest > 0.5)], 97)) if (inbox & (forest > 0.5)).any() else 2000.0
     out_f = np.where(inbox | sky, 0, smooth(tree_line + 60, tree_line - 120, hgt + 60 * wide) * smooth(46, 36, slope) * smooth(-0.6, 0.6, wide + 0.4)).astype(np.float32)
     floor = np.clip(forest * 1.15 + scrub * 0.35, 0, 1)
-    if painted:                                                          # the snow shows between the trees: a faint grey-green ground only
-        fcol = mix(np.broadcast_to(C(170, 192, 196), (H, W, 3)), C(232, 240, 236), np.clip(light * 1.1, 0, 1)).astype(np.float32)
-        col = mix(col, fcol, floor * 0.45)
+    if painted:                                                          # soft painted forest areas (the tree stamps come only zoomed in: map-decor.js)
+        mott = blurred_noise(rng, (H, W), 1.4 * max(unit, 0.5))
+        fine = blurred_noise(rng, (H, W), 0.55 * max(unit, 0.5))                 # a fine stipple: the crowns
+        fl = np.clip(light * 1.05 + 0.10 * mott + 0.10 * fine + 0.04 * strokes, 0, 1)
+        fcol = mix(np.broadcast_to(C(66, 108, 98), (H, W, 3)), C(162, 196, 152), fl).astype(np.float32)
+        dens = smooth(0.18, 0.7, forest * 1.1 + scrub * 0.3 + 0.16 * mott)
+        col = mix(col, fcol, dens * 0.82)
     else:
         fcol = mix(np.broadcast_to(C(52, 82, 86), (H, W, 3)), C(124, 152, 118), np.clip(light * 1.1 + 0.06 * strokes, 0, 1)).astype(np.float32)
         col = mix(col, fcol, floor * 0.82)
@@ -490,6 +495,8 @@ def draw_things(img, resort, far, cam, scale, data_dir, classes, G, rng, unit, t
     keep = (((c & bits["forest"]) > 0) & (r1 < (0.6 if painted else 0.96))) | (((c & bits["scrub"]) > 0) & (r1 < 0.16))
     keep &= aisle[cj, ci] & ((c & (bits["water"] | bits["built"])) == 0)
     # and lone trees out in the painted far forest are left to the floor colour (haze)
+    if painted:
+        keep &= False                                                    # painted: forests are areas; trees only zoomed in (map-decor.js)
     tx, tz = tx[keep], tz[keep]
     px, py, s, y = project(pr, far, cam, scale, tx, tz)
     vis = visible(G, px, py, s, 90)
@@ -560,11 +567,11 @@ def preview_lines(img, resort, far, cam):
 
 
 # ------------------------------------------------------------------------------------------------ main
-def save_webp(img, path):
+def save_webp(img, path, budget=MAX_BYTES):
     for q in range(84, 27, -3):
         buf = io.BytesIO()
         img.save(buf, "WEBP", quality=q, method=6)
-        if buf.tell() <= MAX_BYTES:
+        if buf.tell() <= budget:
             break
     with open(path, "wb") as fh:
         fh.write(buf.getvalue())
@@ -595,15 +602,16 @@ def main():
         if draft:
             continue
         path = os.path.join(data_dir, "panorama.webp")
-        size, q = save_webp(img, path)
-        while size > MAX_BYTES:                          # a very wooded page: a little smaller until it fits
+        budget = PAINTED_BYTES if STYLES.get(rid) == "painted" else MAX_BYTES
+        size, q = save_webp(img, path, budget)
+        while size > budget:                          # a very wooded page: a little smaller until it fits
             w, h, cam["k"] = int(w * 0.95 / 4) * 4, int(round(int(w * 0.95 / 4) * 4 / w * h)), round(cam["k"] * (int(w * 0.95 / 4) * 4) / w, 6)
             img = img.resize((w, h), Image.LANCZOS)
-            size, q = save_webp(img, path)
+            size, q = save_webp(img, path, budget)
         rp = os.path.join(data_dir, "resort.json")
         with open(rp, encoding="utf-8") as fh:
             raw = json.load(fh)
-        raw["panorama"] = {"file": "panorama.webp", "w": w, "h": h, "cam": cam, **({"style": STYLES[rid]} if rid in STYLES else {}), **({"places": PLACES[rid]} if rid in PLACES else {}), **({"ele": PLACE_ELE[rid]} if rid in PLACE_ELE else {})}
+        raw["panorama"] = {"file": "panorama.webp", "w": w, "h": h, "cam": cam, **({"style": STYLES[rid]} if rid in STYLES else {}), **({"places": PLACES[rid]} if rid in PLACES else {}), **({"show": SHOW[rid]} if rid in SHOW else {})}
         with open(rp, "w", encoding="utf-8") as fh:
             json.dump(raw, fh, ensure_ascii=False, separators=(",", ":"))
         log("  %s %.0f KB (quality %d), %.0f s" % (path, size / 1024, q, time.time() - t0))

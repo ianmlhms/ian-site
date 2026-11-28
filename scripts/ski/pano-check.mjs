@@ -21,7 +21,7 @@ const dataArg = args.indexOf('--data');
 const DATA = dataArg >= 0 ? args[dataArg + 1] : path.join(HERE, '../../pb/ski/data');
 const ids = args.filter((a, i) => !a.startsWith('--') && i !== dataArg + 1 || (dataArg < 0 && !a.startsWith('--')));
 const rids = ids.length ? ids : fs.readdirSync(DATA).filter((d) => fs.existsSync(path.join(DATA, d, 'resort.json'))).sort();
-const MAX_BYTES = 300 * 1024, TAP_M = 20;
+const MAX_BYTES = 300 * 1024, PAINTED_BYTES = 600 * 1024, TAP_M = 20;      // painted style: no tree dabs, higher quality (panorama.py PAINTED_BYTES)
 let bad = 0, count = 0;
 const ok = (cond, text) => { count++; if (!cond) { bad++; console.log('  FAIL', text); } };
 const rng = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -42,7 +42,7 @@ for (const rid of rids) {
   const height = (x, z) => sampleBicubic(far, (x + margin) / step, (z + margin) / step);
   const pano = createPano({ panorama: resort.panorama, height });
   const file = fs.readFileSync(path.join(dir, resort.panorama.file));
-  ok(file.length <= MAX_BYTES, `${rid}: panorama.webp ${(file.length / 1024).toFixed(0)} KB`);
+  ok(file.length <= (resort.panorama.style === "painted" ? PAINTED_BYTES : MAX_BYTES), `${rid}: panorama.webp ${(file.length / 1024).toFixed(0)} KB`);
   const [ww, wh] = webpSize(file);
   ok(ww === resort.panorama.w && wh === resort.panorama.h, `${rid}: panorama.webp is ${ww}x${wh}, resort.json says ${resort.panorama.w}x${resort.panorama.h}`);
 
