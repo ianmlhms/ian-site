@@ -2780,6 +2780,13 @@ The genre, our own rendering (no official artwork looked at for the drawing, tra
   `PAINTED_BYTES` 600 KB (Via Lattea 517 KB; was 3.1 Mpx at quality 33; pano-check allows 600 KB for painted). Ski routes (`src.route`, not
   links; e.g. the owner's GPS routes "Verbindung Pariol -> Cesana", "34 vecchia") are drawn dashed from their own line, their network ways
   skipped; legend «Route».
+- **Rollout to all 11 resorts** (owner's go): `STYLES` lists every resort; each panorama re-rendered painted (259-550 KB, quality 81-84, 4.2 Mpx;
+  cameras unchanged: the existing per-resort cameras already show every sector, checked on the overview shots). Villages carry the terrain
+  altitude. Before / after sheet per resort (whole + zoomed, iPad landscape): `~/Library/Caches/ski-work/painted-map/rollout/<rid>-sheet.jpg`.
+  The orphan filter also removed stray bits in Sölden (top left / right of the old map) and the others. Open 58-123 ms (before 64-125), pan p95
+  18-20 ms (before 21-40). pano-check PASS 88 for all 11. The flow `ski-painted-map` now walks all 11 resorts. map-memory 3vallees x10:
+  heap +0.98 MB, nodes -5. Chromium: ski-painted-map, ski, ski-resorts, ski-lift-map, ski-goals PASS. WebKit: the fix + polish runs passed
+  (ski, ski-painted-map); for the rollout WebKit did not start (3 tries, "no page after 8000 ms"): rollout untested in WebKit.
 
 ## Goofy + board tricks, online replay, daily board, NPCs on carpets (28 Nov 2026; shots ~/Library/Caches/ski-work/extras-28nov/)
 - **Goofy stance**: «Stand» buttons on the snowboard card (Skier tab and the lift-station card): `Regulär · lénke Fouss vir` / `Goofy · rietse Fouss vir`. Saved `progress.goofy` (true only), cloud `x.f = 1` (absent = regular, +8 bytes), wire flag 16 (`GOOFY_FLAG`, only with the board flag; an old client ignores it and draws the regular stance). skier-model.js `setStance` / `goofy` / `bootsOnBoard()`: the poses mirror (`sf`): stance rotation, front foot = the right one, toe edge = -z, arms / grab hand, skid, drag lift. NPC boarders 30 % goofy (`NPC.goofyShare`): the regular pose MIRRORED in the vertex shader (npc-view.js, +64 on the outfit number in `aPose.w`, material DoubleSide for the flipped winding, normals negated): no extra poses, no draw calls. `isGoofy(pose, id, outfit)` is deterministic.

@@ -53,7 +53,7 @@ CAMERAS = {
 # 28 Nov 2026 (owner: "make it look like a classic hand-painted piste map", a test on Via Lattea first): "painted" = very light and clean,
 # white snow with soft blue shade, rock only on steep faces, forests as small light tree stamps on snow, a pale sky. The style is written
 # into resort.json panorama.style, which map.js reads (thin lines, number badges, village altitudes ...). Resorts not listed keep "print".
-STYLES = {"vialattea": "painted"}
+STYLES = {rid: "painted" for rid in ("killy", "3vallees", "zermatt", "arlberg", "kronplatz", "vialattea", "obertauern", "livigno", "davos", "laax", "soelden")}
 # villages the OSM places lack, printed on the painted map (map.js panorama.places): Sansicario = its ski school area (Campo Scuola, 1700 m)
 PLACES = {"vialattea": [{"name": "Sansicario", "x": 11590, "z": 9010}]}
 # villages printed on the painted map even without a piste of the game near them (Pragelato: its pistes lie outside the box)

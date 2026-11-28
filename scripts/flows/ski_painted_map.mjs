@@ -1,9 +1,9 @@
-/* Flow: Ski Alpen, the painted piste map (28 Nov 2026, a test on Via Lattea only; resort.json panorama.style = 'painted'):
+/* Flow: Ski Alpen, the painted piste map (28 Nov 2026; Via Lattea first, then all 11 resorts; resort.json panorama.style = 'painted'):
  *   whole    the map opens on the WHOLE area (zoom 1 = fit), "Du" is on it; ◎ goes close to him
  *   style    thin lines, number badges, the legend line shows the lift symbols; the plan from above ("2D") has none of that
  *   taps     a tap on a piste gives its card; «Bei den éischte Lift» still teleports
  *   ride     the map on a lift still opens on the lift (highlight, "Hei kënns du un")
- *   others   Killy is unchanged: opens on the skier (zoom > 1), no painted legend items
+ *   all      every resort: painted, opens on the whole area with "Du" on it, the legend's lift symbols, no page error (a shot each)
  * Shots (SKI_PAINTED_SHOTS=dir, default ~/Library/Caches/ski-work/painted-map/): LOOK at them. Zero page errors. */
 import fs from "node:fs";
 import os from "node:os";
@@ -116,12 +116,16 @@ export const flow = {
     await page.keyboard.press("m");
     await page.evaluate(() => window.__ski.skipRide());
 
-    h.step("Killy is unchanged: opens on the skier, no painted items");
-    await boot("killy");
-    await openMap();
-    s = await state();
-    h.expect(s.style === "print" && s.view === "relief" && s.zoom > 1.1 && s.keys === 0, `Killy: style "${s.style}", zoom ${s.zoom.toFixed(2)}, painted legend items ${s.keys}`);
-    await shot("5-killy");
+    for (const rid of ["killy", "3vallees", "zermatt", "arlberg", "kronplatz", "obertauern", "livigno", "davos", "laax", "soelden"]) {
+      h.step(`${rid}: the painted map opens on the whole area`);
+      await boot(rid);
+      await openMap();
+      s = await state();
+      // the whole sheet; in a box where it would be a thin strip, at most PAINT_TALL_ZOOM closer (map.js)
+      h.expect(s.style === "painted" && s.view === "relief" && s.zoom > 0.85 && s.zoom < 2.3 && s.keysShown === 3, `${rid}: style "${s.style}", zoom ${s.zoom.toFixed(2)}, legend lift symbols ${s.keysShown}`);
+      h.expect(s.you && s.xy && s.xy[0] > 0 && s.xy[1] > 0 && s.xy[0] < s.w && s.xy[1] < s.h, `${rid}: "Du" on the map at ${s.xy && s.xy.map(Math.round)}`);
+      await shot(`5-${rid}`);
+    }
     h.eq(errors, [], "no page errors");
   },
 };
