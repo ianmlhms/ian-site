@@ -2757,7 +2757,8 @@ The genre, our own rendering (no official artwork looked at for the drawing, tra
   (1.7-4.6 px) with small arrowheads in the piste colour every 92 px; number badges from the ref or the name (`pisteNumber`: "9 alta" -> 9, "KN alta" ->
   KN, "Schwaarz 36" -> 36), smaller; names only when they are more than a number (`pisteTitle`: "3 Fournéous" -> Fournéous, "92 alta (3)" -> none),
   italic, along lines ≥ 170 / 100 / 60 px only; lifts thinner with small black station dots, smaller badges, names 10.5 px on longer lines; villages
-  «SESTRIERE 2035 m» (navy caps + altitude: `panorama.ele` official values, else the ground height rounded to 5 m; `panorama.places` adds Sansicario,
+  «SESTRIERE 2045 m» (navy caps + altitude = the terrain under the OSM place point, rounded to 5 m; `panorama.show` = villages printed without a
+  piste near them: Pragelato; `panorama.places` adds Sansicario,
   which OSM lacks; a ski village behind a ridge keeps its name: Claviere); mid stations (a lift top ≤ 15 m from the next lift's bottom) = small framed
   squares; the legend line gets Gondel / Sesselbunn / Schlepplift symbols on a second row (max 400 px, never under the compass), its list
   «Tëschestatioun». No restaurants: the data has no huts. Labels go through the same collision grid (no overlaps; more appear zoomed in).
@@ -2765,6 +2766,13 @@ The genre, our own rendering (no official artwork looked at for the drawing, tra
 - **Checks**: flow `ski-painted-map` (whole on open, "Du" on it, ◎, piste tap card, 2D unchanged, «Bei den éischte Lift», the lift map, Killy
   unchanged) Chromium PASS. map-memory vialattea x10: heap +0.49 MB, nodes / listeners +0. pano-shots: open 80-85 ms (before 86-105), pan frame
   16.5 ms (before 16.5-21), draw 0.5-1.1 ms. WebKit (after the lib.mjs retry fix): ski + ski-painted-map PASS (the first painted-map try timed out in page.goto, the retry passed); shot painted-map/flow-webkit-*.png. Real iPad untested.
+- **Stray bits fixed** (owner's iPad, left of Sestriere: "what is happening here?"; crop `painted-map/pragelato-before-after*.png`): the grey "Y"
+  in the forest and the red / green squiggle at the box edge were NOT roads (the painting's roads are thin cream lines) but `resort.network` ways
+  that belong to no piste of the game: OSM ways of Pragelato's pistes clipped at the east edge of the box (red, green, and 2 black ones = the grey
+  "Y": undiscovered black is grey ink), the removed "Verbindung → 40", a parallel of La Ciclabile, the Pariol -> Cesana link: 12 ways / 5.8 km.
+  map.js (painted) skips a network way with < 50 % of its points within ~50 m of a game piste (`pisteNear`). The 3D game still grooms them
+  (field.js / props.js use the network): a data prune is open. Other resorts have orphans too (killy 11, 3vallees 17, zermatt 37, arlberg 24 =
+  42 km, davos 4, laax 9, soelden 35 ways; kronplatz, obertauern, livigno 0).
 
 ## Goofy + board tricks, online replay, daily board, NPCs on carpets (28 Nov 2026; shots ~/Library/Caches/ski-work/extras-28nov/)
 - **Goofy stance**: «Stand» buttons on the snowboard card (Skier tab and the lift-station card): `Regulär · lénke Fouss vir` / `Goofy · rietse Fouss vir`. Saved `progress.goofy` (true only), cloud `x.f = 1` (absent = regular, +8 bytes), wire flag 16 (`GOOFY_FLAG`, only with the board flag; an old client ignores it and draws the regular stance). skier-model.js `setStance` / `goofy` / `bootsOnBoard()`: the poses mirror (`sf`): stance rotation, front foot = the right one, toe edge = -z, arms / grab hand, skid, drag lift. NPC boarders 30 % goofy (`NPC.goofyShare`): the regular pose MIRRORED in the vertex shader (npc-view.js, +64 on the outfit number in `aPose.w`, material DoubleSide for the flipped winding, normals negated): no extra poses, no draw calls. `isGoofy(pose, id, outfit)` is deterministic.

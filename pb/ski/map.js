@@ -34,6 +34,7 @@ const VIEW_KEY = 'pb_ski_mapview';
 const MINOR_NAME = /^Verbindung|\(Variante|^Raccordo|^Liaison|^Verbindungs/i;
 const ARROW_PX = 92;               // painted: one arrowhead per this many px of piste line
 const PAINT_MIN_FILL = 0.6, PAINT_TALL_ZOOM = 2.2;   // painted: the whole sheet opens when it fills this much of the box height, else this much closer
+const ORPHAN_M = 50, ORPHAN_SHARE = 0.5;   // painted: a network way with < half its points near a piste is not printed
 const MID_M = 15;                  // painted: a lift's top this near the next lift's bottom = a mid station
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -143,8 +144,12 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       return { n, xs, ys, cs, len: n ? cs[n - 1] : 0, x0, y0, x1, y1 };
     };
     const net = [], areas = [];
+    // painted (owner, 28 Nov: "what is happening here?" left of Sestriere): network ways that belong to no piste of the game (OSM ways
+    // clipped at the box edge, or of pistes removed for the official map) were printed as stray red / green bits and a grey "Y"
+    const orphan = painted && relief ? pisteNear() : null;
     for (const q of resort.network) {
       const diff = DIFF_OF_LETTER[q.d] || 'blue';
+      if (orphan && !q.a && orphan(q.p)) continue;
       if (q.a) {
         const pts = [], path = new Path2D();
         for (let i = 0; i < q.p.length; i += 2) pts.push([q.p[i], q.p[i + 1]]);
@@ -191,7 +196,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     // painted: the resort villages the data has no place for (panorama.places, e.g. Sansicario) and every village's altitude
     const extra = paint ? (resort.panorama.places || []).map((q) => ({ kind: 'village', ...q })) : [];
     const onSheet = (q) => q.X >= 0 && q.Y >= 0 && q.X <= sh.w && q.Y <= sh.h;
-    const places = [...resort.places, ...extra].map((q) => ({ ...q, big: q.kind === 'town' || (q.kind === 'village' && atSki(q.x, q.z)), text: placeName(q.name), ele: paint ? ((resort.panorama.ele || {})[q.name] || (height ? Math.round(height(q.x, q.z) / 5) * 5 : 0)) : 0, ...spot(q.x, q.z) }))
+    const places = [...resort.places, ...extra].map((q) => ({ ...q, big: q.kind === 'town' || (q.kind === 'village' && atSki(q.x, q.z)) || (paint && (resort.panorama.show || []).includes(q.name)), text: placeName(q.name), ele: paint && height ? Math.round(height(q.x, q.z) / 5) * 5 : 0, ...spot(q.x, q.z) }))
       .filter((q) => !q.off || (paint && q.big && onSheet(q)));       // painted: a ski village behind a ridge keeps its name (Claviere)
     const peaks = resort.peaks.filter((q) => q.ele).sort((a, b) => b.ele - a.ele).map((q) => ({ ...q, ...spot(q.x, q.z) })).filter((q) => !q.off).slice(0, 70);
     const landmarks = (resort.landmarks || []).filter((q) => q.house !== false).map((q) => ({ ...q, ...spot(q.x, q.z) })).filter((q) => !q.off);
@@ -205,6 +210,19 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       }
     }
     return { net, areas, piste, lift, places, peaks, landmarks, mids: mids.filter((q) => !q.off), vivid: null, inked: null };
+  }
+  /** (painted) A test for a network way: true when fewer than ORPHAN_SHARE of its points lie within ~ORPHAN_M of a piste of the game. */
+  function pisteNear() {
+    const cells = new Set(), key = (i, j) => i * 100003 + j;
+    for (const p of pistes.list) for (let i = 0; i < p.n; i++) {
+      const ci = Math.floor(p.x[i] / ORPHAN_M), cj = Math.floor(p.z[i] / ORPHAN_M);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) cells.add(key(ci + a, cj + b));
+    }
+    return (pts) => {
+      let near = 0;
+      for (let i = 0; i < pts.length; i += 2) if (cells.has(key(Math.floor(pts[i] / ORPHAN_M), Math.floor(pts[i + 1] / ORPHAN_M)))) near++;
+      return near < ORPHAN_SHARE * (pts.length / 2);
+    };
   }
   /** The network's lines as paths, each { q, casing, full, soft }: with the discovery the undiscovered parts go into `soft`. */
   function inkPaths() {
