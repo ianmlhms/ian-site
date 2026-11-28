@@ -7,6 +7,7 @@ import { formatHour, kindName } from './freeride.js';
 import { QUALITY_LABEL } from './park.js';
 import { SKI_TYPES, BAR_LABEL, skiUnlock, unlockText } from './skis.js';
 import { goalsPaneHtml, mountDailyBoard } from './goals-view.js';
+import { mountDistanceBoard } from './distance.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -104,6 +105,8 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
       pane.innerHTML = goalsPaneHtml(opts);
       const box = pane.querySelector('#dBoard');
       if (box) mountDailyBoard(box.querySelector('[data-dboard]'), { day: box.dataset.day, type: box.dataset.type });      // the day's board (top 10 + your place; guests: a hint)
+      const dist = pane.querySelector('#distBoard');
+      if (dist) mountDistanceBoard(dist.querySelector('[data-distboard]'), { rid: dist.dataset.rid, areaName: opts.areaName(dist.dataset.rid), progress: opts.progress });      // Wäitste Skifuerer: top 20 + your place
     },
     freeReady(ready) { const b = pane.querySelector('#freeStart'); const d = pane.querySelector('#freeDown'); const st = pane.querySelector('#freeStatus'); if (b && st && st.textContent) { b.disabled = !ready; if (d) d.disabled = !ready; st.textContent = ready ? 'Prett.' : 'Gëtt gelueden …'; } },
   };

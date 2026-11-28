@@ -30,17 +30,16 @@ export function readBoard(data, kind) {
   return { kind, rows, total, me: rows.find((r) => r.me) || null };
 }
 
-/** The client over the arcade's RPC bridge. env is injectable for tests. */
-export function createDailyBoard(env = {}) {
+/** The arcade's RPC bridge (shared with modes/distance.js): rpc(fn, args) resolves with the data, rejects with an Error ('signed-out' on a
+ *  standalone page, 'timeout', or the arcade's message). env is injectable for tests. */
+export function createRpc(env = {}) {
   const win = env.win || (typeof window !== 'undefined' ? window : null);
   const parent = env.parent !== undefined ? env.parent : win && win.parent;
   const standalone = !win || !parent || parent === win;
   const origin = (win && win.location && win.location.origin) || '';
   const target = origin && origin !== 'null' ? origin : '*';
   const setT = env.setTimeout || ((f, ms) => setTimeout(f, ms)), clearT = env.clearTimeout || ((t) => clearTimeout(t));
-  const now = env.now || (() => Date.now());
   const pending = new Map();
-  const cache = new Map();
   let nextId = 0;
   const onMessage = (event) => {
     if (standalone || event.source !== parent || (target !== '*' && event.origin !== origin)) return;
@@ -51,16 +50,28 @@ export function createDailyBoard(env = {}) {
     if (res.error) req.reject(new Error(String(res.error))); else req.resolve(res.data);
   };
   if (win && !standalone) win.addEventListener('message', onMessage);
-  const testMode = () => !!(win && win.__pbTestMode === true);
-  function rpc(fn, args) {
-    return new Promise((resolve, reject) => {
-      if (standalone) { reject(new Error('signed-out')); return; }
-      const id = `skid-${++nextId}`;
-      const timer = setT(() => { pending.delete(id); reject(new Error('timeout')); }, RPC_TIMEOUT_MS);
-      pending.set(id, { resolve, reject, timer });
-      try { parent.postMessage({ __pbRpc: { id, fn, args } }, target); } catch (error) { clearT(timer); pending.delete(id); reject(error); }
-    });
-  }
+  return {
+    standalone,
+    testMode: () => !!(win && win.__pbTestMode === true),
+    rpc(fn, args) {
+      return new Promise((resolve, reject) => {
+        if (standalone) { reject(new Error('signed-out')); return; }
+        const id = `${env.prefix || 'skid'}-${++nextId}`;      // (each client has its own prefix: two clients listen to the same answers)
+        const timer = setT(() => { pending.delete(id); reject(new Error('timeout')); }, RPC_TIMEOUT_MS);
+        pending.set(id, { resolve, reject, timer });
+        try { parent.postMessage({ __pbRpc: { id, fn, args } }, target); } catch (error) { clearT(timer); pending.delete(id); reject(error); }
+      });
+    },
+    destroy() { if (win && !standalone) win.removeEventListener('message', onMessage); for (const r of pending.values()) clearT(r.timer); pending.clear(); },
+  };
+}
+
+/** The client over the arcade's RPC bridge. env is injectable for tests. */
+export function createDailyBoard(env = {}) {
+  const bridge = createRpc(env);
+  const standalone = bridge.standalone, rpc = bridge.rpc, testMode = bridge.testMode;
+  const now = env.now || (() => Date.now());
+  const cache = new Map();
   return {
     get available() { return !standalone; },
     /** The board of a day and kind: { rows, total, me } or { error: 'guest' | 'offline' } (cached for a short while). */
@@ -93,7 +104,7 @@ export function createDailyBoard(env = {}) {
         return false;
       }
     },
-    destroy() { if (win && !standalone) win.removeEventListener('message', onMessage); for (const r of pending.values()) clearT(r.timer); pending.clear(); },
+    destroy() { bridge.destroy(); },
   };
 }
 

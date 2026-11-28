@@ -3,6 +3,7 @@
  * returns a NEW object (the stored one is never mutated). Leaderboard ids: 'ski-<resort>-<piste>' (the arcade's sub-board rule).
  * Times are milliseconds, lower is better (pixelbreak.html lowerIsBetter + scripts/ski-v1.sql). */
 import { SAVE_KEY, GAME_ID, PLAY } from './config.js';
+import { cleanDist } from './modes/distance.js';
 
 export const SAVE_VERSION = 1;
 const MAX_GHOSTS = 40;
@@ -18,7 +19,7 @@ export function emptyProgress() {
   // stars: { "<resort>/<hash5>": mask } and bestHash (the best times under the same short keys, for the cloud record): modes/challenges.js
   // park: { <resort>: best park points } (round 4A)
   // stats: { off: metres skied off the piste, top: top speed m/s } and ski: the picked ski type (round 6, modes/skis.js)
-  return { v: SAVE_VERSION, best: {}, ghosts: {}, runs: {}, stars: {}, park: {}, bestHash: {}, last: null, ghostOrder: [], stats: { off: 0, top: 0 }, ski: 'allmountain', disc: {}, lawin: {}, goals: {}, lifts: {}, daily: { d: '', n: 0, s: 0, last: 0, streak: 0, best: 0 } };
+  return { v: SAVE_VERSION, best: {}, ghosts: {}, runs: {}, stars: {}, park: {}, bestHash: {}, last: null, ghostOrder: [], stats: { off: 0, top: 0 }, ski: 'allmountain', disc: {}, lawin: {}, goals: {}, lifts: {}, dist: {}, daily: { d: '', n: 0, s: 0, last: 0, streak: 0, best: 0 } };       // dist: { <resort>: metres skied downhill, lifetime } (28 Nov 2026, modes/distance.js)
 }
 
 export function normalize(raw) {
@@ -40,6 +41,7 @@ export function normalize(raw) {
   // per position of modes/lift-index.js, base64) and the daily challenge state
   for (const [k, v] of Object.entries(raw.goals && typeof raw.goals === 'object' ? raw.goals : {})) if (/^[a-z0-9]{1,16}$/.test(k) && Number.isInteger(v) && v > 0 && v < 4096) p.goals[k] = v;
   for (const [k, v] of Object.entries(raw.lifts && typeof raw.lifts === 'object' ? raw.lifts : {})) if (/^[a-z0-9]{1,16}$/.test(k) && typeof v === 'string' && v.length <= 400 && /^[A-Za-z0-9_-]+$/.test(v)) p.lifts[k] = v;
+  p.dist = cleanDist(raw.dist);
   if (raw.daily && typeof raw.daily === 'object') {
     const d = raw.daily, int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
     p.daily = { d: typeof d.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.d) ? d.d : '', n: int(d.n, 1000), s: int(d.s, 1), last: int(d.last, 100000), streak: int(d.streak, 100000), best: int(d.best, 100000) };

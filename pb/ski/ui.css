@@ -418,6 +418,8 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .dbbody .rk{font-family:var(--mono);color:var(--muted)}.dbbody .vl{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .dbbody .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dbbody p{margin:4px 0 0}
+.dkm{margin:2px 0 8px;font-size:14px}.dkm b{font-family:var(--mono);font-size:17px}
+.dtabs{display:flex;gap:4px;margin:0 0 6px}.dtab{font:inherit;font-size:12px;padding:3px 10px;border:1px solid var(--ink);background:var(--white);color:var(--ink);cursor:pointer}.dtab.on{background:var(--ink);color:var(--white)}
 .rp-dboard{flex:1 1 100%;margin-top:2px;border:1px solid var(--soft);background:var(--white);padding:6px 10px}.rp-dboard summary{cursor:pointer;font-weight:700;font-size:14px}.rp-dboard .dbbody{margin-top:6px;max-width:520px}
 .badgepop{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(86px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none!important;z-index:6}
 .badgepop .bp{display:flex;align-items:center;gap:9px;background:rgba(252,252,250,.94);border:1px solid var(--ink);padding:6px 11px 6px 9px;animation:bpin .35s cubic-bezier(.16,1,.3,1);transition:opacity .35s,transform .35s}

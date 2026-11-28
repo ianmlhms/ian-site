@@ -1694,6 +1694,7 @@ async function boot() {
           game.state = held ? prevState : modes.step(prevState, inp, game.mode);                // round 4A: rails / park tricks, else stepSkier
           if (course && game.phase === 'running') game.state = course.collide(prevState, game.state);     // R7-C2: the barriers hold him (soft)
           if (npcLive && game.phase === 'running') game.state = crowd.collide(prevState, game.state);      // the other skiers: a bump, never a fall
+          if (game.phase === 'running' && !held && !replay.active && !game.bot && !game.override) modes.distance.add(prevState, game.state);      // 28 Nov: the lifetime km (own skiing only: no lift, teleport, crash, replay, bot)
           if (wasAir && game.state.grounded && game.state.crash === 0) audio.event('land', { impact: Math.min(1, Math.abs(vyAir) / 8) });
           if (!wasCrash && game.state.crash > 0) audio.event('crash');
           if (!wasCrash && game.state.crash > 0) hud.toast(game.state.crashKind === 'tree' ? 'Aua, e Bam!' : game.state.crashKind === 'rock' ? 'Aua, e Steen!' : 'Gefall!');
@@ -1878,6 +1879,7 @@ async function boot() {
     statT = 0;
     const off = modes.sessionStats.off - statOff0;
     statOff0 = modes.sessionStats.off;
+    modes.distance.tick(scripted);
     const before = store.get();
     const after = addSkiStats(before, { off: scripted ? 0 : off, top: statTop });
     if (after === before) return;

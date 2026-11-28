@@ -19,6 +19,7 @@ import { liftKey } from './goals-keys.js';
 import { dailyFor, dailyEvent, dayOf, streakNow } from './daily.js';
 import { createBadgePop, SERIE } from './goals-view.js';
 import { dailyBoard } from './daily-board.js';
+import { createDistanceTracker } from './distance.js';
 import { boardId } from '../progress.js';
 
 /** The park layout for field.js (call before createField). */
@@ -51,6 +52,9 @@ export function createModeHost(ctx) {
     },
   });
   const saveCloud = () => cloud.push(store.get());
+  // 28 Nov 2026: the lifetime distance (modes/distance.js): counted per physics step, saved every few seconds, to the cloud at most every 30 s, to the board every 3 min
+  let distCloudAt = 0;
+  const distance = createDistanceTracker({ store, getRid: () => rid, onSaved() { const t = Date.now(); if (t - distCloudAt > 30000) { distCloudAt = t; saveCloud(); } } });
 
   // 28 Nov 2026: goals, badges, the daily challenge. Every event goes through these three; the pop is small and never blocks.
   const badges = createBadgePop(uiRoot);
@@ -97,7 +101,7 @@ export function createModeHost(ctx) {
       if (!topSeen && st && atTop(rid, st.y)) topSeen = true;
       goalsCheck({ discCount, top: topSeen });
     },
-    get judge() { return judge; }, get tracker() { return tracker; }, get freeRun() { return freeRun; }, get clock() { return clock; }, sessionStats,
+    get judge() { return judge; }, get tracker() { return tracker; }, get freeRun() { return freeRun; }, get clock() { return clock; }, sessionStats, distance,
     /** Round 6: what the player has done towards the ski unlocks, and the open ski ids. */
     skiStats: () => skiStatsOf(store.get(), totalStars(store.get())),
     openSkis() { const st = host.skiStats(); return SKI_TYPES.filter((t) => skiUnlock(t, st).open).map((t) => t.id); },

@@ -358,9 +358,10 @@ const RPC_WHITELIST = new Set([
   "park_gallery", "park_layout", "publish_park", "unpublish_park", "like_park",
   "submit_daily_score", "daily_board",
   "ski_daily_submit", "ski_daily_board",      // Ski Alpen's Dagesfuerderung board (scripts/ski-daily-v1.sql)
+  "ski_distance_submit", "ski_distance_board", // Ski Alpen's «Wäitste Skifuerer» (total km skied; scripts/ski-distance-v1.sql); the board is public to read
 ]);
 // Writes (scores, publishing or liking a park) are refused in test mode; the read-only functions still work.
-const TEST_MODE_BLOCKED_RPC = new Set(["submit_daily_score", "ski_daily_submit", "publish_park", "unpublish_park", "like_park"]);
+const TEST_MODE_BLOCKED_RPC = new Set(["submit_daily_score", "ski_daily_submit", "ski_distance_submit", "publish_park", "unpublish_park", "like_park"]);
 const MAX_RPC_ARGS = 16;
 
 function rpcPost(id, data, error) {
@@ -377,7 +378,7 @@ async function rpcCall(call) {
   if (!isObject(args) || Object.keys(args).length > MAX_RPC_ARGS || !isSaveData(args)) {
     rpcPost(id, null, "bad-args"); return;
   }
-  if (["submit_daily_score", "daily_board", "ski_daily_submit", "ski_daily_board"].includes(call.fn) && !fullAccount()) { rpcPost(id, null, "not signed in"); return; }
+  if (["submit_daily_score", "daily_board", "ski_daily_submit", "ski_daily_board", "ski_distance_submit"].includes(call.fn) && !fullAccount()) { rpcPost(id, null, "not signed in"); return; }
   if (!sb) { rpcPost(id, null, "offline"); return; }
   try {
     const { data, error } = await sb.rpc(call.fn, args);
@@ -1190,6 +1191,7 @@ async function openBoard() {
     `<button class="pb-x">&times;</button><h3>🏆 ${esc(g.name)}</h3><div id="pbBoardList" style="margin-top:12px;color:var(--text2)">Loading…</div>`;
   boardModal.querySelector(".pb-x").onclick = () => boardModal.classList.remove("open");
   boardModal.classList.add("open");
+  if (PB.current && PB.current.id === "ski") renderSkiDistance();
   const [rows, tagData] = await Promise.all([fetchBoard(g), fetchBoardTags()]);
   const list = document.getElementById("pbBoardList");
   if (!list) return;
@@ -1209,6 +1211,36 @@ async function openBoard() {
     (SCORE_FORMATS[g.format] ? "" : scoreKeyHtml(rows.map((row) => row.score)));
 }
 PB.openBoard = openBoard;
+
+/* Ski Alpen: under the piste board of the 🏆 dialog, «Wäitste Skifuerer» = the total distance skied (top 20 + your place). The server
+ * function is public to read (guests see it, only signed-in players are on it); the game posts the km itself (RPC bridge above). */
+async function renderSkiDistance() {
+  const box = boardModal.querySelector(".pb-box");
+  if (!box) return;
+  const host = document.createElement("div");
+  host.id = "pbSkiDist"; host.style.marginTop = "18px";
+  host.innerHTML = `<h3 style="font-size:16px">Wäitste Skifuerer <span style="font-weight:400;color:var(--text2)">· km gefuer</span></h3><div class="pb-skidist" style="margin-top:8px;color:var(--text2)">Gëtt gelueden …</div>`;
+  box.appendChild(host);
+  const body = host.querySelector(".pb-skidist");
+  const km = (m) => (Math.max(0, Number(m) || 0) / 1000).toLocaleString("de-LU", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " km";
+  try {
+    if (!sb) throw new Error("offline");
+    const { data, error } = await sb.rpc("ski_distance_board", {});
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : [];
+    if (!rows.length) { body.textContent = "Nach keen gefuer. Sief deen éischten!"; return; }
+    let prev = 0;
+    const lines = rows.map((r) => {
+      const gap = prev && r.rank > prev + 1 ? `<div style="text-align:center;opacity:.6">…</div>` : "";
+      prev = r.rank;
+      return `${gap}<div class="pb-skidist-row" data-rank="${esc(String(r.rank))}" style="display:flex;gap:10px;padding:3px 0;${r.is_self ? "font-weight:700;color:var(--text)" : ""}"><span style="width:2.2em">${esc(String(r.rank))}.</span><span style="flex:1">${esc(String(r.username || "?"))}${r.is_self ? " (du)" : ""}</span><span>${esc(km(r.metres))}</span></div>`;
+    });
+    body.innerHTML = lines.join("");
+  } catch (error) {
+    console.warn("[Arcade] ski distance board unavailable", error);
+    body.textContent = "D'Klassement ass grad net erreechbar.";
+  }
+}
 
 /* ---------------- mode prompt: Test mode or Normal (owner only) ---------------- */
 const MODE_COPY = Object.freeze({

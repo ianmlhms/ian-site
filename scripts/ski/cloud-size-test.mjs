@@ -14,6 +14,7 @@ const { encodeCloud, decodeCloud, mergeCloud } = await imp('modes/cloud.js');
 const { starKey, totalStars } = await imp('modes/challenges.js');
 const { LIFT_INDEX } = await imp('modes/lift-index.js');
 const { GOAL_DEFS } = await imp('modes/goals.js');
+const { cleanDist, mergeDist } = await imp('modes/distance.js');
 
 let fails = 0, checks = 0;
 const ok = (cond, text) => { checks++; if (!cond) { fails++; console.log(`  FAIL ${text}`); } else console.log(`  ok   ${text}`); };
@@ -35,15 +36,16 @@ const pisteCount = Object.values(ids).reduce((n, a) => n + a.length, 0);
 const ALL_GOALS = GOAL_DEFS.reduce((m, d) => m | d.bit, 0);
 const allLifts = (rid) => { const n = ((LIFT_INDEX[rid] || '').length / 5) | 0; let t = ''; for (let i = 0; i < Math.ceil(n / 6); i++) t += '_'; return t; };
 function player({ mask = 7, times = true, disc = true, goals = true }) {
-  const stars = {}, bestHash = {}, discMap = {}, park = {}, lawin = {}, goalMask = {}, lifts = {};
+  const stars = {}, bestHash = {}, discMap = {}, park = {}, lawin = {}, goalMask = {}, lifts = {}, dist = {};
   for (const [rid, list] of Object.entries(ids)) {
     list.forEach((id) => { stars[starKey(rid, id)] = mask; if (times) bestHash[starKey(rid, id)] = 30000 + Math.floor(rnd() * 600000); });
     if (disc) discMap[rid] = Array.from({ length: 1200 }, () => Math.floor(rnd() * 400).toString(36)).join(',');
     park[rid] = 1000 + Math.floor(rnd() * 90000);
+    dist[rid] = 5000000 + Math.floor(rnd() * 90000000);          // 28 Nov: up to 100,000 km (the cap) per resort
     lawin[rid] = 1 + Math.floor(rnd() * 254);
     if (goals) { goalMask[rid] = ALL_GOALS; if (LIFT_INDEX[rid]) lifts[rid] = allLifts(rid); }
   }
-  return { stars, bestHash, disc: discMap, park, lawin, goals: goalMask, lifts, daily: goals ? { d: '2026-11-28', n: 5, s: 1, last: 20785, streak: 365, best: 365 } : undefined, stats: { off: 123456, top: 41.3 }, ski: 'powder' };
+  return { stars, bestHash, disc: discMap, park, lawin, goals: goalMask, lifts, dist, daily: goals ? { d: '2026-11-28', n: 5, s: 1, last: 20785, streak: 365, best: 365 } : undefined, stats: { off: 123456, top: 41.3 }, ski: 'powder' };
 }
 const starsOf = (progress) => JSON.stringify(Object.entries(progress.stars).sort());
 
@@ -143,6 +145,22 @@ console.log(`${resortCount} resorts, ${pisteCount} pistes`);
   ok(JSON.stringify(forged.goals) === '{"davos":5}' && JSON.stringify(forged.lifts) === '{"davos":"AB"}' && forged.daily === null, 'forged goals / lifts / streak are dropped');
   const r = spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'lift_index.mjs'), '--check'], { encoding: 'utf8' });
   ok(r.status === 0, `lift index complete: ${(r.stdout || '').trim()}`);
+}
+// 9. lifetime distance (28 Nov 2026): k = { resort: metres }, tiny, never dropped, merged by the larger value, forged values dropped
+{
+  const p = player({}), dropped = [];
+  const rec = encodeCloud(p, dropped);
+  const kBytes = Buffer.byteLength(JSON.stringify(rec.k || {}));
+  ok(!!rec.k && Object.keys(rec.k).length === resortCount && kBytes < 400, `distance of ${resortCount} resorts at ~100,000 km each: ${kBytes} bytes`);
+  ok(!dropped.some((x) => /dist|km/i.test(x)) && decodeCloud(JSON.parse(JSON.stringify(rec))).dist.killy === p.dist.killy, 'the distance is never dropped and round-trips exactly');
+  const big = player({ times: false, disc: false });
+  for (let r = 0; r < 14; r++) { const rid = `x${r}`; for (let i = 0; i < 400; i++) big.stars[`${rid}/${Math.floor(rnd() * 36 ** 5).toString(36).padStart(5, '0')}`] = 7; }
+  ok(Object.keys(encodeCloud(big).k || {}).length === resortCount && bytes(encodeCloud(big)) <= 7000, 'the absurd player keeps the distance and still fits');
+  const merged = mergeCloud({ stars: {}, park: {}, bestHash: {}, dist: { killy: 9000, zermatt: 500 } }, decodeCloud({ v: 1, k: { killy: 4000, laax: 7000 } }));
+  ok(JSON.stringify(merged.dist) === '{"killy":9000,"zermatt":500,"laax":7000}', 'distance merges by the larger value per resort');
+  const forged = decodeCloud({ v: 1, k: { killy: -5, laax: 1e300, '!!': 7, davos: 12.7, sestriere: 'x', zermatt: 2500 } });
+  ok(JSON.stringify(forged.dist) === '{"laax":100000000,"davos":12,"zermatt":2500}', 'forged distance: negative, text and bad keys dropped, huge values capped, decimals floored');
+  ok(JSON.stringify(cleanDist({ a1: 5, b: 0 })) === '{"a1":5}' && JSON.stringify(mergeDist(null, undefined)) === '{}', 'cleanDist / mergeDist cope with nothing');
 }
 console.log(fails ? `${fails} of ${checks} FAILED` : `all ${checks} cloud-size checks passed`);
 process.exit(fails ? 1 : 0);
