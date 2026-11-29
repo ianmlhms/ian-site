@@ -54,7 +54,7 @@ function validate(R, from, target, r, label) {
       const gap = Math.hypot(s.from.x - prev.to.x, s.from.z - prev.to.z), through = s.type === 'lift' && s.through;
       if (gap > CONNECT_M && !through) f(`gap of ${Math.round(gap)} m between ${prev.type} and ${s.type}`);
     }
-    for (let i = 2; i + 1 < s.pts.length; i += 2) if (Math.hypot(s.pts[i] - s.pts[i - 2], s.pts[i + 1] - s.pts[i - 1]) > CONNECT_M * 1.2 && s.type !== 'lift' && s.type !== 'arrive') { f(`jump in the points of a ${s.type} step`); break; }
+    for (let i = 2; i + 1 < s.pts.length; i += 2) if (Math.hypot(s.pts[i] - s.pts[i - 2], s.pts[i + 1] - s.pts[i - 1]) > CONNECT_M * 1.2 && s.type !== 'lift' && s.type !== 'arrive' && s.type !== 'off') { f(`jump in the points of a ${s.type} step`); break; }
     prev = s;
   }
   const last = r.steps[r.steps.length - 1];

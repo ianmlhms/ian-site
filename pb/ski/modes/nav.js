@@ -24,7 +24,7 @@ export const NAV = Object.freeze({
   GOAL_R: 260, GOAL_FAR: 700,       // m: nodes round a place / point target
   SKATE: 2.4, WALK: 1.3, GLIDE: 6.5,  // m/s: flat skating, walking, skiing off a piste
   TRANSITION: 4,       // s: changing from one piste to another (a join)
-  OFF_R: 450, OFF_DROP: 10, OFF_SLOPE: 0.7,   // free ride: skiing off the piste down onto another one (only when nothing else connects: x6)
+  OFF_R: 450, OFF_LIFT_R: 900, TRAV_R: 1800, TRAV_SLOPE: [0.02, 0.12], OFF_DROP: 10, OFF_SLOPE: 0.7,   // free ride: skiing off the piste down onto another one (only when nothing else connects: x6)
   LINE_SLOPE: 0.12, LINE_MAX: 3500, SKATE_DOWN: 4.5,   // a gentle lift line is skied down beside the lift (the Auenfeld valley link)
   OFF_ROUTE_M: 60,
 });
@@ -171,6 +171,28 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
       addEdge(a, b, seg3(a, b) / NAV.GLIDE + 15, 5, K.OFF, -1, d);
     }
   }
+  // free ride down to a lift station (a valley station below the last piste: the run goes on through the snow / along the road)
+  lifts.list.forEach((l, i) => {
+    const b = liftB[i];
+    const cand = near(nx[b], nz[b], NAV.OFF_LIFT_R).filter((a) => ny[a] - ny[b] >= NAV.OFF_DROP);
+    for (const { id: a, d } of nearestPerPiste(nx[b], nz[b], cand).slice(0, 3)) {
+      const drop = ny[a] - ny[b];
+      if (d <= NAV.BOARD_R || drop / d > NAV.OFF_SLOPE || !clearDescent(a, b, d)) continue;
+      addEdge(a, b, seg3(a, b) / NAV.GLIDE + 15 + (WAIT[l.kind] ?? 40), 5, K.OFF, i, d);
+    }
+  });
+  // a long gentle traverse (2-12 %) down to a lift station that no piste reaches (a valley road, a glacier road): skated, slow
+  lifts.list.forEach((l, i) => {
+    const b = liftB[i];
+    if (l.kind === 'carpet' || l.tunnel) return;
+    const cand = near(nx[b], nz[b], NAV.TRAV_R).filter((a) => { const d = Math.hypot(nx[a] - nx[b], nz[a] - nz[b]), sl = (ny[a] - ny[b]) / d; return d > NAV.OFF_LIFT_R && sl >= NAV.TRAV_SLOPE[0] && sl <= NAV.TRAV_SLOPE[1]; });
+    let n = 0;
+    for (const { id: a, d } of nearestPerPiste(nx[b], nz[b], cand)) {
+      if (n >= 2) break;
+      if (!clearDescent(a, b, d)) continue;
+      addEdge(a, b, d / NAV.SKATE_DOWN + 30 + (WAIT[l.kind] ?? 40), 5, K.OFF, i, d); n++;
+    }
+  });
   // lifts
   lifts.list.forEach((l, i) => {
     const b = liftB[i], t = liftT[i], wait = WAIT[l.kind] ?? 40;
