@@ -56,8 +56,7 @@ export function createUi(root) {
             <div class="setrow"><span>${esc(gfx.LABELS.title)}</span><div class="seg" id="segGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(gfx.LABELS[q])}</button>`).join('')}</div></div>
             ${outfitRow(outfits, 'segOutfit', outfitOpen)}
             <div class="status" id="pkStatus"></div>
-            <button type="button" class="btn primary big" id="startBtn" disabled>Start</button>
-            <button type="button" class="btn big" id="navPiste">🧭 Hei hi navigéieren</button>
+            <div class="startrow"><button type="button" class="btn primary big" id="startBtn" disabled>Start</button><button type="button" class="btn big" id="navPiste" aria-label="Hei hi navigéieren" title="Hei hi navigéieren">🧭</button></div>
           </div>
         </div>
       </div>

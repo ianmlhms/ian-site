@@ -505,7 +505,8 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .navopts button.on{background:var(--ink);color:#fff}
 .navcard .acts{display:flex;gap:8px}.navcard .acts .btn{flex:1 1 auto}
 .mcnav{margin-top:2px}.mcnav .btn{width:100%}
-#mapScreen:not([data-mode="piste"]) #navPiste{display:none}
+.startrow{display:flex;gap:8px}.startrow #startBtn{flex:1 1 auto}.startrow #navPiste{flex:none;min-width:56px;padding:0}
+#mapScreen:not([data-mode="piste"]) .startrow{display:none}
 .hud .dgdetail{font-size:12px;line-height:1.3;color:var(--ink);max-width:100%}
 .hud .dgstop{min-height:36px;padding:0 12px;font-size:13px;align-self:flex-start}
 .hud .dgstop[hidden],.hud .dgdetail[hidden]{display:none}

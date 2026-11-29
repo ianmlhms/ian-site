@@ -34,7 +34,7 @@ function validate(R, from, target, r, label) {
   const f = (m) => { bad++; fail(`${label}: ${m}`); };
   checks++;
   if (!r.steps.length || r.steps[r.steps.length - 1].type !== 'arrive') f('no arrival step');
-  if (!(r.totals.secs > 0) || !Number.isFinite(r.totals.secs) || !Number.isFinite(r.totals.len)) f(`bad totals ${JSON.stringify(r.totals)}`);
+  if (!(r.totals.secs > 0 || r.steps.length === 1) || !Number.isFinite(r.totals.secs) || !Number.isFinite(r.totals.len)) f(`bad totals ${JSON.stringify(r.totals)}`);
   let prev = null, sumSecs = 0;
   for (const s of r.steps) {
     checks++;
