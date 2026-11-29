@@ -55,7 +55,10 @@ import { createMarkers, markerList, MARKER, promptable } from './modes/markers.j
 import { SKI_BY_ID, DEFAULT_SKI, skiParams, addSkiStats, skiOpen } from './modes/skis.js';
 import { spawnLift, startHourFor, BOARDING } from './modes/freeride.js';
 import { createLook, applyLook, createCameraGuard, buildingBoxes, createBoxIndex } from './look.js';      // R7-A: free look + camera collision
-import { pisteStars, specialText } from './modes/challenges.js';
+import { pisteStars, specialText, hash5 } from './modes/challenges.js';
+import { createDailyCoach } from './modes/daily-coach.js';
+import { createGuide } from './guide.js';
+import { liftKey as liftKeyOf } from './modes/goals-keys.js';
 // R7-C: map teleport to discovered places + the first-lift spawn, first person, snow spray, avalanches, the challenge course
 import { createExplore } from './modes/explore.js';
 import { courseGate, courseFinish } from './modes/clear.js';
@@ -85,6 +88,8 @@ function param(name) {
 /** Set by switchResort for the arcade frame (its URL can't carry ?go=1): the next boot goes straight into the free ride ('free') or onto
  *  the piste map ('1') once. */
 const OPEN_MAP_KEY = 'pb_ski_open_map';
+const DAILY_KEY = 'pb_ski_daily_go';             // 29 Nov: the pick came from the daily card (the arcade frame's URL can't carry ?daily=1)
+function takeDailyFlag() { try { const v = sessionStorage.getItem(DAILY_KEY); sessionStorage.removeItem(DAILY_KEY); return v === '1'; } catch (error) { return false; } }
 function takeOpenMapFlag() {
   try {
     const v = sessionStorage.getItem(OPEN_MAP_KEY);
@@ -674,6 +679,29 @@ async function boot() {
     dismissed = m.id;
     if (m.park) startPark(); else startRun(m.piste, MODES.run);
   }
+  // ---- 29 Nov 2026: the Dagesfuerderung coach (chip, arrow, beam, map target, intro / result cards; modes/daily-coach.js)
+  // the reusable guidance display (pb/ski/guide.js: chip, arrow, beam, map + minimap target); the daily challenge is its first producer
+  const guide = createGuide({ hud: hud.el, scene, height: (x, z) => surface.height(x, z), onStart: (p) => { chPrompt.show(null); dismissed = p.id; startRun(p, MODES.run); } });
+  const coach = createDailyCoach({
+    guide, rid, resort, pistes, store, uiRoot: document.getElementById('ui'),
+    gateAt: (p) => { const m = markers.byId(p.id); if (m) return { x: m.x, z: m.z, heading: m.heading }; const a = p.at(2, {}); return { x: a.x, z: a.z, heading: Math.atan2(a.dz, a.dx) }; },
+    hash5, liftKeyOf, areaName: areaTitle, isOpen: (p) => modes.isOpen(p), maskOf: (p) => modes.pisteInfo(p).mask,
+    liftByIndex: (i) => modes.lifts.byIndex.get(i) || null, boardSpot: (l) => boardSpot(l),
+    onSwitch: (id) => switchResort(id, true),
+    onPause: (on) => { game.paused = on; input.setEnabled(!on && game.phase === 'running'); if (!on) canvas.focus({ preventScroll: true }); },
+  });
+  modes.setCoach(coach);
+  coach.activate();
+  /** "Lass fueren" on the daily card: into this area, put where today's challenge starts (a piste's start gate / the bottom of the lift / the
+   *  nearest piste with a missing star), with the intro card. Done already, or the challenge is of another area: the plain free ride. */
+  async function startDaily() {
+    const from = spawn ? spawn.bottom : { x: 0, z: 0 };
+    const t = coach.active && coach.guide.here ? coach.startTarget({ x: from.x, z: from.z }) : null;
+    if (!t) { await goFree(spawn); if (coach.ch && !coach.active) hud.toast('Dagesfuerderung vun haut ass gemaach', 2600); return; }
+    if (t.kind === 'lift') await goFree(t.lift); else await goFree(null, { x: t.x, z: t.z, heading: t.heading, kind: 'daily' });
+    document.documentElement.dataset.skiDailyStart = t.kind;
+    coach.showIntro();
+  }
   // ---- round 6: lift rides ----
   let ride = null, carrier = null, rideView = 'chase', rideCam = null, skipping = false;
   let approach = null;                                                       // easier boarding: being walked in (startApproach)
@@ -733,6 +761,17 @@ async function boot() {
     } else if (game.piste) selectPiste(game.piste, true);
     updateStartStatus();
   }
+  /** The daily card in the Ziler tab: the map goes to the next target and selects it (the lift: its card with "Bei de Lift"). */
+  function showDailyOnMap() {
+    const t = coach.mapTarget();
+    if (!t || !pisteMap) return;
+    pisteMap.setTarget(t);
+    if (t.kind === 'lift' && t.lift) { setMapMode('freeride'); game.mapPicked = true; pickLift(t.lift); }
+    else if (t.piste) { setMapMode('piste'); selectPiste(t.piste, true); }
+    pisteMap.setTarget(t);
+    pisteMap.focusTarget();
+    document.documentElement.dataset.skiDailyMap = t.kind;
+  }
   function pickLift(l) {
     if (!l) return;
     game.freeLift = l;
@@ -749,20 +788,22 @@ async function boot() {
   function showPicker() {
     game.screen = 'picker';
     hud.show(false); input.showTouch(false);
-    picker = ui.showResorts({ current: rid, music: { on: () => audio.isMusicOn(), set: (v) => audio.setMusic(v) }, onOnline: window.MPGate && window.MPGate.openLobby ? () => window.MPGate.openLobby('') : null, onPick: (id) => { if (id && id !== rid) { switchResort(id); return; } picker.close(); picker = null; goFree(spawn); } });
+    picker = ui.showResorts({ current: rid, music: { on: () => audio.isMusicOn(), set: (v) => audio.setMusic(v) }, onOnline: window.MPGate && window.MPGate.openLobby ? () => window.MPGate.openLobby('') : null, onPick: (id, opts) => { const daily = !!(opts && opts.daily); if (id && id !== rid) { switchResort(id, daily); return; } picker.close(); picker = null; if (daily) startDaily(); else goFree(spawn); } });
     document.documentElement.dataset.skiScreen = 'picker';
   }
   /** Another resort: one resort per page life (its tiles, textures and caches go with it), so remember the pick and load the page again,
    * straight onto that resort's piste map. Standalone: ?resort=<id>&map=1 (shareable). In the arcade's srcdoc frame the URL can't change:
    * the saved pick chooses the resort and a session flag opens the map. */
-  function switchResort(id) {
+  function switchResort(id, daily = false) {
     store.set(withLast(store.get(), id, null));
+    try { if (daily) sessionStorage.setItem(DAILY_KEY, '1'); } catch (error) { /* the URL carries it */ }
     LOAD.set(0.1, 'Skigebitt gëtt gewiesselt …');
     try { sessionStorage.setItem(OPEN_MAP_KEY, 'free'); } catch (error) { /* private mode: the picker shows again */ }
     try {
       const u = new URL(location.href);
       if (/^https?:$/.test(u.protocol)) {
         u.searchParams.set('resort', id); u.searchParams.set('go', '1'); u.searchParams.delete('map'); u.searchParams.delete('piste');
+        if (daily) u.searchParams.set('daily', '1'); else u.searchParams.delete('daily');
         location.replace(u.href); return;
       }
     } catch (error) { /* about:srcdoc inside the arcade: a plain reload */ }
@@ -792,9 +833,10 @@ async function boot() {
     });
     pisteMap = createPisteMap({ canvas: mapScreen.canvas, resort, imageUrl: core.root + resort.map.file, root: core.root, height: field.farHeight, classes: core.classes, pistes, onPick: (p) => selectPiste(p, false), onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
     mapScreen.zoomButtons.forEach((b) => b.addEventListener('click', () => pisteMap.zoomBy(b.dataset.z === 'in' ? 1.5 : 1 / 1.5)));
-    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
+    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onDaily: () => showDailyOnMap(), onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
     pisteMap.setPark(resort.park ? { line: resort.park.line, name: resort.park.name } : null);
     pisteMap.setMarks(modes.marks());
+    pisteMap.setTarget(coach.mapTarget());
     explore.attachMap({ mapEl: mapScreen.el, pisteMap, onTeleport: (spot) => goFree(null, spot), onFirstLift: () => goFree(spawn) });      // R7-C
     if (game.resume) { const st = game.resume.state; pisteMap.setPlayer(st.x, st.z, Math.hypot(st.vx, st.vz) > 1 ? Math.atan2(st.vz, st.vx) : st.heading); }      // map clarity: + view direction
     const last = store.get().last;
@@ -851,7 +893,7 @@ async function boot() {
     if (modePanel && game.mapMode === 'freeride' && game.freeLift) {
       const l = game.freeLift;
       streamer.want(l.top.x, l.top.z, 1200);
-      const open = explore.liftOpen(l);                                      // R7-C: fast travel only to discovered lifts
+      const open = explore.liftOpen(l) || (coach.hasTarget && coach.target.lift === l) || (coach.mapTarget() || {}).lift === l;      // R7-C: fast travel only to discovered lifts (the daily challenge's lift always)
       const ok = open && (readyLift === l.id || (streamer.pendingNear(l.top.x, l.top.z, 1200) === 0 && terrain.stats.pending === 0));
       readyLift = ok ? l.id : null;
       modePanel.freeReady(ok);
@@ -957,6 +999,7 @@ async function boot() {
       document.documentElement.dataset.skiLast = 'park';
       return;
     }
+    if (game.mode === MODES.run && ev && !assisted) guide.event({ t: 'finish', piste: p, valid: !!ev.valid });
     const extra = game.mode === MODES.run ? modes.finishRun(ev, p, assisted) : '';
     if (game.mode === MODES.run && ev && ev.valid && !assisted) refreshMapMarks();
     const conts = pistes.continuations(p).filter((q) => modes.isOpen(q));
@@ -1228,7 +1271,7 @@ async function boot() {
     if (path.shuttle && !down && !stopB) { const sw = view.shuttleBoard(lift.index); if (sw && sw.wait > 2) hud.toast(`D'Kabin kënnt (${Math.ceil(sw.wait)} s)`, 2200); }
     if (camMode === 'fp') { rideView = 'window'; rideCam = null; }          // R7-C: first person = the window view on a lift
     explore.rode(lift);
-    modes.liftRidden(lift);                      // 28 Nov: goals + daily challenge
+    guide.event({ t: 'lift', lift }); modes.liftRidden(lift);                      // 28 Nov: goals + daily challenge
     modes.rideStart(lift);
     chPrompt.show(null);
     game.phase = 'lift'; game.hold = false;
@@ -1284,7 +1327,7 @@ async function boot() {
     ride = createRide({ lift: next, path, site, height, through: true, chainNext: modes.lifts.sectionAfter(next), stops: stopsFor(next, height, tree), exitAt: () => modes.lifts.world.exitOf(next.index, height, tree, pistes.list) });
     carrier = createCarrier({ scene, kind: path.kind, seats: path.seats, sub: path.sub, doorSide: path.sign, src: path.src });
     explore.rode(next);
-    modes.liftRidden(next);
+    guide.event({ t: 'lift', lift: next }); modes.liftRidden(next);
     modes.rideStart(next);
     rideHud.show(next);
     rideCam = null;
@@ -1457,6 +1500,7 @@ async function boot() {
     menuCard = ui.showMenu({
       env, gfx: GFX(), outfits: OUTFITS, outfit: () => outfit, onOutfit: setOutfit, outfitOpen, sound: { muted: () => audio.isMuted(), set: (m) => audio.setMuted(m), music: () => audio.isMusicOn(), setMusic: (m) => audio.setMusic(m) },
       npcs: { on: () => npcOn, set: (on) => setNpcs(on) },
+      daily: coach.ch ? { on: () => coach.enabled, set: (on) => coach.setEnabled(on) } : null,
       againLabel: game.mode === MODES.freeride ? '' : game.mode === MODES.park ? 'Park nach eng Kéier' : 'Nach eng Kéier',
       onResume: () => { menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); },
       onAgain: () => { menuCard = null; game.paused = false; again(); },
@@ -1765,6 +1809,7 @@ async function boot() {
       camYaw = Math.atan2(cam.tz - cam.z, cam.tx - cam.x);
       if (Math.abs(camera.fov - cam.fov) > 0.05) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
       if (mp && !replay.active) mp.render(now, time);
+      coach.frame(time);
       if (markers && game.screen === 'ski') { camera.updateMatrixWorld(); markers.update(camera, canvas.clientWidth || window.innerWidth, canvas.clientHeight || window.innerHeight, game.mode === MODES.freeride && game.phase === 'running' && !game.camPose); }
       // ghost of the best run
       if (game.ghost && game.screen === 'ski' && game.run && game.run.timed && game.phase !== 'countdown' && !rpOn) {
@@ -1849,6 +1894,7 @@ async function boot() {
         }
         if (game.mode === MODES.freeride && time - game.lastNearest > 1) { game.lastNearest = time; hud.setPiste(game.run && game.run.piste, MODES.freeride); }
         modes.hudTick(game);
+        coach.tick(st, camYaw, game.mode === MODES.run ? 'run' : game.mode === MODES.freeride && game.phase === 'running' ? 'free' : 'other');
         if (!replay.active) freeTick(st);
         // R7-C: discovery (every place skied through, every station reached), the avalanche warning, the course HUD
         if ((game.phase === 'running' || game.phase === 'lift') && !replay.active) { explore.tick(st, HUD_EVERY); modes.goalTick(st, HUD_EVERY, explore.disc.count); }
@@ -2000,7 +2046,7 @@ async function boot() {
     modes, parkLayout, startPark, startFree: (id) => startFree(id ? modes.lifts.byId.get(id) : game.freeLift || modes.lifts.list[0]), rideUp, setMapMode,
     // round 6
     goFree: (id) => goFree(id ? modes.lifts.byId.get(id) : spawn), goDown: (id) => goFree(null, { kind: 'liftdown', lift: id }), boardLift, skipRide, toggleRideView, showRideMap, closeRideMap, midChoose, get rideMap() { return rideMap; }, get ride() { return ride; }, get carrier() { return carrier; }, get rideView() { return rideView; }, get spawn() { return spawn; },
-    get lifts() { return lifts; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap,
+    get lifts() { return lifts; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily,
     place(x, z, heading) { placeAt(x, z, heading); },
     // R7-B (flows): stand still at (x, z) like after a lift (0 km/h until an input), the scatter for the tree checks
     placeHold(x, z, heading) { placeAt(x, z, heading); game.hold = true; if (modes.freeRun) modes.freeRun.moved({ x, z, heading }); },
@@ -2024,7 +2070,7 @@ async function boot() {
   // onto a piste (?piste= / ?auto=1 / ?map=1) or into an online race
   // R7-C: the resort's first lift (config FIRST_LIFT); R7-D: the online free ride starts everybody at the same lift (never a saved piste)
   spawn = (explore && explore.first) || spawnLift(modes.lifts, resort.places, mpFree ? (pistes.byId.get(resort.start) || pistes.list[0]).bottom : startPiste.bottom);
-  const openFlag = takeOpenMapFlag();
+  const openFlag = takeOpenMapFlag(), dailyFlag = takeDailyFlag();
   const intoFree = (!mpCtx || mpFree) && !params.auto && !params.piste && param('map') !== '1' && openFlag !== '1' && !!spawn;
   const a0 = intoFree ? (() => { const b = boardSpot(spawn); return { x: b.x, z: b.z, dx: Math.cos(b.heading), dz: Math.sin(b.heading) }; })() : startPiste.at(2, {});
   streamer.focus(a0.x, a0.z);
@@ -2076,6 +2122,7 @@ async function boot() {
     placeAt(a0.x, a0.z, Math.atan2(a0.dz, a0.dx));
     startRun(startPiste, MODES.run);
   } else if (param('map') === '1' || openFlag === '1') showMap();
+  else if (param('daily') === '1' || dailyFlag) startDaily();
   else if (openFlag === 'free' || param('go') === '1') goFree(spawn);       // came from the picker of another resort (switchResort)
   else showPicker();
   mark('ready');

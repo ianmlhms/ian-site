@@ -27,6 +27,7 @@
 "/pb/ski/game.js":"/pb/ski/game.js?v=46154dbe7a",
 "/pb/ski/ghost.js":"/pb/ski/ghost.js?v=1ce8ea22d2",
 "/pb/ski/gpu-mem.js":"/pb/ski/gpu-mem.js?v=1f0cb91fae",
+"/pb/ski/guide.js":"/pb/ski/guide.js?v=1e073a6124",
 "/pb/ski/input.js":"/pb/ski/input.js?v=0544ea5d72",
 "/pb/ski/landmarks.js":"/pb/ski/landmarks.js?v=a15979218c",
 "/pb/ski/lift-path.js":"/pb/ski/lift-path.js?v=5896e45829",
@@ -35,16 +36,18 @@
 "/pb/ski/lifts.js":"/pb/ski/lifts.js?v=c905bad0d1",
 "/pb/ski/linepack.js":"/pb/ski/linepack.js?v=4dd970864f",
 "/pb/ski/look.js":"/pb/ski/look.js?v=66abf84457",
-"/pb/ski/main.js":"/pb/ski/main.js?v=c4f373a505",
+"/pb/ski/main.js":"/pb/ski/main.js?v=c1a360e397",
 "/pb/ski/map-decor.js":"/pb/ski/map-decor.js?v=e53db2adce",
-"/pb/ski/map-symbols.js":"/pb/ski/map-symbols.js?v=c3a68c403a",
-"/pb/ski/map.js":"/pb/ski/map.js?v=00e4c3ad98",
+"/pb/ski/map-symbols.js":"/pb/ski/map-symbols.js?v=215d6cf897",
+"/pb/ski/map.js":"/pb/ski/map.js?v=3cbd7c739a",
 "/pb/ski/modes/carriers.js":"/pb/ski/modes/carriers.js?v=a5583c7829",
 "/pb/ski/modes/challenges.js":"/pb/ski/modes/challenges.js?v=02f6fc921f",
 "/pb/ski/modes/clear.js":"/pb/ski/modes/clear.js?v=50fbd6b9c0",
 "/pb/ski/modes/cloud.js":"/pb/ski/modes/cloud.js?v=84a9d9cb16",
 "/pb/ski/modes/course.js":"/pb/ski/modes/course.js?v=70b6bf6ba5",
 "/pb/ski/modes/daily-board.js":"/pb/ski/modes/daily-board.js?v=a0588d8904",
+"/pb/ski/modes/daily-coach.js":"/pb/ski/modes/daily-coach.js?v=49ea96d3fb",
+"/pb/ski/modes/daily-guide.js":"/pb/ski/modes/daily-guide.js?v=9353665162",
 "/pb/ski/modes/daily.js":"/pb/ski/modes/daily.js?v=a23439cfdb",
 "/pb/ski/modes/discovery.js":"/pb/ski/modes/discovery.js?v=f127d609b0",
 "/pb/ski/modes/distance.js":"/pb/ski/modes/distance.js?v=ed04ce7c5c",
@@ -54,12 +57,12 @@
 "/pb/ski/modes/goals-keys.js":"/pb/ski/modes/goals-keys.js?v=9080ed0fcc",
 "/pb/ski/modes/goals-view.js":"/pb/ski/modes/goals-view.js?v=3b68c6ed04",
 "/pb/ski/modes/goals.js":"/pb/ski/modes/goals.js?v=938554be77",
-"/pb/ski/modes/host.js":"/pb/ski/modes/host.js?v=10128c8ad3",
+"/pb/ski/modes/host.js":"/pb/ski/modes/host.js?v=53ed0be107",
 "/pb/ski/modes/lift-index.js":"/pb/ski/modes/lift-index.js?v=df306008b2",
 "/pb/ski/modes/liftride.js":"/pb/ski/modes/liftride.js?v=39bc97dd74",
 "/pb/ski/modes/markers.js":"/pb/ski/modes/markers.js?v=ead2aadd3c",
-"/pb/ski/modes/minimap.js":"/pb/ski/modes/minimap.js?v=5a1d109465",
-"/pb/ski/modes/panel.js":"/pb/ski/modes/panel.js?v=0fe3afef16",
+"/pb/ski/modes/minimap.js":"/pb/ski/modes/minimap.js?v=f7a950e87b",
+"/pb/ski/modes/panel.js":"/pb/ski/modes/panel.js?v=473da1ac64",
 "/pb/ski/modes/park-check.js":"/pb/ski/modes/park-check.js?v=e806a84b08",
 "/pb/ski/modes/park.js":"/pb/ski/modes/park.js?v=5ff7b9432e",
 "/pb/ski/modes/piste-index.js":"/pb/ski/modes/piste-index.js?v=ddb7018158",
@@ -87,7 +90,7 @@
 "/pb/ski/pano.js":"/pb/ski/pano.js?v=1c656edfd0",
 "/pb/ski/photo.js":"/pb/ski/photo.js?v=dd40b9d2ff",
 "/pb/ski/picker-stats.js":"/pb/ski/picker-stats.js?v=3e1cd0f0a8",
-"/pb/ski/picker.js":"/pb/ski/picker.js?v=bc28a1ab34",
+"/pb/ski/picker.js":"/pb/ski/picker.js?v=6eaa88d321",
 "/pb/ski/pistes.js":"/pb/ski/pistes.js?v=e51753d08c",
 "/pb/ski/post.js":"/pb/ski/post.js?v=4cb24d305f",
 "/pb/ski/progress.js":"/pb/ski/progress.js?v=7fe41cf479",
@@ -112,11 +115,11 @@
 "/pb/ski/surface.js":"/pb/ski/surface.js?v=991231b62e",
 "/pb/ski/terrain-view.js":"/pb/ski/terrain-view.js?v=e8e214bf0b",
 "/pb/ski/tile-mesh.js":"/pb/ski/tile-mesh.js?v=8a7a792881",
-"/pb/ski/ui.js":"/pb/ski/ui.js?v=7705e830dc",
+"/pb/ski/ui.js":"/pb/ski/ui.js?v=f481049d8f",
 "/pb/ski/village.js":"/pb/ski/village.js?v=caf1ddae78"
 }}
 </script>
-<link rel="modulepreload" href="/pb/ski/main.js?v=c4f373a505">
+<link rel="modulepreload" href="/pb/ski/main.js?v=c1a360e397">
 <!-- importmap:end -->
 <!-- online races: the lobby context (lobby.html -> pixelbreak.html?g=ski&room=..&lb=..); a bare visit stays on the game (data-menu) -->
 <script>
@@ -146,7 +149,7 @@ try { if (window.top === window) document.write('<script src="/pixelbreak-config
   });
 })();
 </script>
-<link rel="stylesheet" href="/pb/ski/ui.css?v=30">
+<link rel="stylesheet" href="/pb/ski/ui.css?v=31">
 <link rel="stylesheet" href="/pb/ski/net/net.css?v=4">
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="ski" data-arcade-title="Ski Alpen" data-arcade-lower-is-better></script>
 <script src="/pb/gfx-quality.js?v=1"></script>

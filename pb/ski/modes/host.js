@@ -74,14 +74,18 @@ export function createModeHost(ctx) {
     if (r.progress !== store.get()) store.set(r.progress);
     // the board of the day (modes/daily-board.js, scripts/ski-daily-v1.sql): signed-in players only, the server checks the floor; a guest keeps it local.
     // time = every valid run under the target on today's piste (the server keeps the best), stars / combo = the completion (the server's clock)
+    let submit = null;
     if (ch) {
-      if (ch.type === 'time' && ev.t === 'finish' && ev.valid && ev.key === ch.pisteKey && ev.ms > 0 && ev.ms <= ch.targetMs && ch.rid === rid) void dailyBoard().submit({ day, kind: 'time', ms: Math.round(ev.ms), board: ev.board });
-      else if (r.done && ch.type !== 'time' && ch.rid === rid) void dailyBoard().submit({ day, kind: ch.type });
+      if (ch.type === 'time' && ev.t === 'finish' && ev.valid && ev.key === ch.pisteKey && ev.ms > 0 && ev.ms <= ch.targetMs && ch.rid === rid) submit = dailyBoard().submit({ day, kind: 'time', ms: Math.round(ev.ms), board: ev.board });
+      else if (r.done && ch.type !== 'time' && ch.rid === rid) submit = dailyBoard().submit({ day, kind: ch.type });
     }
     if (r.done) { saveCloud(); badges.show([{ text: 'Dagesfuerderung gemaach!', sub: `Serie: ${SERIE(streakNow(store.get(), day))}` }]); document.documentElement.dataset.skiDailyDone = day; }
+    return { done: r.done, submit };
   }
 
+  let coach = null;                                   // 29 Nov: the daily coach (modes/daily-coach.js), set by main.js
   const host = {
+    setCoach(c) { coach = c; },
     lifts, layout, challengeOf, cloud, badges,
     goalsCheck, dailyEv,
     /** A lift ride starts (main.js): the lift is ridden (goal bit + cloud), it counts for the daily combo, the goals are checked. */
@@ -229,7 +233,7 @@ export function createModeHost(ctx) {
         const fixed = env.state.timeMode !== 'random';
         env.setDayHour(fixed ? null : clock.hour);
         freeHud.set({ hour: clock.hour, stats: freeRun.stats, fixedTime: fixed });
-        minimap.draw(game.state.x, game.state.z, Math.atan2(game.state.vz, game.state.vx) || game.state.heading, game.run && game.run.piste);      // map clarity: + the piste you are on
+        minimap.draw(game.state.x, game.state.z, Math.atan2(game.state.vz, game.state.vx) || game.state.heading, game.run && game.run.piste, coach ? coach.miniTarget() : null);      // map clarity: + the piste you are on
       }
     },
 
@@ -273,11 +277,14 @@ export function createModeHost(ctx) {
       }
       saveCloud();
       // 28 Nov: the run counts for the daily challenge (time / combo piste, the stars won today) and may reach a goal
-      if (ev && !assisted) dailyEv({ t: 'finish', key: hash5(piste.id), ms: ev.ms, valid: !!ev.valid, board: boardId(rid, piste.id) });
-      if (r.gained) dailyEv({ t: 'stars', n: starCount(r.gained) });
+      let dres = null;
+      if (ev && !assisted) { const d1 = dailyEv({ t: 'finish', key: hash5(piste.id), ms: ev.ms, valid: !!ev.valid, board: boardId(rid, piste.id) }); if (d1.done || d1.submit) dres = d1; }
+      if (r.gained) { const d2 = dailyEv({ t: 'stars', n: starCount(r.gained) }); if (d2.done) dres = d2; }
+      if (coach) coach.refresh();
       goalsCheck();
       document.documentElement.dataset.skiStars = String(pisteStars(store.get(), rid, piste.id));
-      return finishStarsHtml({ challenge: c, runMask, totalMask: pisteStars(store.get(), rid, piste.id), gained: r.gained, unlocked });
+      const dgHtml = coach ? coach.resultHtml({ done: !!(dres && dres.done), ev, piste, submit: dres && dres.submit, assisted: !!assisted }) : '';
+      return dgHtml + finishStarsHtml({ challenge: c, runMask, totalMask: pisteStars(store.get(), rid, piste.id), gained: r.gained, unlocked });
     },
     /** The park run reached the bottom: points, the record, the board. Shows the park card. */
     finishPark({ assisted, onAgain, onMap }) {

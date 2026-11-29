@@ -3,6 +3,7 @@
  * times a second (main.js calls draw at the HUD rate), never per frame.
  * Map clarity (22 Nov 2026): an orange arrow with a view cone, the piste you are on drawn thicker, the nearest lift's name. */
 import { DIFF } from '../config.js';
+import { DAILY } from '../map-symbols.js';
 
 const DIFF_OF_LETTER = { g: 'green', b: 'blue', r: 'red', k: 'black' };
 const SIZE = 132;               // CSS px
@@ -43,7 +44,7 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
   });
   const lifts = resort.lifts.filter((l) => l.kind !== 'carpet');
 
-  function draw(x, z, heading, current = null) {
+  function draw(x, z, heading, current = null, target = null) {
     const s = SIZE / SPAN;
     const sx = (wx) => (wx - x) * s + SIZE / 2, sz = (wz) => (wz - z) * s + SIZE / 2;
     g.setTransform(k, 0, 0, k, 0, 0);
@@ -64,6 +65,15 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
       for (let i = 0; i < current.n; i++) { const X = sx(current.x[i]), Y = sz(current.z[i]); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }
       g.strokeStyle = '#ffffff'; g.lineWidth = 6.5; g.stroke();
       g.strokeStyle = DIFF[current.diff] ? DIFF[current.diff].css : '#2a66d0'; g.lineWidth = 4; g.stroke();
+    }
+    // 29 Nov: the daily challenge's piste / lift lines in the daily colour under everything else
+    if (target && target.lines) {
+      for (const pts of target.lines) {
+        g.beginPath();
+        for (let i = 0; i < pts.length; i += 2) { const X = sx(pts[i]), Y = sz(pts[i + 1]); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }
+        g.strokeStyle = '#16171ab0'; g.lineWidth = 8; g.stroke();
+        g.strokeStyle = DAILY; g.lineWidth = 5; g.stroke();
+      }
     }
     // lifts: black over a white casing, white bottom station dots; the nearest one (bottom within LIFT_NAME_M) gets its name
     let near = null, nd = LIFT_NAME_M;
@@ -93,6 +103,22 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
       if (Math.abs(Y - SIZE / 2) < 16 && Math.abs(X - SIZE / 2) < tw / 2 + 12) Y = SIZE / 2 + (Y < SIZE / 2 ? -20 : 20);      // never over the arrow
       g.fillStyle = '#16171ae0'; g.fillRect(X - tw / 2 - 3, Y - 7, tw + 6, 13);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, X, Y);
+    }
+    // the daily target: a pulsing ring on the spot, or an arrow at the frame's edge pointing to it
+    if (target && Number.isFinite(target.x)) {
+      const X = sx(target.x), Y = sz(target.z), pulse = (Date.now() % 1400) / 1400, pad = 9;
+      if (X > pad && X < SIZE - pad && Y > pad && Y < SIZE - pad) {
+        g.strokeStyle = DAILY; g.globalAlpha = 1 - pulse; g.lineWidth = 2.5; g.beginPath(); g.arc(X, Y, 6 + pulse * 12, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 6.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = DAILY; g.beginPath(); g.arc(X, Y, 4.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#16171a'; g.beginPath(); g.arc(X, Y, 1.7, 0, Math.PI * 2); g.fill();
+      } else {
+        const a = Math.atan2(Y - SIZE / 2, X - SIZE / 2), r = SIZE / 2 - 9;
+        g.save(); g.translate(SIZE / 2 + Math.cos(a) * r, SIZE / 2 + Math.sin(a) * r); g.rotate(a);
+        g.fillStyle = DAILY; g.strokeStyle = '#16171a'; g.lineWidth = 1.6; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, 7); g.lineTo(-6, -7); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+      }
     }
     // the view cone, then the skier: an orange arrow (as on the big map; red vanished on the red pistes) pointing along the heading
     const cone = g.createRadialGradient(SIZE / 2, SIZE / 2, 3, SIZE / 2, SIZE / 2, 40);

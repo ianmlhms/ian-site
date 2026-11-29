@@ -2,6 +2,7 @@
  * the title and the print credits. All sizes are CSS px. Pure drawing, no state. */
 export const INK = '#1a1d24';
 export const LIFT_PICK = '#ffc400';
+export const DAILY = '#f5a300';            // the daily challenge's accent (map target, minimap, chip)
 export const YOU = '#ff6a00';              // the skier's marker: no piste colour, no lift black
 export const VIOLET = '#6b3fa0';
 export const FONT = 'Geist, system-ui, sans-serif';

@@ -13,7 +13,7 @@
 import { DIFF, DIFF_IDS } from './config.js';
 import { createPano } from './pano.js';
 import { createDecor } from './map-decor.js';
-import { INK, LIFT_PICK, YOU, VIOLET, FONT, SOFT, VILLAGE_INK, midSign, roundRect, liftSign, liftBadge, pisteDisc, flag, raceSign, parkSign, landmarkSign, peakSign, haloText, compass, drawYou, drawYouEdge } from './map-symbols.js';
+import { INK, LIFT_PICK, YOU, DAILY, VIOLET, FONT, SOFT, VILLAGE_INK, midSign, roundRect, liftSign, liftBadge, pisteDisc, flag, raceSign, parkSign, landmarkSign, peakSign, haloText, compass, drawYou, drawYouEdge } from './map-symbols.js';
 
 const DIFF_OF_LETTER = { g: 'green', b: 'blue', r: 'red', k: 'black' };
 const HIT_PX = 18;
@@ -95,7 +95,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
   let view = { s: 1, x: 0, z: 0 };          // sheet point at the canvas centre, CSS pixels per sheet pixel
   let selected = null, hover = null;
   // round 4A (modes): stars per piste id (mask), locked piste ids, the snow park line, the lifts of the free ride and the picked one
-  let marks = { stars: new Map(), locked: new Set() }, mode = 'piste', park = null, lifts = [], liftSel = null, player = null;
+  let marks = { stars: new Map(), locked: new Set() }, mode = 'piste', park = null, lifts = [], liftSel = null, player = null, target = null;
   let fitScale = 1;
   let ride = null;                  // 28 Nov: the map opened on a lift ride: { lift, starts: pistes that begin at the top, label }
   // round 7-C: the discovery (softer ink on the undiscovered cells), the teleport pin
@@ -261,8 +261,12 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
   const pulse = document.createElement('div');
   pulse.className = 'mappulse';
   pulse.hidden = true;
+  const tgtEl = document.createElement('div');          // 29 Nov: the pulsing ring of the daily challenge's next target
+  tgtEl.className = 'mapdaily';
+  tgtEl.hidden = true;
   box.appendChild(ov);
   box.appendChild(pulse);
+  box.appendChild(tgtEl);
   let ovBase = null;                 // the inset's static picture (image + pistes), built once the image is in
   // painted style: the compact legend line also shows the lift symbols, the list a mid station (removed again with the map)
   const legendEl = box.querySelector('.legend');
@@ -541,6 +545,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     drawStars(sz, m);
     drawPin(sz);
     drawRide(sz);
+    drawTarget(sz);
     drawPlayer(sz);
     if (relief) drawCompass(sz); else drawScale(sz);
     drawOverview(sz);
@@ -875,6 +880,63 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     if (ride.sub) { g.fillStyle = INK; g.font = `600 11px ${FONT}`; g.fillText(ride.sub, bx + w / 2, by + 26); }
   }
 
+  /** 29 Nov 2026 (the Dagesfuerderung): the lift and the piste of today's challenge are always drawn, at every zoom and in both styles:
+   *  a thick glowing outline in the daily colour, a badge on each (forced, no label collision), a pulsing ring + the pill "Dagesfuerderung"
+   *  at the next target. target = { x, z, label, sub, pistes: [piste], lifts: [net lift], focus? } (null = none). */
+  function drawTarget(sz) {
+    if (!target) { tgtEl.hidden = true; return; }
+    const k = dpr(), s = view.s, gd = sheet.geo;
+    const paths = [];
+    for (const p of target.pistes || []) { const q = gd.piste.get(p); if (q) paths.push({ q, p, w: 6.5 }); }
+    for (const l of target.lifts || []) { const q = gd.lift.get(resort.lifts[l.index]); if (q) paths.push({ q, l, w: 4.6 }); }
+    sheetTransform(sz, k);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const it of paths) {
+      if (!onScreen(it.q, sz)) continue;
+      g.save();
+      g.shadowColor = DAILY; g.shadowBlur = 16 * k;
+      g.strokeStyle = INK; g.globalAlpha = 0.7; g.lineWidth = (it.w + 9) / s; g.stroke(it.q.path);
+      g.restore();
+      g.strokeStyle = '#ffffff'; g.lineWidth = (it.w + 6) / s; g.stroke(it.q.path);
+      g.strokeStyle = DAILY; g.lineWidth = (it.w + 2.6) / s; g.stroke(it.q.path);
+      if (it.p) { g.strokeStyle = DIFF[it.p.diff].css; g.lineWidth = Math.max(1.6, it.w * 0.55) / s; g.stroke(it.q.path); }
+      else { g.strokeStyle = INK; g.lineWidth = 1.6 / s; g.stroke(it.q.path); }
+    }
+    g.setTransform(k, 0, 0, k, 0, 0);
+    for (const it of paths) {                                                 // the badges: always, whatever the labels decided
+      if (!onScreen(it.q, sz)) continue;
+      const [x, y] = toScreen(...lineAt(it.q, it.q.len * 0.5), sz);
+      if (x < 0 || y < 0 || x > sz.w || y > sz.h) continue;
+      if (it.l) { liftBadge(g, x, y, 10.5, it.q.sign, { bg: DAILY, fg: INK, ring: INK }); continue; }
+      const text = it.q.disc || '★', r = 11.5;
+      g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 5;
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r + 3, 0, Math.PI * 2); g.fill(); g.restore();
+      g.fillStyle = DAILY; g.beginPath(); g.arc(x, y, r + 1.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = DIFF[it.p.diff].css; g.beginPath(); g.arc(x, y, r - 1.5, 0, Math.PI * 2); g.fill();
+      g.font = `800 ${text.length > 2 ? 9.5 : 11.5}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(text, x, y + 0.5);
+    }
+    // the next target: a ring (pulsing, DOM) and the pill
+    const [tx, ty] = worldToScreen(target.x, target.z, sz);
+    const inside = tx >= 0 && ty >= 0 && tx <= sz.w && ty <= sz.h;
+    tgtEl.hidden = !inside;
+    if (inside) tgtEl.style.transform = `translate(${tx}px, ${ty}px)`;
+    const px = clamp(tx, 12, sz.w - 12), py = clamp(ty, 12, sz.h - 12);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 6;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 12, 0, Math.PI * 2); g.fill(); g.restore();
+    g.fillStyle = DAILY; g.beginPath(); g.arc(px, py, 8.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = INK; g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2); g.fill();
+    const t1 = target.label || 'Dagesfuerderung', t2 = target.sub || '', f1 = `800 13px ${FONT}`, f2 = `700 11px ${FONT}`;
+    const w = Math.max(textWidth(t1, f1), textWidth(t2, f2)) + 20, h = t2 ? 36 : 24;
+    const bx = clamp(px - w / 2, 6, sz.w - w - 6);
+    let by = py - 20 - h;
+    if (player) { const [ux, uy] = worldToScreen(player.x, player.z, sz); if (Math.hypot(ux - px, uy - py) < 70) by = py - 52 - h; }      // never over the "Du" label
+    if (by < 6) by = py + 24;
+    g.fillStyle = 'rgba(255,255,255,.97)'; g.strokeStyle = DAILY; g.lineWidth = 2.4; roundRect(g, bx, by, w, h, 8); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#8a5e00'; g.font = f1; g.fillText(t1, bx + w / 2, by + (t2 ? 12 : h / 2));
+    if (t2) { g.fillStyle = INK; g.font = f2; g.fillText(t2, bx + w / 2, by + 26); }
+  }
+
   /** A world heading (rad, x east, z south) as a screen direction at a place: the direction a step that way goes on the map. */
   function screenHeading(x, z, h) {
     const [ax, ay] = sheet.to(x, z), [bx, by] = sheet.to(x + Math.cos(h) * 60, z + Math.sin(h) * 60);
@@ -1178,7 +1240,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     disposed = true;
     cancelAnimationFrame(anim); cancelAnimationFrame(frame); clearTimeout(resizeTimer); clearTimeout(settleTimer); ro.disconnect();
     dropSheet();
-    ov.remove(); pulse.remove();
+    ov.remove(); pulse.remove(); tgtEl.remove();
     for (const el of paintKeys) el.remove();
     if (painted && legendEl) legendEl.style.maxWidth = '';
     ov.width = ov.height = 0; canvas.width = canvas.height = 0;
@@ -1190,6 +1252,15 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     /** Round 4A: stars / locks per piste, the park, the mode ('piste' | 'park' | 'freeride') with its lifts. */
     setMarks(next) { marks = { stars: next.stars || new Map(), locked: next.locked || new Set() }; draw(); },
     setPark(p) { park = p; draw(); },
+    /** 29 Nov 2026: the daily challenge's lift / piste on the map (null = none), see drawTarget. */
+    setTarget(t) { target = t; if (!t) tgtEl.hidden = true; draw(); },
+    get target() { return target; },
+    /** Pan / zoom to the box round the target's points (the next stop, its piste, its lift line). */
+    focusTarget(margin = 1100) {
+      if (!target) return;
+      const pts = target.focus || [[target.x, target.z]];
+      focusBox(Math.min(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[1])), Math.max(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[1])), margin);
+    },
     setMode(m, liftList = lifts) { mode = m; lifts = liftList; draw(); },
     /** Round 6: the skier's spot (null = none). Map clarity: + his heading (rad, x = east, z = south); the map opens centred on him and
      * nothing the opening picks recentres it (hold until the task ends). */

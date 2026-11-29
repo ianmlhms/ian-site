@@ -30,7 +30,7 @@ export function starGoals(c, mask) {
 }
 
 /** Mode tabs + the park / free ride panes inside the piste map screen. Returns the controller. */
-export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null }) {
+export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null, onDaily = null }) {
   const side = mapEl.querySelector('.side');
   const pick = mapEl.querySelector('.pick');
   const tabs = el(`<div class="seg modetabs" role="tablist">${MODE_TABS.map(([id, label]) => `<button type="button" role="tab" data-mode="${id}">${label}</button>`).join('')}</div>`);
@@ -103,6 +103,13 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
     /** 28 Nov 2026: the goals and badges of this ski area, the daily challenge (the Ziler tab). opts = { progress, rid, areaName, extra }. */
     showGoals(opts) {
       pane.innerHTML = goalsPaneHtml(opts);
+      const dc = pane.querySelector('.dailycard');
+      if (dc && onDaily && !dc.classList.contains('done')) {            // 29 Nov: a tap on today's card shows the target on the map
+        dc.classList.add('tappable'); dc.setAttribute('role', 'button'); dc.setAttribute('tabindex', '0');
+        dc.querySelector('.dm').insertAdjacentHTML('beforeend', '<span class="dshow">Op der Kaart weisen →</span>');
+        dc.addEventListener('click', () => onDaily());
+        dc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDaily(); } });
+      }
       const box = pane.querySelector('#dBoard');
       if (box) mountDailyBoard(box.querySelector('[data-dboard]'), { day: box.dataset.day, type: box.dataset.type });      // the day's board (top 10 + your place; guests: a hint)
       const dist = pane.querySelector('#distBoard');

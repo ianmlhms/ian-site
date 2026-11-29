@@ -141,7 +141,8 @@ async function decorate(screen, progress, onPick) {
       name.appendChild(el(`<span class="rp-medals${c.earned === c.total ? ' all' : ''}" title="Badges">${view.medal(c.earned > 0)}${c.earned} / ${c.total}</span>`));
     });
     const tot = goals.badgeTotals(progress), card = view.dailyCardHtml(progress, areaTitle);
-    const strip = el(`<div class="rp-daily" id="rpDaily">${card ? `<button type="button" class="rp-dailybtn" id="rpDailyGo" aria-label="Dagesfuerderung opmaachen">${card}</button>` : ''}<div class="rp-total" id="rpTotal"><b>${tot.earned} / ${tot.total}</b><small>Badges an allen Skigebidder</small></div></div>`);
+    const done = !!card && card.includes('dailycard done');
+    const strip = el(`<div class="rp-daily" id="rpDaily">${card ? `<button type="button" class="rp-dailybtn" id="rpDailyGo" aria-label="Dagesfuerderung: Lass fueren">${card}${done ? '' : '<span class="btn primary big rp-dgo">Lass fueren<i aria-hidden="true">→</i></span>'}</button>` : ''}<div class="rp-total" id="rpTotal"><b>${tot.earned} / ${tot.total}</b><small>Badges an allen Skigebidder</small></div></div>`);
     screen.querySelector('.rp-head').after(strip);
     // the board of the day under the card (opens on a tap, loads once; guests get a hint)
     const ch = view.dailyChallenge();
@@ -152,7 +153,7 @@ async function decorate(screen, progress, onPick) {
       det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; view.mountDailyBoard(det.querySelector('[data-dboard]'), ch); } });
     }
     const go = strip.querySelector('#rpDailyGo');
-    if (go) go.addEventListener('click', () => { const rid = go.querySelector('[data-daily]').dataset.daily; if (rid) onPick(rid); });
+    if (go) go.addEventListener('click', () => { const rid = go.querySelector('[data-daily]').dataset.daily; if (rid) onPick(rid, { daily: true }); });
     document.documentElement.dataset.skiPickerBadges = `${tot.earned}/${tot.total}`;
   } catch (error) { console.warn('[ski] picker: goals unavailable', error); }
 }

@@ -447,3 +447,34 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .midchoice .mb{display:flex;gap:8px}.midchoice .mb .btn{flex:1 1 0;min-height:56px;font-size:17px;font-weight:800}
 .midchoice .mb .btn.sel{outline:3px solid var(--ink);outline-offset:-3px}
 @media (max-height:520px) and (orientation:landscape){.midchoice{bottom:calc(130px + env(safe-area-inset-bottom))}.midchoice .mb .btn{min-height:48px}}
+
+/* 29 Nov 2026: the Dagesfuerderung guide (map ring, HUD chip, intro / result cards) */
+.mapdaily{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.mapdaily::before{content:"";position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:50%;border:3px solid #f5a300;animation:mapdaily 1.4s ease-out infinite}
+@keyframes mapdaily{0%{transform:scale(.8);opacity:1}100%{transform:scale(3.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mapdaily::before{animation:none;opacity:.8}}
+/* chip: inside .tl (top left), clickable bits only */
+.hud .dgchip{margin-top:6px;max-width:min(420px,46vw);background:rgba(252,252,250,.94);border:1px solid var(--ink);border-left:6px solid #f5a300;color:var(--ink);text-shadow:none;padding:6px 9px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;font-family:inherit;position:relative;z-index:1}
+.hud .dgchip[hidden]{display:none}
+.hud .dgtitle{appearance:none;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;font-size:13px;font-weight:750;line-height:1.25;color:var(--ink);cursor:pointer;min-height:22px;touch-action:manipulation}
+.hud .dgrow{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-family:var(--mono);font-size:12px}
+.hud .dgarrow{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#f5a300;color:var(--ink);font-size:15px;line-height:1;transition:transform .12s linear}
+.hud .dgarrow[hidden]{display:none}.hud .dgarrow.here{background:var(--green);color:#fff}
+.hud .dgdist{font-weight:700}.hud .dgprog{color:var(--muted)}
+.hud .dgstart,.hud .dgswitch{min-height:44px;padding:0 16px;font-size:15px}
+.hud .dgchip.run .dgrow{display:none}
+.hud .dgchip.wrong{border-left-color:#c8372d}
+@media (max-width:620px){.hud .dgchip{max-width:52vw}}
+.card.dgintro{max-width:min(460px,calc(100% - 24px))}
+.dgintro .dgk{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a5e00}
+.dgintro h2{margin:2px 0 8px}
+.dgintro .dglines{margin:0 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.35}
+.dgintro .dgmeta{display:flex;justify-content:space-between;gap:10px;font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:8px}
+.dgintro .acts .btn{min-height:48px}
+.dgresult{display:flex;flex-direction:column;gap:4px;border:1px solid var(--ink);border-left:6px solid #f5a300;padding:8px 10px;margin:8px 0;background:var(--white);text-align:left}
+.dgresult b{font-size:16px}.dgresult.ok{border-left-color:var(--green)}.dgresult.ok b{color:var(--green)}.dgresult.fail{border-left-color:#c8372d}
+.dgresult .btn{min-height:48px;align-self:flex-start}
+.dailycard.tappable{cursor:pointer}.dailycard.tappable:hover{background:var(--paper)}
+.dailycard .dshow{margin-left:auto;font-weight:750;color:#8a5e00;min-height:24px}
+.rp-dailybtn{display:flex;gap:10px;align-items:stretch}.rp-dailybtn .dailycard{flex:1 1 auto}
+.rp-dgo{align-self:center;min-height:52px;white-space:nowrap;display:inline-flex;align-items:center;gap:8px}
