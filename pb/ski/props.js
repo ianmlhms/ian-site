@@ -1,11 +1,11 @@
-/* Piste furniture: edge poles in the piste colour along every piste of the network (both sides, every 26 m, rebuilt around the camera),
+/* Piste furniture: edge poles in the piste colour along every piste of the network (outer boundary of the piste union only, every ~36 m, rebuilt around the camera),
  * orange safety nets on the edges where the slope falls away steeply beside the piste, signposts with the piste's name in its colour at
  * the top of every piste, and the run objects: start gate, finish arch, slalom gates (flag pairs, red and blue alternating).
  * Plain Lambert materials (scene lights, shadows + fog). */
 import { DIFF } from './config.js';
+import { placePoles, netFilter } from './pole-place.js';
 
 const THREE = window.THREE;
-const POLE_GAP = 26;
 const NET_GAP = 6, NET_H = 1.6, NET_CAP = 1500, NET_RADIUS = 320;
 
 /** The orange safety net: a painted mesh with diamond holes (alpha), a thicker top rope. */
@@ -88,26 +88,10 @@ export function createPoles({ scene, resort, height }) {
     const t = ((x - park[0]) * dx + (z - park[1]) * dz) / L2;
     return t > -0.03 && t < 1.03 && Math.abs((x - park[0]) * dz - (z - park[1]) * dx) / Math.sqrt(L2) < parkHw;
   };
-  for (const line of resort.network) {
-    if (line.a) continue;
-    const p = line.p, hw = line.w + 1.2, di = Math.max(0, DIFFS.indexOf(DIFF_OF_LETTER[line.d] || 'blue'));
-    let carry = POLE_GAP * 0.5;
-    for (let k = 0; k + 3 < p.length; k += 2) {
-      const ax = p[k], az = p[k + 1], dx = p[k + 2] - ax, dz = p[k + 3] - az, L = Math.hypot(dx, dz);
-      if (L < 1e-3) continue;
-      const ux = dx / L, uz = dz / L;
-      for (let t = carry; t < L; t += POLE_GAP) {
-        const x = ax + ux * t, z = az + uz * t;
-        for (const e of [1, -1]) {
-          const ex = x - uz * hw * e, ez = z + ux * hw * e;
-          if (onDeck(ex, ez) || inPark(ex, ez)) continue;
-          poleXZ.push(ex, ez);
-          poleDiff.push(di);
-        }
-      }
-      carry = (carry - L) % POLE_GAP; if (carry < 0) carry += POLE_GAP;
-    }
-  }
+  // outer boundary of the union of all piste corridors only (pole-place.js: nothing in the middle of a wide slope, at junctions, on links)
+  const placed = placePoles(resort, { skip: (x, z) => onDeck(x, z) || inPark(x, z) });
+  for (let i = 0; i < placed.letter.length; i++) poleDiff.push(Math.max(0, DIFFS.indexOf(DIFF_OF_LETTER[placed.letter[i]] || 'blue')));
+  for (let i = 0; i < placed.xz.length; i += 2) poleXZ.push(placed.xz[i], placed.xz[i + 1]);
   const poleAt = poleXZ.done(), poleCol = Uint8Array.from(poleDiff), poleCount = poleCol.length;
   const m = new THREE.Matrix4(), col = new THREE.Color();
   const colours = DIFFS.map((k) => new THREE.Color(DIFF[k].hex));
@@ -116,8 +100,9 @@ export function createPoles({ scene, resort, height }) {
   // net is decided from the heights when it first comes near (the height tiles may still be streaming at load)
   // (cleanup round: one Float32Array, NET_STRIDE numbers a segment, + its verdict in a byte: 255 = not judged yet)
   const segBuf = new GrowF32();
-  for (const line of resort.network) {
-    if (line.a) continue;
+  const netOk = netFilter(resort);
+  resort.network.forEach((line, li) => {
+    if (line.a) return;
     const p = line.p, hw = line.w + 0.6;
     for (let k = 0; k + 3 < p.length; k += 2) {
       const ax = p[k], az = p[k + 1], dx = p[k + 2] - ax, dz = p[k + 3] - az, L = Math.hypot(dx, dz);
@@ -128,11 +113,13 @@ export function createPoles({ scene, resort, height }) {
         const t0 = i / parts * L, t1 = (i + 1) / parts * L;
         for (const side of [-1, 1]) {
           const ox = -uz * side, oz = ux * side;
+          const tm = (t0 + t1) / 2;
+          if (!netOk(li, ax + ux * tm + ox * hw, az + uz * tm + oz * hw)) continue;
           segBuf.push(ax + ux * t0 + ox * hw, az + uz * t0 + oz * hw); segBuf.push(ax + ux * t1 + ox * hw, az + uz * t1 + oz * hw); segBuf.push(ox, oz);
         }
       }
     }
-  }
+  });
   const segs = segBuf.done(), segCount = segs.length / NET_STRIDE, segNet = new Uint8Array(segCount).fill(255);
   /** A net where, 10 m beyond the edge, the ground has dropped by more than ~0.9 m per 1 m (a steep fall-away: you would not stop). */
   function needsNet(i) {
