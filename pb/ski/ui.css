@@ -511,3 +511,18 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .hud .dgstop{min-height:36px;padding:0 12px;font-size:13px;align-self:flex-start}
 .hud .dgstop[hidden],.hud .dgdetail[hidden]{display:none}
 @media (max-width:620px){.navsearch,.navstrip{left:6px}.navcard{bottom:46px}}
+
+
+/* «Weiderfueren» (29 Nov 2026): the card at the top of the picker (picker.js paintResume): the last session, the big button */
+.rp-resume{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin:14px 20px 0;padding:14px 16px;border:2px solid var(--green);background:var(--white)}
+.rp-resume .rr-text{min-width:0;flex:1 1 320px;display:flex;flex-direction:column;gap:4px}
+.rp-resume .rr-text b{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--green)}
+.rp-resume .rr-line{display:flex;flex-wrap:wrap;gap:2px 0;font-size:15px;line-height:1.4}
+.rp-resume .rr-line span+span::before{content:"\00b7";margin:0 8px;color:var(--muted)}
+.rp-resume small{color:var(--muted);font-size:13px}
+.rp-resume .rr-acts{display:flex;gap:10px;flex:none;flex-wrap:wrap;align-items:center}
+@media (max-width:560px){.rp-resume{margin:10px 12px 0}.rp-resume .rr-acts{width:100%}.rp-resume .rr-acts .btn.big{flex:1}}
+.rp-saved{display:flex;flex-direction:column;gap:1px;margin-top:6px;padding:5px 8px;border:1px solid var(--green);color:var(--green);font-size:12px;line-height:1.25;cursor:pointer;background:var(--white);-webkit-tap-highlight-color:transparent}
+.rp-saved b{font-weight:800;font-size:13px}
+.rp-saved span{color:var(--ink)}
+.rp-saved:active{background:var(--paper)}

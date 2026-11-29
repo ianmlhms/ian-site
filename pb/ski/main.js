@@ -47,6 +47,7 @@ import { readMpContext, mpResort, createMp } from './net/index.js';
 // round 4A: game modes (stars / snow park / free ride all day), see modes/host.js
 import { parkLayoutOf, createModeHost } from './modes/host.js';
 import { areaTitle } from './picker.js';
+import { readSnapshot, writeSnapshot, adoptSnapshots, describe, badgeText, newestOf } from './modes/resume.js';
 import { attachModePanel, starRow, createRideHud, createChallengePrompt, showSkiCard } from './modes/panel.js';
 // round 6: lift rides, challenge gates on the mountain, ski types
 import { createRide, createDescent, rideCamera, RIDE } from './modes/liftride.js';
@@ -63,7 +64,7 @@ import { createNavUi } from './modes/nav-ui.js';
 import { liftKey as liftKeyOf } from './modes/goals-keys.js';
 // R7-C: map teleport to discovered places + the first-lift spawn, first person, snow spray, avalanches, the challenge course
 import { createExplore } from './modes/explore.js';
-import { courseGate, courseFinish } from './modes/clear.js';
+import { courseGate, courseFinish, safeSpot } from './modes/clear.js';
 import { createCourse, createCourseView, createCourseHud, courseLayout, showCourseAbort } from './modes/course.js';
 import { createFirstPerson, readCamMode, writeCamMode } from './firstperson.js';
 import { createSnowSpray } from './spray.js';
@@ -91,6 +92,8 @@ function param(name) {
  *  the piste map ('1') once. */
 const OPEN_MAP_KEY = 'pb_ski_open_map';
 const DAILY_KEY = 'pb_ski_daily_go';             // 29 Nov: the pick came from the daily card (the arcade frame's URL can't carry ?daily=1)
+const RESUME_KEY = 'pb_ski_resume_go';           // 29 Nov: the pick came from a «Weiderfueren» badge / card (the arcade frame's URL can't carry ?resume=1)
+function takeResumeFlag() { try { const v = sessionStorage.getItem(RESUME_KEY); sessionStorage.removeItem(RESUME_KEY); return v === '1'; } catch (error) { return false; } }
 function takeDailyFlag() { try { const v = sessionStorage.getItem(DAILY_KEY); sessionStorage.removeItem(DAILY_KEY); return v === '1'; } catch (error) { return false; } }
 function takeOpenMapFlag() {
   try {
@@ -558,7 +561,7 @@ async function boot() {
   // ---- round 4A: the game modes (stars, snow park, free ride all day) ----
   const modes = createModeHost({
     scene, resort, rid, pistes, field, surface, store, hud, uiRoot: document.getElementById('ui'), input, env, audio, world, layout: parkLayout,
-    root: core.root, outfits: OUTFITS, onRideUp: () => boardLift(), onProgressChanged: () => refreshMapMarks(), onSkis: () => openSkiCard(),
+    root: core.root, outfits: OUTFITS, onRideUp: () => boardLift(), onProgressChanged: () => { refreshMapMarks(); if (typeof picker !== 'undefined' && picker && picker.setResume) picker.setResume(resumeOffer()); }, onSkis: () => openSkiCard(),
     onMap: () => onAction('map'),                                            // launch: a tap on the minimap opens the map (like M)
     rider: () => ({ board: isBoard(), goofy: isGoofy() }),                    // 28 Nov 2026: the trick judge names board tricks (modes/park.js trickName)
     snowMaterial: () => snowMat,                                             // R7-D: the park's snow meshes share the terrain's material
@@ -812,14 +815,16 @@ async function boot() {
   function showPicker() {
     game.screen = 'picker';
     hud.show(false); input.showTouch(false);
-    picker = ui.showResorts({ current: rid, music: { on: () => audio.isMusicOn(), set: (v) => audio.setMusic(v) }, onOnline: window.MPGate && window.MPGate.openLobby ? () => window.MPGate.openLobby('') : null, onPick: (id, opts) => { const daily = !!(opts && opts.daily); if (id && id !== rid) { switchResort(id, daily); return; } picker.close(); picker = null; if (daily) startDaily(); else goFree(spawn); } });
+    picker = ui.showResorts({ resume: resumeOffer(), current: rid, music: { on: () => audio.isMusicOn(), set: (v) => audio.setMusic(v) }, onOnline: window.MPGate && window.MPGate.openLobby ? () => window.MPGate.openLobby('') : null, onPick: (id, opts) => { const daily = !!(opts && opts.daily); if (id && id !== rid) { switchResort(id, daily); return; } picker.close(); picker = null; if (daily) startDaily(); else goFree(spawn); } });
     document.documentElement.dataset.skiScreen = 'picker';
   }
   /** Another resort: one resort per page life (its tiles, textures and caches go with it), so remember the pick and load the page again,
    * straight onto that resort's piste map. Standalone: ?resort=<id>&map=1 (shareable). In the arcade's srcdoc frame the URL can't change:
    * the saved pick chooses the resort and a session flag opens the map. */
-  function switchResort(id, daily = false) {
+  function switchResort(id, daily = false, resumeRun = false) {
+    saveSnapshot(true);                                                      // 29 Nov: this resort's saved run first (one slot per resort)
     store.set(withLast(store.get(), id, null));
+    try { if (resumeRun) sessionStorage.setItem(RESUME_KEY, '1'); } catch (error) { /* the URL carries it */ }
     try { if (daily) sessionStorage.setItem(DAILY_KEY, '1'); } catch (error) { /* the URL carries it */ }
     LOAD.set(0.1, 'Skigebitt gëtt gewiesselt …');
     try { sessionStorage.setItem(OPEN_MAP_KEY, 'free'); } catch (error) { /* private mode: the picker shows again */ }
@@ -828,6 +833,7 @@ async function boot() {
       if (/^https?:$/.test(u.protocol)) {
         u.searchParams.set('resort', id); u.searchParams.set('go', '1'); u.searchParams.delete('map'); u.searchParams.delete('piste');
         if (daily) u.searchParams.set('daily', '1'); else u.searchParams.delete('daily');
+        if (resumeRun) u.searchParams.set('resume', '1'); else u.searchParams.delete('resume');
         location.replace(u.href); return;
       }
     } catch (error) { /* about:srcdoc inside the arcade: a plain reload */ }
@@ -1161,6 +1167,7 @@ async function boot() {
     game.screen = 'ski';
     document.documentElement.dataset.skiScreen = 'ski';
     countResort();
+    playedThisPage = true;
     game.mode = MODES.freeride;
     game.resume = null;
     if (lift) game.freeLift = lift;
@@ -1617,13 +1624,13 @@ async function boot() {
 
   // ---------------- R7-C: camera mode, push start, the course, avalanches, Lawin ----------------
   let camYaw = 0, lastCourse = null;
-  function setCamMode(m) {
+  function setCamMode(m, quiet = false) {
     camMode = m === 'fp' ? 'fp' : 'chase';
     writeCamMode(camMode);
     fp.snap(); if (game.state) chase.snap(game.state);
     if (ride) { rideView = camMode === 'fp' ? 'window' : 'chase'; rideCam = null; document.documentElement.dataset.skiRideView = rideView; }
     document.documentElement.dataset.skiCam = camMode;
-    hud.toast(camMode === 'fp' ? 'Kamera: éischt Persoun' : 'Kamera: hannendrun', 1100);
+    if (!quiet) hud.toast(camMode === 'fp' ? 'Kamera: éischt Persoun' : 'Kamera: hannendrun', 1100);
   }
   /** At "0": a start-gate kick down the course (COURSE.push m/s), no start from standstill. */
   function pushStart() {
@@ -2088,8 +2095,137 @@ async function boot() {
     npcs: { get crowd() { return crowd; }, get view() { return npcView; }, get on() { return npcOn; }, set: setNpcs, get live() { return npcLive; } },
     get explore() { return explore; }, get avalanches() { return avalanches; }, get course() { return course; }, get lastCourse() { return lastCourse; }, get spray() { return spray; },
     replay, photo, recorder, openReplay, openPhoto,
-    get camMode() { return camMode; }, setCamMode, fp, gateOf, gateAt, startLawin, teleportTo: (spot) => goFree(null, spot), firstLift: () => goFree(spawn), get pisteMap() { return pisteMap; },
+    get camMode() { return camMode; }, setCamMode, captureSnapshot, saveSnapshot, resumeSnapshot, resumeOffer, applyNav, fp, gateOf, gateAt, startLawin, teleportTo: (spot) => goFree(null, spot), firstLift: () => goFree(spawn), get pisteMap() { return pisteMap; },
   };
+
+  // ---- 29 Nov 2026: «Weiderfueren»: one saved session per resort (modes/resume.js), captured every few seconds, offered in the picker / at open ----
+  const SNAP_EVERY_MS = 3000, SNAP_CLOUD_MS = 60000;
+  const SNAP_CLEAR = { trees: false, lift: false };            // he stands among trees / under a lift line legitimately: only houses, stations, rock, water, edge, streets count
+  let resuming = false, playedThisPage = false, snapCloudAt = 0, snapLast = null;
+  const navApi = () => window.__skiNav || null;               // a navigation module may plug in: { dest() -> { k, id, x, z, n } | null, set(dest) }
+  function placeName(x, z) {
+    const p = pistes.nearest(x, z, 60);
+    if (p && p.piste && p.piste.name) return p.piste.name;
+    let best = null, bd = 500;
+    for (const pl of resort.places || []) { const d = Math.hypot(pl.x - x, pl.z - z); if (d < bd && pl.name) { bd = d; best = pl.name; } }
+    if (best) return best;
+    const q = pistes.nearest(x, z, 250);
+    return q && q.piste ? q.piste.name || '' : '';
+  }
+  /** The session as it is now (or null: nothing to save: not skiing, a replay, an online race, no safe spot). */
+  function captureSnapshot(now = Date.now()) {
+    const st = game.state;
+    if (resuming || !st || game.screen !== 'ski' || !game.run || replay.active || (mpCtx && !mpFree) || !['running', 'lift', 'approach'].includes(game.phase)) return null;
+    let mode = 'free', lift = null, down = false, share = 0, pos = st;
+    if (ride && !ride.done) { mode = 'lift'; lift = ride.lift; down = !!ride.down; share = ride.share; }
+    else if (approach) { mode = 'queue'; lift = approach.lift; down = !!approach.down; }
+    else {
+      const zone = game.hold && modes.lifts.boardingAt ? modes.lifts.boardingAt(st.x, st.z) : null;
+      if (zone) { mode = 'queue'; lift = zone; }
+      else {
+        const ok = (p) => p && !explore.obs.blocked(p.x, p.z, 1.2, SNAP_CLEAR);
+        pos = st.grounded && st.crash === 0 ? st : null;
+        if (!ok(pos)) pos = modes.freeRun ? modes.freeRun.respawnPoint() : null;
+        if (!ok(pos)) return null;
+      }
+    }
+    const v = Math.hypot(pos.vx || 0, pos.vz || 0);
+    const nav = (navApi() && navApi().dest && navApi().dest()) || guide.nav;
+    const ss = modes.sessionStats;
+    const snap = { v: 1, rid, t: now, x: pos.x, z: pos.z, h: v > 1 ? Math.atan2(pos.vz, pos.vx) : (pos.heading ?? st.heading), mode,
+      time: env.state.timeId, weather: env.state.weatherId, timeMode: env.state.timeMode, weatherMode: env.state.weatherMode,
+      cam: camMode, ski: skiType, st: { d: ss.distance, v: ss.vertical, l: ss.lifts, top: ss.top, off: ss.off, tm: ss.time } };
+    if (modes.clock) snap.hour = modes.clock.hour;
+    if (isGoofy()) snap.goofy = true;
+    if (lift) { snap.lift = lift.index; snap.down = down; snap.share = share; snap.ln = lift.name; }
+    if (nav && nav.n) snap.nav = nav;
+    if (game.mode !== MODES.freeride) snap.was = 'run';
+    if (mpCtx) snap.mp = true;
+    snap.place = placeName(pos.x, pos.z);
+    return snap;
+  }
+  /** Capture and store (localStorage per resort); `cloud` also puts it in the cloud record (at most once a minute unless forced). */
+  function saveSnapshot(cloud = false) {
+    const snap = captureSnapshot();
+    if (!snap) return null;
+    snapLast = snap;
+    writeSnapshot(snap);
+    const t = Date.now();
+    if (cloud || t - snapCloudAt > SNAP_CLOUD_MS) {
+      snapCloudAt = t;
+      store.setQuiet({ ...store.get(), resume: { ...(store.get().resume || {}), [rid]: snap } });
+      modes.cloud.push(store.get());
+      if (cloud) modes.cloud.flush();
+    }
+    return snap;
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') saveSnapshot(); }, SNAP_EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSnapshot(true); });
+  window.addEventListener('pagehide', () => saveSnapshot(true));
+
+  const navDestOf = (n) => ({ k: n.k, id: n.id, x: n.x, z: n.z, n: n.n });
+  function applyNav(nav) {
+    const api = navApi();
+    if (api && typeof api.set === 'function') { try { api.set(navDestOf(nav)); return; } catch (error) { console.warn('[ski] navigation could not be restored', error); } }
+    guide.set({ id: 'nav-resume', title: `Navigatioun: ${nav.n}`, label: 'Navigatioun', steps: [{ kind: 'point', x: nav.x, z: nav.z, name: nav.n }], nav: navDestOf(nav) });
+  }
+  /** Where he is put: a lift ride goes on at the top (the bottom when he had only just boarded / queued), a free ride on the same spot, moved to the
+   *  nearest safe snow only when that spot is in a building / station / trees / on a steep face; never mid-air (goFree puts him on the ground). */
+  async function resumeSpot(snap) {
+    const h = (x, z) => surface.height(x, z);
+    startExtras();                                                                                   // (the houses + streets now, not in 6 s: the exits and spots keep clear of them)
+    await Promise.race([explore.buildings(), new Promise((res) => setTimeout(res, 9000))]);
+    const lift = snap.lift !== undefined ? modes.lifts.byIndex.get(snap.lift) : null;
+    const tree = (x, z) => !!scatter.hit(x, z, 0.4, -1e9, quality.treeDensity);
+    const anchor = lift ? (snap.down ? lift.bottom : lift.top) : snap;                                  // the ground there streams in before any spot is judged (heights, houses)
+    streamer.focus(anchor.x, anchor.z);
+    await Promise.race([streamer.ready(anchor.x, anchor.z, 600), new Promise((res) => setTimeout(res, 6000))]);
+    if (lift) {
+      if (snap.mode === 'queue' || (snap.share || 0) < 0.3) return snap.down ? { lift: null, spot: { kind: 'liftdown', lift: lift.id } } : { lift, spot: null };
+      const out = snap.down ? modes.lifts.bottomExit(lift, h, tree) : modes.lifts.world.exitOf(lift.index, h, tree, pistes.list);
+      if (out) return { lift: null, spot: { x: out.x, z: out.z, heading: out.heading, kind: 'resume' } };
+    }
+    let sp = { x: snap.x, z: snap.z, heading: snap.h, kind: 'resume' };
+    if (explore.obs.blocked(sp.x, sp.z, 1.5, SNAP_CLEAR) || explore.obs.slopeAt(sp.x, sp.z, h) > 32) {
+      const alt = safeSpot(sp.x, sp.z, { obs: explore.obs, pistes, lifts: modes.lifts, height: h, radius: 250 });
+      if (alt) sp = alt.kind === 'lift' ? alt : { ...alt, heading: Math.hypot(alt.x - sp.x, alt.z - sp.z) > 12 ? alt.heading : sp.heading };
+    }
+    return { lift: null, spot: sp };
+  }
+  async function resumeSnapshot(snap) {
+    resuming = true;
+    fader().classList.add('on');
+    try {
+      if (snap.ski && snap.ski !== skiType) setSki(snap.ski, false);
+      setStance(!!snap.goofy, false);
+      if ((snap.cam || 'chase') !== camMode) setCamMode(snap.cam || 'chase', true);
+      if (snap.timeMode) env.setTime(snap.timeMode, false);
+      if (snap.weather) env.setWeather(snap.weather, false);
+      const { lift, spot } = await resumeSpot(snap);
+      await goFree(lift, spot);
+      game.hold = true;                                                      // he stands still until he steers / pushes: no slide away while the view settles
+      if (modes.clock && snap.hour !== undefined) modes.clock.set(snap.hour);
+      if (snap.st) { const s = modes.sessionStats; s.distance = snap.st.d; s.vertical = snap.st.v; s.lifts = snap.st.l; s.top = snap.st.top; s.off = snap.st.off; s.time = snap.st.tm; statOff0 = s.off; }
+      if (snap.nav) applyNav(snap.nav);
+      hud.toast(snap.mp ? 'Weider: d\'Online-Lobby gëtt net erëm opgemaach' : 'Weiderfueren', 2600);
+      document.documentElement.dataset.skiResumed = '1';
+    } catch (error) {
+      console.error('[ski] resume failed', error);
+      fader().classList.remove('on');
+    } finally { resuming = false; }
+  }
+  /** The offer: the newest saved run on top (this resort's own when the page was opened onto it), a badge on every resort's card. */
+  function resumeOffer() {
+    if ((mpCtx && !mpFree) || playedThisPage) return null;
+    const known = new Set(RESORTS.filter((r) => r.ready).map((r) => r.id));
+    const saved = Object.fromEntries(Object.entries(adoptSnapshots(store.get().resume)).filter(([k]) => known.has(k)));
+    const top = (param('resort') && saved[rid]) || newestOf(saved);
+    if (!top) return null;
+    const go = (s) => () => { if (s.rid === rid) { if (picker) { picker.close(); picker = null; } resumeSnapshot(s); } else switchResort(s.rid, false, true); };
+    const d = describe(top, areaTitle);
+    return { top: { parts: d.parts, note: d.note, onResume: go(top), onFresh() { /* the snapshot stays until the new ride replaces it */ } },
+      saved: Object.fromEntries(Object.values(saved).map((s) => [s.rid, { text: badgeText(s), onResume: go(s) }])) };
+  }
 
   // first build around the default piste behind the loading screen, then the picker (or straight onto the piste with ?auto=1)
   LOAD.set(0.75, 'Pisten ginn opgebaut …');
@@ -2100,8 +2236,13 @@ async function boot() {
   // onto a piste (?piste= / ?auto=1 / ?map=1) or into an online race
   // R7-C: the resort's first lift (config FIRST_LIFT); R7-D: the online free ride starts everybody at the same lift (never a saved piste)
   spawn = (explore && explore.first) || spawnLift(modes.lifts, resort.places, mpFree ? (pistes.byId.get(resort.start) || pistes.list[0]).bottom : startPiste.bottom);
-  const openFlag = takeOpenMapFlag(), dailyFlag = takeDailyFlag();
+  const openFlag = takeOpenMapFlag(), dailyFlag = takeDailyFlag(), resumeFlag = takeResumeFlag() || param('resume') === '1';
+  const resumeSnap = resumeFlag && !mpCtx && !params.auto ? readSnapshot(rid) : null;
+  if (resumeSnap) { try { const u = new URL(location.href); if (u.searchParams.has('resume')) { u.searchParams.delete('resume'); history.replaceState(null, '', u.href); } } catch (error) { /* srcdoc: no URL */ } }
+  // a reload / link onto a resort (?go=1) that has a fresh saved run shows the choice (the picker's card); a pick from the picker (flag) starts fresh
+  const savedHere = !resumeSnap && !mpCtx && !params.auto && openFlag !== 'free' && !!readSnapshot(rid);
   const intoFree = (!mpCtx || mpFree) && !params.auto && !params.piste && param('map') !== '1' && openFlag !== '1' && !!spawn;
+  if (resumeSnap) fader().classList.add('on');                           // the first build at the start spot stays hidden
   const a0 = intoFree ? (() => { const b = boardSpot(spawn); return { x: b.x, z: b.z, dx: Math.cos(b.heading), dz: Math.sin(b.heading) }; })() : startPiste.at(2, {});
   streamer.focus(a0.x, a0.z);
   placeAt(a0.x, a0.z, Math.atan2(a0.dz, a0.dx));
@@ -2118,6 +2259,7 @@ async function boot() {
   requestAnimationFrame(frame);
   LOAD.set(0.95, '');
   LOAD.done();
+  if (resumeSnap) document.documentElement.dataset.skiResumeBoot = '1';
   document.documentElement.dataset.skiReady = '1';
   modes.start();                                                             // round 4A: the cloud save (arcade game_saves)
   if (mpCtx) {
@@ -2151,9 +2293,10 @@ async function boot() {
     await streamer.ready(a0.x, a0.z, 1500);
     placeAt(a0.x, a0.z, Math.atan2(a0.dz, a0.dx));
     startRun(startPiste, MODES.run);
-  } else if (param('map') === '1' || openFlag === '1') showMap();
+  } else if (resumeSnap) resumeSnapshot(resumeSnap).then(() => { if (game.screen !== 'ski') showPicker(); });
+  else if (param('map') === '1' || openFlag === '1') showMap();
   else if (param('daily') === '1' || dailyFlag) startDaily();
-  else if (openFlag === 'free' || param('go') === '1') goFree(spawn);       // came from the picker of another resort (switchResort)
+  else if (openFlag === 'free' || (param('go') === '1' && !savedHere)) goFree(spawn);       // came from the picker of another resort (switchResort)
   else showPicker();
   mark('ready');
 }

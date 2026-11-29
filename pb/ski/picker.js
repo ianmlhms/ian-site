@@ -158,11 +158,45 @@ async function decorate(screen, progress, onPick) {
   } catch (error) { console.warn('[ski] picker: goals unavailable', error); }
 }
 
+/** 29 Nov 2026 «Weiderfueren»: the card at the very top: where the last session ended (area, place, how long ago, the navigation), the big
+ *  «Weiderfueren» and «Nei ufänken». opts = { parts: [text], note, onResume(), onFresh() } or null (removes the card). */
+function paintResume(screen, opts) {
+  const old = screen.querySelector('#resumeCard');
+  if (old) old.remove();
+  if (!opts || !opts.parts || !opts.parts.length) { delete document.documentElement.dataset.skiResumeCard; return; }
+  const card = el(`<div class="rp-resume" id="resumeCard" role="region" aria-label="Weiderfueren">
+    <div class="rr-text"><b>Weiderfueren</b><span class="rr-line">${opts.parts.map((p) => `<span>${esc(p)}</span>`).join('')}</span>${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</div>
+    <div class="rr-acts"><button type="button" class="btn primary big" id="resumeGo">Weiderfueren<i aria-hidden="true">→</i></button><button type="button" class="btn" id="resumeNew">Nei ufänken</button></div>
+  </div>`);
+  card.querySelector('#resumeGo').addEventListener('click', () => { card.querySelector('#resumeGo').disabled = true; opts.onResume(); });
+  card.querySelector('#resumeNew').addEventListener('click', () => { opts.onFresh(); card.remove(); document.documentElement.dataset.skiResumeCard = 'new'; });
+  screen.querySelector('.rp-scroll').prepend(card);
+  document.documentElement.dataset.skiResumeCard = 'shown';
+}
+
+/** One saved run per resort: a small «Weiderfueren» badge on the resort's card (where + how long ago); a tap on it resumes that run.
+ *  saved = { <rid>: { text, onResume() } } (null removes all badges). */
+function paintBadges(screen, saved) {
+  screen.querySelectorAll('.rp-saved').forEach((b) => b.remove());
+  let n = 0;
+  for (const [rid, v] of Object.entries(saved || {})) {
+    const body = screen.querySelector(`.resort.ready[data-id="${rid}"] .rp-body`);
+    if (!body) continue;
+    const b = el(`<span class="rp-saved" role="button" tabindex="0" data-resume="${esc(rid)}" aria-label="Weiderfueren: ${esc(v.text)}"><b>Weiderfueren</b><span>${esc(v.text)}</span></span>`);
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); v.onResume(); };
+    b.addEventListener('click', go);
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); });
+    body.appendChild(b);
+    n++;
+  }
+  document.documentElement.dataset.skiResumeBadges = String(n);
+}
+
 /**
  * The picker screen in `root`. onPick(id) on a tap; onOnline opens the lobby (null: no button).
  * Returns { el, close() } like the other screens.
  */
-export function showResorts(root, { onPick, current = null, onOnline = null, music = null }) {
+export function showResorts(root, { onPick, current = null, onOnline = null, music = null, resume = null }) {
   const progress = readProgress();
   const last = progress && progress.last && progress.last.resort;
   const heroId = RESORTS.some((r) => r.id === current && r.ready) ? current : (RESORTS.find((r) => r.ready) || RESORTS[0]).id;
@@ -194,5 +228,8 @@ export function showResorts(root, { onPick, current = null, onOnline = null, mus
   root.appendChild(s);
   loadPictures(s);
   if (progress) decorate(s, progress, onPick);
-  return { el: s, close() { s.remove(); } };
+  const paintAll = (o) => { paintResume(s, o && o.top); paintBadges(s, o && o.saved); };
+  const api = { el: s, close() { s.remove(); }, setResume: paintAll };
+  paintAll(resume);
+  return api;
 }

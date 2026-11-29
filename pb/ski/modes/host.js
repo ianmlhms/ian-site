@@ -12,6 +12,7 @@ import { createLiftNet, createFreeRun, createDayClock, startHourFor, DAY } from 
 import { createFlagsView, createParkView } from './views.js';
 import { createMinimap } from './minimap.js';
 import { createCloudSave, mergeCloud, cloudGain } from './cloud.js';
+import { adoptSnapshots } from './resume.js';
 import { finishStarsHtml, showParkFinish, createFreeHud, parkHudText, trickToast } from './panel.js';
 import { SKI_TYPES, skiStatsOf, skiUnlock } from './skis.js';
 import { checkGoals, checkAll, markLift, atTop } from './goals.js';
@@ -48,6 +49,7 @@ export function createModeHost(ctx) {
       const after = checkAll(mergeCloud(before, decoded)).progress;
       if (!cloudGain(before, after)) return;
       store.set(after);
+      if (after.resume) adoptSnapshots(after.resume);                         // 29 Nov 2026: a newer session from another device becomes this device's «Weiderfueren»
       if (ctx.onProgressChanged) ctx.onProgressChanged();
     },
   });

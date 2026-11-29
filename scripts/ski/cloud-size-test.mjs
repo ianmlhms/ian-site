@@ -162,5 +162,32 @@ console.log(`${resortCount} resorts, ${pisteCount} pistes`);
   ok(JSON.stringify(forged.dist) === '{"laax":100000000,"davos":12,"zermatt":2500}', 'forged distance: negative, text and bad keys dropped, huge values capped, decimals floored');
   ok(JSON.stringify(cleanDist({ a1: 5, b: 0 })) === '{"a1":5}' && JSON.stringify(mergeDist(null, undefined)) === '{}', 'cleanDist / mergeDist cope with nothing');
 }
+// 10. «Weiderfueren» (29 Nov 2026): one saved run per resort in the cloud field `u`; the oldest go first when the record is too big
+{
+  const R = await imp('modes/resume.js');
+  const now = Date.now();
+  const snapOf = (rid, i) => ({ v: 1, rid, t: now - i * 3600e3, x: 4000 + i * 700, z: 9000 - i * 300, h: 1.234 + i * 0.1, mode: i % 3 === 1 ? 'lift' : 'free', ...(i % 3 === 1 ? { lift: 20 + i, down: false, share: 0.5, ln: 'Telecabine de la Saulire' } : {}),
+    time: 'midday', weather: 'snow', timeMode: 'random', weatherMode: 'snow', hour: 11.5, cam: i % 2 ? 'fp' : 'chase', ski: 'powder', goofy: i === 2,
+    nav: { k: 'place', id: 'p17', x: 20000 + i, z: 12000 - i, n: 'Val Thorens, Cime Caron' }, st: { d: 123456, v: 98765, l: 42, top: 31.4, off: 7777, tm: 5400 }, place: 'Combe de la Masse Sud', ln: 'Telecabine de la Saulire' });
+  const snaps = {};
+  Object.keys(ids).forEach((rid, i) => { snaps[rid] = snapOf(rid, i); });
+  const n = Object.keys(snaps).length;
+  const lean = { stars: {}, park: {}, bestHash: {}, resume: snaps }, dropped = [];
+  const rec = encodeCloud(lean, dropped);
+  ok(Object.keys(rec.u || {}).length === n && dropped.length === 0, `${n} resorts, one saved run each: ${bytes(rec.u)} bytes (of ${bytes(rec)}), nothing dropped`);
+  const back = decodeCloud(JSON.parse(JSON.stringify(rec))).resume, first = Object.keys(snaps)[0];
+  ok(Object.keys(back).length === n && Math.abs(back[first].x - snaps[first].x) < 1 && Math.abs(back[first].h - snaps[first].h) < 0.006 && back[first].nav.n === 'Val Thorens, Cime Caron' && back.killy.mode === snaps.killy.mode && back[first].st.l === 42 && back[first].hour === 11.5, 'every slot round-trips (position, heading, mode, navigation, counters, time of day)');
+  const full = player({}), dFull = [];
+  const recFull = encodeCloud({ ...full, resume: snaps }, dFull);
+  ok(bytes(recFull) < 7500, `everything starred + 11 saved runs: ${bytes(recFull)} bytes < 7500`);
+  ok(!dFull.some((x) => /^stars of|^discovered|^best times|^ridden|^park|^Lawin/.test(x)) || dFull[0].startsWith('session snapshot'), `the saved runs are the first to go (dropped: ${dFull.join(' | ') || 'nothing'})`);
+  const tiny = { ...full, resume: snaps }, rec2 = encodeCloud(tiny, []);
+  const left = Object.values(rec2.u || {}).map((u) => u.t), all = Object.values(rec.u).map((u) => u.t);
+  ok(!left.length || Math.min(...left) >= Math.min(...all) && left.length <= n, 'when some must go, it is the oldest ones');
+  const m = mergeCloud({ stars: {}, park: {}, bestHash: {}, resume: { killy: { ...snaps.killy, t: snaps.killy.t - 5 * 3600e3 } } }, decodeCloud({ v: 1, u: rec.u }));
+  ok(m.resume.killy.t === Math.round(snaps.killy.t / 60000) * 60000 && Object.keys(m.resume).length === n, 'merging keeps the newer slot per resort and adds the others');
+  ok(Object.keys(decodeCloud({ v: 1, u: { killy: { r: 'killy', t: 1, x: -5, z: 1e9, h: 'x' }, 'bad id': { t: 28000000 }, laax: 5 } }).resume).length === 0, 'forged slots are dropped');
+  ok(Object.keys(R.cleanResumeMap({ killy: { ...snapOf('killy', 0), t: now - 8 * 864e5 } })).length === 0, 'a slot older than 7 days is dropped');
+}
 console.log(fails ? `${fails} of ${checks} FAILED` : `all ${checks} cloud-size checks passed`);
 process.exit(fails ? 1 : 0);

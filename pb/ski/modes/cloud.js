@@ -17,6 +17,7 @@ import { mergeRle, rleIntervals } from './discovery.js';
 import { PISTE_INDEX } from './piste-index.js';
 import { cleanLifts, mergeLifts } from './goals.js';
 import { dailyCloud, decodeDailyCloud, mergeDaily } from './daily.js';
+import { packResumeMap, unpackResumeMap, mergeResume } from './resume.js';
 import { cleanDist, mergeDist } from './distance.js';      // 28 Nov 2026: k: { <resort>: metres skied downhill (lifetime) }, merged by the larger value; never dropped
 
 export const CLOUD_VERSION = 1;
@@ -167,6 +168,8 @@ export function encodeCloud(progress, report = []) {
   if (y) rec.y = y;
   const k = cleanDist(progress.dist);                       // 28 Nov 2026: lifetime metres skied per resort (~100 bytes for 11 areas, never dropped)
   if (Object.keys(k).length) rec.k = k;
+  const u = packResumeMap(progress.resume);                 // 29 Nov 2026: one session snapshot per resort (modes/resume.js, ~200 bytes each, 11 = ~2.4 KB max): the first thing dropped when the record is too big, oldest first
+  if (u) rec.u = u;
   if (Object.keys(d).length) rec.d = d;
   if (Object.keys(w).length) rec.w = w;
   const size = () => JSON.stringify(rec).length;
@@ -187,6 +190,11 @@ export function encodeCloud(progress, report = []) {
     rec.s = {};
   }
   const drop = (what, fn) => { fn(); report.push(what); };
+  while (size() > LIMIT && rec.u) {
+    const oldest = Object.keys(rec.u).sort((a, b) => rec.u[a].t - rec.u[b].t)[0];
+    drop(`session snapshot of ${oldest}`, () => { delete rec.u[oldest]; });
+    if (!Object.keys(rec.u).length) delete rec.u;
+  }
   if (size() > LIMIT && rec.b) drop('best times', () => { delete rec.b; });
   while (rec.d && size() > LIMIT) {
     const big = Object.keys(rec.d).sort((a, b) => rec.d[b].length - rec.d[a].length)[0];
@@ -250,7 +258,7 @@ export function decodeCloud(raw) {
   const goals = {}, lifts = {};
   for (const [rid, m] of Object.entries(isRecord(data.g) ? data.g : {}).slice(0, 16)) if (/^[a-z0-9]{1,16}$/.test(rid) && Number.isInteger(m) && m > 0 && m < 4096) goals[rid] = m;
   for (const [rid, text] of Object.entries(isRecord(data.l) ? data.l : {}).slice(0, 16)) if (/^[a-z0-9]{1,16}$/.test(rid) && cleanLifts(text)) lifts[rid] = text;
-  return { stars, park, bestHash, stats, ski, goofy, disc, lawin, goals, lifts, dist: cleanDist(data.k), daily: decodeDailyCloud(data.y) };
+  return { stars, park, bestHash, stats, ski, goofy, disc, lawin, goals, lifts, dist: cleanDist(data.k), daily: decodeDailyCloud(data.y), resume: unpackResumeMap(data.u, ski) };
 }
 
 /** A NEW progress with a decoded cloud record merged in (stars OR-ed, the better park score and time). */
@@ -272,13 +280,13 @@ export function mergeCloud(progress, cloud) {
   for (const [rid, m] of Object.entries(cloud.goals || {})) goals[rid] = (goals[rid] || 0) | m;
   const lifts = { ...(progress.lifts || {}) };
   for (const [rid, text] of Object.entries(cloud.lifts || {})) lifts[rid] = mergeLifts(lifts[rid], text);
-  return { ...progress, stars, park, bestHash, stats, disc, lawin, goals, lifts, dist: mergeDist(progress.dist, cloud.dist), daily: mergeDaily(progress, cloud.daily) };
+  return { ...progress, stars, park, bestHash, stats, disc, lawin, goals, lifts, dist: mergeDist(progress.dist, cloud.dist), daily: mergeDaily(progress, cloud.daily), ...(Object.keys(mergeResume(progress.resume, cloud.resume)).length ? { resume: mergeResume(progress.resume, cloud.resume) } : {}) };
 }
 
 /** Did the merge add anything? (stars, park points, times) */
 export function cloudGain(before, after) {
   const count = (p) => totalStars(p) * 1e6 + Object.values(p.park || {}).reduce((a, b) => a + b, 0) + ((p.stats && p.stats.off) || 0) * 1e-3 + ((p.stats && p.stats.top) || 0) * 1e-6;
-  const extra = (p) => JSON.stringify(p.disc || {}) + JSON.stringify(p.lawin || {}) + JSON.stringify(p.goals || {}) + JSON.stringify(p.lifts || {}) + JSON.stringify(cleanDist(p.dist)) + JSON.stringify(dailyCloud(p));
+  const extra = (p) => JSON.stringify(p.disc || {}) + JSON.stringify(p.lawin || {}) + JSON.stringify(p.goals || {}) + JSON.stringify(p.lifts || {}) + JSON.stringify(cleanDist(p.dist)) + JSON.stringify(dailyCloud(p)) + Object.entries(p.resume || {}).map(([k, v]) => `${k}${v.t}`).join();
   return count(after) !== count(before) || Object.keys(after.bestHash || {}).length !== Object.keys(before.bestHash || {}).length || extra(after) !== extra(before);
 }
 

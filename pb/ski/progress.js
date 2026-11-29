@@ -4,6 +4,7 @@
  * Times are milliseconds, lower is better (pixelbreak.html lowerIsBetter + scripts/ski-v1.sql). */
 import { SAVE_KEY, GAME_ID, PLAY } from './config.js';
 import { cleanDist } from './modes/distance.js';
+import { cleanResumeMap } from './modes/resume.js';
 
 export const SAVE_VERSION = 1;
 const MAX_GHOSTS = 40;
@@ -46,6 +47,8 @@ export function normalize(raw) {
     const d = raw.daily, int = (v, max) => (Number.isInteger(v) && v >= 0 && v <= max ? v : 0);
     p.daily = { d: typeof d.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.d) ? d.d : '', n: int(d.n, 1000), s: int(d.s, 1), last: int(d.last, 100000), streak: int(d.streak, 100000), best: int(d.best, 100000) };
   }
+  const resume = cleanResumeMap(raw.resume);               // 29 Nov 2026: one session snapshot per resort (modes/resume.js), kept for the cloud record
+  if (Object.keys(resume).length) p.resume = resume;
   if (raw.last && typeof raw.last.resort === 'string') p.last = { resort: raw.last.resort, piste: typeof raw.last.piste === 'string' ? raw.last.piste : null };
   p.ghostOrder = Array.isArray(raw.ghostOrder) ? raw.ghostOrder.filter((k) => p.ghosts[k]) : Object.keys(p.ghosts);
   return p;
@@ -79,6 +82,8 @@ export function createStore() {
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(next)); } catch (error) { console.warn('[ski] could not save', error); }
       return progress;
     },
+    /** In memory only (no write): the session snapshot rides along for the cloud record, saved with the next normal save. */
+    setQuiet(next) { progress = next; return progress; },
   };
 }
 
