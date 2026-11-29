@@ -126,6 +126,8 @@ function showError(kind, detail) {
       el("li", { textContent: "Computer: op d'Symbol lénks an der Adressleist klicken › Kamera › Erlaaben, dann d'Säit nei lueden." }))));
     if (iPad) nodes.push(el("p", { textContent: "Op engem Schoul-iPad kann et sinn, dass d'Kamera vum Schoul-Profil gespaart ass." }));
   }
+  // 29 Nov 2026: the technical cause in small print, so a screenshot tells us why (iPhone: "model" with all files reachable)
+  if (detail && kind !== "denied") nodes.push(el("p", { className: "wc-detail", textContent: "Detail: " + String(detail).slice(0, 160) + " · " + (navigator.userAgent.match(/(iPhone|iPad|Mac|Android)[^;)]*/) || [""])[0] }));
   nodes.push(lockNote(), el("div", { className: "wc-panel-actions" }, btn("Nach eng Kéier", () => begin(), "arcade-btn", "btnRetry"), btn("Zréck zum Menü", toMenu, "arcade-btn secondary", "btnErrMenu")));
   stopLoop();
   state.input && state.input.stop();

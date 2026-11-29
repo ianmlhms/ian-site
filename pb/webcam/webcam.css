@@ -60,3 +60,6 @@ body{display:flex;flex-direction:column}
 .wc-priv svg{width:16px;height:16px;color:var(--g-green);flex:none}
 .wc-toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;max-width:90%;padding:10px 16px;background:var(--g-ink);color:var(--g-paper);font:600 14px/1.3 var(--font);pointer-events:none}
 @media (max-width:520px){.wc-priv{width:100%}}
+
+/* 29 Nov 2026: technical cause under an error card */
+.wc-detail{font-size:12px;opacity:.6;font-family:ui-monospace,monospace;word-break:break-word;margin-top:8px}
