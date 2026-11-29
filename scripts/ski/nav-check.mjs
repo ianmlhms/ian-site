@@ -8,7 +8,7 @@
  *   - times / lengths finite and the totals add up, the steps' point lists are continuous (no jump over 260 m);
  *   - the «Liicht Pisten» route never skis more black than the fast one over all pairs; «no ski routes» never skis more routes.
  * Plus the long cross-area routes, an unreachable target (graceful: reason + nearest + alternative) and the target search. Exit 1 on a failure. */
-import { loadResort, ALL, nav } from './nav-lib.mjs';
+import { loadResort, ALL, nav, run } from './nav-lib.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? Number(args[i + 1]) : d; };
@@ -69,6 +69,38 @@ function validate(R, from, target, r, label) {
   return bad === 0;
 }
 
+/** A skier that follows the route's own lines (skiing 12 m/s, a lift 5 m/s) and tells the tracker where he is and whether he rides. */
+function simulate(R, route, { speed = 12, maxS = 6000 } = {}) {
+  const tr = run.createNavTracker(route);
+  const log = { arrived: false, reroutes: [], indexes: [] };
+  let t = 0, last = -1;
+  for (const s of route.steps) {
+    const pts = s.pts;
+    let total = 0;
+    for (let i = 0; i + 3 < pts.length; i += 2) total += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+    const rideFrom = s.type === 'lift' ? total - Math.hypot(pts[pts.length - 2] - pts[pts.length - 4], pts[pts.length - 1] - pts[pts.length - 3]) : Infinity;
+    const v = s.type === 'lift' ? 5 : speed;
+    for (let d = 0; d <= total + 1e-6; d += v * 0.1) {
+      let rem = Math.min(d, total), x = pts[0], z = pts[1];
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        const L = Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
+        if (rem <= L || i + 4 >= pts.length) { const u = L > 0 ? Math.min(1, rem / L) : 0; x = pts[i] + (pts[i + 2] - pts[i]) * u; z = pts[i + 1] + (pts[i + 3] - pts[i + 1]) * u; break; }
+        rem -= L;
+      }
+      const ride = s.type === 'lift' && d > rideFrom + 1 ? { lift: s.lift, down: s.down } : null;
+      const st = tr.update({ x, z, ride, dt: 0.1 });
+      t += 0.1;
+      if (st.reroute) log.reroutes.push(st.reroute);
+      if (st.index !== last) { log.indexes.push(st.index); last = st.index; }
+      if (st.arrived) { log.arrived = true; return { log, tr }; }
+      if (t > maxS) return { log, tr };
+    }
+  }
+  const lastS = route.steps[route.steps.length - 1];
+  for (let k = 0; k < 20 && !log.arrived; k++) { const st = tr.update({ x: lastS.x, z: lastS.z, ride: null, dt: 0.1 }); if (st.arrived) log.arrived = true; }
+  return { log, tr };
+}
+
 const longRoutes = [
   { rid: 'vialattea', from: /sauze d'oulx/i, to: /montgen/i, label: 'Via Lattea: Sauze d\'Oulx -> Montgenèvre', minLifts: 3 },
   { rid: '3vallees', from: /courchevel/i, to: /val thorens/i, label: '3 Vallées: Courchevel -> Val Thorens', minLifts: 4 },
@@ -120,6 +152,46 @@ for (const rid of resorts) {
   console.log(`  ${PAIRS} pairs: ${nOk} valid routes, ${unreach} unreachable (graceful), black m fast ${Math.round(black[0])} vs light ${Math.round(black[1])}, ski-route m ${Math.round(routes[0])} vs without ${Math.round(routes[1])}, avg ${(tms / PAIRS).toFixed(1)} ms (max ${maxMs.toFixed(0)}), ${nOff} free-ride legs`);
   ok(black[1] <= black[0] + 1, `${rid}: the light route skis more black (${black[1]} vs ${black[0]} m)`);
   ok(routes[1] <= routes[0] + 1, `${rid}: the no-routes route skis more ski routes (${routes[1]} vs ${routes[0]} m)`);
+
+  // ---- a simulated skier follows routes: the tracker sees every step, no re-route, arrival; then he leaves the route / takes another lift
+  {
+    let sims = 0, simOk = 0, offOk = 0, offN = 0, liftOk = 0, liftN = 0;
+    for (let k = 0; k < Math.min(PAIRS, 24); k++) {
+      const sl = pick(reachableStarts), start = { x: sl.bottom.x + 3, z: sl.bottom.z + 3 }, tg = targets();
+      const r = graph.route(start, tg);
+      if (!r.ok) continue;
+      sims++;
+      const { log } = simulate(R, r);
+      const mono = log.indexes.every((v, i, a) => !i || v > a[i - 1]);
+      if (ok(log.arrived && !log.reroutes.length && mono, `${rid} sim #${k}: arrived ${log.arrived}, reroutes ${JSON.stringify(log.reroutes.map((q) => q.reason))}, monotone ${mono} (steps ${r.steps.length}, idx ${log.indexes.join(',')})`)) simOk++;
+      // (a) 150 m aside for 5 s in the middle of a piste step: a re-route is asked, the new route goes on to the target
+      const pi = r.steps.findIndex((q, i) => q.type === 'piste' && i > 0 && q.len > 200 && r.steps.slice(0, i).every((w) => w.type !== 'lift'));
+      if (pi >= 0) {
+        offN++;
+        const tr = run.createNavTracker(r), s = r.steps[pi];
+        for (let q = 0; q < pi; q++) tr.update({ x: r.steps[q].to.x, z: r.steps[q].to.z, ride: null, dt: 0.1 });
+        const mi = Math.floor(s.pts.length / 4) * 2;
+        const offs = [[150, 150], [-150, 150], [150, -150], [-150, -150], [250, 0], [0, 250], [-250, 0], [0, -250]].find(([ox, oz]) => r.steps.every((w) => run.onLine(w.pts, s.pts[mi] + ox, s.pts[mi + 1] + oz).d > 100)) || [150, 150];
+        const mx = s.pts[mi] + offs[0], mz = s.pts[mi + 1] + offs[1];
+        let asked = null;
+        for (let q = 0; q < 60 && !asked; q++) { const st = tr.update({ x: mx, z: mz, ride: null, dt: 0.1 }); if (st.reroute) asked = st.reroute; }
+        const again = graph.route({ x: mx, z: mz }, tg);
+        if (ok(asked && asked.reason === 'off', `${rid} off-route #${k}: no re-route asked`) && (!again.ok || validate(R, { x: mx, z: mz }, tg, again, `${rid} re-route #${k}`))) offOk++;
+      }
+      // (b) he rides another lift than planned: a re-route from its top, and the new tracker accepts the ride he is on
+      const other = lifts.list.find((l) => !r.steps.some((q) => q.type === 'lift' && q.lift.index === l.index) && l.kind !== 'carpet' && l.kind !== 'train');
+      if (other && r.steps.length > 1) {
+        liftN++;
+        const tr = run.createNavTracker(r);
+        let asked = null;
+        for (let q = 0; q < 5 && !asked; q++) { const st = tr.update({ x: other.bottom.x, z: other.bottom.z + q, ride: { lift: other, down: false }, dt: 0.1 }); if (st.reroute) asked = st.reroute; }
+        const again = graph.route({ atTop: other.id }, tg);
+        if (ok(asked && asked.reason === 'lift' && asked.lift === other, `${rid} other lift #${k}: no re-route asked`) && (!again.ok || validate(R, other.top, tg, again, `${rid} lift re-route #${k}`))) liftOk++;
+        if (again.ok) { const t2 = run.createNavTracker(again); let bad2 = false; for (let q = 0; q < 30; q++) { const st = t2.update({ x: other.bottom.x, z: other.bottom.z, ride: { lift: other, down: false }, dt: 0.1 }); if (st.reroute) bad2 = true; } ok(!bad2, `${rid} re-route #${k}: asks again while still on the lift`); }
+      }
+    }
+    console.log(`  simulated skier: ${simOk} / ${sims} routes followed to the arrival without a re-route; off-route re-routes ${offOk} / ${offN}; other-lift re-routes ${liftOk} / ${liftN}`);
+  }
 
   // ---- the long cross-area routes
   for (const lr of longRoutes.filter((l) => l.rid === rid)) {

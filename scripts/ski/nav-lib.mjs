@@ -13,6 +13,7 @@ const { createPisteSet } = await imp('pistes.js');
 const { createLiftNet } = await imp('modes/freeride.js');
 const { createParkLayout } = await imp('modes/park.js');
 export const nav = await imp('modes/nav.js');
+export const run = await imp('modes/nav-run.js');
 export const ALL = ['killy', '3vallees', 'zermatt', 'arlberg', 'kronplatz', 'vialattea', 'obertauern', 'livigno', 'davos', 'laax', 'soelden'];
 
 export function loadResort(rid, { tiles = false } = {}) {

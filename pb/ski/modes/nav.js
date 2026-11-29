@@ -381,19 +381,19 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
       if (i === undefined) return { ok: false, reason: 'empty' };
       const node = from.atTop !== undefined ? liftT[i] : liftB[i];
       srcs = [{ node, cost: 0, secs: 0, len: 0 }];
-      origin = { x: nx[node], z: nz[node], y: ny[node] };
+      origin = { x: nx[node], z: nz[node], y: ny[node], lift: from.atTop ?? from.atBottom, down: from.atTop !== undefined };
     } else srcs = startNodes(from);
     if (!srcs.length) return { ok: false, reason: 'empty' };
     const g = goalsOf(target, srcs);
     if (!g) return { ok: false, reason: 'empty' };
     const S = search(srcs, mult);
-    if (!g.goals.length) return unreachable(S, g, srcs, origin, target, opts, 'far');
+    if (!g.goals.length) return unreachable(S, g, srcs, origin, target, opts, 'far', from);
     let best = null, bc = Infinity;
     for (const goal of g.goals) {
       const c = S.dist[goal.node] + goal.extra * 1;
       if (c < bc) { bc = c; best = goal; }
     }
-    if (!best || !Number.isFinite(bc)) return unreachable(S, g, srcs, origin, target, opts);
+    if (!best || !Number.isFinite(bc)) return unreachable(S, g, srcs, origin, target, opts, 'unreachable', from);
     // walk back the edge path
     const edges = [], nodesPath = [best.node];
     for (let n = best.node; S.via[n] >= 0;) { const e = S.via[n]; edges.push(e); n = eFrom[e]; nodesPath.push(n); }
@@ -414,7 +414,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     return { ok: true, steps, totals, pts, from: origin, target: { ...g.at, name: g.name, kind: g.kind }, opts: { light: !!opts.light, noRoutes: !!opts.noRoutes } };
   }
 
-  function unreachable(S, g, srcs, origin, target, opts, reason = 'unreachable') {
+  function unreachable(S, g, srcs, origin, target, opts, reason = 'unreachable', srcFrom = origin) {
     // the reachable node nearest the target
     let best = -1, bd = Infinity;
     for (let i = 0; i < N; i++) {
@@ -424,7 +424,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     }
     if (best < 0) return { ok: false, reason, target: { ...g.at, name: g.name, kind: g.kind } };
     const near2 = { x: nx[best], z: nz[best], y: ny[best], dist: bd };
-    const alt = route(origin.atTop !== undefined ? origin : { x: origin.x, z: origin.z, y: origin.y }, { type: 'point', x: near2.x, z: near2.z, name: 'Nootste Punkt' }, opts);
+    const alt = route(srcFrom, { type: 'point', x: near2.x, z: near2.z, name: 'Nootste Punkt' }, opts);
     return { ok: false, reason, nearest: near2, alt: alt.ok ? alt : null, target: { ...g.at, name: g.name, kind: g.kind } };
   }
 
