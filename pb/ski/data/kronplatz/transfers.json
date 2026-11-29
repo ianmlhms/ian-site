@@ -1,0 +1,1 @@
+{"stops":[{"id":"bk","name":"Bruneck Kronplatz","x":6577.4,"z":3892.8,"heading":0,"osm":"node/6534710274"},{"id":"sv","name":"St. Vigil La Bronta","x":5889.7,"z":11342.7,"heading":0,"osm":"node/2158648770"}],"links":[{"from":"bk","to":"sv","kind":"bus","name":"Skibus Bruneck - St. Vigil","min":40}]}

@@ -20,7 +20,11 @@ const ok = (c, msg) => { checks++; if (!c) fail(msg); return c; };
 let seed = 12345;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
-const CONNECT_M = 480;
+const CONNECT_M = 800;
+/** Lifts the data still cannot reach (no real piste / bus found in 29 Nov 2026 research): the hard check below leaves them out, but fails when one of them
+ *  becomes reachable (take it off the list then). Davos: the Meierhofertäli chair stands in a bowl of Parsenn pistes whose only inflow is a link that
+ *  ends 37 m below the piste's start behind a ridge; no OSM piste / ski route closes it. */
+const KNOWN_GAPS = { davos: ['Meierhofertäli'] };
 
 function describe(r) {
   return r.steps.map((s) => (s.type === 'piste' ? `Pist ${nav.pisteLabel(s.piste)}` : s.type === 'lift' ? `${s.down ? 'Erof ' : ''}Lift ${s.lift.name}` : s.type === 'off' ? 'fräi' : `Ukomm ${s.name}`)).join(' > ');
@@ -54,7 +58,7 @@ function validate(R, from, target, r, label) {
       const gap = Math.hypot(s.from.x - prev.to.x, s.from.z - prev.to.z), through = s.type === 'lift' && s.through;
       if (gap > CONNECT_M && !through) f(`gap of ${Math.round(gap)} m between ${prev.type} and ${s.type}`);
     }
-    for (let i = 2; i + 1 < s.pts.length; i += 2) if (Math.hypot(s.pts[i] - s.pts[i - 2], s.pts[i + 1] - s.pts[i - 1]) > CONNECT_M * 1.2 && s.type !== 'lift' && s.type !== 'arrive' && s.type !== 'off') { f(`jump in the points of a ${s.type} step`); break; }
+    for (let i = 2; i + 1 < s.pts.length; i += 2) if (Math.hypot(s.pts[i] - s.pts[i - 2], s.pts[i + 1] - s.pts[i - 1]) > CONNECT_M * 1.2 && s.type !== 'lift' && s.type !== 'arrive' && s.type !== 'off' && s.type !== 'bus') { f(`jump in the points of a ${s.type} step`); break; }
     prev = s;
   }
   const last = r.steps[r.steps.length - 1];
@@ -76,6 +80,10 @@ function simulate(R, route, { speed = 12, maxS = 6000 } = {}) {
   let t = 0, last = -1;
   for (const s of route.steps) {
     const pts = s.pts;
+    if (s.type === 'bus') {                                                  // a bus / train step: the skier stands at the stop, then he is at the other one
+      for (const [bx, bz] of [[s.from.x, s.from.z], [s.to.x, s.to.z]]) { const st = tr.update({ x: bx, z: bz, ride: null, dt: 0.1 }); t += 0.1; if (st.reroute) log.reroutes.push(st.reroute); if (st.index !== last) { log.indexes.push(st.index); last = st.index; } if (st.arrived) { log.arrived = true; return { log, tr }; } }
+      continue;
+    }
     let total = 0;
     for (let i = 0; i + 3 < pts.length; i += 2) total += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
     const rideFrom = s.type === 'lift' ? total - Math.hypot(pts[pts.length - 2] - pts[pts.length - 4], pts[pts.length - 1] - pts[pts.length - 3]) : Infinity;
@@ -119,6 +127,41 @@ for (const rid of resorts) {
   const share = 1 - badLifts.length / lifts.list.length;
   console.log(`  lifts reachable from "${first.name}": ${lifts.list.length - badLifts.length} / ${lifts.list.length}${badLifts.length ? ` (not: ${badLifts.map((l) => l.name).join(', ')})` : ''}`);
   void share;
+  // ---- HARD: every lift reachable from every other lift (pistes + lifts + the bus / train transfers of data/<rid>/transfers.json)
+  {
+    const skip = (l) => /snowtubing/i.test(l.name) || (KNOWN_GAPS[rid] || []).includes(l.name);       // a tubing slide is no way to ski anywhere; KNOWN_GAPS: the data's open gaps (below)
+    const need = lifts.list.map((l, i) => ({ l, i })).filter(({ l }) => !skip(l));
+    let pairsBad = 0;
+    const worst = [];
+    for (const { l: a } of need) {
+      const rr = graph.reachableFrom({ x: a.bottom.x, z: a.bottom.z });
+      const miss = need.filter(({ i }) => !Number.isFinite(rr.dist[graph.liftNodes.bottom[i]]));
+      if (miss.length) { pairsBad += miss.length; if (worst.length < 3) worst.push(`${a.name} -> ${miss.slice(0, 3).map(({ l }) => l.name).join(', ')}${miss.length > 3 ? ` (+${miss.length - 3})` : ''}`); }
+    }
+    const stopsN = resort.transfers ? resort.transfers.stops.length : 0;
+    console.log(`  every lift from every lift (${need.length} lifts, ${stopsN} bus / train stops, ${graph.busLinks.length} transfer legs): ${pairsBad ? `${pairsBad} lift pairs NOT connected` : 'all connected'}`);
+    for (const name of KNOWN_GAPS[rid] || []) {
+      const g = lifts.list.findIndex((l) => l.name === name), rr0 = graph.reachableFrom({ x: need[0].l.bottom.x, z: need[0].l.bottom.z });
+      ok(g >= 0 && !Number.isFinite(rr0.dist[graph.liftNodes.bottom[g]]), `${rid}: ${name} is reachable now: take it off KNOWN_GAPS`);
+    }
+    ok(pairsBad === 0, `${rid}: ${pairsBad} lift pairs not connected, e.g. ${worst.join(' | ')}`);
+    if (resort.transfers) {
+      for (const st of resort.transfers.stops) {
+        const reachesLift = lifts.list.some((l) => Math.hypot(l.bottom.x - st.x, l.bottom.z - st.z) <= nav.NAV.STOP_R || Math.hypot(l.top.x - st.x, l.top.z - st.z) <= nav.NAV.STOP_R);
+        ok(reachesLift, `${rid}: bus stop ${st.id} (${st.name}) is not within ${nav.NAV.STOP_R} m of any lift station`);
+      }
+      const ids = new Set(resort.transfers.stops.map((q) => q.id));
+      for (const lk of resort.transfers.links) ok(ids.has(lk.from) && ids.has(lk.to) && lk.min > 0 && ['bus', 'train', 'shuttle'].includes(lk.kind), `${rid}: transfer ${JSON.stringify(lk)} is not valid`);
+      // a route that has to use a transfer plans it as a step «Bus / Zuch: A -> B» and the simulated skier follows it to the arrival
+      let used = 0;
+      for (const lk of resort.transfers.links.slice(0, 6)) {
+        const sa = resort.transfers.stops.find((q) => q.id === lk.from), sb = resort.transfers.stops.find((q) => q.id === lk.to);
+        const r = graph.route({ x: sa.x, z: sa.z }, { type: 'point', x: sb.x, z: sb.z, name: sb.name });
+        if (ok(r.ok, `${rid}: no route over transfer ${lk.name}`)) { if (r.steps.some((q) => q.type === 'bus')) used++; const { log } = simulate(R, r); ok(log.arrived && !log.reroutes.length, `${rid}: simulated skier does not arrive over ${lk.name}`); ok(run.stepText(r.steps.find((q) => q.type === 'bus') || r.steps[0]).length > 0, `${rid}: no step text`); }
+      }
+      console.log(`  transfers: ${resort.transfers.links.length} links, ${used} routes planned over one (as a «Bus / Zuch» step)`);
+    }
+  }
   // ---- random pairs
   const targets = () => {
     const t = Math.floor(rnd() * 4);

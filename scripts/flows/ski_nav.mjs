@@ -2,7 +2,7 @@
  * plans the best route (also across the area, over several lifts) and guides him while he free rides: HUD chip «Elo: Pist …» + «Dono: Lift … → Pist …»,
  * an arrow + the distance to the next junction, the route on the minimap and the big map, re-routing when he leaves the route / takes another lift,
  * «Ukomm!», «Navigatioun stoppen». Checked here (Via Lattea, painted map, iPad landscape, touch):
- *   - the engine in the page: the search finds lifts / pistes / places; plan() gives valid routes; Liicht Pisten skis less black; unreachable (Killy Snowtubing)
+ *   - the engine in the page: the search finds lifts / pistes / places; plan() gives valid routes; Liicht Pisten skis less black; unreachable (a point far outside the resort)
  *   - the map UI: the button, the search + results, the card with the summary and the options, the route drawn, tap targets >= 44 px, long press, the piste / lift buttons
  *   - a guided cross-area route followed step by step (piste steps: the skier is put along the route; lift steps: the real boarding and ride), no re-route on the way,
  *     «Ukomm!» at the end, the chip goes
@@ -265,11 +265,11 @@ export const flow = {
     h.eq(await root("skiNav"), "", "stopped: no navigation flag");
     h.expect(await page.evaluate(() => { const c = document.getElementById("dgChip"); return !c || c.hidden || !/Navigatioun/.test(document.getElementById("dgTitle").textContent); }), "stopped: the navigation chip is gone");
 
-    // ================= 4. unreachable: Killy Snowtubing =================
+    // ================= 4. unreachable: a point far outside =================
     h.step("unreachable target (Killy): «Vun hei net erreechbar» + the nearest reachable point");
     await boot("killy");
     await openMap();
-    await page.evaluate(() => { const l = window.__ski.modes.lifts.list.find((q) => /Snowtubing/.test(q.name)); window.__ski.navUi.showFor({ type: "lift", lift: l }); });
+    await page.evaluate(() => { window.__ski.navUi.showFor({ type: "point", x: -9000, z: -9000, name: "Wäit ewech" }); });     // 29 Nov: every lift is reachable now, so a point far outside the resort is the unreachable target
     await page.waitForFunction(() => /^(unreachable|far)$/.test(document.documentElement.dataset.skiNavCard || ""), null, { timeout: 20000 });
     const un = await page.evaluate(() => ({ warn: document.getElementById("navWarn").textContent, go: document.getElementById("navGo").disabled, alt: !document.getElementById("navAlt").hidden }));
     h.expect(/Vun hei net erreechbar/.test(un.warn) && un.go && un.alt, `unreachable: «${un.warn.slice(0, 120)}», Lass fueren off, «Bis dohin» offered`);

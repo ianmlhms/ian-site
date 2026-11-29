@@ -15,16 +15,18 @@
 export const NAV = Object.freeze({
   STEP: 25,            // m between piste nodes
   JOIN: 40,            // m: pistes this close are joined (nearest node of each other piste)
-  FLAT_R: 130,         // m: pistes this far apart are joined when the way between is flat or downhill (a skate across a flat, a village)
+  FLAT_R: 220,         // m: pistes this far apart are joined when the way between is flat or downhill (a skate across a flat, a village)
   UP: 8,               // m of climb a join / exit may have (a skate over a rise)
-  BOARD_R: 200,        // m: a piste node this close to a lift's bottom reaches its boarding spot (the last stretch skated / walked)
+  BOARD_R: 200, BOARD_FAR: 330,        // m: a piste node this close to a lift's bottom reaches its boarding spot (the last stretch skated / walked)
   EXIT_R: 110,         // m: from a lift's top onto a piste this close
+  STOP_R: 260, STOP_PISTE_R: 160, BUS_WAIT: 150,   // m: a stop reaches the lift stations / piste nodes this close on foot; s: the wait for a bus / train
+  NEIGHBOUR_R: 120,    // m: the bottoms of two lifts this close are one base station (a short walk between them)
   TRANSFER_R: 80,      // m: top of one lift to the bottom of another
   START_R: 170, START_FAR: 450,     // m: where the first node is looked for (then wider, slower)
   GOAL_R: 260, GOAL_FAR: 700,       // m: nodes round a place / point target
   SKATE: 2.4, WALK: 1.3, GLIDE: 6.5,  // m/s: flat skating, walking, skiing off a piste
   TRANSITION: 4,       // s: changing from one piste to another (a join)
-  OFF_R: 450, OFF_LIFT_R: 900, TRAV_R: 1800, TRAV_SLOPE: [0.02, 0.12], OFF_DROP: 10, OFF_SLOPE: 0.7,   // free ride: skiing off the piste down onto another one (only when nothing else connects: x6)
+  OFF_R: 650, OFF_LIFT_R: 900, TRAV_R: 1800, TRAV_SLOPE: [0.02, 0.12], OFF_DROP: 10, OFF_SLOPE: 0.7,   // free ride: skiing off the piste down onto another one (only when nothing else connects: x6)
   LINE_SLOPE: 0.12, LINE_MAX: 3500, SKATE_DOWN: 4.5,   // a gentle lift line is skied down beside the lift (the Auenfeld valley link)
   OFF_ROUTE_M: 60,
 });
@@ -40,7 +42,7 @@ export const MULT = Object.freeze({
   lightNoRoutes: [1, 1, 1.7, 6, 8, 20],
 });
 
-const K = Object.freeze({ SKI: 0, JOIN: 1, BOARD: 2, UP: 3, DOWN: 4, THROUGH: 5, EXIT: 6, TRANSFER: 7, EXITB: 8, OFF: 9, LINE: 10 });
+const K = Object.freeze({ SKI: 0, JOIN: 1, BOARD: 2, UP: 3, DOWN: 4, THROUGH: 5, EXIT: 6, TRANSFER: 7, EXITB: 8, OFF: 9, LINE: 10, BUS: 11 });
 const CAT_OF = { green: 1, blue: 1, red: 2, black: 3 };
 
 /** "Rout 34" / "Pharo" / "Tétras (Blo)" -> the name read out in the guidance (colour word in brackets dropped). */
@@ -76,7 +78,7 @@ class Heap {
   }
 }
 
-export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
+export function createNavGraph({ pistes, lifts, places = [], heightAt, transfers = null }) {
   // ------------------------------------------------------------ nodes
   const nx = [], nz = [], ny = [], nPiste = [], nIdx = [], nLiftB = [], nLiftT = [];       // per node
   const addNode = (x, z, y, piste = -1, idx = -1) => { nx.push(x); nz.push(z); ny.push(y); nPiste.push(piste); nIdx.push(idx); nLiftB.push(-1); nLiftT.push(-1); return nx.length - 1; };
@@ -99,6 +101,9 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     liftB.push(addNode(l.bottom.x, l.bottom.z, l.bottom.y)); liftT.push(addNode(l.top.x, l.top.z, l.top.y));
     nLiftB[liftB[i]] = i; nLiftT[liftT[i]] = i;
   });
+  // bus / train / shuttle stops (data/<rid>/transfers.json: { stops: [{ id, name, x, z }], links: [{ from, to, kind, name, min, oneway }] }): one node each
+  const stops = (transfers && transfers.stops) || [], stopIdx = new Map(), stopNode = [];
+  stops.forEach((st, i) => { stopIdx.set(st.id, i); stopNode.push(addNode(st.x, st.z, heightAt(st.x, st.z))); });
   const N = nx.length;
 
   // ------------------------------------------------------------ spatial grid of the piste nodes
@@ -181,18 +186,6 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
       addEdge(a, b, seg3(a, b) / NAV.GLIDE + 15 + (WAIT[l.kind] ?? 40), 5, K.OFF, i, d);
     }
   });
-  // a long gentle traverse (2-12 %) down to a lift station that no piste reaches (a valley road, a glacier road): skated, slow
-  lifts.list.forEach((l, i) => {
-    const b = liftB[i];
-    if (l.kind === 'carpet' || l.tunnel) return;
-    const cand = near(nx[b], nz[b], NAV.TRAV_R).filter((a) => { const d = Math.hypot(nx[a] - nx[b], nz[a] - nz[b]), sl = (ny[a] - ny[b]) / d; return d > NAV.OFF_LIFT_R && sl >= NAV.TRAV_SLOPE[0] && sl <= NAV.TRAV_SLOPE[1]; });
-    let n = 0;
-    for (const { id: a, d } of nearestPerPiste(nx[b], nz[b], cand)) {
-      if (n >= 2) break;
-      if (!clearDescent(a, b, d)) continue;
-      addEdge(a, b, d / NAV.SKATE_DOWN + 30 + (WAIT[l.kind] ?? 40), 5, K.OFF, i, d); n++;
-    }
-  });
   // lifts
   lifts.list.forEach((l, i) => {
     const b = liftB[i], t = liftT[i], wait = WAIT[l.kind] ?? 40;
@@ -205,27 +198,66 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     const nextSec = lifts.sectionAfter ? lifts.sectionAfter(l) : null;
     if (nextSec && liftIdx.has(nextSec.id)) addEdge(t, liftB[liftIdx.get(nextSec.id)], 3, 0, K.THROUGH, liftIdx.get(nextSec.id), 0);
     // reaching the boarding spot from a piste (skiing down to it, a short skate), the way out at the top and after a ride down
-    for (const { id: n, d } of nearestPerPiste(nx[b], nz[b], near(nx[b], nz[b], NAV.BOARD_R))) {
+    let boardNodes = near(nx[b], nz[b], NAV.BOARD_R);
+    if (!boardNodes.length) boardNodes = near(nx[b], nz[b], NAV.BOARD_FAR);             // a lift away from every piste (a nursery slope, a village drag): a longer walk
+    for (const { id: n, d } of nearestPerPiste(nx[b], nz[b], boardNodes)) {
       const dy = ny[b] - ny[n];                                        // + = the station is higher than the node: a climb
-      if (dy > 3 + 0.12 * d) continue;                                  // (a gentle rise is skated, a wall is not)
+      if (dy > 3 + 0.2 * d) continue;                                  // (a gentle rise is skated, a wall is not)
       addEdge(n, b, d / (dy < -3 ? NAV.GLIDE : NAV.SKATE) + wait + Math.max(0, dy) * 2, 0, K.BOARD, i, d);
-      if (-dy <= 3 + 0.12 * d) addEdge(b, n, d / NAV.SKATE + 2, 0, K.EXITB, i, d);
+      if (-dy <= 3 + 0.2 * d) addEdge(b, n, d / NAV.SKATE + 2, 0, K.EXITB, i, d);
     }
-    for (const { id: n, d } of nearestPerPiste(nx[t], nz[t], near(nx[t], nz[t], NAV.EXIT_R))) {
+    let exitNodes = near(nx[t], nz[t], NAV.EXIT_R), exits = 0;
+    if (!exitNodes.length) exitNodes = near(nx[t], nz[t], NAV.BOARD_FAR);
+    for (const { id: n, d } of nearestPerPiste(nx[t], nz[t], exitNodes)) {
       if (ny[n] - ny[t] > NAV.UP) continue;
-      addEdge(t, n, d / NAV.GLIDE + 3, 0, K.EXIT, i, d);
+      addEdge(t, n, d / NAV.GLIDE + 3, 0, K.EXIT, i, d); exits++;
+    }
+    if (!exits) {                                                         // a top (a nursery carpet, a valley link) below the slope: he walks up to the nearest piste
+      for (const { id: n, d } of nearestPerPiste(nx[t], nz[t], near(nx[t], nz[t], NAV.BOARD_FAR)).slice(0, 2)) {
+        if (ny[n] - ny[t] <= 3 + 0.4 * d) addEdge(t, n, d / NAV.WALK + 3, 0, K.EXIT, i, d);
+      }
     }
   });
   lifts.list.forEach((l, i) => {                                          // top of one lift -> bottom of another next to it
     const t = liftT[i];
     lifts.list.forEach((o, j) => {
       if (j === i) return;
+      const bi = liftB[i], bj = liftB[j], db = Math.hypot(nx[bj] - nx[bi], nz[bj] - nz[bi]);
+      if (db <= NAV.NEIGHBOUR_R && Math.abs(ny[bj] - ny[bi]) <= 10) addEdge(bi, bj, db / NAV.SKATE + (WAIT[o.kind] ?? 40), 0, K.TRANSFER, j, db);   // two lifts of one base station: walk over
       const b = liftB[j], d = Math.hypot(nx[b] - nx[t], nz[b] - nz[t]);
       if (d > NAV.TRANSFER_R || ny[b] - ny[t] > 8) return;
       addEdge(t, b, d / (ny[b] < ny[t] - 3 ? NAV.GLIDE : NAV.SKATE) + (WAIT[o.kind] ?? 40), 0, K.TRANSFER, j, d);
       // one station for two lifts (the bottom of one is the top of the other): from the bottom you can step out to the other's top (to ride it down / ski its line)
       if (d <= 40) addEdge(b, t, d / NAV.SKATE + 5, 0, K.EXITB, j, d);
     });
+  });
+  // stops: a walk to / from the lift stations and pistes round them, and the ride between two stops
+  stops.forEach((st, si) => {
+    const sn = stopNode[si];
+    lifts.list.forEach((l, i) => {
+      for (const n of [liftB[i], liftT[i]]) {
+        const d = Math.hypot(nx[n] - st.x, nz[n] - st.z), dy = ny[n] - ny[sn];
+        if (d > NAV.STOP_R) continue;
+        if (dy <= 3 + 0.2 * d) addEdge(sn, n, d / NAV.WALK + (n === liftB[i] ? WAIT[l.kind] ?? 40 : 5), 0, K.TRANSFER, i, d);
+        if (-dy <= 3 + 0.2 * d) addEdge(n, sn, d / NAV.WALK + 5, 0, K.TRANSFER, i, d);
+      }
+    });
+    for (const { id: n, d } of nearestPerPiste(st.x, st.z, near(st.x, st.z, NAV.STOP_PISTE_R))) {
+      const dy = ny[n] - ny[sn];
+      if (dy <= 3 + 0.2 * d) addEdge(sn, n, d / NAV.WALK, 0, K.TRANSFER, -1, d);
+      if (-dy <= 3 + 0.2 * d) addEdge(n, sn, d / NAV.WALK, 0, K.TRANSFER, -1, d);
+    }
+  });
+  const busLinks = [];
+  ((transfers && transfers.links) || []).forEach((lk) => {
+    const a = stopIdx.get(lk.from), b = stopIdx.get(lk.to);
+    if (a === undefined || b === undefined) return;
+    for (const [u, v, f, t] of lk.oneway ? [[a, b, lk.from, lk.to]] : [[a, b, lk.from, lk.to], [b, a, lk.to, lk.from]]) {
+      const info = { kind: lk.kind || 'bus', name: lk.name || 'Skibus', min: lk.min || 10, from: stops[u], to: stops[v] };
+      busLinks.push(info);
+      addEdge(stopNode[u], stopNode[v], info.min * 60 + NAV.BUS_WAIT, 0, K.BUS, busLinks.length - 1, Math.hypot(stops[v].x - stops[u].x, stops[v].z - stops[u].z));
+      void f; void t;
+    }
   });
   // CSR
   const M = eFrom.length, start = new Int32Array(N + 1), order = new Int32Array(M);
@@ -342,6 +374,12 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
         if (!endsAt(pts, a)) pts.push(nx[a], nz[a]);
         pts.push(nx[b], nz[b]);
         steps.push({ type: 'off', along: lf, lead: 0, len: eLen[e] + l.len, secs: l.secs + eT[e], pts, from: { x: nx[a], z: nz[a] }, to: { x: nx[b], z: nz[b] } });
+      } else if (kind === K.BUS) {
+        close();
+        const l = takeLead(), bl = busLinks[eLift[e]], pts = [...l.pts];
+        if (!endsAt(pts, a)) pts.push(nx[a], nz[a]);
+        pts.push(nx[b], nz[b]);
+        steps.push({ type: 'bus', bus: bl, lead: l.len, len: eLen[e], secs: l.secs + eT[e], pts, from: { x: nx[a], z: nz[a] }, to: { x: nx[b], z: nz[b] } });
       } else if (kind === K.THROUGH) {
         close(); through = true; lead = { len: 0, secs: 0, pts: [] };
       } else {                                                               // JOIN, BOARD, EXIT, TRANSFER, EXITB: the way to the next thing
@@ -473,7 +511,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     return out.slice(0, max);
   }
 
-  return { route, searchTargets, reachableFrom, near: (x, z, r) => near(x, z, r), stats: { nodes: N, edges: M, pistes: usable.length, lifts: lifts.list.length }, K, usable, nodeXZ: (i) => ({ x: nx[i], z: nz[i], y: ny[i] }), liftNodes: { bottom: liftB, top: liftT }, pisteNodes };
+  return { route, searchTargets, reachableFrom, near: (x, z, r) => near(x, z, r), busLinks, stats: { nodes: N, edges: M, pistes: usable.length, lifts: lifts.list.length }, K, usable, nodeXZ: (i) => ({ x: nx[i], z: nz[i], y: ny[i] }), liftNodes: { bottom: liftB, top: liftT }, pisteNodes };
 }
 
 /** "12 Min" / "1 St 05" for a route's time. */

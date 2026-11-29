@@ -1,0 +1,71 @@
+{
+ "source": "OSM highway=bus_stop next to the Mottolino, Carosello 3000, Valandrea / Cassana stations and the Livigno bus station; free Livigno ski bus",
+ "stops": [
+  {
+   "id": "lm",
+   "name": "Mottolino",
+   "osm": "node/4663839914",
+   "lonlat": [
+    10.1413867,
+    46.5372798
+   ]
+  },
+  {
+   "id": "lc",
+   "name": "Carosello 3000",
+   "osm": "node/4663718608",
+   "lonlat": [
+    10.1248864,
+    46.5208423
+   ]
+  },
+  {
+   "id": "lt",
+   "name": "Tagliede Valandrea",
+   "osm": "node/2140277607",
+   "lonlat": [
+    10.1382917,
+    46.5444903
+   ]
+  },
+  {
+   "id": "lb",
+   "name": "Livigno Busstatioun",
+   "osm": "node/4644981213",
+   "lonlat": [
+    10.1365418,
+    46.5367558
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "lb",
+   "to": "lm",
+   "kind": "bus",
+   "name": "Skibus Livigno",
+   "min": 8
+  },
+  {
+   "from": "lb",
+   "to": "lc",
+   "kind": "bus",
+   "name": "Skibus Livigno",
+   "min": 8
+  },
+  {
+   "from": "lb",
+   "to": "lt",
+   "kind": "bus",
+   "name": "Skibus Livigno",
+   "min": 5
+  },
+  {
+   "from": "lm",
+   "to": "lc",
+   "kind": "bus",
+   "name": "Skibus Livigno",
+   "min": 14
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "source": "OSM highway=bus_stop; Skibus Arlberg Klösterle - Wald am Arlberg (Sonnenkopf)",
+ "stops": [
+  {
+   "id": "kf",
+   "name": "Klösterle Valfagehr",
+   "osm": "node/597387889",
+   "lonlat": [
+    10.1801747,
+    47.1380861
+   ]
+  },
+  {
+   "id": "sk",
+   "name": "Wald Sonnenkopf",
+   "osm": "node/1385268976",
+   "lonlat": [
+    10.0530432,
+    47.1287663
+   ]
+  },
+  {
+   "id": "se",
+   "name": "Stuben Eggena",
+   "osm": "node/7797068539",
+   "lonlat": [
+    10.1615831,
+    47.1395078
+   ]
+  },
+  {
+   "id": "sp",
+   "name": "Stuben Hotel Post",
+   "osm": "node/1165759883",
+   "lonlat": [
+    10.1576101,
+    47.1394233
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "kf",
+   "to": "sk",
+   "kind": "bus",
+   "name": "Skibus Arlberg",
+   "min": 12
+  },
+  {
+   "from": "se",
+   "to": "sp",
+   "kind": "bus",
+   "name": "Skibus Stuben",
+   "min": 3
+  },
+  {
+   "from": "kf",
+   "to": "se",
+   "kind": "bus",
+   "name": "Skibus Arlberg",
+   "min": 5
+  }
+ ]
+}

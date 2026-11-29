@@ -1,0 +1,112 @@
+{
+ "source": "OSM public transport nodes (railway=station / highway=bus_stop beside the lift stations, 29 Nov 2026); lines: Rhaetian Railway Davos Dorf - Davos Platz - Klosters, Davos / Klosters local buses",
+ "stops": [
+  {
+   "id": "dd",
+   "name": "Davos Dorf (Parsenn)",
+   "osm": "node/286674751",
+   "lonlat": [
+    9.8384426,
+    46.808383
+   ]
+  },
+  {
+   "id": "dp",
+   "name": "Davos Platz",
+   "osm": "node/3815047735",
+   "lonlat": [
+    9.8210273,
+    46.7917679
+   ]
+  },
+  {
+   "id": "dg",
+   "name": "Davos Glaris",
+   "osm": "node/3078261602",
+   "lonlat": [
+    9.7802706,
+    46.745673
+   ]
+  },
+  {
+   "id": "ds",
+   "name": "Schatzalp",
+   "osm": "node/286680676",
+   "lonlat": [
+    9.8214645,
+    46.7971387
+   ]
+  },
+  {
+   "id": "kp",
+   "name": "Klosters Platz",
+   "osm": "node/1231713221",
+   "lonlat": [
+    9.8809843,
+    46.869383
+   ]
+  },
+  {
+   "id": "kl",
+   "name": "Klosters Madrisa",
+   "osm": "node/333760080",
+   "lonlat": [
+    9.875882,
+    46.8844258
+   ]
+  },
+  {
+   "id": "ks",
+   "name": "Klosters Sportzentrum",
+   "osm": "node/281558403",
+   "lonlat": [
+    9.8866073,
+    46.8647384
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "dd",
+   "to": "dp",
+   "kind": "train",
+   "name": "RhB Davos Dorf - Platz",
+   "min": 5
+  },
+  {
+   "from": "dp",
+   "to": "dg",
+   "kind": "bus",
+   "name": "Skibus Davos Glaris",
+   "min": 14
+  },
+  {
+   "from": "dp",
+   "to": "ds",
+   "kind": "bus",
+   "name": "Ortsbus Davos",
+   "min": 4
+  },
+  {
+   "from": "dd",
+   "to": "kp",
+   "kind": "train",
+   "name": "RhB Davos - Klosters",
+   "min": 18
+  },
+  {
+   "from": "kp",
+   "to": "kl",
+   "kind": "bus",
+   "name": "Bus Klosters Madrisa",
+   "min": 7
+  },
+  {
+   "from": "kp",
+   "to": "ks",
+   "kind": "bus",
+   "name": "Ortsbus Klosters",
+   "min": 4
+  }
+ ]
+}

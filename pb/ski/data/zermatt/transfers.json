@@ -1,0 +1,1 @@
+{"stops":[{"id":"zb","name":"Zermatt Bahnhof","x":11713.0,"z":2800.3,"heading":0,"osm":"node/2111486666"},{"id":"zf","name":"Zermatt Matterhorn Express","x":11071.1,"z":3517.8,"heading":0,"osm":"node/2111493581"}],"links":[{"from":"zb","to":"zf","kind":"bus","name":"Dorfbus Zermatt","min":7}]}

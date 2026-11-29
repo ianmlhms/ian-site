@@ -54,12 +54,13 @@ export async function loadResortCore(rid, onProgress = () => {}) {
     }
     return get('classes.bin');
   };
-  const [jsonBytes, farBytes, classBytes] = await Promise.all([get('resort.json'), get('far.bin'), getClasses()]);
+  const [jsonBytes, farBytes, classBytes, transfersBytes] = await Promise.all([get('resort.json'), get('far.bin'), getClasses(), get('transfers.json').catch(() => null)]);
   onProgress(0.5);
   const resort = unpackResort(JSON.parse(new TextDecoder().decode(jsonBytes)));          // R7-D: packed piste lines (linepack.js)
   const far = decodeGrid(farBytes);
   if (far.nx !== resort.far.nx || far.nz !== resort.far.nz) throw new Error(`far.bin does not match resort.json (${far.nx}x${far.nz})`);
   const classes = decodeRle(classBytes);
+  try { resort.transfers = transfersBytes ? JSON.parse(new TextDecoder().decode(transfersBytes)) : null; } catch (error) { console.warn('[ski] transfers.json unusable', error.message); resort.transfers = null; }       // 29 Nov: bus / train stops + links (modes/busstop.js, the Navigatioun)
   onProgress(1);
   return { resort, far, classes, root };
 }

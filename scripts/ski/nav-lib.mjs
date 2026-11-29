@@ -26,6 +26,8 @@ export function loadResort(rid, { tiles = false } = {}) {
   const pistes = createPisteSet(resort);
   const lifts = createLiftNet(resort, field.farHeight, pistes);
   const t0 = performance.now();
-  const graph = nav.createNavGraph({ pistes, lifts, places: resort.places, heightAt: field.farHeight });
+  const tp = path.join(dir, 'transfers.json');
+  resort.transfers = fs.existsSync(tp) ? JSON.parse(fs.readFileSync(tp, 'utf8')) : null;
+  const graph = nav.createNavGraph({ pistes, lifts, places: resort.places, heightAt: field.farHeight, transfers: resort.transfers });
   return { rid, resort, field, pistes, lifts, graph, buildMs: performance.now() - t0 };
 }

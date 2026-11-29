@@ -1,0 +1,87 @@
+{
+ "source": "OSM highway=bus_stop at the Giggijoch / Gaislachkogel valley stations, on the glacier road (Rettenbach- and Tiefenbachgletscher) and in the village; Sölden village bus and glacier bus (the Gletscherstrasse through the Rosi-Mittermaier-Tunnel)",
+ "stops": [
+  {
+   "id": "gg",
+   "name": "Giggijochbahn",
+   "osm": "node/11198453600",
+   "lonlat": [
+    11.0096709,
+    46.9722683
+   ]
+  },
+  {
+   "id": "gk",
+   "name": "Gaislachkogelbahn",
+   "osm": "node/11198453621",
+   "lonlat": [
+    11.0086718,
+    46.9599009
+   ]
+  },
+  {
+   "id": "rg",
+   "name": "Rettenbachgletscher",
+   "osm": "node/1892738566",
+   "lonlat": [
+    10.9322954,
+    46.9423599
+   ]
+  },
+  {
+   "id": "tg",
+   "name": "Tiefenbachgletscher",
+   "osm": "node/463770546",
+   "lonlat": [
+    10.9452849,
+    46.9233182
+   ]
+  },
+  {
+   "id": "zs",
+   "name": "Sölden Zentrum",
+   "osm": "node/2187600565",
+   "lonlat": [
+    11.0074203,
+    46.9663936
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "gk",
+   "to": "gg",
+   "kind": "bus",
+   "name": "Ortsbus Sölden",
+   "min": 4
+  },
+  {
+   "from": "gg",
+   "to": "zs",
+   "kind": "bus",
+   "name": "Ortsbus Sölden",
+   "min": 3
+  },
+  {
+   "from": "gk",
+   "to": "rg",
+   "kind": "bus",
+   "name": "Gletscherbus Sölden",
+   "min": 25
+  },
+  {
+   "from": "gk",
+   "to": "tg",
+   "kind": "bus",
+   "name": "Gletscherbus Sölden",
+   "min": 30
+  },
+  {
+   "from": "rg",
+   "to": "tg",
+   "kind": "bus",
+   "name": "Gletscherbus Sölden",
+   "min": 6
+  }
+ ]
+}

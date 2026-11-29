@@ -1,0 +1,32 @@
+{
+ "source": "OSM highway=bus_stop at the Bruneck Kronplatz gondola and at La Bronta (St. Vigil); South Tyrol regional bus Bruneck - St. Vigil",
+ "stops": [
+  {
+   "id": "bk",
+   "name": "Bruneck Kronplatz",
+   "osm": "node/6534710274",
+   "lonlat": [
+    11.9425664,
+    46.7712283
+   ]
+  },
+  {
+   "id": "sv",
+   "name": "St. Vigil La Bronta",
+   "osm": "node/2158648770",
+   "lonlat": [
+    11.9299394,
+    46.7045041
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "bk",
+   "to": "sv",
+   "kind": "bus",
+   "name": "Skibus Bruneck - St. Vigil",
+   "min": 40
+  }
+ ]
+}

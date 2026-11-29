@@ -14,6 +14,8 @@ export const RUN = Object.freeze({
 });
 
 const DIFF_LB = { green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' };
+/** What a transfer is called in the guidance. */
+const BUS_LB = { bus: 'Bus', train: 'Zuch', shuttle: 'Shuttle' };
 export const diffLabel = (d) => DIFF_LB[d] || '';
 
 /** "Pist Rout 34" / "Lift Cote Faure" / "Lift Cote Faure erof" / "Fräi fueren" / "Ukomm: Val Thorens". */
@@ -21,6 +23,7 @@ export function stepText(s) {
   if (!s) return '';
   if (s.type === 'piste') return `Pist ${pisteLabel(s.piste)}`;
   if (s.type === 'lift') return s.down ? `Lift ${s.lift.name} erof` : s.through ? `Weider mam Lift ${s.lift.name}` : `Lift ${s.lift.name}`;
+  if (s.type === 'bus') return `${BUS_LB[s.bus.kind] || 'Bus'}: ${s.bus.from.name} → ${s.bus.to.name}, ~${s.bus.min} Min`;
   if (s.type === 'off') return s.along ? `Laanscht de Lift ${s.along.name} erof` : 'Fräi fueren';
   return `Ukomm: ${s.name || 'Ziel'}`;
 }
@@ -62,6 +65,7 @@ export function createNavTracker(route, opts = {}) {
   const targetOf = (s, riding) => {
     if (s.type === 'lift') return riding ? { kind: 'point', x: s.to.x, z: s.to.z, name: `Uewen: ${s.lift.name}` } : { kind: 'lift', x: s.from.x, z: s.from.z, lift: s.lift, name: `Lift ${s.lift.name}` };
     if (s.type === 'arrive') return { kind: 'point', x: s.x, z: s.z, name: s.name };
+    if (s.type === 'bus') return { kind: 'bus', x: s.from.x, z: s.from.z, name: stepText(s) };                // walk / ski to the stop first
     const nxt = steps[steps.indexOf(s) + 1];
     return { kind: 'point', x: s.to.x, z: s.to.z, name: nxt ? stepText(nxt) : stepText(s) };
   };
@@ -103,7 +107,7 @@ export function createNavTracker(route, opts = {}) {
     state.index = i; state.step = s; state.arrived = arrived;
     state.target = ridingStep === -2 ? { kind: 'point', x: s.pts[0], z: s.pts[1], name: 'Uewen' } : targetOf(s, state.riding && s.type === 'lift');
     state.dist = Math.hypot(state.target.x - x, state.target.z - z);
-    if (s.type !== 'lift' && s.type !== 'arrive' && !state.riding && ridingStep !== -2) {                            // the way left along the step's own line is the better distance
+    if (s.type !== 'lift' && s.type !== 'arrive' && s.type !== 'bus' && !state.riding && ridingStep !== -2) {                            // the way left along the step's own line is the better distance
       const o = onLine(s.pts, x, z);
       if (o.d < cfg.OFF_M) state.dist = Math.max(0, o.len - o.along);
     }

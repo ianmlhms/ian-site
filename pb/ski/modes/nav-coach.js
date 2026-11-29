@@ -24,7 +24,7 @@ export function createNavCoach(ctx) {
 
   const places = () => [...(resort.places || []), ...(resort.peaks || []).map((p) => ({ ...p, kind: 'peak' }))];
   function getGraph() {
-    if (!graph) graph = createNavGraph({ pistes, lifts, places: places(), heightAt: ctx.height });
+    if (!graph) graph = createNavGraph({ pistes, lifts, places: places(), heightAt: ctx.height, transfers: resort.transfers || null });
     return graph;
   }
   /** Build the graph now (map opened: in the idle time, so the first route does not wait). */

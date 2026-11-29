@@ -61,6 +61,7 @@ import { createDailyCoach } from './modes/daily-coach.js';
 import { createGuide } from './guide.js';
 import { createNavCoach } from './modes/nav-coach.js';
 import { createNavUi } from './modes/nav-ui.js';
+import { createBusStops, arrivalSpot } from './modes/busstop.js';
 import { liftKey as liftKeyOf } from './modes/goals-keys.js';
 // R7-C: map teleport to discovered places + the first-lift spawn, first person, snow spray, avalanches, the challenge course
 import { createExplore } from './modes/explore.js';
@@ -358,7 +359,7 @@ async function boot() {
   };
   let snowfall = createSnowfall({ scene, env, count: quality.snowflakes });
   let spray = createSnowSpray({ scene, env, level, height: (x, z) => surface.height(x, z) });          // R7-C: spray.js
-  let signs = null;                                                          // R7-D
+  let signs = null, busStops = null;                                                          // R7-D
   let ruins = null, ruinRows = null;                                          // lift ruins (ruins.js): closed lifts, solid scenery only
   let lifts = null, village = null, landmarks = null, roads = null, roadRows = null, extrasBuilt = false, liftsEarly = false, markers = null;
   let crowd = null, npcView = null, npcOn = readNpcPref(param('npcs')), npcCorridor = null, npcCorridorOf = null, queueView = null;
@@ -404,6 +405,7 @@ async function boot() {
     if (modes) modes.onTiles(rect);
     if (streamer.done()) document.documentElement.dataset.skiTilesDone = '1';
     if (markers) markers.reseat();
+    if (busStops) busStops.reseat();
     // R7-C: a skier standing still where a tile just arrived stands on the final ground (never under the snow)
     if (game.state && game.screen === 'ski' && game.phase !== 'lift' && game.state.grounded && game.state.speed < 1.5) {
       const s = game.state;
@@ -670,6 +672,8 @@ async function boot() {
     game.paused = true; input.setEnabled(false);
     skiCard = showSkiCard(document.getElementById('ui'), { stats: modes.skiStats(), selected: skiType, goofy: goofyStance, onStance: (g) => { setStance(g); hud.toast(g ? 'Goofy: de rietse Fouss vir' : 'Regulär: de lénke Fouss vir'); }, onPick: (id) => { if (setSki(id)) hud.toast(SKI_BY_ID.get(id).board ? SKI_BY_ID.get(id).name : `Ski: ${SKI_BY_ID.get(id).name}`); }, onClose: () => { skiCard = null; game.paused = false; input.setEnabled(game.phase === 'running'); } });
   }
+  // ---- 29 Nov 2026: bus / train stops where the way between two parts of the resort is a bus (data/<rid>/transfers.json, modes/busstop.js)
+  busStops = resort.transfers && resort.transfers.stops && resort.transfers.stops.length ? createBusStops({ scene, transfers: resort.transfers, height: (x, z) => surface.height(x, z), ui: document.getElementById('ui'), onGo: (opt) => goFree(null, arrivalSpot(opt.to)) }) : null;
   // ---- round 6: the challenge start gates on the mountain ----
   markers = createMarkers({ scene, list: markerList(pistes, parkLayout, gateAt), height: (x, z) => surface.height(x, z), overlay: document.getElementById('ui'), starsOf: (m) => (m.piste ? pisteStars(store.get(), rid, m.piste.id) : 0) });
   let dismissed = null;
@@ -1955,6 +1959,7 @@ async function boot() {
       if (show !== chPrompt.current) chPrompt.show(show, show ? promptInfo(show) : undefined);
       document.documentElement.dataset.skiPrompt = show ? show.id : '';
     } else if (chPrompt.current) { chPrompt.show(null); document.documentElement.dataset.skiPrompt = ''; }
+    if (busStops) busStops.update(st, game.mode === MODES.freeride && game.phase === 'running' && !game.paused);
     const scripted = !!(game.bot || game.override);
     if (!scripted && st.grounded && st.crash === 0 && !st.ride && (game.phase === 'running')) statTop = Math.max(statTop, st.speed);
     statT += HUD_EVERY;
@@ -2083,7 +2088,7 @@ async function boot() {
     modes, parkLayout, startPark, startFree: (id) => startFree(id ? modes.lifts.byId.get(id) : game.freeLift || modes.lifts.list[0]), rideUp, setMapMode,
     // round 6
     goFree: (id) => goFree(id ? modes.lifts.byId.get(id) : spawn), goDown: (id) => goFree(null, { kind: 'liftdown', lift: id }), boardLift, skipRide, toggleRideView, showRideMap, closeRideMap, midChoose, get rideMap() { return rideMap; }, get ride() { return ride; }, get carrier() { return carrier; }, get rideView() { return rideView; }, get spawn() { return spawn; },
-    get lifts() { return lifts; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily, navCoach, get navUi() { return navUi; }, get resort() { return resort; },
+    get lifts() { return lifts; }, get busStops() { return busStops; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily, navCoach, get navUi() { return navUi; }, get resort() { return resort; },
     place(x, z, heading) { placeAt(x, z, heading); },
     // R7-B (flows): stand still at (x, z) like after a lift (0 km/h until an input), the scatter for the tree checks
     placeHold(x, z, heading) { placeAt(x, z, heading); game.hold = true; if (modes.freeRun) modes.freeRun.moved({ x, z, heading }); },

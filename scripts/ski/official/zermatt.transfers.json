@@ -1,0 +1,32 @@
+{
+ "source": "OSM highway=bus_stop beside the Gornergrat railway station and the Matterhorn Express valley station; Zermatt electric village bus",
+ "stops": [
+  {
+   "id": "zb",
+   "name": "Zermatt Bahnhof",
+   "osm": "node/2111486666",
+   "lonlat": [
+    7.7510431,
+    46.0215925
+   ]
+  },
+  {
+   "id": "zf",
+   "name": "Zermatt Matterhorn Express",
+   "osm": "node/2111493581",
+   "lonlat": [
+    7.7427185,
+    46.0151614
+   ]
+  }
+ ],
+ "links": [
+  {
+   "from": "zb",
+   "to": "zf",
+   "kind": "bus",
+   "name": "Dorfbus Zermatt",
+   "min": 7
+  }
+ ]
+}

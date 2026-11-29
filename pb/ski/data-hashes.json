@@ -521,6 +521,7 @@
 "arlberg/t/9_7.bin":"055e2ec10f",
 "arlberg/t/9_8.bin":"1201574b73",
 "arlberg/t/9_9.bin":"7d4a2370ae",
+"arlberg/transfers.json":"2cd221f0f2",
 "davos/buildings.json":"60589a3ea5",
 "davos/classes.bin":"6f273621c0",
 "davos/classes.z":"c0e3cd7441",
@@ -662,6 +663,7 @@
 "davos/t/9_10.bin":"ebd5baa054",
 "davos/t/9_11.bin":"11af487fd2",
 "davos/t/9_12.bin":"7d413852e4",
+"davos/transfers.json":"ee99d3e61a",
 "killy/buildings.json":"f92c790f0d",
 "killy/classes.bin":"3de669e14a",
 "killy/classes.z":"dcde6b2d6d",
@@ -944,6 +946,7 @@
 "kronplatz/t/9_7.bin":"653f8060f2",
 "kronplatz/t/9_8.bin":"3a6f71cf27",
 "kronplatz/t/9_9.bin":"77868ec9ea",
+"kronplatz/transfers.json":"1df25c6991",
 "laax/buildings.json":"a627584d23",
 "laax/classes.bin":"e9953ec3da",
 "laax/classes.z":"3677c802f5",
@@ -1092,6 +1095,7 @@
 "livigno/t/8_2.bin":"03a7a45d3a",
 "livigno/t/8_3.bin":"ad9c433e0b",
 "livigno/t/8_4.bin":"d11d95437c",
+"livigno/transfers.json":"efd93e695c",
 "obertauern/buildings.json":"f8afd4085d",
 "obertauern/classes.bin":"b2eea1f446",
 "obertauern/classes.z":"4ce1002366",
@@ -1213,6 +1217,7 @@
 "soelden/t/9_7.bin":"86299ffd79",
 "soelden/t/9_8.bin":"5d44b7a0bb",
 "soelden/t/9_9.bin":"c57f42b512",
+"soelden/transfers.json":"e1321fc8ae",
 "vialattea/buildings.json":"320ee06b29",
 "vialattea/classes.bin":"31932ecc33",
 "vialattea/classes.z":"50af9acd67",
@@ -1544,5 +1549,6 @@
 "zermatt/t/9_3.bin":"d11fe6f476",
 "zermatt/t/9_4.bin":"9ce8638c7b",
 "zermatt/t/9_5.bin":"f843fdc4a1",
-"zermatt/t/9_9.bin":"afef63e9bc"
+"zermatt/t/9_9.bin":"afef63e9bc",
+"zermatt/transfers.json":"51b280f3d5"
 }}
