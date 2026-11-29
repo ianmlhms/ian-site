@@ -54,6 +54,8 @@
 # Then raise HSTS to max-age=31536000 once a week has passed without trouble.
 
 AddType application/manifest+json .webmanifest
+# 29 Nov 2026: .mjs got no Content-Type (with nosniff, iPhone Safari refused pb/webcam/vision_bundle.mjs as a module)
+AddType text/javascript .mjs
 
 # --- Removed pages -------------------------------------------------------------
 # Class chat was removed on 23 Sep 2026; send old bookmarks and the PWA

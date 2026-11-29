@@ -1,5 +1,5 @@
 /* D'Mauer: a wall with a cut-out silhouette rushes towards you. Strike the pose so your body fits through the hole. */
-import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=1";
+import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
 
 const LIVES = 3;
 const WALLS_PER_LEVEL = 4;

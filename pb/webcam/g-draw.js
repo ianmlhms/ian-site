@@ -1,5 +1,5 @@
 /* Loftmolerei: draw in the air by pinching thumb and index. Shape mode asks for a shape and scores your drawing; free mode just draws (save as PNG). */
-import { HAND, isPinching, text, pill, sfx, clamp, TAU } from "./core.js?v=1";
+import { HAND, isPinching, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
 
 const ROUNDS = 5;
 const DRAW_TIME_S = 30;

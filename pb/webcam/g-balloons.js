@@ -1,5 +1,5 @@
 /* Ballonen: pop the balloons with your index fingertips. Combos build a multiplier, bombs hurt, 60 seconds. */
-import { HAND, TAU, clamp, text, pill, sfx } from "./core.js?v=1";
+import { HAND, TAU, clamp, text, pill, sfx } from "./core.js?v=2";
 
 const ROUND_S = 60;
 const COUNTDOWN_S = 3;

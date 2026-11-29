@@ -1,6 +1,6 @@
 /* Hand-Pong: two paddles, one camera. The hand on the left of the picture moves the left paddle, the hand on the right the right paddle.
  * Two friends side by side, or one player with both hands. No score is saved. */
-import { palmCenter, text, pill, sfx, clamp, TAU } from "./core.js?v=1";
+import { palmCenter, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
 
 const WIN_POINTS = 7;
 const PADDLE_H = 0.24;          // of the height

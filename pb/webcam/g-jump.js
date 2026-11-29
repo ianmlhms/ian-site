@@ -1,5 +1,5 @@
 /* Sprangen: an endless runner you control with your body. Really jump to clear blocks, squat under bars. */
-import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=1";
+import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
 
 const JUMP_RISE = 0.22;        // shoulders this many torso lengths above standing = a jump
 const JUMP_REARM = 0.1;

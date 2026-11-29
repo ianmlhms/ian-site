@@ -1,5 +1,5 @@
 /* Steen, Pabeier, Schéier: best-of-N against the computer. The gesture is read from the hand landmarks. */
-import { classifyHand, text, pill, sfx, TAU } from "./core.js?v=1";
+import { classifyHand, text, pill, sfx, TAU } from "./core.js?v=2";
 
 const BEAT_S = 0.75;          // 3 beats (Steen, Pabeier, Schéier), then the shoot moment
 const SAMPLE_BEFORE_S = 0.4;  // the hand is read over a short window around the shoot moment

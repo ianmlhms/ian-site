@@ -11,7 +11,7 @@
  * MediaPipe Tasks Vision 0.10.35 (Apache-2.0, Google), self-hosted in ./vision_bundle.mjs and ./data/ (wasm + .task models). */
 
 export const MEDIAPIPE_VERSION = "0.10.35";
-const ASSET_V = 1;   // bump with the ?v= of core.js when vision_bundle.mjs changes
+const ASSET_V = 2;   // bump with the ?v= of core.js when vision_bundle.mjs changes
 
 export const HAND = Object.freeze({ WRIST: 0, THUMB_TIP: 4, INDEX_MCP: 5, INDEX_PIP: 6, INDEX_TIP: 8, MIDDLE_MCP: 9, MIDDLE_PIP: 10, MIDDLE_TIP: 12, RING_MCP: 13, RING_PIP: 14, RING_TIP: 16, PINKY_MCP: 17, PINKY_PIP: 18, PINKY_TIP: 20 });
 export const POSE = Object.freeze({ NOSE: 0, L_SH: 11, R_SH: 12, L_EL: 13, R_EL: 14, L_WR: 15, R_WR: 16, L_HIP: 23, R_HIP: 24, L_KNEE: 25, R_KNEE: 26, L_ANK: 27, R_ANK: 28 });

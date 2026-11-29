@@ -1,5 +1,5 @@
 /* Kamera-Arcade: the menu, the camera flow and the game runner. Games live in g-*.js and only read frames from the Input (core.js). */
-import { Input, CamError, sfx, drawHand, drawPose, text, pill, Synth, HINT_TEXT, DOWNLOAD_MB, MEDIAPIPE_VERSION } from "./core.js?v=1";
+import { Input, CamError, sfx, drawHand, drawPose, text, pill, Synth, HINT_TEXT, DOWNLOAD_MB, MEDIAPIPE_VERSION } from "./core.js?v=2";
 import balloons from "./g-balloons.js?v=1";
 import rps from "./g-rps.js?v=1";
 import wall from "./g-wall.js?v=1";
