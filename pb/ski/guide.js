@@ -114,8 +114,6 @@ export function createGuide(ctx) {
     },
     get active() { return !!spec && !!source && source.active(); },
     get hasSpec() { return !!spec; },
-    /** The navigation destination of the route shown ({ k: 'lift' | 'piste' | 'place' | 'point', id, x, z, n }) when its producer put one on the spec as `nav`: «Weiderfueren» saves and re-applies it (modes/resume.js). */
-    get nav() { return spec && spec.nav && source && source.active() ? spec.nav : null; },
     get id() { return spec ? spec.id : null; },
     get beamOn() { return !!beam && beam.group.visible; },
     get target() { return lastTarget; },

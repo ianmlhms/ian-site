@@ -17,7 +17,7 @@ export const flow = {
     const errors = [];
     page.on("pageerror", (e) => { if (!/due to access control checks/.test(e.message)) errors.push(e.message); });
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
-    const URL = (rid) => `/pb/ski.html?resort=${rid}&go=1&debug=1&q=low&res=fixed&timescale=8`;
+    const URL = (rid) => `/pb/ski.html?resort=${rid}&go=1&debug=1&q=low&res=fixed&timescale=8&resume=ask`;
     const running = () => page.waitForFunction(() => window.__ski && window.__ski.game.mode === "freeride" && window.__ski.game.phase === "running" && document.documentElement.dataset.skiScreen === "ski", null, { timeout: 90000 });
     const atPicker = () => page.waitForFunction(() => document.documentElement.dataset.skiScreen === "picker" || document.documentElement.dataset.bootError, null, { timeout: 90000 });
     const where = () => page.evaluate(() => { const k = window.__ski, s = k.state; return { x: s.x, z: s.z, y: s.y, ground: k.surface.height(s.x, s.z), heading: s.heading, grounded: s.grounded, phase: k.game.phase, rid: location.search.match(/resort=([a-z0-9]+)/)[1], weather: k.env.state.weatherId, time: k.env.state.timeId, ski: k.skiType, cam: k.camMode, lifts: k.modes.sessionStats.lifts, dist: k.modes.sessionStats.distance, hour: k.modes.clock ? k.modes.clock.hour : null }; });
@@ -76,21 +76,22 @@ export const flow = {
     h.expect(!blocked, "not in a building, station, rock or water");
     await h.shot("2-resumed");
 
-    h.step("navigation destination comes back (generic: a point step with the destination)");
-    await page.evaluate(() => { const k = window.__ski, s = k.state; k.applyNav({ k: "place", id: "vt", x: s.x + 900, z: s.z + 400, n: "Val Thorens" }); });
+    h.step("navigation: the destination comes back and the route is computed again");
+    const dest = await page.evaluate(() => { const k = window.__ski, l = k.modes.lifts.list.find((q) => /Boisses/.test(q.name)) || k.modes.lifts.list[5]; const r = k.navCoach.begin({ type: "lift", lift: l }); return { ok: !!(r && r.ok), name: l.name }; });
+    h.expect(dest.ok, `a route to ${dest.name} is guided`);
     await h.pause(1200);
     await page.evaluate(() => window.__ski.saveSnapshot(true));
     const snapN = await stored("killy");
-    h.expect(snapN && snapN.nav && snapN.nav.n === "Val Thorens", "the destination is in the snapshot");
+    h.expect(snapN && snapN.nav && snapN.nav.k === "lift" && snapN.nav.n === dest.name, "the destination is in the snapshot");
     await page.reload();
     await atPicker();
     const cardN = await page.evaluate(() => document.querySelector("#resumeCard").innerText);
-    h.expect(/Navigatioun op Val Thorens/.test(cardN), "the card names it");
+    h.expect(cardN.includes(`Navigatioun op ${dest.name}`), "the card names it");
     await page.locator("#resumeGo").tap();
     await running();
-    await h.pause(2000);
-    const chip = await page.evaluate(() => ({ nav: window.__ski.guide.nav, shown: !document.querySelector("#dgChip").hidden, text: document.querySelector("#dgChip").innerText }));
-    h.expect(chip.nav && chip.nav.n === "Val Thorens" && chip.shown && /Val Thorens/.test(chip.text), `the chip is back: ${chip.text.replace(/\n+/g, " ")}`);
+    await h.pause(2500);
+    const chip = await page.evaluate(() => ({ on: window.__ski.navCoach.active, name: window.__ski.navCoach.target && window.__ski.navCoach.target.lift && window.__ski.navCoach.target.lift.name, shown: !document.querySelector("#dgChip").hidden, text: document.querySelector("#dgChip").innerText }));
+    h.expect(chip.on && chip.name === dest.name && chip.shown && chip.text.includes(dest.name), `the chip is back: ${chip.text.replace(/\n+/g, " ")}`);
     await h.shot("3-nav-resumed");
 
     h.step("on a lift: resumes at the top of the lift");
@@ -142,12 +143,14 @@ export const flow = {
     h.expect((await page.evaluate(() => document.documentElement.dataset.skiResumeCard || "")) === "" && (await page.evaluate(() => { const v = localStorage.getItem("pb_ski_resume_killy"); return !v || JSON.parse(v).t > Date.now() - 120000; })), "no card, the 8-day-old snapshot is gone");
 
     h.step("two resorts: killy + livigno each keep a run; badges in the picker; switching resumes the other");
+    await h.pause(1500);
+    await page.evaluate(() => window.__ski.saveSnapshot(true));
     const killySnap = await stored("killy");
     const rl = await ride("livigno", { weather: "sun", time: "midday", ski: "allmountain", cam: "chase", lifts: 1 });
     const livSnap = await stored("livigno");
     const k2 = await stored("killy");
     h.expect(livSnap && livSnap.rid === "livigno" && k2 && k2.rid === "killy" && Math.hypot(k2.x - killySnap.x, k2.z - killySnap.z) < 15, "livigno saved its own slot, killy's slot is still there");
-    await h.goto("/pb/ski.html?resort=killy&go=1&debug=1&q=low&res=fixed");
+    await h.goto("/pb/ski.html?resort=killy&go=1&debug=1&q=low&res=fixed&resume=ask");
     await atPicker();
     await page.waitForFunction(() => document.documentElement.dataset.skiResumeBadges === "2", null, { timeout: 20000 });
     const badges = await page.evaluate(() => [...document.querySelectorAll(".rp-saved")].map((b) => `${b.dataset.resume}: ${b.innerText.replace(/\n+/g, " ")}`));
@@ -164,7 +167,7 @@ export const flow = {
     const liv = await where();
     h.expect(liv.rid === "livigno" && Math.hypot(liv.x - livSnap.x, liv.z - livSnap.z) < 8 && liv.weather === "sun", `livigno resumed (${Math.hypot(liv.x - livSnap.x, liv.z - livSnap.z).toFixed(1)} m)`);
     await h.shot("7-livigno-resumed");
-    await h.goto("/pb/ski.html?resort=killy&debug=1&q=low&res=fixed&timescale=8");
+    await h.goto("/pb/ski.html?resort=killy&debug=1&q=low&res=fixed&timescale=8&resume=ask");
     await atPicker();
     await page.locator('.rp-saved[data-resume="killy"]').tap();
     await running();
@@ -183,7 +186,7 @@ export const flow = {
       const mk = (src) => { const f = document.createElement("iframe"); f.style.cssText = "width:1100px;height:700px;border:0"; f.src = src; document.body.appendChild(f); return f; };
       // device A: plays, posts its record
       for (const k of Object.keys(localStorage)) if (k.startsWith("pb_ski_resume")) localStorage.removeItem(k);
-      const a = mk("/pb/ski.html?resort=killy&go=1&debug=1&q=low&res=fixed");
+      const a = mk("/pb/ski.html?resort=killy&go=1&debug=1&q=low&res=fixed&resume=ask");
       await until(() => { try { return a.contentWindow.__ski.game.phase === "running"; } catch (e) { return false; } }, 90000);
       await new Promise((r) => setTimeout(r, 2500));
       a.contentWindow.__ski.saveSnapshot(true);

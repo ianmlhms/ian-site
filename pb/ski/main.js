@@ -2102,7 +2102,6 @@ async function boot() {
   const SNAP_EVERY_MS = 3000, SNAP_CLOUD_MS = 60000;
   const SNAP_CLEAR = { trees: false, lift: false };            // he stands among trees / under a lift line legitimately: only houses, stations, rock, water, edge, streets count
   let resuming = false, playedThisPage = false, snapCloudAt = 0, snapLast = null;
-  const navApi = () => window.__skiNav || null;               // a navigation module may plug in: { dest() -> { k, id, x, z, n } | null, set(dest) }
   function placeName(x, z) {
     const p = pistes.nearest(x, z, 60);
     if (p && p.piste && p.piste.name) return p.piste.name;
@@ -2130,7 +2129,7 @@ async function boot() {
       }
     }
     const v = Math.hypot(pos.vx || 0, pos.vz || 0);
-    const nav = (navApi() && navApi().dest && navApi().dest()) || guide.nav;
+    const nav = navDest();
     const ss = modes.sessionStats;
     const snap = { v: 1, rid, t: now, x: pos.x, z: pos.z, h: v > 1 ? Math.atan2(pos.vz, pos.vx) : (pos.heading ?? st.heading), mode,
       time: env.state.timeId, weather: env.state.weatherId, timeMode: env.state.timeMode, weatherMode: env.state.weatherMode,
@@ -2163,11 +2162,21 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSnapshot(true); });
   window.addEventListener('pagehide', () => saveSnapshot(true));
 
-  const navDestOf = (n) => ({ k: n.k, id: n.id, x: n.x, z: n.z, n: n.n });
+  /** The navigation destination as the snapshot keeps it ({ k: 'lift' | 'piste' | 'place', id, x, z, n }); the route is computed again on resume. */
+  function navDest() {
+    const t = navCoach.active ? navCoach.target : null;
+    if (!t) return null;
+    if (t.type === 'lift' && t.lift) return { k: 'lift', id: String(t.lift.index), x: t.lift.bottom.x, z: t.lift.bottom.z, n: t.lift.name };
+    if (t.type === 'piste' && t.piste) return { k: 'piste', id: hash5(t.piste.id), x: t.piste.top.x, z: t.piste.top.z, n: t.piste.name };
+    return Number.isFinite(t.x) ? { k: 'place', id: '', x: t.x, z: t.z, n: t.name || 'Ziel' } : null;
+  }
   function applyNav(nav) {
-    const api = navApi();
-    if (api && typeof api.set === 'function') { try { api.set(navDestOf(nav)); return; } catch (error) { console.warn('[ski] navigation could not be restored', error); } }
-    guide.set({ id: 'nav-resume', title: `Navigatioun: ${nav.n}`, label: 'Navigatioun', steps: [{ kind: 'point', x: nav.x, z: nav.z, name: nav.n }], nav: navDestOf(nav) });
+    let target = null;
+    if (nav.k === 'lift') { const l = modes.lifts.byIndex.get(Number(nav.id)); if (l) target = { type: 'lift', lift: l }; }
+    else if (nav.k === 'piste') { const p = pistes.list.find((q) => hash5(q.id) === nav.id); if (p) target = { type: 'piste', piste: p }; }
+    if (!target) target = { type: 'place', x: nav.x, z: nav.z, name: nav.n };
+    const r = navCoach.begin(target);
+    if (!r || !r.ok) hud.toast('Navigatioun: kee Wee méi dohin', 2600);
   }
   /** Where he is put: a lift ride goes on at the top (the bottom when he had only just boarded / queued), a free ride on the same spot, moved to the
    *  nearest safe snow only when that spot is in a building / station / trees / on a steep face; never mid-air (goFree puts him on the ground). */
@@ -2240,7 +2249,7 @@ async function boot() {
   const resumeSnap = resumeFlag && !mpCtx && !params.auto ? readSnapshot(rid) : null;
   if (resumeSnap) { try { const u = new URL(location.href); if (u.searchParams.has('resume')) { u.searchParams.delete('resume'); history.replaceState(null, '', u.href); } } catch (error) { /* srcdoc: no URL */ } }
   // a reload / link onto a resort (?go=1) that has a fresh saved run shows the choice (the picker's card); a pick from the picker (flag) starts fresh
-  const savedHere = !resumeSnap && !mpCtx && !params.auto && openFlag !== 'free' && !!readSnapshot(rid);
+  const savedHere = !resumeSnap && !mpCtx && !params.auto && openFlag !== 'free' && (!params.debug || param('resume') === 'ask') && !!readSnapshot(rid);      // (debug runs of the other flows start fresh, ?resume=ask turns the choice on there)
   const intoFree = (!mpCtx || mpFree) && !params.auto && !params.piste && param('map') !== '1' && openFlag !== '1' && !!spawn;
   if (resumeSnap) fader().classList.add('on');                           // the first build at the start spot stays hidden
   const a0 = intoFree ? (() => { const b = boardSpot(spawn); return { x: b.x, z: b.z, dx: Math.cos(b.heading), dz: Math.sin(b.heading) }; })() : startPiste.at(2, {});
