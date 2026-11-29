@@ -58,6 +58,8 @@ import { createLook, applyLook, createCameraGuard, buildingBoxes, createBoxIndex
 import { pisteStars, specialText, hash5 } from './modes/challenges.js';
 import { createDailyCoach } from './modes/daily-coach.js';
 import { createGuide } from './guide.js';
+import { createNavCoach } from './modes/nav-coach.js';
+import { createNavUi } from './modes/nav-ui.js';
 import { liftKey as liftKeyOf } from './modes/goals-keys.js';
 // R7-C: map teleport to discovered places + the first-lift spawn, first person, snow spray, avalanches, the challenge course
 import { createExplore } from './modes/explore.js';
@@ -692,6 +694,28 @@ async function boot() {
   });
   modes.setCoach(coach);
   coach.activate();
+  // ---- 29 Nov 2026: Navigatioun (modes/nav.js the engine, nav-run.js the tracker, nav-coach.js the producer for the guidance display, nav-ui.js the map UI)
+  /** Where a route starts: on a lift ride its top (bottom on a ride down), else where the skier stands (the map over a free ride: where he paused), else the first lift. */
+  function navStart() {
+    if (ride && ride.lift && ride.phase !== 'board') return ride.down ? { atBottom: ride.lift.id } : { atTop: ride.lift.id };
+    const st = game.resume ? game.resume.state : game.screen === 'ski' ? game.state : null;
+    if (st && Number.isFinite(st.x)) return { x: st.x, z: st.z, y: st.y };
+    return spawn ? { x: spawn.bottom.x, z: spawn.bottom.z } : { x: 0, z: 0 };
+  }
+  const navCoach = createNavCoach({
+    guide, resort, pistes, lifts: modes.lifts, height: (x, z) => field.farHeight(x, z), getStart: navStart,
+    toast: (t, ms) => hud.toast(t, ms), restore: () => coach.activate(),
+    onTitle: () => { if (game.screen === 'ski' && !ride) onAction('map'); },
+    onChange: () => { if (navUi) navUi.refreshStrip(); },
+  });
+  let navUi = null;
+  /** «Lass fueren» on the route card: the guidance starts; the map closes (a paused free ride goes on, from the picker's map: the free ride at the first lift). */
+  function goNav(target, route) {
+    const r = navCoach.begin(target, route);
+    if (!r || !r.ok) return;
+    document.documentElement.dataset.skiNavGo = '1';
+    if (mapScreen) { if (game.resume) resumeFree(); else goFree(spawn); }
+  }
   /** "Lass fueren" on the daily card: into this area, put where today's challenge starts (a piste's start gate / the bottom of the lift / the
    *  nearest piste with a missing star), with the intro card. Done already, or the challenge is of another area: the plain free ride. */
   async function startDaily() {
@@ -833,11 +857,15 @@ async function boot() {
     });
     pisteMap = createPisteMap({ canvas: mapScreen.canvas, resort, imageUrl: core.root + resort.map.file, root: core.root, height: field.farHeight, classes: core.classes, pistes, onPick: (p) => selectPiste(p, false), onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
     mapScreen.zoomButtons.forEach((b) => b.addEventListener('click', () => pisteMap.zoomBy(b.dataset.z === 'in' ? 1.5 : 1 / 1.5)));
-    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onDaily: () => showDailyOnMap(), onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
+    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onDaily: () => showDailyOnMap(), onNavLift: (l) => { if (navUi && l) navUi.showFor({ type: 'lift', lift: l }); }, onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
     pisteMap.setPark(resort.park ? { line: resort.park.line, name: resort.park.name } : null);
     pisteMap.setMarks(modes.marks());
     pisteMap.setTarget(coach.mapTarget());
-    explore.attachMap({ mapEl: mapScreen.el, pisteMap, onTeleport: (spot) => goFree(null, spot), onFirstLift: () => goFree(spawn) });      // R7-C
+    navUi = createNavUi({ mapEl: mapScreen.el.querySelector('.mapbox'), pisteMap, coach: navCoach, startNote: () => (game.resume ? '' : 'Start: beim éischte Lift'), onGo: (t, r) => goNav(t, r), onStop: () => navCoach.stop(true), guideTarget: () => coach.mapTarget() });
+    setTimeout(() => navCoach.warm(), 1500);                                  // the graph in the idle time, so the first route does not wait
+    const navPisteBtn = mapScreen.el.querySelector('#navPiste');
+    if (navPisteBtn) navPisteBtn.addEventListener('click', () => { if (game.piste) navUi.showFor({ type: 'piste', piste: game.piste }); });
+    explore.attachMap({ mapEl: mapScreen.el, pisteMap, onTeleport: (spot) => goFree(null, spot), onFirstLift: () => goFree(spawn), onNavigate: (t) => navUi.showFor(t) });      // R7-C
     if (game.resume) { const st = game.resume.state; pisteMap.setPlayer(st.x, st.z, Math.hypot(st.vx, st.vz) > 1 ? Math.atan2(st.vz, st.vx) : st.heading); }      // map clarity: + view direction
     const last = store.get().last;
     const first = openPisteNear((last && last.resort === rid && pistes.byId.get(last.piste)) || pistes.byId.get(resort.start) || pistes.byId.get(DEFAULT_PISTE) || pistes.list[0]);
@@ -1160,6 +1188,7 @@ async function boot() {
     mark('free');
     post.hold(5000); qctl.settle(6000); setAlive(true);                 // 28 Nov 2026: a teleport / resort start: tiles, houses and shaders settle first
     if (recoveredFrom && !recoverToldOnce) { recoverToldOnce = true; setTimeout(() => hud.toast(`Grafik dës Kéier: ${GFX().LABELS[level]} (no engem Feeler)`, 4000), 1200); }
+    navCoach.relocated();                                               // 29 Nov: a teleport / «Bei de Lift» while navigating: a new route from the new spot
     setTimeout(startExtras, 400);                                       // round 7 (A): the houses and streets after the first frames
     if (!pictureChecks) setTimeout(pictureCheck, 3500);                 // round 7 (A): the picture check
   }
@@ -1894,6 +1923,7 @@ async function boot() {
         }
         if (game.mode === MODES.freeride && time - game.lastNearest > 1) { game.lastNearest = time; hud.setPiste(game.run && game.run.piste, MODES.freeride); }
         modes.hudTick(game);
+        if (game.mode === MODES.freeride && (game.phase === 'running' || game.phase === 'lift') && !game.paused && !replay.active) navCoach.tick(st, HUD_EVERY, ride && ride.lift && ride.phase !== 'board' ? { lift: ride.lift, down: !!ride.down } : null);
         coach.tick(st, camYaw, game.mode === MODES.run ? 'run' : game.mode === MODES.freeride && game.phase === 'running' ? 'free' : 'other');
         if (!replay.active) freeTick(st);
         // R7-C: discovery (every place skied through, every station reached), the avalanche warning, the course HUD
@@ -2046,7 +2076,7 @@ async function boot() {
     modes, parkLayout, startPark, startFree: (id) => startFree(id ? modes.lifts.byId.get(id) : game.freeLift || modes.lifts.list[0]), rideUp, setMapMode,
     // round 6
     goFree: (id) => goFree(id ? modes.lifts.byId.get(id) : spawn), goDown: (id) => goFree(null, { kind: 'liftdown', lift: id }), boardLift, skipRide, toggleRideView, showRideMap, closeRideMap, midChoose, get rideMap() { return rideMap; }, get ride() { return ride; }, get carrier() { return carrier; }, get rideView() { return rideView; }, get spawn() { return spawn; },
-    get lifts() { return lifts; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily,
+    get lifts() { return lifts; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily, navCoach, get navUi() { return navUi; }, get resort() { return resort; },
     place(x, z, heading) { placeAt(x, z, heading); },
     // R7-B (flows): stand still at (x, z) like after a lift (0 km/h until an input), the scatter for the tree checks
     placeHold(x, z, heading) { placeAt(x, z, heading); game.hold = true; if (modes.freeRun) modes.freeRun.moved({ x, z, heading }); },

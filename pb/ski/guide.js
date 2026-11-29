@@ -19,7 +19,10 @@
  *   guide.event({ t: 'lift', lift } | { t: 'finish', piste, valid })     tell it what happened (advances a steps list)
  *   guide.clear()    guide.current() (the target now or null)    guide.active
  *   guide.tick(st, camYaw, mode)   at the HUD rate, mode 'free' | 'run' | 'other'      guide.frame(time)   per frame
- *   guide.mapTarget() / guide.miniTarget()    for pisteMap.setTarget / minimap.draw; guide.setEnabled(v), guide.enabled, guide.beamOn */
+ *   guide.mapTarget() / guide.miniTarget()    for pisteMap.setTarget / minimap.draw; guide.setEnabled(v), guide.enabled, guide.beamOn
+ * Optional extras of a source (the route navigation, modes/nav-coach.js): detail() -> a second line of text under the chip's row; route() -> [{ kind, pts }]
+ * the route to draw on the maps; dest() -> { x, z, name }; focus() -> [[x, z], ...] what the map fits; target.label (the word before the distance, '' = none)
+ * and target.hereText (the text when the player is there); spec.accent (a CSS colour), spec.onStop (a stop button in the chip), spec.stopText. */
 import { distText, relativeDeg, NEAR_GATE_M } from './modes/daily-guide.js';
 
 const KEY = 'pb_ski_daily_hud';
@@ -40,12 +43,15 @@ export function createGuide(ctx) {
   chip.innerHTML = `<button type="button" class="dgtitle" id="dgTitle"></button>
     <div class="dgrow"><span class="dgarrow" id="dgArrow" aria-hidden="true"></span><span class="dgdist" id="dgDist"></span><span class="dgprog" id="dgProg"></span>
     <button type="button" class="btn primary dgstart" id="dgStart" hidden>Start</button></div>
-    <button type="button" class="btn dgswitch" id="dgSwitch" hidden></button>`;
+    <div class="dgdetail" id="dgDetail" hidden></div>
+    <button type="button" class="btn dgswitch" id="dgSwitch" hidden></button>
+    <button type="button" class="btn dgstop" id="dgStop" hidden></button>`;
   (ctx.hud.querySelector('.tl') || ctx.hud).appendChild(chip);
   const q = (id) => chip.querySelector(`#${id}`);
   q('dgTitle').addEventListener('click', (e) => { e.currentTarget.blur(); if (spec && spec.onTitle) spec.onTitle(); });
   q('dgStart').addEventListener('click', (e) => { e.currentTarget.blur(); const t = lastTarget; if (t && t.piste) ctx.onStart(t.piste); });
   q('dgSwitch').addEventListener('click', (e) => { e.currentTarget.blur(); const w = spec && spec.wrong; if (w) w.onSwitch(); });
+  q('dgStop').addEventListener('click', (e) => { e.currentTarget.blur(); if (spec && spec.onStop) spec.onStop(); });
 
   // ---- a steps list as a source
   const stepTarget = (s) => (s.kind === 'lift' ? { kind: 'lift', x: s.x, z: s.z, heading: s.heading, piste: null, lift: s.lift, name: `Lift ${s.lift.name}` }
@@ -136,6 +142,11 @@ export function createGuide(ctx) {
       chip.hidden = false;
       q('dgTitle').textContent = typeof spec.title === 'function' ? spec.title() : spec.title;
       q('dgProg').textContent = source.progress();
+      const det = source.detail ? source.detail() : '';
+      q('dgDetail').textContent = det || ''; q('dgDetail').hidden = !det;
+      q('dgStop').hidden = !spec.onStop; if (spec.onStop) q('dgStop').textContent = spec.stopText || 'Stoppen';
+      chip.style.borderLeftColor = spec.accent || '';
+      q('dgArrow').style.background = spec.accent || '';
       const wrong = spec.wrong && spec.wrong.show !== false ? spec.wrong : null;
       q('dgSwitch').hidden = !wrong;
       chip.classList.toggle('wrong', !!wrong);
@@ -156,7 +167,8 @@ export function createGuide(ctx) {
       arrow.style.transform = `rotate(${near ? 0 : relativeDeg(st.x, st.z, camYaw, t.x, t.z)}deg)`;
       arrow.textContent = near ? '●' : '▲';
       arrow.classList.toggle('here', near);
-      q('dgDist').textContent = near ? (t.kind === 'lift' ? 'Do bass du: Astegen' : 'Do bass du') : `${t.kind === 'lift' ? 'Lift' : t.kind === 'point' ? 'Ziel' : 'Start'} · ${distText(d)}`;
+      const lab = t.label !== undefined ? t.label : t.kind === 'lift' ? 'Lift' : t.kind === 'point' ? 'Ziel' : 'Start';
+      q('dgDist').textContent = near ? (t.kind === 'lift' ? 'Do bass du: Astegen' : t.hereText || 'Do bass du') : lab ? `${lab} · ${distText(d)}` : distText(d);
       q('dgStart').hidden = !(near && t.kind === 'gate' && mode === 'free');
       document.documentElement.dataset.skiDailyDist = String(Math.round(d));
       if (beam) { const close = d < 25; beam.column.visible = !close; beam.pole.visible = !close; beam.cloth.visible = !close; }      // standing at it: no flag in the face
@@ -169,10 +181,12 @@ export function createGuide(ctx) {
       const t = source.next(lastPos);
       if (!t) return null;
       const hl = source.highlight();
-      const pts = [[t.x, t.z]];
+      let pts = [[t.x, t.z]];
       for (const p of hl.pistes) pts.push([p.top.x, p.top.z], [p.bottom.x, p.bottom.z]);
       for (const l of hl.lifts) pts.push([l.top.x, l.top.z], [l.bottom.x, l.bottom.z]);
-      return { x: t.x, z: t.z, kind: t.kind, label: spec.label || DEFAULT_LABEL, sub: `Hei hin · ${t.name || ''}`, pistes: hl.pistes, lifts: hl.lifts, focus: pts, piste: t.piste, lift: t.lift };
+      if (source.focus) pts = source.focus() || pts;
+      return { x: t.x, z: t.z, kind: t.kind, label: spec.label || DEFAULT_LABEL, sub: `Hei hin · ${t.name || ''}`, pistes: hl.pistes, lifts: hl.lifts, focus: pts, piste: t.piste, lift: t.lift,
+        route: source.route ? source.route() : null, dest: source.dest ? source.dest() : null, accent: spec.accent || null };
     },
     /** For minimap.draw: { x, z, lines } or null. */
     miniTarget() {
@@ -182,7 +196,7 @@ export function createGuide(ctx) {
       const hl = source.highlight(), lines = [];
       for (const p of hl.pistes) { const a = []; for (let i = 0; i < p.n; i++) a.push(p.x[i], p.z[i]); lines.push(a); }
       for (const l of hl.lifts) lines.push([l.bottom.x, l.bottom.z, l.top.x, l.top.z]);
-      return { x: t.x, z: t.z, lines };
+      return { x: t.x, z: t.z, lines, route: source.route ? source.route() : null, dest: source.dest ? source.dest() : null, accent: spec.accent || null };
     },
     dispose() { chip.remove(); if (beam) { ctx.scene.remove(beam.group); beam = null; } },
   };

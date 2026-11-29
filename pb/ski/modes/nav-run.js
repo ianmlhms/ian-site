@@ -20,14 +20,14 @@ export const diffLabel = (d) => DIFF_LB[d] || '';
 export function stepText(s) {
   if (!s) return '';
   if (s.type === 'piste') return `Pist ${pisteLabel(s.piste)}`;
-  if (s.type === 'lift') return s.down ? `Lift ${s.lift.name} erof` : `Lift ${s.lift.name}`;
+  if (s.type === 'lift') return s.down ? `Lift ${s.lift.name} erof` : s.through ? `Weider mam Lift ${s.lift.name}` : `Lift ${s.lift.name}`;
   if (s.type === 'off') return s.along ? `Laanscht de Lift ${s.along.name} erof` : 'Fräi fueren';
   return `Ukomm: ${s.name || 'Ziel'}`;
 }
 /** "Lénks: Rout 41" for a step that starts with a turn ('' when there is none worth telling). */
 export function turnText(s) {
   if (!s || !s.turn || s.type !== 'piste') return '';
-  const w = s.turn.dir === 'straight' ? 'Gerodeaus' : s.turn.dir === 'left' ? (s.turn.sharp ? 'Scharf lénks' : 'Lénks') : (s.turn.sharp ? 'Scharf riets' : 'Riets');
+  const w = s.turn.dir === 'straight' ? 'Riichtaus' : s.turn.dir === 'left' ? (s.turn.sharp ? 'Schaarf lénks' : 'Lénks') : (s.turn.sharp ? 'Schaarf riets' : 'Riets');
   return `${w}: ${pisteLabel(s.piste)}`;
 }
 /** "Pist Rout 34 → Lift Cote Faure → Pist Schwaarz 36" from step `from` on, `n` steps (the arrival counts as one, a "…" when more follow). */

@@ -82,7 +82,7 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
 
   // ---- the map overlay ----
   let map = null;
-  function attachMap({ mapEl, pisteMap, onTeleport, onFirstLift }) {
+  function attachMap({ mapEl, pisteMap, onTeleport, onFirstLift, onNavigate = null }) {
     detachMap();
     const box = mapEl.querySelector('.mapbox');
     const ui = document.createElement('div');
@@ -95,6 +95,7 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
         <div class="mcnote" id="tpNote" hidden></div>
         <div class="tpconfirm" id="tpConfirm" hidden><b>Hei hin teleportéieren?</b><span id="tpWhere"></span>
           <div class="acts"><button type="button" class="btn primary" id="tpYes">Jo</button><button type="button" class="btn" id="tpDown" hidden>⬇ Erof</button><button type="button" class="btn" id="tpNo">Nee</button></div></div>
+        <div class="mcnav" id="tpNavRow" hidden><button type="button" class="btn" id="tpNav">🧭 Hei hi navigéieren</button></div>
       </div>`;
     box.appendChild(ui);
     const $ = (s) => ui.querySelector(s);
@@ -104,16 +105,18 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
       clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
     };
     // map clarity: the card under the map: what was tapped (piste / lift info), a note, the teleport question (where === null: none)
+    let navTarget = null;                               // 29 Nov (Navigatioun): what «Hei hi navigéieren» goes to (a lift / a piste / a place / a point)
     const card = ({ info = null, note = '', where = null }) => {
+      $('#tpNavRow').hidden = !navTarget || !onNavigate;
       $('#tpInfo').hidden = !info;
       if (info) { $('#mcChip').className = `chip ${info.chip}`; $('#mcName').textContent = info.name; $('#mcFacts').textContent = info.facts; }
       $('#tpNote').hidden = !note; $('#tpNote').textContent = note;
       $('#tpConfirm').hidden = where === null;
       if (where !== null) $('#tpWhere').textContent = where;
-      $('#mapCard').hidden = !info && !note && where === null;
+      $('#mapCard').hidden = !info && !note && where === null && !(navTarget && onNavigate);
     };
     let pendingDown = null;                              // ride down: the tapped lift's top descent mat ("Erof")
-    const close = () => { pending = null; pendingDown = null; $('#tpDown').hidden = true; card({}); pisteMap.setPin(null); document.documentElement.dataset.skiTeleport = ''; };
+    const close = () => { pending = null; pendingDown = null; navTarget = null; $('#tpDown').hidden = true; card({}); pisteMap.setPin(null); document.documentElement.dataset.skiTeleport = ''; };
     pisteMap.setFog(disc);
     /** The lift drawn under a tap (its bottom dot or its line, LIFT_TAP CSS px), discovered or not. */
     const liftTapped = (x, z) => {
@@ -129,6 +132,8 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
     };
     pisteMap.setTapWorld((x, z, liftHit = null) => {
       const tl = liftHit || liftTapped(x, z);
+      const pl = tl ? null : pisteMap.placeNear ? pisteMap.placeNear(x, z, 24) : null;               // a village / hamlet / summit under the finger
+      navTarget = tl ? { type: 'lift', lift: tl } : pl ? { type: 'place', x: pl.x, z: pl.z, name: pl.name, kind: pl.kind || 'peak' } : null;
       if (tl) {                     // a lift: always (its boarding zone, lift-site.js), whether discovered or not
         const w = lifts.boardAt(tl);
         pending = { x: w.x, z: w.z, heading: w.heading, kind: 'lift', lift: tl.id };
@@ -141,16 +146,17 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
         return;
       }
       const under = pisteMap.pisteAt ? pisteMap.pisteAt(x, z) : null;          // the piste drawn under the finger (for the card)
+      if (!navTarget) navTarget = under ? { type: 'piste', piste: under } : { type: 'point', x, z, name: 'Punkt op der Kaart' };
       if (!disc.has(x, z)) {
-        close(); pisteMap.setPin({ x, z, ok: false }); toast('Nach net entdeckt');
-        if (under) card({ info: pisteInfo(under), note: 'Nach net entdeckt: fuer do hin oder huel e Lift an déi Géigend.' });
+        const nt = navTarget; close(); navTarget = nt; pisteMap.setPin({ x, z, ok: false }); toast('Nach net entdeckt');
+        if (under) card({ info: pisteInfo(under), note: 'Nach net entdeckt: fuer do hin oder huel e Lift an déi Géigend.' }); else card({});
         document.documentElement.dataset.skiTeleport = 'refused';
         setTimeout(() => { if (!pending) pisteMap.setPin(null); }, 1200);
         return;
       }
       pendingDown = null; $('#tpDown').hidden = true;
       const spot = safeSpot(x, z, { obs, pistes, lifts, height, isOpen: disc.has });
-      if (!spot) { close(); toast('Hei ass keng sécher Plaz'); if (under) card({ info: pisteInfo(under) }); document.documentElement.dataset.skiTeleport = 'nospot'; return; }
+      if (!spot) { const nt = navTarget; close(); navTarget = nt; toast('Hei ass keng sécher Plaz'); card(under ? { info: pisteInfo(under) } : {}); document.documentElement.dataset.skiTeleport = 'nospot'; return; }
       pending = spot;
       pisteMap.setPin({ x, z, ok: true, spot });
       const spotLift = spot.kind === 'lift' ? lifts.byId.get(spot.lift) : null, spotPiste = spot.kind === 'lift' ? null : pistes.byId.get(spot.piste);
@@ -162,6 +168,18 @@ export function createExplore({ rid, resort, store, cloud, field, scatter, densi
     $('#tpYes').addEventListener('click', () => { const s = pending; close(); if (s) { document.documentElement.dataset.skiTeleport = 'go'; onTeleport(s); } });
     $('#tpDown').addEventListener('click', () => { const s = pendingDown; close(); if (s) { document.documentElement.dataset.skiTeleport = 'go'; onTeleport(s); } });
     $('#tpNo').addEventListener('click', close);
+    $('#tpNav').addEventListener('click', () => { const t = navTarget; close(); if (t && onNavigate) onNavigate(t); });
+    // a long press = "this point" (or the place under it): the card with «Hei hi navigéieren» only (no teleport question)
+    if (onNavigate && pisteMap.setOnLongPress) {
+      pisteMap.setOnLongPress((x, z) => {
+        close();
+        const pl = pisteMap.placeNear ? pisteMap.placeNear(x, z, 30) : null;
+        navTarget = pl ? { type: 'place', x: pl.x, z: pl.z, name: pl.name, kind: pl.kind || 'peak' } : { type: 'point', x, z, name: 'Punkt op der Kaart' };
+        pisteMap.setPin({ x: navTarget.x, z: navTarget.z, ok: true });
+        card({ info: { chip: 'point', name: pl ? pl.name : 'Punkt op der Kaart', facts: pl ? `${pl.ele ? pl.ele + ' m' : 'Plaz'}` : `${Math.round(height(x, z))} m` } });
+        document.documentElement.dataset.skiTeleport = 'nav';
+      });
+    }
     $('#mcClose').addEventListener('click', close);
     $('#tpFirst').addEventListener('click', () => { close(); onFirstLift(); });
     map = { ui, pisteMap, close };

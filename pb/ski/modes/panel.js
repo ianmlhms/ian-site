@@ -30,7 +30,7 @@ export function starGoals(c, mask) {
 }
 
 /** Mode tabs + the park / free ride panes inside the piste map screen. Returns the controller. */
-export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null, onDaily = null }) {
+export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null, onDaily = null, onNavLift = null }) {
   const side = mapEl.querySelector('.side');
   const pick = mapEl.querySelector('.pick');
   const tabs = el(`<div class="seg modetabs" role="tablist">${MODE_TABS.map(([id, label]) => `<button type="button" role="tab" data-mode="${id}">${label}</button>`).join('')}</div>`);
@@ -90,8 +90,10 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
         <div class="facts">${selected ? `${kindName(selected.kind, selected.sub)} · ënnen ${Math.round(selected.bottom.y)} m · uewen ${Math.round(selected.top.y)} m · ${Math.round(selected.len)} m laang` : 'Tipp op e Lift op der Kaart oder an der Lëscht.'}</div>
         <div class="how">Keng Auer: fuer vu Pist zu Pist an och nieft de Pisten. Ënnen um Lift: <b>Astegen</b> (L / Enter). Och uewen: <b>Erof</b> (net bei all Lift). Op der Pist: e Startpaart = eng Challenge.</div>
         <div class="status" id="freeStatus">${selected ? (ready ? 'Prett.' : 'Gëtt gelueden …') : ''}</div>
-        <div class="acts freeacts"><button type="button" class="btn primary big" id="freeStart" ${selected && ready ? '' : 'disabled'}>Bei de Lift</button>${selected && selected.down && onFreeDown ? `<button type="button" class="btn big" id="freeDown" ${ready ? '' : 'disabled'} title="Uewen op d'Statioun, fir erof ze fueren">⬇ Erof</button>` : ''}</div>`;
+        <div class="acts freeacts"><button type="button" class="btn primary big" id="freeStart" ${selected && ready ? '' : 'disabled'}>Bei de Lift</button>${selected && selected.down && onFreeDown ? `<button type="button" class="btn big" id="freeDown" ${ready ? '' : 'disabled'} title="Uewen op d'Statioun, fir erof ze fueren">⬇ Erof</button>` : ''}${selected && onNavLift ? '<button type="button" class="btn big" id="freeNav">🧭 Navigéieren</button>' : ''}</div>`;
       pane.querySelector('#freeStart').addEventListener('click', (e) => { if (!e.currentTarget.disabled) onFreeStart(); });
+      const nv = pane.querySelector('#freeNav');               // 29 Nov: the route to this lift (Navigatioun)
+      if (nv) nv.addEventListener('click', () => onNavLift(selected));
       const down = pane.querySelector('#freeDown');            // ride down: to the top station's descent mat
       if (down) down.addEventListener('click', (e) => { if (!e.currentTarget.disabled) onFreeDown(); });
     },

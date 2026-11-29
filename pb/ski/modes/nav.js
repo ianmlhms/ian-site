@@ -381,7 +381,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
       if (i === undefined) return { ok: false, reason: 'empty' };
       const node = from.atTop !== undefined ? liftT[i] : liftB[i];
       srcs = [{ node, cost: 0, secs: 0, len: 0 }];
-      origin = { x: nx[node], z: nz[node], y: ny[node], lift: from.atTop ?? from.atBottom, down: from.atTop !== undefined };
+      origin = { x: nx[node], z: nz[node], y: ny[node], lift: from.atTop ?? from.atBottom };
     } else srcs = startNodes(from);
     if (!srcs.length) return { ok: false, reason: 'empty' };
     const g = goalsOf(target, srcs);
@@ -424,7 +424,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt }) {
     }
     if (best < 0) return { ok: false, reason, target: { ...g.at, name: g.name, kind: g.kind } };
     const near2 = { x: nx[best], z: nz[best], y: ny[best], dist: bd };
-    const alt = route(srcFrom, { type: 'point', x: near2.x, z: near2.z, name: 'Nootste Punkt' }, opts);
+    const alt = route(srcFrom, { type: 'point', x: near2.x, z: near2.z, name: 'Nooste Punkt' }, opts);
     return { ok: false, reason, nearest: near2, alt: alt.ok ? alt : null, target: { ...g.at, name: g.name, kind: g.kind } };
   }
 

@@ -75,6 +75,22 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
         g.strokeStyle = DAILY; g.lineWidth = 5; g.stroke();
       }
     }
+    // 29 Nov (Navigatioun): the route ahead, the accent colour over a white casing (dotted on a lift)
+    if (target && target.route) {
+      g.save();
+      for (const r of target.route) {
+        const pts = r.pts;
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
+        if (x1 < x - half || x0 > x + half || z1 < z - half || z0 > z + half) continue;
+        g.beginPath();
+        for (let i = 0; i < pts.length; i += 2) { const X = sx(pts[i]), Y = sz(pts[i + 1]); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }
+        g.setLineDash(r.kind === 'lift' ? [1.5, 4] : r.kind === 'off' ? [5, 3] : []);
+        g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.stroke();
+        g.strokeStyle = target.accent || '#e0188c'; g.lineWidth = 3.2; g.stroke();
+      }
+      g.restore();
+    }
     // lifts: black over a white casing, white bottom station dots; the nearest one (bottom within LIFT_NAME_M) gets its name
     let near = null, nd = LIFT_NAME_M;
     for (const l of lifts) {
@@ -108,14 +124,14 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
     if (target && Number.isFinite(target.x)) {
       const X = sx(target.x), Y = sz(target.z), pulse = (Date.now() % 1400) / 1400, pad = 9;
       if (X > pad && X < SIZE - pad && Y > pad && Y < SIZE - pad) {
-        g.strokeStyle = DAILY; g.globalAlpha = 1 - pulse; g.lineWidth = 2.5; g.beginPath(); g.arc(X, Y, 6 + pulse * 12, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+        g.strokeStyle = target.accent || DAILY; g.globalAlpha = 1 - pulse; g.lineWidth = 2.5; g.beginPath(); g.arc(X, Y, 6 + pulse * 12, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
         g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, 6.5, 0, Math.PI * 2); g.fill();
-        g.fillStyle = DAILY; g.beginPath(); g.arc(X, Y, 4.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = target.accent || DAILY; g.beginPath(); g.arc(X, Y, 4.5, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#16171a'; g.beginPath(); g.arc(X, Y, 1.7, 0, Math.PI * 2); g.fill();
       } else {
         const a = Math.atan2(Y - SIZE / 2, X - SIZE / 2), r = SIZE / 2 - 9;
         g.save(); g.translate(SIZE / 2 + Math.cos(a) * r, SIZE / 2 + Math.sin(a) * r); g.rotate(a);
-        g.fillStyle = DAILY; g.strokeStyle = '#16171a'; g.lineWidth = 1.6; g.lineJoin = 'round';
+        g.fillStyle = target.accent || DAILY; g.strokeStyle = '#16171a'; g.lineWidth = 1.6; g.lineJoin = 'round';
         g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, 7); g.lineTo(-6, -7); g.closePath(); g.fill(); g.stroke();
         g.restore();
       }

@@ -29,6 +29,7 @@ const NEAR_VILLAGE_M = 1500;        // villages this near a piste are printed at
 const HIDDEN_M = 90;               // a tap whose ground lies farther than this from the piste printed there: the piste is behind a ridge
 const EDGE_PX = 30;                // opened on the skier: at most this much beside the sheet
 const MARGIN_PX = 24;              // dragged to the edge: at most this much beside the sheet
+const LONG_PRESS_MS = 520;         // a finger that stays this long on the ground = a long press (Navigatioun: "this point")
 const FOOT_PX = 46;                // the whole map keeps this much free at the bottom (the legend's line)
 const VIEW_KEY = 'pb_ski_mapview';
 const MINOR_NAME = /^Verbindung|\(Variante|^Raccordo|^Liaison|^Verbindungs/i;
@@ -880,6 +881,35 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     if (ride.sub) { g.fillStyle = INK; g.font = `600 11px ${FONT}`; g.fillText(ride.sub, bx + w / 2, by + 26); }
   }
 
+  /** 29 Nov 2026 (Navigatioun): the route of the guidance (target.route = [{ kind: 'piste' | 'lift' | 'off' | 'arrive', pts: [x, z, ...] }]) as a
+   *  line over the map: a white casing + the accent colour, solid on the snow, dotted on a lift; the sheet's own path (the points are
+   *  projected once per sheet and kept on the target). Called inside the sheet transform. */
+  function drawRoute(t, sc, accent) {
+    if (!t._cache || t._cache.sheet !== sheet.id || t._cache.route !== t.route) {
+      const paths = t.route.map((r) => {
+        const path = new Path2D();
+        for (let i = 0; i + 1 < r.pts.length; i += 2) { const [X, Y] = sheet.to(r.pts[i], r.pts[i + 1]); if (i) path.lineTo(X, Y); else path.moveTo(X, Y); }
+        return { kind: r.kind, path };
+      });
+      t._cache = { sheet: sheet.id, route: t.route, paths };
+    }
+    const wgt = isPainted() ? 4.4 : 5.6;
+    for (const r of t._cache.paths) {
+      g.setLineDash(r.kind === 'lift' ? [2 / sc, 7 / sc] : r.kind === 'off' ? [9 / sc, 6 / sc] : []);
+      g.strokeStyle = '#ffffff'; g.lineWidth = (wgt + 4.5) / sc; g.stroke(r.path);
+      g.strokeStyle = accent; g.lineWidth = wgt / sc; g.stroke(r.path);
+    }
+    g.setLineDash([]);
+  }
+  /** The end of the route: a flag with a ring. */
+  function drawDest(sz, accent) {
+    const [dx, dy] = worldToScreen(target.dest.x, target.dest.z, sz);
+    if (dx < -20 || dy < -20 || dx > sz.w + 20 || dy > sz.h + 20) return;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 5;
+    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(dx, dy, 9, 0, Math.PI * 2); g.fill(); g.restore();
+    flag(g, dx - 3, dy + 5, accent, 1.15);
+  }
+
   /** 29 Nov 2026 (the Dagesfuerderung): the lift and the piste of today's challenge are always drawn, at every zoom and in both styles:
    *  a thick glowing outline in the daily colour, a badge on each (forced, no label collision), a pulsing ring + the pill "Dagesfuerderung"
    *  at the next target. target = { x, z, label, sub, pistes: [piste], lifts: [net lift], focus? } (null = none). */
@@ -891,14 +921,16 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     for (const l of target.lifts || []) { const q = gd.lift.get(resort.lifts[l.index]); if (q) paths.push({ q, l, w: 4.6 }); }
     sheetTransform(sz, k);
     g.lineCap = 'round'; g.lineJoin = 'round';
+    const accent = target.accent || DAILY;
+    if (target.route && target.route.length) drawRoute(target, s, accent);
     for (const it of paths) {
       if (!onScreen(it.q, sz)) continue;
       g.save();
-      g.shadowColor = DAILY; g.shadowBlur = 16 * k;
+      g.shadowColor = accent; g.shadowBlur = 16 * k;
       g.strokeStyle = INK; g.globalAlpha = 0.7; g.lineWidth = (it.w + 9) / s; g.stroke(it.q.path);
       g.restore();
       g.strokeStyle = '#ffffff'; g.lineWidth = (it.w + 6) / s; g.stroke(it.q.path);
-      g.strokeStyle = DAILY; g.lineWidth = (it.w + 2.6) / s; g.stroke(it.q.path);
+      g.strokeStyle = accent; g.lineWidth = (it.w + 2.6) / s; g.stroke(it.q.path);
       if (it.p) { g.strokeStyle = DIFF[it.p.diff].css; g.lineWidth = Math.max(1.6, it.w * 0.55) / s; g.stroke(it.q.path); }
       else { g.strokeStyle = INK; g.lineWidth = 1.6 / s; g.stroke(it.q.path); }
     }
@@ -907,11 +939,11 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       if (!onScreen(it.q, sz)) continue;
       const [x, y] = toScreen(...lineAt(it.q, it.q.len * 0.5), sz);
       if (x < 0 || y < 0 || x > sz.w || y > sz.h) continue;
-      if (it.l) { liftBadge(g, x, y, 10.5, it.q.sign, { bg: DAILY, fg: INK, ring: INK }); continue; }
+      if (it.l) { liftBadge(g, x, y, 10.5, it.q.sign, { bg: accent, fg: INK, ring: INK }); continue; }
       const text = it.q.disc || '★', r = 11.5;
       g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 5;
       g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, r + 3, 0, Math.PI * 2); g.fill(); g.restore();
-      g.fillStyle = DAILY; g.beginPath(); g.arc(x, y, r + 1.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = accent; g.beginPath(); g.arc(x, y, r + 1.5, 0, Math.PI * 2); g.fill();
       g.fillStyle = DIFF[it.p.diff].css; g.beginPath(); g.arc(x, y, r - 1.5, 0, Math.PI * 2); g.fill();
       g.font = `800 ${text.length > 2 ? 9.5 : 11.5}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.fillText(text, x, y + 0.5);
     }
@@ -923,17 +955,18 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     const px = clamp(tx, 12, sz.w - 12), py = clamp(ty, 12, sz.h - 12);
     g.save(); g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 6;
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 12, 0, Math.PI * 2); g.fill(); g.restore();
-    g.fillStyle = DAILY; g.beginPath(); g.arc(px, py, 8.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = accent; g.beginPath(); g.arc(px, py, 8.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = INK; g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2); g.fill();
+    if (target.dest) drawDest(sz, accent);
     const t1 = target.label || 'Dagesfuerderung', t2 = target.sub || '', f1 = `800 13px ${FONT}`, f2 = `700 11px ${FONT}`;
     const w = Math.max(textWidth(t1, f1), textWidth(t2, f2)) + 20, h = t2 ? 36 : 24;
     const bx = clamp(px - w / 2, 6, sz.w - w - 6);
     let by = py - 20 - h;
     if (player) { const [ux, uy] = worldToScreen(player.x, player.z, sz); if (Math.hypot(ux - px, uy - py) < 70) by = py - 52 - h; }      // never over the "Du" label
     if (by < 6) by = py + 24;
-    g.fillStyle = 'rgba(255,255,255,.97)'; g.strokeStyle = DAILY; g.lineWidth = 2.4; roundRect(g, bx, by, w, h, 8); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.97)'; g.strokeStyle = accent; g.lineWidth = 2.4; roundRect(g, bx, by, w, h, 8); g.fill(); g.stroke();
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = '#8a5e00'; g.font = f1; g.fillText(t1, bx + w / 2, by + (t2 ? 12 : h / 2));
+    g.fillStyle = target.accent ? '#7a0a50' : '#8a5e00'; g.font = f1; g.fillText(t1, bx + w / 2, by + (t2 ? 12 : h / 2));
     if (t2) { g.fillStyle = INK; g.font = f2; g.fillText(t2, bx + w / 2, by + 26); }
   }
 
@@ -1058,14 +1091,20 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
 
   // ---------------------------------------------------------------- pointer: drag pans, two fingers pinch, a short tap picks
   const ptrs = new Map();
-  let downAt = null, pinch0 = null, moved = 0;
+  let downAt = null, pinch0 = null, moved = 0, lpTimer = 0, onLongPress = null;
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   canvas.addEventListener('pointerdown', (e) => {
     cancelAnimationFrame(anim); anim = 0;
     canvas.setPointerCapture?.(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (ptrs.size === 1) { downAt = { x: e.clientX, y: e.clientY, view: { ...view } }; moved = 0; }
+    if (ptrs.size === 1) {
+      downAt = { x: e.clientX, y: e.clientY, view: { ...view } }; moved = 0;
+      // 29 Nov 2026 (Navigatioun): a long press (a finger that stays) on the ground = "this point", for the navigation card
+      clearTimeout(lpTimer);
+      if (onLongPress) lpTimer = setTimeout(longPress, LONG_PRESS_MS);
+    }
     if (ptrs.size === 2) {
+      clearTimeout(lpTimer);
       const [a, b] = [...ptrs.values()], r = canvas.getBoundingClientRect();
       const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
       pinch0 = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s, at: toSheet(mx, my, size()) };
@@ -1089,10 +1128,20 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     if (downAt) {
       const dx = e.clientX - downAt.x, dy = e.clientY - downAt.y;
       moved = Math.max(moved, Math.hypot(dx, dy));
+      if (moved > 6) clearTimeout(lpTimer);
       if (moved > 6) { view.x = downAt.view.x - dx / view.s; view.z = downAt.view.z - dy / view.s; clampView(); lastMove = performance.now(); requestDraw(); }
     }
   });
+  function longPress() {
+    if (!downAt || ptrs.size !== 1 || moved > 6 || !onLongPress || !sheet) return;
+    const r = canvas.getBoundingClientRect(), px = downAt.x - r.left, py = downAt.y - r.top;
+    const world = groundAt(px, py);
+    if (!world) return;
+    moved = 99;                                                          // (the lift-off after it is no tap)
+    onLongPress(world[0], world[1], px, py);
+  }
   const up = (e) => {
+    clearTimeout(lpTimer);
     const had = ptrs.has(e.pointerId);
     ptrs.delete(e.pointerId);
     if (ptrs.size < 2) pinch0 = null;
@@ -1254,6 +1303,15 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     setPark(p) { park = p; draw(); },
     /** 29 Nov 2026: the daily challenge's lift / piste on the map (null = none), see drawTarget. */
     setTarget(t) { target = t; if (!t) tgtEl.hidden = true; draw(); },
+    /** 29 Nov 2026 (Navigatioun): handler of a long press on the ground: (x, z, px, py) in world metres / CSS pixels. */
+    setOnLongPress(fn) { onLongPress = fn; },
+    /** The named place (village, hamlet, summit) nearest a world point within `px` CSS pixels, or null. */
+    placeNear(x, z, px = 26) {
+      const r = px / Math.max(1e-6, view.s * sheet.k);
+      let best = null, bd = r;
+      for (const p of [...(resort.places || []), ...(resort.peaks || [])]) { if (!p.name) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+      return best;
+    },
     get target() { return target; },
     /** Pan / zoom to the box round the target's points (the next stop, its piste, its lift line). */
     focusTarget(margin = 1100) {

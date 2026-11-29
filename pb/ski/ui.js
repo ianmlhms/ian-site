@@ -57,6 +57,7 @@ export function createUi(root) {
             ${outfitRow(outfits, 'segOutfit', outfitOpen)}
             <div class="status" id="pkStatus"></div>
             <button type="button" class="btn primary big" id="startBtn" disabled>Start</button>
+            <button type="button" class="btn big" id="navPiste">🧭 Hei hi navigéieren</button>
           </div>
         </div>
       </div>
