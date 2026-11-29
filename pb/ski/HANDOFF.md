@@ -2829,3 +2829,17 @@ Owner: "once you are in the ski area it is NOT clear where to go". Now: **«Lass
 - Big map: the daily card in the Ziler tab is tappable («Op der Kaart weisen →»): `showDailyOnMap()` selects the lift (freeride tab, card with «Bei de Lift»; the daily lift counts as open for fast travel) or the piste and zooms to it. The picker card goes in-game instead (the map then shows the same target). Owner's case (Via Lattea 29 Nov: Chamonier + Blo 13) is in the flow at the overview zoom, painted style.
 - Flow `ski-daily-guide` (iPad landscape touch, Chromium): the three kinds from the picker (same area without reload, other area with reload), intro, chip text / position / beam, map pixel check of the daily colour, Ziler tap, lift ride, results, a failed time run -> «Nach eng Kéier?», the wrong-area chip, the menu toggle. `ski-daily` (old) still plays the three kinds.
 - Not done / not tested: WebKit (Playwright WebKit broken on this Mac); the stars chip's target is re-picked only after a run (not while skiing past another piste); the chip is on the left under the stats, so on a phone (< 620 px wide) it is 52 % of the width.
+
+## Piste edge poles only on the outer boundary (29 Nov 2026)
+Owner: poles stood in the middle of slopes. Cause: `props.js createPoles` put poles along BOTH edges of EVERY network line (also orphan OSM ways,
+links, routes), every 26 m, so overlapping / parallel lines, junctions and crossings had poles in the snow (before: 6-17 % of all poles stood
+inside another line's corridor, 5-18 % inside a game piste's snow).
+- **`pb/ski/pole-place.js`** (pure, no THREE): a candidate is kept only when it is NOT inside another network line's corridor (half width +
+  0.6 m), not inside a painted area polygon, not 1.5 m deep inside a game piste's own width, 9 m+ from a line's ends (junction fans), 9 m+
+  from a pole already placed; only network lines that belong to a regular piste (>= 50 % of the points within 22 m of a non-route, non-link piste
+  line; no `r` ways, no areas, lines < 90 m = connector stubs get none); spacing 36 m (was 26). Colour by the line's difficulty as before.
+- **Nets** (`netFilter`): same inside test (0.3 m margin), orphan ways excluded, links / routes keep their nets (they guard a drop).
+- **Check**: `node scripts/ski/pole-check.mjs` (exit 1 when any pole is inside another corridor or a piste's snow). Before -> after poles:
+  3V 40500 -> 20.6k, Arlberg 27440 -> 6.7k, Killy 16190 -> 8.1k, Via Lattea 20116 -> 10k, Zermatt 18984 -> 9.2k; inside 0 everywhere.
+- **Shots**: `scripts/ski/pole-shots.mjs OUT OLD_PROPS_JS` (before = old props.js served via overrides) -> ~/Library/Caches/ski-work/poles/.
+- Changing network lines (orphan cleanup) needs no change here: it re-reads `resort.network`.
