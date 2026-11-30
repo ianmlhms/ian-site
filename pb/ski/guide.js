@@ -40,15 +40,19 @@ export function createGuide(ctx) {
   chip.className = 'dgchip';
   chip.id = 'dgChip';
   chip.hidden = true;
-  chip.innerHTML = `<button type="button" class="dgtitle" id="dgTitle"></button>
+  chip.innerHTML = `<div class="dgtop"><button type="button" class="dgtitle" id="dgTitle"></button><button type="button" class="btn dgstop" id="dgStop" hidden></button></div>
     <div class="dgrow"><span class="dgarrow" id="dgArrow" aria-hidden="true"></span><span class="dgdist" id="dgDist"></span><span class="dgprog" id="dgProg"></span>
     <button type="button" class="btn primary dgstart" id="dgStart" hidden>Start</button></div>
     <div class="dgdetail" id="dgDetail" hidden></div>
-    <button type="button" class="btn dgswitch" id="dgSwitch" hidden></button>
-    <button type="button" class="btn dgstop" id="dgStop" hidden></button>`;
+    <button type="button" class="btn dgswitch" id="dgSwitch" hidden></button>`;
   (ctx.hud.querySelector('.tl') || ctx.hud).appendChild(chip);
   const q = (id) => chip.querySelector(`#${id}`);
-  q('dgTitle').addEventListener('click', (e) => { e.currentTarget.blur(); if (spec && spec.onTitle) spec.onTitle(); });
+  let wrongOpen = false;      // the wrong-area chip: one line; a tap on it shows / hides the challenge's own title + progress
+  q('dgTitle').addEventListener('click', (e) => {
+    e.currentTarget.blur();
+    if (chip.classList.contains('wrong')) { wrongOpen = !wrongOpen; chip.classList.toggle('open', wrongOpen); q('dgTitle').setAttribute('aria-expanded', String(wrongOpen)); return; }
+    if (spec && spec.onTitle) spec.onTitle();
+  });
   q('dgStart').addEventListener('click', (e) => { e.currentTarget.blur(); const t = lastTarget; if (t && t.piste) ctx.onStart(t.piste); });
   q('dgSwitch').addEventListener('click', (e) => { e.currentTarget.blur(); const w = spec && spec.wrong; if (w) w.onSwitch(); });
   q('dgStop').addEventListener('click', (e) => { e.currentTarget.blur(); if (spec && spec.onStop) spec.onStop(); });
@@ -140,7 +144,8 @@ export function createGuide(ctx) {
       if (!spec || !source || !enabled || !st || (!source.active() && !(spec.wrong && spec.wrong.show))) { hide(); return; }
       lastPos = { x: st.x, z: st.z };
       chip.hidden = false;
-      q('dgTitle').textContent = typeof spec.title === 'function' ? spec.title() : spec.title;
+      const fullTitle = typeof spec.title === 'function' ? spec.title() : spec.title;
+      q('dgTitle').textContent = fullTitle;
       q('dgProg').textContent = source.progress();
       const det = source.detail ? source.detail() : '';
       q('dgDetail').textContent = det || ''; q('dgDetail').hidden = !det;
@@ -150,10 +155,14 @@ export function createGuide(ctx) {
       const wrong = spec.wrong && spec.wrong.show !== false ? spec.wrong : null;
       q('dgSwitch').hidden = !wrong;
       chip.classList.toggle('wrong', !!wrong);
+      if (!wrong && wrongOpen) { wrongOpen = false; chip.classList.remove('open'); }
       if (wrong) {
         lastTarget = null; placeBeam(null);
-        q('dgSwitch').textContent = wrong.button || "An d'Skigebitt wiesselen";
-        q('dgArrow').hidden = true; q('dgDist').textContent = wrong.text; q('dgStart').hidden = true;
+        q('dgSwitch').textContent = wrong.short || wrong.button || "An d'Skigebitt wiesselen";
+        q('dgSwitch').setAttribute('aria-label', wrong.button || "An d'Skigebitt wiesselen");
+        q('dgTitle').textContent = `${wrong.line || wrong.text} ${wrongOpen ? '⌄' : '›'}`;
+        q('dgTitle').setAttribute('aria-expanded', String(wrongOpen));
+        q('dgArrow').hidden = true; q('dgDist').textContent = fullTitle; q('dgStart').hidden = true;
         return;
       }
       const t = source.next(lastPos);

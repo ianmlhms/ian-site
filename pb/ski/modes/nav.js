@@ -82,7 +82,7 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt, transfers
   // ------------------------------------------------------------ nodes
   const nx = [], nz = [], ny = [], nPiste = [], nIdx = [], nLiftB = [], nLiftT = [];       // per node
   const addNode = (x, z, y, piste = -1, idx = -1) => { nx.push(x); nz.push(z); ny.push(y); nPiste.push(piste); nIdx.push(idx); nLiftB.push(-1); nLiftT.push(-1); return nx.length - 1; };
-  const usable = pistes.list.filter((p) => !p.src.slalom && p.length >= 40);
+  const usable = pistes.list.filter((p) => p.length >= 40);      // slalom pistes too: they are real pistes (Davos 11 Meierhofertäli is the only way into its bowl)
   const pisteIdOf = new Map();             // piste index in `usable` -> piste
   const pisteNodes = [];                   // per usable piste: node ids top -> bottom
   usable.forEach((p, pi) => {

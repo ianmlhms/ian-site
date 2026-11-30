@@ -42,6 +42,8 @@ export function createDailyCoach(ctx) {
   const wrong = !ch ? null : {
     get show() { return !dg.here && !dailyDone(store.get(), day); },
     get text() { return `Am Skigebitt ${ctx.areaName(ch.rid)}`; },
+    line: `Dagesfuerderung: ${ctx.areaName(ch.rid)}`,
+    short: 'Wiesselen',
     button: "An d'Skigebitt wiesselen",
     onSwitch: () => ctx.onSwitch(ch.rid),
   };

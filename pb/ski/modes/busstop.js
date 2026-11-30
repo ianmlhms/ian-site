@@ -45,6 +45,7 @@ const CSS = `
 #busPrompt{position:fixed;left:50%;bottom:calc(18% + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;max-width:min(92vw,420px);display:none;flex-direction:column;gap:8px;
   background:rgba(16,24,34,.92);color:#fff;border:2px solid #f6c61a;border-radius:16px;padding:12px 14px;font:600 16px/1.25 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #busPrompt.on{display:flex}
+html[data-ski-screen="map"] #busPrompt{display:none!important}
 #busPrompt .bt{font-size:13px;opacity:.8;letter-spacing:.02em}
 #busPrompt button{min-height:46px;border-radius:12px;border:0;background:#f6c61a;color:#14202b;font:700 16px/1.2 system-ui,sans-serif;padding:8px 14px;text-align:left;cursor:pointer}
 #busPrompt button.no{background:rgba(255,255,255,.14);color:#fff;min-height:40px;text-align:center}

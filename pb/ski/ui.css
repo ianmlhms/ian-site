@@ -463,8 +463,14 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .hud .dgdist{font-weight:700}.hud .dgprog{color:var(--muted)}
 .hud .dgstart,.hud .dgswitch{min-height:44px;padding:0 16px;font-size:15px}
 .hud .dgchip.run .dgrow{display:none}
-.hud .dgchip.wrong{border-left-color:#c8372d}
-@media (max-width:620px){.hud .dgchip{max-width:52vw}}
+.hud .dgchip.wrong{border-left-color:#c8372d;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 6px 3px 9px;max-width:min(300px,46vw);width:fit-content}
+.hud .dgchip.wrong .dgtop{flex:1 1 0;min-width:0}
+.hud .dgchip.wrong .dgtitle{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;min-height:34px;display:flex;align-items:center}
+.hud .dgchip.wrong .dgswitch{min-height:34px;padding:0 10px;font-size:13px;flex:none}
+.hud .dgchip.wrong .dgrow{display:none;flex:1 0 100%}
+.hud .dgchip.wrong.open .dgrow{display:flex}
+.hud .dgchip.wrong .dgdist{font-family:inherit;font-size:12px;font-weight:700;line-height:1.25}
+@media (max-width:620px){.hud .dgchip{max-width:52vw}.hud .dgchip.wrong{max-width:52vw}}
 .card.dgintro{max-width:min(460px,calc(100% - 24px))}
 .dgintro .dgk{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a5e00}
 .dgintro h2{margin:2px 0 8px}
@@ -508,7 +514,8 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .startrow{display:flex;gap:8px}.startrow #startBtn{flex:1 1 auto}.startrow #navPiste{flex:none;min-width:56px;padding:0}
 #mapScreen:not([data-mode="piste"]) .startrow{display:none}
 .hud .dgdetail{font-size:12px;line-height:1.3;color:var(--ink);max-width:100%}
-.hud .dgstop{min-height:36px;padding:0 12px;font-size:13px;align-self:flex-start}
+.hud .dgtop{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}
+.hud .dgstop{min-height:32px;padding:0 10px;font-size:12.5px;flex:none;white-space:nowrap}
 .hud .dgstop[hidden],.hud .dgdetail[hidden]{display:none}
 @media (max-width:620px){.navsearch,.navstrip{left:6px}.navcard{bottom:46px}}
 
@@ -526,3 +533,5 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .rp-saved b{font-weight:800;font-size:13px}
 .rp-saved span{color:var(--ink)}
 .rp-saved:active{background:var(--paper)}
+/* 30 Nov 2026: iPad PORTRAIT (621-1000 px wide): the map on top over the full width, the list under it (beside the list the painted panorama was a 480 px strip cut off at the sides) */
+@media (min-width:621px) and (max-width:1000px) and (orientation:portrait){.mapwrap{flex-direction:column}.mapbox{border-right:0;border-bottom:1px solid var(--ink);flex:1 1 60%}.side{width:auto;flex:1 1 40%}}

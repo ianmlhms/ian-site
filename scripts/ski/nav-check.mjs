@@ -24,7 +24,7 @@ const CONNECT_M = 800;
 /** Lifts the data still cannot reach (no real piste / bus found in 29 Nov 2026 research): the hard check below leaves them out, but fails when one of them
  *  becomes reachable (take it off the list then). Davos: the Meierhofertäli chair stands in a bowl of Parsenn pistes whose only inflow is a link that
  *  ends 37 m below the piste's start behind a ridge; no OSM piste / ski route closes it. */
-const KNOWN_GAPS = { davos: ['Meierhofertäli'] };
+const KNOWN_GAPS = {};
 
 function describe(r) {
   return r.steps.map((s) => (s.type === 'piste' ? `Pist ${nav.pisteLabel(s.piste)}` : s.type === 'lift' ? `${s.down ? 'Erof ' : ''}Lift ${s.lift.name}` : s.type === 'off' ? 'fräi' : `Ukomm ${s.name}`)).join(' > ');
