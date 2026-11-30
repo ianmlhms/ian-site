@@ -41,9 +41,9 @@ export const flow = {
 
     h.step("arcade frame: the hub's counter gets the resort view (the frame itself sends nothing)");
     sent.length = 0;
-    await page.evaluate(() => { try { sessionStorage.setItem("pb_ski_open_map", "free"); } catch (e) { /* ignore */ } });
+    await page.evaluate(() => { try { sessionStorage.setItem("pb_ski_open_map", "free"); Object.keys(localStorage).filter((k) => k.startsWith("pb_ski_resume_")).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignore */ } });   // 30 Nov 2026: a saved run (Weiderfueren) would show the resume card instead of starting
     await h.goto("/pixelbreak.html?g=ski");
-    await page.waitForFunction(() => { const f = document.getElementById("gf"); const d = f && f.contentDocument; return d && (d.documentElement.dataset.skiScreen === "ski" || d.documentElement.dataset.bootError); }, null, { timeout: 90000 });
+    await page.waitForFunction(() => { const f = document.getElementById("gf"); const d = f && f.contentDocument; return d && d.documentElement && (d.documentElement.dataset.skiScreen === "ski" || d.documentElement.dataset.bootError); }, null, { timeout: 90000 });
     await h.pause(1200);
     const paths = sent.filter((s) => s.kind === "view").map((s) => s.path);
     h.eq(paths.filter((p) => RESORT_VIEW.test(p)).length, 1, `one resort view in the arcade (${paths.join(", ")})`);
@@ -56,7 +56,8 @@ export const flow = {
     h.eq(resortViews().length, 0, "no resort view for the bot");
 
     h.step("the owner's browser (ic_skip) is not counted at all");
-    await page.evaluate(() => localStorage.setItem("ic_skip", "1"));
+    await h.goto("/robots.txt");   // leave the game first: its pagehide writes a fresh saved run
+    await page.evaluate(() => { localStorage.setItem("ic_skip", "1"); Object.keys(localStorage).filter((k) => k.startsWith("pb_ski_resume_")).forEach((k) => localStorage.removeItem(k)); });   // 30 Nov 2026: a saved run would show the «Weiderfueren» card on ?go=1
     sent.length = 0;
     await h.goto("/pb/ski.html?resort=killy&go=1&q=low");
     await inFreeRide();
