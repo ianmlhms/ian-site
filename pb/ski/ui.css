@@ -583,7 +583,15 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .gearseg button{min-height:40px;padding:0 12px;font-size:14px;font-weight:650}
 .gearseg button i{font-style:normal}
 .gearrow .gearseg{flex:1 1 auto}
+.gearrow.hdr{display:flex;align-items:center;gap:8px}
+.gearrow.hdr .gl{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.gearrow.hdr .gearseg{flex:none;flex-wrap:nowrap}
+.gearrow.hdr .gearseg button{min-height:40px}
+@media (max-width:1000px){.gearrow.hdr .gl{display:none}}
+@media (max-width:900px){.gearrow.hdr .gearseg .gn{display:none}.gearrow.hdr .gearseg button{min-width:44px;font-size:18px;padding:0 8px}}
 .gearcard{width:min(420px,calc(100% - 24px))}
 .gearcard .gearseg{margin:10px 0 14px}
 .gearcard .gearseg button{flex:1 1 0;min-height:52px;font-size:15px}
 .gearnote{margin:2px 0 6px;font-size:12px}
+@media (max-width:620px){#mapScreen header .sub{display:none}#mapScreen header{gap:6px;padding:8px 10px}.gearrow.hdr .gearseg button{min-width:40px;padding:0 6px}}
+@media (max-width:620px){#mapScreen header{flex-wrap:wrap;row-gap:4px}.gearrow.hdr{order:9;width:100%}.gearrow.hdr .gl{display:inline}.gearrow.hdr .gearseg{flex:1 1 auto}.gearrow.hdr .gearseg button{flex:1 1 0}.gearrow.hdr .gearseg .gn{display:inline;font-size:13px}}

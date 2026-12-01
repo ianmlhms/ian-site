@@ -42,20 +42,17 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
   pick.insertBefore(pane, pick.firstChild);
   const list = el('<div class="list modelist" id="modeList" hidden></div>');
   side.insertBefore(list, pick);
-  // 1 Dec 2026: the gear toggle (Ski · Twin-Tip · Snowboard), always in view next to the start buttons: above the piste's Start, under the
-  // park / free ride pane (whose start button is its last line)
-  const gearRow = gear ? el(`<div class="setrow gearrow"><span>Ausrüstung</span>${gearSegHtml('segGear', gear.get())}</div>`) : null;
-  if (gearRow) gearRow.addEventListener('click', (e) => { const b = e.target.closest('[data-gear]'); if (b) { gear.set(b.dataset.gear); markGear(gearRow, gear.get()); } });
-  const placeGear = (m) => {
-    if (!gearRow) return;
-    if (m === 'piste') pick.insertBefore(gearRow, pick.querySelector(':scope > .status') || pick.querySelector(':scope > .startrow'));
-    else pane.after(gearRow);
-    gearRow.hidden = m === 'skis' || m === 'goals';
-  };
+  // 1 Dec 2026: the gear toggle (Ski · Twin-Tip · Snowboard), always in view on every tab: in the map's header, next to «Weiderfueren»
+  // (the side column has no room left: at 1180x820 the piste list was only 42 px high, a row there squeezed it to nothing)
+  const gearRow = gear ? el(`<div class="gearrow hdr"><span class="gl">Ausrüstung</span>${gearSegHtml('segGear', gear.get())}</div>`) : null;
+  if (gearRow) {
+    const header = mapEl.querySelector('header');
+    header.insertBefore(gearRow, header.querySelector('[data-act="resume"]') || header.querySelector('[data-act="credits"]'));
+    gearRow.addEventListener('click', (e) => { const b = e.target.closest('[data-gear]'); if (b) { gear.set(b.dataset.gear); markGear(gearRow, gear.get()); } });
+  }
   let mode = 'piste';
   const setMode = (m) => {
     mode = m;
-    placeGear(m);
     mapEl.dataset.mode = m;
     tabs.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m ? 'true' : 'false'); });
     pane.hidden = m === 'piste';

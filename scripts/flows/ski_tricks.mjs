@@ -234,7 +234,7 @@ export const flow = {
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.getElementById("menuCard"), null, { timeout: 5000 });
 
-    h.step("the map's start panel: the gear toggle next to Start");
+    h.step("the map: the gear toggle in its header (next to Weiderfueren), on every tab");
     await page.keyboard.press("m");
     await page.waitForFunction(() => document.documentElement.dataset.skiScreen === "map", null, { timeout: 30000 });
     const seg = await page.$$eval("#segGear [data-gear]", (b) => b.map((x) => ({ g: x.dataset.gear, on: x.classList.contains("on"), vis: x.getBoundingClientRect().width > 20 })));
