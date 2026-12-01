@@ -149,7 +149,8 @@ export function createGuide(ctx) {
       q('dgProg').textContent = source.progress();
       const det = source.detail ? source.detail() : '';
       q('dgDetail').textContent = det || ''; q('dgDetail').hidden = !det;
-      q('dgStop').hidden = !spec.onStop; if (spec.onStop) q('dgStop').textContent = spec.stopText || 'Stoppen';
+      q('dgStop').hidden = !spec.onStop; if (spec.onStop) { q('dgStop').textContent = spec.stopText || 'Stoppen'; q('dgStop').setAttribute('aria-label', spec.stopText || 'Stoppen'); }
+      chip.classList.toggle('nav', spec.id === 'nav');
       chip.style.borderLeftColor = spec.accent || '';
       q('dgArrow').style.background = spec.accent || '';
       const wrong = spec.wrong && spec.wrong.show !== false ? spec.wrong : null;

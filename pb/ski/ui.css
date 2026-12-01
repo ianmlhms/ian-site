@@ -515,7 +515,7 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 #mapScreen:not([data-mode="piste"]) .startrow{display:none}
 .hud .dgdetail{font-size:12px;line-height:1.3;color:var(--ink);max-width:100%}
 .hud .dgtop{display:flex;align-items:center;gap:10px;justify-content:space-between;min-width:0}
-.hud .dgstop{min-height:32px;padding:0 10px;font-size:12.5px;flex:none;white-space:nowrap}
+.hud .dgstop{min-height:40px;padding:0 10px;font-size:12.5px;flex:none;white-space:nowrap}
 .hud .dgstop[hidden],.hud .dgdetail[hidden]{display:none}
 @media (max-width:620px){.navsearch,.navstrip{left:6px}.navcard{bottom:46px}}
 
@@ -535,3 +535,47 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .rp-saved:active{background:var(--paper)}
 /* 30 Nov 2026: iPad PORTRAIT (621-1000 px wide): the map on top over the full width, the list under it (beside the list the painted panorama was a 480 px strip cut off at the sides) */
 @media (min-width:621px) and (max-width:1000px) and (orientation:portrait){.mapwrap{flex-direction:column}.mapbox{border-right:0;border-bottom:1px solid var(--ink);flex:1 1 60%}.side{width:auto;flex:1 1 40%}}
+
+/* 1 Dec 2026: phone layout. Short landscape phones (iPhone 874x402, 667x375) and narrow portrait phones: nothing overlaps, every target >= 40 px.
+ *   - the right-hand HUD buttons are 40 px (2 columns of <= 5), the Hocken button is 64 px, so the column ends above it
+ *   - portrait: the minimap sits in the right column (not over the top-left texts), the HUD buttons start under it, the pad + buttons are narrower
+ *   - the navigation chip is slim: name (one line), arrow + distance + instruction (one line), the route (one line), the stop control a 42 px x */
+#touchControls .pad .knob{border:1px solid rgba(255,255,255,.95);background:rgba(255,255,255,.55)}
+#touchControls .pad .lbl{inset:0 8px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;font-size:13px}
+#touchControls .pad .lbl i{font-style:normal}
+@media (max-height:520px) and (orientation:landscape){
+  .hud .hbtns{top:calc(50px + env(safe-area-inset-top));gap:4px;display:grid;grid-template-columns:repeat(2,40px)}
+  .hbtn{width:40px;height:40px;font-size:17px}
+  .hud .hbtns.hbtns2{top:calc(50px + env(safe-area-inset-top));right:calc(98px + env(safe-area-inset-right));display:flex}
+  .hud .minimap{width:100px;height:100px;margin-right:130px}.hud .minimap canvas{width:100px!important;height:100px!important}
+  #touchControls .tbtn{width:54px;height:54px}
+  #touchControls .tbtn.big{width:64px;height:64px}
+  #touchControls .btns{gap:6px}
+  #touchControls .pad{height:64px;width:140px}
+  .liftbtn{bottom:calc(86px + env(safe-area-inset-bottom));min-height:44px}
+  .skibtn{left:calc(50% + 160px);right:auto;bottom:calc(86px + env(safe-area-inset-bottom));min-height:44px}
+}
+@media (max-width:520px) and (orientation:portrait){
+  #touchControls .pad{width:104px;height:64px}
+  #touchControls .tbtn{width:50px;height:50px}
+  #touchControls .tbtn.big{width:62px;height:62px}
+  #touchControls .btns{gap:6px}
+}
+@media (max-width:620px) and (orientation:portrait){
+  .hud .minimap{margin-right:0}
+  .hud .hbtns{top:calc(158px + env(safe-area-inset-top));gap:5px}
+  .hud .hbtns.hbtns2{right:calc(60px + env(safe-area-inset-right))}
+  .skibtn{bottom:calc(94px + env(safe-area-inset-bottom))}
+}
+@media (max-height:520px) and (orientation:landscape),(max-width:620px){
+  .hud .dgchip.nav{padding:3px 3px 3px 8px;gap:1px;max-width:min(420px,50vw);width:max-content;min-width:min(260px,50vw)}
+  .hud .dgchip.nav .dgtop{display:block;padding-right:40px;min-width:0}
+  .hud .dgchip.nav .dgtitle{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:18px;min-height:18px}
+  .hud .dgchip.nav .dgstop{position:absolute;top:0;right:0;width:40px;height:40px;min-height:40px;padding:0;font-size:0;display:grid;place-items:center;border:0;background:none;box-shadow:none}
+  .hud .dgchip.nav .dgstop::before{content:"\2715";font-size:18px;font-weight:700}
+  .hud .dgchip.nav .dgrow{flex-wrap:nowrap;gap:7px;padding-right:40px;min-width:0;font-size:12px}
+  .hud .dgchip.nav .dgarrow{width:22px;height:22px;font-size:12px;flex:none}
+  .hud .dgchip.nav .dgdist{white-space:nowrap;flex:none}
+  .hud .dgchip.nav .dgprog{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+  .hud .dgchip.nav .dgdetail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:15px}
+}

@@ -45,7 +45,7 @@ export function createInput({ root, onAction }) {
   const ui = document.createElement('div');
   ui.id = 'touchControls';
   ui.innerHTML = `
-    <div class="pad" data-k="steer" aria-label="Steieren"><div class="knob"></div><span class="lbl">◀ ▶</span></div>
+    <div class="pad" data-k="steer" aria-label="Steieren"><div class="knob"></div><span class="lbl"><i>◀</i><i>▶</i></span></div>
     <div class="btns">
       <button type="button" class="tbtn trick" data-k="trick" aria-label="Trick" hidden>✦<small>Trick</small></button>
       <button type="button" class="tbtn" data-k="jump" aria-label="Sprangen">⤒<small>Sprong</small></button>
