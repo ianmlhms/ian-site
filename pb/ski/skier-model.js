@@ -758,7 +758,29 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
       A.sh.rotation.set(-A.side * ((front ? 0.6 : 0.4) + air * 0.45), 0, (front ? 0.32 : 0.12) + heel * 0.8 + crouch * 0.55 - toe * 0.12);
       A.elbow.rotation.set(0, 0, 0.42 + crouch * 0.45 + Math.sin(t * 2.2 + i) * 0.03);
     }
-    if (smGrab > 0.35) reachHand(arms[goofy ? 0 : 1], boardWorld(0.02, 0.02, 0.135 * sf, lw));      // the grab: the back hand on the toe edge
+    // the grab (1 Dec 2026: the grab keys): F / Indy = the back hand on the toe edge, Mute = the front hand on the toe edge, Tail grab =
+    // the back hand on the tail, Method = the front hand on the heel edge, the board pulled up behind (the knees bent hard, the chest open)
+    if (smGrab > 0.35) {
+      const kind = state.grabKind | 0, frontArm = arms[goofy ? 1 : 0], backArm = arms[goofy ? 0 : 1];
+      if (kind === 1) reachHand(frontArm, boardWorld(0.12, 0.02, 0.135 * sf, lw));
+      else if (kind === 3) reachHand(backArm, boardWorld(-0.68, 0.03, 0, lw));
+      else if (kind === 4) { torso.rotation.z += 0.25 * smGrab; torso.rotation.y += sf * 0.35 * smGrab; reachHand(frontArm, boardWorld(0.02, 0.02, -0.135 * sf, lw)); }
+      else reachHand(backArm, boardWorld(0.02, 0.02, 0.135 * sf, lw));
+    }
+  }
+  /** 1 Dec 2026: the ski grabs (the grab keys): F / Safety = the right hand on the outside of the right ski under the foot, Mute = the
+   *  right hand across to the left ski, Tail grab = the right hand back to the tail (the skis tipped tail up), Japan = the left hand on the
+   *  front of the left ski, the skis crossed behind (rolled and turned). */
+  const skiAt = (i, x, y, z, out) => out.set(x, y, z).applyMatrix4(skis[i].edge.matrixWorld);
+  function poseSkiGrab(kind, g) {
+    if (kind === 3) for (const sk of skis) sk.edge.rotation.z -= 0.45 * g;
+    if (kind === 4) for (let i = 0; i < 2; i++) { const sk = skis[i]; sk.edge.rotation.x += (i ? -0.55 : 0.55) * g; sk.g.rotation.y += (i ? 0.25 : -0.25) * g; }
+    root.updateMatrixWorld(true);
+    if (g < 0.35) return;
+    if (kind === 2) reachHand(arms[1], skiAt(0, 0.2, 0.04, 0, lw));
+    else if (kind === 3) reachHand(arms[1], skiAt(1, -0.62, 0.04, 0, lw));
+    else if (kind === 4) reachHand(arms[0], skiAt(0, 0.38, 0.04, -0.03, lw));
+    else reachHand(arms[1], skiAt(1, 0.04, 0.04, 0.05, lw));
   }
   /** Board on a drag lift: the front foot strapped, the free back foot on the board near it, sideways, leaning back on the bar. */
   /*  Standing lifts (28 Nov 2026): the board lies on the snow under it (pitch + roll from the ground at its nose, tail and edges), the
@@ -817,7 +839,11 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   // (the local rider on a carpet: state.beltPitch = the belt's own pitch (liftride.js): a plane through his feet, level across)
   const beltPlane = (x, z) => standY + beltUp + ((x - standX) * beltFx + (z - standZ) * beltFz) * beltTan;
   /** state = physics state; normal(x, z, out) = slope normal; t = time (s); ground(x, z) = snow height (for the blob in the air). */
-  function pose(state, normal, t, ground) {
+  function pose(stateIn, normal, t, ground) {
+    // 1 Dec 2026: riding switch (backwards) the body faces heading + swa (the physics heading is the way he travels); the turn's lean
+    // and the edges are mirrored with it (cos: a smooth turn-round)
+    const swa = stateIn.swa || 0;
+    const state = swa ? { ...stateIn, heading: stateIn.heading + swa, edge: (stateIn.edge || 0) * Math.cos(swa), steer: (stateIn.steer || 0) * Math.cos(swa) } : stateIn;
     const dt = clamp(t - prevT, 0, 0.1); prevT = t;
     const k = 1 - Math.exp(-dt * 12);
     root.position.set(state.x, state.y, state.z);
@@ -831,7 +857,8 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     // and one hand down to the ski
     const flip = !state.grounded && state.flip ? -state.flip : 0;
     if (flip) { tilt.rotation.z += flip; tilt.position.set(HIP_PIVOT * Math.sin(flip), HIP_PIVOT * (1 - Math.cos(flip)), 0); } else tilt.position.set(0, 0, 0);
-    const grabbing = !state.grounded && (state.grab || 0) > lastGrab;
+    // 1 Dec 2026: state.grabOn (skier.js) = a grab held now; without it (others, old clips) a growing grab time
+    const grabbing = !state.grounded && (Number.isFinite(state.grabOn) ? state.grabOn > 0 : (state.grab || 0) > lastGrab);
     lastGrab = state.grounded ? 0 : state.grab || 0;
     smGrab += ((grabbing ? 1 : 0) - smGrab) * Math.min(1, dt * 14);
     // smoothed drivers
@@ -896,6 +923,7 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
       }
       A.pole.rotation.set(A.side * 0.12, 0, -(0.95 + crouch * 1.25) + p * 0.75);       // poles trail back, tips near the snow
     }
+    if (smGrab > 0.05 && !state.grounded) poseSkiGrab(state.grabKind | 0, smGrab);
     }
     // crash: roll over and slide, then lie still
     if (state.crash > 0) {

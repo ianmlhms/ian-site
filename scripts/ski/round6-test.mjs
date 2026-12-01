@@ -147,7 +147,7 @@ ok(Object.isFrozen(SKI) && SKI.cdaTuck === 0.42, 'config.js SKI is never touched
 /* ---------------- unlocks, saves ---------------- */
 const fresh = emptyProgress();
 const st0 = skiStatsOf(fresh, 0);
-ok(SKI_TYPES.filter((t) => skiUnlock(t, st0).open).map((t) => t.id).join() === 'allmountain,snowboard', 'a new player: the All-Mountain ski and the snowboard');
+ok(SKI_TYPES.filter((t) => skiUnlock(t, st0).open).map((t) => t.id).join() === 'allmountain,snowboard,park', 'a new player: the All-Mountain ski, the snowboard and (1 Dec 2026) the twin tips');
 const p1 = addSkiStats(fresh, { off: 10200, top: 26 });
 ok(p1 !== fresh && fresh.stats.off === 0 && p1.stats.off === 10200, 'addSkiStats returns a NEW progress');
 const st1 = skiStatsOf({ ...p1, park: { killy: 5200 } }, 31);

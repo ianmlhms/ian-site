@@ -579,3 +579,11 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
   .hud .dgchip.nav .dgprog{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
   .hud .dgchip.nav .dgdetail{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:15px}
 }
+/* 1 Dec 2026: the gear switch (Ski · Twin-Tip · Snowboard): the start panel / pause menu row, the small card of the gear button (standing still) */
+.gearseg button{min-height:40px;padding:0 12px;font-size:14px;font-weight:650}
+.gearseg button i{font-style:normal}
+.gearrow .gearseg{flex:1 1 auto}
+.gearcard{width:min(420px,calc(100% - 24px))}
+.gearcard .gearseg{margin:10px 0 14px}
+.gearcard .gearseg button{flex:1 1 0;min-height:52px;font-size:15px}
+.gearnote{margin:2px 0 6px;font-size:12px}

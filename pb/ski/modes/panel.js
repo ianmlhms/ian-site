@@ -8,6 +8,7 @@ import { QUALITY_LABEL } from './park.js';
 import { SKI_TYPES, BAR_LABEL, skiUnlock, unlockText } from './skis.js';
 import { goalsPaneHtml, mountDailyBoard } from './goals-view.js';
 import { mountDistanceBoard } from './distance.js';
+import { gearSegHtml, markGear } from './gear.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -30,7 +31,7 @@ export function starGoals(c, mask) {
 }
 
 /** Mode tabs + the park / free ride panes inside the piste map screen. Returns the controller. */
-export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null, onDaily = null, onNavLift = null }) {
+export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPickLift, onFreeDown = null, onDaily = null, onNavLift = null, gear = null }) {
   const side = mapEl.querySelector('.side');
   const pick = mapEl.querySelector('.pick');
   const tabs = el(`<div class="seg modetabs" role="tablist">${MODE_TABS.map(([id, label]) => `<button type="button" role="tab" data-mode="${id}">${label}</button>`).join('')}</div>`);
@@ -41,9 +42,20 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
   pick.insertBefore(pane, pick.firstChild);
   const list = el('<div class="list modelist" id="modeList" hidden></div>');
   side.insertBefore(list, pick);
+  // 1 Dec 2026: the gear toggle (Ski · Twin-Tip · Snowboard), always in view next to the start buttons: above the piste's Start, under the
+  // park / free ride pane (whose start button is its last line)
+  const gearRow = gear ? el(`<div class="setrow gearrow"><span>Ausrüstung</span>${gearSegHtml('segGear', gear.get())}</div>`) : null;
+  if (gearRow) gearRow.addEventListener('click', (e) => { const b = e.target.closest('[data-gear]'); if (b) { gear.set(b.dataset.gear); markGear(gearRow, gear.get()); } });
+  const placeGear = (m) => {
+    if (!gearRow) return;
+    if (m === 'piste') pick.insertBefore(gearRow, pick.querySelector(':scope > .status') || pick.querySelector(':scope > .startrow'));
+    else pane.after(gearRow);
+    gearRow.hidden = m === 'skis' || m === 'goals';
+  };
   let mode = 'piste';
   const setMode = (m) => {
     mode = m;
+    placeGear(m);
     mapEl.dataset.mode = m;
     tabs.querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-selected', b.dataset.mode === m ? 'true' : 'false'); });
     pane.hidden = m === 'piste';
@@ -54,6 +66,8 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
   return {
     get mode() { return mode; },
     setMode,
+    /** 1 Dec 2026: the gear toggle shows the current gear (after a pick elsewhere). */
+    refreshGear() { if (gearRow && gear) markGear(gearRow, gear.get()); },
     /** Stars, goals and the lock of the picked piste. */
     showPiste({ challenge, mask, lock, resortStars }) {
       const goals = challenge ? starGoals(challenge, mask) : '';
@@ -67,7 +81,7 @@ export function attachModePanel(mapEl, { onMode, onParkStart, onFreeStart, onPic
       pane.innerHTML = `<h2><span class="chip park"></span>${esc(layout.name)}</h2>
         <div class="facts">${Math.round(layout.len)} m · Sprongschanzen ${k} · ${layout.rails.filter((r) => r.kind === 'rail').length} Rails · ${layout.rails.filter((r) => r.kind === 'box').length} Boxen${layout.pipe ? ' · Halfpipe' : ''}</div>
         <div class="bestline">${best ? `Bescht Punkten: <b>${fmtPts(best)}</b>` : 'Nach keng Punkten hei.'}</div>
-        <div class="how">An der Luucht: <b>steieren</b> = dréinen (180 bis 1080), <b>Trick</b> halen = Grab, Trick + <b>erop / erof</b> = Flip (grouss Schanzen). Op Rails a Boxen rutschen; steieren = quer. Propper landen fir Kombo-Punkten.</div>
+        <div class="how">An der Luucht: <b>steieren</b> oder <b>U / O</b> = dréinen (180 bis 1080), <b>Trick</b> halen oder <b>1 2 3 4</b> = Grab, <b>B</b> = Backflip, Trick + <b>erop / erof</b> = Flip. Looss d'Tast lass: den Dréi gëtt eleng fäerdeg. Op Rails a Boxen rutschen; steieren = quer. Propper landen fir Kombo-Punkten.</div>
         <div class="status" id="parkStatus">${ready ? 'Prett.' : 'Park gëtt gelueden …'}</div>
         <button type="button" class="btn primary big" id="parkStart" ${ready ? '' : 'disabled'}>Start Snowpark</button>`;
       pane.querySelector('#parkStart').addEventListener('click', (e) => { if (!e.currentTarget.disabled) onParkStart(); });
@@ -156,11 +170,17 @@ export function createFreeHud(hudEl, { onLift, onSkis = null }) {
   hudEl.appendChild(lift);
   lift.addEventListener('click', (e) => { e.currentTarget.blur(); onLift(); });
   // round 6: at a lift station the skis can be changed (a small card)
-  const skiBtn = el('<button type="button" class="skibtn" id="skiSwap" hidden aria-label="Ski wiesselen">🎿 Ski</button>');
+  // 1 Dec 2026: and standing still (or very slow) anywhere: the button shows the gear (🎿 Ski / Twin-Tip, 🏂 Board) and opens the gear
+  // card; never while riding (no extra button on the riding screen)
+  const skiBtn = el('<button type="button" class="skibtn" id="skiSwap" hidden aria-label="Ausrüstung wiesselen (H)">🎿 Ski</button>');
   hudEl.appendChild(skiBtn);
   skiBtn.addEventListener('click', (e) => { e.currentTarget.blur(); if (onSkis) onSkis(); });
+  let atLift = false, still = false;
+  const syncSki = () => { skiBtn.hidden = !(atLift || still); skiBtn.classList.toggle('alone', !atLift); };
   return {
-    show(v) { box.hidden = !v; if (!v) lift.hidden = true; },
+    /** Standing still / slow on the snow (host.js hudTick) and the gear's label. */
+    gear({ slow, label }) { if (label && skiBtn.textContent !== label) skiBtn.textContent = label; if (still !== !!slow) { still = !!slow; syncSki(); } },
+    show(v) { box.hidden = !v; if (!v) { lift.hidden = true; atLift = false; still = false; syncSki(); } },
     set({ hour, stats, fixedTime }) {
       box.querySelector('#fDay').textContent = `${fixedTime ? '' : '🕘 '}${formatHour(hour)}`;
       box.querySelector('#fStats').textContent = `${(stats.distance / 1000).toFixed(1)} km · ↓ ${Math.round(stats.vertical)} m · ${stats.lifts} Lift${stats.lifts === 1 ? '' : 'en'}`;
@@ -168,7 +188,7 @@ export function createFreeHud(hudEl, { onLift, onSkis = null }) {
     lift(liftObj, down = false) {
       lift.hidden = !liftObj; lift.classList.toggle('down', !!(liftObj && down));
       if (liftObj) { lift.firstChild.textContent = down ? '⬇ ' : '⬆ '; lift.querySelector('span').textContent = down ? `Erof: ${liftObj.name}` : `Astegen: ${liftObj.name}`; }
-      skiBtn.hidden = !liftObj;
+      atLift = !!liftObj; syncSki();
     },
   };
 }
@@ -217,6 +237,18 @@ const stanceHtml = (goofy) => `<div class="stance" role="group" aria-label="Stan
 export function bindSkiCards(root, { onPick, onStance = null }) {
   if (onStance) root.querySelectorAll('[data-stance]').forEach((b) => b.addEventListener('click', () => onStance(b.dataset.stance === 'goofy')));
   root.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { if (!b.disabled) onPick(b.dataset.pick); }));
+}
+/** 1 Dec 2026: the small gear card (standing still / at a lift): Ski · Twin-Tip · Snowboard in one tap, «Méi Ski» opens the ski card. */
+export function showGearCard(root, { current, onPick, onMore, onClose }) {
+  const c = el(`<div class="card gearcard" id="gearCard" role="dialog" aria-label="Ausrüstung"><h2>Ausrüstung</h2>${gearSegHtml('gearPick', current)}
+    <div class="acts"><button type="button" class="btn" data-a="more">Méi Ski …</button><button type="button" class="btn ghost" data-a="close">Zou</button></div></div>`);
+  root.appendChild(c);
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; c.remove(); if (onClose) onClose(); };
+  c.querySelector('#gearPick').addEventListener('click', (e) => { const b = e.target.closest('[data-gear]'); if (b) { onPick(b.dataset.gear); close(); } });
+  c.querySelector('[data-a="more"]').addEventListener('click', () => { close(); onMore(); });
+  c.querySelector('[data-a="close"]').addEventListener('click', close);
+  return { el: c, close };
 }
 /** The ski card at a lift station (an overlay; picking closes it). */
 export function showSkiCard(root, opts) {

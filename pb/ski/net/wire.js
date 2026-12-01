@@ -20,7 +20,9 @@ POSE_OF_CODE[11] = 'sit'; POSE_OF_CODE[12] = 'carry'; POSE_OF_CODE[13] = 'carry'
 export function packState(st, progress, finished, board = false, goofy = false) {
   const riding = !!st.ride && Number.isInteger(st.rideLift);
   const flags = (st.grounded ? 1 : 0) | (finished ? 2 : 0) | (riding ? RIDE_FLAG : 0) | (board ? BOARD_FLAG : 0) | (board && goofy ? GOOFY_FLAG : 0);
-  const a = [r2(st.x), r2(st.y), r2(st.z), r3(st.heading), r2(st.speed), r3(st.edge), r2(st.tuck), r2(st.brake), flags, r2(st.air || 0), r2(st.crash || 0), r2(st.landed || 0), Math.round(progress || 0), r2(st.vx || 0), r2(st.vz || 0), r2(st.vy || 0)];
+  // 1 Dec 2026: riding switch the others see the body's way (heading + swa) with the edge mirrored (no new field: old clients draw it right too)
+  const swa = st.swa || 0;
+  const a = [r2(st.x), r2(st.y), r2(st.z), r3(swa ? wrapAngle(st.heading + swa) : st.heading), r2(st.speed), r3(swa ? (st.edge || 0) * Math.cos(swa) : st.edge), r2(st.tuck), r2(st.brake), flags, r2(st.air || 0), r2(st.crash || 0), r2(st.landed || 0), Math.round(progress || 0), r2(st.vx || 0), r2(st.vz || 0), r2(st.vy || 0)];
   if (riding) a.push(st.rideKind | 0, st.rideLift | 0, Math.round((st.rideS || 0) * 10) / 10);
   return a;
 }

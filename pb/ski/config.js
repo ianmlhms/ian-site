@@ -137,9 +137,18 @@ export const SKI = Object.freeze({
   // tricks (round 4A: snow park and free ride, world.tricks)
   spinRate: 9,              // rad/s spin at full steer in the air (a 1080 takes about 2.1 s)
   flipRate: 6.6,            // rad/s flip at full up / down (one flip about 0.95 s: only the big kickers give that air)
-  spinClean: 0.3, spinCrash: 0.85,   // rad off a whole half turn at touch-down: clean below, a fall above
-  flipClean: 0.5, flipCrash: 1.0,    // rad off a whole flip
-  spinSettle: 2.4, flipSettle: 2.2,  // rad/s the rotation settles onto a whole half turn / flip without input
+  // 1 Dec 2026 (a player: "almost impossible to land a trick, you always need to land perfectly"): was 0.3 / 0.85 rad (17 / 49 deg)
+  // and 0.5 / 1.0 rad, settling at 2.4 / 2.2 rad/s only within 52 / 80 deg. Now arcade landings: up to ~40 deg off a half turn (~28
+  // deg off a flip) snaps clean, a bit more is a wobble (sketchy, half the points), only clearly wrong (> 65 deg / > 60 deg) is a fall;
+  // a released spin / flip finishes itself (skier.js: onto the next half turn / flip when it is past 30 / 35 % of it, else back)
+  spinClean: 0.7, spinCrash: 1.13,   // rad off a whole half turn at touch-down: clean below, sketchy up to spinCrash, a fall above
+  flipClean: 0.49, flipCrash: 1.05,  // rad off a whole flip
+  spinSettle: 6.5, flipSettle: 5.5,  // rad/s a released rotation finishes onto a whole half turn / flip
+  keyFlipRate: 8.4,         // rad/s of the backflip key (B): one flip in ~0.75 s, fits the air of a jump-key pop (~0.86 s)
+  switchSlow: 0.88,         // 1 Dec 2026: riding switch (backwards) the top speed is this share, the air drag a bit more (switchDrag)
+  switchDrag: 1.25,
+  switchStay: 0.8,          // s a skier on normal skis rides on backwards after a switch landing before he turns round (twin tips / board: as long as he likes)
+  switchTurn: 7,            // rad/s the body turns round (the ground 180 / back to forward)
   parkHardLanding: 12.5,    // m/s into the ground: a fall (park landings are built steep, a little more forgiving)
 });
 

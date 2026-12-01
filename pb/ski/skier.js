@@ -24,6 +24,28 @@ const AIR_LOOK = 0.7, AIR_FAN = 0.45;    // s ahead along the flight line the pi
 const AIR_STEER_MAX = 1.15;            // rad the skis may turn off the flight line in a plain air (the sideways fall starts at 1.45)
 const HOLD_COS = Math.cos(38 * Math.PI / 180);       // round 7: steeper than this a stop can not hold (side-slip)
 const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const SWITCH_K = new WeakMap();
+/** 1 Dec 2026: riding switch (backwards) a little slower: the top speed x switchSlow, the drag x switchDrag (a NEW frozen set, cached). */
+function switchParams(K) {
+  let k = SWITCH_K.get(K);
+  if (!k) {
+    const slow = K.switchSlow ?? SKI.switchSlow, drag = K.switchDrag ?? SKI.switchDrag;
+    k = Object.freeze({ ...K, maxSpeed: K.maxSpeed * slow, cdaUpright: K.cdaUpright * drag, cdaTuck: K.cdaTuck * drag, assistTo: K.assistTo * slow, assistFull: K.assistFull * slow });
+    SWITCH_K.set(K, k);
+  }
+  return k;
+}
+/** The way a released rotation finishes (rad): onto the next whole unit (PI = half turn, 2 PI = flip) in the direction `go` when it is
+ *  past `share` of it (or always when committed), else back onto the last one. */
+function finishTarget(a, unit, go, share, committed) {
+  if (!go) return Math.round(a / unit) * unit;
+  const base = go > 0 ? Math.floor(a / unit + 1e-6) * unit : Math.ceil(a / unit - 1e-6) * unit;
+  const past = Math.abs(a - base) / unit;
+  if (past < 1e-4) return base;
+  return committed || past > share ? base + go * unit : base;
+}
+/** True when a skier with these gear flags may ride switch for as long as he likes (twin tips, the snowboard: world.switchFree). */
+const switchFree = (world) => !!world.switchFree;
 
 export function createSkierState(x, z, heading, y) {
   return {
@@ -31,6 +53,11 @@ export function createSkierState(x, z, heading, y) {
     jumpCd: 0, jumpWind: 0, speed: 0, snow: 1, slip: 0, landed: 0, t: 0,
     // tricks (round 4A, world.tricks): rotation since the take-off (rad), grab time (s), landing judgement 0 clean / 1 sketchy, rail slid
     spin: 0, flip: 0, grab: 0, landQ: 0, rail: -1,
+    // 1 Dec 2026: the trick keys and switch riding. spinGo / flipGo = the direction a released key spin / flip finishes in (+-1, 0 =
+    // back or on to the nearest whole one), grabKind = the grab key (1..4, 0 = the trick button), grabs = bit mask of the grab keys in
+    // this air; sw = riding backwards (1), swa = the body's turn (rad, eases to sw * PI: the look; heading stays the way he travels),
+    // swT = s riding switch, tsw = he took off switch, landSw = the last landing was switch, landRes = its leftover yaw (deg, tests)
+    spinGo: 0, flipGo: 0, grabKind: 0, grabs: 0, grabOn: 0, sw: 0, swa: 0, swT: 0, tsw: 0, landSw: 0, landRes: 0,
     hold: 1,                // round 7: standing still on the edges (a placed skier waits for input; braking to a stop holds there)
     kick: null,             // launch follow-up: the challenge launch after "0" ({ t, from, to, dur, max }, main.js pushStart)
   };
@@ -65,11 +92,23 @@ export function stepSkier(prev, input, world, dt = SKI.dt) {
   s.tuck = approach(s.tuck, input.tuck ? 1 : 0, 5, dt);
   s.brake = approach(s.brake, input.brake ? 1 : 0, 6, dt);
   s.push = (input.push || 0) > 0 ? 1 : 0;                  // 28 Nov 2026: the look only (a snowboarder steps with his back foot)
+  // 1 Dec 2026: the body turns round smoothly to the switch / forward stance (the look; also the spin's leftover after a landing)
+  const swGoal = (s.sw || 0) * Math.PI, swa = s.swa || 0;
+  if (swa !== swGoal) { const st = (SKI.switchTurn) * dt; s.swa = Math.abs(swGoal - swa) <= st ? swGoal : swa + Math.sign(swGoal - swa) * st; }
+  if (s.grounded) {
+    // the ground 180 (the spin keys on the snow): twin tips / the board turn into switch and back; on normal skis only back to forward
+    if (input.pivot && (s.sw || switchFree(world)) && Math.abs(s.swa - swGoal) < 0.3) { s.sw = s.sw ? 0 : 1; s.swT = 0; }
+    if (s.sw) {
+      s.swT = (s.swT || 0) + dt;
+      if (!switchFree(world) && s.swT > (SKI.switchStay)) s.sw = 0;     // normal skis: he turns back round after a moment
+    }
+  }
   return s.grounded ? groundStep(s, input, world, dt) : airStep(s, input, world, dt);
 }
 
 function groundStep(s, input, world, dt) {
-  const K = world.ski || SKI;          // round 6: the ski type's numbers (modes/skis.js), else the reference set
+  const K0 = world.ski || SKI;         // round 6: the ski type's numbers (modes/skis.js), else the reference set
+  const K = s.sw ? switchParams(K0) : K0;     // 1 Dec 2026: riding switch a little slower
   world.normal(s.x, s.z, n);
   const snow = world.snow(s.x, s.z);
   s.snow = snow;
@@ -235,12 +274,12 @@ function groundStep(s, input, world, dt) {
     s.vx = vx + n.x * K.jumpPop; s.vy = vyNow + n.y * K.jumpPop; s.vz = vz + n.z * K.jumpPop;
     s.y = Math.max(ground, s.y + vyNow * dt) + 0.02;
     s.grounded = false; s.air = 0; s.jumpCd = K.jumpCooldown;
-    s.spin = 0; s.flip = 0; s.grab = 0;
+    s.spin = 0; s.flip = 0; s.grab = 0; s.spinGo = 0; s.flipGo = 0; s.grabKind = 0; s.grabs = 0; s.grabOn = 0; s.tsw = s.sw || 0;
   } else if (fallAway < -K.leaveGround * G && v > 6) {
     s.vx = vx; s.vy = vyNow; s.vz = vz;
     s.y = Math.max(ground, s.y + vyNow * dt);
     s.grounded = false; s.air = 0;
-    s.spin = 0; s.flip = 0; s.grab = 0;
+    s.spin = 0; s.flip = 0; s.grab = 0; s.spinGo = 0; s.flipGo = 0; s.grabKind = 0; s.grabs = 0; s.grabOn = 0; s.tsw = s.sw || 0;
   } else {
     s.vx = vx; s.vy = vyNext; s.vz = vz;
     s.y = ground;
@@ -260,21 +299,47 @@ function airStep(s, input, world, dt) {
   let k = Math.max(0, 1 - 0.5 * K.airDensity * cda * v / K.mass * dt);
   if (v * k > K.maxSpeed) k = K.maxSpeed / v;                 // the hard cap holds in the air too (a long crest air fell past it)
   s.vx *= k; s.vy *= k; s.vz *= k;
-  // round 6: free ride = 'hold': the air turns into a trick only while the trick button is held (or a rotation is already going)
-  const tricks = world.tricks === true || (world.tricks === 'hold' && (input.trick || Math.abs(s.spin || 0) > 0.05 || Math.abs(s.flip || 0) > 0.05));
+  // round 6: free ride = 'hold': the air turns into a trick only while the trick button is held (or a rotation is already going);
+  // 1 Dec 2026: or a trick key (spin U / O, backflip B, grabs 1-4)
+  const keys = !!(input.spinKey || input.flipKey || input.grabKey);
+  const tricks = world.tricks === true || (world.tricks === 'hold' && (input.trick || keys || Math.abs(s.spin || 0) > 0.05 || Math.abs(s.flip || 0) > 0.05));
   if (tricks) {
-    // snow park / free ride: steering spins (fast), up / down flips, the trick button grabs; judged at the landing
-    // (the raw input, not the smoothed steer: a spin stops when the key is let go); without input the rotation settles onto the
-    // nearest half turn / whole flip when it is close (a little landing help)
-    const steer = clamp(input.steer || 0, -1, 1), pitch = clamp(input.pitch || 0, -1, 1);
-    let turn = steer * K.spinRate * dt;
-    if (Math.abs(steer) < 0.15) { const r = (s.spin || 0) - Math.round((s.spin || 0) / Math.PI) * Math.PI; if (Math.abs(r) < 0.9) turn = -Math.sign(r) * Math.min(Math.abs(r), K.spinSettle * dt); }
+    // snow park / free ride: steering (or the spin keys) spins, the trick button + W / S (or the backflip key) flips, the trick button
+    // or a grab key grabs; judged at the landing (the raw input, not the smoothed steer: a spin stops when the key is let go).
+    // 1 Dec 2026: a released rotation FINISHES itself (finishTarget): a key spin / the backflip key always onto the next half turn /
+    // flip in its direction (tap = 180 / one backflip, hold = more); steering / W / S on when past 30 / 35 % of it, else back
+    const steer = clamp(input.steer || 0, -1, 1);
+    const spinKey = Math.sign(input.spinKey || 0);
+    // W / S flip only with the trick button held (a keyboard player braking with S in the air did a backflip into the snow)
+    const pitch = input.trick ? clamp(input.pitch || 0, -1, 1) : 0;
+    const flipKey = input.flipKey ? -1 : 0;
+    let turn;
+    if (spinKey) { turn = spinKey * K.spinRate * dt; s.spinGo = spinKey * 2; }                    // 2 = committed (a key spin)
+    else if (Math.abs(steer) >= 0.15) { turn = steer * K.spinRate * dt; s.spinGo = Math.sign(steer); }
+    else {
+      const go = s.spinGo || 0, committed = Math.abs(go) > 1;
+      const target = finishTarget(s.spin || 0, Math.PI, Math.sign(go), 0.3, committed);
+      const d = target - (s.spin || 0), rate = committed ? K.spinRate : K.spinSettle;
+      turn = Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+      if (Math.abs(d) < 1e-6) s.spinGo = 0;
+    }
     s.heading = wrapAngle(s.heading + turn);
     s.spin = (s.spin || 0) + turn;
-    let flipTurn = pitch * K.flipRate * dt;
-    if (Math.abs(pitch) < 0.15) { const r = wrapAngle(s.flip || 0); if (Math.abs(r) < 1.4) flipTurn = -Math.sign(r) * Math.min(Math.abs(r), K.flipSettle * dt); }
+    let flipTurn;
+    if (flipKey) { flipTurn = flipKey * (K.keyFlipRate ?? SKI.keyFlipRate) * dt; s.flipGo = -2; }
+    else if (Math.abs(pitch) >= 0.15) { flipTurn = pitch * K.flipRate * dt; s.flipGo = Math.sign(pitch); }
+    else {
+      const go = s.flipGo || 0, committed = Math.abs(go) > 1;
+      const target = finishTarget(s.flip || 0, 2 * Math.PI, Math.sign(go), 0.35, committed);
+      const d = target - (s.flip || 0), rate = committed ? (K.keyFlipRate ?? SKI.keyFlipRate) : K.flipSettle;
+      flipTurn = Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+      if (Math.abs(d) < 1e-6) s.flipGo = 0;
+    }
     s.flip = (s.flip || 0) + flipTurn;
-    s.grab = input.trick ? (s.grab || 0) + dt : s.grab || 0;
+    const grabKey = input.grabKey | 0;
+    s.grabOn = (grabKey >= 1 && grabKey <= 4) || input.trick ? 1 : 0;      // held now (the pose; also right in a paused / replayed frame)
+    if (grabKey >= 1 && grabKey <= 4) { s.grab = (s.grab || 0) + dt; s.grabKind = grabKey; s.grabs = (s.grabs | 0) | (1 << (grabKey - 1)); }
+    else if (input.trick) s.grab = (s.grab || 0) + dt;
   } else {
     // style only: the skis turn in the air, the flight line does not. Physics review after launch: they stop turning AIR_STEER_MAX
     // off the flight line (steering held through a long air, 1.3 s at full steer, used to end in the "sideways" fall at 1.45 rad)
@@ -331,15 +396,18 @@ function airStep(s, input, world, dt) {
     s.vx += into * n.x; s.vy += into * n.y; s.vz += into * n.z;        // the speed into the slope is absorbed by the legs
     const hv = Math.hypot(s.vx, s.vz);
     const off = hv > 1 ? Math.abs(wrapAngle(Math.atan2(s.vz, s.vx) - s.heading)) : 0;
-    s.grounded = true; s.landed = 0.35;
+    s.grounded = true; s.landed = 0.35; s.grabOn = 0;
     if (tricks) {
-      // a spin must end near a whole half turn (a switch landing is fine), a flip near a whole turn; still grabbing: sketchy
+      // a spin must end near a whole half turn (a switch landing is fine), a flip near a whole turn. 1 Dec 2026: forgiving (config.js
+      // spinClean / spinCrash ...): the leftover snaps clean up to ~40 deg, wobbles (sketchy) up to ~65 deg, only more is a fall; the
+      // heading snaps onto the line he travels, the body eases the leftover out (swa); holding the trick button is no longer a wobble
       const sres = hv > 3 ? Math.min(off, Math.PI - off) : 0;
       const fres = Math.abs(wrapAngle(s.flip || 0));
       s.flip = 0;
-      if (into > K.parkHardLanding || sres > K.spinCrash || fres > K.flipCrash) { s.landQ = 2; return startCrash(s, fres > K.flipCrash ? 'flip' : into > K.parkHardLanding ? 'landing' : 'sideways'); }
-      s.landQ = sres > K.spinClean || fres > K.flipClean || into > K.parkHardLanding * 0.7 || input.trick ? 1 : 0;
-      if (off > Math.PI / 2) s.heading = wrapAngle(s.heading + Math.PI);  // landed switch: the skier turns round (forgiving)
+      s.landRes = Math.round(Math.max(sres, fres) * 180 / Math.PI);
+      if (into > K.parkHardLanding || sres > K.spinCrash || fres > K.flipCrash) { s.landQ = 2; s.landSw = 0; return startCrash(s, fres > K.flipCrash ? 'flip' : into > K.parkHardLanding ? 'landing' : 'sideways'); }
+      s.landQ = sres > K.spinClean || fres > K.flipClean || into > K.parkHardLanding * 0.7 ? 1 : 0;
+      landStance(s, off, hv);
       s.speed = Math.hypot(s.vx, s.vy, s.vz);
       return collide(s, world);
     }
@@ -347,10 +415,24 @@ function airStep(s, input, world, dt) {
     // counter-slopes at speed (11-16 m/s into the snow after 0.7-2.5 s): the legs take up to softLanding; a fall off a cliff keeps hardLanding
     const hard = s.air <= (K.softAir ?? SKI.softAir) ? Math.max(K.hardLanding, K.softLanding ?? SKI.softLanding) : K.hardLanding;
     if (into > hard || (off > 1.45 && off < Math.PI - 0.3 && hv > 9)) return into > hard ? startCrash(s, 'landing', SKI.landingCrashSeconds) : startCrash(s, 'sideways');
-    if (off > Math.PI / 2) s.heading = wrapAngle(s.heading + Math.PI);  // landed backwards at low angle: turn the skis round (forgiving)
+    if (off > Math.PI / 2) { s.heading = wrapAngle(s.heading + Math.PI); s.sw = s.sw ? 0 : 1; s.swa = (s.swa || 0) + (s.sw ? Math.PI : -Math.PI); s.swT = 0; }   // landed backwards: he rides on switch (1 Dec 2026)
+    s.landSw = s.sw || 0; s.landQ = 0; s.landRes = 0;
   }
   s.speed = Math.hypot(s.vx, s.vy, s.vz);
   return collide(s, world);
+}
+
+/** 1 Dec 2026: the stance after a trick landing. off = heading vs the travel line (rad). Landed facing back (a 180, 540 ...): he rides on
+ *  switch (twin tips, the board: as long as he likes; normal skis turn round after SKI.switchStay s). The heading snaps onto the travel
+ *  line (no skid out of the leftover), the body keeps the leftover in swa and eases it out (the "auto-correct" you see). */
+function landStance(s, off, hv) {
+  const back = off > Math.PI / 2;
+  const facing = s.heading + (s.swa || 0);                 // where the body points now
+  if (back) s.sw = s.sw ? 0 : 1;
+  if (hv > 1) s.heading = Math.atan2(s.vz, s.vx);
+  else if (back) s.heading = wrapAngle(s.heading + Math.PI);
+  s.swa = s.sw * Math.PI + wrapAngle(facing - s.heading - s.sw * Math.PI);
+  s.swT = 0; s.landSw = s.sw;
 }
 
 function collide(s, world) {
@@ -366,6 +448,7 @@ function collide(s, world) {
 
 function startCrash(s, kind, seconds = SKI.crashSeconds) {
   s.crash = seconds; s.crashKind = kind;
+  s.sw = 0; s.swa = 0; s.swT = 0;                       // 1 Dec 2026: he gets up facing forward
   return s;
 }
 

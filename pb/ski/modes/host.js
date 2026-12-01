@@ -7,6 +7,7 @@
 import { MODES, SKI } from '../config.js';
 import { stepSkier } from '../skier.js';
 import { starKey, hash5, starCount, challengeFor, createTracker, addStars, resortStars, totalStars, lockState, pisteStars, migrateStars, outfitOpen, thresholds } from './challenges.js';
+import { GEAR_SLOW } from './gear.js';
 import { createParkLayout, stepPark, createTrickJudge, parkBoardId, parkBoardName, parkScoreOf, validParkPoints } from './park.js';
 import { createLiftNet, createFreeRun, createDayClock, startHourFor, DAY } from './freeride.js';
 import { createFlagsView, createParkView } from './views.js';
@@ -34,6 +35,7 @@ export function createModeHost(ctx) {
   const challengeOf = (p) => { if (!p || p.id === 'park') return null; let c = challenges.get(p.id); if (!c) { c = challengeFor(p, field.farHeight); challenges.set(p.id, c); } return c; };
   const lifts = createLiftNet(resort, field.farHeight, pistes);
   let liftDown = false, liftFast = false, liftStop = null;
+  let freeJudge = null, lastTrick = null;           // 1 Dec 2026: the free ride trick judge; the last trick event (park or free ride; flows)
   let tracker = null, flags = null, judge = null, parkView = null, freeRun = null, clock = null, minimap = null, liftAt = null, parkBest0 = 0, clock0 = null;
   let parkHintT = 0;
   const freeHud = createFreeHud(hud.el, { onLift: () => ctx.onRideUp(), onSkis: () => ctx.onSkis && ctx.onSkis() });
@@ -107,7 +109,7 @@ export function createModeHost(ctx) {
       if (!topSeen && st && atTop(rid, st.y)) topSeen = true;
       goalsCheck({ discCount, top: topSeen });
     },
-    get judge() { return judge; }, get tracker() { return tracker; }, get freeRun() { return freeRun; }, get clock() { return clock; }, sessionStats, distance,
+    get judge() { return judge; }, get freeJudge() { return freeJudge; }, get lastTrick() { return lastTrick; }, get tracker() { return tracker; }, get freeRun() { return freeRun; }, get clock() { return clock; }, sessionStats, distance,
     /** Round 6: what the player has done towards the ski unlocks, and the open ski ids. */
     skiStats: () => skiStatsOf(store.get(), totalStars(store.get())),
     openSkis() { const st = host.skiStats(); return SKI_TYPES.filter((t) => skiUnlock(t, st).open).map((t) => t.id); },
@@ -144,7 +146,7 @@ export function createModeHost(ctx) {
       } else if (game.mode === MODES.park && layout) {
         judge = createTrickJudge(layout, ctx.rider || null);
         parkHintT = PARK_HINT_S;                     // R8c (QA: a straight run scored 0, nobody knew E jumps): the controls, bottom middle
-        hud.hint(input.isTouch() ? 'Sprong mat ⤒ · Trick mat ✦' : 'Sprong mat E · Trick mat F (A / D dréinen) · W: ufueren');
+        hud.hint(input.isTouch() ? 'Sprong mat ⤒ · Trick mat ✦' : 'Sprong E · Dréinen U / O · Backflip B · Grabs 1–4 · W: ufueren');
         parkBest0 = store.get().park[rid] || 0;
         world.tricks = true;
         input.setTrick(true);
@@ -154,6 +156,7 @@ export function createModeHost(ctx) {
       } else if (game.mode === MODES.freeride) {
         input.setTrick(true);
         world.tricks = 'hold';                       // round 6: in the air, the trick button turns a jump into a trick (skier.js)
+        freeJudge = createTrickJudge(layout || null, ctx.rider || null, { quiet: true });      // 1 Dec 2026: free ride tricks get their name too (a toast, no board)
         host.ensureParkView();                       // R7-D: the park's kickers / pipe are meshes the physics already reads: draw them from the start
         clock = clock0 || createDayClock(startHourFor(env.state.timeMode === 'random' ? 'morning' : env.state.timeId));      // a random time: the day from 9:00
         clock0 = clock;
@@ -185,7 +188,7 @@ export function createModeHost(ctx) {
     /** Leaving a run (map, another run): tear down the mode parts. */
     end() {
       if (flags) { flags.dispose(); flags = null; }
-      tracker = null; judge = null; freeRun = null; liftAt = null; liftDown = false; liftStop = null;
+      tracker = null; judge = null; freeJudge = null; freeRun = null; liftAt = null; liftDown = false; liftStop = null;
       if (parkHintT > 0) { parkHintT = 0; hud.hint(''); }
       world.tricks = false;
       input.setTrick(false);
@@ -214,9 +217,12 @@ export function createModeHost(ctx) {
       if (judge && game.phase === 'running') {
         if (parkHintT > 0) { parkHintT -= dt; if (parkHintT <= 0) hud.hint(''); }
         for (const ev of judge.update(prev, cur, dt)) {
-          if (ev.type === 'trick') { hud.toast(trickToast(ev), 1700); audio.event(ev.quality === 'clean' ? 'gate' : 'miss'); }
+          if (ev.type === 'trick') { lastTrick = ev; hud.toast(trickToast(ev), 1700); audio.event(ev.quality === 'clean' ? 'gate' : 'miss'); }
           else if (ev.type === 'fall') hud.toast('Gefall: Kombo fort', 1300);
         }
+      }
+      if (freeJudge && game.phase === 'running') {
+        for (const ev of freeJudge.update(prev, cur, dt)) if (ev.type === 'trick') { lastTrick = ev; hud.toast(trickToast(ev), 1700); audio.event(ev.quality === 'clean' ? 'gate' : 'miss'); }
       }
       if (clock && game.phase === 'running') clock.advance(dt);
     },
@@ -235,6 +241,9 @@ export function createModeHost(ctx) {
         const fixed = env.state.timeMode !== 'random';
         env.setDayHour(fixed ? null : clock.hour);
         freeHud.set({ hour: clock.hour, stats: freeRun.stats, fixedTime: fixed });
+        // 1 Dec 2026: the gear button only standing still / very slow on the snow (and at a lift): never on the riding screen
+        const st = game.state;
+        freeHud.gear({ slow: st.grounded && !(st.crash > 0) && st.speed < GEAR_SLOW && !st.ride, label: ctx.gearLabel ? ctx.gearLabel() : '' });
         minimap.draw(game.state.x, game.state.z, Math.atan2(game.state.vz, game.state.vx) || game.state.heading, game.run && game.run.piste, coach ? coach.miniTarget() : null);      // map clarity: + the piste you are on
       }
     },

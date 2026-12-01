@@ -7,7 +7,8 @@
  *   carving      grips and turns sharp on hard snow, sinks and slows in powder
  *   race         GS race ski: faster (less drag and friction), steady at speed, but wide turns
  *   powder       wide, floats off piste (less sink and drag in deep snow), slow and loose on the hard piste
- *   park         twin tip: spins and flips easier, forgiving landings, a little slower
+ *   park         twin tip: spins and flips easier, forgiving landings, a little slower; 1 Dec 2026: open from the start, rides
+ *                backwards (switch) as long as you like (switch: true; the snowboard too: fakie)
  *
  * FAIRNESS (decided round 6): every run that is timed or scored against other players (the star challenges = the piste boards, the snow
  * park board, online races) uses the reference physics of the All-Mountain ski, whatever ski the player has on (the look stays). The
@@ -43,16 +44,16 @@ export const SKI_TYPES = Object.freeze([
     bars: { grip: 2, speed: 2, powder: 5, park: 3 }, unlock: { offKm: 10 },
   },
   {
-    id: 'snowboard', name: 'Snowboard', board: true, short: 'Kanten a Pulver', text: 'Säitlech um Board: hält gutt op de Kanten a schwëmmt am Pulver. Keng Stécker: op der Flaach geet et nëmme lues.',
+    id: 'snowboard', name: 'Snowboard', board: true, switch: true, short: 'Kanten a Pulver', text: 'Säitlech um Board: hält gutt op de Kanten a schwëmmt am Pulver. Keng Stécker: op der Flaach geet et nëmme lues.',
     look: { base: 0x2a3f5f, art: 0xf2b21c, tip: 0xf4f1ea, length: 1, width: 1, twin: false, pattern: 'stripe', board: true },
-    mods: { carveGain: 1.3, edgeLock: 1.4, gripGroomed: 1.0, pivotRate: 0.85, skidLoss: 1.1, powderDrag: 0.6, muPowder: 0.75, gripPowder: 1.25, pushAccel: 0.4, pushMaxSpeed: 0.4, climbMax: 0.55, climbSpeed: 0.8, assistWant: 0.1, assistFlat: 0, maxSpeed: 0.95, cdaTuck: 1.05, spinClean: 1.2, spinCrash: 1.15 },
+    mods: { carveGain: 1.3, edgeLock: 1.4, gripGroomed: 1.0, pivotRate: 0.85, skidLoss: 1.1, powderDrag: 0.6, muPowder: 0.75, gripPowder: 1.25, pushAccel: 0.4, pushMaxSpeed: 0.4, climbMax: 0.55, climbSpeed: 0.8, assistWant: 0.1, assistFlat: 0, maxSpeed: 0.95, cdaTuck: 1.05, spinClean: 1.1, spinCrash: 1.12 },
     bars: { grip: 4, speed: 3, powder: 4, park: 4 }, unlock: null,
   },
   {
-    id: 'park', name: 'Park Twin-Tip', short: 'Tricks', text: 'Béid Enner opgebéit: dréit a flippt méi liicht, verzeit méi bei der Landung, mee e bësse méi lues.',
+    id: 'park', name: 'Twin-Tip (Freestyle)', short: 'Tricks a Switch', text: 'Béid Enner opgebéit: dréit a flippt méi liicht, verzeit méi bei der Landung, a fiert esou laang Dir wëllt hannerzeg (Switch). E bësse méi lues.',
     look: { base: 0x6b3fa0, art: 0x31c4c9, tip: 0xff2e88, length: 0.9, width: 1.08, twin: true, pattern: 'zigzag' },
-    mods: { spinRate: 1.22, flipRate: 1.18, spinClean: 1.6, spinCrash: 1.3, flipClean: 1.45, flipCrash: 1.25, spinSettle: 1.4, flipSettle: 1.3, parkHardLanding: 1.18, hardLanding: 1.15, cdaTuck: 1.08, muGroomed: 1.08, maxSpeed: 0.92 },
-    bars: { grip: 3, speed: 2, powder: 3, park: 5 }, unlock: { parkPoints: 5000 },
+    mods: { spinRate: 1.22, flipRate: 1.18, spinClean: 1.2, spinCrash: 1.15, flipClean: 1.2, flipCrash: 1.15, spinSettle: 1.2, flipSettle: 1.2, parkHardLanding: 1.18, hardLanding: 1.15, cdaTuck: 1.08, muGroomed: 1.08, maxSpeed: 0.92 },
+    bars: { grip: 3, speed: 2, powder: 3, park: 5 }, unlock: null, switch: true,
   },
 ]);
 export const SKI_BY_ID = new Map(SKI_TYPES.map((t) => [t.id, t]));

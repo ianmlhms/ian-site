@@ -48,7 +48,8 @@ import { readMpContext, mpResort, createMp } from './net/index.js';
 import { parkLayoutOf, createModeHost } from './modes/host.js';
 import { areaTitle } from './picker.js';
 import { readSnapshot, writeSnapshot, adoptSnapshots, describe, badgeText, newestOf } from './modes/resume.js';
-import { attachModePanel, starRow, createRideHud, createChallengePrompt, showSkiCard } from './modes/panel.js';
+import { attachModePanel, starRow, createRideHud, createChallengePrompt, showSkiCard, showGearCard } from './modes/panel.js';
+import { gearOf, gearSkiId, nextGear, gearLabel, GEAR_BY_ID, GEAR_SLOW } from './modes/gear.js';
 // round 6: lift rides, challenge gates on the mountain, ski types
 import { createRide, createDescent, rideCamera, RIDE } from './modes/liftride.js';
 import { createCarrier } from './modes/carriers.js';
@@ -563,9 +564,10 @@ async function boot() {
   // ---- round 4A: the game modes (stars, snow park, free ride all day) ----
   const modes = createModeHost({
     scene, resort, rid, pistes, field, surface, store, hud, uiRoot: document.getElementById('ui'), input, env, audio, world, layout: parkLayout,
-    root: core.root, outfits: OUTFITS, onRideUp: () => boardLift(), onProgressChanged: () => { refreshMapMarks(); if (typeof picker !== 'undefined' && picker && picker.setResume) picker.setResume(resumeOffer()); }, onSkis: () => openSkiCard(),
+    root: core.root, outfits: OUTFITS, onRideUp: () => boardLift(), onProgressChanged: () => { refreshMapMarks(); if (typeof picker !== 'undefined' && picker && picker.setResume) picker.setResume(resumeOffer()); }, onSkis: () => openGearCard(),
     onMap: () => onAction('map'),                                            // launch: a tap on the minimap opens the map (like M)
     rider: () => ({ board: isBoard(), goofy: isGoofy() }),                    // 28 Nov 2026: the trick judge names board tricks (modes/park.js trickName)
+    gearLabel: () => gearLabel(gearOf(skiType)),                              // 1 Dec 2026: the gear button (standing still / at a lift)
     snowMaterial: () => snowMat,                                             // R7-D: the park's snow meshes share the terrain's material
   });
   // ---- round 6: ski types (physics per type; timed / scored runs use the reference set: modes/skis.js FAIRNESS) ----
@@ -581,7 +583,46 @@ async function boot() {
     if (save && !!store.get().goofy !== goofyStance) { store.set({ ...store.get(), goofy: goofyStance }); modes.cloud.push(store.get()); }
     return true;
   }
-  function applySkiPhysics() { world.ski = skiParams(skiType, fairNow()); document.documentElement.dataset.skiPhysics = fairNow() ? 'fair' : skiType; }
+  function applySkiPhysics() {
+    world.ski = skiParams(skiType, fairNow()); document.documentElement.dataset.skiPhysics = fairNow() ? 'fair' : skiType;
+    world.switchFree = !!(SKI_BY_ID.get(skiType) || {}).switch;              // 1 Dec 2026: twin tips / the board ride switch as long as you like (the gear, not the physics numbers)
+  }
+  // ---- 1 Dec 2026: the gear switch (Ski · Twin-Tip · Snowboard; Ian: "more visible and easier to switch"). Only standing / very slow on
+  // the snow or at a lift while riding; on the map / start panel always. The last normal ski is a per-device convenience (localStorage).
+  const LAST_SKI_KEY = 'pb_ski_lastski';
+  function readLastSki() {
+    try { const v = localStorage.getItem(LAST_SKI_KEY); return v && gearOf(v) === 'ski' && skiOpen(v, modes.skiStats()) ? v : DEFAULT_SKI; } catch (error) { console.warn('[ski] storage blocked', error); return DEFAULT_SKI; }
+  }
+  function writeLastSki(id) { try { localStorage.setItem(LAST_SKI_KEY, id); } catch (error) { console.warn('[ski] could not store the last ski', error); } }
+  function gearAllowed() {
+    if (game.screen !== 'ski' || game.phase !== 'running') return !ride;
+    const st = game.state;
+    if (modes.liftAt) return true;
+    return !!st && st.grounded && !(st.crash > 0) && st.speed < GEAR_SLOW;
+  }
+  /** Puts on a gear ('ski' | 'twin' | 'board'); false (+ a short message) while riding fast or in the air. */
+  function setGear(gear, quiet = false) {
+    if (!GEAR_BY_ID.has(gear)) return false;
+    if (!gearAllowed()) { hud.toast('Wiesselen nëmmen am Stoen oder beim Lift', 1600); return false; }
+    const id = gearSkiId(gear, readLastSki());
+    if (id !== skiType && !setSki(id)) return false;
+    if (!quiet) hud.toast(`Ausrüstung: ${GEAR_BY_ID.get(gear).name}`, 1200);
+    if (modePanel) modePanel.refreshGear();
+    document.documentElement.dataset.skiGear = gear;
+    return true;
+  }
+  let gearCard = null;
+  function openGearCard() {
+    if (gearCard || skiCard) return;
+    if (!gearAllowed()) { hud.toast('Wiesselen nëmmen am Stoen oder beim Lift', 1600); return; }
+    game.paused = true; input.setEnabled(false);
+    gearCard = showGearCard(document.getElementById('ui'), {
+      current: gearOf(skiType),
+      onPick: (g) => setGear(g),
+      onMore: () => setTimeout(() => openSkiCard(), 0),
+      onClose: () => { gearCard = null; game.paused = false; input.setEnabled(game.phase === 'running'); canvas.focus({ preventScroll: true }); },
+    });
+  }
   function setSki(id, save = true) {
     const t = SKI_BY_ID.get(id);
     if (!t || !skiOpen(id, modes.skiStats())) return false;
@@ -590,7 +631,9 @@ async function boot() {
     skier.setBoard(!!t.board); ghostModel.setBoard(!!t.board);              // 28 Nov 2026: the snowboard
     if (typeof fp !== 'undefined' && fp) fp.setLook(t.look);                 // R7-C: the first-person skis
     applySkiPhysics();
+    if (gearOf(id) === 'ski') writeLastSki(id);
     document.documentElement.dataset.skiType = id;
+    document.documentElement.dataset.skiGear = gearOf(id);
     if (save && store.get().ski !== id) { store.set({ ...store.get(), ski: id }); modes.cloud.push(store.get()); }
     return true;
   }
@@ -775,6 +818,7 @@ async function boot() {
     game.mapMode = m;
     if (!mapScreen) return;
     modePanel.setMode(m);
+    modePanel.refreshGear();
     pisteMap.setMode(m, modes.lifts.list);
     document.documentElement.dataset.skiMapMode = m;
     if (m === 'park') {
@@ -867,7 +911,8 @@ async function boot() {
     });
     pisteMap = createPisteMap({ canvas: mapScreen.canvas, resort, imageUrl: core.root + resort.map.file, root: core.root, height: field.farHeight, classes: core.classes, pistes, onPick: (p) => selectPiste(p, false), onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
     mapScreen.zoomButtons.forEach((b) => b.addEventListener('click', () => pisteMap.zoomBy(b.dataset.z === 'in' ? 1.5 : 1 / 1.5)));
-    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onDaily: () => showDailyOnMap(), onNavLift: (l) => { if (navUi && l) navUi.showFor({ type: 'lift', lift: l }); }, onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); } });
+    modePanel = attachModePanel(mapScreen.el, { onMode: (m) => setMapMode(m), onParkStart: () => startPark(), onDaily: () => showDailyOnMap(), onNavLift: (l) => { if (navUi && l) navUi.showFor({ type: 'lift', lift: l }); }, onFreeStart: () => goFree(game.freeLift), onFreeDown: () => { if (game.freeLift) goFree(null, { kind: 'liftdown', lift: game.freeLift.id }); }, onPickLift: (l) => { game.mapPicked = true; pickLift(l); },
+      gear: { get: () => gearOf(skiType), set: (g) => { setGear(g, true); if (game.mapMode === 'skis') setMapMode('skis'); } } });
     pisteMap.setPark(resort.park ? { line: resort.park.line, name: resort.park.name } : null);
     pisteMap.setMarks(modes.marks());
     pisteMap.setTarget(coach.mapTarget());
@@ -1541,6 +1586,7 @@ async function boot() {
       env, gfx: GFX(), outfits: OUTFITS, outfit: () => outfit, onOutfit: setOutfit, outfitOpen, sound: { muted: () => audio.isMuted(), set: (m) => audio.setMuted(m), music: () => audio.isMusicOn(), setMusic: (m) => audio.setMusic(m) },
       npcs: { on: () => npcOn, set: (on) => setNpcs(on) },
       daily: coach.ch ? { on: () => coach.enabled, set: (on) => coach.setEnabled(on) } : null,
+      gear: { get: () => gearOf(skiType), set: (g) => setGear(g), allowed: () => gearAllowed() },
       againLabel: game.mode === MODES.freeride ? '' : game.mode === MODES.park ? 'Park nach eng Kéier' : 'Nach eng Kéier',
       onResume: () => { menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); },
       onAgain: () => { menuCard = null; game.paused = false; again(); },
@@ -1559,10 +1605,11 @@ async function boot() {
     if (action === 'weather') { const m = env.cycleWeather(); hud.toast(`Wieder: ${WEATHER_LABEL[m]}${m === 'random' ? ` (${WEATHER_LABEL[env.state.weatherId]})` : ''}`); }
     else if (action === 'time') { const m = env.cycleTime(); if (modes.clock && m !== 'random') modes.clock.set(startHourFor(m)); hud.toast(`Zäit: ${TIME_LABEL[m]}${m === 'random' ? ` (${TIME_LABEL[env.state.timeId]})` : ''}`); }
     else if (action === 'reset') { if (game.screen === 'ski' && game.phase === 'running') respawn('Zréck op d\'Pist'); }
-    else if (action === 'menu') { if (skiCard) skiCard.close(); else if (menuCard) { menuCard.close(); menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); } else if (game.screen === 'map' && game.resume) resumeFree(); else openMenu(); }
+    else if (action === 'menu') { if (gearCard) gearCard.close(); else if (skiCard) skiCard.close(); else if (menuCard) { menuCard.close(); menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); } else if (game.screen === 'map' && game.resume) resumeFree(); else openMenu(); }
     else if (action === 'map') { if (game.screen === 'ski') showMap(); else if (game.screen === 'map' && game.resume) resumeFree(); }
     else if (action === 'view') { if (ride) toggleRideView(); }
     else if (action === 'camera') { setCamMode(camMode === 'fp' ? 'chase' : 'fp'); }
+    else if (action === 'gear') { if (game.screen === 'ski' && !ride && !menuCard && !skiCard && !gearCard) setGear(nextGear(gearOf(skiType))); else if (game.screen === 'map' && modePanel) setGear(nextGear(gearOf(skiType))); }
     else if (action === 'mute') { const next = !audio.isMuted(); audio.setMuted(next); hud.toast(next ? 'Toun aus' : 'Toun un'); }
     else if (action === 'lift') { if (ride) skipRide(); else boardLift(); }
     else if (action === 'confirm') {
@@ -2066,7 +2113,7 @@ async function boot() {
   window.__ski = {
     audio,
     get game() { return game; }, get state() { return game.state; }, get level() { return level; }, renderer, scene, camera, env, pistes, get landmarks() { return landmarks; }, get ruins() { return ruins; }, streamer, terrain, scatterView, field, surface,
-    setInput(o) { game.override = o; }, blocked: (x, z) => botBlocked(x, z),
+    setInput(o) { game.override = o; }, blocked: (x, z) => botBlocked(x, z), input,      // 1 Dec 2026: input (flow ski-tricks: real keys under a park rider)
     /** R8e: the share of the top fifth of the current view that hits a station part / house within 40 m (the spawn framing check). */
     roofShare: () => { const d = new THREE.Vector3(); camera.getWorldDirection(d); const p = camera.position; return roofShare(p.x, p.y, p.z, p.x + d.x * 10, p.y + d.y * 10, p.z + d.z * 10, camera.fov); },
     /** Debug camera circling the skier: angle (deg from the skier's heading), distance, height; null = off. */
@@ -2088,7 +2135,7 @@ async function boot() {
     modes, parkLayout, startPark, startFree: (id) => startFree(id ? modes.lifts.byId.get(id) : game.freeLift || modes.lifts.list[0]), rideUp, setMapMode,
     // round 6
     goFree: (id) => goFree(id ? modes.lifts.byId.get(id) : spawn), goDown: (id) => goFree(null, { kind: 'liftdown', lift: id }), boardLift, skipRide, toggleRideView, showRideMap, closeRideMap, midChoose, get rideMap() { return rideMap; }, get ride() { return ride; }, get carrier() { return carrier; }, get rideView() { return rideView; }, get spawn() { return spawn; },
-    get lifts() { return lifts; }, get busStops() { return busStops; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily, navCoach, get navUi() { return navUi; }, get resort() { return resort; },
+    get lifts() { return lifts; }, get busStops() { return busStops; }, get signs() { return signs; }, markers, setSki, get skiType() { return skiType; }, setGear, get gear() { return gearOf(skiType); }, openGearCard, gearAllowed, setStance, get goofy() { return goofyStance; }, get world() { return world; }, openSkiCard, resumeFree, acceptChallenge, showMap, coach, guide, startDaily, navCoach, get navUi() { return navUi; }, get resort() { return resort; },
     place(x, z, heading) { placeAt(x, z, heading); },
     // R7-B (flows): stand still at (x, z) like after a lift (0 km/h until an input), the scatter for the tree checks
     placeHold(x, z, heading) { placeAt(x, z, heading); game.hold = true; if (modes.freeRun) modes.freeRun.moved({ x, z, heading }); },

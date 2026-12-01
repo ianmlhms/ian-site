@@ -27,7 +27,9 @@ export function parkRider(layout, plan) {
     const t = step.trick || {};
     if (t.spin && Math.abs(state.spin) < t.spin - 0.25) inp.steer = 1;
     else if (t.spin) inp.steer = 0;
-    if (t.flip && Math.abs(state.flip) < Math.PI * 2 - 0.35) inp.pitch = t.flip;
+    // 1 Dec 2026: a backflip with the backflip key (B); a frontflip with the trick button + up (W / S flip only with the trick button)
+    if (t.flip < 0 && Math.abs(state.flip) < Math.PI * 2 - 0.35) inp.flipKey = true;
+    else if (t.flip > 0 && Math.abs(state.flip) < Math.PI * 2 - 0.35) { inp.trick = true; inp.pitch = t.flip; }
     if (t.grab && airT > 0.1 && airT < 0.55) inp.trick = true;
     return inp;
   };

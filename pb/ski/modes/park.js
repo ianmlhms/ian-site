@@ -334,6 +334,8 @@ const COMBO_GAP = 4;                 // s between landings that keeps a combo
 const COMBO_STEP = 0.25, COMBO_MAX = 3;
 const NATURAL_MULT = 0.6;            // an air off a roller or a drift (no park feature)
 const QUALITY_MULT = Object.freeze({ clean: 1, sketchy: 0.5 });
+const KEY_GRAB_POINTS = 50, EXTRA_GRAB_POINTS = 150;       // 1 Dec 2026: a named grab (keys 1-4) +50, every other grab in the same air +150
+const SWITCH_LAND_POINTS = 100, SWITCH_TAKEOFF_MULT = 1.2; // landed backwards +100; taken off backwards x1.2
 export const QUALITY_LABEL = Object.freeze({ clean: 'Propper!', sketchy: 'Wackeleg', crash: 'Gefall' });
 
 const wrapPi = (a) => { a %= TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; return a; };
@@ -344,7 +346,18 @@ export const flipResidual = (flip) => Math.abs(wrapPi(flip));
 /** 28 Nov 2026: on a snowboard the tricks have board names (the usual English terms). The spin's direction decides frontside (the chest
  *  leads: the other way round for a goofy rider) / backside; the grab by how long the trick button was held (a longer hold = a harder grab). */
 export const BOARD_GRABS = Object.freeze({ front: ['Mute', 'Melon', 'Method', 'Tail grab'], back: ['Indy', 'Stalefish', 'Method', 'Nose grab'] });
-export function boardTrickName({ spinDeg, flips, flipDir, grab, grabT = 0.25, spinDir = 0, goofy = false, railKind, side }) {
+/** 1 Dec 2026: the grab keys 1-4 (skier.js grabKind / grabs bit mask) have fixed names. */
+export const KEY_GRABS = Object.freeze({ board: ['Mute', 'Indy', 'Tail grab', 'Method'], ski: ['Safety', 'Mute', 'Tail grab', 'Japan'] });
+/** The names of the grab keys used in one air (bit mask; the last one held first when there is only one). */
+export function keyGrabNames(mask, board) {
+  const names = KEY_GRABS[board ? 'board' : 'ski'];
+  return names.filter((_, i) => mask & (1 << i));
+}
+/** 1 Dec 2026: a trick name with its stance: taken off switch = "Switch …", landed backwards = "… · Switch" (the board: "Fakie"). */
+export function stanceName(name, { fromSwitch = false, toSwitch = false, board = false } = {}) {
+  return `${fromSwitch ? 'Switch ' : ''}${name}${toSwitch ? ` · ${board ? 'Fakie' : 'Switch'}` : ''}`;
+}
+export function boardTrickName({ spinDeg, flips, flipDir, grab, grabT = 0.25, spinDir = 0, goofy = false, railKind, side, grabs = 0 }) {
   if (railKind) return side ? (railKind === 'box' ? 'Boxslide' : 'Lipslide') : railKind === 'box' ? 'Box 50-50' : 'Rail 50-50';
   // skier.js: a positive spin turns right (the back leads for a regular rider: backside); goofy mirrors it
   const frontside = spinDir !== 0 && (spinDir > 0) === !!goofy;
@@ -355,22 +368,23 @@ export function boardTrickName({ spinDeg, flips, flipDir, grab, grabT = 0.25, sp
     if (flips) parts.push(`${flips > 1 ? 'Double ' : ''}${flipDir > 0 ? 'Frontflip' : 'Backflip'}`);
     if (spinWord) parts.push(spinWord);
   }
-  if (grab) parts.push((frontside ? BOARD_GRABS.front : BOARD_GRABS.back)[Math.max(0, Math.min(3, Math.floor((grabT - 0.25) / 0.4)))]);
+  if (grab && grabs) parts.push(keyGrabNames(grabs, true).join(' + '));
+  else if (grab) parts.push((frontside ? BOARD_GRABS.front : BOARD_GRABS.back)[Math.max(0, Math.min(3, Math.floor((grabT - 0.25) / 0.4)))]);
   return parts.join(' ') || 'Sprong';
 }
 
-export function trickName({ spinDeg, flips, flipDir, grab, railKind, side, board = false, grabT, spinDir, goofy }) {
-  if (board) return boardTrickName({ spinDeg, flips, flipDir, grab, grabT, spinDir, goofy, railKind, side });
+export function trickName({ spinDeg, flips, flipDir, grab, railKind, side, board = false, grabT, spinDir, goofy, grabs = 0 }) {
+  if (board) return boardTrickName({ spinDeg, flips, flipDir, grab, grabT, spinDir, goofy, railKind, side, grabs });
   if (railKind) return `${side ? (railKind === 'box' ? 'Boxslide' : 'Railslide') : railKind === 'box' ? 'Box 50-50' : 'Rail 50-50'}`;
   const parts = [];
   if (flips) parts.push(`${flips > 1 ? 'Double ' : ''}${flipDir > 0 ? 'Frontflip' : 'Backflip'}`);
   if (spinDeg) parts.push(String(spinDeg));
-  if (grab) parts.push('Grab');
+  if (grab) parts.push(grabs ? keyGrabNames(grabs, false).join(' + ') : 'Grab');
   return parts.join(' ') || 'Sprong';
 }
 
 /** The trick judge of one park run (or of free riding). update() after every physics step returns the events of that step. */
-export function createTrickJudge(layout, rider = null) {
+export function createTrickJudge(layout, rider = null, { quiet = false } = {}) {      // quiet (free ride): straight airs are not tricks
   const riderNow = () => (rider ? rider() : null) || {};
   let score = 0, combo = 0, comboPoints = 0, lastLand = -99, t = 0, air = null, best = null;
   const tricks = [];
@@ -422,12 +436,16 @@ export function createTrickJudge(layout, rider = null) {
         const airT = a.time || 0;
         const kicker = a.feature === 'S' || a.feature === 'M' || a.feature === 'L';
         const straight = !spinDeg && !flips && !grab;
-        if (straight && !(kicker && airT >= STRAIGHT_AIR.minAir) && airT < 0.7) return events;
+        if (straight && (quiet || (!(kicker && airT >= STRAIGHT_AIR.minAir) && airT < 0.7))) return events;
+        const grabs = prev.grabs | 0, nGrabs = grabs ? keyGrabNames(grabs, false).length : 0;
+        const toSwitch = !!cur.landSw, fromSwitch = !!prev.tsw, board = !!riderNow().board;
         const quality = cur.landQ === 1 ? 'sketchy' : 'clean';
         const mult = a.feature === 'S' || a.feature === 'M' || a.feature === 'L' ? KICKERS[a.feature].mult : a.feature === 'pipe' ? PIPE.mult : a.feature === 'rail' ? 1 : NATURAL_MULT;
-        const pts = (SPIN_POINTS[spinDeg] || 0) + flips * FLIP_POINTS + (grab ? Math.min(450, 150 + 100 * Math.floor((grabT - 0.25) / 0.5)) : 0) + Math.floor(airT / 0.5) * 50
-          + (straight && kicker ? STRAIGHT_AIR.points : 0);
-        events.push(land(pts * mult * QUALITY_MULT[quality], straight && kicker ? 'Straight Air' : trickName({ spinDeg, flips, flipDir: Math.sign(prev.flip || 0), grab, grabT, spinDir: Math.sign(prev.spin || 0), board: !!riderNow().board, goofy: !!riderNow().goofy }), quality, a.feature));
+        const pts = ((SPIN_POINTS[spinDeg] || 0) + flips * FLIP_POINTS + (grab ? Math.min(450, 150 + 100 * Math.floor((grabT - 0.25) / 0.5)) + (nGrabs ? KEY_GRAB_POINTS + EXTRA_GRAB_POINTS * (nGrabs - 1) : 0) : 0) + Math.floor(airT / 0.5) * 50
+          + (straight && kicker ? STRAIGHT_AIR.points : 0) + (toSwitch ? SWITCH_LAND_POINTS : 0)) * (fromSwitch ? SWITCH_TAKEOFF_MULT : 1);
+        const base = straight && kicker ? 'Straight Air' : trickName({ spinDeg, flips, flipDir: Math.sign(prev.flip || 0), grab, grabT, grabs: grab ? grabs : 0, spinDir: Math.sign(prev.spin || 0), board, goofy: !!riderNow().goofy });
+        const ev = land(pts * mult * QUALITY_MULT[quality], stanceName(base, { fromSwitch, toSwitch: toSwitch && !fromSwitch, board }), quality, a.feature);
+        events.push({ ...ev, toSwitch, fromSwitch, landRes: cur.landRes || 0 });
       }
       if (prev.crash === 0 && cur.crash > 0 && cur.grounded && !air) { if (comboPoints) events.push({ type: 'fall' }); comboPoints = 0; combo = 0; }
       return events;
