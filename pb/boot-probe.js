@@ -86,6 +86,14 @@
     });
   }
 
+  // Leaving the page (link, reload, back) cancels the entry fetch and Safari rejects import() with the same bare message as a real failure:
+  // that is not a load problem, so it must neither be logged nor end the loader.
+  var leaving = false;
+  function markLeaving() { leaving = true; }
+  window.addEventListener("beforeunload", markLeaving);
+  window.addEventListener("pagehide", markLeaving);
+  window.addEventListener("pageshow", function () { leaving = false; });
+
   window.bootProbe = function (entry, loader) {
     var settled = false;
     var timer = setTimeout(function () { if (!settled) report(entry, loader, "code not loaded after " + HANG_MS / 1000 + " s", false); }, HANG_MS);
@@ -97,6 +105,7 @@
     }, function (error) {
       settled = true;
       clearTimeout(timer);
+      if (leaving) return;
       report(entry, loader, (error && error.name ? error.name + ": " : "") + (error && error.message || String(error)), true);
     });
   };

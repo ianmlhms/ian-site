@@ -221,7 +221,11 @@ export function createPaintTextures(renderer, quality) {
   const loads = Object.entries(TEX_FILES).map(async ([key, file]) => {
     try {
       const img = await loadImage(file, quality === 'low' ? size : 0);
-      textures[key].image = img; textures[key].needsUpdate = true;
+      const tex = textures[key], old = tex.image;
+      // the canvas fallback may already be on the GPU as an immutable texture of ITS size (foam and sky: 8 px): a bigger picture then needs fresh storage,
+      // else the sub-image upload overflows ("Offset overflows texture dimensions") and the texture stays the fallback
+      if (old && (old.width !== img.width || old.height !== img.height)) tex.dispose();
+      tex.image = img; tex.needsUpdate = true;
       return true;
     } catch (error) { console.warn('[mtb] painted texture missing, using the canvas fallback:', file, error); return false; }
   });
