@@ -45,7 +45,10 @@ export function createPost(renderer) {
   renderer.getDrawingBufferSize(size);
   const depthTexture = new THREE.DepthTexture(size.x, size.y);
   depthTexture.type = THREE.UnsignedIntType;
-  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthTexture, samples: 0 });
+  // HDR when the GPU can render to half floats (WebGL2 + EXT_color_buffer_float / _half_float), else 8 bit (the glints clip a little)
+  const ext = renderer.extensions;
+  const hdr = renderer.capabilities.isWebGL2 && (ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float'));
+  const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthTexture, samples: 0 });
   const uniforms = {
     tColor: { value: rt.texture }, tDepth: { value: depthTexture }, uRes: { value: size.clone() }, uNear: { value: 0.1 }, uFar: { value: 2500 },
     uFocus: { value: 6 }, uAperture: { value: 1.7 }, uMotion: { value: 0 }, uUnder: { value: 0 },

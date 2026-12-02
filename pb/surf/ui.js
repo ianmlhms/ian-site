@@ -11,7 +11,7 @@ export const T = {
   free: 'Fräi surfen', freeInfo: 'Keng Auer. Deng beschte Well kënnt op d\'Ranglëscht.',
   go: 'Lass', resume: 'Weider', menu: 'Menü', help: 'Hëllef', close: 'Zou', again: 'Nach eng Kéier', toMenu: 'Menü',
   time: 'Dageszäit', weather: 'Wieder', random: 'Zoufälleg', gfx: 'Grafik', sound: 'Toun', on: 'Un', off: 'Aus',
-  peak: 'Op de Peak', wait: 'Waart op d\'Well', next: 'Nächst Well: {s} s', paddle: 'Paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
+  peak: 'Op de Peak', wait: 'Waart op d\'Well', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
   early: 'Ze fréi!', late: 'Ze spéit: iwwer d\'Lëps!', lip: 'D\'Lëps huet dech erwëscht!', whitewater: 'D\'wäisst Waasser huet dech!', landCrash: 'Schlecht gelant!', pushed: 'Ënnerdauchen (↓)!',
   duckNow: 'Wäisst Waasser: ënnerdauchen (↓)!', tube: 'Tube!', kickout: 'Kick-out', over: 'Well eriwwer', slow: 'Ze lues', shallow: 'Ze flaach',
   wave: 'Well {n}', points: 'Punkten', judge: 'Wäertung', heatTotal: 'Heat', back: 'Zréck op de Peak', bestWave: 'Beschte Well', record: 'Rekord!',

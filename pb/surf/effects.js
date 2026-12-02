@@ -31,7 +31,7 @@ void main() {
   if (vKind < 0.5) {            // spray: bright, a little blue in its shadowed half
     float shade = 0.55 + 0.45 * clamp(-c.y * 0.6 + 0.5, 0.0, 1.0);
     col = vec3(0.9, 0.96, 1.0) * (sunL * 0.42 * shade + ambL * 0.85);
-    a *= (1.0 - r) * (0.75 + 0.25 * fract(vSeed * 7.13));
+    a *= pow(1.0 - r, 1.4) * (0.75 + 0.25 * fract(vSeed * 7.13));
   } else if (vKind < 1.5) {     // bubble: a ring
     col = vec3(0.75, 0.95, 1.0) * (ambL * 0.9 + 0.15);
     a *= smoothstep(0.35, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r)) + 0.15 * (1.0 - r);
@@ -198,7 +198,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     const steps = Math.min(4, Math.floor(lipAcc / 0.016)); lipAcc -= steps * 0.016;
     for (const w of ocean.waves) {
       if (Math.abs(w.zc - camZ) > 90) continue;
-      for (let s = 0; s < steps * 3; s++) {
+      for (let s = 0; s < steps * (quality.particles > 1000 ? 7 : 3); s++) {
         const x = camX + r(70);
         ocean.controlPoints(w, x, cp, st);
         const b = st.b;
@@ -208,10 +208,10 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
         const px = x, py = tip[1], pz = w.zc - tip[0];
         if (b < 1.5) {
           // feathering lip: spray lifted and blown back out to sea by the offshore breeze
-          emit(px + r(0.6), py + 0.1, pz + r(0.4), r(0.8), 1.5 + rnd() * 2.5, 2.5 + rnd() * 3.5 * env.uniforms.uWind.value, 0.14 + rnd() * 0.2, 0.7 + rnd() * 0.6, rnd() < 0.12 ? 2 : 0, 0.8);
+          { const mist = rnd() < 0.22; emit(px + r(0.6), py + 0.1, pz + r(0.4), r(0.8), 2 + rnd() * 3.5, 3 + rnd() * 4.5 * env.uniforms.uWind.value, mist ? 0.35 + rnd() * 0.4 : 0.04 + rnd() * 0.07, 0.8 + rnd() * 0.7, mist ? 2 : 0, 0.7); }
         } else {
           // the lip lands: a white explosion
-          for (let k = 0; k < 4; k++) emit(px + r(1.2), Math.max(0.2, tip[1]) + r(0.3), w.zc - (cp[12] + 0.5 * w.L) + r(1.2), r(1.5), 3 + rnd() * 6, -2 - rnd() * 2.5 + 1.5 * env.uniforms.uWind.value, k === 0 ? 0.6 + rnd() * 0.5 : 0.18 + rnd() * 0.25, 0.8 + rnd() * 0.9, k === 0 && rnd() < 0.5 ? 2 : 0, 0.7);
+          for (let k = 0; k < 4; k++) emit(px + r(1.2), Math.max(0.2, tip[1]) + r(0.3), w.zc - (cp[12] + 0.5 * w.L) + r(1.2), r(1.5), 3 + rnd() * 6, -2 - rnd() * 2.5 + 1.5 * env.uniforms.uWind.value, k === 0 ? 0.5 + rnd() * 0.5 : 0.06 + rnd() * 0.1, 0.8 + rnd() * 0.9, k === 0 && rnd() < 0.5 ? 2 : 0, 0.7);
         }
       }
     }
@@ -245,26 +245,26 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     emit,
     /** A burst of spray from a carving rail: at (x,y,z), board direction (dx,dz), outward side sign, intensity 0..1, board speed. */
     carve(x, y, z, dx, dz, side, k, speed) {
-      const n = Math.round(1 + k * 9 * (quality.particles / 900));
+      const n = Math.round(2 + k * 14 * (quality.particles / 900));
       for (let i = 0; i < n; i++) {
         const out = 2 + rnd() * 3 + speed * 0.25 * k;
-        emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.07 + rnd() * 0.12 + k * 0.08, 0.45 + rnd() * 0.45, 0, 1.2);
+        emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.03 + rnd() * 0.04 + k * 0.03, 0.45 + rnd() * 0.45, 0, 1.2);
       }
     },
     /** A fan of spray (a snap, a landing, a wipeout). */
     burst(x, y, z, n, power = 1) {
-      for (let i = 0; i < n; i++) emit(x + r(0.5), y + 0.1, z + r(0.5), r(3 * power), 2 + rnd() * 4 * power, r(3 * power), 0.1 + rnd() * 0.22, 0.6 + rnd() * 0.7, rnd() < 0.12 ? 2 : 0, 1.0);
+      for (let i = 0; i < n; i++) emit(x + r(0.5), y + 0.1, z + r(0.5), r(3 * power), 2 + rnd() * 4 * power, r(3 * power), 0.035 + rnd() * 0.06, 0.6 + rnd() * 0.7, rnd() < 0.12 ? 2 : 0, 1.0);
     },
-    bubbles(x, y, z, n) { for (let i = 0; i < n; i++) emit(x + r(0.6), y + r(0.4), z + r(0.6), r(0.4), 0.5 + rnd(), r(0.4), 0.08 + rnd() * 0.12, 1 + rnd() * 1.2, 1, 1.5); },
-    splash(x, y, z, k = 1) { for (let i = 0; i < 2 * k; i++) emit(x + r(0.15), y + 0.05, z + r(0.15), r(0.8), 1 + rnd() * 1.5, r(0.8), 0.12 + rnd() * 0.1, 0.4 + rnd() * 0.3, 0, 1.2); },
+    bubbles(x, y, z, n) { for (let i = 0; i < n; i++) emit(x + r(0.6), y + r(0.4), z + r(0.6), r(0.4), 0.5 + rnd(), r(0.4), 0.03 + rnd() * 0.05, 1 + rnd() * 1.2, 1, 1.5); },
+    splash(x, y, z, k = 1) { for (let i = 0; i < 2 * k; i++) emit(x + r(0.15), y + 0.05, z + r(0.15), r(0.8), 1 + rnd() * 1.5, r(0.8), 0.04 + rnd() * 0.04, 0.4 + rnd() * 0.3, 0, 1.2); },
     addWake,
     clearWake() { wakePts.length = 0; },
-    update(dt, t, camera, { lip = 1 } = {}) {
+    update(dt, t, camera, { lip = 1, viewH = 600 } = {}) {
       lipSpray(dt, camera.position.x, camera.position.z, lip);
       stepParticles(dt);
       updateWake(t);
       wake.visible = env.uniforms.uUnder.value < 0.5;
-      pUniforms.uScale.value = camera.projectionMatrix.elements[5] * (window.innerHeight || 600) * 0.5 * 0.9;
+      pUniforms.uScale.value = camera.projectionMatrix.elements[5] * viewH * 0.5;
       rainU.uCamPos.value.copy(camera.position); rainU.uT.value = t; rainU.uRain.value = env.rain;
       rain.visible = env.rain > 0.02;
       const under = env.uniforms.uUnder.value;

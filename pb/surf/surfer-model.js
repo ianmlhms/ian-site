@@ -89,7 +89,8 @@ export function createSurferModel({ scene, suit = 0x253543, panel = 0xe0573a, sk
     return m;
   };
   const parts = {
-    torso: seg(0.135, 0.36, suitMat), stripe: seg(0.138, 0.12, panelMat), neck: seg(0.055, 0.08, skinMat),
+    torso: seg(0.14, 0.36, suitMat), stripe: seg(0.143, 0.12, panelMat), neck: seg(0.055, 0.08, skinMat),
+    hips: seg(0.105, 0.16, suitMat), shoulders: seg(0.085, 0.3, suitMat),
     lThigh: seg(0.075, BONES.thigh, suitMat), rThigh: seg(0.075, BONES.thigh, suitMat),
     lShin: seg(0.06, BONES.shin, suitMat), rShin: seg(0.06, BONES.shin, suitMat),
     lUpper: seg(0.055, BONES.upper, suitMat), rUpper: seg(0.055, BONES.upper, suitMat),
@@ -227,6 +228,8 @@ export function createSurferModel({ scene, suit = 0x253543, panel = 0xe0573a, sk
       place(parts.torso, J.pelvis, J.chest);
       place(parts.stripe, tmpA.copy(J.pelvis).lerp(J.chest, 0.45), tmpB.copy(J.pelvis).lerp(J.chest, 0.75));
       place(parts.neck, J.chest, J.neck);
+      place(parts.hips, J.rHip, J.lHip);
+      place(parts.shoulders, tmpA.copy(J.rSh).lerp(J.lSh, 0.08), tmpB.copy(J.rSh).lerp(J.lSh, 0.92));
       head.position.copy(J.head);
       head.lookAt(tmpA.copy(J.head).add(lying ? tmpB.set(1, 0.4, 0) : tmpB.set(1, 0.05, 0.35)));
       if (!lying) head.rotateY(Math.PI / 2 - 0.9);

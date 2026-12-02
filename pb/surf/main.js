@@ -72,7 +72,7 @@ async function boot() {
   loader.set(0.6, 'Wellen ginn opgebaut …');
   await new Promise((r) => setTimeout(r, 0));
 
-  const ocean = createOcean({ seed: (Date.now() & 0xffff) || 7 });
+  const ocean = createOcean({ seed: Number(param('seed')) || (Date.now() & 0xffff) || 7 });
   ocean.prime(14);
   const textures = { noise, normal, seabed: sea.tex };
   let water = createWaterView({ scene, ocean, env, quality: q, textures });
@@ -151,9 +151,9 @@ async function boot() {
     game.heatLeft = game.mode === 'heat' ? SCORE.heatSeconds : 0;
     ui.closeMenu(); ui.hideResult(); ui.hideWaveCard();
     input.setEnabled(true); document.body.classList.remove('menuopen');
+    ocean.prime(13);                       // a calm start: no broken wave passes the start in the first seconds
     player.place(PEAK.x - 6 + rnd() * 4, PEAK.z - 22, Math.PI / 2);
     effects.clearWake();
-    ocean.scheduleNext(13);
     if (game.mode === 'heat') reporter.heatStart(); else reporter.freeStart();
     chase.snap(camTarget());
     qctl.settle(5000);
@@ -251,7 +251,8 @@ async function boot() {
       ocean.sample(s.x, s.z, s.y + 0.3, smp);
       const h = Math.max(1.5, smp.h || 3);
       const rel = s.y / h;
-      let target = ap.rideT < 0.8 ? -1.25 : -0.35 - (rel - (ap.trick ? 0.68 : 0.45)) * 2.2;
+      const late = smp.b > 0.85;
+      let target = ap.rideT < 0.8 ? -1.25 : -0.35 - (late ? 0.25 : 0) - (rel - (ap.trick && !late ? 0.68 : late ? 0.3 : 0.45)) * 2.2;
       if (ap.stall) { target = 0.25; inp.down = true; }
       inp.steer = clamp(wrapAngle(target - s.phi) * 2, -1, 1);
       if (ap.trick && ap.rideT > 2.2 && rel > 0.55 && smp.gz > 0.15) { inp.jumpPressed = true; ap.jumpAt = performance.now(); }
@@ -386,7 +387,7 @@ async function boot() {
       } else if (s.mode === 'wipe' || s.mode === 'duck') { if (rnd() < dt * 18) effects.bubbles(s.x, s.y, s.z, 2); }
     }
     bots.step(dt, ocean.time, camera, s.waveId);
-    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.2 : 0.6 });
+    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height });
     const sunL = env.sunDir;
     water.setShadow(s.x - sunL.x / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.z - sunL.z / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.mode === 'paddle' ? 1.2 : 1.0, game.phase === 'play' && s.mode !== 'wipe' ? 0.38 : 0);
     const heroId = s.waveId || (ocean.nextArrival() ? ocean.nextArrival().wave.id : 0);
@@ -431,12 +432,13 @@ async function boot() {
       for (const w of ocean.waves) { const st = ocean.stateAt(w, s.x, tmpState); if (st.b > 1.55 && w.zc > s.z && w.zc - s.z < 14) white = true; }
       if (s.caught) ui.setStatus(T.popup, 'go');
       else if (white && s.mode === 'paddle') ui.setStatus(T.duckNow, 'warn');
-      else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(T.paddle, 'go');
+      else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(Math.sin(s.phi) > -0.6 ? T.turn : T.paddle, 'go');
       else if (d <= 14 && nxt) ui.setStatus(`${T.wait} · ${T.next.replace('{s}', Math.max(0, Math.ceil(nxt.in)))}`);
       else ui.setStatus('');
     } else {
       ui.setNav(null);
-      ui.setStatus(s.inTube ? T.tube : '', s.inTube ? 'tube' : '');
+      const tt = scoring.st.tubeT;
+      ui.setStatus(s.inTube ? `${T.tube} ${tt.toFixed(1).replace('.', ',')} s` : '', s.inTube ? 'tube' : '');
     }
   }
   const tmpV = new THREE.Vector3(), tmpState = { b: 0, hf: 1, h: 0, e: 0 };
@@ -456,7 +458,8 @@ async function boot() {
     pose({ p = null, off = 8, frac = 0.5, phi = -0.35, speed = 10, mode = 'ride', crouch = 0, lean = 0, air = 0, spin = 0, grab = 0, minP = 40, freeze = true } = {}) {
       if (game.phase !== 'play') startGame('free');
       game.freeze = false;
-      const w = ocean.waves.find((x) => x.P > minP && x.P < WAVE.endX - 60) || ocean.waves.find((x) => x.P > 5);
+      const cands = ocean.waves.filter((x) => x.P > minP && x.P < WAVE.endX - 60);
+      const w = cands.sort((a, b) => Math.abs(a.zc - player.s.z) - Math.abs(b.zc - player.s.z))[0] || ocean.waves.find((x) => x.P > 5);
       if (!w) return 'no wave';
       const x = ocean.peelX(w) + off;
       let lo = 0.1 * w.L, hi = 4.2 * w.L;

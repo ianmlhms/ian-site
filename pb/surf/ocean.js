@@ -140,12 +140,13 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
   }
 
   /** Fill the ocean at start: waves already on their way and some already broken towards the beach. */
-  function prime(firstArrivalIn = 10) {
+  function prime(firstArrivalIn = 10, quiet = 14) {
     waves.length = 0;
     const arrivals = [];
     let back = st.time + firstArrivalIn;
-    for (;;) {                                   // older waves (already on their way, some already broken)
+    for (;;) {                                   // older waves (already on their way, some already broken); none broke in the last `quiet` s
       back -= WAVE.intervals[arrivals.length % 3] * (0.95 + rnd() * 0.1);
+      if (!arrivals.length) back = Math.min(back, st.time - quiet);
       if (WAVE.breakZ + WAVE.speed * (back - st.time) < WAVE.removeZ + 10) break;
       arrivals.unshift(back);
     }

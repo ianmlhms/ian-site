@@ -104,7 +104,11 @@ void main() {
   float NdV = max(dot(N, V), 0.0);
   float F = min(0.02 + 0.98 * pow(1.0 - NdV, 5.0), 0.5);
   vec3 R = reflect(-V, N); R.y = abs(R.y) * 0.95 + 0.015; R = normalize(R);
+  #ifdef LOW
+  vec3 refl = skyBase(R) * vec3(0.62, 0.84, 1.0);
+  #else
   vec3 refl = skyColor(R) * vec3(0.62, 0.84, 1.0);
+  #endif
   float sunVis = 1.0 - uCloudCover * 0.82;
   float rl = max(dot(R, L), 0.0);
   vec3 specCol = uSunColor * (pow(rl, 1400.0) * 90.0 + pow(rl, 160.0) * 2.2 + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7);
@@ -118,7 +122,11 @@ void main() {
   float path = min(depth / max(-rd.y, 0.28), 40.0);
   vec2 hitXZ = vWorld.xz + rd.xz * path * 0.8;
   vec4 sb2 = seabedAt(hitXZ);
+  #ifdef LOW
+  float caus = 0.0;
+  #else
   float caus = caustic(hitXZ) * smoothstep(10.0, 1.0, depth) * sunVis;
+  #endif
   vec3 floorCol = sb2.rgb * sb2.rgb * vec3(0.5, 0.82, 0.78) * (sunL * sunUp * (0.32 + 1.25 * caus) + ambL * 0.24);
   vec3 absorb = vec3(0.75, 0.2, 0.16);
   vec3 Tm = exp(-absorb * path);
@@ -137,6 +145,7 @@ void main() {
   body *= 1.0 - uShadow.w * sh * sunVis;
   vec3 col = mix(body, refl, F) + specCol * (1.0 - sh * uShadow.w);
   // flow lines on the lip and the roof of the barrel (water streaming over the curl)
+  #ifndef LOW
   if (thin > 0.05) {
     float fl = texture2D(uNoiseTex, vec2(vWorld.x * 0.11, s * 9.0 - uTime * 0.22)).g;
     float fl2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.37 + 3.1, s * 21.0 - uTime * 0.31)).a;
@@ -144,8 +153,12 @@ void main() {
     col = mix(col, col * 1.35 + sssCol * 0.25, lines * thin * 0.8);
     col *= 0.86 + 0.2 * fl;
   }
+  #endif
   // the thin lip is see-through: a hint of the sky behind it
   float trans = thin * 0.5 * smoothstep(0.75, 1.05, b) * (1.0 - smoothstep(1.3, 1.45, b));
+  #ifdef LOW
+  trans = 0.0;
+  #endif
   if (trans > 0.0) {
     vec3 td = normalize(-V + N * 0.3); td.y = max(td.y, 0.04);
     col = mix(col, skyColor(normalize(td)) * vec3(0.16, 0.6, 0.62) + sssCol * 0.9, trans * 0.55);
@@ -217,13 +230,13 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     uShadow: { value: new THREE.Vector4(0, 0, 1, 0) }, uRipple: { value: q.ripples > 1 ? 1 : 0.75 },
     uHole: { value: new THREE.Vector4() },
   };
-  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, side: THREE.DoubleSide, fog: false });
+  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, side: THREE.DoubleSide, fog: false, defines: q.ripples > 1 ? {} : { LOW: 1 } });
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   scene.add(mesh);
 
-  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, defines: { FAR: 1 }, fog: false });
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, defines: q.ripples > 1 ? { FAR: 1 } : { FAR: 1, LOW: 1 }, fog: false });
   const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2), farMat);
   far.position.y = -0.12;
   far.frustumCulled = false;

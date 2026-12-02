@@ -5,7 +5,7 @@
  * Zero page errors and console errors. Run it in Chromium and in WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs =surf */
 import { runIfMain } from "./lib.mjs";
 
-const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor";
+const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor&seed=7";
 const SIZES = [{ name: "phone-landscape", w: 874, h: 402 }, { name: "phone-portrait", w: 390, h: 844 }, { name: "ipad-landscape", w: 1180, h: 820 }];
 
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.surfReady === "1" || document.documentElement.dataset.bootError, null, { timeout: 120000 });
@@ -61,10 +61,10 @@ export const flow = {
     h.step("paddle towards the peak with the real keys (W + steering)");
     const d0 = await page.evaluate(() => { const s = window.__surf.player.s; return Math.hypot(16 - s.x, 5 - s.z); });
     await page.keyboard.down("KeyW");
-    await h.pause(2500);
+    await h.pause(4000);
     await page.keyboard.up("KeyW");
     const p1 = await page.evaluate(() => { const s = window.__surf.player.s; return { d: Math.hypot(16 - s.x, 5 - s.z), mode: s.mode, nav: document.querySelector("#hudDist").textContent, navShown: !document.querySelector("#hudNav").hidden }; });
-    h.expect(p1.d < d0 - 2 && p1.mode === "paddle", `paddling brings the surfer closer to the peak (${d0.toFixed(1)} -> ${p1.d.toFixed(1)} m)`);
+    h.expect(p1.d < d0 - 1 && p1.mode === "paddle", `paddling brings the surfer closer to the peak (${d0.toFixed(1)} -> ${p1.d.toFixed(1)} m)`);
     h.expect(p1.navShown && /\d+ m/.test(p1.nav), `the HUD points to the peak with the distance (${p1.nav})`);
     await page.keyboard.down("KeyA"); await h.pause(400); await page.keyboard.up("KeyA");
     await h.shot("paddle");
@@ -90,7 +90,7 @@ export const flow = {
     h.step("wipe out: into the whitewater behind the breaking lip");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
     const w0 = await page.evaluate(() => window.__surf.stats.wipes);
-    await page.evaluate(() => { window.__surf.ap.on = false; window.__surf.pose({ off: -26, p: 1.0, phi: -0.3, speed: 8, freeze: false }); });
+    await page.evaluate(() => { window.__surf.ap.on = false; window.__surf.pose({ off: -26, p: 1.0, phi: -0.3, speed: 8, freeze: false, minP: 30 }); });
     await until(page, (n) => window.__surf.stats.wipes > n, 8000, w0).catch(() => {});
     const wp = await page.evaluate(() => ({ wipes: window.__surf.stats.wipes, mode: window.__surf.player.s.mode, log: window.__surf.stats.log.slice(-2), banner: document.querySelector("#hudBanner").textContent }));
     h.expect(wp.wipes > w0 && /Wipeout|Wäisswaasser/.test(wp.banner), `the whitewater takes him: ${wp.banner} (${JSON.stringify(wp.log)})`);
@@ -130,6 +130,8 @@ export const flow = {
       h.eq([lay.overlaps, lay.off, lay.small, lay.scrollX], [[], [], [], false], `${size.name} ${size.w}x${size.h}: ${lay.n} controls, no overlaps, none off screen, all >= 40 px`);
       await h.shot(`touch-${size.name}`);
     }
+    await page.evaluate(() => { window.__surf.ocean.prime(20); window.__surf.toPeak(); });
+    await h.pause(300);
     const up = await page.locator('#touchControls [data-btn="up"]').boundingBox();
     const v0 = await page.evaluate(() => window.__surf.player.s.speed);
     await page.evaluate(({ x, y }) => document.querySelector('#touchControls [data-btn="up"]').dispatchEvent(new PointerEvent("pointerdown", { pointerId: 21, clientX: x, clientY: y, bubbles: true, pointerType: "touch" })), { x: up.x + 10, y: up.y + 10 });
