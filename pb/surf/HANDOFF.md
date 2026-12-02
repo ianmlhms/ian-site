@@ -222,3 +222,12 @@ seed and moment). Work shots, the recorder (record.mjs: now with ap.mix and the 
 - **Tests**: `node scripts/surf/tube-test.mjs` (banking, foam ball, forgiving landings, autopilot tube distribution and clean airs).
   =surf: the barrel step checks the 2-s banking and the HUD, a new step stalls deep in the tube (the foam ball takes him, the banked
   points stay on the wave card); real play uses `ap.mix`.
+- **Unposed runs** (WebKit): 150 s desktop Héich: 3 waves, 0 wipeouts, 7 airs all clean, tubes 5.3 5.8 5.3 5.0 2.6 s (one wave with
+  re-entries), wave scores 19.5k / 17.5k / 10.1k; 75 s phone 874x402 Mëttel: 1 wave (6.5k), tube 4.8 s, 0 wipeouts, one duck dive.
+  =surf real play (3 waves): rider in the middle of the screen 499/499 (Chromium) and 502/502 (WebKit) samples, clear view 98 %.
+- **Still weak / not done**: the take-off wake right behind the board is still a light, fairly flat sheet for the first second (no
+  longer a wall, but not real foam); the bottom-turn spray can still wash the rider out for a frame or two when the camera sits on the
+  spray side; on a tube wave the autopilot sits high near the crest for a while as it stalls for the curl (unrealistic line, no
+  wipeout); multiple short re-entries into the barrel on one wave (it scores each as its own Tube); the reef's end still closes out
+  just before x = endX (rare now); the foam ball / drift have only been played by bots (the autopilot has perfect pocket data,
+  humans read the curl and the "Méi séier!" hint): real-thumb tuning on an iPad / iPhone is still to do.
