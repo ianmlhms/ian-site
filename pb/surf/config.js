@@ -1,0 +1,80 @@
+/* Surf Spot: every tuning number in one place (2 Dec 2026).
+ * World frame: x runs along the beach (the waves peel towards +x), y is up, sea level is y = 0, the open sea is +z and the beach is -z.
+ * A wave's crest moves towards -z; "forward" on a wave profile (p) is towards the beach. */
+
+export const G = 9.81;
+
+export const WAVE = Object.freeze({
+  speed: 5.4,              // m/s: how fast every crest travels towards the beach
+  spawnZ: 330,             // where a new swell line is born (far out)
+  breakZ: 0,               // the crest reaches this z when the peak starts to pitch
+  peakX: 0,                // the take-off peak (the wave peels from here towards +x, half as fast towards -x)
+  endX: 265,               // end of the reef: beyond it the wave backs off into the channel
+  beachZ: -232,            // the waterline of the beach
+  removeZ: -250,
+  heightMin: 3.2, heightMax: 4.2,
+  // peel speed and hollowness (barrel length) per reef section, from x
+  sections: [[-1e9, 7.6, 1.0], [45, 8.6, 1.1], [95, 10.2, 0.8], [140, 7.4, 1.35], [195, 9.0, 1.0], [235, 8.2, 0.9]],
+  leftPeel: 2.0,           // the left of the peak breaks this much slower (d = P - 2 * distance)
+  intervals: [13.5, 14.5, 21],   // seconds between waves at the peak: a set of three, then a lull (jittered)
+});
+
+/* the gentle open-ocean swell under everything (also in the water vertex shader: keep SWELL_GLSL in step) */
+export const SWELL = Object.freeze([
+  // amplitude, kx, kz, omega, phase
+  [0.16, 0.052, 0.097, 1.05, 0.0],
+  [0.11, -0.083, 0.061, 0.86, 1.3],
+  [0.06, 0.161, 0.187, 1.82, 2.1],
+]);
+
+export const SURF = Object.freeze({
+  paddleMax: 2.6,          // m/s lying and paddling flat out
+  paddleAccel: 2.4,
+  paddleDrag: 0.9,
+  paddleTurn: 1.9,         // rad/s
+  catchShare: 0.66,        // world speed towards the beach / wave speed: the wave has you
+  popEarlyShare: 0.46,     // under this share a pop-up is too early
+  catchAssist: 7.5,        // m/s^2 per unit of face slope while paddling down the face (the board planes)
+  lateB: 0.97,             // lying on the face when the lip there pitches harder than this: over the falls
+  trimBase: 6.5, trimSlope: 7.5, trimK: 0.9,   // m/s, m/s per unit slope, 1/s: the wave's push on its face
+  rideDrag: 0.16,          // 1/s
+  rideDrag2: 0.0045,       // 1/m (quadratic)
+  grip: 5.5,               // rad/s the velocity follows the board
+  turnLoss: 0.11,          // speed lost per radian the velocity is turned
+  turnRate: 2.9,           // rad/s at full steer
+  turnRateLow: 1.8,        // at low speed
+  pumpAccel: 2.2,          // m/s^2 while pumping on the face
+  stallDrag: 0.9,          // extra 1/s while crouching / stalling
+  maxSpeed: 17,
+  jumpVy: 3.4,             // m/s ollie off the face
+  launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
+  airSpin: 7.2,            // rad/s
+  spinSettle: 6.0,         // rad/s a released spin finishes towards the next half turn
+  landClean: 0.72,         // rad off a half turn: a clean landing
+  landCrash: 1.15,         // more than this: a fall
+  headroom: 1.15,          // m the lip may come down to above the board before it takes you (crouched)
+  headroomStand: 1.55,
+  whitewaterB: 1.74,       // the broken part of the wave takes you
+  duckTime: 1.25,
+  wipeTime: 2.4,
+  windowBack: 0.9,         // behind the crest by this many m (wave units) while standing = the wave has gone
+});
+
+export const SCORE = Object.freeze({
+  perMetre: 4,             // along the wave
+  chainBank: 2.4,          // s without a new move: the chain is banked
+  tubePerSec: 380,
+  airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240,
+  turn: { 'Bottom Turn': 140, 'Top Turn': 180, 'Snap': 300, 'Cutback': 380, 'Roundhouse': 560, 'Carve': 160 },
+  lateDrop: 220, kickout: 0.1,
+  heatSeconds: 240,
+});
+
+/* Graphics levels (pb/gfx-quality.js decides which one): the water grid, the pixel ratio, particles, post pass */
+export const QUALITY = Object.freeze({
+  low: { cols: 84, heroRows: 40, bandRows: 16, maxRows: 132, ratio: 1, particles: 420, post: false, ripples: 1, seabed: 96, clouds: 2, wakeN: 36, shafts: 4, antialias: false },
+  medium: { cols: 118, heroRows: 51, bandRows: 20, maxRows: 180, ratio: 1.5, particles: 900, post: false, ripples: 2, seabed: 128, clouds: 3, wakeN: 52, shafts: 7, antialias: false },
+  high: { cols: 150, heroRows: 66, bandRows: 24, maxRows: 236, ratio: 2, particles: 1600, post: true, ripples: 2, seabed: 160, clouds: 4, wakeN: 64, shafts: 10, antialias: false },
+});
+
+export const CAMERA = Object.freeze({ fov: 60, dist: 4.4, height: 1.45, lookAhead: 3.0, paddleDist: 3.9, paddleHeight: 1.25 });

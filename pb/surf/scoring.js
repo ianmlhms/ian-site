@@ -1,0 +1,105 @@
+/* Points of a ride. Moves (turns, airs, the barrel) go into a chain; the chain's multiplier grows with every DIFFERENT move in it; a chain
+ * is banked after SCORE.chainBank seconds without a new move or when the ride ends cleanly, and lost in a wipeout. Metres ridden along
+ * the wave count on their own. Pure (no DOM). */
+import { SCORE } from './config.js';
+
+const SPIN_NAME = { 1: '180', 2: '360', 3: '540', 4: '720' };
+
+export function judgeOf(points) { return Math.round(100 * (1 - Math.exp(-points / 5200))) / 10; }
+
+export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = () => {} } = {}) {
+  const st = {
+    active: false, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, best: null, wave: 0,
+    turn: null, calm: 0, tubeT: 0, tubeMax: 0, moves: 0, airs: 0, lastMove: null, extras: 0,
+  };
+  const mult = () => Math.min(4, 1 + 0.5 * (new Set(st.chain.map((m) => m.kind)).size - 1) + 0.15 * Math.max(0, st.chain.length - 1));
+
+  function add(kind, name, pts) {
+    const repeats = st.chain.filter((m) => m.kind === kind).length;
+    const value = Math.round(pts * Math.pow(0.65, repeats));
+    const m = { kind, name, pts: value };
+    st.chain.push(m); st.chainPts += value; st.idle = 0; st.moves++; st.lastMove = m;
+    onMove(m, { chainPts: st.chainPts, mult: mult() });
+  }
+  function bank() {
+    if (!st.chain.length) return;
+    const v = Math.round(st.chainPts * mult());
+    st.banked += v;
+    onBank({ pts: v, moves: st.chain.slice(), mult: mult() });
+    st.chain = []; st.chainPts = 0; st.idle = 0;
+  }
+  function lose() {
+    if (st.chain.length) onLost({ pts: Math.round(st.chainPts * mult()) });
+    st.chain = []; st.chainPts = 0;
+  }
+  function endTurn(s, h) {
+    const t = st.turn; st.turn = null;
+    if (!t) return;
+    const ang = Math.abs(t.ang);
+    if (ang < 0.95) return;
+    const rate = ang / Math.max(0.1, t.time);
+    const hf = t.yMid / Math.max(1, h);
+    let name;
+    if (t.back && ang > 2.5) name = ang > 4.2 ? 'Roundhouse' : 'Cutback';
+    else if (hf > 0.62) name = rate > 3.1 ? 'Snap' : 'Top Turn';
+    else if (hf < 0.36) name = 'Bottom Turn';
+    else if (ang > 1.3) name = 'Carve';
+    if (!name) return;
+    const base = SCORE.turn[name];
+    add(name === 'Snap' || name === 'Top Turn' ? 'top' : name === 'Bottom Turn' ? 'bottom' : name, name, base * (0.75 + 0.35 * Math.min(2.2, ang / 1.6)));
+    void s;
+  }
+
+  return {
+    st, mult,
+    start(waveId, { late = false } = {}) {
+      Object.assign(st, { active: true, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, wave: waveId, turn: null, calm: 0, tubeT: 0, tubeMax: 0, moves: 0, airs: 0, lastMove: null, extras: 0 });
+      if (late) { st.banked += SCORE.lateDrop; st.extras += SCORE.lateDrop; onMove({ kind: 'late', name: 'Late Drop', pts: SCORE.lateDrop }, { chainPts: 0, mult: 1 }); }
+    },
+    /** Once a frame while the ride lasts. s = surfer state, h = wave height there. */
+    frame(s, dt, h) {
+      if (!st.active) return;
+      if (s.mode === 'ride') {
+        st.dist += Math.abs(s.vx) * dt;
+        // turns
+        const r = s.steerRate || 0;
+        if (Math.abs(r) > 0.85) {
+          if (!st.turn || Math.sign(r) !== Math.sign(st.turn.ang)) { if (st.turn) endTurn(s, h); st.turn = { ang: 0, time: 0, yMid: s.y, back: false, ySum: 0, n: 0 }; }
+          st.turn.ang += r * dt; st.turn.time += dt; st.turn.ySum += s.y; st.turn.n++; st.turn.yMid = st.turn.ySum / st.turn.n;
+          if (Math.cos(s.phi) < -0.2) st.turn.back = true;
+          st.calm = 0;
+        } else if (st.turn) { st.calm += dt; if (st.calm > 0.18) endTurn(s, h); }
+        // barrel
+        if (s.inTube) { st.tubeT += dt; st.tubeMax = Math.max(st.tubeMax, st.tubeT); }
+        else if (st.tubeT > 0) { if (st.tubeT >= 0.5) add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, SCORE.tubePerSec * Math.pow(st.tubeT, 1.2)); st.tubeT = 0; }
+      }
+      if (s.mode === 'ride' || s.mode === 'air') {
+        st.idle += dt;
+        if (st.idle > SCORE.chainBank && st.chain.length && !st.turn && s.mode === 'ride') bank();
+      }
+    },
+    landing({ quality, halves, air, grab }) {
+      if (!st.active || quality === 'crash') return;
+      if (air < 0.3 && halves === 0) return;
+      let pts = SCORE.airBase + SCORE.airPerSec * air;
+      let name = 'Air';
+      if (halves > 0) { pts += SCORE.spin[Math.min(4, halves)] || 2000; name += ' ' + (SPIN_NAME[Math.min(4, halves)] || `${halves * 180}`); }
+      if (grab >= 0.22) { pts += SCORE.grab; name += ' Grab'; }
+      if (quality === 'sketchy') { pts *= 0.5; name += ' (wackeleg)'; }
+      st.airs++;
+      add(halves > 0 ? 'spin' : 'air', name, pts);
+    },
+    /** The ride is over: clean (kick out / the wave faded) banks the chain, a wipeout loses it. Returns the wave's points. */
+    end(clean) {
+      if (!st.active) return 0;
+      if (st.turn) st.turn = null;
+      if (st.tubeT >= 0.5) add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, SCORE.tubePerSec * Math.pow(st.tubeT, 1.2));
+      st.tubeT = 0;
+      if (clean) { bank(); const k = Math.round(st.banked * SCORE.kickout); st.banked += k; st.extras += k; } else lose();
+      st.active = false;
+      return this.total();
+    },
+    total() { return Math.round(st.banked + st.dist * SCORE.perMetre); },
+    live() { return Math.round(st.banked + st.dist * SCORE.perMetre + st.chainPts * mult()); },
+  };
+}

@@ -1,0 +1,318 @@
+/* One surfer's physics (the player; the other surfers are scripted in bots.js). Pure: no THREE, no DOM.
+ *
+ * Modes: paddle (lying on the board: steer, paddle, duck dive, pop up), duck (under the whitewater), ride (standing), air, wipe
+ * (tumbling under water, then back on the board), fall (a failed pop-up: a short tumble).
+ * Heading phi is the board's direction in the x/z plane: dir = (cos phi, sin phi); steering right (as seen from behind) raises phi.
+ * Riding: gravity down the face, the fins turn the velocity towards the board's direction (losing a little speed), drag relative to the
+ * water (which moves with the crest near the top of the face), pumping on the face, crouching stalls. The board leaves the water when
+ * the surface falls away faster than a free fall (the lip) or on an ollie; in the air steering spins, up / down grab; a released spin
+ * finishes itself to the next half turn, and the landing is forgiving (clean up to SURF.landClean off a half turn, a wobble up to
+ * SURF.landCrash, more is a fall). The lip coming down closer than the headroom, the whitewater, or landing badly is a wipeout.
+ */
+import { G, SURF, WAVE } from './config.js';
+import { seabedY } from './ocean.js';
+import { clamp, wrapAngle } from './noise.js';
+
+export function createSurfer({ ocean, onEvent = () => {} }) {
+  const s = {
+    mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
+    spin: 0, spinVel: 0, spinHeld: false, spun: 0, airT: 0, grabT: 0, grab: 0, fakie: false, fakieT: 0,
+    lean: 0, crouch: 0, pump: 0, paddlePhase: 0, paddling: 0, stand: 0, caught: false, share: 0, onFace: false,
+    gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
+    duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
+    lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
+  };
+  const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
+
+  function sample(x, z, refY) { return ocean.sample(x, z, refY, smp); }
+  function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; onEvent('mode', { from: prev, to: m, ...data }); }
+
+  function normalFrom(sm) {
+    const l = Math.hypot(sm.gx, 1, sm.gz);
+    s.nx = -sm.gx / l; s.ny = 1 / l; s.nz = -sm.gz / l;
+  }
+  /** Water velocity near the surface: the crest carries the water towards the beach. */
+  function waterVel(sm) {
+    if (!sm.w || sm.h <= 0) return 0;
+    const lift = clamp((sm.y - 0.1) / (sm.h * 1.1), 0, 1);
+    const broken = sm.b > 1.6 ? 0.75 : 0;
+    return -WAVE.speed * (0.62 * lift + broken * (sm.p > -1 && sm.p < sm.h * 3.5 ? 1 : 0));
+  }
+
+  function wipe(reason) {
+    s.wipeReason = reason;
+    s.inTube = false; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false;
+    setMode(reason === 'early' ? 'fall' : 'wipe', { reason });
+    onEvent('wipe', { reason });
+  }
+  function endRide(reason) {
+    s.inTube = false; s.caught = false; s.spin = 0; s.spinVel = 0; s.fakie = false;
+    onEvent('rideEnd', { reason });
+    setMode('paddle');
+    s.stand = 0;
+  }
+
+  /* ---------------------------------------------------------------- paddle / duck */
+  function stepPaddle(dt, inp) {
+    const sm = sample(s.x, s.z, s.y + 0.3);
+    const c = WAVE.speed;
+    s.phi += inp.steer * SURF.paddleTurn * dt;
+    const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
+    let ax = 0, az = 0;
+    if (inp.up) {
+      s.paddlePhase += dt * 5.2;
+      s.paddling = Math.min(1, s.paddling + dt * 4);
+      const pulse = 0.62 + 0.38 * Math.max(0, Math.sin(s.paddlePhase * 2));
+      const along = s.vx * dx + s.vz * dz;
+      if (along < SURF.paddleMax) { ax += dx * SURF.paddleAccel * pulse; az += dz * SURF.paddleAccel * pulse; }
+      s.strokes = (s.strokes || 0) + dt;
+    } else s.paddling = Math.max(0, s.paddling - dt * 3);
+    // the slope pulls the lying surfer down the face; paddling into it the board starts to plane (catch assist)
+    ax += -G * sm.gx * 0.8 / (1 + sm.gx * sm.gx); az += -G * sm.gz * 0.8 / (1 + sm.gz * sm.gz);
+    const faceNow = !!sm.w && sm.gz > 0.06 && sm.p > -0.5 && sm.b < 1.5;
+    const towardsBeach = -dz;
+    if (faceNow && inp.up && towardsBeach > 0.3) { const a = SURF.catchAssist * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
+    s.vx += ax * dt; s.vz += az * dt;
+    const wz = waterVel(sm);
+    const k = (faceNow ? SURF.paddleDrag * 0.45 : SURF.paddleDrag) * dt;
+    s.vx -= s.vx * k; s.vz -= (s.vz - wz) * k;
+    // board keeps going roughly where it points
+    const along = s.vx * dx + s.vz * dz, side = -s.vx * dz + s.vz * dx;
+    const sideKeep = Math.exp(-dt * 2.5);
+    s.vx = dx * along - dz * side * sideKeep; s.vz = dz * along + dx * side * sideKeep;
+    s.x += s.vx * dt; s.z += s.vz * dt;
+    const sm2 = sample(s.x, s.z, s.y + 0.3);
+    s.y += (sm2.y - s.y) * Math.min(1, dt * 14);
+    s.vy = 0;
+    normalFrom(sm2);
+    s.b = sm2.b; s.p = sm2.p; s.prof = sm2.s; s.gap = sm2.gap; s.waveId = sm2.w ? sm2.w.id : 0;
+    s.speed = Math.hypot(s.vx, s.vz);
+    // has the wave got you?
+    s.share = -s.vz / c;
+    s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55;
+    s.caught = s.onFace && s.share >= SURF.catchShare;
+    if (inp.jumpPressed) pop(sm2);
+    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = SURF.duckTime + 0.35; onEvent('duck', {}); }
+    // too late: lying on the face where the lip pitches = over the falls
+    if (s.mode === 'paddle' && sm2.w && sm2.b >= SURF.lateB && sm2.b < 1.62 && sm2.p > -0.5 && sm2.p < sm2.h * 1.1 && sm2.y > sm2.h * 0.45) wipe('late');
+    else if (s.mode === 'paddle' && sm2.w && sm2.b >= 1.58 && sm2.p > -1.5 && sm2.p < sm2.h * 2.6) whitewaterHit(sm2);
+  }
+  function whitewaterHit(sm) {
+    if (s.pushT > 0) return;
+    s.pushT = 1.4;
+    s.vz = -WAVE.speed * 0.55;
+    onEvent('pushed', {});
+    wipe('pushed');
+    void sm;
+  }
+  function pop(sm) {
+    const wasCaught = s.caught;
+    if (s.caught || (s.onFace && s.share >= SURF.popEarlyShare)) {
+      s.lateTakeoff = sm.b > 0.82;
+      const v = Math.hypot(s.vx, s.vz);
+      // the board turns down the line a little as you stand (right-hand wave: +x)
+      s.phi = wrapAngle(s.phi);
+      setMode('ride', { late: s.lateTakeoff, early: !wasCaught });
+      s.vx = Math.cos(s.phi) * v; s.vz = Math.sin(s.phi) * v;
+      s.stand = 0; s.caught = false;
+      onEvent('takeoff', { late: s.lateTakeoff, early: !wasCaught, b: sm.b });
+      return;
+    }
+    wipe('early');
+  }
+  function stepDuck(dt, inp) {
+    const sm = sample(s.x, s.z, s.y + 0.3);
+    s.phi += inp.steer * SURF.paddleTurn * 0.5 * dt;
+    const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
+    const u = Math.max(1.2, Math.hypot(s.vx, s.vz));
+    s.vx = dx * u; s.vz = dz * u;
+    s.x += s.vx * dt; s.z += s.vz * dt;
+    const f = Math.sin(clamp(s.t / SURF.duckTime, 0, 1) * Math.PI);
+    s.sink = f * 1.5;
+    s.y = sm.y - s.sink;
+    s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
+    if (s.t >= SURF.duckTime) { s.sink = 0; setMode('paddle'); }
+  }
+
+  /* ---------------------------------------------------------------- ride */
+  function stepRide(dt, inp) {
+    s.stand = Math.min(1, s.stand + dt * 3.2);
+    const sm0 = sample(s.x, s.z, s.y + 0.25);
+    let speed = Math.hypot(s.vx, s.vz);
+    const rate = (SURF.turnRateLow + (SURF.turnRate - SURF.turnRateLow) * clamp(speed / 9, 0, 1)) * (1 + s.crouch * 0.15);
+    s.steerRate = inp.steer * rate;
+    s.phi = wrapAngle(s.phi + s.steerRate * dt);
+    if (s.fakie) { s.fakieT += dt; if (s.fakieT > 0.55) { s.fakie = false; s.wantRevert = 1; onEvent('revert', {}); } }
+    const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
+    // gravity along the slope
+    let ax = -G * sm0.gx / (1 + sm0.gx * sm0.gx + sm0.gz * sm0.gz);
+    let az = -G * sm0.gz / (1 + sm0.gx * sm0.gx + sm0.gz * sm0.gz);
+    // pumping on the face
+    const slope = Math.hypot(sm0.gx, sm0.gz);
+    s.pump = inp.up ? Math.min(1, s.pump + dt * 3) : Math.max(0, s.pump - dt * 3);
+    if (inp.up && slope > 0.12 && speed < SURF.maxSpeed * 0.85) { ax += dx * SURF.pumpAccel; az += dz * SURF.pumpAccel; }
+    // the wave's push: on a face the board planes towards a trim speed that grows with the steepness (flat water: none)
+    if (sm0.w && slope > 0.1 && sm0.b < 1.7) {
+      const vt = SURF.trimBase + SURF.trimSlope * Math.min(slope, 1.2) - (inp.down ? 3 : 0);
+      const along = s.vx * dx + s.vz * dz;
+      const a = clamp((vt - along) * SURF.trimK, -2.5, 6);
+      ax += dx * a; az += dz * a;
+    }
+    s.crouch += ((inp.down ? 1 : 0) - s.crouch) * Math.min(1, dt * 6);
+    s.vx += ax * dt; s.vz += az * dt;
+    // fins: the velocity through the water follows the board (the water high on the face moves with the wave)
+    const wz = waterVel(sm0);
+    {
+      const rx = s.vx, rz = s.vz - wz, rs = Math.hypot(rx, rz);
+      if (rs > 0.05) {
+        const va = Math.atan2(rz, rx);
+        const turn = clamp(wrapAngle(s.phi - va), -SURF.grip * dt, SURF.grip * dt);
+        const na = va + turn, loss = 1 - SURF.turnLoss * Math.abs(turn);
+        s.vx = Math.cos(na) * rs * loss; s.vz = Math.sin(na) * rs * loss + wz;
+      }
+    }
+    // drag relative to the water
+    const rvx = s.vx, rvz = s.vz - wz, rv = Math.hypot(rvx, rvz);
+    const kd = (SURF.rideDrag + SURF.rideDrag2 * rv + (inp.down ? SURF.stallDrag * 0.35 : 0)) * dt;
+    s.vx -= rvx * kd; s.vz -= rvz * kd;
+    speed = Math.hypot(s.vx, s.vz);
+    if (speed > SURF.maxSpeed) { s.vx *= SURF.maxSpeed / speed; s.vz *= SURF.maxSpeed / speed; speed = SURF.maxSpeed; }
+    s.speed = speed;
+    s.x += s.vx * dt; s.z += s.vz * dt;
+    const sm = sample(s.x, s.z, s.y + 0.35);
+    // the board leaves the water when the surface falls away faster than a free fall (the lip), or on an ollie
+    const yb = s.y + s.vy * dt - 0.5 * G * dt * dt;
+    let launched = false;
+    if (inp.jumpPressed && s.stand > 0.8) {
+      const nearTop = sm.w && sm.p < sm.h * 0.9 && sm.y > sm.h * 0.55;
+      s.vy = Math.max(s.vy, 0) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
+      s.y = Math.max(s.y, sm.y) + 0.02;
+      launched = true;
+    } else if (s.t > 0.45 && sm.w && s.vy > 1.6 && sm.p < Math.max(0.7, sm.h * 0.3) && sm.y > sm.h * 0.68 && (dx * sm.gx + dz * sm.gz) > 0.05 && yb > sm.y) {
+      // up the face fast and over the top of it: the lip throws you
+      s.y = Math.max(s.y, sm.y) + 0.02; s.vy = Math.min(s.vy * 1.1 + 0.6, SURF.launchVyMax); launched = true;
+    }
+    if (launched) { toAir(); return; }
+    s.vy = clamp((sm.y - s.y) / Math.max(dt, 1e-3), -12, 12);
+    s.y = sm.y;
+    normalFrom(sm);
+    s.b = sm.b; s.p = sm.p; s.prof = sm.s; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
+    s.lean += (clamp(-s.steerRate * speed * 0.055, -0.8, 0.8) - s.lean) * Math.min(1, dt * 7);
+    s.inTube = sm.gap < 4.4 && sm.b > 0.95;
+    // dangers and the end of the ride
+    const head = SURF.headroom + (SURF.headroomStand - SURF.headroom) * (1 - s.crouch);
+    if (sm.gap < head) { wipe('lip'); return; }
+    if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
+    if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
+    if (!sm.w || sm.p < -SURF.windowBack * Math.max(1, sm.h)) { endRide('over'); return; }
+    if (speed < 2.2) { s.slowT += dt; if (s.slowT > 0.9) { endRide('slow'); return; } } else s.slowT = 0;
+  }
+
+  function toAir() {
+    setMode('air');
+    s.spin = 0; s.spinVel = 0; s.spun = 0; s.airT = 0; s.grabT = 0; s.grab = 0; s.spinHeld = false;
+    s.airDir = Math.atan2(s.vz, s.vx);
+    s.inTube = false;
+    onEvent('launch', { vy: s.vy });
+  }
+
+  /* ---------------------------------------------------------------- air */
+  function stepAir(dt, inp) {
+    s.airT += dt;
+    s.vy -= G * dt;
+    s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
+    // spin: steering spins; released, it finishes to the next half turn (past 30 % of it) or falls back
+    if (Math.abs(inp.steer) > 0.25) {
+      s.spinHeld = true;
+      s.spinVel += (Math.sign(inp.steer) * SURF.airSpin - s.spinVel) * Math.min(1, dt * 10);
+    } else {
+      const half = Math.PI;
+      const k = s.spin / half;
+      const dir = Math.sign(s.spinVel) || Math.sign(s.spin) || 1;
+      let target = Math.round(k) * half;
+      if (s.spinHeld) {
+        const frac = k - Math.floor(k);
+        target = dir > 0 ? (frac > 0.3 ? Math.ceil(k) : Math.floor(k)) * half : (frac < 0.7 ? Math.floor(k) : Math.ceil(k)) * half;
+        s.spinHeld = false;
+        s.spinTarget = target;
+      }
+      if (s.spinTarget === undefined) s.spinTarget = target;
+      const d = s.spinTarget - s.spin;
+      s.spinVel = clamp(d * 9, -SURF.spinSettle, SURF.spinSettle);
+      if (Math.abs(d) < 0.01) s.spinVel = 0;
+    }
+    if (Math.abs(inp.steer) > 0.25) s.spinTarget = undefined;
+    s.spin += s.spinVel * dt;
+    s.grab = (inp.up || inp.down) && s.airT > 0.08 ? Math.min(1, s.grab + dt * 8) : Math.max(0, s.grab - dt * 6);
+    if (s.grab > 0.6) s.grabT += dt;
+    s.lean *= Math.exp(-dt * 3);
+    const sm = sample(s.x, s.z, s.y + 0.1);
+    s.b = sm.b; s.p = sm.p; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
+    if (s.y <= sm.y) land(sm);
+    else if (s.airT > 6) wipe('land');
+  }
+
+  function land(sm) {
+    const half = Math.PI;
+    const k = Math.round(s.spin / half);
+    const err = Math.abs(s.spin - k * half);
+    const halves = Math.abs(k);
+    const quality = err < SURF.landClean ? 'clean' : err < SURF.landCrash ? 'sketchy' : 'crash';
+    s.y = sm.y;
+    if (quality === 'crash' || sm.gap < SURF.headroom) { onEvent('land', { quality: 'crash', halves, air: s.airT, grab: s.grabT }); wipe('land'); return; }
+    const sp = Math.hypot(s.vx, s.vz);
+    const travel = Math.atan2(s.vz, s.vx);
+    s.phi = sp > 1.5 ? travel : wrapAngle(s.phi);
+    if (quality === 'sketchy') { s.vx *= 0.72; s.vz *= 0.72; }
+    s.fakie = halves % 2 === 1; s.fakieT = 0;
+    s.vy = 0; s.spin = 0; s.spinVel = 0; s.spinTarget = undefined; s.grab = 0;
+    onEvent('land', { quality, halves, air: s.airT, grab: s.grabT });
+    setMode('ride');
+    s.stand = 1;
+  }
+
+  /* ---------------------------------------------------------------- wipe / fall */
+  function stepWipe(dt) {
+    const dur = s.mode === 'fall' ? 1.3 : s.wipeReason === 'pushed' ? 1.5 : SURF.wipeTime;
+    const sm = sample(s.x, s.z, s.y + 0.5);
+    const push = sm.w && sm.b > 1.5 && sm.p > -1 && sm.p < sm.h * 3.5 ? -WAVE.speed * 0.6 : 0;
+    s.vx *= Math.exp(-dt * 1.6);
+    s.vz += (push - s.vz) * Math.min(1, dt * 2);
+    s.x += s.vx * dt; s.z += s.vz * dt;
+    const f = Math.sin(clamp(s.t / dur, 0, 1) * Math.PI);
+    s.sink = f * (s.mode === 'fall' ? 1.0 : 2.4);
+    s.y = sm.y - s.sink;
+    s.tumble += dt * (s.mode === 'fall' ? 5 : 8) * (1 - s.t / dur);
+    s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
+    if (s.t >= dur) {
+      s.sink = 0; s.tumble = 0; s.pushT = 0;
+      s.vx = 0; s.vz = 0; s.phi = Math.PI / 2;           // facing out to sea again
+      setMode('paddle');
+      onEvent('surface', {});
+    }
+  }
+
+  return {
+    s,
+    step(dt, inp) {
+      s.t += dt;
+      s.duckCool = Math.max(0, s.duckCool - dt);
+      s.pushT = Math.max(0, s.pushT - dt);
+      if (s.wantRevert > 0) s.wantRevert = Math.max(0, s.wantRevert - dt * 3);
+      if (s.mode === 'paddle') stepPaddle(dt, inp);
+      else if (s.mode === 'duck') stepDuck(dt, inp);
+      else if (s.mode === 'ride') stepRide(dt, inp);
+      else if (s.mode === 'air') stepAir(dt, inp);
+      else stepWipe(dt);
+    },
+    /** Put the surfer somewhere, lying on the board (heading phi). */
+    place(x, z, phi = Math.PI / 2) {
+      s.x = x; s.z = z; s.vx = 0; s.vz = 0; s.vy = 0; s.phi = phi; s.spin = 0; s.fakie = false; s.sink = 0; s.tumble = 0; s.stand = 0;
+      s.inTube = false; s.caught = false; s.crouch = 0; s.lean = 0;
+      const sm = sample(x, z, 5); s.y = sm.y;
+      setMode('paddle');
+    },
+    setVelocity(vx, vz) { s.vx = vx; s.vz = vz; },
+    forceRide(phi, speed) { s.phi = phi; s.vx = Math.cos(phi) * speed; s.vz = Math.sin(phi) * speed; s.stand = 1; setMode('ride'); },
+  };
+}

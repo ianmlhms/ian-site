@@ -1,0 +1,433 @@
+/* The water: one dynamic grid around the camera (x columns, denser near the camera; rows = the profile of every nearby wave plus sparse
+ * rows of open sea between them), rebuilt on the CPU every frame from ocean.js so it is exactly the surface physics rides on; a flat far
+ * ring to the horizon; the seabed mesh (seen when under water and as the beach). One custom shader paints the water: depth colour with the
+ * reef seen through it, Fresnel sky reflection with clouds, the sun's glint, light shining through the thin lip, foam that streaks down
+ * the face and fills the broken wave, the surfer's shadow. */
+import { WAVE, SWELL } from './config.js';
+import { NSEG, HERO_COUNTS, prepKnots, evalCR, seabedY } from './ocean.js';
+import { SKY_GLSL } from './env.js';
+import { SEA_RECT, SEABED_MIN, SEABED_SPAN } from './textures.js';
+import { sstep } from './noise.js';
+
+const THREE = window.THREE;
+const HALF_W = 330;                 // m: the grid reaches this far left / right of the camera
+
+const SWELL_GLSL = `float swellH(vec2 p, float t) { return ${SWELL.map((s) => `${s[0].toFixed(4)} * sin(${s[1].toFixed(4)} * p.x + ${s[2].toFixed(4)} * p.y - ${s[3].toFixed(4)} * t + ${s[4].toFixed(4)})`).join(' + ')}; }
+vec2 swellG(vec2 p, float t) { vec2 g = vec2(0.0); ${SWELL.map((s) => `{ float c = ${s[0].toFixed(4)} * cos(${s[1].toFixed(4)} * p.x + ${s[2].toFixed(4)} * p.y - ${s[3].toFixed(4)} * t + ${s[4].toFixed(4)}); g += vec2(${s[1].toFixed(4)}, ${s[2].toFixed(4)}) * c; }`).join(' ')} return g; }`;
+
+const WATER_VS = /* glsl */`
+attribute vec4 aWave;
+uniform float uTime; uniform float uSwellAmp; uniform vec2 uCam;
+varying vec3 vWorld; varying vec3 vNormal; varying vec4 vWave;
+${SWELL_GLSL}
+void main() {
+  vec3 p = position;
+  #ifdef FAR
+    vWave = vec4(0.0, -1.0, 0.0, 0.0);
+    vec3 n = vec3(0.0, 1.0, 0.0);
+  #else
+    vWave = aWave;
+    vec3 n = normal;
+    float fade = 1.0 - smoothstep(250.0, 325.0, max(abs(p.x - uCam.x), abs(p.z - uCam.y)));
+    float a = uSwellAmp * fade;
+    p.y += swellH(p.xz, uTime) * a;
+    vec2 g = swellG(p.xz, uTime) * a;
+    n = normalize(n + vec3(-g.x, 0.0, -g.y) * max(n.y, 0.0));
+  #endif
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vWorld = wp.xyz; vNormal = n;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const WATER_FS = /* glsl */`
+uniform sampler2D uSeabed; uniform vec4 uSeaRect; uniform sampler2D uNormTex; uniform sampler2D uNoiseTex;
+uniform vec4 uShadow; uniform float uRipple; uniform vec4 uHole;
+varying vec3 vWorld; varying vec3 vNormal; varying vec4 vWave;
+${SKY_GLSL}
+vec4 seabedAt(vec2 xz) { return texture2D(uSeabed, (xz - uSeaRect.xy) / uSeaRect.zw); }
+float seabedH(vec4 t) { return t.a * ${SEABED_SPAN.toFixed(1)} + (${SEABED_MIN.toFixed(1)}); }
+float caustic(vec2 p) {
+  float a = texture2D(uNoiseTex, p * 0.045 + vec2(uTime * 0.021, uTime * 0.012)).b;
+  float b = texture2D(uNoiseTex, p * 0.057 - vec2(uTime * 0.015, -uTime * 0.019)).b;
+  return pow(min(a, b), 5.0) * 2.2;
+}
+void main() {
+  #ifdef FAR
+    if (vWorld.x > uHole.x && vWorld.x < uHole.z && vWorld.z > uHole.y && vWorld.z < uHole.w) discard;
+  #endif
+  vec3 V = cameraPosition - vWorld; float dist = length(V); V /= dist;
+  vec3 N = normalize(vNormal);
+  float b = vWave.x, s = vWave.y, foamBase = vWave.z, thin = vWave.w;
+  float onWave = step(0.0, s);
+  vec3 L = normalize(uSunDir);
+  float lod = smoothstep(60.0, 260.0, dist);
+  // ripples: two scrolling normal-map layers; on a wave a third layer stretched down the face so its texture flows down
+  vec2 dn = vec2(0.0);
+  #ifndef FAR
+  {
+    vec3 d1 = texture2D(uNormTex, vWorld.xz * 0.045 + vec2(uTime * 0.018, uTime * 0.011)).xyz * 2.0 - 1.0;
+    vec3 d2 = texture2D(uNormTex, vWorld.xz * 0.13 - vec2(uTime * 0.027, -uTime * 0.017)).xyz * 2.0 - 1.0;
+    dn = (d1.xy + d2.xy * 0.65) * (0.13 + 0.22 * uWind) * uRipple * (1.0 - lod * 0.6);
+    if (onWave > 0.5) {
+      vec3 d3 = texture2D(uNormTex, vec2(vWorld.x * 0.05, s * 6.0 - uTime * 0.11)).xyz * 2.0 - 1.0;
+      dn += d3.xy * (0.24 + 0.2 * thin) * smoothstep(0.25, 0.9, b) * uRipple;
+    }
+  }
+  #endif
+  #ifdef FAR
+  bool fromAir = cameraPosition.y > vWorld.y;
+  #else
+  bool fromAir = gl_FrontFacing;
+  #endif
+  if (!fromAir) {
+    // seen from under the water: Snell's window to the sky, total reflection of the deep blue outside it
+    vec3 Nw = -N;
+    Nw = normalize(Nw + vec3(dn.x, 0.0, dn.y));
+    vec3 D = -V;
+    vec3 t = refract(D, -Nw, 1.33);
+    vec3 deepC = vec3(0.01, 0.16, 0.15) * (uSunColor * 0.22 + uAmbient * 0.2);
+    vec3 col = deepC;
+    if (dot(t, t) > 0.0) {
+      float w = smoothstep(0.0, 0.25, t.y);
+      col = mix(deepC, skyColor(normalize(vec3(t.x, max(t.y, 0.02), t.z))) * vec3(0.45, 0.9, 0.85) + vec3(0.0, 0.06, 0.05), w * 0.85);
+    }
+    float fb = foamBase;
+    float nn = texture2D(uNoiseTex, vWorld.xz * 0.05 + uTime * 0.01).g;
+    col = mix(col, vec3(0.7, 0.88, 0.9) * (uAmbient * 0.5 + 0.3), smoothstep(1.0 - fb, 1.2 - fb, nn) * 0.8);
+    col = mix(col, vec3(0.012, 0.19, 0.17) * (uSunColor.g * 0.22 + 0.06), 1.0 - exp(-dist * 0.07));
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+  }
+  N = normalize(N + vec3(dn.x, 0.0, dn.y));
+  float NdV = max(dot(N, V), 0.0);
+  float F = min(0.02 + 0.98 * pow(1.0 - NdV, 5.0), 0.5);
+  vec3 R = reflect(-V, N); R.y = abs(R.y) * 0.95 + 0.015; R = normalize(R);
+  vec3 refl = skyColor(R) * vec3(0.62, 0.84, 1.0);
+  float sunVis = 1.0 - uCloudCover * 0.82;
+  float rl = max(dot(R, L), 0.0);
+  vec3 specCol = uSunColor * (pow(rl, 1400.0) * 90.0 + pow(rl, 160.0) * 2.2 + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7);
+  // light reaching into the water
+  float sunUp = clamp(L.y, 0.0, 1.0);
+  vec3 sunL = uSunColor * (0.3 + 0.7 * sunUp);
+  vec3 ambL = (uZenith * 0.75 + uHorizon * 0.45) * uAmbient;
+  vec4 sb = seabedAt(vWorld.xz);
+  float depth = max(vWorld.y - seabedH(sb), 0.0);
+  vec3 rd = refract(-V, N, 0.75);
+  float path = min(depth / max(-rd.y, 0.28), 40.0);
+  vec2 hitXZ = vWorld.xz + rd.xz * path * 0.8;
+  vec4 sb2 = seabedAt(hitXZ);
+  float caus = caustic(hitXZ) * smoothstep(10.0, 1.0, depth) * sunVis;
+  vec3 floorCol = sb2.rgb * sb2.rgb * vec3(0.5, 0.82, 0.78) * (sunL * sunUp * (0.32 + 1.25 * caus) + ambL * 0.24);
+  vec3 absorb = vec3(0.75, 0.2, 0.16);
+  vec3 Tm = exp(-absorb * path);
+  vec3 scatterC = vec3(0.0, 0.062, 0.16) * (sunL * 0.3 + ambL * 0.4);
+  vec3 body = floorCol * Tm + scatterC * (1.0 - Tm);
+  // light through the wave: the thin lip and the upper face glow green-cyan, most when looking towards the sun through it
+  float hN = clamp(vWorld.y / 3.6, 0.0, 1.3);
+  float back = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+  float sss = onWave * (thin * (0.38 + 0.9 * back) + hN * hN * hN * (0.1 + 0.42 * back));
+  vec3 sssCol = vec3(0.03, 0.8, 0.62) * (sunL * 0.26 + ambL * 0.28);
+  body += sssCol * sss;
+  body *= mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.85, hN)), onWave);
+  body += onWave * vec3(0.0, 0.04, 0.05) * smoothstep(0.3, 1.0, hN) * uAmbient;
+  // the surfer's shadow (a soft blob projected along the sun)
+  float sh = 1.0 - smoothstep(uShadow.z * 0.35, uShadow.z, length(vWorld.xz - uShadow.xy));
+  body *= 1.0 - uShadow.w * sh * sunVis;
+  vec3 col = mix(body, refl, F) + specCol * (1.0 - sh * uShadow.w);
+  // flow lines on the lip and the roof of the barrel (water streaming over the curl)
+  if (thin > 0.05) {
+    float fl = texture2D(uNoiseTex, vec2(vWorld.x * 0.11, s * 9.0 - uTime * 0.22)).g;
+    float fl2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.37 + 3.1, s * 21.0 - uTime * 0.31)).a;
+    float lines = smoothstep(0.55, 0.85, fl * 0.7 + fl2 * 0.45);
+    col = mix(col, col * 1.35 + sssCol * 0.25, lines * thin * 0.8);
+    col *= 0.86 + 0.2 * fl;
+  }
+  // the thin lip is see-through: a hint of the sky behind it
+  float trans = thin * 0.5 * smoothstep(0.75, 1.05, b) * (1.0 - smoothstep(1.3, 1.45, b));
+  if (trans > 0.0) {
+    vec3 td = normalize(-V + N * 0.3); td.y = max(td.y, 0.04);
+    col = mix(col, skyColor(normalize(td)) * vec3(0.16, 0.6, 0.62) + sssCol * 0.9, trans * 0.55);
+  }
+  // foam: the broken wave, the lip line, streaks down the face, lace behind the whitewater, the shore break
+  vec2 fuv = onWave > 0.5 ? vec2(vWorld.x * 0.055, s * 4.2 - uTime * 0.085) : vWorld.xz * 0.045 + vec2(0.0, uTime * 0.004);
+  float n1 = texture2D(uNoiseTex, fuv).g;
+  float n2 = texture2D(uNoiseTex, vWorld.xz * 0.17 + vec2(uTime * 0.012, 0.0)).g;
+  float nn = n1 * 0.62 + n2 * 0.38;
+  float shore = smoothstep(0.9, 0.12, depth);
+  float fb = clamp(foamBase + shore * 0.6, 0.0, 1.0);
+  float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) : 0.0;
+  vec3 fN = normalize(N + vec3(n2 - 0.5, 0.0, n1 - 0.5) * 1.2);
+  float fd = max(dot(fN, L), 0.0);
+  vec3 foamCol = mix(vec3(0.55, 0.78, 0.86), vec3(0.95, 0.98, 1.0), smoothstep(0.25, 0.75, n2 * 0.6 + fd * 0.6)) * (sunL * (0.3 + 0.7 * fd) * 0.45 + ambL * 0.75);
+  col = mix(col, foamCol, foam * 0.96);
+  col = applyFog(col, dist, -V);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/** Foam and see-through amounts of a grid vertex on a wave (profile index si 0..12, break state b, decay e). */
+function foamOf(b, si, e) {
+  let f = 0;
+  if (b > 0.5 && b < 1.1) f = Math.max(f, 0.16 * Math.exp(-((si - 4.6) * (si - 4.6))) * sstep(0.6, 1.0, b));
+  if (b > 0.9 && b < 2) f = Math.max(f, 0.95 * Math.exp(-((si - 6) * (si - 6)) / 0.5) * sstep(0.92, 1.18, b));
+  if (b > 1.3 && b < 2) f = Math.max(f, 0.9 * sstep(4.8, 5.6, si) * (1 - sstep(7.4, 8.2, si)) * sstep(1.32, 1.5, b));
+  if (b > 1.15 && b < 2) f = Math.max(f, 0.4 * sstep(8, 9, si) * sstep(1.15, 1.45, b));
+  if (b > 0.7 && b < 1.6) f = Math.max(f, 0.17 * sstep(7.6, 8.6, si) * (1 - sstep(10.2, 11, si)) * sstep(0.7, 1.0, b));
+  if (b > 1.08 && b < 1.8) f = Math.max(f, 0.5 * sstep(9.2, 10, si) * (1 - sstep(11.2, 11.8, si)) * sstep(1.08, 1.3, b));
+  const wh = sstep(1.4, 1.76, b);
+  if (wh > 0) f = Math.max(f, wh * (si > 3 ? 0.8 : 0.3 + 0.16 * si) * (1 - 0.8 * e));
+  return Math.min(1, f);
+}
+function thinOf(b, si) {
+  // thinnest at the lip's tip (index 6), thicker towards the crest and the roof of the barrel
+  const lip = sstep(3.9, 5.0, si) * (1 - sstep(6.4, 8.4, si) * 0.65);
+  const face = sstep(8.0, 8.5, si) * (1 - sstep(9.2, 9.8, si)) * 0.3;
+  let t = (lip + face) * sstep(0.5, 0.98, b) * (1 - sstep(1.5, 1.78, b));
+  if (b < 0.7) t = Math.max(t, 0.3 * Math.exp(-((si - 4.4) * (si - 4.4)) / 1.4) * sstep(0.15, 0.6, b));
+  return t;
+}
+
+export function createWaterView({ scene, ocean, env, quality, textures }) {
+  const q = quality;
+  const C = q.cols, RMAX = q.maxRows, NV = C * RMAX;
+  const pos = new Float32Array(NV * 3), nrm = new Float32Array(NV * 3), wav = new Float32Array(NV * 4);
+  const index = new Uint32Array((C - 1) * (RMAX - 1) * 6);
+  let k = 0;
+  for (let r = 0; r < RMAX - 1; r++) for (let j = 0; j < C - 1; j++) {
+    const a = r * C + j, b = a + 1, c = a + C, d = c + 1;
+    index[k++] = a; index[k++] = b; index[k++] = c; index[k++] = b; index[k++] = d; index[k++] = c;   // counter-clockwise seen from the air side
+  }
+  const geo = new THREE.BufferGeometry();
+  const aPos = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
+  const aNrm = new THREE.BufferAttribute(nrm, 3).setUsage(THREE.DynamicDrawUsage);
+  const aWav = new THREE.BufferAttribute(wav, 4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', aPos); geo.setAttribute('normal', aNrm); geo.setAttribute('aWave', aWav);
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+
+  const shared = env.uniforms;
+  const uniforms = {
+    ...shared,
+    uSwellAmp: { value: 1 }, uCam: { value: new THREE.Vector2() },
+    uSeabed: { value: textures.seabed }, uSeaRect: { value: new THREE.Vector4(SEA_RECT.x, SEA_RECT.z, SEA_RECT.w, SEA_RECT.d) },
+    uNormTex: { value: textures.normal }, uNoiseTex: { value: textures.noise },
+    uShadow: { value: new THREE.Vector4(0, 0, 1, 0) }, uRipple: { value: q.ripples > 1 ? 1 : 0.75 },
+    uHole: { value: new THREE.Vector4() },
+  };
+  const material = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, side: THREE.DoubleSide, fog: false });
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1;
+  scene.add(mesh);
+
+  const farMat = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, defines: { FAR: 1 }, fog: false });
+  const far = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2), farMat);
+  far.position.y = -0.12;
+  far.frustumCulled = false;
+  far.renderOrder = 0;
+  scene.add(far);
+
+  // ---- columns (denser near the camera) and rows
+  const a = q.cols > 130 ? 0.2 : 0.25;
+  const colOff = new Float64Array(C);
+  for (let j = 0; j < C; j++) { const u = -1 + 2 * j / (C - 1); colOff[j] = HALF_W * (a * u + (1 - a) * u * u * u); }
+  const centreSpacing = HALF_W * a * 2 / (C - 1);
+  const colX = new Float64Array(C);
+  const scale = (counts, rows) => counts.map((c) => Math.max(1, Math.round(c * rows / 51)));
+  const heroCounts = scale(HERO_COUNTS, q.heroRows), bandCounts = scale(HERO_COUNTS, q.bandRows);
+  const rowKind = new Uint8Array(RMAX), rowZ = new Float64Array(RMAX), rowW = new Int16Array(RMAX), rowS = new Uint8Array(RMAX), rowU = new Float64Array(RMAX);
+  const cp = new Float64Array(26), knots = new Float64Array(NSEG * 4), tmp = new Float64Array(2), stOut = { b: 0, hf: 1, h: 0, e: 0 };
+  const info = { rows: 0, bands: 0, ms: 0 };
+  let nRows = 0;
+
+  function buildRows(camZ, heroId) {
+    const zTop = Math.min(camZ + 340, WAVE.spawnZ + 35), zBot = Math.max(camZ - 300, WAVE.beachZ - 75);
+    const bands = [], lumps = [];
+    for (const w of ocean.waves) {
+      const top = w.zc + 10 * w.L, bot = w.zc - 10 * w.L;
+      if (bot > zTop || top < zBot) continue;
+      if (Math.abs(w.zc - camZ) < 215 || w.id === heroId) bands.push({ w, top, bot, hero: false });
+      else lumps.push(w);
+    }
+    if (bands.length) {
+      let hero = bands.find((b) => b.w.id === heroId);
+      if (!hero) hero = bands.reduce((m, b) => (Math.abs(b.w.zc - camZ) < Math.abs(m.w.zc - camZ) ? b : m), bands[0]);
+      hero.hero = true;
+    }
+    bands.sort((p, q2) => q2.top - p.top);
+    let factor = 1;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      let n = 0, z = zTop, bi = 0;
+      const push = (kind, zz, wi, s, u) => { if (n < RMAX) { rowKind[n] = kind; rowZ[n] = zz; rowW[n] = wi; rowS[n] = s; rowU[n] = u; } n++; };
+      while (z > zBot) {
+        while (bi < bands.length && bands[bi].bot >= z) bi++;
+        const step = (2.2 + 0.05 * Math.abs(z - camZ)) * factor;
+        if (bi < bands.length && z - step <= bands[bi].top) {
+          const band = bands[bi], counts = band.hero ? heroCounts : bandCounts, wi = ocean.waves.indexOf(band.w);
+          for (let s = 0; s < NSEG; s++) for (let c = 0; c < counts[s]; c++) push(1, 0, wi, s, c / counts[s]);
+          push(1, 0, wi, NSEG - 1, 1);
+          z = band.bot - 1.5 * factor;
+          bi++;
+          continue;
+        }
+        push(0, z, -1, 0, 0);
+        z -= step;
+      }
+      push(0, zBot, -1, 0, 0);
+      if (n <= RMAX) { nRows = n; info.bands = bands.length; return lumps; }
+      factor *= 1.4;
+    }
+    nRows = RMAX;
+    return lumps;
+  }
+
+  const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C);
+  function update(camX, camZ, heroId, t) {
+    const t0 = performance.now();
+    const cx = Math.round(camX / centreSpacing) * centreSpacing;
+    for (let j = 0; j < C; j++) colX[j] = cx + colOff[j];
+    const lumps = buildRows(camZ, heroId);
+    const waves = ocean.waves;
+    // per wave and column: break state and height (lace behind broken waves, lumps far away)
+    const nw = Math.min(16, waves.length);
+    for (let wi = 0; wi < nw; wi++) for (let j = 0; j < C; j++) { ocean.stateAt(waves[wi], colX[j], stOut); bTab[wi * C + j] = stOut.b; hTab[wi * C + j] = stOut.h; }
+    const fadeX = new Float64Array(C);
+    for (let j = 0; j < C; j++) fadeX[j] = 1 - sstep(250, 325, Math.abs(colX[j] - camX));
+    // band rows: wave by wave, column by column
+    let r = 0;
+    while (r < nRows) {
+      if (rowKind[r] !== 1) { r++; continue; }
+      const wi = rowW[r];
+      let r1 = r;
+      while (r1 < nRows && rowKind[r1] === 1 && rowW[r1] === wi) r1++;
+      const w = waves[wi];
+      for (let j = 0; j < C; j++) {
+        const x = colX[j];
+        ocean.controlPoints(w, x, cp, stOut);
+        prepKnots(cp, knots);
+        const b = stOut.b, e = stOut.e, f = fadeX[j];
+        for (let rr = r; rr < r1; rr++) {
+          evalCR(cp, knots, rowS[rr], rowU[rr], tmp, 0);
+          const vi = rr * C + j;
+          pos[vi * 3] = x; pos[vi * 3 + 1] = tmp[1] * f; pos[vi * 3 + 2] = w.zc - tmp[0];
+          const si = rowS[rr] + rowU[rr];
+          wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = foamOf(b, si, e); wav[vi * 4 + 3] = thinOf(b, si);
+        }
+      }
+      r = r1;
+    }
+    // sparse rows: open sea with the far waves as soft lumps, foam lace behind broken waves
+    for (let rr = 0; rr < nRows; rr++) {
+      if (rowKind[rr] !== 0) continue;
+      const z = rowZ[rr], fz = 1 - sstep(250, 330, Math.abs(z - camZ));
+      // the wave just in front of this row (towards the beach) leaves lace behind it
+      let lace = -1, laceDist = 0;
+      for (let wi = 0; wi < nw; wi++) { const w = waves[wi]; const back = z - (w.zc + 10 * w.L); if (back >= -2 && back < 70 && (lace < 0 || back < laceDist)) { lace = wi; laceDist = back; } }
+      for (let j = 0; j < C; j++) {
+        const x = colX[j];
+        let y = 0;
+        for (const w of lumps) { const p = (w.zc - z) / w.L / 4; if (p > -2.6 && p < 2.6) y += hTab[waves.indexOf(w) * C + j] * Math.exp(-p * p); }
+        const vi = rr * C + j;
+        pos[vi * 3] = x; pos[vi * 3 + 1] = y * fadeX[j] * fz; pos[vi * 3 + 2] = z;
+        const lb = lace >= 0 ? sstep(1.6, 2.0, bTab[lace * C + j]) * 0.26 * Math.exp(-Math.max(0, laceDist) / 26) : 0;
+        wav[vi * 4] = 0; wav[vi * 4 + 1] = -1; wav[vi * 4 + 2] = lb; wav[vi * 4 + 3] = 0;
+      }
+    }
+    // unused rows: copies of the last one (degenerate triangles)
+    for (let rr = nRows; rr < RMAX; rr++) {
+      pos.copyWithin(rr * C * 3, (nRows - 1) * C * 3, nRows * C * 3);
+      wav.copyWithin(rr * C * 4, (nRows - 1) * C * 4, nRows * C * 4);
+    }
+    computeNormals();
+    aPos.needsUpdate = true; aNrm.needsUpdate = true; aWav.needsUpdate = true;
+    uniforms.uCam.value.set(camX, camZ);
+    uniforms.uSwellAmp.value = ocean.st.swellAmp;
+    const zTopUsed = pos[2], zBotUsed = pos[((nRows - 1) * C) * 3 + 2];
+    uniforms.uHole.value.set(colX[0] + 1, Math.min(zTopUsed, zBotUsed) + 1, colX[C - 1] - 1, Math.max(zTopUsed, zBotUsed) - 1);
+    far.position.x = camX; far.position.z = camZ;
+    info.rows = nRows; info.ms = performance.now() - t0;
+    void t;
+  }
+
+  function computeNormals() {
+    for (let r = 0; r < nRows; r++) {
+      const ra = Math.max(0, r - 1), rb = Math.min(nRows - 1, r + 1);
+      for (let j = 0; j < C; j++) {
+        const ja = Math.max(0, j - 1), jb = Math.min(C - 1, j + 1);
+        const ia = (r * C + ja) * 3, ib = (r * C + jb) * 3, ka = (ra * C + j) * 3, kb = (rb * C + j) * 3;
+        const xx = pos[ib] - pos[ia], xy = pos[ib + 1] - pos[ia + 1], xz = pos[ib + 2] - pos[ia + 2];
+        const sx = pos[kb] - pos[ka], sy = pos[kb + 1] - pos[ka + 1], sz = pos[kb + 2] - pos[ka + 2];
+        let nx = xy * sz - xz * sy, ny = xz * sx - xx * sz, nz = xx * sy - xy * sx;
+        const l = Math.hypot(nx, ny, nz);
+        const vi = (r * C + j) * 3;
+        if (l < 1e-9) { nx = 0; ny = 1; nz = 0; } else { nx /= l; ny /= l; nz /= l; }
+        nrm[vi] = nx; nrm[vi + 1] = ny; nrm[vi + 2] = nz;
+      }
+    }
+    for (let rr = nRows; rr < RMAX; rr++) nrm.copyWithin(rr * C * 3, (nRows - 1) * C * 3, nRows * C * 3);
+  }
+
+  return {
+    mesh, far, material, uniforms, info,
+    update,
+    setShadow(x, z, radius, strength) { uniforms.uShadow.value.set(x, z, radius, strength); },
+    setQualityRipple(v) { uniforms.uRipple.value = v; },
+    dispose() { scene.remove(mesh); scene.remove(far); geo.dispose(); material.dispose(); farMat.dispose(); },
+  };
+}
+
+/* ---------------------------------------------------------------- the seabed (reef, lagoon, beach) */
+
+const SEABED_VS = /* glsl */`
+varying vec3 vWorld; varying vec3 vN;
+void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+const SEABED_FS = /* glsl */`
+uniform sampler2D uSeabed; uniform vec4 uSeaRect; uniform sampler2D uNoiseTex;
+varying vec3 vWorld; varying vec3 vN;
+${SKY_GLSL}
+void main() {
+  vec4 t = texture2D(uSeabed, (vWorld.xz - uSeaRect.xy) / uSeaRect.zw);
+  vec3 alb = t.rgb * t.rgb;
+  vec3 L = normalize(uSunDir);
+  float nd = max(dot(normalize(vN), L), 0.0);
+  vec3 sunL = uSunColor * (1.0 - uCloudCover * 0.7);
+  vec3 ambL = (uZenith * 0.7 + uHorizon * 0.5) * uAmbient;
+  vec3 col;
+  vec3 V = cameraPosition - vWorld; float dist = length(V); V /= dist;
+  if (vWorld.y < 0.15) {
+    float depth = -vWorld.y;
+    float a = texture2D(uNoiseTex, vWorld.xz * 0.045 + vec2(uTime * 0.021, uTime * 0.012)).b;
+    float b = texture2D(uNoiseTex, vWorld.xz * 0.057 - vec2(uTime * 0.015, -uTime * 0.019)).b;
+    float caus = pow(min(a, b), 5.0) * 2.2 * smoothstep(12.0, 1.0, depth);
+    col = alb * vec3(0.7, 0.9, 0.85) * (sunL * nd * (0.3 + 1.6 * caus) * exp(-depth * vec3(0.4, 0.1, 0.09)) + ambL * 0.22);
+    // seen from under water: the blue-green haze
+    col = mix(col, vec3(0.012, 0.19, 0.17) * (uSunColor.g * 0.22 + 0.06), 1.0 - exp(-dist * 0.07 * uUnder));
+    if (uUnder < 0.5) col = applyFog(col, dist, -V);
+  } else {
+    col = alb * (sunL * nd + ambL * 0.6);
+    col = applyFog(col, dist, -V);
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export function createSeabed({ scene, env, textures, quality }) {
+  const n = quality.seabed;
+  const geo = new THREE.PlaneGeometry(SEA_RECT.w, SEA_RECT.d, n, n).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) + SEA_RECT.x + SEA_RECT.w / 2, z = p.getZ(i) + SEA_RECT.z + SEA_RECT.d / 2;
+    p.setXYZ(i, x, seabedY(x, z), z);
+  }
+  geo.computeVertexNormals();
+  const uniforms = { ...env.uniforms, uSeabed: { value: textures.seabed }, uSeaRect: { value: new THREE.Vector4(SEA_RECT.x, SEA_RECT.z, SEA_RECT.w, SEA_RECT.d) }, uNoiseTex: { value: textures.noise } };
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: SEABED_VS, fragmentShader: SEABED_FS, fog: false });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = -1;
+  scene.add(mesh);
+  return { mesh };
+}

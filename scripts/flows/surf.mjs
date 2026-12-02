@@ -1,0 +1,163 @@
+/* Flow: Surf Spot (2 Dec 2026). Boots the game, starts a heat from the menu, paddles to the peak with the real keys, catches a wave
+ * (the autopilot times the take-off), rides, does an air, wipes out in the whitewater, checks the arcade score events (best wave board
+ * "surf-well", the heat board "surf", the final heat score), the weather / time-of-day menu, the touch controls at phone and iPad sizes
+ * (nothing overlaps, nothing off screen, the thumbs work), and the hub: the tile, the game in its frame, a score saved to the board.
+ * Zero page errors and console errors. Run it in Chromium and in WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs =surf */
+import { runIfMain } from "./lib.mjs";
+
+const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor";
+const SIZES = [{ name: "phone-landscape", w: 874, h: 402 }, { name: "phone-portrait", w: 390, h: 844 }, { name: "ipad-landscape", w: 1180, h: 820 }];
+
+const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.surfReady === "1" || document.documentElement.dataset.bootError, null, { timeout: 120000 });
+const until = (page, fn, timeout = 30000, arg) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
+
+async function layout(page) {
+  return page.evaluate(() => {
+    const vw = innerWidth, vh = innerHeight;
+    const pick = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === "fixed").map((e) => ({ sel, r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0 && x.r.height > 0);
+    const items = [...pick("#touchControls .pad"), ...pick("#touchControls .tbtn"), ...pick(".shud .hbtn"), ...pick(".shud .hud-tl .pts"), ...pick(".shud .nav"), ...pick(".shud .status"), ...pick(".shud .clock")]
+      .filter((x) => !(x.sel.includes("status") && !document.querySelector(".shud .status").textContent));
+    const overlaps = [];
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i].r, b = items[j].r;
+      if (a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1) overlaps.push(`${items[i].sel} x ${items[j].sel}`);
+    }
+    const off = items.filter((x) => x.r.left < -1 || x.r.top < -1 || x.r.right > vw + 1 || x.r.bottom > vh + 1).map((x) => x.sel);
+    const small = items.filter((x) => /tbtn|hbtn|pad/.test(x.sel) && Math.min(x.r.width, x.r.height) < 40).map((x) => `${x.sel} ${Math.round(x.r.width)}x${Math.round(x.r.height)}`);
+    const touchShown = !!document.querySelector("#touchControls") && getComputedStyle(document.querySelector("#touchControls")).display !== "none";
+    return { n: items.length, overlaps, off, small, touchShown, scrollX: document.documentElement.scrollWidth > vw + 1 };
+  });
+}
+
+export const flow = {
+  name: "surf",
+  fullChromium: true,
+  touch: true,
+  viewport: { width: 1180, height: 820 },
+  backend: { tables: { scores: ({ method, url }) => (method === "GET" ? (/user_id=eq/.test(url.search) ? [] : []) : []), game_saves: () => [] } },
+  async run(h) {
+    const { page } = h;
+    const errors = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+
+    h.step("boot: the menu with heat / free surf, time of day and weather (random by default)");
+    await h.goto(PAGE);
+    await ready(page);
+    h.eq(await page.evaluate(() => document.documentElement.dataset.bootError || ""), "", "no boot error");
+    await page.evaluate(() => { window.__scoresSeen = []; window.addEventListener("arcade:score", (e) => window.__scoresSeen.push({ ...e.detail, board: e.detail.board || "surf" })); });
+    const menu = await page.evaluate(() => ({ open: !document.querySelector(".smenu").hidden, modes: document.querySelectorAll(".smenu [data-mode]").length, time: document.querySelector("#selTime").options.length, weather: document.querySelector("#selWeather").options.length, timeVal: document.querySelector("#selTime").value }));
+    h.expect(menu.open && menu.modes === 2, `the start menu is open with two modes (${JSON.stringify(menu)})`);
+    h.expect(menu.time >= 5 && menu.weather >= 5, `time of day and weather can be chosen (${menu.time} / ${menu.weather} options, incl. random)`);
+    await page.selectOption("#selWeather", "wollekeg");
+    await page.selectOption("#selTime", "owes");
+    await h.pause(300);
+    h.eq(await page.evaluate(() => [window.__surf.env.state.weatherId, window.__surf.env.state.timeId]), ["wollekeg", "owes"], "the menu changes the weather and the time of day");
+    await h.shot("menu");
+    await page.selectOption("#selTime", "mettes");
+    await page.click('.smenu [data-mode="heat"]');
+    await until(page, () => window.__surf.game.phase === "play");
+    h.expect(await page.evaluate(() => document.querySelector(".smenu").hidden), "Heat starts the game and closes the menu");
+
+    h.step("paddle towards the peak with the real keys (W + steering)");
+    const d0 = await page.evaluate(() => { const s = window.__surf.player.s; return Math.hypot(16 - s.x, 5 - s.z); });
+    await page.keyboard.down("KeyW");
+    await h.pause(2500);
+    await page.keyboard.up("KeyW");
+    const p1 = await page.evaluate(() => { const s = window.__surf.player.s; return { d: Math.hypot(16 - s.x, 5 - s.z), mode: s.mode, nav: document.querySelector("#hudDist").textContent, navShown: !document.querySelector("#hudNav").hidden }; });
+    h.expect(p1.d < d0 - 2 && p1.mode === "paddle", `paddling brings the surfer closer to the peak (${d0.toFixed(1)} -> ${p1.d.toFixed(1)} m)`);
+    h.expect(p1.navShown && /\d+ m/.test(p1.nav), `the HUD points to the peak with the distance (${p1.nav})`);
+    await page.keyboard.down("KeyA"); await h.pause(400); await page.keyboard.up("KeyA");
+    await h.shot("paddle");
+
+    h.step("catch a wave: paddle with it, pop up when it says so (the autopilot times it)");
+    await page.evaluate(() => { window.__surf.ocean.scheduleNext(9); window.__surf.ap.on = true; });
+    await until(page, () => window.__surf.stats.takeoffs > 0, 60000).catch(() => {});
+    const t1 = await page.evaluate(() => ({ takeoffs: window.__surf.stats.takeoffs, mode: window.__surf.player.s.mode, log: window.__surf.stats.log.slice(-3) }));
+    h.expect(t1.takeoffs === 1, `took off on a wave (${JSON.stringify(t1)})`);
+    await h.pause(3000);
+    const r1 = await page.evaluate(() => ({ mode: window.__surf.player.s.mode, speed: window.__surf.player.s.speed, pts: window.__surf.scoring.live(), wipes: window.__surf.stats.wipes }));
+    h.expect(r1.mode === "ride" || r1.mode === "air", `riding the wave 3 s later (${JSON.stringify(r1)})`);
+    h.expect(r1.speed > 5 && r1.pts > 0, `with speed (${r1.speed.toFixed(1)} m/s) and points (${r1.pts})`);
+    await h.shot("ride");
+
+    h.step("a trick: an air off the top of the face with a grab");
+    await page.evaluate(() => { window.__surf.ap.trick = true; });
+    await until(page, () => window.__surf.stats.moves.some((m) => /^Air/.test(m)) || window.__surf.stats.wipes > 0 || window.__surf.player.s.mode === "paddle", 30000).catch(() => {});
+    const tr = await page.evaluate(() => ({ moves: window.__surf.stats.moves, lands: window.__surf.stats.lands, log: window.__surf.stats.log.slice(-4) }));
+    h.expect(tr.moves.some((m) => /^Air/.test(m)), `an air was scored (${JSON.stringify(tr)})`);
+    await page.evaluate(() => { window.__surf.ap.trick = false; });
+
+    h.step("wipe out: into the whitewater behind the breaking lip");
+    await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
+    const w0 = await page.evaluate(() => window.__surf.stats.wipes);
+    await page.evaluate(() => { window.__surf.ap.on = false; window.__surf.pose({ off: -26, p: 1.0, phi: -0.3, speed: 8, freeze: false }); });
+    await until(page, (n) => window.__surf.stats.wipes > n, 8000, w0).catch(() => {});
+    const wp = await page.evaluate(() => ({ wipes: window.__surf.stats.wipes, mode: window.__surf.player.s.mode, log: window.__surf.stats.log.slice(-2), banner: document.querySelector("#hudBanner").textContent }));
+    h.expect(wp.wipes > w0 && /Wipeout|Wäisswaasser/.test(wp.banner), `the whitewater takes him: ${wp.banner} (${JSON.stringify(wp.log)})`);
+    await h.pause(900);
+    await h.shot("wipeout");
+    await until(page, () => window.__surf.player.s.mode === "paddle", 8000).catch(() => {});
+    h.eq(await page.evaluate(() => window.__surf.player.s.mode), "paddle", "back on the board after the hold-down");
+
+    h.step("score reporting: best wave board, heat board, the final heat score");
+    await page.evaluate(() => window.__surf.reportForTest(2345));
+    await h.pause(600);
+    await page.evaluate(() => { window.__surf.game.heatLeft = 0.3; });
+    await until(page, () => window.__surf.game.phase === "result", 10000).catch(() => {});
+    await h.pause(400);
+    const sc = await page.evaluate(() => window.__scoresSeen);
+    h.expect(sc.some((e) => e.board === "surf-well" && e.score > 0), `a wave went to the best-wave board (${JSON.stringify(sc)})`);
+    h.expect(sc.some((e) => e.board === "surf" && e.final && e.score > 0), "the heat ended with a final score on the heat board");
+    h.expect(await page.evaluate(() => !document.querySelector(".sresult").hidden), "the heat result shows");
+    await h.shot("result");
+
+    h.step("in-game time of day and weather (T / G)");
+    await page.click('.sresult [data-r="again"]');
+    await until(page, () => window.__surf.game.phase === "play");
+    const before = await page.evaluate(() => [window.__surf.env.state.timeId, window.__surf.env.state.weatherId]);
+    await page.keyboard.press("KeyT"); await page.keyboard.press("KeyG");
+    const after = await page.evaluate(() => [window.__surf.env.state.timeId, window.__surf.env.state.weatherId]);
+    h.expect(after[0] !== before[0] && after[1] !== before[1], `T and G change the time of day and the weather (${before} -> ${after})`);
+
+    h.step("touch controls at phone and iPad sizes: nothing overlaps, nothing off screen, big enough; the thumbs work");
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size.w, height: size.h });
+      await h.pause(500);
+      await page.evaluate(() => { window.__surf.toPeak(); });
+      await h.pause(400);
+      const lay = await layout(page);
+      h.expect(lay.touchShown, `${size.name}: the touch controls are shown`);
+      h.eq([lay.overlaps, lay.off, lay.small, lay.scrollX], [[], [], [], false], `${size.name} ${size.w}x${size.h}: ${lay.n} controls, no overlaps, none off screen, all >= 40 px`);
+      await h.shot(`touch-${size.name}`);
+    }
+    const up = await page.locator('#touchControls [data-btn="up"]').boundingBox();
+    const v0 = await page.evaluate(() => window.__surf.player.s.speed);
+    await page.evaluate(({ x, y }) => document.querySelector('#touchControls [data-btn="up"]').dispatchEvent(new PointerEvent("pointerdown", { pointerId: 21, clientX: x, clientY: y, bubbles: true, pointerType: "touch" })), { x: up.x + 10, y: up.y + 10 });
+    await h.pause(1500);
+    const v1 = await page.evaluate(() => window.__surf.player.s.speed);
+    await page.evaluate(() => document.querySelector('#touchControls [data-btn="up"]').dispatchEvent(new PointerEvent("pointerup", { pointerId: 21, bubbles: true, pointerType: "touch" })));
+    h.expect(v1 > v0 + 0.8, `the ▲ button paddles (${v0.toFixed(1)} -> ${v1.toFixed(1)} m/s)`);
+
+    h.step("the hub: the tile, the game in the arcade frame, a wave saved to the board");
+    await h.signIn();
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await h.goto("/pixelbreak.html");
+    const tile = page.locator(".game-card", { hasText: "Surf Spot" }).first();
+    await tile.waitFor({ timeout: 20000 });
+    h.expect(await tile.isVisible(), "the Surf Spot tile is in the arcade");
+    const from = h.backend.calls.length;
+    await h.goto("/pixelbreak.html?g=surf");
+    await page.waitForFunction(() => { const f = document.getElementById("gf"); return f && f.contentWindow && f.contentWindow.__surf && f.contentDocument.documentElement.dataset.surfReady === "1"; }, null, { timeout: 120000 });
+    const frame = page.frames().find((f) => f.parentFrame());
+    await frame.evaluate(() => { window.__surf.start("free"); window.__surf.reportForTest(3210); });
+    await h.pause(4000);
+    const posts = h.backend.calls.slice(from).filter((c) => c.name === "scores" && c.method === "POST").map((c) => ({ id: c.body.game_id, score: c.body.score }));
+    h.expect(posts.some((p) => p.id === "surf-well" && p.score === 3210), `the hub saved the wave to the board surf-well (${JSON.stringify(posts)})`);
+    await h.shot("hub");
+
+    const real = errors.filter((e) => !/favicon|Failed to load resource.*(goatcounter|count)/i.test(e));
+    h.eq(real, [], "zero console errors");
+  },
+};
+
+runIfMain(import.meta.url, flow);
