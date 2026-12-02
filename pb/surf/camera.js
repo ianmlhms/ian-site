@@ -84,7 +84,7 @@ export function createChaseCam(camera, ocean) {
         // up on the back of the wave and in the lip, with the crest between the camera and him. So the "behind" direction is
         // mostly along the line (the side he is going), and it swings round towards the beach (a more frontal view of the face,
         // a little higher) as far as needed for a clear view of him (water or the lip in between, foam right at the camera).
-        if (Math.abs(t.vx) > 1.2) lineSign = Math.sign(t.vx);
+        if (Math.abs(t.vx) > 4) lineSign = Math.sign(t.vx);              // a turn's short swing back does not flip the side
         let bx = -fx, bz = Math.min(-fz, 0.15);                       // bz > 0 = seaward: at most a little
         if (Math.abs(bx) < 0.75) bx = -lineSign * 0.75;
         const bl = Math.hypot(bx, bz); bx /= bl; bz /= bl;
@@ -133,6 +133,12 @@ export function createChaseCam(camera, ocean) {
       // rider at 10 m/s (up the face, into the lip and the foam he just left)
       wantOff.copy(want).sub(tgt.set(t.x, t.y, t.z));
       off.lerp(wantOff, kp);
+      // swinging from one side of him to the other, the straight blend would pass through him (a top turn filled the screen with
+      // his head): keep a minimum distance, so it goes round him
+      const hl = Math.hypot(off.x, off.z), minH = under ? 1.5 : riding ? 2.6 : 2.2;
+      if (!instant && hl < minH && tubeK < 0.5) {
+        if (hl > 1e-3) { off.x *= minH / hl; off.z *= minH / hl; } else { off.x = wantOff.x; off.z = wantOff.z; }
+      }
       pos.copy(tgt).add(off);
       lookOff.lerp(wantLook.sub(tgt), kl);
       look.copy(tgt).add(lookOff);

@@ -170,7 +170,7 @@ export const flow = {
       const S = window.__surf;
       S.setInput(null); S.start("free"); S.ap.on = true; S.ap.trick = true; S.ap.spin = 1; S.ap.tube = false; S.ap.flip = false; S.ap.duck = true;
       const t0 = { take: S.stats.takeoffs, wipes: S.stats.wipes, scores: S.stats.scores.length };
-      const P = window.__play = { t0, samples: 0, clear: 0, onScreen: 0, maxHud: 0, rides: [], ducks: 0, pushes: 0, cards: [], backs: 0, lastMode: "" };
+      const P = window.__play = { t0, samples: 0, clear: 0, onScreen: 0, maxHud: 0, rides: [], ducks: 0, pushes: 0, tooClose: 0, cards: [], backs: 0, lastMode: "" };
       let riding = false;
       const v = new S.camera.position.constructor();
       window.__playPoll = setInterval(() => {
@@ -180,6 +180,7 @@ export const flow = {
         if (S.game.riding) { riding = true; P.maxHud = Math.max(P.maxHud, Number(document.querySelector("#hudPts").textContent.replace(/\D/g, "")) || 0); }
         if (ride && !s.inTube) {
           P.samples++; if (S.camClear()) P.clear++;
+          if (S.camera.position.distanceTo(v.set(s.x, s.y + 0.9, s.z)) < 1.8) P.tooClose++;
           v.set(s.x, s.y + 0.9, s.z).project(S.camera);
           if (Math.abs(v.x) < 0.75 && Math.abs(v.y) < 0.8 && v.z < 1) P.onScreen++;
         }
@@ -196,10 +197,11 @@ export const flow = {
     const playSecs = (Date.now() - t3) / 1000;
     await until(page, () => !window.__surf.game.riding, 40000).catch(() => {});
     await h.pause(500);
-    const pl = await page.evaluate(() => { clearInterval(window.__playPoll); const S = window.__surf, P = window.__play; S.ap.on = false; S.ap.trick = false; S.ap.spin = 0; return { takeoffs: S.stats.takeoffs - P.t0.take, wipes: S.stats.wipes - P.t0.wipes, ducks: P.ducks, samples: P.samples, clear: P.clear, onScreen: P.onScreen, cards: P.cards, pushedWipes: S.stats.log.filter((l) => / wipe \{"reason":"pushed"/.test(l)).length, log: S.stats.log.slice(-6) }; });
+    const pl = await page.evaluate(() => { clearInterval(window.__playPoll); const S = window.__surf, P = window.__play; S.ap.on = false; S.ap.trick = false; S.ap.spin = 0; return { takeoffs: S.stats.takeoffs - P.t0.take, wipes: S.stats.wipes - P.t0.wipes, ducks: P.ducks, samples: P.samples, clear: P.clear, tooClose: P.tooClose, onScreen: P.onScreen, cards: P.cards, pushedWipes: S.stats.log.filter((l) => / wipe \{"reason":"pushed"/.test(l)).length, log: S.stats.log.slice(-6) }; });
     h.expect(pl.takeoffs >= 3, `3 waves caught in ${playSecs.toFixed(0)} s of real play without pose (${pl.takeoffs} take-offs, ${pl.wipes} wipeouts, ${pl.ducks} duck dives)`);
     h.expect(pl.samples > 20 && pl.clear / pl.samples >= 0.9, `riding: the camera sees the rider (clear view in ${pl.clear} of ${pl.samples} samples)`);
     h.expect(pl.samples > 20 && pl.onScreen / pl.samples >= 0.95, `riding: the rider stays in the middle of the screen (${pl.onScreen} of ${pl.samples} samples)`);
+    h.expect(pl.tooClose <= 1, `riding: the camera never comes closer than 1.8 m to him (${pl.tooClose} of ${pl.samples} samples)`);
     const badCards = pl.cards.filter((c) => !(c.hudMax <= c.score + 1) || (c.card && !c.card.includes(c.score.toLocaleString("de-LU"))));
     h.eq(badCards, [], `the HUD during each wave never showed more than its wave card says (${JSON.stringify(pl.cards.map((c) => [c.hudMax, c.score, /verluer/.test(c.card)]))})`);
     await h.shot("real-play");

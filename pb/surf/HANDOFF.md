@@ -147,7 +147,9 @@ sheet.sh = ffmpeg contact sheet; pick.py = frames by category).
   water (frames 11-12 = the lip's foam and spray at the lens); (2) a world-space spring trailed ~2 m behind a 10 m/s rider, i.e. back up
   the face into the foam. Now: "behind" is mostly along the line (never more than a little seaward), and it swings round towards the beach
   (more frontal, a bit higher, looking more at him) as far as needed for a clear view (`clearView`: no water within 0.35 m of the line to
-  his chest, not low over young whitewater, 1.2 m of room around the lens); the spring works on the offset from the rider (no trailing).
+  his chest, not low over young whitewater, 1.2 m of room around the lens); the spring works on the offset from the rider (no trailing),
+  with a minimum distance of 2.6 m (a side switch in a top turn used to blend straight through his head); the side only flips above
+  4 m/s along the line.
   The tube camera is unchanged. Motion blur max 0.07 (was 0.12).
 - **Spray** (`effects.js`): particles fade out within ~2 m of the lens (mist within ~4.5 m), and spray between the camera and the rider is
   thinned to 25 % around him on screen (`uFocusPos`), so the air / landing bursts stay big but never hide him.
@@ -169,7 +171,9 @@ sheet.sh = ffmpeg contact sheet; pick.py = frames by category).
   12 m/s upward speed: 13 m airs lasting 3.4 s. The board's upward speed is now capped (`rideVyMax` 6, the ollie adds to at most 3).
 - **Flow**: =surf has "real play, no pose": free surf with the autopilot until 3 take-offs (must happen within 3 minutes; ~50-60 s
   in the runs), clear view of the rider in >= 90 % of ride samples, rider in the middle of the screen >= 95 %, and the HUD's points
-  during each wave never above its wave card's.
-- **Still weak**: the autopilot's spinning airs often land badly ("Schlecht gelant"), so many rides end in a wipeout; the camera can
-  still swing close to the pitching lip at the start of a ride (a pale curtain edge-on at the side of the frame); no real iPhone / iPad
-  test (Playwright WebKit only).
+  during each wave never above its wave card's, the camera never closer than 1.8 m.
+- **Still weak**: the autopilot's spinning airs often land badly ("Schlecht gelant") and it hops from air to air, so many rides end in
+  a wipeout; at the take-off the pitching lip right beside him is seen edge-on as a thin bright white "sail" at the side of the frame;
+  a wipeout inside a long tube loses the whole tube (the Tube move is only scored on the way out; consistent, but harsh after 13 s);
+  `pocketCarry` still makes 10 s+ tubes easy; a little radial motion blur at the frame edges on Héich; no real iPhone / iPad test
+  (Playwright WebKit only).
