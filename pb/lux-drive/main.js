@@ -109,7 +109,7 @@ const reader = (base) => {
   return async (name) => {
     const count = (await partsOf())[name] || 0;
     if (!count) return fetchBytes(new URL(name, base), name);
-    const chunks = await Promise.all(Array.from({ length: count }, (_, i) => fetchBytes(new URL(`${name}.${i}`, base), `${name}.${i}`)));
+    const chunks = await Promise.all(Array.from({ length: count }, (_, i) => fetchBytes(new URL(name.replace(/\.bin$/, `-${i}.bin`), base), `${name} part ${i}`)));
     const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
     let at = 0;
     for (const c of chunks) { out.set(c, at); at += c.length; }
