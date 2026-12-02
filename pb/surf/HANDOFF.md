@@ -83,7 +83,7 @@ paddle,duck}.png (v1: compare-*.png). Work shots: ~/Library/Caches/ski-work/surf
   accent panel, head with hair styles (`short`, `long`, `bun`), hands, feet; `sleeves: 'short'` = spring suit. Poses: arched paddling, hands
   on the rails in the pop-up, knees always bent, front arm down the line, crouch in the tube with the back hand dragging in the face.
 - **Autopilot / tests**: `ap.tube` holds the pocket; flow step "the barrel" (pose into the tube, checks inTube, the tube camera, the HUD
-  tube time and the Tube move). `__surf.bench(n)` = per-view cost (CPU water rebuild, CPU spray update, GPU full render, GPU share of
+  tube time, then pumps out down the line and checks the Tube move: it is only scored when he leaves the tube). `__surf.bench(n)` = per-view cost (CPU water rebuild, CPU spray update, GPU full render, GPU share of
   water + particles via a hidden-render difference; renders synced with a 1 px readback).
 - **Costs** (Mac mini, headless Chromium, iPad-sized 1180x820 canvas at device ratio 2, tube view; v1 -> v2, ms per frame):
   Niddreg CPU water 1.7 -> 2.0, GPU water+spray 0.43 -> 0.92; Mëttel 2.4 -> 2.9 / 0.93 -> 1.3; Héich 2.9 -> 4.4 / 1.8 -> 2.8 (post pass extra).

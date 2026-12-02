@@ -96,8 +96,10 @@ export const flow = {
     h.expect(tb.cam > 0.6, `the camera moved into the tube (${tb.cam})`);
     h.expect(tb.tubeT > 0.8 && /Tube/.test(tb.status), `the tube time counts on the HUD (${tb.status})`);
     await h.shot("tube");
-    await page.evaluate(() => { window.__surf.ap.tube = false; });
-    await until(page, () => window.__surf.stats.moves.some((m) => /^Tube/.test(m)) || window.__surf.player.s.mode !== "ride", 10000).catch(() => {});
+    // pump out of the tube down the line (the move is scored when he leaves it)
+    await page.evaluate(() => { const S = window.__surf; S.ap.tube = false; S.ap.on = false; S.setInput({ up: true, steer: -0.15 }); });
+    await until(page, () => window.__surf.stats.moves.some((m) => /^Tube/.test(m)) || window.__surf.player.s.mode !== "ride", 12000).catch(() => {});
+    await page.evaluate(() => { window.__surf.setInput(null); window.__surf.ap.on = true; });
     const tm = await page.evaluate(() => ({ moves: window.__surf.stats.moves.slice(-3), mode: window.__surf.player.s.mode }));
     h.expect(tm.moves.some((m) => /^Tube/.test(m)), `out of the tube: a Tube move was scored (${JSON.stringify(tm)})`);
 

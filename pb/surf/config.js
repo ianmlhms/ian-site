@@ -55,7 +55,7 @@ export const SURF = Object.freeze({
   headroom: 1.15,          // m the lip may come down to above the board before it takes you (crouched)
   headroomStand: 1.55,
   lipPitchB: 0.86,
-  pocketCarry: 0.72,       // inside the barrel the water moves with the wave at this share of its speed
+  pocketCarry: 0.62,       // inside the barrel the water moves with the wave at this share of its speed
   pocketSlope: 0.5,        // and the trim push acts as on a face this steep (the tube's floor is almost flat)         // below this break state the crest only feathers: its small overhang is no danger
   whitewaterB: 1.74,       // the broken part of the wave takes you
   duckTime: 1.25,
