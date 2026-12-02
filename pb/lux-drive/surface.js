@@ -61,15 +61,37 @@ export function createSurface(field) {
     return b;
   }
 
+  // A lone height query (a lamp, a tree, a bridge end placed at boot) where no block is built yet reads the four lattice
+  // nodes it needs instead of building the whole 35 x 35 block: a node is field.height at its own place whatever block
+  // holds it, so the answer is the same.  Building a block per query built the whole city at 1 m before the first frame
+  // (9,566 blocks, ~14 M road carves, ~50 s of the boot; 2 Dec 2026).  The nodes are kept in a bounded map.
+  const nodes = new Map();
+  const MAX_NODES = 400000;
+  function node(gx, gz) {
+    const k = gx * 131072 + gz;
+    let v = nodes.get(k);
+    if (v === undefined) {
+      v = field.height(gx, gz);
+      if (nodes.size >= MAX_NODES) nodes.clear();
+      nodes.set(k, v);
+    }
+    return v;
+  }
+
   /** Height of the triangulated lattice at (x, z). */
   function height(x, z) {
     const gx = Math.floor(x), gz = Math.floor(z);
     const fx = x - gx, fz = z - gz;
     const bx = Math.floor(gx / BLOCK), bz = Math.floor(gz / BLOCK);
-    const b = block(bx, bz);
-    const i = gx - bx * BLOCK + APRON, j = gz - bz * BLOCK + APRON;
-    const h = b.h;
-    const h00 = h[j * SIDE + i], h10 = h[j * SIDE + i + 1], h01 = h[(j + 1) * SIDE + i], h11 = h[(j + 1) * SIDE + i + 1];
+    let h00, h10, h01, h11;
+    const built = blocks.get(key(bx, bz));
+    if (built) {
+      const i = gx - bx * BLOCK + APRON, j = gz - bz * BLOCK + APRON;
+      const h = built.h;
+      h00 = h[j * SIDE + i]; h10 = h[j * SIDE + i + 1]; h01 = h[(j + 1) * SIDE + i]; h11 = h[(j + 1) * SIDE + i + 1];
+    } else {
+      h00 = node(gx, gz); h10 = node(gx + 1, gz); h01 = node(gx, gz + 1); h11 = node(gx + 1, gz + 1);
+    }
     if (diagonalIsMain(gx, gz)) {
       return fx >= fz ? h00 + (h10 - h00) * fx + (h11 - h10) * fz : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
     }
