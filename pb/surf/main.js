@@ -8,7 +8,9 @@ import { createEnv } from './env.js';
 import { makeNoiseTexture, makeNormalTexture, makeSeabedTexture } from './textures.js';
 import { createWaterView, createSeabed } from './water-view.js';
 import { createSky, createCoast } from './sky.js';
-import { createSurfer } from './surfer.js';
+import { createSurfer, dangerAhead } from './surfer.js';
+import { createAutopilot } from './autopilot.js';
+import { createLineupReturn, peakSpot, PEAK, LINEUP } from './lineup.js';
 import { createSurferModel } from './surfer-model.js';
 import { createBots } from './bots.js';
 import { createEffects } from './effects.js';
@@ -24,7 +26,6 @@ import { createQualityControl, LEVEL_ORDER } from '/pb/gfx-ctl/quality-ctl.js';
 import { clamp, wrapAngle, mulberry32 } from './noise.js';
 
 const THREE = window.THREE;
-const PEAK = Object.freeze({ x: WAVE.peakX + 16, z: 5 });
 const STEP = 1 / 120;
 const AUTO_KEY = 'pb_surf_gfx_auto';
 
@@ -98,13 +99,14 @@ async function boot() {
   // ---- game state
   const game = { phase: 'menu', mode: 'free', heatLeft: 0, waves: [], riding: false, waveNo: 0, paused: false, fade: 0, lastStatus: '', bestThisSession: 0, rideStartX: 0 };
   let override = null;
-  const ap = { on: false, trick: false, stall: false, tube: false, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0 };
+  const { ap, input: autopilotRaw } = createAutopilot({ ocean, peak: PEAK });
+  const lineup = createLineupReturn();
   const stats = { takeoffs: 0, wipes: 0, lands: 0, moves: [], scores: [], lastWave: 0, log: [] };
 
   const scoring = createScoring({
     onMove: (m) => { ui.popMove(m.name, m.pts); audio.chime(1); stats.moves.push(m.name); tutorial.event('move', m); },
     onBank: (b) => { audio.bank(); ui.toast(`+${Math.round(b.pts).toLocaleString('de-LU')} (×${b.mult.toFixed(1).replace('.', ',')})`); },
-    onLost: () => {},
+    onLost: (l) => { game.lostChain = l.pts; },
   });
 
   const input = createInput({ root: shell, onAction: (a) => action(a) });
@@ -171,7 +173,8 @@ async function boot() {
     if (s.mode === 'ride' || s.mode === 'air') return;
     if (game.riding) finishWave(false);
     game.fade = 1;
-    player.place(PEAK.x - 4 + rnd() * 8, PEAK.z - 16 - rnd() * 4, Math.PI / 2);
+    player.place(...peakSpot(ocean, PEAK, rnd));
+    lineup.cancel();
     effects.clearWake();
     chase.snap(camTarget());
     ui.hideWaveCard();
@@ -180,7 +183,9 @@ async function boot() {
   function finishWave(clean) {
     if (!game.riding) return;
     game.riding = false;
+    game.lostChain = 0;
     const points = scoring.end(clean);
+    lineup.rideEnded();
     game.waveNo++;
     if (game.mode === 'heat') game.waves.push(points);
     const record = points > progress.wave;
@@ -189,7 +194,7 @@ async function boot() {
     persistence.schedule();
     stats.scores.push(points); stats.lastWave = points;
     reporter.wave(points, game.mode === 'heat' ? heatTotal() : null);
-    if (!tutorial.active) ui.showWaveCard({ n: game.waveNo, points, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 });
+    if (!tutorial.active) ui.showWaveCard({ n: game.waveNo, points, lost: game.lostChain, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 });
   }
   function endHeat() {
     const total = heatTotal();
@@ -219,9 +224,13 @@ async function boot() {
       } else if (type === 'wipe') {
         stats.wipes++;
         const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed }[data.reason] || 'Wipeout!';
-        ui.bannerShow(data.reason === 'pushed' ? T.pushed : `Wipeout! ${txt}`, true, 1900);
         audio.wipe(); effects.burst(s.x, s.y + 0.4, s.z, 46, 1.4);
         if (game.riding) finishWave(false);
+        // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
+        const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${Math.round(game.lostChain).toLocaleString('de-LU')})` : '';
+        ui.bannerShow(data.reason === 'pushed' ? T.pushed : `Wipeout! ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
+      } else if (type === 'pushed' && data.soft) {
+        ui.bannerShow(T.pushed, true, 1400); audio.splash(0.6); effects.splash(s.x, s.y, s.z, 6);
       } else if (type === 'rideEnd') {
         ui.bannerShow({ over: T.kickout, slow: T.slow, shallow: T.shallow }[data.reason] || T.over, false, 1200);
         finishWave(true);
@@ -238,46 +247,8 @@ async function boot() {
     }
   }
 
-  // ---- the autopilot (flows, screenshots): paddles to the peak, takes the next wave, rides it, airs on request
-  function autopilotInput(dt) {
-    const s = player.s, inp = { steer: 0, up: false, down: false, jump: false, jumpPressed: false, downPressed: false };
-    if (s.mode === 'paddle') {
-      ap.rideT = 0;
-      const nxt = ocean.nextArrival();
-      const d = Math.hypot(PEAK.x - s.x, PEAK.z - s.z);
-      let want;
-      const go = nxt && nxt.in < 3.4 && nxt.in > -1.5 && d < 30;
-      if (go) want = -Math.PI / 2;
-      else if (d > 3) want = Math.atan2(PEAK.z - s.z, PEAK.x - s.x);
-      else want = -Math.PI / 2;
-      inp.steer = clamp(wrapAngle(want - s.phi) * 2, -1, 1);
-      inp.up = go || d > 3;
-      if (s.caught) inp.jumpPressed = true;
-    } else if (s.mode === 'ride') {
-      ap.rideT += dt;
-      ocean.sample(s.x, s.z, s.y + 0.3, smp);
-      const h = Math.max(1.5, smp.h || 3);
-      const rel = s.y / h;
-      const late = smp.b > 0.85;
-      let target = ap.rideT < 0.8 ? -1.25 : -0.35 - (late ? 0.25 : 0) - (rel - (ap.trick && !late ? 0.68 : late ? 0.3 : 0.45)) * 2.2;
-      if (ap.stall) { target = 0.25; inp.down = true; }
-      if (ap.tube && smp.w && ap.rideT > 0.8) {
-        // tube riding: hold the pocket (on the lower face, about 0.8 L in front of the crest) a few metres behind the peeling curl
-        const behind = ocean.peelX(smp.w) - s.x, L = smp.w.L;
-        const pErr = clamp((smp.p - 0.8 * L) / L, -1, 1);
-        target = clamp(-0.22 + pErr * 0.5 + (behind < 1.5 ? 0.1 : 0), -0.6, 0.25);
-        inp.down = behind > -2 && behind < 3; inp.up = behind > 5;
-      }
-      inp.steer = clamp(wrapAngle(target - s.phi) * 2, -1, 1);
-      if (ap.trick && ap.rideT > 2.2 && rel > 0.55 && smp.gz > 0.15) { inp.jumpPressed = true; ap.jumpAt = performance.now(); }
-    } else if (s.mode === 'air') {
-      inp.steer = ap.spin && s.airT < 0.35 ? ap.spin : 0;
-      inp.up = !ap.flip && s.airT > 0.1 && s.airT < 0.6;
-      if (ap.flip && !ap.flipped && s.airT > 0.06) { inp.jumpPressed = true; ap.flipped = true; }
-    }
-    if (s.mode !== 'air') ap.flipped = false;
-    return inp;
-  }
+  // ---- the autopilot (flows, screenshots): autopilot.js
+  const autopilotInput = (dt) => autopilotRaw(player.s, dt);
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
 
   function camTarget() {
@@ -351,6 +322,7 @@ async function boot() {
           const r = tutorial.frame(dt, { s: s0, inp, peakDist: Math.hypot(PEAK.x - s0.x, PEAK.z - s0.z), nextIn: nxt0 ? nxt0.in : 99, tubeT: scoring.st.tubeT, nearCurl });
           if (r && r.wantWave && nxt0 && nxt0.in > r.wantWave) ocean.scheduleNext(r.wantWave);
         }
+        if (!tutorial.active && lineup.frame(dt, { s: player.s, riding: game.riding, peakDist: Math.hypot(PEAK.x - player.s.x, PEAK.z - player.s.z) }) === 'go') toPeak();
         if (game.mode === 'heat') {
           if (!tutorial.active) game.heatLeft -= dt;
           if (game.heatLeft <= 0 && !game.riding && player.s.mode !== 'air') endHeat();
@@ -413,7 +385,8 @@ async function boot() {
       } else if (s.mode === 'wipe' || s.mode === 'duck') { if (rnd() < dt * 18) effects.bubbles(s.x, s.y, s.z, 2); }
     }
     bots.step(dt, ocean.time, camera, s.waveId);
-    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width });
+    focusPos.set(s.x, s.y + 0.9, s.z);
+    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width, focus: game.phase === 'play' && (s.mode === 'ride' || s.mode === 'air') ? focusPos : null });
     const sunL = env.sunDir;
     water.setShadow(s.x - sunL.x / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.z - sunL.z / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.mode === 'paddle' ? 1.2 : 1.0, game.phase === 'play' && s.mode !== 'wipe' ? 0.38 : 0);
     const heroId = s.waveId || (ocean.nextArrival() ? ocean.nextArrival().wave.id : 0);
@@ -425,7 +398,7 @@ async function boot() {
     audio.update({ speed: s.speed || 0, riding: s.mode === 'ride', air: s.mode === 'air', breakNear, underwater: under > 0.5, whitewater: smp.b > 1.6 ? 1 : 0 });
     // draw
     const t0 = performance.now();
-    const motion = s.mode === 'ride' || s.mode === 'air' ? clamp((s.speed - 9) / 30, 0, 0.12) : 0;
+    const motion = s.mode === 'ride' || s.mode === 'air' ? clamp((s.speed - 9) / 40, 0, 0.07) : 0;     // a hint of speed, not a smear
     if (post) post.render(scene, camera, { focus, motion, under }); else renderer.render(scene, camera);
     perf.frames++; perf.ms = perf.ms * 0.95 + raw * 0.05; perf.worst = Math.max(perf.worst * 0.995, raw);
     if (playing && !ui.isMenuOpen()) qualityFrame(raw); else qctl.idleFrame(raw);
@@ -440,7 +413,8 @@ async function boot() {
     ui.setMode(game.phase === 'play' ? s.mode : 'menu');
     if (game.phase !== 'play') return;
     input.setLabels({ up: T.touchUp[s.mode] || T.touchUp.paddle, down: T.touchDown[s.mode] || T.touchDown.paddle, jump: T.touchJump[s.mode] || T.touchJump.paddle });
-    if (game.riding) { ui.setPoints(scoring.live(), true); ui.setChain(scoring.st.chain, scoring.mult()); }
+    // riding: the points that are safe (banked chains + metres); the open chain is shown apart (+n ×m): a wipeout loses it
+    if (game.riding) { ui.setPoints(scoring.total(), true); ui.setChain(scoring.st.chain, scoring.mult(), scoring.pending()); }
     else { ui.setPoints(game.mode === 'heat' ? heatTotal() : game.bestThisSession, false); ui.setChain([], 1); }
     ui.setHeat(game.mode === 'heat' ? `${T.heatTotal} · ${game.waves.length ? game.waves.length + (game.waves.length === 1 ? ' Well' : ' Wellen') : '–'}` : T.free);
     ui.setClock(game.mode === 'heat' ? game.heatLeft : null);
@@ -453,11 +427,12 @@ async function boot() {
       const camYaw = Math.atan2(camera.getWorldDirection(tmpV).z, tmpV.x);
       const ang = wrapAngle(Math.atan2(dz, dx) - camYaw);
       ui.setNav(d > 6 ? ang : null, d, T.peak);
-      // whitewater coming?
-      let white = false;
-      for (const w of ocean.waves) { const st = ocean.stateAt(w, s.x, tmpState); if (st.b > 1.55 && w.zc > s.z && w.zc - s.z < 14) white = true; }
+      // whitewater / a pitching lip about to reach him: duck dive now (a press up to ~1.4 s early works: the duck lasts while it passes)
+      const danger = s.mode === 'paddle' && dangerAhead(ocean, s.x, s.z, 8, tmpState);
+      const back = lineup.left;
       if (s.caught) ui.setStatus(T.popup, 'go');
-      else if (white && s.mode === 'paddle') ui.setStatus(T.duckNow, 'warn');
+      else if (danger) ui.setStatus(T.duckNow, 'warn');
+      else if (back >= 0 && d > LINEUP.autoDist) ui.setStatus(`${T.back} · ${Math.ceil(back)} s`, 'info');
       else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(Math.sin(s.phi) > -0.6 ? T.turn : T.paddle, 'go');
       else if (d <= 30 && nxt && nxt.in < 14) ui.setStatus(`${T.coming} · ${Math.round(Math.max(0, nxt.wave.zc - s.z))} m`, 'info');
       else if (d <= 14 && nxt) ui.setStatus(`${T.wait} · ${T.next.replace('{s}', Math.max(0, Math.ceil(nxt.in)))}`);
@@ -468,6 +443,7 @@ async function boot() {
       ui.setStatus(s.inTube ? `${T.tube} ${tt.toFixed(1).replace('.', ',')} s` : '', s.inTube ? 'tube' : '');
     }
   }
+  const focusPos = new THREE.Vector3();
   const tmpV = new THREE.Vector3(), tmpState = { b: 0, hf: 1, h: 0, e: 0 };
 
   // ---- debug / tests
@@ -509,6 +485,10 @@ async function boot() {
     unfreeze() { game.freeze = false; },
     /** 0..1: how far the chase camera has moved into the tube. */
     tubeCam: () => chase.tubeK,
+    /** Test hook: is there a clear view from the camera to the rider right now (no water / lip in between)? */
+    camClear: () => chase.clearView(camera.position.x, camera.position.y, camera.position.z, camTarget(), false),
+    /** the chase camera: how far it has swung round towards the beach for a clear view (0..1.3 rad) */
+    camSwing: () => chase.swing,
     /** Test hook: cost of the water and the spray at the current view. CPU: the water grid rebuild and the particle / spray update;
      * GPU: a full render minus a render with the water and the particles hidden (each render is waited for with a 1 px readback). */
     bench(n = 40) {

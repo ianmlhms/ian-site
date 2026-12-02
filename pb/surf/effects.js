@@ -10,7 +10,7 @@ const THREE = window.THREE;
 const PARTICLE_VS = /* glsl */`
 attribute vec4 aData;            // size (m), alpha, kind (0 droplet, 1 bubble, 2 mist), seed
 attribute vec3 aVel;             // m/s: droplets are drawn as fine streaks along their motion on screen
-uniform float uScale; uniform vec2 uRes;
+uniform float uScale; uniform vec2 uRes; uniform vec3 uFocusPos;
 varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying vec2 vShape;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
@@ -37,6 +37,16 @@ void main() {
   vDir = dir;
   gl_PointSize = max(full, 1.0);
   vAlpha = aData.y * (aData.z < 0.5 ? clamp(size * 0.6, 0.35, 1.0) : 1.0); vKind = aData.z; vSeed = aData.w;
+  // spray right at the camera would fill the screen (white streaks): it fades out within a few metres of the lens
+  float dz = -mv.z;
+  vAlpha *= aData.z > 1.5 ? smoothstep(1.2, 4.5, dz) : smoothstep(0.5, 2.2, dz);
+  // and spray between the camera and the rider is thinned out around him on screen, so he stays visible
+  vec4 fv = viewMatrix * vec4(uFocusPos, 1.0);
+  vec4 fp = projectionMatrix * fv;
+  if (fp.w > 0.1 && dz < -fv.z - 0.6) {
+    vec2 ds = (gl_Position.xy / gl_Position.w - fp.xy / fp.w) * vec2(uRes.x / uRes.y, 1.0);
+    vAlpha *= mix(0.25, 1.0, smoothstep(0.08, 0.32, length(ds)));
+  }
 }`;
 const PARTICLE_FS = /* glsl */`
 varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying vec2 vShape;
@@ -148,7 +158,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const aVel = new THREE.BufferAttribute(vel, 3).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('position', aPos); geo.setAttribute('aData', aData); geo.setAttribute('aVel', aVel);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const pUniforms = { ...env.uniforms, uScale: { value: 300 }, uRes: { value: new THREE.Vector2(960, 540) } };
+  const pUniforms = { ...env.uniforms, uScale: { value: 300 }, uRes: { value: new THREE.Vector2(960, 540) }, uFocusPos: { value: new THREE.Vector3(0, -50, 0) } };
   const pMat = new THREE.ShaderMaterial({ uniforms: pUniforms, vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, transparent: true, depthWrite: false, fog: false });
   const points = new THREE.Points(geo, pMat);
   points.frustumCulled = false; points.renderOrder = 5;
@@ -341,7 +351,8 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     splash(x, y, z, k = 1) { for (let i = 0; i < 2 * k; i++) emit(x + r(0.15), y + 0.05, z + r(0.15), r(0.8), 1 + rnd() * 1.5, r(0.8), 0.04 + rnd() * 0.04, 0.4 + rnd() * 0.3, 0, 1.2); },
     addWake,
     clearWake() { wakePts.length = 0; },
-    update(dt, t, camera, { lip = 1, viewH = 600, viewW = 960 } = {}) {
+    update(dt, t, camera, { lip = 1, viewH = 600, viewW = 960, focus = null } = {}) {
+      if (focus) pUniforms.uFocusPos.value.set(focus.x, focus.y, focus.z); else pUniforms.uFocusPos.value.set(0, -50, 0);
       lipSpray(dt, camera.position.x, camera.position.z, lip);
       stepParticles(dt);
       updateWake(t, dt);

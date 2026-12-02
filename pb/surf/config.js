@@ -48,6 +48,7 @@ export const SURF = Object.freeze({
   maxSpeed: 17,
   jumpVy: 3.4,             // m/s ollie off the face
   launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
+  rideVyMax: 6,            // m/s at most upwards while the board follows the face
   airSpin: 7.2,            // rad/s
   flipMin: 6.5, flipMax: 13,   // rad/s: a flip is timed to the air time left, within these rates (none if even flipMax is too slow)
   spinSettle: 6.0,         // rad/s a released spin finishes towards the next half turn
@@ -59,7 +60,10 @@ export const SURF = Object.freeze({
   pocketCarry: 0.62,       // inside the barrel the water moves with the wave at this share of its speed
   pocketSlope: 0.5,        // and the trim push acts as on a face this steep (the tube's floor is almost flat)         // below this break state the crest only feathers: its small overhang is no danger
   whitewaterB: 1.74,       // the broken part of the wave takes you
-  duckTime: 1.25,
+  duckTime: 1.25,          // s under the board at least while ↓ is held
+  duckMax: 3.2,            // s at most: as long as broken water / a pitching lip is over you, you stay under
+  whiteZone: 2.6,          // the whitewater takes a paddler up to this many wave heights in front of the old crest
+  softBoreE: 0.35,         // an older bore than this (e, 0..1) only pushes a paddler back (no tumble)
   wipeTime: 2.4,
   windowBack: 0.9,         // behind the crest by this many m (wave units) while standing = the wave has gone
 });
@@ -67,6 +71,7 @@ export const SURF = Object.freeze({
 export const SCORE = Object.freeze({
   perMetre: 4,             // along the wave
   chainBank: 2.4,          // s without a new move: the chain is banked
+  chainMax: 6,             // moves: a chain this long is banked at once
   tubePerSec: 380,
   airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,
   turn: { 'Bottom Turn': 140, 'Top Turn': 180, 'Snap': 300, 'Cutback': 380, 'Roundhouse': 560, 'Carve': 160 },

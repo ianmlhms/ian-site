@@ -14,6 +14,26 @@ import { G, SURF, WAVE } from './config.js';
 import { seabedY } from './ocean.js';
 import { clamp, wrapAngle } from './noise.js';
 
+/** The part of a wave that is dangerous for a paddler lying at forward position p on its profile (p = crest z - his z, + = the crest
+ * is still seaward of him): 'white' (the broken water, b >= 1.58, from 1.5 m behind the crest to whiteZone wave heights in front of it),
+ * 'lip' (a pitching lip, b >= lateB, up to 1.1 heights in front), else null. `margin` m extends the zone forwards (= "comes soon"). */
+export function dangerZone(b, p, h, margin = 0) {
+  if (b >= 1.58) return p > -1.5 && p < h * SURF.whiteZone + margin ? 'white' : null;
+  if (b >= SURF.lateB - (margin > 0 ? 0.12 : 0)) return p > -0.5 && p < h * 1.1 + margin ? 'lip' : null;
+  return null;
+}
+
+/** The first wave whose dangerous part (whitewater / a pitching lip, see dangerZone) is over a paddler at (x, z) or will be within
+ * `margin` m (the HUD's duck dive prompt and the autopilot use this). */
+export function dangerAhead(ocean, x, z, margin = 3, tmp = { b: 0, hf: 1, h: 0, e: 0 }) {
+  for (const w of ocean.waves) {
+    const st = ocean.stateAt(w, x, tmp);
+    const zone = dangerZone(st.b, w.zc - z, st.h, margin);
+    if (zone) return { w, zone };
+  }
+  return null;
+}
+
 export function createSurfer({ ocean, onEvent = () => {} }) {
   const s = {
     mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
@@ -24,6 +44,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
   };
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
+  const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
 
   function sample(x, z, refY) { return ocean.sample(x, z, refY, smp); }
   function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; onEvent('mode', { from: prev, to: m, ...data }); }
@@ -95,18 +116,20 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55;
     s.caught = s.onFace && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
-    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = SURF.duckTime + 0.35; onEvent('duck', {}); }
+    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; onEvent('duck', {}); }
     // too late: lying on the face where the lip pitches = over the falls
-    if (s.mode === 'paddle' && !s.assist && sm2.w && sm2.b >= SURF.lateB && sm2.b < 1.62 && sm2.p > -0.5 && sm2.p < sm2.h * 1.1 && sm2.y > sm2.h * 0.45) wipe('late');
-    else if (s.mode === 'paddle' && sm2.w && sm2.b >= 1.58 && sm2.p > -1.5 && sm2.p < sm2.h * 2.6) whitewaterHit(sm2);
+    const zone = s.mode === 'paddle' && sm2.w ? dangerZone(sm2.b, sm2.p, sm2.h) : null;
+    if (zone === 'lip' && !s.assist && sm2.y > sm2.h * 0.45) wipe('late');
+    else if (zone === 'white') whitewaterHit(sm2);
   }
   function whitewaterHit(sm) {
     if (s.pushT > 0) return;
     s.pushT = 1.4;
+    // an old bore far inside (it has run 30 m+ since it broke) only shoves you back; near the break it rolls you over
+    if (sm.e > SURF.softBoreE) { s.vz = -WAVE.speed * 0.4; s.vx *= 0.5; onEvent('pushed', { soft: true }); return; }
     s.vz = -WAVE.speed * 0.55;
     onEvent('pushed', {});
     wipe('pushed');
-    void sm;
   }
   function pop(sm) {
     const wasCaught = s.caught;
@@ -131,11 +154,13 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const u = Math.max(1.2, Math.hypot(s.vx, s.vz));
     s.vx = dx * u; s.vz = dz * u;
     s.x += s.vx * dt; s.z += s.vz * dt;
-    const f = Math.sin(clamp(s.t / SURF.duckTime, 0, 1) * Math.PI);
-    s.sink = f * 1.5;
+    // under the board: down quickly, stay down while broken water or a pitching lip is over you (up to duckMax), then up
+    const over = !!dangerAhead(ocean, s.x, s.z, 4, dTmp);       // over him or arriving within ~0.6 s
+    const stay = s.t < 0.55 || (s.t < SURF.duckMax && (over || (inp.down && s.t < SURF.duckTime)));
+    s.sink += ((stay ? 1.5 : 0) - s.sink) * Math.min(1, dt * (stay ? 7 : 5));
     s.y = sm.y - s.sink;
     s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
-    if (s.t >= SURF.duckTime) { s.sink = 0; setMode('paddle'); }
+    if (!stay && s.sink < 0.08) { s.sink = 0; s.duckCool = 0.3; setMode('paddle'); }
   }
 
   /* ---------------------------------------------------------------- ride */
@@ -190,7 +215,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     let launched = false;
     if (inp.jumpPressed && s.stand > 0.8) {
       const nearTop = sm.w && sm.p < sm.h * 0.9 && sm.y > sm.h * 0.55;
-      s.vy = Math.max(s.vy, 0) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
+      s.vy = clamp(s.vy, 0, 3) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
       s.y = Math.max(s.y, sm.y) + 0.02;
       launched = true;
     } else if (s.t > 0.45 && sm.w && s.vy > 1.6 && sm.p < Math.max(0.7, sm.h * 0.3) && sm.y > sm.h * 0.68 && (dx * sm.gx + dz * sm.gz) > 0.05 && yb > sm.y) {
@@ -198,7 +223,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.y = Math.max(s.y, sm.y) + 0.02; s.vy = Math.min(s.vy * 1.1 + 0.6, SURF.launchVyMax); launched = true;
     }
     if (launched) { toAir(); return; }
-    s.vy = clamp((sm.y - s.y) / Math.max(dt, 1e-3), -12, 12);
+    // the board's vertical speed from the surface under it; a jump of the surface (onto another layer: the top of the lip) is no
+    // speed (it threw riders 13 m up with an ollie on top of it)
+    s.vy = clamp((sm.y - s.y) / Math.max(dt, 1e-3), -12, SURF.rideVyMax);
     s.y = sm.y;
     normalFrom(sm);
     s.b = sm.b; s.p = sm.p; s.prof = sm.s; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;

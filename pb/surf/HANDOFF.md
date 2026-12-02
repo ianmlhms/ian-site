@@ -46,7 +46,8 @@ Flow: `node scripts/flows/run_all.mjs =surf` and `FLOW_BROWSER=webkit node scrip
   and the board reporter. `main.js` the loop (physics at 120 Hz fixed steps), game modes, Grafik controller (`pb/gfx-ctl/quality-ctl.js`).
 
 ## Test hooks (`window.__surf`)
-`start(mode)`, `ap` (autopilot: `ap.on`, `ap.trick`, `ap.spin`, `ap.stall`), `setInput(override)`, `setupTakeoff(sec)`,
+`start(mode)`, `ap` (autopilot, `autopilot.js`: `ap.on`, `ap.trick`, `ap.spin`, `ap.stall`, `ap.tube`, `ap.flip`, `ap.duck`), `setInput(override)`, `setupTakeoff(sec)`,
+`camClear()` (clear view camera -> rider), `camSwing()`, `toPeak()`,
 `pose({ off, frac | p, phi, speed, mode, crouch, lean, air, spin, grab, freeze })` (puts the player on the breaking wave and freezes time:
 used for the screenshots), `debugView` (free camera relative to the peel point), `reportForTest(points)`, `stats` (events log), `perf`.
 URL: `?debug=1&q=low|medium|high&time=<id>&weather=<id>&seed=<n>&autostart=heat|free` (seed = the same waves every time, for tests).
@@ -133,3 +134,42 @@ and iPhone landscape). Work shots and scripts: session scratchpad surf3/ (shoot.
   see the round-3 report; GPU full render Niddreg 2.29 -> 2.49, Mëttel 3.52 -> 3.70, Héich 7.06 -> 7.02 (noise); CPU water unchanged.
 - **Honest gaps**: the reel's roof spray is softer and more volumetric; our streaks are texture lines. The face up close is deliberately
   simple (no texture). Not tested on a real iPad / iPhone. Bots never flip.
+
+## Real gameplay round (2 Dec 2026): camera, spray, getting back out, honest score
+Ian asked for unposed screenshots; live play (autopilot, no `pose`) showed: the ride camera in white foam with the rider hidden, an air's
+spray covering a third of the screen, a paddle -> wipeout -> paddle loop that never got back to the peak in 2 minutes, and a HUD that said
+2.540 during the wave while the card said 165. Before: /Users/Ian/work/surf-shots/gameplay-sheet.jpg; after: gameplay2-sheet.jpg (1440x900
+WebKit High, 150 s) and gameplay2-phone-sheet.jpg (874x402 touch). Work shots + the recorder: ~/Library/Caches/ski-work/surf-gameplay/
+(record.mjs = autopilot free surf, a shot every 1.2 s + a log line: mode, camera height over the water, line of sight, swing, HUD, card;
+sheet.sh = ffmpeg contact sheet; pick.py = frames by category).
+- **Camera** (`camera.js`). Root causes: (1) "behind" was the motion relative to the wave, which on the drop points at the beach, so the
+  camera sat seaward of him on the back of the rising wave / in the lip, with the crest between camera and rider, clamped 0.4 m over the
+  water (frames 11-12 = the lip's foam and spray at the lens); (2) a world-space spring trailed ~2 m behind a 10 m/s rider, i.e. back up
+  the face into the foam. Now: "behind" is mostly along the line (never more than a little seaward), and it swings round towards the beach
+  (more frontal, a bit higher, looking more at him) as far as needed for a clear view (`clearView`: no water within 0.35 m of the line to
+  his chest, not low over young whitewater, 1.2 m of room around the lens); the spring works on the offset from the rider (no trailing).
+  The tube camera is unchanged. Motion blur max 0.07 (was 0.12).
+- **Spray** (`effects.js`): particles fade out within ~2 m of the lens (mist within ~4.5 m), and spray between the camera and the rider is
+  thinned to 25 % around him on screen (`uFocusPos`), so the air / landing bursts stay big but never hide him.
+- **Getting back out**. Root causes: rides end 80-140 m down the reef; paddling back (2.6 m/s) through a set takes 1-2 minutes; the duck
+  dive lasted 1.25 s but the broken zone (from 1.5 m behind the crest to 2.6 heights in front) takes ~1.7 s to pass, so a duck at the
+  prompt came up inside the whitewater and got rolled anyway; the autopilot never ducked. Now: `lineup.js` takes you back to the peak
+  2.6 s after you are back on the board when a ride ended > 30 m from the peak (HUD "Zréck op de Peak · 2 s"; R does it at once), to a
+  safe spot just outside where it breaks there (`peakSpot`); the duck dive stays under while broken water or a pitching lip is over you or
+  arriving (`dangerAhead`, up to `duckMax` 3.2 s), so a press up to ~1.4 s early works; an old bore far inside (`softBoreE`) only shoves
+  you back; the duck prompt uses the same zone (`dangerZone` in surfer.js is the single definition). The autopilot (`autopilot.js`, also
+  used by the headless `scripts/surf/sim.mjs`) duck dives with the same check. Sim, 150 s autopilot: 2 take-offs before, 5-6 after; a
+  paddle-out from 25-90 m inside with ducks: 0 wipeouts (before: 2-6).
+- **Score** (`scoring.js`, `ui.js`). Both numbers were "right": the HUD showed banked + metres + the OPEN chain, and a wipeout loses the
+  open chain (the card showed what was kept). With the autopilot turning every second the chain never banked, so a whole ride (up to
+  14.400 points in one test) sat in it. Now the big HUD number is only what is safe (= what the card will say), the chain line shows the
+  open value apart ("+2.375 ×1,6 Air 180 Grab · Top Turn"), a chain banks itself at `chainMax` 6 moves, and a wipeout says "Kette verluer
+  (−n)" in the banner and on the wave card.
+- **Physics bug found on the way**: an ollie right after the board snapped onto a higher layer (the top of the lip) took that snap as
+  12 m/s upward speed: 13 m airs lasting 3.4 s. The board's upward speed is now capped (`rideVyMax` 6, the ollie adds to at most 3).
+- **Flow**: =surf has "real play, no pose": free surf with the autopilot until 3 take-offs (must happen within 3 minutes; ~50-60 s
+  in the runs), clear view of the rider in >= 90 % of ride samples, rider in the middle of the screen >= 95 %, and the HUD's points
+  during each wave never above its wave card's.
+- **Still weak**: the autopilot's spinning airs often land badly ("Schlecht gelant"), so many rides end in a wipeout; the camera can
+  still swing close to the pitching lip at the start of a ride (a pale curtain edge-on at the side of the frame); no real iPhone / iPad
+  test (Playwright WebKit only).

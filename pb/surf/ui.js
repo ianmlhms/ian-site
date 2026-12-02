@@ -14,7 +14,7 @@ export const T = {
   peak: 'Op de Peak', wait: 'Waart op d\'Well', coming: 'D\'Well kënnt', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
   early: 'Ze fréi!', late: 'Ze spéit: iwwer d\'Lëps!', lip: 'D\'Lëps huet dech erwëscht!', whitewater: 'D\'wäisst Waasser huet dech!', landCrash: 'Schlecht gelant!', pushed: 'Ënnerdauchen (↓)!',
   duckNow: 'Wäisst Waasser: ënnerdauchen (↓)!', tube: 'Tube!', kickout: 'Kick-out', over: 'Well eriwwer', slow: 'Ze lues', shallow: 'Ze flaach',
-  wave: 'Well {n}', points: 'Punkten', judge: 'Wäertung', heatTotal: 'Heat', back: 'Zréck op de Peak', bestWave: 'Beschte Well', record: 'Rekord!',
+  wave: 'Well {n}', chainLost: 'Kette verluer', points: 'Punkten', judge: 'Wäertung', heatTotal: 'Heat', back: 'Zréck op de Peak', bestWave: 'Beschte Well', record: 'Rekord!',
   heatOver: 'Heat eriwwer', twoBest: 'Déi zwou bescht Wellen', noWave: 'Keng Well gesurft', time0: 'Zäit',
   touchUp: { paddle: 'Paddelen', ride: 'Pompelen', air: 'Packen' }, touchDown: { paddle: 'Dauchen', ride: 'Hocken', air: 'Packen' }, touchJump: { paddle: 'Opstoen', ride: 'Sprangen', air: 'Salto' },
   helpBody: [
@@ -130,9 +130,10 @@ export function createUI({ root, onAction }) {
     closeHelp() { helpBox.hidden = true; },
     isHelpOpen: () => !helpBox.hidden,
     setPoints(n, live) { pts.textContent = fmt(n); pts.parentElement.classList.toggle('live', !!live); },
-    setChain(moves, mult) {
+    /** the open chain: +its value (not safe yet), ×multiplier, the last moves */
+    setChain(moves, mult, pending = 0) {
       if (!moves.length) { chain.textContent = ''; return; }
-      chain.innerHTML = `<span class="mult">×${mult.toFixed(1).replace('.', ',')}</span> ${moves.slice(-3).map((m) => esc(m.name)).join(' · ')}`;
+      chain.innerHTML = `${pending ? `<span class="pend">+${fmt(pending)}</span> ` : ''}<span class="mult">×${mult.toFixed(1).replace('.', ',')}</span> ${moves.slice(-3).map((m) => esc(m.name)).join(' · ')}`;
     },
     setHeat(text) { heatLine.textContent = text; },
     setClock(sec) { if (sec === null) { clock.textContent = ''; return; } const s = Math.max(0, Math.ceil(sec)); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; clock.classList.toggle('low', s <= 20); },
@@ -148,10 +149,11 @@ export function createUI({ root, onAction }) {
     popMove(name, points) { clearTimeout(popTimer); pop.innerHTML = `<b>${esc(name)}</b><span>+${fmt(points)}</span>`; popTimer = show(pop, 1300); },
     bannerShow(text, bad = false, ms = 1600) { clearTimeout(bannerTimer); banner.textContent = text; bannerTimer = show(banner, ms, bad ? 'bad' : ''); },
     toast(text) { clearTimeout(toastTimer); toastEl.textContent = text; toastTimer = show(toastEl, 1800); },
-    showWaveCard({ n, points, heat, best, record }) {
+    showWaveCard({ n, points, lost = 0, heat, best, record }) {
       clearTimeout(cardTimer);
       waveCard.innerHTML = `<div class="wc-head">${tr(T.wave, { n })}${record ? ` <span class="tag">${T.record}</span>` : ''}</div>
         <div class="wc-row"><div><b>${fmt(points)}</b><small>${T.points}</small></div><div><b>${judgeOf(points).toFixed(1).replace('.', ',')}</b><small>${T.judge}</small></div>${heat !== null ? `<div><b>${fmt(heat)}</b><small>${T.heatTotal}</small></div>` : `<div><b>${fmt(best)}</b><small>${T.bestWave}</small></div>`}</div>
+        ${lost > 0 ? `<div class="wc-lost">${T.chainLost}: −${fmt(lost)}</div>` : ''}
         <button type="button" class="primary" data-act="peak">${T.back} <kbd>R</kbd></button>`;
       waveCard.querySelector('[data-act="peak"]').addEventListener('click', (e) => { e.stopPropagation(); onAction('peak'); });
       waveCard.hidden = false;

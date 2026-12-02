@@ -1,5 +1,5 @@
 /* Points of a ride. Moves (turns, airs, the barrel) go into a chain; the chain's multiplier grows with every DIFFERENT move in it; a chain
- * is banked after SCORE.chainBank seconds without a new move or when the ride ends cleanly, and lost in a wipeout. Metres ridden along
+ * is banked after SCORE.chainBank seconds without a new move, at SCORE.chainMax moves or when the ride ends cleanly, and lost in a wipeout. Metres ridden along
  * the wave count on their own. Pure (no DOM). */
 import { SCORE } from './config.js';
 
@@ -20,6 +20,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
     const m = { kind, name, pts: value };
     st.chain.push(m); st.chainPts += value; st.idle = 0; st.moves++; st.lastMove = m;
     onMove(m, { chainPts: st.chainPts, mult: mult() });
+    if (st.chain.length >= SCORE.chainMax) bank();          // a long chain is banked on its own: a wipeout can't take a whole ride
   }
   function bank() {
     if (!st.chain.length) return;
@@ -106,6 +107,8 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
       return this.total();
     },
     total() { return Math.round(st.banked + st.dist * SCORE.perMetre); },
+    /** the open chain's value (lost in a wipeout, banked after SCORE.chainBank s without a new move or at a clean ride end) */
+    pending() { return st.chain.length ? Math.round(st.chainPts * mult()) : 0; },
     live() { return Math.round(st.banked + st.dist * SCORE.perMetre + st.chainPts * mult()); },
   };
 }
