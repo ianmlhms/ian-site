@@ -18,6 +18,7 @@ import { createAudio } from './audio.js';
 import { createInput } from './input.js';
 import { createUI, T } from './ui.js';
 import { createScoring } from './scoring.js';
+import { createTutorial, tutorialDone } from './tutorial.js';
 import { loadInitialProgress, createPersistence, createReporter } from './save.js';
 import { createQualityControl, LEVEL_ORDER } from '/pb/gfx-ctl/quality-ctl.js';
 import { clamp, wrapAngle, mulberry32 } from './noise.js';
@@ -97,11 +98,11 @@ async function boot() {
   // ---- game state
   const game = { phase: 'menu', mode: 'free', heatLeft: 0, waves: [], riding: false, waveNo: 0, paused: false, fade: 0, lastStatus: '', bestThisSession: 0, rideStartX: 0 };
   let override = null;
-  const ap = { on: false, trick: false, stall: false, tube: false, spin: 0, jumpAt: 0, rideT: 0 };
+  const ap = { on: false, trick: false, stall: false, tube: false, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0 };
   const stats = { takeoffs: 0, wipes: 0, lands: 0, moves: [], scores: [], lastWave: 0, log: [] };
 
   const scoring = createScoring({
-    onMove: (m) => { ui.popMove(m.name, m.pts); audio.chime(1); stats.moves.push(m.name); },
+    onMove: (m) => { ui.popMove(m.name, m.pts); audio.chime(1); stats.moves.push(m.name); tutorial.event('move', m); },
     onBank: (b) => { audio.bank(); ui.toast(`+${Math.round(b.pts).toLocaleString('de-LU')} (×${b.mult.toFixed(1).replace('.', ',')})`); },
     onLost: () => {},
   });
@@ -110,12 +111,15 @@ async function boot() {
   const ui = createUI({ root: shell, onAction: (a, data) => action(a, data) });
 
   const persistence = createPersistence({ getState: () => progress, onState: (p) => { progress = p; } });
+  // the first-time guide: on the first game (not in tests with ?tut=0), again from the menu ("Wéi spillen?")
+  const tutorial = createTutorial({ root: shell, input, onFinish: () => { progress = { ...progress, tut: 1 }; persistence.schedule(); } });
 
   function action(a, data) {
     if (a === 'menu') { if (ui.isHelpOpen()) { ui.closeHelp(); return; } if (ui.isResultOpen()) return; if (!ui.menu.hidden) { if (game.phase === 'play') resume(); return; } openMenu(); return; }
     if (a === 'resume') { if (game.phase === 'play') resume(); return; }
     if (a === 'start') { startGame(data); return; }
     if (a === 'help') { ui.openHelp(); return; }
+    if (a === 'tutorial') { startGame('free'); tutorial.start(); return; }
     if (a === 'helpClose') { ui.closeHelp(); return; }
     if (a === 'time') { const id = env.cycleTime(); ui.toast(`${T.time}: ${env.uniforms && labelOf('time', id)}`); saveSettings(); return; }
     if (a === 'weather') { const id = env.cycleWeather(); ui.toast(`${T.weather}: ${labelOf('weather', id)}`); saveSettings(); return; }
@@ -160,6 +164,7 @@ async function boot() {
     canvas.focus({ preventScroll: true });
     audio.start();
     ui.setMode(game.mode);
+    if (!tutorial.active && param('tut') !== '0' && !tutorialDone(progress)) tutorial.start();
   }
   function toPeak() {
     const s = player.s;
@@ -184,7 +189,7 @@ async function boot() {
     persistence.schedule();
     stats.scores.push(points); stats.lastWave = points;
     reporter.wave(points, game.mode === 'heat' ? heatTotal() : null);
-    ui.showWaveCard({ n: game.waveNo, points, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 });
+    if (!tutorial.active) ui.showWaveCard({ n: game.waveNo, points, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 });
   }
   function endHeat() {
     const total = heatTotal();
@@ -203,6 +208,7 @@ async function boot() {
     while (events.length) {
       const { type, data } = events.shift();
       const s = player.s;
+      tutorial.event(type, data);
       if (type !== 'mode') { stats.log.push(`${ocean.time.toFixed(2)} ${type} ${JSON.stringify(data)} m=${s.mode} x=${s.x.toFixed(1)} z=${s.z.toFixed(1)} y=${s.y.toFixed(2)} vy=${s.vy.toFixed(1)} b=${s.b.toFixed(2)} p=${s.p.toFixed(1)} gap=${s.gap.toFixed(1)} spin=${(s.spin || 0).toFixed(2)}`); if (stats.log.length > 60) stats.log.shift(); }
       if (type === 'takeoff') {
         game.riding = true; stats.takeoffs++; game.rideStartX = s.x;
@@ -227,6 +233,7 @@ async function boot() {
       } else if (type === 'duck') { audio.duck(); effects.bubbles(s.x, s.y - 0.5, s.z, 16); }
       else if (type === 'surface') { effects.splash(s.x, s.y, s.z, 4); }
       else if (type === 'launch') { audio.carve(0.6); }
+      else if (type === 'flip') { audio.carve(0.45); }
       else if (type === 'revert') { /* the board turns back round */ }
     }
   }
@@ -265,8 +272,10 @@ async function boot() {
       if (ap.trick && ap.rideT > 2.2 && rel > 0.55 && smp.gz > 0.15) { inp.jumpPressed = true; ap.jumpAt = performance.now(); }
     } else if (s.mode === 'air') {
       inp.steer = ap.spin && s.airT < 0.35 ? ap.spin : 0;
-      inp.up = s.airT > 0.1 && s.airT < 0.6;
+      inp.up = !ap.flip && s.airT > 0.1 && s.airT < 0.6;
+      if (ap.flip && !ap.flipped && s.airT > 0.06) { inp.jumpPressed = true; ap.flipped = true; }
     }
+    if (s.mode !== 'air') ap.flipped = false;
     return inp;
   }
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
@@ -328,14 +337,22 @@ async function boot() {
         acc += dt;
         let first = true, n = 0;
         while (acc >= STEP && n < 8) {
+          player.s.assist = tutorial.assist;
           player.step(STEP, first ? inp : { ...inp, jumpPressed: false, downPressed: false });
           first = false; acc -= STEP; n++;
           handleEvents();
           if (game.riding) scoring.frame(player.s, STEP, Math.max(1.5, smp.h || 3));
         }
         if (n >= 8) acc = 0;
+        if (tutorial.active) {
+          const s0 = player.s, nxt0 = ocean.nextArrival();
+          let nearCurl = false;
+          if (s0.waveId) { const w0 = ocean.waves.find((x) => x.id === s0.waveId); nearCurl = !!w0 && Math.abs(ocean.peelX(w0) - s0.x) < 8; }
+          const r = tutorial.frame(dt, { s: s0, inp, peakDist: Math.hypot(PEAK.x - s0.x, PEAK.z - s0.z), nextIn: nxt0 ? nxt0.in : 99, tubeT: scoring.st.tubeT, nearCurl });
+          if (r && r.wantWave && nxt0 && nxt0.in > r.wantWave) ocean.scheduleNext(r.wantWave);
+        }
         if (game.mode === 'heat') {
-          game.heatLeft -= dt;
+          if (!tutorial.active) game.heatLeft -= dt;
           if (game.heatLeft <= 0 && !game.riding && player.s.mode !== 'air') endHeat();
         }
       }
@@ -377,7 +394,7 @@ async function boot() {
     sunLight.target.position.copy(camera.position);
     // the player's model, effects
     const yawPhi = s.phi + (s.fakie ? Math.PI : 0) + (s.wantRevert > 0 ? Math.PI * s.wantRevert : 0);
-    model.update(s, { x: s.x, y: s.y + (s.mode === 'paddle' ? -0.04 : 0), z: s.z, yaw: -yawPhi, nx: s.nx, ny: s.ny, nz: s.nz, roll: -s.lean * 0.55, t: ocean.time, spin: -(s.spin || 0) });
+    model.update(s, { x: s.x, y: s.y + (s.mode === 'paddle' ? -0.04 : 0), z: s.z, yaw: -yawPhi, nx: s.nx, ny: s.ny, nz: s.nz, roll: -s.lean * 0.55, t: ocean.time, spin: -(s.spin || 0), flip: s.flip || 0 });
     model.setVisible(game.phase !== 'menu' || debugView.on);
     if (game.phase === 'play') {
       if (s.mode === 'ride') {
@@ -442,6 +459,7 @@ async function boot() {
       if (s.caught) ui.setStatus(T.popup, 'go');
       else if (white && s.mode === 'paddle') ui.setStatus(T.duckNow, 'warn');
       else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(Math.sin(s.phi) > -0.6 ? T.turn : T.paddle, 'go');
+      else if (d <= 30 && nxt && nxt.in < 14) ui.setStatus(`${T.coming} · ${Math.round(Math.max(0, nxt.wave.zc - s.z))} m`, 'info');
       else if (d <= 14 && nxt) ui.setStatus(`${T.wait} · ${T.next.replace('{s}', Math.max(0, Math.ceil(nxt.in)))}`);
       else ui.setStatus('');
     } else {
@@ -455,7 +473,7 @@ async function boot() {
   // ---- debug / tests
   const debugView = { on: false, pos: [-6, 2.6, -4], look: [14, 1.4, -1], dx: 8, focus: 12, wave: 0 };
   window.__surf = {
-    version: 'v1', ocean, player, env, camera, renderer, scene, water: () => water, effects, bots, scoring, game, stats, ap, perf, debugView, progress: () => progress,
+    version: 'v1', tutorial, ocean, player, env, camera, renderer, scene, water: () => water, effects, bots, scoring, game, stats, ap, perf, debugView, progress: () => progress,
     get quality() { return qualityId; },
     setInput(o) { override = o; },
     start: (mode) => startGame(mode),
@@ -478,7 +496,8 @@ async function boot() {
       player.place(x, w.zc - (p !== null ? p * w.L : (lo + hi) / 2), phi);
       if (mode !== 'paddle') player.forceRide(phi, speed);
       const st = player.s;
-      if (p !== null) { ocean.sample(st.x, st.z, 0.6, smp); st.y = smp.y; }
+      // the face under the lip, not the back of the lip that hangs over it
+      if (p !== null) { ocean.sample(st.x, st.z, 0.6, smp); st.y = smp.y; } else { ocean.sample(st.x, st.z, top * frac + 0.4, smp); st.y = smp.y; }
       st.crouch = crouch; st.lean = lean; st.stand = 1;
       if (mode === 'air') { st.mode = 'air'; st.y += air; st.spin = spin; st.grab = grab; st.airT = 0.4; }
       ocean.sample(st.x, st.z, st.y + 0.3, smp); st.inTube = smp.gap < 4.4; st.gap = smp.gap; st.b = smp.b;

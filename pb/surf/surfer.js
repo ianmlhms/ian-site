@@ -7,7 +7,8 @@
  * water (which moves with the crest near the top of the face), pumping on the face, crouching stalls. The board leaves the water when
  * the surface falls away faster than a free fall (the lip) or on an ollie; in the air steering spins, up / down grab; a released spin
  * finishes itself to the next half turn, and the landing is forgiving (clean up to SURF.landClean off a half turn, a wobble up to
- * SURF.landCrash, more is a fall). The lip coming down closer than the headroom, the whitewater, or landing badly is a wipeout.
+ * SURF.landCrash, more is a fall). Jump in the air = a backflip (the rider rolls over the board's long axis, head towards the heel side);
+ * it is timed to the air time that is left, so it always comes round if there is time for it (with a spin: a corked rotation). The lip coming down closer than the headroom, the whitewater, or landing badly is a wipeout.
  */
 import { G, SURF, WAVE } from './config.js';
 import { seabedY } from './ocean.js';
@@ -16,7 +17,7 @@ import { clamp, wrapAngle } from './noise.js';
 export function createSurfer({ ocean, onEvent = () => {} }) {
   const s = {
     mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
-    spin: 0, spinVel: 0, spinHeld: false, spun: 0, airT: 0, grabT: 0, grab: 0, fakie: false, fakieT: 0,
+    spin: 0, spinVel: 0, spinHeld: false, spun: 0, flip: 0, flipTarget: 0, flipRate: 0, airT: 0, grabT: 0, grab: 0, fakie: false, fakieT: 0,
     lean: 0, crouch: 0, pump: 0, paddlePhase: 0, paddling: 0, stand: 0, caught: false, share: 0, onFace: false,
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
     duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
@@ -43,7 +44,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
 
   function wipe(reason) {
     s.wipeReason = reason;
-    s.inTube = false; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false;
+    s.inTube = false; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false; s.flip = 0; s.flipTarget = 0;
     setMode(reason === 'early' ? 'fall' : 'wipe', { reason });
     onEvent('wipe', { reason });
   }
@@ -73,7 +74,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     ax += -G * sm.gx * 0.8 / (1 + sm.gx * sm.gx); az += -G * sm.gz * 0.8 / (1 + sm.gz * sm.gz);
     const faceNow = !!sm.w && sm.gz > 0.06 && sm.p > -0.5 && sm.b < 1.5;
     const towardsBeach = -dz;
-    if (faceNow && inp.up && towardsBeach > 0.3) { const a = SURF.catchAssist * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
+    if (faceNow && inp.up && towardsBeach > 0.3) { const a = SURF.catchAssist * (s.assist ? 1.4 : 1) * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
     s.vx += ax * dt; s.vz += az * dt;
     const wz = waterVel(sm);
     const k = (faceNow ? SURF.paddleDrag * 0.45 : SURF.paddleDrag) * dt;
@@ -92,11 +93,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // has the wave got you?
     s.share = -s.vz / c;
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55;
-    s.caught = s.onFace && s.share >= SURF.catchShare;
+    s.caught = s.onFace && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
     else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = SURF.duckTime + 0.35; onEvent('duck', {}); }
     // too late: lying on the face where the lip pitches = over the falls
-    if (s.mode === 'paddle' && sm2.w && sm2.b >= SURF.lateB && sm2.b < 1.62 && sm2.p > -0.5 && sm2.p < sm2.h * 1.1 && sm2.y > sm2.h * 0.45) wipe('late');
+    if (s.mode === 'paddle' && !s.assist && sm2.w && sm2.b >= SURF.lateB && sm2.b < 1.62 && sm2.p > -0.5 && sm2.p < sm2.h * 1.1 && sm2.y > sm2.h * 0.45) wipe('late');
     else if (s.mode === 'paddle' && sm2.w && sm2.b >= 1.58 && sm2.p > -1.5 && sm2.p < sm2.h * 2.6) whitewaterHit(sm2);
   }
   function whitewaterHit(sm) {
@@ -109,7 +110,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   }
   function pop(sm) {
     const wasCaught = s.caught;
-    if (s.caught || (s.onFace && s.share >= SURF.popEarlyShare)) {
+    if (s.caught || (s.onFace && s.share >= (s.assist ? 0.25 : SURF.popEarlyShare))) {
       s.lateTakeoff = sm.b > 0.82;
       const v = Math.hypot(s.vx, s.vz);
       // the board turns down the line a little as you stand (right-hand wave: +x)
@@ -120,6 +121,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       onEvent('takeoff', { late: s.lateTakeoff, early: !wasCaught, b: sm.b });
       return;
     }
+    if (s.assist) return;            // the guide: a too early pop-up does nothing
     wipe('early');
   }
   function stepDuck(dt, inp) {
@@ -213,7 +215,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
 
   function toAir() {
     setMode('air');
-    s.spin = 0; s.spinVel = 0; s.spun = 0; s.airT = 0; s.grabT = 0; s.grab = 0; s.spinHeld = false;
+    s.spin = 0; s.spinVel = 0; s.spun = 0; s.airT = 0; s.grabT = 0; s.grab = 0; s.spinHeld = false; s.flip = 0; s.flipTarget = 0; s.flipRate = 0;
     s.airDir = Math.atan2(s.vz, s.vx);
     s.inTube = false;
     onEvent('launch', { vy: s.vy });
@@ -246,6 +248,14 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     }
     if (Math.abs(inp.steer) > 0.25) s.spinTarget = undefined;
     s.spin += s.spinVel * dt;
+    // the flip: each jump press adds a full turn if the air time left allows it at no more than SURF.flipMax rad/s
+    if (inp.jumpPressed && s.airT > 0.04) {
+      const left = airTimeLeft();
+      const target = s.flipTarget + Math.PI * 2;
+      const need = (target - s.flip) / Math.max(0.05, left * 0.82);
+      if (need <= SURF.flipMax) { s.flipTarget = target; s.flipRate = Math.max(SURF.flipMin, need); onEvent('flip', { target }); }
+    }
+    if (s.flip < s.flipTarget) s.flip = Math.min(s.flipTarget, s.flip + s.flipRate * dt);
     s.grab = (inp.up || inp.down) && s.airT > 0.08 ? Math.min(1, s.grab + dt * 8) : Math.max(0, s.grab - dt * 6);
     if (s.grab > 0.6) s.grabT += dt;
     s.lean *= Math.exp(-dt * 3);
@@ -255,21 +265,30 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     else if (s.airT > 6) wipe('land');
   }
 
+  /** Seconds until the board meets the water again (a falling body over the surface right under it; the face drops away ahead, so it
+   * is a little pessimistic). */
+  function airTimeLeft() {
+    const sm = sample(s.x + s.vx * 0.25, s.z + s.vz * 0.25, s.y);
+    const hgt = Math.max(0, s.y - sm.y);
+    return (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * G * hgt))) / G;
+  }
+
   function land(sm) {
-    const half = Math.PI;
+    const half = Math.PI, full = Math.PI * 2;
     const k = Math.round(s.spin / half);
-    const err = Math.abs(s.spin - k * half);
+    const flips = Math.round(s.flip / full);
+    const err = Math.max(Math.abs(s.spin - k * half), Math.abs(s.flip - flips * full));
     const halves = Math.abs(k);
     const quality = err < SURF.landClean ? 'clean' : err < SURF.landCrash ? 'sketchy' : 'crash';
     s.y = sm.y;
-    if (quality === 'crash' || (sm.gap < SURF.headroom && sm.b > SURF.lipPitchB)) { onEvent('land', { quality: 'crash', halves, air: s.airT, grab: s.grabT }); wipe('land'); return; }
+    if (quality === 'crash' || (sm.gap < SURF.headroom && sm.b > SURF.lipPitchB)) { onEvent('land', { quality: 'crash', halves, flips, air: s.airT, grab: s.grabT }); wipe('land'); return; }
     const sp = Math.hypot(s.vx, s.vz);
     const travel = Math.atan2(s.vz, s.vx);
     s.phi = sp > 1.5 ? travel : wrapAngle(s.phi);
     if (quality === 'sketchy') { s.vx *= 0.72; s.vz *= 0.72; }
     s.fakie = halves % 2 === 1; s.fakieT = 0;
-    s.vy = 0; s.spin = 0; s.spinVel = 0; s.spinTarget = undefined; s.grab = 0;
-    onEvent('land', { quality, halves, air: s.airT, grab: s.grabT });
+    s.vy = 0; s.spin = 0; s.spinVel = 0; s.spinTarget = undefined; s.grab = 0; s.flip = 0; s.flipTarget = 0; s.flipRate = 0;
+    onEvent('land', { quality, halves, flips, air: s.airT, grab: s.grabT });
     setMode('ride');
     s.stand = 1;
   }
@@ -310,7 +329,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     },
     /** Put the surfer somewhere, lying on the board (heading phi). */
     place(x, z, phi = Math.PI / 2) {
-      s.x = x; s.z = z; s.vx = 0; s.vz = 0; s.vy = 0; s.phi = phi; s.spin = 0; s.fakie = false; s.sink = 0; s.tumble = 0; s.stand = 0;
+      s.x = x; s.z = z; s.vx = 0; s.vz = 0; s.vy = 0; s.phi = phi; s.spin = 0; s.flip = 0; s.flipTarget = 0; s.fakie = false; s.sink = 0; s.tumble = 0; s.stand = 0;
       s.inTube = false; s.caught = false; s.crouch = 0; s.lean = 0;
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');

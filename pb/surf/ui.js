@@ -9,14 +9,14 @@ export const T = {
   sub: 'E Riff, eng Well, deng Linn.',
   heat: 'Heat · 4 Minutten', heatInfo: 'Déi zwou bescht Wellen zielen. Fir d\'Ranglëscht.',
   free: 'Fräi surfen', freeInfo: 'Keng Auer. Deng beschte Well kënnt op d\'Ranglëscht.',
-  go: 'Lass', resume: 'Weider', menu: 'Menü', help: 'Hëllef', close: 'Zou', again: 'Nach eng Kéier', toMenu: 'Menü',
+  go: 'Lass', resume: 'Weider', tutorial: 'Wéi spillen?', menu: 'Menü', help: 'Hëllef', close: 'Zou', again: 'Nach eng Kéier', toMenu: 'Menü',
   time: 'Dageszäit', weather: 'Wieder', random: 'Zoufälleg', gfx: 'Grafik', sound: 'Toun', on: 'Un', off: 'Aus',
-  peak: 'Op de Peak', wait: 'Waart op d\'Well', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
+  peak: 'Op de Peak', wait: 'Waart op d\'Well', coming: 'D\'Well kënnt', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
   early: 'Ze fréi!', late: 'Ze spéit: iwwer d\'Lëps!', lip: 'D\'Lëps huet dech erwëscht!', whitewater: 'D\'wäisst Waasser huet dech!', landCrash: 'Schlecht gelant!', pushed: 'Ënnerdauchen (↓)!',
   duckNow: 'Wäisst Waasser: ënnerdauchen (↓)!', tube: 'Tube!', kickout: 'Kick-out', over: 'Well eriwwer', slow: 'Ze lues', shallow: 'Ze flaach',
   wave: 'Well {n}', points: 'Punkten', judge: 'Wäertung', heatTotal: 'Heat', back: 'Zréck op de Peak', bestWave: 'Beschte Well', record: 'Rekord!',
   heatOver: 'Heat eriwwer', twoBest: 'Déi zwou bescht Wellen', noWave: 'Keng Well gesurft', time0: 'Zäit',
-  touchUp: { paddle: 'Paddelen', ride: 'Pompelen', air: 'Packen' }, touchDown: { paddle: 'Dauchen', ride: 'Hocken', air: 'Packen' }, touchJump: { paddle: 'Opstoen', ride: 'Sprangen', air: 'Sprangen' },
+  touchUp: { paddle: 'Paddelen', ride: 'Pompelen', air: 'Packen' }, touchDown: { paddle: 'Dauchen', ride: 'Hocken', air: 'Packen' }, touchJump: { paddle: 'Opstoen', ride: 'Sprangen', air: 'Salto' },
   helpBody: [
     ['Wéi et geet', [
       'Paddel bei de Peak: de Feil uewe weist de Wee.',
@@ -24,17 +24,18 @@ export const T = {
       'Fuer virun der briechender Lëps laanscht d\'Well. Erop an erof op der Mauer gëtt Vitess.',
       'Bleif no un der Lëps a hock dech (↓): esou kënns de an d\'Tube.',
       'Verschidde Manöver no openeen: méi Punkten. E Wipeout kascht déi lescht Kette.',
+      'An der Loft: ← → dréinen, ↑ ↓ d\'Briet packen, Espace e Salto. Gëtt automatesch fäerdeg, wann d\'Zäit duergeet.',
       'Wäisst Waasser kënnt op dech zou? Ënnerdauchen (↓).',
     ]],
     ['Tastatur', [
       '← → oder A D: lenken · an der Loft dréinen',
       '↑ oder W: paddelen · pompelen · an der Loft d\'Briet packen',
       '↓ oder S: ënnerdauchen · hocken · an der Loft d\'Briet packen',
-      'Espace: opstoen · sprangen',
+      'Espace: opstoen · sprangen · an der Loft e Salto (mat ← → dobäi: Corked)',
       'R: zréck op de Peak · T: Dageszäit · G: Wieder · M: Toun · Esc: Menü · H: Hëllef',
     ]],
     ['Touch a Gamepad', [
-      'Lénks: mam Daum lenken. Riets: ▲ paddelen / pompelen, ▼ dauchen / hocken, ⤒ opstoen / sprangen.',
+      'Lénks: mam Daum lenken. Riets: ▲ paddelen / pompelen, ▼ dauchen / hocken, ⤒ opstoen / sprangen / an der Loft e Salto.',
       'Gamepad: lénke Stick lenken, A opstoen / sprangen, B dauchen / hocken, X oder RT paddelen / pompelen, Y zréck op de Peak, Start Menü.',
     ]],
   ],
@@ -86,7 +87,7 @@ export function createUI({ root, onAction }) {
       <label>${T.gfx}<select id="selGfx"></select></label>
       <label>${T.sound}<select id="selSound"><option value="on">${T.on}</option><option value="off">${T.off}</option></select></label>
     </div>
-    <div class="menu-foot"><button type="button" class="link" data-m="help">${T.help}</button><button type="button" class="primary" data-m="resume" id="menuResume">${T.resume}</button></div>
+    <div class="menu-foot"><span class="foot-l"><button type="button" class="link" data-m="tutorial">${T.tutorial}</button><button type="button" class="link" data-m="help">${T.help}</button></span><button type="button" class="primary" data-m="resume" id="menuResume">${T.resume}</button></div>
   </div>`;
   root.appendChild(menu);
   const helpBox = el('div', 'shelp');
@@ -98,6 +99,7 @@ export function createUI({ root, onAction }) {
   helpBox.querySelectorAll('[data-h="close"]').forEach((b) => b.addEventListener('click', () => onAction('helpClose')));
   menu.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => onAction('start', b.dataset.mode)));
   menu.querySelector('[data-m="help"]').addEventListener('click', () => onAction('help'));
+  menu.querySelector('[data-m="tutorial"]').addEventListener('click', () => onAction('tutorial'));
   menu.querySelectorAll('[data-m="close"], [data-m="resume"]').forEach((b) => b.addEventListener('click', () => onAction('resume')));
   const sel = { time: menu.querySelector('#selTime'), weather: menu.querySelector('#selWeather'), gfx: menu.querySelector('#selGfx'), sound: menu.querySelector('#selSound') };
   const G = window.ArcadeGfx;

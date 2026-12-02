@@ -9,36 +9,40 @@ const THREE = window.THREE;
 
 const PARTICLE_VS = /* glsl */`
 attribute vec4 aData;            // size (m), alpha, kind (0 droplet, 1 bubble, 2 mist), seed
-attribute vec3 aVel;             // m/s: droplets are drawn stretched along their motion on screen (soft streaks)
+attribute vec3 aVel;             // m/s: droplets are drawn as fine streaks along their motion on screen
 uniform float uScale; uniform vec2 uRes;
-varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying float vStretch;
+varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying vec2 vShape;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * mv;
   float size = aData.x * uScale / max(0.5, -mv.z);
-  float len = 0.0; vec2 dir = vec2(1.0, 0.0);
+  vec2 dir = vec2(1.0, 0.0);
+  float full = size;
+  vShape = vec2(1.0, 1.0);
   if (aData.z < 0.5) {
-    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.03, 1.0));
+    // a droplet: a thin streak (its width a third of its size, at least a pixel) as long as its motion in a short exposure
+    float len = 0.0;
+    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.045, 1.0));
     if (p2.w > 0.05 && gl_Position.w > 0.05) {
       vec2 d = (p2.xy / p2.w - gl_Position.xy / gl_Position.w) * uRes * 0.5;
-      len = min(length(d), 42.0);
+      len = min(length(d), 90.0);
       if (len > 0.5) dir = d / length(d);
     }
+    float thick = max(1.0, size * 0.26);
+    float along = max(len + size * 0.6, thick * 1.5);
+    full = min(along + thick * 3.0, 200.0);
+    vShape = vec2(along / full, thick / full);       // half-length and half-width as fractions of the sprite
   }
-  float full = min(size + len, 256.0);
-  vDir = dir; vStretch = full / max(min(size, full), 0.5);
-  gl_PointSize = full;
-  vAlpha = aData.y; vKind = aData.z; vSeed = aData.w;
+  vDir = dir;
+  gl_PointSize = max(full, 1.0);
+  vAlpha = aData.y * (aData.z < 0.5 ? clamp(size * 0.6, 0.35, 1.0) : 1.0); vKind = aData.z; vSeed = aData.w;
 }`;
 const PARTICLE_FS = /* glsl */`
-varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying float vStretch;
+varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying vec2 vShape;
 ${SKY_GLSL}
 void main() {
   vec2 c = gl_PointCoord * 2.0 - 1.0; c.y = -c.y;
-  vec2 q = vec2(dot(c, vDir), dot(c, vec2(-vDir.y, vDir.x)) * vStretch);
-  float r = dot(q, q);
-  if (r > 1.0) discard;
   float a = vAlpha;
   vec3 L = normalize(uSunDir);
   vec3 V = cameraPosition - vWorld; float d = length(V); V /= d;
@@ -47,15 +51,31 @@ void main() {
   vec3 ambL = (uZenith * 0.7 + uHorizon * 0.5) * uAmbient;
   float fwd = pow(max(dot(-V, L), 0.0), 6.0);           // spray lit from behind glows
   vec3 col;
-  if (vKind < 0.5) {            // droplets: bright white streaks, a little blue on the side away from the light
-    float shade = 0.6 + 0.4 * clamp(dot(c, normalize(vec2(L.x, L.y) + 1e-4)) * 0.5 + 0.5, 0.0, 1.0);
-    col = vec3(0.92, 0.97, 1.0) * (sunL * 0.5 * shade + ambL * 0.85) + sunL * fwd * 0.9;
-    a *= (1.0 - r) * (0.55 + 0.3 * fract(vSeed * 7.13));
+  if (vKind < 0.5) {
+    // droplets: a feathery tuft of two or three hair-fine streaks, brightest at the head, fading along the tail
+    float t = dot(c, vDir) / vShape.x;                  // -1 tail .. +1 head
+    float w = dot(c, vec2(-vDir.y, vDir.x)) / vShape.y;  // across, in streak widths
+    if (abs(t) > 1.0 || abs(w) > 4.0) discard;
+    float f1 = fract(vSeed * 7.13), f2 = fract(vSeed * 13.7), f3 = fract(vSeed * 3.31);
+    float head = smoothstep(-1.0, 0.7, t) * (1.0 - smoothstep(0.82, 1.0, t));
+    float s0 = exp(-w * w * 2.2) * head;
+    float o1 = 1.3 + 1.2 * f1, o2 = -1.2 - 1.3 * f2;
+    float s1 = exp(-(w - o1) * (w - o1) * 3.0) * smoothstep(-0.2 - 0.6 * f2, 0.6, t) * (1.0 - smoothstep(0.7, 0.95, t)) * 0.7;
+    float s2 = exp(-(w - o2) * (w - o2) * 3.0) * smoothstep(0.1 - 0.5 * f3, 0.7, t) * (1.0 - smoothstep(0.75, 1.0, t)) * 0.55;
+    float strand = max(s0, max(s1, s2) * step(0.35, vShape.x - vShape.y));
+    if (strand < 0.02) discard;
+    float shade = 0.75 + 0.25 * dot(normalize(vec2(L.x, L.y) + 1e-4), vDir);
+    col = vec3(0.93, 0.97, 1.0) * (sunL * 0.55 * shade + ambL * 0.85) + sunL * fwd * 0.9;
+    a *= strand * (0.7 + 0.3 * f3);
   } else if (vKind < 1.5) {     // bubble: a ring
+    float r = dot(c, c);
+    if (r > 1.0) discard;
     col = vec3(0.75, 0.95, 1.0) * (ambL * 0.9 + 0.15);
     a *= smoothstep(0.35, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r)) + 0.15 * (1.0 - r);
-  } else {                      // mist: a soft sunlit puff
-    float n = 0.75 + 0.25 * sin(vSeed * 40.0 + c.x * 3.0) * cos(vSeed * 17.0 + c.y * 3.0);
+  } else {                      // mist: a soft sunlit puff with a wispy edge
+    float r = dot(c, c);
+    if (r > 1.0) discard;
+    float n = 0.7 + 0.3 * sin(vSeed * 40.0 + c.x * 4.0 + c.y * 2.0) * cos(vSeed * 17.0 + c.y * 5.0 - c.x * 1.5);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
     a *= exp(-r * 3.2) * 0.3 * n;
   }

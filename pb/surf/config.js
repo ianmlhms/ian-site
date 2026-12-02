@@ -49,6 +49,7 @@ export const SURF = Object.freeze({
   jumpVy: 3.4,             // m/s ollie off the face
   launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
   airSpin: 7.2,            // rad/s
+  flipMin: 6.5, flipMax: 13,   // rad/s: a flip is timed to the air time left, within these rates (none if even flipMax is too slow)
   spinSettle: 6.0,         // rad/s a released spin finishes towards the next half turn
   landClean: 0.72,         // rad off a half turn: a clean landing
   landCrash: 1.15,         // more than this: a fall
@@ -67,7 +68,7 @@ export const SCORE = Object.freeze({
   perMetre: 4,             // along the wave
   chainBank: 2.4,          // s without a new move: the chain is banked
   tubePerSec: 380,
-  airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240,
+  airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,
   turn: { 'Bottom Turn': 140, 'Top Turn': 180, 'Snap': 300, 'Cutback': 380, 'Roundhouse': 560, 'Carve': 160 },
   lateDrop: 220, kickout: 0.1,
   heatSeconds: 240,

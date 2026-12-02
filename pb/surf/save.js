@@ -12,7 +12,7 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <
 const TIME_IDS = ['random', 'moien', 'mettes', 'nomettes', 'owes', 'nuecht'];
 const WEATHER_IDS = ['random', 'klor', 'wollekeg', 'bedeckt', 'reen', 'niwwel'];
 
-export function emptyProgress() { return { v: 1, heat: 0, wave: 0, waves: 0, heats: 0, tube: 0, airs: 0, set: { time: 'random', weather: 'random' }, t: 0 }; }
+export function emptyProgress() { return { v: 1, heat: 0, wave: 0, waves: 0, heats: 0, tube: 0, airs: 0, tut: 0, set: { time: 'random', weather: 'random' }, t: 0 }; }
 
 /** Validates anything (a cloud save, local storage) into a progress record; null when unusable. */
 export function normalizeProgress(raw) {
@@ -21,7 +21,7 @@ export function normalizeProgress(raw) {
   if (!isRecord(r)) return null;
   const set = isRecord(r.set) ? r.set : {};
   return {
-    v: 1, heat: num(r.heat), wave: num(r.wave), waves: num(r.waves), heats: num(r.heats), tube: num(r.tube), airs: num(r.airs),
+    v: 1, heat: num(r.heat), wave: num(r.wave), waves: num(r.waves), heats: num(r.heats), tube: num(r.tube), airs: num(r.airs), tut: r.tut ? 1 : 0,
     set: { time: TIME_IDS.includes(set.time) ? set.time : 'random', weather: WEATHER_IDS.includes(set.weather) ? set.weather : 'random' },
     t: num(r.t),
   };
@@ -30,7 +30,7 @@ export function normalizeProgress(raw) {
 export function mergeProgress(a, b) {
   if (!a) return b; if (!b) return a;
   const newer = b.t > a.t ? b : a;
-  return { v: 1, heat: Math.max(a.heat, b.heat), wave: Math.max(a.wave, b.wave), waves: Math.max(a.waves, b.waves), heats: Math.max(a.heats, b.heats), tube: Math.max(a.tube, b.tube), airs: Math.max(a.airs, b.airs), set: { ...newer.set }, t: Math.max(a.t, b.t) };
+  return { v: 1, heat: Math.max(a.heat, b.heat), wave: Math.max(a.wave, b.wave), waves: Math.max(a.waves, b.waves), heats: Math.max(a.heats, b.heats), tube: Math.max(a.tube, b.tube), airs: Math.max(a.airs, b.airs), tut: Math.max(a.tut || 0, b.tut || 0), set: { ...newer.set }, t: Math.max(a.t, b.t) };
 }
 
 function readLocal() { try { return localStorage.getItem(LOCAL_KEY); } catch (error) { console.warn('[surf] could not read the save', error); return null; } }

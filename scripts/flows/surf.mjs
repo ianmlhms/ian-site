@@ -5,7 +5,7 @@
  * Zero page errors and console errors. Run it in Chromium and in WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs =surf */
 import { runIfMain } from "./lib.mjs";
 
-const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor&seed=7";
+const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor&seed=7&tut=0";
 const SIZES = [{ name: "phone-landscape", w: 874, h: 402 }, { name: "phone-portrait", w: 390, h: 844 }, { name: "ipad-landscape", w: 1180, h: 820 }];
 
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.surfReady === "1" || document.documentElement.dataset.bootError, null, { timeout: 120000 });
@@ -86,6 +86,14 @@ export const flow = {
     const tr = await page.evaluate(() => ({ moves: window.__surf.stats.moves, lands: window.__surf.stats.lands, log: window.__surf.stats.log.slice(-4) }));
     h.expect(tr.moves.some((m) => /^Air/.test(m)), `an air was scored (${JSON.stringify(tr)})`);
     await page.evaluate(() => { window.__surf.ap.trick = false; });
+
+    h.step("a flip: jump again in the air = a backflip, timed to the air time left, landed clean and scored");
+    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.trick = true; S.ap.flip = true; window.__maxFlip = 0; window.__flipPoll = setInterval(() => { window.__maxFlip = Math.max(window.__maxFlip, S.player.s.flip || 0); }, 30); });
+    await until(page, () => window.__surf.stats.moves.some((m) => /Backflip|Corked/.test(m)), 60000).catch(() => {});
+    const fl = await page.evaluate(() => { clearInterval(window.__flipPoll); const S = window.__surf; S.ap.flip = false; S.ap.trick = false; return { moves: S.stats.moves.slice(-4), maxFlip: +window.__maxFlip.toFixed(2), log: S.stats.log.filter((l) => / (flip|land|launch) /.test(l)).slice(-4) }; });
+    h.expect(fl.moves.some((m) => /Backflip|Corked/.test(m)), `a flip was scored (${JSON.stringify(fl)})`);
+    h.expect(fl.maxFlip > 3, `the rider turned upside down in the air (max ${fl.maxFlip} rad)`);
+    h.expect(await page.evaluate(() => /Salto/.test(document.querySelector(".shelp").textContent)), "the help lists the flip (Salto)");
 
     h.step("the barrel: the lip curls over him, the camera moves into the tube, the tube time scores");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});

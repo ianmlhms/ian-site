@@ -78,16 +78,22 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
         if (st.idle > SCORE.chainBank && st.chain.length && !st.turn && s.mode === 'ride') bank();
       }
     },
-    landing({ quality, halves, air, grab }) {
+    landing({ quality, halves, flips = 0, air, grab }) {
       if (!st.active || quality === 'crash') return;
-      if (air < 0.3 && halves === 0) return;
+      if (air < 0.3 && halves === 0 && flips === 0) return;
       let pts = SCORE.airBase + SCORE.airPerSec * air;
       let name = 'Air';
-      if (halves > 0) { pts += SCORE.spin[Math.min(4, halves)] || 2000; name += ' ' + (SPIN_NAME[Math.min(4, halves)] || `${halves * 180}`); }
+      const spinName = SPIN_NAME[Math.min(4, halves)] || `${halves * 180}`;
+      if (flips > 0) {
+        // a flip: a backflip on its own, with a spin a corked rotation (worth more than both apart)
+        pts += SCORE.flip[Math.min(2, flips)] || 2700;
+        if (halves > 0) { pts = (pts + (SCORE.spin[Math.min(4, halves)] || 2000)) * SCORE.cork; name = `${flips > 1 ? 'Double ' : ''}Corked ${spinName}`; }
+        else name = flips > 1 ? 'Double Backflip' : 'Backflip';
+      } else if (halves > 0) { pts += SCORE.spin[Math.min(4, halves)] || 2000; name += ' ' + spinName; }
       if (grab >= 0.22) { pts += SCORE.grab; name += ' Grab'; }
       if (quality === 'sketchy') { pts *= 0.5; name += ' (wackeleg)'; }
       st.airs++;
-      add(halves > 0 ? 'spin' : 'air', name, pts);
+      add(flips > 0 ? 'flip' : halves > 0 ? 'spin' : 'air', name, pts);
     },
     /** The ride is over: clean (kick out / the wave faded) banks the chain, a wipeout loses it. Returns the wave's points. */
     end(clean) {

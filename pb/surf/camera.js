@@ -79,6 +79,16 @@ export function createChaseCam(camera, ocean) {
       const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 : 3.5));
       const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
       pos.lerp(want, kp); look.lerp(wantLook, kl);
+      if (!under) {
+        // the spring lags behind a fast rising wave: never let the camera itself end up inside the water (the air pocket is fine)
+        ocean.sample(pos.x, pos.z, pos.y + 60, smp);
+        const top = smp.y;
+        if (pos.y < top + 0.4) {
+          ocean.sample(pos.x, pos.z, pos.y, smp);
+          const inPocket = Number.isFinite(smp.gap) && pos.y > smp.y + 0.3 && pos.y < smp.y + smp.gap - 0.25;
+          if (!inPocket) pos.y = top + 0.4;
+        }
+      }
       camera.position.copy(pos);
       camera.lookAt(look);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;

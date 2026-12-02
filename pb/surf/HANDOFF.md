@@ -92,3 +92,44 @@ paddle,duck}.png (v1: compare-*.png). Work shots: ~/Library/Caches/ski-work/surf
   camera, a little more saturated, the mouth's top-right corner is less round); spray droplets are soft ovals rather than fine feathery
   streaks up close; the surfer is stylised (no face, no fingers, no leash); the reel's inverted air pose does not exist (spins only).
   Tube time with `ap.tube` can run 10 s+ (the pocket carry makes the barrel easy to hold): tune `pocketCarry` if it feels too easy.
+  (Round 3 below closes most of these.)
+
+## Visuals round 3 + guide (2 Dec 2026): glassy lip, feathery spray, flips, a face, the first-time guide
+Side-by-sides (reel left, ours right): /Users/Ian/work/surf-shots/compare3-{face,barrel,lip,air,paddle,duck}.png, overview compare3-all.png,
+compare3-paddle-close.png (Ian's Safari shot left, ours in Playwright WebKit at 1720x1130 right), tutorial-*.png (the guide on desktop
+and iPhone landscape). Work shots and scripts: session scratchpad surf3/ (shoot.sh + views.mjs, mkall.sh, bench.mjs, camprobe.mjs).
+- **Lip** (`ocean.js` keys 1.0-1.6): the inside points 9-10 now run close to the outside (6-8), so the falling lip is a thin curtain
+  (~0.06 L at the tip, ~0.12 L higher up) instead of a 0.25 L slab. **Tube colours** (`water-view.js`): regions by profile index:
+  `lipInK` (8.1-10, the inside of the curtain: glassy dark teal with a little sky light where it is thin), `roofK` (10-12.5: grey-white
+  streaky spray), `wallK` (deep teal, a little lighter near the top), `floorK` (aerated, whitewater streaks); the cyan SSS and the
+  hN-glow are switched off inside the tube (cyan only where thin water is backlit); one crisp bright line on the lip's edge (si = 8).
+  The open-face glow is a little weaker (deeper teal walls like the reel). Roof foam lines start at si 9.5 (the lip stays glassy).
+- **Swell lines**: an approaching unbroken swell's front face is darker and reflects less sky (`swellK`), so the next set is visible on
+  the horizon while waiting; the HUD says "D'Well kënnt · 46 m" (distance to the swell) from 14 s before it arrives.
+- **Spray** (`effects.js`): droplets are hair-fine streaks (width a quarter of the size, at least 1 px, length = motion in 45 ms) drawn
+  as a tuft of up to three strands with tapered tails (feathery), mist puffs have a wispy edge.
+- **Flips** (`surfer.js`, `scoring.js`, `config.js` `flipMin/flipMax`, `SCORE.flip/cork`): Space (touch ⤒ "Salto", pad A) in the air =
+  a backflip; each press adds a full turn if the air time left allows it (rate timed to the air time, 6.5-13 rad/s, else the press is
+  ignored), so a started flip always comes round; landing uses the larger of spin / flip error (same forgiving limits). With a spin
+  it is a "Corked 360/540...", two flips "Double Backflip". Moves kind `flip`. The model rolls rider + board over the board's long axis
+  around the rider's middle (`update({ flip })`) and tucks. Autopilot `ap.flip`. Help texts updated.
+- **Surfer** (`surfer-model.js`): one vertex-coloured head mesh (skull with a narrower jaw, eyes in a shaded socket, brows, nose, ears,
+  a hint of a mouth, the hair merged in), hands with a palm, four curled fingers and a thumb, real feet, slimmer legs, a leash (dynamic
+  tube, one draw call) from the back ankle to the tail plug (follows the loose board in a wipeout), board with a narrower tail, a coloured
+  rail band and a dark tail pad. Lying: legs together on the tail, a crawl stroke (hand in ahead of the head, pull to the hip, recovery
+  with the elbow up), arms resting forward when not paddling; the head's up vector is fixed while lying (the hair was underneath = the
+  "bald dome" in Ian's Safari shot). Suit a little lighter and matter so the form reads.
+- **Camera** (`camera.js`): the spring could lag into a fast rising wave (camera under water for ~0.5 s while the wave lifts a paddler,
+  also before this round); the actual camera position is now clamped above the water too (the air pocket of the tube still allowed).
+- **Pose hook**: `pose({ frac })` resamples the face under the lip (it sometimes put the surfer on top of an overhanging lip).
+- **Guide** (`tutorial.js`, "Wéi spillen?" in the menu): runs on the first game (localStorage `pb_surf_tut` + save field `tut`), nine
+  steps each waiting until done (peak, paddle into a wave, stand up, steer, pump, a turn, an air, the barrel, a duck dive), a card top
+  centre with key caps (keyboard / touch buttons, the real touch button pulses / gamepad, by `input.device()`), skip button. While it
+  runs: waves come within ~7 s, the take-off is forgiving (`s.assist`: catch at 52 % of the wave speed, no early / late wipeout), the heat
+  clock stops, the wave card is not shown, move pop-ups and banners sit lower. `?tut=0` turns the automatic start off (the =surf flow).
+- **Flows**: =surf has a flip step; new =surf-tutorial (`scripts/flows/surf_tutorial.mjs`) plays the whole guide with a driver
+  (autopilot + inputs), checks caps per device, the pulsing button, layout at 874x402, skip, remembered; `SURF_TUT_SHOTS=dir` saves shots.
+- **Costs** (`__surf.bench`, Mac mini headless Chromium, 1180x820 at ratio 2, tube view, ms per frame, before -> after):
+  see the round-3 report; GPU full render Niddreg 2.29 -> 2.49, Mëttel 3.52 -> 3.70, Héich 7.06 -> 7.02 (noise); CPU water unchanged.
+- **Honest gaps**: the reel's roof spray is softer and more volumetric; our streaks are texture lines. The face up close is deliberately
+  simple (no texture). Not tested on a real iPad / iPhone. Bots never flip.

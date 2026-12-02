@@ -150,3 +150,35 @@ body.menuopen #touchControls{display:none}
   #touchControls .btns{right:calc(10px + env(safe-area-inset-right));grid-template-columns:54px 54px 70px;grid-template-rows:54px 70px;gap:7px}
   #touchControls [data-btn="up"]{height:54px} #touchControls [data-btn="jump"]{height:70px}
 }
+
+/* ---- the first-time guide: one line, the keys as caps, a skip button; top centre under the HUD (the surfer stays in view) */
+.menu-foot .foot-l{display:flex;gap:8px;flex-wrap:wrap}
+.stut{position:absolute;left:50%;top:calc(112px + env(safe-area-inset-top));transform:translateX(-50%);width:min(560px,92vw);z-index:18;background:var(--white);color:var(--ink);border:1px solid var(--ink);padding:10px 14px 12px;pointer-events:auto;box-shadow:0 6px 24px #0003;animation:tutin .35s ease-out}
+.stut.done{border-color:var(--green);background:#eef7f1}
+@keyframes tutin{from{opacity:0;transform:translate(-50%,10px)}}
+.tut-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tut-head small{font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+.tut-skip{border:1px solid var(--soft);background:transparent;padding:6px 10px;min-height:34px;font-size:13px;font-weight:700;color:var(--muted);border-radius:0}
+.tut-text{margin:6px 0 8px;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.tut-text.sub{color:var(--muted);font-size:17px}
+.tut-keys{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.tut-grp{display:inline-flex;align-items:center;gap:6px}
+.tut-grp i{font-style:normal;color:var(--muted);font-size:13px}
+.tut-grp em{font-style:normal;font-size:14px;color:var(--muted);font-weight:600;margin-left:2px}
+kbd.cap{display:inline-grid;place-items:center;min-width:38px;height:38px;padding:0 8px;margin:0;border:1px solid var(--ink);border-bottom-width:3px;background:#fff;color:var(--ink);font:700 17px/1 "Geist",system-ui,sans-serif}
+kbd.cap.wide{min-width:auto;font-size:14px}
+#touchControls .hint{animation:tuthint 1s ease-in-out infinite;border-color:#ffe9a8}
+@keyframes tuthint{50%{box-shadow:0 0 0 4px #ffe9a8aa;background:#ffe9a855}}
+body.tut .shud .pop{top:46%} body.tut .shud .banner{top:56%}
+@media (max-height:460px){
+  .stut{top:calc(74px + env(safe-area-inset-top));width:min(430px,44vw);padding:6px 10px 8px}
+  .tut-text{font-size:16px;margin:3px 0 5px} .tut-text.sub{font-size:14px}
+  kbd.cap{min-width:32px;height:32px;font-size:15px}
+  .tut-head small{font-size:10px} .tut-skip{min-height:30px;padding:4px 8px}
+}
+@media (max-width:520px){
+  .stut{top:calc(140px + env(safe-area-inset-top));width:94vw}
+  .tut-text{font-size:17px}
+}
+body.menuopen .stut{display:none}
+.shud .status.info{color:#d6f6ff}

@@ -10,16 +10,18 @@ const DEADZONE = 0.16;
 export function createInput({ root, onAction }) {
   const down = new Set();
   const pointers = new Map();
-  let usedTouch = false;
+  let usedTouch = false, lastDevice = 'kb';
   const state = { steer: 0, up: false, down: false, jump: false, jumpPressed: false, downPressed: false, source: 'none' };
   let prevJump = false, prevDown = false, padPrev = {};
   let enabled = true;
 
+  let usedTouchKb = false;
   const isTyping = (e) => e.target && /input|textarea|select/i.test(e.target.tagName);
   window.addEventListener('keydown', (e) => {
     if (isTyping(e)) return;
     const code = e.code;
     if (Object.values(KEYS).some((l) => l.includes(code))) { if (!(code === 'Space' && e.target && e.target.tagName === 'BUTTON')) e.preventDefault(); }
+    lastDevice = 'kb'; usedTouchKb = true;
     if (!down.has(code)) { down.add(code); if (ACTION_KEYS[code]) onAction(ACTION_KEYS[code], e); }
   });
   window.addEventListener('keyup', (e) => down.delete(e.code));
@@ -41,7 +43,7 @@ export function createInput({ root, onAction }) {
       e.preventDefault();
       try { el.setPointerCapture(e.pointerId); } catch (error) { /* synthetic pointer (tests) */ }
       pointers.set(e.pointerId, { kind, x0: e.clientX, x: e.clientX });
-      usedTouch = true; el.classList.add('on');
+      usedTouch = true; lastDevice = 'touch'; el.classList.add('on');
     });
     const move = (e) => { const p = pointers.get(e.pointerId); if (p) p.x = e.clientX; };
     const up = (e) => { pointers.delete(e.pointerId); el.classList.remove('on'); };
@@ -66,6 +68,7 @@ export function createInput({ root, onAction }) {
     if (!g) return null;
     const ax = Math.abs(g.axes[0] || 0) > DEADZONE ? g.axes[0] : 0;
     const btn = (i) => !!(g.buttons[i] && g.buttons[i].pressed);
+    if (ax || g.buttons.some((b) => b && b.pressed)) lastDevice = 'pad';
     const out = { steer: ax || (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0), up: btn(2) || btn(7) || btn(12) || (g.axes[1] || 0) < -0.6, down: btn(1) || btn(6) || btn(13) || (g.axes[1] || 0) > 0.6, jump: btn(0) };
     if (btn(9) && !padPrev.start) onAction('menu');
     if (btn(3) && !padPrev.y) onAction('peak');
@@ -77,6 +80,8 @@ export function createInput({ root, onAction }) {
   return {
     state, ui,
     get usedTouch() { return usedTouch; },
+    /** what the player uses: 'kb', 'touch' (also on a touch-first device before the first touch) or 'pad' */
+    device() { return lastDevice === 'kb' && document.body.classList.contains('touch') && !usedTouchKb ? 'touch' : lastDevice; },
     setEnabled(v) { enabled = v; if (!v) { pointers.clear(); ui.querySelectorAll('.on').forEach((e) => e.classList.remove('on')); } },
     /** Context labels of the touch buttons (paddling, riding, in the air). */
     setLabels({ up, down: dn, jump }) {
