@@ -494,7 +494,7 @@ async function boot() {
       ocean.sample(x, w.zc - lo, 20, smp); const top = smp.y;
       for (let k = 0; k < 12; k++) { const mid = (lo + hi) / 2; ocean.sample(x, w.zc - mid, 20, smp); if (smp.y > top * frac) lo = mid; else hi = mid; }
       player.place(x, w.zc - (p !== null ? p * w.L : (lo + hi) / 2), phi);
-      if (mode !== 'paddle') player.forceRide(phi, speed);
+      if (mode !== 'paddle') { player.forceRide(phi, speed); if (!game.riding) { game.riding = true; scoring.start(w.id); } }      // a pose on the wave is a ride (it scores)
       const st = player.s;
       // the face under the lip, not the back of the lip that hangs over it
       if (p !== null) { ocean.sample(st.x, st.z, 0.6, smp); st.y = smp.y; } else { ocean.sample(st.x, st.z, top * frac + 0.4, smp); st.y = smp.y; }
