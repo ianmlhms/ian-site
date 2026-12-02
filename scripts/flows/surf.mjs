@@ -90,7 +90,7 @@ export const flow = {
     h.step("wipe out: into the whitewater behind the breaking lip");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
     const w0 = await page.evaluate(() => window.__surf.stats.wipes);
-    await page.evaluate(() => { window.__surf.ap.on = false; window.__surf.pose({ off: -26, p: 1.0, phi: -0.3, speed: 8, freeze: false, minP: 30 }); });
+    await page.evaluate(() => { window.__surf.ap.on = false; window.__surf.pose({ off: -22, p: 1.0, phi: -0.3, speed: 8, freeze: false, minP: 8 }); });
     await until(page, (n) => window.__surf.stats.wipes > n, 8000, w0).catch(() => {});
     const wp = await page.evaluate(() => ({ wipes: window.__surf.stats.wipes, mode: window.__surf.player.s.mode, log: window.__surf.stats.log.slice(-2), banner: document.querySelector("#hudBanner").textContent }));
     h.expect(wp.wipes > w0 && /Wipeout|Wäisswaasser/.test(wp.banner), `the whitewater takes him: ${wp.banner} (${JSON.stringify(wp.log)})`);

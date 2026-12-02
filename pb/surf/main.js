@@ -459,7 +459,8 @@ async function boot() {
       if (game.phase !== 'play') startGame('free');
       game.freeze = false;
       const cands = ocean.waves.filter((x) => x.P > minP && x.P < WAVE.endX - 60);
-      const w = cands.sort((a, b) => Math.abs(a.zc - player.s.z) - Math.abs(b.zc - player.s.z))[0] || ocean.waves.find((x) => x.P > 5);
+      const near = (list) => list.slice().sort((a, b) => Math.abs(a.zc - player.s.z) - Math.abs(b.zc - player.s.z))[0];
+      const w = near(cands) || near(ocean.waves.filter((x) => x.P > 5));
       if (!w) return 'no wave';
       const x = ocean.peelX(w) + off;
       let lo = 0.1 * w.L, hi = 4.2 * w.L;
