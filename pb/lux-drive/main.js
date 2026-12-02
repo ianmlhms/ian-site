@@ -95,10 +95,26 @@ function pickLang() {
   return 'lb';
 }
 
-const reader = (base) => async (name) => {
-  const res = await fetch(new URL(name, base));
+const fetchBytes = async (url, name) => {
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
+};
+
+// Big files come in parts of at most 1.5 MB (data/parts.json, scripts/luxdrive/split_big.py): the school iPads' web filter
+// stalled the single 6.7 MB terrain.bin, so the game hung on its loading screen there. The parts load in parallel and are joined.
+const reader = (base) => {
+  let parts = null;
+  const partsOf = () => (parts ||= fetch(new URL('parts.json', base)).then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+  return async (name) => {
+    const count = (await partsOf())[name] || 0;
+    if (!count) return fetchBytes(new URL(name, base), name);
+    const chunks = await Promise.all(Array.from({ length: count }, (_, i) => fetchBytes(new URL(`${name}.${i}`, base), `${name}.${i}`)));
+    const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
+  };
 };
 
 async function boot() {

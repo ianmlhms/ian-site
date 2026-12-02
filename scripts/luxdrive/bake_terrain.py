@@ -95,6 +95,8 @@ def main():
         json.dump(info, fh, indent=1)
     total = info["terrainBytes"] + info["farBytes"] + info["canopyBytes"]
     print("total %.2f MB" % (total / 1048576.0))
+    import split_big   # the game loads big files in parts (school iPad web filter)
+    split_big.main()
 
 
 if __name__ == "__main__":
