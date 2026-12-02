@@ -54,6 +54,9 @@ export const SURF = Object.freeze({
   landCrash: 1.15,         // more than this: a fall
   headroom: 1.15,          // m the lip may come down to above the board before it takes you (crouched)
   headroomStand: 1.55,
+  lipPitchB: 0.86,
+  pocketCarry: 0.72,       // inside the barrel the water moves with the wave at this share of its speed
+  pocketSlope: 0.5,        // and the trim push acts as on a face this steep (the tube's floor is almost flat)         // below this break state the crest only feathers: its small overhang is no danger
   whitewaterB: 1.74,       // the broken part of the wave takes you
   duckTime: 1.25,
   wipeTime: 2.4,
@@ -72,9 +75,9 @@ export const SCORE = Object.freeze({
 
 /* Graphics levels (pb/gfx-quality.js decides which one): the water grid, the pixel ratio, particles, post pass */
 export const QUALITY = Object.freeze({
-  low: { cols: 84, heroRows: 40, bandRows: 16, maxRows: 132, ratio: 1, particles: 420, post: false, ripples: 1, seabed: 96, clouds: 2, wakeN: 36, shafts: 4, antialias: false },
-  medium: { cols: 118, heroRows: 51, bandRows: 20, maxRows: 180, ratio: 1.5, particles: 900, post: false, ripples: 2, seabed: 128, clouds: 3, wakeN: 52, shafts: 7, antialias: false },
-  high: { cols: 150, heroRows: 66, bandRows: 24, maxRows: 236, ratio: 2, particles: 1600, post: true, ripples: 2, seabed: 160, clouds: 4, wakeN: 64, shafts: 10, antialias: false },
+  low: { cols: 91, core: 0.85, coreW: 10, heroRows: 44, bandRows: 18, maxRows: 140, ratio: 1, particles: 520, post: false, ripples: 1, seabed: 96, clouds: 2, wakeN: 50, shafts: 4, antialias: false },
+  medium: { cols: 141, core: 0.5, coreW: 12, heroRows: 64, bandRows: 22, maxRows: 196, ratio: 1.5, particles: 1200, post: false, ripples: 2, seabed: 128, clouds: 3, wakeN: 76, shafts: 7, antialias: false },
+  high: { cols: 191, core: 0.3, coreW: 14, heroRows: 96, bandRows: 28, maxRows: 276, ratio: 2, particles: 2600, post: true, ripples: 2, seabed: 160, clouds: 4, wakeN: 104, shafts: 10, antialias: false },
 });
 
 export const CAMERA = Object.freeze({ fov: 60, dist: 4.4, height: 1.45, lookAhead: 3.0, paddleDist: 3.9, paddleHeight: 1.25 });

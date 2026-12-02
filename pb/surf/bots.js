@@ -6,8 +6,8 @@ import { mulberry32, clamp, wrapAngle } from './noise.js';
 import { createSurferModel } from './surfer-model.js';
 
 const LOOKS = [
-  { suit: 0x20323f, panel: 0x2bb3a3, skin: 0x8d5a3b, hair: 0x15100c, board: { deck: 0xf2e6c9, stripe: 0xe8873a, bottom: 0xd2622a } },
-  { suit: 0x332640, panel: 0xf2c84b, skin: 0xe0b08a, hair: 0xc9a25a, board: { deck: 0xeaf3f6, stripe: 0x7a4fd1, bottom: 0x5a3aa8 } },
+  { suit: 0x1b2229, panel: 0x2bb3a3, skin: 0x8d5a3b, hair: 0x15100c, hairStyle: 'bun', sleeves: 'short', board: { deck: 0xf2e6c9, stripe: 0xe8873a, bottom: 0xd2622a } },
+  { suit: 0x241c2e, panel: 0xf2c84b, skin: 0xe0b08a, hair: 0xc9a25a, hairStyle: 'long', board: { deck: 0xeaf3f6, stripe: 0x7a4fd1, bottom: 0x5a3aa8 } },
 ];
 const SPOTS = [[-8, 10], [30, 12]];
 

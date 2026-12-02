@@ -32,8 +32,10 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.nx = -sm.gx / l; s.ny = 1 / l; s.nz = -sm.gz / l;
   }
   /** Water velocity near the surface: the crest carries the water towards the beach. */
+  const inPocket = (sm) => !!sm.w && sm.gap < 4.4 && sm.b > 0.95 && sm.b < 1.6;
   function waterVel(sm) {
     if (!sm.w || sm.h <= 0) return 0;
+    if (inPocket(sm)) return -WAVE.speed * SURF.pocketCarry;      // inside the barrel the wave draws the board along with it
     const lift = clamp((sm.y - 0.1) / (sm.h * 1.1), 0, 1);
     const broken = sm.b > 1.6 ? 0.75 : 0;
     return -WAVE.speed * (0.62 * lift + broken * (sm.p > -1 && sm.p < sm.h * 3.5 ? 1 : 0));
@@ -150,10 +152,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // pumping on the face
     const slope = Math.hypot(sm0.gx, sm0.gz);
     s.pump = inp.up ? Math.min(1, s.pump + dt * 3) : Math.max(0, s.pump - dt * 3);
-    if (inp.up && slope > 0.12 && speed < SURF.maxSpeed * 0.85) { ax += dx * SURF.pumpAccel; az += dz * SURF.pumpAccel; }
+    const trimSlope = inPocket(sm0) ? Math.max(slope, SURF.pocketSlope) : slope;     // the pocket drives like a steep face
+    if (inp.up && trimSlope > 0.12 && speed < SURF.maxSpeed * 0.85) { ax += dx * SURF.pumpAccel; az += dz * SURF.pumpAccel; }
     // the wave's push: on a face the board planes towards a trim speed that grows with the steepness (flat water: none)
-    if (sm0.w && slope > 0.1 && sm0.b < 1.7) {
-      const vt = SURF.trimBase + SURF.trimSlope * Math.min(slope, 1.2) - (inp.down ? 3 : 0);
+    if (sm0.w && trimSlope > 0.1 && sm0.b < 1.7) {
+      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (inp.down ? 3 : 0);
       const along = s.vx * dx + s.vz * dz;
       const a = clamp((vt - along) * SURF.trimK, -2.5, 6);
       ax += dx * a; az += dz * a;
@@ -201,7 +204,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.inTube = sm.gap < 4.4 && sm.b > 0.95;
     // dangers and the end of the ride
     const head = SURF.headroom + (SURF.headroomStand - SURF.headroom) * (1 - s.crouch);
-    if (sm.gap < head) { wipe('lip'); return; }
+    if (sm.gap < head && sm.b > SURF.lipPitchB) { wipe('lip'); return; }     // a crest that only feathers over the top does not take you
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w || sm.p < -SURF.windowBack * Math.max(1, sm.h)) { endRide('over'); return; }
@@ -259,7 +262,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const halves = Math.abs(k);
     const quality = err < SURF.landClean ? 'clean' : err < SURF.landCrash ? 'sketchy' : 'crash';
     s.y = sm.y;
-    if (quality === 'crash' || sm.gap < SURF.headroom) { onEvent('land', { quality: 'crash', halves, air: s.airT, grab: s.grabT }); wipe('land'); return; }
+    if (quality === 'crash' || (sm.gap < SURF.headroom && sm.b > SURF.lipPitchB)) { onEvent('land', { quality: 'crash', halves, air: s.airT, grab: s.grabT }); wipe('land'); return; }
     const sp = Math.hypot(s.vx, s.vz);
     const travel = Math.atan2(s.vz, s.vx);
     s.phi = sp > 1.5 ? travel : wrapAngle(s.phi);

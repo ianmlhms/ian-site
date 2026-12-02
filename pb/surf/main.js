@@ -97,7 +97,7 @@ async function boot() {
   // ---- game state
   const game = { phase: 'menu', mode: 'free', heatLeft: 0, waves: [], riding: false, waveNo: 0, paused: false, fade: 0, lastStatus: '', bestThisSession: 0, rideStartX: 0 };
   let override = null;
-  const ap = { on: false, trick: false, stall: false, spin: 0, jumpAt: 0, rideT: 0 };
+  const ap = { on: false, trick: false, stall: false, tube: false, spin: 0, jumpAt: 0, rideT: 0 };
   const stats = { takeoffs: 0, wipes: 0, lands: 0, moves: [], scores: [], lastWave: 0, log: [] };
 
   const scoring = createScoring({
@@ -254,6 +254,13 @@ async function boot() {
       const late = smp.b > 0.85;
       let target = ap.rideT < 0.8 ? -1.25 : -0.35 - (late ? 0.25 : 0) - (rel - (ap.trick && !late ? 0.68 : late ? 0.3 : 0.45)) * 2.2;
       if (ap.stall) { target = 0.25; inp.down = true; }
+      if (ap.tube && smp.w && ap.rideT > 0.8) {
+        // tube riding: hold the pocket (on the lower face, about 0.8 L in front of the crest) a few metres behind the peeling curl
+        const behind = ocean.peelX(smp.w) - s.x, L = smp.w.L;
+        const pErr = clamp((smp.p - 0.8 * L) / L, -1, 1);
+        target = clamp(-0.22 + pErr * 0.5 + (behind < 1.5 ? 0.1 : 0), -0.6, 0.25);
+        inp.down = behind > -2 && behind < 3; inp.up = behind > 5;
+      }
       inp.steer = clamp(wrapAngle(target - s.phi) * 2, -1, 1);
       if (ap.trick && ap.rideT > 2.2 && rel > 0.55 && smp.gz > 0.15) { inp.jumpPressed = true; ap.jumpAt = performance.now(); }
     } else if (s.mode === 'air') {
@@ -306,7 +313,7 @@ async function boot() {
   resize();
 
   // ---- the loop
-  let last = performance.now(), acc = 0, attractT = 0, under = 0, paddleTick = 0, carveCool = 0;
+  let last = performance.now(), acc = 0, attractT = 0, under = 0, paddleTick = 0, carveCool = 0, plumeCool = 0;
   const perf = { frames: 0, ms: 0, worst: 0 };
   function frame(now) {
     requestAnimationFrame(frame);
@@ -375,11 +382,13 @@ async function boot() {
     if (game.phase === 'play') {
       if (s.mode === 'ride') {
         const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
-        effects.addWake(s.x - dx * 0.7, s.z - dz * 0.7, 0.4 + Math.min(0.4, s.speed * 0.03), ocean.time);
+        effects.addWake(s.x - dx * 0.7, s.z - dz * 0.7, 0.4 + Math.min(0.4, s.speed * 0.03), ocean.time, smp.w && smp.b < 1.7 ? 1 : 0.3);
         if (rnd() < dt * 40) effects.carve(s.x, s.y, s.z, dx, dz, rnd() < 0.5 ? -1 : 1, 0.2, s.speed);
         const k = Math.abs(s.steerRate) * s.speed / 22;
         carveCool -= dt;
         if (k > 0.35 && carveCool <= 0) { effects.carve(s.x, s.y, s.z, dx, dz, Math.sign(s.steerRate), Math.min(1, k), s.speed); carveCool = 0.016; if (k > 0.8 && rnd() < 0.08) audio.carve(Math.min(1, k)); }
+        plumeCool -= dt;
+        if (k > 0.55 && plumeCool <= 0) { effects.plume(s.x, s.y, s.z, dx, dz, Math.sign(s.steerRate), Math.min(1, (k - 0.4) * 1.4), s.speed); plumeCool = 0.045; }
         if (s.speed > 9 && rnd() < dt * 20) effects.splash(s.x - dx * 0.9, s.y, s.z - dz * 0.9, 1);
       } else if (s.mode === 'paddle' && s.paddling > 0.3) {
         paddleTick += dt * 5.2 * 2 / Math.PI;
@@ -387,7 +396,7 @@ async function boot() {
       } else if (s.mode === 'wipe' || s.mode === 'duck') { if (rnd() < dt * 18) effects.bubbles(s.x, s.y, s.z, 2); }
     }
     bots.step(dt, ocean.time, camera, s.waveId);
-    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height });
+    effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width });
     const sunL = env.sunDir;
     water.setShadow(s.x - sunL.x / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.z - sunL.z / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.mode === 'paddle' ? 1.2 : 1.0, game.phase === 'play' && s.mode !== 'wipe' ? 0.38 : 0);
     const heroId = s.waveId || (ocean.nextArrival() ? ocean.nextArrival().wave.id : 0);
@@ -479,6 +488,34 @@ async function boot() {
       return { b: smp.b, gap: smp.gap, x, z: st.z, y: st.y, h: smp.h };
     },
     unfreeze() { game.freeze = false; },
+    /** 0..1: how far the chase camera has moved into the tube. */
+    tubeCam: () => chase.tubeK,
+    /** Test hook: cost of the water and the spray at the current view. CPU: the water grid rebuild and the particle / spray update;
+     * GPU: a full render minus a render with the water and the particles hidden (each render is waited for with a 1 px readback). */
+    bench(n = 40) {
+      const gl = renderer.getContext(), px = new Uint8Array(4);
+      const draw = () => { if (post) post.render(scene, camera, { focus: 6 }); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+      const heroId = player.s.waveId || 0;
+      let t0 = performance.now();
+      for (let i = 0; i < n; i++) water.update(camera.position.x, camera.position.z, heroId, ocean.time);
+      const cpuWater = (performance.now() - t0) / n;
+      t0 = performance.now();
+      for (let i = 0; i < n; i++) effects.update(1 / 60, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width });
+      const cpuFx = (performance.now() - t0) / n;
+      draw(); draw();
+      t0 = performance.now();
+      for (let i = 0; i < n; i++) draw();
+      const gpuAll = (performance.now() - t0) / n;
+      const hide = [water.mesh, water.far, ...effects.meshes];
+      hide.forEach((m) => { m.visible = false; });
+      draw();
+      t0 = performance.now();
+      for (let i = 0; i < n; i++) draw();
+      const gpuRest = (performance.now() - t0) / n;
+      hide.forEach((m) => { m.visible = true; });
+      const r2 = (v) => Math.round(v * 100) / 100;
+      return { level: qualityId, px: [renderer.domElement.width, renderer.domElement.height], particles: effects.alive, rows: water.info.rows, cpuWater: r2(cpuWater), cpuFx: r2(cpuFx), gpuAll: r2(gpuAll), gpuWaterFx: r2(Math.max(0, gpuAll - gpuRest)) };
+    },
     /** Test hook (flows): send a finished wave of `points` through the normal board reporting. */
     reportForTest(points) { reporter.wave(points, game.mode === 'heat' ? points : null); },
   };

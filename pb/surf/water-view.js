@@ -4,7 +4,7 @@
  * reef seen through it, Fresnel sky reflection with clouds, the sun's glint, light shining through the thin lip, foam that streaks down
  * the face and fills the broken wave, the surfer's shadow. */
 import { WAVE, SWELL } from './config.js';
-import { NSEG, HERO_COUNTS, prepKnots, evalCR, seabedY } from './ocean.js';
+import { NP, NSEG, HERO_COUNTS, HERO_SUM, prepKnots, evalCR, seabedY } from './ocean.js';
 import { SKY_GLSL } from './env.js';
 import { SEA_RECT, SEABED_MIN, SEABED_SPAN } from './textures.js';
 import { sstep } from './noise.js';
@@ -139,6 +139,16 @@ void main() {
   vec3 sssCol = vec3(0.03, 0.8, 0.62) * (sunL * 0.26 + ambL * 0.28);
   body += sssCol * sss;
   body *= mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.85, hN)), onWave);
+  // inside the barrel (profile index si: 9-10 the inside of the lip, 11 the roof, 12-13 the back wall, 14-15 the floor)
+  float si = s * ${NSEG.toFixed(1)};
+  float tubeK = onWave * smoothstep(0.9, 1.08, b) * (1.0 - smoothstep(1.62, 1.8, b));
+  float roofK = tubeK * smoothstep(8.9, 10.2, si) * (1.0 - smoothstep(12.0, 12.9, si));
+  float floorK = tubeK * smoothstep(13.4, 14.2, si) * (1.0 - smoothstep(15.8, 16.4, si));
+  // the floor of the tube is stirred up and full of air: lighter, greener
+  body = mix(body, vec3(0.05, 0.42, 0.44) * (sunL * 0.35 + ambL * 0.6), floorK * 0.55);
+  float wallK = tubeK * smoothstep(11.8, 12.6, si) * (1.0 - smoothstep(14.4, 15.4, si));
+  // the back wall: deep blue low down, glowing cyan-green towards the top where the lip is thin
+  body = mix(body, body * vec3(0.72, 0.86, 1.0) + sssCol * 0.55 * smoothstep(12.8, 11.6, si), wallK);
   body += onWave * vec3(0.0, 0.04, 0.05) * smoothstep(0.3, 1.0, hN) * uAmbient;
   // the surfer's shadow (a soft blob projected along the sun)
   float sh = 1.0 - smoothstep(uShadow.z * 0.35, uShadow.z, length(vWorld.xz - uShadow.xy));
@@ -146,23 +156,39 @@ void main() {
   vec3 col = mix(body, refl, F) + specCol * (1.0 - sh * uShadow.w);
   // flow lines on the lip and the roof of the barrel (water streaming over the curl)
   #ifndef LOW
-  if (thin > 0.05) {
+  if (thin > 0.05 || roofK > 0.01) {
     float fl = texture2D(uNoiseTex, vec2(vWorld.x * 0.11, s * 9.0 - uTime * 0.22)).g;
     float fl2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.37 + 3.1, s * 21.0 - uTime * 0.31)).a;
     float lines = smoothstep(0.55, 0.85, fl * 0.7 + fl2 * 0.45);
     col = mix(col, col * 1.35 + sssCol * 0.25, lines * thin * 0.8);
     col *= 0.86 + 0.2 * fl;
+    // the roof seen from inside: pale, lit through the lip, with swirling streaks
+    float fl3 = texture2D(uNoiseTex, vec2(vWorld.x * 0.05 + si * 0.06, si * 2.6 - uTime * 0.12)).g;
+    vec3 roofCol = (vec3(0.74, 0.86, 0.88) * sunL * 0.4 + ambL * 0.9) * (0.7 + 0.45 * fl3 + 0.15 * fl) + sssCol * 0.25;
+    col = mix(col, roofCol, roofK * (0.55 + 0.35 * lines));
   }
+  #else
+  col = mix(col, (vec3(0.62, 0.86, 0.88) * sunL * 0.42 + ambL * 0.95) + sssCol * 0.5, roofK * 0.5);
   #endif
-  // the thin lip is see-through: a hint of the sky behind it
-  float trans = thin * 0.5 * smoothstep(0.75, 1.05, b) * (1.0 - smoothstep(1.3, 1.45, b));
+  // the thin lip glows: light through the curtain of water (cyan-green), brightest at the very edge; a hint of the sky behind it
+  float rim = thin * thin * thin * tubeK;
+  col += sssCol * rim * (0.5 + 1.1 * back) + vec3(0.02, 0.1, 0.1) * rim * uAmbient;
+  float trans = thin * 0.55 * smoothstep(0.75, 1.0, b) * (1.0 - smoothstep(1.4, 1.6, b));
   #ifdef LOW
-  trans = 0.0;
+  trans *= 0.5;
   #endif
   if (trans > 0.0) {
     vec3 td = normalize(-V + N * 0.3); td.y = max(td.y, 0.04);
-    col = mix(col, skyColor(normalize(td)) * vec3(0.16, 0.6, 0.62) + sssCol * 0.9, trans * 0.55);
+    col = mix(col, skyColor(normalize(td)) * vec3(0.2, 0.66, 0.66) + sssCol * 0.9, trans * 0.36);
   }
+  #ifndef LOW
+  // the lip's leading edge (the mouth of the tube seen from inside): a thin bright cyan rim
+  float edge = tubeK * exp(-(si - 8.0) * (si - 8.0) / 0.2) * (1.0 - smoothstep(1.26, 1.4, b));
+  col = mix(col, vec3(0.55, 0.97, 0.94) * (sunL * 0.5 + ambL * 1.0), edge * 0.85);
+  // inside the barrel the light is softer and greyer than on the open face
+  float lum = dot(col, vec3(0.3, 0.55, 0.15));
+  col = mix(col, vec3(lum) * vec3(0.9, 0.99, 1.03), tubeK * (roofK * 0.6 + wallK * 0.25 + floorK * 0.25));
+  #endif
   // foam: the broken wave, the lip line, streaks down the face, lace behind the whitewater, the shore break
   vec2 fuv = onWave > 0.5 ? vec2(vWorld.x * 0.055, s * 4.2 - uTime * 0.085) : vWorld.xz * 0.045 + vec2(0.0, uTime * 0.004);
   float n1 = texture2D(uNoiseTex, fuv).g;
@@ -171,6 +197,14 @@ void main() {
   float shore = smoothstep(0.9, 0.12, depth);
   float fb = clamp(foamBase + shore * 0.6, 0.0, 1.0);
   float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) : 0.0;
+  #ifndef LOW
+  if (floorK > 0.01) {
+    // whitewater streaming along the floor of the tube (streaks along the tube's axis)
+    float fs = texture2D(uNoiseTex, vec2(vWorld.x * 0.018 - uTime * 0.03, si * 0.42)).g;
+    float fs2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.05 - uTime * 0.05, si * 1.1 + 0.37)).a;
+    foam = max(foam * (1.0 - floorK * 0.6), smoothstep(0.42, 0.7, fs * 0.65 + fs2 * 0.45) * floorK * (0.6 + 0.4 * smoothstep(1.2, 1.5, b)));
+  }
+  #endif
   vec3 fN = normalize(N + vec3(n2 - 0.5, 0.0, n1 - 0.5) * 1.2);
   float fd = max(dot(fN, L), 0.0);
   vec3 foamCol = mix(vec3(0.55, 0.78, 0.86), vec3(0.95, 0.98, 1.0), smoothstep(0.25, 0.75, n2 * 0.6 + fd * 0.6)) * (sunL * (0.3 + 0.7 * fd) * 0.45 + ambL * 0.75);
@@ -181,26 +215,49 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** Foam and see-through amounts of a grid vertex on a wave (profile index si 0..12, break state b, decay e). */
+/* Foam and see-through amounts of a grid vertex on a wave: profile index si (0..17, see KEYS in ocean.js: 5 top, 6-7 outside of the lip,
+ * 8 its tip, 9-10 inside of the lip, 11 roof, 12-13 back wall, 14-15 floor of the tube), break state b, decay e. */
+const bump = (x, c, w) => Math.exp(-((x - c) * (x - c)) / (w * w));
 function foamOf(b, si, e) {
   let f = 0;
-  if (b > 0.5 && b < 1.1) f = Math.max(f, 0.16 * Math.exp(-((si - 4.6) * (si - 4.6))) * sstep(0.6, 1.0, b));
-  if (b > 0.9 && b < 2) f = Math.max(f, 0.95 * Math.exp(-((si - 6) * (si - 6)) / 0.5) * sstep(0.92, 1.18, b));
-  if (b > 1.3 && b < 2) f = Math.max(f, 0.9 * sstep(4.8, 5.6, si) * (1 - sstep(7.4, 8.2, si)) * sstep(1.32, 1.5, b));
-  if (b > 1.15 && b < 2) f = Math.max(f, 0.4 * sstep(8, 9, si) * sstep(1.15, 1.45, b));
-  if (b > 0.7 && b < 1.6) f = Math.max(f, 0.17 * sstep(7.6, 8.6, si) * (1 - sstep(10.2, 11, si)) * sstep(0.7, 1.0, b));
-  if (b > 1.08 && b < 1.8) f = Math.max(f, 0.5 * sstep(9.2, 10, si) * (1 - sstep(11.2, 11.8, si)) * sstep(1.08, 1.3, b));
-  const wh = sstep(1.4, 1.76, b);
-  if (wh > 0) f = Math.max(f, wh * (si > 3 ? 0.8 : 0.3 + 0.16 * si) * (1 - 0.8 * e));
+  // a little white feathering on the crest as it steepens
+  if (b > 0.55 && b < 1.05) f = Math.max(f, 0.22 * bump(si, 5.6, 0.9) * sstep(0.6, 0.95, b));
+  // streaks running down the face
+  if (b > 0.7 && b < 1.6) f = Math.max(f, 0.16 * sstep(12.6, 13.4, si) * (1 - sstep(15.2, 15.9, si)) * sstep(0.7, 1.0, b));
+  // where the lip lands: a white explosion around the tip and the trough under it
+  if (b > 1.22 && b < 2) f = Math.max(f, 0.95 * bump(si, 8, 0.75) * sstep(1.22, 1.34, b));
+  if (b > 1.15 && b < 2) f = Math.max(f, 0.75 * sstep(15.2, 15.8, si) * (1 - sstep(16.3, 16.8, si)) * sstep(1.15, 1.35, b));
+  // the floor of the tube churns, more the further behind the curl; the roof gets foam lines once the tube closes
+  if (b > 1.02 && b < 2) f = Math.max(f, (0.58 + 0.4 * sstep(1.3, 1.6, b)) * sstep(13.4, 14.2, si) * (1 - sstep(15.8, 16.4, si)) * sstep(1.02, 1.18, b));
+  if (b > 1.35 && b < 2) f = Math.max(f, 0.7 * sstep(8.8, 9.6, si) * (1 - sstep(13.2, 14, si)) * sstep(1.4, 1.62, b));
+  // the outside of the lip whitens as it lands and turns into the whitewater pile
+  const wh = sstep(1.48, 1.78, b);
+  if (wh > 0) f = Math.max(f, wh * (si > 4 ? 0.85 : 0.3 + 0.12 * si) * (1 - 0.8 * e));
   return Math.min(1, f);
 }
 function thinOf(b, si) {
-  // thinnest at the lip's tip (index 6), thicker towards the crest and the roof of the barrel
-  const lip = sstep(3.9, 5.0, si) * (1 - sstep(6.4, 8.4, si) * 0.65);
-  const face = sstep(8.0, 8.5, si) * (1 - sstep(9.2, 9.8, si)) * 0.3;
-  let t = (lip + face) * sstep(0.5, 0.98, b) * (1 - sstep(1.5, 1.78, b));
-  if (b < 0.7) t = Math.max(t, 0.3 * Math.exp(-((si - 4.4) * (si - 4.4)) / 1.4) * sstep(0.15, 0.6, b));
+  // thinnest at the lip's tip, thick over the top of the tube; the back wall lets a little light through near its top
+  const lip = sstep(5.4, 6.6, si) * (1 - sstep(10.2, 11.4, si)) * (0.55 + 0.45 * bump(si, 8, 1.3));
+  const wall = 0.25 * bump(si, 12.6, 0.8);
+  let t = (lip + wall) * sstep(0.62, 0.95, b) * (1 - sstep(1.45, 1.72, b));
+  // the crest of the steepening swell glows before it pitches
+  if (b < 0.9) t = Math.max(t, 0.38 * bump(si, 6.2, 1.6) * sstep(0.1, 0.6, b));
   return t;
+}
+
+/** Column offsets from the camera: C columns, `core` m apart up to `coreW` m out, then the spacing grows linearly up to HALF_W. */
+function columnOffsets(C, core, coreW) {
+  const half = (C - 1) / 2;
+  const reach = (g) => { let x = 0; for (let k = 0; k < half; k++) x += x < coreW ? core : core + (x - coreW) * g; return x; };
+  let lo = 0, hi = 5;
+  for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (reach(mid) < HALF_W) lo = mid; else hi = mid; }
+  const side = [0];
+  let x = 0;
+  for (let k = 0; k < half; k++) { x += x < coreW ? core : core + (x - coreW) * hi; side.push(x); }
+  const out = new Float64Array(C);
+  const mid = Math.floor(C / 2);
+  for (let j = 0; j < C; j++) { const k = j - mid; out[j] = k < 0 ? -side[Math.min(side.length - 1, -k)] : side[Math.min(side.length - 1, k)]; }
+  return out;
 }
 
 export function createWaterView({ scene, ocean, env, quality, textures }) {
@@ -243,16 +300,15 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
   far.renderOrder = 0;
   scene.add(far);
 
-  // ---- columns (denser near the camera) and rows
-  const a = q.cols > 130 ? 0.2 : 0.25;
-  const colOff = new Float64Array(C);
-  for (let j = 0; j < C; j++) { const u = -1 + 2 * j / (C - 1); colOff[j] = HALF_W * (a * u + (1 - a) * u * u * u); }
-  const centreSpacing = HALF_W * a * 2 / (C - 1);
+  // ---- columns: evenly dense (q.core m apart) within q.coreW m of the camera, so the curl's edge stays round up close, then growing
+  // linearly to reach HALF_W with the remaining columns (the growth rate is found once by bisection)
+  const colOff = columnOffsets(C, q.core, q.coreW);
+  const centreSpacing = q.core;
   const colX = new Float64Array(C);
-  const scale = (counts, rows) => counts.map((c) => Math.max(1, Math.round(c * rows / 51)));
+  const scale = (counts, rows) => counts.map((c) => Math.max(1, Math.round(c * rows / HERO_SUM)));
   const heroCounts = scale(HERO_COUNTS, q.heroRows), bandCounts = scale(HERO_COUNTS, q.bandRows);
   const rowKind = new Uint8Array(RMAX), rowZ = new Float64Array(RMAX), rowW = new Int16Array(RMAX), rowS = new Uint8Array(RMAX), rowU = new Float64Array(RMAX);
-  const cp = new Float64Array(26), knots = new Float64Array(NSEG * 4), tmp = new Float64Array(2), stOut = { b: 0, hf: 1, h: 0, e: 0 };
+  const cp = new Float64Array(2 * NP), knots = new Float64Array(NSEG * 4), tmp = new Float64Array(2), stOut = { b: 0, hf: 1, h: 0, e: 0 };
   const info = { rows: 0, bands: 0, ms: 0 };
   let nRows = 0;
 

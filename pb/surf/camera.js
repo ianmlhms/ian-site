@@ -8,11 +8,33 @@ const THREE = window.THREE;
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
   const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let fx = 0, fz = -1, mode = 'chase';
+  let fx = 0, fz = -1, mode = 'chase', tubeK = 0;
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
+  const tubePos = new THREE.Vector3(), tubeLook = new THREE.Vector3();
+
+  /** In the barrel: a point in the middle of the air pocket a few metres behind the surfer (along the tube's axis, x), looking past him
+   * at the opening. Returns false when there is no pocket big enough there (then the chase camera stays). */
+  function tubeTarget(t) {
+    const axis = t.vx < -0.5 ? -1 : 1;
+    const cx = t.x - axis * 3.0;
+    let best = null;
+    for (let k = -7; k <= 3; k++) {
+      const z = t.z + k * 0.45;
+      ocean.sample(cx, z, t.y + 0.6, smp);
+      if (!Number.isFinite(smp.gap) || smp.gap < 2.1 || smp.y > t.y + 1.0) continue;
+      const score = Math.min(smp.gap, 3.2) - k * 0.12;       // the middle of the pocket, a little towards the lip side (-z)
+      if (!best || score > best.score) best = { score, z, y: smp.y, gap: smp.gap };
+    }
+    if (!best) return false;
+    const y = best.y + Math.min(best.gap * 0.45, 1.6);
+    tubePos.set(cx, y, best.z);
+    tubeLook.set(t.x + axis * 9, y + 0.15, best.z * 0.75 + t.z * 0.25 - 0.4);           // along the tube's axis at the mouth, the surfer below it
+    return true;
+  }
 
   return {
     get mode() { return mode; },
+    get tubeK() { return tubeK; },
     setMode(m) { mode = m; },
     snap(t) { this.update(1, t, true); },
     /** t = { x, y, z, vx, vz, phi, mode, speed, sink, inTube } */
@@ -50,12 +72,16 @@ export function createChaseCam(camera, ocean) {
       const ahead = riding ? CAMERA.lookAhead : 5;
       wantLook.set(t.x + fx * ahead, t.y + (riding ? 0.95 : 0.55), t.z + fz * ahead);
       if (under) wantLook.set(t.x + fx * 2, t.y, t.z + fz * 2);
-      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 : 3.5));
+      // in the barrel: blend over to the tube camera (and back out when the tube closes or he leaves it)
+      const tubeOk = riding && t.mode === 'ride' && t.inTube && tubeTarget(t);
+      tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * 2.2 : -dt * 1.6), 0, 1);
+      if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
+      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 : 3.5));
       const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
       pos.lerp(want, kp); look.lerp(wantLook, kl);
       camera.position.copy(pos);
       camera.lookAt(look);
-      const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9;
+      const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
       if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
       return { focus: pos.distanceTo(want.set(t.x, t.y + 0.9, t.z)) };
     },

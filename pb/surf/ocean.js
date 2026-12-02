@@ -4,7 +4,7 @@
  * the lip pitches first at the peak (x = WAVE.peakX) when the crest reaches WAVE.breakZ, then the break runs along +x at the reef
  * section's peel speed (and half as fast towards -x). How far a point of the crest is behind the break, d = P - distance, gives its
  * break state b: 0 open swell, 0.6 steep face, 1.0 the lip pitches, 1.3 an open barrel, 1.6 the lip lands, 2+ whitewater.
- * The cross-section of a wave is a curve of 13 control points (p forward towards the beach, y up; in units of the wave height) that is
+ * The cross-section of a wave is a curve of 18 control points (p forward towards the beach, y up; in units of the wave height) that is
  * interpolated between key shapes by b. The curve may fold over itself (the lip and the inside of the barrel), so the water surface is
  * a parametric sheet, not a height field: the water view draws it as a grid of (x column, profile row) and physics intersects it with
  * a vertical line ("the water under the board", "the lip over the head").
@@ -12,21 +12,49 @@
 import { WAVE, SWELL } from './config.js';
 import { mulberry32, fbm, vnoise, sstep, lerp, clamp } from './noise.js';
 
-export const NP = 13;
+export const NP = 18;
 export const NSEG = NP - 1;
-const KEY_B = [0, 0.6, 1.0, 1.3, 1.6, 2.0];
-const KEYS = [
-  [[-10, 0], [-6, 0.1], [-3.5, 0.45], [-1.6, 0.85], [0, 1], [0.8, 0.97], [1.4, 0.92], [1.9, 0.86], [2.5, 0.75], [3.6, 0.5], [5, 0.2], [7, 0.04], [10, 0]],
-  [[-10, 0], [-6, 0.1], [-3.5, 0.42], [-1.6, 0.82], [0, 1.05], [0.5, 1.07], [0.85, 1.03], [1.1, 0.96], [1.35, 0.82], [1.85, 0.5], [2.8, 0.18], [4.4, 0.03], [10, 0]],
-  [[-10, 0], [-6, 0.1], [-3.4, 0.42], [-1.5, 0.86], [0, 1.14], [1.05, 1.19], [1.8, 1.0], [1.4, 0.95], [0.95, 0.85], [1.05, 0.5], [2.1, 0.15], [4, 0.03], [10, 0]],
-  [[-10, 0], [-6, 0.1], [-3.3, 0.45], [-1.4, 0.94], [0.1, 1.27], [1.95, 1.24], [3.25, 0.42], [2.6, 0.84], [1.15, 1.1], [0.3, 0.6], [1.6, 0.12], [3.9, 0.02], [10, 0]],
-  [[-10, 0], [-6, 0.1], [-3.2, 0.45], [-1.3, 0.86], [0, 1.08], [1.9, 1.0], [3.45, 0.05], [2.9, 0.32], [1.2, 0.82], [0.3, 0.44], [1.55, 0.1], [3.9, 0.02], [10, 0]],
-  [[-10, 0], [-6, 0.05], [-3, 0.17], [-1.1, 0.38], [0.5, 0.52], [1.2, 0.53], [1.75, 0.46], [1.95, 0.41], [2.15, 0.35], [2.45, 0.26], [2.95, 0.13], [3.9, 0.03], [10, 0]],
+/* Key cross-sections (p, y in units of the wave's length scale L and height h). The 18 points keep the same role in every key so the
+ * shapes morph sensibly: 0-3 the back of the wave, 4 the back of the crest, 5 the top, 6-7 the outside of the lip, 8 the lip's tip,
+ * 9-10 the inside of the lip, 11 the roof of the tube, 12 the upper back wall (overhanging), 13 the back wall, 14-15 the floor of the
+ * tube (the bottom of the face), 16-17 the flat water in front. On the unbroken swell 4-15 simply lie along the front of the wave. */
+export const KEY_B = [0, 0.6, 0.85, 1.0, 1.15, 1.3, 1.6, 1.8, 2.0];
+export const KEYS = [
+  // open swell
+  [[-10, 0], [-6, 0.1], [-3.5, 0.45], [-1.6, 0.85], [-0.76, 0.95], [-0.11, 1], [0.54, 0.99], [1.19, 0.94], [1.82, 0.87], [2.42, 0.77], [2.99, 0.64], [3.56, 0.51], [4.13, 0.38], [4.7, 0.25], [5.31, 0.16], [5.95, 0.1], [7, 0.04], [10, 0]],
+  // a steep face, the crest starts to feather
+  [[-10, 0], [-6, 0.1], [-3.5, 0.42], [-1.6, 0.84], [-0.7, 0.98], [-0.15, 1.06], [0.3, 1.1], [0.62, 1.06], [0.8, 0.98], [0.82, 0.91], [0.85, 0.8], [0.92, 0.66], [1.04, 0.5], [1.24, 0.33], [1.55, 0.19], [2.0, 0.09], [3.2, 0.03], [10, 0]],
+  // the lip leaves the crest: a short hook on top of a near-vertical face
+  [[-10, 0], [-6, 0.1], [-3.45, 0.43], [-1.55, 0.87], [-0.45, 1.12], [0.15, 1.23], [0.6, 1.24], [0.9, 1.18], [0.99, 1.1], [0.92, 1.07], [0.86, 1.03], [0.8, 0.97], [0.74, 0.86], [0.72, 0.68], [0.85, 0.4], [1.15, 0.15], [2.8, 0.03], [10, 0]],
+  // the lip pitches: a hook thrown forward over a vertical face
+  [[-10, 0], [-6, 0.1], [-3.4, 0.43], [-1.5, 0.88], [-0.35, 1.15], [0.35, 1.28], [1.0, 1.24], [1.4, 1.06], [1.5, 0.86], [1.33, 0.95], [1.05, 1.06], [0.65, 1.1], [0.3, 1.0], [0.13, 0.74], [0.24, 0.4], [0.8, 0.12], [2.6, 0.03], [10, 0]],
+  // the lip falls: a curtain reaching far out (its tip draws the round mouth of the tube along the wave)
+  [[-10, 0], [-6, 0.1], [-3.35, 0.44], [-1.45, 0.91], [-0.32, 1.18], [0.45, 1.3], [1.2, 1.2], [1.68, 0.82], [1.76, 0.42], [1.56, 0.6], [1.33, 0.92], [0.78, 1.08], [0.36, 0.96], [0.22, 0.6], [0.4, 0.22], [0.92, 0.09], [2.6, 0.03], [10, 0]],
+  // the barrel: the lip has landed in the trough, a round tube (inside ~1 h high and ~1 L wide)
+  [[-10, 0], [-6, 0.1], [-3.3, 0.45], [-1.4, 0.94], [-0.3, 1.2], [0.55, 1.31], [1.32, 1.12], [1.66, 0.58], [1.58, 0.02], [1.42, 0.42], [1.3, 0.82], [0.86, 1.06], [0.42, 0.92], [0.33, 0.5], [0.52, 0.16], [1.0, 0.07], [2.6, 0.03], [10, 0]],
+  // the tube closes: the lip lands further out, the tube is lower and full of whitewater
+  [[-10, 0], [-6, 0.1], [-3.2, 0.44], [-1.3, 0.86], [-0.3, 1.04], [0.5, 1.08], [1.4, 0.86], [1.88, 0.36], [1.92, 0.03], [1.62, 0.3], [1.38, 0.6], [0.96, 0.74], [0.56, 0.62], [0.42, 0.36], [0.6, 0.15], [1.1, 0.08], [3.2, 0.03], [10, 0]],
+  // the tube has collapsed: a pile of whitewater, the last air pocket squashed flat at the bottom
+  [[-10, 0], [-6, 0.08], [-3.1, 0.32], [-1.2, 0.66], [-0.3, 0.8], [0.4, 0.86], [1.2, 0.75], [1.85, 0.42], [2.1, 0.07], [1.9, 0.12], [1.6, 0.19], [1.25, 0.22], [0.95, 0.19], [0.88, 0.12], [1.12, 0.07], [1.6, 0.05], [3.4, 0.03], [10, 0]],
+  // whitewater: a foaming bore
+  [[-10, 0], [-6, 0.05], [-3, 0.17], [-1.1, 0.38], [-0.25, 0.46], [0.3, 0.51], [0.95, 0.53], [1.6, 0.47], [2.2, 0.33], [2.45, 0.25], [2.65, 0.19], [2.85, 0.14], [3.0, 0.11], [3.15, 0.09], [3.3, 0.07], [3.5, 0.06], [3.9, 0.03], [10, 0]],
 ].map((key) => Float64Array.from(key.flat()));
 
-/** Physics polyline: samples per segment (52 points). */
-const PHYS_COUNTS = [2, 2, 3, 4, 6, 6, 4, 6, 6, 6, 4, 2];
-export const HERO_COUNTS = [2, 2, 3, 4, 6, 6, 4, 6, 6, 6, 4, 2];          // 51 rows + 1 (the water view scales these to its row budget)
+/** Physics polyline: samples per segment (48 + 1 points). */
+const PHYS_COUNTS = [2, 2, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 3, 3, 4, 2];
+/** Rows per segment of the hero wave in the water view (scaled to the level's row budget): most where the lip curls. */
+export const HERO_COUNTS = [2, 2, 3, 3, 4, 5, 5, 4, 3, 4, 5, 5, 4, 4, 4, 5, 2];
+export const HERO_SUM = HERO_COUNTS.reduce((a, c) => a + c, 0);
+
+/** The normalised key shape at break state b (smoothstep between the two neighbouring keys): out[2k] = p, out[2k+1] = y. */
+export function keyShape(b, out) {
+  let i = 0, t = 0;
+  if (b >= KEY_B[KEY_B.length - 1]) { i = KEY_B.length - 2; t = 1; }
+  else { while (i < KEY_B.length - 2 && b >= KEY_B[i + 1]) i++; t = (b - KEY_B[i]) / (KEY_B[i + 1] - KEY_B[i]); t = t * t * (3 - 2 * t); }
+  const A = KEYS[i], B = KEYS[i + 1];
+  for (let k = 0; k < 2 * NP; k++) out[k] = A[k] + (B[k] - A[k]) * t;
+  return out;
+}
 
 /* ------------------------------------------------------------------ swell */
 
@@ -185,17 +213,16 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
 
   /** The 13 control points of wave w at x, in metres: out[2k] = p (forward, towards the beach), out[2k+1] = y. Returns b. */
   const tmpState = { b: 0, hf: 1, h: 0, e: 0 };
+  const keyTmp = new Float64Array(2 * NP);
   function controlPoints(w, x, out, stateOut = tmpState) {
     stateAt(w, x, stateOut);
     const b = stateOut.b;
-    let i = 0, t = 0;
-    if (b >= KEY_B[KEY_B.length - 1]) { i = KEY_B.length - 2; t = 1; }
-    else { while (i < KEY_B.length - 2 && b >= KEY_B[i + 1]) i++; t = (b - KEY_B[i]) / (KEY_B[i + 1] - KEY_B[i]); t = t * t * (3 - 2 * t); }
-    const A = KEYS[i], B = KEYS[i + 1], L = w.L, h = stateOut.h;
+    keyShape(b, keyTmp);
+    const L = w.L, h = stateOut.h;
     const shift = stateOut.e * 1.6;                     // the bore keeps moving ahead of the old crest line
     for (let k = 0; k < NP; k++) {
-      out[2 * k] = (A[2 * k] + (B[2 * k] - A[2 * k]) * t + (k > 0 && k < NP - 1 ? shift : 0)) * L;
-      out[2 * k + 1] = (A[2 * k + 1] + (B[2 * k + 1] - A[2 * k + 1]) * t) * h;
+      out[2 * k] = (keyTmp[2 * k] + (k > 0 && k < NP - 1 ? shift : 0)) * L;
+      out[2 * k + 1] = keyTmp[2 * k + 1] * h;
     }
     return b;
   }
@@ -209,7 +236,7 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     const key = w.id * 100000 + xq;
     let entry = cache.get(key);
     if (entry) return entry;
-    const cp = new Float64Array(26), st2 = { b: 0, hf: 1, h: 0, e: 0 };
+    const cp = new Float64Array(2 * NP), st2 = { b: 0, hf: 1, h: 0, e: 0 };
     controlPoints(w, xq / 4, cp, st2);
     const pts = new Float64Array(PHYS_N * 2);
     const knots = new Float64Array(NSEG * 4);
@@ -219,8 +246,8 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
       const c = PHYS_COUNTS[s];
       for (let k = 0; k < c; k++) { evalCR(cp, knots, s, k / c, pts, n); n++; }
     }
-    pts[2 * n] = cp[24]; pts[2 * n + 1] = cp[25]; n++;
-    entry = { pts, n, b: st2.b, h: st2.h, e: st2.e, crestY: cp[9], cp };
+    pts[2 * n] = cp[2 * NP - 2]; pts[2 * n + 1] = cp[2 * NP - 1]; n++;
+    entry = { pts, n, b: st2.b, h: st2.h, e: st2.e, crestY: Math.max(cp[9], cp[11]), cp };
     cache.set(key, entry);
     return entry;
   }
@@ -327,8 +354,8 @@ function segIndexOf(i) {
   return a + (b - a) * f;
 }
 
-function px(cp, k) { return k < 0 ? 2 * cp[0] - cp[2] : k > NP - 1 ? 2 * cp[24] - cp[22] : cp[2 * k]; }
-function py(cp, k) { return k < 0 ? 2 * cp[1] - cp[3] : k > NP - 1 ? 2 * cp[25] - cp[23] : cp[2 * k + 1]; }
+function px(cp, k) { return k < 0 ? 2 * cp[0] - cp[2] : k > NP - 1 ? 2 * cp[2 * NP - 2] - cp[2 * NP - 4] : cp[2 * k]; }
+function py(cp, k) { return k < 0 ? 2 * cp[1] - cp[3] : k > NP - 1 ? 2 * cp[2 * NP - 1] - cp[2 * NP - 3] : cp[2 * k + 1]; }
 
 /** Knot intervals (centripetal: square root of the chord) of every segment: knots[4s..4s+3] = t0..t3. */
 export function prepKnots(cp, knots) {

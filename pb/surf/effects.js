@@ -1,46 +1,65 @@
 /* Spray, splashes, bubbles, the white wake behind the board, spray blown off the lip and the explosion where it lands, rain, and the
  * light shafts under water. One particle pool (THREE.Points, soft round sprites drawn in the shader), CPU-simulated. */
-import { NSEG, prepKnots, evalCR } from './ocean.js';
+import { NP } from './ocean.js';
+import { WAVE } from './config.js';
 import { SKY_GLSL } from './env.js';
-import { mulberry32 } from './noise.js';
+import { mulberry32, sstep } from './noise.js';
 
 const THREE = window.THREE;
 
 const PARTICLE_VS = /* glsl */`
-attribute vec4 aData;            // size, alpha, kind (0 spray, 1 bubble, 2 mist), seed
-uniform float uScale;
-varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld;
+attribute vec4 aData;            // size (m), alpha, kind (0 droplet, 1 bubble, 2 mist), seed
+attribute vec3 aVel;             // m/s: droplets are drawn stretched along their motion on screen (soft streaks)
+uniform float uScale; uniform vec2 uRes;
+varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying float vStretch;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aData.x * uScale / max(0.5, -mv.z);
+  float size = aData.x * uScale / max(0.5, -mv.z);
+  float len = 0.0; vec2 dir = vec2(1.0, 0.0);
+  if (aData.z < 0.5) {
+    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.03, 1.0));
+    if (p2.w > 0.05 && gl_Position.w > 0.05) {
+      vec2 d = (p2.xy / p2.w - gl_Position.xy / gl_Position.w) * uRes * 0.5;
+      len = min(length(d), 42.0);
+      if (len > 0.5) dir = d / length(d);
+    }
+  }
+  float full = min(size + len, 256.0);
+  vDir = dir; vStretch = full / max(min(size, full), 0.5);
+  gl_PointSize = full;
   vAlpha = aData.y; vKind = aData.z; vSeed = aData.w;
 }`;
 const PARTICLE_FS = /* glsl */`
-varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld;
+varying float vAlpha; varying float vKind; varying float vSeed; varying vec3 vWorld; varying vec2 vDir; varying float vStretch;
 ${SKY_GLSL}
 void main() {
-  vec2 c = gl_PointCoord * 2.0 - 1.0;
-  float r = dot(c, c);
+  vec2 c = gl_PointCoord * 2.0 - 1.0; c.y = -c.y;
+  vec2 q = vec2(dot(c, vDir), dot(c, vec2(-vDir.y, vDir.x)) * vStretch);
+  float r = dot(q, q);
   if (r > 1.0) discard;
   float a = vAlpha;
-  vec3 sunL = uSunColor * (0.25 + 0.75 * clamp(uSunDir.y, 0.0, 1.0)) * (1.0 - uCloudCover * 0.6);
+  vec3 L = normalize(uSunDir);
+  vec3 V = cameraPosition - vWorld; float d = length(V); V /= d;
+  float sunVis = 1.0 - uCloudCover * 0.6;
+  vec3 sunL = uSunColor * (0.25 + 0.75 * clamp(L.y, 0.0, 1.0)) * sunVis;
   vec3 ambL = (uZenith * 0.7 + uHorizon * 0.5) * uAmbient;
+  float fwd = pow(max(dot(-V, L), 0.0), 6.0);           // spray lit from behind glows
   vec3 col;
-  if (vKind < 0.5) {            // spray: bright, a little blue in its shadowed half
-    float shade = 0.55 + 0.45 * clamp(-c.y * 0.6 + 0.5, 0.0, 1.0);
-    col = vec3(0.9, 0.96, 1.0) * (sunL * 0.42 * shade + ambL * 0.85);
-    a *= pow(1.0 - r, 1.4) * (0.75 + 0.25 * fract(vSeed * 7.13));
+  if (vKind < 0.5) {            // droplets: bright white streaks, a little blue on the side away from the light
+    float shade = 0.6 + 0.4 * clamp(dot(c, normalize(vec2(L.x, L.y) + 1e-4)) * 0.5 + 0.5, 0.0, 1.0);
+    col = vec3(0.92, 0.97, 1.0) * (sunL * 0.5 * shade + ambL * 0.85) + sunL * fwd * 0.9;
+    a *= (1.0 - r) * (0.55 + 0.3 * fract(vSeed * 7.13));
   } else if (vKind < 1.5) {     // bubble: a ring
     col = vec3(0.75, 0.95, 1.0) * (ambL * 0.9 + 0.15);
     a *= smoothstep(0.35, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r)) + 0.15 * (1.0 - r);
-  } else {                      // mist: very soft
-    col = vec3(0.92, 0.96, 1.0) * (sunL * 0.35 + ambL * 0.9);
-    a *= (1.0 - r) * (1.0 - r) * 0.32;
+  } else {                      // mist: a soft sunlit puff
+    float n = 0.75 + 0.25 * sin(vSeed * 40.0 + c.x * 3.0) * cos(vSeed * 17.0 + c.y * 3.0);
+    col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
+    a *= exp(-r * 3.2) * 0.3 * n;
   }
-  vec3 V = cameraPosition - vWorld; float d = length(V);
-  col = applyFog(col, d, -V / d);
+  col = applyFog(col, d, -V);
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -55,18 +74,20 @@ uniform sampler2D uNoiseTex;
 varying vec2 vWake; varying vec3 vWorld;
 ${SKY_GLSL}
 void main() {
-  float n = texture2D(uNoiseTex, vWorld.xz * 0.21 + vec2(0.0, uTime * 0.03)).g;
-  float n2 = texture2D(uNoiseTex, vWorld.xz * 0.6).a;
+  // the trail's points travel with the wave (z), so the lace is keyed to x along the trail and to the side across it
+  float n = texture2D(uNoiseTex, vec2(vWorld.x * 0.09, vWake.x * 0.35 + vWake.y * 0.6)).g;
+  float n2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.31, vWake.x * 0.9 + 0.5)).a;
   float across = abs(vWake.x);
   float age = vWake.y;
-  float core = 1.0 - smoothstep(0.08, 0.3 + age * 0.3, across);
-  float lace = smoothstep(0.42, 0.75, n * 0.7 + n2 * 0.5 + (1.0 - across) * 0.25 - age * 0.35);
-  float a = max(core * (1.0 - age * 0.8), lace * 0.85) * (1.0 - smoothstep(0.65, 1.0, age)) * (1.0 - smoothstep(0.8, 1.0, across));
+  float core = 1.0 - smoothstep(0.06, 0.22 + age * 0.35, across);
+  float streak = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.3, 0.9, across));
+  float lace = smoothstep(0.42, 0.75, n * 0.7 + n2 * 0.5 + (1.0 - across) * 0.25 - age * 0.4);
+  float a = max(max(core * (1.0 - age * 0.7), streak * (1.0 - age * 0.5)), lace * 0.8) * (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.8, 1.0, across));
   vec3 sunL = uSunColor * (0.3 + 0.7 * clamp(uSunDir.y, 0.0, 1.0)) * (1.0 - uCloudCover * 0.6);
-  vec3 col = vec3(0.93, 0.97, 1.0) * (sunL * 0.42 + (uZenith * 0.7 + uHorizon * 0.5) * uAmbient * 0.85);
+  vec3 col = vec3(0.93, 0.97, 1.0) * (sunL * 0.48 + (uZenith * 0.7 + uHorizon * 0.5) * uAmbient * 0.9);
   vec3 V = cameraPosition - vWorld; float d = length(V);
   col = applyFog(col, d, -V / d);
-  gl_FragColor = vec4(col, a * 0.92);
+  gl_FragColor = vec4(col, a * 0.95);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -100,13 +121,14 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const rnd = mulberry32(99);
   const N = quality.particles;
   const pos = new Float32Array(N * 3), data = new Float32Array(N * 4);
-  const vel = new Float32Array(N * 3), life = new Float32Array(N), maxLife = new Float32Array(N), size0 = new Float32Array(N), kind = new Uint8Array(N), drag = new Float32Array(N);
+  const vel = new Float32Array(N * 3), floorY = new Float32Array(N), life = new Float32Array(N), maxLife = new Float32Array(N), size0 = new Float32Array(N), kind = new Uint8Array(N), drag = new Float32Array(N);
   let next = 0, alive = 0;
   const geo = new THREE.BufferGeometry();
   const aPos = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage), aData = new THREE.BufferAttribute(data, 4).setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('position', aPos); geo.setAttribute('aData', aData);
+  const aVel = new THREE.BufferAttribute(vel, 3).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', aPos); geo.setAttribute('aData', aData); geo.setAttribute('aVel', aVel);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const pUniforms = { ...env.uniforms, uScale: { value: 300 } };
+  const pUniforms = { ...env.uniforms, uScale: { value: 300 }, uRes: { value: new THREE.Vector2(960, 540) } };
   const pMat = new THREE.ShaderMaterial({ uniforms: pUniforms, vertexShader: PARTICLE_VS, fragmentShader: PARTICLE_FS, transparent: true, depthWrite: false, fog: false });
   const points = new THREE.Points(geo, pMat);
   points.frustumCulled = false; points.renderOrder = 5;
@@ -117,7 +139,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     const i = next; next = (next + 1) % N;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
     vel[i * 3] = vx; vel[i * 3 + 1] = vy; vel[i * 3 + 2] = vz;
-    life[i] = lf; maxLife[i] = lf; size0[i] = sz; kind[i] = k; drag[i] = dr;
+    life[i] = lf; maxLife[i] = lf; size0[i] = sz; kind[i] = k; drag[i] = dr; floorY[i] = y - 1.2;
     data[i * 4 + 2] = k; data[i * 4 + 3] = rnd();
   }
   const r = (a = 1) => (rnd() * 2 - 1) * a;
@@ -135,11 +157,13 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       vel[i * 3] *= dd; vel[i * 3 + 2] *= dd; if (k === 2) vel[i * 3 + 1] *= dd;
       pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
       const f = life[i] / maxLife[i];
-      data[i * 4] = size0[i] * (k === 2 ? 1 + (1 - f) * 1.6 : k === 0 ? 0.7 + (1 - f) * 0.6 : 1);
-      data[i * 4 + 1] = Math.min(1, f * 2.2) * (k === 2 ? 0.5 : 0.95);
+      data[i * 4] = size0[i] * (k === 2 ? 1 + (1 - f) * 2.2 : k === 0 ? 0.8 + (1 - f) * 0.5 : 1);
+      data[i * 4 + 1] = Math.min(1, f * 2.4) * (k === 2 ? Math.min(1, (1 - f) * 6) : 0.95);
+      // droplets that fall back into the sea are gone
+      if (k === 0 && vel[i * 3 + 1] < 0 && pos[i * 3 + 1] < floorY[i]) life[i] = 0;
       if (life[i] <= 0) { data[i * 4 + 1] = 0; pos[i * 3 + 1] = -1000; }
     }
-    aPos.needsUpdate = true; aData.needsUpdate = true;
+    aPos.needsUpdate = true; aData.needsUpdate = true; aVel.needsUpdate = true;
   }
 
   /* -------- the wake behind the board -------- */
@@ -157,17 +181,19 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const wake = new THREE.Mesh(wGeo, wMat);
   wake.frustumCulled = false; wake.renderOrder = 3;
   scene.add(wake);
-  const WAKE_LIFE = 2.6;
+  const WAKE_LIFE = quality.wakeN > 80 ? 4.4 : quality.wakeN > 50 ? 3.6 : 2.8;
+  const WAKE_CARRY = WAVE.speed * 0.82;            // the foam line on the face travels with the wave
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   let lastWake = -1;
-  function addWake(x, z, width, t) {
+  function addWake(x, z, width, t, carry = 1) {
     if (wakePts.length && t - lastWake < 0.045) { const p = wakePts[wakePts.length - 1]; p.x = x; p.z = z; return; }
     lastWake = t;
-    wakePts.push({ x, z, t, w: width });
+    wakePts.push({ x, z, t, w: width, carry });
     if (wakePts.length > WN) wakePts.shift();
   }
-  function updateWake(t) {
+  function updateWake(t, dt) {
     while (wakePts.length && t - wakePts[0].t > WAKE_LIFE) wakePts.shift();
+    for (const p of wakePts) p.z -= WAKE_CARRY * dt * p.carry;
     const n = wakePts.length;
     for (let i = 0; i < WN; i++) {
       const p = wakePts[Math.min(n - 1, Math.max(0, i - (WN - n)))];
@@ -176,7 +202,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       const q = wakePts[Math.min(n - 1, j + 1)], o = wakePts[Math.max(0, j - 1)];
       let tx = q.x - o.x, tz = q.z - o.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
       const age = (t - p.t) / WAKE_LIFE;
-      const w = p.w * (0.5 + age * 1.6);
+      const w = p.w * (0.55 + age * 1.3);
       for (let k = 0; k < 2; k++) {
         const side = k === 0 ? -1 : 1;
         const x = p.x - tz * w * side, z = p.z + tx * w * side;
@@ -189,29 +215,48 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     wPosA.needsUpdate = true; wAttrA.needsUpdate = true;
   }
 
-  /* -------- the lip: spray blown off it, the explosion where it lands -------- */
-  const cp = new Float64Array(26), knots = new Float64Array(NSEG * 4), tip = new Float64Array(2), st = { b: 0, hf: 1, h: 0, e: 0 };
+  /* -------- the lip: spray feathering off it as it pitches, the explosion where it lands, the barrel's spit -------- */
+  const cp = new Float64Array(2 * NP), st = { b: 0, hf: 1, h: 0, e: 0 };
+  const rich = quality.particles > 1500 ? 2 : quality.particles > 800 ? 1 : 0;
   let lipAcc = 0;
   function lipSpray(dt, camX, camZ, strength) {
     lipAcc += dt * strength;
     if (lipAcc < 0.016) return;
     const steps = Math.min(4, Math.floor(lipAcc / 0.016)); lipAcc -= steps * 0.016;
+    const wind = env.uniforms.uWind.value;
     for (const w of ocean.waves) {
-      if (Math.abs(w.zc - camZ) > 90) continue;
-      for (let s = 0; s < steps * (quality.particles > 1000 ? 7 : 3); s++) {
-        const x = camX + r(70);
+      if (w.P <= 0 || Math.abs(w.zc - camZ) > 110) continue;
+      const peel = WAVE.peakX + w.P;
+      if (Math.abs(peel - camX) > 140) continue;
+      const n = steps * [3, 6, 10][rich];
+      for (let k = 0; k < n; k++) {
+        const x = peel + rnd() * 36 - 25;               // from the shoulder that is about to pitch back to the closing tube
+        if (x < WAVE.peakX - 4) continue;
         ocean.controlPoints(w, x, cp, st);
         const b = st.b;
-        if (b < 0.9 || b > 1.85) continue;
-        prepKnots(cp, knots);
-        evalCR(cp, knots, b < 1.3 ? 5 : 5, 0.9, tip, 0);
-        const px = x, py = tip[1], pz = w.zc - tip[0];
-        if (b < 1.5) {
-          // feathering lip: spray lifted and blown back out to sea by the offshore breeze
-          { const mist = rnd() < 0.22; emit(px + r(0.6), py + 0.1, pz + r(0.4), r(0.8), 2 + rnd() * 3.5, 3 + rnd() * 4.5 * env.uniforms.uWind.value, mist ? 0.35 + rnd() * 0.4 : 0.04 + rnd() * 0.07, 0.8 + rnd() * 0.7, mist ? 2 : 0, 0.7); }
-        } else {
-          // the lip lands: a white explosion
-          for (let k = 0; k < 4; k++) emit(px + r(1.2), Math.max(0.2, tip[1]) + r(0.3), w.zc - (cp[12] + 0.5 * w.L) + r(1.2), r(1.5), 3 + rnd() * 6, -2 - rnd() * 2.5 + 1.5 * env.uniforms.uWind.value, k === 0 ? 0.5 + rnd() * 0.5 : 0.06 + rnd() * 0.1, 0.8 + rnd() * 0.9, k === 0 && rnd() < 0.5 ? 2 : 0, 0.7);
+        if (b < 0.72 || b > 1.85) continue;
+        if (b < 1.2) {
+          // the lip feathers and pitches: spray torn off its top, blown back out to sea by the offshore breeze
+          const amt = sstep(0.72, 1.0, b);
+          if (rnd() > amt) continue;
+          const u = rnd();
+          const pp = cp[10] + (cp[14] - cp[10]) * u, py = cp[11] + (cp[15] - cp[11]) * u;   // along the outside of the lip (5..7)
+          const mist = rnd() < 0.18;
+          emit(x + r(0.4), py + 0.05, w.zc - pp + r(0.3), r(0.6), 1.5 + rnd() * 3 + b * 1.5, 2 + rnd() * 3 + 4.5 * wind, mist ? 0.5 + rnd() * 0.7 : 0.04 + rnd() * 0.06, 0.7 + rnd() * 0.8, mist ? 2 : 0, 0.8);
+        } else if (b < 1.72) {
+          // the lip lands: a white explosion out of the trough in front of the tube
+          const fresh = 1 - sstep(1.35, 1.7, b);
+          if (rnd() > 0.35 + fresh * 0.65) continue;
+          const tp = cp[16], ty = Math.max(0.05, cp[17]);
+          const zz = w.zc - tp - 0.4 - rnd() * 1.4, mist = rnd() < 0.3;
+          emit(x + r(0.8), ty + rnd() * 0.5, zz, r(1.4), (mist ? 1.5 : 3.5) + rnd() * 6 * fresh, -1.5 - rnd() * 3 + 1.2 * wind, mist ? 0.8 + rnd() * 1.2 : 0.05 + rnd() * 0.09, 0.8 + rnd() * 1.0, mist ? 2 : 0, 0.7);
+          // the barrel spits: compressed air blows mist and droplets out along the tube
+          if (rich && b > 1.38 && rnd() < 0.3) {
+            const axis = x >= WAVE.peakX ? 1 : -1;
+            const cpp = (cp[22] + cp[30]) / 2, cyy = (cp[23] + cp[31]) / 2;
+            const sp = 8 + rnd() * 7;
+            emit(x, cyy + r(0.4), w.zc - cpp + r(0.4), axis * sp, 0.6 + rnd() * 1.4, r(1.2), rnd() < 0.5 ? 0.5 + rnd() * 0.6 : 0.04 + rnd() * 0.05, 0.6 + rnd() * 0.5, rnd() < 0.5 ? 2 : 0, 1.4);
+          }
         }
       }
     }
@@ -243,26 +288,44 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
 
   return {
     emit,
+    meshes: [points, wake],
     /** A burst of spray from a carving rail: at (x,y,z), board direction (dx,dz), outward side sign, intensity 0..1, board speed. */
     carve(x, y, z, dx, dz, side, k, speed) {
-      const n = Math.round(2 + k * 14 * (quality.particles / 900));
+      const n = Math.round(3 + k * 20 * (quality.particles / 1200));
       for (let i = 0; i < n; i++) {
         const out = 2 + rnd() * 3 + speed * 0.25 * k;
-        emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.03 + rnd() * 0.04 + k * 0.03, 0.45 + rnd() * 0.45, 0, 1.2);
+        emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.018 + rnd() * 0.028 + k * 0.02, 0.45 + rnd() * 0.45, 0, 1.2);
       }
+    },
+    /** A big fan of spray thrown off the rail in a hard turn (a snap off the top, a cutback): streaky droplets high into the air
+     * plus soft sunlit mist. (dx, dz) board direction, side = which way the spray goes (+1 right of the board), k 0..1. */
+    plume(x, y, z, dx, dz, side, k, speed) {
+      const scale = quality.particles / 1600;
+      const n = Math.round((12 + 70 * k) * scale);
+      const ox = -dz * side, oz = dx * side;
+      for (let i = 0; i < n; i++) {
+        const fan = rnd() * 2 - 1, out = 2 + rnd() * 5.5 * k, upv = 2.5 + rnd() * rnd() * 9 * k;
+        const back = -1 - rnd() * 3.5 + speed * 0.25;
+        emit(x - dx * 0.4 + r(0.25), y + 0.1, z - dz * 0.4 + r(0.25),
+          ox * out + dx * (back + fan * 2.5) + r(0.5), upv, oz * out + dz * (back + fan * 2.5) + r(0.5),
+          0.025 + rnd() * 0.045 + k * 0.025, 0.7 + rnd() * 0.7, 0, 0.9);
+      }
+      const nm = Math.round((0.6 + 2.4 * k) * scale);
+      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 + dz * speed * 0.15 + r(0.8), 0.7 + rnd() * 1.1 * k, 1 + rnd() * 0.8, 2, 1.1);
     },
     /** A fan of spray (a snap, a landing, a wipeout). */
     burst(x, y, z, n, power = 1) {
-      for (let i = 0; i < n; i++) emit(x + r(0.5), y + 0.1, z + r(0.5), r(3 * power), 2 + rnd() * 4 * power, r(3 * power), 0.035 + rnd() * 0.06, 0.6 + rnd() * 0.7, rnd() < 0.12 ? 2 : 0, 1.0);
+      for (let i = 0; i < n; i++) emit(x + r(0.5), y + 0.1, z + r(0.5), r(3 * power), 2 + rnd() * 4 * power, r(3 * power), 0.025 + rnd() * 0.04, 0.6 + rnd() * 0.7, rnd() < 0.12 ? 2 : 0, 1.0);
     },
     bubbles(x, y, z, n) { for (let i = 0; i < n; i++) emit(x + r(0.6), y + r(0.4), z + r(0.6), r(0.4), 0.5 + rnd(), r(0.4), 0.03 + rnd() * 0.05, 1 + rnd() * 1.2, 1, 1.5); },
     splash(x, y, z, k = 1) { for (let i = 0; i < 2 * k; i++) emit(x + r(0.15), y + 0.05, z + r(0.15), r(0.8), 1 + rnd() * 1.5, r(0.8), 0.04 + rnd() * 0.04, 0.4 + rnd() * 0.3, 0, 1.2); },
     addWake,
     clearWake() { wakePts.length = 0; },
-    update(dt, t, camera, { lip = 1, viewH = 600 } = {}) {
+    update(dt, t, camera, { lip = 1, viewH = 600, viewW = 960 } = {}) {
       lipSpray(dt, camera.position.x, camera.position.z, lip);
       stepParticles(dt);
-      updateWake(t);
+      updateWake(t, dt);
+      pUniforms.uRes.value.set(viewW, viewH);
       wake.visible = env.uniforms.uUnder.value < 0.5;
       pUniforms.uScale.value = camera.projectionMatrix.elements[5] * viewH * 0.5;
       rainU.uCamPos.value.copy(camera.position); rainU.uT.value = t; rainU.uRain.value = env.rain;

@@ -1,5 +1,5 @@
 /* Flow: Surf Spot (2 Dec 2026). Boots the game, starts a heat from the menu, paddles to the peak with the real keys, catches a wave
- * (the autopilot times the take-off), rides, does an air, wipes out in the whitewater, checks the arcade score events (best wave board
+ * (the autopilot times the take-off), rides, does an air, rides the barrel (tube camera, tube time), wipes out in the whitewater, checks the arcade score events (best wave board
  * "surf-well", the heat board "surf", the final heat score), the weather / time-of-day menu, the touch controls at phone and iPad sizes
  * (nothing overlaps, nothing off screen, the thumbs work), and the hub: the tile, the game in its frame, a score saved to the board.
  * Zero page errors and console errors. Run it in Chromium and in WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs =surf */
@@ -86,6 +86,20 @@ export const flow = {
     const tr = await page.evaluate(() => ({ moves: window.__surf.stats.moves, lands: window.__surf.stats.lands, log: window.__surf.stats.log.slice(-4) }));
     h.expect(tr.moves.some((m) => /^Air/.test(m)), `an air was scored (${JSON.stringify(tr)})`);
     await page.evaluate(() => { window.__surf.ap.trick = false; });
+
+    h.step("the barrel: the lip curls over him, the camera moves into the tube, the tube time scores");
+    await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
+    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.tube = true; S.pose({ off: -1.5, p: 0.85, phi: -0.15, speed: 8, crouch: 1, freeze: false }); S.ap.rideT = 2; });
+    await h.pause(1600);
+    const tb = await page.evaluate(() => { const S = window.__surf, s = S.player.s; return { mode: s.mode, inTube: s.inTube, gap: +s.gap.toFixed(2), b: +s.b.toFixed(2), cam: +S.tubeCam().toFixed(2), tubeT: +S.scoring.st.tubeT.toFixed(2), status: document.querySelector(".shud .status").textContent }; });
+    h.expect(tb.mode === "ride" && tb.inTube && tb.gap > 1.2 && tb.gap < 4.4, `riding inside the barrel with the lip over him (${JSON.stringify(tb)})`);
+    h.expect(tb.cam > 0.6, `the camera moved into the tube (${tb.cam})`);
+    h.expect(tb.tubeT > 0.8 && /Tube/.test(tb.status), `the tube time counts on the HUD (${tb.status})`);
+    await h.shot("tube");
+    await page.evaluate(() => { window.__surf.ap.tube = false; });
+    await until(page, () => window.__surf.stats.moves.some((m) => /^Tube/.test(m)) || window.__surf.player.s.mode !== "ride", 10000).catch(() => {});
+    const tm = await page.evaluate(() => ({ moves: window.__surf.stats.moves.slice(-3), mode: window.__surf.player.s.mode }));
+    h.expect(tm.moves.some((m) => /^Tube/.test(m)), `out of the tube: a Tube move was scored (${JSON.stringify(tm)})`);
 
     h.step("wipe out: into the whitewater behind the breaking lip");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
