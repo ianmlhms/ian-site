@@ -81,14 +81,14 @@ export const flow = {
     await h.shot("ride");
 
     h.step("a trick: an air off the top of the face with a grab");
-    await page.evaluate(() => { window.__surf.ap.trick = true; });
+    await page.evaluate(() => { window.__surf.ap.trick = true; window.__surf.ap.nextAir = 0; });
     await until(page, () => window.__surf.stats.moves.some((m) => /^Air/.test(m)) || window.__surf.stats.wipes > 0 || window.__surf.player.s.mode === "paddle", 30000).catch(() => {});
     const tr = await page.evaluate(() => ({ moves: window.__surf.stats.moves, lands: window.__surf.stats.lands, log: window.__surf.stats.log.slice(-4) }));
     h.expect(tr.moves.some((m) => /^Air/.test(m)), `an air was scored (${JSON.stringify(tr)})`);
     await page.evaluate(() => { window.__surf.ap.trick = false; });
 
     h.step("a flip: jump again in the air = a backflip, timed to the air time left, landed clean and scored");
-    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.trick = true; S.ap.flip = true; window.__maxFlip = 0; window.__flipPoll = setInterval(() => { window.__maxFlip = Math.max(window.__maxFlip, S.player.s.flip || 0); }, 30); });
+    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.trick = true; S.ap.flip = true; S.ap.nextAir = 0; window.__maxFlip = 0; window.__flipPoll = setInterval(() => { window.__maxFlip = Math.max(window.__maxFlip, S.player.s.flip || 0); }, 30); });
     await until(page, () => window.__surf.stats.moves.some((m) => /Backflip|Corked/.test(m)), 60000).catch(() => {});
     const fl = await page.evaluate(() => { clearInterval(window.__flipPoll); const S = window.__surf; S.ap.flip = false; S.ap.trick = false; return { moves: S.stats.moves.slice(-4), maxFlip: +window.__maxFlip.toFixed(2), log: S.stats.log.filter((l) => / (flip|land|launch) /.test(l)).slice(-4) }; });
     h.expect(fl.moves.some((m) => /Backflip|Corked/.test(m)), `a flip was scored (${JSON.stringify(fl)})`);
@@ -97,19 +97,37 @@ export const flow = {
 
     h.step("the barrel: the lip curls over him, the camera moves into the tube, the tube time scores");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
-    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.tube = true; S.pose({ off: -1.5, p: 0.85, phi: -0.15, speed: 8, crouch: 1, freeze: false }); S.ap.rideT = 2; });
+    await page.evaluate(() => { const S = window.__surf; S.ap.on = true; S.ap.tube = true; S.ap.greedy = true; S.pose({ off: -1.5, p: 0.85, phi: -0.15, speed: 8, crouch: 1, freeze: false }); S.ap.rideT = 2; S.ap.exitAt = 0; });
     await h.pause(1600);
     const tb = await page.evaluate(() => { const S = window.__surf, s = S.player.s; return { mode: s.mode, inTube: s.inTube, gap: +s.gap.toFixed(2), b: +s.b.toFixed(2), cam: +S.tubeCam().toFixed(2), tubeT: +S.scoring.st.tubeT.toFixed(2), status: document.querySelector(".shud .status").textContent }; });
     h.expect(tb.mode === "ride" && tb.inTube && tb.gap > 1.2 && tb.gap < 4.4, `riding inside the barrel with the lip over him (${JSON.stringify(tb)})`);
     h.expect(tb.cam > 0.6, `the camera moved into the tube (${tb.cam})`);
     h.expect(tb.tubeT > 0.8 && /Tube/.test(tb.status), `the tube time counts on the HUD (${tb.status})`);
     await h.shot("tube");
+    // every 2 s inside the tube its points so far are banked (a wipeout only loses the open part); the HUD says so
+    await until(page, () => window.__surf.scoring.tubeInfo().banked > 0 || !window.__surf.player.s.inTube, 4000).catch(() => {});
+    await h.pause(250);
+    const tbk = await page.evaluate(() => { const S = window.__surf; return { info: S.scoring.tubeInfo(), banked: S.scoring.st.banked, status: document.querySelector(".shud .status").textContent, toast: document.querySelector("#hudToast").textContent }; });
+    h.expect(tbk.info.banked > 0 && tbk.info.bankT >= 2 && tbk.banked >= tbk.info.banked, `2 s in the tube: its points are banked (${JSON.stringify(tbk)})`);
+    h.expect(/geséchert/.test(tbk.status), `the HUD shows the banked tube seconds (${tbk.status})`);
     // pump out of the tube down the line (the move is scored when he leaves it)
-    await page.evaluate(() => { const S = window.__surf; S.ap.tube = false; S.ap.on = false; S.setInput({ up: true, steer: -0.15 }); });
+    await page.evaluate(() => { const S = window.__surf; S.ap.tube = false; S.ap.greedy = false; S.ap.on = false; S.setInput({ up: true, steer: -0.15 }); });
     await until(page, () => window.__surf.stats.moves.some((m) => /^Tube/.test(m)) || window.__surf.player.s.mode !== "ride", 12000).catch(() => {});
     await page.evaluate(() => { window.__surf.setInput(null); window.__surf.ap.on = true; });
     const tm = await page.evaluate(() => ({ moves: window.__surf.stats.moves.slice(-3), mode: window.__surf.player.s.mode }));
     h.expect(tm.moves.some((m) => /^Tube/.test(m)), `out of the tube: a Tube move was scored (${JSON.stringify(tm)})`);
+
+    h.step("the foam ball: stalling deep in the tube, it catches him; only the open part of the tube is lost, the banked seconds stay");
+    await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
+    await page.evaluate(() => { const S = window.__surf; S.setInput(null); S.ap.on = true; S.ap.tube = true; S.ap.greedy = true; S.pose({ off: -1.5, p: 0.85, phi: -0.15, speed: 8, crouch: 1, freeze: false }); S.ap.rideT = 2; S.ap.exitAt = 0; window.__fw = S.stats.wipes; });
+    await until(page, () => window.__surf.scoring.tubeInfo().banked > 0 || window.__surf.player.s.mode !== "ride", 6000).catch(() => {});
+    const fb0 = await page.evaluate(() => { const S = window.__surf; const i = S.scoring.tubeInfo(); S.ap.on = false; S.setInput({ down: true, steer: 0 }); return { banked: i.banked, total: S.scoring.total() }; });
+    await until(page, () => window.__surf.stats.wipes > window.__fw || window.__surf.player.s.mode !== "ride", 10000).catch(() => {});
+    await h.pause(300);
+    const fb = await page.evaluate(() => { const S = window.__surf; S.setInput(null); return { log: S.stats.log.filter((l) => / wipe /.test(l)).slice(-1)[0] || "", banner: document.querySelector("#hudBanner").textContent, last: S.stats.scores[S.stats.scores.length - 1], card: document.querySelector("#waveCard").hidden ? "" : document.querySelector("#waveCard").innerText.replace(/\s+/g, " ") }; });
+    h.expect(/"reason":"foam"/.test(fb.log) && /Tube ass zougaangen/.test(fb.banner), `stalling in the tube: the foam ball takes him (${fb.banner} | ${fb.log.slice(0, 80)})`);
+    h.expect(fb0.banked > 0 && fb.last >= fb0.total, `the banked tube points stay on the wave card (${fb.last} >= ${fb0.total}, tube banked ${fb0.banked}; ${fb.card})`);
+    await h.shot("tube-foam");
 
     h.step("wipe out: into the whitewater behind the breaking lip");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
@@ -168,7 +186,7 @@ export const flow = {
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.evaluate(() => {
       const S = window.__surf;
-      S.setInput(null); S.start("free"); S.ap.on = true; S.ap.trick = true; S.ap.spin = 1; S.ap.tube = false; S.ap.flip = false; S.ap.duck = true;
+      S.setInput(null); S.start("free"); S.ap.on = true; S.ap.trick = true; S.ap.spin = 1; S.ap.tube = false; S.ap.mix = true; S.ap.greedy = false; S.ap.flip = false; S.ap.duck = true;
       const t0 = { take: S.stats.takeoffs, wipes: S.stats.wipes, scores: S.stats.scores.length };
       const P = window.__play = { t0, samples: 0, clear: 0, onScreen: 0, maxHud: 0, rides: [], ducks: 0, pushes: 0, tooClose: 0, cards: [], backs: 0, lastMode: "" };
       let riding = false;
@@ -197,10 +215,10 @@ export const flow = {
     const playSecs = (Date.now() - t3) / 1000;
     await until(page, () => !window.__surf.game.riding, 40000).catch(() => {});
     await h.pause(500);
-    const pl = await page.evaluate(() => { clearInterval(window.__playPoll); const S = window.__surf, P = window.__play; S.ap.on = false; S.ap.trick = false; S.ap.spin = 0; return { takeoffs: S.stats.takeoffs - P.t0.take, wipes: S.stats.wipes - P.t0.wipes, ducks: P.ducks, samples: P.samples, clear: P.clear, tooClose: P.tooClose, onScreen: P.onScreen, cards: P.cards, pushedWipes: S.stats.log.filter((l) => / wipe \{"reason":"pushed"/.test(l)).length, log: S.stats.log.slice(-6) }; });
+    const pl = await page.evaluate(() => { clearInterval(window.__playPoll); const S = window.__surf, P = window.__play; S.ap.on = false; S.ap.trick = false; S.ap.spin = 0; S.ap.mix = false; return { takeoffs: S.stats.takeoffs - P.t0.take, wipes: S.stats.wipes - P.t0.wipes, ducks: P.ducks, samples: P.samples, clear: P.clear, tooClose: P.tooClose, onScreen: P.onScreen, cards: P.cards, pushedWipes: S.stats.log.filter((l) => / wipe \{"reason":"pushed"/.test(l)).length, log: S.stats.log.slice(-6) }; });
     h.expect(pl.takeoffs >= 3, `3 waves caught in ${playSecs.toFixed(0)} s of real play without pose (${pl.takeoffs} take-offs, ${pl.wipes} wipeouts, ${pl.ducks} duck dives)`);
     h.expect(pl.samples > 20 && pl.clear / pl.samples >= 0.9, `riding: the camera sees the rider (clear view in ${pl.clear} of ${pl.samples} samples)`);
-    h.expect(pl.samples > 20 && pl.onScreen / pl.samples >= 0.95, `riding: the rider stays in the middle of the screen (${pl.onScreen} of ${pl.samples} samples)`);
+    h.expect(pl.samples > 20 && pl.onScreen / pl.samples >= 0.97, `riding: the rider stays in the middle of the screen (${pl.onScreen} of ${pl.samples} samples)`);
     h.expect(pl.tooClose <= 1, `riding: the camera never comes closer than 1.8 m to him (${pl.tooClose} of ${pl.samples} samples)`);
     const badCards = pl.cards.filter((c) => !(c.hudMax <= c.score + 1) || (c.card && !c.card.includes(c.score.toLocaleString("de-LU"))));
     h.eq(badCards, [], `the HUD during each wave never showed more than its wave card says (${JSON.stringify(pl.cards.map((c) => [c.hudMax, c.score, /verluer/.test(c.card)]))})`);

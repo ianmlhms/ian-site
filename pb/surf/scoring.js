@@ -1,23 +1,27 @@
 /* Points of a ride. Moves (turns, airs, the barrel) go into a chain; the chain's multiplier grows with every DIFFERENT move in it; a chain
  * is banked after SCORE.chainBank seconds without a new move, at SCORE.chainMax moves or when the ride ends cleanly, and lost in a wipeout. Metres ridden along
- * the wave count on their own. Pure (no DOM). */
+ * the wave count on their own. A tube banks its points every SCORE.tubeBank s while he is inside (a wipeout deep in a long tube only
+ * loses the last open seconds); leaving it, the rest goes into the chain as the move "Tube n s". Pure (no DOM). */
 import { SCORE } from './config.js';
 
 const SPIN_NAME = { 1: '180', 2: '360', 3: '540', 4: '720' };
 
 export function judgeOf(points) { return Math.round(100 * (1 - Math.exp(-points / 5200))) / 10; }
 
-export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = () => {} } = {}) {
+/** The points of a tube of t s. */
+export const tubePoints = (t) => SCORE.tubePerSec * Math.pow(t, SCORE.tubePow);
+
+export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = () => {}, onTubeBank = () => {} } = {}) {
   const st = {
     active: false, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, best: null, wave: 0,
-    turn: null, calm: 0, tubeT: 0, tubeMax: 0, moves: 0, airs: 0, lastMove: null, extras: 0,
+    turn: null, calm: 0, tubeT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0,
   };
   const mult = () => Math.min(4, 1 + 0.5 * (new Set(st.chain.map((m) => m.kind)).size - 1) + 0.15 * Math.max(0, st.chain.length - 1));
 
-  function add(kind, name, pts) {
+  function add(kind, name, pts, shown) {
     const repeats = st.chain.filter((m) => m.kind === kind).length;
     const value = Math.round(pts * Math.pow(0.65, repeats));
-    const m = { kind, name, pts: value };
+    const m = { kind, name, pts: value, shown: shown === undefined ? value : Math.round(shown) };
     st.chain.push(m); st.chainPts += value; st.idle = 0; st.moves++; st.lastMove = m;
     onMove(m, { chainPts: st.chainPts, mult: mult() });
     if (st.chain.length >= SCORE.chainMax) bank();          // a long chain is banked on its own: a wipeout can't take a whole ride
@@ -32,6 +36,23 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
   function lose() {
     if (st.chain.length) onLost({ pts: Math.round(st.chainPts * mult()) });
     st.chain = []; st.chainPts = 0;
+  }
+  /** inside the tube: bank what the tube is worth so far (beyond what was banked before) */
+  function bankTube() {
+    const v = Math.round(tubePoints(st.tubeT) - st.tubeBankPts);
+    st.tubeBankT = st.tubeT;
+    if (v <= 0) return;
+    st.tubeBankPts += v; st.banked += v;
+    onTubeBank({ pts: v, t: st.tubeT, total: st.tubeBankPts });
+  }
+  /** out of the tube (or the ride ends in it): the open rest goes into the chain as the move (shown with the whole tube's value) */
+  function closeTube() {
+    if (st.tubeT >= 0.5) {
+      const all = tubePoints(st.tubeT);
+      st.tubes.push(+st.tubeT.toFixed(2));
+      add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, Math.max(0, all - st.tubeBankPts), all);
+    }
+    st.tubeT = 0; st.tubeBankT = 0; st.tubeBankPts = 0;
   }
   function endTurn(s, h) {
     const t = st.turn; st.turn = null;
@@ -54,7 +75,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
   return {
     st, mult,
     start(waveId, { late = false } = {}) {
-      Object.assign(st, { active: true, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, wave: waveId, turn: null, calm: 0, tubeT: 0, tubeMax: 0, moves: 0, airs: 0, lastMove: null, extras: 0 });
+      Object.assign(st, { active: true, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, wave: waveId, turn: null, calm: 0, tubeT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0 });
       if (late) { st.banked += SCORE.lateDrop; st.extras += SCORE.lateDrop; onMove({ kind: 'late', name: 'Late Drop', pts: SCORE.lateDrop }, { chainPts: 0, mult: 1 }); }
     },
     /** Once a frame while the ride lasts. s = surfer state, h = wave height there. */
@@ -71,8 +92,10 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
           st.calm = 0;
         } else if (st.turn) { st.calm += dt; if (st.calm > 0.18) endTurn(s, h); }
         // barrel
-        if (s.inTube) { st.tubeT += dt; st.tubeMax = Math.max(st.tubeMax, st.tubeT); }
-        else if (st.tubeT > 0) { if (st.tubeT >= 0.5) add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, SCORE.tubePerSec * Math.pow(st.tubeT, 1.2)); st.tubeT = 0; }
+        if (s.inTube) {
+          st.tubeT += dt; st.tubeMax = Math.max(st.tubeMax, st.tubeT);
+          if (st.tubeT - st.tubeBankT >= SCORE.tubeBank) bankTube();
+        } else if (st.tubeT > 0) closeTube();
       }
       if (s.mode === 'ride' || s.mode === 'air') {
         st.idle += dt;
@@ -100,8 +123,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
     end(clean) {
       if (!st.active) return 0;
       if (st.turn) st.turn = null;
-      if (st.tubeT >= 0.5) add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, SCORE.tubePerSec * Math.pow(st.tubeT, 1.2));
-      st.tubeT = 0;
+      closeTube();
       if (clean) { bank(); const k = Math.round(st.banked * SCORE.kickout); st.banked += k; st.extras += k; } else lose();
       st.active = false;
       return this.total();
@@ -109,6 +131,8 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
     total() { return Math.round(st.banked + st.dist * SCORE.perMetre); },
     /** the open chain's value (lost in a wipeout, banked after SCORE.chainBank s without a new move or at a clean ride end) */
     pending() { return st.chain.length ? Math.round(st.chainPts * mult()) : 0; },
+    /** inside the tube: the seconds and points already banked, and the open part (lost in a wipeout) */
+    tubeInfo() { return { t: st.tubeT, bankT: st.tubeBankT, banked: st.tubeBankPts, open: Math.max(0, Math.round(tubePoints(st.tubeT) - st.tubeBankPts)) }; },
     live() { return Math.round(st.banked + st.dist * SCORE.perMetre + st.chainPts * mult()); },
   };
 }

@@ -136,6 +136,9 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     st.pattern++;
     return base * (0.92 + rnd() * 0.16);
   }
+  /** The curl surges and backs off around the section's speed (each wave its own phase): the pocket drifts, the surfer has to
+   * pump / stall to stay in it. tau = s since the wave started to break. */
+  const wobble = (w, tau) => 1 + WAVE.peelWobble * Math.sin(tau * WAVE.peelWobbleW + w.id * 2.39996) * Math.min(1, tau / 2);
   function advanceP(w, dt) {
     const tau = st.time - w.T;
     const v0 = sectionAt(WAVE.peakX)[1] * w.vm;
@@ -144,7 +147,7 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     let left = dt;
     while (left > 1e-6) {           // sub-steps so a long frame (or the pre-roll) integrates the sections properly
       const h = Math.min(left, 0.1);
-      w.P = Math.min(w.Pmax, w.P + sectionAt(WAVE.peakX + w.P)[1] * w.vm * h);
+      w.P = Math.min(w.Pmax, w.P + sectionAt(WAVE.peakX + w.P)[1] * w.vm * wobble(w, tau - left) * h);
       left -= h;
     }
   }
@@ -185,7 +188,7 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
       if (tau <= 0) advanceP(w, 0);
       else {
         w.P = 0;
-        for (let left = tau; left > 0; left -= 0.1) w.P = Math.min(w.Pmax, w.P + sectionAt(WAVE.peakX + w.P)[1] * w.vm * Math.min(0.1, left));
+        for (let left = tau; left > 0; left -= 0.1) w.P = Math.min(w.Pmax, w.P + sectionAt(WAVE.peakX + w.P)[1] * w.vm * wobble(w, tau - left) * Math.min(0.1, left));
       }
       waves.push(w);
     }
@@ -328,6 +331,8 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     },
     /** The waves breaking at x now (the peel point and b there), newest first. */
     peelX(w) { return WAVE.peakX + Math.max(0, w.P); },
+    /** How fast the curl of wave w runs along the beach now (m/s, 0 before it breaks). */
+    peelSpeed(w) { const tau = st.time - w.T; return tau <= 0 || w.P >= w.Pmax ? 0 : sectionAt(WAVE.peakX + w.P)[1] * w.vm * wobble(w, tau); },
     /** Test hook: make the next unbroken wave arrive at the break in `sec` seconds (shifts every later wave too). */
     scheduleNext(sec) {
       const nxt = this.nextArrival();

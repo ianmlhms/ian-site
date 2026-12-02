@@ -45,7 +45,7 @@ void main() {
   vec4 fp = projectionMatrix * fv;
   if (fp.w > 0.1 && dz < -fv.z - 0.6) {
     vec2 ds = (gl_Position.xy / gl_Position.w - fp.xy / fp.w) * vec2(uRes.x / uRes.y, 1.0);
-    vAlpha *= mix(0.25, 1.0, smoothstep(0.08, 0.32, length(ds)));
+    vAlpha *= aData.z > 1.5 ? mix(0.12, 1.0, smoothstep(0.12, 0.5, length(ds))) : mix(0.12, 1.0, smoothstep(0.1, 0.4, length(ds)));
   }
 }`;
 const PARTICLE_FS = /* glsl */`
@@ -112,11 +112,14 @@ void main() {
   float core = 1.0 - smoothstep(0.06, 0.22 + age * 0.35, across);
   float streak = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.3, 0.9, across));
   float lace = smoothstep(0.42, 0.75, n * 0.7 + n2 * 0.5 + (1.0 - across) * 0.25 - age * 0.4);
-  float a = max(max(core * (1.0 - age * 0.7), streak * (1.0 - age * 0.5)), lace * 0.8) * (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.8, 1.0, across));
+  // lacy and see-through (a solid core read as a white plank behind the board); it starts a little behind the board
+  float a = max(max(core * 0.55 * (0.6 + 0.4 * n) * (1.0 - age * 0.7), streak * 0.6 * (1.0 - age * 0.5)), lace * 0.62) * (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.65, 1.0, across)) * smoothstep(0.0, 0.05, age);
   vec3 sunL = uSunColor * (0.3 + 0.7 * clamp(uSunDir.y, 0.0, 1.0)) * (1.0 - uCloudCover * 0.6);
   vec3 col = vec3(0.93, 0.97, 1.0) * (sunL * 0.48 + (uZenith * 0.7 + uHorizon * 0.5) * uAmbient * 0.9);
   vec3 V = cameraPosition - vWorld; float d = length(V);
   col = applyFog(col, d, -V / d);
+  // close to the lens the trail fades (a flat ribbon a metre from the camera is a white blade across the frame)
+  a *= smoothstep(1.6, 4.0, d);
   gl_FragColor = vec4(col, a * 0.95);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -215,10 +218,15 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const WAKE_CARRY = WAVE.speed * 0.82;            // the foam line on the face travels with the wave
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   let lastWake = -1;
-  function addWake(x, z, width, t, carry = 1) {
-    if (wakePts.length && t - lastWake < 0.045) { const p = wakePts[wakePts.length - 1]; p.x = x; p.z = z; return; }
+  /** y = the board's height there: every point follows the surface it was laid on (a breaking wave has several layers: sampled
+   * from a fixed height the trail's sides jumped up onto the lip / the back of the wave and stood up as a white wall, the "sail"). */
+  function addWake(x, z, width, t, carry = 1, y = 0) {
+    // a new point only when the board has moved 0.3 m over the water since the last one (the points travel with the wave: on the
+    // drop he goes with them, and points piled up at the board twisted the ribbon into white shards)
+    const last = wakePts[wakePts.length - 1];
+    if (last && (t - lastWake < 0.045 || Math.hypot(x - last.x, z - last.z) < 0.3)) return;
     lastWake = t;
-    wakePts.push({ x, z, t, w: width, carry });
+    wakePts.push({ x, z, t, w: width, carry, y, ys: [y, y], dead: false });
     if (wakePts.length > WN) wakePts.shift();
   }
   function updateWake(t, dt) {
@@ -236,11 +244,19 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       for (let k = 0; k < 2; k++) {
         const side = k === 0 ? -1 : 1;
         const x = p.x - tz * w * side, z = p.z + tx * w * side;
-        ocean.sample(x, z, 6, smp);
+        // the layer under this side: just above where it was (the face moves up and down under it, but never by a metre a frame)
+        ocean.sample(x, z, p.ys[k] + 0.45, smp);
+        if (Math.abs(smp.y - p.ys[k]) > 0.9) p.dead = true;           // the face it lay on has gone (broke / fell away): let it go
+        p.ys[k] = smp.y;
         const vi = (i * 2 + k);
         wPos[vi * 3] = x; wPos[vi * 3 + 1] = smp.y + 0.05; wPos[vi * 3 + 2] = z;
-        wAttr[vi * 2] = side; wAttr[vi * 2 + 1] = Math.min(1, age);
+        // where the trail has slid up a steep face (it travels a little slower than the wave) it would stand up as a white blade
+        // beside him: it fades out there (the face's own foam streaks carry on)
+        const steep = Math.hypot(smp.gx, smp.gz);
+        wAttr[vi * 2] = side; wAttr[vi * 2 + 1] = Math.min(1, Math.max(age, steep > 0.75 ? 0.55 + 0.45 * Math.min(1, (steep - 0.75) / 0.6) : 0));
       }
+      // a side that ends up far above or below the other one (across a lip, over the crest) would make a standing wall: hidden
+      if (p.dead || Math.abs(p.ys[0] - p.ys[1]) > Math.max(0.5, w * 1.2)) { wAttr[i * 4 + 1] = 1; wAttr[i * 4 + 3] = 1; p.dead = true; }
     }
     wPosA.needsUpdate = true; wAttrA.needsUpdate = true;
   }
@@ -331,7 +347,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
      * plus soft sunlit mist. (dx, dz) board direction, side = which way the spray goes (+1 right of the board), k 0..1. */
     plume(x, y, z, dx, dz, side, k, speed) {
       const scale = quality.particles / 1600;
-      const n = Math.round((12 + 70 * k) * scale);
+      const n = Math.round((10 + 46 * k) * scale);           // (was 12 + 70 k: a hard bottom turn filled the pool and the screen)
       const ox = -dz * side, oz = dx * side;
       for (let i = 0; i < n; i++) {
         const fan = rnd() * 2 - 1, out = 2 + rnd() * 5.5 * k, upv = 2.5 + rnd() * rnd() * 9 * k;
@@ -340,7 +356,8 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
           ox * out + dx * (back + fan * 2.5) + r(0.5), upv, oz * out + dz * (back + fan * 2.5) + r(0.5),
           0.025 + rnd() * 0.045 + k * 0.025, 0.7 + rnd() * 0.7, 0, 0.9);
       }
-      const nm = Math.round((0.6 + 2.4 * k) * scale);
+      // mist: a few puffs (a hard carve fires this every 45 ms: more puffs piled up into a white cloud that hid the rider)
+      const nm = Math.round((0.25 + 1.0 * k) * scale);
       for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 + dz * speed * 0.15 + r(0.8), 0.7 + rnd() * 1.1 * k, 1 + rnd() * 0.8, 2, 1.1);
     },
     /** A fan of spray (a snap, a landing, a wipeout). */

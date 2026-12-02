@@ -15,6 +15,7 @@ export const WAVE = Object.freeze({
   heightMin: 3.2, heightMax: 4.2,
   // peel speed and hollowness (barrel length) per reef section, from x
   sections: [[-1e9, 7.6, 1.0], [45, 8.6, 1.1], [95, 10.2, 0.8], [140, 7.4, 1.35], [195, 9.0, 1.0], [235, 8.2, 0.9]],
+  peelWobble: 0.13, peelWobbleW: 1.2,   // the curl surges and backs off: peel speed x (1 +- 0.13), about every 5 s (the pocket drifts)
   leftPeel: 2.0,           // the left of the peak breaks this much slower (d = P - 2 * distance)
   intervals: [13.5, 14.5, 21],   // seconds between waves at the peak: a set of three, then a lull (jittered)
 });
@@ -50,6 +51,10 @@ export const SURF = Object.freeze({
   launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
   rideVyMax: 6,            // m/s at most upwards while the board follows the face
   airSpin: 7.2,            // rad/s
+  spinStartT: 0.08,        // s in the air before steering spins (a carve held into an ollie does not twist the board in a small hop)
+  spinMinAir: 0.28,        // s of air left at least to start a spin
+  spinSettleMax: 14,       // rad/s at most a released spin turns to finish its half turn before the board meets the water
+  spinAutoT: 0.12,         // s before touch-down a held spin finishes itself (lands on the next half turn)
   flipMin: 6.5, flipMax: 13,   // rad/s: a flip is timed to the air time left, within these rates (none if even flipMax is too slow)
   spinSettle: 6.0,         // rad/s a released spin finishes towards the next half turn
   landClean: 0.72,         // rad off a half turn: a clean landing
@@ -58,7 +63,13 @@ export const SURF = Object.freeze({
   headroomStand: 1.55,
   lipPitchB: 0.86,
   pocketCarry: 0.62,       // inside the barrel the water moves with the wave at this share of its speed
-  pocketSlope: 0.5,        // and the trim push acts as on a face this steep (the tube's floor is almost flat)         // below this break state the crest only feathers: its small overhang is no danger
+  pocketSlope: 0.5,        // and the trim push acts as on a face this steep (the tube's floor is almost flat)
+  pocketPump: 3,           // m/s more trim speed while pumping in the pocket (keeps up with a surging curl; crouching is 3 m/s less)
+  // the foam ball: inside the tube it catches you when you are more than foamD m (x the root of the section's hollowness) behind the
+  // curl; the pocket shrinks the longer you stay in (foamStart - foamClose x t, then foamLate per s after foamKnee s, down to foamMin:
+  // the mouth is ~2.5 m in front of the curl, so after ~13 s nobody fits any more), so a tube is a fight to hold the pocket (pump
+  // when the foam is close, stall when you run out of the mouth); the guide never closes it
+  foamStart: 9, foamClose: 1.1, foamKnee: 6, foamLate: 0.55, foamMin: -1.8,
   whitewaterB: 1.74,       // the broken part of the wave takes you
   duckTime: 1.25,          // s under the board at least while ↓ is held
   duckMax: 3.2,            // s at most: as long as broken water / a pitching lip is over you, you stay under
@@ -72,7 +83,8 @@ export const SCORE = Object.freeze({
   perMetre: 4,             // along the wave
   chainBank: 2.4,          // s without a new move: the chain is banked
   chainMax: 6,             // moves: a chain this long is banked at once
-  tubePerSec: 380,
+  tubePerSec: 380, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
+  tubeBank: 2,             // s: inside the tube the points so far are banked every tubeBank s (a wipeout loses only the open part)
   airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,
   turn: { 'Bottom Turn': 140, 'Top Turn': 180, 'Snap': 300, 'Cutback': 380, 'Roundhouse': 560, 'Carve': 160 },
   lateDrop: 220, kickout: 0.1,

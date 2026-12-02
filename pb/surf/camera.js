@@ -32,6 +32,7 @@ export function createChaseCam(camera, ocean) {
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   const tubePos = new THREE.Vector3(), tubeLook = new THREE.Vector3(), tmpW = new THREE.Vector3();
   const off = new THREE.Vector3(0, 2, 4), lookOff = new THREE.Vector3(), wantOff = new THREE.Vector3(), tgt = new THREE.Vector3();
+  const rid = new THREE.Vector3(), lookDir = new THREE.Vector3();
 
   /** In the barrel: a point in the middle of the air pocket a few metres behind the surfer (along the tube's axis, x), looking past him
    * at the opening. Returns false when there is no pocket big enough there (then the chase camera stays). */
@@ -153,8 +154,26 @@ export function createChaseCam(camera, ocean) {
         }
       }
       camera.position.copy(pos);
-      camera.lookAt(look);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
+      if (riding) {
+        // keep him well inside the frame whatever the springs do (a big air, a hard landing, a swing round him): the look point
+        // is turned towards him until he is within ~45 % of the half field of view (vertically; wider sideways)
+        rid.set(t.x, t.y + 0.9, t.z).sub(pos);
+        lookDir.copy(look).sub(pos);
+        const ll = lookDir.length(), rl = rid.length();
+        if (ll > 1e-3 && rl > 1e-3) {
+          lookDir.divideScalar(ll); rid.divideScalar(rl);
+          const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1));
+          const maxA = (camera.fov * Math.PI / 180) * 0.5 * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
+          if (ang > maxA) {
+            const k = 1 - maxA / ang;
+            lookDir.lerp(rid, k).normalize();
+            look.copy(pos).addScaledVector(lookDir, ll);
+            lookOff.copy(look).sub(tgt);
+          }
+        }
+      }
+      camera.lookAt(look);
       if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
       return { focus: pos.distanceTo(want.set(t.x, t.y + 0.9, t.z)) };
     },

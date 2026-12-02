@@ -45,6 +45,7 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .shud .status.go{color:#b8ffcf;font-size:22px;animation:pulse 0.9s ease-in-out infinite}
 .shud .status.warn{color:#ffd0a6;font-size:18px}
 .shud .status.tube{color:#a6f3ff;font-size:24px}
+.shud .status.tube.warn{color:#ffd0a6}
 @keyframes pulse{50%{transform:scale(1.08)}}
 .shud .clock{font:800 22px/1 var(--mono);font-variant-numeric:tabular-nums}
 .shud .clock.low{color:#ffb4a0}
@@ -126,6 +127,7 @@ body.menuopen #touchControls{display:none}
   .shud .pts b{font-size:24px}
   .shud .nav .arrow{width:28px;height:28px}
   .shud .status.go{font-size:18px}
+  .shud .status.tube{font-size:19px}
   .shud .banner{font-size:24px;top:34%}
   .shud .pop{top:22%} .shud .pop b{font-size:21px}
   .hbtn{width:40px;height:40px}
@@ -140,6 +142,7 @@ body.menuopen #touchControls{display:none}
 }
 /* narrow phones (portrait) */
 @media (max-width:520px){
+  .shud .status.tube{font-size:17px;white-space:normal}
   .shud .hud-tl{max-width:34vw}
   .shud .hud-tc{top:calc(62px + env(safe-area-inset-top));max-width:80vw}
   .shud .pts b{font-size:24px}

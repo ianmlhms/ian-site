@@ -34,6 +34,13 @@ export function dangerAhead(ocean, x, z, margin = 3, tmp = { b: 0, hf: 1, h: 0, 
   return null;
 }
 
+/** The foam ball: d m behind the curl (x the root of the section's hollowness hf) takes a surfer who has been in the tube for t s (see SURF.foam*). */
+export function foamDist(t, hf, assist = false) {
+  if (assist) return SURF.foamStart * Math.sqrt(hf);
+  const k = t < SURF.foamKnee ? SURF.foamStart - SURF.foamClose * t : SURF.foamStart - SURF.foamClose * SURF.foamKnee - SURF.foamLate * (t - SURF.foamKnee);
+  return Math.max(SURF.foamMin, k) * Math.sqrt(hf);
+}
+
 export function createSurfer({ ocean, onEvent = () => {} }) {
   const s = {
     mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
@@ -42,6 +49,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
     duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
+    tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, airLeft: 0,
   };
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
@@ -65,12 +73,12 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
 
   function wipe(reason) {
     s.wipeReason = reason;
-    s.inTube = false; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false; s.flip = 0; s.flipTarget = 0;
+    s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false; s.flip = 0; s.flipTarget = 0;
     setMode(reason === 'early' ? 'fall' : 'wipe', { reason });
     onEvent('wipe', { reason });
   }
   function endRide(reason) {
-    s.inTube = false; s.caught = false; s.spin = 0; s.spinVel = 0; s.fakie = false;
+    s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.caught = false; s.spin = 0; s.spinVel = 0; s.fakie = false;
     onEvent('rideEnd', { reason });
     setMode('paddle');
     s.stand = 0;
@@ -183,7 +191,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (inp.up && trimSlope > 0.12 && speed < SURF.maxSpeed * 0.85) { ax += dx * SURF.pumpAccel; az += dz * SURF.pumpAccel; }
     // the wave's push: on a face the board planes towards a trim speed that grows with the steepness (flat water: none)
     if (sm0.w && trimSlope > 0.1 && sm0.b < 1.7) {
-      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (inp.down ? 3 : 0);
+      // crouching stalls (unless he pumps at the same time: low and compressed, under a lip, keeps the speed)
+      const stall = inp.down && !inp.up;
+      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inPocket(sm0) ? SURF.pocketPump : 0);
       const along = s.vx * dx + s.vz * dz;
       const a = clamp((vt - along) * SURF.trimK, -2.5, 6);
       ax += dx * a; az += dz * a;
@@ -203,7 +213,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     }
     // drag relative to the water
     const rvx = s.vx, rvz = s.vz - wz, rv = Math.hypot(rvx, rvz);
-    const kd = (SURF.rideDrag + SURF.rideDrag2 * rv + (inp.down ? SURF.stallDrag * 0.35 : 0)) * dt;
+    const kd = (SURF.rideDrag + SURF.rideDrag2 * rv + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
     s.vx -= rvx * kd; s.vz -= rvz * kd;
     speed = Math.hypot(s.vx, s.vz);
     if (speed > SURF.maxSpeed) { s.vx *= SURF.maxSpeed / speed; s.vz *= SURF.maxSpeed / speed; speed = SURF.maxSpeed; }
@@ -231,9 +241,19 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.b = sm.b; s.p = sm.p; s.prof = sm.s; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
     s.lean += (clamp(-s.steerRate * speed * 0.055, -0.8, 0.8) - s.lean) * Math.min(1, dt * 7);
     s.inTube = sm.gap < 4.4 && sm.b > 0.95;
+    // the pocket: how far behind the curl he is (m along the beach), and how close the foam ball is (it closes in the longer he
+    // stays in: a long tube needs him to hold the pocket, pumping when he falls back, stalling when he runs out of the mouth)
+    if (s.inTube) { s.tubeT += dt; s.tubeOut = 0; } else if (s.tubeT > 0) { s.tubeOut += dt; if (s.tubeOut > 0.3) { s.tubeT = 0; s.tubeOut = 0; } }
+    if (sm.w && s.x >= WAVE.peakX) {
+      s.pocket = ocean.peelX(sm.w) - s.x;
+      ocean.stateAt(sm.w, s.x, dTmp);
+      s.foamD = s.tubeT > 0 ? foamDist(s.tubeT, dTmp.hf, !!s.assist) : 99;
+    } else { s.pocket = -99; s.foamD = 99; }
     // dangers and the end of the ride
     const head = SURF.headroom + (SURF.headroomStand - SURF.headroom) * (1 - s.crouch);
-    if (sm.gap < head && sm.b > SURF.lipPitchB) { wipe('lip'); return; }     // a crest that only feathers over the top does not take you
+    if (s.inTube && s.pocket > s.foamD) { wipe('foam'); return; }          // the foam ball behind him caught up
+    // a crest that only feathers over the top does not take you, nor does the wave backing off into the channel past the reef's end
+    if (sm.gap < head && sm.b > SURF.lipPitchB && s.x < WAVE.endX) { wipe('lip'); return; }
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w || sm.p < -SURF.windowBack * Math.max(1, sm.h)) { endRide('over'); return; }
@@ -244,7 +264,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     setMode('air');
     s.spin = 0; s.spinVel = 0; s.spun = 0; s.airT = 0; s.grabT = 0; s.grab = 0; s.spinHeld = false; s.flip = 0; s.flipTarget = 0; s.flipRate = 0;
     s.airDir = Math.atan2(s.vz, s.vx);
-    s.inTube = false;
+    s.inTube = false; s.tubeT = 0; s.tubeOut = 0;
+    s.airLeft = airTimeLeft();
     onEvent('launch', { vy: s.vy });
   }
 
@@ -253,8 +274,12 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.airT += dt;
     s.vy -= G * dt;
     s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt;
-    // spin: steering spins; released, it finishes to the next half turn (past 30 % of it) or falls back
-    if (Math.abs(inp.steer) > 0.25) {
+    // spin: steering spins; released, it finishes to the next half turn (past 30 % of it) or falls back. Forgiving like the ski
+    // park: a turn held into a small hop does not spin (only after spinStartT, and only with spinMinAir of air left), a released spin
+    // turns fast enough to finish before the board meets the water, and just before touch-down a held spin finishes itself.
+    const left = s.airLeft = airTimeLeft();
+    const holding = Math.abs(inp.steer) > 0.25 && left > SURF.spinAutoT && (s.spinHeld || (s.airT > SURF.spinStartT && left > SURF.spinMinAir));
+    if (holding) {
       s.spinHeld = true;
       s.spinVel += (Math.sign(inp.steer) * SURF.airSpin - s.spinVel) * Math.min(1, dt * 10);
     } else {
@@ -270,10 +295,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       }
       if (s.spinTarget === undefined) s.spinTarget = target;
       const d = s.spinTarget - s.spin;
-      s.spinVel = clamp(d * 9, -SURF.spinSettle, SURF.spinSettle);
+      const settle = clamp(Math.abs(d) / Math.max(0.06, left * 0.8), SURF.spinSettle, SURF.spinSettleMax);
+      s.spinVel = clamp(d * 9, -settle, settle);
       if (Math.abs(d) < 0.01) s.spinVel = 0;
     }
-    if (Math.abs(inp.steer) > 0.25) s.spinTarget = undefined;
+    if (holding) s.spinTarget = undefined;
     s.spin += s.spinVel * dt;
     // the flip: each jump press adds a full turn if the air time left allows it at no more than SURF.flipMax rad/s
     if (inp.jumpPressed && s.airT > 0.04) {

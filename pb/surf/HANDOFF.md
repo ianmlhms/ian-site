@@ -177,3 +177,48 @@ sheet.sh = ffmpeg contact sheet; pick.py = frames by category).
   a wipeout inside a long tube loses the whole tube (the Tube move is only scored on the way out; consistent, but harsh after 13 s);
   `pocketCarry` still makes 10 s+ tubes easy; a little radial motion blur at the frame edges on Héich; no real iPhone / iPad test
   (Playwright WebKit only).
+
+## Weak points round (3 Dec 2026): the white "sail", fair tubes, a decent autopilot, the framing
+Ian: "fix the remaining weak points too". Sheets: /Users/Ian/work/surf-shots/gameplay3-sheet.jpg (WebKit 1440x900 Héich, 150 s,
+autopilot, no pose) and gameplay3-phone-sheet.jpg (874x402 touch, 75 s); take-off close-up lip-before.png / lip-after.png (same
+seed and moment). Work shots, the recorder (record.mjs: now with ap.mix and the tube / landing log) and scripts: ~/Library/Caches/ski-work/surf-weak/.
+- **The white "sail" at the take-off was the wake, not the lip** (proved by hiding the wake mesh in a frozen frame). Root cause:
+  every wake vertex was sampled from a fixed height (`ocean.sample(x, z, 6)` = the highest layer under 6.7 m), so on a breaking wave
+  one side of the ribbon snapped onto the lip / the back of the wave and the ribbon stood up as a white wall beside him; on the drop
+  the points (carried with the wave) piled up at the board and twisted the ribbon into white shards. Now (`effects.js`): each point
+  follows the layer it was laid on (sampled just above its last height; a jump > 0.9 m kills it), a pair whose sides end up far apart
+  is hidden, a new point only after 0.3 m of motion over the water, the trail fades where it has slid up a steep face and within
+  1.6-4 m of the lens, and it is lacy / see-through (no solid white core). Plume mist is a quarter of before and droplets ~2/3 (a hard
+  bottom turn filled the particle pool and hid him); spray between camera and rider is thinned to 12 %.
+- **Tube points are banked every 2 s** (`scoring.js`, `SCORE.tubeBank`): inside the tube the value so far goes straight to the safe
+  points (toast "Tube geséchert +n", HUD "Tube! 5,1 s · 4 s geséchert"); leaving it the rest goes into the chain as "Tube n s" (the
+  pop-up shows the whole tube's value); a wipeout only loses the open part. A tube of t s is worth `tubePerSec x t^1.35` (was ^1.2:
+  long tubes are rarer now, so they pay more per second).
+- **Tubes take skill** (`ocean.js`, `surfer.js`, `config.js`): the curl surges and backs off (peel speed x (1 ± 0.13), ~5 s period, a
+  phase per wave: `peelWobble`), and the foam ball (`foamDist`) catches you when you are more than foamD m behind the curl: 9 m at
+  the start (x sqrt of the section's hollowness), shrinking 1.1 m/s, after 6 s 0.55 m/s (the mouth is ~2.5 m in front of the curl, so
+  ~13 s is the most anyone can hold). Wipe reason `foam` ("D'Tube ass zougaangen!"). Pump in the pocket = +3 m/s trim speed (so a
+  surging curl can be held), crouch alone stalls (−3 m/s), crouch + pump keeps the speed (low under a lip). The HUD warns
+  "Méi séier!" when the foam is within 2.2 m. The guide (`s.assist`) never closes the tube. Help text has one new line.
+  Past the reef's end (x > endX) the backing-off wave no longer throws a lip wipeout (it closed out there for no visible reason).
+- **Airs are forgiving** (`surfer.js`, `SURF.spinStartT / spinMinAir / spinSettleMax / spinAutoT`; same clean / crash limits as Ski
+  Alpen's park): a turn held into a small hop does not spin (only after 0.08 s in the air and with 0.28 s of air left), a released
+  spin turns fast enough to finish before touch-down, and 0.12 s before touch-down a held spin finishes itself. Root cause of the
+  "Schlecht gelant" crashes: the autopilot (and a player carving into an ollie) steered from the first frame of 0.2-0.35 s hops.
+- **The autopilot rides like a decent player** (`autopilot.js`): bottom turn -> up the face -> top turn, a cutback when far out on the
+  shoulder, an air off the top turn (heading back down the line: an ollie straight up the face flew over the back and ended the ride,
+  one into a steep face was a 0.03 s hop) at most every 4.5-7.5 s (a spin on every second one, let go at ~150 degrees), races low when
+  the curl is close, crouches under a low lip, kicks out before the reef ends; `ap.tube` sets up the barrel (stalls low until the curl catches up), holds the pocket with a 0.2 s reaction and a
+  look-ahead of the curl's speed, and leaves after a planned 1.5-5 s (or when the pocket gets tight); `ap.mix` = the barrel on about
+  every second wave; `ap.greedy` = never leaves on purpose (flows). Also used by `scripts/surf/sim.mjs` (`--mix`, `--tube`; now
+  prints tube lengths and landings).
+- **Framing** (`camera.js`): after the springs the look point is turned towards the rider until he is within 45 % of the half field of
+  view (more in the tube view): he can no longer drift to the frame edge in a big air or a swing. =surf now needs >= 97 % (was 95 %).
+- **Numbers** (headless sim, 4-6 seeds x 240-300 s). Tubes before: the old autopilot in trick mode drifted into 8-27 s tubes
+  (8.0 26.7 10.3 8.2 6.0 9.8 8.6 25.7 10.5 21.8 24.4 24.6 8.0 27.6 23.8 10.1 9.2 14.0 19.9 10.3 5.1 1.7 s) and `ap.tube` from a real
+  take-off never got in (all whitewater). After: `ap.mix` tubes median ~5 s, ~95 % between 2 and 7 s, longest ~8-10 s; a "perfect
+  information" bot (`ap.greedy`) holds 8-9.7 s at most. Rides ending in a wipeout: ~85 % before (land / lip / whitewater), after 1 of 28
+  (trick) and 0 of 27 (mix) in 4 x 300 s; landings: before 2-5 crashes + 2-8 sketchy per 300 s, after 0 / 0 of ~90, every air scored.
+- **Tests**: `node scripts/surf/tube-test.mjs` (banking, foam ball, forgiving landings, autopilot tube distribution and clean airs).
+  =surf: the barrel step checks the 2-s banking and the HUD, a new step stalls deep in the tube (the foam ball takes him, the banked
+  points stay on the wave card); real play uses `ap.mix`.

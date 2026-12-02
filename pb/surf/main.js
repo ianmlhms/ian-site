@@ -104,9 +104,10 @@ async function boot() {
   const stats = { takeoffs: 0, wipes: 0, lands: 0, moves: [], scores: [], lastWave: 0, log: [] };
 
   const scoring = createScoring({
-    onMove: (m) => { ui.popMove(m.name, m.pts); audio.chime(1); stats.moves.push(m.name); tutorial.event('move', m); },
+    onMove: (m) => { ui.popMove(m.name, m.shown ?? m.pts); audio.chime(1); stats.moves.push(m.name); tutorial.event('move', m); },
     onBank: (b) => { audio.bank(); ui.toast(`+${Math.round(b.pts).toLocaleString('de-LU')} (×${b.mult.toFixed(1).replace('.', ',')})`); },
     onLost: (l) => { game.lostChain = l.pts; },
+    onTubeBank: (b) => { audio.bank(); ui.toast(`Tube ${T.tubeSafe} +${Math.round(b.pts).toLocaleString('de-LU')}`); },
   });
 
   const input = createInput({ root: shell, onAction: (a) => action(a) });
@@ -223,7 +224,7 @@ async function boot() {
         audio.splash(0.8); effects.burst(s.x, s.y, s.z, 10, 0.6);
       } else if (type === 'wipe') {
         stats.wipes++;
-        const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed }[data.reason] || 'Wipeout!';
+        const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed, foam: T.foam }[data.reason] || 'Wipeout!';
         audio.wipe(); effects.burst(s.x, s.y + 0.4, s.z, 46, 1.4);
         if (game.riding) finishWave(false);
         // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
@@ -371,7 +372,7 @@ async function boot() {
     if (game.phase === 'play') {
       if (s.mode === 'ride') {
         const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
-        effects.addWake(s.x - dx * 0.7, s.z - dz * 0.7, 0.4 + Math.min(0.4, s.speed * 0.03), ocean.time, smp.w && smp.b < 1.7 ? 1 : 0.3);
+        effects.addWake(s.x - dx * 0.7, s.z - dz * 0.7, 0.4 + Math.min(0.4, s.speed * 0.03), ocean.time, smp.w && smp.b < 1.7 ? 1 : 0.3, s.y);
         if (rnd() < dt * 40) effects.carve(s.x, s.y, s.z, dx, dz, rnd() < 0.5 ? -1 : 1, 0.2, s.speed);
         const k = Math.abs(s.steerRate) * s.speed / 22;
         carveCool -= dt;
@@ -439,8 +440,11 @@ async function boot() {
       else ui.setStatus('');
     } else {
       ui.setNav(null);
-      const tt = scoring.st.tubeT;
-      ui.setStatus(s.inTube ? `${T.tube} ${tt.toFixed(1).replace('.', ',')} s` : '', s.inTube ? 'tube' : '');
+      // in the tube: the time, what is already banked (safe from a wipeout), a warning when the foam ball is close behind him
+      const ti = scoring.tubeInfo(), sec = (v) => v.toFixed(1).replace('.', ',');
+      const foamNear = s.inTube && s.foamD < 50 && s.pocket > s.foamD - 2.2;
+      const extra = foamNear ? ` · ${T.faster}` : ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '';
+      ui.setStatus(s.inTube ? `${T.tube} ${sec(ti.t)} s${extra}` : '', s.inTube ? (foamNear ? 'tube warn' : 'tube') : '');
     }
   }
   const focusPos = new THREE.Vector3();
