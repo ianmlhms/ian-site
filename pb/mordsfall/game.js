@@ -6,12 +6,11 @@ import cases from "./cases.js?v=4";
 import { SCENES } from "./scenes.js?v=4";
 import { FLOOR_OF } from "./rooms.js?v=4";
 import { buildModel, clueHolds, hint as solverHint, murdererOf } from "./solver.js?v=4";
-import { T, clueText, clueHTML, storyText, caseTitle, roomName, objName, OBJECTS, TIER_KEYS, LANGS, UI } from "./text.js?v=4";
+import { T, clueText, clueHTML, storyText, caseTitle, roomName, objName, OBJECTS, TIER_KEYS, UI } from "./text.js?v=4";
 import { bust, bustBadge, portrait, lookOf, objectSVG, objectIcon, caseThumb, FLOOR_DEFS, ROOM_TINT, FLOOR_BASE } from "./art.js?v=4";
 
 const TEST_MODE = window.__pbTestMode === true; // owner test mode: nothing is read from or written to storage, nothing reaches a leaderboard
 const SAVE_KEY = "pb_save_mordsfall";
-const LANG_KEY = "site_lang";
 const BASE_POINTS = [100, 200, 300, 400, 500];
 const PAR_SECONDS = [150, 300, 480, 720, 1000];
 const HINT_PENALTY = { deduce: 30, reveal: 60, conflict: 60 };
@@ -67,11 +66,9 @@ function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
   catch (error) { console.warn("[mordsfall] could not save progress", error); }
 }
-function readLang() {
-  try { const l = localStorage.getItem(LANG_KEY); if (LANGS.includes(l)) return l; } catch (error) { console.warn("[mordsfall] could not read the language", error); }
-  return "lb";
-}
-let lang = readLang();
+/* The language follows the site (lang.js): Luxembourgish or English. The case texts keep a "de" row that is never shown. */
+const siteLang = () => (window.SiteLang && window.SiteLang.get() === "en" ? "en" : "lb");
+let lang = siteLang();
 const t = (key, vars) => T(key, lang, vars);
 
 /* ---------------- game state ---------------- */
@@ -922,7 +919,7 @@ function showRules() {
     <ol class="mf-rules">${rules}</ol>
     <div class="mf-demo"><div class="icons">${blk.map((x) => objectIcon(x, 38).replace('class="mf-icon"', 'class="mf-icon blk"')).join("")}</div><div class="cap">${esc(t("legendBlock"))}</div></div>
     <div class="mf-demo"><div class="icons">${std.map((x) => objectIcon(x, 38).replace('class="mf-icon"', 'class="mf-icon std"')).join("")}</div><div class="cap">${esc(t("legendStand"))}</div></div>
-    <div class="mf-demo">${demoBeside()}<div class="cap">${esc(lang === "lb" ? "Niewendrun: déi 8 Felder ronderëm (gielen)." : lang === "de" ? "Daneben: die 8 umliegenden Felder (gelb)." : "Beside: the 8 surrounding cells (yellow).")}</div></div>
+    <div class="mf-demo">${demoBeside()}<div class="cap">${esc(lang === "lb" ? "Niewendrun: déi 8 Felder ronderëm (gielen)." : "Beside: the 8 surrounding cells (yellow).")}</div></div>
     <div class="mf-btns"><button type="button" class="mf-btn" id="mfRulesOk">${esc(t("gotIt"))}</button></div>`);
   $("#mfRulesOk", modal).addEventListener("click", () => {
     closeModal();
@@ -960,10 +957,9 @@ function showWin() {
 
 /* ---------------- language ---------------- */
 function setLang(next) {
-  if (!LANGS.includes(next)) return;
-  lang = next;
-  try { localStorage.setItem(LANG_KEY, next); } catch (error) { console.warn("[mordsfall] could not remember the language", error); }
-  applyLang();
+  if (next !== "lb" && next !== "en") return;
+  if (window.SiteLang) window.SiteLang.set(next); // remembers the choice; onChange below redraws
+  else { lang = next; applyLang(); }
 }
 function applyLang() {
   document.documentElement.lang = lang;
@@ -988,6 +984,7 @@ function boot() {
   let lastW = 0;
   new ResizeObserver(() => { const w = boardPixelWidth(); if (G && Math.abs(w - lastW) > 2) { lastW = w; renderBoard(); } }).observe(document.body);
   if (window.Arcade && window.Arcade.onRestart) window.Arcade.onRestart(() => { if (G) askConfirm(t("confirmReset")).then((ok) => { if (ok) resetCase(); }); else location.reload(); });
+  if (window.SiteLang) window.SiteLang.onChange((next) => { const l = next === "en" ? "en" : "lb"; lang = l; applyLang(); });
   applyLang();
   const wanted = new URLSearchParams(location.search).get("case");
   if (wanted && !openCase(wanted)) console.warn("[mordsfall] unknown case", wanted);

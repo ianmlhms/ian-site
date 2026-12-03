@@ -1,9 +1,10 @@
 /* Burger-Restaurant view. The DOM is built once; update() only changes what differs from the last frame (classes, text,
  * transforms), so a finger on a button keeps the same button until it lifts (the old view rebuilt everything every 100 ms and
  * swallowed taps). Elements carry data-act / data-index for main.js, which listens once on the whole document. */
-import {DRINKS, GAME_LIMITS, ITEMS, RECIPES, TOPPINGS, UNLOCKS} from "/pb/burger/data.js?v=2";
+import {DRINKS, GAME_LIMITS, ITEMS, RECIPES, TOPPINGS, UNLOCKS} from "/pb/burger/data.js?v=3";
 import {dayDurationMs, isUnlocked, isWanted, levelFor, patienceRatio, recipeOnBoard, stationCapacity, upgradeLevel} from "/pb/burger/sim.js?v=3";
-import {MESSAGES} from "/pb/burger/text.js?v=1";
+import {L} from "/pb/burger/lang.js?v=1";
+import {MESSAGES} from "/pb/burger/text.js?v=2";
 
 const LEAVE_MS = 480;
 const HOT_RATIO = 0.3;           // a ready patty shows red and pulses in its last 30 % before burning
@@ -275,7 +276,7 @@ export function createView() {
       if (view.key !== key) {
         view.key = key;
         view.button.className = `slot ${slot.state}`;
-        view.button.setAttribute("aria-label", `${station === "grill" ? "Grill" : "Friteuse"} ${index + 1}: ${label}`);
+        view.button.setAttribute("aria-label", `${station === "grill" ? "Grill" : L("Friteuse", "Fryer")} ${index + 1}: ${label}`);
       }
       setClass(view.button, "hot", hot);
       setArt(view.picture, picture);

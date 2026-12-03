@@ -1,11 +1,12 @@
 /* Burger-Restaurant shop: built once, refresh() updates prices, levels and buttons. Buttons carry data-act="buy" for main.js. */
-import {INTERIOR_UPGRADES, KITCHEN_UPGRADES, PREMIUM_UPGRADES} from "/pb/burger/data.js?v=2";
+import {INTERIOR_UPGRADES, KITCHEN_UPGRADES, PREMIUM_UPGRADES} from "/pb/burger/data.js?v=3";
+import {L} from "/pb/burger/lang.js?v=1";
 import {upgradeLevel} from "/pb/burger/sim.js?v=3";
 
 const TABS = Object.freeze([
-  {id:"kit", label:"Kichen", upgrades:KITCHEN_UPGRADES, currency:"coins"},
-  {id:"int", label:"Restaurant", upgrades:INTERIOR_UPGRADES, currency:"coins"},
-  {id:"prem", label:"Stären", upgrades:PREMIUM_UPGRADES, currency:"stars", note:"Stäre gëtt et nëmme fir en Dag mat 3 Stären."},
+  {id:"kit", get label() { return L("Kichen", "Kitchen"); }, upgrades:KITCHEN_UPGRADES, currency:"coins"},
+  {id:"int", get label() { return L("Restaurant", "Restaurant"); }, upgrades:INTERIOR_UPGRADES, currency:"coins"},
+  {id:"prem", get label() { return L("Stären", "Stars"); }, upgrades:PREMIUM_UPGRADES, currency:"stars", get note() { return L("Stäre gëtt et nëmme fir en Dag mat 3 Stären.", "You only get stars for a day with 3 stars."); }},
 ]);
 
 const el = (tag, className, text) => {
@@ -23,10 +24,10 @@ export function createShop(container) {
   const tabButtons = new Map();
 
   const header = el("div", "shop-header");
-  const closeButton = el("button", "arcade-btn secondary", "Zou");
+  const closeButton = el("button", "arcade-btn secondary", L("Zou", "Close"));
   closeButton.type = "button";
   closeButton.dataset.act = "shop-close";
-  header.append(el("h2", "shop-title", "Buttek"), closeButton);
+  header.append(el("h2", "shop-title", L("Buttek", "Shop")), closeButton);
   const coinBalance = el("span");
   const starBalance = el("span");
   const balance = el("p", "shop-balance");
@@ -89,9 +90,9 @@ export function createShop(container) {
       if (row.key === key) return;
       row.key = key;
       row.pipList.forEach((pip, index) => pip.classList.toggle("on", index < level));
-      row.buy.replaceChildren(...(isMax ? [document.createTextNode("Max")] : [icon(row.tab.currency), document.createTextNode(String(cost))]));
+      row.buy.replaceChildren(...(isMax ? [document.createTextNode(L("Max", "Max"))] : [icon(row.tab.currency), document.createTextNode(String(cost))]));
       row.buy.disabled = isMax || progress[row.tab.currency] < cost;
-      row.buy.setAttribute("aria-label", isMax ? `${row.upgrade.name}: maximal` : `${row.upgrade.name} fir ${cost} kafen`);
+      row.buy.setAttribute("aria-label", isMax ? L(`${row.upgrade.name}: maximal`, `${row.upgrade.name}: maximum`) : L(`${row.upgrade.name} fir ${cost} kafen`, `Buy ${row.upgrade.name} for ${cost}`));
     });
   }
 

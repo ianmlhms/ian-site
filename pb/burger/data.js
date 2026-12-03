@@ -1,4 +1,5 @@
 /* Burger-Restaurant: every number and every text of the game. The simulation (sim.js) and the view (view.js) read only this. */
+import {L} from "/pb/burger/lang.js?v=1";
 export const VERSION = 1;   // save format version: unchanged since the game shipped (see save.js)
 
 export const GAME_LIMITS = Object.freeze({
@@ -35,16 +36,16 @@ export const TIMING = Object.freeze({
 
 /* label = the short word under the picture on an order card */
 export const ITEMS = Object.freeze({
-  burger:{id:"burger", name:"Burger", label:"Burger", value:18, kind:"burger"},
-  cheeseburger:{id:"cheeseburger", name:"Cheeseburger", label:"Kéis", value:24, kind:"burger"},
-  greenBurger:{id:"greenBurger", name:"Zalot-Burger", label:"Zalot", value:25, kind:"burger"},
-  tomatoBurger:{id:"tomatoBurger", name:"Tomate-Burger", label:"Tomat", value:25, kind:"burger"},
-  deluxeBurger:{id:"deluxeBurger", name:"Burger mat allem", label:"Alles", value:34, kind:"burger"},
-  doubleBurger:{id:"doubleBurger", name:"Duebel-Burger", label:"Duebel", value:38, kind:"burger"},
-  fries:{id:"fries", name:"Fritten", label:"Fritten", value:14, kind:"side"},
-  cola:{id:"cola", name:"Cola", label:"Cola", value:10, kind:"drink"},
-  lemonade:{id:"lemonade", name:"Limonad", label:"Limonad", value:13, kind:"drink"},
-  shake:{id:"shake", name:"Milkshake", label:"Shake", value:19, kind:"drink"},
+  burger:{id:"burger", get name() { return L("Burger", "Burger"); }, get label() { return L("Burger", "Burger"); }, value:18, kind:"burger"},
+  cheeseburger:{id:"cheeseburger", get name() { return L("Cheeseburger", "Cheeseburger"); }, get label() { return L("Kéis", "Cheese"); }, value:24, kind:"burger"},
+  greenBurger:{id:"greenBurger", get name() { return L("Zalot-Burger", "Lettuce burger"); }, get label() { return L("Zalot", "Lettuce"); }, value:25, kind:"burger"},
+  tomatoBurger:{id:"tomatoBurger", get name() { return L("Tomate-Burger", "Tomato burger"); }, get label() { return L("Tomat", "Tomato"); }, value:25, kind:"burger"},
+  deluxeBurger:{id:"deluxeBurger", get name() { return L("Burger mat allem", "Deluxe burger"); }, get label() { return L("Alles", "Deluxe"); }, value:34, kind:"burger"},
+  doubleBurger:{id:"doubleBurger", get name() { return L("Duebel-Burger", "Double burger"); }, get label() { return L("Duebel", "Double"); }, value:38, kind:"burger"},
+  fries:{id:"fries", get name() { return L("Fritten", "Fries"); }, get label() { return L("Fritten", "Fries"); }, value:14, kind:"side"},
+  cola:{id:"cola", get name() { return L("Cola", "Cola"); }, get label() { return L("Cola", "Cola"); }, value:10, kind:"drink"},
+  lemonade:{id:"lemonade", get name() { return L("Limonad", "Lemonade"); }, get label() { return L("Limonad", "Lemonade"); }, value:13, kind:"drink"},
+  shake:{id:"shake", get name() { return L("Milkshake", "Milkshake"); }, get label() { return L("Shake", "Shake"); }, value:19, kind:"drink"},
 });
 
 export const RECIPES = Object.freeze([
@@ -57,9 +58,9 @@ export const RECIPES = Object.freeze([
 ]);
 
 export const TOPPINGS = Object.freeze([
-  {id:"cheese", name:"Kéis", key:"k"},
-  {id:"lettuce", name:"Zalot", key:"z"},
-  {id:"tomato", name:"Tomat", key:"t"},
+  {id:"cheese", get name() { return L("Kéis", "Cheese"); }, key:"k"},
+  {id:"lettuce", get name() { return L("Zalot", "Lettuce"); }, key:"z"},
+  {id:"tomato", get name() { return L("Tomat", "Tomato"); }, key:"t"},
 ]);
 export const DRINKS = Object.freeze(["cola", "lemonade", "shake"]);
 
@@ -103,29 +104,29 @@ export const DAYS = Object.freeze([
 
 /* Upgrade ids and level counts are part of the save format (kit / int / prem): never rename or shorten them. */
 export const KITCHEN_UPGRADES = Object.freeze([
-  {id:"grillSlots", name:"Méi Plaz um Grill", description:"Méi Fleesch gläichzäiteg broden.", base:1, max:3, costs:[120, 380, 850]},
-  {id:"grillSpeed", name:"Méi séier grillen", description:"D'Fleesch gëtt méi séier fäerdeg.", base:0, max:4, costs:[90, 240, 520, 980]},
-  {id:"burnGuard", name:"Schutz géint Verbrennen", description:"Fäerdegt Fleesch brauch méi laang, bis et verbrennt.", base:0, max:3, costs:[100, 300, 700]},
-  {id:"fryerBaskets", name:"Méi Kierf fir d'Fritten", description:"Méi Fritte gläichzäiteg frittéieren.", base:1, max:2, costs:[220, 620]},
-  {id:"fryerSpeed", name:"Méi séier frittéieren", description:"D'Fritte gi méi séier fäerdeg.", base:0, max:4, costs:[130, 320, 650, 1_100]},
-  {id:"drinkTaps", name:"Méi Krunnen", description:"Méi Gedrénks gläichzäiteg zappen.", base:1, max:2, costs:[300, 780]},
-  {id:"traySlots", name:"Méi Plaz um Plateau", description:"Méi fäerdeg Saache waarde loossen.", base:2, max:4, costs:[100, 260, 560, 1_000]},
-  {id:"counterPositions", name:"Méi Plaz um Comptoir", description:"Méi Cliente gläichzäiteg bedéngen.", base:3, max:2, costs:[420, 1_050]},
+  {id:"grillSlots", get name() { return L("Méi Plaz um Grill", "More space on the grill"); }, get description() { return L("Méi Fleesch gläichzäiteg broden.", "Cook more patties at once."); }, base:1, max:3, costs:[120, 380, 850]},
+  {id:"grillSpeed", get name() { return L("Méi séier grillen", "Faster grilling"); }, get description() { return L("D'Fleesch gëtt méi séier fäerdeg.", "Patties are done faster."); }, base:0, max:4, costs:[90, 240, 520, 980]},
+  {id:"burnGuard", get name() { return L("Schutz géint Verbrennen", "Burn guard"); }, get description() { return L("Fäerdegt Fleesch brauch méi laang, bis et verbrennt.", "Done patties take longer to burn."); }, base:0, max:3, costs:[100, 300, 700]},
+  {id:"fryerBaskets", get name() { return L("Méi Kierf fir d'Fritten", "More fry baskets"); }, get description() { return L("Méi Fritte gläichzäiteg frittéieren.", "Fry more fries at once."); }, base:1, max:2, costs:[220, 620]},
+  {id:"fryerSpeed", get name() { return L("Méi séier frittéieren", "Faster frying"); }, get description() { return L("D'Fritte gi méi séier fäerdeg.", "Fries are done faster."); }, base:0, max:4, costs:[130, 320, 650, 1_100]},
+  {id:"drinkTaps", get name() { return L("Méi Krunnen", "More taps"); }, get description() { return L("Méi Gedrénks gläichzäiteg zappen.", "Pour more drinks at once."); }, base:1, max:2, costs:[300, 780]},
+  {id:"traySlots", get name() { return L("Méi Plaz um Plateau", "More space on the tray"); }, get description() { return L("Méi fäerdeg Saache waarde loossen.", "Keep more finished food waiting."); }, base:2, max:4, costs:[100, 260, 560, 1_000]},
+  {id:"counterPositions", get name() { return L("Méi Plaz um Comptoir", "More space at the counter"); }, get description() { return L("Méi Cliente gläichzäiteg bedéngen.", "Serve more customers at once."); }, base:3, max:2, costs:[420, 1_050]},
 ]);
 
 export const INTERIOR_UPGRADES = Object.freeze([
-  {id:"plants", name:"Planzen", description:"D'Cliente waarde méi roueg.", max:3, patience:0.025, tip:0.01, costs:[110, 310, 690]},
-  {id:"chairs", name:"Still", description:"D'Waarden ass manner laang.", max:3, patience:0.035, tip:0.005, costs:[160, 400, 820]},
-  {id:"tv", name:"Fernseh", description:"D'Clienten hunn eppes ze kucken.", max:3, patience:0.04, tip:0.01, costs:[250, 590, 1_100]},
-  {id:"neon", name:"Liichtreklamm", description:"Däi Restaurant fält op.", max:3, patience:0.015, tip:0.025, costs:[190, 470, 950]},
-  {id:"floor", name:"Neie Buedem", description:"E schéinen éischten Androck.", max:3, patience:0.02, tip:0.02, costs:[230, 550, 1_050]},
-  {id:"music", name:"Musek", description:"Besser Laun, méi Drénkgeld.", max:3, patience:0.03, tip:0.02, costs:[280, 660, 1_250]},
+  {id:"plants", get name() { return L("Planzen", "Plants"); }, get description() { return L("D'Cliente waarde méi roueg.", "Customers wait more calmly."); }, max:3, patience:0.025, tip:0.01, costs:[110, 310, 690]},
+  {id:"chairs", get name() { return L("Still", "Chairs"); }, get description() { return L("D'Waarden ass manner laang.", "Waiting feels shorter."); }, max:3, patience:0.035, tip:0.005, costs:[160, 400, 820]},
+  {id:"tv", get name() { return L("Fernseh", "TV"); }, get description() { return L("D'Clienten hunn eppes ze kucken.", "Customers have something to watch."); }, max:3, patience:0.04, tip:0.01, costs:[250, 590, 1_100]},
+  {id:"neon", get name() { return L("Liichtreklamm", "Neon sign"); }, get description() { return L("Däi Restaurant fält op.", "Your restaurant stands out."); }, max:3, patience:0.015, tip:0.025, costs:[190, 470, 950]},
+  {id:"floor", get name() { return L("Neie Buedem", "New floor"); }, get description() { return L("E schéinen éischten Androck.", "A nice first impression."); }, max:3, patience:0.02, tip:0.02, costs:[230, 550, 1_050]},
+  {id:"music", get name() { return L("Musek", "Music"); }, get description() { return L("Besser Laun, méi Drénkgeld.", "Better mood, bigger tips."); }, max:3, patience:0.03, tip:0.02, costs:[280, 660, 1_250]},
 ]);
 
 export const PREMIUM_UPGRADES = Object.freeze([
-  {id:"helper", name:"Hëllef beim Zerwéieren", description:"Zerwéiert eleng eppes vum Plateau, wat e Client wëll.", max:3, costs:[1, 2, 3]},
-  {id:"instant", name:"Turbo", description:"Grill, Friteuse a Gedrénks sinn op ee Coup fäerdeg.", max:2, costs:[1, 3]},
-  {id:"extraTime", name:"Méi Zäit", description:"All Dag dauert 10 Sekonne méi laang.", max:3, costs:[1, 2, 3]},
+  {id:"helper", get name() { return L("Hëllef beim Zerwéieren", "Serving helper"); }, get description() { return L("Zerwéiert eleng eppes vum Plateau, wat e Client wëll.", "Serves something from the tray that a customer wants."); }, max:3, costs:[1, 2, 3]},
+  {id:"instant", get name() { return L("Turbo", "Turbo"); }, get description() { return L("Grill, Friteuse a Gedrénks sinn op ee Coup fäerdeg.", "Grill, fryer and drinks are done at once."); }, max:2, costs:[1, 3]},
+  {id:"extraTime", get name() { return L("Méi Zäit", "More time"); }, get description() { return L("All Dag dauert 10 Sekonne méi laang.", "Every day lasts 10 seconds longer."); }, max:3, costs:[1, 2, 3]},
 ]);
 
 export const UPGRADE_TABLES = Object.freeze({kit:KITCHEN_UPGRADES, int:INTERIOR_UPGRADES, prem:PREMIUM_UPGRADES});

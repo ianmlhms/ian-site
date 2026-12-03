@@ -27,6 +27,7 @@ body{display:flex;flex-direction:column}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 @media (prefers-reduced-motion:reduce){#timer-fill{transition:none}}
 </style>
+<script src="/lang.js"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="word-scramble" data-arcade-title="Word Unscramble"></script>
 </head>
 <body>
@@ -138,7 +139,7 @@ function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.o
 let score=0,streak=0,level=1,lives=START_LIVES,roundOpen=false,current,timeLeft=TIMER_FULL,used=new Set(),nextTimer=0;
 let state='idle',paused=false;
 const TEST_MODE=window.__pbTestMode===true; // arcade test mode: nothing is saved
-let lang=storageGet('pb_ws_lang')||'en';
+let lang=window.SiteLang?SiteLang.get():'en'; // word list follows the site language; EN/LB buttons still override it for a round
 const list=()=>lang==='lb'?WORDS_LB:WORDS;
 
 function storageGet(key){
@@ -157,10 +158,10 @@ function paintLang(){
 }
 function setLang(nextLang){
   lang=nextLang;
-  storageSet('pb_ws_lang',lang);
   clearTimeout(nextTimer);used.clear();paintLang();next();
   if(state==='playing')focusGuess();
 }
+if(window.SiteLang)SiteLang.onChange(l=>{if(l!==lang)setLang(l)});
 function showFeedback(text,cls){
   const el=$('feedback');el.textContent=text;el.className=cls||'';
 }

@@ -182,7 +182,11 @@
     'bus-tycoon':{lb:'Passagéier',de:'Passagiere',en:'passengers',fr:'passagers'},
     'park':{lb:'Suen',de:'Geld',en:'cash',fr:'argent'}});
   function giftLang(){
-    try{const stored=localStorage.getItem('site_lang');return GIFT_TEXTS[stored]?stored:'lb'}
+    try{
+      if(window.SiteLang)return SiteLang.get()==='en'?'en':'lb';
+      if(typeof window.__pbLang==='string')return window.__pbLang==='en'?'en':'lb';
+      const stored=localStorage.getItem('site_lang');return GIFT_TEXTS[stored]?stored:'lb';
+    }
     catch(error){console.warn('[Idle gifts] Could not read the language',error);return'lb'}
   }
   /** Last GIFT_IDS_KEPT ids of a save field; anything that is not a positive integer is dropped. */

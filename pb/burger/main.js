@@ -1,11 +1,11 @@
 /* Burger-Restaurant: wiring. One state object (sim.js), one fixed-step clock (this file), one view (view.js).
  * Input: in-game controls act on pointerdown (instant, several fingers at once on an iPad), the panels and the shop on click
  * (a finger that scrolls the shop must not buy anything), the keyboard through shortcuts and Enter/Space on focused buttons. */
-import {ITEMS, TIMING} from "/pb/burger/data.js?v=2";
+import {ITEMS, TIMING} from "/pb/burger/data.js?v=3";
 import * as sim from "/pb/burger/sim.js?v=3";
 import {bootProgress, createPersistence} from "/pb/burger/save.js?v=5";
-import {createView} from "/pb/burger/view.js?v=1";
-import {createShop} from "/pb/burger/shop.js?v=2";
+import {createView} from "/pb/burger/view.js?v=2";
+import {createShop} from "/pb/burger/shop.js?v=3";
 import {createAudio} from "/pb/burger/audio.js?v=1";
 
 const MAX_STEPS_PER_FRAME = 240;
@@ -30,7 +30,7 @@ const IS_DEBUG = (() => {
 const view = createView();
 const audio = createAudio();
 const shopLayer = document.getElementById("shopLayer");
-const shop = createShop(document.getElementById("shop"));
+let shop = createShop(document.getElementById("shop"));
 
 let state = sim.createState(withTestFunds(bootProgress()));
 let lastScore = -1;
@@ -82,6 +82,15 @@ function drainEvents(now) {
   view.feedback(events, state, now);
   if (events.some((event) => event.type === "dayEnd" || event.type === "bought")) persistence.flush();
 }
+
+/* language switch: rebuild the shop, redraw the screen (the page text itself is swapped by /pb/lang-dom.js) */
+window.SiteLang?.onChange?.(() => {
+  const shopHost = document.getElementById("shop");
+  shop = createShop(shopHost);
+  if (!shopLayer.hidden) { shop.refresh(state.progress); }
+  view.update(state);
+  requestFrame();
+});
 
 /* ---------- the clock: fixed steps, only while a day is running ---------- */
 function frame(now) {

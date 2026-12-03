@@ -10,7 +10,7 @@
  * } */
 import {
   DAYS, GAME_LIMITS, INTERIOR_UPGRADES, ITEMS, RECIPES, TIMING, UNLOCKS, UPGRADE_TABLES,
-} from "/pb/burger/data.js?v=2";
+} from "/pb/burger/data.js?v=3";
 
 const CUSTOMER_ART_COUNT = 6;
 const BASE_TIP_RATE = 0.05;

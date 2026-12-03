@@ -4,9 +4,9 @@
  * Gift sizes are decided on the server; server strings are rendered with textContent only. */
 import * as auth from "./auth.js?v=50";
 import {
-  AdventError, DOOR_COUNT, clear, el, errorText, formatAmount, formatCountdown, gameInfo, gameUrl, parseServerTime,
+  AdventError, DOOR_COUNT, L, clear, el, errorText, formatAmount, formatCountdown, gameInfo, gameUrl, parseServerTime,
   prefersReducedMotion, store,
-} from "./advent-util.js?v=2";
+} from "./advent-util.js?v=3";
 
 const LEGACY_TOKEN_KEY = "advent_token";   // the puzzle version's guest token; no longer used
 const TICK_MS = 1000;
@@ -77,7 +77,7 @@ function refresh() {
       hideMessage();
     } catch (error) {
       console.warn("[advent] overview failed", error);
-      showMessage("Konnt de Kalenner net lueden.", true);
+      showMessage(L("Konnt de Kalenner net lueden.", "Could not load the calendar."), true);
     } finally {
       state.refreshing = null;
       renderAll();
@@ -91,13 +91,13 @@ function showMessage(text, withRetry = false) {
   const box = clear($("advMsg"));
   box.hidden = false;
   box.append(el("p", { text }));
-  if (withRetry) box.append(el("button", { type: "button", class: "gt-btn ghost", text: "Nach eng Kéier", on: { click: () => { hideMessage(); refresh(); } } }));
+  if (withRetry) box.append(el("button", { type: "button", class: "gt-btn ghost", text: L("Nach eng Kéier", "Try again"), on: { click: () => { hideMessage(); refresh(); } } }));
 }
 function hideMessage() { $("advMsg").hidden = true; }
 
 /* ---------- state helpers ---------- */
 const isOver = () => Boolean(state.overview) && Number.isFinite(state.overview.untilMs) && serverNow() >= state.overview.untilMs;
-const dayLabel = (day) => `${day}. Dez`;
+const dayLabel = (day) => L(`${day}. Dez`, `Dec ${day}`);
 
 /* The next door that has not opened yet (earliest open_at in the future), or null. */
 function nextLockedDoor() {
@@ -126,18 +126,18 @@ function renderDoor(door) {
   const status = doorStatus(door);
   const next = status === "locked" ? nextLockedDoor() : null;
   const isNext = next?.day === door.day;
-  const label = status === "locked" ? `Dier ${door.day}, nach net op` : status === "ready" ? `Dier ${door.day}, maach se op` : `Dier ${door.day}, opgemaach`;
+  const label = status === "locked" ? L(`Dier ${door.day}, nach net op`, `Door ${door.day}, not open yet`) : status === "ready" ? L(`Dier ${door.day}, maach se op`, `Door ${door.day}, open it`) : L(`Dier ${door.day}, opgemaach`, `Door ${door.day}, opened`);
   const children = [
     el("span", { class: "adv-num", text: String(door.day) }),
   ];
-  if (door.day === KLEESCHEN_DAY) children.push(el("span", { class: "adv-tag", text: "🎅 Kleeschen" }));
-  if (door.day === CHRISTMAS_EVE) children.push(el("span", { class: "adv-tag", text: "🎄 Hellegowend" }));
+  if (door.day === KLEESCHEN_DAY) children.push(el("span", { class: "adv-tag", text: L("🎅 Kleeschen", "🎅 St Nicholas") }));
+  if (door.day === CHRISTMAS_EVE) children.push(el("span", { class: "adv-tag", text: L("🎄 Hellegowend", "🎄 Christmas Eve") }));
   if (status === "locked") {
     children.push(el("span", { class: "adv-door-state", text: dayLabel(door.day) }));
     if (isNext) children.push(el("span", { class: "adv-door-sub adv-next", data: { next: "1" } }));
     if (state.overview.admin && door.preview?.length) children.push(el("span", { class: "adv-door-sub adv-admin-preview", text: `👁 ${door.preview.map(giftLine).join(" · ")}` }));
   } else if (status === "ready") {
-    children.push(el("span", { class: "adv-door-state", text: "Maach op!" }));
+    children.push(el("span", { class: "adv-door-state", text: L("Maach op!", "Open it!") }));
   } else {
     children.push(el("span", { class: "adv-door-gifts" }, (door.gifts || []).map((g) => el("span", { text: giftLine(g) }))));
   }
@@ -157,7 +157,7 @@ function renderGrid() {
 }
 
 function renderPlaceholder(day) {
-  return el("li", {}, el("button", { type: "button", class: "adv-door locked", disabled: true, data: { day, status: "locked" }, aria: { label: `Dier ${day}` } },
+  return el("li", {}, el("button", { type: "button", class: "adv-door locked", disabled: true, data: { day, status: "locked" }, aria: { label: L(`Dier ${day}`, `Door ${day}`) } },
     el("span", { class: "adv-num", text: String(day) }), el("span", { class: "adv-door-state", text: dayLabel(day) })));
 }
 
@@ -173,16 +173,16 @@ function tick() {
   const next = nextLockedDoor();
   const now = serverNow();
   if (isOver()) {
-    header.textContent = "De Kalenner ass eriwwer. Merci fir d'Matmaachen!";
+    header.textContent = L("De Kalenner ass eriwwer. Merci fir d'Matmaachen!", "The calendar is over. Thanks for playing along!");
   } else if (!next) {
-    header.textContent = "All Dieren sinn op. Hues de se all opgemaach?";
+    header.textContent = L("All Dieren sinn op. Hues de se all opgemaach?", "All doors are open. Did you open them all?");
   } else {
     const remaining = next.openAtMs - now;
     const anyOpen = state.overview.doors.some((d) => d.open);
     header.textContent = anyOpen
-      ? `Dier ${next.day} geet op an ${formatCountdown(remaining)}.`
-      : `Et geet lass an ${formatCountdown(remaining)}. Dann ass Dier 1 op.`;
-    for (const node of document.querySelectorAll("#advGrid [data-next]")) node.textContent = `op an ${formatCountdown(remaining)}`;
+      ? L(`Dier ${next.day} geet op an ${formatCountdown(remaining)}.`, `Door ${next.day} opens in ${formatCountdown(remaining)}.`)
+      : L(`Et geet lass an ${formatCountdown(remaining)}. Dann ass Dier 1 op.`, `It starts in ${formatCountdown(remaining)}. Then door 1 opens.`);
+    for (const node of document.querySelectorAll("#advGrid [data-next]")) node.textContent = L(`op an ${formatCountdown(remaining)}`, `opens in ${formatCountdown(remaining)}`);
     if (remaining <= 0 && Date.now() - state.lastRefreshAt > REFRESH_COOLDOWN_MS) refresh();
   }
 }
@@ -195,7 +195,7 @@ function showSheet(opener, ...children) {
   state.sheetOpener = opener || state.sheetOpener;
   clear(sheet).append(el("div", { class: "adv-sheet-inner" },
     el("div", { class: "adv-sheet-top" },
-      el("button", { type: "button", class: "adv-back", text: "‹ Zréck", on: { click: hideSheet } })),
+      el("button", { type: "button", class: "adv-back", text: L("‹ Zréck", "‹ Back"), on: { click: hideSheet } })),
     children));
   sheet.hidden = false;
   document.body.classList.add("adv-lock");
@@ -225,21 +225,21 @@ function giftRow(gift) {
   const info = gameInfo(gift.game);
   return el("li", { class: "adv-gift", data: { game: gift.game } },
     el("p", { class: "adv-gift-text" },
-      el("span", { class: "adv-gift-line", text: `🎁 +${formatAmount(gift.amount)} ${info.unit} am ${info.name}`.replace("  ", " ") })),
-    el("a", { class: "gt-btn", href: gameUrl(gift.game), text: "Elo spillen" }));
+      el("span", { class: "adv-gift-line", text: `🎁 +${formatAmount(gift.amount)} ${info.unit} ${L("am", "in")} ${info.name}`.replace("  ", " ") })),
+    el("a", { class: "gt-btn", href: gameUrl(gift.game), text: L("Elo spillen", "Play now") }));
 }
 
 function showGifts(day, gifts, { isNew, opener }) {
-  const heading = day === KLEESCHEN_DAY ? "De Kleeschen war do! 🎅" : day === CHRISTMAS_EVE ? "Hellegowend! 🎄" : `Dier ${day}`;
-  const note = day === KLEESCHEN_DAY ? "Dëst ass e méi grousse Kaddo."
-    : day === CHRISTMAS_EVE ? `Haut gëtt et ${gifts.length === 1 ? "e Kaddo" : "Kaddoen"} an alle Spiller.` : "";
+  const heading = day === KLEESCHEN_DAY ? L("De Kleeschen war do! 🎅", "St Nicholas was here! 🎅") : day === CHRISTMAS_EVE ? L("Hellegowend! 🎄", "Christmas Eve! 🎄") : L(`Dier ${day}`, `Door ${day}`);
+  const note = day === KLEESCHEN_DAY ? L("Dëst ass e méi grousse Kaddo.", "This is a bigger gift.")
+    : day === CHRISTMAS_EVE ? L(`Haut gëtt et ${gifts.length === 1 ? "e Kaddo" : "Kaddoen"} an alle Spiller.`, `Today there ${gifts.length === 1 ? "is a gift" : "are gifts"} in every game.`) : "";
   showSheet(opener,
     el("p", { class: "adv-sheet-day", text: dayLabel(day) }),
     el("h2", { class: "adv-title", text: heading }),
     doorStage(day),
     note ? el("p", { class: "adv-text", text: note }) : null,
-    el("ul", { class: `adv-gifts${isNew ? " fresh" : ""}`, "aria-label": "Kaddoen" }, gifts.map(giftRow)),
-    el("p", { class: "adv-small", text: "Ass d'Spill oppen, kënnt de Kaddo no ongeféier enger Minutt. Soss kënnt en, wann s de d'Spill déi nächst Kéier opmaachs." }));
+    el("ul", { class: `adv-gifts${isNew ? " fresh" : ""}`, "aria-label": L("Kaddoen", "Gifts") }, gifts.map(giftRow)),
+    el("p", { class: "adv-small", text: L("Ass d'Spill oppen, kënnt de Kaddo no ongeféier enger Minutt. Soss kënnt en, wann s de d'Spill déi nächst Kéier opmaachs.", "If the game is open, the gift arrives after about a minute. Otherwise it arrives the next time you open the game.") }));
 }
 
 function showMessageSheet(opener, day, title, text, extra = null) {
@@ -251,9 +251,9 @@ function showMessageSheet(opener, day, title, text, extra = null) {
 }
 
 function showLoginPrompt(opener, day) {
-  showMessageSheet(opener, day, "Mell dech un fir deng Kaddoen",
-    "Fir eng Dier opzemaachen, brauchs de en ian.lu-Kont. Mell dech un oder maach e neie Kont.",
-    el("button", { type: "button", class: "gt-btn", id: "advLoginBtn", text: "Aloggen / Kont maachen", on: { click: () => auth.openAuthModal() } }));
+  showMessageSheet(opener, day, L("Mell dech un fir deng Kaddoen", "Sign in for your gifts"),
+    L("Fir eng Dier opzemaachen, brauchs de en ian.lu-Kont. Mell dech un oder maach e neie Kont.", "To open a door you need an ian.lu account. Sign in or create a new account."),
+    el("button", { type: "button", class: "gt-btn", id: "advLoginBtn", text: L("Aloggen / Kont maachen", "Sign in / Create account"), on: { click: () => auth.openAuthModal() } }));
 }
 
 /* ---------- door tap ---------- */
@@ -263,9 +263,9 @@ async function onDoorTap(day, opener) {
   if (!state.overview.signedIn) { showLoginPrompt(opener, day); return; }
   if (door.open && door.opened && door.gifts) { showGifts(day, door.gifts, { isNew: false, opener }); return; }
   if (!door.open) {
-    if (isOver()) { showMessageSheet(opener, day, "Eriwwer", errorText({ code: "over" })); return; }
-    const remaining = Number.isFinite(door.openAtMs) ? ` Si geet op an ${formatCountdown(door.openAtMs - serverNow())}.` : "";
-    showMessageSheet(opener, day, "Nach net op", `Dës Dier ass nach zou, si geet den ${dayLabel(day)} um 00:00 op.${remaining}`);
+    if (isOver()) { showMessageSheet(opener, day, L("Eriwwer", "Over"), errorText({ code: "over" })); return; }
+    const remaining = Number.isFinite(door.openAtMs) ? L(` Si geet op an ${formatCountdown(door.openAtMs - serverNow())}.`, ` It opens in ${formatCountdown(door.openAtMs - serverNow())}.`) : "";
+    showMessageSheet(opener, day, L("Nach net op", "Not open yet"), L(`Dës Dier ass nach zou, si geet den ${dayLabel(day)} um 00:00 op.${remaining}`, `This door is still closed. It opens on ${dayLabel(day)} at 00:00.${remaining}`));
     return;
   }
   await openGift(day, opener);
@@ -288,7 +288,7 @@ async function openGift(day, opener) {
     console.warn("[advent] open failed", error);
     const text = errorText(error);
     showMessageSheet(opener, day, "Oops", text,
-      error?.code === "signin" ? el("button", { type: "button", class: "gt-btn", text: "Aloggen / Kont maachen", on: { click: () => auth.openAuthModal() } }) : null);
+      error?.code === "signin" ? el("button", { type: "button", class: "gt-btn", text: L("Aloggen / Kont maachen", "Sign in / Create account"), on: { click: () => auth.openAuthModal() } }) : null);
     if (error?.code) refresh();
   } finally {
     state.opening = false;
@@ -307,12 +307,13 @@ async function boot() {
   store.remove(LEGACY_TOKEN_KEY);
   bindStatic();
   renderAll();
-  if (!auth.authConfigured) { showMessage("De Kalenner ass grad net erreechbar.", true); return; }
+  window.SiteLang?.onChange?.(() => { hideSheet(); renderAll(); });
+  if (!auth.authConfigured) { showMessage(L("De Kalenner ass grad net erreechbar.", "The calendar is not available right now."), true); return; }
   try {
     state.sb = await auth.client();
   } catch (error) {
     console.warn("[advent] client failed", error);
-    showMessage("Konnt net mam Server verbannen.", true);
+    showMessage(L("Konnt net mam Server verbannen.", "Could not connect to the server."), true);
     return;
   }
   auth.onAuth(async () => {

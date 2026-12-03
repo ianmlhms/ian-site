@@ -212,7 +212,7 @@ export const flow = {
     await p3.goto(h.origin + "/mordsfall.html", { waitUntil: "domcontentloaded" });
     await p3.waitForSelector(".mf-file");
     const cut = [];
-    for (const lang of ["lb", "de", "en"]) {
+    for (const lang of ["lb", "en"]) {
       await p3.locator(`[data-lang="${lang}"]`).click();
       for (const id of await p3.evaluate(() => window.__mordsfall.cases.map((c) => c.id))) {
         await p3.evaluate((i) => window.__mordsfall.openCase(i), id);
@@ -220,7 +220,7 @@ export const flow = {
         texts.filter((x) => x.endsWith("…")).forEach((x) => cut.push(`${lang} ${id} ${x}`));
       }
     }
-    h.eq(cut, [], "no truncated room name in 30 cases x 3 languages at 390px");
+    h.eq(cut, [], "no truncated room name in 30 cases x 2 languages at 390px");
     await p3.locator('[data-lang="lb"]').click();
     await p3.evaluate(() => window.__mordsfall.openCase("ex1"));
     const s3 = await state(p3);

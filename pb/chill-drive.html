@@ -80,46 +80,50 @@ body{background:var(--g-paper)}
 #lvls button.done{background:var(--g-tint);border-color:var(--g-green);color:var(--g-green)}
 #ov button:focus-visible,#mm:focus-visible,#mute:focus-visible{outline:2px solid var(--g-green)}
 </style>
+<script src="/lang.js"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="chill-drive" data-arcade-title="3D Cruiser"></script>
-<script src="/pb/gfx-quality.js?v=1"></script>
+<script src="/pb/gfx-quality.js?v=2"></script>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="3D-Cruiser-Spillansiicht"></canvas>
+<canvas id="c" role="img" aria-label="3D-Cruiser-Spillansiicht" data-en-aria="3D Cruiser game view"></canvas>
 <div id="hud">
 <div><div class="v" id="spd">0</div><div class="l">km/h</div></div>
-<div><div class="v" id="dist">0</div><div class="l">Meter</div></div>
-<div><div class="v st" id="style">0</div><div class="l">Stil</div></div>
-<div><div class="v lv" id="lives">♥♥♥♥♥</div><div class="l">Onfäll</div></div>
-<div><div class="v" id="prog">—</div><div class="l" id="progl">Modus</div></div>
+<div><div class="v" id="dist">0</div><div class="l" data-en="Metres">Meter</div></div>
+<div><div class="v st" id="style">0</div><div class="l" data-en="Style">Stil</div></div>
+<div><div class="v lv" id="lives">♥♥♥♥♥</div><div class="l" data-en="Crashes">Onfäll</div></div>
+<div><div class="v" id="prog">—</div><div class="l" id="progl" data-en="Mode">Modus</div></div>
 </div>
 <div id="pop"></div><div id="flash"></div>
-<button id="mute" class="hidden" type="button" aria-label="Toun aus">🔊</button>
-<button id="mm" class="hidden" type="button" title="Menü" aria-label="Menü">☰</button>
+<button id="mute" class="hidden" type="button" aria-label="Toun aus" data-en-aria="Sound off">🔊</button>
+<button id="mm" class="hidden" type="button" title="Menü" aria-label="Menü" data-en-title="Menu" data-en-aria="Menu">☰</button>
 <div id="ov" role="dialog" aria-modal="true" aria-labelledby="ovh">
 <h1 id="ovh">🛣️ 3D Cruiser</h1>
 <div class="sub" id="ovp">Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Knapp Iwwerhuele ginn Stilpunkten. ↑↓ Tempo · ←→ lenken</div>
 <div id="modes">
-<button id="mTraffic" class="mode on" type="button" aria-pressed="true"><span aria-hidden="true">🚗</span> VERKÉIER</button>
-<button id="mZen" class="mode" type="button" aria-pressed="false"><span aria-hidden="true">🧘</span> ZEN — ouni Verkéier</button>
+<button id="mTraffic" class="mode on" type="button" aria-pressed="true"><span aria-hidden="true">🚗</span> <span data-en="TRAFFIC">VERKÉIER</span></button>
+<button id="mZen" class="mode" type="button" aria-pressed="false"><span aria-hidden="true">🧘</span> <span data-en="ZEN — no traffic">ZEN — ouni Verkéier</span></button>
 </div>
 <div id="envs">
-<button id="e0" type="button"><span aria-hidden="true">🌄</span> WIESEN</button>
-<button id="e1" type="button"><span aria-hidden="true">🏜️</span> WÜÜST</button>
-<button id="e2" type="button"><span aria-hidden="true">🌃</span> NEON-NUECHT</button>
+<button id="e0" type="button"><span aria-hidden="true">🌄</span> <span data-en="MEADOWS">WIESEN</span></button>
+<button id="e1" type="button"><span aria-hidden="true">🏜️</span> <span data-en="DESERT">WÜÜST</span></button>
+<button id="e2" type="button"><span aria-hidden="true">🌃</span> <span data-en="NEON NIGHT">NEON-NUECHT</span></button>
 </div>
 <button class="big" id="go" type="button" style="display:none">Nach eng Kéier</button>
-<button class="big" id="goMenu" type="button" style="margin-top:10px;background:rgba(255,255,255,.18);color:#fff"><span aria-hidden="true">🏠</span> HAAPTMENÜ</button>
-<div id="gfxRow" role="group" aria-label="Grafik"></div>
-<div id="lvlt">— oder probéier 20 Level (komm ant Zil, max. 5 Onfäll) —</div>
+<button class="big" id="goMenu" type="button" style="margin-top:10px;background:rgba(255,255,255,.18);color:#fff"><span aria-hidden="true">🏠</span> <span data-en="MAIN MENU">HAAPTMENÜ</span></button>
+<div id="gfxRow" role="group" aria-label="Grafik" data-en-aria="Graphics"></div>
+<div id="lvlt" data-en="— or try 20 levels (reach the finish, max. 5 crashes) —">— oder probéier 20 Level (komm ant Zil, max. 5 Onfäll) —</div>
 <div id="lvls"></div>
 </div>
 <script src="/assets/vendor/three/three-0.160.0.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>')</script>
+<script src="/pb/lang-dom.js?v=1"></script>
 <script>
 "use strict";
 const $=(id)=>document.getElementById(id);
+const EN=()=>!!window.SiteLang&&SiteLang.get()==='en';
+const T=(lb,en)=>EN()?en:lb;
 if(!window.THREE){
-  $('ovp').innerHTML='Den 3D-Moteur konnt net gelueden ginn — kuck deng Verbindung a lued d\'Säit nei.';
+  $('ovp').innerHTML=T('Den 3D-Moteur konnt net gelueden ginn — kuck deng Verbindung a lued d\'Säit nei.','The 3D engine could not load. Check your connection and reload the page.');
   $('envs').style.display='none';$('modes').style.display='none';$('lvlt').style.display='none';
   throw new Error('three.js failed to load');
 }
@@ -153,6 +157,8 @@ const ENVS=[
   night:true,clouds:false,deco:'pine',traffic:14,vmin:65,vspan:60},
 ];
 let ENV=ENVS[0];
+const ENV_EN={'Wiesen':'Meadows','Wüüst':'Desert','Neon-Nuecht':'Neon night'};
+const envName=(e)=>EN()?ENV_EN[e.name]||e.name:e.name;
 
 /* ---------- road generation (identical seeds/shape as before) ---------- */
 let segs=[],roadW=2000,courseEnd=Infinity;
@@ -308,7 +314,7 @@ const sfx={
   lose:()=>{[392,330,262,196].forEach((f,i)=>setTimeout(()=>blip(f,0.3,0.14,'triangle'),i*140));},
 };
 function setMuted(next,save){
-  muted=next;$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Toun un':'Toun aus');
+  muted=next;$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?T('Toun un','Sound on'):T('Toun aus','Sound off'));
   if(engG)engG.gain.value=0;if(padG)padG.gain.value=muted?0:0.05;
   if(save){try{localStorage.setItem('pb_muted',muted?'1':'0')}catch(e){}}
 }
@@ -572,7 +578,7 @@ function startEndless(e,z){
   if(zen)cfgNow.traffic=0;
   genRoad(cfgNow);resetRun();buildWorld();
   state='play';$('ov').classList.add('hidden');$('mm').classList.remove('hidden');
-  $('progl').textContent=(zen?'Zen · ':'')+ENV.name.toLowerCase();$('prog').textContent='∞';
+  $('progl').textContent=(zen?'Zen · ':'')+envName(ENV).toLowerCase();$('prog').textContent='∞';
   audio();
 }
 function startLevel(n){
@@ -597,7 +603,7 @@ function menu(){
   state='menu';
   paintZen();
   overlay('🛣️ 3D Cruiser',
-    'Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Wiel deng Endlos-Welt · knapp Iwwerhuele ginn Stil · ↑↓ Tempo · ←→ lenken',
+    T('Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Wiel deng Endlos-Welt · knapp Iwwerhuele ginn Stil · ↑↓ Tempo · ←→ lenken','Cruise, overtake, keep going — 5 crashes end your drive.<br>Pick your endless world · close overtakes earn style · ↑↓ speed · ←→ steer'),
     null,true);
   $('lvlt').style.display='';$('lvls').style.display='';
   const u=unlocked(), box=$('lvls');
@@ -612,21 +618,21 @@ function endRun(won){
   $('lvlt').style.display='none';$('lvls').style.display='none';
   if(mode==='endless'){
     sfx.lose();
-    overlay('🔚 Fuert eriwwer!',
-      `Fënnef Onfäll — d\'Fuert ass eriwwer.<br>Distanz <b>${Math.floor(pos/METER)} m</b> · Stil <b>${stylePts}</b> · Score <b>${Math.floor(pos/METER)+stylePts}</b>`,
-      'Nach eng Kéier');
+    overlay(T('🔚 Fuert eriwwer!','🔚 Drive over!'),
+      T(`Fënnef Onfäll — d\'Fuert ass eriwwer.<br>Distanz <b>${Math.floor(pos/METER)} m</b> · Stil <b>${stylePts}</b> · Score <b>${Math.floor(pos/METER)+stylePts}</b>`,`Five crashes — the drive is over.<br>Distance <b>${Math.floor(pos/METER)} m</b> · Style <b>${stylePts}</b> · Score <b>${Math.floor(pos/METER)+stylePts}</b>`),
+      T('Nach eng Kéier','Play again'));
   }else if(won){
     sfx.win();
     if(!TEST_MODE&&lvl+1>unlocked()&&lvl<N_LEVELS){localStorage.setItem('pb_cd_lvl',lvl+1);cdPush();}
-    overlay('🏁 Level '+lvl+' gepackt!',
-      `Onfäll: <b>${crashes}/${MAX_CRASH}</b> · Stil <b>${stylePts}</b>`,
-      lvl<N_LEVELS?'NÄCHST LEVEL ▶':'ZRÉCK AT MENÜ');
+    overlay(T('🏁 Level '+lvl+' gepackt!','🏁 Level '+lvl+' complete!'),
+      T(`Onfäll: <b>${crashes}/${MAX_CRASH}</b> · Stil <b>${stylePts}</b>`,`Crashes: <b>${crashes}/${MAX_CRASH}</b> · Style <b>${stylePts}</b>`),
+      lvl<N_LEVELS?T('NÄCHST LEVEL ▶','NEXT LEVEL ▶'):T('ZRÉCK AT MENÜ','BACK TO MENU'));
     state='won';
   }else{
     sfx.lose();
-    overlay('💥 Totalschued!',
-      `Fënnef Onfäll virum Zil vum Level ${lvl}.`,
-      'LEVEL NEI PROBÉIEREN');
+    overlay(T('💥 Totalschued!','💥 Wrecked!'),
+      T(`Fënnef Onfäll virum Zil vum Level ${lvl}.`,`Five crashes before the finish of level ${lvl}.`),
+      T('LEVEL NEI PROBÉIEREN','TRY LEVEL AGAIN'));
     state='failed';
   }
 }
@@ -722,7 +728,7 @@ function update(){
       $('flash').style.opacity=0.35;
       sfx.crash();
       crashes++;
-      pop(crashes>=MAX_CRASH?'TOTALSCHUED!':'ONFALL!','#ff6b6b');
+      pop(crashes>=MAX_CRASH?T('TOTALSCHUED!','WRECKED!'):T('ONFALL!','CRASH!'),'#ff6b6b');
       if(crashes>=MAX_CRASH){endRun(false);break;}
     }
   }
@@ -835,6 +841,7 @@ window.score=0;
 mode='endless';ENV=ENVS[0];cfgNow=endlessCfg(ENV);cfgNow.traffic=0;
 genRoad(cfgNow);resetRun();buildWorld();
 menu();loop();
+if(window.SiteLang)SiteLang.onChange(()=>{if(state==='menu')menu();paintGfx();});
 </script>
 </body>
 </html>

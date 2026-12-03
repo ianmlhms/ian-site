@@ -8,8 +8,8 @@
   const TEST_MODE = window.__pbTestMode === true, TEST_PASSENGERS = 4e15;
   const MILESTONES = Object.freeze([10, 25, 50, 100, 200]);
   const LINES = Object.freeze([
-    { id: 'school', name: 'Schoulbus', icon: '🚌', cost: 15, rate: .5 },
-    { id: 'city', name: 'City Bus Lëtzebuerg', icon: '🏘️', cost: 180, rate: 2 },
+    { id: 'school', get name() { return window.SiteLang?.get?.() === 'en' ? 'School bus' : 'Schoulbus'; }, icon: '🚌', cost: 15, rate: .5 },
+    { id: 'city', get name() { return window.SiteLang?.get?.() === 'en' ? 'City bus Luxembourg' : 'City Bus Lëtzebuerg'; }, icon: '🏘️', cost: 180, rate: 2 },
     { id: 'gare', name: 'Line to Gare', icon: '🚉', cost: 2160, rate: 6 },
     { id: 'kirchberg', name: 'Kirchberg line', icon: '🏢', cost: 25920, rate: 15 },
     { id: 'belval', name: 'Belval line', icon: '🏭', cost: 311040, rate: 40 },

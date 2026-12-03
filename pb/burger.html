@@ -3,47 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Burger-Restaurant</title>
+<title data-en="Burger Restaurant">Burger-Restaurant</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <link rel="stylesheet" href="/pb/burger/burger.css?v=1">
+<script src="/lang.js"></script>
+<script src="/pb/lang-dom.js?v=1"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="burger" data-arcade-title="Burger-Restaurant"></script>
 </head>
 <body>
 <main class="game" id="game">
-  <header class="hud" aria-label="Den Dag">
-    <div class="hud-cell"><span class="hud-label">Dag</span><span class="hud-value" id="hudDay">1</span></div>
-    <div class="hud-cell hud-goal"><span class="hud-label">Zil</span><span class="goal-bar"><span class="goal-fill" id="goalFill"></span><span class="goal-text" id="goalText">0 / 70</span></span></div>
-    <div class="hud-cell"><span class="hud-label">Zäit</span><span class="hud-value" id="hudTime">1:00</span></div>
+  <header class="hud" aria-label="Den Dag" data-en-aria="The day">
+    <div class="hud-cell"><span class="hud-label" data-en="Day">Dag</span><span class="hud-value" id="hudDay">1</span></div>
+    <div class="hud-cell hud-goal"><span class="hud-label" data-en="Goal">Zil</span><span class="goal-bar"><span class="goal-fill" id="goalFill"></span><span class="goal-text" id="goalText">0 / 70</span></span></div>
+    <div class="hud-cell"><span class="hud-label" data-en="Time">Zäit</span><span class="hud-value" id="hudTime">1:00</span></div>
     <div class="hud-cell hud-combo" id="comboCell"><span class="hud-label">Combo</span><span class="hud-value" id="hudCombo">×1</span></div>
-    <div class="hud-cell"><span class="hud-label">Mënzen</span><span class="hud-value"><span class="coin" aria-hidden="true"></span><span id="hudCoins">0</span></span></div>
+    <div class="hud-cell"><span class="hud-label" data-en="Coins">Mënzen</span><span class="hud-value"><span class="coin" aria-hidden="true"></span><span id="hudCoins">0</span></span></div>
     <button class="hud-button" id="boostButton" type="button" data-act="boost" hidden><span id="boostLabel">Turbo</span><kbd>B</kbd></button>
-    <button class="hud-button hud-pause" id="pauseButton" type="button" data-act="pause" aria-label="Paus"><span class="pause-icon" aria-hidden="true"></span><kbd>P</kbd></button>
+    <button class="hud-button hud-pause" id="pauseButton" type="button" data-act="pause" aria-label="Paus" data-en-aria="Pause"><span class="pause-icon" aria-hidden="true"></span><kbd>P</kbd></button>
   </header>
 
-  <section class="scene" id="scene" aria-label="Restaurant">
+  <section class="scene" id="scene" aria-label="Restaurant" data-en-aria="Restaurant">
     <img class="scene-room" src="/pb/burger/art/room-back.webp?v=3" alt="" decoding="async">
     <div class="deco" id="deco" aria-hidden="true"></div>
     <div class="customers" id="customers"></div>
     <div class="counter" aria-hidden="false">
-      <div class="counter-top"><div class="tray" id="tray" aria-label="Plateau"></div></div>
+      <div class="counter-top"><div class="tray" id="tray" aria-label="Plateau" data-en-aria="Tray"></div></div>
       <div class="counter-front" aria-hidden="true"></div>
     </div>
     <p class="hint" id="hint" hidden></p>
     <div class="pops" id="pops" aria-hidden="true"></div>
   </section>
 
-  <section class="kitchen" aria-label="Kichen">
+  <section class="kitchen" aria-label="Kichen" data-en-aria="Kitchen">
     <article class="station" id="grillStation">
       <h2 class="station-title"><span class="sprite" data-art="grill"></span>Grill<kbd>G</kbd></h2>
       <div class="slots" id="grill"></div>
     </article>
     <article class="station" id="fryerStation">
-      <h2 class="station-title"><span class="sprite" data-art="fryer"></span>Friteuse<kbd>F</kbd></h2>
+      <h2 class="station-title"><span class="sprite" data-art="fryer"></span><span data-en="Fryer">Friteuse</span><kbd>F</kbd></h2>
       <div class="slots" id="fryer"></div>
       <p class="station-lock" id="fryerLock" hidden></p>
     </article>
     <article class="station" id="drinkStation">
-      <h2 class="station-title"><span class="sprite" data-art="drink-machine"></span>Gedrénks<kbd>D</kbd></h2>
+      <h2 class="station-title"><span class="sprite" data-art="drink-machine"></span><span data-en="Drinks">Gedrénks</span><kbd>D</kbd></h2>
       <div class="drink-buttons" id="drinkButtons"></div>
       <div class="slots" id="drinks"></div>
       <p class="station-lock" id="drinkLock" hidden></p>
@@ -55,7 +57,7 @@
         <div class="toppings" id="toppings"></div>
       </div>
       <div class="board-actions">
-        <button class="trash-button" id="trashButton" type="button" data-act="trash">Ewech<kbd>X</kbd></button>
+        <button class="trash-button" id="trashButton" type="button" data-act="trash"><span data-en="Bin">Ewech</span><kbd>X</kbd></button>
         <button class="plate-button" id="plateButton" type="button" data-act="plate"><span id="plateLabel">Op de Plateau</span><kbd>↵</kbd></button>
       </div>
     </article>
@@ -69,25 +71,25 @@
     <p id="panelMessage">Kach, zerwéier a bau däi Restaurant aus.</p>
     <p id="panelDetail"></p>
     <ol class="howto" id="howto">
-      <li>Tipp op de <strong>Grill</strong>, fir Fleesch ze broden.</li>
-      <li>Wann et fäerdeg ass, tipp drop: et kënnt op de <strong>Burger</strong>.</li>
-      <li>Tipp op <strong>Zerwéieren</strong>: de Client kritt säi Burger an du d'Suen.</li>
+      <li data-en-html="Tap the <strong>Grill</strong> to cook a patty.">Tipp op de <strong>Grill</strong>, fir Fleesch ze broden.</li>
+      <li data-en-html="When it is done, tap it: it goes on the <strong>Burger</strong>.">Wann et fäerdeg ass, tipp drop: et kënnt op de <strong>Burger</strong>.</li>
+      <li data-en-html="Tap <strong>Serve</strong>: the customer gets the burger and you get the money.">Tipp op <strong>Zerwéieren</strong>: de Client kritt säi Burger an du d'Suen.</li>
     </ol>
     <div class="arcade-actions">
-      <button class="arcade-btn secondary" id="shopButton" type="button" data-act="shop">Buttek</button>
+      <button class="arcade-btn secondary" id="shopButton" type="button" data-act="shop" data-en="Shop">Buttek</button>
       <button class="arcade-btn" id="startButton" type="button" data-act="start">Ufänken</button>
     </div>
   </section>
 </div>
-<div class="shop-layer" id="shopLayer" hidden><section class="shop" id="shop" role="dialog" aria-modal="true" aria-label="Buttek"></section></div>
+<div class="shop-layer" id="shopLayer" hidden><section class="shop" id="shop" role="dialog" aria-modal="true" aria-label="Buttek" data-en-aria="Shop"></section></div>
 <div class="arcade-toast burger-toast" id="toast" role="status" aria-live="polite" hidden></div>
-<p class="boot-error" id="bootError" role="alert" hidden>De Burger-Restaurant konnt net starten. Lued d'Spill nei.</p>
+<p class="boot-error" id="bootError" role="alert" hidden data-en="The burger restaurant could not start. Reload the game.">De Burger-Restaurant konnt net starten. Lued d'Spill nei.</p>
 <script>
 window.addEventListener("error", function (event) {
   console.error("[Burger] error", event.error || event.message);
   if (!window.__burgerBooted) { var e = document.getElementById("bootError"); if (e) e.hidden = false; }
 });
 </script>
-<script type="module" src="/pb/burger/main.js?v=1"></script>
+<script type="module" src="/pb/burger/main.js?v=2"></script>
 </body>
 </html>

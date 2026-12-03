@@ -5,12 +5,14 @@
 <meta name="robots" content="noindex,follow">
 <!-- Adventskalenner: a small gift in the Arcade games every day. "Gitter" look (see gitter.css). Gift sizes are decided in the database. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Adventskalenner — ian.lu</title>
+<title data-en="Advent Calendar — ian.lu">Adventskalenner — ian.lu</title>
 <link rel="canonical" href="https://ian.lu/advent.html" />
-<meta name="description" content="24 Dieren: all Dag e klenge Kaddo an den Arcade-Spiller.">
+<meta name="description" content="24 Dieren: all Dag e klenge Kaddo an den Arcade-Spiller." data-en-content="24 doors: a small gift in the Arcade games every day.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" data-gt="light">
 <meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)" data-gt="dark">
+<script src="/lang.js"></script>
+<script src="/pb/lang-dom.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -28,30 +30,30 @@
 <main class="gt-page adv-page">
   <div class="gt-grid">
     <div class="c full gt-nav">
-      <div class="gt-nav-l"><a class="gt-back" href="/" data-i18n="nav.home">‹ Heem</a><h1 class="gt-page-title">Adventskalenner</h1></div>
+      <div class="gt-nav-l"><a class="gt-back" href="/" data-i18n="nav.home">‹ Heem</a><h1 class="gt-page-title" data-en="Advent Calendar">Adventskalenner</h1></div>
     </div>
 
     <div class="c full adv-msg" id="advMsg" role="status" hidden></div>
 
     <section class="c full adv-intro" aria-labelledby="advIntroTitle">
-      <h2 class="gt-big" id="advIntroTitle">All Dag e klenge Kaddo</h2>
-      <p class="adv-text">All Dag vum 1. Dezember un gëtt et e klenge Kaddo an den Arcade-Spiller. Eng Dier verpasst? Bis den 6. Januar kanns de se nach opmaachen.</p>
+      <h2 class="gt-big" id="advIntroTitle" data-en="A small gift every day">All Dag e klenge Kaddo</h2>
+      <p class="adv-text" data-en="From 1 December there is a small gift in the Arcade games every day. Missed a door? You can still open it until 6 January.">All Dag vum 1. Dezember un gëtt et e klenge Kaddo an den Arcade-Spiller. Eng Dier verpasst? Bis den 6. Januar kanns de se nach opmaachen.</p>
       <p class="adv-countdown" id="advCountdown" aria-live="off"></p>
       <div class="adv-alt" id="advSignin" hidden>
-        <button type="button" class="gt-btn" id="signInBtn">Mell dech un fir deng Kaddoen</button>
+        <button type="button" class="gt-btn" id="signInBtn" data-en="Sign in for your gifts">Mell dech un fir deng Kaddoen</button>
       </div>
     </section>
 
     <div class="c full adv-grid-wrap">
-      <ol class="adv-grid" id="advGrid" aria-label="24 Dieren"></ol>
+      <ol class="adv-grid" id="advGrid" aria-label="24 Dieren" data-en-aria="24 doors"></ol>
     </div>
   </div>
 </main>
 
-<section class="adv-sheet" id="advSheet" role="dialog" aria-modal="true" aria-label="Dier" hidden></section>
+<section class="adv-sheet" id="advSheet" role="dialog" aria-modal="true" aria-label="Dier" data-en-aria="Door" hidden></section>
 
 <script src="pixelbreak-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script type="module" src="advent.js?v=12"></script>
+<script type="module" src="advent.js?v=13"></script>
 </body>
 </html>

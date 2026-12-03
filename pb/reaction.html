@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Reaktiounszäit - Arcade</title>
+<title data-en="Reaction Time - Arcade">Reaktiounszäit - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -21,6 +21,8 @@ body{display:flex;flex-direction:column}
 .arcade-hud{inset:5px 14px auto;align-items:center;justify-content:center;gap:10px}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 </style>
+<script src="/lang.js"></script>
+<script src="/pb/lang-dom.js?v=1"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="reaction" data-arcade-title="Reaktiounszäit" data-arcade-lower-is-better></script>
 </head>
 <body>
@@ -34,7 +36,7 @@ body{display:flex;flex-direction:column}
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
-    <h2 id="startTitle">Reaktiounszäit</h2>
+    <h2 id="startTitle" data-en="Reaction Time">Reaktiounszäit</h2>
     <p>The screen starts red. The moment it turns green, tap it, click it or press Space as fast as you can. Tapping too early costs the round.</p>
     <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
   </div></div>
@@ -51,6 +53,7 @@ const MIN_WAIT_MS=1500,WAIT_SPREAD_MS=3000,MAX_TIMES=5,MIN_HUMAN_MS=100;
 const $=id=>document.getElementById(id);
 function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.outline='none';p.focus({preventScroll:true})}
 const pad=$('pad');
+const NAME=()=>window.SiteLang&&SiteLang.get()==='en'?'Reaction Time':'Reaktiounszäit';
 let state='idle',startTime=0,timeout=0,times=[];
 
 function setPad(cls,title,sub){
@@ -100,7 +103,7 @@ function tap(){
 function cancelRound(){ // tab hidden mid-round: drop it instead of timing a background tab
   if(state!=='waiting'&&state!=='ready')return;
   clearTimeout(timeout);state='idle';
-  setPad('','Reaktiounszäit','');
+  setPad('',NAME(),'');
   $('startOv').classList.add('show');
   focusDialog('startOv');
 }
@@ -114,7 +117,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelRound()});
 $('playBtn').onclick=beginRound;$('againBtn').onclick=beginRound;
-setPad('','Reaktiounszäit','');
+setPad('',NAME(),'');
+window.addEventListener('langdom',()=>{if(state==='idle')setPad('',NAME(),'')});
 </script>
 </body>
 </html>

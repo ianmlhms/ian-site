@@ -103,8 +103,8 @@ export function clueRich(cs, clue, lang) {
       if (clue.k === cs.n - 1) return { lb: `Wor an der ${B("leschter Rei")} (ënnen)`, de: `War in der ${B("untersten Zeile")}`, en: `Was in the ${B("bottom row")}` }[lang];
       return { lb: `Wor an der ${B(ord(clue.k) + ". Rei")}`, de: `War in ${B("Zeile " + ord(clue.k))}`, en: `Was in ${B("row " + ord(clue.k))}` }[lang];
     case "col":
-      if (clue.k === 0) return { lb: `Wor an der ${B("alleréischter Kolonn")} (lénks)`, de: `War in der ${B("linken Spalte")}`, en: `Was in the ${B("left-most column")}` }[lang];
-      if (clue.k === cs.n - 1) return { lb: `Wor an der ${B("leschter Kolonn")} (riets)`, de: `War in der ${B("rechten Spalte")}`, en: `Was in the ${B("right-most column")}` }[lang];
+      if (clue.k === 0) return { lb: `Wor an der ${B("alleréischter Kolonn")} (lénks)`, de: `War in der ${B("linken Spalte")}`, en: `Was in the ${B("leftmost column")}` }[lang];
+      if (clue.k === cs.n - 1) return { lb: `Wor an der ${B("leschter Kolonn")} (riets)`, de: `War in der ${B("rechten Spalte")}`, en: `Was in the ${B("rightmost column")}` }[lang];
       return { lb: `Wor an der ${B(ord(clue.k) + ". Kolonn")}`, de: `War in ${B("Spalte " + ord(clue.k))}`, en: `Was in ${B("column " + ord(clue.k))}` }[lang];
     case "north": case "south": case "east": case "west": {
       const dir = {

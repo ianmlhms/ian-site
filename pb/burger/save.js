@@ -11,7 +11,7 @@
  * Arcade protocol: the hub injects the local save as window.__pbSave before any script runs; the game asks {__pbWantSave:1};
  * the hub answers {__pbLoadSave:1,data} with the cloud copy and then with the newest save this session pushed (either may be
  * older than what the game has). The game posts {__pbSave:1,data} only when its progress changed. */
-import {GAME_LIMITS, UPGRADE_TABLES, VERSION} from "/pb/burger/data.js?v=2";
+import {GAME_LIMITS, UPGRADE_TABLES, VERSION} from "/pb/burger/data.js?v=3";
 import {spentOn} from "/pb/burger/sim.js?v=3";
 
 const SAVE_KEY = "pb_save_burger";     // the hub's local copy; in test mode the arcade maps it to pb_testsave_burger

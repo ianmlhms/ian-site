@@ -44,7 +44,7 @@
   const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const vehicle = () => ({...PX.career.spec(progress),name:text(PX.career.spec(progress).name)});
   const formatTime = seconds => { const rounded = Math.ceil(Math.max(0, seconds)); return Math.floor(rounded / 60) + ':' + String(rounded % 60).padStart(2, '0'); };
-  let lang = 'lb', progress = PX.career.normalize();
+  let lang = (window.SiteLang && SiteLang.get()) === 'en' ? 'en' : 'lb', progress = PX.career.normalize();
   let trafficSetting=readStore('px_traffic')||'normal';
   if(!PX.config.traffic[trafficSetting])trafficSetting='normal';
   let runSpec=null,runTraffic=trafficSetting,weather=forecast(),runDay=PX.missions.day(),dailyRoute=[],dailyIndex=0,combo=PX.jobs.emptyCombo(),shiftCash=0,crashes=0,luxWorld,boardRows=[],boardError='',pendingDaily=null;
@@ -151,6 +151,7 @@
   function translate() {
     document.documentElement.lang = lang;document.querySelector('.languages').setAttribute('aria-label',text('languages'));
     document.querySelectorAll('[data-t]').forEach(node => { node.textContent = text(node.dataset.t); });
+    { const q = QUALITY[lang], g = $('gfxSetting'); g.previousElementSibling.textContent = q[0]; [...g.options].forEach(o => { o.textContent = o.value === 'auto' ? (lang === 'en' ? 'Automatic' : 'Automatesch') : q[['high', 'medium', 'low'].indexOf(o.value) + 1]; }); }
     $('title').style.whiteSpace = 'pre-line';
     document.querySelectorAll('[data-lang]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.lang === lang)));
     document.querySelector('[data-input="left"]').setAttribute('aria-label', text('left'));
@@ -518,7 +519,8 @@
   });
   new ResizeObserver(resize).observe($('game'));
   Arcade.onMute(value => { muted = value; updateMute(); }); Arcade.onRestart(() => start(mode));
-  // Luxembourgish only (Ian, 6 Nov 2026): the language buttons are hidden and a stored de/en is ignored; TEXT keeps de/en.
+  // Language: SiteLang (lb or en); the old in-game language buttons stay hidden.
+  if (window.SiteLang) SiteLang.onChange(next => { const l = next === 'en' ? 'en' : 'lb'; if (l === lang) return; lang = l; translate(); if (typeof updateQuality === 'function') updateQuality(); });
   try { mergeSave(window.__pbSave || JSON.parse(readStore(SAVE_KEY) || 'null')); }
   catch (error) { warn('Progress restore failed', error); notify(text('saveError')); }
   if (TEST_MODE) { progress = testUnlockAll(progress); refreshGarage(); updateHUD(); }

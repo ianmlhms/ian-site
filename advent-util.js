@@ -2,14 +2,17 @@
  * countdown text, error mapping. Server strings only ever go through el() (textContent), never innerHTML. */
 
 export const DOOR_COUNT = 24;
-export const DEFAULT_ERROR = "Eppes ass schifgaang. Probéier nach eng Kéier.";
+/* The active site language (lang.js): "lb" (default) or "en". L(lb, en) picks the text. */
+export const isEn = () => window.SiteLang?.get?.() === "en";
+export const L = (lb, en) => (isEn() ? en : lb);
+export const DEFAULT_ERROR_PAIR = ["Eppes ass schifgaang. Probéier nach eng Kéier.", "Something went wrong. Please try again."];
 
 /* "advent: locked" -> short Luxembourgish message */
 const ERROR_TEXT = {
-  signin: "Mell dech fir d'éischt un.",
-  day: "Dës Dier gëtt et net.",
-  locked: "Dës Dier ass nach zou.",
-  over: "De Kalenner ass eriwwer. Dës Dier geet net méi op.",
+  signin: ["Mell dech fir d'éischt un.", "Please sign in first."],
+  day: ["Dës Dier gëtt et net.", "There is no such door."],
+  locked: ["Dës Dier ass nach zou.", "This door is still closed."],
+  over: ["De Kalenner ass eriwwer. Dës Dier geet net méi op.", "The calendar is over. This door will not open any more."],
 };
 
 export class AdventError extends Error {
@@ -21,16 +24,19 @@ export class AdventError extends Error {
   }
 }
 
-export const errorText = (error) => ERROR_TEXT[error?.code] || DEFAULT_ERROR;
+export const errorText = (error) => L(...(ERROR_TEXT[error?.code] || DEFAULT_ERROR_PAIR));
 
 /* The four gift games: display name, what the gift is, where to play (pixelbreak.html?g=<id>). */
 export const GAMES = Object.freeze({
-  "cookie-clicker": { name: "Cookie Clicker", unit: "Cookien", emoji: "🍪" },
-  "bus-tycoon": { name: "Bus Tycoon", unit: "Passagéier", emoji: "🚌" },
-  "idle-empire": { name: "Business Empire", unit: "Cash", emoji: "💰" },
-  "park": { name: "Schueberfouer Tycoon", unit: "Suen", emoji: "🎡" },
+  "cookie-clicker": { name: "Cookie Clicker", unit: ["Cookien", "cookies"], emoji: "🍪" },
+  "bus-tycoon": { name: "Bus Tycoon", unit: ["Passagéier", "passengers"], emoji: "🚌" },
+  "idle-empire": { name: "Business Empire", unit: ["Cash", "cash"], emoji: "💰" },
+  "park": { name: "Schueberfouer Tycoon", unit: ["Suen", "cash"], emoji: "🎡" },
 });
-export const gameInfo = (id) => GAMES[id] || { name: String(id || "Spill"), unit: "", emoji: "🎁" };
+export const gameInfo = (id) => {
+  const game = GAMES[id];
+  return game ? { ...game, unit: L(...game.unit) } : { name: String(id || L("Spill", "Game")), unit: "", emoji: "🎁" };
+};
 export const gameUrl = (id) => (GAMES[id] ? `pixelbreak.html?g=${id}` : "pixelbreak.html");
 
 /* ---------- DOM ---------- */
@@ -72,18 +78,24 @@ const sup = (n) => String(n).replace(/\d/g, (c) => SUPERSCRIPT[c]);
 const NBSP = " ";
 
 /* 3 significant digits, decimal comma, no trailing zeros: 6.03 -> "6,03", 12 -> "12", 100.4 -> "100" */
-const mantissa = (value) => String(Number(value.toPrecision(3))).replace(".", ",");
+const mantissa = (value) => { const text = String(Number(value.toPrecision(3))); return isEn() ? text : text.replace(".", ","); };
+/* English uses the short scale: 1e6 million, 1e9 billion, 1e12 trillion ... (every 3 zeros) */
+const EN_SCALE_NAMES = ["million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion", "octillion",
+  "nonillion", "decillion", "undecillion", "duodecillion", "tredecillion", "quattuordecillion", "quindecillion", "sexdecillion",
+  "septendecillion", "octodecillion", "novemdecillion", "vigintillion"];   // first = 1e6, last = 1e63
 const round3 = (value) => Number(value.toPrecision(3));
 
 /* 6.03e12 -> "6,03 Billiounen"; 12345 -> "12 345"; 1e220 -> "1 × 10²²⁰". Never raw exponent text. */
 export function formatAmount(raw) {
   const value = Number(raw);
   if (!Number.isFinite(value) || value <= 0) return "0";
-  if (value < 1e6) return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, NBSP);
+  if (value < 1e6) return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, isEn() ? "," : NBSP);
   let index = Math.floor(Math.log10(value) / 3) - 2;      // 0 = Millioun (1e6)
   let scaled = value / 10 ** (3 * (index + 2));
   if (round3(scaled) >= 1000) { index += 1; scaled = value / 10 ** (3 * (index + 2)); }
-  if (index < SCALE_NAMES.length) {
+  if (isEn()) {
+    if (index < EN_SCALE_NAMES.length) return `${mantissa(scaled)}${NBSP}${EN_SCALE_NAMES[index]}`;
+  } else if (index < SCALE_NAMES.length) {
     const name = SCALE_NAMES[index];
     return `${mantissa(scaled)}${NBSP}${round3(scaled) === 1 ? name : `${name}en`}`;
   }
@@ -102,10 +114,12 @@ export function formatCountdown(ms) {
   const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = total % 60;
-  if (days > 0) return `${count(days, "Dag", "Deeg")} ${count(hours, "Stonn", "Stonnen")}`;
-  if (hours > 0) return `${count(hours, "Stonn", "Stonnen")} ${count(minutes, "Minutt", "Minutten")}`;
-  if (minutes > 0) return `${count(minutes, "Minutt", "Minutten")} ${count(seconds, "Sekonn", "Sekonnen")}`;
-  return count(seconds, "Sekonn", "Sekonnen");
+  const [d, h, m, s] = isEn() ? [["day", "days"], ["hour", "hours"], ["minute", "minutes"], ["second", "seconds"]]
+    : [["Dag", "Deeg"], ["Stonn", "Stonnen"], ["Minutt", "Minutten"], ["Sekonn", "Sekonnen"]];
+  if (days > 0) return `${count(days, ...d)} ${count(hours, ...h)}`;
+  if (hours > 0) return `${count(hours, ...h)} ${count(minutes, ...m)}`;
+  if (minutes > 0) return `${count(minutes, ...m)} ${count(seconds, ...s)}`;
+  return count(seconds, ...s);
 }
 
 export function parseServerTime(value) {

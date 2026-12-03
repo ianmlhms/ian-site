@@ -9,7 +9,7 @@
  *   ArcadeGfx.set(choice)      store a choice ("auto" clears it) and tell listeners
  *   ArcadeGfx.pixelRatio()     the renderer pixel ratio for the level (low 1, medium 1.5, high up to 2)
  *   ArcadeGfx.onChange(fn)     fn(level) after set(), also from other tabs/frames; returns an unsubscribe function
- *   ArcadeGfx.LABELS           Luxembourgish labels for a settings control
+ *   ArcadeGfx.LABELS           labels for a settings control (Luxembourgish, English when SiteLang says so)
  *
  * Auto: touch devices with few cores or little memory (iPads, phones, cheap Chromebooks) start on "low", other touch
  * devices and small laptops on "medium", everything else "high". A game may still lower itself further when its own
@@ -22,7 +22,15 @@
   const KEY = "arcade_gfx";
   const LEVELS = Object.freeze(["low", "medium", "high"]);
   const RATIO = Object.freeze({ low: 1, medium: 1.5, high: 2 });
-  const LABELS = Object.freeze({ auto: "Automatesch", low: "Niddreg", medium: "Mëttel", high: "Héich", title: "Grafik" });
+  const LB_LABELS = { auto: "Automatesch", low: "Niddreg", medium: "Mëttel", high: "Héich", title: "Grafik" };
+  const EN_LABELS = { auto: "Automatic", low: "Low", medium: "Medium", high: "High", title: "Graphics" };
+  const isEn = () => !!window.SiteLang && window.SiteLang.get() === "en";
+  /* labels follow the site language when lang.js is loaded (read at use time) */
+  const LABELS = Object.freeze({
+    get auto() { return (isEn() ? EN_LABELS : LB_LABELS).auto; }, get low() { return (isEn() ? EN_LABELS : LB_LABELS).low; },
+    get medium() { return (isEn() ? EN_LABELS : LB_LABELS).medium; }, get high() { return (isEn() ? EN_LABELS : LB_LABELS).high; },
+    get title() { return (isEn() ? EN_LABELS : LB_LABELS).title; },
+  });
   const listeners = new Set();
 
   function read() {
