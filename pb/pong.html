@@ -24,6 +24,7 @@ body{display:flex;flex-direction:column}
 .join input:focus-visible{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(77,232,255,.25)}
 .status{min-height:22px;margin:12px 0 0!important;color:var(--cyan)!important;font-weight:650}
 </style>
+<script src="/lang.js"></script>
 <script src="/mp-gate.js?v=10" data-game="pong" data-menu data-adopt="#hudMenu,#menuBtn,!#mHost" data-over="#overOv"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="pong" data-arcade-title="Pong"></script>
 </head>
@@ -102,18 +103,62 @@ const $=id=>document.getElementById(id);
 function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.outline='none';p.focus({preventScroll:true})}
 const pauseOv=$('pauseOv'),overOv=$('overOv');
 let paused=false,overShown=false;
+/* ---------- language (lb default, en) ---------- */
+const TXT={
+ menuHud:{lb:'Menü',en:'Menu'},
+ intro:{lb:'Wien als éischt 10 Punkte huet, gewënnt. Beweeg mat W / S oder de Pfeiltaste. Um Touchscreen beweegs du mam Fanger op der Säit vum Terrain: lénks fir Spiller 1, riets fir Spiller 2.',en:'First to 10 points wins. Move with W / S or the arrow keys. On a touch screen, drag your finger on your side of the court: left for player 1, right for player 2.'},
+ ai:{lb:'Géint de Computer spillen',en:'Play the computer'},
+ local:{lb:'Zu zweet, een Apparat',en:'Two players, one device'},
+ host:{lb:'Online-Spill opmaachen',en:'Host an online game'},
+ code:{lb:'Raumcode',en:'Room code'},
+ join:{lb:'Bäitrieden',en:'Join'},
+ pause:{lb:'Pause',en:'Paused'},
+ pauseNote:{lb:"D'Spill waart op dech.",en:'The game is waiting for you.'},
+ resume:{lb:'Weider',en:'Resume'},
+ rematch:{lb:'Revanche',en:'Rematch'},
+ court:{lb:'Pong-Terrain',en:'Pong court'},
+ you:{lb:'Du',en:'You'},cpu:{lb:'CPU',en:'CPU'},opp:{lb:'Géigner',en:'Opponent'},
+ hintLocal:{lb:'Als éischt 10  ·  P1: W / S  ·  P2: ↑ / ↓',en:'First to 10  ·  P1: W / S  ·  P2: ↑ / ↓'},
+ hintAi:{lb:'Als éischt 10  ·  W / S oder ↑ / ↓ zum Beweegen',en:'First to 10  ·  W / S or ↑ / ↓ to move'},
+ hintOnline:{lb:'Du bass {side}  ·  als éischt 10',en:'You are {side}  ·  first to 10'},
+ sideL:{lb:'lénks (cyan)',en:'on the left (cyan)'},sideR:{lb:'riets (amber)',en:'on the right (amber)'},
+ waitRoom:{lb:'Raumcode: {c} — waart op deen anere Spiller…',en:'Room code: {c} — waiting for the other player…'},
+ badCode:{lb:'Gëff de Code mat 4–6 Buschtawen vum Host an',en:"Enter the host's code (4–6 letters)"},
+ joining:{lb:'Trëtt bäi: {c}…',en:'Joining {c}…'},
+ oppLeft:{lb:"De Géigner huet d'Spill verlooss.",en:'Your opponent left the game.'},
+ offline:{lb:'Online spillen brauch Internet.',en:'Online play needs the internet.'},
+ netErr:{lb:'Problem mat der Verbindung — probéier nach eng Kéier.',en:'Connection problem — please try again.'},
+ connecting:{lb:'Verbënnt mat {c}…',en:'Connecting to {c}…'},
+ youWon:{lb:'Du hues gewonnen',en:'You won'},
+ oppWon:{lb:'Géigner huet gewonnen',en:'Your opponent won'},
+ cpuWon:{lb:'De Computer huet gewonnen',en:'The computer won'},
+ pWon:{lb:'{n} huet gewonnen',en:'{n} won'},
+ wait:{lb:'Waart drop, dass den Host eng Revanche start.',en:'Wait for the host to start a rematch.'},
+ wins:{lb:'Siegen an dëser Sessioun: {n}',en:'Wins this session: {n}'},
+ again:{lb:'Space oder Revanche, fir nach eng Kéier ze spillen.',en:'Press Space or Rematch to play again.'},
+};
+const tr=(k,v)=>SiteLang.t(TXT,k,v);
+function applyStatic(){
+ document.documentElement.lang=SiteLang.get();
+ const set=(id,k)=>{$(id).textContent=tr(k)};
+ set('hudMenu','menuHud');set('menuBtn','menuHud');set('mAI','ai');set('mLocal','local');set('mHost','host');set('mJoin','join');
+ set('resumeBtn','resume');set('rematchBtn','rematch');set('pauseTitle','pause');
+ $('menu').querySelector('p').textContent=tr('intro');$('pauseOv').querySelector('p').textContent=tr('pauseNote');
+ $('mCode').placeholder=tr('code');$('mCode').setAttribute('aria-label',tr('code'));C.setAttribute('aria-label',tr('court'));
+ if(running){const[n1,n2]=names();$('n1').textContent=n1;$('n2').textContent=n2;$('hint').textContent=hintText()}
+ if(overShown){overShown=false;syncHud(true)} // redraw the result texts
+}
 function names(){ // [left label, right label] for the current mode
-  if(mode==='ai')return['Du','CPU'];
-  if(mode==='host')return['Du','Géigner'];
-  if(mode==='guest')return['Géigner','Du'];
+  if(mode==='ai')return[tr('you'),tr('cpu')];
+  if(mode==='host')return[tr('you'),tr('opp')];
+  if(mode==='guest')return[tr('opp'),tr('you')];
   return['P1','P2'];
 }
 function begin(){Arcade.startRun();targets[1]=targets[2]=null;fingers.clear();p1.score=0;p2.score=0;p1.y=250;p2.y=250;resetBall(1);running=true;paused=false;menu.classList.remove('show');
   const[n1,n2]=names();$('n1').textContent=n1;$('n2').textContent=n2;
-  $('hint').textContent=
-    mode==='local'?'Als éischt 10  ·  P1: W / S  ·  P2: ↑ / ↓':
-    mode==='ai'?'Als éischt 10  ·  W / S oder ↑ / ↓ zum Beweegen':
-    'Du bass '+(mode==='host'?'lénks (cyan)':'riets (amber)')+'  ·  als éischt 10';}
+  $('hint').textContent=hintText();}
+function hintText(){
+  return mode==='local'?tr('hintLocal'):mode==='ai'?tr('hintAi'):tr('hintOnline',{side:tr(mode==='host'?'sideL':'sideR')});}
 function backToMenu(msg){targets[1]=targets[2]=null;fingers.clear();running=false;paused=false;mode=null;parent.postMessage({__pbNet:{op:'close'}},'*');
   pauseOv.classList.remove('show');menu.classList.add('show');status(msg||'');$('mAI').focus({preventScroll:true})}
 function setPaused(v){ // pause offline games when the tab is hidden; online rooms keep running
@@ -128,14 +173,14 @@ $('hudMenu').onclick=()=>backToMenu();
 document.getElementById('mLocal').onclick=()=>{mode='local';begin()};
 document.getElementById('mAI').onclick=()=>{mode='ai';begin()};
 document.getElementById('mHost').onclick=()=>{if(window.MPGate){MPGate.openLobby('new');return}mode='host';const c=randCode();NET.open(c,'host');
-  status('Raumcode: '+c.toUpperCase()+' — waart op deen anere Spiller…')};
+  status(tr('waitRoom',{c:c.toUpperCase()}))};
 document.getElementById('mJoin').onclick=()=>{const c=(document.getElementById('mCode').value||'').trim().toLowerCase();if(window.MPGate&&/^[a-z]{4}$/.test(c)){MPGate.openLobby(c);return}
-  if(!/^[a-z0-9]{4,6}$/.test(c)){status('Gëff de Code mat 4–6 Buschtawen vum Host an');return}
-  mode='guest';NET.open(c,'guest');status('Trëtt bäi: '+c.toUpperCase()+'…')};
+  if(!/^[a-z0-9]{4,6}$/.test(c)){status(tr('badCode'));return}
+  mode='guest';NET.open(c,'guest');status(tr('joining',{c:c.toUpperCase()}))};
 NET.onPeers=(p)=>{peerN=p.n;
   if(!running&&(mode==='host'||mode==='guest')&&p.n>=2)begin();
-  if(running&&(mode==='host'||mode==='guest')&&p.n<2)backToMenu('De Géigner huet d\'Spill verlooss.')};
-NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?'Online spillen brauch Internet.':'Problem mat der Verbindung — probéier nach eng Kéier.')};
+  if(running&&(mode==='host'||mode==='guest')&&p.n<2)backToMenu(tr('oppLeft'))};
+NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?tr('offline'):tr('netErr'))};
 NET.onMsg=(r,d)=>{
   if(mode==='host'&&d&&d.t==='k'){remoteKeys.up=!!d.up;remoteKeys.down=!!d.down;remoteKeys.sp=!!d.sp}
   if(mode==='guest'&&d&&d.t==='s')guestTarget=d;
@@ -293,10 +338,10 @@ function syncHud(over){ // DOM HUD + result overlay, touched only when something
   let name=p1w?'P1':'P2';
   if(mode==='ai')name=p1w?'You':'Computer';
   if(mode==='host'||mode==='guest')name=(p1w===(mode==='host'))?'You':'They';
-  $('overTitle').textContent=name==='You'?'Du hues gewonnen':(name==='They'?'Géigner':name==='Computer'?'De Computer':name)+' huet gewonnen';
+  $('overTitle').textContent=name==='You'?tr('youWon'):name==='They'?tr('oppWon'):name==='Computer'?tr('cpuWon'):tr('pWon',{n:name});
   $('overBig').textContent=p1.score+' - '+p2.score;
-  $('overNote').textContent=mode==='guest'?'Waart drop, dass den Host eng Revanche start.':
-    mode==='ai'?'Siegen an dëser Sessioun: '+(window.score||0):'Space oder Revanche, fir nach eng Kéier ze spillen.';
+  $('overNote').textContent=mode==='guest'?tr('wait'):
+    mode==='ai'?tr('wins',{n:window.score||0}):tr('again');
   $('rematchBtn').hidden=mode==='guest';
   focusDialog('overOv');
 }
@@ -309,9 +354,10 @@ document.addEventListener('keydown',e=>{keys[e.key]=true;
   if(['ArrowUp','ArrowDown',' '].includes(e.key)&&!(e.target.closest&&e.target.closest('button,input')))e.preventDefault()});
 document.addEventListener('keyup',e=>{keys[e.key]=false;
   if((mode==='guest')&&['w','s','W','S','ArrowUp','ArrowDown',' '].includes(e.key))sendKeys()});
+SiteLang.onChange(applyStatic);
 requestAnimationFrame(loop);
 /* Started from the shared lobby (lobby.html): open the room with the lobby's code and role right away (as «Host online game» / «Join» would). */
-if(window.MPGate&&MPGate.ctx&&(MPGate.ctx.role==='host'||MPGate.ctx.role==='guest')){mode=MPGate.ctx.role;NET.open(MPGate.ctx.room,mode);status('Verbënnt mat '+MPGate.ctx.room.toUpperCase()+'…')}
+if(window.MPGate&&MPGate.ctx&&(MPGate.ctx.role==='host'||MPGate.ctx.role==='guest')){mode=MPGate.ctx.role;NET.open(MPGate.ctx.room,mode);status(tr('connecting',{c:MPGate.ctx.room.toUpperCase()}))}
 </script>
 </body>
 </html>

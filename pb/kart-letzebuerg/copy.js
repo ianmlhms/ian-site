@@ -1,4 +1,4 @@
-/* Kart Lëtzebuerg — texts (lb default, de, en). KL.t(key, {vars}) */
+/* Kart Lëtzebuerg — texts (lb default, en; de table is unused). KL.t(key, {vars}) */
 (function () {
   'use strict';
   const KL = window.KL;
@@ -61,9 +61,9 @@
       track: 'Track', weather: 'Weather', difficulty: 'Difficulty', driver: 'Driver', laps: 'Laps', start: 'Go!', back: 'Back', soon: 'Coming soon',
       w_random: 'Random', w_day: 'Day', w_sunset: 'Sunset', w_night: 'Night', w_rain: 'Rain', w_fog: 'Fog', w_snow: 'Snow',
       d_easy: 'Easy', d_normal: 'Normal', d_hard: 'Hard',
-      t_villehaute: 'Upper Town', t_geeschterschlass: 'Ghost Castle',
+      t_villehaute: 'Uewerstad', t_geeschterschlass: 'Ghost Castle',
       t_villehaute_d: 'Gëlle Fra, the cathedral and Place Guillaume II through the old town', t_geeschterschlass_d: 'An old castle in the fog: graveyard, pumpkins and bats',
-      t_kirchberg: 'Kirchberg', t_grund: 'Grund & Corniche', t_belval: 'Esch-Belval',
+      t_kirchberg: 'Kierchbierg', t_grund: 'Gronn & Corniche', t_belval: 'Esch-Belval',
       t_kirchberg_d: 'Avenue Kennedy, the Philharmonie and the red bridge over the Pfaffenthal valley', t_grund_d: 'From the Corniche down into the Grund, along the Alzette and the Bock', t_belval_d: 'Blast furnaces, the Rockhal and the university on the old steelworks site',
       t_zockerland: 'Candy Land', t_aisbierg: 'Ice Mountain', t_vulkan: 'Fire Mountain',
       t_zockerland_d: 'A chocolate river, a pretzel arch and a layer-cake mountain: the sweet circuit', t_aisbierg_d: 'From the winter village with Gromperekichelcher through the ice cave and over the ski jump', t_vulkan_d: 'Glowing lava, fire geysers and jumps over lava rivers',
@@ -156,10 +156,21 @@
   for (const l in GP) Object.assign(TXT[l], GP[l]);
   for (const l in ON) Object.assign(TXT[l], ON[l]);
   TXT.de.tagline = 'Drifte durch die Stadt, schnapp dir die Boxen und gewinne das Rennen.';
-  let lang = 'lb';
+  const clamp = (l) => (l === 'en' ? 'en' : 'lb');
+  const siteLang = () => clamp(window.SiteLang ? window.SiteLang.get() : window.__pbLang);
+  let lang = siteLang();
+  const listeners = [];
   KL.lang = () => lang;
-  // Luxembourgish only (Ian, 6 Nov 2026): every request ends in lb; the de/en copy stays above.
-  KL.setLang = () => { lang = 'lb'; document.documentElement.lang = 'lb'; };
+  KL.onLang = (fn) => { listeners.push(fn); };
+  KL.setLang = (l) => {
+    const next = clamp(l || siteLang());
+    const changed = next !== lang;
+    lang = next;
+    document.documentElement.lang = lang;
+    if (changed) listeners.forEach((fn) => { try { fn(lang); } catch (e) { console.warn('lang listener failed', e); } });
+  };
+  if (window.SiteLang) window.SiteLang.onChange((l) => KL.setLang(l));
+  window.addEventListener('message', (e) => { if (e.data && e.data.__pbLang) KL.setLang(e.data.__pbLang); });
   KL.t = (key, vars) => {
     let s = (TXT[lang] && TXT[lang][key]) || TXT.en[key] || key;
     if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]);

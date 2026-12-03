@@ -31,7 +31,7 @@ export const flow = {
     await h.page.waitForSelector('#menu:not([hidden])');
     await h.shot('menu');
 
-    h.step('Luxembourgish only (6 Nov 2026): no language buttons, the menu is lb');
+    h.step('no language buttons inside the game (the hub LB | EN switch decides), the menu is lb');
     h.eq(await h.page.locator('[data-lang]').count(), 0, 'no language buttons');
     h.eq(await h.page.evaluate(() => document.documentElement.lang), 'lb', 'html lang is lb');
 

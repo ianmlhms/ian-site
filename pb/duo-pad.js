@@ -4,6 +4,7 @@
  * can hold buttons at the same time. Hidden while a hardware keyboard is in use (kit class .arcade-hardware-keyboard).
  *
  *   const pad = DuoPad.mount(stageElement, { p1: { label, buttons }, p2: { label, buttons } });
+ *   pad.relabel([{k:'f', text, label}])  re-texts buttons after a language switch (both clusters)
  *   pad.state.p1.l  -> true while P1's "l" button is held     pad.show(true|false)     pad.clear()
  * A button is { k:'l', text:'◀', x:0, y:1, w:1, h:1, primary:true }, positions in button cells (1 cell = --dp). */
 (function () {
@@ -90,7 +91,15 @@
     root.addEventListener("pointercancel", release);
     root.addEventListener("lostpointercapture", release);
     host.appendChild(root);
-    return { root, state, clear() { fingers.clear(); apply(); } };
+    const relabel = (list) => {   // new texts / aria-labels after a language switch: [{k, text?, label?}]
+      for (const n of list) {
+        const b = buttons.find((x) => x.k === n.k);
+        if (!b) continue;
+        if (n.text != null) b.el.textContent = n.text;
+        if (n.label) b.el.setAttribute("aria-label", n.label);
+      }
+    };
+    return { root, state, relabel, clear() { fingers.clear(); apply(); } };
   }
   function mount(host, spec) {
     injectCss();
@@ -113,6 +122,7 @@
         if (!on) { left.clear(); right.clear(); }
       },
       clear() { left.clear(); right.clear(); },
+      relabel(list) { left.relabel(list); right.relabel(list); },
     });
   }
   window.DuoPad = Object.freeze({ mount });

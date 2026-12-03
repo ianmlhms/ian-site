@@ -27,6 +27,7 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .join .arcade-btn{width:auto}
 #mStatus{min-height:22px;margin:12px 0 0;color:var(--cyan);font-size:14px}
 </style>
+<script src="/lang.js"></script>
 <script src="/mp-gate.js?v=10" data-game="air-hockey" data-menu data-adopt="#hudMenu,!#mHost"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="air-hockey" data-arcade-title="Air Hockey"></script>
 </head>
@@ -102,6 +103,7 @@ function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',a
   overlay.classList.add('show');
 }
 function hidePanel(){
+  panelRedo=null;
   overlay.classList.remove('show');panelAction=null;panelAction2=null;
   if(overlay.contains(document.activeElement))document.activeElement.blur();
 }
@@ -168,25 +170,67 @@ window.addEventListener('message',e=>{const d=e.data;if(!d)return;
 const menu=$('menu'),mStatus=$('mStatus'),info=$('info');
 const status=(t)=>mStatus.textContent=t;
 const randCode=()=>Math.random().toString(36).replace(/[^a-z0-9]/g,'').slice(0,5).padEnd(5,'x');
+/* ---------- language (lb default, en) ---------- */
+const TXT={
+ menuHud:{lb:'Menü',en:'Menu'},
+ intro:{lb:'Wien als éischt 7 Punkte huet, gewënnt. Beweeg däi Schläger mat WASD oder de Pfeiltaste. Um Touchscreen beweegs du mam Fanger: ënnen fir Rout, uewen fir Blo (zu zweet mat zwee Fangeren).',en:'First to 7 points wins. Move your mallet with WASD or the arrow keys. On a touch screen, drag your finger: bottom half for red, top half for blue (two players use two fingers).'},
+ ai:{lb:'Géint de Computer spillen',en:'Play the computer'},
+ local:{lb:'Zu zweet, een Apparat',en:'Two players, one device'},
+ host:{lb:'Online-Spill opmaachen',en:'Host an online game'},
+ code:{lb:'Code',en:'Code'},codeLabel:{lb:'Raumcode',en:'Room code'},
+ join:{lb:'Bäitrieden',en:'Join'},
+ play:{lb:'Spillen',en:'Play'},
+ board:{lb:'Air-Hockey-Spill',en:'Air hockey table'},
+ red:{lb:'Rout',en:'Red'},blue:{lb:'Blo',en:'Blue'},
+ you:{lb:'Du',en:'You'},opp:{lb:'Géigner',en:'Opponent'},
+ hintLocal:{lb:'Rout: WASD · Blo: Pfeiltaste · Als éischt 7',en:'Red: WASD · Blue: arrow keys · First to 7'},
+ hintAi:{lb:'Du bass rout · WASD oder Pfeiltaste · Als éischt 7',en:'You are red · WASD or arrow keys · First to 7'},
+ hintOnline:{lb:'Du bass {side} · WASD oder Pfeiltaste · Als éischt 7',en:'You are {side} · WASD or arrow keys · First to 7'},
+ sideRed:{lb:'rout (ennen)',en:'red (bottom)'},sideBlue:{lb:'blo (uewen)',en:'blue (top)'},
+ waitRoom:{lb:'Raumcode: {c} - waart um anert iPad...',en:'Room code: {c} - waiting for the other iPad...'},
+ badCode:{lb:'Gëff de Code mat 4–6 Buschtawen vum Host an',en:"Enter the host's code (4–6 letters)"},
+ joining:{lb:'Trëtt bäi: {c}...',en:'Joining {c}...'},
+ oppLeft:{lb:"De Géigner huet d'Spill verlooss.",en:'Your opponent left the game.'},
+ offline:{lb:'Online spillen brauch Internet.',en:'Online play needs the internet.'},
+ netErr:{lb:'Problem mat der Verbindung - probéier nach eng Kéier.',en:'Connection problem - please try again.'},
+ connecting:{lb:'Verbënnt mat {c}…',en:'Connecting to {c}…'},
+ youWon:{lb:'Du hues gewonnen!',en:'You won!'},
+ oppWon:{lb:'Géigner huet gewonnen!',en:'Your opponent won!'},
+ cpuWon:{lb:'De Computer huet gewonnen!',en:'The computer won!'},
+ pWon:{lb:'{n} huet gewonnen!',en:'{n} won!'},
+ wait:{lb:'Waart drop, dass den Host eng Revanche start.',en:'Wait for the host to start a rematch.'},
+ rematch:{lb:'Revanche',en:'Rematch'},
+ pause:{lb:'Pause',en:'Paused'},resume:{lb:'Weider',en:'Resume'},
+};
+const tr=(k,v)=>SiteLang.t(TXT,k,v);
+let panelRedo=null;   // re-renders the open match-end / pause panel after a language switch
+function hintText(){
+  return mode==='local'?tr('hintLocal'):mode==='ai'?tr('hintAi'):tr('hintOnline',{side:tr(mode==='host'?'sideRed':'sideBlue')});}
+function applyStatic(){
+ document.documentElement.lang=SiteLang.get();
+ const set=(id,k)=>{$(id).textContent=tr(k)};
+ set('hudMenu','menuHud');set('mAI','ai');set('mLocal','local');set('mHost','host');set('mJoin','join');
+ $('menu').querySelector('p').textContent=tr('intro');
+ $('mCode').placeholder=tr('code');$('mCode').setAttribute('aria-label',tr('codeLabel'));C.setAttribute('aria-label',tr('board'));
+ if(running)info.textContent=hintText();
+ if(panelRedo&&overlay.classList.contains('show'))panelRedo();
+}
 function begin(){Arcade.startRun();targets[1]=targets[2]=null;fingers.clear();p1=null;p2=null;reset();p1.score=0;p2.score=0;running=true;paused=false;matchShown=false;menu.classList.remove('show');hidePanel();
-  info.textContent=
-    mode==='local'?'Rout: WASD · Blo: Pfeiltaste · Als éischt 7':
-    mode==='ai'?'Du bass rout · WASD oder Pfeiltaste · Als éischt 7':
-    'Du bass '+(mode==='host'?'rout (ennen)':'blo (uewen)')+' · WASD oder Pfeiltaste · Als éischt 7';}
+  info.textContent=hintText();}
 function backToMenu(msg){targets[1]=targets[2]=null;fingers.clear();running=false;paused=false;matchShown=false;mode=null;parent.postMessage({__pbNet:{op:'close'}},'*');
   hidePanel();info.textContent='';menu.classList.add('show');status(msg||'')}
 $('mCode').addEventListener('keydown',e=>{if(e.key==='Enter')$('mJoin').click()});
 $('mLocal').onclick=()=>{mode='local';begin()};
 $('mAI').onclick=()=>{mode='ai';begin()};
 $('mHost').onclick=()=>{if(window.MPGate){MPGate.openLobby('new');return}mode='host';const c=randCode();NET.open(c,'host');
-  status('Raumcode: '+c.toUpperCase()+' - waart um anert iPad...')};
+  status(tr('waitRoom',{c:c.toUpperCase()}))};
 $('mJoin').onclick=()=>{const c=($('mCode').value||'').trim().toLowerCase();if(window.MPGate&&/^[a-z]{4}$/.test(c)){MPGate.openLobby(c);return}
-  if(!/^[a-z0-9]{4,6}$/.test(c)){status('Gëff de Code mat 4–6 Buschtawen vum Host an');return}
-  mode='guest';NET.open(c,'guest');status('Trëtt bäi: '+c.toUpperCase()+'...')};
+  if(!/^[a-z0-9]{4,6}$/.test(c)){status(tr('badCode'));return}
+  mode='guest';NET.open(c,'guest');status(tr('joining',{c:c.toUpperCase()}))};
 NET.onPeers=(p)=>{
   if(!running&&(mode==='host'||mode==='guest')&&p.n>=2)begin();
-  if(running&&(mode==='host'||mode==='guest')&&p.n<2)backToMenu('De Géigner huet d\'Spill verlooss.')};
-NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?'Online spillen brauch Internet.':'Problem mat der Verbindung - probéier nach eng Kéier.')};
+  if(running&&(mode==='host'||mode==='guest')&&p.n<2)backToMenu(tr('oppLeft'))};
+NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?tr('offline'):tr('netErr'))};
 NET.onMsg=(r,d)=>{
   if(mode==='host'&&d&&d.t==='k')Object.assign(remoteKeys,d.k);
   if(mode==='guest'&&d&&d.t==='s')guestTarget=d;
@@ -204,21 +248,24 @@ function showMatchEnd(){
   matchShown=true;
   if(window.MPGate)MPGate.setOver(true);   // lobby game: «‹ Lobby» is one tap now
   const p1w=p1.score>=WIN_SCORE;
-  let name=p1w?'Rout':'Blo';
+  let name=p1w?tr('red'):tr('blue');
   if(mode==='ai')name=p1w?'You':'Computer';
   if(mode==='host'||mode==='guest')name=(p1w===(mode==='host'))?'You':'They';
-  const title=name==='You'?'Du hues gewonnen!':(name==='They'?'Géigner':name==='Computer'?'De Computer':name)+' huet gewonnen!';
+  const title=name==='You'?tr('youWon'):name==='They'?tr('oppWon'):name==='Computer'?tr('cpuWon'):tr('pWon',{n:name});
   const isGuest=mode==='guest';
   showPanel({title,big:p1.score+' : '+p2.score,
-    bestLine:'Rout : Blo',
-    body:isGuest?'Waart drop, dass den Host eng Revanche start.':'',
-    label:'Revanche',action:isGuest?null:rematch,label2:window.MPGate&&MPGate.ctx?'‹ Lobby':'Menü',action2:()=>window.MPGate&&MPGate.ctx?MPGate.backToLobby():backToMenu()});
+    bestLine:tr('red')+' : '+tr('blue'),
+    body:isGuest?tr('wait'):'',
+    label:tr('rematch'),action:isGuest?null:rematch,label2:window.MPGate&&MPGate.ctx?'‹ Lobby':tr('menuHud'),action2:()=>window.MPGate&&MPGate.ctx?MPGate.backToLobby():backToMenu()});
+  panelRedo=showMatchEnd;
 }
 function pauseGame(){
   if(!running||paused||matchShown||(mode!=='local'&&mode!=='ai'))return;
   paused=true;keys={};
-  showPanel({title:'Pause',label:'Weider',action:()=>{paused=false},label2:'Menü',action2:()=>backToMenu()});
+  showPanel({title:tr('pause'),label:tr('resume'),action:()=>{paused=false},label2:tr('menuHud'),action2:()=>backToMenu()});
+  panelRedo=pauseRedo;
 }
+function pauseRedo(){if(paused)showPanel({title:tr('pause'),label:tr('resume'),action:()=>{paused=false},label2:tr('menuHud'),action2:()=>backToMenu()})}
 
 /* ---------- AI mallet (controls top/blue): defend the goal, strike loose pucks ---------- */
 function aiMove(m){
@@ -367,7 +414,8 @@ hidePanel();
 fitCanvas();
 requestAnimationFrame(loop);
 /* Started from the shared lobby (lobby.html): open the room with the lobby's code and role right away (as «Host online game» / «Join» would). */
-if(window.MPGate&&MPGate.ctx&&(MPGate.ctx.role==='host'||MPGate.ctx.role==='guest')){mode=MPGate.ctx.role;NET.open(MPGate.ctx.room,mode);status('Verbënnt mat '+MPGate.ctx.room.toUpperCase()+'…')}
+SiteLang.onChange(applyStatic);
+if(window.MPGate&&MPGate.ctx&&(MPGate.ctx.role==='host'||MPGate.ctx.role==='guest')){mode=MPGate.ctx.role;NET.open(MPGate.ctx.room,mode);status(tr('connecting',{c:MPGate.ctx.room.toUpperCase()}))}
 </script>
 </body>
 </html>

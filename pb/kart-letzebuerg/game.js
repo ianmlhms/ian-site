@@ -719,7 +719,8 @@
     loadSettings();
     KL.Save.load();
     try { if (window.parent !== window) window.parent.postMessage({ __pbWantSave: 1 }, '*'); } catch (e) { /* standalone */ }
-    KL.setLang(KL.lang());
+    KL.setLang();
+    KL.onLang(() => translate());
     if (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0) document.documentElement.classList.add('kl-touch');
     window.addEventListener('pointerdown', (e) => { G.gesture = true; if (e.pointerType === 'touch' && !document.documentElement.classList.contains('kl-touch')) { document.documentElement.classList.add('kl-touch'); layoutTouch(); } G.audio.start(); }, { capture: true });
     window.addEventListener('keydown', () => { G.gesture = true; G.audio.start(); }, { capture: true });
