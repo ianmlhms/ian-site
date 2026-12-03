@@ -66,18 +66,36 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Stadt-Land-Fluss</h1>
+  <h1 data-t="Stadt-Land-Fluss">Stadt-Land-Fluss</h1>
   <div class="spacer"></div>
-  <span class="code">Raum <code id="roomc"></code></span>
+  <span class="code"><span data-t="Raum">Raum</span> <code id="roomc"></code></span>
 </header>
 <div class="sr-only" id="srLive" role="status" aria-live="polite" aria-atomic="true"></div>
-<main class="wrap" id="app"><p class="muted">Lued …</p></main>
+<main class="wrap" id="app"><p class="muted" data-t="Lued …">Lued …</p></main>
 
+<script src="lang.js?v=1"></script>
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-slf" data-arcade-title="Stadt-Land-Fluss" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
+const EN={
+"Stadt-Land-Fluss":"City, Country, River","Raum":"Room","Lued …":"Loading …","Player":"Player","Däin Numm fir d'Spill:":"Your name for the game:"," (du)":" (you)",
+"Stadt":"City","Land":"Country","Fluss":"River","Name":"Name","Tier":"Animal","Beruf":"Job","Pflanze":"Plant","Farbe":"Colour","Sportart":"Sport","Essen":"Food","Getränk":"Drink","Automarke":"Car brand","Film":"Movie","Band":"Band","Körperteil":"Body part",
+"Lobby: waart op Spiller":"Lobby: waiting for players","Lobby: prett":"Lobby: ready","Waart op Spiller — deel de Raumcode uewen.":"Waiting for players — share the room code above.","Prett!":"Ready!",
+"Beim Opléise ginn d'Äntwerte mat Wikidata iwwerpréift — erfonne Wierder ginn 0 Punkten.":"When the round ends, answers are checked against Wikidata — made-up words score 0 points.",
+"Ronn":"Round","starten":"start","Waart bis den Host ufänkt …":"Waiting for the host to start …",
+"Den Host ass fort — frot en, nees bäizetrieden, oder ":"The host has left. Ask them to rejoin, or ","fänk e neit Spill un":"start a new game","Den Host ass fort — ":"The host has left — ",
+"Stop! (opléisen)":"Stop! (score it)","Buschtaf":"Letter","D'Äntwerte ginn op Wikidata gepréift":"Answers are being checked on Wikidata","D'Äntwerte ginn op Wikidata gepréift …":"Answers are being checked on Wikidata …",
+"D'Resultater vun der Ronn":"Results of round","sinn do":"are in","Nächst Ronn":"Next round","Waart op den Host …":"Waiting for the host …","Kategorie":"Category",
+"Wikidata läit falsch? Déi Äntwert trotzdeem zielen.":"Is Wikidata wrong? Count this answer anyway.","trotzdeem zielen (Wikidata läit falsch)":"count anyway (Wikidata is wrong)","zielen":"count",
+"(vu Wikidata refuséiert)":"(rejected by Wikidata)","Punkten":"Points","Kategorien":"Categories","Wiel mindestens 2 Kategorien.":"Pick at least 2 categories.",
+"Ronn_start":"Start round"
+};
+const T=(s)=>(window.SiteLang&&SiteLang.get()==="en"&&EN[s])||s;
+const LETTERS_LB = "ABDEFGHIKLMNOPRSTUVW", LETTERS_EN = "ABCDEFGHIJKLMNOPRSTW";
+const LETTERS_ALL = [...new Set((LETTERS_LB+LETTERS_EN).split(""))].join("");
+const letterSet = ()=> SiteLang.get()==="en" ? LETTERS_EN : LETTERS_LB;
 /* 15 categories to choose from. `check` is the Wikidata WHERE-fragment used to
    verify an answer; null = no online check (that category always counts). */
 const CATALOG = [
@@ -107,7 +125,6 @@ if(window.MPGate&&MPGate.ctx&&Array.isArray(MPGate.ctx.cfg&&MPGate.ctx.cfg.cats)
   if(fromLobby.length>=2) selIdx=fromLobby;
 }
 let cats = DEFAULT_CATS.map(i=>CATALOG[i]);   // the categories in play this round
-const LETTERS = "ABDEFGHIKLMNOPRSTUVW";
 const params = new URLSearchParams(location.search);
 const room = (params.get("room")||"demo").toLowerCase();
 const role = params.get("role")==="guest" ? "guest" : "host";
@@ -137,7 +154,7 @@ function isMessage(event,p){
   if(!isObject(p)) return false;
   switch(event){
     case "need": return Object.keys(p).length===0;
-    case "start": case "sync": return isInt(p.round,1,MAX_ROUND)&&isText(p.letter,1)&&p.letter.length===1&&LETTERS.includes(p.letter)&&isList(p.cats,CATALOG.length,isCategory)&&p.cats.length>=2&&new Set(p.cats).size===p.cats.length;
+    case "start": case "sync": return isInt(p.round,1,MAX_ROUND)&&isText(p.letter,1)&&p.letter.length===1&&LETTERS_ALL.includes(p.letter)&&isList(p.cats,CATALOG.length,isCategory)&&p.cats.length>=2&&new Set(p.cats).size===p.cats.length;
     case "stop": return Object.keys(p).length===0;
     case "answers": return isPlayer(p)&&isList(p.ans,CATALOG.length,x=>isText(x,MAX_ANSWER))&&p.ans.length===cats.length;
     case "verdicts": return isObject(p.v)&&Object.keys(p.v).length<=MAX_PLAYERS*CATALOG.length&&Object.entries(p.v).every(([k,v])=>isVerdictKey(k)&&typeof v==="boolean");
@@ -168,7 +185,7 @@ async function checkWord(term, check){
       bd:serviceParam wikibase:endpoint "www.wikidata.org";
                       wikibase:api "EntitySearch";
                       mwapi:search "${safe}";
-                      mwapi:language "de";
+                      mwapi:language "${SiteLang.get()==="en"?"en":"de"}";
                       mwapi:limit "10".
       ?item wikibase:apiOutputItem mwapi:item.
     }
@@ -209,7 +226,7 @@ async function validateAll(ps){
 async function getName(){
   let n=localStorage.getItem("playerName");
   if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{} }
-  if(!n){ n=(prompt("Däin Numm fir d'Spill:")||"Player").slice(0,20); }
+  if(!n){ n=(prompt(T("Däin Numm fir d'Spill:"))||"Player").slice(0,20); }
   localStorage.setItem("playerName", n); return n;
 }
 function players(){ const st=ch.presenceState(); return Object.keys(st).filter(k=>isId(k)&&Array.isArray(st[k])&&isObject(st[k][0])&&isText(st[k][0].name,MAX_NAME)).slice(0,MAX_PLAYERS).map(k=>({cid:k, name:(st[k][0]||{}).name||"?"})); }
@@ -218,7 +235,7 @@ function players(){ const st=ch.presenceState(); return Object.keys(st).filter(k
 let letterBag = [];
 function pick(){
   if (!letterBag.length){
-    letterBag = LETTERS.split("");
+    letterBag = letterSet().split("");
     for (let i=letterBag.length-1; i>0; i--){
       const j = Math.floor(Math.random()*(i+1));
       [letterBag[i], letterBag[j]] = [letterBag[j], letterBag[i]];
@@ -228,6 +245,14 @@ function pick(){
   return letterBag.pop();
 }
 
+function applyStatic(){
+  document.documentElement.lang=SiteLang.get();
+  document.querySelectorAll("[data-t]").forEach(e=>{ e.textContent=T(e.dataset.t); });
+  document.querySelectorAll(".arcade-bar__title").forEach(e=>{ e.textContent=T("Stadt-Land-Fluss"); });
+  document.title=SiteLang.get()==="en"?"Play City, Country, River online with friends | ian.lu":"Stadt-Land-Fluss online spillen — mat Frënn | ian.lu";
+}
+let langFirst=true, rendered=false;
+SiteLang.onChange(()=>{ applyStatic(); letterBag=[]; if(langFirst){ langFirst=false; return; } if(rendered&&phase!=="play") render(); });
 let lastAnnounced="";
 function announce(text){
   if(text===lastAnnounced) return; lastAnnounced=text;
@@ -238,15 +263,15 @@ function render(){
   const ps = players();
   if(window.MPGate) MPGate.setOver(phase==="lobby"||phase==="results");
   if (phase==="lobby"){
-    announce(ps.length<2?"Lobby: waart op Spiller":"Lobby: prett");
+    announce(ps.length<2?T("Lobby: waart op Spiller"):T("Lobby: prett"));
     $("app").innerHTML = `
-      <div class="players">${ps.map(p=>`<span class="pchip">${esc(p.name)}${p.cid===cid?" (du)":""}</span>`).join("")||'<span class="muted">…</span>'}</div>
-      <p class="muted">${ps.length<2?"Waart op Spiller — deel de Raumcode uewen.":"Prett!"}</p>
-      <p class="muted" style="font-size:12.5px">Beim Opléise ginn d'Äntwerte mat Wikidata iwwerpréift — erfonne Wierder ginn 0 Punkten.</p>
+      <div class="players">${ps.map(p=>`<span class="pchip">${esc(p.name)}${p.cid===cid?T(" (du)"):""}</span>`).join("")||'<span class="muted">…</span>'}</div>
+      <p class="muted">${ps.length<2?T("Waart op Spiller — deel de Raumcode uewen."):T("Prett!")}</p>
+      <p class="muted" style="font-size:12.5px">${T("Beim Opléise ginn d'Äntwerte mat Wikidata iwwerpréift — erfonne Wierder ginn 0 Punkten.")}</p>
       ${role==="host" ? renderCatPicker() : ""}
-      ${role==="host" ? `<button class="big" id="startBtn" ${(ps.length<2||selIdx.length<2)?"disabled":""}>Ronn ${round+1} starten</button>`
-                      : (hostHere ? `<p class="center muted">Waart bis den Host ufänkt …</p>`
-                                  : `<p class="center muted">Den Host ass fort — frot en, nees bäizetrieden, oder <a href="pixelbreak.html">fänk e neit Spill un</a>.</p>`)}
+      ${role==="host" ? `<button class="big" id="startBtn" ${(ps.length<2||selIdx.length<2)?"disabled":""}>${SiteLang.get()==="en"?`Start round ${round+1}`:`Ronn ${round+1} starten`}</button>`
+                      : (hostHere ? `<p class="center muted">${T("Waart bis den Host ufänkt …")}</p>`
+                                  : `<p class="center muted">${T("Den Host ass fort — frot en, nees bäizetrieden, oder ")}<a href="pixelbreak.html">${T("fänk e neit Spill un")}</a>.</p>`)}
       ${renderTotals(ps)}`;
     if(role==="host"){
       $("startBtn") && ($("startBtn").onclick=startRound);
@@ -256,42 +281,42 @@ function render(){
     $("app").innerHTML = `
       <div class="players">${ps.map(p=>`<span class="pchip">${esc(p.name)}</span>`).join("")}</div>
       <div class="letter"></div>
-      ${cats.map((c,i)=>`<div class="cat"><label for="c${i}">${esc(c.name)}</label><input id="c${i}" name="answer-${i}" type="text" enterkeyhint="next" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="200"></div>`).join("")}
-      <button class="big stop" id="stopBtn" type="button">Stop! (opléisen)</button>`;
+      ${cats.map((c,i)=>`<div class="cat"><label for="c${i}">${esc(T(c.name))}</label><input id="c${i}" name="answer-${i}" type="text" enterkeyhint="next" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="200"></div>`).join("")}
+      <button class="big stop" id="stopBtn" type="button">${T("Stop! (opléisen)")}</button>`;
     $("app").querySelector(".letter").textContent=letter;
     cats.forEach((_,i)=>$("c"+i).placeholder=letter+"…");
     $("c0").focus();
-    announce("Ronn "+round+": Buschtaf "+letter);
+    announce(T("Ronn")+" "+round+": "+T("Buschtaf")+" "+letter);
     $("stopBtn").onclick=()=>{ ch.send({type:"broadcast",event:"stop",payload:{}}); doStop(); };
   } else if (phase==="checking"){
-    announce("D'Äntwerte ginn op Wikidata gepréift");
+    announce(T("D'Äntwerte ginn op Wikidata gepréift"));
     $("app").innerHTML = `
       <div class="letter" style="font-size:34px"></div>
-      <p class="center muted">D'Äntwerte ginn op Wikidata gepréift …</p>`;
+      <p class="center muted">${T("D'Äntwerte ginn op Wikidata gepréift …")}</p>`;
   } else if (phase==="results"){
-    announce("D'Resultater vun der Ronn "+round+" sinn do");
+    announce(SiteLang.get()==="en"?"Results of round "+round+" are in":"D'Resultater vun der Ronn "+round+" sinn do");
     $("app").innerHTML = `
       <div class="letter" style="font-size:34px"></div>
       ${renderRound(ps)}
       ${renderTotals(ps)}
-      ${role==="host" ? `<button class="big" id="nextBtn" style="margin-top:18px">Nächst Ronn</button>`
-                      : (hostHere ? `<p class="center muted">Waart op den Host …</p>`
-                                  : `<p class="center muted">Den Host ass fort — <a href="pixelbreak.html">fänk e neit Spill un</a>.</p>`)}`;
+      ${role==="host" ? `<button class="big" id="nextBtn" style="margin-top:18px">${T("Nächst Ronn")}</button>`
+                      : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>`
+                                  : `<p class="center muted">${T("Den Host ass fort — ")}<a href="pixelbreak.html">${T("fänk e neit Spill un")}</a>.</p>`)}`;
     if(role==="host"){
       $("nextBtn").onclick=()=>{ phase="lobby"; render(); };
       $("app").querySelectorAll("[data-ov]").forEach(b=> b.onclick=()=>overrideVerdict(b.dataset.ov,true));
     }
   }
-  if(phase==="checking"||phase==="results") $("app").querySelector(".letter").textContent="Buschtaf: "+letter;
+  if(phase==="checking"||phase==="results") $("app").querySelector(".letter").textContent=T("Buschtaf")+": "+letter;
 }
 function renderRound(ps){
-  let rows = `<h3>Ronn ${round}</h3><table><tr><th scope="col">Kategorie</th>${ps.map(p=>`<th scope="col">${esc(p.name)}</th>`).join("")}</tr>`;
+  let rows = `<h3>${T("Ronn")} ${round}</h3><table><tr><th scope="col">${T("Kategorie")}</th>${ps.map(p=>`<th scope="col">${esc(p.name)}</th>`).join("")}</tr>`;
   cats.forEach((cat,i)=>{
-    rows += `<tr><th scope="row" class="muted" style="font-weight:400;font-size:14px">${esc(cat.name)}</th>` + ps.map(p=>{
+    rows += `<tr><th scope="row" class="muted" style="font-weight:400;font-size:14px">${esc(T(cat.name))}</th>` + ps.map(p=>{
       const a=(answers[p.cid]?.ans?.[i])||""; const pts=scoreCell(i,p.cid,ps);
       const isBad = verdicts[p.cid+"|"+i]===false;
-      const ovr = role==="host" ? ` <button class="ovr" type="button" data-ov="${p.cid}|${i}" title="Wikidata läit falsch? Déi Äntwert trotzdeem zielen." aria-label="${esc(a)} trotzdeem zielen (Wikidata läit falsch)">zielen</button>` : "";
-      const shown = !a ? "—" : isBad ? `<s style="color:var(--text)">${esc(a)}</s> <span class="sr-only">(vu Wikidata refuséiert)</span>${ovr}` : esc(a);
+      const ovr = role==="host" ? ` <button class="ovr" type="button" data-ov="${p.cid}|${i}" title="${T("Wikidata läit falsch? Déi Äntwert trotzdeem zielen.")}" aria-label="${esc(a)} ${T("trotzdeem zielen (Wikidata läit falsch)")}">${T("zielen")}</button>` : "";
+      const shown = !a ? "—" : isBad ? `<s style="color:var(--text)">${esc(a)}</s> <span class="sr-only">${T("(vu Wikidata refuséiert)")}</span>${ovr}` : esc(a);
       return `<td>${shown} <span class="pts" style="color:var(--good)">${pts?("+"+pts):""}</span></td>`;
     }).join("") + `</tr>`;
   });
@@ -300,7 +325,7 @@ function renderRound(ps){
 function renderTotals(ps){
   if(!Object.keys(totals).length) return "";
   const sorted=[...ps].sort((a,b)=>(totals[b.cid]||0)-(totals[a.cid]||0));
-  return `<div class="tot"><h3>Punkten</h3><table>${sorted.map(p=>`<tr><td>${esc(p.name)}</td><td class="pts">${totals[p.cid]||0}</td></tr>`).join("")}</table></div>`;
+  return `<div class="tot"><h3>${T("Punkten")}</h3><table>${sorted.map(p=>`<tr><td>${esc(p.name)}</td><td class="pts">${totals[p.cid]||0}</td></tr>`).join("")}</table></div>`;
 }
 const MIN_ANSWER_LEN = 2;                // a lone letter ("B") is never an answer
 function valid(a){ const t=(a||"").trim(); return t.length>=MIN_ANSWER_LEN && t[0].toUpperCase()===letter; }
@@ -329,9 +354,9 @@ function toggleCat(i){
   render();
 }
 function renderCatPicker(){
-  return `<div class="catpick"><h3>Kategorien (${selIdx.length})</h3>
-    <div class="chips">${CATALOG.map((c,i)=>`<button class="chip${selIdx.includes(i)?" on":""}" type="button" aria-pressed="${selIdx.includes(i)}" data-ci="${i}">${esc(c.name)}</button>`).join("")}</div>
-    ${selIdx.length<2?'<p class="muted" style="font-size:12px">Wiel mindestens 2 Kategorien.</p>':''}</div>`;
+  return `<div class="catpick"><h3>${T("Kategorien")} (${selIdx.length})</h3>
+    <div class="chips">${CATALOG.map((c,i)=>`<button class="chip${selIdx.includes(i)?" on":""}" type="button" aria-pressed="${selIdx.includes(i)}" data-ci="${i}">${esc(T(c.name))}</button>`).join("")}</div>
+    ${selIdx.length<2?'<p class="muted" style="font-size:12px">'+T("Wiel mindestens 2 Kategorien.")+'</p>':''}</div>`;
 }
 function enterPlay(){ phase="play"; stopped=false; answers={}; verdicts={}; roundScores={}; clearTimeout(verdictTimer); render(); }
 function doStop(){
@@ -411,7 +436,7 @@ function fireAutoStart(){
   if(phase==="lobby"&&players().length>=2&&selIdx.length>=2) startRound();
 }
 if(!(window.MPGate&&MPGate.redirecting)){
-  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); render();
+  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); rendered=true; render();
     if(role!=="host") ch.send({type:"broadcast",event:"need",payload:{}});
     if(autoStartPending) autoStartTimer=setTimeout(fireAutoStart,AUTO_START_WAIT_MS); }});
 }

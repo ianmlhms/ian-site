@@ -27,7 +27,7 @@ window.INTRO_CATALOG = [
     { id: 1705257405, t: 'Paint The Town Red', a: 'Doja Cat' },
     { id: 1694768031, t: 'vampire', a: 'Olivia Rodrigo' }
   ] },
-  { id: '2000er', name: '2000er', emoji: '📀', songs: [
+  { id: '2000er', name: '2000er', emoji: '📀', nameEn: '2000s', songs: [
     { id: 1122773680, t: 'Viva La Vida', a: 'Coldplay' },
     { id: 1441154437, t: 'Umbrella (feat. JAŸ-Z)', a: 'Rihanna' },
     { id: 145544307, t: 'Crazy', a: 'Gnarls Barkley' },
@@ -44,7 +44,7 @@ window.INTRO_CATALOG = [
     { id: 1615142635, t: 'Where Is The Love?', a: 'Black Eyed Peas' },
     { id: 315025823, t: 'Complicated', a: 'Avril Lavigne' }
   ] },
-  { id: '2010er', name: '2010er', emoji: '💿', songs: [
+  { id: '2010er', name: '2010er', emoji: '💿', nameEn: '2010s', songs: [
     { id: 984607460, t: 'Uptown Funk (feat. Bruno Mars)', a: 'Mark Ronson' },
     { id: 1193701392, t: 'Shape of You', a: 'Ed Sheeran' },
     { id: 413623677, t: 'Rolling In the Deep', a: 'Adele' },
@@ -93,7 +93,7 @@ window.INTRO_CATALOG = [
     { id: 334812013, t: 'Everlong', a: 'Foo Fighters' },
     { id: 1517447333, t: 'Wonderwall', a: 'Oasis' }
   ] },
-  { id: 'film', name: 'Filmmusek', emoji: '🎬', songs: [
+  { id: 'film', name: 'Filmmusek', emoji: '🎬', nameEn: 'Film music', songs: [
     { id: 380350246, t: 'Time', a: 'Hans Zimmer' },
     { id: 158627483, t: 'The Imperial March (From "Star Wars, Episode V: The Empire Strikes Back")', a: 'John Williams & The Skywalker Symphony Orchestra' },
     { id: 716216763, t: 'Gonna Fly Now', a: 'Bill Conti' },
@@ -108,7 +108,7 @@ window.INTRO_CATALOG = [
     { id: 1533984393, t: 'Cornfield Chase', a: 'Hans Zimmer' },
     { id: 1450958914, t: 'Chariots of Fire', a: 'Vangelis' }
   ] },
-  { id: 'deutschrap', name: 'Deutschrap', emoji: '🇩🇪', songs: [
+  { id: 'deutschrap', name: 'Deutschrap', emoji: '🇩🇪', nameEn: 'German rap', songs: [
     { id: 1457682349, t: 'Kein Problem', a: 'Apache 207' },
     { id: 1460798637, t: 'Cherry Lady', a: 'Capital Bra' },
     { id: 1445884388, t: 'Bilder im Kopf', a: 'Sido' },

@@ -10,6 +10,7 @@
   <link rel="canonical" href="https://ian.lu/maumau.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="mp-gate.js?v=10" data-game="maumau" data-over="#rematch"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -64,14 +65,14 @@
   <div class="sub" id="sub" role="status"></div>
   <div class="opp" id="opp"></div>
   <div class="table">
-    <div class="stock" id="stock" role="button" tabindex="0" aria-label="Zéihstapel"><div class="card back" aria-hidden="true">🂠</div><div class="n" id="stockN"></div></div>
+    <div class="stock" id="stock" role="button" tabindex="0" aria-label="Zéihstapel" data-ta="Zéihstapel"><div class="card back" aria-hidden="true">🂠</div><div class="n" id="stockN"></div></div>
     <div id="top"></div>
   </div>
   <div class="badges" id="badges" role="status"></div>
-  <div class="wishbox" id="wishbox" role="group" aria-label="Faarf wënschen"></div>
+  <div class="wishbox" id="wishbox" role="group" aria-label="Faarf wënschen" data-ta="Faarf wënschen"></div>
   <div class="hand" id="hand"></div>
-  <button class="btn" id="rematch" style="display:none">Nach eng Partie</button>
-  <div class="rules">Faarf oder Wäert bedingen · 7 = de Géigner zitt 2 (7en stapelen fir se weiderzeginn) · 8 = nach eng Kéier drun · Bauer = eng Kaart, a wënsch dir eng Faarf · wien als éischt keng Kaarte méi huet, gewënnt</div>
+  <button class="btn" id="rematch" style="display:none" data-t="Nach eng Partie">Nach eng Partie</button>
+  <div class="rules" data-t="Faarf oder Wäert bedingen · 7 = de Géigner zitt 2 (7en stapelen fir se weiderzeginn) · 8 = nach eng Kéier drun · Bauer = eng Kaart, a wënsch dir eng Faarf · wien als éischt keng Kaarte méi huet, gewënnt">Faarf oder Wäert bedingen · 7 = de Géigner zitt 2 (7en stapelen fir se weiderzeginn) · 8 = nach eng Kéier drun · Bauer = eng Kaart, a wënsch dir eng Faarf · wien als éischt keng Kaarte méi huet, gewënnt</div>
 </main>
 
 <script src="pixelbreak-config.js"></script>
@@ -80,6 +81,17 @@
 <script src="game-common.js?v=6"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
+const EN = {
+"Mau-Mau":"Mau-Mau","Verbindung …":"Connecting …","Zéihstapel":"Draw pile","Faarf wënschen":"Choose a suit","Nach eng Partie":"Play again",
+"Faarf oder Wäert bedingen · 7 = de Géigner zitt 2 (7en stapelen fir se weiderzeginn) · 8 = nach eng Kéier drun · Bauer = eng Kaart, a wënsch dir eng Faarf · wien als éischt keng Kaarte méi huet, gewënnt":"Match the suit or the value · 7 = your opponent draws 2 (stack 7s to pass it on) · 8 = play again · Jack = any card, and you pick a suit · the first player with no cards left wins",
+"Päck":"Spades","Häerz":"Hearts","Kräiz":"Clubs","Karo":"Diamonds","Iewescht Kaart: ":"Top card: ","iwwreg":"left","zéien":"draw","Wonsch: ":"Wish: ","Wonsch ":"Wish: ",
+"Mau-Mau! Du hues gewonn!":"Mau-Mau! You won!","Du hues verluer — de Géigner huet keng Kaarte méi.":"You lost — your opponent has no cards left.",
+"Waart op de Géigner …":"Waiting for your opponent …","Kaarte ginn ausgedeelt …":"Dealing the cards …","De Computer denkt …":"The computer is thinking …","De Géigner ass drun":"Your opponent's turn","Du bass drun":"Your turn",
+"Spill eng 7 oder zitt ":"Play a 7 or draw ","Spill eng markéiert Kaart oder tipp op de Stapel.":"Play a highlighted card or tap the pile.","Keng 7 — tipp op de Stapel fir ":"No 7 — tap the pile to draw "," ze zéien.":".",
+"Keng spillbar Kaart — tipp op de Stapel.":"No playable card — tap the pile.","Nach eng Partie beim Host ugefrot …":"Asked the host for another game …","Mau-Mau – géint de Computer":"Mau-Mau – against the computer",
+"Plaz scho besat":"Seat already taken","Einfach":"Easy","Mëttel":"Medium","Schwéier":"Hard"
+};
+const T = (s) => (window.SiteLang && SiteLang.get() === "en" && EN[s]) || s;
 /* Mau-Mau with a 32-card deck. The whole game is derived deterministically from
  * one seed (deal + every reshuffle), so clients only exchange the seed and the
  * moves — both sides replay the same reducer and stay in sync. */
@@ -96,7 +108,7 @@ const suitOf = (c) => Math.floor(c / 8);
 const rankOf = (c) => c % 8;               // 0=7 1=8 4=J
 const isRed = (c) => suitOf(c) === 1 || suitOf(c) === 3;
 const SUIT_NAMES = ["Päck", "Häerz", "Kräiz", "Karo"];
-const cardName = (c) => `${SUIT_NAMES[suitOf(c)]} ${RANKS[rankOf(c)]}`;
+const cardName = (c) => `${T(SUIT_NAMES[suitOf(c)])} ${RANKS[rankOf(c)]}`;
 
 let difficulty = GC.difficultyFromUrl();
 
@@ -179,17 +191,17 @@ function cleanState(p) {
 
 /* ---------- render ---------- */
 function cardHTML(c, mini) {
-  return `<div class="card${isRed(c) ? " red" : ""}${mini ? " mini" : ""}" role="img" aria-label="Iewescht Kaart: ${cardName(c)}"><div>${RANKS[rankOf(c)]}</div><div class="s">${SUITS[suitOf(c)]}</div></div>`;
+  return `<div class="card${isRed(c) ? " red" : ""}${mini ? " mini" : ""}" role="img" aria-label="${T("Iewescht Kaart: ")}${cardName(c)}"><div>${RANKS[rankOf(c)]}</div><div class="s">${SUITS[suitOf(c)]}</div></div>`;
 }
 function render() {
   $("opp").innerHTML = hands[opp].map(() => '<div class="card back mini" aria-hidden="true"></div>').join("") +
     `<span style="color:var(--muted);font-size:13px;margin-left:8px">${AI ? '<span class="sr-only">Computer</span>' : "Opponent"}: ${hands[opp].length}</span>`;
   $("top").innerHTML = dealt ? cardHTML(topCard()) : '<div class="card back"></div>';
   $("stockN").textContent = stock.length + " left";
-  $("stock").setAttribute("aria-label", `Zéihstapel, ${stock.length} iwwreg`);
+  $("stock").setAttribute("aria-label", `${T("Zéihstapel")}, ${stock.length} ${T("iwwreg")}`);
   const badges = [];
-  if (pending) badges.push(`<span class="badge">+${pending} zéien</span>`);
-  if (wish !== null) badges.push(`<span class="badge">Wonsch: ${SUITS[wish]}</span>`);
+  if (pending) badges.push(`<span class="badge">+${pending} ${T("zéien")}</span>`);
+  if (wish !== null) badges.push(`<span class="badge">${T("Wonsch: ")}${SUITS[wish]}</span>`);
   $("badges").innerHTML = badges.join("");
   const myTurn = turn === me && !over && oppHere && dealt;
   const handHadFocus = $("hand").contains(document.activeElement);
@@ -205,12 +217,12 @@ function render() {
   updateStatus(myTurn);
 }
 function updateStatus(myTurn) {
-  if (over) { setStatus(over === me ? "Mau-Mau! Du hues gewonn!" : "Du hues verluer — de Géigner huet keng Kaarte méi."); return; }
-  if (!oppHere) return setStatus("Waart op de Géigner …", `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
-  if (!dealt) return setStatus("Kaarte ginn ausgedeelt …");
-  if (!myTurn) return setStatus(AI ? "De Computer denkt …" : "De Géigner ass drun");
+  if (over) { setStatus(over === me ? T("Mau-Mau! Du hues gewonn!") : T("Du hues verluer — de Géigner huet keng Kaarte méi.")); return; }
+  if (!oppHere) return setStatus(T("Waart op de Géigner …"), SiteLang.get() === "en" ? `Share the room code <code>${room}</code> or invite via friends.` : `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
+  if (!dealt) return setStatus(T("Kaarte ginn ausgedeelt …"));
+  if (!myTurn) return setStatus(AI ? T("De Computer denkt …") : T("De Géigner ass drun"));
   const has = hands[me].some(canPlay);
-  setStatus("Du bass drun", has ? (pending ? `Spill eng 7 oder zitt ${pending}.` : "Spill eng markéiert Kaart oder tipp op de Stapel.") : (pending ? `Keng 7 — tipp op de Stapel fir ${pending} ze zéien.` : "Keng spillbar Kaart — tipp op de Stapel."));
+  setStatus(T("Du bass drun"), has ? (pending ? `${T("Spill eng 7 oder zitt ")}${pending}.` : T("Spill eng markéiert Kaart oder tipp op de Stapel.")) : (pending ? (SiteLang.get() === "en" ? `No 7 — tap the pile to draw ${pending}.` : `Keng 7 — tipp op de Stapel fir ${pending} ze zéien.`) : T("Keng spillbar Kaart — tipp op de Stapel.")));
 }
 function setStatus(h, sub = "") { $("status").innerHTML = h; $("sub").innerHTML = sub; }
 function finish() {
@@ -227,7 +239,7 @@ function humanPlay(c) {
 function askWish(c) {
   const box = $("wishbox");
   box.style.display = "flex";
-  box.innerHTML = SUITS.map((s, i) => `<button data-w="${i}" aria-label="Wonsch ${SUIT_NAMES[i]}" style="color:${i === 1 || i === 3 ? "var(--redsuit)" : "#1a1a2e"}">${s}</button>`).join("");
+  box.innerHTML = SUITS.map((s, i) => `<button data-w="${i}" aria-label="${T("Wonsch ")}${T(SUIT_NAMES[i])}" style="color:${i === 1 || i === 3 ? "var(--redsuit)" : "#1a1a2e"}">${s}</button>`).join("");
   box.querySelectorAll("button").forEach((b) => { b.onclick = () => { box.style.display = "none"; doPlay(me, c, +b.dataset.w); }; });
   box.querySelector("button").focus();
 }
@@ -277,13 +289,13 @@ function rematch() {
     if (AI && turn === opp) setTimeout(aiTurn, 800);
   } else {
     ch.send({ type: "broadcast", event: "again", payload: {} });
-    setStatus("Nach eng Partie beim Host ugefrot …");
+    setStatus(T("Nach eng Partie beim Host ugefrot …"));
   }
 }
 $("rematch").onclick = rematch;
 
 if (AI) {
-  document.querySelector(".bar h1").textContent = "Mau-Mau – géint de Computer";
+  document.querySelector(".bar h1").textContent = T("Mau-Mau – géint de Computer");
   GC.mountDifficulty(() => difficulty, (d) => { difficulty = d; });
   oppHere = true;
   setup(Math.floor(Math.random() * 2147483647));
@@ -318,9 +330,22 @@ if (AI) {
         }, 600);
       }
     },
-    onSeatTaken: () => { over = -1; render(); setStatus("Plaz scho besat", `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
+    onSeatTaken: () => { over = -1; render(); setStatus(T("Plaz scho besat"), SiteLang.get() === "en" ? `This room already has a ${role} — join with the other role or open a new room.` : `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
   });
 }
+/* ---------- language ---------- */
+let langFirst = true;
+function applyStatic() {
+  document.documentElement.lang = SiteLang.get();
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = T(e.dataset.t); });
+  document.querySelectorAll("[data-ta]").forEach((e) => { if (e.id !== "stock") e.setAttribute("aria-label", T(e.dataset.ta)); });
+  const dl = { easy: "Einfach", normal: "Mëttel", hard: "Schwéier" };
+  document.querySelectorAll("#diffPick button").forEach((b) => { if (dl[b.dataset.d]) b.textContent = T(dl[b.dataset.d]); });
+  if (AI) document.querySelector(".bar h1").textContent = T("Mau-Mau – géint de Computer");
+  if (!AI) document.querySelectorAll(".arcade-bar__title").forEach((e) => { e.textContent = T("Mau-Mau"); });
+  document.title = "Mau-Mau — ian.lu";
+}
+SiteLang.onChange(() => { applyStatic(); if (langFirst) { langFirst = false; return; } try { render(); } catch (e) {} });
 </script>
   <script type="module" src="rtc-ring.js?v=44"></script>
   <script type="module" src="class-gate.js?v=45"></script>

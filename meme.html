@@ -68,17 +68,34 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Meme-Party</h1>
+  <h1 data-t="Meme-Party">Meme-Party</h1>
   <div class="spacer"></div>
-  <span class="muted">Raum <code id="roomc"></code></span>
+  <span class="muted"><span data-t="Raum">Raum</span> <code id="roomc"></code></span>
 </header>
-<main class="wrap" id="app"><p class="muted">Verbindung …</p></main>
+<main class="wrap" id="app"><p class="muted" data-t="Verbindung …">Verbindung …</p></main>
 <div id="live" class="sr-only" role="status" aria-live="polite"></div>
 
+<script src="lang.js?v=1"></script>
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-meme" data-arcade-title="Meme-Party" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
 <script>
+const EN={
+"Meme-Party":"Meme Party","Raum":"Room","Verbindung …":"Connecting …","Spiller":"Player","Däin Numm:":"Your name:"," (du)":" (you)",
+"Jiddereen kritt e Meme — behal et oder ":"Everyone gets a meme — keep it or ","wiesel et bis zu ":"swap it up to ",
+" — schreif eng Ënnerschrëft dozou a vot dann fir dat lëschtegst. Wien no ":" — add a caption and then vote for the funniest. Whoever gets the most votes after ",
+" Ronnen déi meescht Stëmme kritt, gewënnt. Ab 3 Spiller ass et am beschten!":" rounds wins. It's best with 3 or more players!",
+"Invitatiounslink kopéieren":"Copy invite link","Kopéieren":"Copy","Waart op Spiller …":"Waiting for players …","Spill starten":"Start game",
+"Waart bis den Host ufänkt …":"Waiting for the host to start …","Den Host ass fort — frot en, nees bäizetrieden.":"The host has left — ask them to rejoin.",
+"Kopéiert ✓":"Copied ✓","Invitatiounslink kopéiert":"Invite link copied","gewënnt!":"wins!","Waart op den Host …":"Waiting for the host …","Den Host ass fort.":"The host has left.",
+"Meme-Virlag":"Meme template","Meme geschéckt! Waart op déi aner …":"Meme sent! Waiting for the others …","Anert Meme":"Another meme",
+"Text uewen":"Top text","Text ënnen":"Bottom text","Meme schécken":"Send meme","Vot fir dat lëschtegst Meme":"Vote for the funniest meme",
+"Däi Meme":"Your meme","✓ Gestëmmt":"✓ Voted","Tipp fir ze stëmmen":"Tap to vote","Gestëmmt":"Voted","Stëmm fir dëst Meme":"Vote for this meme","keng Ënnerschrëft":"no caption",
+"Resultater":"Results","Ronn":"Round","Stëmm":"vote","Stëmmen":"votes","prett":"ready","Keng Ännerunge méi":"No swaps left","Meme geschéckt":"Meme sent","Stëmm ofgi":"Vote cast",
+"vun":"of","schreif deng Ënnerschrëft":"write your caption","Resultater vun der Ronn":"Results of round"
+};
+const T=(s)=>(window.SiteLang&&SiteLang.get()==="en"&&EN[s])||s;
+const EN_=()=>SiteLang.get()==="en";
 const FALLBACK = [
   "https://i.imgflip.com/30b1gx.jpg","https://i.imgflip.com/1g8my4.jpg","https://i.imgflip.com/1ur9b0.jpg","https://i.imgflip.com/3lmzyx.jpg",
   "https://i.imgflip.com/3oevdk.jpg","https://i.imgflip.com/22bdq6.jpg","https://i.imgflip.com/5c7lwq.png","https://i.imgflip.com/28j0te.jpg",
@@ -156,20 +173,20 @@ let myCap=null, myVote=null, myTemplate=null, rerollsLeft=0;
 let captions={}, votes={}, capTimer=null, voteTimer=null, tick=null;
 
 function players(){ const st=ch.presenceState(); return Object.keys(st).filter(k=>isId(k)&&Array.isArray(st[k])&&isObject(st[k][0])&&isText(st[k][0].name,MAX_NAME)).slice(0,MAX_PLAYERS).map(k=>({cid:k,name:(st[k][0]||{}).name||"?"})); }
-async function getName(){ let n=localStorage.getItem("playerName"); if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{} } if(!n){ n=(prompt("Däin Numm:")||"Spiller").slice(0,16);} localStorage.setItem("playerName",n); return n; }
+async function getName(){ let n=localStorage.getItem("playerName"); if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{} } if(!n){ n=(prompt(T("Däin Numm:"))||T("Spiller")).slice(0,16);} localStorage.setItem("playerName",n); return n; }
 function say(t){ const el=$("live"); if(!el) return; el.textContent=""; setTimeout(()=>{ el.textContent=t; },60); }
 let lastKey="";
 function announcePhase(){
   const key=phase+":"+round; if(key===lastKey) return; lastKey=key;
-  if(phase==="caption") say(`Ronn ${round} vun ${totalRounds}: schreif deng Ënnerschrëft`);
-  else if(phase==="vote") say("Vot fir dat lëschtegst Meme");
-  else if(phase==="reveal") say(`Resultater vun der Ronn ${round}`);
+  if(phase==="caption") say(`${T("Ronn")} ${round} ${T("vun")} ${totalRounds}: ${T("schreif deng Ënnerschrëft")}`);
+  else if(phase==="vote") say(T("Vot fir dat lëschtegst Meme"));
+  else if(phase==="reveal") say(`${T("Resultater vun der Ronn")} ${round}`);
   else if(phase==="final") say("Game over");
 }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
 function memeNode(url,top,bottom){
   const el=document.createElement("div"); el.className="meme";
-  const img=document.createElement("img"); img.src=url; img.loading="lazy"; img.alt=templateNames[url]||"Meme-Virlag";
+  const img=document.createElement("img"); img.src=url; img.loading="lazy"; img.alt=templateNames[url]||T("Meme-Virlag");
   const t=document.createElement("div"); t.className="mtext top"; t.textContent=top||"";
   const b=document.createElement("div"); b.className="mtext bottom"; b.textContent=bottom||"";
   el.append(img,t,b); return el;
@@ -177,43 +194,51 @@ function memeNode(url,top,bottom){
 function scoreChips(){ const ps=players(); const mx=Math.max(0,...ps.map(p=>scores[p.cid]||0));
   return `<div class="scores">${ps.map(p=>`<span class="pchip ${(scores[p.cid]||0)===mx&&mx>0?"lead":""}">${esc(p.name)} · ${scores[p.cid]||0}</span>`).join("")}</div>`; }
 function topbar(){ const s=Math.max(0,Math.ceil((roundEnd-Date.now())/1000));
-  return `<div class="topbar"><span class="rnd">Ronn ${round}/${totalRounds}</span><span class="prog" id="prog">${progress?progress.done+"/"+progress.total+" prett":""}</span><span class="timer" id="timerEl">${s}s</span></div>`; }
+  return `<div class="topbar"><span class="rnd">${T("Ronn")} ${round}/${totalRounds}</span><span class="prog" id="prog">${progress?progress.done+"/"+progress.total+" "+T("prett"):""}</span><span class="timer" id="timerEl">${s}s</span></div>`; }
 
+function applyStatic(){
+  document.documentElement.lang=SiteLang.get();
+  document.querySelectorAll("[data-t]").forEach(e=>{ e.textContent=T(e.dataset.t); });
+  document.querySelectorAll(".arcade-bar__title").forEach(e=>{ e.textContent=T("Meme-Party"); });
+  document.title=EN_()?"Meme Party — ian.lu":"Meme-Party — ian.lu";
+}
+let langFirst=true, rendered=false;
+SiteLang.onChange(()=>{ applyStatic(); if(langFirst){ langFirst=false; return; } if(rendered&&phase!=="caption") render(); });
 /* ---------- render ---------- */
 function render(){
   announcePhase();
   if(window.MPGate) MPGate.setOver(phase==="lobby"||phase==="final");   // «‹ Lobby» is one tap when no game is running
   if(phase==="lobby"){
-    let html = `<p class="muted center">Jiddereen kritt e Meme — behal et oder <b>wiesel et bis zu ${MAX_REROLLS}×</b> — schreif eng Ënnerschrëft dozou a vot dann fir dat lëschtegst. Wien no ${ROUNDS} Ronnen déi meescht Stëmme kritt, gewënnt. Ab 3 Spiller ass et am beschten!</p>`;
+    let html = `<p class="muted center">${T("Jiddereen kritt e Meme — behal et oder ")}<b>${T("wiesel et bis zu ")}${MAX_REROLLS}×</b>${T(" — schreif eng Ënnerschrëft dozou a vot dann fir dat lëschtegst. Wien no ")}${ROUNDS}${T(" Ronnen déi meescht Stëmme kritt, gewënnt. Ab 3 Spiller ass et am beschten!")}</p>`;
     html += scoreChips();
-    html += `<div class="invite"><code>${esc(inviteURL)}</code><button id="cpy" aria-label="Invitatiounslink kopéieren">Kopéieren</button></div>`;
+    html += `<div class="invite"><code>${esc(inviteURL)}</code><button id="cpy" aria-label="${T("Invitatiounslink kopéieren")}">${T("Kopéieren")}</button></div>`;
     const ps=players();
-    html += role==="host" ? `<button class="big" id="startBtn" ${ps.length<2?"disabled":""}>${ps.length<2?"Waart op Spiller …":"Spill starten"}</button>`
-                          : (hostHere ? `<p class="center muted">Waart bis den Host ufänkt …</p>`
-                                      : `<p class="center muted" role="alert">Den Host ass fort — frot en, nees bäizetrieden.</p>`);
+    html += role==="host" ? `<button class="big" id="startBtn" ${ps.length<2?"disabled":""}>${ps.length<2?T("Waart op Spiller …"):T("Spill starten")}</button>`
+                          : (hostHere ? `<p class="center muted">${T("Waart bis den Host ufänkt …")}</p>`
+                                      : `<p class="center muted" role="alert">${T("Den Host ass fort — frot en, nees bäizetrieden.")}</p>`);
     $("app").innerHTML=html;
-    if($("cpy")) $("cpy").onclick=()=>{ navigator.clipboard?.writeText(inviteURL); $("cpy").textContent="Kopéiert ✓"; say("Invitatiounslink kopéiert"); };
+    if($("cpy")) $("cpy").onclick=()=>{ navigator.clipboard?.writeText(inviteURL); $("cpy").textContent=T("Kopéiert ✓"); say(T("Invitatiounslink kopéiert")); };
     if(role==="host"&&$("startBtn")) $("startBtn").onclick=start;
     return;
   }
   if(phase==="final"){
     const ps=[...players()].sort((a,b)=>(scores[b.cid]||0)-(scores[a.cid]||0));
     const top=ps[0];
-    let html = `<div class="win">${top?esc(top.name)+(top.cid===cid?" (du)":""):"-"} gewënnt!</div>`+scoreChips();
+    let html = `<div class="win">${top?esc(top.name)+(top.cid===cid?T(" (du)"):""):"-"} ${T("gewënnt!")}</div>`+scoreChips();
     html += role==="host" ? `<button class="big" id="againBtn">Play again</button>`
-                          : (hostHere ? `<p class="center muted">Waart op den Host …</p>` : `<p class="center muted" role="alert">Den Host ass fort.</p>`);
+                          : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>` : `<p class="center muted" role="alert">${T("Den Host ass fort.")}</p>`);
     $("app").innerHTML=html;
     if(role==="host"&&$("againBtn")) $("againBtn").onclick=()=>{ ch.send({type:"broadcast",event:"reset",payload:{}}); resetAll(); render(); };
     return;
   }
   let html = scoreChips()+topbar();
   if(phase==="caption"){
-    html += `<div class="meme big" id="prev"><img alt="Meme-Virlag"><div class="mtext top" id="pt"></div><div class="mtext bottom" id="pb"></div></div>`;
-    if(myCap){ html += `<p class="center muted">Meme geschéckt! Waart op déi aner …</p>`; }
-    else html += `<button class="reroll" id="rrBtn">🔄 Anert Meme (${rerollsLeft})</button>
-                  <input id="capT" class="cin" placeholder="Text uewen" aria-label="Text uewen" maxlength="60" autocomplete="off">
-                  <input id="capB" class="cin" placeholder="Text ënnen" aria-label="Text ënnen" maxlength="60" autocomplete="off">
-                  <button class="big" id="capBtn">Meme schécken</button>`;
+    html += `<div class="meme big" id="prev"><img alt="${T("Meme-Virlag")}"><div class="mtext top" id="pt"></div><div class="mtext bottom" id="pb"></div></div>`;
+    if(myCap){ html += `<p class="center muted">${T("Meme geschéckt! Waart op déi aner …")}</p>`; }
+    else html += `<button class="reroll" id="rrBtn">🔄 ${T("Anert Meme")} (${rerollsLeft})</button>
+                  <input id="capT" class="cin" placeholder="${T("Text uewen")}" aria-label="${T("Text uewen")}" maxlength="60" autocomplete="off">
+                  <input id="capB" class="cin" placeholder="${T("Text ënnen")}" aria-label="${T("Text ënnen")}" maxlength="60" autocomplete="off">
+                  <button class="big" id="capBtn">${T("Meme schécken")}</button>`;
     $("app").innerHTML=html;
     $("prev").querySelector("img").src=myTemplate||template;
     if(myCap){ $("pt").textContent=myCap.top; $("pb").textContent=myCap.bottom; }
@@ -223,15 +248,15 @@ function render(){
     startTick(); return;
   }
   if(phase==="vote"){
-    html += `<p class="center muted">Vot fir dat lëschtegst Meme</p><div class="grid"></div>`;
+    html += `<p class="center muted">${T("Vot fir dat lëschtegst Meme")}</p><div class="grid"></div>`;
     $("app").innerHTML=html;
     $("app").querySelector(".grid").replaceChildren(...entries.map(e=>{
       const isMine=e.cid===cid, isVoted=myVote===e.cid;
       const el=document.createElement("div"); el.className=`ventry ${isMine?"mine":""} ${isVoted?"voted":""}`; el.dataset.cid=e.cid;
-      const label=document.createElement("div"); label.className="mlabel"; label.textContent=isMine?"Däi Meme":(isVoted?"✓ Gestëmmt":"Tipp fir ze stëmmen");
+      const label=document.createElement("div"); label.className="mlabel"; label.textContent=isMine?T("Däi Meme"):(isVoted?T("✓ Gestëmmt"):T("Tipp fir ze stëmmen"));
       el.append(memeNode(e.template||template,e.top,e.bottom),label);
       el.setAttribute("role","button"); el.tabIndex=isMine?-1:0;
-      el.setAttribute("aria-label",`${isMine?"Däi Meme":isVoted?"Gestëmmt":"Stëmm fir dëst Meme"}: ${[e.top,e.bottom].filter(Boolean).join(" / ")||"keng Ënnerschrëft"}`);
+      el.setAttribute("aria-label",`${isMine?T("Däi Meme"):isVoted?T("Gestëmmt"):T("Stëmm fir dëst Meme")}: ${[e.top,e.bottom].filter(Boolean).join(" / ")||T("keng Ënnerschrëft")}`);
       if(isMine||isVoted||myVote) el.setAttribute("aria-disabled","true");
       if(!isMine){ el.onclick=()=>castVote(e.cid); el.onkeydown=(ev)=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); castVote(e.cid); } }; } return el;
     }));
@@ -240,17 +265,17 @@ function render(){
   if(phase==="reveal"){
     const best=results.length?results[0].votes:0;
     $("app").innerHTML=scoreChips()+`<h3 class="center"></h3><div class="grid"></div>`;
-    $("app").querySelector("h3").textContent=`Resultater — Ronn ${round}/${totalRounds}`;
+    $("app").querySelector("h3").textContent=`${T("Resultater")} — ${T("Ronn")} ${round}/${totalRounds}`;
     $("app").querySelector(".grid").replaceChildren(...results.map(r=>{
       const isWinner=r.votes===best&&best>0;
       const el=document.createElement("div"); el.className=`ventry ${isWinner?"won":""}`;
       const label=document.createElement("div"); label.className="mlabel";
-      label.textContent=`${isWinner?"👑 ":""}${r.name} · ${r.votes} ${r.votes===1?"Stëmm":"Stëmmen"}${r.gain?` (+${r.gain})`:""}`;
+      label.textContent=`${isWinner?"👑 ":""}${r.name} · ${r.votes} ${r.votes===1?T("Stëmm"):T("Stëmmen")}${r.gain?` (+${r.gain})`:""}`;
       el.append(memeNode(r.template||template,r.top,r.bottom),label); return el;
     })); return;
   }
 }
-function updateProg(){ const el=$("prog"); if(el&&progress) el.textContent=progress.done+"/"+progress.total+" prett"; }
+function updateProg(){ const el=$("prog"); if(el&&progress) el.textContent=progress.done+"/"+progress.total+" "+T("prett"); }
 function startTick(){ clearTimeout(tick); const step=()=>{ const el=$("timerEl"); if(!el||(phase!=="caption"&&phase!=="vote")) return;
   el.textContent=Math.max(0,Math.ceil((roundEnd-Date.now())/1000))+"s"; tick=setTimeout(step,500); }; step(); }
 
@@ -259,14 +284,14 @@ function reroll(){
   if(rerollsLeft<=0) return;
   rerollsLeft--; myTemplate=POOL[Math.floor(Math.random()*POOL.length)];
   const img=document.querySelector('#prev img'); if(img) img.src=myTemplate;
-  const b=$("rrBtn"); if(b){ b.textContent=rerollsLeft>0?`🔄 Anert Meme (${rerollsLeft})`:"Keng Ännerunge méi"; if(rerollsLeft<=0) b.disabled=true; }
+  const b=$("rrBtn"); if(b){ b.textContent=rerollsLeft>0?`🔄 ${T("Anert Meme")} (${rerollsLeft})`:T("Keng Ännerunge méi"); if(rerollsLeft<=0) b.disabled=true; }
 }
 function submitCaption(){
   const top=($("capT").value||"").slice(0,60).toUpperCase(), bottom=($("capB").value||"").slice(0,60).toUpperCase();
   if(!top && !bottom) return;
   const tpl=myTemplate||template;
   myCap={top,bottom,template:tpl};
-  say("Meme geschéckt");
+  say(T("Meme geschéckt"));
   if(role==="host") hostCaption({cid,name,top,bottom,template:tpl});
   else ch.send({type:"broadcast",event:"caption",payload:{cid,name,top,bottom,template:tpl}});
   render();
@@ -274,7 +299,7 @@ function submitCaption(){
 function castVote(choice){
   if(myVote||choice===cid) return;
   myVote=choice;
-  say("Stëmm ofgi");
+  say(T("Stëmm ofgi"));
   if(role==="host") hostVote({voter:cid,choice});
   else ch.send({type:"broadcast",event:"castvote",payload:{voter:cid,choice}});
   render();
@@ -358,7 +383,7 @@ function fireAutoStart(){
   if(phase==="lobby"&&players().length>=2) start();
 }
 if(!(window.MPGate&&window.MPGate.redirecting)){   // mp-gate.js sends a bare visit to the lobby (lobby.html)
-  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); render();
+  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); rendered=true; render();
     if(autoStartPending) autoStartTimer=setTimeout(fireAutoStart,AUTO_START_WAIT_MS); }});
 }
 </script>

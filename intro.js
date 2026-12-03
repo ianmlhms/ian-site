@@ -12,6 +12,33 @@
 (function () {
   'use strict';
 
+  var EN = {
+    'Lidd roden': 'Name That Tune', 'Rot d\'Lidd': 'Guess the song',
+    'Éischt <b>1 Sekonn</b>, dann 3, dann 5 … wie fréi erkennt, kritt méi Punkten.': 'First <b>1 second</b>, then 3, then 5 … the earlier you know it, the more points you get.',
+    'Kategorie': 'Category', 'Wéi vill Lidder': 'How many songs', 'Toun': 'Sound', 'Spiller': 'Players', 'Starten': 'Start',
+    'Punkten': 'Points', 'Schlussstand': 'Final scores', 'Nach eng Kéier': 'Play again', 'Zréck bei d\'Spiller': 'Back to the games',
+    'Ee Lautsprecher': 'One speaker', 'Nëmmen den Host spillt de Toun of. Fir wann der all am selwechten Raum sidd — synchron a kee Widderhall.': 'Only the host plays the sound. For when you are all in the same room — in sync and no echo.',
+    'All Handy': 'Every phone', 'Jiddereen héiert op sengem eegenen Handy. Och op Distanz spillbar; am selwechte Raum hallt et awer.': 'Everyone listens on their own phone. Works from far away too; in the same room it echoes.',
+    'Lidder': 'songs', 'du': 'you', 'Nach keen do…': 'Nobody here yet…', 'Du kanns och eleng spillen.': 'You can also play alone.', 'Waart bis den Host start…': 'Waiting for the host to start…',
+    'Deel dëse Link: ': 'Share this link: ', 'Code: ': 'Code: ', 'Lidder gi gelueden…': 'Loading songs…',
+    'Konnt d’Lidder net lueden (': 'Could not load the songs (', '). Apple limitéiert d’Ufroen — waart e Moment a probéier nach eng Kéier.': '). Apple limits requests — wait a moment and try again.',
+    'Lidd ': 'Song ', ' vun ': ' of ', ' · Lauschter beim Host': ' · Listening at the host',
+    'Ganzt Lidd gespillt — wiel elo': 'Whole song played — choose now', 'Waart op déi aner…': 'Waiting for the others…', 'Méi héieren ▸': 'Hear more ▸',
+    'Keen huet et erkannt.': 'Nobody got it.', 'Resultat weisen ▸': 'Show results ▸', 'Weider ▸': 'Next ▸', ' Punkten': ' points',
+    'Däin Numm fir d’Spill:': 'Your name for the game:', 'Spiller_': 'Player'
+  };
+  function T(s) { return (window.SiteLang && SiteLang.get() === 'en' && EN[s]) || s; }
+  function catName(c) { return (window.SiteLang && SiteLang.get() === 'en' && c.nameEn) || c.name; }
+  function applyStatic() {
+    document.documentElement.lang = SiteLang.get();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (e) { e.textContent = T(e.dataset.t); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-th]'), function (e) {
+      if (!e.dataset.lb) e.dataset.lb = e.innerHTML;
+      e.innerHTML = T(e.dataset.lb);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.arcade-bar__title'), function (e) { e.textContent = T('Lidd roden'); });
+    document.title = SiteLang.get() === 'en' ? 'Name That Tune — Guess the song | ian.lu' : 'Lidd roden — Rot d\'Lidd | ian.lu';
+  }
   var params = new URLSearchParams(location.search);
   var room = (params.get('room') || 'demo').toLowerCase();
   var role = params.get('role') === 'guest' ? 'guest' : 'host';
@@ -124,7 +151,7 @@
   ];
 
   function renderLobby() {
-    $('roomCode').textContent = isHost ? 'Code: ' + room : room;
+    $('roomCode').textContent = isHost ? T('Code: ') + room : room;
     $('hostCfg').style.display = isHost ? '' : 'none';
     $('startBtn').style.display = isHost ? '' : 'none';
 
@@ -132,8 +159,8 @@
       $('cats').innerHTML = CATALOG.map(function (c, i) {
         return '<button class="pick' + (i === catIdx ? ' on' : '') + '" data-cat="' + i +
                '" aria-pressed="' + (i === catIdx) + '"><span aria-hidden="true">' +
-               c.emoji + '</span> ' + esc(c.name) + '<br><small style="opacity:.7">' +
-               c.songs.length + ' Lidder</small></button>';
+               c.emoji + '</span> ' + esc(catName(c)) + '<br><small style="opacity:.7">' +
+               c.songs.length + ' ' + T('Lidder') + '</small></button>';
       }).join('');
       $('counts').innerHTML = COUNT_OPTIONS.map(function (n) {
         return '<button class="pick' + (n === songCount ? ' on' : '') + '" data-count="' + n +
@@ -142,29 +169,29 @@
       $('modes').innerHTML = MODE_OPTIONS.map(function (m) {
         return '<button class="pick' + (m.id === audioMode ? ' on' : '') + '" data-mode="' + m.id +
                '" aria-pressed="' + (m.id === audioMode) + '"><span aria-hidden="true">' +
-               m.emoji + '</span> ' + m.label + '</button>';
+               m.emoji + '</span> ' + T(m.label) + '</button>';
       }).join('');
       var mo = MODE_OPTIONS.filter(function (m) { return m.id === audioMode; })[0];
-      $('modeNote').textContent = mo ? mo.note : '';
+      $('modeNote').textContent = mo ? T(mo.note) : '';
     }
 
     var ps = players();
     $('lobbyPlayers').innerHTML = ps.length
       ? ps.map(function (p) {
           return '<div class="sc' + (p.cid === cid ? ' me' : '') + '"><span>' + esc(p.name) +
-                 (p.cid === cid ? '<span class="tag">du</span>' : '') + '</span></div>';
+                 (p.cid === cid ? '<span class="tag">' + T('du') + '</span>' : '') + '</span></div>';
         }).join('')
-      : '<div class="sub" style="margin:0">Nach keen do…</div>';
+      : '<div class="sub" style="margin:0">' + T('Nach keen do…') + '</div>';
 
     if (isHost) {
       var url = location.origin + location.pathname + '?room=' + encodeURIComponent(room) + '&role=guest';
-      $('joinHint').innerHTML = 'Deel dëse Link: <b>' + esc(url) + '</b>';
+      $('joinHint').innerHTML = T('Deel dëse Link: ') + '<b>' + esc(url) + '</b>';
       $('startBtn').disabled = false;
       $('lobbyNote').textContent = ps.length < 2
-        ? 'Du kanns och eleng spillen.' : '';
+        ? T('Du kanns och eleng spillen.') : '';
     } else {
       $('joinHint').textContent = '';
-      $('lobbyNote').textContent = 'Waart bis den Host start…';
+      $('lobbyNote').textContent = T('Waart bis den Host start…');
     }
   }
 
@@ -226,7 +253,7 @@
     if (!isHost) return;
     unlockAudio();
     $('startBtn').disabled = true;
-    $('lobbyNote').textContent = 'Lidder gi gelueden…';
+    $('lobbyNote').textContent = T('Lidder gi gelueden…');
 
     var picked = pickRounds();
     resolvePreviews(picked.map(function (r) { return r.id; }))
@@ -243,8 +270,8 @@
       .catch(function (e) {
         $('startBtn').disabled = false;
         $('lobbyNote').className = 'note warn';
-        $('lobbyNote').textContent = 'Konnt d’Lidder net lueden (' + e.message +
-          '). Apple limitéiert d’Ufroen — waart e Moment a probéier nach eng Kéier.';
+        $('lobbyNote').textContent = T('Konnt d’Lidder net lueden (') + e.message +
+          T('). Apple limitéiert d’Ufroen — waart e Moment a probéier nach eng Kéier.');
       });
   };
 
@@ -325,8 +352,8 @@
     $('stepbar').innerHTML = STEPS.map(function (_, i) {
       return '<i class="' + (i <= step ? 'done' : '') + '"></i>';
     }).join('');
-    $('playSub').textContent = 'Lidd ' + (current.i + 1) + ' vun ' + current.total +
-      (shouldPlayHere() ? '' : ' · Lauschter beim Host');
+    $('playSub').textContent = T('Lidd ') + (current.i + 1) + T(' vun ') + current.total +
+      (shouldPlayHere() ? '' : T(' · Lauschter beim Host'));
 
     $('answers').innerHTML = current.ids.map(function (id) {
       var e = BY_ID[id];
@@ -340,8 +367,8 @@
     $('moreBtn').style.display = myAnswer ? 'none' : '';
     $('moreBtn').disabled = wantMore[cid] === step || step >= STEPS.length - 1;
     $('moreBtn').textContent = step >= STEPS.length - 1
-      ? 'Ganzt Lidd gespillt — wiel elo'
-      : (wantMore[cid] === step ? 'Waart op déi aner…' : 'Méi héieren ▸');
+      ? T('Ganzt Lidd gespillt — wiel elo')
+      : (wantMore[cid] === step ? T('Waart op déi aner…') : T('Méi héieren ▸'));
     renderScores($('playScores'), scores, null);
   }
 
@@ -385,11 +412,11 @@
       ? winners.map(function (k) {
           return esc(names[k] || '?') + ' <b>+' + points(p.gained[k]) + '</b>';
         }).join(' · ')
-      : 'Keen huet et erkannt.';
+      : T('Keen huet et erkannt.');
 
     renderScores($('revScores'), scores, names);
     $('nextBtn').style.display = isHost ? '' : 'none';
-    $('nextBtn').textContent = p.last ? 'Resultat weisen ▸' : 'Weider ▸';
+    $('nextBtn').textContent = p.last ? T('Resultat weisen ▸') : T('Weider ▸');
     show('s-reveal');
     if (!isHost) $('nextBtn').style.display = 'none';
   }
@@ -423,7 +450,7 @@
     stopAudio();
     var rows = Object.keys(names || {}).map(function (k) { return { cid: k, name: names[k], pts: points((sc || {})[k]) }; })
                      .sort(function (a, b) { return b.pts - a.pts; });
-    $('winner').textContent = rows.length ? (rows[0].name + ' — ' + rows[0].pts + ' Punkten') : '—';
+    $('winner').textContent = rows.length ? (rows[0].name + ' — ' + rows[0].pts + T(' Punkten')) : '—';
     renderScores($('finalScores'), sc, names);
     $('againBtn').style.display = isHost ? '' : 'none';
     show('s-final');
@@ -494,11 +521,17 @@
     var n = localStorage.getItem('playerName');
     if (!n) { try { n = window.__pbAuth && window.__pbAuth.session &&
                         window.__pbAuth.session.user.user_metadata.username; } catch (e) {} }
-    if (!n) { n = (prompt('Däin Numm fir d’Spill:') || 'Spiller').slice(0, 20); }
+    if (!n) { n = (prompt(T('Däin Numm fir d’Spill:')) || 'Spiller').slice(0, 20); }
     localStorage.setItem('playerName', n);
     return n;
   }
 
   document.addEventListener('click', unlockAudio, { once: true });
+  var langFirst = true;
+  SiteLang.onChange(function () {
+    applyStatic();
+    if (langFirst) { langFirst = false; return; }
+    if (phase === 'lobby') renderLobby(); else if (current && !revealed) renderPlay();
+  });
   renderLobby();
 })();

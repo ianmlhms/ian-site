@@ -11,6 +11,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="mp-gate.js?v=10" data-game="intro"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -131,7 +132,7 @@
 
 <header class="bar">
   <a class="home-link" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Lidd roden</h1>
+  <h1 data-t="Lidd roden">Lidd roden</h1>
   <span class="code" id="roomCode"></span>
 </header>
 
@@ -141,29 +142,29 @@
   <section class="screen on" id="s-lobby">
     <div class="card ui-card ui-card--accent hero">
       <div class="ava" aria-hidden="true">🎵</div>
-      <h2 class="ui-title">Rot d'Lidd</h2>
-      <p class="sub">Éischt <b>1 Sekonn</b>, dann 3, dann 5 … wie fréi erkennt, kritt méi Punkten.</p>
+      <h2 class="ui-title" data-t="Rot d'Lidd">Rot d'Lidd</h2>
+      <p class="sub" data-th="hero">Éischt <b>1 Sekonn</b>, dann 3, dann 5 … wie fréi erkennt, kritt méi Punkten.</p>
     </div>
 
     <div class="card ui-card" id="hostCfg">
-      <div class="lbl" id="lblCats">Kategorie</div>
+      <div class="lbl" id="lblCats" data-t="Kategorie">Kategorie</div>
       <div class="grid" id="cats" role="group" aria-labelledby="lblCats"></div>
 
-      <div class="lbl gap" id="lblCounts">Wéi vill Lidder</div>
+      <div class="lbl gap" id="lblCounts" data-t="Wéi vill Lidder">Wéi vill Lidder</div>
       <div class="row" id="counts" role="group" aria-labelledby="lblCounts"></div>
 
-      <div class="lbl gap" id="lblModes">Toun</div>
+      <div class="lbl gap" id="lblModes" data-t="Toun">Toun</div>
       <div class="row" id="modes" role="group" aria-labelledby="lblModes"></div>
       <p class="note" id="modeNote" role="status"></p>
     </div>
 
     <div class="card ui-card">
-      <div class="lbl">Spiller</div>
+      <div class="lbl" data-t="Spiller">Spiller</div>
       <div id="lobbyPlayers"></div>
       <p class="note" id="joinHint"></p>
     </div>
 
-    <button class="btn ui-btn ui-btn--primary" id="startBtn">Starten</button>
+    <button class="btn ui-btn ui-btn--primary" id="startBtn" data-t="Starten">Starten</button>
     <p class="note" id="lobbyNote" role="status"></p>
   </section>
 
@@ -178,7 +179,7 @@
     <div class="answers" id="answers"></div>
     <button class="btn ui-btn ui-btn--ghost" id="moreBtn">Méi héieren ▸</button>
     <div class="card ui-card">
-      <div class="lbl">Punkten</div>
+      <div class="lbl" data-t="Punkten">Punkten</div>
       <div id="playScores"></div>
     </div>
   </section>
@@ -192,7 +193,7 @@
       <div class="sub" id="revWho" role="status"></div>
     </div>
     <div class="card ui-card">
-      <div class="lbl">Punkten</div>
+      <div class="lbl" data-t="Punkten">Punkten</div>
       <div id="revScores"></div>
     </div>
     <button class="btn ui-btn ui-btn--primary" id="nextBtn">Weider ▸</button>
@@ -205,11 +206,11 @@
       <div class="big" id="winner" role="status"></div>
     </div>
     <div class="card ui-card">
-      <div class="lbl">Schlussstand</div>
+      <div class="lbl" data-t="Schlussstand">Schlussstand</div>
       <div id="finalScores"></div>
     </div>
-    <button class="btn ui-btn ui-btn--primary" id="againBtn">Nach eng Kéier</button>
-    <a class="btn ui-btn ui-btn--ghost" href="pixelbreak.html">Zréck bei d'Spiller</a>
+    <button class="btn ui-btn ui-btn--primary" id="againBtn" data-t="Nach eng Kéier">Nach eng Kéier</button>
+    <a class="btn ui-btn ui-btn--ghost" href="pixelbreak.html" data-t="Zréck bei d'Spiller">Zréck bei d'Spiller</a>
   </section>
 
 </main>
@@ -219,8 +220,8 @@
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-intro" data-arcade-title="Lidd roden" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script src="intro-catalog.js?v=1"></script>
+<script src="intro-catalog.js?v=2"></script>
 <script src="intro-rounds.js?v=1"></script>
-<script src="intro.js?v=6"></script>
+<script src="intro.js?v=7"></script>
 </body>
 </html>

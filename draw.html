@@ -10,6 +10,7 @@
   <link rel="canonical" href="https://ian.lu/draw.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script src="mp-gate.js?v=10" data-game="draw"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -68,11 +69,11 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Zeechnen a roden</h1>
+  <h1 data-t="Zeechnen a roden">Zeechnen a roden</h1>
   <div class="spacer"></div>
-  <span class="muted">Raum <code id="roomc"></code></span>
+  <span class="muted"><span data-t="Raum">Raum</span> <code id="roomc"></code></span>
 </header>
-<div class="wrap" id="app"><p class="muted">Verbindung …</p></div>
+<div class="wrap" id="app"><p class="muted" data-t="Verbindung …">Verbindung …</p></div>
 <div class="sr" id="live" role="status" aria-live="polite"></div>
 
 <script src="pixelbreak-config.js"></script>
@@ -81,6 +82,26 @@
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
 const WORDS = ["HAUS","BAUM","AUTO","HUND","KATZE","SONNE","MOND","STERN","BLUME","FISCH","VOGEL","APFEL","BANANE","PIZZA","BURG","SCHIFF","ZUG","FLUGZEUG","RAKETE","ROBOTER","BRILLE","SCHUH","HUT","UHR","HERZ","SCHLANGE","ELEFANT","GIRAFFE","KROKODIL","PINGUIN","SCHMETTERLING","REGENBOGEN","WOLKE","BERG","BRÜCKE","GITARRE","FUSSBALL","KRONE","DRACHE","GESPENST","SCHNEEMANN","KAKTUS","LEUCHTTURM","AMPEL","FAHRRAD","EISBÄR","KERZE","TASSE","LÖFFEL","SCHLÜSSEL"];
+const WORDS_EN = ["HOUSE","TREE","CAR","DOG","CAT","SUN","MOON","STAR","FLOWER","FISH","BIRD","APPLE","BANANA","PIZZA","CASTLE","SHIP","TRAIN","AIRPLANE","ROCKET","ROBOT","GLASSES","SHOE","HAT","CLOCK","HEART","SNAKE","ELEPHANT","GIRAFFE","CROCODILE","PENGUIN","BUTTERFLY","RAINBOW","CLOUD","MOUNTAIN","BRIDGE","GUITAR","FOOTBALL","CROWN","DRAGON","GHOST","SNOWMAN","CACTUS","LIGHTHOUSE","TRAFFICLIGHT","BICYCLE","POLARBEAR","CANDLE","MUG","SPOON","KEY"];
+const WORDS_LB = WORDS;
+const WORDS_ALL = WORDS_LB.concat(WORDS_EN);
+const EN={
+"Zeechnen a roden":"Draw & Guess","Raum":"Room","Verbindung …":"Connecting …","Spiller":"Player","Däin Numm:":"Your name:"," (du)":" (you)",
+"Ee Spiller zeechent e geheimt Wuert, all déi aner roden et am Chat. Wien no":"One player draws a secret word, everyone else guesses it in the chat. Whoever has the most points after",
+"Ronnen déi meescht Punkten huet, gewënnt.":"rounds wins.",
+"Waart op Spiller …":"Waiting for players …","Spill starten":"Start game","Waart op den Host …":"Waiting for the host …",
+"⚠️ Den Host huet de Raum verlooss — frot en, nees bäizetrieden, oder ":"⚠️ The host left the room. Ask them to rejoin, or ","fänk e neit Spill un":"start a new game",
+"gewënnt!":"wins!","⚠️ Den Host ass fort — ":"⚠️ The host has left — ",
+"Zuch":"Turn","Zeechenfläch — zeechent d'Wuert hei":"Drawing area — draw the word here","Zeechenfläch — d'Zeechnung erschéngt hei, wann den Zeechner zeechent":"Drawing area — the drawing shows up here while the artist draws",
+"Wiel e Wuert fir ze zeechnen:":"Pick a word to draw:","Een":"Someone","wielt e Wuert …":"is picking a word …",
+"Tipps an Ereegnisser":"Guesses and events","Schreif däin Tipp …":"Type your guess …","Däin Tipp":"Your guess","Roden":"Guess",
+"Däi Wuert: ":"Your word: ","Geheimt Wuert mat ":"Secret word with ","Buschtawen":"letters",
+"Schwaarz":"Black","Rout":"Red","Blo":"Blue","Gréng":"Green","Giel":"Yellow","Brong":"Brown","Rosa":"Pink","Wäiss (Radéierer)":"White (eraser)",
+"Kleng":"Small","Mëttel":"Medium","Grouss":"Large","Faarf: ":"Colour: ","Pinselgréisst: ":"Brush size: ","Läschen":"Clear",
+"huet d'Wuert errode!":"guessed the word!","D'Wuert war: ":"The word was: ","⚠️ Den Host ass fort — d'Spill kann net weidergoen, bis e erëm do ass.":"⚠️ The host has left — the game can't go on until they are back."
+};
+const T=(s)=>(window.SiteLang&&SiteLang.get()==="en"&&EN[s])||s;
+const wordList=()=>SiteLang.get()==="en"?WORDS_EN:WORDS_LB;
 const LAPS = 2, TURN_SECS = 75, COLORS = ["#000000","#e53527","#1d72e8","#2ca02c","#ffcc00","#8b5a2b","#ff7ac0","#ffffff"];
 const params = new URLSearchParams(location.search);
 const room = (params.get("room")||"demo").toLowerCase();
@@ -107,7 +128,7 @@ const isPlayer=(p)=>isObject(p)&&isId(p.cid)&&isText(p.name,MAX_NAME);
 function onMessage(event,apply){ return ({payload})=>{ if(isMessage(event,payload)) apply(payload); }; }
 const MAX_SEGMENTS=256, MAX_WORD=40, MAX_CLOCK_SKEW_MS=300000;
 const isIds=(v)=>isList(v,MAX_PLAYERS,isId)&&new Set(v).size===v.length;
-const isWord=(v)=>typeof v==="string"&&WORDS.includes(v);
+const isWord=(v)=>typeof v==="string"&&WORDS_ALL.includes(v);
 const isEnd=(v)=>isInt(v,Date.now()-MAX_CLOCK_SKEW_MS,Date.now()+MAX_CLOCK_SKEW_MS);
 function isMessage(event,p){
   if(!isObject(p)) return false;
@@ -133,45 +154,53 @@ const me=()=>cid, isDrawer=()=>drawerCid===cid;
 const norm=(s)=> s.toLowerCase().replace(/[^a-zäöüß]/g,"");
 
 function players(){ const st=ch.presenceState(); return Object.keys(st).filter(k=>isId(k)&&Array.isArray(st[k])&&isObject(st[k][0])&&isText(st[k][0].name,MAX_NAME)).slice(0,MAX_PLAYERS).map(k=>({cid:k,name:(st[k][0]||{}).name||"?"})); }
-async function getName(){ let n=localStorage.getItem("playerName"); if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{} } if(!n){ n=(prompt("Däin Numm:")||"Spiller").slice(0,16);} localStorage.setItem("playerName",n); return n; }
+async function getName(){ let n=localStorage.getItem("playerName"); if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{} } if(!n){ n=(prompt(T("Däin Numm:"))||T("Spiller")).slice(0,16);} localStorage.setItem("playerName",n); return n; }
 
+function applyStatic(){
+  document.documentElement.lang=SiteLang.get();
+  document.querySelectorAll("[data-t]").forEach(e=>{ e.textContent=T(e.dataset.t); });
+  document.querySelectorAll(".arcade-bar__title").forEach(e=>{ e.textContent=T("Zeechnen a roden"); });
+  document.title=SiteLang.get()==="en"?"Draw & Guess — ian.lu":"Zeechnen a roden — ian.lu";
+}
+let langFirst=true, rendered=false;
+SiteLang.onChange(()=>{ applyStatic(); if(langFirst){ langFirst=false; return; } if(rendered&&(phase==="lobby"||phase==="final")) render(); });
 /* ---------- render ---------- */
 function render(){
   const ps=players();
   if(window.MPGate) MPGate.setOver(phase==="lobby"||phase==="final");   // «‹ Lobby» is one tap when no game is running
   let html = `<div class="scores">${ps.map(p=>`<span class="pchip ${p.cid===drawerCid?"draw":""} ${guessed.has(p.cid)?"got":""}">${p.cid===drawerCid?"✏️ ":""}${esc(p.name)} · ${scores[p.cid]||0}${guessed.has(p.cid)?" ✓":""}</span>`).join("")}</div>`;
   if(phase==="lobby"){
-    html += `<p class="muted center">Ee Spiller zeechent e geheimt Wuert, all déi aner roden et am Chat. Wien no ${LAPS} Ronnen déi meescht Punkten huet, gewënnt.</p>`;
-    html += role==="host" ? `<button class="big" id="startBtn" ${ps.length<2?"disabled":""}>${ps.length<2?"Waart op Spiller …":"Spill starten"}</button>`
-                          : (hostHere ? `<p class="center muted">Waart op den Host …</p>`
-                                      : `<p class="center muted">⚠️ Den Host huet de Raum verlooss — frot en, nees bäizetrieden, oder <a href="pixelbreak.html">fänk e neit Spill un</a>.</p>`);
+    html += `<p class="muted center">${T("Ee Spiller zeechent e geheimt Wuert, all déi aner roden et am Chat. Wien no")} ${LAPS} ${SiteLang.get()==="en"?T("Ronnen déi meescht Punkten huet, gewënnt."):"Ronnen déi meescht Punkten huet, gewënnt."}</p>`;
+    html += role==="host" ? `<button class="big" id="startBtn" ${ps.length<2?"disabled":""}>${ps.length<2?T("Waart op Spiller …"):T("Spill starten")}</button>`
+                          : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>`
+                                      : `<p class="center muted">${T("⚠️ Den Host huet de Raum verlooss — frot en, nees bäizetrieden, oder ")}<a href="pixelbreak.html">${T("fänk e neit Spill un")}</a>.</p>`);
     $("app").innerHTML=html; if(role==="host"&&$("startBtn")) $("startBtn").onclick=start; return;
   }
   if(phase==="final"){
     const sorted=[...ps].sort((a,b)=>(scores[b.cid]||0)-(scores[a.cid]||0));
     const top=sorted[0];
-    html = `<div class="win">🏆 ${top?esc(top.name)+(top.cid===cid?" (du)":""):"-"} gewënnt!</div>`+html;
+    html = `<div class="win">🏆 ${top?esc(top.name)+(top.cid===cid?T(" (du)"):""):"-"} ${T("gewënnt!")}</div>`+html;
     html += role==="host" ? `<button class="big" id="againBtn">Play again</button>`
-                          : (hostHere ? `<p class="center muted">Waart op den Host …</p>`
-                                      : `<p class="center muted">⚠️ Den Host ass fort — <a href="pixelbreak.html">fänk e neit Spill un</a>.</p>`);
+                          : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>`
+                                      : `<p class="center muted">${T("⚠️ Den Host ass fort — ")}<a href="pixelbreak.html">${T("fänk e neit Spill un")}</a>.</p>`);
     $("app").innerHTML=html; if(role==="host") $("againBtn").onclick=()=>{ ch.send({type:"broadcast",event:"reset",payload:{}}); resetAll(); render(); }; return;
   }
   // choosing / drawing / reveal
   const secsLeft = Math.max(0, Math.ceil((roundEnd-Date.now())/1000));
-  html += `<div class="topbar"><span class="rnd">Zuch ${round}/${totalTurns}</span><span class="word" id="wordEl"></span><span class="timer" id="timerEl">${phase==="drawing"?secsLeft+"s":""}</span></div>`;
-  html += `<canvas id="cv" width="600" height="600" role="img" aria-label="${isDrawer()?"Zeechenfläch — zeechent d'Wuert hei":"Zeechenfläch — d'Zeechnung erschéngt hei, wann den Zeechner zeechent"}"></canvas>`;
+  html += `<div class="topbar"><span class="rnd">${T("Zuch")} ${round}/${totalTurns}</span><span class="word" id="wordEl"></span><span class="timer" id="timerEl">${phase==="drawing"?secsLeft+"s":""}</span></div>`;
+  html += `<canvas id="cv" width="600" height="600" role="img" aria-label="${isDrawer()?T("Zeechenfläch — zeechent d'Wuert hei"):T("Zeechenfläch — d'Zeechnung erschéngt hei, wann den Zeechner zeechent")}"></canvas>`;
   if(phase==="choosing"){
     html += isDrawer()
-      ? `<p class="center muted">Wiel e Wuert fir ze zeechnen:</p><div class="choices" id="choices"></div>`
-      : `<p class="center muted">✏️ ${esc((ps.find(p=>p.cid===drawerCid)||{}).name||"Een")} wielt e Wuert …</p>`;
+      ? `<p class="center muted">${T("Wiel e Wuert fir ze zeechnen:")}</p><div class="choices" id="choices"></div>`
+      : `<p class="center muted">✏️ ${esc((ps.find(p=>p.cid===drawerCid)||{}).name||T("Een"))} ${T("wielt e Wuert …")}</p>`;
   } else if(phase==="drawing" && isDrawer()){
     html += `<div class="tools" id="tools"></div>`;
   }
-  html += `<div class="log" id="log" role="log" aria-live="off" aria-label="Tipps an Ereegnisser"></div>`;
-  if(!isDrawer()) html += `<div class="guessrow"><input id="guessIn" placeholder="Schreif däin Tipp …" aria-label="Däin Tipp" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="40"><button id="guessBtn">Roden</button></div>`;
+  html += `<div class="log" id="log" role="log" aria-live="off" aria-label="${T("Tipps an Ereegnisser")}"></div>`;
+  if(!isDrawer()) html += `<div class="guessrow"><input id="guessIn" placeholder="${T("Schreif däin Tipp …")}" aria-label="${T("Däin Tipp")}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="40"><button id="guessBtn">${T("Roden")}</button></div>`;
   $("app").innerHTML=html;
   $("wordEl").textContent=phase==="drawing"?(isDrawer()?word:mask):"";
-  if(phase==="drawing"){ $("wordEl").setAttribute("role","img"); $("wordEl").setAttribute("aria-label",isDrawer()?`Däi Wuert: ${word}`:`Geheimt Wuert mat ${mask.split("_").length-1} Buschtawen`); }
+  if(phase==="drawing"){ $("wordEl").setAttribute("role","img"); $("wordEl").setAttribute("aria-label",isDrawer()?`${T("Däi Wuert: ")}${word}`:`${T("Geheimt Wuert mat ")}${mask.split("_").length-1} ${T("Buschtawen")}`); }
   setupCanvas();
   renderLog();
   if(phase==="choosing" && isDrawer()) renderChoices();
@@ -203,9 +232,9 @@ const COLOR_NAMES={"#000000":"Schwaarz","#e53527":"Rout","#1d72e8":"Blo","#2ca02
 const SIZE_NAMES={3:"Kleng",7:"Mëttel",16:"Grouss"};
 function renderTools(){
   const fa=document.activeElement, fSel=fa&&fa.dataset&&(fa.dataset.c?`[data-c="${fa.dataset.c}"]`:fa.dataset.s?`[data-s="${fa.dataset.s}"]`:fa.id==="clrBtn"?"#clrBtn":null);
-  const t=$("tools"); t.innerHTML = COLORS.map(c=>`<button type="button" class="sw ${c===curColor?"on":""}" data-c="${c}" style="background:${c}" aria-label="Faarf: ${COLOR_NAMES[c]}" aria-pressed="${c===curColor}"></button>`).join("")
-    + [3,7,16].map(s=>`<button type="button" class="sz ${s===curSize?"on":""}" data-s="${s}" aria-label="Pinselgréisst: ${SIZE_NAMES[s]}" aria-pressed="${s===curSize}"><span aria-hidden="true" style="width:${s}px;height:${s}px;border-radius:50%;background:var(--text);display:block"></span></button>`).join("")
-    + `<button type="button" class="clr" id="clrBtn">Läschen</button>`;
+  const t=$("tools"); t.innerHTML = COLORS.map(c=>`<button type="button" class="sw ${c===curColor?"on":""}" data-c="${c}" style="background:${c}" aria-label="${T("Faarf: ")}${T(COLOR_NAMES[c])}" aria-pressed="${c===curColor}"></button>`).join("")
+    + [3,7,16].map(s=>`<button type="button" class="sz ${s===curSize?"on":""}" data-s="${s}" aria-label="${T("Pinselgréisst: ")}${T(SIZE_NAMES[s])}" aria-pressed="${s===curSize}"><span aria-hidden="true" style="width:${s}px;height:${s}px;border-radius:50%;background:var(--text);display:block"></span></button>`).join("")
+    + `<button type="button" class="clr" id="clrBtn">${T("Läschen")}</button>`;
   t.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ curColor=b.dataset.c; renderTools(); });
   t.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ curSize=+b.dataset.s; renderTools(); });
   $("clrBtn").onclick=()=>{ clearCanvas(); ch.send({type:"broadcast",event:"clear",payload:{}}); };
@@ -219,7 +248,7 @@ function nextTurn(){
   round++;
   if(round>totalTurns){ phase="final"; ch.send({type:"broadcast",event:"final",payload:{scores}}); render(); return; }
   drawerCid=order[(round-1)%order.length]; guessed=new Set(); word=""; mask="";
-  const choices=[]; while(choices.length<3){ const w=WORDS[Math.floor(Math.random()*WORDS.length)]; if(!choices.includes(w)) choices.push(w); }
+  const choices=[]; while(choices.length<3){ const WL=wordList(); const w=WL[Math.floor(Math.random()*WL.length)]; if(!choices.includes(w)) choices.push(w); }
   phase="choosing";
   ch.send({type:"broadcast",event:"turn",payload:{round,totalTurns,drawerCid,scores,order,choices}});
   applyTurn({round,totalTurns,drawerCid,scores,choices});
@@ -255,8 +284,8 @@ function applyTurn(p){ round=p.round; totalTurns=p.totalTurns; drawerCid=p.drawe
   render();
 }
 function applyStart(p){ drawerCid=p.drawerCid; mask=p.mask; roundEnd=p.roundEnd; phase="drawing"; render(); startTick(); }
-function applyCorrect(p){ scores=p.scores; guessed=new Set(p.guessed); addLog({sys:true,t:`✅ ${p.name} huet d'Wuert errode!`}); renderScores(); }
-function applyReveal(p){ word=p.word; scores=p.scores; phase="reveal"; clearTimeout(tick); addLog({sys:true,t:`D'Wuert war: ${p.word}`}); render(); }
+function applyCorrect(p){ scores=p.scores; guessed=new Set(p.guessed); addLog({sys:true,t:`✅ ${p.name} ${T("huet d'Wuert errode!")}`}); renderScores(); }
+function applyReveal(p){ word=p.word; scores=p.scores; phase="reveal"; clearTimeout(tick); addLog({sys:true,t:`${T("D'Wuert war: ")}${p.word}`}); render(); }
 function startTick(){ clearTimeout(tick); const step=()=>{ const el=$("timerEl"); if(!el||phase!=="drawing") return; const s=Math.max(0,Math.ceil((roundEnd-Date.now())/1000)); el.textContent=s+"s"; if(s>0) tick=setTimeout(step,500); }; step(); }
 function resetAll(){ phase="lobby"; drawerCid=null; round=0; totalTurns=0; scores={}; guessed=new Set(); word=""; mask=""; logLines=[]; }
 function bcastState(){ /* final uses scores already broadcast */ }
@@ -287,7 +316,7 @@ ch.on("broadcast",{event:"turn"},onMessage("turn",payload=>applyTurn(payload)))
     const st=ch.presenceState();
     const hh = role==="host" || Object.values(st).some(m=>Array.isArray(m)&&isObject(m[0])&&m[0].role==="host");
     // mid-round we only log (a re-render would wipe the canvas)
-    if(hostHere&&!hh&&phase!=="lobby"&&phase!=="final") addLog({sys:true,t:"⚠️ Den Host ass fort — d'Spill kann net weidergoen, bis e erëm do ass."});
+    if(hostHere&&!hh&&phase!=="lobby"&&phase!=="final") addLog({sys:true,t:T("⚠️ Den Host ass fort — d'Spill kann net weidergoen, bis e erëm do ass.")});
     hostHere=hh;
     if(phase==="lobby"||phase==="final") render();
     maybeAutoStart();
@@ -305,7 +334,7 @@ function fireAutoStart(){
   if(phase==="lobby"&&players().length>=2) start();
 }
 if(!(window.MPGate&&window.MPGate.redirecting)){   // mp-gate.js sends a bare visit to the lobby (lobby.html)
-  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); render();
+  ch.subscribe(async (s)=>{ if(s==="SUBSCRIBED"){ name=await getName(); await ch.track({name,role}); rendered=true; render();
     if(autoStartPending) autoStartTimer=setTimeout(fireAutoStart,AUTO_START_WAIT_MS); }});
 }
 function isDrawerHost(){ return true; } // host validates picks regardless
