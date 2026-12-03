@@ -12,6 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+const EN = /^en/.test(process.env.FLOW_LOCALE || "");   // English run: FLOW_LOCALE=en-US
+const L = (lb, en) => (EN ? en : lb);
+const DN = (n) => (EN ? String(n).replace(/\b(Gréng|Blo|Rout|Schwaarz)\b/g, (w) => ({ "Gréng": "Green", Blo: "Blue", Rout: "Red", Schwaarz: "Black" })[w]) : n);   // localName() of the game
 const imp = (p) => import(pathToFileURL(path.join(REPO, "pb/ski", p)).href);
 
 export const flow = {
@@ -72,7 +75,7 @@ export const flow = {
       await h.goto(`/pb/ski.html?resort=${from}&debug=1&q=low&bot=1&timescale=8`);
       await atPicker();
       await page.waitForSelector("#rpDailyGo .rp-dgo");
-      h.expect(/Lass fueren/.test(await page.textContent("#rpDailyGo .rp-dgo")), "the daily card has a visible «Lass fueren»");
+      h.expect(L(/Lass fueren/, /Let's go/).test(await page.textContent("#rpDailyGo .rp-dgo")), "the daily card has a visible «Lass fueren»");
       const box = await page.locator("#rpDailyGo .rp-dgo").boundingBox();
       h.expect(box && box.height >= 44 && box.width >= 88, `big tap target: ${box && Math.round(box.width)}x${box && Math.round(box.height)}`);
       await h.shot(`${ch.type}-1-picker`);
@@ -81,10 +84,10 @@ export const flow = {
     };
     const checkIntro = async (ch, kind) => {
       const t = await page.textContent("#dgIntro");
-      h.expect(/Dagesfuerderung/.test(t) && t.includes(areaTitle(ch.rid)), `intro card names the challenge: "${t.replace(/\s+/g, " ").slice(0, 140)}"`);
-      if (ch.type === "time") h.expect(t.includes(ch.pisteName) && /ënner \d:\d\d/.test(t), "intro: the piste and the target time");
-      if (ch.type === "combo") h.expect(t.includes(ch.liftName) && t.includes(ch.pisteName), "intro: the lift and the piste");
-      if (ch.type === "stars") h.expect(t.includes(`${ch.n} nei Stären`), "intro: the star count");
+      h.expect(L(/Dagesfuerderung/, /Daily challenge/).test(t) && t.includes(areaTitle(ch.rid)), `intro card names the challenge: "${t.replace(/\s+/g, " ").slice(0, 140)}"`);
+      if (ch.type === "time") h.expect(t.includes(DN(ch.pisteName)) && /(ënner|under) \d:\d\d/.test(t), "intro: the piste and the target time");
+      if (ch.type === "combo") h.expect(t.includes(ch.liftName) && t.includes(DN(ch.pisteName)), "intro: the lift and the piste");
+      if (ch.type === "stars") h.expect(t.includes(L(`${ch.n} nei Stären`, `${ch.n} new stars`)), "intro: the star count");
       h.eq(await html("skiDailyStart"), kind, `put at the ${kind === "lift" ? "bottom of the lift" : "start gate"}`);
       await h.shot(`${ch.type}-2-intro`);
       await page.click('#dgIntro [data-a="go"]');
@@ -113,7 +116,7 @@ export const flow = {
     await checkIntro(today, "lift");
     await waitChip();
     const c1 = await chipOf();
-    h.expect(/Dagesfuerderung: Lift Chamonier \+ Pist Blo 13/.test(c1.title) && /Lift 0\/1 · Pist 0\/1/.test(c1.prog), `chip: "${c1.title}" · "${c1.prog}"`);
+    h.expect(L(/Dagesfuerderung: Lift Chamonier \+ Pist Blo 13/, /Daily challenge: lift Chamonier \+ piste Blue 13/).test(c1.title) && L(/Lift 0\/1 · Pist 0\/1/, /Lift 0\/1 · Piste 0\/1/).test(c1.prog), `chip: "${c1.title}" · "${c1.prog}"`);
     h.expect(c1.rect.left >= 0 && c1.rect.top >= 0 && c1.rect.right < 1180 / 2 && c1.rect.bottom < 820 / 2, `the chip sits top left, away from the controls: ${JSON.stringify(c1.rect)}`);
     h.expect(await page.evaluate(() => window.__ski.coach.beamOn), "the beam / flag stands in the world");
     h.expect((await distNow()) < 120, `standing at the lift's bottom: ${await distNow()} m`);
@@ -123,7 +126,7 @@ export const flow = {
     await toMap();
     await page.waitForFunction(() => window.__ski.pisteMap && window.__ski.pisteMap.target, null, { timeout: 30000 });
     const tg = await page.evaluate(() => { const t = window.__ski.pisteMap.target; return { lift: t.lifts.map((l) => l.name), piste: t.pistes.map((p) => p.name), sub: t.sub, style: window.__ski.pisteMap.style }; });
-    h.expect(tg.lift[0] === "Chamonier" && tg.piste[0] === "Blo 13" && /Hei hin/.test(tg.sub), `map target: ${JSON.stringify(tg)}`);
+    h.expect(tg.lift[0] === "Chamonier" && tg.piste[0] === "Blo 13" && /Hei hin|Go here/.test(tg.sub), `map target: ${JSON.stringify(tg)}`);
     await page.evaluate(() => { window.__ski.pisteMap.fit(); });
     await h.pause(900);
     await h.shot("combo-4-map-overview");
@@ -143,24 +146,24 @@ export const flow = {
     await page.click(".dailycard.tappable");
     await page.waitForFunction(() => document.documentElement.dataset.skiDailyMap === "lift", null, { timeout: 10000 });
     await h.pause(1200);
-    h.expect(/Bei de Lift/.test(await page.textContent("#modePane")) && (await page.textContent("#modePane")).includes("Chamonier"), "the lift's card with «Bei de Lift» is selected");
+    h.expect(L(/Bei de Lift/, /To the lift/).test(await page.textContent("#modePane")) && (await page.textContent("#modePane")).includes("Chamonier"), "the lift's card with «Bei de Lift» is selected");
     h.expect((await page.locator("#freeStart").count()) === 1, "the Bei de Lift button is there (the lift counts as open for the daily challenge)");
     await h.shot("combo-6-map-lift-selected");
     await page.evaluate(() => window.__ski.resumeFree && window.__ski.resumeFree());
     await page.waitForFunction(() => document.documentElement.dataset.skiScreen === "ski", null, { timeout: 20000 });
     await page.waitForFunction(() => window.__ski.game.phase === "running" && !document.getElementById("liftBtn").hidden, null, { timeout: 60000 });
-    h.eq((await chipOf()).prog, "Lift 0/1 · Pist 0/1", "progress before the lift");
+    h.eq((await chipOf()).prog, /^en/.test(process.env.FLOW_LOCALE || "") ? "Lift 0/1 · Piste 0/1" : "Lift 0/1 · Pist 0/1", "progress before the lift");
     await page.keyboard.press("l");
     await page.waitForFunction(() => window.__ski.game.phase === "lift", null, { timeout: 10000 });
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__ski.game.phase === "running", null, { timeout: 30000 });
     await h.pause(1400);
     const c2 = await chipOf();
-    h.expect(/Lift ✓ · Pist 0\/1/.test(c2.prog) && c2.arrow && /Start · |Do bass du/.test(c2.dist), `after the lift: "${c2.prog}", "${c2.dist}", arrow ${c2.arrow}`);
+    h.expect(L(/Lift ✓ · Pist 0\/1/, /Lift ✓ · Piste 0\/1/).test(c2.prog) && c2.arrow && /Start · |Do bass du|You are here/.test(c2.dist), `after the lift: "${c2.prog}", "${c2.dist}", arrow ${c2.arrow}`);
     await h.shot("combo-7-hud-piste");
     await finishRunOf(today.pisteKey);
     await page.waitForFunction((day) => document.documentElement.dataset.skiDailyDone === day, today.day, { timeout: 8000 });
-    h.expect(/Dagesfuerderung gemaach!/.test(await page.textContent("#dgResult")) && /Serie: 3 Deeg/.test(await page.textContent("#dgResult")), "result block: gemaach + streak 3");
+    h.expect(L(/Dagesfuerderung gemaach!/, /Daily challenge done!/).test(await page.textContent("#dgResult")) && L(/Serie: 3 Deeg/, /Streak: 3/).test(await page.textContent("#dgResult")), "result block: gemaach + streak 3");
     await page.waitForFunction(() => document.getElementById("dgPlace") && document.getElementById("dgPlace").dataset.state, null, { timeout: 15000 });
     h.expect(true, `board place line: ${await page.textContent("#dgPlace")}`);
     await h.shot("combo-8-done");
@@ -179,8 +182,8 @@ export const flow = {
       await checkIntro(tch, "gate");
       await waitChip();
       const t1 = await chipOf();
-      h.expect(/Dagesfuerderung: .* ënner \d:\d\d · \d,\d km/.test(t1.title), `chip: "${t1.title}"`);
-      h.expect(t1.start && /Do bass du/.test(t1.dist), `at the start gate: the Start button, "${t1.dist}"`);
+      h.expect(L(/Dagesfuerderung: .* ënner \d:\d\d · \d,\d km/, /Daily challenge: .* in under \d:\d\d · \d\.\d km/).test(t1.title), `chip: "${t1.title}"`);
+      h.expect(t1.start && /Do bass du|You are here/.test(t1.dist), `at the start gate: the Start button, "${t1.dist}"`);
       const sb = await page.locator("#dgStart").boundingBox();
       h.expect(sb && sb.height >= 44, `Start is a big tap target (${sb && Math.round(sb.height)} px)`);
       if (ti === 0) {
@@ -190,7 +193,7 @@ export const flow = {
         await page.click("#dgStart");
         await page.waitForFunction(() => document.documentElement.dataset.skiScreen === "finish", null, { timeout: 240000 });
         const fail = await page.textContent("#dgResult");
-        h.expect(/Nach eng Kéier\?/.test(fail) && /ënner \d:\d\d/.test(fail) && !(await html("skiDailyDone")), `a run that does not count: "${fail.replace(/\s+/g, " ")}"`);
+        h.expect(L(/Nach eng Kéier\?/, /Try again\?/).test(fail) && /(ënner|under) \d:\d\d/.test(fail) && !(await html("skiDailyDone")), `a run that does not count: "${fail.replace(/\s+/g, " ")}"`);
         await h.shot("time-4-fail");
         await page.click("#dgAgain");
         await page.waitForFunction(() => document.documentElement.dataset.skiScreen === "ski" && window.__ski.game.mode === "run", null, { timeout: 30000 });
@@ -207,11 +210,11 @@ export const flow = {
       console.log(`      run ${ms} ms, target ${tch.targetMs} ms`);
       if (ms <= tch.targetMs) {
         await page.waitForFunction((day) => document.documentElement.dataset.skiDailyDone === day, tch.day, { timeout: 8000 });
-        h.expect(/Dagesfuerderung gemaach!/.test(await page.textContent("#dgResult")), "time: result block gemaach");
+        h.expect(L(/Dagesfuerderung gemaach!/, /Daily challenge done!/).test(await page.textContent("#dgResult")), "time: result block gemaach");
         await h.shot("time-5-done");
         timeDone = true;
       } else {
-        h.expect(/Nach eng Kéier\?/.test(await page.textContent("#dgResult")), `too slow (${ms} > ${tch.targetMs}): «Nach eng Kéier?»`);
+        h.expect(L(/Nach eng Kéier\?/, /Try again\?/).test(await page.textContent("#dgResult")), `too slow (${ms} > ${tch.targetMs}): «Nach eng Kéier?»`);
         if (ti > 0) await h.shot(`time-4-fail-${ti}`);
       }
     }
@@ -224,14 +227,14 @@ export const flow = {
     await checkIntro(sch, "gate");
     await waitChip();
     const s1 = await chipOf();
-    h.expect(new RegExp(`${sch.n} nei Stären`).test(s1.title) && new RegExp(`Stäre 0/${sch.n}`).test(s1.prog), `chip: "${s1.title}" · "${s1.prog}"`);
+    h.expect(new RegExp(L(`${sch.n} nei Stären`, `${sch.n} new stars`)).test(s1.title) && new RegExp(L(`Stäre 0/${sch.n}`, `Stars 0/${sch.n}`)).test(s1.prog), `chip: "${s1.title}" · "${s1.prog}"`);
     h.expect(await page.evaluate(() => window.__ski.coach.beamOn), "beam at the star piste's gate");
     await h.shot("stars-3-hud");
     await page.click("#dgStart");
     await page.waitForFunction(() => document.documentElement.dataset.skiScreen === "finish", null, { timeout: 240000 });
     const s2 = await page.evaluate(() => window.__ski.progress().daily.n);
     const rtext = (await page.textContent("#dgResult")).replace(/\s+/g, " ");
-    h.expect(/Stäre \d+\/\d+|gemaach/.test(rtext), `result block after a star run: "${rtext}" (${s2} counted)`);
+    h.expect(/Stäre \d+\/\d+|gemaach|Stars \d+\/\d+|done/.test(rtext), `result block after a star run: "${rtext}" (${s2} counted)`);
     await h.shot("stars-4-after-run");
 
     // ============ the wrong area, the pause menu toggle ============

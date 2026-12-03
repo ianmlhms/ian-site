@@ -10,6 +10,7 @@
 import { hashString } from './challenges.js';
 import { GOALS_DATA } from './goals-data.js';
 import { pisteHashAt, liftKeyAt } from './goals.js';
+import { t, localName } from '../i18n.js';
 
 const TZ = 'Europe/Luxembourg';
 export const STAR_CHOICES = [4, 5, 6, 7, 8];
@@ -56,9 +57,9 @@ const fmtTime = (ms) => { const s = ms / 1000, m = Math.floor(s / 60); return `$
 /** The challenge in plain Luxembourgish; `area` = the name of the ski area. */
 export function dailyText(ch, area) {
   if (!ch) return '';
-  if (ch.type === 'time') return `${ch.pisteName} (${area}) ënner ${fmtTime(ch.targetMs)} fueren`;
-  if (ch.type === 'combo') return `Mam Lift ${ch.liftName} erop, dann d'Pist ${ch.pisteName} erof (${area})`;
-  return `${ch.n} nei Stären zu ${area} huelen`;
+  if (ch.type === 'time') return t('{piste} ({area}) ënner {time} fueren', { piste: localName(ch.pisteName), area, time: fmtTime(ch.targetMs) });
+  if (ch.type === 'combo') return t("Mam Lift {lift} erop, dann d'Pist {piste} erof ({area})", { lift: localName(ch.liftName), piste: localName(ch.pisteName), area });
+  return t('{n} nei Stären zu {area} huelen', { n: ch.n, area });
 }
 
 const emptyDaily = () => ({ d: '', n: 0, s: 0, last: 0, streak: 0, best: 0 });

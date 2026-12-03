@@ -6,7 +6,8 @@
  *   guide, resort, pistes (createPisteSet), lifts (createLiftNet), height(x, z), getStart() -> { x, z, y? } | { atTop: liftId } | { atBottom: liftId },
  *   toast(text, ms), restore() (put the other producer back on the guide: the daily challenge), onChange(active) } */
 import { createNavGraph, formatNavTime, formatNavDist } from './nav.js';
-import { createNavTracker, stepText, routeText, turnText, onLine } from './nav-run.js';
+import { createNavTracker, stepText, routeText, turnText, onLine, dispName, NEAREST_POINT } from './nav-run.js';
+import { t } from '../i18n.js';
 
 export const NAV_ACCENT = '#e0188c';
 const OPT_KEY = 'pb_ski_nav_opts';
@@ -46,20 +47,20 @@ export function createNavCoach(ctx) {
   function makeSpec(a) {
     const tr = () => a.tracker, st = () => a.tracker.state;
     const dest = { x: a.route.target.x, z: a.route.target.z, name: a.route.target.name };
-    const hereText = () => st().hint || (st().step && st().step.type === 'arrive' ? 'Do bass du!' : 'Do bass du');
+    const hereText = () => st().hint || (st().step && st().step.type === 'arrive' ? t('Do bass du!') : t('Do bass du'));
     const source = {
-      progress: () => (st().arrived ? 'Ukomm!' : st().riding ? 'Um Lift' : `Elo: ${stepText(st().step)}`),
+      progress: () => (st().arrived ? t('Ukomm!') : st().riding ? t('Um Lift') : t('Elo: {step}', { step: stepText(st().step) })),
       active: () => !!active && active === a,
       next: () => {
-        const t = st().target;
-        return t ? { ...t, label: t.kind === 'lift' ? 'Lift' : '', hereText: hereText() } : null;
+        const tg = st().target;
+        return tg ? { ...tg, label: tg.kind === 'lift' ? t('Lift') : '', hereText: hereText() } : null;
       },
       detail: () => {
         const s = st();
         if (s.arrived) return '';
         const rest = a.route.steps.slice(tr().index + 1, tr().index + 3);
         const hint = s.hint ? `${s.hint}` : '';
-        const more = rest.length ? `Dono: ${rest.map(stepText).join(' → ')}` : '';
+        const more = rest.length ? t('Dono: {steps}', { steps: rest.map(stepText).join(' → ') }) : '';
         return [hint, more].filter(Boolean).join(' · ');
       },
       highlight: () => {
@@ -73,8 +74,8 @@ export function createNavCoach(ctx) {
       focus: () => { const pts = []; for (const s of tr().steps) for (let i = 0; i + 1 < s.pts.length; i += 6) pts.push([s.pts[i], s.pts[i + 1]]); return pts; },
     };
     return {
-      id: 'nav', title: () => `Navigatioun · ${dest.name || 'Ziel'} · ${formatNavTime(Math.max(30, a.route.totals.secs))}`, label: 'Navigatioun', source, accent: NAV_ACCENT,
-      onStop: () => coach.stop(true), stopText: 'Navigatioun stoppen', onTitle: () => (ctx.onTitle ? ctx.onTitle() : null),
+      id: 'nav', title: () => t('Navigatioun · {dest} · {time}', { dest: dispName(dest.name) || t('Ziel'), time: formatNavTime(Math.max(30, a.route.totals.secs)) }), label: t('Navigatioun'), source, accent: NAV_ACCENT,
+      onStop: () => coach.stop(true), stopText: t('Navigatioun stoppen'), onTitle: () => (ctx.onTitle ? ctx.onTitle() : null),
     };
   }
 
@@ -116,7 +117,7 @@ export function createNavCoach(ctx) {
       document.documentElement.dataset.skiNav = '';
       document.documentElement.dataset.skiNavDest = '';
       if (ctx.restore) ctx.restore();
-      if (toast && ctx.toast) ctx.toast('Navigatioun gestoppt', 1800);
+      if (toast && ctx.toast) ctx.toast(t('Navigatioun gestoppt'), 1800);
       if (ctx.onChange) ctx.onChange(false);
     },
     /** New route to the same target from where he is (opts: the same). Returns the result; false = no route (the guidance stops). */
@@ -126,13 +127,13 @@ export function createNavCoach(ctx) {
       const r = plan(target, opts, fromOverride);
       if (!r.ok) {
         const alt = r.alt && r.alt.ok ? r.alt : null;
-        if (alt) { install(alt, { type: 'point', x: r.nearest.x, z: r.nearest.z, name: 'Nooste Punkt' }); if (ctx.toast) ctx.toast('Vun hei net erreechbar: ech féieren dech bis zum nooste Punkt', 3200); return alt; }
+        if (alt) { install(alt, { type: 'point', x: r.nearest.x, z: r.nearest.z, name: NEAREST_POINT }); if (ctx.toast) ctx.toast(t('Vun hei net erreechbar: ech féieren dech bis zum nooste Punkt'), 3200); return alt; }
         coach.stop(false);
-        if (ctx.toast) ctx.toast('Vun hei net erreechbar: Navigatioun gestoppt', 3200);
+        if (ctx.toast) ctx.toast(t('Vun hei net erreechbar: Navigatioun gestoppt'), 3200);
         return r;
       }
       install(r, target);
-      if (ctx.toast) ctx.toast(why === 'lift' ? 'Aneren Lift: nei Rout gerechent' : why === 'teleport' ? 'Nei Rout gerechent' : 'Vum Wee ofkomm: nei Rout gerechent', 2600);
+      if (ctx.toast) ctx.toast(why === 'lift' ? t('Aneren Lift: nei Rout gerechent') : why === 'teleport' ? t('Nei Rout gerechent') : t('Vum Wee ofkomm: nei Rout gerechent'), 2600);
       document.documentElement.dataset.skiNavReroutes = String(Number(document.documentElement.dataset.skiNavReroutes || 0) + 1);
       return r;
     },
@@ -153,7 +154,7 @@ export function createNavCoach(ctx) {
       document.documentElement.dataset.skiNavStep = String(s.index);
       if (s.arrived) {
         a.arrivedT = clock;
-        if (ctx.toast) ctx.toast('Ukomm!', 3000);
+        if (ctx.toast) ctx.toast(t('Ukomm!'), 3000);
         document.documentElement.dataset.skiNavArrived = '1';
         return;
       }

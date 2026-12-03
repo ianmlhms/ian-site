@@ -6,21 +6,23 @@
  *   stars  the start gate of the nearest open piste that still misses a star (kept until it is full or the player moves on)
  * Everything the game knows comes in as small callbacks (createGuide), so the same code runs in the checks. */
 import { dailyText, dailyProgress, dailyDone } from './daily.js';
+import { t, locale, localName } from '../i18n.js';
 
 export const NEAR_GATE_M = 45;                          // within this many metres of the target: "du bass do" (the Start button shows)
 const FULL_MASK = 7;
 const ARROW_DEG = 360;
 
+const kmNum = (m) => (m / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });   // 1,2 (lb) / 1.2 (en)
 /** Metres as the chip shows them: "340 m", "1,2 km" (Luxembourgish decimal comma). */
 export function distText(m) {
   if (!Number.isFinite(m)) return '';
   if (m < 1000) return `${Math.max(0, Math.round(m / 10) * 10)} m`;
-  return `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+  return `${kmNum(m)} km`;
 }
 /** m:ss of a time in ms. */
 export const clockText = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 /** Piste length as "1,2 km". */
-export const kmText = (m) => `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+export const kmText = (m) => `${kmNum(m)} km`;
 
 /** The angle (degrees, clockwise from straight ahead) from a viewer at (x, z) looking along `yaw` (rad, x east, z south) to (tx, tz). */
 export function relativeDeg(x, z, yaw, tx, tz) {
@@ -75,39 +77,39 @@ export function createGuide(ch, deps) {
     /** "Lift ✓ · Pist 0/1", "Stäre 2/6", "Pist 0/1". */
     progressText(progress) {
       const pr = dailyProgress(progress, ch);
-      if (pr.done) return 'Gemaach ✓';
-      if (ch.type === 'stars') return `Stäre ${pr.have}/${pr.need}`;
-      if (ch.type === 'combo') return `Lift ${pr.step >= 1 ? '✓' : '0/1'} · Pist 0/1`;
-      return 'Pist 0/1';
+      if (pr.done) return t('Gemaach ✓');
+      if (ch.type === 'stars') return t('Stäre {have}/{need}', { have: pr.have, need: pr.need });
+      if (ch.type === 'combo') return t('Lift {mark} · Pist 0/1', { mark: pr.step >= 1 ? '✓' : '0/1' });
+      return t('Pist 0/1');
     },
     /** The headline of the chip: "Dagesfuerderung: Sponda FIS ënner 1:31 · 1,2 km". */
     title() {
-      if (!ch) return 'Dagesfuerderung';
+      if (!ch) return t('Dagesfuerderung');
       const area = areaName(ch.rid);
-      if (ch.type === 'time') return `Dagesfuerderung: ${ch.pisteName} ënner ${clockText(ch.targetMs)}${piste ? ` · ${kmText(piste.length)}` : ''}`;
-      if (ch.type === 'combo') return `Dagesfuerderung: Lift ${ch.liftName} + Pist ${ch.pisteName}`;
-      return `Dagesfuerderung: ${ch.n} nei Stären · ${area}`;
+      if (ch.type === 'time') return t('Dagesfuerderung: {piste} ënner {time}', { piste: localName(ch.pisteName), time: clockText(ch.targetMs) }) + (piste ? ` · ${kmText(piste.length)}` : '');
+      if (ch.type === 'combo') return t('Dagesfuerderung: Lift {lift} + Pist {piste}', { lift: localName(ch.liftName), piste: localName(ch.pisteName) });
+      return t('Dagesfuerderung: {n} nei Stären · {area}', { n: ch.n, area });
     },
     /** The intro card: { head, lines[], go } in plain Luxembourgish. */
     intro(progress) {
       const area = areaName(ch.rid);
       const lines = [];
       if (ch.type === 'time') {
-        lines.push(`Fuer d'Pist <b>${esc(ch.pisteName)}</b> (${esc(area)}${piste ? `, ${kmText(piste.length)}` : ''}) vum Start bis an d'Zil.`);
-        lines.push(`Ziel: <b>ënner ${clockText(ch.targetMs)}</b>.`);
-        lines.push('Et zielt eng gülteg Zäit, ouni Hëllef: bleif op der Pist a fuer duerch de Zil.');
-        lines.push('Fuer bis bei de Start-Paart a tipp op <b>Start</b>.');
+        lines.push(t("Fuer d'Pist <b>{piste}</b> ({where}) vum Start bis an d'Zil.", { piste: esc(localName(ch.pisteName)), where: `${esc(area)}${piste ? `, ${kmText(piste.length)}` : ''}` }));
+        lines.push(t('Ziel: <b>ënner {time}</b>.', { time: clockText(ch.targetMs) }));
+        lines.push(t('Et zielt eng gülteg Zäit, ouni Hëllef: bleif op der Pist a fuer duerch de Zil.'));
+        lines.push(t('Fuer bis bei de Start-Paart a tipp op <b>Start</b>.'));
       } else if (ch.type === 'combo') {
-        lines.push(`<b>1.</b> Fuer mam Lift <b>${esc(ch.liftName)}</b> erop.`);
-        lines.push(`<b>2.</b> Fuer duerno d'Pist <b>${esc(ch.pisteName)}</b> vum Start bis an d'Zil.`);
-        lines.push('Béid Schrëtt zielen an där Reiefolleg.');
+        lines.push(t('<b>1.</b> Fuer mam Lift <b>{lift}</b> erop.', { lift: esc(localName(ch.liftName)) }));
+        lines.push(t("<b>2.</b> Fuer duerno d'Pist <b>{piste}</b> vum Start bis an d'Zil.", { piste: esc(localName(ch.pisteName)) }));
+        lines.push(t('Béid Schrëtt zielen an där Reiefolleg.'));
       } else {
-        lines.push(`Huel <b>${ch.n} nei Stären</b> zu ${esc(area)}.`);
-        lines.push('Fuer Pisten, wou dir nach Stäre feelen: déi nootst ass markéiert. Eng Stär zielt nëmmen den éischte Kéier.');
-        lines.push('Fuer eng Pist vum Start bis an d\'Zil a tipp op <b>Start</b>.');
+        lines.push(t('Huel <b>{n} nei Stären</b> zu {area}.', { n: ch.n, area: esc(area) }));
+        lines.push(t('Fuer Pisten, wou dir nach Stäre feelen: déi nootst ass markéiert. Eng Stär zielt nëmmen den éischte Kéier.'));
+        lines.push(t("Fuer eng Pist vum Start bis an d'Zil a tipp op <b>Start</b>."));
       }
       const pr = dailyProgress(progress, ch);
-      return { head: `Dagesfuerderung: ${dailyText(ch, area)}`, lines, progress: guide.progressText(progress), have: pr.have, need: pr.need, go: 'Lass!' };
+      return { head: t('Dagesfuerderung: {text}', { text: dailyText(ch, area) }), lines, progress: guide.progressText(progress), have: pr.have, need: pr.need, go: t('Lass!') };
     },
   };
   return guide;

@@ -7,6 +7,8 @@
  *   storage   localStorage `pb_ski_resume_<rid>` per resort + `pb_ski_resume_last` = { rid, t } (the one to offer); older than 7 days = dropped
  *   cloud     progress.resume (memory) -> cloud record field `u` (packResume, ~200 bytes, the FIRST thing dropped when the record is too big)
  * Nothing here ever throws on bad storage: a broken or foreign value reads as "no snapshot". */
+import { t, localName } from '../i18n.js';
+
 const KEY = 'pb_ski_resume_';
 export const LAST_KEY = 'pb_ski_resume_last';
 export const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
@@ -127,30 +129,32 @@ export function mergeResume(a, b) {
   return out;
 }
 export const newestOf = (map) => Object.values(map || {}).reduce((best, s) => (!best || s.t > best.t ? s : best), null);
+/** Where the skier was: "am Lift Cote Faure" / "beim Lift …" / "bei <place>" ('' when unknown). */
+const whereText = (snap) => (snap.mode === 'lift' ? (snap.ln ? t('am Lift {name}', { name: localName(snap.ln) }) : t('op engem Lift')) : snap.mode === 'queue' ? (snap.ln ? t('beim Lift {name}', { name: localName(snap.ln) }) : t('bei engem Lift')) : snap.place ? t('bei {name}', { name: snap.place }) : '');
 /** "bei Combe Saulire · viru 2 Std" for the badge on a resort's card. */
 export function badgeText(snap, now = Date.now()) {
   const min = Math.max(0, Math.round((now - snap.t) / 60000)), h = Math.round(min / 60), d = Math.round(h / 24);
-  const ago = min < 1 ? 'viru kuerzem' : min < 60 ? `viru ${min} Min` : h < 24 ? `viru ${h} Std` : d === 1 ? 'gëschter' : `viru ${d} Deeg`;
-  const where = snap.mode === 'lift' ? (snap.ln ? `am Lift ${snap.ln}` : 'op engem Lift') : snap.mode === 'queue' ? (snap.ln ? `beim Lift ${snap.ln}` : 'bei engem Lift') : snap.place ? `bei ${snap.place}` : '';
+  const ago = min < 1 ? t('viru kuerzem') : min < 60 ? t('viru {n} Min', { n: min }) : h < 24 ? t('viru {n} Std', { n: h }) : d === 1 ? t('gëschter') : t('viru {n} Deeg', { n: d });
+  const where = whereText(snap);
   return [where, ago].filter(Boolean).join(' · ');
 }
 
 /** "viru 5 Minutten" / "viru 2 Stonnen" / "gëschter" / "viru 3 Deeg" */
 export function ageText(ms) {
   const min = Math.max(0, Math.round(ms / 60000));
-  if (min < 1) return 'viru kuerzem';
-  if (min < 60) return `viru ${min} ${min === 1 ? 'Minutt' : 'Minutten'}`;
+  if (min < 1) return t('viru kuerzem');
+  if (min < 60) return min === 1 ? t('viru {n} Minutt', { n: min }) : t('viru {n} Minutten', { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `viru ${h} ${h === 1 ? 'Stonn' : 'Stonnen'}`;
+  if (h < 24) return h === 1 ? t('viru {n} Stonn', { n: h }) : t('viru {n} Stonnen', { n: h });
   const d = Math.round(h / 24);
-  return d === 1 ? 'gëschter' : `viru ${d} Deeg`;
+  return d === 1 ? t('gëschter') : t('viru {n} Deeg', { n: d });
 }
 /** The parts of the card's line: area, where, how long ago, the navigation, a hint. areaName(rid) = the card's title of the area. */
 export function describe(snap, areaName = (r) => r, now = Date.now()) {
-  const where = snap.mode === 'lift' ? (snap.ln ? `am Lift ${snap.ln}` : 'op engem Lift') : snap.mode === 'queue' ? (snap.ln ? `beim Lift ${snap.ln}` : 'bei engem Lift') : snap.place ? `bei ${snap.place}` : '';
+  const where = whereText(snap);
   const parts = [areaName(snap.rid), where, ageText(now - snap.t)];
-  if (snap.nav && snap.nav.n) parts.push(`Navigatioun op ${snap.nav.n}`);
-  return { parts: parts.filter(Boolean), area: areaName(snap.rid), where, age: ageText(now - snap.t), nav: snap.nav && snap.nav.n ? `Navigatioun op ${snap.nav.n}` : '', note: snap.mp ? 'D\'Online-Lobby gëtt net automatesch erëm opgemaach.' : snap.was === 'run' ? 'Du waars an enger Challenge: weider geet et als fräi Fahrt.' : '' };
+  if (snap.nav && snap.nav.n) parts.push(t('Navigatioun op {name}', { name: snap.nav.n }));
+  return { parts: parts.filter(Boolean), area: areaName(snap.rid), where, age: ageText(now - snap.t), nav: snap.nav && snap.nav.n ? t('Navigatioun op {name}', { name: snap.nav.n }) : '', note: snap.mp ? t("D'Online-Lobby gëtt net automatesch erëm opgemaach.") : snap.was === 'run' ? t('Du waars an enger Challenge: weider geet et als fräi Fahrt.') : '' };
 }
 
 /* ---------------- the compact cloud copy (record field `u`) ---------------- */

@@ -14,6 +14,7 @@
  *             the arcade and in scripts/ski-v1.sql); the format "skipark" prints the points. */
 import { createPiste } from '../pistes.js';
 import { stepSkier } from '../skier.js';
+import { t as tr, labels } from '../i18n.js';
 
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -336,7 +337,7 @@ const NATURAL_MULT = 0.6;            // an air off a roller or a drift (no park 
 const QUALITY_MULT = Object.freeze({ clean: 1, sketchy: 0.5 });
 const KEY_GRAB_POINTS = 50, EXTRA_GRAB_POINTS = 150;       // 1 Dec 2026: a named grab (keys 1-4) +50, every other grab in the same air +150
 const SWITCH_LAND_POINTS = 100, SWITCH_TAKEOFF_MULT = 1.2; // landed backwards +100; taken off backwards x1.2
-export const QUALITY_LABEL = Object.freeze({ clean: 'Propper!', sketchy: 'Wackeleg', crash: 'Gefall' });
+export const QUALITY_LABEL = Object.freeze(labels({ clean: 'Propper!', sketchy: 'Wackeleg', crash: 'Gefall' }));
 
 const wrapPi = (a) => { a %= TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a += TAU; return a; };
 /** How far a spin is from a whole half turn (rad) and a flip from a whole turn: the landing judgement (also used by skier.js). */
@@ -370,7 +371,7 @@ export function boardTrickName({ spinDeg, flips, flipDir, grab, grabT = 0.25, sp
   }
   if (grab && grabs) parts.push(keyGrabNames(grabs, true).join(' + '));
   else if (grab) parts.push((frontside ? BOARD_GRABS.front : BOARD_GRABS.back)[Math.max(0, Math.min(3, Math.floor((grabT - 0.25) / 0.4)))]);
-  return parts.join(' ') || 'Sprong';
+  return parts.join(' ') || tr('Sprong');
 }
 
 export function trickName({ spinDeg, flips, flipDir, grab, railKind, side, board = false, grabT, spinDir, goofy, grabs = 0 }) {
@@ -380,7 +381,7 @@ export function trickName({ spinDeg, flips, flipDir, grab, railKind, side, board
   if (flips) parts.push(`${flips > 1 ? 'Double ' : ''}${flipDir > 0 ? 'Frontflip' : 'Backflip'}`);
   if (spinDeg) parts.push(String(spinDeg));
   if (grab) parts.push(grabs ? keyGrabNames(grabs, false).join(' + ') : 'Grab');
-  return parts.join(' ') || 'Sprong';
+  return parts.join(' ') || tr('Sprong');
 }
 
 /** The trick judge of one park run (or of free riding). update() after every physics step returns the events of that step. */

@@ -24,10 +24,10 @@
  * the route to draw on the maps; dest() -> { x, z, name }; focus() -> [[x, z], ...] what the map fits; target.label (the word before the distance, '' = none)
  * and target.hereText (the text when the player is there); spec.accent (a CSS colour), spec.onStop (a stop button in the chip), spec.stopText. */
 import { distText, relativeDeg, NEAR_GATE_M } from './modes/daily-guide.js';
+import { t as tr } from './i18n.js';      // `t` is a local name in tick()
 
 const KEY = 'pb_ski_daily_hud';
 const BEAM_H = 140, BEAM_R = 1.4, ACCENT = 0xf5a300, POINT_DONE_M = 40;
-const DEFAULT_LABEL = 'Dagesfuerderung';
 
 export function readEnabled(key = KEY) { try { return localStorage.getItem(key) !== '0'; } catch (error) { return true; } }
 
@@ -60,10 +60,10 @@ export function createGuide(ctx) {
   // ---- a steps list as a source
   const stepTarget = (s) => (s.kind === 'lift' ? { kind: 'lift', x: s.x, z: s.z, heading: s.heading, piste: null, lift: s.lift, name: `Lift ${s.lift.name}` }
     : s.kind === 'piste' ? { kind: 'gate', x: s.x, z: s.z, heading: s.heading, piste: s.piste, lift: null, name: s.piste.name }
-      : { kind: 'point', x: s.x, z: s.z, piste: null, lift: null, name: s.name || 'Ziel' });
+      : { kind: 'point', x: s.x, z: s.z, piste: null, lift: null, name: s.name || tr('Ziel') });
   function stepsSource(steps) {
     return {
-      progress: () => (stepIndex >= steps.length ? 'Fäerdeg ✓' : `Schrëtt ${stepIndex + 1}/${steps.length}`),
+      progress: () => (stepIndex >= steps.length ? tr('Fäerdeg ✓') : tr('Schrëtt {i}/{n}', { i: stepIndex + 1, n: steps.length })),
       active: () => stepIndex < steps.length,
       next: (pos) => {
         if (stepIndex >= steps.length) return null;
@@ -149,7 +149,7 @@ export function createGuide(ctx) {
       q('dgProg').textContent = source.progress();
       const det = source.detail ? source.detail() : '';
       q('dgDetail').textContent = det || ''; q('dgDetail').hidden = !det;
-      q('dgStop').hidden = !spec.onStop; if (spec.onStop) { q('dgStop').textContent = spec.stopText || 'Stoppen'; q('dgStop').setAttribute('aria-label', spec.stopText || 'Stoppen'); }
+      q('dgStop').hidden = !spec.onStop; if (spec.onStop) { q('dgStop').textContent = spec.stopText || tr('Stoppen'); q('dgStop').setAttribute('aria-label', spec.stopText || tr('Stoppen')); }
       chip.classList.toggle('nav', spec.id === 'nav');
       chip.style.borderLeftColor = spec.accent || '';
       q('dgArrow').style.background = spec.accent || '';
@@ -159,8 +159,8 @@ export function createGuide(ctx) {
       if (!wrong && wrongOpen) { wrongOpen = false; chip.classList.remove('open'); }
       if (wrong) {
         lastTarget = null; placeBeam(null);
-        q('dgSwitch').textContent = wrong.short || wrong.button || "An d'Skigebitt wiesselen";
-        q('dgSwitch').setAttribute('aria-label', wrong.button || "An d'Skigebitt wiesselen");
+        q('dgSwitch').textContent = wrong.short || wrong.button || tr("An d'Skigebitt wiesselen");
+        q('dgSwitch').setAttribute('aria-label', wrong.button || tr("An d'Skigebitt wiesselen"));
         q('dgTitle').textContent = `${wrong.line || wrong.text} ${wrongOpen ? '⌄' : '›'}`;
         q('dgTitle').setAttribute('aria-expanded', String(wrongOpen));
         q('dgArrow').hidden = true; q('dgDist').textContent = fullTitle; q('dgStart').hidden = true;
@@ -177,8 +177,8 @@ export function createGuide(ctx) {
       arrow.style.transform = `rotate(${near ? 0 : relativeDeg(st.x, st.z, camYaw, t.x, t.z)}deg)`;
       arrow.textContent = near ? '●' : '▲';
       arrow.classList.toggle('here', near);
-      const lab = t.label !== undefined ? t.label : t.kind === 'lift' ? 'Lift' : t.kind === 'point' ? 'Ziel' : 'Start';
-      q('dgDist').textContent = near ? (t.kind === 'lift' ? 'Do bass du: Astegen' : t.hereText || 'Do bass du') : lab ? `${lab} · ${distText(d)}` : distText(d);
+      const lab = t.label !== undefined ? t.label : t.kind === 'lift' ? 'Lift' : t.kind === 'point' ? tr('Ziel') : 'Start';
+      q('dgDist').textContent = near ? (t.kind === 'lift' ? tr('Do bass du: Astegen') : t.hereText || tr('Do bass du')) : lab ? `${lab} · ${distText(d)}` : distText(d);
       q('dgStart').hidden = !(near && t.kind === 'gate' && mode === 'free');
       document.documentElement.dataset.skiDailyDist = String(Math.round(d));
       if (beam) { const close = d < 25; beam.column.visible = !close; beam.pole.visible = !close; beam.cloth.visible = !close; }      // standing at it: no flag in the face
@@ -195,7 +195,7 @@ export function createGuide(ctx) {
       for (const p of hl.pistes) pts.push([p.top.x, p.top.z], [p.bottom.x, p.bottom.z]);
       for (const l of hl.lifts) pts.push([l.top.x, l.top.z], [l.bottom.x, l.bottom.z]);
       if (source.focus) pts = source.focus() || pts;
-      return { x: t.x, z: t.z, kind: t.kind, label: spec.label || DEFAULT_LABEL, sub: `Hei hin · ${t.name || ''}`, pistes: hl.pistes, lifts: hl.lifts, focus: pts, piste: t.piste, lift: t.lift,
+      return { x: t.x, z: t.z, kind: t.kind, label: spec.label || tr('Dagesfuerderung'), sub: tr('Hei hin · {name}', { name: t.name || '' }), pistes: hl.pistes, lifts: hl.lifts, focus: pts, piste: t.piste, lift: t.lift,
         route: source.route ? source.route() : null, dest: source.dest ? source.dest() : null, accent: spec.accent || null };
     },
     /** For minimap.draw: { x, z, lines } or null. */

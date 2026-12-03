@@ -4,6 +4,7 @@
  * Plain Lambert materials (scene lights, shadows + fog). */
 import { DIFF } from './config.js';
 import { placePoles, netFilter } from './pole-place.js';
+import { t as tr } from './i18n.js';
 
 const THREE = window.THREE;
 const NET_GAP = 6, NET_H = 1.6, NET_CAP = 1500, NET_RADIUS = 320;
@@ -308,7 +309,7 @@ export function createRunProps({ scene, piste, height, gates, start = null, fini
     return g;
   };
   arch(start || top, 'START', '#1f7a4d', '#ffffff', 9);
-  if (finish) arch(piste.at(Math.max(0, piste.length - 2), {}), 'ZIL', '#d0352c', '#ffffff', Math.min(30, piste.halfWidth * 2 + 4));
+  if (finish) arch(piste.at(Math.max(0, piste.length - 2), {}), tr('ZIL'), '#d0352c', '#ffffff', Math.min(30, piste.halfWidth * 2 + 4));
   // slalom gates: an inner pole with a flag and an outer pole 4 m further out
   const flagGeo = new THREE.PlaneGeometry(0.75, 0.55).translate(0.4, 1.35, 0);
   const poleGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.8, 5).translate(0, 0.9, 0);

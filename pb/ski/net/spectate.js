@@ -9,6 +9,7 @@
  *     finish. At the end the rematch lobby takes him in as a normal player (the lobby's waitForRematch, like before).
  * main.js hooks (all `mp.`): hideLocal (his own figure is not drawn), viewState (the followed racer), focusPoint (what the tiles follow),
  * host.setView (the overview pose). */
+import { t as tr } from '../i18n.js';
 import { NET, SPEC } from './config.js';
 import { resolveRuns } from './plan.js';
 import { createRace } from './race.js';
@@ -46,7 +47,7 @@ export function createSpectateMp({ ctx, host }) {
     onEvent,
   });
   session = createSession({
-    code: ctx.code, me: ctx.me, roster, name: 'Zuschauer', racing: () => race.phase === 'go',
+    code: ctx.code, me: ctx.me, roster, name: tr('Zuschauer'), racing: () => race.phase === 'go',
     extra: { sp: 1 }, order: 1e9 + Math.floor(Date.now() / 1000),
     onMessage, onPeer,
   });
@@ -133,10 +134,10 @@ export function createSpectateMp({ ctx, host }) {
   function showResults(final) {
     const r = race.run;
     local.resultsCard = mpHud.results({
-      title: `Resultat · Laf ${r + 1} / ${runs.length}`,
+      title: tr('Resultat · Laf {r} / {n}', { r: r + 1, n: runs.length }),
       piste: pisteOf(r), table: race.runTable(r), stand: runs.length > 1 || final ? race.standings() : [], final, me: '',
       statusOf: (id) => race.status(id),
-      foot: final ? 'Fäerdeg! Du kënns an déi nei Lobby, soubal den Host se opmécht.' : 'Nächste Laf geet gläich un …',
+      foot: final ? tr('Fäerdeg! Du kënns an déi nei Lobby, soubal den Host se opmécht.') : tr('Nächste Laf geet gläich un …'),
     });
   }
 
@@ -195,8 +196,8 @@ export function createSpectateMp({ ctx, host }) {
       const left = Math.max(0, Math.round(pisteOf(r).length - prog));
       let text = '', key = 3, sort = 0;
       if (res) { text = resText(res, st); key = res.dnf || !res.valid ? 2 : 0; sort = res.ms || 0; }
-      else if (ph === 'prep') text = st === 'wait' ? 'kënnt …' : st === 'gone' ? 'fort' : 'am Start';
-      else if (st === 'gone') text = 'fort';
+      else if (ph === 'prep') text = st === 'wait' ? tr('kënnt …') : st === 'gone' ? tr('fort') : tr('am Start');
+      else if (st === 'gone') text = tr('fort');
       else {
         key = 1; sort = -prog;
         const n = splits.passed(p.id), gap = splits.gap(p.id, lead);
@@ -207,28 +208,28 @@ export function createSpectateMp({ ctx, host }) {
       const watched = local.mode === 'follow' && p.id === local.target;
       return { name: `${watched ? '👁 ' : ''}${p.name}`, me: watched, text, away: st === 'away', key, sort };
     }).sort((a, b) => a.key - b.key || a.sort - b.sort);
-    mpHud.board(`Zuschauer · Laf ${r + 1} / ${runs.length}`, rows);
+    mpHud.board(tr('Zuschauer · Laf {r} / {n}', { r: r + 1, n: runs.length }), rows);
     const gone = roster.every((p) => race.status(p.id) === 'gone');
-    if (ph === 'prep') mpHud.banner(gone ? '' : 'Start gëtt virbereet …');
+    if (ph === 'prep') mpHud.banner(gone ? '' : tr('Start gëtt virbereet …'));
     else if (ph === 'go' && race.goAt !== null && performance.now() < race.goAt) mpHud.banner(String(Math.max(1, Math.ceil((race.goAt - performance.now()) / 1000))));
     else mpHud.banner('');
     if (gone && ph !== 'over') {
-      mpHud.banner('D\'Rennen ass net méi do …');
+      mpHud.banner(tr("D'Rennen ass net méi do …"));
       if (!local.goneSince) local.goneSince = performance.now();
       else if (performance.now() - local.goneSince > GONE_ALL_MS) leaveToLobby();
     } else local.goneSince = 0;
     root.dataset.skiMpWatching = String(roster.filter((p) => remotes.get(p.id) && remotes.get(p.id).state).length);
   }
   function refreshBar(force) {
-    const name = local.mode === 'over' ? 'Iwwersiicht' : (nameOf.get(local.target) || '…');
+    const name = local.mode === 'over' ? tr('Iwwersiicht') : (nameOf.get(local.target) || '…');
     const key = `${local.mode}|${name}|${local.over ? 1 : 0}`;
     if (!force && key === local.barKey) return;
     local.barKey = key;
     mpHud.bar(`👀 ${name}`, [
       { label: '‹', on: () => pickTarget(-1) },
       { label: '›', on: () => pickTarget(1) },
-      { label: local.mode === 'over' ? 'Fuerer' : 'Iwwersiicht', on: () => toggleOverview() },
-      ...(local.over ? [{ label: 'Op d\'Lobby waarden', on: () => leaveToLobby() }] : []),
+      { label: local.mode === 'over' ? tr('Fuerer') : tr('Iwwersiicht'), on: () => toggleOverview() },
+      ...(local.over ? [{ label: tr("Op d'Lobby waarden"), on: () => leaveToLobby() }] : []),
     ]);
   }
   function leaveToLobby() {
@@ -293,9 +294,9 @@ export function createSpectateMp({ ctx, host }) {
     if (mpHud.cardOpen) { if (!local.resultsCard) mpHud.closeCard(); return; }
     mpHud.pause({
       buttons: [
-        { id: 'resume', label: 'Weider kucken', primary: true, on: () => {} },
-        { id: 'sound', label: audio.isMuted() ? 'Toun un' : 'Toun aus', on: () => audio.setMuted(!audio.isMuted()) },
-        { id: 'quit', label: 'Net méi kucken', ghost: true, on: () => leaveToLobby() },
+        { id: 'resume', label: tr('Weider kucken'), primary: true, on: () => {} },
+        { id: 'sound', label: audio.isMuted() ? tr('Toun un') : tr('Toun aus'), on: () => audio.setMuted(!audio.isMuted()) },
+        { id: 'quit', label: tr('Net méi kucken'), ghost: true, on: () => leaveToLobby() },
       ],
     });
   }
@@ -304,8 +305,8 @@ export function createSpectateMp({ ctx, host }) {
     root.dataset.skiMp = 'connecting';
     root.dataset.skiSpec = '1';
     mpHud.show(true);
-    mpHud.banner('Verbënnt …');
-    try { await session.start(); } catch (error) { console.error('[ski-spectate] no connection', error); mpHud.banner('Keng Verbindung'); }
+    mpHud.banner(tr('Verbënnt …'));
+    try { await session.start(); } catch (error) { console.error('[ski-spectate] no connection', error); mpHud.banner(tr('Keng Verbindung')); }
     // the first racer's link + his sync say which run / phase this is: build THAT piste once (not run 1 first)
     for (let i = 0; i < 30 && !roster.some((p) => race.status(p.id) === 'here'); i++) await new Promise((res) => setTimeout(res, 200));
     await new Promise((res) => setTimeout(res, 700));

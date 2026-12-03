@@ -90,14 +90,16 @@ export function skiUnlock(type, stats) {
 }
 export const skiOpen = (id, stats) => { const t = SKI_BY_ID.get(id); return !!t && skiUnlock(t, stats).open; };
 /** The plain text of what a locked ski needs. */
-export const unlockText = (type) => {
+const fillText = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : s);
+/** tr = the translator (i18n.js t; this module stays pure and Luxembourgish without it), locale = the number format. */
+export const unlockText = (type, tr = fillText, locale = 'de-LU') => {
   const u = type.unlock;
-  if (!u) return 'Vun Ufank un';
+  if (!u) return tr('Vun Ufank un');
   const out = [];
   if (u.stars) out.push(`${u.stars} ★`);
-  if (u.topKmh) out.push(`${u.topKmh} km/h Topspeed`);
-  if (u.offKm) out.push(`${u.offKm} km nieft de Pisten`);
-  if (u.parkPoints) out.push(`${u.parkPoints.toLocaleString('de-LU')} Punkten an engem Snowpark-Laf`);
+  if (u.topKmh) out.push(tr('{n} km/h Topspeed', { n: u.topKmh }));
+  if (u.offKm) out.push(tr('{n} km nieft de Pisten', { n: u.offKm }));
+  if (u.parkPoints) out.push(tr('{n} Punkten an engem Snowpark-Laf', { n: u.parkPoints.toLocaleString(locale) }));
   return out.join(' + ');
 };
 

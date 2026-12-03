@@ -12,10 +12,11 @@
  * Unlocks (round 6): none any more for pistes and outfits (all open); the stars unlock the ski types (modes/skis.js). UNLOCK below is
  * only kept for old callers. */
 import { DIFF, SKI, COURSE } from '../config.js';
+import { t as tr, labels } from '../i18n.js';
 
 export const STAR = Object.freeze({ finish: 1, time: 2, special: 4 });
 export const SPECIALS = Object.freeze(['nocrash', 'flags', 'speed']);          // drawn for the pistes without slalom gates
-export const SPECIAL_LABEL = Object.freeze({ gates: 'All Slalompaarte propper', nocrash: 'Ouni ze falen', flags: 'All Fändelen sammelen', speed: 'Topspeed' });
+export const SPECIAL_LABEL = Object.freeze(labels({ gates: 'All Slalompaarte propper', nocrash: 'Ouni ze falen', flags: 'All Fändelen sammelen', speed: 'Topspeed' }));
 
 /* Star thresholds per resort (stars won in that resort). Every resort has at least 22 green / blue pistes (66 stars), so a red needs a
  * few good runs and a black a short evening of them. */
@@ -132,10 +133,10 @@ export function flagsFor(piste) {
 
 /** The text of the third star (plain Luxembourgish). */
 export function specialText(c) {
-  if (c.special === 'gates') return 'All Slalompaarte propper';
-  if (c.special === 'nocrash') return 'Ouni ze falen';
-  if (c.special === 'flags') return `All ${c.flags.length} Fändelen sammelen`;
-  return `Op ${c.speedKmh} km/h kommen`;
+  if (c.special === 'gates') return tr('All Slalompaarte propper');
+  if (c.special === 'nocrash') return tr('Ouni ze falen');
+  if (c.special === 'flags') return tr('All {n} Fändelen sammelen', { n: c.flags.length });
+  return tr('Op {kmh} km/h kommen', { kmh: c.speedKmh });
 }
 
 /** One run's tracker: falls, top speed, flags picked up. update() after every physics step; returns the index of a flag just taken. */

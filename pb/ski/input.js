@@ -11,6 +11,7 @@
  *             LB / RB = spin; H = the gear (skis / twin tips / board), only standing or slow. The keys are physical (e.code): U O B H and the
  *             digits sit in the same place on QWERTY, QWERTZ and AZERTY.
  * read() returns { steer, tuck, brake, push, jump, trick, pitch, spinKey, flipKey, grabKey, pivot, source } each frame. */
+import { t } from './i18n.js';
 const KEYS = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], tuck: ['Space'], brake: ['KeyS', 'ArrowDown'], push: ['KeyW', 'ArrowUp'], jump: ['KeyE', 'KeyJ'], trick: ['KeyF', 'ShiftLeft', 'ShiftRight'],
   spinL: ['KeyU'], spinR: ['KeyO'], flip: ['KeyB'], grab1: ['Digit1', 'Numpad1'], grab2: ['Digit2', 'Numpad2'], grab3: ['Digit3', 'Numpad3'], grab4: ['Digit4', 'Numpad4'] };
 const SPIN_KEYS = { KeyU: -1, KeyO: 1 };
@@ -53,12 +54,12 @@ export function createInput({ root, onAction }) {
   const ui = document.createElement('div');
   ui.id = 'touchControls';
   ui.innerHTML = `
-    <div class="pad" data-k="steer" aria-label="Steieren"><div class="knob"></div><span class="lbl"><i>◀</i><i>▶</i></span></div>
+    <div class="pad" data-k="steer" aria-label="${t('Steieren')}"><div class="knob"></div><span class="lbl"><i>◀</i><i>▶</i></span></div>
     <div class="btns">
-      <button type="button" class="tbtn trick" data-k="trick" aria-label="Trick" hidden>✦<small>Trick</small></button>
-      <button type="button" class="tbtn" data-k="jump" aria-label="Sprangen">⤒<small>Sprong</small></button>
-      <button type="button" class="tbtn" data-k="brake" aria-label="Bremsen">⋀<small>Bremsen</small></button>
-      <button type="button" class="tbtn big" data-k="tuck" aria-label="Hocken">⬇<small>Hocken</small></button>
+      <button type="button" class="tbtn trick" data-k="trick" aria-label="${t('Trick')}" hidden>✦<small>${t('Trick')}</small></button>
+      <button type="button" class="tbtn" data-k="jump" aria-label="${t('Sprangen')}">⤒<small>${t('Sprong')}</small></button>
+      <button type="button" class="tbtn" data-k="brake" aria-label="${t('Bremsen')}">⋀<small>${t('Bremsen')}</small></button>
+      <button type="button" class="tbtn big" data-k="tuck" aria-label="${t('Hocken')}">⬇<small>${t('Hocken')}</small></button>
     </div>`;
   root.appendChild(ui);
   const knob = ui.querySelector('.knob');

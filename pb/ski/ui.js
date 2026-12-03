@@ -5,17 +5,18 @@ import { showResorts } from './picker.js';
 import { TIME_IDS, WEATHER_IDS, TIME_LABEL, WEATHER_LABEL, WEATHER_ICON, TIME_ICON } from './env.js';
 import { formatTime, formatClock } from './progress.js';
 import { gearSegHtml, markGear } from './modes/gear.js';
+import { t, labels, localName } from './i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-export const DIFF_LB = { green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' };
+const el = (html) => { const tpl = document.createElement('template'); tpl.innerHTML = html.trim(); return tpl.content.firstElementChild; };
+export const DIFF_LB = labels({ green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' });
 
 /** The outfit choice: one swatch per colour set (jacket + accent), the name for screen readers. */
 function outfitRow(outfits, id, isOpen = () => true) {
   if (!outfits.length) return '';
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   // round 4A: outfits with a `stars` field open at that total of stars; locked ones show the number
-  return `<div class="setrow"><span>Kleedung</span><div class="seg swatches" id="${id}">${outfits.map((o) => { const open = isOpen(o); return `<button type="button" data-v="${o.id}" ${open ? '' : 'disabled class="locked"'} aria-label="${esc(o.name)}${open ? '' : `: ${o.stars} Stären`}" title="${esc(o.name)}${open ? '' : `: ${o.stars} ★`}"><i style="background:linear-gradient(135deg, ${hex(o.jacket)} 0 58%, ${hex(o.accent)} 58% 70%, ${hex(o.trousers)} 70%)"></i>${open ? '' : `<em>${o.stars}★</em>`}</button>`; }).join('')}</div></div>`;
+  return `<div class="setrow"><span>${t('Kleedung')}</span><div class="seg swatches" id="${id}">${outfits.map((o) => { const open = isOpen(o); return `<button type="button" data-v="${o.id}" ${open ? '' : 'disabled class="locked"'} aria-label="${esc(t(o.name))}${open ? '' : `: ${t('{n} Stären', { n: o.stars })}`}" title="${esc(t(o.name))}${open ? '' : `: ${o.stars} ★`}"><i style="background:linear-gradient(135deg, ${hex(o.jacket)} 0 58%, ${hex(o.accent)} 58% 70%, ${hex(o.trousers)} 70%)"></i>${open ? '' : `<em>${o.stars}★</em>`}</button>`; }).join('')}</div></div>`;
 }
 function bindOutfit(seg, outfit, onOutfit, setSeg) {
   if (!seg) return;
@@ -24,10 +25,10 @@ function bindOutfit(seg, outfit, onOutfit, setSeg) {
 }
 
 /** The map's zoom column and legend (the piste map and the map over a lift ride). */
-const ZOOM_HTML = `<div class="zoom"><button type="button" data-z="in" aria-label="Méi no">+</button><button type="button" data-z="out" aria-label="Méi wäit">−</button><button type="button" data-mz="me" id="mapMe" aria-label="Bei mech" title="Bei mech" hidden><i class="mzme"></i></button><button type="button" data-mz="fit" id="mapFit" aria-label="Ganzt Skigebitt" title="Ganzt Skigebitt">⤢</button><button type="button" data-mz="view" id="mapView" aria-label="Vun uewen" title="Vun uewen" hidden>2D</button></div>`;
-const LEGEND_HTML = `<details class="legend" id="mapLegend"><summary>${DIFF_IDS.map((d) => `<span><i style="background:${DIFF[d].css}"></i>${DIFF_LB[d]}</span>`).join('')}<b>Legend</b></summary>
-            <div>${[['gondola', 'Gondel'], ['chair', 'Sesselbunn'], ['drag', 'Schlepplift'], ['cable', 'Seelbunn'], ['funicular', 'Standseelbunn'], ['train', 'Zuch'], ['park', 'Snowpark'], ['race', 'Course'], ['flag', 'Challenge'], ['view', 'Siicht'], ['peak', 'Spëtzt']].map(([k, l]) => `<span><canvas data-sign="${k}" aria-hidden="true"></canvas>${l}</span>`).join('')}
-            <span class="lg-yourow"><i class="lg-you"></i>Du</span><span class="lg-fogrow"><i class="lg-fog"></i>Nach net entdeckt</span></div></details>`;
+const zoomHtml = () => `<div class="zoom"><button type="button" data-z="in" aria-label="${t('Méi no')}">+</button><button type="button" data-z="out" aria-label="${t('Méi wäit')}">−</button><button type="button" data-mz="me" id="mapMe" aria-label="${t('Bei mech')}" title="${t('Bei mech')}" hidden><i class="mzme"></i></button><button type="button" data-mz="fit" id="mapFit" aria-label="${t('Ganzt Skigebitt')}" title="${t('Ganzt Skigebitt')}">⤢</button><button type="button" data-mz="view" id="mapView" aria-label="${t('Vun uewen')}" title="${t('Vun uewen')}" hidden>2D</button></div>`;
+const legendHtml = () => `<details class="legend" id="mapLegend"><summary>${DIFF_IDS.map((d) => `<span><i style="background:${DIFF[d].css}"></i>${DIFF_LB[d]}</span>`).join('')}<b>${t('Legend')}</b></summary>
+            <div>${[['gondola', t('Gondel')], ['chair', t('Sesselbunn')], ['drag', t('Schlepplift')], ['cable', t('Seelbunn')], ['funicular', t('Standseelbunn')], ['train', t('Zuch')], ['park', t('Snowpark')], ['race', t('Course')], ['flag', t('Challenge')], ['view', t('Siicht')], ['peak', t('Spëtzt')]].map(([k, l]) => `<span><canvas data-sign="${k}" aria-hidden="true"></canvas>${l}</span>`).join('')}
+            <span class="lg-yourow"><i class="lg-you"></i>${t('Du')}</span><span class="lg-fogrow"><i class="lg-fog"></i>${t('Nach net entdeckt')}</span></div></details>`;
 
 export function createUi(root) {
   const api = {};
@@ -38,26 +39,26 @@ export function createUi(root) {
   /* ---------------- piste map ---------------- */
   api.showMap = function showMap({ resort, pistes, best, env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, starsOf = null, lockedOf = () => false, onSelect, onStart, onBack, onResume = null }) {
     const groups = DIFF_IDS.map((d) => ({ d, list: pistes.list.filter((p) => p.diff === d).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.list.length);
-    const s = el(`<section class="screen" id="mapScreen" aria-label="Pistekaart">
-      <header><button type="button" class="btn ghost" data-act="back" aria-label="Zréck">←</button><h1>${esc(resort.name)}</h1><span class="sub">Pistekaart</span>${onResume ? '<button type="button" class="btn primary" data-act="resume" id="mapResume">Weiderfueren ✕</button>' : ''}<button type="button" class="btn ghost" data-act="credits" aria-label="Quellen">ⓘ</button></header>
+    const s = el(`<section class="screen" id="mapScreen" aria-label="${t('Pistekaart')}">
+      <header><button type="button" class="btn ghost" data-act="back" aria-label="${t('Zréck')}">←</button><h1>${esc(resort.name)}</h1><span class="sub">${t('Pistekaart')}</span>${onResume ? `<button type="button" class="btn primary" data-act="resume" id="mapResume">${t('Weiderfueren ✕')}</button>` : ''}<button type="button" class="btn ghost" data-act="credits" aria-label="${t('Quellen')}">ⓘ</button></header>
       <div class="mapwrap">
-        <div class="mapbox"><canvas id="mapCanvas" aria-label="Pistekaart: tipp op eng Pist"></canvas>
-          ${ZOOM_HTML}
-          ${LEGEND_HTML}
+        <div class="mapbox"><canvas id="mapCanvas" aria-label="${t('Pistekaart: tipp op eng Pist')}"></canvas>
+          ${zoomHtml()}
+          ${legendHtml()}
         </div>
         <div class="side">
           <div class="list">${groups.map((g) => `<div class="grp">${DIFF_LB[g.d]} (${g.list.length})</div>${g.list.map((p) => `
-            <button type="button" class="prow${lockedOf(p) ? ' locked' : ''}" data-id="${p.id}"><span class="chip ${p.diff}"></span><span class="n">${lockedOf(p) ? '🔒 ' : ''}${esc(p.name)}</span><span class="m">${(p.length / 1000).toFixed(1)} km${p.src.slalom ? ' · S' : ''}${starsOf ? ` <b class="pst">${starsOf(p)}</b>` : best(p) ? ' · ★' : ''}</span></button>`).join('')}`).join('')}</div>
+            <button type="button" class="prow${lockedOf(p) ? ' locked' : ''}" data-id="${p.id}"><span class="chip ${p.diff}"></span><span class="n">${lockedOf(p) ? '🔒 ' : ''}${esc(localName(p.name))}</span><span class="m">${(p.length / 1000).toFixed(1)} km${p.src.slalom ? ' · S' : ''}${starsOf ? ` <b class="pst">${starsOf(p)}</b>` : best(p) ? ' · ★' : ''}</span></button>`).join('')}`).join('')}</div>
           <div class="pick">
             <h2><span class="chip" id="pkChip"></span><span id="pkName">–</span></h2>
             <div class="facts" id="pkFacts"></div>
             <div class="bestline" id="pkBest"></div>
-            <div class="setrow"><span>Wieder</span><div class="seg" id="segWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${w === 'random' ? '' : WEATHER_ICON[w] + ' '}${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
-            <div class="setrow"><span>Zäit</span><div class="seg" id="segTime">${['random', ...TIME_IDS].map((t) => `<button type="button" data-v="${t}">${t === 'random' ? '' : TIME_ICON[t] + ' '}${TIME_LABEL[t]}</button>`).join('')}</div></div>
-            <div class="setrow"><span>${esc(gfx.LABELS.title)}</span><div class="seg" id="segGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(gfx.LABELS[q])}</button>`).join('')}</div></div>
+            <div class="setrow"><span>${t('Wieder')}</span><div class="seg" id="segWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${w === 'random' ? '' : WEATHER_ICON[w] + ' '}${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
+            <div class="setrow"><span>${t('Zäit')}</span><div class="seg" id="segTime">${['random', ...TIME_IDS].map((tm) => `<button type="button" data-v="${tm}">${tm === 'random' ? '' : TIME_ICON[tm] + ' '}${TIME_LABEL[tm]}</button>`).join('')}</div></div>
+            <div class="setrow"><span>${esc(t(gfx.LABELS.title))}</span><div class="seg" id="segGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(t(gfx.LABELS[q]))}</button>`).join('')}</div></div>
             ${outfitRow(outfits, 'segOutfit', outfitOpen)}
             <div class="status" id="pkStatus"></div>
-            <div class="startrow"><button type="button" class="btn primary big" id="startBtn" disabled>Start</button><button type="button" class="btn big" id="navPiste" aria-label="Hei hi navigéieren" title="Hei hi navigéieren">🧭</button></div>
+            <div class="startrow"><button type="button" class="btn primary big" id="startBtn" disabled>${t('Start')}</button><button type="button" class="btn big" id="navPiste" aria-label="${t('Hei hi navigéieren')}" title="${t('Hei hi navigéieren')}">🧭</button></div>
           </div>
         </div>
       </div>
@@ -75,8 +76,8 @@ export function createUi(root) {
     if (onResume) $('[data-act="resume"]').addEventListener('click', onResume);
     $('[data-act="credits"]').addEventListener('click', () => {
       if (s.querySelector('#creditsCard')) return;
-      const c = el(`<div class="card" id="creditsCard" role="dialog" aria-label="Quellen"><h2>Quellen</h2>
-        <div class="credits">${resort.credits.map((t) => `<p>${esc(t)}</p>`).join('')}<p>Toun a Musek: alles am Spill synthetiséiert (Web Audio, eegen Wierk, keng Opnamen).</p><p>Alles ass gemoolt: kee Satellittebild, keng Fotoen. D'Form vum Terrain an d'Lag vun de Pisten, Liften an Haiser si richteg.</p></div>
+      const c = el(`<div class="card" id="creditsCard" role="dialog" aria-label="${t('Quellen')}"><h2>${t('Quellen')}</h2>
+        <div class="credits">${resort.credits.map((cr) => `<p>${esc(t(cr))}</p>`).join('')}<p>${t('Toun a Musek: alles am Spill synthetiséiert (Web Audio, eegen Wierk, keng Opnamen).')}</p><p>${t("Alles ass gemoolt: kee Satellittebild, keng Fotoen. D'Form vum Terrain an d'Lag vun de Pisten, Liften an Haiser si richteg.")}</p></div>
         <div class="acts"><button type="button" class="btn primary" data-a="ok">OK</button></div></div>`);
       c.querySelector('[data-a="ok"]').addEventListener('click', () => c.remove());
       s.appendChild(c);
@@ -88,9 +89,9 @@ export function createUi(root) {
       zoomButtons: s.querySelectorAll('[data-z]'),
       show(p, bestMs) {
         $('#pkChip').className = `chip ${p.diff}`;
-        $('#pkName').textContent = p.name;
-        $('#pkFacts').textContent = `${DIFF_LB[p.diff]} · ${(p.length / 1000).toFixed(2)} km · ${Math.round(p.src.drop)} m Héichtenënnerscheed · ${p.src.top} → ${p.src.bottom} m${p.src.slalom ? ' · Slalom' : ''}`;
-        $('#pkBest').innerHTML = bestMs ? `Bescht Zäit: <b>${formatTime(bestMs)}</b>` : 'Nach keng Zäit op dëser Pist.';
+        $('#pkName').textContent = localName(p.name);
+        $('#pkFacts').textContent = `${DIFF_LB[p.diff]} · ${(p.length / 1000).toFixed(2)} km · ${t('{n} m Héichtenënnerscheed', { n: Math.round(p.src.drop) })} · ${p.src.top} → ${p.src.bottom} m${p.src.slalom ? ` · ${t('Slalom')}` : ''}`;
+        $('#pkBest').innerHTML = bestMs ? t('Bescht Zäit: <b>{time}</b>', { time: formatTime(bestMs) }) : t('Nach keng Zäit op dëser Pist.');
         s.querySelectorAll('.prow').forEach((b) => { const on = b.dataset.id === p.id; b.classList.toggle('sel', on); if (on) b.scrollIntoView({ block: 'nearest' }); });
       },
       status(text, ready) { $('#pkStatus').textContent = text; $('#startBtn').disabled = !ready; },
@@ -100,7 +101,7 @@ export function createUi(root) {
           const p = pistes.byId.get(b.dataset.id); if (!p) return;
           const locked = lockedOf(p);
           b.classList.toggle('locked', locked);
-          b.querySelector('.n').textContent = `${locked ? '🔒 ' : ''}${p.name}`;
+          b.querySelector('.n').textContent = `${locked ? '🔒 ' : ''}${localName(p.name)}`;
           const st = b.querySelector('.pst'); if (st && starsOf) st.textContent = starsOf(p);
         });
       },
@@ -111,11 +112,11 @@ export function createUi(root) {
   /** 28 Nov 2026: the piste map opened while riding a lift (the ride goes on underneath): the map only, no lists, no teleport. info =
    *  { name (the lift), onClose }. Returns { el, canvas, zoomButtons, setInfo(text, piste), close() }. */
   api.showRideMap = function showRideMap({ resort, name, onClose }) {
-    const s = el(`<section class="screen ridemap" id="mapScreen" aria-label="Pistekaart am Lift" data-mode="ride">
-      <header><h1>${esc(resort.name)}</h1><span class="sub">Am Lift: ${esc(name)}</span><button type="button" class="btn primary" data-act="resume" id="mapResume">Weiderfueren ✕</button></header>
-      <div class="mapwrap"><div class="mapbox"><canvas id="mapCanvas" aria-label="Pistekaart: do bass du um Lift"></canvas>
-        ${ZOOM_HTML}
-        ${LEGEND_HTML}
+    const s = el(`<section class="screen ridemap" id="mapScreen" aria-label="${t('Pistekaart am Lift')}" data-mode="ride">
+      <header><h1>${esc(resort.name)}</h1><span class="sub">${esc(t('Am Lift: {name}', { name: localName(name) }))}</span><button type="button" class="btn primary" data-act="resume" id="mapResume">${t('Weiderfueren ✕')}</button></header>
+      <div class="mapwrap"><div class="mapbox"><canvas id="mapCanvas" aria-label="${t('Pistekaart: do bass du um Lift')}"></canvas>
+        ${zoomHtml()}
+        ${legendHtml()}
         <div class="ridecard" id="rideCard" role="status"><b id="rcTitle"></b><span id="rcText"></span></div>
       </div></div>
     </section>`);
@@ -136,10 +137,10 @@ export function createUi(root) {
       <div class="tl"><div class="pname"><span class="chip" id="hChip"></span><span id="hName"></span></div><div class="clock" id="hClock"></div><div class="split" id="hSplit"></div><div class="gates" id="hGates"></div></div>
       <div class="tr"><div class="speed"><b id="hSpeed">0</b> <small>km/h</small></div></div>
       <div class="hbtns">
-        <button type="button" class="hbtn" data-b="menu" aria-label="Menü">☰</button>
-        <button type="button" class="hbtn" data-b="weather" aria-label="Wieder (G)" id="hWeather">☀️</button>
-        <button type="button" class="hbtn" data-b="time" aria-label="Zäit vum Dag (T)" id="hTime">🕛</button>
-        <button type="button" class="hbtn" data-b="reset" aria-label="Zréck op d'Pist (R)">↺</button>
+        <button type="button" class="hbtn" data-b="menu" aria-label="${t('Menü')}">☰</button>
+        <button type="button" class="hbtn" data-b="weather" aria-label="${t('Wieder (G)')}" id="hWeather">☀️</button>
+        <button type="button" class="hbtn" data-b="time" aria-label="${t('Zäit vum Dag (T)')}" id="hTime">🕛</button>
+        <button type="button" class="hbtn" data-b="reset" aria-label="${t("Zréck op d'Pist (R)")}">↺</button>
       </div>
       <div class="toast" id="hToast" style="opacity:0"></div>
       <div class="count" id="hCount" hidden></div>
@@ -151,15 +152,15 @@ export function createUi(root) {
     let toastTimer = 0;
     return {
       el: h,
-      setPiste(p, mode) { $('hChip').className = `chip ${p ? p.diff : ''}`; $('hChip').hidden = !p;      /* R8: no empty square */ $('hName').textContent = p ? p.name + (mode === 'free' ? ' · Fräi' : '') : ''; },
+      setPiste(p, mode) { $('hChip').className = `chip ${p ? p.diff : ''}`; $('hChip').hidden = !p;      /* R8: no empty square */ $('hName').textContent = p ? localName(p.name) + (mode === 'free' ? ` · ${t('Fräi')}` : '') : ''; },
       setClock(ms, penalty) { const c = $('hClock'); c.textContent = ms === null ? '' : formatClock(ms); c.classList.toggle('pen', penalty > 0); },
       setSplit(text) { $('hSplit').textContent = text || ''; },
       setGates(text) { $('hGates').textContent = text || ''; },
       setSpeed(kmh) { $('hSpeed').textContent = Math.round(kmh); },
       setEnv(weather, time) { $('hWeather').textContent = WEATHER_ICON[weather] || '☀️'; $('hTime').textContent = TIME_ICON[time] || '🕛'; },
-      toast(text, ms = 1600) { const t = $('hToast'); t.textContent = text; t.style.opacity = '1'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.opacity = '0'; }, ms); },
-      count(text) { const c = $('hCount'); c.hidden = !text; c.textContent = text || ''; c.classList.toggle('go', text === 'Lass!'); },
-      hint(text) { const t = $('hHint'); t.hidden = !text; t.textContent = text || ''; },
+      toast(text, ms = 1600) { const tt = $('hToast'); tt.textContent = text; tt.style.opacity = '1'; clearTimeout(toastTimer); toastTimer = setTimeout(() => { tt.style.opacity = '0'; }, ms); },
+      count(text) { const c = $('hCount'); c.hidden = !text; c.textContent = text || ''; c.classList.toggle('go', text === 'Lass!' || text === t('Lass!')); },
+      hint(text) { const hh = $('hHint'); hh.hidden = !text; hh.textContent = text || ''; },
       show(v) { h.hidden = !v; },
     };
   };
@@ -168,25 +169,25 @@ export function createUi(root) {
   api.showFinish = function showFinish({ piste, result, bestMs, improved, next, cont, extra = '', onAgain, onNext, onContinue, onMap, onFree = null, onReplay = null }) {
     const rows = [];
     if (result) {
-      rows.push(['Zäit', formatTime(result.ms)]);
-      if (result.penalty) rows.push(['Strofzäit', `+${(result.penalty / 1000).toFixed(0)} s (${result.missedGates} Paarte verpasst)`]);
-      rows.push(['Bescht Zäit', bestMs ? formatTime(bestMs) : '–']);
+      rows.push([t('Zäit'), formatTime(result.ms)]);
+      if (result.penalty) rows.push([t('Strofzäit'), t('+{s} s ({n} Paarte verpasst)', { s: (result.penalty / 1000).toFixed(0), n: result.missedGates })]);
+      rows.push([t('Bescht Zäit'), bestMs ? formatTime(bestMs) : '–']);
     }
-    const c = el(`<div class="card" id="finishCard" role="dialog" aria-label="Zil">
-      <h2><span class="chip ${piste.diff}"></span>${esc(piste.name)}</h2>
-      ${result ? `<div class="time">${formatTime(result.ms)}</div>` : '<div class="time">Ënn vun der Pist</div>'}
-      ${result && improved && result.valid ? '<div class="new">Nei Bestzäit!</div>' : ''}
-      ${result && result.assisted ? '<div class="warn">Automatesch gefuer: dës Zäit zielt net.</div>' : ''}
-      ${result && !result.valid && !result.assisted ? `<div class="warn">${result.missedCheckpoints ? 'Du bass vun der Pist ofgefuer: dës Zäit zielt net.' : 'Dës Zäit ass ze séier fir richteg ze sinn: si zielt net.'}</div>` : ''}
+    const c = el(`<div class="card" id="finishCard" role="dialog" aria-label="${t('Zil')}">
+      <h2><span class="chip ${piste.diff}"></span>${esc(localName(piste.name))}</h2>
+      ${result ? `<div class="time">${formatTime(result.ms)}</div>` : `<div class="time">${t('Ënn vun der Pist')}</div>`}
+      ${result && improved && result.valid ? `<div class="new">${t('Nei Bestzäit!')}</div>` : ''}
+      ${result && result.assisted ? `<div class="warn">${t('Automatesch gefuer: dës Zäit zielt net.')}</div>` : ''}
+      ${result && !result.valid && !result.assisted ? `<div class="warn">${result.missedCheckpoints ? t('Du bass vun der Pist ofgefuer: dës Zäit zielt net.') : t('Dës Zäit ass ze séier fir richteg ze sinn: si zielt net.')}</div>` : ''}
       ${rows.length ? `<div class="rows">${rows.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join('')}</div>` : ''}
       ${extra}
       <div class="acts">
-        ${onFree ? '<button type="button" class="btn primary" data-a="free">Weider fräi fueren</button>' : ''}
-        <button type="button" class="btn${onFree ? '' : ' primary'}" data-a="again">Nach eng Kéier</button>
-        ${next && !(cont && cont.id === next.id) ? `<button type="button" class="btn" data-a="next">Nächst Pist: ${esc(next.name)}</button>` : ''}
-        ${cont ? `<button type="button" class="btn" data-a="cont">Weiderfueren: ${esc(cont.name)}</button>` : ''}
-        ${onReplay ? '<button type="button" class="btn" data-r="replay" id="finishReplay">Replay</button>' : ''}
-        <button type="button" class="btn ghost" data-a="map">Pistekaart</button>
+        ${onFree ? `<button type="button" class="btn primary" data-a="free">${t('Weider fräi fueren')}</button>` : ''}
+        <button type="button" class="btn${onFree ? '' : ' primary'}" data-a="again">${t('Nach eng Kéier')}</button>
+        ${next && !(cont && cont.id === next.id) ? `<button type="button" class="btn" data-a="next">${esc(t('Nächst Pist: {name}', { name: localName(next.name) }))}</button>` : ''}
+        ${cont ? `<button type="button" class="btn" data-a="cont">${esc(t('Weiderfueren: {name}', { name: localName(cont.name) }))}</button>` : ''}
+        ${onReplay ? `<button type="button" class="btn" data-r="replay" id="finishReplay">${t('Replay')}</button>` : ''}
+        <button type="button" class="btn ghost" data-a="map">${t('Pistekaart')}</button>
       </div>
     </div>`);
     root.appendChild(c);
@@ -198,20 +199,20 @@ export function createUi(root) {
   };
 
   /* ---------------- pause menu ---------------- */
-  api.showMenu = function showMenu({ env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, sound = null, npcs = null, daily = null, gear = null, againLabel = 'Nach eng Kéier', onResume, onAgain, onMap, onReplay = null }) {
-    const c = el(`<div class="card" id="menuCard" role="dialog" aria-label="Menü">
-      <h2>Paus</h2>
-      <div class="setrow"><span>Wieder</span><div class="seg" id="mWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
-      <div class="setrow"><span>Zäit</span><div class="seg" id="mTime">${['random', ...TIME_IDS].map((t) => `<button type="button" data-v="${t}">${TIME_LABEL[t]}</button>`).join('')}</div></div>
-      <div class="setrow"><span>${esc(gfx.LABELS.title)}</span><div class="seg" id="mGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(gfx.LABELS[q])}</button>`).join('')}</div></div>
-      ${gear ? `<div class="setrow gearrow"><span>Ausrüstung</span>${gearSegHtml('mGear', gear.get())}</div><p class="m gearnote" id="mGearNote"${gear.allowed() ? ' hidden' : ''}>Wiesselen nëmmen am Stoen oder beim Lift.</p>` : ''}
+  api.showMenu = function showMenu({ env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, sound = null, npcs = null, daily = null, gear = null, againLabel = t('Nach eng Kéier'), onResume, onAgain, onMap, onReplay = null }) {
+    const c = el(`<div class="card" id="menuCard" role="dialog" aria-label="${t('Menü')}">
+      <h2>${t('Paus')}</h2>
+      <div class="setrow"><span>${t('Wieder')}</span><div class="seg" id="mWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
+      <div class="setrow"><span>${t('Zäit')}</span><div class="seg" id="mTime">${['random', ...TIME_IDS].map((tm) => `<button type="button" data-v="${tm}">${TIME_LABEL[tm]}</button>`).join('')}</div></div>
+      <div class="setrow"><span>${esc(t(gfx.LABELS.title))}</span><div class="seg" id="mGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(t(gfx.LABELS[q]))}</button>`).join('')}</div></div>
+      ${gear ? `<div class="setrow gearrow"><span>${t('Ausrüstung')}</span>${gearSegHtml('mGear', gear.get())}</div><p class="m gearnote" id="mGearNote"${gear.allowed() ? ' hidden' : ''}>${t('Wiesselen nëmmen am Stoen oder beim Lift.')}</p>` : ''}
       ${outfitRow(outfits, 'mOutfit', outfitOpen)}
-      ${sound ? '<div class="setrow"><span>Toun</span><div class="seg" id="mSound"><button type="button" data-v="on">Un</button><button type="button" data-v="off">Aus</button></div></div>' : ''}
-      ${sound && sound.setMusic ? '<div class="setrow"><span>Musek</span><div class="seg" id="mMusic"><button type="button" data-v="on">Un</button><button type="button" data-v="off">Aus</button></div></div>' : ''}
-      ${npcs ? '<div class="setrow"><span>Aner Skifuerer</span><div class="seg" id="mNpcs"><button type="button" data-v="on">Un</button><button type="button" data-v="off">Aus</button></div></div>' : ''}
-      ${daily ? '<div class="setrow"><span>Dagesfuerderung uweisen</span><div class="seg" id="mDaily"><button type="button" data-v="on">Un</button><button type="button" data-v="off">Aus</button></div></div>' : ''}
-      <div class="rows"><span>Steieren</span><span>A D / ◀ ▶</span><span>Hocken</span><span>Leerzeechen</span><span>Bremsen</span><span>S / ▼</span><span>Schreiden</span><span>W / ▲</span><span>Sprangen</span><span>E</span><span>Trick (Park, fräi)</span><span>F · F + W / S = Flip</span><span>Dréinen</span><span>U / O (halen = méi)</span><span>Backflip</span><span>B</span><span>Grabs</span><span>1 2 3 4</span><span>Ëmdréien (Twin-Tip, Board)</span><span>U / O um Buedem</span><span>Ausrüstung</span><span>H</span><span>Astegen / Iwwersprangen</span><span>L / Enter</span><span>Vue am Lift</span><span>V</span><span>Foto</span><span>P</span><span>Wieder / Zäit</span><span>G / T</span><span>Toun</span><span>N</span></div>
-      <div class="acts"><button type="button" class="btn primary" data-a="resume">Weider</button>${onReplay ? '<button type="button" class="btn" data-a="replay">Lescht 30 s nach eemol kucken</button>' : ''}${againLabel ? `<button type="button" class="btn" data-a="again">${esc(againLabel)}</button>` : ''}<button type="button" class="btn ghost" data-a="map">Pistekaart</button></div>
+      ${sound ? `<div class="setrow"><span>${t('Toun')}</span><div class="seg" id="mSound"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
+      ${sound && sound.setMusic ? `<div class="setrow"><span>${t('Musek')}</span><div class="seg" id="mMusic"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
+      ${npcs ? `<div class="setrow"><span>${t('Aner Skifuerer')}</span><div class="seg" id="mNpcs"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
+      ${daily ? `<div class="setrow"><span>${t('Dagesfuerderung uweisen')}</span><div class="seg" id="mDaily"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
+      <div class="rows">${[[t('Steieren'), 'A D / ◀ ▶'], [t('Hocken'), t('Leerzeechen')], [t('Bremsen'), 'S / ▼'], [t('Schreiden'), 'W / ▲'], [t('Sprangen'), 'E'], [t('Trick (Park, fräi)'), t('F · F + W / S = Flip')], [t('Dréinen'), t('U / O (halen = méi)')], [t('Backflip'), 'B'], [t('Grabs'), '1 2 3 4'], [t('Ëmdréien (Twin-Tip, Board)'), t('U / O um Buedem')], [t('Ausrüstung'), 'H'], [t('Astegen / Iwwersprangen'), 'L / Enter'], [t('Vue am Lift'), 'V'], [t('Foto'), 'P'], [t('Wieder / Zäit'), 'G / T'], [t('Toun'), 'N']].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('')}</div>
+      <div class="acts"><button type="button" class="btn primary" data-a="resume">${t('Weider')}</button>${onReplay ? `<button type="button" class="btn" data-a="replay">${t('Lescht 30 s nach eemol kucken')}</button>` : ''}${againLabel ? `<button type="button" class="btn" data-a="again">${esc(againLabel)}</button>` : ''}<button type="button" class="btn ghost" data-a="map">${t('Pistekaart')}</button></div>
     </div>`);
     root.appendChild(c);
     const setSeg = (seg, v) => seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));

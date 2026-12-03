@@ -4,10 +4,11 @@
  * «Ouni Skirouten», the route drawn on the map, and «Lass fueren». Unreachable: «Vun hei net erreechbar» + the nearest reachable point.
  * While a navigation runs the strip «Navigatioun → <where> · Stoppen» shows. iPad touch: every control is >= 44 px. Luxembourgish. */
 import { NAV_ACCENT } from './nav-coach.js';
-import { diffLabel } from './nav-run.js';
+import { diffLabel, dispName, NEAREST_POINT } from './nav-run.js';
+import { t, labels, locale, localName } from '../i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const KIND_LB = { village: 'Duerf', town: 'Stad', hamlet: 'Weiler', peak: 'Bierg', locality: 'Plaz', farm: 'Bauerenhaff', hut: 'Hütt' };
+const KIND_LB = labels({ village: 'Duerf', town: 'Stad', hamlet: 'Weiler', peak: 'Bierg', locality: 'Plaz', farm: 'Bauerenhaff', hut: 'Hütt' });
 const MAX_RESULTS = 7;
 
 /** ctx = { mapEl (the .mapbox), pisteMap, coach, startNote() -> text or '', onGo(target, route), onStop(), onSearchOpen? } */
@@ -15,20 +16,20 @@ export function createNavUi(ctx) {
   const { mapEl, pisteMap, coach } = ctx;
   const ui = document.createElement('div');
   ui.className = 'navui';
-  ui.innerHTML = `<button type="button" class="btn navbtn" id="navOpen" aria-label="Navigatioun: wuer wëlls du hin?">🧭 Navigatioun</button>
+  ui.innerHTML = `<button type="button" class="btn navbtn" id="navOpen" aria-label="${t('Navigatioun: wuer wëlls du hin?')}">🧭 ${t('Navigatioun')}</button>
     <div class="navsearch" id="navSearch" hidden>
-      <input id="navQ" type="search" placeholder="Lift, Pist oder Uertschaft …" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Zil sichen">
-      <div class="navres" id="navRes" role="listbox" aria-label="Treffer"></div>
+      <input id="navQ" type="search" placeholder="${t('Lift, Pist oder Uertschaft …')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="${t('Zil sichen')}">
+      <div class="navres" id="navRes" role="listbox" aria-label="${t('Treffer')}"></div>
     </div>
-    <div class="navstrip" id="navStrip" hidden><span class="navs" id="navStripText"></span><button type="button" class="btn" id="navStripStop">Stoppen</button></div>
-    <div class="navcard" id="navCard" role="dialog" aria-label="Navigatioun" hidden>
-      <button type="button" class="mcclose" id="navClose" aria-label="Zoumaachen">✕</button>
+    <div class="navstrip" id="navStrip" hidden><span class="navs" id="navStripText"></span><button type="button" class="btn" id="navStripStop">${t('Stoppen')}</button></div>
+    <div class="navcard" id="navCard" role="dialog" aria-label="${t('Navigatioun')}" hidden>
+      <button type="button" class="mcclose" id="navClose" aria-label="${t('Zoumaachen')}">✕</button>
       <h3><span class="navic" aria-hidden="true">🧭</span><span id="navDest"></span></h3>
       <div class="navsum" id="navSum"></div>
       <div class="navtext" id="navText"></div>
       <div class="navwarn" id="navWarn" hidden></div>
-      <div class="navopts" id="navOpts" role="group" aria-label="Optiounen"><button type="button" data-o="fast">Séier</button><button type="button" data-o="light">Liicht Pisten</button><button type="button" data-o="routes">Ouni Routen</button></div>
-      <div class="acts"><button type="button" class="btn primary big" id="navGo">Lass fueren</button><button type="button" class="btn" id="navAlt" hidden>Bis dohin</button></div>
+      <div class="navopts" id="navOpts" role="group" aria-label="${t('Optiounen')}"><button type="button" data-o="fast">${t('Séier')}</button><button type="button" data-o="light">${t('Liicht Pisten')}</button><button type="button" data-o="routes">${t('Ouni Routen')}</button></div>
+      <div class="acts"><button type="button" class="btn primary big" id="navGo">${t('Lass fueren')}</button><button type="button" class="btn" id="navAlt" hidden>${t('Bis dohin')}</button></div>
     </div>`;
   mapEl.appendChild(ui);
   const $ = (s) => ui.querySelector(s);
@@ -46,10 +47,10 @@ export function createNavUi(ctx) {
   function renderResults(list) {
     const box = $('#navRes');
     box.innerHTML = list.map((r, i) => {
-      const sub = r.type === 'lift' ? `Lift · ${Math.round(r.lift.top.y)} m` : r.type === 'piste' ? `${diffLabel(r.piste.diff)} Pist · ${(r.piste.length / 1000).toFixed(1).replace('.', ',')} km` : `${KIND_LB[r.place.kind] || 'Plaz'}${r.place.ele ? ` · ${r.place.ele} m` : ''}`;
+      const sub = r.type === 'lift' ? t('Lift · {m} m', { m: Math.round(r.lift.top.y) }) : r.type === 'piste' ? t('{diff} Pist · {km} km', { diff: diffLabel(r.piste.diff), km: (r.piste.length / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : `${KIND_LB[r.place.kind] || t('Plaz')}${r.place.ele ? ` · ${r.place.ele} m` : ''}`;
       const chip = r.type === 'piste' ? `<span class="chip ${r.piste.diff}"></span>` : r.type === 'lift' ? '<span class="navi">🚡</span>' : '<span class="navi">📍</span>';
-      return `<button type="button" class="navrow" role="option" data-i="${i}">${chip}<span class="n">${esc(r.name)}</span><span class="m">${esc(sub)}</span></button>`;
-    }).join('') || ($('#navQ').value.trim() ? '<div class="navnone">Näischt fonnt</div>' : '<div class="navnone">Tipp den Numm vun engem Lift, enger Pist oder enger Uertschaft.</div>');
+      return `<button type="button" class="navrow" role="option" data-i="${i}">${chip}<span class="n">${esc(localName(r.name))}</span><span class="m">${esc(sub)}</span></button>`;
+    }).join('') || ($('#navQ').value.trim() ? `<div class="navnone">${t('Näischt fonnt')}</div>` : `<div class="navnone">${t('Tipp den Numm vun engem Lift, enger Pist oder enger Uertschaft.')}</div>`);
     box._list = list;
   }
   $('#navOpen').addEventListener('click', () => setOpen(!open));
@@ -82,7 +83,7 @@ export function createNavUi(ctx) {
     if (target) compute();
   });
 
-  const targetName = (t) => (t.type === 'lift' ? t.lift.name : t.type === 'piste' ? t.piste.name : t.name || 'Punkt');
+  const targetName = (tg) => (tg.type === 'lift' ? localName(tg.lift.name) : tg.type === 'piste' ? localName(tg.piste.name) : dispName(tg.name) || t('Punkt'));
   function compute() {
     if (!target) return;
     result = coach.plan(target);
@@ -95,7 +96,7 @@ export function createNavUi(ctx) {
     if (result.ok) {
       route = result;
       const sm = coach.summary(result);
-      $('#navSum').innerHTML = `<span><b>${sm.time}</b> Zäit</span><span><b>${sm.lifts}</b> ${sm.lifts === 1 ? 'Lift' : 'Lifte'}</span><span><b>${sm.pistes}</b> ${sm.pistes === 1 ? 'Pist' : 'Pisten'}</span><span><b>${sm.km}</b></span>`;
+      $('#navSum').innerHTML = `<span><b>${sm.time}</b> ${t('Zäit')}</span><span><b>${sm.lifts}</b> ${sm.lifts === 1 ? t('Lift') : t('Lifte')}</span><span><b>${sm.pistes}</b> ${sm.pistes === 1 ? t('Pist') : t('Pisten')}</span><span><b>${sm.km}</b></span>`;
       $('#navText').textContent = sm.text;
       warn.hidden = !note; warn.textContent = note;
       $('#navGo').disabled = false;
@@ -107,12 +108,12 @@ export function createNavUi(ctx) {
       $('#navText').textContent = '';
       warn.hidden = false;
       const n = result.nearest;
-      warn.innerHTML = `<b>Vun hei net erreechbar.</b>${n ? ` Deen nooste erreechbare Punkt ass ${Math.round(n.dist / 10) * 10} m vum Zil ewech.` : ''}`;
+      warn.innerHTML = `<b>${t('Vun hei net erreechbar.')}</b>${n ? ` ${t('Deen nooste erreechbare Punkt ass {m} m vum Zil ewech.', { m: Math.round(n.dist / 10) * 10 })}` : ''}`;
       $('#navGo').disabled = true;
       if (result.alt) {
         $('#navAlt').hidden = false;
         const sm = coach.summary(result.alt);
-        $('#navText').textContent = `Bis dohin: ${sm.text} (${sm.time})`;
+        $('#navText').textContent = t('Bis dohin: {text} ({time})', { text: sm.text, time: sm.time });
         pisteMap.setTarget(previewTarget(result.alt));
         fitRoute(result.alt);
       } else restoreMap();
@@ -121,7 +122,7 @@ export function createNavUi(ctx) {
   }
   function previewTarget(r) {
     const d = { x: r.target.x, z: r.target.z, name: r.target.name };
-    return { x: d.x, z: d.z, kind: 'point', label: 'Navigatioun', sub: d.name || '', pistes: [], lifts: [], focus: null, route: r.steps.map((s) => ({ kind: s.type, pts: s.pts })), dest: d, accent: NAV_ACCENT };
+    return { x: d.x, z: d.z, kind: 'point', label: t('Navigatioun'), sub: d.name || '', pistes: [], lifts: [], focus: null, route: r.steps.map((s) => ({ kind: s.type, pts: s.pts })), dest: d, accent: NAV_ACCENT };
   }
   function fitRoute(r) {
     const pts = []; for (const s of r.steps) for (let i = 0; i + 1 < s.pts.length; i += 4) pts.push([s.pts[i], s.pts[i + 1]]);
@@ -141,7 +142,7 @@ export function createNavUi(ctx) {
   $('#navGo').addEventListener('click', () => { if (!route || !target) return; const t = target, r = route; $('#navCard').hidden = true; document.documentElement.dataset.skiNavCard = ''; ctx.onGo(t, r); });
   $('#navAlt').addEventListener('click', () => {
     if (!result || !result.alt) return;
-    const t = { type: 'point', x: result.nearest.x, z: result.nearest.z, name: 'Nooste Punkt' }, r = result.alt;
+    const t = { type: 'point', x: result.nearest.x, z: result.nearest.z, name: NEAREST_POINT }, r = result.alt;
     $('#navCard').hidden = true; document.documentElement.dataset.skiNavCard = ''; ctx.onGo(t, r);
   });
   $('#navStripStop').addEventListener('click', () => { ctx.onStop(); refreshStrip(); });
@@ -149,7 +150,7 @@ export function createNavUi(ctx) {
   function refreshStrip() {
     const on = coach.active, s = $('#navStrip');
     s.hidden = !on;
-    if (on) $('#navStripText').textContent = `🧭 Navigatioun → ${coach.route ? coach.route.target.name : ''}`;
+    if (on) $('#navStripText').textContent = `🧭 ${t('Navigatioun')} → ${coach.route ? dispName(coach.route.target.name) : ''}`;
   }
   refreshStrip();
   paintOpts();

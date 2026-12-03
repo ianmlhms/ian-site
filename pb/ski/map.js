@@ -11,6 +11,7 @@
  *   - buttons: + / − (smooth), ◎ back to me, ⤢ the whole area, 2D / 3D; pinch zooms round the fingers, the wheel round the pointer
  * Canvas 2D, redrawn only when something changes (at most once per frame). The panorama loads when the map opens, never before. */
 import { DIFF, DIFF_IDS } from './config.js';
+import { t as tr, localName } from './i18n.js';
 import { createPano } from './pano.js';
 import { createDecor } from './map-decor.js';
 import { INK, LIFT_PICK, YOU, DAILY, VIOLET, FONT, SOFT, VILLAGE_INK, midSign, roundRect, liftSign, liftBadge, pisteDisc, flag, raceSign, parkSign, landmarkSign, peakSign, haloText, compass, drawYou, drawYouEdge } from './map-symbols.js';
@@ -172,7 +173,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       const gp = proj(pts), path = new Path2D();
       for (let i = 0; i < gp.n; i++) { if (i) path.lineTo(gp.xs[i], gp.ys[i]); else path.moveTo(gp.xs[i], gp.ys[i]); }
       const num = painted && relief ? pisteNumber(p) : '';
-      piste.set(p, { ...gp, pts, path, minor: MINOR_NAME.test(p.name), disc: painted && relief ? num : discText(p.src.ref), title: painted && relief ? pisteTitle(p, num) : null });
+      piste.set(p, { ...gp, pts, path, minor: MINOR_NAME.test(p.name), disc: painted && relief ? num : discText(p.src.ref), title: painted && relief ? localName(pisteTitle(p, num)) : null });
     }
     const lift = new Map();
     for (const src of drawnLifts) {
@@ -257,7 +258,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
   // ---------------------------------------------------------------- DOM extras inside the map box: the overview inset, the pulse
   const ov = document.createElement('canvas');
   ov.className = 'mapov';
-  ov.setAttribute('aria-label', 'Iwwersiicht: tipp fir dohin ze sprangen');
+  ov.setAttribute('aria-label', tr('Iwwersiicht: tipp fir dohin ze sprangen'));
   let ovW = 0, ovH = 0;
   const pulse = document.createElement('div');
   pulse.className = 'mappulse';
@@ -279,9 +280,9 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     if (b) {
       const br = document.createElement('span'); br.className = 'lg-paint'; br.style.cssText = 'flex-basis:100%;height:0'; paintKeys.push(br);
       sum.insertBefore(br, b);
-      for (const [k, l] of [['gondola', 'Gondel'], ['chair', 'Sesselbunn'], ['drag', 'Schlepplift']]) sum.insertBefore(item(k, l), b);
+      for (const [k, l] of [['gondola', tr('Gondel')], ['chair', tr('Sesselbunn')], ['drag', tr('Schlepplift')]]) sum.insertBefore(item(k, l), b);
     }
-    if (more) { more.insertBefore(item('route', 'Route'), more.firstChild); more.insertBefore(item('mid', 'Tëschestatioun'), more.firstChild); }
+    if (more) { more.insertBefore(item('route', tr('Route')), more.firstChild); more.insertBefore(item('mid', tr('Tëschestatioun')), more.firstChild); }
     legendEl.style.maxWidth = 'min(400px, calc(100% - 76px))';          // two lines; never under the compass
   }
   for (const c of box.querySelectorAll('canvas[data-sign]')) {            // the legend's pictograms, the same drawing as on the map
@@ -653,7 +654,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       const n = resort.lifts.filter((l) => l.kind !== 'carpet').length;
       if ('letterSpacing' in g) g.letterSpacing = `${(fs * 0.03).toFixed(1)}px`;
       g.font = `700 ${(fs * 0.36).toFixed(1)}px ${FONT}`;
-      haloText(g, `${pistes.list.length} Pisten · ${n} Liften`, x0 + iw / 2, y0 + fs * 1.72, '#ffffff', 'rgba(16,52,110,.78)', Math.max(1.5, fs * 0.06));
+      haloText(g, tr('{p} Pisten · {l} Liften', { p: pistes.list.length, l: n }), x0 + iw / 2, y0 + fs * 1.72, '#ffffff', 'rgba(16,52,110,.78)', Math.max(1.5, fs * 0.06));
     }
     g.restore();
     const cs = border() * view.s * 0.62;
@@ -662,14 +663,14 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       g.fillStyle = '#5c6067';
       const ty = y0 + ih + border() * view.s * 0.72;
       g.textAlign = 'left'; g.fillText(credits(), x0, ty, iw * 0.82);
-      g.textAlign = 'right'; g.fillText('Ski Alpen · Pistekaart', x0 + iw, ty);
+      g.textAlign = 'right'; g.fillText(`Ski Alpen · ${tr('Pistekaart')}`, x0 + iw, ty);
     }
   }
   let creditText = '';
   function credits() {
     if (!creditText) {
       const dem = resort.credits.filter((t) => !/OpenStreetMap/.test(t)).map((t) => t.replace(/^[^:]*:\s*/, '').split(/[(,]/)[0].trim());
-      creditText = `Eegen Zeechnung aus dem Spill. Pisten, Liften, Haiser: © OpenStreetMap-Mataarbechter (ODbL). Gelänn: ${[...new Set(dem)].join(', ')}`;
+      creditText = tr('Eegen Zeechnung aus dem Spill. Pisten, Liften, Haiser: © OpenStreetMap-Mataarbechter (ODbL). Gelänn: {dem}', { dem: [...new Set(dem)].join(', ') });
     }
     return creditText;
   }
@@ -720,7 +721,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       const [x, y] = worldToScreen(park.line[0], park.line[1], sz);
       const sign = { tier: 1, d: 0, text: 'park', x, y, alts: [signAlt(x, y - 12, 10, () => parkSign(g, x, y - 12, 9.5))] };
       cands.push(sign);
-      const name = park.name || 'Snowpark', font = `800 12px ${FONT}`, tw = textWidth(name, font);
+      const name = park.name || tr('Snowpark'), font = `800 12px ${FONT}`, tw = textWidth(name, font);
       if (m > 0.04) cands.push({ tier: 1, d: 1, needs: sign, text: name, x, y, alts: [textAlt(name, x + 14 + tw / 2, y - 12, font, VIOLET, 12), textAlt(name, x - 14 - tw / 2, y - 12, font, VIOLET, 12)] });
     }
     // lifts: the pictogram on the line, the name beside it
@@ -740,7 +741,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       for (const a of alts) a.draw = () => { c.at = a; liftBadge(g, a.x, a.y, badgeR, q.sign, sel ? { bg: LIFT_PICK, fg: INK, ring: INK } : undefined); };
       cands.push(c);
       if (!l || !(sel || L >= (paint ? (m < 0.1 ? 110 : 60) : m < 0.1 ? 120 : 64))) continue;
-      const text = /^\d[\d\s.]*$/.test(l.name) ? `Lift ${l.name}` : l.name, font = paint ? `600 10.5px ${FONT}` : `700 11.5px ${FONT}`, tw = textWidth(text, font), o = badgeR + 4 + tw / 2;
+      const text = /^\d[\d\s.]*$/.test(l.name) ? tr('Lift {name}', { name: l.name }) : localName(l.name), font = paint ? `600 10.5px ${FONT}` : `700 11.5px ${FONT}`, tw = textWidth(text, font), o = badgeR + 4 + tw / 2;
       cands.push({
         tier: sel ? 1 : 3.5, d: c.d, needs: c, text, x: c.x, y: c.y,
         get alts() { const a = c.at || c; return [[o, 0], [-o, 0], [o * 0.9, -13], [-o * 0.9, 13], [0, badgeR + 9]].map(([dx, dy]) => textAlt(text, a.x + dx, a.y + dy, font, INK, 12)); },
@@ -779,7 +780,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       const font = `${sel ? 800 : 700} ${m < 0.055 ? 11 : 12.5}px ${FONT}`;
       const fill = DIFF[p.diff].css;
       // "Kandahar" next to its number; a name that only repeats the number ("Rout 12") is not printed twice
-      const name = q.disc && new RegExp(`(^|\\s)${q.disc}$`).test(p.name) && p.name.split(/\s+/).length <= 2 ? '' : p.name.replace(/ \((Gréng|Blo|Rout|Schwaarz)( \d+)?\)$/, '');
+      const name = q.disc && new RegExp(`(^|\\s)${q.disc}$`).test(p.name) && p.name.split(/\s+/).length <= 2 ? '' : localName(p.name.replace(/ \((Gréng|Blo|Rout|Schwaarz)( \d+)?\)$/, ''));
       if (!name) continue;
       const alts = alongAlts(q, name, font, fill, 12.5, lw / 2 + 8.5, sz);
       if (!alts.length && (sel || L > 60)) {
@@ -796,7 +797,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     for (const q of gd.landmarks) {
       const [x, y] = toScreen(q.X, q.Y, sz);
       if (!inBox(x, y)) continue;
-      const race = q.kind === 'worldcup', text = race ? `${q.name} (Weltcup)` : q.name, font = `700 11.5px ${FONT}`;
+      const race = q.kind === 'worldcup', text = race ? tr('{name} (Weltcup)', { name: q.name }) : q.name, font = `700 11.5px ${FONT}`;
       const sign = { tier: 2, d: 0, text: `s${q.name}`, x, y, alts: [signAlt(x, y, 7.5, () => (race ? raceSign(g, x, y, 7.5) : landmarkSign(g, x, y)))] };
       cands.push(sign);
       if (m > 0.05) cands.push({ tier: 3, d: 0, needs: sign, text, x, y, alts: [textAlt(text, x, y - 16, font, VIOLET, 12), textAlt(text, x, y + 16, font, VIOLET, 12)] });
@@ -806,7 +807,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     gd.peaks.slice(0, many).forEach((q, i) => {
       const [x, y] = toScreen(q.X, q.Y, sz);
       if (!inBox(x, y)) return;
-      const text = `${q.name} ${Math.round(q.ele)} m`, font = `italic 600 ${paint ? (i < 6 ? 11.5 : 10.5) : i < 6 ? 12.5 : 11}px ${FONT}`;
+      const text = `${localName(q.name)} ${Math.round(q.ele)} m`, font = `italic 600 ${paint ? (i < 6 ? 11.5 : 10.5) : i < 6 ? 12.5 : 11}px ${FONT}`;
       const t = textAlt(text, x, y - 15, font, '#33405a', 12), b = textAlt(text, x, y + 11, font, '#33405a', 12);
       const withSign = (a) => ({ boxes: [...a.boxes, [x - 6, y - 8, x + 6, y + 3]], draw: () => { peakSign(g, x, y); a.draw(); } });
       cands.push({ tier: i < 6 ? 2.2 : 5, d: i, key: 'peak', gap: i < 6 ? 120 : 60, text, x, y, alts: [withSign(t), withSign(b)] });
@@ -822,7 +823,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
       }
     }
     placeLabels(cands, taken, sz);
-    if (relief && !sheet.ready) { g.font = `700 13px ${FONT}`; g.textAlign = 'center'; haloText(g, 'D\'Kaart gëtt gelueden …', sz.w / 2, sz.h - 26, INK); }
+    if (relief && !sheet.ready) { g.font = `700 13px ${FONT}`; g.textAlign = 'center'; haloText(g, tr("D'Kaart gëtt gelueden …"), sz.w / 2, sz.h - 26, INK); }
   }
 
   /** Stars won per piste (gold) once zoomed in a little, and always on the picked piste (round 4A). */
@@ -958,7 +959,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     g.fillStyle = accent; g.beginPath(); g.arc(px, py, 8.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = INK; g.beginPath(); g.arc(px, py, 3.2, 0, Math.PI * 2); g.fill();
     if (target.dest) drawDest(sz, accent);
-    const t1 = target.label || 'Dagesfuerderung', t2 = target.sub || '', f1 = `800 13px ${FONT}`, f2 = `700 11px ${FONT}`;
+    const t1 = target.label || tr('Dagesfuerderung'), t2 = target.sub || '', f1 = `800 13px ${FONT}`, f2 = `700 11px ${FONT}`;
     const w = Math.max(textWidth(t1, f1), textWidth(t2, f2)) + 20, h = t2 ? 36 : 24;
     const bx = clamp(px - w / 2, 6, sz.w - w - 6);
     let by = py - 20 - h;
@@ -982,7 +983,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     pulse.hidden = !inside;
     if (!inside) { drawYouEdge(g, x, y, sz.w, sz.h); return; }
     pulse.style.transform = `translate(${x}px, ${y}px)`;
-    drawYou(g, x, y, Number.isFinite(player.heading) ? screenHeading(player.x, player.z, player.heading) : null, textWidth('Du', `800 13px ${FONT}`));
+    drawYou(g, x, y, Number.isFinite(player.heading) ? screenHeading(player.x, player.z, player.heading) : null, textWidth(tr('Du'), `800 13px ${FONT}`));
   }
 
   const ovShown = (sz) => sz.w >= OV_MIN_BOX && sz.h >= 2.6 * ovH && view.s > fitScale * 1.3;
@@ -1264,7 +1265,7 @@ export function createPisteMap({ canvas, resort, imageUrl, pistes, onPick, onPic
     if (at) { const [x, z] = sheet.to(clamp(at[0], 0, W), clamp(at[1], 0, D)); view = clampView({ x, z, s: m / sheet.k }); }
     box.dataset.mapview = sheet.id;
     for (const el of paintKeys) el.hidden = !isPainted();
-    if (viewBtn) { viewBtn.textContent = sheet.id === 'relief' ? '2D' : '3D'; viewBtn.title = sheet.id === 'relief' ? 'Vun uewen' : 'Pistekaart'; viewBtn.setAttribute('aria-label', viewBtn.title); }
+    if (viewBtn) { viewBtn.textContent = sheet.id === 'relief' ? '2D' : '3D'; viewBtn.title = sheet.id === 'relief' ? tr('Vun uewen') : tr('Pistekaart'); viewBtn.setAttribute('aria-label', viewBtn.title); }
     draw();
   }
 

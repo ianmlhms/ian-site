@@ -23,6 +23,7 @@ import { createBadgePop, SERIE } from './goals-view.js';
 import { dailyBoard } from './daily-board.js';
 import { createDistanceTracker } from './distance.js';
 import { boardId } from '../progress.js';
+import { t as tr } from '../i18n.js';
 
 /** The park layout for field.js (call before createField). */
 export const parkLayoutOf = (resort) => createParkLayout(resort.park);
@@ -83,7 +84,7 @@ export function createModeHost(ctx) {
       if (ch.type === 'time' && ev.t === 'finish' && ev.valid && ev.key === ch.pisteKey && ev.ms > 0 && ev.ms <= ch.targetMs && ch.rid === rid) submit = dailyBoard().submit({ day, kind: 'time', ms: Math.round(ev.ms), board: ev.board });
       else if (r.done && ch.type !== 'time' && ch.rid === rid) submit = dailyBoard().submit({ day, kind: ch.type });
     }
-    if (r.done) { saveCloud(); badges.show([{ text: 'Dagesfuerderung gemaach!', sub: `Serie: ${SERIE(streakNow(store.get(), day))}` }]); document.documentElement.dataset.skiDailyDone = day; }
+    if (r.done) { saveCloud(); badges.show([{ text: tr('Dagesfuerderung gemaach!'), sub: tr('Serie: {n}', { n: SERIE(streakNow(store.get(), day)) }) }]); document.documentElement.dataset.skiDailyDone = day; }
     return { done: r.done, submit };
   }
 
@@ -146,7 +147,7 @@ export function createModeHost(ctx) {
       } else if (game.mode === MODES.park && layout) {
         judge = createTrickJudge(layout, ctx.rider || null);
         parkHintT = PARK_HINT_S;                     // R8c (QA: a straight run scored 0, nobody knew E jumps): the controls, bottom middle
-        hud.hint(input.isTouch() ? 'Sprong mat ⤒ · Trick mat ✦' : 'Sprong E · Dréinen U / O · Backflip B · Grabs 1–4 · W: ufueren');
+        hud.hint(input.isTouch() ? tr('Sprong mat ⤒ · Trick mat ✦') : tr('Sprong E · Dréinen U / O · Backflip B · Grabs 1–4 · W: ufueren'));
         parkBest0 = store.get().park[rid] || 0;
         world.tricks = true;
         input.setTrick(true);
@@ -211,14 +212,14 @@ export function createModeHost(ctx) {
         if (taken >= 0) {
           if (flags) flags.take(taken);
           audio.event('gate');
-          hud.toast(`Fändel ${tracker.flagsGot} / ${tracker.got.length}`, 1000);
+          hud.toast(tr('Fändel {a} / {b}', { a: tracker.flagsGot, b: tracker.got.length }), 1000);
         }
       }
       if (judge && game.phase === 'running') {
         if (parkHintT > 0) { parkHintT -= dt; if (parkHintT <= 0) hud.hint(''); }
         for (const ev of judge.update(prev, cur, dt)) {
           if (ev.type === 'trick') { lastTrick = ev; hud.toast(trickToast(ev), 1700); audio.event(ev.quality === 'clean' ? 'gate' : 'miss'); }
-          else if (ev.type === 'fall') hud.toast('Gefall: Kombo fort', 1300);
+          else if (ev.type === 'fall') hud.toast(tr('Gefall: Kombo fort'), 1300);
         }
       }
       if (freeJudge && game.phase === 'running') {
@@ -228,7 +229,7 @@ export function createModeHost(ctx) {
     },
     /** A free run event (main.js run.update loop). */
     freeEvent(ev) {
-      if (ev.type === 'lift' && ev.near) { if (!liftAt) hud.toast(`${ev.near.name}: op déi giel Plaz fueren fir anzesteigen`, 2600); return; }
+      if (ev.type === 'lift' && ev.near) { if (!liftAt) hud.toast(tr('{name}: op déi giel Plaz fueren fir anzesteigen', { name: ev.near.name }), 2600); return; }
       if (ev.type === 'lift') {
         liftAt = ev.lift; liftDown = !!(ev.lift && ev.down); liftFast = !!ev.fast; liftStop = ev.lift && ev.stop ? ev.stop : null; freeHud.lift(ev.lift && liftStop ? { ...ev.lift, name: `${ev.lift.name} · ${liftStop.name}` } : ev.lift, liftDown);
         // (one prompt: the Astegen / Erof button names the lift and the key; no toast beside it any more)

@@ -6,8 +6,9 @@
  *   onLang(fn)                       fn(lang) after every switch (the English tables are loaded before it is called)
  *   locale()                         'en-GB' | 'de-LU' for toLocaleString / Intl
  * The language comes from lang.js (window.SiteLang; inside the arcade the hub's window.__pbLang). English tables are only downloaded in English. */
+const W = typeof window !== 'undefined' ? window : {};   // node check scripts import pure modules that import this one
 const wanted = () => {
-  const l = window.SiteLang ? window.SiteLang.get() : window.__pbLang;
+  const l = W.SiteLang ? W.SiteLang.get() : W.__pbLang;
   return l === 'en' ? 'en' : 'lb';
 };
 let current = wanted();
@@ -39,8 +40,26 @@ async function change(next) {
   if (next === current) return;
   if (next === 'en' && !Object.keys(EN).length) await loadEn();
   current = next;
-  document.documentElement.lang = next;
+  if (typeof document !== 'undefined') document.documentElement.lang = next;
   for (const fn of [...subs]) { try { fn(next); } catch (error) { console.warn('[ski] language listener failed', error); } }
 }
-if (window.SiteLang) window.SiteLang.onChange(change);
-else window.addEventListener('message', (e) => { if (e.data && e.data.__pbLang) change(e.data.__pbLang); });
+if (W.SiteLang) W.SiteLang.onChange(change);
+else if (W.addEventListener) W.addEventListener('message', (e) => { if (e.data && e.data.__pbLang) change(e.data.__pbLang); });
+
+/* Generated piste / lift names carry a few Luxembourgish/German helper words (scripts/ski/bake.py: "Verbindung → Face de Bellevarde",
+ * "Traversée du Rogoney (Blo)", "Schlepplift Legettaz"). In English only these generic words change; every real name stays. */
+const LIFT_WORDS = { Schlepplift: 'Drag lift', Sessellift: 'Chairlift', Seelbunn: 'Cable car', Gondel: 'Gondola', 'Übungslift': 'Practice lift', Mittelstation: 'Mid station' };
+const BRACKET_WORDS = { 'Gréng': 'Green', Blo: 'Blue', Rout: 'Red', Schwaarz: 'Black', Variante: 'variant' };
+/** A piste / lift / peak name for the player: unchanged in Luxembourgish, helper words translated in English. */
+export function localName(name) {
+  if (current !== 'en' || typeof name !== 'string') return name;
+  return name
+    .replace(/\([^()]*\)/g, (g) => g.replace(/(Gréng|Blo|Rout|Schwaarz|Variante)(?![A-Za-zé])/g, (w) => BRACKET_WORDS[w]))
+    .replace(/(^|→ |Verbindung )(Schlepplift|Sessellift|Seelbunn|Gondel|Übungslift|Mittelstation)(?=[ -]|$)/g, (m, a, w) => a + LIFT_WORDS[w])
+    .replace(/^(Gréng|Blo|Rout|Schwaarz)(?= \d)/, (w) => BRACKET_WORDS[w])      // "Blo 13", "Rout 12" (linepack.js)
+    .replace(/^Verbindung zu /, 'Connection to ')
+    .replace(/^Verbindung vun /, 'Connection from ')
+    .replace(/^Verbindung(?= |$)/, 'Connection')
+    .replace(/^Skiroute(?= -)/, 'Ski route')
+    .replace(/(^|→ )Variante(?= \(|$)/g, '$1Variant');
+}

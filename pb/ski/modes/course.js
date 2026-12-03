@@ -8,6 +8,7 @@
 import { COURSE } from '../config.js';
 import { createLineIndex } from '../pistes.js';
 import { createNetMaterial } from '../netmesh.js';
+import { t as tr } from '../i18n.js';
 
 const THREE = typeof window !== 'undefined' ? window.THREE : null;
 const ARROW_EVERY = 250;
@@ -321,7 +322,7 @@ export function createCourseView({ scene, layout, height }) {
   // finish: two red pillars on their own ground, a level beam with "ZIL" both ways on top, a checkered strip on the snow
   const f = layout.finish, hw = layout.halfWidth + 1.5, fh = Math.atan2(f.dz, f.dx);
   const red = new THREE.MeshLambertMaterial({ color: 0xd0352c });
-  const zil = textTexture('ZIL', Math.min(2048, Math.round(128 * (hw * 2 + 0.9) / 1.4)), 128);       // the canvas has the beam's shape
+  const zil = textTexture(tr('ZIL'), Math.min(2048, Math.round(128 * (hw * 2 + 0.9) / 1.4)), 128);       // the canvas has the beam's shape
   const zilMat = new THREE.MeshLambertMaterial({ map: zil });
   const lineMat = new THREE.MeshBasicMaterial({ map: checkerTexture(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const arch = new THREE.Group();
@@ -398,7 +399,7 @@ export function createCourseView({ scene, layout, height }) {
 }
 
 /** The HUD text of the distance to the finish (pure, the Node check reads it too). */
-export const distanceText = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km bis ZIL` : `${Math.round(m)} m bis ZIL`);
+export const distanceText = (m) => (m >= 1000 ? tr('{d} km bis ZIL', { d: (m / 1000).toFixed(1) }) : tr('{d} m bis ZIL', { d: Math.round(m) }));
 
 /** The course HUD:the distance bar to the finish, an arrow to the next waypoint, the off-course warning. */
 export function createCourseHud(hudEl) {
@@ -407,7 +408,7 @@ export function createCourseHud(hudEl) {
   box.innerHTML = '<span class="arrow" id="cArrow">↑</span><div class="bar"><i id="cBar"></i></div><span id="cLeft"></span>';
   const warn = document.createElement('div');
   warn.id = 'courseWarn'; warn.hidden = true;
-  warn.innerHTML = '<span class="arrow" id="cBack">↑</span><span>Zréck op d\'Pist</span>';
+  warn.innerHTML = `<span class="arrow" id="cBack">↑</span><span>${tr('Zréck op d\'Pist')}</span>`;
   hudEl.appendChild(box); hudEl.appendChild(warn);
   const arrowEl = box.querySelector('#cArrow'), bar = box.querySelector('#cBar'), left = box.querySelector('#cLeft'), backEl = warn.querySelector('#cBack');
   const rel = (st, camYaw, p) => {
@@ -431,10 +432,10 @@ export function createCourseHud(hudEl) {
 export function showCourseAbort(root, { name, why = 'off', onAgain, onFree }) {
   const c = document.createElement('div');
   c.className = 'coursecard'; c.id = 'courseAbort';
-  c.innerHTML = `<b>Challenge ofgebrach</b><span></span>
-    <div class="acts"><button type="button" class="btn primary" data-a="again">Nach eng Kéier</button><button type="button" class="btn" data-a="free">Weider fräi fueren</button></div>`;
+  c.innerHTML = `<b>${tr('Challenge ofgebrach')}</b><span></span>
+    <div class="acts"><button type="button" class="btn primary" data-a="again">${tr('Nach eng Kéier')}</button><button type="button" class="btn" data-a="free">${tr('Weider fräi fueren')}</button></div>`;
   // R8g: say what ran out (Ian read a stop in front of a net as "the challenge timed out")
-  c.querySelector('span').textContent = why === 'stuck' ? `Du bass ze laang${name ? ` op der ${name}` : ''} stoe bliwwen.` : `Du bass ze laang nieft der Pist${name ? ` ${name}` : ''} gefuer.`;
+  c.querySelector('span').textContent = why === 'stuck' ? (name ? tr('Du bass ze laang op der {name} stoe bliwwen.', { name }) : tr('Du bass ze laang stoe bliwwen.')) : (name ? tr('Du bass ze laang nieft der Pist {name} gefuer.', { name }) : tr('Du bass ze laang nieft der Pist gefuer.'));
   c.dataset.why = why;
   root.appendChild(c);
   c.querySelector('[data-a="again"]').addEventListener('click', () => { c.remove(); onAgain(); });

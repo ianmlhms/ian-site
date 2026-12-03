@@ -576,6 +576,7 @@ export async function runFlow(flow, { browser, origin, shotsDir = process.env.FL
   // WebKit words a fetch that the page navigation aborted as "... due to access control checks" and reports it as an uncaught error;
   // Chromium stays silent. Only that message is ignored, and only in WebKit.
   const abortedByNavigation = (message) => process.env.FLOW_BROWSER === "webkit" && /due to access control checks/.test(message);
+  if (process.env.FLOW_STACKS) page.on("pageerror", (error) => console.error("[stack]", String(error.stack).split("\n").slice(0, 4).join(" | ")));
   page.on("pageerror", (error) => { if (!abortedByNavigation(error.message)) h.failures.push(`uncaught page error: ${error.message}`); });
 
   h.step = (label) => { h.steps.push(label); console.log(`  · ${label}`); };

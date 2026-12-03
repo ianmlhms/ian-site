@@ -14,6 +14,7 @@
  *     leaves goes after GONE; nobody waits for anybody.
  *   - Fair: a state only ever moves the player whose link it came over; nobody can move, stop or knock over somebody else (env and
  *     avalanches are world events, the env only from the current host). */
+import { t as tr, localName } from '../i18n.js';
 import { NET, FREE } from './config.js';
 import { WEATHERS, TIMES, freePlan, sideOffset, freeHost } from './plan.js';
 import { createSession } from './session.js';
@@ -60,7 +61,7 @@ export function createFreeMp({ ctx, host }) {
   mpHud.show(false);
   // "to a friend": one small button under the friends list (no bar over the skier)
   const friendBtn = document.createElement('button');
-  friendBtn.type = 'button'; friendBtn.className = 'btn mp-friend'; friendBtn.textContent = '👥 Bei e Frënd'; friendBtn.hidden = true;
+  friendBtn.type = 'button'; friendBtn.className = 'btn mp-friend'; friendBtn.textContent = tr('👥 Bei e Frënd'); friendBtn.hidden = true;
   friendBtn.addEventListener('click', () => toFriend());
   mpHud.el.appendChild(friendBtn);
   const remotes = createRemotes({ scene: host.scene, camera: host.camera, surface: host.surface, overlay: host.uiRoot, liftPath: (i) => host.liftPath(i), farTags: true });
@@ -101,7 +102,7 @@ export function createFreeMp({ ctx, host }) {
     const r = remotes.get(id);
     if (status === 'here') {
       session.send(id, { k: 'hi', o: host.outfit() }, true);
-      if (!r) { meet(id, ''); if (local.began) hud.toast(`${nameOf.get(id) || '?'} ass derbäi`, 1800); }
+      if (!r) { meet(id, ''); if (local.began) hud.toast(tr('{name} ass derbäi', { name: nameOf.get(id) || '?' }), 1800); }
       if (isHost()) sendEnv(id);                   // a newcomer gets the day at once
     }
     if (status === 'gone' && r) { remotes.remove(id); hud.toast(`${nameOf.get(id) || '?'} ass fort`, 1800); }
@@ -160,17 +161,17 @@ export function createFreeMp({ ctx, host }) {
     const me = game.state;
     const rows = roster.filter((p) => p.id !== ctx.me).map((p) => {
       const r = remotes.get(p.id), st = statusOf(p.id);
-      let text = st === 'wait' ? 'kënnt …' : st === 'gone' ? 'fort' : '';
+      let text = st === 'wait' ? tr('kënnt …') : st === 'gone' ? tr('fort') : '';
       let sort = 1e9;
       if (r && r.state && me && st !== 'gone') {
         const d = Math.hypot(r.state.x - me.x, r.state.z - me.z);
         sort = d;
-        const where = d < 25 ? 'bei dir' : distText(d);
-        text = r.state.ride ? `um Lift${host.liftName(r.state.rideLift) ? `: ${host.liftName(r.state.rideLift)}` : ''}` : r.paused ? `${where} · Kaart` : where;
+        const where = d < 25 ? tr('bei dir') : distText(d);
+        text = r.state.ride ? `${tr('um Lift')}${host.liftName(r.state.rideLift) ? `: ${localName(host.liftName(r.state.rideLift))}` : ''}` : r.paused ? `${where} · ${tr('Kaart')}` : where;
       }
       return { name: p.name + (p.id === hostId() ? ' ★' : ''), me: false, text, away: st === 'away' || st === 'gone', sort };
     }).sort((a, b) => a.sort - b.sort);
-    mpHud.board(`Fräi fueren · ${1 + roster.filter((p) => p.id !== ctx.me && statusOf(p.id) === 'here').length} / ${roster.filter((p) => p.id === ctx.me || statusOf(p.id) !== 'gone').length}`, [{ name: 'Du', me: true, text: '' }, ...rows]);
+    mpHud.board(tr('Fräi fueren · {here} / {all}', { here: 1 + roster.filter((p) => p.id !== ctx.me && statusOf(p.id) === 'here').length, all: roster.filter((p) => p.id === ctx.me || statusOf(p.id) !== 'gone').length }), [{ name: tr('Du'), me: true, text: '' }, ...rows]);
     friendBtn.hidden = !(friendsToJoin().length > 0 && game.phase === 'running' && !game.paused);
     mpHud.el.querySelector('.mp-board').appendChild(friendBtn);          // the list is rebuilt each time: the button goes under it
     root.dataset.skiMpFree = String(remotes.all().filter((x) => x.state).length);
@@ -184,11 +185,11 @@ export function createFreeMp({ ctx, host }) {
     const r = list[local.follow++ % list.length], s = r.state;
     const down = !!s.ride && s.rideKind > 10;                   // ride down (liftride.js DOWN_CODE): wait for him at the bottom
     const top = s.ride ? (down && host.liftBottom ? host.liftBottom(s.rideLift) : host.liftTop(s.rideLift)) : null;
-    if (top) { host.startFree(top); hud.toast(down ? `${r.name} ass um Lift: du waars ënnen op hien` : `${r.name} ass um Lift: du waars uewen op hien`, 1800); return true; }
+    if (top) { host.startFree(top); hud.toast(down ? tr('{name} ass um Lift: du waars ënnen op hien', { name: r.name }) : tr('{name} ass um Lift: du waars uewen op hien', { name: r.name }), 1800); return true; }
     const h = Math.hypot(s.vx, s.vz) > 1 ? Math.atan2(s.vz, s.vx) : s.heading;
     const spot = { x: s.x - Math.cos(h) * 6 + Math.sin(h) * 3, z: s.z - Math.sin(h) * 6 - Math.cos(h) * 3, heading: h };
     host.startFree(spot);
-    hud.toast(`Bei ${r.name}`, 1400);
+    hud.toast(tr('Bei {name}', { name: r.name }), 1400);
     return true;
   }
 
@@ -222,7 +223,7 @@ export function createFreeMp({ ctx, host }) {
 
   function onAction(action) {
     if (action === 'weather' || action === 'time') {
-      if (!isHost()) { hud.toast(`D'Wieder an d'Zäit bestëmmt ${nameOf.get(hostId()) || 'den Host'}`); return true; }
+      if (!isHost()) { hud.toast(tr("D'Wieder an d'Zäit bestëmmt {name}", { name: nameOf.get(hostId()) || tr('den Host') })); return true; }
       setTimeout(() => sendEnv(), 0);                 // the game changes it first, then everybody gets it
       return false;
     }
@@ -245,8 +246,8 @@ export function createFreeMp({ ctx, host }) {
     const spot = back && finite(back.x, back.z, back.h) ? { x: back.x, z: back.z, heading: back.h } : host.startSpot(sideOffset(roster, ctx.me));
     host.startFree(spot);
     local.began = true;
-    if (ctx.late) hud.toast('Du kënns spéit derbäi: « Bei e Frënd » bréngt dech bei hien', 3200);
-    try { await session.start(); } catch (error) { console.error('[ski-mp] no connection', error); hud.toast('Keng Verbindung: du fiers eleng weider', 2600); }
+    if (ctx.late) hud.toast(tr('Du kënns spéit derbäi: « Bei e Frënd » bréngt dech bei hien'), 3200);
+    try { await session.start(); } catch (error) { console.error('[ski-mp] no connection', error); hud.toast(tr('Keng Verbindung: du fiers eleng weider'), 2600); }
     root.dataset.skiMp = 'free';
     root.dataset.skiMpHost = hostId();
     setInterval(refreshBoard, FREE.BOARD_MS);

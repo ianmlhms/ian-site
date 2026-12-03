@@ -17,6 +17,7 @@
  * Niddreg: a soft blob shadow under the skis (setBlob); Mëttel / Héich: the skier casts a real shadow (shadows.js). The ghost is the same
  * figure, translucent. */
 import { BELT_TOP } from './lift-path.js';
+import { t as tr } from './i18n.js';
 
 const THREE = window.THREE;
 
@@ -29,17 +30,17 @@ export const BOARD = Object.freeze({ foot: 0.27, front: 0.21, back: -0.1, halfWi
 
 /* jacket, accent (yoke, cuffs, gauntlets, collar trim), trousers (+ the chest stripe and gaiter), helmet, skis */
 export const OUTFITS = Object.freeze([
-  { id: 'rout', name: 'Rout', jacket: 0xd23a2e, accent: 0xf4f1ea, trousers: 0x1f2a3a, helmet: 0xf3f3f1, ski: 0x2a5bd7 },
-  { id: 'blo', name: 'Blo', jacket: 0x2c6fd6, accent: 0xf2c230, trousers: 0x1b1f26, helmet: 0x1d2530, ski: 0xe8e8e4 },
-  { id: 'giel', name: 'Giel', jacket: 0xf2b21c, accent: 0x1b1d22, trousers: 0x2b2f36, helmet: 0x1b1d22, ski: 0xd23a2e },
-  { id: 'greng', name: 'Gréng', jacket: 0x2f8f5b, accent: 0xf28a1c, trousers: 0x23262b, helmet: 0xf3f3f1, ski: 0xf28a1c },
-  { id: 'rosa', name: 'Rosa', jacket: 0xe85d9c, accent: 0xffffff, trousers: 0x3b3f6e, helmet: 0xf6f2f4, ski: 0x6e4fd0 },
-  { id: 'schwaarz', name: 'Schwaarz', jacket: 0x22252b, accent: 0xff6a1a, trousers: 0x22252b, helmet: 0xff6a1a, ski: 0x9aa3ad },
+  { id: 'rout', get name() { return tr('Rout'); }, jacket: 0xd23a2e, accent: 0xf4f1ea, trousers: 0x1f2a3a, helmet: 0xf3f3f1, ski: 0x2a5bd7 },
+  { id: 'blo', get name() { return tr('Blo'); }, jacket: 0x2c6fd6, accent: 0xf2c230, trousers: 0x1b1f26, helmet: 0x1d2530, ski: 0xe8e8e4 },
+  { id: 'giel', get name() { return tr('Giel'); }, jacket: 0xf2b21c, accent: 0x1b1d22, trousers: 0x2b2f36, helmet: 0x1b1d22, ski: 0xd23a2e },
+  { id: 'greng', get name() { return tr('Gréng'); }, jacket: 0x2f8f5b, accent: 0xf28a1c, trousers: 0x23262b, helmet: 0xf3f3f1, ski: 0xf28a1c },
+  { id: 'rosa', get name() { return tr('Rosa'); }, jacket: 0xe85d9c, accent: 0xffffff, trousers: 0x3b3f6e, helmet: 0xf6f2f4, ski: 0x6e4fd0 },
+  { id: 'schwaarz', get name() { return tr('Schwaarz'); }, jacket: 0x22252b, accent: 0xff6a1a, trousers: 0x22252b, helmet: 0xff6a1a, ski: 0x9aa3ad },
   // round 4A: unlocked by the total of stars over all resorts (modes/challenges.js outfitOpen)
-  { id: 'neon', name: 'Neon', jacket: 0xc6f01e, accent: 0xff2e88, trousers: 0x1b1d22, helmet: 0xff2e88, ski: 0xc6f01e, stars: 10 },
-  { id: 'retro', name: 'Retro', jacket: 0x6a3fb5, accent: 0x31c4c9, trousers: 0xf0e6d2, helmet: 0xf0e6d2, ski: 0xf2a21c, stars: 30 },
-  { id: 'gold', name: 'Gold', jacket: 0xd9a520, accent: 0x1b1d22, trousers: 0x1b1d22, helmet: 0xe8c25a, ski: 0x1b1d22, stars: 60 },
-  { id: 'weltcup', name: 'Weltcup', jacket: 0xffffff, accent: 0xd0352c, trousers: 0xd0352c, helmet: 0xd0352c, ski: 0xffffff, stars: 120 },
+  { id: 'neon', get name() { return tr('Neon'); }, jacket: 0xc6f01e, accent: 0xff2e88, trousers: 0x1b1d22, helmet: 0xff2e88, ski: 0xc6f01e, stars: 10 },
+  { id: 'retro', get name() { return tr('Retro'); }, jacket: 0x6a3fb5, accent: 0x31c4c9, trousers: 0xf0e6d2, helmet: 0xf0e6d2, ski: 0xf2a21c, stars: 30 },
+  { id: 'gold', get name() { return tr('Gold'); }, jacket: 0xd9a520, accent: 0x1b1d22, trousers: 0x1b1d22, helmet: 0xe8c25a, ski: 0x1b1d22, stars: 60 },
+  { id: 'weltcup', get name() { return tr('Weltcup'); }, jacket: 0xffffff, accent: 0xd0352c, trousers: 0xd0352c, helmet: 0xd0352c, ski: 0xffffff, stars: 120 },
 ]);
 const OUTFIT_KEY = 'pb_ski_outfit';
 export function readOutfit() {

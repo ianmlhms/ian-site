@@ -4,6 +4,7 @@
  * The scripted skier normally never posts a time; the flow opts in with window.__skiAllowBotScore. */
 import { runIfMain } from "./lib.mjs";
 
+const EN = /^en/.test(process.env.FLOW_LOCALE || "");   // English run: FLOW_LOCALE=en-US
 const PISTE = "face";            // a red slalom piste, 1.1 km (Tignes)
 
 export const flow = {
@@ -49,7 +50,7 @@ export const flow = {
     const listed = await page.$$eval(".prow", (r) => r.length);
     h.expect(listed > 100, `${listed} pistes listed`);
     await page.click(`.prow[data-id="${PISTE}"]`);
-    h.eq(await page.textContent("#pkName"), "Face (Rout)", "the picked piste shows in the card (R8c: a name used by two colours carries its colour)");
+    h.eq(await page.textContent("#pkName"), EN ? "Face (Red)" : "Face (Rout)", "the picked piste shows in the card (R8c: a name used by two colours carries its colour)");
     h.eq(await page.evaluate(() => window.__board && window.__board.id), `ski-killy-${PISTE}`, "its leaderboard is selected (ski-<resort>-<piste>)");
     await page.click('#segWeather [data-v="snow"]');
     await page.click('#segTime [data-v="evening"]');
@@ -81,7 +82,7 @@ export const flow = {
     const prog = await page.evaluate(() => window.__ski.progress());
     h.expect(prog.best[`killy/${PISTE}`] === last && typeof prog.ghosts[`killy/${PISTE}`] === "string", "personal best and ghost stored");
     const card = await page.textContent("#finishCard");
-    h.expect(/Nach eng Kéier/.test(card) && /Pistekaart/.test(card) && /Bescht Zäit/.test(card), "finish card: time, best, Nach eng Kéier, Pistekaart");
+    h.expect(EN ? /Again/.test(card) && /Piste map/i.test(card) && /Best/i.test(card) : /Nach eng Kéier/.test(card) && /Pistekaart/.test(card) && /Bescht Zäit/.test(card), "finish card: time, best, Nach eng Kéier, Pistekaart");
 
     h.step("again: the ghost of the best run skis along");
     await page.click('#finishCard [data-a="again"]');

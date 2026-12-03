@@ -14,6 +14,7 @@ import { GOALS_DATA } from './goals-data.js';
 import { STAR, cleanMask } from './challenges.js';
 import { rleIntervals } from './discovery.js';
 import { liftKey } from './goals-keys.js';
+import { t, locale } from '../i18n.js';
 
 export const PARK_GOAL_POINTS = 5000;
 const STAR_SHARE = 0.2;
@@ -22,19 +23,20 @@ const TOP_MARGIN = 25;                 // m below the highest lift top that coun
 const HASH = 5;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
-/** The goals in display order: id, bit in progress.goals[rid], label (Luxembourgish). */
+/** The goals in display order: id, bit in progress.goals[rid], label (Luxembourgish, read through t() every time). */
+const goalDef = (id, bit, lb) => ({ id, bit, get label() { return t(lb); } });
 export const GOAL_DEFS = Object.freeze([
-  { id: 'lifts', bit: 1, label: 'All Lifte gefuer' },
-  { id: 'black', bit: 2, label: 'All schwaarz Pisten' },
-  { id: 'red', bit: 4, label: 'All rout Pisten' },
-  { id: 'blue', bit: 8, label: 'All blo Pisten' },
-  { id: 'green', bit: 16, label: 'All gréng Pisten' },
-  { id: 'pistes', bit: 32, label: 'All Pisten' },
-  { id: 'stars', bit: 64, label: 'Stäre gesammelt' },
-  { id: 'disc', bit: 128, label: 'Ganz Gebitt entdeckt' },
-  { id: 'top', bit: 256, label: 'Héchste Punkt' },
-  { id: 'park', bit: 512, label: 'Snowpark gefuer' },
-  { id: 'parkpts', bit: 1024, label: `${PARK_GOAL_POINTS.toLocaleString('de-LU')} Punkten am Park` },
+  goalDef('lifts', 1, 'All Lifte gefuer'),
+  goalDef('black', 2, 'All schwaarz Pisten'),
+  goalDef('red', 4, 'All rout Pisten'),
+  goalDef('blue', 8, 'All blo Pisten'),
+  goalDef('green', 16, 'All gréng Pisten'),
+  goalDef('pistes', 32, 'All Pisten'),
+  goalDef('stars', 64, 'Stäre gesammelt'),
+  goalDef('disc', 128, 'Ganz Gebitt entdeckt'),
+  goalDef('top', 256, 'Héchste Punkt'),
+  goalDef('park', 512, 'Snowpark gefuer'),
+  { id: 'parkpts', bit: 1024, get label() { return t('{n} Punkten am Park', { n: PARK_GOAL_POINTS.toLocaleString(locale()) }); } },
 ]);
 const COLOUR_CH = { black: 'k', red: 'r', blue: 'b', green: 'g' };
 

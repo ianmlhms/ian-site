@@ -3,6 +3,7 @@
  * Twin-Tip (the 'park' type: rides backwards as long as you like) and Snowboard. The HTML of the three-way toggle is shared by the map's
  * start panel, the pause menu and the small gear card of the riding HUD (that card only shows standing still or at a lift). */
 import { SKI_BY_ID } from './skis.js';
+import { t } from '../i18n.js';
 
 export const GEARS = Object.freeze([
   { id: 'ski', icon: '🎿', name: 'Ski' },
@@ -28,7 +29,7 @@ export const gearLabel = (gear) => { const g = GEAR_BY_ID.get(gear) || GEARS[0];
 
 /** The three-way toggle (buttons with data-gear; the current one .on, aria-pressed). */
 export function gearSegHtml(id, current) {
-  return `<div class="seg gearseg" id="${id}" role="group" aria-label="Ausrüstung">${GEARS.map((g) => `<button type="button" data-gear="${g.id}" title="${g.name}" aria-label="${g.name}" class="${g.id === current ? 'on' : ''}" aria-pressed="${g.id === current}"><i aria-hidden="true">${g.icon}</i><span class="gn"> ${g.name}</span></button>`).join('')}</div>`;
+  return `<div class="seg gearseg" id="${id}" role="group" aria-label="${t('Ausrüstung')}">${GEARS.map((g) => `<button type="button" data-gear="${g.id}" title="${g.name}" aria-label="${g.name}" class="${g.id === current ? 'on' : ''}" aria-pressed="${g.id === current}"><i aria-hidden="true">${g.icon}</i><span class="gn"> ${g.name}</span></button>`).join('')}</div>`;
 }
 /** Marks the current gear in a toggle made by gearSegHtml. */
 export function markGear(seg, current) {

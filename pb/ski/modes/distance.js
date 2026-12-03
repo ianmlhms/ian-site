@@ -9,6 +9,7 @@
  * RPC bridge (daily-board.js createRpc), only signed-in players submit (a guest keeps the km local), at most every SUBMIT_EVERY_MS and when the
  * page is hidden. The server clamps the growth (150 km/h of wall time, 300 km a day), so a forged save gains almost nothing. */
 import { createRpc } from './daily-board.js';
+import { t as tr, locale } from '../i18n.js';
 
 export const STEP_MAX_M = 5;                 // a longer jump between two physics steps is a move, not skiing
 export const DIST_MAX_M = 1e8;               // per resort (the server's limit too)
@@ -41,7 +42,7 @@ export function stepMetres(prev, next) {
   return Number.isFinite(d) && d < STEP_MAX_M ? d : 0;
 }
 /** "12,3 km" (one decimal, Luxembourg style thousands). */
-export const fmtKm = (m) => `${(Math.max(0, m) / 1000).toLocaleString('de-LU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
+export const fmtKm = (m) => `${(Math.max(0, m) / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 
 /** The union of two { resort: metres } (the larger value per resort): cloud merge. */
 export function mergeDist(a, b) {
@@ -141,29 +142,29 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 /** The own-km header line of the Ziler tab. */
 export function distanceMineHtml(progress, rid, areaName) {
   const here = distOf(progress, rid), all = distTotal(progress);
-  return `<div class="dkm" id="distMine"><b data-km-all>${esc(fmtKm(all))}</b> gefuer <span class="m">· ${esc(fmtKm(here))} hei (${esc(areaName)})</span></div>`;
+  return `<div class="dkm" id="distMine">${tr('<b data-km-all>{all}</b> gefuer <span class="m">· {here} hei ({area})</span>', { all: esc(fmtKm(all)), here: esc(fmtKm(here)), area: esc(areaName) })}</div>`;
 }
 /** The board as HTML: the top 20 and your place (a gap row when you are outside them). */
 export function distBoardHtml(b, mine = 0) {
-  if (!b) return '<p class="m">Klassement gëtt gelueden …</p>';
-  if (b.error === 'guest') return `<p class="m">Mell dech am Arcade un, dann zielen deng km am Klassement mat. Ouni Kont bleiwen se nëmmen op dësem Apparat${mine >= 100 ? ` (${esc(fmtKm(mine))})` : ''}.</p>`;
-  if (b.error) return '<p class="m">D\'Klassement ass grad net erreechbar.</p>';
-  if (!b.rows.length) return '<p class="m">Nach keen gefuer. Sief deen éischten!</p>';
+  if (!b) return `<p class="m">${tr('Klassement gëtt gelueden …')}</p>`;
+  if (b.error === 'guest') return `<p class="m">${tr('Mell dech am Arcade un, dann zielen deng km am Klassement mat. Ouni Kont bleiwen se nëmmen op dësem Apparat')}${mine >= 100 ? ` (${esc(fmtKm(mine))})` : ''}.</p>`;
+  if (b.error) return `<p class="m">${tr('D\'Klassement ass grad net erreechbar.')}</p>`;
+  if (!b.rows.length) return `<p class="m">${tr('Nach keen gefuer. Sief deen éischten!')}</p>`;
   const rows = [];
   let prev = 0;
   for (const r of b.rows) {
     if (prev && r.rank > prev + 1) rows.push('<li class="gap">…</li>');
-    rows.push(`<li class="${r.me ? 'me' : ''}" data-rank="${r.rank}"><span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}${r.me ? ' (du)' : ''}</span><span class="vl">${esc(fmtKm(r.metres))}</span></li>`);
+    rows.push(`<li class="${r.me ? 'me' : ''}" data-rank="${r.rank}"><span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}${r.me ? ` ${tr('(du)')}` : ''}</span><span class="vl">${esc(fmtKm(r.metres))}</span></li>`);
     prev = r.rank;
   }
-  return `<ol class="dbrows" data-distrows>${rows.join('')}</ol><p class="m dbfoot">${b.total} Skifuerer am Klassement${b.me ? ` · Du bass ${b.me.rank}. mat ${esc(fmtKm(b.me.metres))}` : ''}</p>`;
+  return `<ol class="dbrows" data-distrows>${rows.join('')}</ol><p class="m dbfoot">${tr('{n} Skifuerer am Klassement', { n: b.total })}${b.me ? ` · ${tr('Du bass {rank}. mat {km}', { rank: b.me.rank, km: esc(fmtKm(b.me.metres)) })}` : ''}</p>`;
 }
 
 /** Fills `box` with the «Wäitste Skifuerer» board: two tabs (all areas / this area), top 20 + your place. */
 export async function mountDistanceBoard(box, { rid, areaName, progress }, client = distanceBoard()) {
   if (!box) return;
   const mine = distTotal(progress);
-  box.innerHTML = `<div class="dtabs" role="tablist"><button type="button" class="dtab on" data-dtab="" role="tab" aria-selected="true">Insgesamt</button><button type="button" class="dtab" data-dtab="${esc(rid)}" role="tab" aria-selected="false">${esc(areaName)}</button></div><div class="dbbody" data-distbody>${distBoardHtml(null)}</div>`;
+  box.innerHTML = `<div class="dtabs" role="tablist"><button type="button" class="dtab on" data-dtab="" role="tab" aria-selected="true">${tr('Insgesamt')}</button><button type="button" class="dtab" data-dtab="${esc(rid)}" role="tab" aria-selected="false">${esc(areaName)}</button></div><div class="dbbody" data-distbody>${distBoardHtml(null)}</div>`;
   const body = box.querySelector('[data-distbody]');
   let seq = 0;
   const load = async (resort) => {

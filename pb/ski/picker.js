@@ -5,6 +5,7 @@
 import { RESORTS } from './resort-data.js';
 import { PICKER_STATS } from './picker-stats.js';
 import { createStore } from './progress.js';
+import { t } from './i18n.js';
 
 const IMG_VERSION = 4;                    // bump when the pictures are rendered again (sw.js keeps ?v= files cache-first)
 const IMG_WIDTHS = [640, 1200];
@@ -43,11 +44,11 @@ const CREDITS = [
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const el = (html) => { const tpl = document.createElement('template'); tpl.innerHTML = html.trim(); return tpl.content.firstElementChild; };
 const imgUrl = (rid, width) => new URL(`./img/${rid}-${width}.webp?v=${IMG_VERSION}`, import.meta.url).href;
 /* the cards' headline count in Luxembourgish (a resort more = no text to touch) */
 const COUNT_LB = ['Null', 'Een', 'Zwee', 'Dräi', 'Véier', 'Fënnef', 'Sechs', 'Siwen', 'Aacht', 'Néng', 'Zéng'];
-const countWord = (n) => COUNT_LB[n] || String(n);
+const countWord = (n) => (COUNT_LB[n] ? t(COUNT_LB[n]) : String(n));
 const bits = (n) => { let c = 0; for (let v = n; v; v &= v - 1) c += 1; return c; };
 
 /** Stars and pistes skied per resort, read from the save (never written here). */
@@ -71,8 +72,8 @@ function picture(rid, sizes) {
 
 function progressLine(p) {
   const parts = [];
-  if (p.stars) parts.push(`<span class="rp-stars">★ ${p.stars} ${p.stars === 1 ? 'Stär' : 'Stären'}</span>`);
-  if (p.skied) parts.push(`<span>${p.skied} ${p.skied === 1 ? 'Pist' : 'Pisten'} gefuer</span>`);
+  if (p.stars) parts.push(`<span class="rp-stars">★ ${t(p.stars === 1 ? '{n} Stär' : '{n} Stären', { n: p.stars })}</span>`);
+  if (p.skied) parts.push(`<span>${t(p.skied === 1 ? '{n} Pist gefuer' : '{n} Pisten gefuer', { n: p.skied })}</span>`);
   if (!parts.length) return '';
   return `<span class="rp-prog">${parts.join('')}</span>`;
 }
@@ -82,22 +83,22 @@ function card(r, { isHero, isCurrent, kicker, progress }) {
   const s = PICKER_STATS[r.id];
   const p = progress ? progressOf(progress, r.id) : { stars: 0, skied: 0 };
   const flags = info.flags.length ? `<span class="rp-flag">${info.flags.join(' ')}</span>` : '';
-  const action = isCurrent ? 'Lass fueren' : 'Lueden';
-  const label = `${info.title}, ${info.places}${s ? `: ${s.km} km Pisten, ${s.lifts} Liften, bis ${s.top} m` : ''}${p.stars ? `, ${p.stars} Stären` : ''}. ${action}`;
+  const action = isCurrent ? t('Lass fueren') : t('Lueden');
+  const label = `${info.title}, ${t(info.places)}${s ? `: ${t('{km} km Pisten, {lifts} Liften, bis {top} m', { km: s.km, lifts: s.lifts, top: s.top })}` : ''}${p.stars ? `, ${t('{n} Stären', { n: p.stars })}` : ''}. ${action}`;
   if (!r.ready) {
     return `<button type="button" class="resort soon rp-card" data-id="${r.id}" disabled aria-disabled="true">${picture(r.id, '25vw')}
-      <span class="rp-body"><span class="rp-name"><b>${esc(info.title)}</b>${flags}</span><span class="rp-places">Kënnt an enger nächster Versioun.</span></span></button>`;
+      <span class="rp-body"><span class="rp-name"><b>${esc(info.title)}</b>${flags}</span><span class="rp-places">${t('Kënnt an enger nächster Versioun.')}</span></span></button>`;
   }
   const facts = s ? (isHero
-    ? `<span class="rp-stats"><span><b>${s.km}<i> km</i></b><small>Pisten</small></span><span><b>${s.lifts}</b><small>Liften</small></span><span><b>${s.top}<i> m</i></b><small>héchste Punkt</small></span></span>`
-    : `<span class="rp-facts"><span>${s.km}&nbsp;km</span><span>${s.lifts}&nbsp;Liften</span><span>${s.top}&nbsp;m</span></span>`) : '';
+    ? `<span class="rp-stats"><span><b>${s.km}<i> km</i></b><small>${t('Pisten')}</small></span><span><b>${s.lifts}</b><small>${t('Liften')}</small></span><span><b>${s.top}<i> m</i></b><small>${t('héchste Punkt')}</small></span></span>`
+    : `<span class="rp-facts"><span>${s.km}&nbsp;km</span><span>${s.lifts}&nbsp;${t('Liften')}</span><span>${s.top}&nbsp;m</span></span>`) : '';
   const sizes = isHero ? '(min-width: 900px) 50vw, 100vw' : '(min-width: 900px) 25vw, (min-width: 600px) 50vw, 140px';
   return `<button type="button" class="resort ready rp-card${isHero ? ' rp-hero' : ''}" data-id="${r.id}" aria-label="${esc(label)}">
     ${picture(r.id, sizes)}
     <span class="rp-body">
       ${isHero && kicker ? `<span class="rp-kicker">${esc(kicker)}</span>` : ''}
-      <span class="rp-name"><b>${esc(info.title)}</b>${flags}${!isHero && p.stars ? `<span class="rp-stars" title="Stären">★ ${p.stars}</span>` : ''}</span>
-      <span class="rp-places">${esc(info.places)}${isHero && info.region ? `<span class="rp-region">${esc(info.region)}</span>` : ''}</span>
+      <span class="rp-name"><b>${esc(info.title)}</b>${flags}${!isHero && p.stars ? `<span class="rp-stars" title="${t('Stären')}">★ ${p.stars}</span>` : ''}</span>
+      <span class="rp-places">${esc(t(info.places))}${isHero && info.region ? `<span class="rp-region">${esc(t(info.region))}</span>` : ''}</span>
       ${facts}
       ${isHero ? progressLine(p) : ''}
       ${isHero ? `<span class="rp-sp"></span><span class="btn primary big rp-go">${action}<i aria-hidden="true">→</i></span>` : `<span class="rp-arrow" aria-hidden="true">→</span>`}
@@ -119,8 +120,8 @@ function loadPictures(root) {
 
 function showCredits(screen) {
   if (screen.querySelector('#creditsCard')) return;
-  const c = el(`<div class="card" id="creditsCard" role="dialog" aria-modal="true" aria-label="Quellen"><h2>Quellen</h2>
-    <div class="credits">${CREDITS.map((t) => `<p>${esc(t)}</p>`).join('')}</div>
+  const c = el(`<div class="card" id="creditsCard" role="dialog" aria-modal="true" aria-label="${t('Quellen')}"><h2>${t('Quellen')}</h2>
+    <div class="credits">${CREDITS.map((c) => `<p>${esc(t(c))}</p>`).join('')}</div>
     <div class="acts"><button type="button" class="btn primary" data-a="ok">OK</button></div></div>`);
   const close = () => { c.remove(); screen.querySelector('#skiCredits')?.focus(); };
   c.querySelector('[data-a="ok"]').addEventListener('click', close);
@@ -138,16 +139,16 @@ async function decorate(screen, progress, onPick) {
     screen.querySelectorAll('.resort.ready').forEach((b) => {
       const c = goals.badgeCount(progress, b.dataset.id), name = b.querySelector('.rp-name');
       if (!c.total || !name) return;
-      name.appendChild(el(`<span class="rp-medals${c.earned === c.total ? ' all' : ''}" title="Badges">${view.medal(c.earned > 0)}${c.earned} / ${c.total}</span>`));
+      name.appendChild(el(`<span class="rp-medals${c.earned === c.total ? ' all' : ''}" title="${t('Badges')}">${view.medal(c.earned > 0)}${c.earned} / ${c.total}</span>`));
     });
     const tot = goals.badgeTotals(progress), card = view.dailyCardHtml(progress, areaTitle);
     const done = !!card && card.includes('dailycard done');
-    const strip = el(`<div class="rp-daily" id="rpDaily">${card ? `<button type="button" class="rp-dailybtn" id="rpDailyGo" aria-label="Dagesfuerderung: Lass fueren">${card}${done ? '' : '<span class="btn primary big rp-dgo">Lass fueren<i aria-hidden="true">→</i></span>'}</button>` : ''}<div class="rp-total" id="rpTotal"><b>${tot.earned} / ${tot.total}</b><small>Badges an allen Skigebidder</small></div></div>`);
+    const strip = el(`<div class="rp-daily" id="rpDaily">${card ? `<button type="button" class="rp-dailybtn" id="rpDailyGo" aria-label="${t('Dagesfuerderung: Lass fueren')}">${card}${done ? '' : `<span class="btn primary big rp-dgo">${t('Lass fueren')}<i aria-hidden="true">→</i></span>`}</button>` : ''}<div class="rp-total" id="rpTotal"><b>${tot.earned} / ${tot.total}</b><small>${t('Badges an allen Skigebidder')}</small></div></div>`);
     screen.querySelector('.rp-head').after(strip);
     // the board of the day under the card (opens on a tap, loads once; guests get a hint)
     const ch = view.dailyChallenge();
     if (ch) {
-      const det = el('<details class="rp-dboard" id="rpDBoard"><summary>Klassement vun haut</summary><div class="dbbody" data-dboard></div></details>');
+      const det = el(`<details class="rp-dboard" id="rpDBoard"><summary>${t('Klassement vun haut')}</summary><div class="dbbody" data-dboard></div></details>`);
       strip.append(det);
       let loaded = false;
       det.addEventListener('toggle', () => { if (det.open && !loaded) { loaded = true; view.mountDailyBoard(det.querySelector('[data-dboard]'), ch); } });
@@ -164,9 +165,9 @@ function paintResume(screen, opts) {
   const old = screen.querySelector('#resumeCard');
   if (old) old.remove();
   if (!opts || !opts.parts || !opts.parts.length) { delete document.documentElement.dataset.skiResumeCard; return; }
-  const card = el(`<div class="rp-resume" id="resumeCard" role="region" aria-label="Weiderfueren">
-    <div class="rr-text"><b>Weiderfueren</b><span class="rr-line">${opts.parts.map((p) => `<span>${esc(p)}</span>`).join('')}</span>${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</div>
-    <div class="rr-acts"><button type="button" class="btn primary big" id="resumeGo">Weiderfueren<i aria-hidden="true">→</i></button><button type="button" class="btn" id="resumeNew">Nei ufänken</button></div>
+  const card = el(`<div class="rp-resume" id="resumeCard" role="region" aria-label="${t('Weiderfueren')}">
+    <div class="rr-text"><b>${t('Weiderfueren')}</b><span class="rr-line">${opts.parts.map((p) => `<span>${esc(p)}</span>`).join('')}</span>${opts.note ? `<small>${esc(opts.note)}</small>` : ''}</div>
+    <div class="rr-acts"><button type="button" class="btn primary big" id="resumeGo">${t('Weiderfueren')}<i aria-hidden="true">→</i></button><button type="button" class="btn" id="resumeNew">${t('Nei ufänken')}</button></div>
   </div>`);
   card.querySelector('#resumeGo').addEventListener('click', () => { card.querySelector('#resumeGo').disabled = true; opts.onResume(); });
   card.querySelector('#resumeNew').addEventListener('click', () => { opts.onFresh(); card.remove(); document.documentElement.dataset.skiResumeCard = 'new'; });
@@ -182,7 +183,7 @@ function paintBadges(screen, saved) {
   for (const [rid, v] of Object.entries(saved || {})) {
     const body = screen.querySelector(`.resort.ready[data-id="${rid}"] .rp-body`);
     if (!body) continue;
-    const b = el(`<span class="rp-saved" role="button" tabindex="0" data-resume="${esc(rid)}" aria-label="Weiderfueren: ${esc(v.text)}"><b>Weiderfueren</b><span>${esc(v.text)}</span></span>`);
+    const b = el(`<span class="rp-saved" role="button" tabindex="0" data-resume="${esc(rid)}" aria-label="${t('Weiderfueren')}: ${esc(v.text)}"><b>${t('Weiderfueren')}</b><span>${esc(v.text)}</span></span>`);
     const go = (e) => { e.preventDefault(); e.stopPropagation(); v.onResume(); };
     b.addEventListener('click', go);
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); });
@@ -201,16 +202,16 @@ export function showResorts(root, { onPick, current = null, onOnline = null, mus
   const last = progress && progress.last && progress.last.resort;
   const heroId = RESORTS.some((r) => r.id === current && r.ready) ? current : (RESORTS.find((r) => r.ready) || RESORTS[0]).id;
   const ordered = [...RESORTS.filter((r) => r.id === heroId), ...RESORTS.filter((r) => r.id !== heroId)];
-  const kicker = last === heroId ? 'Zulescht gefuer' : 'Fir unzefänken';
+  const kicker = last === heroId ? t('Zulescht gefuer') : t('Fir unzefänken');
   const small = ordered.length - 1;          // the small cards: landscape = 2 rows of ceil(small / 2), an odd last card spans both rows
-  const s = el(`<section class="screen rp" id="resortScreen" aria-label="Skigebitt wielen">
+  const s = el(`<section class="screen rp" id="resortScreen" aria-label="${t('Skigebitt wielen')}">
     <div class="rp-scroll">
       <div class="rp-head">
-        <div class="rp-title"><h1>Wiel e Skigebitt</h1><p>${countWord(RESORTS.filter((r) => r.ready).length)} richteg Skigebidder an 3D. Fuer fräi, mat de richtege Liften erop, an d'Challengen um Bierg.</p></div>
+        <div class="rp-title"><h1>${t('Wiel e Skigebitt')}</h1><p>${t("{count} richteg Skigebidder an 3D. Fuer fräi, mat de richtege Liften erop, an d'Challengen um Bierg.", { count: countWord(RESORTS.filter((r) => r.ready).length) })}</p></div>
         <div class="rp-acts">
-          ${onOnline ? '<button type="button" class="btn" id="skiOnline">👥 Online-Rennen</button>' : ''}
+          ${onOnline ? `<button type="button" class="btn" id="skiOnline">👥 ${t('Online-Rennen')}</button>` : ''}
           ${music ? '<button type="button" class="btn ghost" id="skiMusic" aria-pressed="false"></button>' : ''}
-          <button type="button" class="btn ghost" id="skiCredits" aria-label="Quellen">ⓘ<span class="rp-hide-s"> Quellen</span></button>
+          <button type="button" class="btn ghost" id="skiCredits" aria-label="${t('Quellen')}">ⓘ<span class="rp-hide-s"> ${t('Quellen')}</span></button>
         </div>
       </div>
       <div class="resorts rp-grid${small % 2 ? ' rp-odd' : ''}${small >= 9 ? ' rp-dense' : ''}" style="--rp-cols:${Math.max(2, Math.ceil(small / 2))};--rp-rows:${Math.max(2, Math.ceil(small / 2))}">${ordered.map((r) => card(r, { isHero: r.id === heroId, isCurrent: r.id === current, kicker, progress })).join('')}</div>
@@ -220,7 +221,7 @@ export function showResorts(root, { onPick, current = null, onOnline = null, mus
   if (onOnline) s.querySelector('#skiOnline').addEventListener('click', onOnline);
   if (music) {
     const mb = s.querySelector('#skiMusic');
-    const paint = () => { const on = music.on(); mb.textContent = on ? '♪ Musek un' : '♪ Musek aus'; mb.setAttribute('aria-pressed', String(on)); };
+    const paint = () => { const on = music.on(); mb.textContent = on ? t('♪ Musek un') : t('♪ Musek aus'); mb.setAttribute('aria-pressed', String(on)); };
     mb.addEventListener('click', () => { music.set(!music.on()); paint(); });
     paint();
   }

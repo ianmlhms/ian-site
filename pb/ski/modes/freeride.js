@@ -9,6 +9,7 @@
 import { liftClass, LIFT_SPEC, createLiftPath } from '../lift-path.js';
 import { createLiftWorld } from '../lift-site.js';
 import { freeWay } from '../lift-queue.js';
+import { t as tr } from '../i18n.js';
 
 export const DAY = Object.freeze({ start: 9, end: 16.5, hoursPerSecond: 1 / 240 });     // one game hour = 4 real minutes
 const NEAR_ZONE = 18;          // m from a boarding zone's waiting spot: the hint where to stand (outside the zone)
@@ -210,13 +211,13 @@ const CHAIN_KINDS = new Set(['chair', 'gondola', 'cable']);
 
 export function kindName(kind, sub = '') {
   if (sub === 'funitel') return 'Funitel';                                 // R8e: the twin-rope lifts (lift-path.js isFunitel)
-  return kind === 'chair' ? 'Sesselbunn' : kind === 'gondola' ? 'Gondel' : kind === 'cable' ? 'Seelbunn' : kind === 'drag' ? 'Schlepplift' : kind === 'train' ? 'Zuch' : kind === 'carpet' ? 'Zauberteppech' : 'Lift';
+  return tr(kind === 'chair' ? 'Sesselbunn' : kind === 'gondola' ? 'Gondel' : kind === 'cable' ? 'Seelbunn' : kind === 'drag' ? 'Schlepplift' : kind === 'train' ? 'Zuch' : kind === 'carpet' ? 'Zauberteppech' : 'Lift');
 }
 
 /** Ride down: the prompt at a top station's descent mat ("Mat der Gondel erof", "Mam Zuch erof"). */
 export function downPhrase(lift) {
   const k = kindName(lift.kind, lift.sub);
-  return lift.kind === 'train' || lift.sub === 'funitel' ? `Mam ${k} erof` : `Mat der ${k} erof`;
+  return lift.kind === 'train' || lift.sub === 'funitel' ? tr('Mam {k} erof', { k }) : tr('Mat der {k} erof', { k });
 }
 
 /** Round 6: where a resort's free ride starts: the bottom station of a lift in a village (chairs, cabins and trains before drag lifts and

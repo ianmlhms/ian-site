@@ -2,6 +2,7 @@
  * (remotes.js), the race screens (hud.js) and the game (main.js, through the small `host` object it hands over).
  * main.js only calls: readMpContext() at boot, mpResort() for the resort, then createMp(...) and mp.begin(), mp.frame(), mp.render(),
  * mp.onFinish(), mp.onAction(), mp.viewState(). Without a lobby context none of this runs: solo stays exactly as it was. */
+import { t as tr } from '../i18n.js';
 import { NET, SPEC } from './config.js';
 import { matchSeed, resolveResort, resolveRuns } from './plan.js';
 import { createRace } from './race.js';
@@ -156,7 +157,7 @@ export function createMp({ ctx, host }) {
     refreshBoard();
     if (race.started === r && !race.result(r, ctx.me)) {               // reloaded during this run: no second try
       race.localFinish(r, null);
-      hud.toast('Du waars fort: dëse Laf zielt net', 2600);
+      hud.toast(tr('Du waars fort: dëse Laf zielt net'), 2600);
     }
     const top = p.at(2, {});
     try { await host.streamer.ready(top.x, top.z, 1500); } catch (error) { console.warn('[ski-mp] tiles', error); }
@@ -170,14 +171,14 @@ export function createMp({ ctx, host }) {
   function maybeLate() {
     if (local.goAt === null || local.ready !== race.run || game.phase !== 'hold') return;
     const now = performance.now();
-    if (now > local.goAt - 600) { local.goAt = now + 3000; hud.toast('Spéit gestart: deng Zäit zielt vun dengem Start un', 2400); }
+    if (now > local.goAt - 600) { local.goAt = now + 3000; hud.toast(tr('Spéit gestart: deng Zäit zielt vun dengem Start un'), 2400); }
   }
 
   function endRun(final) {
     local.over = final;
     const r = race.run;
     if (!race.result(r, ctx.me)) {
-      if (game.phase === 'running' || game.phase === 'countdown' || game.phase === 'hold') { game.phase = 'finished'; input.setEnabled(false); hud.toast('Zäit eriwwer!', 2000); }
+      if (game.phase === 'running' || game.phase === 'countdown' || game.phase === 'hold') { game.phase = 'finished'; input.setEnabled(false); hud.toast(tr('Zäit eriwwer!'), 2000); }
       race.localFinish(r, null);
     }
     local.spectate = null;
@@ -190,10 +191,10 @@ export function createMp({ ctx, host }) {
   function showResults(final) {
     const r = race.run;
     local.resultsCard = mpHud.results({
-      title: final ? `Resultat · Laf ${r + 1} / ${runs.length}` : `Resultat · Laf ${r + 1} / ${runs.length}`,
+      title: tr('Resultat · Laf {r} / {n}', { r: r + 1, n: runs.length }),
       piste: pisteOf(r), table: race.runTable(r), stand: runs.length > 1 || final ? race.standings() : [], final, me: ctx.me,
       statusOf: (id) => (id === ctx.me ? 'here' : race.status(id)),
-      foot: final ? 'Fäerdeg! «‹ Lobby» fir nach eng Kéier.' : 'Nächste Laf geet gläich un …',
+      foot: final ? tr('Fäerdeg! «‹ Lobby» fir nach eng Kéier.') : tr('Nächste Laf geet gläich un …'),
       buttons: replayButtons(r),
     });
   }
@@ -203,12 +204,12 @@ export function createMp({ ctx, host }) {
     if (!host.replay) return [];
     const out = [];
     const mine = race.result(r, ctx.me);
-    if (mine && !mine.dnf) out.push({ id: 'replay', label: 'Replay', on: () => host.replay.open() });
+    if (mine && !mine.dnf) out.push({ id: 'replay', label: tr('Replay'), on: () => host.replay.open() });
     const win = race.runTable(r).find((x) => x.place === 1 && x.res && !x.res.dnf && x.res.valid);
     if (win && win.id !== ctx.me) {
       const clip = logToClip(runLogs.get(win.id), { unpack: unpackState, makeRecorder: createRecorder });
       const rem = remotes.get(win.id);
-      if (clip) out.push({ id: 'replay-winner', label: `Replay: ${win.name}`, on: () => host.replay.openClip(clip, { outfit: rem ? rem.outfit : undefined, name: win.name }) });
+      if (clip) out.push({ id: 'replay-winner', label: tr('Replay: {name}', { name: win.name }), on: () => host.replay.openClip(clip, { outfit: rem ? rem.outfit : undefined, name: win.name }) });
     }
     return out;
   }
@@ -223,16 +224,16 @@ export function createMp({ ctx, host }) {
       const prog = me ? (game.run ? game.run.progress : 0) : rem && rem.state ? rem.state.progress : 0;
       let text = '', key = 3, sort = 0;
       if (res) { text = resText(res, st); key = res.dnf || !res.valid ? 2 : 0; sort = res.ms || 0; }
-      else if (ph === 'prep') { text = race.isReady(p.id) ? 'prett' : st === 'wait' ? 'kënnt …' : st === 'gone' ? 'fort' : 'lued …'; }
-      else { const left = Math.max(0, Math.round(pisteOf(r).length - prog)); text = st === 'gone' ? 'fort' : st === 'away' ? `${left} m ?` : `${left} m`; key = 1; sort = -prog; }
+      else if (ph === 'prep') { text = race.isReady(p.id) ? tr('prett') : st === 'wait' ? tr('kënnt …') : st === 'gone' ? tr('fort') : tr('lued …'); }
+      else { const left = Math.max(0, Math.round(pisteOf(r).length - prog)); text = st === 'gone' ? tr('fort') : st === 'away' ? `${left} m ?` : `${left} m`; key = 1; sort = -prog; }
       return { name: p.name, me, text, away: st === 'away', key, sort };
     }).sort((a, b) => a.key - b.key || a.sort - b.sort);
-    mpHud.board(`Laf ${r + 1} / ${runs.length}`, rows);
+    mpHud.board(tr('Laf {r} / {n}', { r: r + 1, n: runs.length }), rows);
     if (ph === 'prep') {
       const here = ctx.roster.filter((p) => p.id === ctx.me || race.status(p.id) === 'here');
       const ready = here.filter((p) => race.isReady(p.id)).length;
       const waiting = ctx.roster.some((p) => p.id !== ctx.me && race.status(p.id) === 'wait');
-      mpHud.banner(local.ready !== r ? 'Pist gëtt gelueden …' : waiting ? `Verbënnt mat de Spiller … (${ready} / ${ctx.roster.length} prett)` : `Waart op d'Spiller … (${ready} / ${here.length} prett)`);
+      mpHud.banner(local.ready !== r ? tr('Pist gëtt gelueden …') : waiting ? tr('Verbënnt mat de Spiller … ({ready} / {n} prett)', { ready, n: ctx.roster.length }) : tr("Waart op d'Spiller … ({ready} / {n} prett)", { ready, n: here.length }));
     } else mpHud.banner('');
     root.dataset.skiMpReady = String(ctx.roster.filter((p) => race.isReady(p.id)).length);
   }
@@ -270,9 +271,9 @@ export function createMp({ ctx, host }) {
     refreshBoard();
   }
   function spectateBar(mine) {
-    const text = `${mine && !mine.dnf ? (mine.valid ? `Am Zil: ${resText(mine, 'here')}` : 'Ongëlteg') : 'Opginn'} · waart op déi aner`;
+    const text = `${mine && !mine.dnf ? (mine.valid ? tr('Am Zil: {time}', { time: resText(mine, 'here') }) : tr('Ongëlteg')) : tr('Opginn')} · ${tr('waart op déi aner')}`;
     const target = local.spectate ? nameOf.get(local.spectate) : '';
-    mpHud.bar(text, [{ label: target ? `👁 ${target} ▶` : '👁 Zuschauen', on: () => { nextSpectate(); spectateBar(mine); } }, ...(local.spectate ? [{ label: 'Op mech', on: () => { local.spectate = null; host.chase.snap(game.state); spectateBar(mine); } }] : [])]);
+    mpHud.bar(text, [{ label: target ? `👁 ${target} ▶` : tr('👁 Zuschauen'), on: () => { nextSpectate(); spectateBar(mine); } }, ...(local.spectate ? [{ label: tr('Op mech'), on: () => { local.spectate = null; host.chase.snap(game.state); spectateBar(mine); } }] : [])]);
   }
   function nextSpectate() {
     const live = remotes.all().filter((r) => r.state && !r.state.finished && race.status(r.id) !== 'gone' && !race.result(race.run, r.id));
@@ -284,7 +285,7 @@ export function createMp({ ctx, host }) {
   function viewState() { const r = local.spectate && remotes.get(local.spectate); return r && r.state ? r.state : null; }
 
   function onAction(action) {
-    if (action === 'weather' || action === 'time') { hud.toast('Am Rennen ass d\'Wieder fir jiddereen d\'selwecht'); return true; }
+    if (action === 'weather' || action === 'time') { hud.toast(tr("Am Rennen ass d'Wieder fir jiddereen d'selwecht")); return true; }
     if (action === 'map' || action === 'confirm') return true;
     if (action === 'menu') { openMenu(); return true; }
     return false;
@@ -297,9 +298,9 @@ export function createMp({ ctx, host }) {
     const resume = () => { game.paused = false; input.setEnabled(game.phase === 'running'); };
     mpHud.pause({
       buttons: [
-        { id: 'resume', label: 'Weider', primary: true, on: resume },
-        { id: 'sound', label: audio.isMuted() ? 'Toun un' : 'Toun aus', on: () => { audio.setMuted(!audio.isMuted()); resume(); } },
-        ...(racing ? [{ id: 'quit', label: 'Opginn', ghost: true, on: () => { game.paused = false; game.phase = 'finished'; input.setEnabled(false); onFinish(null); } }] : []),
+        { id: 'resume', label: tr('Weider'), primary: true, on: resume },
+        { id: 'sound', label: audio.isMuted() ? tr('Toun un') : tr('Toun aus'), on: () => { audio.setMuted(!audio.isMuted()); resume(); } },
+        ...(racing ? [{ id: 'quit', label: tr('Opginn'), ghost: true, on: () => { game.paused = false; game.phase = 'finished'; input.setEnabled(false); onFinish(null); } }] : []),
       ],
     });
   }
@@ -307,9 +308,9 @@ export function createMp({ ctx, host }) {
   async function begin() {
     root.dataset.skiMp = 'connecting';
     mpHud.show(true);
-    mpHud.banner('Verbënnt …');
+    mpHud.banner(tr('Verbënnt …'));
     if (race.phase === 'results' || race.phase === 'over') { /* restored after a reload: show where the match stood */ }
-    try { await session.start(); } catch (error) { console.error('[ski-mp] no connection', error); mpHud.banner('Keng Verbindung: d\'Rennen leeft eleng weider'); }
+    try { await session.start(); } catch (error) { console.error('[ski-mp] no connection', error); mpHud.banner(tr("Keng Verbindung: d'Rennen leeft eleng weider")); }
     setInterval(() => race.tick(), TICK_MS);
     setInterval(refreshBoard, BOARD_MS);
     if (race.phase === 'results' || race.phase === 'over') { host.startRun(pisteOf(race.run)); game.phase = 'finished'; endRun(race.phase === 'over'); }

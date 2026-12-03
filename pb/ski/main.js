@@ -60,6 +60,7 @@ import { createLook, applyLook, createCameraGuard, buildingBoxes, createBoxIndex
 import { pisteStars, specialText, hash5 } from './modes/challenges.js';
 import { createDailyCoach } from './modes/daily-coach.js';
 import { createGuide } from './guide.js';
+import { t as tr, labels, onLang } from './i18n.js';      // `t` is a common local name in this file, so the helper is `tr`
 import { createNavCoach } from './modes/nav-coach.js';
 import { createNavUi } from './modes/nav-ui.js';
 import { createBusStops, arrivalSpot } from './modes/busstop.js';
@@ -190,7 +191,7 @@ async function boot() {
     setTimeout(() => {
       if (!glLost || glCard) return;
       glCard = Object.assign(document.createElement('div'), { className: 'card', id: 'glLostCard', role: 'dialog' });
-      glCard.innerHTML = '<h2>D\'Grafik ass ewech</h2><p class="m">De Browser huet d\'3D-Grafik zougemaach (vill aner Tabs oder wéineg Späicher).</p><div class="acts"><button type="button" class="btn primary" id="glReload">Neu lueden</button></div>';
+      glCard.innerHTML = `<h2>${tr('D\'Grafik ass ewech')}</h2><p class="m">${tr('De Browser huet d\'3D-Grafik zougemaach (vill aner Tabs oder wéineg Späicher).')}</p><div class="acts"><button type="button" class="btn primary" id="glReload">${tr('Neu lueden')}</button></div>`;
       document.getElementById('ui').appendChild(glCard);
       glCard.querySelector('#glReload').addEventListener('click', () => { try { if (typeof modes !== 'undefined' && modes.cloud) modes.cloud.flush(); } catch (error) { console.warn('[ski] save before reload failed', error); } location.reload(); });
     }, 2500);
@@ -236,7 +237,7 @@ async function boot() {
   const store = createStore();
   const boards = createBoards(window.Arcade);
 
-  LOAD.set(0.25, 'Skigebitt gëtt gelueden …');
+  LOAD.set(0.25, tr('Skigebitt gëtt gelueden …'));
   // the resort: ?resort=, else the one picked last (the picker saves it and reloads), else Espace Killy
   const isReady = (id) => RESORTS.some((r) => r.id === id && r.ready);
   const savedResort = (store.get().last || {}).resort;
@@ -248,7 +249,7 @@ async function boot() {
   const isRace = () => !!mp && mp.kind !== 'free';
   const rid = mpCtx ? mpResort(mpCtx, RESORTS.filter((r) => r.ready).map((r) => r.id))
     : isReady(params.resort) ? params.resort : isReady(savedResort) ? savedResort : 'killy';
-  const core = await loadResortCore(rid, (p) => LOAD.set(0.25 + p * 0.45, 'Bierger ginn opgebaut …'));
+  const core = await loadResortCore(rid, (p) => LOAD.set(0.25 + p * 0.45, tr('Bierger ginn opgebaut …')));
   mark('core');
   const { resort } = core;
   {
@@ -603,10 +604,10 @@ async function boot() {
   /** Puts on a gear ('ski' | 'twin' | 'board'); false (+ a short message) while riding fast or in the air. */
   function setGear(gear, quiet = false) {
     if (!GEAR_BY_ID.has(gear)) return false;
-    if (!gearAllowed()) { hud.toast('Wiesselen nëmmen am Stoen oder beim Lift', 1600); return false; }
+    if (!gearAllowed()) { hud.toast(tr('Wiesselen nëmmen am Stoen oder beim Lift'), 1600); return false; }
     const id = gearSkiId(gear, readLastSki());
     if (id !== skiType && !setSki(id)) return false;
-    if (!quiet) hud.toast(`Ausrüstung: ${GEAR_BY_ID.get(gear).name}`, 1200);
+    if (!quiet) hud.toast(tr('Ausrüstung: {name}', { name: GEAR_BY_ID.get(gear).name }), 1200);
     if (modePanel) modePanel.refreshGear();
     document.documentElement.dataset.skiGear = gear;
     return true;
@@ -614,7 +615,7 @@ async function boot() {
   let gearCard = null;
   function openGearCard() {
     if (gearCard || skiCard) return;
-    if (!gearAllowed()) { hud.toast('Wiesselen nëmmen am Stoen oder beim Lift', 1600); return; }
+    if (!gearAllowed()) { hud.toast(tr('Wiesselen nëmmen am Stoen oder beim Lift'), 1600); return; }
     game.paused = true; input.setEnabled(false);
     gearCard = showGearCard(document.getElementById('ui'), {
       current: gearOf(skiType),
@@ -646,8 +647,8 @@ async function boot() {
   {
     const hb = hud.el.querySelector('.hbtns');
     if (hb) {
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'hbtn', id: 'hCam', title: 'Kamera (C)', textContent: '👁' });
-      b.dataset.b = 'camera'; b.setAttribute('aria-label', 'Kamera: éischt Persoun oder hannendrun (C)');
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'hbtn', id: 'hCam', title: tr('Kamera (C)'), textContent: '👁' });
+      b.dataset.b = 'camera'; b.setAttribute('aria-label', tr('Kamera: éischt Persoun oder hannendrun (C)'));
       b.addEventListener('click', (e) => { e.currentTarget.blur(); onAction('camera'); });
       hb.appendChild(b);
     }
@@ -669,7 +670,7 @@ async function boot() {
   function openReplay(seconds = FREE_CLIP_S, online = false) {
     if (!overlayOk() || (isRace() && !online)) return false;                 // online: only from the race's results card (net/index.js)
     const clip = recorder.snapshot(seconds, game.state);
-    if (!clip) { hud.toast('Nach näischt opgeholl', 1400); return false; }
+    if (!clip) { hud.toast(tr('Nach näischt opgeholl'), 1400); return false; }
     beginOverlayPause();
     if (mp && mp.replayHide) mp.replayHide(true);                           // the other racers are live, not at the replay's moment
     replay.open(clip, { camera: 'follow' });
@@ -702,8 +703,8 @@ async function boot() {
       const col = document.createElement('div');
       col.className = 'hbtns hbtns2';
       const mk = (id, text, title, label, fn) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: 'hbtn', id, title, textContent: text }); b.setAttribute('aria-label', label); b.addEventListener('click', (e) => { e.currentTarget.blur(); fn(); }); col.appendChild(b); };
-      mk('hReplay', '⏪', 'Lescht 30 s nach eemol kucken', 'Lescht 30 s nach eemol kucken', () => openReplay());
-      mk('hPhoto', '📷', 'Foto (P)', 'Foto (P)', () => openPhoto());
+      mk('hReplay', '⏪', tr('Lescht 30 s nach eemol kucken'), tr('Lescht 30 s nach eemol kucken'), () => openReplay());
+      mk('hPhoto', '📷', tr('Foto (P)'), tr('Foto (P)'), () => openPhoto());
       hb.after(col);
     }
   }
@@ -713,7 +714,7 @@ async function boot() {
   function openSkiCard() {
     if (skiCard) return;
     game.paused = true; input.setEnabled(false);
-    skiCard = showSkiCard(document.getElementById('ui'), { stats: modes.skiStats(), selected: skiType, goofy: goofyStance, onStance: (g) => { setStance(g); hud.toast(g ? 'Goofy: de rietse Fouss vir' : 'Regulär: de lénke Fouss vir'); }, onPick: (id) => { if (setSki(id)) hud.toast(SKI_BY_ID.get(id).board ? SKI_BY_ID.get(id).name : `Ski: ${SKI_BY_ID.get(id).name}`); }, onClose: () => { skiCard = null; game.paused = false; input.setEnabled(game.phase === 'running'); } });
+    skiCard = showSkiCard(document.getElementById('ui'), { stats: modes.skiStats(), selected: skiType, goofy: goofyStance, onStance: (g) => { setStance(g); hud.toast(g ? tr('Goofy: de rietse Fouss vir') : tr('Regulär: de lénke Fouss vir')); }, onPick: (id) => { if (setSki(id)) hud.toast(SKI_BY_ID.get(id).board ? SKI_BY_ID.get(id).name : tr('Ski: {name}', { name: SKI_BY_ID.get(id).name })); }, onClose: () => { skiCard = null; game.paused = false; input.setEnabled(game.phase === 'running'); } });
   }
   // ---- 29 Nov 2026: bus / train stops where the way between two parts of the resort is a bus (data/<rid>/transfers.json, modes/busstop.js)
   busStops = resort.transfers && resort.transfers.stops && resort.transfers.stops.length ? createBusStops({ scene, transfers: resort.transfers, height: (x, z) => surface.height(x, z), ui: document.getElementById('ui'), onGo: (opt) => goFree(null, arrivalSpot(opt.to)) }) : null;
@@ -722,9 +723,9 @@ async function boot() {
   let dismissed = null;
   const chPrompt = createChallengePrompt(hud.el, { onStart: (m) => acceptChallenge(m), onNo: (m) => { dismissed = m.id; chPrompt.show(null); } });
   function promptInfo(m) {
-    if (m.park) return { goal: 'Punkten fir Tricks · Bestenlëscht vum Park' };
+    if (m.park) return { goal: tr('Punkten fir Tricks · Bestenlëscht vum Park') };
     const c = modes.challengeOf(m.piste);
-    return { mask: pisteStars(store.get(), rid, m.piste.id), goal: c ? `Ënner ${formatTime(c.targetMs).replace(/(\.\d)\d+$/, '$1')} · ${specialText(c)}` : '' };
+    return { mask: pisteStars(store.get(), rid, m.piste.id), goal: c ? `${tr('Ënner {time}', { time: formatTime(c.targetMs).replace(/(\.\d)\d+$/, '$1') })} · ${specialText(c)}` : '' };
   }
   function acceptChallenge(m) {
     chPrompt.show(null);
@@ -771,7 +772,7 @@ async function boot() {
   async function startDaily() {
     const from = spawn ? spawn.bottom : { x: 0, z: 0 };
     const t = coach.active && coach.guide.here ? coach.startTarget({ x: from.x, z: from.z }) : null;
-    if (!t) { await goFree(spawn); if (coach.ch && !coach.active) hud.toast('Dagesfuerderung vun haut ass gemaach', 2600); return; }
+    if (!t) { await goFree(spawn); if (coach.ch && !coach.active) hud.toast(tr('Dagesfuerderung vun haut ass gemaach'), 2600); return; }
     if (t.kind === 'lift') await goFree(t.lift); else await goFree(null, { x: t.x, z: t.z, heading: t.heading, kind: 'daily' });
     document.documentElement.dataset.skiDailyStart = t.kind;
     coach.showIntro();
@@ -866,6 +867,8 @@ async function boot() {
     picker = ui.showResorts({ resume: resumeOffer(), current: rid, music: { on: () => audio.isMusicOn(), set: (v) => audio.setMusic(v) }, onOnline: window.MPGate && window.MPGate.openLobby ? () => window.MPGate.openLobby('') : null, onPick: (id, opts) => { const daily = !!(opts && opts.daily); if (id && id !== rid) { switchResort(id, daily); return; } picker.close(); picker = null; if (daily) startDaily(); else goFree(spawn); } });
     document.documentElement.dataset.skiScreen = 'picker';
   }
+  // English release: a language switch re-draws the picker at once (its texts are built once); other screens take the new language when they open next
+  onLang(() => { if (game.screen === 'picker' && picker) { picker.close(); picker = null; showPicker(); } });
   /** Another resort: one resort per page life (its tiles, textures and caches go with it), so remember the pick and load the page again,
    * straight onto that resort's piste map. Standalone: ?resort=<id>&map=1 (shareable). In the arcade's srcdoc frame the URL can't change:
    * the saved pick chooses the resort and a session flag opens the map. */
@@ -874,7 +877,7 @@ async function boot() {
     store.set(withLast(store.get(), id, null));
     try { if (resumeRun) sessionStorage.setItem(RESUME_KEY, '1'); } catch (error) { /* the URL carries it */ }
     try { if (daily) sessionStorage.setItem(DAILY_KEY, '1'); } catch (error) { /* the URL carries it */ }
-    LOAD.set(0.1, 'Skigebitt gëtt gewiesselt …');
+    LOAD.set(0.1, tr('Skigebitt gëtt gewiesselt …'));
     try { sessionStorage.setItem(OPEN_MAP_KEY, 'free'); } catch (error) { /* private mode: the picker shows again */ }
     try {
       const u = new URL(location.href);
@@ -916,7 +919,7 @@ async function boot() {
     pisteMap.setPark(resort.park ? { line: resort.park.line, name: resort.park.name } : null);
     pisteMap.setMarks(modes.marks());
     pisteMap.setTarget(coach.mapTarget());
-    navUi = createNavUi({ mapEl: mapScreen.el.querySelector('.mapbox'), pisteMap, coach: navCoach, startNote: () => (game.resume ? '' : 'Start: beim éischte Lift'), onGo: (t, r) => goNav(t, r), onStop: () => navCoach.stop(true), guideTarget: () => coach.mapTarget() });
+    navUi = createNavUi({ mapEl: mapScreen.el.querySelector('.mapbox'), pisteMap, coach: navCoach, startNote: () => (game.resume ? '' : tr('Start: beim éischte Lift')), onGo: (t, r) => goNav(t, r), onStop: () => navCoach.stop(true), guideTarget: () => coach.mapTarget() });
     setTimeout(() => navCoach.warm(), 1500);                                  // the graph in the idle time, so the first route does not wait
     const navPisteBtn = mapScreen.el.querySelector('#navPiste');
     if (navPisteBtn) navPisteBtn.addEventListener('click', () => { if (game.piste) navUi.showFor({ type: 'piste', piste: game.piste }); });
@@ -960,7 +963,7 @@ async function boot() {
     // once a piste was ready it stays ready (tiles streaming in elsewhere re-queue terrain work: Start must not flicker off under a tap)
     const ready = readyFor === p.id || (pending === 0 && terrain.stats.pending === 0);
     const open = modes.isOpen(p);
-    mapScreen.status(!open ? 'Gespaart: méi Stäre sammelen.' : ready ? 'Prett.' : `Pist gëtt gelueden … (${pending} Stécker)`, ready && open);
+    mapScreen.status(!open ? tr('Gespaart: méi Stäre sammelen.') : ready ? tr('Prett.') : tr('Pist gëtt gelueden … ({n} Stécker)', { n: pending }), ready && open);
     document.documentElement.dataset.skiStartReady = ready && open ? '1' : '0';
     document.documentElement.dataset.skiLocked = open ? '0' : '1';
     readyFor = ready ? p.id : null;
@@ -980,7 +983,7 @@ async function boot() {
       const ok = open && (readyLift === l.id || (streamer.pendingNear(l.top.x, l.top.z, 1200) === 0 && terrain.stats.pending === 0));
       readyLift = ok ? l.id : null;
       modePanel.freeReady(ok);
-      if (!open) { const st = mapScreen.el.querySelector('#freeStatus'); if (st) st.textContent = 'Nach net entdeckt: fuer do hin oder huel e Lift dohin.'; }
+      if (!open) { const st = mapScreen.el.querySelector('#freeStatus'); if (st) st.textContent = tr('Nach net entdeckt: fuer do hin oder huel e Lift dohin.'); }
       document.documentElement.dataset.skiFreeReady = ok ? '1' : '0';
       if (ok) streamer.release();
     }
@@ -997,7 +1000,7 @@ async function boot() {
 
   function startRun(p, mode, lateral = 0) {     // lateral: m right of the line at the start gate (online race: side by side)
     if (!p) return;
-    if (mode === MODES.run && !isRace() && !modes.isOpen(p) && !params.debug) { hud.toast('Gespaart'); return; }      // an online race may be on any piste
+    if (mode === MODES.run && !isRace() && !modes.isOpen(p) && !params.debug) { hud.toast(tr('Gespaart')); return; }      // an online race may be on any piste
     if (mapScreen) { mapScreen.close(); mapScreen = null; pisteMap = null; modePanel = null; }
     if (finishCard) { finishCard.close(); finishCard = null; }
     game.screen = 'ski';
@@ -1037,7 +1040,7 @@ async function boot() {
     modes.begin(game);                                                       // round 4A: stars / park / free ride parts
     game.resume = null; chPrompt.show(null);
     applySkiPhysics();                                                       // round 6: a timed / scored run = the reference ski
-    hud.show(true); hud.setPiste(p, mode); hud.setClock(mode === MODES.run ? 0 : null, 0); hud.setSplit(''); hud.setGates(game.run.gates.length ? `Slalom: 0 / ${game.run.gates.length}` : '');
+    hud.show(true); hud.setPiste(p, mode); hud.setClock(mode === MODES.run ? 0 : null, 0); hud.setSplit(''); hud.setGates(game.run.gates.length ? tr('Slalom: {a} / {b}', { a: 0, b: game.run.gates.length }) : '');
     input.showTouch(input.isTouch() || matchMedia('(pointer: coarse)').matches);
     input.setEnabled(true);
     streamer.focus(a.x, a.z);
@@ -1108,7 +1111,7 @@ async function boot() {
     const keep = game.state;
     startRun(p, MODES.free);
     if (keep && Math.hypot(keep.x - p.top.x, keep.z - p.top.z) < 150) { game.state = { ...keep, crash: 0 }; chase.snap(game.state); }
-    hud.toast(`Weider op: ${p.name}`);
+    hud.toast(tr('Weider op: {name}', { name: p.name }));
   }
 
   /** R8e (3V QA "Aua, e Bam!": after a tree crash the camera sat in the tree, the skier against the trunk): a respawn spot clear of
@@ -1156,7 +1159,7 @@ async function boot() {
 
   // ---- round 4A: snow park run, free ride all day, the lift ----
   function startPark() {
-    if (!parkLayout) { hud.toast('Kee Snowpark hei'); return; }
+    if (!parkLayout) { hud.toast(tr('Kee Snowpark hei')); return; }
     endCourse();
     startRun(parkLayout.run, MODES.park);
   }
@@ -1238,12 +1241,12 @@ async function boot() {
     game.phase = 'running'; hud.count('');
     game.hold = !!lift;                                     // R7-B: in the boarding zone he stands still until he moves
     document.documentElement.dataset.skiRunning = '1';
-    if (!lift) hud.toast('Fräi fueren');                                // (at a lift the Astegen / Erof button is the one prompt)
+    if (!lift) hud.toast(tr('Fräi fueren'));                                // (at a lift the Astegen / Erof button is the one prompt)
     if (window.Arcade && window.Arcade.startRun) window.Arcade.startRun();
     canvas.focus({ preventScroll: true });
     mark('free');
     post.hold(5000); qctl.settle(6000); setAlive(true);                 // 28 Nov 2026: a teleport / resort start: tiles, houses and shaders settle first
-    if (recoveredFrom && !recoverToldOnce) { recoverToldOnce = true; setTimeout(() => hud.toast(`Grafik dës Kéier: ${GFX().LABELS[level]} (no engem Feeler)`, 4000), 1200); }
+    if (recoveredFrom && !recoverToldOnce) { recoverToldOnce = true; setTimeout(() => hud.toast(tr('Grafik dës Kéier: {level} (no engem Feeler)', { level: tr(GFX().LABELS[level]) }), 4000), 1200); }
     navCoach.relocated();                                               // 29 Nov: a teleport / «Bei de Lift» while navigating: a new route from the new spot
     setTimeout(startExtras, 400);                                       // round 7 (A): the houses and streets after the first frames
     if (!pictureChecks) setTimeout(pictureCheck, 3500);                 // round 7 (A): the picture check
@@ -1257,7 +1260,7 @@ async function boot() {
     const st = game.state;
     // (round the trees if it can; a way only past a trunk beats no way: the station parts and houses are never crossed)
     const way = modes.lifts.guideWay(lift, down, { x: st.x, z: st.z }, standHeight, (x, z) => !!scatter.hit(x, z, 0.35, -1e9, quality.treeDensity), surfaceAt) || modes.lifts.guideWay(lift, down, { x: st.x, z: st.z }, standHeight, null, surfaceAt);
-    if (!way) { hud.toast(`${lift.name}: op déi giel Plaz fueren`, 2200); return false; }
+    if (!way) { hud.toast(tr('{name}: op déi giel Plaz fueren', { name: lift.name }), 2200); return false; }
     const cum = [0];
     for (let n = 1; n < way.length; n++) cum.push(cum[n - 1] + Math.hypot(way[n].x - way[n - 1].x, way[n].z - way[n - 1].z));
     const L = cum[cum.length - 1];
@@ -1321,14 +1324,14 @@ async function boot() {
     if (!lift) return;
     const view = buildLifts();
     const path = view.pathOf(lift.index), site = view.siteOf(lift.index);
-    if (!path || !site) { hud.toast('Dëse Lift fiert net'); return; }
+    if (!path || !site) { hud.toast(tr('Dëse Lift fiert net')); return; }
     const st = game.state;
     // mid stations: standing on a train stop's mat boards the train there (the stop's own frame stands in for the bottom's)
     const stopB = !guided && !down && modes.liftStop && lift.kind === 'train' ? modes.liftStop : null;
     const inZone = stopB ? stopB.inZone(st.x, st.z) : down ? !!(site.down && site.down.inZone(st.x, st.z)) : site.inZone(st.x, st.z);
     if (!inZone) {                                                            // easier boarding: guided in from the catchment
       if (guided) return;
-      if (st.speed > BOARDING.FAST) { hud.toast('Ze séier: brems fir anzesteigen', 1600); return; }
+      if (st.speed > BOARDING.FAST) { hud.toast(tr('Ze séier: brems fir anzesteigen'), 1600); return; }
       startApproach(lift, down);
       return;
     }
@@ -1353,7 +1356,7 @@ async function boot() {
         chainNext: modes.lifts.sectionAfter(lift), stops: stopsFor(lift, height, tree), exitAt: () => modes.lifts.world.exitOf(lift.index, height, tree, pistes.list) });
     }
     carrier = createCarrier({ scene, kind: path.kind, seats: path.seats, sub: path.sub, doorSide: path.sign, src: path.src });      // (the door on the boarding side)
-    if (path.shuttle && !down && !stopB) { const sw = view.shuttleBoard(lift.index); if (sw && sw.wait > 2) hud.toast(`D'Kabin kënnt (${Math.ceil(sw.wait)} s)`, 2200); }
+    if (path.shuttle && !down && !stopB) { const sw = view.shuttleBoard(lift.index); if (sw && sw.wait > 2) hud.toast(tr('D\'Kabin kënnt ({s} s)', { s: Math.ceil(sw.wait) }), 2200); }
     if (camMode === 'fp') { rideView = 'window'; rideCam = null; }          // R7-C: first person = the window view on a lift
     explore.rode(lift);
     guide.event({ t: 'lift', lift }); modes.liftRidden(lift);                      // 28 Nov: goals + daily challenge
@@ -1436,18 +1439,18 @@ async function boot() {
     const down = !!ride.down, l = ride.lift, at = down ? l.bottom : l.top;
     const starts = pistes.list.filter((p) => Math.hypot(p.top.x - at.x, p.top.z - at.z) < RIDE_PISTE_M).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     const next = ride.chainNext;
-    const title = `Am Lift: ${l.name}`;
-    const where = `${down ? 'Ënnen' : 'Uewen'} op ${Math.round(at.y)} m`;
-    const text = `${where} · ${starts.length ? `Pisten hei: ${starts.slice(0, 4).map((p) => p.name).join(', ')}${starts.length > 4 ? ' …' : ''}` : 'vun der Statioun fiers du eraus'}${next ? ` · Weiderfueren mam ${next.name}` : ''}`;
+    const title = tr('Am Lift: {name}', { name: l.name });
+    const where = tr(down ? 'Ënnen op {m} m' : 'Uewen op {m} m', { m: Math.round(at.y) });
+    const text = `${where} · ${starts.length ? `${tr('Pisten hei: {names}', { names: starts.slice(0, 4).map((p) => p.name).join(', ') })}${starts.length > 4 ? ' …' : ''}` : tr('vun der Statioun fiers du eraus')}${next ? ` · ${tr('Weiderfueren mam {name}', { name: next.name })}` : ''}`;
     return { starts, title, text, at };
   }
   function refreshRideMap() {
     if (!rideMap || !ride) return;
     const down = !!ride.down, l = ride.lift, T = rideMapTexts();
-    rideMap.screen.el.querySelector('.sub').textContent = `Am Lift: ${l.name}`;
+    rideMap.screen.el.querySelector('.sub').textContent = tr('Am Lift: {name}', { name: l.name });
     rideMap.base = T;
     rideMap.screen.setInfo(T.title, T.text);
-    rideMap.map.setRide({ lift: down ? { ...l, top: l.bottom, bottom: l.top } : l, starts: T.starts, label: 'Hei kënns du un', sub: `${Math.round(T.at.y)} m`, fit: true });
+    rideMap.map.setRide({ lift: down ? { ...l, top: l.bottom, bottom: l.top } : l, starts: T.starts, label: tr('Hei kënns du un'), sub: `${Math.round(T.at.y)} m`, fit: true });
   }
   function showRideMap() {
     if (rideMap || !ride || skipping || game.screen !== 'ski') return;
@@ -1456,8 +1459,8 @@ async function boot() {
     let hintT = 0;
     const info = (title, text, ms = 0) => { screen.setInfo(title, text); clearTimeout(hintT); if (ms) hintT = setTimeout(() => { if (rideMap && rideMap.base) screen.setInfo(rideMap.base.title, rideMap.base.text); }, ms); };
     const map = createPisteMap({ canvas: screen.canvas, resort, imageUrl: core.root + resort.map.file, root: core.root, height: field.farHeight, classes: core.classes, pistes,
-      onPick: (p) => info(p.name, `${DIFF_LB[p.diff]} · ${(p.length / 1000).toFixed(1)} km · ${Math.round(p.src.drop)} m erof`, 4000),
-      onTapWorld: () => info('Net um Lift', 'Teleportéieren geet net, wärend s de um Lift bass.', 2600) });
+      onPick: (p) => info(p.name, tr('{diff} · {km} km · {m} m erof', { diff: DIFF_LB[p.diff], km: (p.length / 1000).toFixed(1), m: Math.round(p.src.drop) }), 4000),
+      onTapWorld: () => info(tr('Net um Lift'), tr('Teleportéieren geet net, wärend s de um Lift bass.'), 2600) });
     screen.zoomButtons.forEach((b) => b.addEventListener('click', () => map.zoomBy(b.dataset.z === 'in' ? 1.5 : 1 / 1.5)));
     rideMap = { screen, map, base: T };
     const w = ride.where();
@@ -1510,7 +1513,7 @@ async function boot() {
     rideView = rideView === 'chase' ? 'window' : 'chase';
     rideCam = null;
     document.documentElement.dataset.skiRideView = rideView;
-    if (ride) hud.toast(rideView === 'window' ? 'Vue: duerch d\'Fënster' : 'Vue: vu baussen', 900);
+    if (ride) hud.toast(rideView === 'window' ? tr('Vue: duerch d\'Fënster') : tr('Vue: vu baussen'), 900);
   }
   /** Iwwersprangen: only on the carrier (not while boarding: one press = one boarding); a short fade to the top station. */
   async function skipRide() {
@@ -1562,7 +1565,7 @@ async function boot() {
     game.hold = true;                                                          // R7-B: 0 km/h until the player steers or pushes
     game.phase = 'running';
     input.setEnabled(true); input.showTouch(input.isTouch() || matchMedia('(pointer: coarse)').matches);
-    hud.toast(r.stopName ? `${r.lift.name} · ${r.stopName}: ${Math.round(game.state.y)} m` : r.down ? `${r.lift.name}: ënnen op ${Math.round(r.lift.bottom.y)} m` : `${r.lift.name}: uewen op ${Math.round(r.lift.top.y)} m`);
+    hud.toast(r.stopName ? `${r.lift.name} · ${r.stopName}: ${Math.round(game.state.y)} m` : r.down ? tr('{name}: ënnen op {m} m', { name: r.lift.name, m: Math.round(r.lift.bottom.y) }) : tr('{name}: uewen op {m} m', { name: r.lift.name, m: Math.round(r.lift.top.y) }));
     document.documentElement.dataset.skiRide = '';
     document.documentElement.dataset.skiRideDir = '';
     document.documentElement.dataset.skiRidePhase = '';
@@ -1587,7 +1590,7 @@ async function boot() {
       npcs: { on: () => npcOn, set: (on) => setNpcs(on) },
       daily: coach.ch ? { on: () => coach.enabled, set: (on) => coach.setEnabled(on) } : null,
       gear: { get: () => gearOf(skiType), set: (g) => setGear(g), allowed: () => gearAllowed() },
-      againLabel: game.mode === MODES.freeride ? '' : game.mode === MODES.park ? 'Park nach eng Kéier' : 'Nach eng Kéier',
+      againLabel: game.mode === MODES.freeride ? '' : game.mode === MODES.park ? tr('Park nach eng Kéier') : tr('Nach eng Kéier'),
       onResume: () => { menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); },
       onAgain: () => { menuCard = null; game.paused = false; again(); },
       onMap: () => { menuCard = null; game.paused = false; showMap(); },
@@ -1602,15 +1605,15 @@ async function boot() {
     if (mp && mp.onAction(action)) return;
     if (rideMap) { if (action === 'map' || action === 'menu') closeRideMap(); return; }          // the map on a lift: M / Esc close it, nothing else reaches the ride
     if (action === 'midout' || action === 'midstay') { midChoose(action === 'midout' ? 'out' : 'stay'); return; }
-    if (action === 'weather') { const m = env.cycleWeather(); hud.toast(`Wieder: ${WEATHER_LABEL[m]}${m === 'random' ? ` (${WEATHER_LABEL[env.state.weatherId]})` : ''}`); }
-    else if (action === 'time') { const m = env.cycleTime(); if (modes.clock && m !== 'random') modes.clock.set(startHourFor(m)); hud.toast(`Zäit: ${TIME_LABEL[m]}${m === 'random' ? ` (${TIME_LABEL[env.state.timeId]})` : ''}`); }
-    else if (action === 'reset') { if (game.screen === 'ski' && game.phase === 'running') respawn('Zréck op d\'Pist'); }
+    if (action === 'weather') { const m = env.cycleWeather(); hud.toast(`${tr('Wieder: {w}', { w: WEATHER_LABEL[m] })}${m === 'random' ? ` (${WEATHER_LABEL[env.state.weatherId]})` : ''}`); }
+    else if (action === 'time') { const m = env.cycleTime(); if (modes.clock && m !== 'random') modes.clock.set(startHourFor(m)); hud.toast(`${tr('Zäit: {w}', { w: TIME_LABEL[m] })}${m === 'random' ? ` (${TIME_LABEL[env.state.timeId]})` : ''}`); }
+    else if (action === 'reset') { if (game.screen === 'ski' && game.phase === 'running') respawn(tr('Zréck op d\'Pist')); }
     else if (action === 'menu') { if (gearCard) gearCard.close(); else if (skiCard) skiCard.close(); else if (menuCard) { menuCard.close(); menuCard = null; game.paused = false; input.setEnabled(game.phase === 'running' || game.phase === 'countdown'); } else if (game.screen === 'map' && game.resume) resumeFree(); else openMenu(); }
     else if (action === 'map') { if (game.screen === 'ski') showMap(); else if (game.screen === 'map' && game.resume) resumeFree(); }
     else if (action === 'view') { if (ride) toggleRideView(); }
     else if (action === 'camera') { setCamMode(camMode === 'fp' ? 'chase' : 'fp'); }
     else if (action === 'gear') { if (game.screen === 'ski' && !ride && !menuCard && !skiCard && !gearCard) setGear(nextGear(gearOf(skiType))); else if (game.screen === 'map' && modePanel) setGear(nextGear(gearOf(skiType))); }
-    else if (action === 'mute') { const next = !audio.isMuted(); audio.setMuted(next); hud.toast(next ? 'Toun aus' : 'Toun un'); }
+    else if (action === 'mute') { const next = !audio.isMuted(); audio.setMuted(next); hud.toast(next ? tr('Toun aus') : tr('Toun un')); }
     else if (action === 'lift') { if (ride) skipRide(); else boardLift(); }
     else if (action === 'confirm') {
       if (game.screen === 'ski' && ride) skipRide();
@@ -1652,7 +1655,7 @@ async function boot() {
     qctl.setMode(true, choice);
   });
   /** Once a frame while the game runs (post.tick's frames): the Grafik level controller. ms = the frame time. */
-  const HINT = { high: 'Ze lues? Probéier Mëttel oder Automatesch', medium: 'Ze lues? Probéier Niddreg oder Automatesch' };
+  const HINT = labels({ high: 'Ze lues? Probéier Mëttel oder Automatesch', medium: 'Ze lues? Probéier Niddreg oder Automatesch' });
   function qualityFrame(ms) {
     post.setBudget(qctl.target);
     if (params.q) return;
@@ -1670,7 +1673,7 @@ async function boot() {
     qctl.setLevel(ev.level);
     writeAutoLevel(ev.level);
     document.documentElement.dataset.skiGfxAuto = `${ev.type}:${ev.level}`;
-    hud.toast(`Grafik: ${GFX().LABELS[ev.level]}`, 1400);
+    hud.toast(tr('Grafik: {level}', { level: tr(GFX().LABELS[ev.level]) }), 1400);
   }
 
   // ---------------- R7-C: camera mode, push start, the course, avalanches, Lawin ----------------
@@ -1681,7 +1684,7 @@ async function boot() {
     fp.snap(); if (game.state) chase.snap(game.state);
     if (ride) { rideView = camMode === 'fp' ? 'window' : 'chase'; rideCam = null; document.documentElement.dataset.skiRideView = rideView; }
     document.documentElement.dataset.skiCam = camMode;
-    if (!quiet) hud.toast(camMode === 'fp' ? 'Kamera: éischt Persoun' : 'Kamera: hannendrun', 1100);
+    if (!quiet) hud.toast(camMode === 'fp' ? tr('Kamera: éischt Persoun') : tr('Kamera: hannendrun'), 1100);
   }
   /** At "0": a start-gate kick down the course (COURSE.push m/s), no start from standstill. */
   function pushStart() {
@@ -1730,7 +1733,7 @@ async function boot() {
     placeAt(p[0], p[1], h);
     game.state = { ...game.state, vx: Math.cos(h) * 4, vz: Math.sin(h) * 4, speed: 4 };
     if (modes.freeRun) modes.freeRun.moved({ x: p[0], z: p[1], heading: h });
-    hud.toast(`Lawin-Challenge ${face.index + 1}: fuer erof!`, 1600);
+    hud.toast(tr('Lawin-Challenge {n}: fuer erof!', { n: face.index + 1 }), 1600);
     setTimeout(() => { if (game.mode === MODES.freeride) avalanches.startLawin(face); }, 900);
   }
   avalanches = createAvalanches({
@@ -1774,7 +1777,7 @@ async function boot() {
     pictureChecks++;
     const step = pictureChecks;
     console.warn(`[ski] the picture looks broken (${n} colours, ${shaderErrors.length} shader errors): safety step ${step}`);
-    if (step === 1 && level !== 'low') { applyQuality('low'); qctl.setLevel('low'); hud.toast('Feeler an der Grafik: dës Kéier Niddreg', 3000); }      // a broken picture: this page life only, the pick stays
+    if (step === 1 && level !== 'low') { applyQuality('low'); qctl.setLevel('low'); hud.toast(tr('Feeler an der Grafik: dës Kéier Niddreg'), 3000); }      // a broken picture: this page life only, the pick stays
     else post.fallback(Math.min(2, step - (level === 'low' ? 0 : 1)));
     document.documentElement.dataset.skiSafe = String(post.safe);
     setTimeout(pictureCheck, 1500);
@@ -1799,7 +1802,7 @@ async function boot() {
     if (game.screen === 'ski' && !game.paused && s) {
       if (game.phase === 'countdown') {
         game.countdown -= dt;
-        hud.count(game.countdown > 0 ? String(Math.ceil(game.countdown)) : 'Lass!');
+        hud.count(game.countdown > 0 ? String(Math.ceil(game.countdown)) : tr('Lass!'));
         const tick = Math.ceil(game.countdown);
         if (tick !== game.lastTick) { game.lastTick = tick; if (tick > 0) audio.event('count'); }
         if (game.countdown <= 0) { audio.event('go'); game.phase = 'running'; document.documentElement.dataset.skiRunning = '1'; setTimeout(() => hud.count(''), 700); mark('go'); pushStart(); }
@@ -1828,7 +1831,7 @@ async function boot() {
           if (game.phase === 'running' && !held && !replay.active && !game.bot && !game.override) modes.distance.add(prevState, game.state);      // 28 Nov: the lifetime km (own skiing only: no lift, teleport, crash, replay, bot)
           if (wasAir && game.state.grounded && game.state.crash === 0) audio.event('land', { impact: Math.min(1, Math.abs(vyAir) / 8) });
           if (!wasCrash && game.state.crash > 0) audio.event('crash');
-          if (!wasCrash && game.state.crash > 0) hud.toast(game.state.crashKind === 'tree' ? 'Aua, e Bam!' : game.state.crashKind === 'rock' ? 'Aua, e Steen!' : 'Gefall!');
+          if (!wasCrash && game.state.crash > 0) hud.toast(game.state.crashKind === 'tree' ? tr('Aua, e Bam!') : game.state.crashKind === 'rock' ? tr('Aua, e Steen!') : tr('Gefall!'));
           if (wasCrash && game.state.crash === 0) respawn('');
           modes.after(prevState, game.state, SKI.dt, game);
           if (game.phase === 'running') {
@@ -1836,8 +1839,8 @@ async function boot() {
             for (const ev of events) {
               if (ev.type === 'lift') { modes.freeEvent(ev); continue; }
               if (ev.type === 'finish' || ev.type === 'invalid') { finish(ev); break; }
-              if (ev.type === 'offpiste' && game.mode !== MODES.run) respawn('Zréck op d\'Pist');        // R7-C: a timed run warns (course.js), never resets
-              if (ev.type === 'missed-gate') { audio.event('miss'); hud.toast('Paart verpasst: +5 s'); if (runProps) runProps.markGate(ev.index, false); }
+              if (ev.type === 'offpiste' && game.mode !== MODES.run) respawn(tr('Zréck op d\'Pist'));        // R7-C: a timed run warns (course.js), never resets
+              if (ev.type === 'missed-gate') { audio.event('miss'); hud.toast(tr('Paart verpasst: +5 s')); if (runProps) runProps.markGate(ev.index, false); }
               if (ev.type === 'gate') audio.event(ev.ok === false ? 'miss' : 'gate');
             }
             if (game.mode !== MODES.run && game.run.progress > game.piste.length - 15 && game.phase === 'running') finish(null);
@@ -1971,8 +1974,8 @@ async function boot() {
         hud.setEnv(env.state.weatherId, env.state.timeId);
         if (game.run && game.run.timed && game.phase !== 'countdown') {
           hud.setClock(game.run.ms, game.run.penalty);
-          if (game.run.gates.length) hud.setGates(`Slalom: ${game.run.gates.filter((g) => g.result === true).length} / ${game.run.gates.length}`);
-          if (game.ghost) { const gq = ghostAt(game.ghost, game.run.elapsed * 1000); const d = game.run.progress - gq.s; hud.setSplit(`Geescht ${d >= 0 ? '+' : ''}${Math.round(d)} m`); }
+          if (game.run.gates.length) hud.setGates(tr('Slalom: {a} / {b}', { a: game.run.gates.filter((g) => g.result === true).length, b: game.run.gates.length }));
+          if (game.ghost) { const gq = ghostAt(game.ghost, game.run.elapsed * 1000); const d = game.run.progress - gq.s; hud.setSplit(tr('Geescht {d} m', { d: `${d >= 0 ? '+' : ''}${Math.round(d)}` })); }
         }
         if (game.mode === MODES.free && time - game.lastNearest > 1) {
           game.lastNearest = time;
@@ -2019,7 +2022,7 @@ async function boot() {
     const after = addSkiStats(before, { off: scripted ? 0 : off, top: statTop });
     if (after === before) return;
     store.set(after);
-    for (const t of modes.newSkis(before, after)) hud.toast(`Neie Ski: ${t.name}!`, 2600);
+    for (const t of modes.newSkis(before, after)) hud.toast(tr('Neie Ski: {name}!', { name: t.name }), 2600);
     modes.cloud.push(after);
   }
 
@@ -2220,7 +2223,7 @@ async function boot() {
     if (!t) return null;
     if (t.type === 'lift' && t.lift) return { k: 'lift', id: String(t.lift.index), x: t.lift.bottom.x, z: t.lift.bottom.z, n: t.lift.name };
     if (t.type === 'piste' && t.piste) return { k: 'piste', id: hash5(t.piste.id), x: t.piste.top.x, z: t.piste.top.z, n: t.piste.name };
-    return Number.isFinite(t.x) ? { k: 'place', id: '', x: t.x, z: t.z, n: t.name || 'Ziel' } : null;
+    return Number.isFinite(t.x) ? { k: 'place', id: '', x: t.x, z: t.z, n: t.name || tr('Ziel') } : null;
   }
   function applyNav(nav) {
     let target = null;
@@ -2228,7 +2231,7 @@ async function boot() {
     else if (nav.k === 'piste') { const p = pistes.list.find((q) => hash5(q.id) === nav.id); if (p) target = { type: 'piste', piste: p }; }
     if (!target) target = { type: 'place', x: nav.x, z: nav.z, name: nav.n };
     const r = navCoach.begin(target);
-    if (!r || !r.ok) hud.toast('Navigatioun: kee Wee méi dohin', 2600);
+    if (!r || !r.ok) hud.toast(tr('Navigatioun: kee Wee méi dohin'), 2600);
   }
   /** Where he is put: a lift ride goes on at the top (the bottom when he had only just boarded / queued), a free ride on the same spot, moved to the
    *  nearest safe snow only when that spot is in a building / station / trees / on a steep face; never mid-air (goFree puts him on the ground). */
@@ -2268,7 +2271,7 @@ async function boot() {
       if (modes.clock && snap.hour !== undefined) modes.clock.set(snap.hour);
       if (snap.st) { const s = modes.sessionStats; s.distance = snap.st.d; s.vertical = snap.st.v; s.lifts = snap.st.l; s.top = snap.st.top; s.off = snap.st.off; s.time = snap.st.tm; statOff0 = s.off; }
       if (snap.nav) applyNav(snap.nav);
-      hud.toast(snap.mp ? 'Weider: d\'Online-Lobby gëtt net erëm opgemaach' : 'Weiderfueren', 2600);
+      hud.toast(snap.mp ? tr('Weider: d\'Online-Lobby gëtt net erëm opgemaach') : tr('Weiderfueren'), 2600);
       document.documentElement.dataset.skiResumed = '1';
     } catch (error) {
       console.error('[ski] resume failed', error);
@@ -2289,7 +2292,7 @@ async function boot() {
   }
 
   // first build around the default piste behind the loading screen, then the picker (or straight onto the piste with ?auto=1)
-  LOAD.set(0.75, 'Pisten ginn opgebaut …');
+  LOAD.set(0.75, tr('Pisten ginn opgebaut …'));
   const lastRun = store.get().last || {};
   const startPiste = pistes.byId.get(params.piste) || openPisteNear((lastRun.resort === rid && pistes.byId.get(lastRun.piste)) || pistes.byId.get(resort.start) || pistes.byId.get(DEFAULT_PISTE) || pistes.list[0]);
   game.piste = startPiste;
@@ -2373,6 +2376,6 @@ boot().catch((error) => {
     if (leaving) return;
     console.error('[ski] boot failed', error);
     document.documentElement.dataset.bootError = error.message || 'boot';
-    LOAD.fail(`Feeler: ${error.message}`);
+    LOAD.fail(tr('Feeler: {msg}', { msg: error.message }));
   }, BOOT_REPORT_DELAY_MS);
 });

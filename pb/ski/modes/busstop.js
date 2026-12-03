@@ -5,11 +5,12 @@
  *   - the game: a simple static stop (pole, sign, shelter; ONE instanced mesh, no moving bus) and, standing at it, the prompt «Mam Bus op …» that fades
  *     and puts the skier at the other stop (main.js goFree, the same fade / tile-ready code as every fast travel).
  * The pure part (stopLinks, stopAt) is exported for the Node checks. */
+import { t as tr } from '../i18n.js';
 const THREE = typeof window !== 'undefined' ? window.THREE : null;
 
 export const BUS = Object.freeze({ trigger: 24, rearm: 70, maxSpeed: 7, arrive: 6 });
 const KIND_LB = { bus: 'Bus', train: 'Zuch', shuttle: 'Shuttle' };
-export const kindLabel = (k) => KIND_LB[k] || 'Bus';
+export const kindLabel = (k) => tr(KIND_LB[k] || 'Bus');
 
 /** Map stop id -> [{ to: stop, kind, name, min }] (a link is both ways unless `oneway`). */
 export function stopLinks(transfers) {
@@ -115,7 +116,7 @@ export function createBusStops({ scene, transfers, height, ui, onGo }) {
   function show(s) {
     const el = dom(), opts = links.get(s.id) || [];
     state.current = s;
-    el.innerHTML = `<div class="bt">${esc(s.name)}</div>` + opts.map((o, i) => `<button type="button" data-i="${i}">Mam ${kindLabel(o.kind)} op ${esc(o.to.name)}<small>${esc(o.name)} · ~${o.min} Min</small></button>`).join('') + '<button type="button" class="no">Net elo</button>';
+    el.innerHTML = `<div class="bt">${esc(s.name)}</div>` + opts.map((o, i) => `<button type="button" data-i="${i}">${esc(tr('Mam {kind} op {to}', { kind: kindLabel(o.kind), to: o.to.name }))}<small>${esc(o.name)} · ~${tr('{min} Min', { min: o.min })}</small></button>`).join('') + `<button type="button" class="no">${tr('Net elo')}</button>`;
     el.classList.add('on');
     document.documentElement.dataset.skiBusPrompt = s.id;
     el.onclick = (ev) => {

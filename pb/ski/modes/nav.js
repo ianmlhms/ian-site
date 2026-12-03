@@ -11,6 +11,7 @@
  *   r.ok -> r.steps [{ type: 'piste' | 'lift' | 'off' | 'arrive', ... }], r.totals, r.pts; else r.reason ('unreachable' | 'far' | 'empty') + r.nearest (+ r.alt)
  *
  * pistes = createPisteSet(resort) (list of { id, name, ref, diff, x, z, s, length, src }), lifts = createLiftNet (list, sectionAfter). */
+import { t, locale } from '../i18n.js';
 
 export const NAV = Object.freeze({
   STEP: 25,            // m between piste nodes
@@ -517,9 +518,9 @@ export function createNavGraph({ pistes, lifts, places = [], heightAt, transfers
 /** "12 Min" / "1 St 05" for a route's time. */
 export function formatNavTime(secs) {
   const m = Math.max(1, Math.round(secs / 60));
-  return m < 60 ? `${m} Min` : `${Math.floor(m / 60)} St ${String(m % 60).padStart(2, '0')}`;
+  return m < 60 ? t('{m} Min', { m }) : t('{h} St {m}', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') });
 }
 /** "840 m" / "3,4 km". */
 export function formatNavDist(m) {
-  return m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`;
+  return m >= 1000 ? t('{km} km', { km: (m / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) : t('{m} m', { m: Math.round(m / 10) * 10 });
 }

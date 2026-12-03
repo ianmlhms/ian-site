@@ -4,6 +4,8 @@
  * Guests, a standalone page and test mode keep the challenge local (no request, a short hint in the board). Tiny: one row per player and day.
  *   time            value = the run (ms), shown m:ss.hh, lower is better; the better run of the day replaces the row
  *   stars / combo   value = the second of the (Luxembourg) day the challenge was completed (server clock): shown "um 14:32", the first is first */
+import { t } from '../i18n.js';
+
 const RPC_TIMEOUT_MS = 8000;
 const CACHE_MS = 45000;
 
@@ -14,7 +16,7 @@ export const fmtBoardValue = (kind, value) => {
     return `${m}:${String(s % 60).padStart(2, '0')}.${String(cs % 100).padStart(2, '0')}`;
   }
   const h = Math.floor(value / 3600), m = Math.floor((value % 3600) / 60);
-  return `um ${h}:${String(m).padStart(2, '0')}`;
+  return t('um {time}', { time: `${h}:${String(m).padStart(2, '0')}` });
 };
 
 /** A board answer (rows of ski_daily_board) as { rows: [{ rank, name, value, me }], total, me: row | null }; null when it is not one. */
@@ -115,18 +117,18 @@ export const dailyBoard = () => shared || (shared = createDailyBoard());
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /** The board as HTML: the top 10 and your place (a gap row when you are outside them). */
 export function boardHtml(b, kind) {
-  if (!b) return '<p class="m">Klassement gëtt gelueden …</p>';
-  if (b.error === 'guest') return '<p class="m">Mell dech am Arcade un, dann stees du am Klassement. Ouni Kont bleift d\'Dagesfuerderung nëmme bei dir.</p>';
-  if (b.error) return '<p class="m">D\'Klassement ass grad net erreechbar.</p>';
-  if (!b.rows.length) return '<p class="m">Nach keen fäerdeg haut. Sief deen éischten!</p>';
+  if (!b) return `<p class="m">${t('Klassement gëtt gelueden …')}</p>`;
+  if (b.error === 'guest') return `<p class="m">${t("Mell dech am Arcade un, dann stees du am Klassement. Ouni Kont bleift d'Dagesfuerderung nëmme bei dir.")}</p>`;
+  if (b.error) return `<p class="m">${t("D'Klassement ass grad net erreechbar.")}</p>`;
+  if (!b.rows.length) return `<p class="m">${t('Nach keen fäerdeg haut. Sief deen éischten!')}</p>`;
   const rows = [];
   let prev = 0;
   for (const r of b.rows) {
     if (prev && r.rank > prev + 1) rows.push('<li class="gap">…</li>');
-    rows.push(`<li class="${r.me ? 'me' : ''}" data-rank="${r.rank}"><span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}${r.me ? ' (du)' : ''}</span><span class="vl">${esc(fmtBoardValue(kind, r.value))}</span></li>`);
+    rows.push(`<li class="${r.me ? 'me' : ''}" data-rank="${r.rank}"><span class="rk">${r.rank}</span><span class="nm">${esc(r.name)}${r.me ? ` ${t('(du)')}` : ''}</span><span class="vl">${esc(fmtBoardValue(kind, r.value))}</span></li>`);
     prev = r.rank;
   }
-  return `<ol class="dbrows">${rows.join('')}</ol><p class="m dbfoot">${b.total} ${b.total === 1 ? 'huet' : 'hunn'} haut gemaach${b.me ? ` · Du bass ${b.me.rank}.` : ''}</p>`;
+  return `<ol class="dbrows">${rows.join('')}</ol><p class="m dbfoot">${b.total === 1 ? t('{n} huet haut gemaach', { n: b.total }) : t('{n} hunn haut gemaach', { n: b.total })}${b.me ? ` · ${t('Du bass {rank}.', { rank: b.me.rank })}` : ''}</p>`;
 }
 
 /** Fills `box` with the board of today's challenge `ch` ({ day, type }); a failed request leaves the hint text. */

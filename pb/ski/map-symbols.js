@@ -1,5 +1,6 @@
 /* The printed piste map's signs (Canvas 2D, own drawing): lift pictograms, piste number discs, flags, park / landmark signs, the compass,
  * the title and the print credits. All sizes are CSS px. Pure drawing, no state. */
+import { t } from './i18n.js';
 export const INK = '#1a1d24';
 export const LIFT_PICK = '#ffc400';
 export const DAILY = '#f5a300';            // the daily challenge's accent (map target, minimap, chip)
@@ -169,7 +170,7 @@ export function drawYou(g, x, y, h, tw, cone = 64, half = 0.55) {
   g.font = `800 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillStyle = YOU; g.strokeStyle = '#fff'; g.lineWidth = 2;
   roundRect(g, x - tw / 2 - 8, y - 40, tw + 16, 20, 10); g.fill(); g.stroke();
-  g.fillStyle = '#fff'; g.fillText('Du', x, y - 29.5);
+  g.fillStyle = '#fff'; g.fillText(t('Du'), x, y - 29.5);
 }
 
 /** Off screen: an arrow at the edge pointing to him. */
@@ -181,5 +182,5 @@ export function drawYouEdge(g, x, y, w, h) {
   g.rotate(a); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(11, 0); g.lineTo(-3, 7); g.lineTo(-3, -7); g.closePath(); g.fill();
   g.restore();
   g.font = `800 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  haloText(g, 'Du', ex, ey + (ey > h / 2 ? -27 : 27), '#b34400');
+  haloText(g, t('Du'), ex, ey + (ey > h / 2 ? -27 : 27), '#b34400');
 }

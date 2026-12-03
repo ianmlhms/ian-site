@@ -4,6 +4,7 @@
  * handed to the share sheet on a touch device (iPad Safari), else downloaded; a card shows the picture so it can also be saved with a
  * long press, where neither works. The look on the screen is a CSS filter on the canvas (cheap, compositor), the saved file gets the same
  * look from a pixel pass (Safari has no 2D ctx.filter). Pure orbit maths + DOM, no THREE. */
+import { t } from './i18n.js';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 export const LOOKS = Object.freeze([
@@ -54,8 +55,8 @@ export function createPhoto({ root, canvas, height, blocked = () => false, rende
   function showCard(blob, name) {
     closeCard();
     cardUrl = URL.createObjectURL(blob);
-    card = el(`<div class="card phcard" role="dialog" aria-label="Foto"><h2>Foto</h2><img alt="Dat Foto" src="${cardUrl}"><p class="phhint">Laang op d'Bild drécken, fir et ze späicheren.</p>
-      <div class="acts"><button type="button" class="btn primary" data-a="dl">Eroflueden</button><button type="button" class="btn" data-a="x">Zou</button></div></div>`);
+    card = el(`<div class="card phcard" role="dialog" aria-label="${t('Foto')}"><h2>${t('Foto')}</h2><img alt="${t('Dat Foto')}" src="${cardUrl}"><p class="phhint">${t("Laang op d'Bild drécken, fir et ze späicheren.")}</p>
+      <div class="acts"><button type="button" class="btn primary" data-a="dl">${t('Eroflueden')}</button><button type="button" class="btn" data-a="x">${t('Zou')}</button></div></div>`);
     card.querySelector('[data-a="x"]').addEventListener('click', closeCard);
     card.querySelector('[data-a="dl"]').addEventListener('click', () => download(blob, name));
     root.appendChild(card);
@@ -83,7 +84,7 @@ export function createPhoto({ root, canvas, height, blocked = () => false, rende
   async function save() {
     let blob = null;
     try { blob = await capture(); } catch (error) { console.warn('[ski] photo could not be made', error); }
-    if (!blob) { onToast('Foto huet net geklappt'); return null; }
+    if (!blob) { onToast(t('Foto huet net geklappt')); return null; }
     const name = `ski-alpen-${stamp()}.png`;
     let shared = false;
     if (isTouchDevice() && typeof navigator.canShare === 'function' && typeof File === 'function') {
@@ -94,15 +95,15 @@ export function createPhoto({ root, canvas, height, blocked = () => false, rende
     }
     if (!shared) download(blob, name);
     showCard(blob, name);
-    onToast(shared ? 'Foto gedeelt' : 'Foto gespäichert');
+    onToast(shared ? t('Foto gedeelt') : t('Foto gespäichert'));
     return { size: blob.size, name, shared };
   }
 
   function build() {
-    const surface = el('<div class="phsurf" aria-label="Foto: zéien fir ze dréinen, zwee Fanger fir ze zoomen"></div>');
-    const b = el(`<div class="phbar" role="group" aria-label="Foto"><div class="phrow"><b class="phtitle">📷 Foto</b>
-      <div class="seg phlooks" aria-label="Look">${LOOKS.map((l) => `<button type="button" data-v="${l.id}">${l.label}</button>`).join('')}</div></div>
-      <div class="phrow"><button type="button" class="btn primary" data-a="save">Foto späicheren</button><button type="button" class="btn" data-a="x">Zou</button></div></div>`);
+    const surface = el(`<div class="phsurf" aria-label="${t('Foto: zéien fir ze dréinen, zwee Fanger fir ze zoomen')}"></div>`);
+    const b = el(`<div class="phbar" role="group" aria-label="${t('Foto')}"><div class="phrow"><b class="phtitle">📷 ${t('Foto')}</b>
+      <div class="seg phlooks" aria-label="${t('Look')}">${LOOKS.map((l) => `<button type="button" data-v="${l.id}">${t(l.label)}</button>`).join('')}</div></div>
+      <div class="phrow"><button type="button" class="btn primary" data-a="save">${t('Foto späicheren')}</button><button type="button" class="btn" data-a="x">${t('Zou')}</button></div></div>`);
     b.querySelector('.phlooks').addEventListener('click', (e) => { const x = e.target.closest('button'); if (x) setLook(x.dataset.v); });
     b.querySelector('[data-a="save"]').addEventListener('click', () => { save(); });
     b.querySelector('[data-a="x"]').addEventListener('click', () => api.close());

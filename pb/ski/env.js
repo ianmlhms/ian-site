@@ -6,13 +6,14 @@
  * changes a time or a score. */
 import { shadowUniforms } from './shadows.js';
 import { RANDOM_WEATHER, RANDOM_TIME } from './config.js';
+import { labels } from './i18n.js';
 
 const THREE = window.THREE;
 
 export const TIME_IDS = Object.freeze(['morning', 'midday', 'evening']);
 export const WEATHER_IDS = Object.freeze(['sun', 'cloudy', 'snow', 'fog']);
-export const TIME_LABEL = Object.freeze({ random: 'Zoufälleg', morning: 'Moien', midday: 'Mëtteg', evening: 'Owend' });
-export const WEATHER_LABEL = Object.freeze({ random: 'Zoufälleg', sun: 'Sonn', cloudy: 'Wolleken', snow: 'Schnéi', fog: 'Niwwel' });
+export const TIME_LABEL = labels({ random: 'Zoufälleg', morning: 'Moien', midday: 'Mëtteg', evening: 'Owend' });
+export const WEATHER_LABEL = labels({ random: 'Zoufälleg', sun: 'Sonn', cloudy: 'Wolleken', snow: 'Schnéi', fog: 'Niwwel' });
 export const WEATHER_ICON = Object.freeze({ sun: '☀️', cloudy: '☁️', snow: '🌨️', fog: '🌫️' });
 export const TIME_ICON = Object.freeze({ morning: '🌅', midday: '🕛', evening: '🌇' });
 const STORE = Object.freeze({ time: 'pb_ski_time', weather: 'pb_ski_weather' });

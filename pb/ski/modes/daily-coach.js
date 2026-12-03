@@ -5,9 +5,10 @@ import { dayOf, dailyFor, dailyDone, dailyText, dailyProgress, streakNow } from 
 import { createGuide as createDailyGuide, clockText } from './daily-guide.js';
 import { dailyBoard } from './daily-board.js';
 import { SERIE } from './goals-view.js';
+import { t, locale, localName } from '../i18n.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const preciseText = (ms) => { const t = Math.floor(ms / 100) / 10, m = Math.floor(t / 60); return `${m}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`; };
+const preciseText = (ms) => { const tenth = Math.floor(ms / 100) / 10, m = Math.floor(tenth / 60); return `${m}:${(tenth % 60).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).padStart(4, '0')}`; };
 
 /** ctx = { guide (pb/ski/guide.js), rid, resort, pistes, store, uiRoot, gateAt(p) -> {x,z,heading}, hash5, liftKeyOf(src), areaName(rid), isOpen(p),
  *          maskOf(p), liftByIndex(i), boardSpot(lift), onSwitch(rid), onPause(on) } */
@@ -25,14 +26,14 @@ export function createDailyCoach(ctx) {
     rid, pistes: pistes.list, hash5: ctx.hash5, gateOf: ctx.gateAt, liftOf, maskOf: ctx.maskOf, isOpen: ctx.isOpen, areaName: ctx.areaName,
   });
   let lastPos = { x: 0, z: 0 };
-  const name = (t) => (t.kind === 'lift' ? `Lift ${t.lift.name}` : t.piste.name);
+  const name = (tg) => (tg.kind === 'lift' ? t('Lift {name}', { name: localName(tg.lift.name) }) : localName(tg.piste.name));
   const source = {
     progress: () => dg.progressText(store.get()),
     active: () => !!ch && !dailyDone(store.get(), day),
     next(pos) {
       lastPos = pos || lastPos;
-      const t = dg.here ? dg.next(store.get(), lastPos) : null;
-      return t ? { ...t, name: name(t) } : null;
+      const tg = dg.here ? dg.next(store.get(), lastPos) : null;
+      return tg ? { ...tg, name: name(tg) } : null;
     },
     highlight() {
       const pistesOf = ch.type === 'stars' ? (guide.target && guide.target.piste ? [guide.target.piste] : []) : dg.piste ? [dg.piste] : [];
@@ -41,13 +42,13 @@ export function createDailyCoach(ctx) {
   };
   const wrong = !ch ? null : {
     get show() { return !dg.here && !dailyDone(store.get(), day); },
-    get text() { return `Am Skigebitt ${ctx.areaName(ch.rid)}`; },
-    line: `Dagesfuerderung: ${ctx.areaName(ch.rid)}`,
-    short: 'Wiesselen',
-    button: "An d'Skigebitt wiesselen",
+    get text() { return t('Am Skigebitt {area}', { area: ctx.areaName(ch.rid) }); },
+    get line() { return t('Dagesfuerderung: {text}', { text: ctx.areaName(ch.rid) }); },
+    get short() { return t('Wiesselen'); },
+    get button() { return t("An d'Skigebitt wiesselen"); },
     onSwitch: () => ctx.onSwitch(ch.rid),
   };
-  const spec = ch ? { id: 'daily', title: () => dg.title(), label: 'Dagesfuerderung', source, wrong, onTitle: () => coach.showIntro() } : null;
+  const spec = ch ? { id: 'daily', title: () => dg.title(), get label() { return t('Dagesfuerderung'); }, source, wrong, onTitle: () => coach.showIntro() } : null;
 
   const coach = {
     ch, guide: dg, day,
@@ -73,17 +74,18 @@ export function createDailyCoach(ctx) {
       if (intro || !ch) { if (onClose) onClose(); return; }
       const info = dg.here ? dg.intro(store.get()) : null;
       const wrong = !dg.here;
-      const head = info ? info.head : `Dagesfuerderung: ${dailyText(ch, ctx.areaName(ch.rid))}`;
-      const lines = info ? info.lines : [`Dës Dagesfuerderung ass zu <b>${esc(ctx.areaName(ch.rid))}</b>. Wiessel an dat Skigebitt, dann bréngen ech dech op de richtege Plaz.`];
+      const head = info ? info.head : t('Dagesfuerderung: {text}', { text: dailyText(ch, ctx.areaName(ch.rid)) });
+      const headPrefix = t('Dagesfuerderung: {text}', { text: '' });
+      const lines = info ? info.lines : [t('Dës Dagesfuerderung ass zu <b>{area}</b>. Wiessel an dat Skigebitt, dann bréngen ech dech op de richtege Plaz.', { area: esc(ctx.areaName(ch.rid)) })];
       const c = document.createElement('div');
       c.className = 'card dgintro';
       c.id = 'dgIntro';
       c.setAttribute('role', 'dialog');
-      c.setAttribute('aria-label', 'Dagesfuerderung');
-      c.innerHTML = `<div class="dgk">Dagesfuerderung</div><h2>${esc(head.replace(/^Dagesfuerderung: /, ''))}</h2>
+      c.setAttribute('aria-label', t('Dagesfuerderung'));
+      c.innerHTML = `<div class="dgk">${t('Dagesfuerderung')}</div><h2>${esc(head.startsWith(headPrefix) ? head.slice(headPrefix.length) : head)}</h2>
         <ul class="dglines">${lines.map((l) => `<li>${l}</li>`).join('')}</ul>
-        ${info ? `<div class="dgmeta"><span>Fortschrëtt: <b>${esc(info.progress)}</b></span><span>Serie: ${esc(SERIE(streakNow(store.get(), day)))}</span></div>` : ''}
-        <div class="acts">${wrong ? '<button type="button" class="btn primary big" data-a="switch">An d\'Skigebitt wiesselen</button><button type="button" class="btn" data-a="go">Zou</button>' : '<button type="button" class="btn primary big" data-a="go">Lass!</button>'}</div>`;
+        ${info ? `<div class="dgmeta"><span>${t('Fortschrëtt')}: <b>${esc(info.progress)}</b></span><span>${t('Serie')}: ${esc(SERIE(streakNow(store.get(), day)))}</span></div>` : ''}
+        <div class="acts">${wrong ? `<button type="button" class="btn primary big" data-a="switch">${t("An d'Skigebitt wiesselen")}</button><button type="button" class="btn" data-a="go">${t('Zou')}</button>` : `<button type="button" class="btn primary big" data-a="go">${t('Lass!')}</button>`}</div>`;
       uiRoot.appendChild(c);
       if (ctx.onPause) ctx.onPause(true);
       const close = () => { c.remove(); intro = null; if (ctx.onPause) ctx.onPause(false); if (onClose) onClose(); };
@@ -104,17 +106,17 @@ export function createDailyCoach(ctx) {
       const progress = store.get();
       if (done) {
         if (submit) void coach.fillPlace(submit);
-        return `<div class="dgresult ok" id="dgResult"><b>Dagesfuerderung gemaach!</b><span>Serie: ${esc(SERIE(streakNow(progress, day)))}</span><span class="m" id="dgPlace"></span></div>`;
+        return `<div class="dgresult ok" id="dgResult"><b>${t('Dagesfuerderung gemaach!')}</b><span>${t('Serie')}: ${esc(SERIE(streakNow(progress, day)))}</span><span class="m" id="dgPlace"></span></div>`;
       }
       if (dailyDone(progress, day)) return '';
       if (ch.type === 'time' && dg.piste && piste && ctx.hash5(piste.id) === ch.pisteKey) {
-        const mine = assisted ? 'Automatesch gefuer: dës Fuert zielt net.' : ev && ev.ms > 0 && ev.valid ? `Deng Zäit: ${preciseText(ev.ms)}.` : 'Dës Fuert zielt net.';
-        return `<div class="dgresult fail" id="dgResult"><b>Dagesfuerderung: ënner ${clockText(ch.targetMs)}</b><span>${mine} Nach net geschafft.</span><button type="button" class="btn primary big" data-a="again" id="dgAgain">Nach eng Kéier?</button></div>`;
+        const mine = assisted ? t('Automatesch gefuer: dës Fuert zielt net.') : ev && ev.ms > 0 && ev.valid ? t('Deng Zäit: {time}.', { time: preciseText(ev.ms) }) : t('Dës Fuert zielt net.');
+        return `<div class="dgresult fail" id="dgResult"><b>${t('Dagesfuerderung: ënner {time}', { time: clockText(ch.targetMs) })}</b><span>${mine} ${t('Nach net geschafft.')}</span><button type="button" class="btn primary big" data-a="again" id="dgAgain">${t('Nach eng Kéier?')}</button></div>`;
       }
       if (ch.type === 'combo' && dg.piste && piste && ctx.hash5(piste.id) === ch.pisteKey && dailyProgress(progress, ch).step < 1) {
-        return `<div class="dgresult fail" id="dgResult"><b>Dagesfuerderung</b><span>Fuer fir d'éischt mam Lift ${esc(ch.liftName)} erop, dann d'Pist ${esc(ch.pisteName)}.</span></div>`;
+        return `<div class="dgresult fail" id="dgResult"><b>${t('Dagesfuerderung')}</b><span>${t("Fuer fir d'éischt mam Lift {lift} erop, dann d'Pist {piste}.", { lift: esc(localName(ch.liftName)), piste: esc(localName(ch.pisteName)) })}</span></div>`;
       }
-      return `<div class="dgresult step" id="dgResult"><b>Dagesfuerderung</b><span>${esc(dg.progressText(progress))}</span></div>`;
+      return `<div class="dgresult step" id="dgResult"><b>${t('Dagesfuerderung')}</b><span>${esc(dg.progressText(progress))}</span></div>`;
     },
     /** The place on today's board under the result ("Klassement: du bass 3. vu 12"); a guest gets the hint. */
     async fillPlace(submit) {
@@ -123,7 +125,7 @@ export function createDailyCoach(ctx) {
       const b = await dailyBoard().board(day, ch.type);
       el = document.getElementById('dgPlace');
       if (!el) return;
-      el.textContent = b.error === 'guest' ? "Mell dech am Arcade un, dann stees du am Klassement." : b.error ? '' : b.me ? `Klassement: du bass ${b.me.rank}. vu ${b.total}` : '';
+      el.textContent = b.error === 'guest' ? t('Mell dech am Arcade un, dann stees du am Klassement.') : b.error ? '' : b.me ? t('Klassement: du bass {rank}. vu {total}', { rank: b.me.rank, total: b.total }) : '';
       el.dataset.state = b.error || (b.me ? 'ranked' : 'none');
     },
     dispose() { if (intro) intro.close(); },

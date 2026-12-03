@@ -10,6 +10,7 @@
  * he has passed), low (a low tracking camera beside the skis), top (from above), fp (his helmet: main.js drives firstperson.js).
  * The bar (DOM): play / pause, scrub, 0.25x / 0.5x / 1x, the camera choice, close. Luxembourgish texts. */
 import { createChaseCamera } from './camera.js';
+import { t as tr } from './i18n.js';
 
 export const RECORD = Object.freeze({ seconds: 90, hz: 20, cutDistance: 25 });
 export const CLIP_MIN_S = 2;
@@ -130,7 +131,7 @@ export function createReplay({ root, surface, onClose = () => {}, onToast = () =
   function sync() {
     if (!bar) return;
     bar.play.textContent = playing ? '⏸' : '▶';
-    bar.play.setAttribute('aria-label', playing ? 'Paus' : 'Ofspillen');
+    bar.play.setAttribute('aria-label', playing ? tr('Paus') : tr('Ofspillen'));
     if (!scrubbing) bar.scrub.value = String(Math.round(clip.duration > 0 ? (t / clip.duration) * 1000 : 0));
     bar.time.textContent = `${fmt(t)} / ${fmt(clip.duration)}`;
     for (const b of bar.cams.querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === cam);
@@ -151,11 +152,11 @@ export function createReplay({ root, surface, onClose = () => {}, onToast = () =
   function build() {
     const el = document.createElement('div');
     el.className = 'rpbar';
-    el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'Replay');
-    el.innerHTML = `<div class="rprow"><b class="rptitle">Replay</b><button type="button" class="btn rpplay" data-r="play" aria-label="Paus">⏸</button>
-      <input type="range" class="rpscrub" min="0" max="1000" value="0" aria-label="Positioun"><span class="rptime">0:00 / 0:00</span><button type="button" class="btn rpclose" data-r="close">Zou</button></div>
-      <div class="rprow"><div class="seg rpcams" aria-label="Kamera">${CAMS.map((c) => `<button type="button" data-v="${c.id}">${c.label}</button>`).join('')}</div>
-      <div class="seg rpspeeds" aria-label="Geschwindegkeet">${SPEEDS.map((s) => `<button type="button" data-v="${s}">${s === 0.25 ? '¼' : s === 0.5 ? '½' : '1'}×</button>`).join('')}</div></div>`;
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', tr('Replay'));
+    el.innerHTML = `<div class="rprow"><b class="rptitle">${tr('Replay')}</b><button type="button" class="btn rpplay" data-r="play" aria-label="${tr('Paus')}">⏸</button>
+      <input type="range" class="rpscrub" min="0" max="1000" value="0" aria-label="${tr('Positioun')}"><span class="rptime">0:00 / 0:00</span><button type="button" class="btn rpclose" data-r="close">${tr('Zou')}</button></div>
+      <div class="rprow"><div class="seg rpcams" aria-label="${tr('Kamera')}">${CAMS.map((c) => `<button type="button" data-v="${c.id}">${tr(c.label)}</button>`).join('')}</div>
+      <div class="seg rpspeeds" aria-label="${tr('Geschwindegkeet')}">${SPEEDS.map((s) => `<button type="button" data-v="${s}">${s === 0.25 ? '¼' : s === 0.5 ? '½' : '1'}×</button>`).join('')}</div></div>`;
     root.appendChild(el);
     const q = (s) => el.querySelector(s);
     const b = { el, play: q('.rpplay'), scrub: q('.rpscrub'), time: q('.rptime'), cams: q('.rpcams'), speeds: q('.rpspeeds') };

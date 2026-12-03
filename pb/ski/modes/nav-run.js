@@ -2,6 +2,7 @@
  * and whether he rides a lift, which step he is on, what the next target is, whether he arrived and whether the route has to be
  * computed again (he left it for a few seconds / took another lift). Node-tested by scripts/ski/nav-check.mjs (a simulated skier). */
 import { pisteLabel } from './nav.js';
+import { t, labels, localName } from '../i18n.js';
 
 export const RUN = Object.freeze({
   OFF_M: 60,            // m from the step's line: off the route ...
@@ -13,24 +14,27 @@ export const RUN = Object.freeze({
   HINT_M: 160,          // m before a junction the turn is told
 });
 
-const DIFF_LB = { green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' };
+const DIFF_LB = labels({ green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' });
 /** What a transfer is called in the guidance. */
-const BUS_LB = { bus: 'Bus', train: 'Zuch', shuttle: 'Shuttle' };
+const BUS_LB = labels({ bus: 'Bus', train: 'Zuch', shuttle: 'Shuttle' });
+/** The automatic target name of the nearest reachable point (kept in Luxembourgish as data; shown through this). */
+export const NEAREST_POINT = 'Nooste Punkt';
+export const dispName = (name) => (name === NEAREST_POINT ? t(NEAREST_POINT) : localName(name));
 export const diffLabel = (d) => DIFF_LB[d] || '';
 
 /** "Pist Rout 34" / "Lift Cote Faure" / "Lift Cote Faure erof" / "Fräi fueren" / "Ukomm: Val Thorens". */
 export function stepText(s) {
   if (!s) return '';
-  if (s.type === 'piste') return `Pist ${pisteLabel(s.piste)}`;
-  if (s.type === 'lift') return s.down ? `Lift ${s.lift.name} erof` : s.through ? `Weider mam Lift ${s.lift.name}` : `Lift ${s.lift.name}`;
-  if (s.type === 'bus') return `${BUS_LB[s.bus.kind] || 'Bus'}: ${s.bus.from.name} → ${s.bus.to.name}, ~${s.bus.min} Min`;
-  if (s.type === 'off') return s.along ? `Laanscht de Lift ${s.along.name} erof` : 'Fräi fueren';
-  return `Ukomm: ${s.name || 'Ziel'}`;
+  if (s.type === 'piste') return t('Pist {name}', { name: localName(pisteLabel(s.piste)) });
+  if (s.type === 'lift') return s.down ? t('Lift {name} erof', { name: localName(s.lift.name) }) : s.through ? t('Weider mam Lift {name}', { name: localName(s.lift.name) }) : t('Lift {name}', { name: localName(s.lift.name) });
+  if (s.type === 'bus') return t('{kind}: {from} → {to}, ~{min} Min', { kind: BUS_LB[s.bus.kind] || t('Bus'), from: s.bus.from.name, to: s.bus.to.name, min: s.bus.min });
+  if (s.type === 'off') return s.along ? t('Laanscht de Lift {name} erof', { name: localName(s.along.name) }) : t('Fräi fueren');
+  return t('Ukomm: {name}', { name: dispName(s.name) || t('Ziel') });
 }
 /** "Lénks: Rout 41" for a step that starts with a turn ('' when there is none worth telling). */
 export function turnText(s) {
   if (!s || !s.turn || s.type !== 'piste') return '';
-  const w = s.turn.dir === 'straight' ? 'Riichtaus' : s.turn.dir === 'left' ? (s.turn.sharp ? 'Schaarf lénks' : 'Lénks') : (s.turn.sharp ? 'Schaarf riets' : 'Riets');
+  const w = s.turn.dir === 'straight' ? t('Riichtaus') : s.turn.dir === 'left' ? (s.turn.sharp ? t('Schaarf lénks') : t('Lénks')) : (s.turn.sharp ? t('Schaarf riets') : t('Riets'));
   return `${w}: ${pisteLabel(s.piste)}`;
 }
 /** "Pist Rout 34 → Lift Cote Faure → Pist Schwaarz 36" from step `from` on, `n` steps (the arrival counts as one, a "…" when more follow). */
@@ -63,8 +67,8 @@ export function createNavTracker(route, opts = {}) {
   const state = { index: 0, step: steps[0], target: null, dist: 0, off: 0, riding: false, arrived: false, reroute: null, hint: '' };
 
   const targetOf = (s, riding) => {
-    if (s.type === 'lift') return riding ? { kind: 'point', x: s.to.x, z: s.to.z, name: `Uewen: ${s.lift.name}` } : { kind: 'lift', x: s.from.x, z: s.from.z, lift: s.lift, name: `Lift ${s.lift.name}` };
-    if (s.type === 'arrive') return { kind: 'point', x: s.x, z: s.z, name: s.name };
+    if (s.type === 'lift') return riding ? { kind: 'point', x: s.to.x, z: s.to.z, name: t('Uewen: {name}', { name: localName(s.lift.name) }) } : { kind: 'lift', x: s.from.x, z: s.from.z, lift: s.lift, name: t('Lift {name}', { name: localName(s.lift.name) }) };
+    if (s.type === 'arrive') return { kind: 'point', x: s.x, z: s.z, name: dispName(s.name) };
     if (s.type === 'bus') return { kind: 'bus', x: s.from.x, z: s.from.z, name: stepText(s) };                // walk / ski to the stop first
     const nxt = steps[steps.indexOf(s) + 1];
     return { kind: 'point', x: s.to.x, z: s.to.z, name: nxt ? stepText(nxt) : stepText(s) };
@@ -105,7 +109,7 @@ export function createNavTracker(route, opts = {}) {
     }
     const s = steps[Math.min(i, n - 1)];
     state.index = i; state.step = s; state.arrived = arrived;
-    state.target = ridingStep === -2 ? { kind: 'point', x: s.pts[0], z: s.pts[1], name: 'Uewen' } : targetOf(s, state.riding && s.type === 'lift');
+    state.target = ridingStep === -2 ? { kind: 'point', x: s.pts[0], z: s.pts[1], name: t('Uewen') } : targetOf(s, state.riding && s.type === 'lift');
     state.dist = Math.hypot(state.target.x - x, state.target.z - z);
     if (s.type !== 'lift' && s.type !== 'arrive' && s.type !== 'bus' && !state.riding && ridingStep !== -2) {                            // the way left along the step's own line is the better distance
       const o = onLine(s.pts, x, z);

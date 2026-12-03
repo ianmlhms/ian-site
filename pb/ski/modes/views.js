@@ -3,6 +3,7 @@
  *   flags     the challenge flags along a piste (pole + pennant), a taken flag drops out
  *   park      rails and boxes (with their coping and legs), blue paint on the kicker lips and the halfpipe coping, orange fences
  *             along the corridor, a sign board at the drop-in */
+import { t } from '../i18n.js';
 const THREE = window.THREE;
 
 /** Merge [geometry, colour hex, matrix] parts into one non-indexed geometry with a colour attribute. */
@@ -102,7 +103,7 @@ function parkAtlas(name) {
   g.fillStyle = '#f2b21c'; g.fillRect(0, 0, 1024, 18); g.fillRect(0, 238, 1024, 18);
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '900 104px "Helvetica Neue", Arial, sans-serif';
-  g.fillText('SNOWPARK', 512, 104);
+  g.fillText(t('SNOWPARK'), 512, 104);
   g.fillStyle = '#f2b21c'; g.font = '700 54px "Helvetica Neue", Arial, sans-serif';
   g.fillText(String(name || '').replace(/^Snowpark\s+/i, '').toUpperCase().slice(0, 26), 512, 190);
   [['S', '#2fa84f'], ['M', '#2a66d0'], ['L', '#d0352c'], ['PIPE', '#16171a']].forEach(([t, col], i) => {

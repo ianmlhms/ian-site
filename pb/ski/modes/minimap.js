@@ -4,6 +4,7 @@
  * Map clarity (22 Nov 2026): an orange arrow with a view cone, the piste you are on drawn thicker, the nearest lift's name. */
 import { DIFF } from '../config.js';
 import { DAILY } from '../map-symbols.js';
+import { t, localName } from '../i18n.js';
 
 const DIFF_OF_LETTER = { g: 'green', b: 'blue', r: 'red', k: 'black' };
 const SIZE = 132;               // CSS px
@@ -21,7 +22,7 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
     wrap.classList.add('open');
     wrap.setAttribute('role', 'button');
     wrap.setAttribute('tabindex', '0');
-    wrap.setAttribute('aria-label', 'Kaart opmaachen');
+    wrap.setAttribute('aria-label', t('Kaart opmaachen'));
     wrap.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); wrap.blur(); onOpen(); });
     wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen(); } });
   }
@@ -113,7 +114,7 @@ export function createMinimap({ parent, resort, imageUrl, park = null, onOpen = 
     // the nearest lift's name in a small pill (kept inside the frame)
     if (near) {
       g.font = '700 9.5px Geist, system-ui, sans-serif';
-      const text = near.name.length > 20 ? near.name.slice(0, 19) + '…' : near.name, tw = g.measureText(text).width;
+      const nm = localName(near.name), text = nm.length > 20 ? nm.slice(0, 19) + '…' : nm, tw = g.measureText(text).width;
       const X = Math.max(tw / 2 + 4, Math.min(SIZE - tw / 2 - 4, sx(near.pts[0])));
       let Y = Math.max(22, Math.min(SIZE - 8, sz(near.pts[1]) + 11));
       if (Math.abs(Y - SIZE / 2) < 16 && Math.abs(X - SIZE / 2) < tw / 2 + 12) Y = SIZE / 2 + (Y < SIZE / 2 ? -20 : 20);      // never over the arrow

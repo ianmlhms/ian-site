@@ -14,6 +14,7 @@
  *             ride); onTrigger(cb) reports every local release { id, seed, t } so it can be broadcast. See HANDOFF "R7-C".
  * The pure part (faces, release rule, the slab, the stepper) is exported for the Node checks (scripts/ski/round7c-check.mjs). */
 import { AVALANCHE as AV } from './config.js';
+import { t as tr } from './i18n.js';
 
 const THREE = typeof window !== 'undefined' ? window.THREE : null;
 const G = 9.81, MU = 0.4, DRAG = 0.005, RUN = 380;      // friction (tan 22°), drag; beyond RUN m the slab loses its energy fast
@@ -310,7 +311,7 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
   scene.add(blockMesh, cloudMesh);
 
   // HUD bits
-  const warn = Object.assign(document.createElement('div'), { id: 'avWarn', textContent: '⚠ Lawinegefor', hidden: true });
+  const warn = Object.assign(document.createElement('div'), { id: 'avWarn', textContent: tr('⚠ Lawinegefor'), hidden: true });
   const flash = Object.assign(document.createElement('div'), { id: 'avFlash' });
   uiRoot.appendChild(flash);
   hud.el.appendChild(warn);
@@ -333,7 +334,7 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
     stats.triggered++;
     document.documentElement.dataset.skiAvalanche = 'flowing';
     if (sound) { const st = lastState; const d = st ? Math.hypot(slab.crown.x - st.x, slab.crown.z - st.z) : 300; sound('avalanche', { near: clamp(1 - d / 700, 0.25, 1) }); }
-    hud.toast('Lawin! Fuer ewech!', 2200);
+    hud.toast(tr('Lawin! Fuer ewech!'), 2200);
     return slab;
   }
   function local(id, seed) {
@@ -380,7 +381,7 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
       if (moving === 0 || target >= AV.maxTime) {
         active.done = true; active.doneAt = clock();
         document.documentElement.dataset.skiAvalanche = active.caught ? 'caught' : 'stopped';
-        if (!active.caught && active.near < 300) { stats.escaped++; hud.toast('Entkomm!', 2000); if (active.lawin) lawinWon(active.lawin); }
+        if (!active.caught && active.near < 300) { stats.escaped++; hud.toast(tr('Entkomm!'), 2000); if (active.lawin) lawinWon(active.lawin); }
       }
     }
     if (active && active.done && clock() - active.doneAt > 25) { active = null; document.documentElement.dataset.skiAvalanche = ''; }
@@ -389,7 +390,7 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
   function caught(st) {
     flash.classList.add('on');
     setTimeout(() => flash.classList.remove('on'), 900);
-    hud.toast('Vun der Lawin erwëscht!', 2400);
+    hud.toast(tr('Vun der Lawin erwëscht!'), 2400);
     document.documentElement.dataset.skiAvalanche = 'caught';
     const face = active.lawin;
     onCaught(st);
@@ -450,9 +451,9 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
   function showLawinPrompt(face, retry) {
     promptFace = { ...face, retry };
     const won = (lawinMask() >> face.index) & 1;
-    prompt.innerHTML = `<b>${retry ? 'Erwëscht!' : `Lawin-Challenge ${face.index + 1}${won ? ' ✓' : ''}`}</b>
-      <span>${retry ? 'Nach eng Kéier de Steilhang erof?' : `Steilhang ${Math.round(face.slope)}°, ${Math.round(face.len)} m. D'Lawin geet hannert dir lass: entkomm hir!`}</span>
-      <div class="acts"><button type="button" class="btn primary" data-a="go">Start</button><button type="button" class="btn" data-a="no">Nee</button></div>`;
+    prompt.innerHTML = `<b>${retry ? tr('Erwëscht!') : `${tr('Lawin-Challenge {n}', { n: face.index + 1 })}${won ? ' ✓' : ''}`}</b>
+      <span>${retry ? tr('Nach eng Kéier de Steilhang erof?') : tr('Steilhang {deg}°, {m} m. D\'Lawin geet hannert dir lass: entkomm hir!', { deg: Math.round(face.slope), m: Math.round(face.len) })}</span>
+      <div class="acts"><button type="button" class="btn primary" data-a="go">${tr('Start')}</button><button type="button" class="btn" data-a="no">${tr('Nee')}</button></div>`;
     prompt.hidden = false;
     prompt.querySelector('[data-a="go"]').addEventListener('click', () => { hidePrompt(); if (onLawinStart) onLawinStart(face); });
     prompt.querySelector('[data-a="no"]').addEventListener('click', () => { dismissed = face.id; hidePrompt(); lawin = null; });
@@ -466,7 +467,7 @@ export function createAvalanches({ scene, field, surface, pistes, hud, uiRoot, l
     document.documentElement.dataset.skiLawin = face.id;
   }
   function lawinWon(face) {
-    hud.toast(`Lawin-Challenge ${face.index + 1}: entkomm! ✓`, 2600);
+    hud.toast(tr('Lawin-Challenge {n}: entkomm! ✓', { n: face.index + 1 }), 2600);
     document.documentElement.dataset.skiLawin = `${face.id}:won`;
     lawin = null;
     if (onLawinWon) onLawinWon(face);
