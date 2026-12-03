@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/pb/bus-tycoon.css?v=1">
 <link rel="stylesheet" href="/pb/idle-gitter.css?v=12">
 <script src="/lang.js"></script>
+<script src="/pb/lang-dom.js?v=1"></script>
 <script src="/pb/idle-extras.js?v=10"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="bus-tycoon" data-arcade-title="Bus Tycoon 🚌"></script>
 <script src="/pb/bus-tycoon.js?v=7" defer></script>
@@ -18,7 +19,7 @@
 <body>
 <main id="game">
   <header id="rewards-host">
-    <div class="brand"><span class="flag" aria-hidden="true">🇱🇺</span><div><p>LËTZEBUERG · TRANSPORT NETWORK</p><h1>Bus Tycoon 🚌</h1></div><span class="fare">Free rides.<br>Happy passengers.</span></div>
+    <div class="brand"><span class="flag" aria-hidden="true">🇱🇺</span><div><p data-en="LUXEMBOURG · TRANSPORT NETWORK">LËTZEBUERG · TRANSPORT NETWORK</p><h1>Bus Tycoon 🚌</h1></div><span class="fare">Free rides.<br>Happy passengers.</span></div>
   </header>
   <section class="depot" aria-label="Your transport network">
     <div class="stats">
@@ -28,7 +29,7 @@
     </div>
     <div class="route" aria-hidden="true"><div class="skyline">🏰 &nbsp; 🏘️ &nbsp; 🏢 &nbsp; 🏗️ &nbsp; ✈️</div><div class="road" id="road"></div><div class="stops"><span>Schoul</span><span>Gare</span><span>Kirchberg</span><span>Findel</span></div></div>
     <button id="wave" type="button"><span aria-hidden="true">👋 🚌</span> Wave a bus <small id="tap-power">+1 passenger</small></button>
-    <p id="welcome" role="status">Moien! Welcome 15 passengers to open your first Schoulbus.</p>
+    <p id="welcome" role="status" data-en="Hello! Welcome 15 passengers to open your first school bus.">Moien! Welcome 15 passengers to open your first Schoulbus.</p>
   </section>
   <section class="shop" aria-labelledby="lines-title"><div class="section-head"><h2 id="lines-title">Your lines</h2><span>Every line runs automatically</span></div><div id="lines"></div></section>
   <section class="shop" aria-labelledby="upgrades-title"><div class="section-head"><h2 id="upgrades-title">Make every journey better</h2></div><div id="upgrades"></div></section>

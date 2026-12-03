@@ -118,7 +118,9 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelRound()});
 $('playBtn').onclick=beginRound;$('againBtn').onclick=beginRound;
 setPad('',NAME(),'');
-window.addEventListener('langdom',()=>{if(state==='idle')setPad('',NAME(),'')});
+const barTitle=()=>document.querySelectorAll('.arcade-bar__title').forEach(n=>{n.textContent=NAME()});
+window.addEventListener('load',()=>setTimeout(barTitle,50));
+window.addEventListener('langdom',()=>{barTitle();if(state==='idle')setPad('',NAME(),'')});
 </script>
 </body>
 </html>

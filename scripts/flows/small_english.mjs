@@ -4,9 +4,9 @@
 import { runIfMain } from "./lib.mjs";
 
 /* words that exist in Luxembourgish and not in English, plus the accented letters Luxembourgish uses */
-const LB_WORDS = /\b(Dag|Deeg|Zäit|Mënz\w*|Ufänken|Spill\w*|Punkten|Rekord|fäerdeg|Gedrénks|Paus|Zou|Buttek|Zil|Kichen|Wierder|vun|fir|net|dës|dat|och|Kéier|ëm|mat|kënnt|wëll|Zréck|Weider|eng|ee|Kaart|Niveau|Verluer|Gewonnen|Géint|Zu zweet|Moien|Dir|Dëst|nei|nach|Strooss|Gas|Brems|Auer|Ofhuelen|Liwwer\w*|Sprooch|Wëllkomm|Hëllef|Nächst\w*|Lëtzebuerg|Ouni|Méi|Wann|Dir|Du|dëse|däi|deng|dem|der|oder|an|ass|sinn|huet|hunn|kann|musst|muss)\b/;
+const LB_WORDS = /\b(Dag|Deeg|Zäit|Mënz\w*|Ufänken|Spill\w*|Punkten|Rekord|fäerdeg|Gedrénks|Paus|Zou|Buttek|Zil|Kichen|Wierder|vun|fir|net|dës|dat|och|Kéier|ëm|mat|kënnt|wëll|Zréck|Weider|eng|ee|Kaart|Niveau|Verluer|Gewonnen|Géint|Zu zweet|Moien|Dir|Dëst|nei|nach|Strooss|Brems|Auer|Ofhuelen|Liwwer\w*|Sprooch|Wëllkomm|Hëllef|Nächst\w*|Lëtzebuerg|Ouni|Méi|Wann|dëse|däi|deng|ass|sinn|huet|hunn|musst)\b/;
 const LB_LETTERS = /[ëäöüéèàâêôç]/i;
-const ALLOWED = /(Mordsfall|Luxembourg|Café|café|Müller|Mëllerdall|Schueberfouer|Ski Alpen|Kirchberg|Hoffmann|Bellevue|Surf Spot|Gare Centrale|Bäckerei|Boulangerie|Crèche|Lycée|Banque|Supermarché|Conservatoire|Musée)/g;
+const ALLOWED = /(Parc de la Pétrusse|Look: Auto \(tippen fir ze wiesselen\)|Mordsfall|Luxembourg|Café|café|Müller|Mëllerdall|Schueberfouer|Ski Alpen|Kirchberg|Hoffmann|Bellevue|Surf Spot|Gare Centrale|Bäckerei|Boulangerie|Crèche|Lycée|Banque|Supermarché|Conservatoire|Musée)/g;
 
 export async function visibleText(page) {
   return page.evaluate(() => {
@@ -36,7 +36,7 @@ export function lbLeftovers(lines) {
 }
 
 const GAMES = [
-  { name: "burger", url: "/pb/burger.html", lb: "Ufänken", en: "Start", steps: [["#shopButton"]] },
+  { name: "burger", url: "/pb/burger.html", lb: "ufänken", en: "Start day", steps: [["#shopButton"]] },
   { name: "paket-express", url: "/pb/paket-express.html", lb: "Fräi fueren", en: "Free drive", wait: 5000 },
   { name: "typing", url: "/pb/typing.html", lb: "Typing Speed", en: "Typing Speed",
     after: async (page, h) => { await page.click("#playBtn"); await page.waitForTimeout(300); return visibleText(page); },
@@ -46,7 +46,7 @@ const GAMES = [
     after: async (page) => { await page.click("#playBtn"); await page.waitForTimeout(300); return visibleText(page); } },
   { name: "tower-stack", url: "/pb/tower-stack.html", lb: "Tower Stacking", en: "Tower Stacking" },
   { name: "chill-drive", url: "/pb/chill-drive.html", lb: "VERKÉIER", en: "TRAFFIC", wait: 3000 },
-  { name: "drive-mad", url: "/pb/drive-mad.html", lb: "Level", en: "Level", wait: 3000 },
+  { name: "drive-mad", url: "/pb/drive-mad.html", lb: "Balance", en: "Balance", wait: 3000 },
   { name: "towerdefense", url: "/pb/towerdefense.html", lb: "Tower", en: "Tower", wait: 2500 },
   { name: "crossy-road", url: "/pb/crossy-road.html", lb: "Cross", en: "Cross", wait: 2000 },
   { name: "cookie-clicker", url: "/pb/cookie-clicker.html", lb: "Cookie", en: "Cookie", wait: 2000 },

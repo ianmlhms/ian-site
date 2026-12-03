@@ -24,7 +24,7 @@
   const RATIO = Object.freeze({ low: 1, medium: 1.5, high: 2 });
   const LB_LABELS = { auto: "Automatesch", low: "Niddreg", medium: "Mëttel", high: "Héich", title: "Grafik" };
   const EN_LABELS = { auto: "Automatic", low: "Low", medium: "Medium", high: "High", title: "Graphics" };
-  const isEn = () => !!window.SiteLang && window.SiteLang.get() === "en";
+  const isEn = () => (window.SiteLang ? window.SiteLang.get() === "en" : window.__pbLang === "en");
   /* labels follow the site language when lang.js is loaded (read at use time) */
   const LABELS = Object.freeze({
     get auto() { return (isEn() ? EN_LABELS : LB_LABELS).auto; }, get low() { return (isEn() ? EN_LABELS : LB_LABELS).low; },
