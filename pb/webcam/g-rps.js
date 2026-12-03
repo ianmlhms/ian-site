@@ -1,5 +1,5 @@
 /* Steen, Pabeier, Schéier: best-of-N against the computer. The gesture is read from the hand landmarks. */
-import { classifyHand, text, pill, sfx, TAU } from "./core.js?v=2";
+import { classifyHand, text, pill, sfx, TAU, pick } from "./core.js?v=3";
 
 const BEAT_S = 0.75;          // 3 beats (Steen, Pabeier, Schéier), then the shoot moment
 const SAMPLE_BEFORE_S = 0.4;  // the hand is read over a short window around the shoot moment
@@ -8,7 +8,8 @@ const MIN_VOTES = 2;
 const REVEAL_S = 1.9;
 const WIN_SCORE = 10;
 const MATCH_BONUS = 20;
-const WORD = { rock: "Steen", paper: "Pabeier", scissors: "Schéier", unknown: "?" };
+const WORDS = { lb: { rock: "Steen", paper: "Pabeier", scissors: "Schéier", unknown: "?" }, en: { rock: "Rock", paper: "Paper", scissors: "Scissors", unknown: "?" } };
+const WORD = new Proxy({}, { get: (_, k) => WORDS[pick("lb", "en")][k] });
 const BEATS = { rock: "scissors", paper: "rock", scissors: "paper" };   // key beats value
 const KINDS = ["rock", "paper", "scissors"];
 
@@ -36,11 +37,11 @@ function drawSign(c, kind, cx, cy, size, color, alpha = 1) {
 }
 
 export default {
-  id: "rps", name: "Steen, Pabeier, Schéier", emoji: "✊", needs: "hands",
+  id: "rps", get name() { return pick("Steen, Pabeier, Schéier", "Rock, Paper, Scissors"); }, emoji: "✊", needs: "hands",
   desc: "Rock, paper, scissors against the computer",
-  howto: ["Halt eng Hand an d'Kamera.", "Nom Countdown (Steen … Pabeier … Schéier … LOS!) weis Steen (Fauscht), Pabeier (oppen Hand) oder Schéier (zwee Fanger).", "Wien als éischt déi meeschte Ronne gewënnt, gewënnt de Match."],
-  options: [{ key: "bestOf", label: "Best of", values: [3, 5], def: 3 }],
-  board: (opts) => ({ id: "webcam-rps-" + opts.bestOf, name: `Steen Pabeier Schéier (best of ${opts.bestOf})` }),
+  get howto() { return pick(["Halt eng Hand an d'Kamera.", "Nom Countdown (Steen … Pabeier … Schéier … LOS!) weis Steen (Fauscht), Pabeier (oppen Hand) oder Schéier (zwee Fanger).", "Wien als éischt déi meeschte Ronne gewënnt, gewënnt de Match."], ["Hold one hand up to the camera.", "After the countdown (Rock … Paper … Scissors … GO!) show rock (fist), paper (open hand) or scissors (two fingers).", "Whoever wins the most rounds first wins the match."]); },
+  options: [{ key: "bestOf", get label() { return "Best of"; }, values: [3, 5], def: 3 }],
+  board: (opts) => ({ id: "webcam-rps-" + opts.bestOf, name: pick(`Steen Pabeier Schéier (best of ${opts.bestOf})`, `Rock Paper Scissors (best of ${opts.bestOf})`) }),
   create(env) {
     const { W, H } = env;
     const k = H / 720;
@@ -93,36 +94,36 @@ export default {
             const won = you >= target;
             const score = you * WIN_SCORE + (won ? MATCH_BONUS : 0);
             env.report(score, true);
-            env.over({ score, title: won ? "Du hues gewonnen!" : "De Computer gewënnt", lines: [`${you} : ${cpu}`] });
+            env.over({ score, title: won ? pick("Du hues gewonnen!", "You won!") : pick("De Computer gewënnt", "The computer wins"), lines: [`${you} : ${cpu}`] });
           } else { if (outcome !== "retry") round += 1; beginCount(); }
         }
       },
       draw(c) {
-        pill(c, 14, 14, 250 * k, 46 * k); text(c, `Du ${you} : ${cpu} Computer`, 30, 14 + 32 * k, { size: 24 * k });
-        pill(c, W - 14 - 190 * k, 14, 190 * k, 46 * k); text(c, `Rued ${round}`, W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
+        pill(c, 14, 14, 250 * k, 46 * k); text(c, pick(`Du ${you} : ${cpu} Computer`, `You ${you} : ${cpu} Computer`), 30, 14 + 32 * k, { size: 24 * k });
+        pill(c, W - 14 - 190 * k, 14, 190 * k, 46 * k); text(c, pick(`Rued ${round}`, `Round ${round}`), W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
         // what the camera recognises right now
         pill(c, 14, H - 14 - 46 * k, 300 * k, 46 * k);
-        text(c, "Ech gesinn:", 30, H - 14 - 14 * k, { size: 20 * k, weight: 600, color: "#cfd3d6" });
+        text(c, pick("Ech gesinn:", "I see:"), 30, H - 14 - 14 * k, { size: 20 * k, weight: 600, color: "#cfd3d6" });
         text(c, WORD[live], 30 + 140 * k, H - 14 - 14 * k, { size: 26 * k, color: live === "unknown" ? "#ff9d9d" : "#6df0b0" });
         const mid = W / 2;
-        if (phase === "wait") { text(c, "Weis mir deng Hand", mid, H / 2, { size: 46 * k, align: "center" }); return; }
+        if (phase === "wait") { text(c, pick("Weis mir deng Hand", "Show me your hand"), mid, H / 2, { size: 46 * k, align: "center" }); return; }
         if (phase === "count") {
           const beat = Math.min(3, Math.floor(t / BEAT_S));
           const bob = Math.sin((t % BEAT_S) / BEAT_S * Math.PI) * 26 * k;
           drawSign(c, "rock", W * 0.74, H * 0.5 - bob, 230 * k, "#ffb84d");
           text(c, "Computer", W * 0.74, H * 0.5 + 170 * k, { size: 24 * k, align: "center", color: "#ffd9a0" });
-          const words = ["Steen", "Pabeier", "Schéier", "LOS!"];
+          const words = [WORD.rock, WORD.paper, WORD.scissors, pick("LOS!", "GO!")];
           text(c, words[beat], mid * 0.72, H * 0.5, { size: (beat === 3 ? 110 : 84) * k, align: "center", color: beat === 3 ? "#6df0b0" : "#fff" });
           return;
         }
         if (phase === "reveal" || phase === "over") {
           drawSign(c, yourPick, W * 0.27, H * 0.46, 250 * k, "#6df0b0");
           drawSign(c, cpuPick, W * 0.73, H * 0.46, 250 * k, "#ffb84d");
-          text(c, "Du", W * 0.27, H * 0.46 + 175 * k, { size: 26 * k, align: "center" });
+          text(c, pick("Du", "You"), W * 0.27, H * 0.46 + 175 * k, { size: 26 * k, align: "center" });
           text(c, "Computer", W * 0.73, H * 0.46 + 175 * k, { size: 26 * k, align: "center" });
-          const label = { win: "Gewonnen!", lose: "Verluer", draw: "Gläichstand", retry: "Net erkannt, nach eng Kéier" }[outcome] || "";
+          const label = { win: pick("Gewonnen!", "You win!"), lose: pick("Verluer", "You lose"), draw: pick("Gläichstand", "Draw"), retry: pick("Net erkannt, nach eng Kéier", "Not recognised, try again") }[outcome] || "";
           text(c, label, mid, H * 0.16 + 10 * k, { size: 60 * k, align: "center", color: outcome === "win" ? "#6df0b0" : outcome === "lose" ? "#ff8a8a" : "#fff" });
-          text(c, `${WORD[yourPick]} ${outcome === "win" ? "schléit" : outcome === "lose" ? "verléiert géint" : "="} ${WORD[cpuPick]}`, mid, H * 0.88, { size: 28 * k, align: "center", color: "#e8eaec" });
+          text(c, `${WORD[yourPick]} ${outcome === "win" ? pick("schléit", "beats") : outcome === "lose" ? pick("verléiert géint", "loses to") : "="} ${WORD[cpuPick]}`, mid, H * 0.88, { size: 28 * k, align: "center", color: "#e8eaec" });
         }
       },
       debug() { return { phase, you, cpu, round, yourPick, cpuPick, outcome, live, bestOf: env.opts.bestOf, target, t }; },

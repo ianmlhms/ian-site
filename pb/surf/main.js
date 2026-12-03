@@ -18,7 +18,8 @@ import { createChaseCam } from './camera.js';
 import { createPost } from './post.js';
 import { createAudio } from './audio.js';
 import { createInput } from './input.js';
-import { createUI, T } from './ui.js';
+import { createUI, T, labelOf } from './ui.js';
+import { dec, num, pick } from './lang.js';
 import { createScoring } from './scoring.js';
 import { createTutorial, tutorialDone } from './tutorial.js';
 import { loadInitialProgress, createPersistence, createReporter } from './save.js';
@@ -52,7 +53,7 @@ async function boot() {
   let q = QUALITY[qualityId];
   const qctl = createQualityControl({ level: qualityId, manual: manualPick() });
 
-  loader.set(0.12, 'Ozean gëtt gemoolt …');
+  loader.set(0.12, pick('Ozean gëtt gemoolt …', 'Painting the ocean …'));
   const shell = document.getElementById('shell');
   const canvas = document.getElementById('surfCanvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !q.post, powerPreference: 'high-performance', preserveDrawingBuffer: debug });
@@ -67,11 +68,11 @@ async function boot() {
   const env = createEnv({ time: urlTime || progress.set.time, weather: urlWeather || progress.set.weather });
   await new Promise((r) => setTimeout(r, 0));
   const noise = makeNoiseTexture(256), normal = makeNormalTexture(256);
-  loader.set(0.35, 'Riff gëtt gebaut …');
+  loader.set(0.35, pick('Riff gëtt gebaut …', 'Building the reef …'));
   await new Promise((r) => setTimeout(r, 0));
   const sea = makeSeabedTexture(qualityId === 'low' ? 256 : 384);
   env.uniforms.uCloudTex.value = noise;
-  loader.set(0.6, 'Wellen ginn opgebaut …');
+  loader.set(0.6, pick('Wellen ginn opgebaut …', 'Building up the waves …'));
   await new Promise((r) => setTimeout(r, 0));
 
   const ocean = createOcean({ seed: Number(param('seed')) || (Date.now() & 0xffff) || 7 });
@@ -105,9 +106,9 @@ async function boot() {
 
   const scoring = createScoring({
     onMove: (m) => { ui.popMove(m.name, m.shown ?? m.pts); audio.chime(1); stats.moves.push(m.name); tutorial.event('move', m); },
-    onBank: (b) => { audio.bank(); ui.toast(`+${Math.round(b.pts).toLocaleString('de-LU')} (×${b.mult.toFixed(1).replace('.', ',')})`); },
+    onBank: (b) => { audio.bank(); ui.toast(`+${num(b.pts)} (×${dec(b.mult)})`); },
     onLost: (l) => { game.lostChain = l.pts; },
-    onTubeBank: (b) => { audio.bank(); ui.toast(`Tube ${T.tubeSafe} +${Math.round(b.pts).toLocaleString('de-LU')}`); },
+    onTubeBank: (b) => { audio.bank(); ui.toast(`Tube ${T.tubeSafe} +${num(b.pts)}`); },
   });
 
   const input = createInput({ root: shell, onAction: (a) => action(a) });
@@ -140,8 +141,7 @@ async function boot() {
       else if (key === 'sound') { audio.setMuted(value === 'off'); try { localStorage.setItem('pb_muted', value === 'off' ? '1' : '0'); } catch (error) { /* private */ } }
     }
   }
-  const labelOf = (kind, id) => (kind === 'time' ? { moien: 'Moien', mettes: 'Mëttes', nomettes: 'Nomëttes', owes: 'Owes', nuecht: 'Nuecht' } : { klor: 'Klor', wollekeg: 'Wollekeg', bedeckt: 'Bedeckt', reen: 'Reen', niwwel: 'Niwwel' })[id] || id;
-  function saveSettings() { progress = { ...progress, set: { time: env.choice.time, weather: env.choice.weather } }; persistence.schedule(); }
+    function saveSettings() { progress = { ...progress, set: { time: env.choice.time, weather: env.choice.weather } }; persistence.schedule(); }
 
   function openMenu() {
     game.paused = game.phase === 'play';
@@ -224,12 +224,12 @@ async function boot() {
         audio.splash(0.8); effects.burst(s.x, s.y, s.z, 10, 0.6);
       } else if (type === 'wipe') {
         stats.wipes++;
-        const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed, foam: T.foam }[data.reason] || 'Wipeout!';
+        const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed, foam: T.foam }[data.reason] || T.wipeout;
         audio.wipe(); effects.burst(s.x, s.y + 0.4, s.z, 46, 1.4);
         if (game.riding) finishWave(false);
         // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
-        const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${Math.round(game.lostChain).toLocaleString('de-LU')})` : '';
-        ui.bannerShow(data.reason === 'pushed' ? T.pushed : `Wipeout! ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
+        const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${num(game.lostChain)})` : '';
+        ui.bannerShow(data.reason === 'pushed' ? T.pushed : `${T.wipeout} ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
       } else if (type === 'pushed' && data.soft) {
         ui.bannerShow(T.pushed, true, 1400); audio.splash(0.6); effects.splash(s.x, s.y, s.z, 6);
       } else if (type === 'rideEnd') {
@@ -281,7 +281,7 @@ async function boot() {
     if (!ev || ev.type === 'hint' || manualPick()) return;
     applyQuality(ev.level); qctl.setLevel(ev.level);
     try { localStorage.setItem(AUTO_KEY, ev.level); } catch (error) { /* private */ }
-    ui.toast(`${GFX() ? GFX().LABELS.title : 'Grafik'}: ${GFX() ? GFX().LABELS[ev.level] : ev.level}`);
+    ui.toast(`${labelOf('gfx', 'title')}: ${labelOf('gfx', ev.level)}`);
   }
 
   function resize() {
@@ -417,7 +417,7 @@ async function boot() {
     // riding: the points that are safe (banked chains + metres); the open chain is shown apart (+n ×m): a wipeout loses it
     if (game.riding) { ui.setPoints(scoring.total(), true); ui.setChain(scoring.st.chain, scoring.mult(), scoring.pending()); }
     else { ui.setPoints(game.mode === 'heat' ? heatTotal() : game.bestThisSession, false); ui.setChain([], 1); }
-    ui.setHeat(game.mode === 'heat' ? `${T.heatTotal} · ${game.waves.length ? game.waves.length + (game.waves.length === 1 ? ' Well' : ' Wellen') : '–'}` : T.free);
+    ui.setHeat(game.mode === 'heat' ? `${T.heatTotal} · ${game.waves.length ? game.waves.length + (game.waves.length === 1 ? ' ' + T.waveOne : ' ' + T.waveMany) : '–'}` : T.free);
     ui.setClock(game.mode === 'heat' ? game.heatLeft : null);
     if (hudT < 0.08) return;
     hudT = 0;
@@ -441,7 +441,7 @@ async function boot() {
     } else {
       ui.setNav(null);
       // in the tube: the time, what is already banked (safe from a wipeout), a warning when the foam ball is close behind him
-      const ti = scoring.tubeInfo(), sec = (v) => v.toFixed(1).replace('.', ',');
+      const ti = scoring.tubeInfo(), sec = (v) => dec(v);
       const foamNear = s.inTube && s.foamD < 50 && s.pocket > s.foamD - 2.2;
       const extra = foamNear ? ` · ${T.faster}` : ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '';
       ui.setStatus(s.inTube ? `${T.tube} ${sec(ti.t)} s${extra}` : '', s.inTube ? (foamNear ? 'tube warn' : 'tube') : '');
@@ -529,7 +529,7 @@ async function boot() {
   window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, { capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.phase === 'play' && !game.paused) openMenu(); });
 
-  loader.set(0.95, 'Lass …');
+  loader.set(0.95, pick('Lass …', 'Go …'));
   // first frames behind the loading screen (compiles the shaders)
   water.update(0, 40, 0, 0);
   renderer.compile(scene, camera);
@@ -544,5 +544,5 @@ async function boot() {
 boot().catch((error) => {
   console.error('[surf] boot failed', error);
   document.documentElement.dataset.bootError = String(error && error.message || error);
-  if (window.__surfLoad) window.__surfLoad.fail('Feeler beim Starten: ' + (error && error.message || error));
+  if (window.__surfLoad) window.__surfLoad.fail(pick('Feeler beim Starten: ', 'Error while starting: ') + (error && error.message || error));
 });

@@ -48,7 +48,6 @@ import { LANGS, t as translate, trailName, formatTime } from './i18n.js';
 const THREE = window.THREE;
 const mark = (name) => { try { performance.mark(`mtb:${name}`); } catch (error) { /* no marks */ } };
 const $ = (id) => document.getElementById(id);
-const LANG_KEY = 'pb_mtb_lang';
 const QUALITY_KEY = 'pb_mtb_quality';
 const LAST_KEY = 'pb_mtb_last';
 /* Grafik (28 Nov 2026). The player's own pick lives in gfx-quality.js (arcade_gfx, shared by the arcade's 3D games). Here, per device:
@@ -92,9 +91,10 @@ function param(name) {
 const readKey = (key) => { try { return localStorage.getItem(key); } catch (error) { console.warn('[mtb] storage blocked', error); return null; } };
 const writeKey = (key, value) => { try { localStorage.setItem(key, value); } catch (error) { console.warn('[mtb] storage blocked', error); } };
 
-// Luxembourgish only (Ian, 6 Nov 2026): no language setting, stored choices are ignored; i18n.js keeps de/en/fr.
+// The language is the site's (lang.js: Luxembourgish default, English); the hub tells the game, there is no own setting.
 function pickLang() {
-  return 'lb';
+  const l = window.SiteLang ? window.SiteLang.get() : window.__pbLang;
+  return LANGS.includes(l) ? l : 'lb';
 }
 
 /** The graphics level comes from the shared helper (pb/gfx-quality.js, one "Grafik" setting for the 3D games; auto = low on iPads). Without it (a page that did not load it) the old guess applies. */
@@ -398,14 +398,22 @@ async function boot() {
     writeAutoLevel(ev.level);
     perf.adapt++;
     document.documentElement.dataset.mtbGfxAuto = `${ev.type}:${ev.level}`;
-    ui.toast(`${GFX() ? GFX().LABELS.title : 'Grafik'}: ${GFX() ? GFX().LABELS[ev.level] : ev.level}`);
+    ui.toast(`${tr('set.quality')}: ${tr(`quality.${ev.level}`)}`);
   }
+  /** The site's language changed (hub switch): re-label the touch buttons, the card, the HUD and an open menu. */
+  function applyLang(value) {
+    if (!LANGS.includes(value) || value === lang) return;
+    lang = value; ui.setLang(value);
+    input.setLabels({ pedal: tr('touch.pedal'), brake: tr('touch.brake'), jump: tr('touch.jump') });
+    if (current.trail && game.mode === 'card') showCard();
+    setHudMode(); refreshMenu();
+  }
+  if (window.SiteLang) window.SiteLang.onChange(applyLang);
   function applySetting(key, value) {
     if (key === 'time') { env.setTime(value); save(withSettings(progress, { time: value })); }
     else if (key === 'weather') { env.setWeather(value); save(withSettings(progress, { weather: value })); }
     else if (key === 'season') { env.setSeason(value); save(withSettings(progress, { season: value })); }
     else if (key === 'quality') { if (GFX()) GFX().set(value); else applyQuality(value === 'auto' ? autoQuality() : value); save(withSettings(progress, { q: value })); }       // the shared setting tells us (onChange below) to apply it
-    else if (key === 'lang') { if (value !== 'lb') return; lang = value; writeKey(LANG_KEY, value); ui.setLang(value); input.setLabels({ pedal: tr('touch.pedal'), brake: tr('touch.brake'), jump: tr('touch.jump') }); save(withSettings(progress, { lang: value })); if (current.trail && game.mode === 'card') showCard(); setHudMode(); }
     else if (key === 'sound') { audio.setMuted(value === 'off'); writeKey('pb_muted', value === 'off' ? '1' : '0'); save(withSettings(progress, { snd: value === 'off' ? 0 : 1 })); }
     refreshMenu();
     hudButtons();

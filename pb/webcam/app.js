@@ -1,11 +1,11 @@
 /* Kamera-Arcade: the menu, the camera flow and the game runner. Games live in g-*.js and only read frames from the Input (core.js). */
-import { Input, CamError, sfx, drawHand, drawPose, text, pill, Synth, HINT_TEXT, DOWNLOAD_MB, MEDIAPIPE_VERSION } from "./core.js?v=2";
-import balloons from "./g-balloons.js?v=1";
-import rps from "./g-rps.js?v=1";
-import wall from "./g-wall.js?v=1";
-import jump from "./g-jump.js?v=1";
-import pong from "./g-pong.js?v=1";
-import draw from "./g-draw.js?v=1";
+import { Input, CamError, sfx, drawHand, drawPose, text, pill, Synth, HINT_TEXT, DOWNLOAD_MB, MEDIAPIPE_VERSION, pick, lang, onLang } from "./core.js?v=3";
+import balloons from "./g-balloons.js?v=2";
+import rps from "./g-rps.js?v=2";
+import wall from "./g-wall.js?v=2";
+import jump from "./g-jump.js?v=2";
+import pong from "./g-pong.js?v=2";
+import draw from "./g-draw.js?v=2";
 
 const GAMES = [balloons, rps, wall, jump, pong, draw];
 const BASE_H = 720;
@@ -45,19 +45,23 @@ function noteBest(boardId, score) {
 }
 
 /* ---------------------------------------------------------------- menu */
-const NEEDS = { hands: "✋ Hänn", pose: "🧍 Ganze Kierper" };
+const needsLabel = (n) => (n === "hands" ? pick("✋ Hänn", "✋ Hands") : pick("🧍 Ganze Kierper", "🧍 Whole body"));
+/** Display text of an option value (the stored value stays the Luxembourgish id). */
+const optionName = (o, value) => { const n = o.names && o.names[value]; return n ? pick(n[0], n[1]) : String(value); };
 function renderMenu() {
   const grid = $("grid"); grid.replaceChildren();
   GAMES.forEach((def) => {
     const board = def.board(defaultOpts(def));
     const best = board ? readBest(board.id) : null;
-    const meta = el("div", { className: "meta" }, el("span", { className: "wc-chip", textContent: NEEDS[def.needs] }), def.noScore ? el("span", { className: "wc-chip", textContent: "2 Spiller" }) : "", best !== null ? el("span", { className: "wc-chip best", textContent: "Rekord " + best }) : "");
+    const meta = el("div", { className: "meta" }, el("span", { className: "wc-chip", textContent: needsLabel(def.needs) }), def.noScore ? el("span", { className: "wc-chip", textContent: pick("2 Spiller", "2 players") }) : "", best !== null ? el("span", { className: "wc-chip best", textContent: pick("Rekord ", "Best ") + best }) : "");
     const card = el("button", { className: "wc-card", type: "button", role: "listitem", id: "card-" + def.id }, el("span", { className: "ico", textContent: def.emoji }), el("span", { className: "nm", textContent: def.name }), el("span", { className: "ds", textContent: def.desc }), meta);
     card.addEventListener("click", () => openIntro(def));
     grid.append(card);
   });
-  $("menuFoot").innerHTML = `Beim éischte Mol gëtt eemol eppes erofgelueden (Hänn ≈ ${DOWNLOAD_MB.hands} MB, Kierper ≈ ${DOWNLOAD_MB.pose} MB); duerno bleift de Modell um Apparat. Op engem iPad: Safari, Landschaft oder Portrait. ` +
-    `Hand- a Kierpererkennung: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) mat Hand Landmarker a Pose Landmarker (lite), lokal vun ian.lu gehost. Grafiken a Sounds si Originaler, am Code gemaach.`;
+  $("menuFoot").innerHTML = pick(`Beim éischte Mol gëtt eemol eppes erofgelueden (Hänn ≈ ${DOWNLOAD_MB.hands} MB, Kierper ≈ ${DOWNLOAD_MB.pose} MB); duerno bleift de Modell um Apparat. Op engem iPad: Safari, Landschaft oder Portrait. ` +
+    `Hand- a Kierpererkennung: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) mat Hand Landmarker a Pose Landmarker (lite), lokal vun ian.lu gehost. Grafiken a Sounds si Originaler, am Code gemaach.`,
+    `The first time, a model is downloaded once (hands ≈ ${DOWNLOAD_MB.hands} MB, body ≈ ${DOWNLOAD_MB.pose} MB); after that it stays on your device. On an iPad: Safari, landscape or portrait. ` +
+    `Hand and body tracking: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) with Hand Landmarker and Pose Landmarker (lite), hosted locally on ian.lu. Graphics and sounds are originals, made in code.`);
 }
 const defaultOpts = (def) => {
   const out = {};
@@ -82,7 +86,7 @@ function setOverlay(title, nodes, visible = true) {
 const lockNote = () => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("aria-hidden", "true");
   const use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", "#wc-lock"); svg.append(use);
-  return el("p", { className: "wc-note" }, svg, el("span", {}, el("b", { textContent: "Your video never leaves this device." }), " Näischt gëtt eropgelueden, opgeholl oder gespäichert. D'Kamera geet aus, wann s de d'Spill verléiss."));
+  return el("p", { className: "wc-note" }, svg, el("span", {}, el("b", { textContent: "Your video never leaves this device." }), pick(" Näischt gëtt eropgelueden, opgeholl oder gespäichert. D'Kamera geet aus, wann s de d'Spill verléiss.", " Nothing is uploaded, recorded or saved. The camera turns off when you leave the game.")));
 };
 const btn = (label, onClick, cls = "arcade-btn", id = "") => { const b = el("button", { type: "button", className: cls, textContent: label, id }); b.addEventListener("click", onClick); return b; };
 
@@ -96,39 +100,39 @@ function openIntro(def) {
   const opts = (def.options || []).map((o) => {
     const seg = el("div", { className: "arcade-seg", role: "group", "aria-label": o.label });
     o.values.forEach((value) => {
-      const b = el("button", { type: "button", textContent: String(value), "aria-pressed": String(state.opts[o.key] === value) });
+      const b = el("button", { type: "button", textContent: optionName(o, value), "aria-pressed": String(state.opts[o.key] === value) });
       b.addEventListener("click", () => { state.opts[o.key] = value; store.set("wc_opt_" + def.id + "_" + o.key, String(value)); seg.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
       seg.append(b);
     });
     return el("div", { className: "row" }, el("label", { textContent: o.label }), seg);
   });
-  const why = el("p", { textContent: def.needs === "hands" ? "D'Kamera gesäit deng Hänn (21 Punkten pro Hand). Dofir brauch dëst Spill d'Kamera." : "D'Kamera gesäit däi ganze Kierper (33 Punkten). Dofir brauch dëst Spill d'Kamera." });
-  const go = btn(FAKE ? "Start (Test-Input)" : "Kamera starten", () => begin(), "arcade-btn", "btnStart");
-  setOverlay(def.name, [el("ul", {}, def.howto.map((line) => el("li", { textContent: line }))), el("div", { className: "wc-opts" }, opts), why, lockNote(), el("div", { className: "wc-panel-actions" }, go, btn("Menü", toMenu, "arcade-btn secondary", "btnIntroMenu"))]);
+  const why = el("p", { textContent: def.needs === "hands" ? pick("D'Kamera gesäit deng Hänn (21 Punkten pro Hand). Dofir brauch dëst Spill d'Kamera.", "The camera sees your hands (21 points per hand). That is why this game needs the camera.") : pick("D'Kamera gesäit däi ganze Kierper (33 Punkten). Dofir brauch dëst Spill d'Kamera.", "The camera sees your whole body (33 points). That is why this game needs the camera.") });
+  const go = btn(FAKE ? pick("Start (Test-Input)", "Start (test input)") : pick("Kamera starten", "Start camera"), () => begin(), "arcade-btn", "btnStart");
+  setOverlay(def.name, [el("ul", {}, def.howto.map((line) => el("li", { textContent: line }))), el("div", { className: "wc-opts" }, opts), why, lockNote(), el("div", { className: "wc-panel-actions" }, go, btn(pick("Menü", "Menu"), toMenu, "arcade-btn secondary", "btnIntroMenu"))]);
   go.focus({ preventScroll: true });
 }
 
 function showError(kind, detail) {
   const iPad = /iPad|iPhone|Macintosh/.test(navigator.userAgent) && "ontouchend" in document;
   const msg = {
-    denied: ["D'Kamera ass blockéiert", "Ouni Kamera kënne mir keng Hand a keen Kierper gesinn. D'Bild gëtt net eropgelueden."],
-    nocam: ["Keng Kamera fonnt", "Dësen Apparat huet keng (benotzbar) Kamera. Probéier et op engem Laptop oder iPad mat Frontkamera."],
-    busy: ["D'Kamera ass besat", "Eng aner App oder e Tab benotzt d'Kamera. Maach déi zou a probéier et nach eng Kéier."],
-    insecure: ["Kamera brauch eng sécher Verbindung", "Maach d'Säit iwwer https://ian.lu op."],
-    unsupported: ["Dëse Browser ënnerstëtzt d'Kamera net", "Probéier eng méi nei Versioun vu Safari, Chrome oder Edge."],
-    model: ["De Modell konnt net gelueden ginn", "Kontrolléier d'Verbindung (e Schoulnetz kann et blockéieren) a probéier et nach eng Kéier."],
-    lost: ["D'Kamera ass ofgebrach", "Probéier et nach eng Kéier."],
-  }[kind] || ["Eppes ass schifgaang", detail || ""];
+    denied: [pick("D'Kamera ass blockéiert", "The camera is blocked"), pick("Ouni Kamera kënne mir keng Hand a keen Kierper gesinn. D'Bild gëtt net eropgelueden.", "Without the camera we cannot see a hand or a body. The picture is not uploaded.")],
+    nocam: [pick("Keng Kamera fonnt", "No camera found"), pick("Dësen Apparat huet keng (benotzbar) Kamera. Probéier et op engem Laptop oder iPad mat Frontkamera.", "This device has no usable camera. Try it on a laptop or an iPad with a front camera.")],
+    busy: [pick("D'Kamera ass besat", "The camera is busy"), pick("Eng aner App oder e Tab benotzt d'Kamera. Maach déi zou a probéier et nach eng Kéier.", "Another app or tab is using the camera. Close it and try again.")],
+    insecure: [pick("Kamera brauch eng sécher Verbindung", "The camera needs a secure connection"), pick("Maach d'Säit iwwer https://ian.lu op.", "Open the page via https://ian.lu.")],
+    unsupported: [pick("Dëse Browser ënnerstëtzt d'Kamera net", "This browser does not support the camera"), pick("Probéier eng méi nei Versioun vu Safari, Chrome oder Edge.", "Try a newer version of Safari, Chrome or Edge.")],
+    model: [pick("De Modell konnt net gelueden ginn", "The model could not be loaded"), pick("Kontrolléier d'Verbindung (e Schoulnetz kann et blockéieren) a probéier et nach eng Kéier.", "Check your connection (a school network can block it) and try again.")],
+    lost: [pick("D'Kamera ass ofgebrach", "The camera stopped"), pick("Probéier et nach eng Kéier.", "Try again.")],
+  }[kind] || [pick("Eppes ass schifgaang", "Something went wrong"), detail || ""];
   const nodes = [el("p", { textContent: msg[1] })];
   if (kind === "denied") {
-    nodes.push(el("div", { className: "wc-help" }, el("b", { textContent: "Esou erlaabs de d'Kamera:" }), el("ol", {},
-      el("li", { textContent: "iPad / iPhone: Astellungen › Safari › Kamera › Froen oder Erlaaben. Dann d'Säit nei lueden. (Settings › Safari › Camera › Ask/Allow.)" }),
-      el("li", { textContent: "Computer: op d'Symbol lénks an der Adressleist klicken › Kamera › Erlaaben, dann d'Säit nei lueden." }))));
-    if (iPad) nodes.push(el("p", { textContent: "Op engem Schoul-iPad kann et sinn, dass d'Kamera vum Schoul-Profil gespaart ass." }));
+    nodes.push(el("div", { className: "wc-help" }, el("b", { textContent: pick("Esou erlaabs de d'Kamera:", "How to allow the camera:") }), el("ol", {},
+      el("li", { textContent: pick("iPad / iPhone: Astellungen › Safari › Kamera › Froen oder Erlaaben. Dann d'Säit nei lueden. (Settings › Safari › Camera › Ask/Allow.)", "iPad / iPhone: Settings › Safari › Camera › Ask or Allow. Then reload the page.") }),
+      el("li", { textContent: pick("Computer: op d'Symbol lénks an der Adressleist klicken › Kamera › Erlaaben, dann d'Säit nei lueden.", "Computer: click the icon on the left of the address bar › Camera › Allow, then reload the page.") }))));
+    if (iPad) nodes.push(el("p", { textContent: pick("Op engem Schoul-iPad kann et sinn, dass d'Kamera vum Schoul-Profil gespaart ass.", "On a school iPad the camera may be blocked by the school profile.") }));
   }
   // 29 Nov 2026: the technical cause in small print, so a screenshot tells us why (iPhone: "model" with all files reachable)
-  if (detail && kind !== "denied") nodes.push(el("p", { className: "wc-detail", textContent: "Detail: " + String(detail).slice(0, 160) + " · " + (navigator.userAgent.match(/(iPhone|iPad|Mac|Android)[^;)]*/) || [""])[0] }));
-  nodes.push(lockNote(), el("div", { className: "wc-panel-actions" }, btn("Nach eng Kéier", () => begin(), "arcade-btn", "btnRetry"), btn("Zréck zum Menü", toMenu, "arcade-btn secondary", "btnErrMenu")));
+  if (detail && kind !== "denied") nodes.push(el("p", { className: "wc-detail", textContent: pick("Detail: ", "Detail: ") + String(detail).slice(0, 160) + " · " + (navigator.userAgent.match(/(iPhone|iPad|Mac|Android)[^;)]*/) || [""])[0] }));
+  nodes.push(lockNote(), el("div", { className: "wc-panel-actions" }, btn(pick("Nach eng Kéier", "Try again"), () => begin(), "arcade-btn", "btnRetry"), btn(pick("Zréck zum Menü", "Back to the menu"), toMenu, "arcade-btn secondary", "btnErrMenu")));
   stopLoop();
   state.input && state.input.stop();
   setOverlay(msg[0], nodes);
@@ -140,7 +144,7 @@ function showLoading(label) {
   const msg = el("p", { id: "loadMsg", textContent: label });
   setOverlay(state.def.name, [msg, bar, lockNote()]);
 }
-const setProgress = (p) => { const fill = $("loadFill"); if (fill) { fill.style.width = Math.round(p * 100) + "%"; fill.parentElement.setAttribute("aria-valuenow", String(Math.round(p * 100))); } const msg = $("loadMsg"); if (msg) msg.textContent = p < 1 ? `Modell gëtt gelueden … ${Math.round(p * 100)} %` : "Kamera gëtt gestart …"; };
+const setProgress = (p) => { const fill = $("loadFill"); if (fill) { fill.style.width = Math.round(p * 100) + "%"; fill.parentElement.setAttribute("aria-valuenow", String(Math.round(p * 100))); } const msg = $("loadMsg"); if (msg) msg.textContent = p < 1 ? pick(`Modell gëtt gelueden … ${Math.round(p * 100)} %`, `Loading the model … ${Math.round(p * 100)} %`) : pick("Kamera gëtt gestart …", "Starting the camera …"); };
 
 /* ---------------------------------------------------------------- camera + game start */
 function getInput(need) {
@@ -154,7 +158,7 @@ async function begin() {
   const def = state.def;
   const input = getInput(def.needs);
   if (input.status !== "ready" || (!FAKE && !input.cameraOn)) {
-    showLoading("Modell gëtt gelueden …");
+    showLoading(pick("Modell gëtt gelueden …", "Loading the model …"));
     try { await input.start(setProgress); }
     catch (error) {
       const kind = error instanceof CamError ? error.kind : "model";
@@ -214,8 +218,8 @@ function finish(result) {
   const nodes = [];
   if (!result.hideScore) nodes.push(el("span", { className: "arcade-big", id: "ovScore", textContent: String(result.score) }));
   (result.lines || []).forEach((line) => nodes.push(el("p", { textContent: line })));
-  if (board && !result.hideScore && best !== null) nodes.push(el("p", { textContent: (isBest ? "Neie Rekord! " : "") + "Rekord: " + best }));
-  nodes.push(el("div", { className: "wc-panel-actions" }, btn("Nach eng Kéier", restart, "arcade-btn", "btnAgain"), btn("Menü", toMenu, "arcade-btn secondary", "btnOverMenu")));
+  if (board && !result.hideScore && best !== null) nodes.push(el("p", { textContent: (isBest ? pick("Neie Rekord! ", "New best! ") : "") + pick("Rekord: ", "Best: ") + best }));
+  nodes.push(el("div", { className: "wc-panel-actions" }, btn(pick("Nach eng Kéier", "Play again"), restart, "arcade-btn", "btnAgain"), btn(pick("Menü", "Menu"), toMenu, "arcade-btn secondary", "btnOverMenu")));
   setTimeout(() => { if (state.over === result) setOverlay(result.title, nodes); }, 650);
 }
 
@@ -284,14 +288,14 @@ function fail(where, error) {
   errors.push(where + ": " + (error && error.message));
   stopLoop();
   state.input && state.input.stop();
-  setOverlay("Eppes ass schifgaang", [el("p", { textContent: "D'Spill huet e Feeler gemaach. Probéier et nach eng Kéier." }), el("div", { className: "wc-panel-actions" }, btn("Nach eng Kéier", () => begin(), "arcade-btn", "btnRetry"), btn("Menü", toMenu, "arcade-btn secondary", "btnErrMenu"))]);
+  setOverlay(pick("Eppes ass schifgaang", "Something went wrong"), [el("p", { textContent: pick("D'Spill huet e Feeler gemaach. Probéier et nach eng Kéier.", "The game made a mistake. Try again.") }), el("div", { className: "wc-panel-actions" }, btn(pick("Nach eng Kéier", "Try again"), () => begin(), "arcade-btn", "btnRetry"), btn(pick("Menü", "Menu"), toMenu, "arcade-btn secondary", "btnErrMenu"))]);
 }
 
 /** Camera light, "nothing detected" hint, test-input badge. */
 function drawChrome(now, input, frame) {
   const c = ctx, W = state.W, H = state.H, k = H / BASE_H;
   c.fillStyle = FAKE ? "#ffb84d" : "#ff5d5d"; c.beginPath(); c.arc(W - 22 * k, H - 22 * k, 6 * k, 0, Math.PI * 2); c.fill();
-  text(c, FAKE ? "TEST-INPUT" : "Kamera um Apparat", W - 36 * k, H - 16 * k, { size: 14 * k, align: "right", weight: 600, color: "rgba(255,255,255,.8)", shadow: true });
+  text(c, FAKE ? "TEST-INPUT" : pick("Kamera um Apparat", "Camera on this device"), W - 36 * k, H - 16 * k, { size: 14 * k, align: "right", weight: 600, color: "rgba(255,255,255,.8)", shadow: true });
   const hint = state.over ? "" : input.hint(now);
   if (hint) {
     const lines = wrap(HINT_TEXT[hint] || "", 44);
@@ -317,7 +321,7 @@ function buildToolbar(items) {
   const bar = $("toolbar"); bar.replaceChildren();
   (items || []).forEach((item) => {
     const b = el("button", { type: "button", className: "wc-tool" + (item.color ? " swatch" : "") + (item.primary ? " primary" : ""), textContent: item.label || "" });
-    if (item.color) { b.append(el("i", { style: `background:${item.color}` })); b.setAttribute("aria-label", item.title || "Faarf"); b.setAttribute("aria-pressed", "false"); }
+    if (item.color) { b.append(el("i", { style: `background:${item.color}` })); b.setAttribute("aria-label", item.title || pick("Faarf", "Colour")); b.setAttribute("aria-pressed", "false"); }
     b.addEventListener("click", () => { item.onClick(); if (item.color) bar.querySelectorAll(".swatch").forEach((s) => s.setAttribute("aria-pressed", String(s === b))); });
     bar.append(b);
   });
@@ -328,10 +332,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden" || state.view !== "play") return;
   state.paused = true; stopLoop();
   if (state.input) state.input.stop();
-  setOverlay("Pause", [el("p", { textContent: "D'Kamera gouf gestoppt, well d'Säit net méi ze gesinn war." }), el("div", { className: "wc-panel-actions" }, btn("Weiderspillen", resume, "arcade-btn", "btnResume"), btn("Menü", toMenu, "arcade-btn secondary", "btnPauseMenu"))]);
+  setOverlay(pick("Pause", "Paused"), [el("p", { textContent: pick("D'Kamera gouf gestoppt, well d'Säit net méi ze gesinn war.", "The camera was stopped because the page was no longer visible.") }), el("div", { className: "wc-panel-actions" }, btn(pick("Weiderspillen", "Keep playing"), resume, "arcade-btn", "btnResume"), btn(pick("Menü", "Menu"), toMenu, "arcade-btn secondary", "btnPauseMenu"))]);
 });
 async function resume() {
-  showLoading("Kamera gëtt gestart …");
+  showLoading(pick("Kamera gëtt gestart …", "Starting the camera …"));
   try { await state.input.start(setProgress); } catch (error) { showError(error instanceof CamError ? error.kind : "model", error && error.message); return; }
   overlay.classList.remove("show"); state.paused = false; state.view = "play"; startLoop(); keepAwake(true);
 }
@@ -353,6 +357,24 @@ window.__wc = {
   open(id) { const def = GAMES.find((g) => g.id === id); if (def) openIntro(def); },
 };
 
+/* Static texts of webcam.html: data-en holds the English, the Luxembourgish is the markup itself (kept in data-lb). */
+function applyStatic() {
+  document.documentElement.lang = lang();
+  document.title = pick("Kamera-Arcade · Arcade", "Camera Arcade · Arcade");
+  document.querySelectorAll("[data-en]").forEach((n) => { if (n.dataset.lb === undefined) n.dataset.lb = n.innerHTML; n.innerHTML = lang() === "en" ? n.dataset.en : n.dataset.lb; });
+  document.querySelectorAll("[data-en-aria]").forEach((n) => { if (n.dataset.lbAria === undefined) n.dataset.lbAria = n.getAttribute("aria-label"); n.setAttribute("aria-label", lang() === "en" ? n.dataset.enAria : n.dataset.lbAria); });
+  const priv = $("priv"); if (priv) priv.lastChild.textContent = "Your video never leaves this device";
+}
+/* A language switch: rebuild what is on screen from the texts (the menu, an intro, the game's buttons); a running game reads its texts every frame. */
+function relabel() {
+  applyStatic();
+  if (state.view === "menu") renderMenu();
+  else if (state.view === "intro" && state.def) openIntro(state.def);
+  else if (state.inst && state.inst.toolbar) buildToolbar(state.inst.toolbar);
+}
+let shownLang = lang();
+onLang(() => { if (lang() !== shownLang) { shownLang = lang(); relabel(); } });
+applyStatic();
 renderMenu();
 show("menu");
 const deepLink = params.get("game");

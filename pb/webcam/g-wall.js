@@ -1,5 +1,5 @@
 /* D'Mauer: a wall with a cut-out silhouette rushes towards you. Strike the pose so your body fits through the hole. */
-import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
+import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU, pick } from "./core.js?v=3";
 
 const LIVES = 3;
 const WALLS_PER_LEVEL = 4;
@@ -11,13 +11,13 @@ const BASE_POINTS = 10;
 const EARLY_BONUS = 5;
 const RESULT_PAUSE_S = 0.9;
 const SHAPES = [
-  { id: "t", name: "T-Pose", armL: 90, armR: 90, level: 1 },
+  { id: "t", get name() { return pick("T-Pose","T-pose"); }, armL: 90, armR: 90, level: 1 },
   { id: "y", name: "Y", armL: 155, armR: 155, level: 1 },
-  { id: "lup", name: "Lénken Aarm erop", armL: 165, armR: 15, level: 1 },
-  { id: "rup", name: "Riets Aarm erop", armL: 15, armR: 165, level: 1 },
-  { id: "diag", name: "Diagonal", armL: 150, armR: 40, level: 3 },
-  { id: "squat", name: "Hock dech", armL: 30, armR: 30, crouch: 1, level: 3 },
-  { id: "star", name: "Stär", armL: 130, armR: 130, wide: 1, level: 5, legs: true },
+  { id: "lup", get name() { return pick("Lénken Aarm erop","Left arm up"); }, armL: 165, armR: 15, level: 1 },
+  { id: "rup", get name() { return pick("Riets Aarm erop","Right arm up"); }, armL: 15, armR: 165, level: 1 },
+  { id: "diag", get name() { return pick("Diagonal","Diagonal"); }, armL: 150, armR: 40, level: 3 },
+  { id: "squat", get name() { return pick("Hock dech","Crouch"); }, armL: 30, armR: 30, crouch: 1, level: 3 },
+  { id: "star", get name() { return pick("Stär","Star"); }, armL: 130, armR: 130, wide: 1, level: 5, legs: true },
 ];
 
 const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
@@ -54,10 +54,10 @@ function figure(c, cx, floorY, u, spec, scale = 1) {
 }
 
 export default {
-  id: "wall", name: "D'Mauer", emoji: "🧱", needs: "pose",
+  id: "wall", get name() { return pick("D'Mauer", "The Wall"); }, emoji: "🧱", needs: "pose",
   desc: "Strike the pose to fit through the wall",
-  howto: ["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi 1–2 Sekonnen roueg fir ze kalibréieren.", "Eng Mauer mat engem Lach (Silhouette) kënnt op dech zou. Maach déi selwecht Pose, sou dass däi Kierper duerch d'Lach passt.", "3 Liewen. D'Mauere ginn ëmmer méi séier."],
-  board: () => ({ id: "webcam-wall", name: "D'Mauer" }),
+  get howto() { return pick(["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi 1–2 Sekonnen roueg fir ze kalibréieren.", "Eng Mauer mat engem Lach (Silhouette) kënnt op dech zou. Maach déi selwecht Pose, sou dass däi Kierper duerch d'Lach passt.", "3 Liewen. D'Mauere ginn ëmmer méi séier."], ["Step back so your whole body is in the picture, and stand still for 1–2 seconds to calibrate.", "A wall with a hole (a silhouette) comes toward you. Strike the same pose so your body fits through the hole.", "3 lives. The walls get faster and faster."]); },
+  board: () => ({ id: "webcam-wall", name: pick("D'Mauer", "The Wall") }),
   create(env) {
     const { W, H } = env;
     const k = H / 720;
@@ -111,7 +111,7 @@ export default {
         } else if (phase === "result") {
           resultT += dt; shake = Math.max(0, shake - dt);
           if (resultT >= RESULT_PAUSE_S) {
-            if (lives <= 0) { phase = "over"; env.report(score, true); env.over({ score, title: "D'Mauer huet dech", lines: [`${passed} Mauere gepasst`] }); }
+            if (lives <= 0) { phase = "over"; env.report(score, true); env.over({ score, title: pick("D'Mauer huet dech", "The wall got you"), lines: [pick(`${passed} Mauere gepasst`, `${passed} walls passed`)] }); }
             else nextShape();
           }
         }
@@ -154,14 +154,14 @@ export default {
           text(c, shape.name, cx, H - 26 * k, { size: 30 * k, align: "center", color: "#fff" });
         }
         if (phase === "calib") {
-          text(c, "Steh gerued a roueg", cx, H * 0.18, { size: 46 * k, align: "center" });
-          text(c, "Ee ganze Kierper soll am Bild sinn.", cx, H * 0.18 + 40 * k, { size: 24 * k, align: "center", weight: 600, color: "#e0e3e5" });
+          text(c, pick("Steh gerued a roueg", "Stand still and calm"), cx, H * 0.18, { size: 46 * k, align: "center" });
+          text(c, pick("Ee ganze Kierper soll am Bild sinn.", "Your whole body should be in the picture."), cx, H * 0.18 + 40 * k, { size: 24 * k, align: "center", weight: 600, color: "#e0e3e5" });
           c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 10 * k; c.beginPath(); c.arc(cx, H * 0.5, 70 * k, 0, TAU); c.stroke();
           c.strokeStyle = "#6df0b0"; c.beginPath(); c.arc(cx, H * 0.5, 70 * k, -Math.PI / 2, -Math.PI / 2 + TAU * calibProgress); c.stroke();
         }
         if (phase === "count") text(c, String(Math.max(1, count)), cx, H / 2 + 40 * k, { size: 140 * k, align: "center" });
-        pill(c, 14, 14, 200 * k, 46 * k); text(c, "Punkten " + score, 30, 14 + 32 * k, { size: 24 * k });
-        pill(c, W - 14 - 250 * k, 14, 250 * k, 46 * k); text(c, `Niveau ${level()}   ${"♥".repeat(Math.max(0, lives))}`, W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
+        pill(c, 14, 14, 200 * k, 46 * k); text(c, pick("Punkten ", "Score ") + score, 30, 14 + 32 * k, { size: 24 * k });
+        pill(c, W - 14 - 250 * k, 14, 250 * k, 46 * k); text(c, `${pick("Niveau", "Level")} ${level()}   ${"♥".repeat(Math.max(0, lives))}`, W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
       },
       debug() {
         return {

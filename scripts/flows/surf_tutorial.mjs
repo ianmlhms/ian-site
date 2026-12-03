@@ -45,12 +45,12 @@ export const flow = {
     await h.goto(PAGE);
     await page.waitForFunction(() => document.documentElement.dataset.surfReady === "1" || document.documentElement.dataset.bootError, null, { timeout: 120000 });
     h.eq(await page.evaluate(() => document.documentElement.dataset.bootError || ""), "", "no boot error");
-    h.expect(await page.evaluate(() => /Wéi spillen\?/.test(document.querySelector(".smenu").textContent)), "the menu offers the guide (Wéi spillen?)");
+    h.expect(await page.evaluate(() => /Wéi spillen\?|How to play\?/.test(document.querySelector(".smenu").textContent)), "the menu offers the guide (Wéi spillen? / How to play?)");
     await page.click('.smenu [data-mode="free"]');
     await until(page, () => window.__surf.game.phase === "play");
     await page.keyboard.down("KeyW"); await h.pause(500); await page.keyboard.up("KeyW");
     let c = await card();
-    h.expect(c.shown && c.step === "peak" && /Peak/.test(c.text), `the guide shows step 1 (${JSON.stringify(c)})`);
+    h.expect(c.shown && c.step === "peak" && /[Pp]eak/.test(c.text), `the guide shows step 1 (${JSON.stringify(c)})`);
     h.expect(c.caps.includes("W") && c.caps.includes("A"), `with the keyboard keys as caps (${c.caps})`);
     await save("desktop-1");
 

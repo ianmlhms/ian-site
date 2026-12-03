@@ -19,25 +19,27 @@
 "/pb/surf/effects.js":"/pb/surf/effects.js?v=8f4390ad88",
 "/pb/surf/env.js":"/pb/surf/env.js?v=7e7225500c",
 "/pb/surf/input.js":"/pb/surf/input.js?v=ec8c1acc9f",
+"/pb/surf/lang.js":"/pb/surf/lang.js?v=3e4cdbb92e",
 "/pb/surf/lineup.js":"/pb/surf/lineup.js?v=d0db825cbc",
-"/pb/surf/main.js":"/pb/surf/main.js?v=2f2ecce565",
+"/pb/surf/main.js":"/pb/surf/main.js?v=7bc0bc3c49",
 "/pb/surf/noise.js":"/pb/surf/noise.js?v=002bbf4366",
 "/pb/surf/ocean.js":"/pb/surf/ocean.js?v=ac2702c03d",
 "/pb/surf/post.js":"/pb/surf/post.js?v=c036246386",
 "/pb/surf/save.js":"/pb/surf/save.js?v=0d6fca1353",
-"/pb/surf/scoring.js":"/pb/surf/scoring.js?v=a490fa644e",
+"/pb/surf/scoring.js":"/pb/surf/scoring.js?v=96228d8df6",
 "/pb/surf/sky.js":"/pb/surf/sky.js?v=a50ce5826d",
 "/pb/surf/surfer-model.js":"/pb/surf/surfer-model.js?v=a15e23a44d",
 "/pb/surf/surfer.js":"/pb/surf/surfer.js?v=069b4519ff",
 "/pb/surf/textures.js":"/pb/surf/textures.js?v=fe88af10df",
-"/pb/surf/tutorial.js":"/pb/surf/tutorial.js?v=4759ac7846",
-"/pb/surf/ui.js":"/pb/surf/ui.js?v=ef510731c2",
+"/pb/surf/tutorial.js":"/pb/surf/tutorial.js?v=221dcb0323",
+"/pb/surf/ui.js":"/pb/surf/ui.js?v=441717992e",
 "/pb/surf/water-view.js":"/pb/surf/water-view.js?v=dbb34d7a90"
 }}
 </script>
-<link rel="modulepreload" href="/pb/surf/main.js?v=2f2ecce565">
+<link rel="modulepreload" href="/pb/surf/main.js?v=7bc0bc3c49">
 <!-- importmap:end -->
 <link rel="stylesheet" href="/pb/surf/ui.css?v=6">
+<script src="/lang.js"></script>
 <script src="/pb/arcade-kit.js?v=55" data-arcade-id="surf" data-arcade-title="Surf Spot"></script>
 <script src="/pb/gfx-quality.js?v=1"></script>
 </head>
@@ -50,7 +52,8 @@
 /* The loading screen: real progress (main.js calls set(p, label) between its steps) and a calm retry offer when nothing has happened for 12 s. */
 (function () {
   var bar = document.querySelector("#bar i"), msg = document.getElementById("loadMsg"), slow = document.getElementById("loadSlow"), slowText = document.getElementById("loadSlowText"), retry = document.getElementById("loadRetry");
-  var T = { code: "Code gëtt gelueden …", slow: "Dauert méi laang wéi gewinnt …", retry: "Nei probéieren" };
+  var EN = window.SiteLang ? window.SiteLang.get() === "en" : window.__pbLang === "en";
+  var T = EN ? { code: "Loading code …", slow: "Taking longer than usual …", retry: "Try again" } : { code: "Code gëtt gelueden …", slow: "Dauert méi laang wéi gewinnt …", retry: "Nei probéieren" };
   var STALL_MS = 12000, last = Date.now(), value = 0, done = false;
   function setBar(p) { bar.style.transform = "scaleX(" + Math.max(0, Math.min(1, p)) + ")"; }
   var api = window.__surfLoad = {

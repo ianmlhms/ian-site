@@ -213,7 +213,7 @@ async function launchWebkitChecked(webkit) {
  * the flow asks for another locale. */
 function withDefaultLocale(browser) {
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = (options = {}) => newContext({ locale: "lb-LU", ...options });
+  browser.newContext = (options = {}) => newContext({ locale: process.env.FLOW_LOCALE || "lb-LU", ...options });
   return browser;
 }
 
@@ -517,7 +517,7 @@ export async function runFlow(flow, { browser, origin, shotsDir = process.env.FL
   const realFrames = !!flow.measuresFrames || !!flow.fullQuality || !!shotsDir;
   const economy = settings.economy && !!flow.fullChromium && !realFrames;
   const context = await theBrowser.newContext({
-    locale: flow.locale || "lb-LU",   // the site picks its language from the browser (lang.js): flows assert Luxembourgish text unless they ask for another locale
+    locale: process.env.FLOW_LOCALE || flow.locale || "lb-LU",   // FLOW_LOCALE=en-US runs the flow as an English browser;   // the site picks its language from the browser (lang.js): flows assert Luxembourgish text unless they ask for another locale
     viewport, screenSize: viewport, deviceScaleFactor: economy ? settings.dsf : 1, serviceWorkers: flow.serviceWorkers || "block",
     hasTouch: !!flow.touch, isMobile: !!flow.touch,
     ...(flow.permissions ? { permissions: flow.permissions } : {}),

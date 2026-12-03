@@ -1,5 +1,5 @@
 /* Ballonen: pop the balloons with your index fingertips. Combos build a multiplier, bombs hurt, 60 seconds. */
-import { HAND, TAU, clamp, text, pill, sfx } from "./core.js?v=2";
+import { HAND, TAU, clamp, text, pill, sfx, pick } from "./core.js?v=3";
 
 const ROUND_S = 60;
 const COUNTDOWN_S = 3;
@@ -10,10 +10,10 @@ const BOMB_SCORE = -5;
 const BOMB_TIME_S = 3;
 
 export default {
-  id: "balloons", name: "Ballonen", emoji: "🎈", needs: "hands",
+  id: "balloons", get name() { return pick("Ballonen", "Balloons"); }, emoji: "🎈", needs: "hands",
   desc: "Pop the balloons with your fingertips",
-  howto: ["Halt eng oder zwou Hänn an d'Kamera.", "Beréier d'Ballonen mat de Fangerspëtzen, dat gëtt Punkten. Gëlle Ballonen zielen 5, séier Pops baue eng Kombo op.", "Pass op déi schwaarz Bomben op!"],
-  board: () => ({ id: "webcam-balloons", name: "Ballonen" }),
+  get howto() { return pick(["Halt eng oder zwou Hänn an d'Kamera.", "Beréier d'Ballonen mat de Fangerspëtzen, dat gëtt Punkten. Gëlle Ballonen zielen 5, séier Pops baue eng Kombo op.", "Pass op déi schwaarz Bomben op!"], ["Hold one or two hands up to the camera.", "Touch the balloons with your fingertips to score. Gold balloons count 5, quick pops build a combo.", "Watch out for the black bombs!"]); },
+  board: () => ({ id: "webcam-balloons", name: pick("Ballonen", "Balloons") }),
   create(env) {
     const { W, H } = env;
     const k = H / 720;
@@ -93,7 +93,7 @@ export default {
           if (timeLeft <= 0) {
             phase = "over"; timeLeft = 0;
             env.report(score, true);
-            env.over({ score, title: "Zäit eriwwer!", lines: [`${popped} Ballonen gepatzt`] });
+            env.over({ score, title: pick("Zäit eriwwer!", "Time is up!"), lines: [pick(`${popped} Ballonen gepatzt`, `${popped} balloons popped`)] });
           }
         }
         prevTips = tips;
@@ -133,11 +133,11 @@ export default {
         if (bombFlash > 0) { c.fillStyle = `rgba(255,80,60,${bombFlash})`; c.fillRect(0, 0, W, H); }
         // HUD
         const mult = Math.min(MAX_MULTIPLIER, 1 + Math.floor(combo / 3));
-        pill(c, 14, 14, 190 * k + 20, 46 * k); text(c, "Punkten " + score, 30, 14 + 32 * k, { size: 26 * k });
+        pill(c, 14, 14, 190 * k + 20, 46 * k); text(c, pick("Punkten ", "Score ") + score, 30, 14 + 32 * k, { size: 26 * k });
         pill(c, W - 14 - (160 * k + 20), 14, 160 * k + 20, 46 * k); text(c, Math.ceil(timeLeft) + " s", W - 30, 14 + 32 * k, { size: 26 * k, align: "right", color: timeLeft <= 10 ? "#ff8a8a" : "#fff" });
-        if (mult > 1 && phase === "play") text(c, `Kombo x${mult}`, W / 2, 46 * k, { size: 30 * k, align: "center", color: "#ffd23f" });
+        if (mult > 1 && phase === "play") text(c, pick(`Kombo x${mult}`, `Combo x${mult}`), W / 2, 46 * k, { size: 30 * k, align: "center", color: "#ffd23f" });
         if (phase === "ready") {
-          if (!prevTips.length) text(c, "Weis mir deng Hand", W / 2, H / 2, { size: 44 * k, align: "center" });
+          if (!prevTips.length) text(c, pick("Weis mir deng Hand", "Show me your hand"), W / 2, H / 2, { size: 44 * k, align: "center" });
           else text(c, String(Math.max(1, Math.ceil(COUNTDOWN_S - phaseT))), W / 2, H / 2 + 30 * k, { size: 120 * k, align: "center" });
         }
       },

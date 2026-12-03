@@ -1,5 +1,5 @@
 /* Loftmolerei: draw in the air by pinching thumb and index. Shape mode asks for a shape and scores your drawing; free mode just draws (save as PNG). */
-import { HAND, isPinching, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
+import { HAND, isPinching, text, pill, sfx, clamp, TAU, pick } from "./core.js?v=3";
 
 const ROUNDS = 5;
 const DRAW_TIME_S = 30;
@@ -20,14 +20,14 @@ const P = (...xy) => xy.map(([x, y]) => ({ x, y }));
 
 /** Every shape has one or more acceptable reference drawings (each a list of polylines). */
 export const SHAPES = Object.freeze([
-  { id: "circle", name: "Krees", refs: [[circle]] },
-  { id: "star", name: "Stär", refs: [[star10], [pentagram]] },
-  { id: "house", name: "Haus", refs: [[P([0, 0.45], [0.5, 0], [1, 0.45], [1, 1], [0, 1], [0, 0.45])], [P([0, 0.45], [0.5, 0], [1, 0.45], [0, 0.45], [0, 1], [1, 1], [1, 0.45])]] },
-  { id: "heart", name: "Häerz", refs: [[heart]] },
-  { id: "L", name: "De Buschtaf L", refs: [[P([0, 0], [0, 1], [0.6, 1])]] },
-  { id: "triangle", name: "Dräieck", refs: [[P([0.5, 0], [1, 1], [0, 1], [0.5, 0])]] },
-  { id: "arrow", name: "Feil", refs: [[P([0, 0.5], [1, 0.5]), P([0.7, 0.2], [1, 0.5], [0.7, 0.8])], [P([0, 0.5], [1, 0.5], [0.7, 0.2]), P([1, 0.5], [0.7, 0.8])]] },
-  { id: "bolt", name: "Blëtz", refs: [[P([0.6, 0], [0.2, 0.55], [0.5, 0.55], [0.35, 1], [0.8, 0.4], [0.5, 0.4], [0.6, 0])]] },
+  { id: "circle", get name() { return pick("Krees", "Circle"); }, refs: [[circle]] },
+  { id: "star", get name() { return pick("Stär", "Star"); }, refs: [[star10], [pentagram]] },
+  { id: "house", get name() { return pick("Haus", "House"); }, refs: [[P([0, 0.45], [0.5, 0], [1, 0.45], [1, 1], [0, 1], [0, 0.45])], [P([0, 0.45], [0.5, 0], [1, 0.45], [0, 0.45], [0, 1], [1, 1], [1, 0.45])]] },
+  { id: "heart", get name() { return pick("Häerz", "Heart"); }, refs: [[heart]] },
+  { id: "L", get name() { return pick("De Buschtaf L", "The letter L"); }, refs: [[P([0, 0], [0, 1], [0.6, 1])]] },
+  { id: "triangle", get name() { return pick("Dräieck", "Triangle"); }, refs: [[P([0.5, 0], [1, 1], [0, 1], [0.5, 0])]] },
+  { id: "arrow", get name() { return pick("Feil", "Arrow"); }, refs: [[P([0, 0.5], [1, 0.5]), P([0.7, 0.2], [1, 0.5], [0.7, 0.8])], [P([0, 0.5], [1, 0.5], [0.7, 0.2]), P([1, 0.5], [0.7, 0.8])]] },
+  { id: "bolt", get name() { return pick("Blëtz", "Lightning bolt"); }, refs: [[P([0.6, 0], [0.2, 0.55], [0.5, 0.55], [0.35, 1], [0.8, 0.4], [0.5, 0.4], [0.6, 0])]] },
 ]);
 
 const segLen = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
@@ -90,11 +90,11 @@ export function scoreShape(strokes, shape) {
 const strokeLength = (s) => { let l = 0; for (let i = 1; i < s.length; i += 1) l += segLen(s[i - 1], s[i]); return l; };
 
 export default {
-  id: "draw", name: "Loftmolerei", emoji: "🖌️", needs: "hands",
+  id: "draw", get name() { return pick("Loftmolerei", "Air Drawing"); }, emoji: "🖌️", needs: "hands",
   desc: "Draw shapes in the air by pinching",
-  howto: ["Halt eng Hand an d'Kamera. Dréck Daum a Weisfanger zesummen fir ze molen, looss lass fir ze stoppen.", "Formen: d'Spill freet no enger Form (Krees, Stär, Haus …). Zeechne se, dann kriss de Punkten.", "Fräi: einfach molen a nom Zeechnen als PNG späicheren."],
-  options: [{ key: "mode", label: "Modus", values: ["Formen", "Fräi"], def: "Formen" }],
-  board: (opts) => (opts.mode === "Formen" ? { id: "webcam-draw", name: "Loftmolerei" } : null),
+  get howto() { return pick(["Halt eng Hand an d'Kamera. Dréck Daum a Weisfanger zesummen fir ze molen, looss lass fir ze stoppen.", "Formen: d'Spill freet no enger Form (Krees, Stär, Haus …). Zeechne se, dann kriss de Punkten.", "Fräi: einfach molen a nom Zeechnen als PNG späicheren."], ["Hold one hand up to the camera. Pinch thumb and index finger together to draw, let go to stop.", "Shapes: the game asks for a shape (circle, star, house …). Draw it and you get points.", "Free: just draw, and save your picture as a PNG afterwards."]); },
+  options: [{ key: "mode", get label() { return pick("Modus", "Mode"); }, values: ["Formen", "Fräi"], names: { "Formen": ["Formen", "Shapes"], "Fräi": ["Fräi", "Free"] }, def: "Formen" }],
+  board: (opts) => (opts.mode === "Formen" ? { id: "webcam-draw", name: pick("Loftmolerei", "Air Drawing") } : null),
   create(env) {
     const { W, H } = env;
     const k = H / 720;
@@ -124,19 +124,19 @@ export default {
     });
     const savePng = async () => {
       const blob = await exportPng();
-      if (!blob) { env.toast("Späicheren net méiglech"); return; }
+      if (!blob) { env.toast(pick("Späicheren net méiglech", "Saving is not possible")); return; }
       const url = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = url; a.download = "loftmolerei.png"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 15000);
-      env.toast("PNG gespäichert");
+      env.toast(pick("PNG gespäichert", "PNG saved"));
     };
 
-    const toolbar = free
-      ? [...COLORS.map((col) => ({ label: "", color: col, title: "Faarf", onClick: () => { color = col; } })), { label: "Dënn/Déck", onClick: () => { width = width > 10 * k ? 6 * k : 14 * k; } }, { label: "Zréck", onClick: () => { strokes.pop(); } }, { label: "Läschen", onClick: clear }, { label: "PNG späicheren", onClick: savePng, primary: true }]
-      : [{ label: "Nei zeechnen", onClick: () => { if (phase === "draw") clear(); } }, { label: "Fäerdeg", onClick: submit, primary: true }];
+    const makeToolbar = () => (free
+      ? [...COLORS.map((col) => ({ label: "", color: col, title: pick("Faarf", "Colour"), onClick: () => { color = col; } })), { label: pick("Dënn/Déck", "Thin/Thick"), onClick: () => { width = width > 10 * k ? 6 * k : 14 * k; } }, { label: pick("Zréck", "Undo"), onClick: () => { strokes.pop(); } }, { label: pick("Läschen", "Clear"), onClick: clear }, { label: pick("PNG späicheren", "Save PNG"), onClick: savePng, primary: true }]
+      : [{ label: pick("Nei zeechnen", "Start over"), onClick: () => { if (phase === "draw") clear(); } }, { label: pick("Fäerdeg", "Done"), onClick: submit, primary: true }]);
 
     return {
-      toolbar, exportPng, savePng,
+      get toolbar() { return makeToolbar(); }, exportPng, savePng,
       update(dt, frame) {
         clock += dt;
         const hand = frame.hands[0];
@@ -172,7 +172,7 @@ export default {
           resultT += dt;
           if (resultT >= RESULT_S) {
             round += 1;
-            if (round >= ROUNDS) { phase = "over"; env.report(total, true); env.over({ score: total, title: "Fäerdeg!", lines: [results.join(" + ") + " = " + total, "Maximal 500"] }); }
+            if (round >= ROUNDS) { phase = "over"; env.report(total, true); env.over({ score: total, title: pick("Fäerdeg!", "Finished!"), lines: [results.join(" + ") + " = " + total, pick("Maximal 500", "Maximum 500")] }); }
             else { clock = 0; phase = "intro"; shape = deck[round]; }
           }
         }
@@ -203,13 +203,13 @@ export default {
             if (i === hoverChip) { c.strokeStyle = "#fff"; c.lineWidth = 4 * k; c.beginPath(); c.arc(p.x, p.y, p.r + 9 * k, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(hoverT / 0.45, 0, 1)); c.stroke(); }
           });
           pill(c, W / 2 - 260 * k, 14, 520 * k, 46 * k);
-          text(c, pinching ? "Du moles" : "Dréck Daum + Weisfanger zesummen fir ze molen", W / 2, 14 + 32 * k, { size: 22 * k, align: "center", weight: 600 });
+          text(c, pinching ? pick("Du moles", "You are drawing") : pick("Dréck Daum + Weisfanger zesummen fir ze molen", "Pinch thumb + index finger together to draw"), W / 2, 14 + 32 * k, { size: 22 * k, align: "center", weight: 600 });
           return;
         }
-        pill(c, 14, 14, 200 * k, 46 * k); text(c, "Punkten " + total, 30, 14 + 32 * k, { size: 24 * k });
-        pill(c, W - 14 - 200 * k, 14, 200 * k, 46 * k); text(c, `Form ${Math.min(round + 1, ROUNDS)}/${ROUNDS}`, W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
+        pill(c, 14, 14, 200 * k, 46 * k); text(c, pick("Punkten ", "Score ") + total, 30, 14 + 32 * k, { size: 24 * k });
+        pill(c, W - 14 - 200 * k, 14, 200 * k, 46 * k); text(c, `${pick("Form", "Shape")} ${Math.min(round + 1, ROUNDS)}/${ROUNDS}`, W - 30, 14 + 32 * k, { size: 24 * k, align: "right" });
         if (phase === "intro" && shape) {
-          text(c, "Zeechen:", W / 2, H * 0.28, { size: 38 * k, align: "center", weight: 600 });
+          text(c, pick("Zeechen:", "Draw:"), W / 2, H * 0.28, { size: 38 * k, align: "center", weight: 600 });
           text(c, shape.name, W / 2, H * 0.28 + 64 * k, { size: 64 * k, align: "center", color: "#6df0b0" });
           ref(shape, W / 2, H * 0.62, 190 * k, "rgba(255,255,255,.85)", 6 * k);
         }
@@ -217,12 +217,12 @@ export default {
           pill(c, W / 2 - 190 * k, 14, 380 * k, 46 * k);
           text(c, `${shape.name}  ·  ${Math.ceil(timeLeft)} s`, W / 2, 14 + 32 * k, { size: 24 * k, align: "center" });
           ref(shape, W - 70 * k, 120 * k, 80 * k, "rgba(255,255,255,.55)", 3 * k);
-          if (idle > 0.2) { c.strokeStyle = "#ffd23f"; c.lineWidth = 6 * k; c.beginPath(); c.arc(W / 2, H - 50 * k, 22 * k, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(idle / SUBMIT_IDLE_S, 0, 1)); c.stroke(); text(c, "Fäerdeg …", W / 2 + 40 * k, H - 42 * k, { size: 22 * k, weight: 600 }); }
+          if (idle > 0.2) { c.strokeStyle = "#ffd23f"; c.lineWidth = 6 * k; c.beginPath(); c.arc(W / 2, H - 50 * k, 22 * k, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(idle / SUBMIT_IDLE_S, 0, 1)); c.stroke(); text(c, pick("Fäerdeg …", "Done …"), W / 2 + 40 * k, H - 42 * k, { size: 22 * k, weight: 600 }); }
         }
         if (phase === "result" && last) {
           const box = last.strokes.length ? bboxOf(last.strokes.flat()) : { cx: W / 2, cy: H / 2, size: H * 0.4 };
           if (!last.small) ref(last.shape, box.cx, box.cy, box.size, "rgba(109,240,176,.9)", 4 * k, [12 * k, 10 * k]);
-          const grade = last.small ? "Ze kleng" : last.score >= 85 ? "Fantastesch!" : last.score >= 65 ? "Super!" : last.score >= 40 ? "Net schlecht" : "Nach eng Kéier";
+          const grade = last.small ? pick("Ze kleng", "Too small") : last.score >= 85 ? pick("Fantastesch!", "Fantastic!") : last.score >= 65 ? pick("Super!", "Great!") : last.score >= 40 ? pick("Net schlecht", "Not bad") : pick("Nach eng Kéier", "Try again");
           pill(c, W / 2 - 220 * k, H - 130 * k, 440 * k, 90 * k, "rgba(10,12,14,.78)");
           text(c, `${last.score} / 100`, W / 2, H - 130 * k + 46 * k, { size: 44 * k, align: "center", color: last.score >= 65 ? "#6df0b0" : "#ffd23f" });
           text(c, grade, W / 2, H - 130 * k + 78 * k, { size: 22 * k, align: "center", weight: 600 });

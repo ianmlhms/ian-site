@@ -1,6 +1,6 @@
 /* Hand-Pong: two paddles, one camera. The hand on the left of the picture moves the left paddle, the hand on the right the right paddle.
  * Two friends side by side, or one player with both hands. No score is saved. */
-import { palmCenter, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
+import { palmCenter, text, pill, sfx, clamp, TAU, pick } from "./core.js?v=3";
 
 const WIN_POINTS = 7;
 const PADDLE_H = 0.24;          // of the height
@@ -14,10 +14,10 @@ const SERVE_S = 1.1;
 const AI_SPEED = 0.55;          // heights per second
 
 export default {
-  id: "pong", name: "Hand-Pong", emoji: "🏓", needs: "hands", noScore: true,
+  id: "pong", get name() { return pick("Hand-Pong", "Hand Pong"); }, emoji: "🏓", needs: "hands", noScore: true,
   desc: "Two players, two hands, one camera",
-  howto: ["Zwee Spiller niewentenee: déi lénks Hand steiert déi lénks Rakett, déi riets Hand déi riets.", "Oder ee Spiller mat béiden Hänn. Beweeg d'Hand erop an erof.", "Wien als éischt 7 Punkten huet, gewënnt."],
-  options: [{ key: "mode", label: "Modus", values: ["2 Spiller", "Géint Computer"], def: "2 Spiller" }],
+  get howto() { return pick(["Zwee Spiller niewentenee: déi lénks Hand steiert déi lénks Rakett, déi riets Hand déi riets.", "Oder ee Spiller mat béiden Hänn. Beweeg d'Hand erop an erof.", "Wien als éischt 7 Punkten huet, gewënnt."], ["Two players side by side: the left hand steers the left paddle, the right hand the right one.", "Or one player with both hands. Move your hand up and down.", "Whoever gets 7 points first wins."]); },
+  options: [{ key: "mode", get label() { return pick("Modus", "Mode"); }, values: ["2 Spiller", "Géint Computer"], names: { "2 Spiller": ["2 Spiller", "2 players"], "Géint Computer": ["Géint Computer", "Against the computer"] }, def: "2 Spiller" }],
   board: () => null,
   create(env) {
     const { W, H } = env;
@@ -89,7 +89,7 @@ export default {
             if (left >= WIN_POINTS || right >= WIN_POINTS) {
               phase = "over";
               const leftWon = left > right;
-              env.over({ score: 0, title: ai ? (leftWon ? "Du gewënns!" : "De Computer gewënnt") : (leftWon ? "De lénke Spiller gewënnt!" : "De riets Spiller gewënnt!"), lines: [`${left} : ${right}`], hideScore: true });
+              env.over({ score: 0, title: ai ? (leftWon ? pick("Du gewënns!", "You win!") : pick("De Computer gewënnt", "The computer wins")) : (leftWon ? pick("De lénke Spiller gewënnt!", "The left player wins!") : pick("De riets Spiller gewënnt!", "The right player wins!")), lines: [`${left} : ${right}`], hideScore: true });
             } else countdown();
           }
         }
@@ -105,15 +105,15 @@ export default {
         text(c, String(left), W / 2 - 90 * k, 80 * k, { size: 72 * k, align: "center", color: "#6df0b0" });
         text(c, String(right), W / 2 + 90 * k, 80 * k, { size: 72 * k, align: "center", color: "#ffb84d" });
         if (phase === "wait") {
-          text(c, ai ? "Weis mir deng Hand" : "Zwou Hänn an d'Bild, eng lénks an eng riets", W / 2, H / 2 - 10 * k, { size: 38 * k, align: "center" });
+          text(c, ai ? pick("Weis mir deng Hand", "Show me your hand") : pick("Zwou Hänn an d'Bild, eng lénks an eng riets", "Two hands in the picture, one left and one right"), W / 2, H / 2 - 10 * k, { size: 38 * k, align: "center" });
         } else if (phase === "serve") {
           text(c, String(Math.max(1, Math.ceil(SERVE_S + 2 - t))), W / 2, H / 2 + 40 * k, { size: 120 * k, align: "center" });
         } else if (phase === "play" && lostFor > LOST_PAUSE_S) {
           pill(c, W / 2 - 230 * k, H - 70 * k, 460 * k, 48 * k);
-          text(c, who === "Hänn" ? "Ech gesinn keng Hand" : `Déi ${who} Hand feelt`, W / 2, H - 70 * k + 33 * k, { size: 24 * k, align: "center", color: "#ffd23f" });
+          text(c, who === "Hänn" ? pick("Ech gesinn keng Hand", "I can't see a hand") : pick(`Déi ${who} Hand feelt`, `The ${who === "lénks" ? "left" : "right"} hand is missing`), W / 2, H - 70 * k + 33 * k, { size: 24 * k, align: "center", color: "#ffd23f" });
         }
-        text(c, ai ? "Du" : "Lénks", 30 * k, H - 52 * k, { size: 22 * k, color: "#6df0b0" });
-        text(c, ai ? "Computer" : "Riets", W - 30 * k, H - 52 * k, { size: 22 * k, align: "right", color: "#ffb84d" });
+        text(c, ai ? pick("Du", "You") : pick("Lénks", "Left"), 30 * k, H - 52 * k, { size: 22 * k, color: "#6df0b0" });
+        text(c, ai ? "Computer" : pick("Riets", "Right"), W - 30 * k, H - 52 * k, { size: 22 * k, align: "right", color: "#ffb84d" });
       },
       debug() { return { phase, left, right, ball: { x: ball.x / W, y: ball.y / H, vx: ball.vx / W, vy: ball.vy / W }, paddles: { l: ly / H, r: ry / H }, hands, who, ai }; },
     };

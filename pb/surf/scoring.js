@@ -4,6 +4,7 @@
  * loses the last open seconds); leaving it, the rest goes into the chain as the move "Tube n s". Pure (no DOM). */
 import { SCORE } from './config.js';
 
+import { dec, pick } from './lang.js';
 const SPIN_NAME = { 1: '180', 2: '360', 3: '540', 4: '720' };
 
 export function judgeOf(points) { return Math.round(100 * (1 - Math.exp(-points / 5200))) / 10; }
@@ -50,7 +51,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
     if (st.tubeT >= 0.5) {
       const all = tubePoints(st.tubeT);
       st.tubes.push(+st.tubeT.toFixed(2));
-      add('tube', `Tube ${st.tubeT.toFixed(1).replace('.', ',')} s`, Math.max(0, all - st.tubeBankPts), all);
+      add('tube', `Tube ${dec(st.tubeT)} s`, Math.max(0, all - st.tubeBankPts), all);
     }
     st.tubeT = 0; st.tubeBankT = 0; st.tubeBankPts = 0;
   }
@@ -115,7 +116,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
         else name = flips > 1 ? 'Double Backflip' : 'Backflip';
       } else if (halves > 0) { pts += SCORE.spin[Math.min(4, halves)] || 2000; name += ' ' + spinName; }
       if (grab >= 0.22) { pts += SCORE.grab; name += ' Grab'; }
-      if (quality === 'sketchy') { pts *= 0.5; name += ' (wackeleg)'; }
+      if (quality === 'sketchy') { pts *= 0.5; name += pick(' (wackeleg)', ' (sketchy)'); }
       st.airs++;
       add(flips > 0 ? 'flip' : halves > 0 ? 'spin' : 'air', name, pts);
     },

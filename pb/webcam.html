@@ -8,6 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <link rel="stylesheet" href="/pb/webcam/webcam.css?v=2">
+<script src="/lang.js"></script>
 <script src="/pb/arcade-kit.js?v=57" data-arcade-id="webcam" data-arcade-title="Kamera-Arcade" data-arcade-restart></script>
 </head>
 <body>
@@ -17,30 +18,30 @@
 <main class="wc-main" id="main">
   <section class="wc-menu" id="menu" aria-labelledby="menuTitle">
     <div class="wc-wrap">
-      <h2 id="menuTitle">📷 Kamera-Arcade</h2>
-      <p class="wc-lead">Sechs Spiller, déi s de mat dengen Hänn an dengem Kierper spills. Keen Controller, keen Touch.</p>
-      <p class="wc-privacy"><svg aria-hidden="true"><use href="#wc-lock"/></svg><span><b>Your video never leaves this device.</b>Näischt gëtt eropgelueden, opgeholl oder gespäichert: d'Biller ginn nëmmen um Apparat ausgewäert. D'Kamera geet aus, wann s de d'Spill verléiss.</span></p>
+      <h2 id="menuTitle" data-en="📷 Camera Arcade">📷 Kamera-Arcade</h2>
+      <p class="wc-lead" data-en="Six games you play with your hands and your body. No controller, no touch.">Sechs Spiller, déi s de mat dengen Hänn an dengem Kierper spills. Keen Controller, keen Touch.</p>
+      <p class="wc-privacy"><svg aria-hidden="true"><use href="#wc-lock"/></svg><span data-en="<b>Your video never leaves this device.</b>Nothing is uploaded, recorded or saved: the pictures are only analysed on your device. The camera turns off when you leave the game."><b>Your video never leaves this device.</b>Näischt gëtt eropgelueden, opgeholl oder gespäichert: d'Biller ginn nëmmen um Apparat ausgewäert. D'Kamera geet aus, wann s de d'Spill verléiss.</span></p>
       <div class="wc-grid" id="grid" role="list"></div>
-      <noscript><p class="wc-foot">D'Kamera-Arcade brauch JavaScript.</p></noscript>
+      <noscript><p class="wc-foot" data-en="The Camera Arcade needs JavaScript.">D'Kamera-Arcade brauch JavaScript.</p></noscript>
       <p class="wc-foot" id="menuFoot"></p>
     </div>
   </section>
 
   <section class="wc-play" id="play" hidden>
     <div class="wc-box" id="box">
-      <div class="wc-frame" id="frame"><canvas id="cv" role="img" aria-label="Kamera-Spill: d'Kamerabild mat de erkannten Hänn oder dem Kierper"></canvas></div>
+      <div class="wc-frame" id="frame"><canvas id="cv" role="img" aria-label="Kamera-Spill: d'Kamerabild mat de erkannten Hänn oder dem Kierper" data-en-aria="Camera game: the camera picture with the detected hands or body"></canvas></div>
       <div class="arcade-overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
         <div class="arcade-panel" id="panel"><h2 id="ovTitle"></h2><div id="ovBody"></div></div>
       </div>
     </div>
     <div class="wc-bottom" id="bottom">
-      <button class="wc-tool" id="btnMenu" type="button">‹ Menü</button>
+      <button class="wc-tool" id="btnMenu" type="button" data-en="‹ Menu">‹ Menü</button>
       <span id="toolbar" style="display:contents"></span>
       <span class="spacer"></span>
       <span class="wc-priv" id="priv"><svg aria-hidden="true"><use href="#wc-lock"/></svg>Your video never leaves this device</span>
     </div>
   </section>
 </main>
-<script type="module" src="/pb/webcam/app.js?v=3"></script>
+<script type="module" src="/pb/webcam/app.js?v=4"></script>
 </body>
 </html>

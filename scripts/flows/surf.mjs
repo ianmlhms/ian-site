@@ -109,7 +109,7 @@ export const flow = {
     await h.pause(250);
     const tbk = await page.evaluate(() => { const S = window.__surf; return { info: S.scoring.tubeInfo(), banked: S.scoring.st.banked, status: document.querySelector(".shud .status").textContent, toast: document.querySelector("#hudToast").textContent }; });
     h.expect(tbk.info.banked > 0 && tbk.info.bankT >= 2 && tbk.banked >= tbk.info.banked, `2 s in the tube: its points are banked (${JSON.stringify(tbk)})`);
-    h.expect(/geséchert/.test(tbk.status), `the HUD shows the banked tube seconds (${tbk.status})`);
+    h.expect(/geséchert|safe/.test(tbk.status), `the HUD shows the banked tube seconds (${tbk.status})`);
     // pump out of the tube down the line (the move is scored when he leaves it)
     await page.evaluate(() => { const S = window.__surf; S.ap.tube = false; S.ap.greedy = false; S.ap.on = false; S.setInput({ up: true, steer: -0.15 }); });
     await until(page, () => window.__surf.stats.moves.some((m) => /^Tube/.test(m)) || window.__surf.player.s.mode !== "ride", 12000).catch(() => {});

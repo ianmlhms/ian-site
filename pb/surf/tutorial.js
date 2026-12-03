@@ -2,7 +2,8 @@
  * paddle to the peak, paddle into a wave, stand up, steer, pump, a turn, an air, the barrel, a duck dive. One line of text plus the
  * keys (keyboard), the buttons (touch, the real button also pulses) or the gamepad buttons, whatever was used last. While it runs the
  * waves come sooner and the take-off is forgiving (main.js reads `active` / `assist`). Runs on the first game, then on demand from the
- * menu. Luxembourgish only. */
+ * menu. Luxembourgish and English (lang.js). */
+import { lang, onLang } from './lang.js';
 
 const KEY = 'pb_surf_tut';
 
@@ -17,23 +18,28 @@ const CAPS = {
   tube: { kb: [[['S', '↓'], 'hocken']], touch: [[['▼'], 'hocken']], pad: [[['B'], 'hocken']] },
   duck: { kb: [[['S', '↓'], 'dauchen']], touch: [[['▼'], 'dauchen']], pad: [[['B'], 'dauchen']] },
 };
+const LABEL_EN = {'paddelen': 'paddle', 'lenken': 'steer', 'opstoen': 'pop up', 'hale': 'hold', 'staark lenken': 'carve hard', 'sprangen': 'jump', 'an der Loft: Salto': 'in the air: flip', 'hocken': 'crouch', 'dauchen': 'duck'};
+const label = (l) => (lang() === 'en' && LABEL_EN[l]) || l;
 const TOUCH_BTN = { paddle: 'up', stand: 'jump', pump: 'up', air: 'jump', tube: 'down', duck: 'down' };
 
+/** the text of a step in the active language */
+export const stepText = (st) => (lang() === 'en' && st.en ? st.en : st.text);
 export const STEPS = [
-  { id: 'peak', caps: 'paddle', text: 'Paddel bei de Peak: dem Feil uewen no.' },
-  { id: 'wave', caps: 'paddle', text: 'Eng Well kënnt! Dréi dech Richtung Strand a paddel fest.' },
-  { id: 'stand', caps: 'stand', text: 'D\'Well huet dech: elo opstoen!' },
-  { id: 'steer', caps: 'steer', text: 'Lenk laanscht d\'Well, virun der Lëps hier.' },
-  { id: 'pump', caps: 'pump', text: 'Pompel fir Vitess: hal d\'Taste gedréckt.' },
-  { id: 'turn', caps: 'turn', text: 'Eng Kéier fir Punkten: erop bei d\'Lëps, dann erëm erof.' },
-  { id: 'air', caps: 'air', text: 'Fuer séier erop a sprang iwwer d\'Lëps!' },
-  { id: 'tube', caps: 'tube', text: 'Bleif no un der Lëps an hock dech: esou kënns de an d\'Tube.' },
-  { id: 'duck', caps: 'duck', text: 'Wäisst Waasser kënnt? Dauch ënnendrënner.' },
+  { id: 'peak', caps: 'paddle', text: 'Paddel bei de Peak: dem Feil uewen no.', en: 'Paddle to the peak: follow the arrow at the top.' },
+  { id: 'wave', caps: 'paddle', text: 'Eng Well kënnt! Dréi dech Richtung Strand a paddel fest.', en: 'A wave is coming! Turn to the beach and paddle hard.' },
+  { id: 'stand', caps: 'stand', text: 'D\'Well huet dech: elo opstoen!', en: 'The wave has you: pop up now!' },
+  { id: 'steer', caps: 'steer', text: 'Lenk laanscht d\'Well, virun der Lëps hier.', en: 'Steer along the wave, ahead of the lip.' },
+  { id: 'pump', caps: 'pump', text: 'Pompel fir Vitess: hal d\'Taste gedréckt.', en: 'Pump for speed: hold the key down.' },
+  { id: 'turn', caps: 'turn', text: 'Eng Kéier fir Punkten: erop bei d\'Lëps, dann erëm erof.', en: 'A turn for points: up to the lip, then back down.' },
+  { id: 'air', caps: 'air', text: 'Fuer séier erop a sprang iwwer d\'Lëps!', en: 'Ride up fast and jump off the lip!' },
+  { id: 'tube', caps: 'tube', text: 'Bleif no un der Lëps an hock dech: esou kënns de an d\'Tube.', en: 'Stay close to the lip and crouch: that is how you get into the tube.' },
+  { id: 'duck', caps: 'duck', text: 'Wäisst Waasser kënnt? Dauch ënnendrënner.', en: 'Whitewater coming? Duck dive under it.' },
 ];
-const T = {
-  title: 'Wéi spillen?', skip: 'Iwwersprangen', next: 'Hol déi nächst Well: paddel a stell dech op.', done: 'Super, du kanns et! Vill Spaass.',
-  step: 'Schrëtt {n} vun {m}',
+const TT = {
+  lb: { title: 'Wéi spillen?', skip: 'Iwwersprangen', next: 'Hol déi nächst Well: paddel a stell dech op.', done: 'Super, du kanns et! Vill Spaass.', step: 'Schrëtt {n} vun {m}' },
+  en: { title: 'How to play?', skip: 'Skip', next: 'Catch the next wave: paddle and stand up.', done: 'Great, you can do it! Have fun.', step: 'Step {n} of {m}' },
 };
+const T = new Proxy({}, { get: (_, k) => TT[lang()][k] });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function tutorialDone(progress) {
@@ -53,17 +59,18 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
   box.querySelector('#tutSkip').addEventListener('click', (e) => { e.stopPropagation(); finish(true); });
 
   const st = { active: false, i: 0, t: 0, acc: 0, doneT: 0, shown: '', counted: 0, log: [] };     // log: the steps reached (tests)
+  onLang(() => { box.querySelector('#tutSkip').textContent = T.skip; st.shown = ''; });
 
   function render(text, capsId, sub = false) {
     const dev = input.device();
-    const key = `${st.i}|${text}|${capsId}|${dev}`;
+    const key = `${st.i}|${text}|${capsId}|${dev}|${lang()}`;
     if (st.shown === key) return;
     st.shown = key;
     stepEl.textContent = st.i < STEPS.length ? T.step.replace('{n}', st.i + 1).replace('{m}', STEPS.length) : T.title;
     textEl.textContent = text;
     textEl.classList.toggle('sub', sub);
     const groups = capsId ? CAPS[capsId][dev] || CAPS[capsId].kb : [];
-    keysEl.innerHTML = groups.map(([caps, label]) => `<span class="tut-grp">${caps.map((c) => `<kbd class="cap${c.length > 2 ? ' wide' : ''}">${esc(c)}</kbd>`).join('<i>/</i>')}<em>${esc(label)}</em></span>`).join('');
+    keysEl.innerHTML = groups.map(([caps, lbl]) => `<span class="tut-grp">${caps.map((c) => `<kbd class="cap${c.length > 2 ? ' wide' : ''}">${esc(c)}</kbd>`).join('<i>/</i>')}<em>${esc(label(lbl))}</em></span>`).join('');
     // on touch the real button pulses too
     document.querySelectorAll('#touchControls .hint').forEach((e) => e.classList.remove('hint'));
     if (dev === 'touch' && capsId) {
@@ -154,9 +161,9 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
       const needsRide = ['steer', 'pump', 'turn', 'air', 'tube'].includes(step.id);
       if (needsRide && !riding) {
         if (g.nextIn > 9 && s.mode === 'paddle') wantWave = 7;
-        render(s.caught ? STEPS[2].text : T.next, s.caught ? 'stand' : 'paddle', true);
-      } else if (step.id === 'duck' && riding) render(STEPS[3].text, 'steer', true);
-      else render(step.text, step.caps);
+        render(s.caught ? stepText(STEPS[2]) : T.next, s.caught ? 'stand' : 'paddle', true);
+      } else if (step.id === 'duck' && riding) render(stepText(STEPS[3]), 'steer', true);
+      else render(stepText(step), step.caps);
       return wantWave !== null ? { wantWave } : null;
     },
   };

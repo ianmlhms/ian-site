@@ -4,7 +4,7 @@ import { runIfMain } from "./lib.mjs";
 
 const PAGE = "/pb/mtb.html?debug=1&q=low";
 const ready = (page) => page.waitForFunction(() => document.documentElement.dataset.mtbReady === "1" || document.documentElement.dataset.bootError, null, { timeout: 120000 });
-const TABS = { lb: ["Trailen", "Vëloen", "Astellungen", "Hëllef"], de: ["Trails", "Räder", "Einstellungen", "Hilfe"], en: ["Trails", "Bikes", "Settings", "Help"], fr: ["Pistes", "Vélos", "Réglages", "Aide"] };
+const TABS = { lb: ["Trailen", "Vëloen", "Astellungen", "Hëllef"], en: ["Trails", "Bikes", "Settings", "Help"] };
 
 export const flow = {
   name: "mtb-menu",
@@ -53,15 +53,23 @@ export const flow = {
     h.expect(await page.evaluate(() => window.__mtb.ui.isMenuOpen()), "Escape opens the menu");
     await h.shot("menu");
 
-    h.step("the menu is Luxembourgish only (6 Nov 2026): no language setting, tabs and settings in lb");
+    h.step("the menu follows the site language (lang.js): no own language setting, tabs in the browser's language, a live switch re-labels an open menu");
     {
       await page.evaluate(() => window.__mtb.openMenu("settings"));
       await h.pause(200);
       h.eq(await page.locator('select[data-set="lang"]').count(), 0, "no language setting");
       const names = await page.evaluate(() => [...document.querySelectorAll(".menu-tabs .tab")].map((b) => b.textContent));
-      h.eq(names, TABS.lb, "lb: the four tabs");
+      const L = await page.evaluate(() => document.documentElement.lang);
+      h.eq(names, TABS[L], `${L}: the four tabs`);
+      const other = L === "lb" ? "en" : "lb";
+      await page.evaluate((o) => window.SiteLang.set(o, { remember: false }), other);
+      await h.pause(300);
+      h.eq(await page.evaluate(() => [...document.querySelectorAll(".menu-tabs .tab")].map((b) => b.textContent)), TABS[other], `switched live to ${other}: the open menu is re-labelled`);
+      await page.evaluate((o) => window.SiteLang.set(o, { remember: false }), L);
+      await h.pause(300);
+      h.eq(await page.evaluate(() => [...document.querySelectorAll(".menu-tabs .tab")].map((b) => b.textContent)), TABS[L], `and back to ${L}`);
       const raw = await page.evaluate(() => /\b(menu|set|bike|card|hud|finish|help|free|time|weather)\.[a-z]+/i.test(document.querySelector(".mmenu").textContent));
-      h.expect(!raw, "lb: no untranslated key shows");
+      h.expect(!raw, "no untranslated key shows");
     }
 
     h.step("weather and time: the choice is applied and stored, Random stays available");

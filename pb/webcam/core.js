@@ -1,3 +1,7 @@
+/* Language (lang.js: Luxembourgish default, English; the hub tells the game): pick(lb, en) answers in the active language, every time it is called. */
+export const lang = () => ((window.SiteLang ? window.SiteLang.get() : window.__pbLang) === "en" ? "en" : "lb");
+export const pick = (lb, en) => (lang() === "en" ? en : lb);
+export const onLang = (fn) => (window.SiteLang ? window.SiteLang.onChange(fn) : () => {});
 /* Kamera-Arcade core: the input layer (real MediaPipe camera source OR a scripted synthetic source), landmark maths, sound, drawing helpers.
  *
  * Games never touch MediaPipe or the camera. They read a "frame" from Input:
@@ -267,11 +271,11 @@ async function createLandmarker(kind, onProgress, preferred, signal) {
 
 /* ------------------------------------------------------------------ the Input */
 export const HINT_TEXT = Object.freeze({
-  hands: "Ech gesinn keng Hand. Halt se an d'Kamera a maach d'Liicht un.",
-  pose: "Ech gesinn däi Kierper net. Géi 2 Schrëtt zréck, sou dass däi ganze Kierper am Bild ass.",
-  close: "Du bass ze no. Géi e Stéck zréck.",
-  far: "Du bass ze wäit ewech. Komm e Stéck méi no.",
-  dark: "Et ass ze däischter. Maach d'Liicht un.",
+  get hands() { return pick("Ech gesinn keng Hand. Halt se an d'Kamera a maach d'Liicht un.", "I can't see a hand. Hold it up to the camera and turn the light on."); },
+  get pose() { return pick("Ech gesinn däi Kierper net. Géi 2 Schrëtt zréck, sou dass däi ganze Kierper am Bild ass.", "I can't see your body. Take 2 steps back so your whole body is in the picture."); },
+  get close() { return pick("Du bass ze no. Géi e Stéck zréck.", "You are too close. Step back a little."); },
+  get far() { return pick("Du bass ze wäit ewech. Komm e Stéck méi no.", "You are too far away. Come a little closer."); },
+  get dark() { return pick("Et ass ze däischter. Maach d'Liicht un.", "It is too dark. Turn the light on."); },
 });
 
 export class Input {

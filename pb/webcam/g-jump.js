@@ -1,5 +1,5 @@
 /* Sprangen: an endless runner you control with your body. Really jump to clear blocks, squat under bars. */
-import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU } from "./core.js?v=2";
+import { BodyRef, poseMetrics, text, pill, sfx, clamp, TAU, pick } from "./core.js?v=3";
 
 const JUMP_RISE = 0.22;        // shoulders this many torso lengths above standing = a jump
 const JUMP_REARM = 0.1;
@@ -14,10 +14,10 @@ const STAND_H = 150, DUCK_H = 78, PLAYER_W = 46;
 const BLOCK_H_MIN = 60, BLOCK_H_MAX = 88;
 
 export default {
-  id: "jump", name: "Sprangen", emoji: "🦘", needs: "pose",
+  id: "jump", get name() { return pick("Sprangen", "Jumping"); }, emoji: "🦘", needs: "pose",
   desc: "Jump and duck to run as far as you can",
-  howto: ["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi roueg fir ze kalibréieren.", "Spréng wierklech, fir iwwer d'Këschten ze kommen. Hock dech, fir ënner de Balken duerchzekommen.", "Eng Kollisioun a fäerdeg. D'Meter zielen."],
-  board: () => ({ id: "webcam-jump", name: "Sprangen" }),
+  get howto() { return pick(["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi roueg fir ze kalibréieren.", "Spréng wierklech, fir iwwer d'Këschten ze kommen. Hock dech, fir ënner de Balken duerchzekommen.", "Eng Kollisioun a fäerdeg. D'Meter zielen."], ["Step back so your whole body is in the picture, and stand still to calibrate.", "Really jump to get over the crates. Crouch to get under the bars.", "One crash and it is over. Metres count."]); },
+  board: () => ({ id: "webcam-jump", name: pick("Sprangen", "Jumping") }),
   create(env) {
     const { W, H } = env;
     const k = H / 720;
@@ -84,7 +84,7 @@ export default {
           phase = "over"; sfx.hit(); flashT = 0.4;
           const score = Math.floor(dist);
           env.report(score, true);
-          env.over({ score, title: "Autsch!", lines: [`${score} Meter gelaf`] });
+          env.over({ score, title: pick("Autsch!", "Ouch!"), lines: [pick(`${score} Meter gelaf`, `${score} metres run`)] });
           return;
         }
         if (Math.floor(dist) - lastReport >= 5) { lastReport = Math.floor(dist); env.report(lastReport, false); }
@@ -92,8 +92,8 @@ export default {
       draw(c) {
         const g = ground(), cx = W / 2;
         if (phase === "calib") {
-          text(c, "Steh gerued a roueg", cx, H * 0.18, { size: 46 * k, align: "center" });
-          text(c, "Ee ganze Kierper soll am Bild sinn.", cx, H * 0.18 + 40 * k, { size: 24 * k, align: "center", weight: 600, color: "#e0e3e5" });
+          text(c, pick("Steh gerued a roueg", "Stand still and calm"), cx, H * 0.18, { size: 46 * k, align: "center" });
+          text(c, pick("Ee ganze Kierper soll am Bild sinn.", "Your whole body should be in the picture."), cx, H * 0.18 + 40 * k, { size: 24 * k, align: "center", weight: 600, color: "#e0e3e5" });
           c.strokeStyle = "rgba(255,255,255,.25)"; c.lineWidth = 10 * k; c.beginPath(); c.arc(cx, H * 0.5, 70 * k, 0, TAU); c.stroke();
           c.strokeStyle = "#6df0b0"; c.beginPath(); c.arc(cx, H * 0.5, 70 * k, -Math.PI / 2, -Math.PI / 2 + TAU * calibProgress); c.stroke();
         }
@@ -131,7 +131,7 @@ export default {
         pill(c, 14, 14, 220 * k, 46 * k); text(c, Math.floor(dist) + " m", 30, 14 + 32 * k, { size: 26 * k });
         if (phase === "run") {
           pill(c, W - 14 - 260 * k, 14, 260 * k, 46 * k);
-          text(c, ducking ? "Hock" : airT >= 0 ? "Sprong" : "Lafen", W - 30, 14 + 32 * k, { size: 22 * k, align: "right", color: "#cfd3d6", weight: 600 });
+          text(c, ducking ? pick("Hock", "Crouch") : airT >= 0 ? pick("Sprong", "Jump") : pick("Lafen", "Run"), W - 30, 14 + 32 * k, { size: 22 * k, align: "right", color: "#cfd3d6", weight: 600 });
         }
       },
       debug() {

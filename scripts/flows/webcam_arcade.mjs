@@ -243,7 +243,7 @@ export const flow = {
 
     h.step("Hand-Pong vs the computer: one hand is enough");
     await openGame(h, "pong", { speed: 2 });
-    await page.click('.arcade-seg button:has-text("Géint Computer")');
+    await page.click('.arcade-seg button:nth-child(2)');
     await startGame(page);
     await hold(page, "() => ({ hands: [S.hand({ x: 0.3, y: 0.5, g: 'flat' })] })");
     await until(page, () => window.__wc.debug().phase === "play", null, 30000);
@@ -303,7 +303,7 @@ export const flow = {
 
     h.step("Loftmolerei free mode: draw, pick a colour by hovering, save a PNG");
     await openGame(h, "draw", { speed: 3 });
-    await page.click('.arcade-seg button:has-text("Fräi")');
+    await page.click('.arcade-seg button:nth-child(2)');
     await startGame(page);
     await hold(page, "() => ({ hands: [S.hand({ x: 0.036, y: 0.314, g: 'point' })] })");   // hover the third colour chip
     await page.waitForTimeout(900);
@@ -317,7 +317,7 @@ export const flow = {
     const f1 = (await wcState(page)).d;
     h.expect(f1.strokes === 1 && f1.points > 20, `free draw: ${f1.strokes} stroke, ${f1.points} points`);
     await h.shot("draw-free");
-    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.click('.wc-tool:has-text("PNG späicheren")')]);
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 8000 }), page.click('.wc-tool.primary')]);
     const file = await download.path();
     const { size } = (await import("node:fs")).statSync(file);
     h.expect(download.suggestedFilename() === "loftmolerei.png" && size > 1500, `PNG download ${download.suggestedFilename()} (${size} bytes)`);
@@ -330,7 +330,7 @@ export const flow = {
     await page.click("#btnStart");
     await page.waitForSelector("#btnRetry", { timeout: 15000 });
     const err = await page.evaluate(() => ({ kind: window.__wc.lastError, text: document.getElementById("overlay").innerText, menuBtn: !!document.getElementById("btnErrMenu") }));
-    h.expect(["nocam", "denied", "unsupported"].includes(err.kind) && err.menuBtn && /Kamera/.test(err.text), `error panel for "${err.kind}" with retry + back (${err.text.split("\n")[0]})`);
+    h.expect(["nocam", "denied", "unsupported"].includes(err.kind) && err.menuBtn && /Kamera|camera/i.test(err.text), `error panel for "${err.kind}" with retry + back (${err.text.split("\n")[0]})`);
     await h.shot("camera-error");
     await page.click("#btnErrMenu");
     await page.waitForSelector(".wc-card");
