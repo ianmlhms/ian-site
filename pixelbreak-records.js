@@ -13,7 +13,7 @@ import * as auth from "./auth.js?v=50";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 
 import { compactScore, scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=13";
-import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=14";
+import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
 
 const cfg = window.PB_CONFIG || {};
 const cloudEnabled = /^https:\/\/.+\.supabase\.co\/?$/.test((cfg.url || "").trim()) &&
@@ -1107,6 +1107,7 @@ function renderGameBar() {
       title: g.name,
       noScore: g.noScore || !cloudEnabled,
       badge: testMode,
+      langSwitch: true,
       restart: true,
       onBack: (event) => { event.preventDefault(); window.closeGame?.(); },
       onLeaderboard: openBoard,
@@ -1186,6 +1187,11 @@ async function flushEvent() {
   } finally { eventBusy = false; scheduleEventFlush(); }
 }
 document.addEventListener("i18n:change", renderEventChip);
+// the game bar keeps its title element: follow the language (English names come from the catalogue)
+document.addEventListener("i18n:change", () => {
+  const title = document.querySelector("#gh .arcade-bar__title");
+  if (title && PB.current?.name) title.textContent = PB.current.name;
+});
 window.addEventListener("pagehide", flushEvent);
 document.addEventListener("DOMContentLoaded", renderEventChip);
 

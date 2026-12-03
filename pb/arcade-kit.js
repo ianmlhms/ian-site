@@ -34,6 +34,26 @@
     restart: SCRIPT?.hasAttribute("data-arcade-restart") || false,
     leaderboardTarget: SCRIPT?.dataset.arcadeLeaderboardTarget || "",
   });
+  // Shell texts follow SiteLang (lang.js); the kit loads /lang.js itself when the page did not, and relabels on a switch.
+  const SHELL_TEXT = Object.freeze({
+    board: { lb: "Rangleescht", en: "Leaderboard" },
+    restart: { lb: "Nei starten", en: "Restart" },
+    soundOn: { lb: "Toun un", en: "Sound on" },
+    soundOff: { lb: "Toun aus", en: "Sound off" },
+    test: { lb: "Testmodus", en: "Test mode" },
+  });
+  function shellLang() {
+    try {
+      if (window.SiteLang) return window.SiteLang.get() === "en" ? "en" : "lb";
+      if (window.__pbLang) return window.__pbLang === "en" ? "en" : "lb";
+    } catch (e) { /* fall through */ }
+    return "lb";
+  }
+  const shellText = (key) => SHELL_TEXT[key][shellLang()];
+  function relabel(element, label) {
+    element.setAttribute("aria-label", label);
+    element.title = label;
+  }
   /* Test mode (arcade owner only). The arcade injects window.__pbTestMode=true into a game frame before any game
    * script runs. A game that is opened as its own page (href games such as geometrydash.html) gets the same flag
    * from a sessionStorage token the arcade sets when the owner picks "Test mode" for that game. */
@@ -197,6 +217,7 @@
         color:inherit;text-decoration:none;font:600 14px/1 "Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
         cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .15s,border-color .15s,color .15s}
       /* mixed from the bar's own ink + paper: a host page's --muted (old dark palettes, half-themed pages) made this unreadable */
+      .arcade-bar__lang{padding:0 8px;font-size:13px;letter-spacing:.04em;color:color-mix(in srgb,var(--k-ink) 72%,var(--k-paper))}
       .arcade-bar__back{padding:0 10px;color:var(--k-ink);color:color-mix(in srgb,var(--k-ink) 72%,var(--k-paper));white-space:nowrap}
       .arcade-bar__button{padding:0 11px;font-size:18px;border-color:var(--k-ink);background:var(--k-white)}
       .arcade-bar__back:hover{color:var(--k-green)}
@@ -226,12 +247,12 @@
   });
   const iconSvg = (name) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
-  function button(className, label, icon, onClick) {
+  function button(className, labelKey, icon, onClick) {
     const element = document.createElement("button");
     element.type = "button";
     element.className = className;
-    element.setAttribute("aria-label", label);
-    element.title = label;
+    element.dataset.shellKey = labelKey;
+    relabel(element, shellText(labelKey));
     element.innerHTML = iconSvg(icon);
     element.addEventListener("click", onClick);
     return element;
@@ -280,28 +301,46 @@
       const badge = document.createElement("span");
       badge.className = "arcade-bar__badge";
       badge.setAttribute("role", "status");
-      badge.setAttribute("aria-label", "Testmodus");
+      badge.setAttribute("aria-label", shellText("test"));
       badge.textContent = "TEST";
       bar.append(badge);
     }
     bar.append(spacer, best);
 
     if (!config.noScore) {
-      const board = button("arcade-bar__button arcade-bar__leaderboard", "Rangleescht", "trophy", config.onLeaderboard || (() => window.PB?.openBoard?.()));
+      const board = button("arcade-bar__button arcade-bar__leaderboard", "board", "trophy", config.onLeaderboard || (() => window.PB?.openBoard?.()));
       bar.appendChild(board);
     }
     if (config.restart !== false) {
-      const restart = button("arcade-bar__button arcade-bar__restart", "Nei starten", "restart", config.onRestart || runRestart);
+      const restart = button("arcade-bar__button arcade-bar__restart", "restart", "restart", config.onRestart || runRestart);
       bar.appendChild(restart);
     }
-    const mute = button("arcade-bar__button arcade-bar__mute", muted() ? "Toun un" : "Toun aus", muted() ? "soundOff" : "soundOn", () => {
+    const mute = button("arcade-bar__button arcade-bar__mute", muted() ? "soundOn" : "soundOff", muted() ? "soundOff" : "soundOn", () => {
       const next = !muted();
       applyMute(next);
       mute.innerHTML = iconSvg(next ? "soundOff" : "soundOn");
-      mute.setAttribute("aria-label", next ? "Toun un" : "Toun aus");
+      mute.dataset.shellKey = next ? "soundOn" : "soundOff";
+      relabel(mute, shellText(mute.dataset.shellKey));
       if (config.onMute) config.onMute(next);
     });
     bar.appendChild(mute);
+    if (config.langSwitch && window.SiteLang && window.SiteLang.detect?.().source !== "lock") {
+      // Hub only: one small text button at the end of the bar (not on the game itself). It shows the language you switch TO;
+      // SiteLang.set tells the open game through the usual __pbLang message.
+      const lang = document.createElement("button");
+      lang.type = "button";
+      lang.className = "arcade-bar__button arcade-bar__lang";
+      const paintLang = () => {
+        const next = shellLang() === "en" ? "lb" : "en";
+        lang.textContent = next.toUpperCase();
+        relabel(lang, next === "en" ? "Switch to English" : "Op Lëtzebuergesch wiesselen");
+        lang.dataset.shellKey = "";
+      };
+      lang.addEventListener("click", () => window.SiteLang.set(shellLang() === "en" ? "lb" : "en"));
+      paintLang();
+      window.SiteLang.onChange(paintLang);
+      bar.appendChild(lang);
+    }
 
     if (!host) {
       const replaceTarget = config.replace ? document.querySelector(config.replace) : null;
@@ -312,6 +351,20 @@
       }
     }
     return Object.freeze({ bar, title, best, mute });
+  }
+
+  function relabelShell() {
+    document.querySelectorAll(".arcade-bar [data-shell-key]").forEach((el) => { if (el.dataset.shellKey) relabel(el, shellText(el.dataset.shellKey)); });
+    const badge = document.querySelector(".arcade-bar__badge");
+    if (badge) badge.setAttribute("aria-label", shellText("test"));
+  }
+  document.addEventListener("i18n:change", relabelShell);
+  window.addEventListener("message", (event) => { if (event.data && event.data.__pbLang) setTimeout(relabelShell, 0); });
+  if (options.standalone && !window.SiteLang && !document.querySelector('script[src*="lang.js"]')) {
+    const langScript = document.createElement("script");
+    langScript.src = "/lang.js";
+    langScript.addEventListener("load", relabelShell);
+    document.head.appendChild(langScript);
   }
 
   function isEditableTarget(target) {

@@ -76,7 +76,15 @@ const SKI_SETTINGS = Object.freeze([
   { key: "runs", type: "choice", def: 3, showIf: Object.freeze({ mode: "race" }), label: { lb: "Leef", de: "Läufe", en: "Runs" }, options: Object.freeze([1, 3, 5].map((v) => opt(v, String(v)))) },
 ]);
 
-const G = (o) => Object.freeze({ lobby: false, late: false, arcade: "", ai: false, settings: Object.freeze([]), ...o });
+// English names (same as NAMES_EN in arcade-catalogue.js); `name` answers in the active language, the Luxembourgish name stays the default.
+const NAME_EN = { connect4: "Connect 4", tictactoe: "Tic-Tac-Toe", battleship: "Battleship", dots: "Dots & Boxes", checkers: "Checkers", "dice-duel": "Dice Duel",
+  color: "Colour Guess", draw: "Draw & Guess", meme: "Meme Party", intro: "Name That Tune", slf: "City, Country, River" };
+const G = (o) => {
+  const game = { lobby: false, late: false, arcade: "", ai: false, settings: Object.freeze([]), ...o };
+  const en = NAME_EN[o.id], lb = o.name;
+  if (en) Object.defineProperty(game, "name", { enumerable: true, get: () => (globalThis.SiteLang?.get?.() === "en" ? en : lb) });
+  return Object.freeze(game);
+};
 
 export const MP_GAMES = Object.freeze({
   connect4: G({ id: "connect4", name: "Véier gewënnt", emoji: "🔴", page: "connect4.html", min: 2, max: 2, lobby: true, ai: true }),

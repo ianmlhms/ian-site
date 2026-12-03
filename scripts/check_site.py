@@ -247,7 +247,7 @@ def check_meta(pages: list, problems: list) -> None:
         html = read(page)
         if re.search(r'name=["\']robots["\'][^>]*noindex', html, re.I):
             continue                        # not indexed, so meta tags are moot
-        if not re.search(r"<title>.*?</title>", html, re.S | re.I):
+        if not re.search(r"<title[^>]*>.*?</title>", html, re.S | re.I):
             problems.append(("error", "meta", f"{page}: no <title>"))
         if not re.search(r'name=["\']description["\']', html, re.I):
             problems.append(("warn", "meta", f"{page}: no meta description"))

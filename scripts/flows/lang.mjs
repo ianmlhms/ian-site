@@ -117,6 +117,19 @@ export const flow = {
     await page.evaluate(() => SiteLang.set("en"));
     await page.waitForFunction(() => document.getElementById("gf").contentWindow.SiteLang.get() === "en");
 
+    h.step("the switch is in the open game's bar (hub): shows the other language, switches the open game live, bar texts follow");
+    h.eq(await page.$$eval("#gh .arcade-bar__lang", (e) => e.length), 1, "one language button in the game bar");
+    h.eq((await page.textContent("#gh .arcade-bar__lang")).trim(), "LB", "in English the button offers LB");
+    h.eq(await page.getAttribute("#gh .arcade-bar__mute", "aria-label"), "Sound off", "bar texts are English (mute)");
+    await page.click("#gh .arcade-bar__lang");
+    await page.waitForFunction(() => document.getElementById("gf").contentWindow.__got === "lb");
+    h.eq((await frameInfo()).slice(0, 2), ["lb", "lb"], "button click: the open game switched to lb");
+    h.eq((await page.textContent("#gh .arcade-bar__lang")).trim(), "EN", "in Luxembourgish the button offers EN");
+    h.eq(await page.getAttribute("#gh .arcade-bar__mute", "aria-label"), "Toun aus", "bar texts follow (mute, lb)");
+    await page.click("#gh .arcade-bar__lang");
+    await page.waitForFunction(() => document.getElementById("gf").contentWindow.SiteLang.get() === "en");
+    h.eq(await page.evaluate(() => SiteLang.get()), "en", "and back to English");
+
     h.step("account: the choice is pushed to the account (user_metadata.lang)");
     const puts = [];
     context.on("request", (request) => { if (request.method() === "PUT" && /\/auth\/v1\/user/.test(request.url())) puts.push(request.postData()); });

@@ -11,7 +11,9 @@
   var KEY = "gt-theme";
   var root = document.documentElement;
   var COLOR = { light: "#f6f6f3", dark: "#121314" };
-  var LABEL = { auto: "Auto", light: "Hell", dark: "Däischter" };
+  var LABELS = { lb: { auto: "Auto", light: "Hell", dark: "Däischter", tap: "tippen fir ze wiesselen" },
+                 en: { auto: "Auto", light: "Light", dark: "Dark", tap: "tap to change" } };
+  function L() { return LABELS[window.SiteLang && window.SiteLang.get() === "en" ? "en" : "lb"]; }
   var NEXT = { auto: "light", light: "dark", dark: "auto" };
   var ICON = {
     auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 1 0-17z" fill="currentColor" stroke="none"/>',
@@ -84,8 +86,8 @@
     if (!button) return;
     var pref = readPref();
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICON[pref] + "</svg>";
-    var text = "Look: " + LABEL[pref];
-    button.setAttribute("aria-label", text + " (tippen fir ze wiesselen)");
+    var text = "Look: " + L()[pref];
+    button.setAttribute("aria-label", text + " (" + L().tap + ")");
     button.title = text;
     button.setAttribute("data-pref", pref);
   }
@@ -107,6 +109,7 @@
     paintButton();
   }
 
+  document.addEventListener("i18n:change", paintButton);
   if (media) {
     var follow = function () { if (readPref() === "auto") apply(true); };
     if (media.addEventListener) media.addEventListener("change", follow); else if (media.addListener) media.addListener(follow);

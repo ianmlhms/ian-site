@@ -66,7 +66,7 @@ export const flow = {
 
       /* ---------------- (e) answers: Esc / Later / Decline, queue, expiry ---------------- */
       h.step("(e) Esc = Later (stays pending, never shown again), Decline, Later, a queue of two, expired ignored");
-      await emma.page.goto(h.origin + "/about.html", { waitUntil: "domcontentloaded" });
+      await emma.page.goto(h.origin + "/countries.html", { waitUntil: "domcontentloaded" });
       await until(() => listening(hub, USERS.emma.id));
       const a1 = sendInvite(world, { game: "tictactoe", room: "tt01" });
       await popup(emma.page).waitFor({ timeout: 20000 });

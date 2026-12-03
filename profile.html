@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="lb" data-lang-lock="lb">
+<html lang="lb">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex,follow">
@@ -11,12 +11,12 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" data-gt="light">
 <meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)" data-gt="dark">
-<script src="gitter-theme.js?v=2"></script>
+<script src="gitter-theme.js?v=3"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="gitter.css?v=13">
 <script src="theme.js?v=36"></script>
 <script src="lang.js?v=1"></script>
-<script src="i18n-dict.js?v=64"></script>
+<script src="i18n-dict.js?v=66"></script>
 <script src="i18n.js?v=6"></script>
 <style>
   .gt-page { padding-bottom: max(56px, calc(40px + env(safe-area-inset-bottom))); }
@@ -102,6 +102,9 @@ import * as auth from "./auth.js?v=50";
 import { loadTags, eventBadgesHtml } from "./leaderboard-tags.js?v=15";
 import { scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=13";
 const $=(id)=>document.getElementById(id);
+const EN={"Éischte Gewënn": "First win","10 Gewënn": "10 wins","50 Gewënn": "50 wins","100 Spiller": "100 games played","60%+ Gewënnrate": "60%+ win rate","Nach keng Badgen. Spill e puer Spiller!": "No badges yet. Play a few games!","De Profil konnt net geluede ginn.": "The profile could not be loaded.","Nach eng Kéier probéieren": "Try again","‹ Däi Profil": "‹ Your profile","ian.lu Spiller": "ian.lu player","Statistiken": "Statistics","Gewonne Matcher": "Matches won","Néierlagen": "Losses","Gewënnrate": "Win rate","Badgen": "Badges","D'Bild konnt net veraarbecht ginn": "The image could not be processed","Dat ass keng liesbar Bilddatei": "That is not a readable image file","Mell dech un, fir däi Profil ze gesinn.": "Sign in to see your profile.","Umellen": "Sign in","Kont": "Account","Benotzernumm": "Username","däin Numm": "your name","Späicheren": "Save","3–20 Zeechen: Buchstaben, Zuelen an Underscore. Muss eenzegaarteg sinn.": "3–20 characters: letters, numbers and underscore. Must be unique.","Klass": "Class","z.B. 5C6": "e.g. 5C6","Eng genau Klass mat Joer (5C6, 7C1, 2CG), net just d'Joer. Esou fanne Frënn dech méi einfach.": "A specific class with the year (5C6, 7C1, 2CG), not just the year. This helps friends find you.","Profilbild": "Profile picture","Foto eroplueden": "Upload photo","Foto ewechhuelen": "Remove photo","Wiel e Foto": "Choose a photo","All Bild geet. Dat ganzt Foto gëtt behalen a kleng gespäichert (256 px). Oder wiel en Emoji.": "Any picture works. The whole photo is kept and saved small (256 px). Or choose an emoji.","PIN änneren": "Change PIN","Konten zesummeleeën": "Merge accounts","Benotz 4 oder 6 Zifferen fir de PIN. Sechs si recommandéiert.": "Use 4 or 6 digits for the PIN. Six are recommended.","Face ID a Gesiicht": "Face ID and face","Face ID: däin iPad oder iPhone kontrolléiert dech selwer, ian.lu kritt just e Schlëssel. Gesiicht: d'Kamera erkennt dech direkt hei op der Websäit, däi Gesiicht bleift just op dësem Apparat. Däi PIN geet ëmmer weider.": "Face ID: your iPad or iPhone checks you itself, ian.lu only gets a key. Face: the camera recognises you right here on the website, and your face stays on this device only. Your PIN always keeps working.","Oder wiel en Emoji": "Or choose an emoji","Emoji-Avatarer": "Emoji avatars","Gespäichert ✓": "Saved ✓","Konnt net späicheren.": "Could not save.","Deng Statistiken": "Your statistics","Lued …": "Loading …","Däi ëffentleche Profil: ": "Your public profile: ","Konnt dat net opmaachen. Probéier nach eng Kéier.": "Could not open that. Please try again.","lescht benotzt ": "last used ","nach net benotzt": "not used yet","· Dësen Apparat": "· This device","Läschen": "Delete","Face ID op dësem Apparat derbäi": "Add Face ID on this device","Face ID aschalten": "Turn on Face ID","Gesiicht nei scannen": "Scan face again","Gesiicht scannen": "Scan face","Dëse Browser kann dat leider net.": "This browser can't do that.","Konnt net kucken, ob Face ID un ass.": "Could not check whether Face ID is on.","Konnt d'Gesiichter net lueden.": "Could not load the faces.","De Gesiicht-Login ass elo méi sécher: scann däi Gesiicht w.e.g. nei.": "Face login is now more secure: please scan your face again.","Fir Admin-Konten ass de Gesiicht-Login aus. Face ID geet.": "Face login is off for admin accounts. Face ID works.","derbäi ": "added ","Passkey": "Passkey","Apparat": "Device","Face ID (Passkeyen)": "Face ID (passkeys)","Gesiichter": "Faces","All Gesiichter ofmellen": "Remove all faces","Face ID ass un ✓ Elo kanns du beim Umellen op „Mat Face ID aloggen“ drécken.": "Face ID is on ✓ You can now tap “Log in with Face ID” when signing in.","Dëse Passkey läschen? Op deem Apparat geet Face ID dann net méi.": "Delete this passkey? Face ID will stop working on that device.","Passkey geläscht ✓": "Passkey deleted ✓","Konnt de Passkey net läschen. Probéier et méi spéit nach eng Kéier.": "Could not delete the passkey. Please try again later.","Dëst Gesiicht ofmellen? Op deem Apparat geet de Gesiicht-Login dann net méi.": "Remove this face? Face login will stop working on that device.","Gesiicht ofgemellt ✓": "Face removed ✓","Konnt dat Gesiicht net ofmellen. Probéier et méi spéit nach eng Kéier.": "Could not remove the face. Please try again later.","All Gesiichter op all Apparater ofmellen? Däi PIN geet weider.": "Remove all faces on all devices? Your PIN keeps working.","All Gesiichter ofgemellt ✓": "All faces removed ✓","Hei ofgemellt, mee de Server konnt net erreecht ginn. Probéier et méi spéit nach eng Kéier.": "Removed here, but the server could not be reached. Please try again later.","3–20 Buchstaben, Zuelen oder Underscore.": "3–20 letters, numbers or underscore.","Dat ass schonn däin Numm.": "That is already your name.","Gëtt gespäichert …": "Saving …","Dësen Numm ass besat. Probéier en aneren.": "That name is taken. Try another one.","Gëff eng Klass an, z.B. 5C6.": "Enter a class, e.g. 5C6.","Eng genau Klass, z.B. 5C6, net just d'Joer.": "A specific class, e.g. 5C6, not just the year.","Konnt deng Klass net späicheren.": "Could not save your class.","Wiel w.e.g. eng Bilddatei.": "Please choose an image file.","Gëtt veraarbecht …": "Processing …","Eroplueden huet net geklappt.": "The upload did not work.","Gëtt ewechgeholl …": "Removing …","Ewechgeholl ✓": "Removed ✓","Konnt d'Foto net ewechhuelen.": "Could not remove the photo.","Wordle gewonnen": "Wordle won","Längste Serie": "Longest streak","Kee Spiller mam Numm „": "No player named “"};
+const isEn=()=>window.SiteLang?.get()==="en";
+const tt=(s)=>isEn()?(EN[s]??s):s;
 const esc=(s)=>(""+(s??"")).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const AVATARS=["😀","😎","🤖","👾","🐱","🐶","🦊","🐸","🐼","🦁","🐯","🐵",
                "🦄","🐙","🐢","🦖","🐬","🦅","⚡","🔥","🌟","🍕","🎮","🏎️"];
@@ -117,10 +120,10 @@ const validClass=(r)=>{const v=normClass(r);return CLASS_SHAPE.test(v)&&!YEAR_ON
 const validName=(n)=>/^[A-Za-z0-9_]{3,20}$/.test((n||"").trim());
 const qs=new URLSearchParams(location.search);
 
-// Header button: "Umellen" for visitors, the username once signed in (opens the same account dialog as the homepage).
+// Header button: tt("Umellen") for visitors, the username once signed in (opens the same account dialog as the homepage).
 function mountAcct(){
   const b=$("gtAcct");if(!b)return;
-  b.textContent=auth.session()?(auth.username()||"Kont"):"Umellen";
+  b.textContent=auth.session()?(auth.username()||tt("Kont")):tt("Umellen");
   b.onclick=auth.openAuthModal;
 }
 
@@ -128,13 +131,13 @@ function mountAcct(){
 function achievements(s){
   const A=[];
   const add=(cond,html)=>{if(cond)A.push(`<span class="ach">${html}</span>`);};
-  add(s.wins>=1,"Éischte Gewënn");
-  add(s.wins>=10,"10 Gewënn");
-  add(s.wins>=50,"50 Gewënn");
-  add((s.total||0)>=100,"100 Spiller");
-  add(s.pct!=null&&s.pct>=60&&(s.total||0)>=10,"60%+ Gewënnrate");
+  add(s.wins>=1,tt("Éischte Gewënn"));
+  add(s.wins>=10,tt("10 Gewënn"));
+  add(s.wins>=50,tt("50 Gewënn"));
+  add((s.total||0)>=100,tt("100 Spiller"));
+  add(s.pct!=null&&s.pct>=60&&(s.total||0)>=10,tt("60%+ Gewënnrate"));
   add((s.wordleMax||0)>=5,`Wordle-Serie ${s.wordleMax}`);
-  return A.length?A.join(""):'<span class="ach-none">Nach keng Badgen. Spill e puer Spiller!</span>';
+  return A.length?A.join(""):`<span class="ach-none">${tt("Nach keng Badgen. Spill e puer Spiller!")}</span>`;
 }
 
 const gateHtml=(msg,extra="")=>`<div class="c full gt-gate"><p class="gt-big">${msg}</p>${extra}</div>`;
@@ -147,11 +150,11 @@ async function renderPublic(username){
   // A failed request is not "no such player": say what happened and offer another try.
   if(loadError){
     console.error("[profile] could not load",username,loadError);
-    $("wrap").innerHTML=gateHtml("De Profil konnt net geluede ginn.",`<button class="gt-btn ghost" type="button" id="profileRetry">Nach eng Kéier probéieren</button>`);
+    $("wrap").innerHTML=gateHtml(tt("De Profil konnt net geluede ginn."),`<button class="gt-btn ghost" type="button" id="profileRetry">${tt("Nach eng Kéier probéieren")}</button>`);
     $("profileRetry").onclick=()=>renderPublic(username);
     return;
   }
-  if(!p){$("wrap").innerHTML=gateHtml(`Kee Spiller mam Numm „${esc(username)}“.`,`<a class="gt-btn ghost" href="profile.html">‹ Däi Profil</a>`);return;}
+  if(!p){$("wrap").innerHTML=gateHtml(isEn()?`No player named “${esc(username)}”.`:`Kee Spiller mam Numm „${esc(username)}“.`,`<a class="gt-btn ghost" href="profile.html">${tt("‹ Däi Profil")}</a>`);return;}
   let isAdmin=false;
   try{const {data}=await sb.rpc("admin_user_ids");isAdmin=(data||[]).some(r=>r.user_id===p.id);}catch{}
   const tags=(p.class?`<span class="gt-tag">${esc(p.class)}</span>`:"")+(isAdmin?`<span class="gt-tag ink">Admin</span>`:"");
@@ -160,18 +163,18 @@ async function renderPublic(username){
   $("wrap").innerHTML=`
     <div class="c full gt-me">
       <div class="big">${avInner(p.avatar)}</div>
-      <div class="who"><div class="name">${esc(p.username)}</div><div class="gt-sub">ian.lu Spiller</div><div class="gt-tags">${tags}</div></div>
+      <div class="who"><div class="name">${esc(p.username)}</div><div class="gt-sub">${tt("ian.lu Spiller")}</div><div class="gt-tags">${tags}</div></div>
     </div>
-    <div class="c full gt-lbl">Statistiken</div>
+    <div class="c full gt-lbl">${tt("Statistiken")}</div>
     <div class="gt-stats three">
-      <div class="c"><b>${scoreHtml(stats.wins)}</b><span>Gewonne Matcher</span></div>
-      <div class="c"><b>${scoreHtml(stats.losses)}</b><span>Néierlagen</span></div>
-      <div class="c"><b>${stats.pct==null?"—":stats.pct+"%"}</b><span>Gewënnrate</span></div>
+      <div class="c"><b>${scoreHtml(stats.wins)}</b><span>${tt("Gewonne Matcher")}</span></div>
+      <div class="c"><b>${scoreHtml(stats.losses)}</b><span>${tt("Néierlagen")}</span></div>
+      <div class="c"><b>${stats.pct==null?"—":stats.pct+"%"}</b><span>${tt("Gewënnrate")}</span></div>
     </div>
     <div class="c full top">${scoreKeyHtml([stats.wins,stats.losses])}<p class="gt-hint" id="arcadeStreak" role="status"></p></div>
-    <div class="c full gt-lbl">Badgen</div>
+    <div class="c full gt-lbl">${tt("Badgen")}</div>
     <div class="c full ach-card">${achievements(stats)}<span id="eventBadges"></span></div>
-    <div class="c full top"><a class="gt-btn ghost" href="profile.html" style="align-self:flex-start">‹ Däi Profil</a></div>`;
+    <div class="c full top"><a class="gt-btn ghost" href="profile.html" style="align-self:flex-start">${tt("‹ Däi Profil")}</a></div>`;
   await loadProfileStreak(p.id);
 }
 
@@ -194,9 +197,9 @@ function squareResize(file,size){
       const con=Math.min(size/img.width,size/img.height);
       const iw=img.width*con,ih=img.height*con;
       ctx.drawImage(img,(size-iw)/2,(size-ih)/2,iw,ih);
-      c.toBlob(b=>b?res(b):rej(new Error("D'Bild konnt net veraarbecht ginn")),"image/jpeg",0.85);
+      c.toBlob(b=>b?res(b):rej(new Error(tt("D'Bild konnt net veraarbecht ginn"))),"image/jpeg",0.85);
     };
-    img.onerror=()=>rej(new Error("Dat ass keng liesbar Bilddatei"));
+    img.onerror=()=>rej(new Error(tt("Dat ass keng liesbar Bilddatei")));
     img.src=URL.createObjectURL(file);
   });
 }
@@ -207,7 +210,7 @@ async function boot(){
   const viewU=qs.get("u");
   if(viewU && viewU.toLowerCase()!==(auth.username()||"").toLowerCase()){ return renderPublic(viewU); }
   if(!auth.session()){
-    $("wrap").innerHTML=gateHtml("Mell dech un, fir däi Profil ze gesinn.",`<button type="button" class="gt-btn" id="signin">Umellen</button>`);
+    $("wrap").innerHTML=gateHtml(tt("Mell dech un, fir däi Profil ze gesinn."),`<button type="button" class="gt-btn" id="signin">${tt("Umellen")}</button>`);
     $("signin").onclick=auth.openAuthModal;
     return;
   }
@@ -222,64 +225,64 @@ async function boot(){
   $("wrap").innerHTML=`
     <div class="c full gt-me">
       <div class="big" id="bigAv">${avInner(myAvatar)}</div>
-      <div class="who"><div class="name" id="dispName">${esc(uname)}</div><div class="gt-sub">ian.lu Spiller</div>
+      <div class="who"><div class="name" id="dispName">${esc(uname)}</div><div class="gt-sub">${tt("ian.lu Spiller")}</div>
         <div class="gt-tags" id="tags">${tagsHtml}</div></div>
     </div>
     <div class="c half gt-form">
-      <h2 class="gt-h">Benotzernumm</h2>
+      <h2 class="gt-h">${tt("Benotzernumm")}</h2>
       <div class="gt-field">
-        <input class="gt-input" id="nameInp" maxlength="20" value="${esc(uname)}" placeholder="däin Numm" aria-label="Benotzernumm" aria-describedby="nameHint" autocomplete="off" autocapitalize="none" spellcheck="false">
-        <button type="button" class="gt-btn" id="nameSave">Späicheren</button>
+        <input class="gt-input" id="nameInp" maxlength="20" value="${esc(uname)}" placeholder="${tt('däin Numm')}" aria-label="${tt('Benotzernumm')}" aria-describedby="nameHint" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button type="button" class="gt-btn" id="nameSave">${tt("Späicheren")}</button>
       </div>
-      <div class="gt-hint" id="nameHint">3–20 Zeechen: Buchstaben, Zuelen an Underscore. Muss eenzegaarteg sinn.</div>
+      <div class="gt-hint" id="nameHint">${tt("3–20 Zeechen: Buchstaben, Zuelen an Underscore. Muss eenzegaarteg sinn.")}</div>
       <div class="gt-msg" id="nameMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="c half gt-form">
-      <h2 class="gt-h">Klass</h2>
+      <h2 class="gt-h">${tt("Klass")}</h2>
       <div class="gt-field">
-        <input class="gt-input" id="classInp" maxlength="12" value="${esc(myClass||"")}" placeholder="z.B. 5C6" aria-label="Klass" aria-describedby="classHint" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <button type="button" class="gt-btn" id="classSave">Späicheren</button>
+        <input class="gt-input" id="classInp" maxlength="12" value="${esc(myClass||"")}" placeholder="${tt('z.B. 5C6')}" aria-label="${tt('Klass')}" aria-describedby="classHint" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button type="button" class="gt-btn" id="classSave">${tt("Späicheren")}</button>
       </div>
-      <div class="gt-hint" id="classHint">Eng genau Klass mat Joer (5C6, 7C1, 2CG), net just d'Joer. Esou fanne Frënn dech méi einfach.</div>
+      <div class="gt-hint" id="classHint">${tt("Eng genau Klass mat Joer (5C6, 7C1, 2CG), net just d'Joer. Esou fanne Frënn dech méi einfach.")}</div>
       <div class="gt-msg" id="classMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="c half gt-form">
-      <h2 class="gt-h">Profilbild</h2>
+      <h2 class="gt-h">${tt("Profilbild")}</h2>
       <div class="upl">
-        <button type="button" class="gt-btn" id="uplBtn">Foto eroplueden</button>
-        <button type="button" class="gt-btn ghost" id="rmBtn"${isUrl(myAvatar)?"":" hidden"}>Foto ewechhuelen</button>
-        <input type="file" id="uplFile" accept="image/*" hidden aria-label="Wiel e Foto">
+        <button type="button" class="gt-btn" id="uplBtn">${tt("Foto eroplueden")}</button>
+        <button type="button" class="gt-btn ghost" id="rmBtn"${isUrl(myAvatar)?"":" hidden"}>${tt("Foto ewechhuelen")}</button>
+        <input type="file" id="uplFile" accept="image/*" hidden aria-label="${tt('Wiel e Foto')}">
       </div>
-      <div class="gt-hint">All Bild geet. Dat ganzt Foto gëtt behalen a kleng gespäichert (256 px). Oder wiel en Emoji.</div>
+      <div class="gt-hint">${tt("All Bild geet. Dat ganzt Foto gëtt behalen a kleng gespäichert (256 px). Oder wiel en Emoji.")}</div>
       <div class="gt-msg" id="uplMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="c half gt-form">
-      <h2 class="gt-h">Kont</h2>
+      <h2 class="gt-h">${tt("Kont")}</h2>
       <div class="upl">
-        <button type="button" class="gt-btn ghost" id="pinChange">PIN änneren</button>
-        <button type="button" class="gt-btn ghost" id="acctMerge">Konten zesummeleeën</button>
+        <button type="button" class="gt-btn ghost" id="pinChange">${tt("PIN änneren")}</button>
+        <button type="button" class="gt-btn ghost" id="acctMerge">${tt("Konten zesummeleeën")}</button>
       </div>
-      <div class="gt-hint">Benotz 4 oder 6 Zifferen fir de PIN. Sechs si recommandéiert.</div>
+      <div class="gt-hint">${tt("Benotz 4 oder 6 Zifferen fir de PIN. Sechs si recommandéiert.")}</div>
       <div class="gt-msg" id="acctMergeMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="c full gt-form" id="quickCard">
-      <h2 class="gt-h">Face ID a Gesiicht</h2>
+      <h2 class="gt-h">${tt("Face ID a Gesiicht")}</h2>
       <div class="upl" id="quickBtns"></div>
-      <div class="gt-hint">Face ID: däin iPad oder iPhone kontrolléiert dech selwer, ian.lu kritt just e Schlëssel. Gesiicht: d'Kamera erkennt dech direkt hei op der Websäit, däi Gesiicht bleift just op dësem Apparat. Däi PIN geet ëmmer weider.</div>
+      <div class="gt-hint">${tt("Face ID: däin iPad oder iPhone kontrolléiert dech selwer, ian.lu kritt just e Schlëssel. Gesiicht: d'Kamera erkennt dech direkt hei op der Websäit, däi Gesiicht bleift just op dësem Apparat. Däi PIN geet ëmmer weider.")}</div>
       <div class="gt-msg" id="quickMsg" role="status" aria-live="polite"></div>
       <div id="quickLists"></div>
     </div>
     <div class="c full gt-form">
-      <h2 class="gt-h">Oder wiel en Emoji</h2>
-      <div class="grid" id="avGrid" role="group" aria-label="Emoji-Avatarer"></div>
+      <h2 class="gt-h">${tt("Oder wiel en Emoji")}</h2>
+      <div class="grid" id="avGrid" role="group" aria-label="${tt('Emoji-Avatarer')}"></div>
       <div class="gt-msg" id="avMsg" role="status" aria-live="polite"></div>
     </div>
-    <div class="c full gt-lbl">Deng Statistiken</div>
-    <div class="gt-stats" id="stats"><div class="c gt-loading" role="status"><span>Lued …</span></div></div>
+    <div class="c full gt-lbl">${tt("Deng Statistiken")}</div>
+    <div class="gt-stats" id="stats"><div class="c gt-loading" role="status"><span>${tt("Lued …")}</span></div></div>
     <div class="c full top"><p class="gt-hint" id="arcadeStreak" role="status"></p></div>
-    <div class="c full gt-lbl">Badgen</div>
-    <div class="c full ach-card" id="ach"><span class="gt-sub" role="status">Lued …</span></div>
-    <div class="c full share"><div class="gt-hint">Däi ëffentleche Profil: <a id="shareLink" href="profile.html?u=${encodeURIComponent(uname)}">ian.lu/profile.html?u=${esc(uname)}</a></div></div>`;
+    <div class="c full gt-lbl">${tt("Badgen")}</div>
+    <div class="c full ach-card" id="ach"><span class="gt-sub" role="status">${tt("Lued …")}</span></div>
+    <div class="c full share"><div class="gt-hint">${tt("Däi ëffentleche Profil: ")}<a id="shareLink" href="profile.html?u=${encodeURIComponent(uname)}">ian.lu/profile.html?u=${esc(uname)}</a></div></div>`;
   wireUpload();
   wireName();
   wireClass();
@@ -296,8 +299,8 @@ async function boot(){
         if(error)throw error;
         myAvatar=a;$("bigAv").innerHTML=avInner(a);$("rmBtn").hidden=true;
         grid.querySelectorAll(".avb").forEach(x=>{const on=x.textContent===a;x.classList.toggle("on",on);x.setAttribute("aria-pressed",String(on));});
-        $("avMsg").classList.remove("err");$("avMsg").textContent="Gespäichert ✓";setTimeout(()=>$("avMsg").textContent="",1200);
-      }catch(e){console.warn(e);$("avMsg").textContent="Konnt net späicheren.";$("avMsg").classList.add("err");}
+        $("avMsg").classList.remove("err");$("avMsg").textContent=tt("Gespäichert ✓");setTimeout(()=>$("avMsg").textContent="",1200);
+      }catch(e){console.warn(e);$("avMsg").textContent=tt("Konnt net späicheren.");$("avMsg").classList.add("err");}
     };
     grid.appendChild(b);
   }
@@ -312,7 +315,7 @@ async function openMerge(){
     await m.openAccountCheck({startWithMerge:true});
   }catch(e){
     console.error("account merge dialog failed to open",e);
-    setMsg("acctMergeMsg","Konnt dat net opmaachen. Probéier nach eng Kéier.",true);
+    setMsg("acctMergeMsg",tt("Konnt dat net opmaachen. Probéier nach eng Kéier."),true);
   }
 }
 
@@ -320,11 +323,11 @@ async function openMerge(){
 // Adding either needs the PIN again (dialog in auth-ui.js); every device is listed here with "Läschen".
 // The server only ever lists or deletes the signed-in player's own devices.
 const cameraOk=()=>Boolean(navigator.mediaDevices?.getUserMedia)&&window.isSecureContext;
-const day=(iso)=>{const d=iso?new Date(iso):null;return d&&!isNaN(d)?d.toLocaleDateString("de-LU",{day:"2-digit",month:"2-digit",year:"numeric"}):"–";};
-const usedText=(iso)=>iso?`lescht benotzt ${day(iso)}`:"nach net benotzt";
+const day=(iso)=>{const d=iso?new Date(iso):null;return d&&!isNaN(d)?d.toLocaleDateString(isEn()?"en-GB":"de-LU",{day:"2-digit",month:"2-digit",year:"numeric"}):"–";};
+const usedText=(iso)=>iso?`${tt("lescht benotzt ")}${day(iso)}`:tt("nach net benotzt");
 function quickRow(name,meta,attr,here){
-  return `<li><span class="qk-who"><span class="qk-name">${esc(name)}${here?' <span class="qk-here">· Dësen Apparat</span>':""}</span>`+
-    `<span class="qk-meta">${esc(meta)}</span></span><button type="button" class="gt-btn ghost" ${attr}>Läschen</button></li>`;
+  return `<li><span class="qk-who"><span class="qk-name">${esc(name)}${here?` <span class="qk-here">${tt("· Dësen Apparat")}</span>`:""}</span>`+
+    `<span class="qk-meta">${esc(meta)}</span></span><button type="button" class="gt-btn ghost" ${attr}>${tt("Läschen")}</button></li>`;
 }
 async function paintQuick(){
   const host=$("quickBtns");if(!host)return;
@@ -342,49 +345,49 @@ async function paintQuick(){
   const isAdmin=admin.status!=="fulfilled"||admin.value===true;
   const btn=(id,label)=>`<button type="button" class="gt-btn ghost" id="${id}">${esc(label)}</button>`;
   const parts=[];
-  if(canPasskey)parts.push(btn("pkAdd",keys?.length?"Face ID op dësem Apparat derbäi":"Face ID aschalten"));
-  if(cameraOk()&&!isAdmin)parts.push(btn("faceScan",auth.hasFaceHere()||auth.faceNeedsRescan()?"Gesiicht nei scannen":"Gesiicht scannen"));
-  host.innerHTML=parts.join("")||'<span class="gt-sub">Dëse Browser kann dat leider net.</span>';
+  if(canPasskey)parts.push(btn("pkAdd",keys?.length?tt("Face ID op dësem Apparat derbäi"):tt("Face ID aschalten")));
+  if(cameraOk()&&!isAdmin)parts.push(btn("faceScan",auth.hasFaceHere()||auth.faceNeedsRescan()?tt("Gesiicht nei scannen"):tt("Gesiicht scannen")));
+  host.innerHTML=parts.join("")||`<span class="gt-sub">${tt("Dëse Browser kann dat leider net.")}</span>`;
   const status=[];
-  if(keys===null&&canPasskey)status.push("Konnt net kucken, ob Face ID un ass.");
-  if(faces===null)status.push("Konnt d'Gesiichter net lueden.");
-  if(auth.faceNeedsRescan()&&!isAdmin)status.push("De Gesiicht-Login ass elo méi sécher: scann däi Gesiicht w.e.g. nei.");
-  if(isAdmin)status.push("Fir Admin-Konten ass de Gesiicht-Login aus. Face ID geet.");
+  if(keys===null&&canPasskey)status.push(tt("Konnt net kucken, ob Face ID un ass."));
+  if(faces===null)status.push(tt("Konnt d'Gesiichter net lueden."));
+  if(auth.faceNeedsRescan()&&!isAdmin)status.push(tt("De Gesiicht-Login ass elo méi sécher: scann däi Gesiicht w.e.g. nei."));
+  if(isAdmin)status.push(tt("Fir Admin-Konten ass de Gesiicht-Login aus. Face ID geet."));
   setMsg("quickMsg",status.join(" "),status.length>0&&(keys===null&&canPasskey||faces===null));
   const lists=[];
   if(keys?.length){
-    lists.push('<h3 class="qk-h">Face ID (Passkeyen)</h3><ul class="qk-list" id="pkList">'+
-      keys.map((k)=>quickRow(k.friendly_name||k.name||"Passkey",`derbäi ${day(k.created_at)} · ${usedText(k.last_used_at)}`,`data-pk="${esc(k.id)}"`,false)).join("")+"</ul>");
+    lists.push(`<h3 class="qk-h">${tt("Face ID (Passkeyen)")}</h3><ul class="qk-list" id="pkList">`+
+      keys.map((k)=>quickRow(k.friendly_name||k.name||tt("Passkey"),`${tt("derbäi ")}${day(k.created_at)} · ${usedText(k.last_used_at)}`,`data-pk="${esc(k.id)}"`,false)).join("")+"</ul>");
   }
   if(faces?.length){
-    lists.push('<h3 class="qk-h">Gesiichter</h3><ul class="qk-list" id="faceList">'+
-      faces.map((f)=>quickRow(f.name||"Apparat",`derbäi ${day(f.createdAt)} · ${usedText(f.lastUsedAt)}`,`data-face="${esc(f.id)}"`,f.here)).join("")+"</ul>"+
-      `<div class="upl">${btn("faceAllOff","All Gesiichter ofmellen")}</div>`);
+    lists.push(`<h3 class="qk-h">${tt("Gesiichter")}</h3><ul class="qk-list" id="faceList">`+
+      faces.map((f)=>quickRow(f.name||tt("Apparat"),`${tt("derbäi ")}${day(f.createdAt)} · ${usedText(f.lastUsedAt)}`,`data-face="${esc(f.id)}"`,f.here)).join("")+"</ul>"+
+      `<div class="upl">${btn("faceAllOff",tt("All Gesiichter ofmellen"))}</div>`);
   }
   $("quickLists").innerHTML=lists.join("");
-  $("pkAdd")&&($("pkAdd").onclick=()=>auth.openPasskeySetup(()=>void paintQuick().then(()=>setMsg("quickMsg","Face ID ass un ✓ Elo kanns du beim Umellen op „Mat Face ID aloggen“ drécken."))));
+  $("pkAdd")&&($("pkAdd").onclick=()=>auth.openPasskeySetup(()=>void paintQuick().then(()=>setMsg("quickMsg",tt("Face ID ass un ✓ Elo kanns du beim Umellen op „Mat Face ID aloggen“ drécken.")))));
   $("faceScan")&&($("faceScan").onclick=()=>void auth.openFaceSetup(()=>void paintQuick()));
   $("faceAllOff")&&($("faceAllOff").onclick=forgetAllFaces);
   document.querySelectorAll("#pkList [data-pk]").forEach((b)=>{b.onclick=()=>removePasskey(b.dataset.pk);});
   document.querySelectorAll("#faceList [data-face]").forEach((b)=>{b.onclick=()=>removeFaceDevice(b.dataset.face);});
 }
 async function removePasskey(id){
-  if(!confirm("Dëse Passkey läschen? Op deem Apparat geet Face ID dann net méi."))return;
+  if(!confirm(tt("Dëse Passkey läschen? Op deem Apparat geet Face ID dann net méi.")))return;
   setMsg("quickMsg","…");
-  try{await auth.removePasskey(id);await paintQuick();setMsg("quickMsg","Passkey geläscht ✓");}
-  catch(e){console.warn("[passkey] delete failed",e);setMsg("quickMsg","Konnt de Passkey net läschen. Probéier et méi spéit nach eng Kéier.",true);}
+  try{await auth.removePasskey(id);await paintQuick();setMsg("quickMsg",tt("Passkey geläscht ✓"));}
+  catch(e){console.warn("[passkey] delete failed",e);setMsg("quickMsg",tt("Konnt de Passkey net läschen. Probéier et méi spéit nach eng Kéier."),true);}
 }
 async function removeFaceDevice(id){
-  if(!confirm("Dëst Gesiicht ofmellen? Op deem Apparat geet de Gesiicht-Login dann net méi."))return;
+  if(!confirm(tt("Dëst Gesiicht ofmellen? Op deem Apparat geet de Gesiicht-Login dann net méi.")))return;
   setMsg("quickMsg","…");
-  try{await auth.removeFaceDevice(id);await paintQuick();setMsg("quickMsg","Gesiicht ofgemellt ✓");}
-  catch(e){console.warn("[face] delete failed",e);setMsg("quickMsg","Konnt dat Gesiicht net ofmellen. Probéier et méi spéit nach eng Kéier.",true);}
+  try{await auth.removeFaceDevice(id);await paintQuick();setMsg("quickMsg",tt("Gesiicht ofgemellt ✓"));}
+  catch(e){console.warn("[face] delete failed",e);setMsg("quickMsg",tt("Konnt dat Gesiicht net ofmellen. Probéier et méi spéit nach eng Kéier."),true);}
 }
 async function forgetAllFaces(){
-  if(!confirm("All Gesiichter op all Apparater ofmellen? Däi PIN geet weider."))return;
+  if(!confirm(tt("All Gesiichter op all Apparater ofmellen? Däi PIN geet weider.")))return;
   setMsg("quickMsg","…");
-  try{await auth.forgetAllFaces();await paintQuick();setMsg("quickMsg","All Gesiichter ofgemellt ✓");}
-  catch(e){console.warn("[face] forget all failed",e);await paintQuick();setMsg("quickMsg","Hei ofgemellt, mee de Server konnt net erreecht ginn. Probéier et méi spéit nach eng Kéier.",true);}
+  try{await auth.forgetAllFaces();await paintQuick();setMsg("quickMsg",tt("All Gesiichter ofgemellt ✓"));}
+  catch(e){console.warn("[face] forget all failed",e);await paintQuick();setMsg("quickMsg",tt("Hei ofgemellt, mee de Server konnt net erreecht ginn. Probéier et méi spéit nach eng Kéier."),true);}
 }
 
 function setMsg(id,t,err){
@@ -397,19 +400,19 @@ function wireName(){
   const inp=$("nameInp"),btn=$("nameSave");
   const run=async()=>{
     const v=inp.value.trim();
-    if(!validName(v)){setMsg("nameMsg","3–20 Buchstaben, Zuelen oder Underscore.",true);return;}
-    if(v===auth.username()){setMsg("nameMsg","Dat ass schonn däin Numm.");return;}
-    btn.disabled=true;setMsg("nameMsg","Gëtt gespäichert …");
+    if(!validName(v)){setMsg("nameMsg",tt("3–20 Buchstaben, Zuelen oder Underscore."),true);return;}
+    if(v===auth.username()){setMsg("nameMsg",tt("Dat ass schonn däin Numm."));return;}
+    btn.disabled=true;setMsg("nameMsg",tt("Gëtt gespäichert …"));
     try{
       const {data,error}=await sb.rpc("set_username",{p_name:v});
       if(error)throw error;
-      if(!data){setMsg("nameMsg","Dësen Numm ass besat. Probéier en aneren.",true);btn.disabled=false;return;}
+      if(!data){setMsg("nameMsg",tt("Dësen Numm ass besat. Probéier en aneren."),true);btn.disabled=false;return;}
       // keep the JWT metadata in sync so auth.username() (account button, etc.) matches
       try{await sb.auth.updateUser({data:{username:data}});}catch(e){console.warn("meta sync",e);}
       $("dispName").textContent=data;inp.value=data;
       mountAcct();
-      setMsg("nameMsg","Gespäichert ✓");
-    }catch(e){console.warn(e);setMsg("nameMsg","Konnt net späicheren.",true);}
+      setMsg("nameMsg",tt("Gespäichert ✓"));
+    }catch(e){console.warn(e);setMsg("nameMsg",tt("Konnt net späicheren."),true);}
     btn.disabled=false;
   };
   btn.onclick=run;
@@ -420,10 +423,10 @@ function wireClass(){
   const inp=$("classInp"),btn=$("classSave");
   const run=async()=>{
     const raw=inp.value.trim();
-    if(!raw){setMsg("classMsg","Gëff eng Klass an, z.B. 5C6.",true);return;}
-    if(!validClass(raw)){setMsg("classMsg","Eng genau Klass, z.B. 5C6, net just d'Joer.",true);return;}
+    if(!raw){setMsg("classMsg",tt("Gëff eng Klass an, z.B. 5C6."),true);return;}
+    if(!validClass(raw)){setMsg("classMsg",tt("Eng genau Klass, z.B. 5C6, net just d'Joer."),true);return;}
     const v=normClass(raw);
-    btn.disabled=true;setMsg("classMsg","Gëtt gespäichert …");
+    btn.disabled=true;setMsg("classMsg",tt("Gëtt gespäichert …"));
     try{
       const {error}=await sb.rpc("set_class",{p_class:v});
       if(error)throw error;
@@ -432,8 +435,8 @@ function wireClass(){
       const tags=$("tags"),ex=tags.querySelector(".cls");
       if(ex)ex.textContent=v;
       else tags.insertAdjacentHTML("afterbegin",`<span class="gt-tag cls">${esc(v)}</span>`);
-      setMsg("classMsg","Gespäichert ✓");
-    }catch(e){console.warn(e);setMsg("classMsg","Konnt deng Klass net späicheren.",true);}
+      setMsg("classMsg",tt("Gespäichert ✓"));
+    }catch(e){console.warn(e);setMsg("classMsg",tt("Konnt deng Klass net späicheren."),true);}
     btn.disabled=false;
   };
   btn.onclick=run;
@@ -452,8 +455,8 @@ function wireUpload(){
     const file=e.target.files&&e.target.files[0];
     e.target.value="";                 // allow re-picking the same file later
     if(!file)return;
-    if(!/^image\//.test(file.type)){setUpl("Wiel w.e.g. eng Bilddatei.",true);return;}
-    setUpl("Gëtt veraarbecht …");
+    if(!/^image\//.test(file.type)){setUpl(tt("Wiel w.e.g. eng Bilddatei."),true);return;}
+    setUpl(tt("Gëtt veraarbecht …"));
     try{
       const blob=await squareResize(file,AV_PX);
       const uid=auth.session().user.id;
@@ -468,11 +471,11 @@ function wireUpload(){
       $("bigAv").innerHTML=avInner(url);
       $("avGrid").querySelectorAll(".avb").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false");});
       $("rmBtn").hidden=false;
-      setUpl("Gespäichert ✓");
-    }catch(err){console.warn(err);setUpl(err.message||"Eroplueden huet net geklappt.",true);}
+      setUpl(tt("Gespäichert ✓"));
+    }catch(err){console.warn(err);setUpl(err.message||tt("Eroplueden huet net geklappt."),true);}
   };
   $("rmBtn").onclick=async()=>{
-    setUpl("Gëtt ewechgeholl …");
+    setUpl(tt("Gëtt ewechgeholl …"));
     try{
       const {error}=await sb.rpc("set_avatar",{p_avatar:""});
       if(error)throw error;
@@ -480,8 +483,8 @@ function wireUpload(){
       myAvatar=null;
       $("bigAv").innerHTML=avInner(null);
       $("rmBtn").hidden=true;
-      setUpl("Ewechgeholl ✓");
-    }catch(err){console.warn(err);setUpl("Konnt d'Foto net ewechhuelen.",true);}
+      setUpl(tt("Ewechgeholl ✓"));
+    }catch(err){console.warn(err);setUpl(tt("Konnt d'Foto net ewechhuelen."),true);}
   };
 }
 
@@ -496,11 +499,11 @@ async function loadStats(uname){
   const lb=w("lb"),de=w("de");
   const wordleMax=Math.max(lb.max,de.max);
   $("stats").innerHTML=`
-    <div class="c"><b>${scoreHtml(wins)}</b><span>Gewonne Matcher</span></div>
-    <div class="c"><b>${scoreHtml(losses)}</b><span>Néierlagen</span></div>
-    <div class="c"><b>${pct==null?"—":pct+"%"}</b><span>Gewënnrate</span></div>
-    <div class="c"><b>${scoreHtml(lb.wins+de.wins)}/${scoreHtml(lb.played+de.played)}</b><span>Wordle gewonnen</span></div>
-    <div class="c"><b>${scoreHtml(wordleMax)}</b><span>Längste Serie</span></div>`;
+    <div class="c"><b>${scoreHtml(wins)}</b><span>${tt("Gewonne Matcher")}</span></div>
+    <div class="c"><b>${scoreHtml(losses)}</b><span>${tt("Néierlagen")}</span></div>
+    <div class="c"><b>${pct==null?"—":pct+"%"}</b><span>${tt("Gewënnrate")}</span></div>
+    <div class="c"><b>${scoreHtml(lb.wins+de.wins)}/${scoreHtml(lb.played+de.played)}</b><span>${tt("Wordle gewonnen")}</span></div>
+    <div class="c"><b>${scoreHtml(wordleMax)}</b><span>${tt("Längste Serie")}</span></div>`;
   $("stats").insertAdjacentHTML("afterend", scoreKeyHtml([wins,losses,lb.wins+de.wins,lb.played+de.played,wordleMax]));
   if($("ach"))$("ach").innerHTML=achievements({wins,losses,pct,total,wordleMax})+'<span id="eventBadges"></span>';
   paintProfileBadges();
@@ -538,7 +541,15 @@ async function loadProfileStreak(uid){
     if($("arcadeStreak"))$("arcadeStreak").textContent=arcadeText("arc.streakError");
   }
 }
-document.addEventListener("i18n:change",paintProfileStreak);
+document.addEventListener("i18n:change",()=>{applyStatic();boot();});
+function applyStatic(){
+  document.documentElement.lang=isEn()?"en":"lb";
+  document.title=isEn()?"Profile — ian.lu":"Profil — ian.lu";
+  const d=document.querySelector('meta[name="description"]');
+  if(d)d.content=isEn()?"Your ian.lu player profile: avatar and statistics.":"Däi ian.lu Spillerprofil: Avatar a Statistiken.";
+  const h=document.querySelector(".gt-page-title");if(h)h.textContent=isEn()?"Profile":"Profil";
+}
+applyStatic();
 auth.onAuth(boot);
 boot();
 </script>

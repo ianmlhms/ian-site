@@ -20,6 +20,29 @@
   "use strict";
   var script = document.currentScript;
   var game = (script && script.getAttribute("data-game")) || "";
+  /* Search-engine text stays Luxembourgish in the HTML; a visitor in English also gets the meta description in English. */
+  var META_EN = {
+    connect4: "Connect 4 on ian.lu: drop discs and connect four, online on two devices or against the computer on three levels.",
+    checkers: "Checkers on ian.lu: play a friend on two devices or the computer, right in the browser.",
+    dots: "Dots & Boxes on ian.lu: grab the most boxes, against a friend on two devices or the computer.",
+    battleship: "Battleship on ian.lu: place your fleet and play a friend on two devices or the computer.",
+    "dice-duel": "Dice Duel (Yahtzee) on ian.lu: roll, hold and score against a friend or the computer.",
+    tictactoe: "Tic-Tac-Toe on ian.lu: the classic with X and O, against a friend or the computer."
+  };
+  if (META_EN[game]) {
+    var metaTag = null, metaLb = null;
+    var paintMeta = function () {
+      metaTag = metaTag || document.querySelector('meta[name="description"]');
+      if (!metaTag) return;
+      if (metaLb === null) metaLb = metaTag.getAttribute("content");
+      var en = window.SiteLang ? window.SiteLang.get() === "en" : window.__pbLang === "en";
+      metaTag.setAttribute("content", en ? META_EN[game] : metaLb);
+    };
+    document.addEventListener("DOMContentLoaded", function () {
+      paintMeta();
+      if (window.SiteLang) window.SiteLang.onChange(paintMeta);
+    });
+  }
   var inFrame = false;
   try { inFrame = window.parent !== window; } catch (e) { /* cross-origin parent: not ours */ }
   var search = location.search;

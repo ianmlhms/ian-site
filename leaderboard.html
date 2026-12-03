@@ -20,11 +20,11 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)" data-gt="light">
 <meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)" data-gt="dark">
-<script src="gitter-theme.js?v=2"></script>
+<script src="gitter-theme.js?v=3"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
 <script src="lang.js?v=1"></script>
-<script src="i18n-dict.js?v=64"></script>
+<script src="i18n-dict.js?v=66"></script>
 <script src="i18n.js?v=6"></script>
 <script src="theme.js?v=36"></script>
 <style>
@@ -128,7 +128,7 @@
 import * as auth from "./auth.js?v=50";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 import { scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=13";
-import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=14";
+import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
 installWeeklyUi();
 const $ = (id)=>document.getElementById(id);
 const esc=(s)=>(""+(s??"")).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -147,6 +147,7 @@ const T={
   "g.battleship":{lb:"Schëffer versenken",de:"Schiffe versenken",en:"Battleship"},
   "g.tictactoe":{lb:"Dräi an enger Rei",de:"Drei gewinnt",en:"Tic-Tac-Toe"},
   "g.checkers":{lb:"Dammspill",de:"Dame",en:"Checkers"},
+  "g.diceduel":{lb:"Kniffel",de:"Kniffel",en:"Dice Duel"},
   loading:{lb:"Lueden…",de:"Lädt…",en:"Loading…"},
   emptyT:{lb:"Nach keng Partien.",de:"Noch keine Partien.",en:"No games yet."},
   emptyS:{lb:"Spill eng Partie, während du ugemellt bass, a du stees hei.",de:"Spiel eine Partie, während du angemeldet bist, und du stehst hier.",en:"Play a match while signed in and you'll show up here."},

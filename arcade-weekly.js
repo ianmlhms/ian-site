@@ -9,12 +9,15 @@ const GAMES = Object.freeze({
   asteroids: ["Asteroids", "☄️"], "fruit-slash": ["Fruit Slicer", "🍉"], reaction: ["Reaktiounszäit", "⚡"],
   "bubble-shooter": ["Bubble Shooter", "🫧"], "space-invaders": ["Space Invaders", "👾"],
 });
+// English names for the fallback table (the home page has no catalogue); same as NAMES_EN in arcade-catalogue.js
+const GAMES_EN = Object.freeze({ "crossy-road": "Cross the Road", "tower-stack": "Tower Stack", reaction: "Reaction Time" });
 const weeklyLoads = new Map();
 const HOUR_MS = 3_600_000;
 
 export function weeklyGameLabel(id) {
   const game = window.arcadeGameById?.(id);
-  const [name, emoji] = GAMES[id] || [id, "🎮"];
+  let [name, emoji] = GAMES[id] || [id, "🎮"];
+  if (window.SiteLang?.get() === "en" && GAMES_EN[id]) name = GAMES_EN[id];
   return game ? `${game.emoji} ${game.name}` : `${emoji} ${name}`;
 }
 

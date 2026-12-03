@@ -7,6 +7,8 @@ import { runIfMain, ME, ME_NAME } from "./lib.mjs";
 
 const ENGLISH = /Upload a photo|Or pick an emoji|Username|Profile picture|Your stats|Achievements|Loading…|Sign in to see/;
 
+const LUX = /Benotzernumm|Späicheren|Profilbild|Statistiken|Gewonne|Badgen|Lued|Umellen|Heem|Klass\b(?!:)/;
+
 async function shot(h, name) {
   const dir = process.env.PROFILE_SHOTS_DIR;
   if (!dir) return;
@@ -89,6 +91,45 @@ export const flow = {
     await page.waitForSelector(".gt-gate, .gt-me", { timeout: 15000 });
     h.expect(!ENGLISH.test(await page.evaluate(() => document.body.innerText)), "no English UI text (public view)");
     await noOverflow(h, "public view");
+
+    h.step("English: the sign-in dialog (visitor) has no Luxembourgish");
+    const visitor = await h.context.newPage();
+    await visitor.addInitScript(() => { try { localStorage.clear(); } catch { /* none */ } });
+    await visitor.goto(h.origin + "/profile.html?lang=en", { waitUntil: "domcontentloaded" });
+    await visitor.waitForSelector("#signin", { timeout: 15000 });
+    h.expect(/Sign in to see your profile/.test(await visitor.textContent("#wrap")), "gate says «Sign in to see your profile»");
+    await visitor.click("#signin");
+    await visitor.waitForSelector(".auth-modal", { timeout: 10000 });
+    const DLG_LUX = /Umellen|Kont\b|Benotzernumm|Zréck|vergiess|Iwwerpréiwen|Gesiicht|aloggen|Stelle|Wiel 4/;
+    h.expect(!DLG_LUX.test(await visitor.innerText(".auth-modal")), "sign-in dialog is English");
+    for (const sel of ['[data-auth-mode="up"]', "#authForgot, [data-forgot], .auth-link"]) {
+      const el = await visitor.$(sel);
+      if (!el) continue;
+      await el.click();
+      await visitor.waitForTimeout(300);
+      h.expect(!DLG_LUX.test(await visitor.innerText(".auth-modal")), `dialog after ${sel} is English`);
+    }
+    await visitor.close();
+
+    h.step("English: ?lang=en shows the profile in English, no Luxembourgish left, lb is not locked");
+    await h.goto("/profile.html?lang=en");
+    await page.waitForSelector("#avGrid .avb", { timeout: 15000 });
+    await page.waitForSelector("#stats .c b", { timeout: 15000 });
+    const en = await page.evaluate(() => document.body.innerText);
+    for (const word of ["Username", "Class", "Profile picture", "Upload photo", "Or choose an emoji", "Your statistics", "Save", "Matches won"]) {
+      h.expect(en.includes(word), `English shows «${word}»`);
+    }
+    h.expect(!LUX.test(en), "no Luxembourgish UI text (English)");
+    h.eq(await page.evaluate(() => document.documentElement.lang), "en", "html lang is en");
+    h.eq((await page.textContent(".gt-page-title")).trim(), "Profile", "title says Profile");
+    await page.fill("#classInp", "5");
+    await page.click("#classSave");
+    h.expect(/specific class/.test(await page.textContent("#classMsg")), "class validation message in English");
+    await noOverflow(h, "english");
+    await shot(h, "english");
+    await h.goto("/profile.html?u=someone&lang=en");
+    await page.waitForSelector(".gt-gate, .gt-me", { timeout: 15000 });
+    h.expect(!LUX.test(await page.evaluate(() => document.body.innerText)), "no Luxembourgish (public view, English)");
 
     h.eq(errors, [], "no console errors");
   },
