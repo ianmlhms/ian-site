@@ -6,9 +6,10 @@
 <!-- Game shell, no crawlable content. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Reversi — ian.lu</title>
-  <meta name="description" content="Reversi (Othello) op ian.lu — dréi d'Steng vum Géigner ëm, online op zwee Geräter oder géint de Computer." />
+  <meta name="description" data-t-attr="content:desc" content="Reversi (Othello) op ian.lu — dréi d'Steng vum Géigner ëm, online op zwee Geräter oder géint de Computer." />
   <link rel="canonical" href="https://ian.lu/reversi.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="lang.js"></script>
 <script src="mp-gate.js?v=10" data-game="reversi" data-over="#rematch"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -56,7 +57,7 @@
   <div class="sub" id="sub"></div>
   <div class="scores" id="scores"></div>
   <div class="board" id="board" role="group" aria-label="Reversi-Brett" tabindex="-1"></div>
-  <button type="button" class="btn" id="rematch" style="display:none"><span aria-hidden="true">↻</span> Nach eng Partie</button>
+  <button type="button" class="btn" id="rematch" style="display:none"><span aria-hidden="true">↻</span> <span data-t="again">Nach eng Partie</span></button>
 </main>
 
 <script src="pixelbreak-config.js"></script>
@@ -65,6 +66,31 @@
 <script src="game-common.js?v=6"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
+const TXT = {
+  desc: { lb: "Reversi (Othello) op ian.lu — dréi d'Steng vum Géigner ëm, online op zwee Geräter oder géint de Computer.", en: "Reversi (Othello) on ian.lu — flip your opponent's discs, online on two devices or against the computer." },
+  connecting: { lb: "Verbindung …", en: "Connecting …" },
+  board: { lb: "Reversi-Brett", en: "Reversi board" },
+  again: { lb: "Nach eng Partie", en: "Play again" },
+  cellAria: { lb: "Spill Rei {r}, Kolonn {c}", en: "Play row {r}, column {c}" },
+  boardAria: { lb: "Reversi-Brett, 8 mat 8. Schwaarz {b}, wäiss {w}.", en: "Reversi board, 8 by 8. Black {b}, white {w}." },
+  black: { lb: "Schwaarz", en: "Black" },
+  white: { lb: "Wäiss", en: "White" },
+  blackl: { lb: "schwaarz", en: "black" },
+  whitel: { lb: "wäiss", en: "white" },
+  draw: { lb: "Onentschidden.", en: "It's a draw." },
+  won: { lb: "Du hues gewonn!", en: "You won!" },
+  lost: { lb: "Du hues verluer.", en: "You lost." },
+  waitOpp: { lb: "Waart op de Géigner …", en: "Waiting for the opponent …" },
+  shareCode: { lb: "Deel de Raumcode <code>{room}</code> oder invitéier iwwer Frënn.", en: "Share the room code <code>{room}</code> or invite through friends." },
+  yourTurn: { lb: "Du bass drun {dot}", en: "Your turn {dot}" },
+  cpu: { lb: "De Computer denkt …", en: "The computer is thinking …" },
+  oppTurn: { lb: "De Géigner ass drun", en: "Opponent's turn" },
+  pass: { lb: "Kee Zuch méiglech — du muss passen.", en: "No move possible — you must pass." },
+  aiTitle: { lb: "Reversi – géint de Computer", en: "Reversi – against the computer" },
+  taken: { lb: "Plaz scho besat", en: "Seat already taken" },
+  takenSub: { lb: "Dësen Raum huet schonn e(n) {role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.", en: "This room already has a {role} — join with the other role or open a new room." },
+};
+const tr = (key, vars) => SiteLang.t(TXT, key, vars);
 const N = 8;
 const GC = window.GameCommon;
 const { AI, room, role } = GC;
@@ -124,25 +150,25 @@ function render() {
       const act = () => play(r, c, me, true);
       d.onclick = act;
       d.setAttribute("role", "button"); d.tabIndex = 0;
-      d.setAttribute("aria-label", `Spill Rei ${r + 1}, Kolonn ${c + 1}`);
+      d.setAttribute("aria-label", tr("cellAria", { r: r + 1, c: c + 1 }));
       d.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } };
     }
     b.appendChild(d);
   }
   if (hadFocus) b.focus({ preventScroll: true });
   const [cb, cw] = counts(board);
-  b.setAttribute("aria-label", `Reversi-Brett, 8 mat 8. Schwaarz ${cb}, wäiss ${cw}.`);
-  $("scores").innerHTML = `<span class="s"><span class="disc b" aria-hidden="true"></span><span class="sr-only">Schwaarz </span>${cb}</span><span class="s"><span class="disc w" aria-hidden="true"></span><span class="sr-only">Wäiss </span>${cw}</span>`;
+  b.setAttribute("aria-label", tr("boardAria", { b: cb, w: cw }));
+  $("scores").innerHTML = `<span class="s"><span class="disc b" aria-hidden="true"></span><span class="sr-only">${tr("black")} </span>${cb}</span><span class="s"><span class="disc w" aria-hidden="true"></span><span class="sr-only">${tr("white")} </span>${cw}</span>`;
   updateStatus();
 }
 function updateStatus() {
-  const dot = `<span class="me" aria-hidden="true" style="background:${me === 1 ? "#1a1a1a" : "#f4f4f8"}"></span><span class="sr-only">(${me === 1 ? "schwaarz" : "wäiss"})</span>`;
-  if (over === "draw") return setStatus("Onentschidden.");
-  if (over) return setStatus(over === me ? "Du hues gewonn!" : "Du hues verluer.");
-  if (!oppHere) return setStatus("Waart op de Géigner …", `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
+  const dot = `<span class="me" aria-hidden="true" style="background:${me === 1 ? "#1a1a1a" : "#f4f4f8"}"></span><span class="sr-only">(${tr(me === 1 ? "blackl" : "whitel")})</span>`;
+  if (over === "draw") return setStatus(tr("draw"));
+  if (over) return setStatus(over === me ? tr("won") : tr("lost"));
+  if (!oppHere) return setStatus(tr("waitOpp"), tr("shareCode", { room }));
   if (turn !== me && !hasMove(board, me) && hasMove(board, turn)) {}  // opponent moves; my pass handled in advance
-  setStatus(turn === me ? `Du bass drun ${dot}` : (AI ? "De Computer denkt …" : "De Géigner ass drun"),
-    (turn === me && !legalCells(board, me).length) ? "Kee Zuch méiglech — du muss passen." : "");
+  setStatus(turn === me ? tr("yourTurn", { dot }) : tr(AI ? "cpu" : "oppTurn"),
+    (turn === me && !legalCells(board, me).length) ? tr("pass") : "");
 }
 function setStatus(h, sub = "") { $("status").innerHTML = h; $("sub").innerHTML = sub; }
 
@@ -168,7 +194,7 @@ function play(r, c, player, local) {
 }
 
 if (AI) {
-  document.querySelector(".bar h1").textContent = "Reversi – géint de Computer";
+  document.querySelector(".bar h1").textContent = tr("aiTitle");
   GC.mountDifficulty(() => difficulty, (d) => { difficulty = d; });
   oppHere = true; fresh(); render();
 } else if (!(window.MPGate && window.MPGate.redirecting)) {   // mp-gate.js sends a bare visit to the lobby (lobby.html)
@@ -181,9 +207,17 @@ if (AI) {
     setState: (p) => { board = p.board; turn = p.turn; over = p.over; render(); if (over) $("rematch").style.display = ""; },
     isStarted: () => { const [cb, cw] = counts(board); return over !== false || cb + cw > 4; },
     onPeers: (here) => { oppHere = here; render(); },
-    onSeatTaken: () => { over = true; render(); setStatus("Plaz scho besat", `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
+    onSeatTaken: () => { over = true; render(); setStatus(tr("taken"), tr("takenSub", { role })); },
   });
 }
+function applyStatic() {
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = tr(e.dataset.t); });
+  document.querySelectorAll("[data-t-attr]").forEach((e) => { const [a, k] = e.dataset.tAttr.split(":"); e.setAttribute(a, tr(k)); });
+  document.documentElement.lang = SiteLang.get();
+  if (AI) document.querySelector(".bar h1").textContent = tr("aiTitle");
+  if (board.length) render();
+}
+SiteLang.onChange(applyStatic);
 $("rematch").onclick = () => { fresh(); $("rematch").style.display = "none"; render(); if (!AI) ch.send({ type: "broadcast", event: "reset" }); };
 
 /* ---------- AI (minimax + alpha-beta, positional + mobility), computer plays `opp` ---------- */

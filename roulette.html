@@ -5,10 +5,11 @@
 <meta name="robots" content="noindex,follow">
 <!-- Game shell, no crawlable content. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Roulette — ian.lu</title>
-  <meta name="description" content="Roulette op ian.lu — mat Spill-Jetonen, 2–8 Spiller um selwechten Dësch oder eleng." />
+<title data-t="title">Roulette — ian.lu</title>
+  <meta name="description" data-t-attr="content:desc" content="Roulette op ian.lu — mat Spill-Jetonen, 2–8 Spiller um selwechten Dësch oder eleng." />
   <link rel="canonical" href="https://ian.lu/roulette.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="lang.js"></script>
 <script src="mp-gate.js?v=10" data-game="roulette"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -131,10 +132,10 @@
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
   <h1>Roulette</h1>
   <div class="spacer"></div>
-  <span class="code">Raum <code id="roomc"></code></span>
+  <span class="code"><span data-t="room">Raum</span> <code id="roomc"></code></span>
 </header>
 <div class="wrap">
-  <div id="hostWarn" class="banner warn" hidden>Den Host huet de Raum verlooss — d'Spill kann net weidergoen. <a href="pixelbreak.html">Zréck bei d'Spiller</a></div>
+  <div id="hostWarn" class="banner warn" hidden><span data-t="hostLeft">Den Host huet de Raum verlooss — d'Spill kann net weidergoen.</span> <a href="pixelbreak.html" data-t="backPlayers">Zréck bei d'Spiller</a></div>
   <section id="wait" hidden></section>
   <section id="over" hidden></section>
   <section id="play" class="play" hidden>
@@ -146,24 +147,24 @@
       <i class="tbar" id="stBar"></i>
     </div>
     <div class="wheelbox">
-      <svg id="wheelSvg" viewBox="0 0 200 200" role="img" aria-label="Roulette-Rad"></svg>
+      <svg id="wheelSvg" viewBox="0 0 200 200" role="img" data-t-attr="aria-label:wheelAria" aria-label="Roulette-Rad"></svg>
       <div class="rpanel">
         <div id="rTile" class="numtile c-n mono">?</div>
         <div id="rCap" class="cap"></div>
         <div id="rMe" class="me mono"></div>
       </div>
     </div>
-    <div class="hist" id="hist" aria-label="Leschte Nummeren"></div>
+    <div class="hist" id="hist" data-t-attr="aria-label:lastNums" aria-label="Leschte Nummeren"></div>
     <div class="tblbox">
-      <div class="tbl" id="tbl" role="group" aria-label="Roulette-Dësch"></div>
-      <p class="hint">Tipp op e Feld fir ze setzen, nach eng Kéier fir méi.</p>
+      <div class="tbl" id="tbl" role="group" data-t-attr="aria-label:tableAria" aria-label="Roulette-Dësch"></div>
+      <p class="hint" data-t="hint">Tipp op e Feld fir ze setzen, nach eng Kéier fir méi.</p>
     </div>
-    <ul class="players" id="plist" aria-label="Spiller"></ul>
+    <ul class="players" id="plist" data-t-attr="aria-label:players" aria-label="Spiller"></ul>
     <div class="bet-bar" id="bar">
-      <div class="info"><span>Fräi <b class="mono" id="bFree">0</b></span><span>Asaz <b class="mono" id="bStake">0</b></span><span id="bNote"></span></div>
-      <div class="chips" id="chipPick" role="group" aria-label="Jeton wielen"></div>
+      <div class="info"><span><span data-t="free">Fräi</span> <b class="mono" id="bFree">0</b></span><span><span data-t="stake">Asaz</span> <b class="mono" id="bStake">0</b></span><span id="bNote"></span></div>
+      <div class="chips" id="chipPick" role="group" data-t-attr="aria-label:pickChip" aria-label="Jeton wielen"></div>
       <div class="acts">
-        <button type="button" class="rbtn" id="bClear">Ewech</button>
+        <button type="button" class="rbtn" id="bClear" data-t="clear">Ewech</button>
         <button type="button" class="rbtn primary" id="bDone">Fäerdeg</button>
       </div>
     </div>
@@ -188,13 +189,86 @@
  * — shorter timers, and rig = the winning numbers of round 1, 2, … in order.
  */
 "use strict";
+const TXT = {
+  title: { lb: "Roulette — ian.lu", en: "Roulette — ian.lu" },
+  desc: { lb: "Roulette op ian.lu — mat Spill-Jetonen, 2–8 Spiller um selwechten Dësch oder eleng.", en: "Roulette on ian.lu — with play chips, 2–8 players at the same table or solo." },
+  room: { lb: "Raum", en: "Room" },
+  solo: { lb: "Solo", en: "Solo" },
+  hostLeft: { lb: "Den Host huet de Raum verlooss — d'Spill kann net weidergoen.", en: "The host left the room — the game can't go on." },
+  backPlayers: { lb: "Zréck bei d'Spiller", en: "Back to the players" },
+  wheelAria: { lb: "Roulette-Rad", en: "Roulette wheel" },
+  lastNums: { lb: "Leschte Nummeren", en: "Last numbers" },
+  tableAria: { lb: "Roulette-Dësch", en: "Roulette table" },
+  hint: { lb: "Tipp op e Feld fir ze setzen, nach eng Kéier fir méi.", en: "Tap a square to bet, tap again to bet more." },
+  players: { lb: "Spiller", en: "Players" },
+  free: { lb: "Fräi", en: "Free" },
+  stake: { lb: "Asaz", en: "Bet" },
+  pickChip: { lb: "Jeton wielen", en: "Pick a chip" },
+  clear: { lb: "Ewech", en: "Clear" },
+  done: { lb: "Fäerdeg", en: "Done" },
+  doneTick: { lb: "Fäerdeg ✓", en: "Done ✓" },
+  red: { lb: "Rout", en: "Red" }, black: { lb: "Schwaarz", en: "Black" }, green: { lb: "Gréng", en: "Green" },
+  even: { lb: "Gerued", en: "Even" }, odd: { lb: "Ongerued", en: "Odd" },
+  dozen: { lb: "{i}. Dosen", en: "Dozen {i}" },
+  column: { lb: "Kolonn {i}", en: "Column {i}" },
+  you: { lb: "(du)", en: "(you)" },
+  player: { lb: "Spiller", en: "Player" },
+  promptName: { lb: "Däin Numm fir d'Spill:", en: "Your name for the game:" },
+  roundOf: { lb: "Ronn {n} / {m}", en: "Round {n} / {m}" },
+  doneCount: { lb: "Fäerdeg {a}/{b}", en: "Done {a}/{b}" },
+  annBet: { lb: "Ronn {n} vun {m}. Setz deng Jetonen.", en: "Round {n} of {m}. Place your chips." },
+  annWon: { lb: " Du hues {n} gewonnen.", en: " You won {n}." },
+  annLost: { lb: " Du hues {n} verluer.", en: " You lost {n}." },
+  annNothing: { lb: " Näischt gewonnen.", en: " Nothing won." },
+  annNumber: { lb: "Nummer {n}, {c}.{m}", en: "Number {n}, {c}.{m}" },
+  annOver: { lb: "D'Partie ass eriwwer.", en: "The game is over." },
+  cellTotal: { lb: ", insgesamt {t} gesat", en: ", {t} bet in total" },
+  cellMine: { lb: ", dovunn {m} vun dir", en: ", {m} of it yours" },
+  last: { lb: "Leschte:", en: "Last:" },
+  nothingYet: { lb: "nach näischt", en: "nothing yet" },
+  zero: { lb: "Null — all Baussewette verléieren.", en: "Zero — all outside bets lose." },
+  rolling: { lb: "D'Kugel rullt …", en: "The ball is rolling …" },
+  placeChips: { lb: "Setz deng Jetonen!", en: "Place your chips!" },
+  youDelta: { lb: "Du: {d}", en: "You: {d}" },
+  youNoBet: { lb: "Du hues net gesat", en: "You didn't bet" },
+  gone: { lb: "fort", en: "gone" },
+  broke: { lb: "Pleite", en: "Broke" },
+  brokeDot: { lb: " · Pleite", en: " · Broke" },
+  stakeN: { lb: "Asaz {n}", en: "Bet {n}" },
+  doneDot: { lb: " · Fäerdeg ✓", en: " · Done ✓" },
+  watchOnly: { lb: "Du kucks nëmmen no", en: "You're only watching" },
+  brokeWatch: { lb: "Pleite — du kucks nach zou", en: "Broke — you can still watch" },
+  waitOthers: { lb: "Fäerdeg ✓ — waart op d'Anert", en: "Done ✓ — waiting for the others" },
+  noMore: { lb: "Näischt geet méi", en: "No more bets" },
+  roundsLbl: { lb: "Ronnen", en: "Rounds" },
+  chipsLbl: { lb: "Jetonen", en: "Chips" },
+  roundsAria: { lb: "Zuel vun de Ronnen", en: "Number of rounds" },
+  startChipsAria: { lb: "Start-Jetonen", en: "Starting chips" },
+  intro: { lb: "Roulette mat Spill-Jetonen: jiddereen setzt um selwechten Dësch, wien um Enn am meeschte Jetonen huet, gewënnt.", en: "Roulette with play chips: everyone bets at the same table, and whoever has the most chips at the end wins." },
+  waitHost: { lb: "Waart bis den Host ufänkt …", en: "Waiting for the host to start …" },
+  setupLine: { lb: "{r} Ronnen · {c} Jetonen", en: "{r} rounds · {c} chips" },
+  waitPlayers: { lb: "Waart op Spiller …", en: "Waiting for players …" },
+  start: { lb: "Spill starten", en: "Start game" },
+  plus: { lb: "🏆 Du bass am Plus!", en: "🏆 You're ahead!" },
+  bankWins: { lb: "Pleite — d'Bank gewënnt.", en: "Broke — the bank wins." },
+  minus: { lb: "Du bass am Minus.", en: "You're behind." },
+  tie: { lb: "🤝 Onentschidden!", en: "🤝 It's a tie!" },
+  wins: { lb: "🏆 {name} gewënnt!", en: "🏆 {name} wins!" },
+  chipsHead: { lb: "Jetonen", en: "Chips" },
+  again: { lb: "Nach eng Partie", en: "Play again" },
+  waitHostEnd: { lb: "Waart op den Host …", en: "Waiting for the host …" },
+  aiTitle: { lb: "Roulette – eleng", en: "Roulette – solo" },
+  you2: { lb: "Du", en: "You" },
+};
+const tr = (key, vars) => SiteLang.t(TXT, key, vars);
+const isEn = () => SiteLang.get() === "en";
 const params = new URLSearchParams(location.search);
 const AI = params.get("ai") === "1";
 const room = (params.get("room") || "demo").toLowerCase();
 const role = params.get("role") === "guest" ? "guest" : "host";
 const cid = Math.random().toString(36).slice(2, 10);
 const $ = (id) => document.getElementById(id);
-$("roomc").textContent = AI ? "Solo" : room;
+$("roomc").textContent = AI ? tr("solo") : room;
 
 /* ---------- constants ---------- */
 const WHEEL = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
@@ -216,26 +290,26 @@ const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-mot
 const BET_DEFS = (() => {
   const d = {};
   for (let n = 0; n <= 36; n++) d["n" + n] = { label: String(n), pay: 35, wins: (x) => x === n };
-  const add = (k, label, pay, wins) => { d[k] = { label, pay, wins: (x) => x > 0 && wins(x) }; };
-  add("red", "Rout", 1, (x) => RED.has(x));
-  add("black", "Schwaarz", 1, (x) => !RED.has(x));
-  add("even", "Gerued", 1, (x) => x % 2 === 0);
-  add("odd", "Ongerued", 1, (x) => x % 2 === 1);
+  const add = (k, label, pay, wins) => { d[k] = { get label() { return typeof label === "function" ? label() : label; }, pay, wins: (x) => x > 0 && wins(x) }; };
+  add("red", () => tr("red"), 1, (x) => RED.has(x));
+  add("black", () => tr("black"), 1, (x) => !RED.has(x));
+  add("even", () => tr("even"), 1, (x) => x % 2 === 0);
+  add("odd", () => tr("odd"), 1, (x) => x % 2 === 1);
   add("low", "1–18", 1, (x) => x <= 18);
   add("high", "19–36", 1, (x) => x >= 19);
   [1, 2, 3].forEach((i) => {
-    add("d" + i, i + ". Dosen", 2, (x) => x > (i - 1) * 12 && x <= i * 12);
-    add("c" + i, "Kolonn " + i, 2, (x) => x % 3 === i % 3);
+    add("d" + i, () => tr("dozen", { i }), 2, (x) => x > (i - 1) * 12 && x <= i * 12);
+    add("c" + i, () => tr("column", { i }), 2, (x) => x % 3 === i % 3);
   });
   return Object.freeze(d);
 })();
 const isBetKey = (k) => Object.prototype.hasOwnProperty.call(BET_DEFS, k);
 const colorClass = (n) => (n < 0 ? "c-n" : n === 0 ? "c-g" : RED.has(n) ? "c-r" : "c-b");
-const colorName = (n) => (n === 0 ? "Gréng" : RED.has(n) ? "Rout" : "Schwaarz");
+const colorName = (n) => tr(n === 0 ? "green" : RED.has(n) ? "red" : "black");
 const sumBets = (bets) => Object.values(bets).reduce((a, b) => a + b, 0);
 const payout = (bets, n) => Object.entries(bets).reduce((a, [k, amt]) => a + (BET_DEFS[k].wins(n) ? amt * (BET_DEFS[k].pay + 1) : 0), 0);
 const pickFrom = (list, v, def) => (list.includes(v) ? v : def);
-const fmtK = (n) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "").replace(".", ",") + "k" : String(n);
+const fmtK = (n) => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "").replace(".", isEn() ? "." : ",") + "k" : String(n);
 const signed = (n) => (n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "±0");
 
 /* ---------- untrusted broadcast validation ---------- */
@@ -262,11 +336,11 @@ const isMessage = (event, p) => (event === "state" ? isState(p) : event === "act
 const cfg = window.PB_CONFIG;
 const sb = AI ? null : supabase.createClient(cfg.url.replace(/\/$/, ""), cfg.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const ch = AI ? null : sb.channel("rou:" + room, { config: { broadcast: { self: false }, presence: { key: cid } } });
-let myName = "Spiller";
+let myName = tr("player");
 async function getName() {
   let n = localStorage.getItem("playerName");
   if (!n) { try { n = window.__pbAuth?.session?.user?.user_metadata?.username; } catch { /* no session */ } }
-  if (!n) n = (prompt("Däin Numm fir d'Spill:") || "Spiller").slice(0, 20);
+  if (!n) n = (prompt(tr("promptName")) || tr("player")).slice(0, 20);
   localStorage.setItem("playerName", n);
   return n;
 }
@@ -402,11 +476,11 @@ function applySnapshot(s) {
 }
 const announce = (msg) => { $("sr").textContent = msg; };
 function announcePhase(s, me) {
-  if (s.phase === "bet") announce(`Ronn ${s.round} vun ${s.rounds}. Setz deng Jetonen.`);
+  if (s.phase === "bet") announce(tr("annBet", { n: s.round, m: s.rounds }));
   else if (s.phase === "result") {
-    const mine = me && me.delta !== 0 ? (me.delta > 0 ? ` Du hues ${me.delta} gewonnen.` : ` Du hues ${-me.delta} verluer.`) : (me && sumBets(me.bets) ? " Näischt gewonnen." : "");
-    announce(`Nummer ${s.result}, ${colorName(s.result)}.${mine}`);
-  } else if (s.phase === "over") announce("D'Partie ass eriwwer.");
+    const mine = me && me.delta !== 0 ? (me.delta > 0 ? tr("annWon", { n: me.delta }) : tr("annLost", { n: -me.delta })) : (me && sumBets(me.bets) ? tr("annNothing") : "");
+    announce(tr("annNumber", { n: s.result, c: colorName(s.result), m: mine }));
+  } else if (s.phase === "over") announce(tr("annOver"));
 }
 
 /* ---------- user intents ---------- */
@@ -520,6 +594,7 @@ function paintTable(s) {
   document.querySelectorAll("#tbl .cell").forEach((cell) => {
     const key = cell.dataset.k, list = per[key] || [], total = list.reduce((a, b) => a + b.amt, 0);
     const mkEl = cell.querySelector(".mk"), nodes = [];
+    cell.firstChild.textContent = BET_DEFS[key].label;
     if (total) {
       nodes.push(el("b", null, fmtK(total)));
       list.slice(0, 3).forEach((x) => nodes.push(el("span", "tg" + (x.cid === cid ? " me" : ""), tags[x.cid] || "?")));
@@ -529,7 +604,7 @@ function paintTable(s) {
     const mine = list.find((x) => x.cid === cid);
     cell.classList.toggle("mine", !!mine);
     cell.classList.toggle("won", s.phase === "result" && s.result >= 0 && BET_DEFS[key].wins(s.result));
-    cell.setAttribute("aria-label", BET_DEFS[key].label + (total ? `, insgesamt ${total} gesat${mine ? `, dovunn ${mine.amt} vun dir` : ""}` : ""));
+    cell.setAttribute("aria-label", BET_DEFS[key].label + (total ? tr("cellTotal", { t: total }) + (mine ? tr("cellMine", { m: mine.amt }) : "") : ""));
     cell.disabled = !live || freeChips() < CHIP_VALUES[0];
   });
 }
@@ -546,44 +621,44 @@ function paint() {
 }
 function paintPlay(s) {
   const me = meOf(s), tags = playerTags(s);
-  $("stRound").textContent = `Ronn ${s.round} / ${s.rounds}`;
+  $("stRound").textContent = tr("roundOf", { n: s.round, m: s.rounds });
   const eligible = s.players.filter((p) => p.chips > 0 && !p.left);
-  $("stDone").textContent = s.phase === "bet" && eligible.length > 1 ? `Fäerdeg ${eligible.filter((p) => p.done).length}/${eligible.length}` : "";
+  $("stDone").textContent = s.phase === "bet" && eligible.length > 1 ? tr("doneCount", { a: eligible.filter((p) => p.done).length, b: eligible.length }) : "";
   paintResultPanel(s, me);
   const hist = $("hist");
-  hist.replaceChildren(el("span", "lblh", "Leschte:"), ...s.history.map((n) => el("span", "numtile sm mono " + colorClass(n), String(n))));
-  if (!s.history.length) hist.appendChild(el("span", "muted", "nach näischt"));
+  hist.replaceChildren(el("span", "lblh", tr("last")), ...s.history.map((n) => el("span", "numtile sm mono " + colorClass(n), String(n))));
+  if (!s.history.length) hist.appendChild(el("span", "muted", tr("nothingYet")));
   paintTable(s);
   paintPlayers(s, tags);
   paintBar(s, me);
   tickTimer();
 }
 function describeResult(n) {
-  if (n === 0) return "Null — all Baussewette verléieren.";
-  const parts = [colorName(n), n % 2 ? "Ongerued" : "Gerued", n <= 18 ? "1–18" : "19–36", BET_DEFS["d" + Math.ceil(n / 12)].label, BET_DEFS["c" + (n % 3 || 3)].label];
+  if (n === 0) return tr("zero");
+  const parts = [colorName(n), tr(n % 2 ? "odd" : "even"), n <= 18 ? "1–18" : "19–36", BET_DEFS["d" + Math.ceil(n / 12)].label, BET_DEFS["c" + (n % 3 || 3)].label];
   return parts.join(" · ");
 }
 function paintResultPanel(s, me) {
   const tile = $("rTile"), showResult = s.phase === "result" && s.result >= 0;
   tile.className = "numtile mono " + (showResult ? colorClass(s.result) : "c-n");
   tile.textContent = showResult ? String(s.result) : "?";
-  $("rCap").textContent = showResult ? describeResult(s.result) : s.phase === "spin" ? "D'Kugel rullt …" : "Setz deng Jetonen!";
+  $("rCap").textContent = showResult ? describeResult(s.result) : s.phase === "spin" ? tr("rolling") : tr("placeChips");
   let line = "";
-  if (showResult && me) line = me.delta > 0 ? `Du: ${signed(me.delta)}` : me.delta < 0 ? `Du: ${signed(me.delta)}` : sumBets(me.bets) ? "Du: ±0" : "Du hues net gesat";
+  if (showResult && me) line = me.delta !== 0 ? tr("youDelta", { d: signed(me.delta) }) : sumBets(me.bets) ? tr("youDelta", { d: "±0" }) : tr("youNoBet");
   $("rMe").textContent = line;
 }
 function paintPlayers(s, tags) {
   const items = s.players.map((p) => {
     const li = el("li", p.left ? "out" : "");
     li.appendChild(el("span", "tg" + (p.cid === cid ? " me" : ""), tags[p.cid]));
-    li.appendChild(el("span", "nm", p.name + (p.cid === cid ? " (du)" : "")));
+    li.appendChild(el("span", "nm", p.name + (p.cid === cid ? " " + tr("you") : "")));
     li.appendChild(el("span", "ch mono", String(p.chips)));
     const st = el("span", "st mono");
     const stake = sumBets(betsOfSeat(s, p));
-    if (p.left) st.textContent = "fort";
-    else if (p.chips <= 0 && s.phase !== "result") st.textContent = "Pleite";
-    else if (s.phase === "result") { st.textContent = ""; st.appendChild(el("span", p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : "", signed(p.delta))); if (p.chips <= 0) st.appendChild(document.createTextNode(" · Pleite")); }
-    else { st.textContent = `Asaz ${stake}`; if (s.phase === "bet" && p.done) st.textContent += " · Fäerdeg ✓"; }
+    if (p.left) st.textContent = tr("gone");
+    else if (p.chips <= 0 && s.phase !== "result") st.textContent = tr("broke");
+    else if (s.phase === "result") { st.textContent = ""; st.appendChild(el("span", p.delta > 0 ? "pos" : p.delta < 0 ? "neg" : "", signed(p.delta))); if (p.chips <= 0) st.appendChild(document.createTextNode(tr("brokeDot"))); }
+    else { st.textContent = tr("stakeN", { n: stake }); if (s.phase === "bet" && p.done) st.textContent += tr("doneDot"); }
     li.appendChild(st);
     return li;
   });
@@ -593,7 +668,7 @@ function paintBar(s, me) {
   const live = canBet(), broke = !me || me.chips <= 0;
   $("bFree").textContent = String(me ? (s.phase === "bet" ? freeChips() : me.chips) : 0);
   $("bStake").textContent = String(s.phase === "bet" ? sumBets(myBets) : me ? sumBets(me.bets) : 0);
-  $("bNote").textContent = !me ? "Du kucks nëmmen no" : broke ? "Pleite — du kucks nach zou" : s.phase === "bet" ? (myDone ? "Fäerdeg ✓ — waart op d'Anert" : "") : s.phase === "spin" ? "Näischt geet méi" : "";
+  $("bNote").textContent = !me ? tr("watchOnly") : broke ? tr("brokeWatch") : s.phase === "bet" ? (myDone ? tr("waitOthers") : "") : s.phase === "spin" ? tr("noMore") : "";
   if (live) pickChip();
   const pick = $("chipPick");
   if (!pick.children.length) CHIP_VALUES.forEach((v) => {
@@ -608,7 +683,7 @@ function paintBar(s, me) {
   });
   $("bClear").disabled = s.phase !== "bet" || broke || (!myDone && !sumBets(myBets));
   $("bDone").disabled = !live;
-  $("bDone").textContent = myDone && s.phase === "bet" ? "Fäerdeg ✓" : "Fäerdeg";
+  $("bDone").textContent = tr(myDone && s.phase === "bet" ? "doneTick" : "done");
 }
 function tickTimer() {
   if (!S) return;
@@ -631,15 +706,15 @@ function choiceRow(list, value, onPick, label) {
 function paintWait() {
   const box = $("wait"), ps = presencePlayers();
   const nodes = [el("div", "waitlist")];
-  ps.forEach((p) => nodes[0].appendChild(el("span", "pchip", p.name + (p.cid === cid ? " (du)" : ""))));
-  nodes.push(el("p", "muted center", "Roulette mat Spill-Jetonen: jiddereen setzt um selwechten Dësch, wien um Enn am meeschte Jetonen huet, gewënnt."));
+  ps.forEach((p) => nodes[0].appendChild(el("span", "pchip", p.name + (p.cid === cid ? " " + tr("you") : ""))));
+  nodes.push(el("p", "muted center", tr("intro")));
   if (isHost() && (AI || !MPGate.ctx)) {
-    nodes.push(el("div", "lbl", "Ronnen"), choiceRow(ROUND_CHOICES, setupRounds, (v) => { setupRounds = v; paintWait(); }, "Zuel vun de Ronnen"));
-    nodes.push(el("div", "lbl", "Jetonen"), choiceRow(CHIP_CHOICES, setupChips, (v) => { setupChips = v; paintWait(); }, "Start-Jetonen"));
-  } else if (!isHost()) nodes.push(el("p", "center muted", "Waart bis den Host ufänkt …"));
-  else nodes.push(el("p", "center muted", `${setupRounds} Ronnen · ${setupChips} Jetonen`));
+    nodes.push(el("div", "lbl", tr("roundsLbl")), choiceRow(ROUND_CHOICES, setupRounds, (v) => { setupRounds = v; paintWait(); }, tr("roundsAria")));
+    nodes.push(el("div", "lbl", tr("chipsLbl")), choiceRow(CHIP_CHOICES, setupChips, (v) => { setupChips = v; paintWait(); }, tr("startChipsAria")));
+  } else if (!isHost()) nodes.push(el("p", "center muted", tr("waitHost")));
+  else nodes.push(el("p", "center muted", tr("setupLine", { r: setupRounds, c: setupChips })));
   if (isHost()) {
-    const b = el("button", "rbtn primary block", !AI && ps.length < 2 ? "Waart op Spiller …" : "Spill starten", { type: "button", id: "startBtn" });
+    const b = el("button", "rbtn primary block", !AI && ps.length < 2 ? tr("waitPlayers") : tr("start"), { type: "button", id: "startBtn" });
     b.disabled = !AI && ps.length < 2;
     b.onclick = startMatch;
     nodes.push(b);
@@ -650,20 +725,20 @@ function paintOver(s) {
   const sorted = [...s.players].sort((a, b) => b.chips - a.chips);
   const top = sorted[0], tie = sorted[1] && sorted[1].chips === top.chips;
   let text;
-  if (s.players.length === 1) text = top.chips > s.start ? "🏆 Du bass am Plus!" : top.chips <= 0 ? "Pleite — d'Bank gewënnt." : "Du bass am Minus.";
-  else text = tie ? "🤝 Onentschidden!" : `🏆 ${top.name}${top.cid === cid ? " (du)" : ""} gewënnt!`;
+  if (s.players.length === 1) text = top.chips > s.start ? tr("plus") : top.chips <= 0 ? tr("bankWins") : tr("minus");
+  else text = tie ? tr("tie") : tr("wins", { name: top.name + (top.cid === cid ? " " + tr("you") : "") });
   const table = el("table", "rank");
-  const head = el("tr"); ["#", "Spiller", "Jetonen"].forEach((h) => head.appendChild(el("th", null, h))); table.appendChild(head);
+  const head = el("tr"); ["#", tr("player"), tr("chipsHead")].forEach((h) => head.appendChild(el("th", null, h))); table.appendChild(head);
   sorted.forEach((p, i) => {
-    const tr = el("tr");
-    tr.appendChild(el("td", "mono", String(i + 1)));
-    tr.appendChild(el("td", null, p.name + (p.cid === cid ? " (du)" : "") + (p.left ? " (fort)" : "")));
-    tr.appendChild(el("td", "num mono", String(p.chips)));
-    table.appendChild(tr);
+    const row = el("tr");
+    row.appendChild(el("td", "mono", String(i + 1)));
+    row.appendChild(el("td", null, p.name + (p.cid === cid ? " " + tr("you") : "") + (p.left ? " (" + tr("gone") + ")" : "")));
+    row.appendChild(el("td", "num mono", String(p.chips)));
+    table.appendChild(row);
   });
   const nodes = [el("div", "banner", text), table];
-  if (isHost()) { const b = el("button", "rbtn primary block", "Nach eng Partie", { type: "button", id: "againBtn" }); b.onclick = rematch; nodes.push(b); }
-  else nodes.push(el("p", "center muted", "Waart op den Host …"));
+  if (isHost()) { const b = el("button", "rbtn primary block", tr("again"), { type: "button", id: "againBtn" }); b.onclick = rematch; nodes.push(b); }
+  else nodes.push(el("p", "center muted", tr("waitHostEnd")));
   $("over").replaceChildren(...nodes);
   announce(text);
 }
@@ -672,10 +747,20 @@ function paintOver(s) {
 buildWheel(); buildTable();
 $("bClear").onclick = onClear; $("bDone").onclick = onDone;
 if (window.MPGate && MPGate.code) document.body.classList.add("has-chip");
-if (AI) { const h1 = document.querySelector(".bar h1"); if (h1) h1.textContent = "Roulette – eleng"; }
+function applyStatic() {
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = tr(e.dataset.t); });
+  document.querySelectorAll("[data-t-attr]").forEach((e) => { const [a, k] = e.dataset.tAttr.split(":"); e.setAttribute(a, tr(k)); });
+  document.documentElement.lang = SiteLang.get();
+  $("roomc").textContent = AI ? tr("solo") : room;
+  if (AI) { const h1 = document.querySelector(".bar h1"); if (h1) h1.textContent = tr("aiTitle"); }
+  $("bDone").textContent = tr(myDone && S && S.phase === "bet" ? "doneTick" : "done");
+  if (S) paint();
+}
+applyStatic();
+SiteLang.onChange(applyStatic);
 
 function bootAi() {
-  myName = localStorage.getItem("playerName") || window.__pbAuth?.session?.user?.user_metadata?.username || "Du";
+  myName = localStorage.getItem("playerName") || window.__pbAuth?.session?.user?.user_metadata?.username || tr("you2");
   initHost(); G = { ...G, players: [newSeat({ cid, name: myName }, setupChips)] };
   publish();
 }

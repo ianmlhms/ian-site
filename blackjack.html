@@ -6,9 +6,10 @@
 <!-- Game shell, no crawlable content. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Blackjack — ian.lu</title>
-  <meta name="description" content="Blackjack op ian.lu — spill mat Frënn géint den Dealer, nëmme mat Spillchips." />
+  <meta name="description" data-t-attr="content:desc" content="Blackjack op ian.lu — spill mat Frënn géint den Dealer, nëmme mat Spillchips." />
   <link rel="canonical" href="https://ian.lu/blackjack.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="lang.js"></script>
 <script src="mp-gate.js?v=10" data-game="blackjack"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -126,9 +127,9 @@
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
   <h1>Blackjack</h1>
   <div class="spacer"></div>
-  <span class="code">Raum <code id="roomc"></code></span>
+  <span class="code"><span data-t="room">Raum</span> <code id="roomc"></code></span>
 </header>
-<div class="wrap" id="app"><p class="muted">Verbindung …</p></div>
+<div class="wrap" id="app"><p class="muted" data-t="connecting">Verbindung …</p></div>
 <div id="sr" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap"></div>
 
 <script src="pixelbreak-config.js"></script>
@@ -165,6 +166,78 @@ const ACTS=["hit","stand","double","split"];
 const RANKS=["A","2","3","4","5","6","7","8","9","10","J","Q","K"], SUITS=["S","H","D","C"];
 const GLYPH={S:"♠",H:"♥",D:"♦",C:"♣"};
 
+const TXT = {
+  desc: { lb: "Blackjack op ian.lu — spill mat Frënn géint den Dealer, nëmme mat Spillchips.", en: "Blackjack on ian.lu — play against the dealer with friends, with play chips only." },
+  room: { lb: "Raum", en: "Room" },
+  connecting: { lb: "Verbindung …", en: "Connecting …" },
+  dealer: { lb: "Dealer", en: "Dealer" },
+  you: { lb: "Du", en: "You" },
+  youP: { lb: "(du)", en: "(you)" },
+  player: { lb: "Spiller", en: "Player" },
+  promptName: { lb: "Däin Numm fir d'Spill:", en: "Your name for the game:" },
+  annBet: { lb: "Ronn {n} vun {m}. Setz däin Asaz.", en: "Round {n} of {m}. Place your bet." },
+  annTurn: { lb: "Du bass drun. Däin Total: {t}.", en: "Your turn. Your total: {t}." },
+  annResult: { lb: ". Dir hunn {c} Jetonen.", en: ". You have {c} chips." },
+  annOver: { lb: "D'Partie ass eriwwer.", en: "The game is over." },
+  win: { lb: "Gewonnen", en: "Won" },
+  blackjack: { lb: "Blackjack!", en: "Blackjack!" },
+  lose: { lb: "Verluer", en: "Lost" },
+  bust: { lb: "Iwwerkaaft", en: "Bust" },
+  push: { lb: "Onentschidden", en: "Push" },
+  hiddenCard: { lb: "Verdeckt Kaart", en: "Face-down card" },
+  hostLeft: { lb: "Den Host huet de Raum verlooss — d'Spill kann net weidergoen.", en: "The host left the room — the game can't go on." },
+  backPlayers: { lb: "Zréck bei d'Spiller", en: "Back to the players" },
+  phBet: { lb: "Asazzäit", en: "Betting" },
+  phPlay: { lb: "Spillt", en: "Playing" },
+  phDealer: { lb: "Dealer ass drun", en: "Dealer's turn" },
+  phResult: { lb: "Resultat", en: "Result" },
+  phOver: { lb: "Eriwwer", en: "Over" },
+  round: { lb: "Ronn", en: "Round" },
+  shuffled: { lb: "Nei gemëscht", en: "Shuffled" },
+  turn: { lb: "Drun", en: "Turn" },
+  stands: { lb: "Bleift", en: "Stands" },
+  waits: { lb: "Waart", en: "Waiting" },
+  myHand: { lb: "Däin Hand", en: "Your hand" },
+  chips: { lb: "Jetonen", en: "Chips" },
+  bet: { lb: "Asaz", en: "Bet" },
+  gone: { lb: "Net méi do", en: "Gone" },
+  brokeWatch: { lb: "Pleite — du kucks zou", en: "Broke — you're watching" },
+  betPlaced: { lb: "Asaz gesat", en: "Bet placed" },
+  thinking: { lb: "Iwwerleet nach …", en: "Still thinking …" },
+  sitOut: { lb: "Setzt dës Ronn aus", en: "Sitting this round out" },
+  betN: { lb: "Asaz {n}", en: "Bet {n}" },
+  others: { lb: "Déi aner Spiller", en: "The other players" },
+  watching: { lb: "Du kucks zou.", en: "You're watching." },
+  isTurn: { lb: "{n} ass drun … ", en: "{n} is playing … " },
+  dealerTurn: { lb: "Dealer ass drun … ", en: "Dealer's turn … " },
+  dealerTurn2: { lb: "Dealer ass drun …", en: "Dealer's turn …" },
+  nextRound: { lb: "Nächst Ronn kënnt gläich … ", en: "Next round coming up … " },
+  brokeWatch2: { lb: "Pleite — du kucks zou.", en: "Broke — you're watching." },
+  waitOthers: { lb: "Asaz {b} gesat · waart op {w} aner … ", en: "Bet {b} placed · waiting for {w} more … " },
+  less: { lb: "Manner setzen", en: "Bet less" },
+  more: { lb: "Méi setzen", en: "Bet more" },
+  place: { lb: "Setz {n}", en: "Bet {n}" },
+  time: { lb: "Zäit: ", en: "Time: " },
+  yourTurn: { lb: "Du bass drun · ", en: "Your turn · " },
+  hit: { lb: "Nach eng Kaart", en: "Hit" },
+  stand: { lb: "Bleiwen", en: "Stand" },
+  double: { lb: "Verduebelen", en: "Double" },
+  split: { lb: "Deelen", en: "Split" },
+  rules: { lb: "Du géint den Dealer. Blackjack bezilt 3:2, den Dealer bleift op all 17.", en: "You against the dealer. Blackjack pays 3:2, the dealer stands on all 17s." },
+  rounds: { lb: "Ronnen", en: "Rounds" },
+  start: { lb: "Spill starten", en: "Start game" },
+  setupHost: { lb: "{r} Ronnen · {c} Jetonen · 2 bis {m} Spiller géint den Dealer", en: "{r} rounds · {c} chips · 2 to {m} players against the dealer" },
+  waitPlayers: { lb: "Waart op Spiller …", en: "Waiting for players …" },
+  setupGuest: { lb: "{r} Ronnen · {c} Jetonen · waart bis den Host ufänkt …", en: "{r} rounds · {c} chips · waiting for the host to start …" },
+  wins: { lb: "🏆 {n} gewënnt!", en: "🏆 {n} wins!" },
+  tie: { lb: "🤝 Onentschidden!", en: "🤝 It's a tie!" },
+  dealerWins: { lb: "Den Dealer gewënnt.", en: "The dealer wins." },
+  again: { lb: "Nach eng Partie", en: "Play again" },
+  waitHost: { lb: "Waart op den Host …", en: "Waiting for the host …" },
+  brokeDot: { lb: " · Pleite", en: " · Broke" },
+  aiTitle: { lb: "Blackjack – géint den Dealer", en: "Blackjack – against the dealer" },
+};
+const tr = (key, vars) => SiteLang.t(TXT, key, vars);
 /* ---------- test hook ---------- */
 function readTestHook(){
   const t=window.__casinoTest;
@@ -362,7 +435,7 @@ const cid=(()=>{   // survives a reload of this tab, so a reloading player keeps
   try{ sessionStorage.setItem(key,fresh); }catch{ /* no storage */ }
   return fresh;
 })();
-const roomEl=$("roomc"); if(roomEl) roomEl.textContent=AI?"Dealer":room;
+const roomEl=$("roomc"); if(roomEl) roomEl.textContent=AI?tr("dealer"):room;
 let sb=null, ch=null;
 if(!AI){
   sb=supabase.createClient(cfg.url.replace(/\/$/,""),cfg.anonKey,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -371,14 +444,14 @@ if(!AI){
 function pickChoice(value,allowed,fallback){ return allowed.includes(value)?value:fallback; }
 const ctxCfg=window.MPGate&&MPGate.ctx&&MPGate.ctx.cfg?MPGate.ctx.cfg:{};
 let setup={rounds:pickChoice(ctxCfg.rounds,ROUND_CHOICES,DEF_ROUNDS),chips:pickChoice(ctxCfg.chips,CHIP_CHOICES,DEF_CHIPS)};
-let name="Spiller";
+let name=tr("player");
 if(window.MPGate&&MPGate.code) document.body.classList.add("has-chip");
 
 async function getName(){
   let n=null;
   try{ n=localStorage.getItem("playerName"); }catch{ /* no storage */ }
   if(!n){ try{ n=window.__pbAuth?.session?.user?.user_metadata?.username; }catch{ /* signed out */ } }
-  if(!n) n=window.MPGate&&MPGate.ctx?"Spiller":(prompt("Däin Numm fir d'Spill:")||"Spiller");
+  if(!n) n=window.MPGate&&MPGate.ctx?tr("player"):(prompt(tr("promptName"))||tr("player"));
   n=String(n).slice(0,MAX_NAME);
   try{ localStorage.setItem("playerName",n); }catch{ /* no storage */ }
   return n;
@@ -501,7 +574,7 @@ function applyView(p){
 const msLeft=()=>view?Math.max(0,view.ms-(performance.now()-viewAt)):0;
 const fmtClock=(ms)=>{ const s=Math.ceil(ms/1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
 const fmtDelta=(d)=>d>0?`+${d}`:d<0?`−${-d}`:"±0";
-const OUTCOME_LABEL={win:"Gewonnen",blackjack:"Blackjack!",lose:"Verluer",bust:"Iwwerkaaft",push:"Onentschidden"};
+const outcomeLabel=(o)=>tr(o);
 const seatBet=(seat)=>seat.hands.length?seat.hands.reduce((n,x)=>n+x.bet,0):seat.bet;
 const roundDelta=(seat)=>seat.hands.reduce((n,x)=>n+x.delta,0);
 
@@ -509,12 +582,12 @@ function announce(msg){ const el=$("sr"); if(el) el.textContent=msg; }
 function announceChange(was,p){
   const me=mySeatOf(p); if(me<0) return;
   const seat=p.seats[me];
-  if(p.phase==="bet"&&(!was||was.phase!=="bet"||was.round!==p.round)) announce(`Ronn ${p.round} vun ${p.rounds}. Setz däin Asaz.`);
+  if(p.phase==="bet"&&(!was||was.phase!=="bet"||was.round!==p.round)) announce(tr("annBet",{n:p.round,m:p.rounds}));
   else if(p.phase==="play"&&p.turn&&p.turn.s===me&&!(was&&was.turn&&was.turn.s===me&&was.turn.h===p.turn.h&&was.phase==="play"))
-    announce(`Du bass drun. Däin Total: ${totalLabel(seat.hands[p.turn.h].cards)}.`);
+    announce(tr("annTurn",{t:totalLabel(seat.hands[p.turn.h].cards)}));
   else if(p.phase==="result"&&(!was||was.phase!=="result")&&seat.hands.length)
-    announce(seat.hands.map((x)=>`${OUTCOME_LABEL[x.outcome]||""} ${fmtDelta(x.delta)}`).join(", ")+`. Dir hunn ${seat.chips} Jetonen.`);
-  else if(p.phase==="over"&&(!was||was.phase!=="over")) announce("D'Partie ass eriwwer.");
+    announce(seat.hands.map((x)=>`${x.outcome?outcomeLabel(x.outcome):""} ${fmtDelta(x.delta)}`).join(", ")+tr("annResult",{c:seat.chips}));
+  else if(p.phase==="over"&&(!was||was.phase!=="over")) announce(tr("annOver"));
 }
 
 /* ---------- intents (host applies them directly, guests send them) ---------- */
@@ -554,7 +627,7 @@ function cardEl(code,key){
   if(prev===undefined){ extra=" fresh"; }
   else if(prev===HIDDEN&&code!==HIDDEN) extra=" flip";
   const style=extra?{"animation-delay":`${Math.min(freshCount++,12)*90}ms`}:null;
-  if(code===HIDDEN) return h("div",{class:"card back"+extra,"aria-label":"Verdeckt Kaart",style});
+  if(code===HIDDEN) return h("div",{class:"card back"+extra,"aria-label":tr("hiddenCard"),style});
   const suit=suitOf(code), red=suit==="H"||suit==="D";
   return h("div",{class:"card"+(red?" red":"")+extra,"aria-label":`${rankOf(code)} ${GLYPH[suit]}`,style},
     h("span",{class:"r","aria-hidden":"true",text:rankOf(code)}),h("span",{class:"s","aria-hidden":"true",text:GLYPH[suit]}),
@@ -568,7 +641,7 @@ function render(){
   freshCount=0;
   const nodes=[];
   if(!AI&&role!=="host"&&!hostHere)
-    nodes.push(h("div",{class:"warn"},"Den Host huet de Raum verlooss — d'Spill kann net weidergoen. ",h("a",{href:"pixelbreak.html",text:"Zréck bei d'Spiller"})));
+    nodes.push(h("div",{class:"warn"},tr("hostLeft")+" ",h("a",{href:"pixelbreak.html",text:tr("backPlayers")})));
   if(!view) nodes.push(startScreen());
   else if(view.phase==="over") nodes.push(finalScreen());
   else nodes.push(...tableScreen());
@@ -584,17 +657,17 @@ function tick(){
 const cd=()=>h("span",{class:"mono","data-cd":"1"});
 
 function phaseLabel(v){
-  return {bet:"Asazzäit",play:"Spillt",dealer:"Dealer ass drun",result:"Resultat",over:"Eriwwer"}[v.phase];
+  return tr({bet:"phBet",play:"phPlay",dealer:"phDealer",result:"phResult",over:"phOver"}[v.phase]);
 }
 function tableScreen(){
   const v=view, me=mySeatOf(v);
   const bannerOn=v.shuffled&&v.phase==="bet"&&performance.now()<ui.bannerUntil;
   const status=h("div",{class:"statline"},
-    h("span",{},"Ronn ",h("b",{class:"mono",text:`${v.round} / ${v.rounds}`})),
+    h("span",{},tr("round")+" ",h("b",{class:"mono",text:`${v.round} / ${v.rounds}`})),
     h("span",{id:"phaseLbl"},phaseLabel(v),v.ms>0&&v.phase!=="result"?" · ":"",v.ms>0&&v.phase!=="result"?cd():null));
   const table=h("div",{class:"table","data-phase":v.phase,"data-round":v.round,style:{display:"contents"}},
     status,
-    bannerOn?h("div",{class:"banner",id:"shuffleBanner"},"Nei gemëscht"):null,
+    bannerOn?h("div",{class:"banner",id:"shuffleBanner"},tr("shuffled")):null,
     dealerZone(v),
     me>=0?myZone(v,me):null,
     othersZone(v,me),
@@ -606,17 +679,17 @@ function dealerZone(v){
   const total=!v.dealer.length?"":hidden?"?":totalLabel(shown);
   const bj=!hidden&&isTwoCard21(shown);
   const bust=!hidden&&handTotals(shown).total>21;
-  return h("section",{class:"zone dealer","aria-label":"Dealer"},
-    h("h2",{},"Dealer",h("span",{class:"n",text:bj?"Blackjack!":bust?"Iwwerkaaft":""})),
+  return h("section",{class:"zone dealer","aria-label":tr("dealer")},
+    h("h2",{},tr("dealer"),h("span",{class:"n",text:bj?tr("blackjack"):bust?tr("bust"):""})),
     h("div",{class:"row1"},cardsEl(v.dealer,"d","big"),v.dealer.length?h("span",{class:"total"+(bust?" bust":""),id:"dealerTotal",text:total}):h("span",{class:"muted",text:"…"})));
 }
 function handStatus(v,seat,hand,isCurrent){
-  if(hand.outcome) return {text:`${OUTCOME_LABEL[hand.outcome]} ${fmtDelta(hand.delta)}`,cls:hand.delta>0?"win":hand.delta<0?"lose":""};
+  if(hand.outcome) return {text:`${outcomeLabel(hand.outcome)} ${fmtDelta(hand.delta)}`,cls:hand.delta>0?"win":hand.delta<0?"lose":""};
   const total=handTotals(hand.cards).total;
-  if(total>21) return {text:"Iwwerkaaft",cls:"lose"};
-  if(seat.hands.length===1&&isTwoCard21(hand.cards)) return {text:"Blackjack!",cls:"win"};
-  if(isCurrent) return {text:"Drun",cls:""};
-  return {text:hand.done?"Bleift":"Waart",cls:""};
+  if(total>21) return {text:tr("bust"),cls:"lose"};
+  if(seat.hands.length===1&&isTwoCard21(hand.cards)) return {text:tr("blackjack"),cls:"win"};
+  if(isCurrent) return {text:tr("turn"),cls:""};
+  return {text:tr(hand.done?"stands":"waits"),cls:""};
 }
 function myZone(v,me){
   const seat=v.seats[me], myTurn=v.phase==="play"&&v.turn&&v.turn.s===me;
@@ -626,17 +699,17 @@ function myZone(v,me){
       h("div",{class:"row1"},cardsEl(hand.cards,`s${me}:${i}`,"big"),h("span",{class:"total"+(total>21?" bust":""),"data-myTotal":"1",text:totalLabel(hand.cards)})),
       h("div",{class:"hstat "+st.cls,text:st.text}));
   });
-  return h("section",{class:"zone me"+(myTurn?" turn":""),id:"me","aria-label":"Däin Hand","data-chips":seat.chips},
-    h("h2",{},"Du",h("span",{class:"n",text:seat.name})),
-    h("div",{class:"stat"},h("span",{},"Jetonen ",h("b",{class:"mono",id:"myChips",text:seat.chips})),
-      seat.bet||seat.hands.length?h("span",{},"Asaz ",h("b",{class:"mono",id:"myBet",text:seatBet(seat)})):null),
+  return h("section",{class:"zone me"+(myTurn?" turn":""),id:"me","aria-label":tr("myHand"),"data-chips":seat.chips},
+    h("h2",{},tr("you"),h("span",{class:"n",text:seat.name})),
+    h("div",{class:"stat"},h("span",{},tr("chips")+" ",h("b",{class:"mono",id:"myChips",text:seat.chips})),
+      seat.bet||seat.hands.length?h("span",{},tr("bet")+" ",h("b",{class:"mono",id:"myBet",text:seatBet(seat)})):null),
     hands.length?h("div",{class:"hands"},hands):h("p",{class:"muted",text:seatNote(v,seat)}));
 }
 function seatNote(v,seat){
-  if(!seat.present) return "Net méi do";
-  if(seat.chips<MIN_BET) return "Pleite — du kucks zou";
-  if(v.phase==="bet") return seat.bet?"Asaz gesat":"Iwwerleet nach …";
-  return "Setzt dës Ronn aus";
+  if(!seat.present) return tr("gone");
+  if(seat.chips<MIN_BET) return tr("brokeWatch");
+  if(v.phase==="bet") return tr(seat.bet?"betPlaced":"thinking");
+  return tr("sitOut");
 }
 function othersZone(v,me){
   const rows=v.seats.map((seat,i)=>({seat,i})).filter(({i})=>i!==me).map(({seat,i})=>{
@@ -649,10 +722,10 @@ function othersZone(v,me){
     });
     return h("div",{class:"orow"+(turn?" turn":""),"data-seat":i,"data-cid":seat.cid},
       h("div",{class:"nm"},seat.name," ",h("small",{class:"mono",text:`${seat.chips}`})),
-      h("div",{class:"bt"},seat.hands.length||seat.bet?h("span",{class:"mono",text:`Asaz ${seatBet(seat)}`}):h("span",{text:seatNote(v,seat)})),
+      h("div",{class:"bt"},seat.hands.length||seat.bet?h("span",{class:"mono",text:tr("betN",{n:seatBet(seat)})}):h("span",{text:seatNote(v,seat)})),
       hands.length?h("div",{class:"hs",style:{"grid-column":"1 / -1"}},hands):null);
   });
-  return rows.length?h("section",{class:"others","aria-label":"Déi aner Spiller"},rows):null;
+  return rows.length?h("section",{class:"others","aria-label":tr("others")},rows):null;
 }
 
 /* ---- dock: bet panel, action buttons, or a waiting line ---- */
@@ -661,22 +734,22 @@ function dock(v,me){
   return h("div",{class:"dock",id:"dock"},body);
 }
 function dockBody(v,me){
-  if(me<0) return h("div",{class:"dockmsg muted",text:"Du kucks zou."});
+  if(me<0) return h("div",{class:"dockmsg muted",text:tr("watching")});
   const seat=v.seats[me];
   if(v.phase==="bet") return betPanel(v,seat);
   if(v.phase==="play"){
     if(v.turn&&v.turn.s===me) return actionPanel(v,me);
     const t=v.turn?v.seats[v.turn.s]:null;
-    return h("div",{class:"dockmsg",id:"waitMsg"},t?`${t.name} ass drun … `:"Dealer ass drun … ",cd());
+    return h("div",{class:"dockmsg",id:"waitMsg"},t?tr("isTurn",{n:t.name}):tr("dealerTurn"),cd());
   }
-  if(v.phase==="dealer") return h("div",{class:"dockmsg",text:"Dealer ass drun …"});
-  return h("div",{class:"dockmsg",id:"waitMsg"},"Nächst Ronn kënnt gläich … ");
+  if(v.phase==="dealer") return h("div",{class:"dockmsg",text:tr("dealerTurn2")});
+  return h("div",{class:"dockmsg",id:"waitMsg"},tr("nextRound"));
 }
 function betPanel(v,seat){
-  if(seat.chips<MIN_BET&&!seat.bet) return h("div",{class:"dockmsg",text:"Pleite — du kucks zou."});
+  if(seat.chips<MIN_BET&&!seat.bet) return h("div",{class:"dockmsg",text:tr("brokeWatch2")});
   if(seat.bet>0){
     const waiting=v.seats.filter((s)=>s.present&&s.chips>=MIN_BET&&s.bet===0).length;
-    return h("div",{class:"dockmsg",id:"waitMsg"},`Asaz ${seat.bet} gesat · waart op ${waiting} aner … `,cd());
+    return h("div",{class:"dockmsg",id:"waitMsg"},tr("waitOthers",{b:seat.bet,w:waiting}),cd());
   }
   const stake=clampStake(seat.chips);
   ui.stake=stake;
@@ -687,23 +760,23 @@ function betPanel(v,seat){
   });
   return h("div",{id:"betPanel"},
     h("div",{class:"betrow"},
-      h("button",{type:"button",class:"bjbtn",id:"betMinus","aria-label":"Manner setzen",disabled:stake<=MIN_BET,onclick:()=>setStake(stake-BET_STEP),text:"−"}),
+      h("button",{type:"button",class:"bjbtn",id:"betMinus","aria-label":tr("less"),disabled:stake<=MIN_BET,onclick:()=>setStake(stake-BET_STEP),text:"−"}),
       h("span",{class:"amt",id:"betAmt","aria-live":"polite",text:String(stake)}),
-      h("button",{type:"button",class:"bjbtn",id:"betPlus","aria-label":"Méi setzen",disabled:stake>=seat.chips,onclick:()=>setStake(stake+BET_STEP),text:"+"})),
+      h("button",{type:"button",class:"bjbtn",id:"betPlus","aria-label":tr("more"),disabled:stake>=seat.chips,onclick:()=>setStake(stake+BET_STEP),text:"+"})),
     h("div",{class:"quick"},quick),
-    h("button",{type:"button",class:"bjbtn primary wide",id:"betGo",disabled:ui.pending,onclick:()=>sendBet(stake)},`Setz ${stake}`),
-    h("div",{class:"muted center",style:{"font-size":"13px","margin-top":"6px"}},"Zäit: ",cd()));
+    h("button",{type:"button",class:"bjbtn primary wide",id:"betGo",disabled:ui.pending,onclick:()=>sendBet(stake)},tr("place",{n:stake})),
+    h("div",{class:"muted center",style:{"font-size":"13px","margin-top":"6px"}},tr("time"),cd()));
 }
 function actionPanel(v,me){
   const seat=v.seats[me], hi=v.turn.h, hand=seat.hands[hi];
   const btn=(id,label,act,primary)=>h("button",{type:"button",class:"bjbtn"+(primary?" primary":""),id,disabled:ui.pending,onclick:()=>sendAct(act,hi),text:label});
   const asSeat={chips:seat.chips,hands:seat.hands};
   return h("div",{id:"actions"},
-    h("div",{class:"muted center",style:{"font-size":"13px","margin-bottom":"8px"},id:"turnMsg"},"Du bass drun · ",cd()),
+    h("div",{class:"muted center",style:{"font-size":"13px","margin-bottom":"8px"},id:"turnMsg"},tr("yourTurn"),cd()),
     h("div",{class:"acts"},
-      btn("hitBtn","Nach eng Kaart","hit",true),btn("standBtn","Bleiwen","stand",false),
-      canDouble(asSeat,hand)?btn("doubleBtn","Verduebelen","double",false):null,
-      canSplit(asSeat,hand)?btn("splitBtn","Deelen","split",false):null));
+      btn("hitBtn",tr("hit"),"hit",true),btn("standBtn",tr("stand"),"stand",false),
+      canDouble(asSeat,hand)?btn("doubleBtn",tr("double"),"double",false):null,
+      canSplit(asSeat,hand)?btn("splitBtn",tr("split"),"split",false):null));
 }
 
 /* ---- start (solo pickers / host waiting room / guest waiting) and final screens ---- */
@@ -714,36 +787,36 @@ function chipPicker(label,key,choices,id){
 }
 function startScreen(){
   const ps=AI?[]:seatOrder(players());
-  const pchips=h("div",{class:"pchips"},ps.map((p)=>h("span",{class:"pchip"},p.name,p.cid===cid?" (du)":"")));
+  const pchips=h("div",{class:"pchips"},ps.map((p)=>h("span",{class:"pchip"},p.name,p.cid===cid?" "+tr("youP"):"")));
   if(AI)
     return h("div",{class:"panel"},
-      h("p",{class:"muted center",text:"Du géint den Dealer. Blackjack bezilt 3:2, den Dealer bleift op all 17."}),
-      chipPicker("Ronnen","rounds",ROUND_CHOICES,"pickRounds"),chipPicker("Jetonen","chips",CHIP_CHOICES,"pickChips"),
-      h("button",{type:"button",class:"bjbtn primary wide",id:"startBtn",onclick:startMatch,text:"Spill starten"}));
+      h("p",{class:"muted center",text:tr("rules")}),
+      chipPicker(tr("rounds"),"rounds",ROUND_CHOICES,"pickRounds"),chipPicker(tr("chips"),"chips",CHIP_CHOICES,"pickChips"),
+      h("button",{type:"button",class:"bjbtn primary wide",id:"startBtn",onclick:startMatch,text:tr("start")}));
   if(role==="host")
     return h("div",{class:"panel"},pchips,
-      h("p",{class:"muted center",text:`${setup.rounds} Ronnen · ${setup.chips} Jetonen · 2 bis ${MAX_SEATS} Spiller géint den Dealer`}),
-      h("button",{type:"button",class:"bjbtn primary wide",id:"startBtn",disabled:ps.length<2,onclick:startMatch,text:ps.length<2?"Waart op Spiller …":"Spill starten"}));
-  return h("div",{class:"panel"},pchips,h("p",{class:"muted center",text:`${setup.rounds} Ronnen · ${setup.chips} Jetonen · waart bis den Host ufänkt …`}));
+      h("p",{class:"muted center",text:tr("setupHost",{r:setup.rounds,c:setup.chips,m:MAX_SEATS})}),
+      h("button",{type:"button",class:"bjbtn primary wide",id:"startBtn",disabled:ps.length<2,onclick:startMatch,text:tr(ps.length<2?"waitPlayers":"start")}));
+  return h("div",{class:"panel"},pchips,h("p",{class:"muted center",text:tr("setupGuest",{r:setup.rounds,c:setup.chips})}));
 }
 function finalScreen(){
   const v=view, ranked=v.seats.map((s,i)=>({s,i})).sort((a,b)=>b.s.chips-a.s.chips||a.i-b.i).map((x)=>x.s);
   let banner;
   if(v.seats.length===1){
     const d=ranked[0].chips-v.chips0;
-    banner=d>0?`🏆 ${ranked[0].name} gewënnt!`:d===0?"🤝 Onentschidden!":"Den Dealer gewënnt.";
+    banner=d>0?tr("wins",{n:ranked[0].name}):d===0?tr("tie"):tr("dealerWins");
   } else {
     const tie=ranked[1].chips===ranked[0].chips;
-    banner=tie?"🤝 Onentschidden!":`🏆 ${ranked[0].name}${ranked[0].cid===cid?" (du)":""} gewënnt!`;
+    banner=tie?tr("tie"):tr("wins",{n:ranked[0].name+(ranked[0].cid===cid?" "+tr("youP"):"")});
   }
   const again=role==="host"
-    ?h("button",{type:"button",class:"bjbtn primary wide",id:"againBtn",onclick:playAgain,text:"Nach eng Partie"})
-    :h("p",{class:"muted center",text:"Waart op den Host …"});
+    ?h("button",{type:"button",class:"bjbtn primary wide",id:"againBtn",onclick:playAgain,text:tr("again")})
+    :h("p",{class:"muted center",text:tr("waitHost")});
   return h("div",{class:"panel","data-phase":"over"},
     h("div",{class:"win",id:"banner",text:banner}),
-    h("table",{class:"rank"},h("thead",{},h("tr",{},h("th",{text:"#"}),h("th",{text:"Spiller"}),h("th",{class:"num",text:"Jetonen"}))),
+    h("table",{class:"rank"},h("thead",{},h("tr",{},h("th",{text:"#"}),h("th",{text:tr("player")}),h("th",{class:"num",text:tr("chips")}))),
       h("tbody",{},ranked.map((s,i)=>h("tr",{"data-cid":s.cid},h("td",{class:"mono",text:String(i+1)}),
-        h("td",{},s.name,s.cid===cid?" (du)":"",s.chips<MIN_BET?h("span",{class:"muted",text:" · Pleite"}):null),h("td",{class:"num",text:String(s.chips)}))))),
+        h("td",{},s.name,s.cid===cid?" "+tr("youP"):"",s.chips<MIN_BET?h("span",{class:"muted",text:tr("brokeDot")}):null),h("td",{class:"num",text:String(s.chips)}))))),
     again);
 }
 function playAgain(){
@@ -782,8 +855,7 @@ function onPresence(){
 }
 
 if(AI){
-  const bar=document.querySelector(".bar h1"); if(bar) bar.textContent="Blackjack – géint den Dealer";
-  try{ name=localStorage.getItem("playerName")||window.__pbAuth?.session?.user?.user_metadata?.username||"Du"; }catch{ name="Du"; }
+  try{ name=localStorage.getItem("playerName")||window.__pbAuth?.session?.user?.user_metadata?.username||tr("you"); }catch{ name=tr("you"); }
   render();
 } else {
   ch.on("broadcast",{event:"state"},onMessage("state",onState))
@@ -802,6 +874,18 @@ if(AI){
     });
   }
 }
+
+let langReady=false;
+function applyStatic(){
+  document.querySelectorAll("[data-t]").forEach((e)=>{ e.textContent=tr(e.dataset.t); });
+  document.querySelectorAll("[data-t-attr]").forEach((e)=>{ const [a,k]=e.dataset.tAttr.split(":"); e.setAttribute(a,tr(k)); });
+  document.documentElement.lang=SiteLang.get();
+  const roomEl=$("roomc"); if(roomEl) roomEl.textContent=AI?tr("dealer"):room;
+  if(AI){ const bar=document.querySelector(".bar h1"); if(bar) bar.textContent=tr("aiTitle"); }
+  if(langReady) render();
+}
+applyStatic(); langReady=true;
+SiteLang.onChange(applyStatic);
 </script>
   <script type="module" src="rtc-ring.js?v=44"></script>
   <script type="module" src="class-gate.js?v=45"></script>
