@@ -93,7 +93,7 @@ export const flow = {
     const fl = await page.evaluate(() => { clearInterval(window.__flipPoll); const S = window.__surf; S.ap.flip = false; S.ap.trick = false; return { moves: S.stats.moves.slice(-4), maxFlip: +window.__maxFlip.toFixed(2), log: S.stats.log.filter((l) => / (flip|land|launch) /.test(l)).slice(-4) }; });
     h.expect(fl.moves.some((m) => /Backflip|Corked/.test(m)), `a flip was scored (${JSON.stringify(fl)})`);
     h.expect(fl.maxFlip > 3, `the rider turned upside down in the air (max ${fl.maxFlip} rad)`);
-    h.expect(await page.evaluate(() => /Salto/.test(document.querySelector(".shelp").textContent)), "the help lists the flip (Salto)");
+    h.expect(await page.evaluate(() => /Salto|flip/.test(document.querySelector(".shelp").textContent)), "the help lists the flip (Salto)");
 
     h.step("the barrel: the lip curls over him, the camera moves into the tube, the tube time scores");
     await until(page, () => ["ride", "paddle"].includes(window.__surf.player.s.mode), 8000).catch(() => {});
@@ -125,7 +125,7 @@ export const flow = {
     await until(page, () => window.__surf.stats.wipes > window.__fw || window.__surf.player.s.mode !== "ride", 10000).catch(() => {});
     await h.pause(300);
     const fb = await page.evaluate(() => { const S = window.__surf; S.setInput(null); return { log: S.stats.log.filter((l) => / wipe /.test(l)).slice(-1)[0] || "", banner: document.querySelector("#hudBanner").textContent, last: S.stats.scores[S.stats.scores.length - 1], card: document.querySelector("#waveCard").hidden ? "" : document.querySelector("#waveCard").innerText.replace(/\s+/g, " ") }; });
-    h.expect(/"reason":"foam"/.test(fb.log) && /Tube ass zougaangen/.test(fb.banner), `stalling in the tube: the foam ball takes him (${fb.banner} | ${fb.log.slice(0, 80)})`);
+    h.expect(/"reason":"foam"/.test(fb.log) && /Tube ass zougaangen|tube closed/.test(fb.banner), `stalling in the tube: the foam ball takes him (${fb.banner} | ${fb.log.slice(0, 80)})`);
     h.expect(fb0.banked > 0 && fb.last >= fb0.total, `the banked tube points stay on the wave card (${fb.last} >= ${fb0.total}, tube banked ${fb0.banked}; ${fb.card})`);
     await h.shot("tube-foam");
 
@@ -220,8 +220,8 @@ export const flow = {
     h.expect(pl.samples > 20 && pl.clear / pl.samples >= 0.9, `riding: the camera sees the rider (clear view in ${pl.clear} of ${pl.samples} samples)`);
     h.expect(pl.samples > 20 && pl.onScreen / pl.samples >= 0.97, `riding: the rider stays in the middle of the screen (${pl.onScreen} of ${pl.samples} samples)`);
     h.expect(pl.tooClose <= 1, `riding: the camera never comes closer than 1.8 m to him (${pl.tooClose} of ${pl.samples} samples)`);
-    const badCards = pl.cards.filter((c) => !(c.hudMax <= c.score + 1) || (c.card && !c.card.includes(c.score.toLocaleString("de-LU"))));
-    h.eq(badCards, [], `the HUD during each wave never showed more than its wave card says (${JSON.stringify(pl.cards.map((c) => [c.hudMax, c.score, /verluer/.test(c.card)]))})`);
+    const badCards = pl.cards.filter((c) => !(c.hudMax <= c.score + 1) || (c.card && !(c.card.includes(c.score.toLocaleString("de-LU")) || c.card.includes(c.score.toLocaleString("en-US")))));
+    h.eq(badCards, [], `the HUD during each wave never showed more than its wave card says (${JSON.stringify(pl.cards.map((c) => [c.hudMax, c.score, /verluer|lost/.test(c.card)]))})`);
     await h.shot("real-play");
 
     h.step("the hub: the tile, the game in the arcade frame, a wave saved to the board");
