@@ -12,7 +12,7 @@
  *   src     opens inside the hub (pixelbreak.html?g=<id>)    go             its own page
  *   href    online game, its own page; the hub shows its room dialog first. Also in mp-games.js
  *   app     its url in apps-catalog.js, when it has one
- *   desc    English text, DESC_I18N has lb + de
+ *   desc    English text, DESC_I18N has lb (+ an old de, not used since the site is lb + en only); NAMES_EN below: English names
  *
  * The entries are not frozen on purpose: scripts/flows/train_sim.mjs changes one (careerLock). */
 (function () {
@@ -228,6 +228,47 @@ var OPENS={
 };
 /* </usage> */
 
+
+/* English names (lang.js). Only games whose Luxembourgish name is a Luxembourgish phrase appear here; proper names (Ski Alpen, Schueberfouer
+ * Tycoon, MTB Mëllerdall, Mordsfall, Wuertspill ...) stay as they are. [name, short?]. `name` and `short` of those games become getters that
+ * answer in the active language, so every reader of g.name / g.short (hub, home page, boards) follows the switch after its next render. */
+var NAMES_EN={
+"drive-mad":["Stunt Driver"],
+"kart-letzebuerg":["Kart Luxembourg"],
+"train-sim":["Train Simulator Luxembourg","Train Simulator"],
+"tram-sim":["Tram Simulator Luxembourg","Tram Simulator"],
+"crossy-road":["Cross the Road"],
+"burger":["Burger Restaurant"],
+"tictactoe":["Tic-Tac-Toe"],
+"o-connect4":["Connect 4"],
+"tank-wars":["Tank Wars","Tank Wars"],
+"fighters":["Platform Fighters"],
+"o-battleship":["Battleship"],
+"o-dots":["Dots & Boxes"],
+"o-color":["Colour Guess"],
+"o-draw":["Draw & Guess"],
+"o-intro":["Name That Tune"],
+"o-meme":["Meme Party"],
+"o-checkers":["Checkers"],
+"o-dice-duel":["Dice Duel"],
+"o-slf":["City, Country, River"],
+"webcam":["Camera Arcade"],
+"typing":["Typing Test"],
+"doodle-jump":["Platform Jumper"],
+"tower-stack":["Tower Stack"],
+"reaction":["Reaction Time"],
+"word-scramble":["Word Scramble"],
+"maze":["Maze"]
+};
+function isEnglish(){return !!(window.SiteLang&&window.SiteLang.get()==="en")}
+GAMES.forEach(function(g){
+var en=NAMES_EN[g.id];
+if(!en)return;
+var lbName=g.name,lbShort=g.short;
+Object.defineProperty(g,"name",{enumerable:true,configurable:true,get:function(){return isEnglish()?en[0]:lbName}});
+if(lbShort||en[1])Object.defineProperty(g,"short",{enumerable:true,configurable:true,get:function(){return isEnglish()?(en[1]||en[0]):lbShort}});
+});
+
 var TOP_COUNT=8;    // "Meescht gespillt" on the home page
 /* Real use: opens of the last 90 days, the last 30 days counting double, plus the players on the score board (pages of their own,
    like Geometry Dash, have no opens in the counter). */
@@ -242,7 +283,7 @@ function hubUrl(id){return "pixelbreak.html?g="+encodeURIComponent(id)}
    which also offers the computer: mp-gate.js) */
 function gameLink(g){return g.go||g.href||hubUrl(g.id)}
 function tileName(g){return g.short||g.name}
-function descOf(g,lang){return lang==="en"?g.desc:((DESC_I18N[g.id]||{})[lang]||g.desc)}
+function descOf(g,lang){return lang==="en"?g.desc:((DESC_I18N[g.id]||{})[lang]||g.desc)}   // g.desc is the English text; DESC_I18N has lb (de stays unused)
 /* the home page's sections: the most played first, then every group, each game exactly once (`taken` = games already shown above them) */
 function homeSections(taken){
 var ranked=rankedCopy(GAMES).filter(function(g){return (taken||[]).indexOf(g)<0});

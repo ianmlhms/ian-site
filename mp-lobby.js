@@ -129,9 +129,10 @@ const S = {
     raceSpec: "The race is already running. You can watch it or wait for the new lobby.", specWatch: "👀 Watch", specWait: "Wait for the new lobby", eSpecFull: "Enough people are watching already.",
   },
 };
-const readLang = () => { try { const v = localStorage.getItem("site_lang"); return S[v] ? v : "lb"; } catch { return "lb"; } };
-const lang = readLang();
+const readLang = () => { const v = window.SiteLang?.get() || (() => { try { return localStorage.getItem("site_lang"); } catch { return null; } })(); return v === "en" ? "en" : "lb"; };
+let lang = readLang();   // follows the language switch (lang.js): see the i18n:change listener below
 const t = (key, vars) => {
+  lang = readLang();
   let s = (S[lang] && S[lang][key]) || S.en[key] || key;
   if (vars) for (const k of Object.keys(vars)) s = s.replace("{" + k + "}", String(vars[k]));
   return s;
@@ -196,7 +197,7 @@ function avatarEl(name, avatar) {
 async function loadIdentity() {
   const id = { sb: null, uid: "", username: "", signedIn: false, avatar: "", auth: null };
   try {
-    const auth = await import("./auth.js?v=49");
+    const auth = await import("./auth.js?v=50");
     id.auth = auth;
     if (auth.authConfigured) {
       id.sb = await auth.client();
@@ -282,6 +283,7 @@ export async function mountLobby(root, options = {}) {
   }
   document.title = `${game.name} — ${t("lobby")} — ian.lu`;
   document.documentElement.lang = lang;
+  document.addEventListener("i18n:change", () => location.reload());   // the lobby is built once: a language switch redraws it by reloading
 
   const ident = await loadIdentity();
   const myId = rid();

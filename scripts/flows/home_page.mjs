@@ -128,14 +128,14 @@ export const flow = {
     h.expect(await page.evaluate(() => document.activeElement?.classList.contains("qo-input")), "quick-open input is focused");
     await page.keyboard.press("Escape");
 
-    h.step("Luxembourgish only: no language switch, a stored de/en choice is ignored");
-    h.eq(await page.$$eval(".langsw button, [data-langsw], #langSw", (els) => els.length), 0, "no language switcher on the homepage");
-    await page.evaluate(() => localStorage.setItem("site_lang", "de"));
+    h.step("Luxembourgish browser: LB | EN switch in the header; a stored de choice is not a language of the site and is ignored");
+    h.eq(await page.$$eval("#langSw button[data-lang]", (els) => els.map((e) => e.dataset.lang)), ["lb", "en"], "LB | EN switch on the homepage");
+    await page.evaluate(() => localStorage.setItem("site_lang_pref", "de"));
     await h.goto("/index.html");
     await page.waitForFunction(() => !document.getElementById("gtWeek").classList.contains("loading"), null, { timeout: 15000 });
     h.eq(await page.evaluate(() => document.documentElement.lang), "lb", "html lang is lb");
     h.eq(await page.textContent("#gtAllText"), `All ${count} Spiller`, "stored 'de' ignored: still Luxembourgish");
-    h.eq(await page.evaluate(() => localStorage.getItem("site_lang")), "lb", "the stored preference is reset to lb");
+    h.eq(await page.evaluate(() => localStorage.getItem("site_lang")), "lb", "the site_lang mirror says lb");
 
     h.step("signed-in member outside 4C6");
     await become(h, PERSONAS.member);

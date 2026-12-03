@@ -1,5 +1,5 @@
 /* Shared Supabase auth for ian.lu. ES module. */
-import "./i18n-dict.js?v=63";
+import "./i18n-dict.js?v=64";
 import { openAuthDialog, openFaceDialog, openPasskeyDialog } from "./auth-ui.js?v=12";
 import { esc } from "./pin-pad.js?v=5";
 import {
@@ -267,6 +267,21 @@ function schedulePinBriefing() {
   );
 }
 
+/* Language (lang.js): the account remembers the chosen language in user_metadata.lang (merged by updateUser, nothing new in the DB).
+ * A device without an own choice takes the account's; an own choice is pushed up when it is made (SiteLang.set). */
+function syncAccountLanguage(current) {
+  const siteLang = window.SiteLang;
+  if (!siteLang) return;
+  siteLang.saveToAccount = (lang) => {
+    if (!_g.sb || !_g.session || _g.session.user?.user_metadata?.lang === lang) return;
+    _g.sb.auth.updateUser({ data: { lang } }).catch((error) => console.warn("language sync", error));
+  };
+  const saved = current?.user?.user_metadata?.lang;
+  let hasOwnChoice = false;
+  try { hasOwnChoice = Boolean(localStorage.getItem("site_lang_pref")); } catch { /* storage blocked */ }
+  if (!hasOwnChoice && siteLang.LANGS.includes(saved)) siteLang.set(saved);
+}
+
 async function initializeClient() {
   const createClient = await getCreateClient();
   _g.sb = createClient(
@@ -277,6 +292,7 @@ async function initializeClient() {
   const data = await recoverSession(_g.sb, initial.data);
   _g.session = data.session;
   markSignedIn(data.session);
+  syncAccountLanguage(data.session);
   _g.lastUid = data.session?.user?.id || null;
   _g.sb.auth.onAuthStateChange(notifyAuth);
   startPresencePing();

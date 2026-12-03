@@ -54,10 +54,9 @@ let results = [];
 let selectedIndex = 0;
 let previouslyFocused = null;
 
-// Luxembourgish only (6 Nov 2026): I18N answers "lb" (or a page's locked
-// language); without I18N there is no stored or browser language to follow.
+// lang.js decides (lb or en, 3 Dec 2026); without I18N the default is Luxembourgish.
 function currentLanguage() {
-  if (["lb", "de", "en"].includes(window.I18N?.lang)) return window.I18N.lang;
+  if (["lb", "en"].includes(window.I18N?.lang)) return window.I18N.lang;
   return "lb";
 }
 

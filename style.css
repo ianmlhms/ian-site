@@ -437,7 +437,6 @@ body.fav-edit .fav-star { display: grid; }
 @media (max-width: 760px) {
   .bar { padding: 14px 16px; }
   .bar > span { gap: 6px !important; min-width: 0; }
-  #langSw button:not(.on) { display: none; }
   #acctHost .auth-btn {
     width: 38px;
     padding: 8px !important;

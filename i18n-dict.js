@@ -1,9 +1,20 @@
 /* ============================================================================
- * i18n-dict.js — translation strings for ian.lu (lb · de · en).
+ * i18n-dict.js — translation strings for ian.lu (lb · en; the old de strings are unused since 3 Dec 2026).
  * Load as a plain <script> in <head> BEFORE i18n.js.
  * Keys are namespaced by page. Keep proper names / brands untranslated.
  * ========================================================================== */
 window.I18N_DICT = {
+  /* ---------- Gitter-look static texts (lb + en; the de strings of the old dictionary stay unused) ---------- */
+  "gt.call.back": { lb: "‹ Frënn", en: "‹ Friends" },
+  "gt.call.title": { lb: "Uruff", en: "Call" },
+  "gt.kartacct.title": { lb: "Karting-Kont", en: "Karting account" },
+  "gt.friends.addPh": { lb: "Frënn derbäisetzen (Benotzernumm)", en: "Add friends (username)" },
+  "gt.friends.addBtn": { lb: "Derbäisetzen", en: "Add" },
+  "gt.friends.invites": { lb: "Spillaluedungen", en: "Game invites" },
+  "gt.friends.requests": { lb: "Frënn-Ufroen", en: "Friend requests" },
+  "gt.friends.sent": { lb: "Ufroen, déi du geschéckt hues", en: "Requests you sent" },
+  "gt.friends.empty": { lb: "Grad näischt Neies.", en: "Nothing new right now." },
+  "gt.friends.recent": { lb: "Rezent Aktivitéit", en: "Recent activity" },
   "commands.reloading": { lb: "🔄 ian.lu gëtt aktualiséiert…", de: "🔄 ian.lu wird aktualisiert…", en: "🔄 ian.lu is updating…" },
   "commands.closed": { lb: "Spill zougemaach", de: "Spiel geschlossen", en: "Game closed" },
   "commands.reload": { lb: "🔄 Reload", de: "🔄 Neu laden", en: "🔄 Reload" },

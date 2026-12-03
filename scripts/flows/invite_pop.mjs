@@ -107,8 +107,8 @@ export const flow = {
       await emma.page.keyboard.press("Escape");
       await sleep(300);
 
-      h.step("(e) Luxembourgish only (6 Nov 2026): a stored de/en choice is ignored; Tab stays inside the dialog");
-      for (const [lang, re] of [["de", /huet dech op .* invitéiert/], ["en", /huet dech op .* invitéiert/]]) {
+      h.step("(e) language (lang.js): de is not a site language and is ignored (Luxembourgish), en switches the dialog to English; Tab stays inside the dialog");
+      for (const [lang, re] of [["de", /huet dech op .* invitéiert/], ["en", /invited you to/]]) {
         await emma.page.evaluate((l) => (window.I18N ? window.I18N.set(l) : localStorage.setItem("site_lang", l)), lang);
         sendInvite(world, { game: "slf", room: "sl" + lang, from: USERS.max });
         await popup(emma.page).waitFor({ timeout: 20000 });

@@ -21,10 +21,11 @@
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
 <script src="theme.js?v=36"></script>
-<script src="i18n-dict.js?v=63"></script>
-<script src="i18n.js?v=5"></script>
+<script src="lang.js?v=1"></script>
+<script src="i18n-dict.js?v=64"></script>
+<script src="i18n.js?v=6"></script>
 <script src="arcade-feature.js?v=5"></script>
-<script src="arcade-catalogue.js?v=4"></script>
+<script src="arcade-catalogue.js?v=5"></script>
 <style>
 .skip{position:absolute;left:12px;top:-60px;z-index:3000;padding:12px 18px;background:var(--ink);color:var(--paper);font-weight:600;text-decoration:none}
 .skip:focus{top:12px}
@@ -397,10 +398,18 @@ function withTheme(html){
 var t=(window.gtTheme&&gtTheme.resolved())||document.documentElement.getAttribute('data-theme')||'light';
 return String(html).replace(/<html(?![^>]*data-(?:theme|gt-light))/i,'<html data-theme="'+t+'" style="color-scheme:'+t+'"');
 }
+/* Language (lang.js, LANG.md): a game opened as srcdoc has no URL to carry ?lang=, so the hub's language is set before the game's first script
+   (window.__pbLang). Later changes and the load of the frame are announced by SiteLang (postMessage __pbLang). */
+function withLangTag(html){
+var l=window.SiteLang?SiteLang.get():'lb';
+var tag='<script>window.__pbLang='+JSON.stringify(l)+';<\/script>';
+html=String(html);
+return /<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,function(m){return m+tag}):html.replace(/<html[^>]*>/i,function(m){return m+tag});
+}
 function withCareerLock(html,lock){
 if(!lock)return html;
 var tag='<script>window.__tsCareerLock='+JSON.stringify(lock)+';<\/script>';
-return html.indexOf('<head>')>-1?html.replace('<head>','<head>'+tag):tag+html;
+return /<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,function(m){return m+tag}):html.replace(/<html[^>]*>/i,function(m){return m+tag});
 }
 // Freeze the hub page under an open game (position:fixed keeps iOS Safari from scrolling it) and restore the scroll on close.
 var lockedScrollY=0;
@@ -434,7 +443,7 @@ if(!fromHistory&&window.ianCount&&ianCount.view)ianCount.view('/pixelbreak.html?
 var frame=document.getElementById('gf');
 // Give the game keyboard focus as soon as it loads, so arrow/space keys work on
 // iPad (and desktop) without having to tap the canvas first to "activate" it.
-frame.onload=function(){try{frame.contentWindow.focus();}catch(e){}};
+frame.onload=function(){try{frame.contentWindow.focus();}catch(e){}if(window.SiteLang)SiteLang.tellFrames();};
 document.getElementById('overlay').classList.add('open');
 document.body.classList.add('game-open');
 document.documentElement.dataset.liveGame='1';   // invite-pop.js: an invite is a slim banner while a game is open
@@ -453,7 +462,7 @@ if(seq!==openSeq)return; // user closed or opened another game meanwhile
 if(res[1]===null){closeGame();return;} // the prompt was cancelled
 if(res[0].error)throw res[0].error;
 if(window.PB&&PB.onOpenGame)PB.onOpenGame(recordsGame(g),{testMode:res[1]===true});   // before instrument: save injection needs PB.current
-var page=withTheme(withCareerLock(res[0].src,g.careerLock));
+var page=withLangTag(withTheme(withCareerLock(res[0].src,g.careerLock)));
 frame.srcdoc=(window.PB&&PB.instrument)?PB.instrument(page):page;
 try{frame.focus();}catch(e){}
 }).catch(function(){
@@ -650,7 +659,7 @@ document.addEventListener('arcade-feature:change',applyFilters);   // the "Nei" 
 <script src="pixelbreak-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
 <script src="pb/arcade-kit.js?v=57"></script>
-<script type="module" src="pixelbreak-records.js?v=77"></script>
+<script type="module" src="pixelbreak-records.js?v=78"></script>
 <script>
 /* ---------- install as app (PWA) ---------- */
 (function(){
@@ -701,7 +710,7 @@ document.addEventListener('arcade-feature:change',applyFilters);   // the "Nei" 
   sync();
 })();
 </script>
-  <script type="module" src="rtc-ring.js?v=43"></script>
-  <script type="module" src="class-gate.js?v=44"></script>
+  <script type="module" src="rtc-ring.js?v=44"></script>
+  <script type="module" src="class-gate.js?v=45"></script>
 </body>
 </html>

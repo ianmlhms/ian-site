@@ -208,7 +208,18 @@ async function launchWebkitChecked(webkit) {
 
 /* FLOW_BROWSER=webkit runs the flow in Playwright WebKit (the engine of the school iPads) instead of Chromium (the default).
  * WebKit has no --mute-audio: the games of this repo only make sound after a tap, which a headless flow never makes unless it says so. */
-export async function launchBrowser({ fullChromium: wantsFull = false, args = [], power = process.env.FLOW_POWER === "1" && process.env.FLOW_FULL !== "1", strict = false } = {}) {
+/* The site picks its language from the browser (lang.js: lb / de / fr -> Luxembourgish, anything else -> English). Playwright's default
+ * locale is en-US, so every context a flow makes (also the ones made by hand for a second player) starts as a Luxembourgish browser unless
+ * the flow asks for another locale. */
+function withDefaultLocale(browser) {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = (options = {}) => newContext({ locale: "lb-LU", ...options });
+  return browser;
+}
+
+export async function launchBrowser(options = {}) { return withDefaultLocale(await launchBrowserRaw(options)); }
+
+async function launchBrowserRaw({ fullChromium: wantsFull = false, args = [], power = process.env.FLOW_POWER === "1" && process.env.FLOW_FULL !== "1", strict = false } = {}) {
   const playwright = await importPlaywright();
   const { chrome } = powerSettings(power, { strict });
   const fullChromium = wantsFull || chrome === "full";   // FLOW_CHROME=full: every flow in Chrome for Testing
@@ -506,6 +517,7 @@ export async function runFlow(flow, { browser, origin, shotsDir = process.env.FL
   const realFrames = !!flow.measuresFrames || !!flow.fullQuality || !!shotsDir;
   const economy = settings.economy && !!flow.fullChromium && !realFrames;
   const context = await theBrowser.newContext({
+    locale: flow.locale || "lb-LU",   // the site picks its language from the browser (lang.js): flows assert Luxembourgish text unless they ask for another locale
     viewport, screenSize: viewport, deviceScaleFactor: economy ? settings.dsf : 1, serviceWorkers: flow.serviceWorkers || "block",
     hasTouch: !!flow.touch, isMobile: !!flow.touch,
     ...(flow.permissions ? { permissions: flow.permissions } : {}),

@@ -17,8 +17,9 @@
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
 <script src="theme.js?v=36"></script>
-<script src="i18n-dict.js?v=63"></script>
-<script src="i18n.js?v=5"></script>
+<script src="lang.js?v=1"></script>
+<script src="i18n-dict.js?v=64"></script>
+<script src="i18n.js?v=6"></script>
 <style>
   .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   button,a.mini,.tab{touch-action:manipulation}
@@ -81,28 +82,28 @@
 <main class="gt-page">
 <div class="gt-grid">
   <header class="c full gt-nav">
-    <div class="gt-nav-l"><a class="gt-back" href="/">‹ Heem</a><h1 class="gt-page-title">Frënn</h1></div>
-    <div class="gt-navr"><button type="button" class="gt-acct" id="gtAcct">Umellen</button></div>
+    <div class="gt-nav-l"><a class="gt-back" href="/" data-i18n="nav.home">‹ Heem</a><h1 class="gt-page-title" data-i18n="friends.tab.friends">Frënn</h1></div>
+    <div class="gt-navr"><span id="langSw"></span><button type="button" class="gt-acct" id="gtAcct">Umellen</button></div>
   </header>
 
   <div id="gate" class="c full gt-gate" style="display:none">
-    <h3>Mell dech un fir Frënn ze verwalten</h3>
-    <button class="gt-btn" id="gateBtn" type="button">Umellen</button>
+    <h3 data-i18n="friends.gateTitle">Mell dech un fir Frënn ze verwalten</h3>
+    <button class="gt-btn" id="gateBtn" type="button" data-i18n="auth.signinShort">Umellen</button>
   </div>
 
   <div id="app" class="gt-contents" style="display:none">
     <div class="c full gt-sec">
       <div class="add">
-        <input class="gt-input" id="addInput" name="username" type="text" enterkeyhint="send" placeholder="Frënn derbäisetzen (Benotzernumm)" aria-label="Frënn derbäisetzen (Benotzernumm)" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="gt-btn" id="addBtn" type="button">Derbäisetzen</button>
+        <input class="gt-input" id="addInput" name="username" type="text" enterkeyhint="send" placeholder="Frënn derbäisetzen (Benotzernumm)" aria-label="Frënn derbäisetzen (Benotzernumm)" data-i18n-attr="placeholder:gt.friends.addPh|aria-label:gt.friends.addPh" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button class="gt-btn" id="addBtn" type="button" data-i18n="gt.friends.addBtn">Derbäisetzen</button>
       </div>
       <div class="msgline" id="addMsg" role="status" aria-live="polite"></div>
     </div>
     <div class="c full gt-sec" style="padding:0 !important">
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Frënn">
-      <button class="tab active" type="button" role="tab" id="tab-friends" aria-selected="true" aria-controls="panel-friends" data-tab="friends">Frënn</button>
-      <button class="tab" type="button" role="tab" id="tab-requests" aria-selected="false" aria-controls="panel-requests" data-tab="requests"><span>Ufroen</span><span class="tbadge" id="badge-requests" style="display:none"></span></button>
-      <button class="tab" type="button" role="tab" id="tab-activity" aria-selected="false" aria-controls="panel-activity" data-tab="activity">Aktivitéit</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Frënn" data-i18n-attr="aria-label:friends.tab.friends">
+      <button class="tab active" type="button" role="tab" id="tab-friends" aria-selected="true" aria-controls="panel-friends" data-tab="friends" data-i18n="friends.tab.friends">Frënn</button>
+      <button class="tab" type="button" role="tab" id="tab-requests" aria-selected="false" aria-controls="panel-requests" data-tab="requests"><span data-i18n="friends.tab.requests">Ufroen</span><span class="tbadge" id="badge-requests" style="display:none"></span></button>
+      <button class="tab" type="button" role="tab" id="tab-activity" aria-selected="false" aria-controls="panel-activity" data-tab="activity" data-i18n="friends.tab.activity">Aktivitéit</button>
     </nav>
     </div>
     <div class="c full gt-sec top">
@@ -111,14 +112,14 @@
     </section>
 
     <section class="panel" id="panel-requests" role="tabpanel" aria-labelledby="tab-requests" data-panel="requests">
-      <div id="invitesWrap" style="display:none"><h2>Spillaluedungen</h2><div id="invites"></div></div>
-      <div id="reqWrap" style="display:none"><h2>Frënn-Ufroen</h2><div id="requests"></div></div>
-      <div id="sentWrap" style="display:none"><h2>Ufroen, déi du geschéckt hues</h2><div id="sent"></div></div>
-      <div class="empty" id="reqEmpty" style="display:none">Grad näischt Neies.</div>
+      <div id="invitesWrap" style="display:none"><h2 data-i18n="gt.friends.invites">Spillaluedungen</h2><div id="invites"></div></div>
+      <div id="reqWrap" style="display:none"><h2 data-i18n="gt.friends.requests">Frënn-Ufroen</h2><div id="requests"></div></div>
+      <div id="sentWrap" style="display:none"><h2 data-i18n="gt.friends.sent">Ufroen, déi du geschéckt hues</h2><div id="sent"></div></div>
+      <div class="empty" id="reqEmpty" style="display:none" data-i18n="gt.friends.empty">Grad näischt Neies.</div>
     </section>
 
     <section class="panel" id="panel-activity" role="tabpanel" aria-labelledby="tab-activity" data-panel="activity">
-      <div id="activityWrap"><h2>Rezent Aktivitéit</h2><div id="activity"></div></div>
+      <div id="activityWrap"><h2 data-i18n="gt.friends.recent">Rezent Aktivitéit</h2><div id="activity"></div></div>
     </section>
     </div>
   </div>
@@ -151,10 +152,10 @@
 
 <script src="pixelbreak-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script type="module" src="friends.js?v=82"></script>
-<script type="module" src="gitter-acct.js?v=8"></script>
+<script type="module" src="friends.js?v=83"></script>
+<script type="module" src="gitter-acct.js?v=9"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
-<script type="module" src="rtc-ring.js?v=43"></script>
-  <script type="module" src="class-gate.js?v=44"></script>
+<script type="module" src="rtc-ring.js?v=44"></script>
+  <script type="module" src="class-gate.js?v=45"></script>
 </body>
 </html>

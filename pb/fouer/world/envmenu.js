@@ -13,7 +13,8 @@ const TXT = {
     low: 'Low', medium: 'Medium', high: 'High', off: 'Off', outline: 'Outline', glow: 'Glow', envLabel: 'Weather and time', hint: 'Does not change your income.', close: 'Close' },
 };
 const ICON = { random: '🎲', clear: '☀️', cloudy: '⛅', rain: '🌧️', fog: '🌫️', morning: '🌅', noon: '☀️', evening: '🌇', night: '🌙', live: '🕒' };
-export function pickLang() { try { const l = localStorage.getItem('site_lang'); if (TXT[l]) return l; } catch (e) { /* ignore */ } const d = (document.documentElement.lang || 'lb').slice(0, 2); return TXT[d] ? d : 'lb'; }
+/* Schueberfouer Tycoon is Luxembourgish only (Ian, 3 Dec 2026): the site language (lang.js, localStorage.site_lang) does not reach it. */
+export function pickLang() { return 'lb'; }
 
 export function mountEnvUi({ env, r, pitches, lang = pickLang() }) {
   const t = TXT[lang] || TXT.en;

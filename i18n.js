@@ -1,6 +1,6 @@
 /* ============================================================================
- * i18n.js — tiny trilingual engine for ian.lu (LB · DE · EN). No build step.
- * Load as a plain <script> in <head> AFTER i18n-dict.js and theme.js.
+ * i18n.js — DOM translation for ian.lu (LB · EN), on top of lang.js (SiteLang owns detection, storage, the switch and the iframe
+ * protocol — see LANG.md). No build step. Load as a plain <script> in <head> AFTER lang.js, i18n-dict.js and theme.js.
  *
  *   Markup:
  *     <h1 data-i18n="key">fallback</h1>            -> textContent
@@ -8,8 +8,8 @@
  *     <input data-i18n-attr="placeholder:key|title:key2">
  *
  *   JS API (window.I18N):
- *     t(key)            -> translated string for the active language
- *     lang              -> "lb" | "de" | "en"
+ *     t(key, lang?)     -> translated string for the active language (en falls back to lb; a missing key shows the key)
+ *     lang              -> "lb" | "en"
  *     set(lang)         -> switch language, persist, re-apply, fire i18n:change
  *     apply(root?)      -> (re)translate a DOM subtree (default: document)
  *     onChange(fn)      -> subscribe to language changes (also fires once now)
@@ -20,40 +20,15 @@
 (function () {
   "use strict";
 
-  var LANGS = ["lb", "de", "en"];
-  // Luxembourgish only since 6 Nov 2026 (Ian's decision): read() below always
-  // answers "lb". apply() sets documentElement.lang at runtime; pages whose
-  // static fallback markup is still English keep a static lang="en" for no-JS
-  // crawlers until their markup is translated.
-  var DEFAULT_LANG = "lb";
-  var STORE_KEY = "site_lang";
+  var SL = window.SiteLang;
+  if (!SL) { console.error("i18n.js needs lang.js before it"); return; }
+  var LANGS = SL.LANGS;
   var DICT = window.I18N_DICT || {};
-
-  // A page can pin one language with <html data-lang-lock="en"> (the pages a
-  // Garmin watch QR opens, which visitors from anywhere scan): no switcher, and
-  // the visitor's stored choice for the rest of the site is left untouched.
-  var LOCKED = (function () {
-    var l = document.documentElement.getAttribute("data-lang-lock");
-    return LANGS.indexOf(l) >= 0 ? l : null;
-  })();
-
-  // Luxembourgish only (Ian, 6 Nov 2026): no switcher, and a stored de/en
-  // choice or the browser language no longer count. The de/en strings stay in
-  // i18n-dict.js. The stored preference is overwritten with "lb" because many
-  // modules and games read localStorage.site_lang directly instead of asking
-  // I18N. A data-lang-lock page (the Garmin QR pages) keeps its pinned language.
-  function read() {
-    if (LOCKED) return LOCKED;
-    try { localStorage.setItem(STORE_KEY, DEFAULT_LANG); } catch (e) { /* private mode */ }
-    return DEFAULT_LANG;
-  }
-
-  var lang = read();
 
   function t(key, l) {
     var entry = DICT[key];
     if (!entry) return key; // surfaces missing keys instead of blanking text
-    return entry[l || lang] || entry.en || entry.lb || key;
+    return entry[l || SL.get()] || entry.lb || entry.en || key;
   }
 
   function applyAttrs(el) {
@@ -70,7 +45,7 @@
 
   function apply(root) {
     root = root || document;
-    document.documentElement.lang = lang;
+    document.documentElement.lang = SL.get();
     root.querySelectorAll("[data-i18n]").forEach(function (el) {
       el.textContent = t(el.getAttribute("data-i18n"));
     });
@@ -78,75 +53,22 @@
       el.innerHTML = t(el.getAttribute("data-i18n-html"));
     });
     root.querySelectorAll("[data-i18n-attr]").forEach(applyAttrs);
-    syncSwitchers();
-  }
-
-  // Kept for callers; the site no longer changes language.
-  function set() {}
-
-  // ---- language switcher (auto-mounts into every #langSw host) -------------
-  function injectCss() {
-    if (document.getElementById("i18n-css")) return;
-    var s = document.createElement("style");
-    s.id = "i18n-css";
-    s.textContent =
-      ".langsw{display:inline-flex;align-items:stretch;border:1px solid var(--border,#2a2a4a);" +
-      "border-radius:9px;overflow:hidden;vertical-align:middle}" +
-      ".langsw button{background:transparent;color:var(--muted,#8888aa);border:none;" +
-      "padding:6px 9px;font-weight:800;font-size:12px;line-height:1.2;cursor:pointer;font-family:inherit}" +
-      ".langsw button+button{border-left:1px solid var(--border,#2a2a4a)}" +
-      ".langsw button.on{background:var(--accent,#6ea8fe);color:#fff}";
-    document.head.appendChild(s);
-  }
-
-  function buildSwitcher(host) {
-    host.classList.add("langsw");
-    host.setAttribute("role", "group");
-    host.setAttribute("aria-label", "Language");
-    host.innerHTML = LANGS.map(function (l) {
-      return '<button type="button" data-lang="' + l + '">' + l.toUpperCase() + "</button>";
-    }).join("");
-    host.querySelectorAll("button").forEach(function (b) {
-      b.addEventListener("click", function () { set(b.getAttribute("data-lang")); });
-    });
-  }
-
-  function syncSwitchers() {
-    document.querySelectorAll(".langsw").forEach(function (sw) {
-      sw.querySelectorAll("button").forEach(function (b) {
-        b.classList.toggle("on", b.getAttribute("data-lang") === lang);
-      });
-    });
-  }
-
-  // The LB/DE/EN switcher is gone (Luxembourgish only). The #langSw hosts stay
-  // in the pages as empty spans: theme.js still anchors its picker there.
-  var SWITCHER_ENABLED = false;
-  function mountSwitchers() {
-    if (LOCKED || !SWITCHER_ENABLED) return;
-    document.querySelectorAll("#langSw, [data-langsw]").forEach(function (host) {
-      if (!host.dataset.i18nMounted) {
-        host.dataset.i18nMounted = "1";
-        buildSwitcher(host);
-      }
-    });
   }
 
   function onChange(fn) {
     document.addEventListener("i18n:change", function (e) { fn(e.detail.lang); });
-    fn(lang); // fire immediately so callers render in the current language
+    fn(SL.get()); // fire immediately so callers render in the current language
   }
 
-  function boot() {
-    injectCss();
-    mountSwitchers();
-    apply(document);
-  }
+  // A language change (the switch, the account, the hub telling a game) re-translates the page.
+  document.addEventListener("i18n:change", function () { apply(document); });
+
+  function boot() { apply(document); }
 
   window.I18N = {
-    get lang() { return lang; },
+    get lang() { return SL.get(); },
     t: t,
-    set: set,
+    set: function (l) { return SL.set(l); },
     apply: apply,
     onChange: onChange,
     LANGS: LANGS,

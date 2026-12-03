@@ -13,10 +13,9 @@ export function esc(value) {
   }[character]));
 }
 
-// Luxembourgish only (6 Nov 2026): I18N answers "lb" (or a page's locked
-// language); without I18N the site's language is still Luxembourgish.
+// lang.js decides (lb or en, 3 Dec 2026); without it the site's default is still Luxembourgish.
 function preferredLanguage() {
-  return window.I18N?.lang || "lb";
+  return window.SiteLang?.get() || window.I18N?.lang || "lb";
 }
 
 export function translate(key, fallback) {

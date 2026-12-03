@@ -34,7 +34,9 @@
       .catch(function (error) { console.info("[game-data] persistent storage request failed", error); });
   }
 
+  var LB_ONLY_GAMES = ["fouer", "lux-drive", "train-sim"];   // Luxembourgish only (Ian, 3 Dec 2026): the site language (lang.js) does not reach them
   function pickLang(game) {
+    if (LB_ONLY_GAMES.indexOf(game) >= 0) return "lb";
     var own = readStore("pb_" + game + "_lang");
     var site = readStore("site_lang");
     return LANGS.indexOf(own) >= 0 ? own : LANGS.indexOf(site) >= 0 ? site : "lb";

@@ -9,7 +9,7 @@
  * The page calls: PB.chooseMode(game) (owner prompt: true = test, false = normal, null = cancelled),
  * PB.onOpenGame(game, {testMode}), PB.instrument(html), PB.onCloseGame().
  */
-import * as auth from "./auth.js?v=49";
+import * as auth from "./auth.js?v=50";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 
 import { compactScore, scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=13";
@@ -1026,6 +1026,8 @@ function modal(html) {
 }
 
 let authModal, boardModal;
+/* Two-language text (lang.js): L("Luxembourgish", "English") answers in the active language. */
+const L = (lb, en) => (window.SiteLang?.get() === "en" ? en : lb);
 function renderAccount() {
   let btn = document.getElementById("pbAcct");
   if (!btn) {
@@ -1036,15 +1038,17 @@ function renderAccount() {
     btn.onclick = openAuth;
     host.appendChild(btn);
   }
-  btn.innerHTML = session ? esc(username) : "Umellen";
+  btn.innerHTML = session ? esc(username) : L("Umellen", "Sign in");
 }
+
+document.addEventListener("i18n:change", () => { try { renderAccount(); } catch (error) { console.warn("[Arcade] account button", error); } });
 
 function openAuth() {
   if (session) {
     authModal.querySelector(".pb-box").innerHTML =
-      `<button class="pb-x">&times;</button><h3>Ugemellt</h3>
-       <p style="color:var(--text2);font-size:13px">als <b>${esc(username)}</b></p>
-       <button class="pb-go" id="pbOut">Ofmellen</button>`;
+      `<button class="pb-x">&times;</button><h3>${L("Ugemellt", "Signed in")}</h3>
+       <p style="color:var(--text2);font-size:13px">${L("als", "as")} <b>${esc(username)}</b></p>
+       <button class="pb-go" id="pbOut">${L("Ofmellen", "Sign out")}</button>`;
     authModal.querySelector(".pb-x").onclick = () => authModal.classList.remove("open");
     authModal.querySelector("#pbOut").onclick = async () => { await sb.auth.signOut(); authModal.classList.remove("open"); };
     authModal.classList.add("open");
@@ -1056,13 +1060,13 @@ function openAuth() {
       <button class="pb-x">&times;</button>
       <h3>Arcade</h3>
       <div class="pb-tabs">
-        <button class="pb-tab ${mode==='in'?'active':''}" data-m="in">Umellen</button>
-        <button class="pb-tab ${mode==='up'?'active':''}" data-m="up">Kont erstellen</button>
+        <button class="pb-tab ${mode==='in'?'active':''}" data-m="in">${L("Umellen", "Sign in")}</button>
+        <button class="pb-tab ${mode==='up'?'active':''}" data-m="up">${L("Kont erstellen", "Create account")}</button>
       </div>
-      ${mode==='up'?'<input id="pbUser" placeholder="Benotzernumm" maxlength="24" autocomplete="username">':''}
-      <input id="pbEmail" type="email" placeholder="E-Mail" autocomplete="email">
-      <input id="pbPass" type="password" placeholder="Passwuert (mindestens 6)" autocomplete="current-password">
-      <button class="pb-go">${mode==='up'?'Kont erstellen':'Umellen'}</button>
+      ${mode==='up'?'<input id="pbUser" placeholder="${L("Benotzernumm", "Username")}" maxlength="24" autocomplete="username">':''}
+      <input id="pbEmail" type="email" placeholder="${L("E-Mail", "Email")}" autocomplete="email">
+      <input id="pbPass" type="password" placeholder="${L("Passwuert (mindestens 6)", "Password (at least 6)")}" autocomplete="current-password">
+      <button class="pb-go">${mode==='up'?L("Kont erstellen", "Create account"):L("Umellen", "Sign in")}</button>
       <div class="pb-msg" id="pbMsg"></div>`;
     const box = authModal.querySelector(".pb-box");
     box.querySelector(".pb-x").onclick = () => authModal.classList.remove("open");
@@ -1073,20 +1077,20 @@ function openAuth() {
     const msg = document.getElementById("pbMsg");
     const email = val("pbEmail"), pass = val("pbPass");
     msg.className = "pb-msg";
-    if (!email || pass.length < 6) { msg.className = "pb-msg err"; msg.textContent = "Gëff eng E-Mail an e Passwuert mat mindestens 6 Zeechen an."; return; }
+    if (!email || pass.length < 6) { msg.className = "pb-msg err"; msg.textContent = L("Gëff eng E-Mail an e Passwuert mat mindestens 6 Zeechen an.", "Enter an email and a password with at least 6 characters."); return; }
     msg.textContent = "…";
     try {
       if (mode === "up") {
         const uname = val("pbUser") || email.split("@")[0];
         const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { username: uname } } });
         if (error) throw error;
-        if (!data.session) { msg.className = "pb-msg ok"; msg.textContent = "Kont erstallt. Bestätegt deng E-Mail, dann mell dech un."; return; }
+        if (!data.session) { msg.className = "pb-msg ok"; msg.textContent = L("Kont erstallt. Bestätegt deng E-Mail, dann mell dech un.", "Account created. Confirm your email, then sign in."); return; }
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password: pass });
         if (error) throw error;
       }
       authModal.classList.remove("open");
-    } catch (e) { msg.className = "pb-msg err"; msg.textContent = e.message || "Et ass eppes schifgaangen."; }
+    } catch (e) { msg.className = "pb-msg err"; msg.textContent = e.message || L("Et ass eppes schifgaangen.", "Something went wrong."); }
   };
   draw();
   authModal.classList.add("open");
@@ -1219,16 +1223,16 @@ async function renderSkiDistance() {
   if (!box) return;
   const host = document.createElement("div");
   host.id = "pbSkiDist"; host.style.marginTop = "18px";
-  host.innerHTML = `<h3 style="font-size:16px">Wäitste Skifuerer <span style="font-weight:400;color:var(--text2)">· km gefuer</span></h3><div class="pb-skidist" style="margin-top:8px;color:var(--text2)">Gëtt gelueden …</div>`;
+  host.innerHTML = `<h3 style="font-size:16px">${L("Wäitste Skifuerer", "Farthest skiers")} <span style="font-weight:400;color:var(--text2)">· ${L("km gefuer", "km skied")}</span></h3><div class="pb-skidist" style="margin-top:8px;color:var(--text2)">${L("Gëtt gelueden …", "Loading …")}</div>`;
   box.appendChild(host);
   const body = host.querySelector(".pb-skidist");
-  const km = (m) => (Math.max(0, Number(m) || 0) / 1000).toLocaleString("de-LU", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " km";
+  const km = (m) => (Math.max(0, Number(m) || 0) / 1000).toLocaleString(L("de-LU", "en-GB"), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " km";
   try {
     if (!sb) throw new Error("offline");
     const { data, error } = await sb.rpc("ski_distance_board", {});
     if (error) throw error;
     const rows = Array.isArray(data) ? data : [];
-    if (!rows.length) { body.textContent = "Nach keen gefuer. Sief deen éischten!"; return; }
+    if (!rows.length) { body.textContent = L("Nach keen gefuer. Sief deen éischten!", "Nobody has skied yet. Be the first!"); return; }
     let prev = 0;
     const lines = rows.map((r) => {
       const gap = prev && r.rank > prev + 1 ? `<div style="text-align:center;opacity:.6">…</div>` : "";
@@ -1238,7 +1242,7 @@ async function renderSkiDistance() {
     body.innerHTML = lines.join("");
   } catch (error) {
     console.warn("[Arcade] ski distance board unavailable", error);
-    body.textContent = "D'Klassement ass grad net erreechbar.";
+    body.textContent = L("D'Klassement ass grad net erreechbar.", "The ranking is not available right now.");
   }
 }
 
@@ -1355,7 +1359,7 @@ let saveHintDismissed = false;
 let savingGameId = null;   // the open game has posted a progress save
 
 function hintLanguage() {
-  const langs = ["lb", "de", "en"];
+  const langs = ["lb", "en"];
   if (langs.includes(window.I18N?.lang)) return window.I18N.lang;
   try {
     const saved = localStorage.getItem("site_lang");

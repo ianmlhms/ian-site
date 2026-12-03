@@ -1,4 +1,4 @@
-import * as auth from "./auth.js?v=49";
+import * as auth from "./auth.js?v=50";
 import { validateDeck } from "./ppt-ai.js?v=41";
 
 const MAX_CONCURRENCY = 4;

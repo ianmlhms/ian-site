@@ -206,7 +206,7 @@ if (!window.THREE) {
  * (invite-pop.js starts from auth.js). Load the client once the game is up (the config is loaded in the head); in the arcade frame the shell already does it. */
 (function () {
   try { if (window.top !== window) return; } catch (error) { return; }
-  function go() { import("/auth.js?v=49").then(function (auth) { return auth.client(); }).catch(function (error) { console.warn("[ski] invites unavailable", error); }); }
+  function go() { import("/auth.js?v=50").then(function (auth) { return auth.client(); }).catch(function (error) { console.warn("[ski] invites unavailable", error); }); }
   function lib() {   // the same pinned client build as lobby.html (auth.js would otherwise import it as an ES module from the CDN)
     var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js";
     s.integrity = "sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz"; s.crossOrigin = "anonymous"; s.onload = go; s.onerror = go; document.head.appendChild(s);
