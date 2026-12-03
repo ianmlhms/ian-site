@@ -9,7 +9,8 @@
   <meta name="description" content="Schëffer versenken op ian.lu — setz deng Flott an a spill géint e Frënd op zwee Geräter oder géint de Computer." />
   <link rel="canonical" href="https://ian.lu/battleship.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="mp-gate.js?v=10" data-game="battleship" data-over="#rematch"></script>
+<script src="mp-gate.js?v=11" data-game="battleship" data-over="#rematch"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -56,7 +57,7 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Schëffer versenken</h1>
+  <h1 id="gameTitle">Schëffer versenken</h1>
   <div class="spacer"></div>
   <span class="sub">room <code id="roomc"></code></span>
 </header>
@@ -65,38 +66,58 @@
   <div class="sub" id="sub" aria-live="polite"></div>
 
   <div id="setup" style="display:none;width:100%;flex-direction:column;align-items:center;gap:12px">
-    <div class="label">Deng Flott — setz deng Schëffer</div>
+    <div class="label" data-t="setupLabel">Deng Flott — setz deng Schëffer</div>
     <div class="fleet" id="fleet" aria-hidden="true"></div>
-    <div class="grid place" id="own" role="group" aria-label="Gitter vun denger Flott"></div>
+    <div class="grid place" id="own" role="group" aria-label="Gitter vun denger Flott" data-ta="ownGrid"></div>
     <div class="toolbar">
       <div class="seg">
-        <button type="button" id="orientH" class="seg-b active" aria-pressed="true">→ Horizontal</button>
-        <button type="button" id="orientV" class="seg-b" aria-pressed="false">↓ Vertikal</button>
+        <button type="button" id="orientH" class="seg-b active" aria-pressed="true" data-t="orientH">→ Horizontal</button>
+        <button type="button" id="orientV" class="seg-b" aria-pressed="false" data-t="orientV">↓ Vertikal</button>
       </div>
-      <button type="button" class="btn ghost" id="shuffle">Mëschen</button>
-      <button type="button" class="btn ghost" id="clear">Läschen</button>
-      <button type="button" class="btn" id="ready" disabled>Prett</button>
+      <button type="button" class="btn ghost" id="shuffle" data-t="shuffle">Mëschen</button>
+      <button type="button" class="btn ghost" id="clear" data-t="clear">Läschen</button>
+      <button type="button" class="btn" id="ready" disabled data-t="ready">Prett</button>
     </div>
-    <div class="sub">Wiel eng Richtung, tipp op e Feld fir ze setzen · tipp op e Schëff fir et ewechzehuelen.</div>
+    <div class="sub" data-t="setupHint">Wiel eng Richtung, tipp op e Feld fir ze setzen · tipp op e Schëff fir et ewechzehuelen.</div>
   </div>
 
   <div id="play" style="display:none;width:100%;flex-direction:column;align-items:center;gap:12px">
-    <div class="label">Géigner-Gewässer — tipp fir ze schéissen</div>
-    <div class="grid fire" id="enemy" role="group" aria-label="Gitter vun de Géigner-Gewässer"></div>
-    <div class="label">Deng Flott</div>
-    <div class="grid" id="ownSmall" role="group" aria-label="Gitter vun denger Flott"></div>
+    <div class="label" data-t="enemyLabel">Géigner-Gewässer — tipp fir ze schéissen</div>
+    <div class="grid fire" id="enemy" role="group" aria-label="Gitter vun de Géigner-Gewässer" data-ta="enemyGrid"></div>
+    <div class="label" data-t="ownLabel">Deng Flott</div>
+    <div class="grid" id="ownSmall" role="group" aria-label="Gitter vun denger Flott" data-ta="ownGrid"></div>
   </div>
-  <button type="button" class="btn ghost" id="rematch" style="display:none"><span aria-hidden="true">↻</span> Nei Partie</button>
+  <button type="button" class="btn ghost" id="rematch" style="display:none"><span aria-hidden="true">↻</span> <span data-t="newGame">Nei Partie</span></button>
 </div>
 
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-battleship" data-arcade-title="Schëffer versenken" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script src="game-common.js?v=6"></script>
+<script src="game-common.js?v=7"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
 const N=8, SHIPS=[4,3,3,2];
 const GC=window.GameCommon;
+const ORIG_TITLE=document.title;
+const T=GC.makeT({
+  title:{lb:"Schëffer versenken",en:"Battleship"}, titleAi:{lb:"Schëffer · Computer",en:"Battleship · Computer"},
+  setupLabel:{lb:"Deng Flott — setz deng Schëffer",en:"Your fleet: place your ships"},
+  ownGrid:{lb:"Gitter vun denger Flott",en:"Grid of your fleet"}, enemyGrid:{lb:"Gitter vun de Géigner-Gewässer",en:"Grid of the enemy waters"},
+  orientH:{lb:"→ Horizontal",en:"→ Horizontal"}, orientV:{lb:"↓ Vertikal",en:"↓ Vertical"},
+  shuffle:{lb:"Mëschen",en:"Shuffle"}, clear:{lb:"Läschen",en:"Clear"}, ready:{lb:"Prett",en:"Ready"},
+  setupHint:{lb:"Wiel eng Richtung, tipp op e Feld fir ze setzen · tipp op e Schëff fir et ewechzehuelen.",en:"Pick a direction, tap a square to place · tap a ship to remove it."},
+  enemyLabel:{lb:"Géigner-Gewässer — tipp fir ze schéissen",en:"Enemy waters: tap to shoot"}, ownLabel:{lb:"Deng Flott",en:"Your fleet"},
+  newGame:{lb:"Nei Partie",en:"New game"},
+  hit:{lb:"Treffer",en:"Hit"}, miss:{lb:"Dernieft",en:"Miss"}, ship:{lb:"Schëff",en:"Ship"}, water:{lb:"Waasser",en:"Water"},
+  waitingOpp:{lb:"Waart op de Géigner …",en:"Waiting for your opponent …"},
+  fleetReady:{lb:"Flott prett — dréck op Prett",en:"Fleet ready: press Ready"}, placeShips:{lb:"Setz deng Schëffer",en:"Place your ships"},
+  shareCode:{lb:"Deel de Raumcode <code>{room}</code>, dass däi Géigner bäitrieden kann.",en:"Share the room code <code>{room}</code> so your opponent can join."},
+  oppGone:{lb:"De Géigner ass fort …",en:"Your opponent has left …"}, oppGoneSub:{lb:"Waart, bis e erëm do ass. D'Spill bleift stoen.",en:"Wait until they are back. The game stays paused."},
+  yourShot:{lb:"Du bass drun — schéiss!",en:"Your turn: shoot!"}, compShoots:{lb:"De Computer schéisst …",en:"The computer is shooting …"}, oppTurn:{lb:"De Géigner ass drun…",en:"Your opponent's turn …"},
+  nSunk:{lb:"Schëff versenkt!",en:"Ship sunk!"}, nHit:{lb:"Treffer!",en:"Hit!"}, nMiss:{lb:"Dernieft.",en:"Miss."},
+  cSunk:{lb:"De Computer huet däi Schëff versenkt!",en:"The computer sank your ship!"}, cHit:{lb:"De Computer huet getraff.",en:"The computer hit you."}, cMiss:{lb:"De Computer huet verfeelt.",en:"The computer missed."},
+  oSunk:{lb:"De Géigner huet e Schëff versenkt!",en:"Your opponent sank a ship!"}, oHit:{lb:"De Géigner huet getraff.",en:"Your opponent hit you."}, oMiss:{lb:"De Géigner huet verfeelt.",en:"Your opponent missed."},
+});
 const { AI, room, role, other } = GC;
 document.getElementById("roomc").textContent=AI?"computer 🤖":room;
 const $=(id)=>document.getElementById(id);
@@ -170,7 +191,7 @@ function shuffle(){
 function clearAll(){ own=empty(); placed=[]; toPlace=[...SHIPS]; renderSetup(); }
 
 // ---------- rendering ----------
-const cellName=(r,c,v,reveal)=>String.fromCharCode(65+r)+(c+1)+": "+(v===2?"Treffer":v===3?"Dernieft":v===1&&reveal?"Schëff":"Waasser");
+const cellName=(r,c,v,reveal)=>String.fromCharCode(65+r)+(c+1)+": "+(v===2?T("hit"):v===3?T("miss"):v===1&&reveal?T("ship"):T("water"));
 function grid(el,board,reveal,onclick,sunk){
   const kids=Array.from(el.children), focusIdx=kids.indexOf(document.activeElement);
   el.innerHTML="";
@@ -202,8 +223,8 @@ function renderSetup(){
   $("orientV").classList.toggle("active", orient==="v");
   $("orientH").setAttribute("aria-pressed", orient==="h");
   $("orientV").setAttribute("aria-pressed", orient==="v");
-  setStatus(myReady?"Waart op de Géigner …":(allPlaced()?"Flott prett — dréck op Prett":"Setz deng Schëffer"),
-    oppHere?"":"Deel de Raumcode <code>"+room+"</code>, dass däi Géigner bäitrieden kann.");
+  setStatus(myReady?T("waitingOpp"):(allPlaced()?T("fleetReady"):T("placeShips")),
+    oppHere?"":T("shareCode",{room}));
 }
 function renderPlay(){
   persistLocal();
@@ -211,9 +232,9 @@ function renderPlay(){
   $("enemy").className="grid"+(turn===role&&!over?" fire":"");
   grid($("enemy"),enemy,false,(r,c)=>fire(r,c),sunkEnemy);
   grid($("ownSmall"),own,true,null);
-  if(over) setStatus(over===role?"Du hues gewonn!":"Du hues verluer.",note);
-  else if(!AI&&!oppHere) setStatus("De Géigner ass fort …","Waart, bis e erëm do ass. D'Spill bleift stoen.");
-  else setStatus(turn===role?"Du bass drun — schéiss!":(AI?"De Computer schéisst …":"De Géigner ass drun…"),note);
+  if(over) setStatus(T(over===role?"win":"lose"),T(note));
+  else if(!AI&&!oppHere) setStatus(T("oppGone"),T("oppGoneSub"));
+  else setStatus(turn===role?T("yourShot"):T(AI?"compShoots":"oppTurn"),T(note));
   if(over && !AI && !recorded){ recorded=true; recordResult("battleship", over===role?"win":"loss"); }
   $("rematch").style.display=over?"":"none";
 }
@@ -229,7 +250,7 @@ function fire(r,c){
     enemy[r][c]=hit?2:3;
     const sunk=hit?sunkShip(aiShips,aiBoard,r,c):null;
     if(sunk) sunkEnemy=[...sunkEnemy,...sunk.map(([a,b])=>a+","+b)];
-    note=sunk?"Schëff versenkt!":hit?"Treffer!":"Dernieft.";
+    note=sunk?"nSunk":hit?"nHit":"nMiss";
     if(!aiBoard.flat().some(v=>v===1)){ over=role; renderPlay(); return; }   // sank them all
     turn=other; renderPlay();
     setTimeout(aiFire, 650);
@@ -266,7 +287,7 @@ function aiFire(){
   const [r,c]=aiPickTarget();
   const hit = own[r][c]===1;
   own[r][c]= hit?2:3;
-  note=hit?(sunkShip(placed,own,r,c)?"De Computer huet däi Schëff versenkt!":"De Computer huet getraff."):"De Computer huet verfeelt.";
+  note=hit?(sunkShip(placed,own,r,c)?"cSunk":"cHit"):"cMiss";
   if(hit){ for(const [dr,dc] of [[0,1],[0,-1],[1,0],[-1,0]]){ const rr=r+dr, cc=c+dc;
     if(rr>=0&&rr<N&&cc>=0&&cc<N&&!aiTried(rr,cc)) aiHunt.push([rr,cc]); } }
   if(!own.flat().some(v=>v===1)){ over=other; renderPlay(); return; }   // computer wins
@@ -278,7 +299,7 @@ function onFire(r,c){
   own[r][c]=hitShip?2:3;
   const lost=!own.flat().some(v=>v===1);
   const sunk=hitShip?sunkShip(placed,own,r,c):null;
-  note=hitShip?(sunk?"De Géigner huet e Schëff versenkt!":"De Géigner huet getraff."):"De Géigner huet verfeelt.";
+  note=hitShip?(sunk?"oSunk":"oHit"):"oMiss";
   ch.send({type:"broadcast",event:"result",payload:{r,c,hit:hitShip,lost,sunk}});
   if(lost) over=other;
   turn=role;
@@ -289,12 +310,11 @@ function onResult(r,c,hit,lost,sunk){
   enemy[r][c]=hit?2:3; if(lost) over=role;
   const cells=Array.isArray(sunk)&&sunk.length<=4&&sunk.every(x=>Array.isArray(x)&&isCell(x[0],x[1]))?sunk.map(x=>x[0]+","+x[1]):[];
   if(cells.length) sunkEnemy=[...sunkEnemy,...cells];
-  note=cells.length?"Schëff versenkt!":hit?"Treffer!":"Dernieft.";
+  note=cells.length?"nSunk":hit?"nHit":"nMiss";
   renderPlay();
 }
 
 if(AI){
-  document.querySelector(".bar h1").textContent="Schëffer · Computer";
   GC.mountDifficulty(()=>difficulty,(d)=>{difficulty=d;});
   clearAll(); phase="setup"; oppHere=true; renderSetup();
 } else if (!(window.MPGate && window.MPGate.redirecting)) {   // mp-gate.js sends a bare visit to the lobby (lobby.html)
@@ -321,9 +341,18 @@ if(AI){
       if(oppHere&&myReady&&phase==="setup") ch.send({type:"broadcast",event:"ready",payload:{}}); // re-announce for late joiners
       if(phase==="setup") renderSetup(); else if(phase==="play"&&!over) renderPlay();
     },
-    onSeatTaken:()=>setStatus("Plaz scho besat",`Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`),
+    onSeatTaken:()=>setStatus(T("seatTaken"),T("seatTakenSub",{role})),
   });
 }
+
+function applyLang(){
+  document.title=GC.lang()==="lb"?ORIG_TITLE:T("title")+" — ian.lu";
+  const h=document.querySelector(".arcade-bar__title, .bar h1"); if(h) h.textContent=T(AI?"titleAi":"title");
+  document.querySelectorAll("[data-t]").forEach(e=>{ e.textContent=T(e.dataset.t); });
+  document.querySelectorAll("[data-ta]").forEach(e=>{ e.setAttribute("aria-label",T(e.dataset.ta)); });
+  if(phase==="play"||over) renderPlay(); else renderSetup();
+}
+GC.onLang(applyLang);
 
 $("orientH").onclick=()=>{ orient="h"; renderSetup(); };
 $("orientV").onclick=()=>{ orient="v"; renderSetup(); };

@@ -9,7 +9,8 @@
   <meta name="description" content="Punkten a Këschten op ian.lu — hol der déi meescht Këschten, géint e Frënd op zwee Geräter oder géint de Computer." />
   <link rel="canonical" href="https://ian.lu/dots.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="mp-gate.js?v=10" data-game="dots" data-over="#rematch"></script>
+<script src="mp-gate.js?v=11" data-game="dots" data-over="#rematch"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -60,7 +61,7 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Punkten a Këschten</h1>
+  <h1 id="gameTitle">Punkten a Këschten</h1>
   <div class="spacer"></div>
 </header>
 
@@ -75,11 +76,23 @@
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-dots" data-arcade-title="Punkten a Këschten" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script src="game-common.js?v=6"></script>
+<script src="game-common.js?v=7"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
 const N = 4;                                   // boxes per side (5x5 dots)
 const GC = window.GameCommon;
+const ORIG_TITLE = document.title;
+const T = GC.makeT({
+  title: { lb: "Punkten a Këschten", en: "Dots & Boxes" },
+  titleAi: { lb: "Punkten · Computer", en: "Dots & Boxes · Computer" },
+  boardLabel: { lb: "Punkten-a-Këschten-Brett", en: "Dots & Boxes board" },
+  hLine: { lb: "Horizontal Linn, Rei {r}, Kolonn {c}", en: "Horizontal line, row {r}, column {c}" },
+  vLine: { lb: "Vertikal Linn, Rei {r}, Kolonn {c}", en: "Vertical line, row {r}, column {c}" },
+  green: { lb: "Gréng", en: "Green" }, black: { lb: "Schwaarz", en: "Black" },
+  greenLc: { lb: "gréng", en: "green" }, blackLc: { lb: "schwaarz", en: "black" },
+  you: { lb: " (du)", en: " (you)" },
+  again: { lb: "Maach eng Këscht zou, da bass de nach eng Kéier drun.", en: "Close a box and you go again." },
+});
 const { AI, room, role } = GC;
 const me = role === "host" ? 1 : 2;          // 1 = blue (host, first), 2 = red
 const opp = me === 1 ? 2 : 1;
@@ -124,13 +137,13 @@ function render() {
       d.className = "edge hedge " + (set ? "set" : (mine ? "open" : "")) + (lastEdge === `h${i}.${j}` ? " last" : "");
       if (set) d.style.setProperty("--ec", COL[set]);
       d.innerHTML = "<i></i>";
-      if (mine && !set) { d.onclick = () => play("h", i, j, me, true); d.setAttribute("aria-label", `Horizontal Linn, Rei ${i + 1}, Kolonn ${j + 1}`); }
+      if (mine && !set) { d.onclick = () => play("h", i, j, me, true); d.setAttribute("aria-label", T("hLine", { r: i + 1, c: j + 1 })); }
     } else if (!er && ec) {          // vertical edge
       const i = (gr - 1) / 2, j = gc / 2, set = v[i][j];
       d.className = "edge vedge " + (set ? "set" : (mine ? "open" : "")) + (lastEdge === `v${i}.${j}` ? " last" : "");
       if (set) d.style.setProperty("--ec", COL[set]);
       d.innerHTML = "<i></i>";
-      if (mine && !set) { d.onclick = () => play("v", i, j, me, true); d.setAttribute("aria-label", `Vertikal Linn, Rei ${i + 1}, Kolonn ${j + 1}`); }
+      if (mine && !set) { d.onclick = () => play("v", i, j, me, true); d.setAttribute("aria-label", T("vLine", { r: i + 1, c: j + 1 })); }
     } else {                         // box
       const i = (gr - 1) / 2, j = (gc - 1) / 2, o = own[i][j];
       d.className = "box";
@@ -146,17 +159,16 @@ function render() {
   const [s1, s2] = tally();
   const mine1 = me === 1;
   $("scores").innerHTML =
-    `<span class="s"><span class="swatch" style="background:var(--p1)" aria-hidden="true"></span><span class="sr">Gréng: </span>${s1}${mine1 ? " (du)" : ""}</span>` +
-    `<span class="s"><span class="swatch" style="background:var(--p2)" aria-hidden="true"></span><span class="sr">Schwaarz: </span>${s2}${!mine1 ? " (du)" : ""}</span>`;
+    `<span class="s"><span class="swatch" style="background:var(--p1)" aria-hidden="true"></span><span class="sr">${T("green")}: </span>${s1}${mine1 ? T("you") : ""}</span>` +
+    `<span class="s"><span class="swatch" style="background:var(--p2)" aria-hidden="true"></span><span class="sr">${T("black")}: </span>${s2}${!mine1 ? T("you") : ""}</span>`;
   updateStatus();
 }
 function updateStatus() {
-  const dot = `<span class="me" style="background:${COL[me]}" aria-hidden="true"></span><span class="sr">(${me === 1 ? "gréng" : "schwaarz"})</span>`;
-  if (over === "draw") return setStatus("Onentschidden.");
-  if (over) return setStatus(over === me ? "Du hues gewonn!" : "Du hues verluer.");
-  if (!oppHere) return setStatus("Waart op de Géigner …", `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
-  setStatus(turn === me ? `Du bass drun ${dot}` : (AI ? "De Computer denkt …" : "De Géigner ass drun"),
-    "Maach eng Këscht zou, da bass de nach eng Kéier drun.");
+  const dot = `<span class="me" style="background:${COL[me]}" aria-hidden="true"></span><span class="sr">(${T(me === 1 ? "greenLc" : "blackLc")})</span>`;
+  if (over === "draw") return setStatus(T("draw"));
+  if (over) return setStatus(T(over === me ? "win" : "lose"));
+  if (!oppHere) return setStatus(T("waiting"), T("shareCode", { room }));
+  setStatus(turn === me ? `${T("yourTurn")} ${dot}` : T(AI ? "thinking" : "theirTurn"), T("again"));
 }
 function setStatus(hh, sub = "") {
   if ($("status").innerHTML !== hh) $("status").innerHTML = hh;
@@ -182,7 +194,7 @@ function play(t, i, j, player, local) {
 }
 
 if (AI) {
-  document.querySelector(".bar h1").textContent = "Punkten · Computer";
+  
   GC.mountDifficulty(() => difficulty, (d) => { difficulty = d; });
   oppHere = true; fresh(); render();
 } else if (!(window.MPGate && window.MPGate.redirecting)) {   // mp-gate.js sends a bare visit to the lobby (lobby.html)
@@ -195,10 +207,20 @@ if (AI) {
     setState: (p) => { h = p.h; v = p.v; own = p.own; turn = p.turn; over = p.over; render(); if (over) $("rematch").style.display = ""; },
     isStarted: () => over !== false || h.some((r) => r.some((x) => x)) || v.some((r) => r.some((x) => x)),
     onPeers: (here) => { oppHere = here; render(); },
-    onSeatTaken: () => { over = true; render(); setStatus("Plaz scho besat", `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
+    onSeatTaken: () => { over = true; render(); setStatus(T("seatTaken"), T("seatTakenSub", { role })); },
   });
 }
 $("rematch").onclick = () => { fresh(); $("rematch").style.display = "none"; render(); if (!AI) ch.send({ type: "broadcast", event: "reset" }); };
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.title = GC.lang() === "lb" ? ORIG_TITLE : T("title") + " — ian.lu";
+  const ttl = document.querySelector(".arcade-bar__title, .bar h1"); if (ttl) ttl.textContent = T(AI ? "titleAi" : "title");
+  $("board").setAttribute("aria-label", T("boardLabel"));
+  $("rematch").textContent = T("rematch");
+  if (h.length) render(); else $("status").textContent = T("connecting");
+}
+GC.onLang(applyLang);
 
 /* ---------- AI (greedy chain-aware heuristic), computer plays `opp` ---------- */
 function sidesAfter(t, i, j) {           // would-be side count of each adjacent box after placing this edge

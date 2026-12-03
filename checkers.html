@@ -9,7 +9,8 @@
   <meta name="description" content="Dammspill op ian.lu — spill géint e Frënd op zwee Geräter oder géint de Computer, direkt am Browser." />
   <link rel="canonical" href="https://ian.lu/checkers.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="mp-gate.js?v=10" data-game="checkers" data-over="#rematch"></script>
+<script src="mp-gate.js?v=11" data-game="checkers" data-over="#rematch"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -46,7 +47,7 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Dammspill</h1>
+  <h1 id="gameTitle">Dammspill</h1>
   <div class="spacer"></div>
 </header>
 
@@ -60,13 +61,25 @@
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-checkers" data-arcade-title="Dammspill" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script src="game-common.js?v=6"></script>
+<script src="game-common.js?v=7"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
 /* English draughts: men move diagonally forward, captures are mandatory (and
  * chain), reaching the far row crowns a king (which ends the move). A player
  * with no legal move loses. Host = red (player 1), moves first. */
 const GC = window.GameCommon;
+const ORIG_TITLE = document.title;
+const T = GC.makeT({
+  title: { lb: "Dammspill", en: "Checkers" },
+  titleAi: { lb: "Dammspill · Computer", en: "Checkers · Computer" },
+  boardLabel: { lb: "Dammbrett", en: "Checkers board" },
+  moveTo: { lb: "Zéi op Rei {r}, Kolonn {c}", en: "Move to row {r}, column {c}" },
+  king: { lb: "Kinnek", en: "King" }, piece: { lb: "Steen", en: "Piece" },
+  pieceAt: { lb: "{p} op Rei {r}, Kolonn {c}", en: "{p} at row {r}, column {c}" },
+  drawSub: { lb: "40 Zich hannereneen nëmme mat Kinneken, ouni ze schloen.", en: "40 moves in a row with only kings and no capture." },
+  keepJumping: { lb: "Sprong mat deemselwechte Steen weider!", en: "Keep jumping with the same piece!" },
+  mustCapture: { lb: "Schloen ass Pflicht.", en: "You must capture." },
+});
 const { AI, room, role } = GC;
 const me = role === "host" ? 1 : 2;
 const opp = 3 - me;
@@ -170,7 +183,7 @@ function render() {
     const sq = document.createElement("div");
     sq.className = "sq" + ((r + c) % 2 === 1 ? " d" : "");
     const t = targets.find((m) => m.tr === r && m.tc === c);
-    if (t) { sq.classList.add("tgt"); sq.onclick = () => play(t, true); makeKeyable(sq, `Zéi op Rei ${r + 1}, Kolonn ${c + 1}`, () => play(t, true), "t" + r + "," + c); }
+    if (t) { sq.classList.add("tgt"); sq.onclick = () => play(t, true); makeKeyable(sq, T("moveTo", { r: r + 1, c: c + 1 }), () => play(t, true), "t" + r + "," + c); }
     if (sel && sel.r === r && sel.c === c) sq.classList.add("sel");
     const v = board[r][c];
     if (v) {
@@ -181,7 +194,7 @@ function render() {
         pc.classList.add("mine");
         const pick = () => { sel = (sel && sel.r === r && sel.c === c) ? null : { r, c }; render(); };
         pc.onclick = (e) => { e.stopPropagation(); pick(); };
-        makeKeyable(pc, `${isKing(v) ? "King" : "Piece"} at row ${r + 1}, column ${c + 1}`, pick, "p" + r + "," + c);
+        makeKeyable(pc, T("pieceAt", { p: T(isKing(v) ? "king" : "piece"), r: r + 1, c: c + 1 }), pick, "p" + r + "," + c);
         if (sel && sel.r === r && sel.c === c) pc.setAttribute("aria-pressed", "true"); else pc.setAttribute("aria-pressed", "false");
       }
       sq.appendChild(pc);
@@ -193,12 +206,12 @@ function render() {
 }
 function updateStatus(legal) {
   const dot = `<span class="me" style="background:${me === 1 ? "var(--red)" : "var(--cyan)"}"></span>`;
-  if (over === "draw") return setStatus("Onentschidden.", "40 Zich hannereneen nëmme mat Kinneken, ouni ze schloen.");
-  if (over) return setStatus(over === me ? "Du hues gewonn!" : "Du hues verluer.");
-  if (!oppHere) return setStatus("Waart op de Géigner …", `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
-  if (turn !== me) return setStatus(AI ? "De Computer denkt …" : "De Géigner ass drun");
+  if (over === "draw") return setStatus(T("draw"), T("drawSub"));
+  if (over) return setStatus(T(over === me ? "win" : "lose"));
+  if (!oppHere) return setStatus(T("waiting"), T("shareCode", { room }));
+  if (turn !== me) return setStatus(T(AI ? "thinking" : "theirTurn"));
   const forced = legal.length && legal[0].cr != null;
-  setStatus(`Du bass drun ${dot}`, lock ? "Sprong mat deemselwechte Steen weider!" : forced ? "Schloen ass Pflicht." : "");
+  setStatus(`${T("yourTurn")} ${dot}`, lock ? T("keepJumping") : forced ? T("mustCapture") : "");
 }
 function setStatus(h, sub = "") { $("status").innerHTML = h; $("sub").innerHTML = sub; }
 
@@ -217,10 +230,20 @@ if (AI) {
     setState: (p) => { board = p.board; turn = p.turn; over = p.over; lock = p.lock; moveCount = p.moveCount || 0; quiet = Number.isInteger(p.quiet) ? p.quiet : 0; sel = null; render(); if (over) $("rematch").style.display = ""; },
     isStarted: () => moveCount > 0 || over !== false,
     onPeers: (here) => { oppHere = here; render(); },
-    onSeatTaken: () => { over = true; render(); setStatus("Plaz scho besat", `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
+    onSeatTaken: () => { over = true; render(); setStatus(T("seatTaken"), T("seatTakenSub", { role })); },
   });
 }
 $("rematch").onclick = () => { fresh(); $("rematch").style.display = "none"; render(); if (!AI) ch.send({ type: "broadcast", event: "reset" }); };
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.title = GC.lang() === "lb" ? ORIG_TITLE : T("title") + " — ian.lu";
+  const h = document.querySelector(".arcade-bar__title, .bar h1"); if (h) h.textContent = T(AI ? "titleAi" : "title");
+  $("board").setAttribute("aria-label", T("boardLabel"));
+  $("rematch").textContent = T("rematch");
+  if (board.length) render(); else $("status").textContent = T("connecting");
+}
+GC.onLang(applyLang);
 
 /* ---------- AI (minimax + alpha-beta over jump chains), computer = player 2 ---------- */
 function evalBoard(b) {

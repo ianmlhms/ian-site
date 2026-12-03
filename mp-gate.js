@@ -85,7 +85,7 @@
     de: { lobby: "‹ Lobby", back: "↩ Zurück zur Lobby", sure: "Sicher? Nochmal tippen", sureShort: "Sicher?", aria: "Zurück zur Lobby" },
     en: { lobby: "‹ Lobby", back: "↩ Back to lobby", sure: "Sure? Tap again", sureShort: "Sure?", aria: "Back to the lobby" },
   };
-  function lang() { return "lb"; } /* Gitter look: Luxembourgish only */
+  function lang() { return window.SiteLang ? (window.SiteLang.get() === "en" ? "en" : "lb") : (window.__pbLang === "en" ? "en" : "lb"); }
 
   /* data-over="#sel": over = the element is displayed (the game shows its rematch button exactly when the match is finished) */
   function watchOver() {
@@ -117,6 +117,8 @@
     var btns = adopt.length ? adopt.map(function (a) { return a.el; }) : [document.createElement("button")];
     var armed = 0, timer = 0, compact = adopt.length > 0;
     function paint() {
+      tx = TEXT[lang()];
+      btns.forEach(function (b) { b.setAttribute("aria-label", tx.aria); });
       var label = armed ? (compact ? tx.sureShort : tx.sure) : (gate.over ? (compact ? tx.lobby : tx.back) : tx.lobby);
       btns.forEach(function (b) { b.textContent = b.dataset.mpgInstant ? tx.lobby : label; b.dataset.over = gate.over ? "1" : "0"; });
     }
@@ -135,6 +137,8 @@
     gate.setOver = function (over) { gate.over = !!over; armed = 0; paint(); live(!over); };
     gate.backToLobby = go;
     paint();
+    if (window.SiteLang) window.SiteLang.onChange(paint);
+    window.addEventListener("message", function (e) { if (e.data && e.data.__pbLang) setTimeout(paint, 0); });
     if (!adopt.length) document.body.appendChild(btns[0]);
     watchOver();
   }

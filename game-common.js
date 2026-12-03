@@ -97,6 +97,31 @@ window.GameCommon = (() => {
     return ["easy", "normal", "hard"].includes(d) ? d : "normal";
   }
 
+  /* language: SiteLang (lang.js) when the page loads it, else Luxembourgish. T(key, vars) = shared texts, makeT(table) = page texts + shared ones */
+  const lang = () => (window.SiteLang && window.SiteLang.get() === "en" ? "en" : "lb");
+  const onLang = (fn) => { if (window.SiteLang) window.SiteLang.onChange((l) => fn(l)); };
+  const COMMON = {
+    draw: { lb: "Onentschidden.", en: "It's a draw." },
+    win: { lb: "Du hues gewonn!", en: "You won!" },
+    lose: { lb: "Du hues verluer.", en: "You lost." },
+    waiting: { lb: "Waart op de Géigner …", en: "Waiting for your opponent …" },
+    shareCode: { lb: "Deel de Raumcode <code>{room}</code> oder invitéier iwwer Frënn.", en: "Share the room code <code>{room}</code> or invite through friends." },
+    thinking: { lb: "De Computer denkt …", en: "The computer is thinking …" },
+    theirTurn: { lb: "De Géigner ass drun", en: "Your opponent's turn" },
+    yourTurn: { lb: "Du bass drun", en: "Your turn" },
+    seatTaken: { lb: "Plaz scho besat", en: "Seat already taken" },
+    seatTakenSub: { lb: "Dësen Raum huet schonn e(n) {role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.", en: "This room already has a {role}. Join with the other role or open a new room." },
+    rematch: { lb: "Nach eng Partie", en: "Play again" },
+    connecting: { lb: "Verbindung …", en: "Connecting …" },
+    diffEasy: { lb: "Einfach", en: "Easy" },
+    diffNormal: { lb: "Mëttel", en: "Medium" },
+    diffHard: { lb: "Schwéier", en: "Hard" },
+    vsComputer: { lb: "Computer", en: "Computer" },
+  };
+  const fill = (str, vars) => String(str).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? vars[k] : m));
+  const makeT = (table) => (key, vars) => { const row = (table && table[key]) || COMMON[key]; return row ? fill(row[lang()] || row.lb, vars) : key; };
+  const T = makeT(null);
+
   function mountDifficulty(get, set) {
     const bar = document.querySelector(".bar");
     if (!bar || document.getElementById("diffPick")) return;
@@ -115,9 +140,10 @@ window.GameCommon = (() => {
       b.style.background = on ? "var(--ink, var(--accent))" : "transparent";
       b.style.color = on ? "var(--paper, #fff)" : "var(--ink, var(--muted))";
     });
-    [["easy", "Einfach"], ["normal", "Mëttel"], ["hard", "Schwéier"]].forEach(([d, label]) => {
+    [["easy", "diffEasy"], ["normal", "diffNormal"], ["hard", "diffHard"]].forEach(([d, key]) => {
       const b = document.createElement("button");
-      b.textContent = label;
+      const setLabel = () => { b.textContent = T(key); };
+      setLabel(); onLang(setLabel);
       b.dataset.d = d;
       b.style.cssText = "background:transparent;border:1px solid var(--ink, var(--border));color:var(--ink, var(--muted));border-radius:0;padding:5px 14px;min-height:44px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit";
       b.onclick = () => { set(d); paint(); };
@@ -127,5 +153,5 @@ window.GameCommon = (() => {
     paint();
   }
 
-  return { params, esc, room, AI, role, other, clientId, createChannel, joinRoom, recordResult, difficultyFromUrl, mountDifficulty };
+  return { T, makeT, lang, onLang, params, esc, room, AI, role, other, clientId, createChannel, joinRoom, recordResult, difficultyFromUrl, mountDifficulty };
 })();

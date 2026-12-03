@@ -9,7 +9,8 @@
   <meta name="description" content="Kniffel (Yahtzee) op ian.lu — wërf, haal fest a punkt géint e Frënd oder géint de Computer." />
   <link rel="canonical" href="https://ian.lu/dice-duel.html" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<script src="mp-gate.js?v=10" data-game="dice-duel" data-over="#rematch"></script>
+<script src="mp-gate.js?v=11" data-game="dice-duel" data-over="#rematch"></script>
+<script src="lang.js?v=1"></script>
 <script src="gitter-theme.js?v=2"></script>
 <link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="gitter.css?v=13">
@@ -51,29 +52,46 @@
 <body class="gt">
 <header class="bar">
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
-  <h1>Kniffel</h1>
+  <h1 id="gameTitle">Kniffel</h1>
   <div class="spacer"></div>
 </header>
 
 <div class="wrap">
   <div class="status" id="status" role="status" aria-live="polite">Verbindung …</div>
   <div class="sub" id="sub"></div>
-  <div class="dice" id="dice" role="group" aria-label="Wierfelen"></div>
+  <div class="dice" id="dice" role="group" aria-label="Wierfelen" data-ta="diceGroup"></div>
   <button class="btn rollbtn" id="roll">Wërfelen</button>
-  <table id="card" aria-label="Punktekaart"></table>
+  <table id="card" aria-label="Punktekaart" data-ta="cardLabel"></table>
   <button class="btn" id="rematch" style="display:none">Nach eng Partie</button>
 </div>
 
 <script src="pixelbreak-config.js"></script>
 <script src="pb/arcade-kit.js?v=57" data-arcade-id="o-dice-duel" data-arcade-title="Kniffel" data-arcade-no-score data-arcade-replace=".bar"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
-<script src="game-common.js?v=6"></script>
+<script src="game-common.js?v=7"></script>
 <script type="module" src="notify-ambient.js?v=45"></script>
 <script>
 /* Yahtzee-style dice duel: 3 rolls per turn, hold dice between rolls, score one
  * of 14 categories per turn. Upper section pays a 35 bonus at 63+. Only dice
  * rolls and category picks are broadcast; both clients score identically. */
 const GC = window.GameCommon;
+const ORIG_TITLE = document.title;
+const T = GC.makeT({
+  title: { lb: "Kniffel", en: "Dice Duel" }, titleAi: { lb: "Kniffel · Computer", en: "Dice Duel · Computer" },
+  diceGroup: { lb: "Wierfelen", en: "Dice" }, cardLabel: { lb: "Punktekaart", en: "Score card" },
+  u1: { lb: "Einer", en: "Ones" }, u2: { lb: "Zweier", en: "Twos" }, u3: { lb: "Dräier", en: "Threes" }, u4: { lb: "Véierer", en: "Fours" }, u5: { lb: "Fënfer", en: "Fives" }, u6: { lb: "Sechser", en: "Sixes" },
+  k3: { lb: "3 vun enger Zort", en: "Three of a kind" }, k4: { lb: "4 vun enger Zort", en: "Four of a kind" }, full: { lb: "Full House", en: "Full house" },
+  sm: { lb: "Kleng Strooss", en: "Small straight" }, lg: { lb: "Grouss Strooss", en: "Large straight" }, five: { lb: "5 vun enger Zort ★", en: "Five of a kind ★" }, chance: { lb: "Chance", en: "Chance" },
+  dieLbl: { lb: "Wierfel {i}: {v}", en: "Die {i}: {v}" }, notRolled: { lb: "nach net gewuerf", en: "not rolled yet" }, heldLbl: { lb: ", festgehalen", en: ", held" },
+  roll: { lb: "Wërfelen", en: "Roll" }, rollAgain: { lb: "Nach eng Kéier wërfelen ({n} iwwreg)", en: "Roll again ({n} left)" },
+  points: { lb: "{c}: {n} Punkten", en: "{c}: {n} points" },
+  category: { lb: "Kategorie", en: "Category" }, you: { lb: "Du", en: "You" }, opponent: { lb: "Géigner", en: "Opponent" }, computer: { lb: "Computer", en: "Computer" },
+  bonus: { lb: "Bonus (63+)", en: "Bonus (63+)" }, total: { lb: "Total", en: "Total" },
+  tie: { lb: "Onentschidden!", en: "It's a tie!" },
+  rollIt: { lb: "Wärf d'Wierfelen!", en: "Roll the dice!" },
+  holdHint: { lb: "Wierfele festhalen, nees werfen oder eng Kategorie wielen.", en: "Hold dice, roll again or pick a category." },
+  pickHint: { lb: "Wiel eng Kategorie op der Punktekaart.", en: "Pick a category on the score card." },
+});
 const { AI, room, role } = GC;
 const me = role === "host" ? 1 : 2;
 const opp = 3 - me;
@@ -94,7 +112,7 @@ function straightLen(d) {
   for (let f = 1; f <= 6; f++) { run = c[f] ? run + 1 : 0; best = Math.max(best, run); }
   return best;
 }
-const UPPER = [1, 2, 3, 4, 5, 6].map((f) => ({ id: "u" + f, n: ["Einer","Zweier","Dräier","Véierer","Fënfer","Sechser"][f - 1], f: (d) => d.filter((v) => v === f).length * f }));
+const UPPER = [1, 2, 3, 4, 5, 6].map((f) => ({ id: "u" + f, f: (d) => d.filter((v) => v === f).length * f }));
 const LOWER = [
   { id: "k3", n: "3 vun enger Zort", f: (d) => hasKind(d, 3) ? sum(d) : 0 },
   { id: "k4", n: "4 vun enger Zort", f: (d) => hasKind(d, 4) ? sum(d) : 0 },
@@ -105,6 +123,7 @@ const LOWER = [
   { id: "chance", n: "Chance", f: (d) => sum(d) },
 ];
 const CATS = [...UPPER, ...LOWER];
+const catName = (c) => T(c.id);
 const catById = Object.fromEntries(CATS.map((c) => [c.id, c]));
 
 /* ---------- state ---------- */
@@ -195,8 +214,8 @@ function render() {
     : faCat ? `#card [data-cat="${faCat.dataset.cat}"] button` : null;
   $("dice").innerHTML = dice.map((v, i) => {
     const can = myTurn && rolls > 0 && rolls < 3;
-    const base = `Wierfel ${i + 1}: ${rolls === 0 ? "nach net gewuerf" : v}`;
-    const lbl = can ? base : base + (held[i] ? ", festgehalen" : "");
+    const base = T("dieLbl", { i: i + 1, v: rolls === 0 ? T("notRolled") : v });
+    const lbl = can ? base : base + (held[i] ? T("heldLbl") : "");
     const face = `<span aria-hidden="true">${rolls === 0 ? "🎲" : FACES[v]}</span>`;
     return can
       ? `<button type="button" class="die${held[i] ? " held" : ""} can" data-i="${i}" aria-pressed="${held[i]}" aria-label="${lbl}">${face}</button>`
@@ -205,22 +224,22 @@ function render() {
   $("dice").querySelectorAll(".can").forEach((el) => { el.onclick = () => toggleHold(+el.dataset.i); });
   const rb = $("roll");
   rb.disabled = !myTurn || rolls >= 3;
-  rb.textContent = rolls === 0 ? "Wërfelen" : `Nach eng Kéier wërfelen (${3 - rolls} iwwreg)`;
+  rb.textContent = rolls === 0 ? T("roll") : T("rollAgain", { n: 3 - rolls });
   rb.style.opacity = rb.disabled ? ".4" : "1";
 
   const row = (c) => {
     const meV = sc[me][c.id], opV = sc[opp][c.id];
     const canPick = myTurn && rolls > 0 && meV == null;
-    const meCell = meV != null ? meV : canPick ? `<td class="pick" data-cat="${c.id}"><button type="button" class="pickbtn" aria-label="${c.n}: ${c.f(dice)} Punkten">${c.f(dice)}</button></td>` : '<td class="open">–</td>';
+    const meCell = meV != null ? meV : canPick ? `<td class="pick" data-cat="${c.id}"><button type="button" class="pickbtn" aria-label="${T("points", { c: catName(c), n: c.f(dice) })}">${c.f(dice)}</button></td>` : '<td class="open">–</td>';
     const meTd = meV != null ? `<td>${meV}</td>` : meCell;
-    return `<tr><td>${c.n}</td>${meTd}<td class="open">${opV != null ? opV : "–"}</td></tr>`;
+    return `<tr><td>${catName(c)}</td>${meTd}<td class="open">${opV != null ? opV : "–"}</td></tr>`;
   };
   $("card").innerHTML =
-    `<tr><th scope="col">Kategorie</th><th scope="col" class="colme">Du</th><th scope="col"${AI ? ' aria-label="Computer"' : ""}>${AI ? "🤖" : "Géigner"}</th></tr>` +
+    `<tr><th scope="col">${T("category")}</th><th scope="col" class="colme">${T("you")}</th><th scope="col"${AI ? ` aria-label="${T("computer")}"` : ""}>${AI ? "🤖" : T("opponent")}</th></tr>` +
     UPPER.map(row).join("") +
-    `<tr><td style="color:var(--muted)">Bonus (63+)</td><td>${upperSum(me)}/63 ${bonus(me) ? "→ +35" : ""}</td><td class="open">${upperSum(opp)}/63 ${bonus(opp) ? "→ +35" : ""}</td></tr>` +
+    `<tr><td style="color:var(--muted)">${T("bonus")}</td><td>${upperSum(me)}/63 ${bonus(me) ? "→ +35" : ""}</td><td class="open">${upperSum(opp)}/63 ${bonus(opp) ? "→ +35" : ""}</td></tr>` +
     LOWER.map(row).join("") +
-    `<tr class="tot"><td>Total</td><td class="colme">${total(me)}</td><td>${total(opp)}</td></tr>`;
+    `<tr class="tot"><td>${T("total")}</td><td class="colme">${total(me)}</td><td>${total(opp)}</td></tr>`;
   $("card").querySelectorAll(".pick").forEach((el) => { el.onclick = () => pickCat(el.dataset.cat); });
   const refocus = focusSel && document.querySelector(focusSel);
   if (refocus) refocus.focus();
@@ -229,12 +248,12 @@ function render() {
 function updateStatus(myTurn) {
   if (over) {
     const mine = total(me), theirs = total(opp);
-    return setStatus(mine === theirs ? "Onentschidden!" : mine > theirs ? "Du hues gewonn!" : "Du hues verluer.", `${mine} : ${theirs}`);
+    return setStatus(mine === theirs ? T("tie") : T(mine > theirs ? "win" : "lose"), `${mine} : ${theirs}`);
   }
-  if (!oppHere) return setStatus("Waart op de Géigner …", `Deel de Raumcode <code>${room}</code> oder invitéier iwwer Frënn.`);
-  if (!myTurn) return setStatus(AI ? "De Computer denkt …" : "De Géigner ass drun");
-  if (rolls === 0) return setStatus("Du bass drun", "Wärf d'Wierfelen!");
-  setStatus("Du bass drun", rolls < 3 ? "Wierfele festhalen, nees werfen oder eng Kategorie wielen." : "Wiel eng Kategorie op der Punktekaart.");
+  if (!oppHere) return setStatus(T("waiting"), T("shareCode", { room }));
+  if (!myTurn) return setStatus(T(AI ? "thinking" : "theirTurn"));
+  if (rolls === 0) return setStatus(T("yourTurn"), T("rollIt"));
+  setStatus(T("yourTurn"), T(rolls < 3 ? "holdHint" : "pickHint"));
 }
 function setStatus(h, sub = "") {
   if ($("status").innerHTML !== h) $("status").innerHTML = h;
@@ -243,9 +262,18 @@ function setStatus(h, sub = "") {
 $("roll").onclick = rollDice;
 $("rematch").onclick = () => { fresh(); $("rematch").style.display = "none"; render(); if (!AI) ch.send({ type: "broadcast", event: "reset" }); };
 
+/* ---------- language ---------- */
+function applyLang() {
+  document.title = GC.lang() === "lb" ? ORIG_TITLE : T("title") + " — ian.lu";
+  const h = document.querySelector(".arcade-bar__title, .bar h1"); if (h) h.textContent = T(AI ? "titleAi" : "title");
+  document.querySelectorAll("[data-ta]").forEach((e) => e.setAttribute("aria-label", T(e.dataset.ta)));
+  $("rematch").textContent = T("rematch");
+  if (sc && started !== undefined && Object.keys(sc).length) render();
+}
+GC.onLang(applyLang);
+
 /* ---------- wiring ---------- */
 if (AI) {
-  document.querySelector(".bar h1").textContent = "Kniffel · Computer";
   GC.mountDifficulty(() => difficulty, (d) => { difficulty = d; });
   oppHere = true; fresh(); render();
 } else if (!(window.MPGate && window.MPGate.redirecting)) {   // mp-gate.js sends a bare visit to the lobby (lobby.html)
@@ -268,7 +296,7 @@ if (AI) {
     },
     isStarted: () => started || over,
     onPeers: (here) => { oppHere = here; render(); },
-    onSeatTaken: () => { over = true; render(); setStatus("Plaz scho besat", `Dësen Raum huet schonn e(n) ${role} — trëtt mat der anerer Roll bäi oder maach en neie Raum op.`); },
+    onSeatTaken: () => { over = true; render(); setStatus(T("seatTaken"), T("seatTakenSub", { role })); },
   });
 }
 
