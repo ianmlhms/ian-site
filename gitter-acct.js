@@ -1,6 +1,6 @@
 /* gitter-acct.js — header account button of the Gitter look: "Umellen" for visitors, the username once signed in.
- * Usage: <button class="gt-acct" id="gtAcct">Umellen</button> + <script type="module" src="gitter-acct.js?v=9"></script>. */
-import * as auth from "./auth.js?v=50";
+ * Usage: <button class="gt-acct" id="gtAcct">Umellen</button> + <script type="module" src="gitter-acct.js?v=10"></script>. */
+import * as auth from "./auth.js?v=51";
 
 const button = document.getElementById("gtAcct");
 

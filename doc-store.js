@@ -1,4 +1,4 @@
-import * as auth from "./auth.js?v=50";
+import * as auth from "./auth.js?v=51";
 import { validateDocument } from "./doc-schema.js?v=1";
 
 const TABLE = "documents";
