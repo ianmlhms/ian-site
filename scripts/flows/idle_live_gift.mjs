@@ -6,7 +6,7 @@
  * Per game:
  *   - ORDER: the cloud save is slow to load; a gift that is already pending must be claimed only AFTER the cloud save reached the
  *     game, and the finished balance is cloud + gift (the cloud save never wipes it)
- *   - the gift: balance +amount, lifetime untouched, giftIds saved, toast in the site language (lb / de / en), ack sent
+ *   - the gift: balance +amount, lifetime untouched, giftIds saved, toast in the site language (lb / en), ack sent
  *   - a `gift` command for the open game is run at once by the presence ping, without waiting for commandsSafe() (a draft in a
  *     focused field must not delay it); a command for another game claims nothing
  *   - the same gift delivered a second time (lost ack) changes nothing and is acknowledged again
@@ -28,12 +28,12 @@ const GAMES = [
   { id: "idle-empire", lang: "lb", toast: /^🎁 Kaddo: \+2\.5K Cash$/, main: "cash", life: "lifetime", cloudMain: 1000, cloudLife: 5000, wait: ".business",
     cloud: () => ({ v: 1, cash: 1000, lifetime: 5000, tb: 5000, rb: 5000, investors: 0, st: 0, rbc: 0, gd: "", sc: 0, rs: 1, ts: stamp(), savedAt: stamp(),
       owned: Object.fromEntries(BUSINESS_IDS.map((id) => [id, 0])), managers: Object.fromEntries(BUSINESS_IDS.map((id) => [id, false])) }) },
-  { id: "cookie-clicker", lang: "de", toast: /^🎁 Geschenk: \+2\.5K Cookies$/, main: "c", life: "tb", cloudMain: 1000, cloudLife: 5000, wait: "#cc",
+  { id: "cookie-clicker", lang: "lb", toast: /^🎁 Kaddo: \+2\.5K Cookien$/, main: "c", life: "tb", cloudMain: 1000, cloudLife: 5000, wait: "#cc",
     cloud: () => ({ v: 1, c: 1000, tb: 5000, tc: 0, rb: 5000, st: 0, rbc: 0, gd: "", rs: 1, savedAt: stamp(), u: [], cu: [] }) },
   { id: "bus-tycoon", lang: "en", toast: /^🎁 Gift: \+2\.5K passengers$/, main: "p", life: "tb", cloudMain: 1000, cloudLife: 5000, wait: "#wave",
     cloud: () => ({ v: 1, p: 1000, tb: 5000, rb: 5000, st: 0, rbc: 0, rs: 1, gd: "", savedAt: stamp(), drivers: 0, owned: {}, upgrades: [] }) },
   // an empty fair earns nothing, so the balance is exactly cloud + gift; the game boots slowly (WebGL), so the "nothing claimed yet" check is skipped
-  { id: "park", lang: "de", toast: /^🎁 Geschenk: \+€2,500 Geld$/, main: "c", life: "tb", ids: "gi", cloudMain: 1000, cloudLife: 5000, wait: ".cashcard", slowBoot: true, fullChromium: true,
+  { id: "park", lang: "lb", toast: /^🎁 Kaddo: \+€2,500 Suen$/, main: "c", life: "tb", ids: "gi", cloudMain: 1000, cloudLife: 5000, wait: ".cashcard", slowBoot: true, fullChromium: true,
     cloud: () => encodeSave({ ...fouerSim.createState({ now: Date.now() }), c: 1000, tb: 5000, tu: 8 }) },
 ];
 
@@ -107,7 +107,7 @@ export const flow = {
 
     for (const game of GAMES) {
       resetWorld(game);
-      await context.addInitScript((lang) => localStorage.setItem("site_lang", lang), game.lang);
+      await context.addInitScript((lang) => { localStorage.setItem("site_lang_pref", lang); localStorage.setItem("site_lang", lang); }, game.lang);   // (3 Dec 2026: site_lang_pref is the visitor choice; de no longer exists)
       const waitReady = () => page.waitForFunction(() => window.__ianCommands && window.__presenceTicks?.length);
 
       h.step(`${game.id}: a gift that is already pending waits for the slow cloud save, then lands on top of it`);
