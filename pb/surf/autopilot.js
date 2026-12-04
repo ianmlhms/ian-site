@@ -10,10 +10,12 @@ import { SURF, WAVE } from './config.js';
 
 const AIR_GAP = 4.5;          // s at least between two airs (+ up to AIR_JITTER)
 const AIR_JITTER = 3;
+const SETUP_FRAC = 0.8;       // setting up the barrel: wave lengths in front of the crest he holds
+const SETUP_STALL_REL = 0.55;   // and he stalls only below this share of the wave's height (tuned below)
 const TUBE_EXIT_FOAM = 2.6;   // m: the pocket is this tight -> race out of the mouth (a decent player does not wait for the foam)
 
 export function createAutopilot({ ocean, peak }) {
-  const ap = { on: false, trick: false, stall: false, tube: false, duck: true, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0, mix: false, tubeWave: false, greedy: false, phase: 'drop', nextAir: 0, airs: 0, spinNow: 0, decideT: 0, tubeCmd: 0, seed: 1 };
+  const ap = { on: false, trick: false, stall: false, tube: false, duck: true, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0, mix: false, tubeWave: false, greedy: false, toEnd: false, phase: 'drop', nextAir: 0, airs: 0, spinNow: 0, decideT: 0, tubeCmd: 0, seed: 1 };
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const tmp = { b: 0, hf: 1, h: 0, e: 0 };
   const rand = () => { ap.seed = (ap.seed * 16807) % 2147483647; return ap.seed / 2147483647; };
@@ -75,6 +77,7 @@ export function createAutopilot({ ocean, peak }) {
       inp.up = true; inp.down = true;
     } else if (s.mode === 'ride') {
       if (ap.rideT === 0) ap.tubeWave = rand() < 0.5;
+      ap.inSetup = false;
       ap.rideT += dt;
       const tube = wantTube() && s.x < WAVE.endX - 70;            // no new barrel just before the end of the reef
       ocean.sample(s.x, s.z, s.y + 0.3, smp);
@@ -83,13 +86,14 @@ export function createAutopilot({ ocean, peak }) {
       const curlNear = s.pocket > -3.5 && smp.b > 0.8;           // the curl is right behind him (or over him)
       let target;
       if (ap.rideT < 0.8) target = -1.25;                       // the drop
-      else if (!s.inTube && (s.x > WAVE.endX - 10 || (s.x > WAVE.endX - 40 && s.pocket < -6))) { target = 1.45; inp.up = s.pocket < -4; }   // the reef ends (it closes out there): kick out over the back, well ahead of the curl
+      else if (!ap.toEnd && !s.inTube && (s.x > WAVE.endX - 10 || (s.x > WAVE.endX - 40 && s.pocket < -6))) { target = 1.45; inp.up = s.pocket < -4; }   // the reef ends (it closes out there): kick out over the back, well ahead of the curl
       else if (smp.w && (s.inTube || (tube && s.pocket > -9 && smp.b > 0.75) || (smp.gap < 3.2 && smp.b > 0.84))) target = tubeRide(s, inp, dt);   // (the lip over him: low in the pocket, out the front)
       else if (ap.stall) { target = 0.25; inp.down = true; }
       else if (tube && smp.w && s.pocket > -40 && ap.rideT > 1.6) {
         // setting up the barrel: stall low on the face (crouch, the hand in the water) until the curl catches up
-        target = holdLine(s, 0.8);
-        inp.down = s.speed > 6.5;
+        target = holdLine(s, SETUP_FRAC);
+        inp.down = s.speed > 6.5 && rel < SETUP_STALL_REL;
+        ap.inSetup = true;
       }
       else if (curlNear) {
         // the lip is coming down right behind him: race down the line, low on the face, pumping

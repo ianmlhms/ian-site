@@ -36,8 +36,8 @@ export const STEPS = [
   { id: 'duck', caps: 'duck', text: 'Wäisst Waasser kënnt? Dauch ënnendrënner.', en: 'Whitewater coming? Duck dive under it.' },
 ];
 const TT = {
-  lb: { title: 'Wéi spillen?', skip: 'Iwwersprangen', next: 'Hol déi nächst Well: paddel a stell dech op.', done: 'Super, du kanns et! Vill Spaass.', step: 'Schrëtt {n} vun {m}' },
-  en: { title: 'How to play?', skip: 'Skip', next: 'Catch the next wave: paddle and stand up.', done: 'Great, you can do it! Have fun.', step: 'Step {n} of {m}' },
+  lb: { title: 'Wéi spillen?', skip: 'Iwwersprangen', next: 'Hol déi nächst Well: paddel a stell dech op.', wait: 'Waart um Peak op déi nächst Well (Gesiicht op d\'Mier).', back: 'Paddel zréck bei de Peak: dem Feil uewen no.', done: 'Super, du kanns et! Vill Spaass.', step: 'Schrëtt {n} vun {m}' },
+  en: { title: 'How to play?', skip: 'Skip', next: 'Catch the next wave: paddle and stand up.', wait: 'Wait at the peak for the next wave (facing the sea).', back: 'Paddle back to the peak: follow the arrow at the top.', done: 'Great, you can do it! Have fun.', step: 'Step {n} of {m}' },
 };
 const T = new Proxy({}, { get: (_, k) => TT[lang()][k] });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,6 +46,14 @@ export function tutorialDone(progress) {
   if (progress && progress.tut) return true;
   try { return localStorage.getItem(KEY) === '1'; } catch (error) { return false; }
 }
+
+/* How close to the peak (m) the guide sends waves and says "a wave is coming"; further away it says "back to the peak" (it used to say
+ * "turn to the beach and paddle" wherever he was: a first-timer 180 m inside did exactly that and paddled to the beach). */
+const NEAR_PEAK = 14, WAVE_SOON = 4.5;
+/* A ride step (turn, air, barrel...) not done after this many rides: the guide moves on (a first-timer could stay on "the barrel" for
+ * the whole game; the step is shown again from the menu's "Wéi spillen?") */
+const RIDES_PER_STEP = 3;
+const RIDE_STEPS = ['steer', 'pump', 'turn', 'air', 'tube'];
 
 export function createTutorial({ root, input, onFinish = () => {} }) {
   const box = document.createElement('div');
@@ -58,7 +66,7 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
   const stepEl = box.querySelector('#tutStep'), textEl = box.querySelector('#tutText'), keysEl = box.querySelector('#tutKeys');
   box.querySelector('#tutSkip').addEventListener('click', (e) => { e.stopPropagation(); finish(true); });
 
-  const st = { active: false, i: 0, t: 0, acc: 0, doneT: 0, shown: '', counted: 0, log: [] };     // log: the steps reached (tests)
+  const st = { active: false, i: 0, t: 0, acc: 0, doneT: 0, shown: '', counted: 0, rides: 0, log: [] };     // log: the steps reached (tests)
   onLang(() => { box.querySelector('#tutSkip').textContent = T.skip; st.shown = ''; });
 
   function render(text, capsId, sub = false) {
@@ -80,7 +88,14 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
       if (capsId === 'paddle') { const pad = document.querySelector('#touchControls .pad'); if (pad) pad.classList.add('hint'); }
     }
   }
-  function go(i) { st.i = i; st.t = 0; st.acc = 0; st.shown = ''; st.counted = 0; st.log.push(i < STEPS.length ? STEPS[i].id : 'done'); if (st.log.length > 40) st.log.shift(); }
+  /** What to do to get the next wave, from where he is: [text, caps] */
+  function waveHint(g) {
+    if (g.s.caught) return [stepText(STEPS[2]), 'stand'];
+    if (g.peakDist > NEAR_PEAK) return [T.back, 'paddle'];
+    if (g.nextIn < WAVE_SOON) return [stepText(STEPS[1]), 'paddle'];
+    return [T.wait, null];
+  }
+  function go(i) { st.i = i; st.t = 0; st.acc = 0; st.shown = ''; st.counted = 0; st.rides = 0; st.log.push(i < STEPS.length ? STEPS[i].id : 'done'); if (st.log.length > 40) st.log.shift(); }
   function finish(skipped) {
     st.active = false; box.hidden = true; box.classList.remove('done'); document.body.classList.remove('tut');
     document.querySelectorAll('#touchControls .hint').forEach((e) => e.classList.remove('hint'));
@@ -104,6 +119,7 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
       if (id === 'air' && type === 'land') st.counted = 1;
       if (id === 'duck' && type === 'duck') st.counted = 1;
       if (id === 'stand' && type === 'takeoff') st.counted = 1;
+      if (type === 'takeoff' && RIDE_STEPS.includes(id)) st.rides++;
     },
     /**
      * Once a frame while playing. g = { s (surfer state), inp (input), peakDist, nextIn (s until the next wave), tubeT, nearCurl }.
@@ -129,7 +145,7 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
           break;
         case 'wave':
           ok = s.caught || riding;
-          if (!ok && g.nextIn > 9) wantWave = 7;
+          if (!ok && g.nextIn > 9 && g.peakDist <= NEAR_PEAK) wantWave = 7;
           break;
         case 'stand':
           ok = st.counted > 0 || riding;
@@ -156,13 +172,17 @@ export function createTutorial({ root, input, onFinish = () => {} }) {
           break;
         default: ok = true;
       }
+      // enough tries on a ride step: back on the board after the third ride, the guide moves on
+      if (!ok && RIDE_STEPS.includes(step.id) && st.rides >= RIDES_PER_STEP && !riding) ok = true;
       if (ok) { go(st.i + 1); return null; }
       // steps that need a wave: while he paddles, the next one comes soon and the line says what to do
       const needsRide = ['steer', 'pump', 'turn', 'air', 'tube'].includes(step.id);
       if (needsRide && !riding) {
-        if (g.nextIn > 9 && s.mode === 'paddle') wantWave = 7;
-        render(s.caught ? stepText(STEPS[2]) : T.next, s.caught ? 'stand' : 'paddle', true);
-      } else if (step.id === 'duck' && riding) render(stepText(STEPS[3]), 'steer', true);
+        if (g.nextIn > 9 && s.mode === 'paddle' && g.peakDist <= NEAR_PEAK) wantWave = 7;
+        const [text, caps] = waveHint(g);
+        render(text === T.wait ? T.next : text, caps || 'paddle', true);
+      } else if (step.id === 'wave') { const [text, caps] = waveHint(g); render(text, caps); }
+      else if (step.id === 'duck' && riding) render(stepText(STEPS[3]), 'steer', true);
       else render(stepText(step), step.caps);
       return wantWave !== null ? { wantWave } : null;
     },

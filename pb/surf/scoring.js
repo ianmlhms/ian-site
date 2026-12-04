@@ -15,7 +15,7 @@ export const tubePoints = (t) => SCORE.tubePerSec * Math.pow(t, SCORE.tubePow);
 export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = () => {}, onTubeBank = () => {} } = {}) {
   const st = {
     active: false, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, best: null, wave: 0,
-    turn: null, calm: 0, tubeT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0,
+    turn: null, calm: 0, tubeT: 0, tubeOutT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0,
   };
   const mult = () => Math.min(4, 1 + 0.5 * (new Set(st.chain.map((m) => m.kind)).size - 1) + 0.15 * Math.max(0, st.chain.length - 1));
 
@@ -53,7 +53,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
       st.tubes.push(+st.tubeT.toFixed(2));
       add('tube', `Tube ${dec(st.tubeT)} s`, Math.max(0, all - st.tubeBankPts), all);
     }
-    st.tubeT = 0; st.tubeBankT = 0; st.tubeBankPts = 0;
+    st.tubeT = 0; st.tubeOutT = 0; st.tubeBankT = 0; st.tubeBankPts = 0;
   }
   function endTurn(s, h) {
     const t = st.turn; st.turn = null;
@@ -76,7 +76,7 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
   return {
     st, mult,
     start(waveId, { late = false } = {}) {
-      Object.assign(st, { active: true, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, wave: waveId, turn: null, calm: 0, tubeT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0 });
+      Object.assign(st, { active: true, banked: 0, dist: 0, chain: [], chainPts: 0, idle: 0, wave: waveId, turn: null, calm: 0, tubeT: 0, tubeOutT: 0, tubeMax: 0, tubeBankT: 0, tubeBankPts: 0, tubes: [], moves: 0, airs: 0, lastMove: null, extras: 0 });
       if (late) { st.banked += SCORE.lateDrop; st.extras += SCORE.lateDrop; onMove({ kind: 'late', name: 'Late Drop', pts: SCORE.lateDrop }, { chainPts: 0, mult: 1 }); }
     },
     /** Once a frame while the ride lasts. s = surfer state, h = wave height there. */
@@ -94,10 +94,10 @@ export function createScoring({ onMove = () => {}, onBank = () => {}, onLost = (
         } else if (st.turn) { st.calm += dt; if (st.calm > 0.18) endTurn(s, h); }
         // barrel
         if (s.inTube) {
-          st.tubeT += dt; st.tubeMax = Math.max(st.tubeMax, st.tubeT);
+          st.tubeT += dt; st.tubeOutT = 0; st.tubeMax = Math.max(st.tubeMax, st.tubeT);
           if (st.tubeT - st.tubeBankT >= SCORE.tubeBank) bankTube();
-        } else if (st.tubeT > 0) closeTube();
-      }
+        } else if (st.tubeT > 0) { st.tubeOutT += dt; if (st.tubeOutT > SCORE.tubeMerge) closeTube(); }
+      } else if (s.mode === 'air' && st.tubeT > 0) closeTube();     // out of the barrel into the air: that tube is over
       if (s.mode === 'ride' || s.mode === 'air') {
         st.idle += dt;
         if (st.idle > SCORE.chainBank && st.chain.length && !st.turn && s.mode === 'ride') bank();

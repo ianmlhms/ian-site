@@ -4,7 +4,7 @@
  * (R / the wave card's button does it at once). Close to the peak he paddles himself. */
 import { WAVE } from './config.js';
 
-export const LINEUP = Object.freeze({ autoDist: 30, delay: 2.6 });
+export const LINEUP = Object.freeze({ autoDist: 30, tutorialDist: 12, delay: 2.6 });
 
 export function createLineupReturn() {
   let pending = false, t = 0;
@@ -15,10 +15,10 @@ export function createLineupReturn() {
     /** seconds left (for the HUD) or -1 */
     get left() { return pending ? t : -1; },
     /** once a frame; returns 'go' when it is time to go back */
-    frame(dt, { s, riding, peakDist }) {
+    frame(dt, { s, riding, peakDist, autoDist = LINEUP.autoDist }) {
       if (!pending) return null;
       if (riding || s.mode === 'ride' || s.mode === 'air') { pending = false; return null; }
-      if (peakDist <= LINEUP.autoDist) { pending = false; return null; }
+      if (peakDist <= autoDist) { pending = false; return null; }
       if (s.mode !== 'paddle') return null;            // still under water: the count starts when he is back on the board
       t -= dt;
       if (t > 0) return null;

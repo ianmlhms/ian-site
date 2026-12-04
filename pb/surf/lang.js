@@ -1,5 +1,7 @@
 /* Surf Spot language helper: Luxembourgish (default) or English, from /lang.js (window.SiteLang) or the hub's window.__pbLang. */
 export const lang = () => {
+  // no window in the headless tools (scripts/surf/sim.mjs, tube-test.mjs import scoring.js): Luxembourgish
+  if (typeof window === 'undefined') return 'lb';
   const l = window.SiteLang ? window.SiteLang.get() : window.__pbLang;
   return l === 'en' ? 'en' : 'lb';
 };

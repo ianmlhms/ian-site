@@ -56,6 +56,10 @@ export const SURF = Object.freeze({
   spinSettleMax: 14,       // rad/s at most a released spin turns to finish its half turn before the board meets the water
   spinAutoT: 0.12,         // s before touch-down a held spin finishes itself (lands on the next half turn)
   flipMin: 6.5, flipMax: 13,   // rad/s: a flip is timed to the air time left, within these rates (none if even flipMax is too slow)
+  flipRush: 22,            // rad/s at most a started flip speeds up to when the water comes sooner than planned (it always comes round)
+  ollieCool: 0.3,          // s on the board after a landing / the take-off before the next ollie (a mashed Space chained 0.03 s hops)
+  groundDepth: 0.45,       // m: lying on the board he can not paddle where the water is shallower than this (the beach)
+  ollieRoom: 2.3,          // m of air at least above the board for an ollie (none under the roof of the tube)
   spinSettle: 6.0,         // rad/s a released spin finishes towards the next half turn
   landClean: 0.72,         // rad off a half turn: a clean landing
   landCrash: 1.15,         // more than this: a fall
@@ -70,6 +74,8 @@ export const SURF = Object.freeze({
   // the mouth is ~2.5 m in front of the curl, so after ~13 s nobody fits any more), so a tube is a fight to hold the pocket (pump
   // when the foam is close, stall when you run out of the mouth); the guide never closes it
   foamStart: 9, foamClose: 1.1, foamKnee: 6, foamLate: 0.55, foamMin: -1.8,
+  foamGrace: 0.35, foamDeep: 1.2,   // s the foam ball touches him before it takes him / m past him it takes him at once
+  foamWarnT: 1.6, foamWarnD: 3.2,   // the HUD warns ("Méi séier!") this many s before the foam reaches him, or when it is this close (m)
   whitewaterB: 1.74,       // the broken part of the wave takes you
   duckTime: 1.25,          // s under the board at least while ↓ is held
   duckMax: 3.2,            // s at most: as long as broken water / a pitching lip is over you, you stay under
@@ -84,6 +90,7 @@ export const SCORE = Object.freeze({
   chainBank: 2.4,          // s without a new move: the chain is banked
   chainMax: 6,             // moves: a chain this long is banked at once
   tubePerSec: 380, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
+  tubeMerge: 1,            // s: out of the barrel for less than this and back in = the same tube (not two)
   tubeBank: 2,             // s: inside the tube the points so far are banked every tubeBank s (a wipeout loses only the open part)
   airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,
   turn: { 'Bottom Turn': 140, 'Top Turn': 180, 'Snap': 300, 'Cutback': 380, 'Roundhouse': 560, 'Carve': 160 },

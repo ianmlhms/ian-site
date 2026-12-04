@@ -1,0 +1,205 @@
+/* Flow: Surf Spot played like a human (4 Dec 2026, the "still really buggy" round). Replays what a first-timer did in the human bug
+ * hunt (scripts/surf/human-hunt.mjs) with real keys and real touches, and checks each bug stays fixed:
+ *   - Space on flat water at the line-up does nothing (it was a "Ze fréi!" wipeout: 29 wipeouts in 150 s of key mashing)
+ *   - Space mashed during a ride: no 0.03 s hop chains, no flip that can not come round ("Schlecht gelant")
+ *   - R during a duck dive, then the next duck dive still works (it was blocked for 99 s)
+ *   - H during a ride pauses the game, H again goes on (the help opened over a running ride)
+ *   - the guide far from the peak says "back to the peak", not "turn to the beach" (a beginner paddled to the beach for minutes)
+ *   - paddling at the beach stops on the sand line (he paddled up the beach, under the sand)
+ *   - iPad portrait: the wave card leaves the touch buttons free, the status line clears the top-right buttons
+ *   - a language switch while the wave card shows: it still hides
+ *   - touch: steering with the thumb anywhere on the left of the picture
+ *   - 60 s of human-like free surf with keys (reaction delays, mistakes): no errors, no mode that never ends, the rider on screen
+ * Zero page / console errors. Chromium and WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs =surf-human */
+import { runIfMain } from "./lib.mjs";
+
+const PAGE = "/pb/surf.html?debug=1&q=low&time=mettes&weather=klor&seed=7&tut=0";
+const until = (page, fn, timeout = 30000, arg) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
+const ready = (page) => page.waitForFunction(() => (window.__surf && document.documentElement.dataset.surfReady === "1") || document.documentElement.dataset.bootError, null, { timeout: 120000 });
+
+/* In the page: a monitor for the free-surf part (modes that never end, the rider off screen, NaN) */
+const MONITOR = () => {
+  const S = window.__surf, v = new window.THREE.Vector3();
+  const M = window.__hm = { n: 0, on: 0, nan: 0, stuck: [], mode: "", since: performance.now() };
+  window.__hmTimer = setInterval(() => {
+    if (S.game.phase !== "play" || S.game.paused) return;
+    const s = S.player.s;
+    if (!["x", "y", "z", "vx", "vz", "phi"].every((k) => Number.isFinite(s[k])) || !Number.isFinite(S.camera.position.y)) M.nan++;
+    if (s.mode !== M.mode) { M.mode = s.mode; M.since = performance.now(); }
+    const max = { duck: 5, wipe: 5, fall: 4, air: 7 }[s.mode];
+    if (max && (performance.now() - M.since) / 1000 > max) { M.stuck.push(s.mode); M.since = performance.now(); }
+    if (["paddle", "ride", "air"].includes(s.mode)) { M.n++; v.set(s.x, s.y + 0.7, s.z).project(S.camera); if (v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95) M.on++; }
+  }, 100);
+};
+
+export const flow = {
+  name: "surf-human",
+  fullChromium: true,
+  touch: true,
+  viewport: { width: 1180, height: 820 },
+  backend: { tables: { scores: () => [], game_saves: () => [] } },
+  async run(h) {
+    const { page } = h;
+    const errors = [];
+    page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    const S = (fn, arg) => page.evaluate(fn, arg);
+
+    h.step("boot, free surf with the keyboard");
+    await h.goto(PAGE);
+    await ready(page);
+    h.eq(await S(() => document.documentElement.dataset.bootError || ""), "", "no boot error");
+    await page.click('.smenu [data-mode="free"]');
+    await until(page, () => window.__surf.game.phase === "play");
+
+    h.step("Space on flat water while waiting at the peak: nothing happens (no 'Ze fréi!' wipeout)");
+    await S(() => { const G = window.__surf; G.toPeak(); G.ocean.scheduleNext(40); });
+    await h.pause(400);
+    const w0 = await S(() => window.__surf.stats.wipes);
+    for (let i = 0; i < 6; i++) { await page.keyboard.press("Space"); await h.pause(90); }
+    await h.pause(600);
+    const flat = await S(() => ({ wipes: window.__surf.stats.wipes, mode: window.__surf.player.s.mode }));
+    h.expect(flat.wipes === w0 && flat.mode === "paddle", `six presses of Space on flat water: still paddling, no wipeout (${JSON.stringify(flat)})`);
+
+    h.step("R in the middle of a duck dive, then duck dive again: it works (the dive was blocked for 99 s)");
+    await page.keyboard.press("KeyS");
+    await until(page, () => window.__surf.player.s.mode === "duck", 3000).catch(() => {});
+    h.eq(await S(() => window.__surf.player.s.mode), "duck", "S dives under");
+    await page.keyboard.press("KeyR");
+    await h.pause(300);
+    h.eq(await S(() => window.__surf.player.s.mode), "paddle", "R: back on the board at the peak");
+    await page.keyboard.press("KeyS");
+    const again = await until(page, () => window.__surf.player.s.mode === "duck", 3000).then(() => true).catch(() => false);
+    h.expect(again, "the next S duck dives again right away");
+    await until(page, () => window.__surf.player.s.mode === "paddle", 8000).catch(() => {});
+
+    h.step("a ride: Space mashed (no hop chains, no crash from an accidental flip), H pauses the game and H goes on");
+    await S(() => window.__surf.pose({ off: 12, frac: 0.45, phi: -0.3, speed: 10, freeze: false }));
+    await h.pause(500);
+    const before = await S(() => ({ log: window.__surf.stats.log.length, wipes: window.__surf.stats.wipes }));
+    for (let i = 0; i < 4; i++) { await page.keyboard.press("Space"); await h.pause(45); }
+    await h.pause(1800);
+    const mash = await S((n) => { const L = window.__surf.stats.log; const recent = L.slice(-Math.min(L.length, 20)); return { launches: recent.filter((l) => / launch /.test(l)).length, crash: recent.filter((l) => /"quality":"crash"/.test(l)).length, landWipe: recent.filter((l) => /wipe \{"reason":"land"\}/.test(l)).length, mode: window.__surf.player.s.mode }; }, before.log);
+    h.expect(mash.launches <= 1, `four quick Space presses: at most one ollie (${mash.launches})`);
+    h.expect(mash.crash === 0 && mash.landWipe === 0, `no bad landing from the extra presses (${JSON.stringify(mash)})`);
+    if (["ride", "air"].includes(await S(() => window.__surf.player.s.mode))) {
+      const t0 = await S(() => window.__surf.ocean.time);
+      await page.keyboard.press("KeyH");
+      await h.pause(700);
+      const paused = await S((t) => ({ help: !document.querySelector(".shelp").hidden, dt: window.__surf.ocean.time - t, paused: window.__surf.game.paused }), t0);
+      h.expect(paused.help && paused.paused && paused.dt < 0.05, `H opens the help and pauses the ride (${JSON.stringify(paused)})`);
+      await page.keyboard.press("KeyH");
+      await h.pause(400);
+      const resumed = await S((t) => ({ help: !document.querySelector(".shelp").hidden, dt: window.__surf.ocean.time - t, paused: window.__surf.game.paused }), t0);
+      h.expect(!resumed.help && !resumed.paused && resumed.dt > 0.1, `H again closes it and the ride goes on (${JSON.stringify(resumed)})`);
+    } else h.expect(true, "(the ride had ended before the help check: skipped)");
+
+    h.step("the beach: paddling straight at it stops at the sand line");
+    await until(page, () => ["paddle"].includes(window.__surf.player.s.mode), 12000).catch(() => {});
+    await S(() => { const G = window.__surf; G.ocean.scheduleNext(60); G.lineup.cancel(); G.player.place(40, -205, -Math.PI / 2); });
+    await page.keyboard.down("KeyW");
+    await h.pause(9000);
+    await page.keyboard.up("KeyW");
+    const beach = await S(() => { const s = window.__surf.player.s; return { z: +s.z.toFixed(1), y: +s.y.toFixed(2), mode: s.mode }; });
+    h.expect(beach.z > -233, `stopped before the dry sand (z ${beach.z}, the waterline is -232)`);
+    await page.keyboard.press("KeyR");
+
+    h.step("the guide far from the peak: 'back to the peak', never 'turn to the beach'");
+    await S(() => { const G = window.__surf; G.tutorial.start(); G.tutorial.st.i = 1; G.lineup.cancel(); G.player.place(30, -120, Math.PI / 2); });
+    await h.pause(800);
+    const far = await S(() => document.querySelector("#tutText").textContent);
+    h.expect(/zréck bei de Peak/i.test(far) && !/Strand/.test(far), `120 m inside, the guide says: "${far}"`);
+    await S(() => window.__surf.tutorial.stop());
+
+    h.step("iPad portrait: the wave card leaves the touch buttons free, the status line clears the top buttons");
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await S(() => { document.body.classList.add("touch"); window.__surf.toPeak(); });
+    await h.pause(500);
+    // a finished wave: a short scored ride that ends
+    // a wave that is peeling now (wait for one if none is)
+    await S(() => window.__surf.ocean.scheduleNext(3));
+    await until(page, () => window.__surf.ocean.waves.some((w) => w.P > 12 && w.P < 180), 25000).catch(() => {});
+    const posed = await S(() => window.__surf.pose({ off: 12, frac: 0.45, phi: -0.3, speed: 10, freeze: false, minP: 10 }));
+    h.expect(typeof posed === "object", `on a peeling wave (${JSON.stringify(posed)})`);
+    await h.pause(600);
+    await S(() => { const s = window.__surf.player.s; if (s.mode === "ride") s.z += 30; });     // over the back: the ride ends cleanly
+    await until(page, () => !document.querySelector("#waveCard").hidden, 25000).catch(() => {});
+    const cover = await S(() => {
+      const card = document.querySelector("#waveCard").getBoundingClientRect();
+      const hits = [...document.querySelectorAll("#touchControls .tbtn, #touchControls .pad")].map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { btn: b.dataset.btn || "pad", free: !!e && (e === b || b.contains(e)) }; });
+      return { cardShown: !document.querySelector("#waveCard").hidden, card: [Math.round(card.left), Math.round(card.top), Math.round(card.width)], hits };
+    });
+    h.expect(cover.cardShown, "the wave card shows after the ride");
+    h.expect(cover.hits.every((x) => x.free), `every touch button is free to press with the card open (${JSON.stringify(cover)})`);
+    await S(() => { const st = document.querySelector("#hudStatus"); st.textContent = "Dréi dech Richtung Strand a paddel!"; st.className = "status go"; });
+    const clear = await S(() => {
+      const rg = document.createRange(); rg.selectNodeContents(document.querySelector("#hudStatus")); const a = rg.getBoundingClientRect();
+      const b = document.querySelector(".shud .hud-btns").getBoundingClientRect();
+      return { textRight: Math.round(a.right), btnsLeft: Math.round(b.left) };
+    });
+    h.expect(clear.textRight <= clear.btnsLeft, `the long status line ends left of the buttons (${JSON.stringify(clear)})`);
+
+    h.step("a language switch while the card shows: the card still hides by itself");
+    await S(() => window.SiteLang && window.SiteLang.set("en"));
+    await h.pause(300);
+    const cardEn = await S(() => document.querySelector("#waveCard").textContent);
+    h.expect(/Wave|Points/.test(cardEn), "the card switched to English");
+    const hid = await until(page, () => document.querySelector("#waveCard").hidden, 9000).then(() => true).catch(() => false);
+    h.expect(hid, "and hid within 9 s (it stayed for ever)");
+    await S(() => window.SiteLang && window.SiteLang.set("lb"));
+    await page.setViewportSize({ width: 1180, height: 820 });
+
+    h.step("touch: the thumb steers anywhere on the left of the picture");
+    await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});
+    const turn = await S(async () => {
+      const G = window.__surf, c = document.querySelector("#surfCanvas");
+      const phi0 = G.player.s.phi;
+      c.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 77, clientX: 250, clientY: 500, bubbles: true, pointerType: "touch" }));
+      c.dispatchEvent(new PointerEvent("pointermove", { pointerId: 77, clientX: 320, clientY: 500, bubbles: true, pointerType: "touch" }));
+      await new Promise((r) => setTimeout(r, 500));
+      const phi1 = G.player.s.phi;
+      c.dispatchEvent(new PointerEvent("pointerup", { pointerId: 77, clientX: 320, clientY: 500, bubbles: true, pointerType: "touch" }));
+      await new Promise((r) => setTimeout(r, 300));
+      const phi2 = G.player.s.phi;
+      await new Promise((r) => setTimeout(r, 300));
+      return { d1: +(phi1 - phi0).toFixed(2), after: +(G.player.s.phi - phi2).toFixed(3) };
+    });
+    h.expect(turn.d1 > 0.3, `a thumb dragged right on the left of the picture turns him right (${turn.d1} rad in 0.5 s)`);
+    h.expect(Math.abs(turn.after) < 0.02, `and lifting the thumb stops the turn (${turn.after})`);
+
+    h.step("60 s of human-like free surf with real keys: no errors, no endless mode, the rider on screen");
+    await S(MONITOR);
+    let rs = 99;
+    const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
+    const held = new Set();
+    const key = async (k, on) => { if (on === held.has(k)) return; if (on) { held.add(k); await page.keyboard.down(k); } else { held.delete(k); await page.keyboard.up(k); } };
+    await S(() => window.__surf.ocean.scheduleNext(8));
+    const end = Date.now() + 60000;
+    let nextTurn = 0, dir = 1;
+    while (Date.now() < end) {
+      const v = await S(() => { const G = window.__surf, s = G.player.s; const m = /rotate\(([-\d.]+)rad\)/.exec(document.querySelector("#hudArrow").style.transform); return { mode: s.mode, phi: s.phi, status: document.querySelector("#hudStatus").textContent, nav: document.querySelector("#hudNav").hidden || !m ? null : +m[1], caught: s.caught }; });
+      await page.waitForTimeout(200 + rnd() * 200);                     // reaction time
+      if (v.mode === "paddle") {
+        if (/ënnerdauchen/.test(v.status)) { await page.keyboard.press("KeyS"); continue; }
+        if (v.caught || /Opstoen/.test(v.status)) { await page.keyboard.press("Space"); continue; }
+        const beach = /Strand|Paddel!/.test(v.status);
+        const target = beach ? -Math.PI / 2 : null;
+        const err = target !== null ? Math.atan2(Math.sin(target - v.phi), Math.cos(target - v.phi)) : v.nav !== null ? v.nav : 0;
+        await key("KeyW", beach || v.nav !== null);
+        await key("KeyD", err > 0.3); await key("KeyA", err < -0.3);
+      } else if (v.mode === "ride") {
+        await key("KeyW", false);
+        if (Date.now() > nextTurn) { dir = -dir; nextTurn = Date.now() + 700 + rnd() * 900; }
+        await key("KeyD", dir > 0); await key("KeyA", dir < 0);
+        if (rnd() < 0.08) await page.keyboard.press("Space");
+      } else { for (const k of [...held]) await key(k, false); }
+    }
+    for (const k of [...held]) await key(k, false);
+    const hm = await S(() => { clearInterval(window.__hmTimer); return { ...window.__hm, takeoffs: window.__surf.stats.takeoffs }; });
+    h.expect(hm.nan === 0, `no NaN / Infinity in the state or the camera (${hm.nan})`);
+    h.expect(hm.stuck.length === 0, `no mode that never ends (${JSON.stringify(hm.stuck)})`);
+    h.expect(hm.n > 100 && hm.on / hm.n >= 0.97, `the rider on screen in ${hm.on} of ${hm.n} samples`);
+    h.expect(errors.length === 0, `no console errors (${errors.slice(0, 3).join(" | ")})`);
+  },
+};
+
+runIfMain(import.meta.url, flow);

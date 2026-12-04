@@ -35,13 +35,13 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .shud .chain .mult{font-family:var(--mono);color:#9ff0c8}
 .shud .chain .pend{font-family:var(--mono);color:#ffe9a8}
 .shud .heatline{margin-top:3px;font:500 11px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.85}
-.shud .hud-tc{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;max-width:52vw}
+.shud .hud-tc{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;width:max-content;max-width:max(150px,min(52vw,calc(100vw - 2 * (214px + env(safe-area-inset-right)))))}
 .shud .nav{display:flex;align-items:center;gap:8px}
 .shud .nav .arrow{width:34px;height:34px;display:grid;place-items:center;border:1.5px solid #fffc;background:#0b2a3655;box-shadow:0 0 0 1px #0004}
 .shud .nav .arrow svg{width:20px;height:20px;filter:drop-shadow(0 1px 2px #0008)}
 .shud .nav-txt b{display:block;font:800 18px/1 "Geist",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .shud .nav-txt small{display:block;font:500 10.5px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
-.shud .status{font-weight:800;font-size:16px;min-height:20px;text-align:center;white-space:nowrap}
+.shud .status{font-weight:800;font-size:16px;min-height:20px;text-align:center;white-space:normal;text-wrap:balance;line-height:1.15}
 .shud .status.go{color:#b8ffcf;font-size:22px;animation:pulse 0.9s ease-in-out infinite}
 .shud .status.warn{color:#ffd0a6;font-size:18px}
 .shud .status.tube{color:#a6f3ff;font-size:24px}
@@ -62,7 +62,7 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .shud .banner{position:absolute;left:50%;top:38%;transform:translate(-50%,0) scale(.92);opacity:0;transition:opacity .2s,transform .2s;font:900 30px/1.15 "Geist",system-ui,sans-serif;letter-spacing:-.02em;text-align:center;max-width:90vw}
 .shud .banner.show{opacity:1;transform:translate(-50%,0) scale(1)}
 .shud .banner.bad{color:#ffc2b4}
-.shud .toast{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;transition:opacity .25s;padding:7px 14px;background:var(--white);color:var(--ink);border:1px solid var(--ink);font-weight:700;font-size:14px;text-shadow:none;white-space:nowrap}
+.shud .toast{position:absolute;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;transition:opacity .25s;padding:7px 14px;background:var(--white);color:var(--ink);border:1px solid var(--ink);font-weight:700;font-size:14px;text-shadow:none;white-space:nowrap}
 .shud .toast.show{opacity:1}
 .wcard{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(420px,92vw);background:var(--white);color:var(--ink);border:1px solid var(--ink);padding:12px 14px;text-shadow:none;pointer-events:auto;z-index:20}
 .wc-head{font-weight:800;font-size:17px}
@@ -187,3 +187,29 @@ body.tut .shud .pop{top:46%} body.tut .shud .banner{top:56%}
 }
 body.menuopen .stut{display:none}
 .shud .status.info{color:#d6f6ff}
+
+/* touch: the wave card fits between the steering pad and the buttons (it covered "Dauchen" on an iPad in portrait for 6.5 s);
+   where there is no room between them (narrow portrait), it sits above them */
+body.touch .wcard{width:min(420px,calc(100vw - 2 * (252px + env(safe-area-inset-right))))}
+@media (max-width:820px){body.touch .wcard{width:min(420px,calc(100vw - 2 * (252px + env(safe-area-inset-right))));padding:10px 10px}
+  body.touch .wc-row{gap:6px}body.touch .wc-row b{font-size:19px}}
+@media (max-width:779px){body.touch .wcard{width:min(420px,92vw);bottom:calc(196px + env(safe-area-inset-bottom))}}
+
+/* tablets (iPad): bigger thumbs targets; the wave card sits between pad and buttons in landscape, above them in portrait */
+@media (min-width:760px) and (min-height:600px){
+  body.touch #touchControls .pad{width:210px;height:100px}
+  body.touch #touchControls .pad .knob{width:72px;height:72px}
+  body.touch #touchControls .btns{grid-template-columns:78px 78px 104px;grid-template-rows:78px 104px;gap:10px}
+  body.touch #touchControls .tbtn .ic{font-size:26px}
+  body.touch #touchControls .tbtn small{font-size:11.5px}
+  body.touch .wcard{width:min(420px,calc(100vw - 2 * (306px + env(safe-area-inset-right))));padding:12px 14px}
+}
+@media (min-width:760px) and (min-height:600px) and (max-width:1099px){
+  body.touch .wcard{width:min(420px,92vw);bottom:calc(230px + env(safe-area-inset-bottom))}
+}
+
+/* touch: the toast sits at the left above the steering pad (centred low it covered the rider's board on an iPad) */
+body.touch .shud .toast{left:calc(14px + env(safe-area-inset-left));transform:none;bottom:calc(112px + env(safe-area-inset-bottom))}
+@media (min-width:760px) and (min-height:600px){body.touch .shud .toast{bottom:calc(136px + env(safe-area-inset-bottom))}}
+/* short screens (a phone in landscape): the move pop-up and the banner one under the other (they touched at 402 px) */
+@media (max-height:500px){.shud .pop{top:21%}.shud .banner{top:42%}}

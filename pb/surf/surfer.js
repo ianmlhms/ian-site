@@ -10,9 +10,12 @@
  * SURF.landCrash, more is a fall). Jump in the air = a backflip (the rider rolls over the board's long axis, head towards the heel side);
  * it is timed to the air time that is left, so it always comes round if there is time for it (with a spin: a corked rotation). The lip coming down closer than the headroom, the whitewater, or landing badly is a wipeout.
  */
-import { G, SURF, WAVE } from './config.js';
+import { G, SURF, WAVE, SCORE } from './config.js';
 import { seabedY } from './ocean.js';
 import { clamp, wrapAngle } from './noise.js';
+
+const AIR_DT = 0.04, AIR_MAX = 3;      // s: the air time prediction's step and horizon
+const BOUNDS = Object.freeze({ xMin: WAVE.peakX - 260, xMax: WAVE.endX + 180, zMax: 260 });   // m: how far he can paddle away from the reef
 
 /** The part of a wave that is dangerous for a paddler lying at forward position p on its profile (p = crest z - his z, + = the crest
  * is still seaward of him): 'white' (the broken water, b >= 1.58, from 1.5 m behind the crest to whiteZone wave heights in front of it),
@@ -49,12 +52,23 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
     duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
-    tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, airLeft: 0,
+    tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
   };
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
 
   function sample(x, z, refY) { return ocean.sample(x, z, refY, smp); }
+  /** The edges of the play area: lying on the board he can not paddle onto the sand (the board grounds where the water gets shallower
+   * than SURF.groundDepth) nor away from the reef for ever (x / z limits). He used to paddle straight up the beach and under the sand. */
+  function keepInBounds(px, pz) {
+    if (seabedY(s.x, s.z) > -SURF.groundDepth && seabedY(px, pz) < seabedY(s.x, s.z)) {
+      s.x = px; s.z = pz;
+      s.vx *= 0.3; s.vz *= 0.3;
+    }
+    const cx = clamp(s.x, BOUNDS.xMin, BOUNDS.xMax), cz = Math.min(s.z, BOUNDS.zMax);
+    if (cx !== s.x) { s.x = cx; s.vx = 0; }
+    if (cz !== s.z) { s.z = cz; s.vz = Math.min(0, s.vz); }
+  }
   function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; onEvent('mode', { from: prev, to: m, ...data }); }
 
   function normalFrom(sm) {
@@ -112,7 +126,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const along = s.vx * dx + s.vz * dz, side = -s.vx * dz + s.vz * dx;
     const sideKeep = Math.exp(-dt * 2.5);
     s.vx = dx * along - dz * side * sideKeep; s.vz = dz * along + dx * side * sideKeep;
+    const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
+    keepInBounds(px, pz);
     const sm2 = sample(s.x, s.z, s.y + 0.3);
     s.y += (sm2.y - s.y) * Math.min(1, dt * 14);
     s.vy = 0;
@@ -153,6 +169,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       return;
     }
     if (s.assist) return;            // the guide: a too early pop-up does nothing
+    // only on a wave's face is standing up too early a fall; on flat water / the back of a wave nothing happens (a first-timer
+    // pressing Space while waiting used to fall off his board: "Ze fréi!")
+    if (!s.onFace) return;
     wipe('early');
   }
   function stepDuck(dt, inp) {
@@ -161,7 +180,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
     const u = Math.max(1.2, Math.hypot(s.vx, s.vz));
     s.vx = dx * u; s.vz = dz * u;
+    const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
+    keepInBounds(px, pz);
     // under the board: down quickly, stay down while broken water or a pitching lip is over you (up to duckMax), then up
     const over = !!dangerAhead(ocean, s.x, s.z, 4, dTmp);       // over him or arriving within ~0.6 s
     const stay = s.t < 0.55 || (s.t < SURF.duckMax && (over || (inp.down && s.t < SURF.duckTime)));
@@ -223,7 +244,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // the board leaves the water when the surface falls away faster than a free fall (the lip), or on an ollie
     const yb = s.y + s.vy * dt - 0.5 * G * dt * dt;
     let launched = false;
-    if (inp.jumpPressed && s.stand > 0.8) {
+    if (inp.jumpPressed && s.stand > 0.8 && s.t > SURF.ollieCool && sm.gap > SURF.ollieRoom) {
       const nearTop = sm.w && sm.p < sm.h * 0.9 && sm.y > sm.h * 0.55;
       s.vy = clamp(s.vy, 0, 3) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
       s.y = Math.max(s.y, sm.y) + 0.02;
@@ -243,17 +264,25 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.inTube = sm.gap < 4.4 && sm.b > 0.95;
     // the pocket: how far behind the curl he is (m along the beach), and how close the foam ball is (it closes in the longer he
     // stays in: a long tube needs him to hold the pocket, pumping when he falls back, stalling when he runs out of the mouth)
-    if (s.inTube) { s.tubeT += dt; s.tubeOut = 0; } else if (s.tubeT > 0) { s.tubeOut += dt; if (s.tubeOut > 0.3) { s.tubeT = 0; s.tubeOut = 0; } }
+    if (s.inTube) { s.tubeT += dt; s.tubeOut = 0; } else if (s.tubeT > 0) { s.tubeOut += dt; if (s.tubeOut > SCORE.tubeMerge) { s.tubeT = 0; s.tubeOut = 0; } }
     if (sm.w && s.x >= WAVE.peakX) {
+      const foamPrev = s.tubeT > 0 && s.foamD < 50 && s.pocket > -90 ? s.pocket - s.foamD : null;   // last step's gap
       s.pocket = ocean.peelX(sm.w) - s.x;
       ocean.stateAt(sm.w, s.x, dTmp);
       s.foamD = s.tubeT > 0 ? foamDist(s.tubeT, dTmp.hf, !!s.assist) : 99;
+      // how fast the gap closes (m/s, smoothed)
+      if (foamPrev !== null && s.foamD < 50) s.foamClose += (((s.pocket - s.foamD) - foamPrev) / dt - s.foamClose) * Math.min(1, dt * 4);
+      else s.foamClose = 0;
     } else { s.pocket = -99; s.foamD = 99; }
     // dangers and the end of the ride
     const head = SURF.headroom + (SURF.headroomStand - SURF.headroom) * (1 - s.crouch);
-    if (s.inTube && s.pocket > s.foamD) { wipe('foam'); return; }          // the foam ball behind him caught up
+    // the foam ball behind him caught up: it first touches him (spray on his back, the HUD shouts) and takes him after SURF.foamGrace s
+    // or once it is SURF.foamDeep m past him; pumping out in that moment saves him (a player needs ~0.3 s to react)
+    const foamIn = s.inTube ? s.pocket - s.foamD : -99;
+    s.foamTouch = foamIn > 0 ? s.foamTouch + dt : 0;
+    if (foamIn > SURF.foamDeep || s.foamTouch > SURF.foamGrace) { wipe('foam'); return; }
     // a crest that only feathers over the top does not take you, nor does the wave backing off into the channel past the reef's end
-    if (sm.gap < head && sm.b > SURF.lipPitchB && s.x < WAVE.endX) { wipe('lip'); return; }
+    if (sm.gap < head && sm.b > SURF.lipPitchB && s.x < WAVE.endX) { wipe(s.foamTouch > 0 ? 'foam' : 'lip'); return; }     // (the foam already on him: the tube closed)
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w || sm.p < -SURF.windowBack * Math.max(1, sm.h)) { endRide('over'); return; }
@@ -303,12 +332,16 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.spin += s.spinVel * dt;
     // the flip: each jump press adds a full turn if the air time left allows it at no more than SURF.flipMax rad/s
     if (inp.jumpPressed && s.airT > 0.04) {
-      const left = airTimeLeft();
       const target = s.flipTarget + Math.PI * 2;
       const need = (target - s.flip) / Math.max(0.05, left * 0.82);
       if (need <= SURF.flipMax) { s.flipTarget = target; s.flipRate = Math.max(SURF.flipMin, need); onEvent('flip', { target }); }
     }
-    if (s.flip < s.flipTarget) s.flip = Math.min(s.flipTarget, s.flip + s.flipRate * dt);
+    if (s.flip < s.flipTarget) {
+      // a started flip always comes round: when the water comes up sooner than planned (a rising face), it turns faster
+      const need = (s.flipTarget - s.flip) / Math.max(0.04, left - 0.03);
+      s.flipRate = Math.min(SURF.flipRush, Math.max(s.flipRate, need));
+      s.flip = Math.min(s.flipTarget, s.flip + s.flipRate * dt);
+    }
     s.grab = (inp.up || inp.down) && s.airT > 0.08 ? Math.min(1, s.grab + dt * 8) : Math.max(0, s.grab - dt * 6);
     if (s.grab > 0.6) s.grabT += dt;
     s.lean *= Math.exp(-dt * 3);
@@ -318,12 +351,22 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     else if (s.airT > 6) wipe('land');
   }
 
-  /** Seconds until the board meets the water again (a falling body over the surface right under it; the face drops away ahead, so it
-   * is a little pessimistic). */
+  /** Seconds until the board meets the water again. The board falls along its path while the wave moves on: the surface at (x, z)
+   * in t s is the surface now at (x - peel speed x t, z + wave speed x t) (the crest runs to the beach, the curl peels along +x).
+   * The old estimate (the water right under him stays where it is) missed the face rising under a rider in the pocket: flips were
+   * accepted that could not come round and landed as "Schlecht gelant". */
   function airTimeLeft() {
-    const sm = sample(s.x + s.vx * 0.25, s.z + s.vz * 0.25, s.y);
-    const hgt = Math.max(0, s.y - sm.y);
-    return (s.vy + Math.sqrt(Math.max(0, s.vy * s.vy + 2 * G * hgt))) / G;
+    const sm0 = sample(s.x, s.z, s.y);
+    if (s.y <= sm0.y) return 0;
+    const vp = sm0.w && s.x >= WAVE.peakX ? ocean.peelSpeed(sm0.w) : 0, c = WAVE.speed;
+    let tPrev = 0, gPrev = s.y - sm0.y;
+    for (let t = AIR_DT; t <= AIR_MAX + 1e-9; t += AIR_DT) {
+      const by = s.y + s.vy * t - 0.5 * G * t * t;
+      const g = by - sample(s.x + (s.vx - vp) * t, s.z + (s.vz + c) * t, by).y;
+      if (g <= 0) return tPrev + AIR_DT * gPrev / Math.max(1e-6, gPrev - g);
+      tPrev = t; gPrev = g;
+    }
+    return AIR_MAX;
   }
 
   function land(sm) {
@@ -353,7 +396,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const push = sm.w && sm.b > 1.5 && sm.p > -1 && sm.p < sm.h * 3.5 ? -WAVE.speed * 0.6 : 0;
     s.vx *= Math.exp(-dt * 1.6);
     s.vz += (push - s.vz) * Math.min(1, dt * 2);
+    const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
+    keepInBounds(px, pz);
     const f = Math.sin(clamp(s.t / dur, 0, 1) * Math.PI);
     s.sink = f * (s.mode === 'fall' ? 1.0 : 2.4);
     s.y = sm.y - s.sink;
@@ -382,8 +427,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     },
     /** Put the surfer somewhere, lying on the board (heading phi). */
     place(x, z, phi = Math.PI / 2) {
-      s.x = x; s.z = z; s.vx = 0; s.vz = 0; s.vy = 0; s.phi = phi; s.spin = 0; s.flip = 0; s.flipTarget = 0; s.fakie = false; s.sink = 0; s.tumble = 0; s.stand = 0;
-      s.inTube = false; s.caught = false; s.crouch = 0; s.lean = 0;
+      s.x = x; s.z = z; s.vx = 0; s.vz = 0; s.vy = 0; s.phi = phi; s.spin = 0; s.spinVel = 0; s.spinHeld = false; s.spinTarget = undefined; s.flip = 0; s.flipTarget = 0; s.flipRate = 0;
+      s.fakie = false; s.fakieT = 0; s.wantRevert = 0; s.sink = 0; s.tumble = 0; s.stand = 0; s.grab = 0; s.grabT = 0; s.airT = 0;
+      // every transient: R / a new game during a duck dive used to leave duckCool at 99 s (no duck dive for the next 99 s)
+      s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.foamD = 99; s.foamTouch = 0; s.foamClose = 0; s.caught = false; s.crouch = 0; s.lean = 0; s.pump = 0; s.paddling = 0;
+      s.duckCool = 0; s.pushT = 0; s.slowT = 0; s.wipeReason = '';
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');
     },

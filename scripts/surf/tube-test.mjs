@@ -38,6 +38,20 @@ const STEP = 1 / 120;
   ok(Math.abs(clean - want) < 30, `a clean exit: the whole tube counts (${clean} ~ ${want}; ${moves.join(", ")})`);
 }
 
+// ---- re-entries (4 Dec): out of the barrel for less than SCORE.tubeMerge s and back in = one tube, not two
+{
+  const run = (parts) => {
+    const sc = createScoring({});
+    sc.start(3);
+    for (const [inTube, secs] of parts) for (let t = 0; t < secs; t += STEP) sc.frame({ mode: "ride", inTube, vx: 0, steerRate: 0, y: 0, phi: 0 }, STEP, 3.5);
+    return sc.st.tubes.slice();
+  };
+  const merged = run([[true, 1.0], [false, 0.5], [true, 1.2], [false, 1.5]]);
+  ok(merged.length === 1 && Math.abs(merged[0] - 2.2) < 0.05, `in 1 s, out 0.5 s, in 1.2 s: one tube of 2.2 s (${merged.join(", ")})`);
+  const two = run([[true, 1.0], [false, 1.5], [true, 1.0], [false, 1.5]]);
+  ok(two.length === 2, `out for 1.5 s between them: two tubes (${two.join(", ")})`);
+}
+
 // ---- the foam ball
 {
   const d = [0, 2, 4, 6, 8, 10, 12, 14].map((t) => +foamDist(t, 1).toFixed(2));

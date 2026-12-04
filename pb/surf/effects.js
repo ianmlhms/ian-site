@@ -1,6 +1,6 @@
 /* Spray, splashes, bubbles, the white wake behind the board, spray blown off the lip and the explosion where it lands, rain, and the
  * light shafts under water. One particle pool (THREE.Points, soft round sprites drawn in the shader), CPU-simulated. */
-import { NP } from './ocean.js';
+import { NP, seabedY } from './ocean.js';
 import { WAVE } from './config.js';
 import { SKY_GLSL } from './env.js';
 import { mulberry32, sstep } from './noise.js';
@@ -40,12 +40,21 @@ void main() {
   // spray right at the camera would fill the screen (white streaks): it fades out within a few metres of the lens
   float dz = -mv.z;
   vAlpha *= aData.z > 1.5 ? smoothstep(1.2, 4.5, dz) : smoothstep(0.5, 2.2, dz);
-  // and spray between the camera and the rider is thinned out around him on screen, so he stays visible
+  // and spray between the camera and the rider (or at his own depth: the rail spray of a hard turn) is thinned out over his body on
+  // screen, from his feet to his head, so he stays visible; the fan beside and behind him stays
   vec4 fv = viewMatrix * vec4(uFocusPos, 1.0);
   vec4 fp = projectionMatrix * fv;
-  if (fp.w > 0.1 && dz < -fv.z - 0.6) {
-    vec2 ds = (gl_Position.xy / gl_Position.w - fp.xy / fp.w) * vec2(uRes.x / uRes.y, 1.0);
-    vAlpha *= aData.z > 1.5 ? mix(0.12, 1.0, smoothstep(0.12, 0.5, length(ds))) : mix(0.12, 1.0, smoothstep(0.1, 0.4, length(ds)));
+  vec4 fh = projectionMatrix * (viewMatrix * vec4(uFocusPos + vec3(0.0, 0.85, 0.0), 1.0));
+  vec4 ff = projectionMatrix * (viewMatrix * vec4(uFocusPos - vec3(0.0, 1.0, 0.0), 1.0));
+  if (fp.w > 0.1 && fh.w > 0.1 && ff.w > 0.1 && dz < -fv.z + 0.35) {
+    vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+    vec2 pp = gl_Position.xy / gl_Position.w * asp, a0 = ff.xy / ff.w * asp, a1 = fh.xy / fh.w * asp;
+    vec2 ab = a1 - a0; float u = clamp(dot(pp - a0, ab) / max(1e-5, dot(ab, ab)), 0.0, 1.0);
+    float dseg = length(pp - (a0 + ab * u));
+    float body = length(ab) * 0.28 + 0.02;             // about the rider's half-width on screen
+    float inFront = smoothstep(-fv.z + 0.35, -fv.z - 0.2, dz);    // 1 in front of him, 0 behind him
+    float keep = aData.z > 1.5 ? mix(0.12, 1.0, smoothstep(body, body * 3.0 + 0.1, dseg)) : mix(0.15, 1.0, smoothstep(body * 0.7, body * 2.2 + 0.05, dseg));
+    vAlpha *= mix(1.0, keep, inFront);
   }
 }`;
 const PARTICLE_FS = /* glsl */`
@@ -96,12 +105,12 @@ void main() {
 }`;
 
 const WAKE_VS = /* glsl */`
-attribute vec2 aWake;            // across (-1..1), age (0..1)
-varying vec2 vWake; varying vec3 vWorld;
+attribute vec4 aWake;            // across (-1..1), age (0..1), a seed fixed per trail point (the foam pattern sticks to the water), shown (0..1)
+varying vec4 vWake; varying vec3 vWorld;
 void main() { vWake = aWake; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const WAKE_FS = /* glsl */`
 uniform sampler2D uNoiseTex;
-varying vec2 vWake; varying vec3 vWorld;
+varying vec4 vWake; varying vec3 vWorld;
 ${SKY_GLSL}
 void main() {
   // the trail's points travel with the wave (z), so the lace is keyed to x along the trail and to the side across it
@@ -113,7 +122,19 @@ void main() {
   float streak = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.3, 0.9, across));
   float lace = smoothstep(0.42, 0.75, n * 0.7 + n2 * 0.5 + (1.0 - across) * 0.25 - age * 0.4);
   // lacy and see-through (a solid core read as a white plank behind the board); it starts a little behind the board
-  float a = max(max(core * 0.55 * (0.6 + 0.4 * n) * (1.0 - age * 0.7), streak * 0.6 * (1.0 - age * 0.5)), lace * 0.62) * (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.65, 1.0, across)) * smoothstep(0.0, 0.05, age);
+  float a = max(max(core * 0.55 * (0.6 + 0.4 * n) * (1.0 - age * 0.7), streak * 0.6 * (1.0 - age * 0.5)), lace * 0.62);
+  // young (the first ~1.5 s): two foam lines off the rails, spreading apart, broken up into bubbles, with a thin bright seam between
+  // them; they blend into the lace as the trail ages
+  float nb = texture2D(uNoiseTex, vec2(vWake.z * 0.37 + across * 0.21, vWake.z * 0.11 + vWake.x * 0.6)).r;
+  float nf = texture2D(uNoiseTex, vec2(vWake.z * 1.31 + vWake.x * 1.7, vWake.z * 0.53 - age)).g;
+  float railAt = 0.5 + 0.35 * age;
+  float rail = 1.0 - smoothstep(0.05, 0.2 + age * 0.4, abs(across - railAt));
+  float bubbles = smoothstep(0.3, 0.68, nb * 0.6 + nf * 0.6);
+  float seam = (1.0 - smoothstep(0.0, 0.07, across)) * 0.45;
+  float youngA = max(rail * (0.35 + 0.6 * bubbles), seam * bubbles) * 0.85;
+  float young = 1.0 - smoothstep(0.12, 0.4, age);
+  a = mix(a, youngA, young);
+  a *= (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.65, 1.0, across)) * smoothstep(0.0, 0.05, age) * vWake.w;
   vec3 sunL = uSunColor * (0.3 + 0.7 * clamp(uSunDir.y, 0.0, 1.0)) * (1.0 - uCloudCover * 0.6);
   vec3 col = vec3(0.93, 0.97, 1.0) * (sunL * 0.48 + (uZenith * 0.7 + uHorizon * 0.5) * uAmbient * 0.9);
   vec3 V = cameraPosition - vWorld; float d = length(V);
@@ -142,12 +163,14 @@ void main() {
 const RAIN_FS = /* glsl */`uniform float uRain; varying float vA; void main() { gl_FragColor = vec4(0.82, 0.88, 0.95, vA * uRain); }`;
 
 const SHAFT_VS = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const SHAFT_FS = /* glsl */`uniform float uUnder; uniform float uT; uniform float uSeed; varying vec2 vUv;
+const SHAFT_FS = /* glsl */`uniform float uUnder; uniform float uT; uniform float uSeed; uniform float uLight; varying vec2 vUv;
 void main() {
   float x = abs(vUv.x - 0.5) * 2.0;
-  float a = (1.0 - x * x) * smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+  // the quad reaches from the surface to just above the sea bed: it fades out well before both ends (a quad that went 20 m down cut
+  // into the reef with a hard straight edge: a lit box under water)
+  float a = (1.0 - x * x) * smoothstep(0.0, 0.45, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
   a *= 0.55 + 0.45 * sin(uT * 0.7 + uSeed * 6.0 + vUv.y * 3.0);
-  gl_FragColor = vec4(vec3(0.7, 1.0, 0.9), a * 0.3 * uUnder);
+  gl_FragColor = vec4(vec3(0.7, 1.0, 0.9), a * 0.3 * uUnder * uLight);
 }`;
 
 export function createEffects({ scene, env, ocean, quality, textures }) {
@@ -202,11 +225,11 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   /* -------- the wake behind the board -------- */
   const WN = quality.wakeN;
   const wakePts = [];       // {x, z, t, w}
-  const wPos = new Float32Array(WN * 2 * 3), wAttr = new Float32Array(WN * 2 * 2);
+  const wPos = new Float32Array(WN * 2 * 3), wAttr = new Float32Array(WN * 2 * 4);
   const wIdx = [];
   for (let i = 0; i < WN - 1; i++) { const a = i * 2; wIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const wGeo = new THREE.BufferGeometry();
-  const wPosA = new THREE.BufferAttribute(wPos, 3).setUsage(THREE.DynamicDrawUsage), wAttrA = new THREE.BufferAttribute(wAttr, 2).setUsage(THREE.DynamicDrawUsage);
+  const wPosA = new THREE.BufferAttribute(wPos, 3).setUsage(THREE.DynamicDrawUsage), wAttrA = new THREE.BufferAttribute(wAttr, 4).setUsage(THREE.DynamicDrawUsage);
   wGeo.setAttribute('position', wPosA); wGeo.setAttribute('aWake', wAttrA); wGeo.setIndex(wIdx);
   wGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
   const wMat = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uNoiseTex: { value: textures.noise } }, vertexShader: WAKE_VS, fragmentShader: WAKE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
@@ -217,7 +240,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const WAKE_LIFE = quality.wakeN > 80 ? 4.4 : quality.wakeN > 50 ? 3.6 : 2.8;
   const WAKE_CARRY = WAVE.speed * 0.82;            // the foam line on the face travels with the wave
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
-  let lastWake = -1;
+  let lastWake = -1, wakeSeed = 0;
   /** y = the board's height there: every point follows the surface it was laid on (a breaking wave has several layers: sampled
    * from a fixed height the trail's sides jumped up onto the lip / the back of the wave and stood up as a white wall, the "sail"). */
   function addWake(x, z, width, t, carry = 1, y = 0) {
@@ -226,7 +249,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     const last = wakePts[wakePts.length - 1];
     if (last && (t - lastWake < 0.045 || Math.hypot(x - last.x, z - last.z) < 0.3)) return;
     lastWake = t;
-    wakePts.push({ x, z, t, w: width, carry, y, ys: [y, y], dead: false });
+    wakePts.push({ x, z, t, w: width, carry, y, ys: [y, y], dead: false, seed: (wakeSeed += 0.37 + Math.hypot(x - (last ? last.x : x), z - (last ? last.z : z)) * 0.9) % 512 });
     if (wakePts.length > WN) wakePts.shift();
   }
   function updateWake(t, dt) {
@@ -250,13 +273,15 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
         p.ys[k] = smp.y;
         const vi = (i * 2 + k);
         wPos[vi * 3] = x; wPos[vi * 3 + 1] = smp.y + 0.05; wPos[vi * 3 + 2] = z;
-        // where the trail has slid up a steep face (it travels a little slower than the wave) it would stand up as a white blade
-        // beside him: it fades out there (the face's own foam streaks carry on)
+        // where the trail lies on a steep face (the take-off, or it slid up the face: it travels a little slower than the wave) it would
+        // stand up as a white blade beside him: it fades out there (the face's own foam streaks carry on). This used to push the age up
+        // instead, which drew the old lace there: the light flat sheet behind the board for the first second after the take-off.
         const steep = Math.hypot(smp.gx, smp.gz);
-        wAttr[vi * 2] = side; wAttr[vi * 2 + 1] = Math.min(1, Math.max(age, steep > 0.75 ? 0.55 + 0.45 * Math.min(1, (steep - 0.75) / 0.6) : 0));
+        const shown = 1 - Math.min(1, Math.max(0, (steep - 0.55) / 0.35));
+        wAttr[vi * 4] = side; wAttr[vi * 4 + 1] = Math.min(1, age); wAttr[vi * 4 + 2] = p.seed; wAttr[vi * 4 + 3] = shown * shown;
       }
       // a side that ends up far above or below the other one (across a lip, over the crest) would make a standing wall: hidden
-      if (p.dead || Math.abs(p.ys[0] - p.ys[1]) > Math.max(0.5, w * 1.2)) { wAttr[i * 4 + 1] = 1; wAttr[i * 4 + 3] = 1; p.dead = true; }
+      if (p.dead || Math.abs(p.ys[0] - p.ys[1]) > Math.max(0.5, w * 1.2)) { wAttr[i * 8 + 3] = 0; wAttr[i * 8 + 7] = 0; p.dead = true; }
     }
     wPosA.needsUpdate = true; wAttrA.needsUpdate = true;
   }
@@ -324,9 +349,9 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
   const shafts = [];
   const shaftGroup = new THREE.Group();
   for (let i = 0; i < quality.shafts; i++) {
-    const u = { uUnder: env.uniforms.uUnder, uT: { value: 0 }, uSeed: { value: rnd() } };
+    const u = { uUnder: env.uniforms.uUnder, uT: { value: 0 }, uSeed: { value: rnd() }, uLight: { value: 1 } };
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    m.userData = { u, ox: r(12), oz: r(12), w: 1.6 + rnd() * 3.4, h: 18 + rnd() * 10 };
+    m.userData = { u, ox: r(12), oz: r(12), w: 1.6 + rnd() * 3.4, h: 18 + rnd() * 10, depth: 0.7 + rnd() * 0.25 };
     m.renderOrder = 7;
     shafts.push(m); shaftGroup.add(m);
   }
@@ -382,10 +407,18 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       shaftGroup.visible = under > 0.02;
       if (shaftGroup.visible) {
         const L = env.uniforms.uSunDir.value;
+        // sun light only: none at night, less under clouds
+        const light = sstep(-0.02, 0.3, L.y) * (1 - env.uniforms.uCloudCover.value * 0.6);
         for (const m of shafts) {
           const d = m.userData;
-          m.scale.set(d.w, d.h, 1);
-          m.position.set(camera.position.x + d.ox, -d.h * 0.45, camera.position.z + d.oz);
+          const x = camera.position.x + d.ox, z = camera.position.z + d.oz;
+          // from the surface down to a share of the local depth (never into the reef), always much taller than wide; none in shallow
+          // water (over the reef, 2-3 m: short wide quads read as pale boxes on the bottom)
+          const depth = -seabedY(x, z);
+          const h = Math.min(d.h, Math.max(0.6, depth * d.depth));
+          m.scale.set(Math.min(d.w, h * 0.3), h, 1);
+          m.position.set(x, -h * 0.5, z);
+          d.u.uLight.value = light * sstep(4.5, 9, depth);
           m.lookAt(camera.position.x, m.position.y, camera.position.z);
           m.rotateZ(-L.x * 0.35);
           d.u.uT.value = t;

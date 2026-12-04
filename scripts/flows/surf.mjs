@@ -125,7 +125,8 @@ export const flow = {
     await until(page, () => window.__surf.stats.wipes > window.__fw || window.__surf.player.s.mode !== "ride", 10000).catch(() => {});
     await h.pause(300);
     const fb = await page.evaluate(() => { const S = window.__surf; S.setInput(null); return { log: S.stats.log.filter((l) => / wipe /.test(l)).slice(-1)[0] || "", banner: document.querySelector("#hudBanner").textContent, last: S.stats.scores[S.stats.scores.length - 1], card: document.querySelector("#waveCard").hidden ? "" : document.querySelector("#waveCard").innerText.replace(/\s+/g, " ") }; });
-    h.expect(/"reason":"foam"/.test(fb.log) && /Tube ass zougaangen|tube closed/.test(fb.banner), `stalling in the tube: the foam ball takes him (${fb.banner} | ${fb.log.slice(0, 80)})`);
+    // (since 4 Dec the foam ball touches him for 0.35 s before it takes him: stalling on, the closing roof can come first)
+    h.expect(/"reason":"(foam|lip)"/.test(fb.log) && /Tube ass zougaangen|tube closed|Lëps|lip/.test(fb.banner), `stalling in the tube: the tube closes on him (${fb.banner} | ${fb.log.slice(0, 80)})`);
     h.expect(fb0.banked > 0 && fb.last >= fb0.total, `the banked tube points stay on the wave card (${fb.last} >= ${fb0.total}, tube banked ${fb0.banked}; ${fb.card})`);
     await h.shot("tube-foam");
 

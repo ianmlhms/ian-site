@@ -119,20 +119,19 @@ async function boot() {
   const tutorial = createTutorial({ root: shell, input, onFinish: () => { progress = { ...progress, tut: 1 }; persistence.schedule(); } });
 
   function action(a, data) {
-    if (a === 'menu') { if (ui.isHelpOpen()) { ui.closeHelp(); return; } if (ui.isResultOpen()) return; if (!ui.menu.hidden) { if (game.phase === 'play') resume(); return; } openMenu(); return; }
+    if (a === 'menu') { if (ui.isHelpOpen()) { closeHelp(); return; } if (ui.isResultOpen()) return; if (!ui.menu.hidden) { if (game.phase === 'play') resume(); return; } openMenu(); return; }
     if (a === 'resume') { if (game.phase === 'play') resume(); return; }
     if (a === 'start') { startGame(data); return; }
-    if (a === 'help') { ui.openHelp(); return; }
+    if (a === 'help') { if (ui.isHelpOpen()) { closeHelp(); return; } openHelp(); return; }
     if (a === 'tutorial') { startGame('free'); tutorial.start(); return; }
-    if (a === 'helpClose') { ui.closeHelp(); return; }
+    if (a === 'helpClose') { closeHelp(); return; }
     if (a === 'time') { const id = env.cycleTime(); ui.toast(`${T.time}: ${env.uniforms && labelOf('time', id)}`); saveSettings(); return; }
     if (a === 'weather') { const id = env.cycleWeather(); ui.toast(`${T.weather}: ${labelOf('weather', id)}`); saveSettings(); return; }
     if (a === 'sound') { const m = !audio.isMuted(); audio.setMuted(m); try { localStorage.setItem('pb_muted', m ? '1' : '0'); } catch (error) { /* private */ } ui.toast(m ? `${T.sound}: ${T.off}` : `${T.sound}: ${T.on}`); return; }
-    if (a === 'peak') { if (game.phase === 'play') toPeak(); return; }
+    if (a === 'peak') { if (game.phase === 'play' && !game.paused) toPeak(); return; }
     if (a === 'confirm') { if (ui.isResultOpen()) action('again'); return; }
     if (a === 'again') { ui.hideResult(); startGame(game.mode); return; }
     if (a === 'resultMenu') { ui.hideResult(); game.phase = 'menu'; openMenu(); return; }
-    if (a === 'help' && ui.isHelpOpen()) ui.closeHelp();
     if (a === 'setting') {
       const { key, value } = data;
       if (key === 'time') { env.setTime(value); saveSettings(); }
@@ -149,6 +148,16 @@ async function boot() {
     input.setEnabled(false);
     document.body.classList.add('menuopen');
   }
+  // the help: over the menu it is just a card; opened during a ride (H) it pauses the game like the menu does
+  let helpPaused = false;
+  function openHelp() {
+    ui.openHelp();
+    if (game.phase === 'play' && !game.paused) { helpPaused = true; game.paused = true; input.setEnabled(false); }
+  }
+  function closeHelp() {
+    ui.closeHelp();
+    if (helpPaused) { helpPaused = false; if (ui.menu.hidden) { game.paused = false; input.setEnabled(true); canvas.focus({ preventScroll: true }); } }
+  }
   function resume() { ui.closeMenu(); game.paused = false; input.setEnabled(true); document.body.classList.remove('menuopen'); canvas.focus({ preventScroll: true }); }
 
   function startGame(mode) {
@@ -156,8 +165,9 @@ async function boot() {
     game.phase = 'play'; game.paused = false;
     game.waves = []; game.waveNo = 0; game.riding = false; game.bestThisSession = 0;
     game.heatLeft = game.mode === 'heat' ? SCORE.heatSeconds : 0;
-    ui.closeMenu(); ui.hideResult(); ui.hideWaveCard();
+    ui.closeMenu(); ui.hideResult(); ui.hideWaveCard(); ui.closeHelp(); helpPaused = false;
     input.setEnabled(true); document.body.classList.remove('menuopen');
+    lineup.cancel(); events.length = 0; game.lostChain = 0; game.freeze = false;
     ocean.prime(13);                       // a calm start: no broken wave passes the start in the first seconds
     player.place(PEAK.x - 6 + rnd() * 4, PEAK.z - 22, Math.PI / 2);
     effects.clearWake();
@@ -180,6 +190,8 @@ async function boot() {
     chase.snap(camTarget());
     ui.hideWaveCard();
   }
+  /** how far from the peak a ride must end before he is taken back to it (the guide: from 12 m, it sends a wave every 7 s) */
+  const lineupDist = () => (tutorial.active ? LINEUP.tutorialDist : LINEUP.autoDist);
   function heatTotal() { return game.waves.slice().sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0); }
   function finishWave(clean) {
     if (!game.riding) return;
@@ -226,11 +238,12 @@ async function boot() {
         stats.wipes++;
         const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed, foam: T.foam }[data.reason] || T.wipeout;
         audio.wipe(); effects.burst(s.x, s.y + 0.4, s.z, 46, 1.4);
-        if (game.riding) finishWave(false);
+        if (game.riding) finishWave(false); else lineup.rideEnded();
         // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
         const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${num(game.lostChain)})` : '';
         ui.bannerShow(data.reason === 'pushed' ? T.pushed : `${T.wipeout} ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
       } else if (type === 'pushed' && data.soft) {
+        lineup.rideEnded();
         ui.bannerShow(T.pushed, true, 1400); audio.splash(0.6); effects.splash(s.x, s.y, s.z, 6);
       } else if (type === 'rideEnd') {
         ui.bannerShow({ over: T.kickout, slow: T.slow, shallow: T.shallow }[data.reason] || T.over, false, 1200);
@@ -319,11 +332,11 @@ async function boot() {
         if (tutorial.active) {
           const s0 = player.s, nxt0 = ocean.nextArrival();
           let nearCurl = false;
-          if (s0.waveId) { const w0 = ocean.waves.find((x) => x.id === s0.waveId); nearCurl = !!w0 && Math.abs(ocean.peelX(w0) - s0.x) < 8; }
+          if (s0.waveId) { const w0 = ocean.waves.find((x) => x.id === s0.waveId); nearCurl = !!w0 && Math.abs(ocean.peelX(w0) - s0.x) < 12; }
           const r = tutorial.frame(dt, { s: s0, inp, peakDist: Math.hypot(PEAK.x - s0.x, PEAK.z - s0.z), nextIn: nxt0 ? nxt0.in : 99, tubeT: scoring.st.tubeT, nearCurl });
           if (r && r.wantWave && nxt0 && nxt0.in > r.wantWave) ocean.scheduleNext(r.wantWave);
         }
-        if (!tutorial.active && lineup.frame(dt, { s: player.s, riding: game.riding, peakDist: Math.hypot(PEAK.x - player.s.x, PEAK.z - player.s.z) }) === 'go') toPeak();
+        if (lineup.frame(dt, { s: player.s, riding: game.riding, peakDist: Math.hypot(PEAK.x - player.s.x, PEAK.z - player.s.z), autoDist: lineupDist() }) === 'go') toPeak();
         if (game.mode === 'heat') {
           if (!tutorial.active) game.heatLeft -= dt;
           if (game.heatLeft <= 0 && !game.riding && player.s.mode !== 'air') endHeat();
@@ -433,7 +446,7 @@ async function boot() {
       const back = lineup.left;
       if (s.caught) ui.setStatus(T.popup, 'go');
       else if (danger) ui.setStatus(T.duckNow, 'warn');
-      else if (back >= 0 && d > LINEUP.autoDist) ui.setStatus(`${T.back} · ${Math.ceil(back)} s`, 'info');
+      else if (back >= 0 && d > lineupDist()) ui.setStatus(`${T.back} · ${Math.ceil(back)} s`, 'info');
       else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(Math.sin(s.phi) > -0.6 ? T.turn : T.paddle, 'go');
       else if (d <= 30 && nxt && nxt.in < 14) ui.setStatus(`${T.coming} · ${Math.round(Math.max(0, nxt.wave.zc - s.z))} m`, 'info');
       else if (d <= 14 && nxt) ui.setStatus(`${T.wait} · ${T.next.replace('{s}', Math.max(0, Math.ceil(nxt.in)))}`);
@@ -442,8 +455,10 @@ async function boot() {
       ui.setNav(null);
       // in the tube: the time, what is already banked (safe from a wipeout), a warning when the foam ball is close behind him
       const ti = scoring.tubeInfo(), sec = (v) => dec(v);
-      const foamNear = s.inTube && s.foamD < 50 && s.pocket > s.foamD - 2.2;
-      const extra = foamNear ? ` · ${T.faster}` : ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '';
+      // the foam ball: warned early enough for a human (time to contact at the current closing speed, or close in metres)
+      const foamGap = s.foamD - s.pocket;
+      const foamNear = s.inTube && s.foamD < 50 && (foamGap < SURF.foamWarnD || (s.foamClose > 0.3 && foamGap / s.foamClose < SURF.foamWarnT));
+      const extra = (ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '') + (foamNear ? ` · ${T.faster}` : '');
       ui.setStatus(s.inTube ? `${T.tube} ${sec(ti.t)} s${extra}` : '', s.inTube ? (foamNear ? 'tube warn' : 'tube') : '');
     }
   }
@@ -453,7 +468,7 @@ async function boot() {
   // ---- debug / tests
   const debugView = { on: false, pos: [-6, 2.6, -4], look: [14, 1.4, -1], dx: 8, focus: 12, wave: 0 };
   window.__surf = {
-    version: 'v1', tutorial, ocean, player, env, camera, renderer, scene, water: () => water, effects, bots, scoring, game, stats, ap, perf, debugView, progress: () => progress,
+    version: 'v1', tutorial, lineup, ocean, player, env, camera, renderer, scene, water: () => water, effects, bots, scoring, game, stats, ap, perf, debugView, progress: () => progress,
     get quality() { return qualityId; },
     setInput(o) { override = o; },
     start: (mode) => startGame(mode),

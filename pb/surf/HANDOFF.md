@@ -231,3 +231,111 @@ seed and moment). Work shots, the recorder (record.mjs: now with ap.mix and the 
   wipeout); multiple short re-entries into the barrel on one wave (it scores each as its own Tube); the reef's end still closes out
   just before x = endX (rare now); the foam ball / drift have only been played by bots (the autopilot has perfect pocket data,
   humans read the curl and the "Méi séier!" hint): real-thumb tuning on an iPad / iPhone is still to do.
+  (Round "Human bug hunt" below closes most of these.)
+
+## Human bug hunt (4 Dec 2026): "still really buggy"
+Fernando (first time, laptop keyboard or school iPad) found it "still really buggy"; nobody knew which bugs. Earlier rounds tested with
+the autopilot, which has perfect data. This round played like humans: `scripts/surf/human-hunt.mjs` drives the game with real keys or
+real pointer events on the touch buttons, using only what a player sees (HUD status line, the arrow, the guide's card, lying or
+standing, roughly where the curl is), reacting 200-450 ms late and making mistakes. Scenarios: `first` (the guide runs), `masher`
+(random keys, both directions at once, Esc / P / H / R / Enter spam, keys during transitions), `clumsy` (into the whitewater, the wrong
+way, over the back, sits still, paddles off the map and to the beach, duck spam), `lifecycle` (tab-out mid-ride and mid-air, resize /
+rotate, Grafik switch, sound, LB/EN switch, blur, pause in the air), `long` (heats back to back), `heat` (to the result, reload, bests
+saved signed out). An in-page monitor logs page / console errors, NaN, modes that never end, the camera under water or too far, the
+rider off screen, HUD boxes overlapping or with broken text, the wave card's score vs the stats, the guide stuck on a step, keys without
+an effect within 400 ms, three.js geometries / textures, frame time; it screenshots suspicious moments. Runs: Chromium and WebKit,
+1440x900, iPad 1180x820 and 820x1180 (touch), 90-660 s each (work dirs: session scratchpad hunt*/).
+
+### Bugs found (how found -> root cause -> fix)
+1. **Space on flat water was a wipeout** ("Wipeout! Ze fréi!"). Masher: 29 wipeouts in 150 s, nearly all "early"; clumsy rider 3x.
+   `pop()` wiped whenever the wave had not caught him, even with no wave under him. Now only a pop-up on a wave's face can be too
+   early; elsewhere it does nothing. (Masher after: 6 wipeouts in 150 s and 3 waves ridden.)
+2. **Space twice in a ride = a crash.** A mashed Space chained 0.03-0.08 s hops (it re-launched on the landing frame, also under the
+   tube's roof), and the second press was taken as a backflip that could not come round: "Schlecht gelant". Root cause: the air-time
+   estimate assumed the water under him stays put, but the face rises under a rider in the pocket. `airTimeLeft()` now marches the
+   board's fall against the moving wave (the surface at (x, z) in t s = the surface now at (x - peel speed t, z + wave speed t)), a
+   started flip speeds up to finish before touch-down (`flipRush` 22 rad/s), an ollie needs 0.3 s on the board (`ollieCool`) and 2.3 m
+   of air above him (`ollieRoom`).
+3. **The guide sent beginners to the beach.** Step 2 said "Dréi dech Richtung Strand a paddel fest" wherever he was; the guide also sent
+   a wave every 7 s and switched the line-up return off, so after one wipeout inside, a first-timer met whitewater every 7 s. WebKit
+   first-timer run: 0 take-offs in 180 s, paddled from z -21 to z -201 doing what the card said. Now the card says "Paddel zréck bei de
+   Peak" more than 14 m away, "Waart um Peak op déi nächst Well" until a wave is 4.5 s out, then "Eng Well kënnt!"; waves come sooner only
+   near the peak; the line-up return runs in the guide too (from 12 m, `LINEUP.tutorialDist`) and also after a wipeout without a ride
+   (whitewater that washed a paddler in). After: both first-timer runs (WebKit desktop, Chromium iPad) finish all nine steps.
+4. **The guide could wall a player at one step for ever** (the barrel, an air): it moves on after three rides on a ride step.
+5. **The foam ball was unplayable for humans.** "Méi séier!" came when the foam was 2.2 m behind him: 0.23-0.64 s before it took him.
+   `scripts/surf/human-tube.mjs` (a rider who reacts only to the HUD, 300 ms late): with the old rules 60 of 61 tubes ended in the foam.
+   Now the warning is by time (1.6 s at the current closing speed, or 3.2 m: `foamWarnT` / `foamWarnD`) and the foam touches him for
+   0.35 s (or 1.2 m) before it takes him (`foamGrace` / `foamDeep`): 16 of 62, warned 2-6 s ahead (he pumps when warned). The HUD shows
+   the banked seconds and the warning together; a lip that comes down while the foam is on him counts as the tube closing.
+6. **He could paddle up the beach, under the sand, and away for ever.** The board grounds where the water is shallower than 0.45 m
+   (`groundDepth`), `BOUNDS` in surfer.js keep him near the reef.
+7. **R (or a new game) during a duck dive blocked duck dives for 99 s** (`place()` left `duckCool` at 99; code review, checked in
+   =surf-human). `place()` now resets every transient (spin, flip, tube clock, foam, pump, cool-downs); a new game also clears the
+   line-up return, queued events and a frozen pose.
+8. **H opened the help over a running ride** (no pause, and H did not close it). H toggles; during play the help pauses like the menu.
+9. **A tap shorter than a frame was lost** (input.js only read held keys once per frame: a fast tap, or a slow frame on an iPad, and
+   Space / ↓ did nothing). Presses of Space / ↓ and of the ⤒ / ▼ buttons are latched until the next frame reads them.
+10. **iPad portrait: the wave card covered "Dauchen"** for 6.5 s (z-index above the touch buttons). On touch the card fits between the
+   pad and the buttons, or sits above them where there is no room.
+11. **iPad portrait: the status line ran under the top-right buttons** (one long nowrap line). It wraps inside the free middle.
+12. **The toast ("+9.113 (×3,8)", "Wieder: Niwwel") was drawn across the wave card.** It is placed above the card's real top.
+13. **A language switch while the wave card showed kept the card for ever** (re-rendering it cleared its hide timer).
+14. **Gamepad Start could not close the menu** (the pad was not read while the menu was open); R / Y no longer teleport the surfer
+   behind an open menu.
+15. **The headless tools were broken since the English release** (`lang.js` read `window` in Node: tube-test.mjs and sim.mjs crashed).
+16. **Under water (every duck dive, every wipeout) there were pale "lit boxes" on the reef**, at night too (seen on the human contact
+   sheet). Found by hiding scene parts one by one in a frozen frame (`scripts/surf/underwater-ab.mjs`; note effects.update re-shows the
+   shafts every frame): they were the light shafts, 18-28 m tall quads (cutting into the reef with a hard edge), and over the reef in
+   2-3 m of water short, wide, bright quads. Now a shaft reaches from the surface to 70-95 % of the local depth, is never wider than a
+   third of its height, shows only in water deeper than ~5-9 m, and follows the sun (none at night, less under clouds).
+17. **iPad: the bank toast covered the rider's board** for 1.8 s (centred low). On touch it sits at the left above the steering pad.
+18. **Phone landscape (402 px high): the move pop-up and the banner touched** ("Carve +231" on "Kick-out"); spaced on short screens.
+
+Contact sheets of human-like play (the driver above, no autopilot, no pose; WebKit, final code): /Users/Ian/work/surf-shots/human-sheet.jpg
+(1440x900 Héich) and human-ipad-sheet.jpg (1180x820 touch Mëttel), 160 s each, 24 frames (every frame not lying on the board, the rest
+paddling, in time order). Earlier versions of these sheets showed bugs 16-17.
+Not bugs (checked): no NaN, no camera under water outside duck / wipe, no stuck modes, no score drift (wave card = stats in every run),
+bests saved signed out and shown after a reload, heat -> result -> again / menu fine, three.js geometries flat (63 -> 71 and stays) over
+11 min, heap ~37 MB, frame p95 16.7 ms (headless, 60 fps cap), key -> visible effect p50 49 ms / p95 96 ms (781 keys). The particle pool
+is often full (1200 on Mëttel, 2600 on Héich): it is a ring buffer, the oldest drops are recycled (no visible gap in the shots).
+
+### Weak points from the last round
+- **Take-off wake** (`effects.js`): proved with the wake mesh hidden in the same frozen frame that the light sheet was the wake. Root
+  cause: on a steep face the code pushed the trail's *age* up as a fade, which selected the old lace look (a translucent sheet with a
+  straight edge). The steep fade is now its own channel (`aWake.w`, really transparent on the take-off face), and the young trail is two
+  broken foam lines off the rails with bubbles and a thin seam (noise keyed to a per-point seed, so the pattern stays on the water),
+  blending into the lace after ~1.5 s. Shots: session scratchpad moments-before/, moments-after/, moments-ab2/ (`scripts/surf/moments.mjs`
+  grabs frames 0.25 / 0.6 / 1 s after each take-off and at hard turns; WAKE_AB=1 adds the same frame without the wake).
+- **Spray over the rider in a bottom turn**: the thinning only touched spray more than 0.6 m in front of his chest, so the rail spray at
+  his own depth sat on his legs. Now spray in front of or level with him is thinned over his whole body on screen (a feet-to-head
+  segment), the fan beside and behind him stays: 10 of 10 hard-turn frames show him clearly (was a white blob on his legs).
+- **The reef's end closing out**: not reproduced. `scripts/surf/reef-end.mjs` (the autopilot with `ap.toEnd`, no kick-out): 0 wipeouts
+  near endX in 59 rides (turns) and 94 rides (tricks + barrels, 900 s x 5 seeds); rides end "over" / "shallow" 40-85 m past endX.
+- **The autopilot sitting high while it stalls for the barrel**: it stalls only below 55 % of the wave's height (`SETUP_STALL_REL`).
+  `scripts/surf/setup-probe.mjs` (ap.tube, 3 x 300 s): height while setting up p90 1.11 -> 0.67 wave heights, time above 0.7: 20 % ->
+  10 %; tubes 51 -> 52, median 6.4 -> 5.8 s.
+- **Re-entries scored as separate tubes**: out of the barrel for less than 1 s (`SCORE.tubeMerge`) and back in = the same tube (scoring
+  and the surfer's foam clock); out into the air closes it. tube-test.mjs checks both cases.
+- **Foam ball for human reaction times**: see bug 5.
+- **iPad touch comfort**: on tablets (>= 760 x 600) the pad is 210 x 100 and the buttons 78 / 104 px; the thumb can also steer anywhere
+  on the left 42 % of the picture (from where it lands, like the pad), not only on the pad.
+
+### Tests
+- `node scripts/surf/tube-test.mjs`: all ok (15 checks, incl. the two re-entry cases).
+- New flow **=surf-human** (`scripts/flows/surf_human.mjs`): Space on flat water, R during a duck dive, Space mashed in a ride, H pauses,
+  the beach line, the guide far from the peak, iPad portrait card / buttons / status, the language switch with the card open, thumb
+  steering on the picture, 60 s of human-like free surf with real keys (no NaN, no endless mode, rider on screen 602/602, no errors).
+- =surf: the foam step accepts the tube closing by the lip too (the foam now touches him 0.35 s first; stalling on, the roof can come
+  first); the barrel step expects the banked seconds next to the warning.
+- Tools: human-hunt.mjs, human-tube.mjs (foam-ball playability), moments.mjs (take-off / turn frames), reef-end.mjs, setup-probe.mjs,
+  underwater-ab.mjs (what is what under water). All in scripts/surf/, run browsers through browser-slot.py.
+
+### Still weak / NOT tested (honest)
+- **No real iPad, iPhone or gamepad**: everything ran in Playwright (Chromium, WebKit) with synthetic touches; real thumbs on glass, Safari
+  on the school iPads (MDM, Jamf), audio and a physical pad were not tried. The gamepad fix is code review only.
+- The human driver is a script: it follows the HUD faithfully. Real beginners may do things it never does (e.g. hold W while riding,
+  play with the mouse only, rotate the iPad during the loading screen).
+- The foam ball still takes about a quarter of the tubes of a rider who waits for the warning and stalls deep (it is meant to be a
+  skill); whether that feels fair needs a real player.
+- The paddling pose's feet look like long flat blocks behind the tail when the camera is low (stylised model, not changed).
