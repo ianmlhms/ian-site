@@ -1,5 +1,5 @@
 -- =============================================================
--- security-fix-signup-username-v1.sql  (audit 15 Nov 2026)  -- NOT APPLIED YET
+-- security-fix-signup-username-v1.sql  (audit 15 Nov 2026)  -- APPLIED (verified live 4 Dec 2026)
 -- Run:  supabase db query --linked -f scripts/security-fix-signup-username-v1.sql
 -- Idempotent. No client change needed.
 --

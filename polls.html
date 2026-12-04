@@ -219,7 +219,7 @@ $("npCreate").onclick=async()=>{
     $("npQ").value="";$("npOpts").innerHTML="";addOptInput();addOptInput();
     $("npMsg").textContent="Erstallt! ✓";setTimeout(()=>$("npMsg").textContent="",1500);
     refresh();
-  }catch(e){console.warn(e);$("npMsg").textContent="Feeler beim Erstellen.";}
+  }catch(e){console.warn(e);$("npMsg").textContent=e&&e.code==="53400"?e.message:"Feeler beim Erstellen.";}
 };
 addOptInput();addOptInput();
 

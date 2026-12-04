@@ -22,7 +22,7 @@ const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-watch-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) =>
@@ -44,7 +44,10 @@ Deno.serve(async (req) => {
 
   const query = new URL(req.url).searchParams;
   const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-  const token = String(body.token || query.get("token") || "").trim();
+  // TODO(security): drop the ?token= query fallback once the iPhone Shortcut
+// ("Schrett haut", GET with a bare URL because the Shortcuts importer drops
+// hand-built headers/bodies) sends the x-watch-token header. URLs end up in logs.
+const token = String(req.headers.get("x-watch-token") || body.token || query.get("token") || "").trim();
   const action = String(body.action || query.get("action") || "steps").trim();
   if (!token) return json({ error: "no token" }, 400);
 

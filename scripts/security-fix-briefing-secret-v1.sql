@@ -1,5 +1,5 @@
 -- =============================================================
--- security-fix-briefing-secret-v1.sql  (audit 15 Nov 2026)  -- NOT APPLIED YET
+-- security-fix-briefing-secret-v1.sql  (audit 15 Nov 2026)  -- APPLIED 4 Dec 2026
 --
 -- What it closes
 -- MEDIUM  The x-briefing-secret that the live cron job (cron.job id 4,

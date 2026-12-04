@@ -1,5 +1,5 @@
 -- =============================================================
--- security-fix-chat-v1.sql   (audit 15 Nov 2026)  -- NOT APPLIED YET
+-- security-fix-chat-v1.sql   (audit 15 Nov 2026)  -- APPLIED (verified live 4 Dec 2026)
 -- Run:  supabase db query --linked -f scripts/security-fix-chat-v1.sql
 -- Idempotent. Deploy messenger.js (same commit) together with it.
 --

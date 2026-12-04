@@ -1,5 +1,5 @@
 -- =============================================================
--- security-fix-calls-v1.sql   (audit 15 Nov 2026)  -- NOT APPLIED YET
+-- security-fix-calls-v1.sql   (audit 15 Nov 2026)  -- APPLIED (verified live 4 Dec 2026)
 -- Run:  supabase db query --linked -f scripts/security-fix-calls-v1.sql
 -- Idempotent. Belongs to the call.html + rtc-ring.js changes of the same
 -- commit. ORDER: run this SQL first, then deploy the two files.

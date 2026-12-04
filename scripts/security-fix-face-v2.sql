@@ -1,5 +1,5 @@
 -- =============================================================
--- security-fix-face-v2.sql  (face login hardening, 16 Nov 2026)  -- NOT APPLIED YET
+-- security-fix-face-v2.sql  (face login hardening, 16 Nov 2026)  -- APPLIED (verified live 4 Dec 2026)
 -- Idempotent: safe to run more than once.
 --
 -- ORDER (each step only after the previous one worked):
