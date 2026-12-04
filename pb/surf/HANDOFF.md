@@ -322,6 +322,8 @@ is often full (1200 on Mëttel, 2600 on Héich): it is a ring buffer, the oldest
   on the left 42 % of the picture (from where it lands, like the pad), not only on the pad.
 
 ### Tests
+- Final code (79473b66): =surf, =surf-tutorial, =surf-human and =surf-en all pass in Chromium and in WebKit (power mode, through
+  browser-slot.py); deployed and the live files on ian.lu match the repo.
 - `node scripts/surf/tube-test.mjs`: all ok (15 checks, incl. the two re-entry cases).
 - New flow **=surf-human** (`scripts/flows/surf_human.mjs`): Space on flat water, R during a duck dive, Space mashed in a ride, H pauses,
   the beach line, the guide far from the peak, iPad portrait card / buttons / status, the language switch with the card open, thumb
