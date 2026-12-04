@@ -98,7 +98,7 @@ flows whose name contains `foo`; `FLOW_SHOTS_DIR=/tmp/x` also saves step screens
   the worker. Versioned JS/CSS stay cache-first, `/pb/` and `/demo` stay network-first.
 
 ### Shared look: `site-ui.css`
-The home-page design (tokens, header, title, card, tile, button, input) lives in `site-ui.css`; usage note at the top of the file. Opt in with `class="ui"` on `<body>` + `ui-*` classes. Only `index.html` uses it so far; other pages get it page by page. Bump `?v=` when it changes.
+The home-page design (tokens, header, title, card, tile, button, input) lived in `site-ui.css` (removed 4 Dec 2026 as unreferenced; see git history); usage note at the top of the file. Opt in with `class="ui"` on `<body>` + `ui-*` classes. Only `index.html` uses it so far; other pages get it page by page. Bump `?v=` when it changes.
 
 ### ⚠️ Cache-busting (read this!)
 Plesk serves assets with `cache-control: max-age=600` (10 min), and the service worker

@@ -4,7 +4,7 @@
  * reload — every rule here that should only show up "in season" is inert
  * until that attribute is present.
  *
- * Contrast strategy (v2 — see HALLOWEEN-NOTES.md "v2" section for the full
+ * Contrast strategy (v2 — see HALLOWEEN-NOTES.md in git history (removed 4 Dec 2026), "v2" section, for the full
  * numbers): the page-wide sky tint is capped at a luminance where plain
  * --muted text sitting directly on it still clears 4.5:1 everywhere, so
  * ordinary page text needs nothing extra. The hero (which carries the big
@@ -190,7 +190,7 @@ html[data-theme="light"] .hw-bat { color: #2c2638; }
  * before any typical fold, on a long page or a short one alike. Every stop
  * here keeps the background's luminance low enough that plain --muted text
  * sitting right on top of it (no card, no scrim) still clears 4.5:1 — see
- * HALLOWEEN-NOTES.md for the swept numbers. */
+ * HALLOWEEN-NOTES.md (git history) for the swept numbers. */
 html[data-season="halloween"] body {
   background:
     linear-gradient(180deg,
