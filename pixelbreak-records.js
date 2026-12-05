@@ -202,8 +202,8 @@ const SOUND = `<script>(function(){
 const isMuted = () => localStorage.getItem("pb_muted") === "1";
 
 PB.instrument = (html) => {
-  // Paket Express and Kart Lëtzebuerg report only finished shifts/races themselves; DOM polling would submit free-drive points or half-race clocks.
-  const automaticFeedback = ["paket-express", "kart-letzebuerg"].includes(PB.current?.id) ? "" : REPORTER + SOUND.replace("__PB_MUTED__", isMuted() ? "true" : "false");
+  // Paket Express and Kart Lëtzebuerg report only finished shifts/races themselves; DOM polling would submit free-drive points or half-race clocks. Wou ass dat? reports its final itself (its HUD shows the running total).
+  const automaticFeedback = ["paket-express", "kart-letzebuerg", "wou"].includes(PB.current?.id) ? "" : REPORTER + SOUND.replace("__PB_MUTED__", isMuted() ? "true" : "false");
   // Test mode: the flag and the storage redirect come first, ahead of every other script of the game.
   let inject = testMode ? testModeInject(PB.current) : "";
   inject += `<script>window.addEventListener('message',function(event){
@@ -359,7 +359,11 @@ const RPC_WHITELIST = new Set([
   "submit_daily_score", "daily_board",
   "ski_daily_submit", "ski_daily_board",      // Ski Alpen's Dagesfuerderung board (scripts/ski-daily-v1.sql)
   "ski_distance_submit", "ski_distance_board", // Ski Alpen's «Wäitste Skifuerer» (total km skied; scripts/ski-distance-v1.sql); the board is public to read
+  // Wou ass dat? (scripts/wou-v1.sql): guests play too (p_anon); the server computes every score and writes the boards itself
+  "wou_start", "wou_round", "wou_guess", "wou_summary", "wou_daily_status", "wou_daily_board",
 ]);
+// Wou ass dat? in test mode: these calls go out signed OUT, as a guest game, so nothing reaches a board or the account's daily.
+const GUEST_IN_TEST_RPC = new Set(["wou_start", "wou_round", "wou_guess", "wou_summary", "wou_daily_status"]);
 // Writes (scores, publishing or liking a park) are refused in test mode; the read-only functions still work.
 const TEST_MODE_BLOCKED_RPC = new Set(["submit_daily_score", "ski_daily_submit", "ski_distance_submit", "publish_park", "unpublish_park", "like_park"]);
 const MAX_RPC_ARGS = 16;
@@ -381,7 +385,8 @@ async function rpcCall(call) {
   if (["submit_daily_score", "daily_board", "ski_daily_submit", "ski_daily_board", "ski_distance_submit"].includes(call.fn) && !fullAccount()) { rpcPost(id, null, "not signed in"); return; }
   if (!sb) { rpcPost(id, null, "offline"); return; }
   try {
-    const { data, error } = await sb.rpc(call.fn, args);
+    const client = testMode && GUEST_IN_TEST_RPC.has(call.fn) ? await getNetClient() : sb;
+    const { data, error } = await client.rpc(call.fn, args);
     rpcPost(id, error ? null : data, error ? error.message : null);
   } catch (err) { rpcPost(id, null, String(err && err.message || err)); }
 }

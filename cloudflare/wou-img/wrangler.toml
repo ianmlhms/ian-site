@@ -1,0 +1,11 @@
+# Wou ass dat? image proxy (pb/wou.html). No state, no storage: it decrypts a round token (scripts/wou-v1.sql), fetches the
+# picture from Panoramax and strips EXIF/XMP before the browser sees it. Secrets (NOT here):
+#   wrangler secret put WOU_TOKEN_KEY / WOU_MAC_KEY   (the same 64-hex values as the Supabase Vault secrets wou_token_key / wou_mac_key)
+# Deploy: see pb/wou/HANDOFF.md.
+name = "wou-img"
+main = "src/worker.js"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGINS = "https://ian.lu,https://www.ian.lu"

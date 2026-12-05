@@ -18,3 +18,4 @@ Rule: every script that is pasted or run on production (project lvksqmgfwkfbblfs
 | scripts/security-fix-exam-files-v1.sql | 4 Dec 2026 | pg_policies shows the new with_check |
 | scripts/security-fix-exams-update-v1.sql | 4 Dec 2026 | pg_policies shows the new with_check |
 | scripts/security-fix-polls-ratelimit-v1.sql | 4 Dec 2026 | trigger polls_rate_limit enabled |
+| scripts/wou-v1.sql | 5 Dec 2026 | new tables + functions + trigger wou_scores_server_only; scripts/wou/live_check.mjs all green; client score write as authenticated dropped (0 rows, rolled back); signed-in game writes the board (rolled back). Locations (330) loaded from the private WouAssDat/wou_locations.sql, not in the repo |

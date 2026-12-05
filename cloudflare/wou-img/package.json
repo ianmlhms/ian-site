@@ -1,0 +1,10 @@
+{
+  "name": "wou-img",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Wou ass dat? image proxy: opaque round tokens -> Panoramax pictures without EXIF",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

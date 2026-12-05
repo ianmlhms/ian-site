@@ -41,6 +41,7 @@ PAGES = {
     "pb/towerdefense.html": (("pb/towerdefense",), "pb/towerdefense/main.js"),
     "pb/mtb.html": (("pb/mtb", "pb/gfx-ctl"), "pb/mtb/main.js"),
     "pb/surf.html": (("pb/surf", "pb/gfx-ctl"), "pb/surf/main.js"),
+    "pb/wou.html": (("pb/wou",), "pb/wou/main.js"),
     "pb/fouer.html": (("pb/fouer", "pb/park"), "pb/fouer/main.js"),        # the Schueberfouer imports the frozen v1 kernel in pb/park computed (legacy.js)
     "pb/park.html": (("pb/park",), "pb/park/main.js"),                      # the old Theme Park Tycoon page, same modules
 }
