@@ -5,7 +5,10 @@
 //   GET /n/<token>               where you can walk: heading of this frame + tokens of the neighbouring frames (Move mode)
 // Token = base64url( iv(16) | AES-256-CBC(json) | HMAC-SHA256(iv|ct)[0:16] ), json = {i,c,h,a,o,m,p,e}: image id, collection
 // id, instance URL, origin lat/lon (the round's start: walking is capped around it), move allowed, 360, expiry (epoch s).
-// Secrets (wrangler secret put): WOU_TOKEN_KEY, WOU_MAC_KEY (64 hex chars each, the same values as in Supabase Vault).
+// Two sources: Panoramax (default) and Mapillary (s: 'm', i = Mapillary image id, c = sequence id, no h). A Mapillary picture
+// is looked up fresh through the Graph API (its CDN link is signed and expires), fetched, cleaned and returned.
+// Secrets (wrangler secret put): WOU_TOKEN_KEY, WOU_MAC_KEY (64 hex chars each, the same values as in Supabase Vault),
+// MLY_TOKEN (the Mapillary client token: only this Worker uses it, the browser never sees it).
 // Plain Node 20+ can import this file (WebCrypto + fetch are globals): test/worker.test.mjs.
 
 const META_API = 'https://api.panoramax.xyz/api';
@@ -17,6 +20,15 @@ const UA = 'ian.lu wou-img (image proxy for a location game)';
 const TILE_RE = /^(\d{1,2})_(\d{1,2})$/;
 const ALLOWED_HOST_RE = /^(panoramax\.[a-z0-9.-]+|[a-z0-9.-]*panoramax[a-z0-9.-]*|api\.panoramax\.xyz)$/;
 const IMG_CACHE = 'private, max-age=10800';
+const GRAPH = 'https://graph.mapillary.com';
+const MLY_ID_RE = /^\d{5,20}$/;
+const MLY_SEQ_RE = /^[A-Za-z0-9_-]{5,64}$/;
+const MLY_CDN_RE = /^https:\/\/[a-z0-9.-]+\.(fbcdn\.net|mapillary\.com)\//;
+const MLY_STEP_M = 6;            // walking skips frames closer than this (a 360 camera can shoot every metre)
+const MLY_LOOK = 8;              // frames looked at on each side for the next step
+const MLY_JUNCTION_M = 25;       // frames of other sequences this far away become junction arrows
+const MAX_BYTES = 1_450_000;     // school iPad filter: keep every picture well under 1.5 MB
+const seqCache = new Map();      // sequence id -> ordered image ids (per isolate, small)
 
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -77,9 +89,10 @@ export async function openToken(token, env, now = Date.now()) {
   } catch {
     return null;
   }
-  if (!payload || typeof payload.i !== 'string' || typeof payload.c !== 'string' || typeof payload.h !== 'string') return null;
+  if (!payload || typeof payload.i !== 'string' || typeof payload.c !== 'string') return null;
   if (!(payload.e * 1000 > now)) return null;
-  if (!okInstance(payload.h)) return null;
+  if (payload.s === 'm') return MLY_ID_RE.test(payload.i) && MLY_SEQ_RE.test(payload.c) ? payload : null;
+  if (payload.s !== undefined || typeof payload.h !== 'string' || !okInstance(payload.h)) return null;
   return payload;
 }
 
@@ -169,6 +182,13 @@ export function bearing(lat1, lon1, lat2, lon2) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 const angleDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+/** the compass direction along the sequence (towards the next frame, else away from the previous one), or null */
+function viewAlong(lat, lon, next, prev) {
+  const far = (p) => p && distM(lat, lon, p.lat, p.lon) >= 0.5;
+  if (far(next)) return Math.round(bearing(lat, lon, next.lat, next.lon) * 10) / 10;
+  if (far(prev)) return Math.round(((bearing(lat, lon, prev.lat, prev.lon) + 180) % 360) * 10) / 10;
+  return null;
+}
 
 // ---------- HTTP ----------
 function corsHeaders(request, env) {
@@ -244,6 +264,7 @@ async function serveNav(request, env, tok) {
     tiles: pano ? tilesOf(item) : null,
     links: [],
   };
+  out.view = viewAlong(lat, lon, linkOf(item, 'next'), linkOf(item, 'prev'));
   if (!tok.m) return json(request, env, 200, out, { 'cache-control': 'private, max-age=600' });
 
   const base = { a: tok.a, o: tok.o, m: 1, e: tok.e };
@@ -286,6 +307,148 @@ async function serveNav(request, env, tok) {
   return json(request, env, 200, out, { 'cache-control': 'private, max-age=600' });
 }
 
+// ---------- Mapillary ----------
+async function graph(env, path, params) {
+  if (!env.MLY_TOKEN) throw new Error('MLY_TOKEN missing');
+  const q = new URLSearchParams({ ...params, access_token: env.MLY_TOKEN });
+  const res = await fetch(`${GRAPH}/${path}?${q}`, { headers: { 'user-agent': UA, 'accept': 'application/json' } });
+  if (!res.ok) throw new Error('graph ' + res.status);   // never log the URL: it carries the token
+  return res.json();
+}
+
+const mlyPoint = (f) => {
+  const g = (f && (f.computed_geometry || f.geometry)) || null;
+  const c = g && Array.isArray(g.coordinates) ? g.coordinates : null;
+  return c && Number.isFinite(c[0]) && Number.isFinite(c[1]) ? { lon: c[0], lat: c[1] } : null;
+};
+const mlyHeading = (f) => {
+  const a = Number.isFinite(f.computed_compass_angle) ? f.computed_compass_angle : Number(f.compass_angle);
+  return Number.isFinite(a) ? Math.round(norm360(a) * 10) / 10 : 0;
+};
+const norm360 = (a) => ((a % 360) + 360) % 360;
+// a flat (perspective) picture: Mapillary's focal length is relative to the longer side -> horizontal field of view
+const flatFov = (f) => {
+  const focal = Array.isArray(f.camera_parameters) ? Number(f.camera_parameters[0]) : NaN;
+  const wide = !(f.height > f.width);
+  const fov = focal > 0.2 && focal < 3 ? (2 * Math.atan(0.5 / focal) * 180) / Math.PI : 70;
+  return Math.round(Math.max(40, Math.min(120, wide ? fov : fov * (f.width / f.height || 1))));
+};
+
+async function sequenceIds(env, seq) {
+  if (seqCache.has(seq)) return seqCache.get(seq);
+  const d = await graph(env, 'image_ids', { sequence_id: seq });
+  const ids = (d.data || []).map((x) => String(x.id)).filter((id) => MLY_ID_RE.test(id));
+  if (seqCache.size >= 40) seqCache.delete(seqCache.keys().next().value);
+  seqCache.set(seq, ids);
+  return ids;
+}
+
+async function serveMlyImage(request, env, tok, kind) {
+  if (kind !== 'sd') return json(request, env, 404, { error: 'no such tile' });
+  const meta = await graph(env, tok.i, { fields: 'thumb_2048_url,thumb_1024_url' });
+  for (const key of ['thumb_2048_url', 'thumb_1024_url']) {
+    const url = meta[key];
+    if (typeof url !== 'string' || !MLY_CDN_RE.test(url)) continue;
+    const res = await upstream(url);
+    if (!res.ok) continue;
+    const clean = stripJpeg(new Uint8Array(await res.arrayBuffer()));
+    if (!clean || clean.length > MAX_BYTES) continue;          // too big for the school filter: take the smaller one
+    return new Response(clean, { status: 200, headers: { ...corsHeaders(request, env), 'content-type': 'image/jpeg', 'cache-control': IMG_CACHE } });
+  }
+  return json(request, env, 502, { error: 'no picture' });
+}
+
+async function serveMlyNav(request, env, tok) {
+  const me = await graph(env, tok.i, { fields: 'id,computed_geometry,geometry,computed_compass_angle,compass_angle,is_pano,width,height,sequence,camera_parameters' });
+  const here = mlyPoint(me);
+  if (!here) return json(request, env, 502, { error: 'upstream' });
+  const pano = me.is_pano !== false;
+  const out = {
+    heading: mlyHeading(me),
+    pano,
+    fov: pano ? 360 : flatFov(me),
+    dims: Number.isFinite(me.width) && Number.isFinite(me.height) ? [me.width, me.height] : null,
+    tiles: null,
+    links: [],
+  };
+  const base = { s: 'm', a: tok.a, o: tok.o, m: 1, p: pano ? 1 : 0, e: tok.e };
+  const add = async (p, id, seq, kind) => {
+    const d = distM(here.lat, here.lon, p.lat, p.lon);
+    if (d < 0.5 || d > 60 || distM(tok.a, tok.o, p.lat, p.lon) > MAX_WALK_M) return false;
+    const b = bearing(here.lat, here.lon, p.lat, p.lon);
+    if (out.links.some((l) => angleDiff(l.bearing, b) < SAME_DIR_DEG)) return false;
+    const t = await sealToken({ ...base, i: id, c: seq }, env);
+    out.links.push({ token: t, bearing: Math.round(b * 10) / 10, dist: Math.round(d * 10) / 10, kind });
+    return true;
+  };
+
+  // own sequence: the first frame at least MLY_STEP_M away on each side (else the furthest of the few looked at).
+  // Also without walking: the direction along the road is where the view starts (a camera can be mounted sideways).
+  const steps = {};
+  try {
+    const ids = await sequenceIds(env, tok.c);
+    const k = ids.indexOf(tok.i);
+    if (k >= 0) {
+      const around = ids.slice(Math.max(0, k - MLY_LOOK), k).concat(ids.slice(k + 1, k + 1 + MLY_LOOK));
+      const pts = around.length ? await graph(env, '', { ids: around.join(','), fields: 'id,computed_geometry,geometry' }) : {};
+      for (const [rel, list] of [['next', ids.slice(k + 1, k + 1 + MLY_LOOK)], ['prev', ids.slice(Math.max(0, k - MLY_LOOK), k).reverse()]]) {
+        let pick = null, far = null;
+        for (const id of list) {
+          const p = mlyPoint(pts[id]);
+          if (!p) continue;
+          const d = distM(here.lat, here.lon, p.lat, p.lon);
+          if (d > 60) break;                                        // a gap: the sequence jumps, stop here
+          if (!far || d > far.d) far = { id, p, d };
+          if (d >= MLY_STEP_M) { pick = { id, p }; break; }
+        }
+        const take = pick || (far && far.d >= 0.5 ? far : null);
+        if (take) steps[rel] = take;
+      }
+    }
+  } catch (error) { console.warn('own sequence failed', error.message); }
+  out.view = viewAlong(here.lat, here.lon, steps.next && steps.next.p, steps.prev && steps.prev.p);
+  if (!tok.m) return json(request, env, 200, out, { 'cache-control': 'private, max-age=600' });
+  for (const rel of ['next', 'prev']) if (steps[rel]) await add(steps[rel].p, steps[rel].id, tok.c, rel);
+
+  // junctions: frames of other (360) sequences around here, up to two directions each, newest sequences first
+  if (pano) {
+    try {
+      const dLat = MLY_JUNCTION_M / 110540, dLon = MLY_JUNCTION_M / (111320 * Math.cos(rad(here.lat)));
+      const found = await graph(env, 'images', {
+        bbox: `${(here.lon - dLon).toFixed(6)},${(here.lat - dLat).toFixed(6)},${(here.lon + dLon).toFixed(6)},${(here.lat + dLat).toFixed(6)}`,
+        is_pano: 'true', limit: '200', fields: 'id,computed_geometry,geometry,sequence,captured_at',
+      });
+      const bySeq = new Map();
+      for (const f of found.data || []) {
+        const id = String(f.id || ''), seq = String(f.sequence || '');
+        if (seq === tok.c || !MLY_ID_RE.test(id) || !MLY_SEQ_RE.test(seq)) continue;
+        const p = mlyPoint(f);
+        if (!p) continue;
+        const d = distM(here.lat, here.lon, p.lat, p.lon);
+        if (d < 4 || d > MLY_JUNCTION_M) continue;
+        if (!bySeq.has(seq)) bySeq.set(seq, { t: 0, frames: [] });
+        const s = bySeq.get(seq);
+        s.t = Math.max(s.t, Number(f.captured_at) || 0);
+        s.frames.push({ id, p, d, b: bearing(here.lat, here.lon, p.lat, p.lon) });
+      }
+      const seqs = [...bySeq.entries()].sort((x, y) => y[1].t - x[1].t);
+      let extra = 0;
+      for (const [seq, s] of seqs) {
+        // a frame ~12 m away is the nicest step; a second one only in a clearly different direction
+        s.frames.sort((x, y) => Math.abs(x.d - 12) - Math.abs(y.d - 12));
+        const taken = [];
+        for (const f of s.frames) {
+          if (extra >= MAX_EXTRA || taken.length >= 2) break;
+          if (taken.some((x) => angleDiff(x.b, f.b) < 60)) continue;
+          if (await add(f.p, f.id, seq, 'x')) { taken.push(f); extra++; }
+        }
+        if (extra >= MAX_EXTRA) break;
+      }
+    } catch (error) { console.warn('junctions failed', error.message); }
+  }
+  return json(request, env, 200, out, { 'cache-control': 'private, max-age=600' });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -299,6 +462,12 @@ export default {
     catch (error) { console.error('token check failed', error); return json(request, env, 500, { error: 'server' }); }
     if (!tok) return json(request, env, 403, { error: 'bad or expired token' });
     try {
+      if (tok.s === 'm') {
+        if (parts[0] === 'n' && parts.length === 2) return await serveMlyNav(request, env, tok);
+        if (parts[0] === 'i' && parts.length === 3 && parts[2] === 'sd') return await serveMlyImage(request, env, tok, 'sd');
+        if (parts[0] === 'i' && parts.length === 4 && parts[2] === 't') return json(request, env, 404, { error: 'no such tile' });
+        return json(request, env, 404, { error: 'not found' });
+      }
       if (parts[0] === 'n' && parts.length === 2) return await serveNav(request, env, tok);
       if (parts[0] === 'i' && parts.length === 3 && parts[2] === 'sd') return await serveImage(request, env, tok, 'sd');
       if (parts[0] === 'i' && parts.length === 4 && parts[2] === 't') return await serveImage(request, env, tok, parts[3]);

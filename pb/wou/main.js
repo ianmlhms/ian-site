@@ -15,6 +15,8 @@ const MODES = ['move', 'nomove', 'nmpz'];
 const TIMERS = [0, 30, 60, 120, 180];
 const BOARDS = { move: { id: 'wou', name: 'Wou ass dat?' }, nomove: { id: 'wou-nomove', name: 'Wou ass dat? (Kucken)' }, nmpz: { id: 'wou-nmpz', name: 'Wou ass dat? (Foto)' } };
 const PHONE_QUERY = '(max-width: 699px), (max-height: 520px)';
+const MLY_LOGO = new URL('./mapillary.webp', import.meta.url).href;
+const CC_BY_SA = 'https://creativecommons.org/licenses/by-sa/4.0/';
 
 const $ = (sel) => document.querySelector(sel);
 const root = document.documentElement;
@@ -244,6 +246,7 @@ async function startGame(daily) {
     }
     game.id = res.game; game.daily = res.daily || null; game.mode = res.mode; game.timer = res.timer || 0;
     game.total = 0; game.n = 0; game.results = [];
+    el.resCredit.innerHTML = ''; el.finNote.innerHTML = '';   // the last game's photo links (a place can come up again)
     setBoard();
     window.Arcade?.startRun?.();
     saveGame();
@@ -319,7 +322,7 @@ function beginPlay() {
   requestAnimationFrame(() => guessMap.refit());
   paintMoveButtons();
   paintGuessButton();
-  el.credit.textContent = t('duringCredit');
+  paintCredit();
   lastTickSecond = -1;
   runTimer();
   el.canvas.focus({ preventScroll: true });
@@ -372,11 +375,27 @@ function countUp(node, to, ms = 900, fmt = num) {
   tick();
 }
 
+// Credits. Mapillary asks for its logo + a link back; during a round only the neutral source line (never the picture's own
+// page or the creator: both would give the place away), after the guess the creator and the picture's page.
+function sourceLink(source, href) {
+  if (source === 'mapillary') {
+    return `<a class="src-mly" href="${esc(href || 'https://www.mapillary.com')}" target="_blank" rel="noopener"><img src="${MLY_LOGO}" alt="" width="12" height="12">Mapillary</a>`;
+  }
+  return '<a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>';
+}
+const ccLink = () => `<a href="${CC_BY_SA}deed.${isEn() ? 'en' : 'de'}" target="_blank" rel="noopener">CC BY-SA 4.0</a>`;
+
+function paintCredit() {
+  const source = game.round && game.round.source === 'mapillary' ? 'mapillary' : 'panoramax';
+  el.credit.innerHTML = `${t('photos')}: ${sourceLink(source)} · CC BY-SA 4.0`;
+}
+
 function creditLine(r, walked) {
-  const who = r.author ? r.author : 'Panoramax';
+  const source = r.source === 'mapillary' ? 'mapillary' : 'panoramax';
+  const who = r.author ? r.author : (source === 'mapillary' ? 'Mapillary' : 'Panoramax');
   const date = r.captured ? ` · ${r.captured.slice(0, 7)}` : '';
-  const others = walked ? ` ${isEn() ? '+' : '+'} ${t('andOthers')}` : '';
-  return `${t('photos')}: ${esc(who)}${others}${date} · <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.${isEn() ? 'en' : 'de'}" target="_blank" rel="noopener">CC BY-SA 4.0</a>`;
+  const others = walked ? ` + ${t('andOthers')}` : '';
+  return `${t('photos')}: ${esc(who)}${others}${date} · ${sourceLink(source, r.link)}, ${ccLink()}`;
 }
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -411,7 +430,8 @@ async function showFinal() {
   countUp(el.finTotal, game.total, 1300);
   el.finRounds.innerHTML = game.results.map((r) => `<li><span class="n">${r.n}</span><span class="pl">${esc(r.commune)}<small>${esc(regionName(r.region))} · ${r.guess ? dist(r.distance_m) : t('noGuess')}</small></span><b>${num(r.score)}</b></li>`).join('');
   const authors = [...new Set(game.results.map((r) => r.author).filter(Boolean))];
-  el.finNote.innerHTML = `${t('photos')}: ${esc(authors.join(', ') || 'Panoramax')}${game.results.some((r) => r.otherRoad) ? ' + ' + t('andOthers') : ''} · <a href="https://panoramax.fr" target="_blank" rel="noopener">Panoramax</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>`;
+  const sources = [...new Set(game.results.map((r) => (r.source === 'mapillary' ? 'mapillary' : 'panoramax')))];
+  el.finNote.innerHTML = `${t('photos')}: ${esc(authors.join(', ') || sources.join(', '))}${game.results.some((r) => r.otherRoad) ? ' + ' + t('andOthers') : ''} · ${sources.map((src) => sourceLink(src)).join(', ')}, ${ccLink()}`;
   setTimeout(() => sound.final(), 200);
   window.Arcade?.gameOver?.(game.total);
   el.finBoard.innerHTML = '';
@@ -507,7 +527,7 @@ function paintStatic() {
   el.timerSel.querySelectorAll('option').forEach((o) => { o.textContent = o.value === '0' ? t('timerOff') : (Number(o.value) >= 120 ? `${Number(o.value) / 60} min` : `${o.value} s`); });
   paintHud();
   paintGuessButton();
-  if (game.phase === 'play') el.credit.textContent = t('duringCredit');
+  if (game.phase === 'play') paintCredit();
   if (game.phase === 'menu') refreshDaily();
 }
 onLang(paintStatic);

@@ -7,7 +7,7 @@ import path from "node:path";
 import { launchBrowser } from "../flows/lib.mjs";
 
 const PRIVATE = process.env.WOU_PRIVATE || path.join(os.homedir(), "Library/CloudStorage/OneDrive-Mulheims/WouAssDat");
-const dir = path.join(PRIVATE, "sheets");
+const dir = path.join(PRIVATE, process.env.WOU_SHEETS || "sheets");   // WOU_SHEETS=mly_sheets: the Mapillary ones (curate_mly.py)
 const pages = fs.readdirSync(dir).filter((f) => /^sheet-\d+\.html$/.test(f)).sort();
 const browser = await launchBrowser({});
 try {

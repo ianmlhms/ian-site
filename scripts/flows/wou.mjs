@@ -4,7 +4,8 @@
  *    result screen with distance + commune + credit), all 5 rounds, the final screen; then the daily challenge to the end with
  *    the daily board (the player's row), and "played today" on the menu; layouts at phone landscape 874x402 and iPad 1180x820
  *  - anti-cheat: before each guess neither the DOM, the JS globals nor any request / response the page saw contains the answer's
- *    coordinates or a picture id; the page never talks to Panoramax directly; pictures and tiles only by opaque token
+ *    coordinates or a picture id (Panoramax uuid, Mapillary id + sequence); the page never talks to Panoramax or Mapillary
+ *    directly; pictures and tiles only by opaque token; rounds 1 + 5 of a free game are Mapillary (logo credit, no tiles)
  *  - desktop (1440x900, mouse, flow "wou-desktop"): the corner map grows on hover, keys W / S walk, Enter guesses, NMPZ mode
  *    hides the move tools and refuses pan + zoom, the timer runs out and the round scores 0; the hub: the tile and a round in the frame
  * Run it in Chromium and in WebKit: FLOW_BROWSER=webkit node scripts/flows/run_all.mjs wou */
@@ -50,13 +51,16 @@ const blankTile = () => once("m", () => png(256, 256, { sky: [232, 235, 228], gr
 
 // ---------- the mocked server ----------
 const LOCATIONS = [
-  { id: "7d1e2c3a-0000-4000-8000-000000000001", lat: 49.611723, lon: 6.131944, commune: "Luxembourg", region: "stad" },
+  { id: "7d1e2c3a-0000-4000-8000-000000000001", lat: 49.611723, lon: 6.131944, commune: "Luxembourg", region: "stad", source: "mapillary", mly: "4417362590012345", seq: "Zq81mPx0Kd2LwQe7RtYu5c" },
   { id: "7d1e2c3a-0000-4000-8000-000000000002", lat: 49.496187, lon: 5.980655, commune: "Esch-sur-Alzette", region: "minett" },
   { id: "7d1e2c3a-0000-4000-8000-000000000003", lat: 50.054377, lon: 6.031122, commune: "Clervaux", region: "eislek" },
   { id: "7d1e2c3a-0000-4000-8000-000000000004", lat: 49.81457, lon: 6.41776, commune: "Echternach", region: "mellerdall" },
-  { id: "7d1e2c3a-0000-4000-8000-000000000005", lat: 49.545213, lon: 6.367419, commune: "Remich", region: "musel" },
+  { id: "7d1e2c3a-0000-4000-8000-000000000005", lat: 49.545213, lon: 6.367419, commune: "Remich", region: "musel", source: "mapillary", mly: "5528473601123456", seq: "Ab12Cd34Ef56Gh78Ij90Kl" },
 ];
-const secretsOf = (loc) => [String(loc.lat), String(loc.lon), loc.lat.toFixed(4), loc.lon.toFixed(4), loc.id];
+// what must never reach the page before the guess: coordinates, the picture id (Panoramax uuid / Mapillary id + sequence)
+const secretsOf = (loc) => [String(loc.lat), String(loc.lon), loc.lat.toFixed(4), loc.lon.toFixed(4), loc.id, loc.mly, loc.seq].filter(Boolean);
+const sourceOf = (loc) => loc.source || "panoramax";
+const linkOf = (loc) => (loc.mly ? `https://www.mapillary.com/app/?pKey=${loc.mly}` : null);
 
 function haversine(a, b) {
   const r = (d) => (d * Math.PI) / 180;
@@ -89,7 +93,9 @@ function makeServer() {
           g.rounds.push(r);
         }
         const move = g.mode === "move";
-        return { n: r.n, rounds: 5, token: `TK${g.id.slice(-4)}R${r.n}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`, pano: true, move, pan: g.mode !== "nmpz", zoom: g.mode !== "nmpz", timer: g.timer, elapsed_ms: Date.now() - r.started, total: g.total };
+        // a Mapillary round's token starts with TM here (the mock proxy then answers like the real Worker: no tiles)
+        const prefix = sourceOf(r.loc) === "mapillary" ? "TM" : "TK";
+        return { n: r.n, rounds: 5, token: `${prefix}${g.id.slice(-4)}R${r.n}xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`, source: sourceOf(r.loc), pano: true, move, pan: g.mode !== "nmpz", zoom: g.mode !== "nmpz", timer: g.timer, elapsed_ms: Date.now() - r.started, total: g.total };
       },
       wou_guess: ({ p_game, p_n, p_lat, p_lon }) => {
         const g = games.get(p_game);
@@ -104,12 +110,12 @@ function makeServer() {
           r.guessed = true; g.total += r.score;
           if (p_n === 5 && g.daily) { daily.done = g.total; daily.board.push({ rank: 0, username: "tester", total: g.total, is_self: true, players: 3 }); }
         }
-        return { n: r.n, score: r.score, distance_m: r.d, late: !r.guess && r.score === 0, guess: r.guess, answer: [r.loc.lat, r.loc.lon], commune: r.loc.commune, region: r.loc.region, author: "Testfotograf", license: "CC-BY-SA-4.0", captured: "2025-06-14", total: g.total, finished: r.n === 5, daily: g.daily };
+        return { n: r.n, score: r.score, distance_m: r.d, late: !r.guess && r.score === 0, guess: r.guess, answer: [r.loc.lat, r.loc.lon], commune: r.loc.commune, region: r.loc.region, author: "Testfotograf", license: "CC-BY-SA-4.0", source: sourceOf(r.loc), link: linkOf(r.loc), captured: "2025-06-14", total: g.total, finished: r.n === 5, daily: g.daily };
       },
       wou_summary: ({ p_game }) => {
         const g = games.get(p_game);
         return { game: g.id, mode: g.mode, total: g.total, finished: g.rounds.length === 5 && g.rounds[4].guessed, daily: g.daily,
-          rounds: g.rounds.filter((r) => r.guessed).map((r) => ({ n: r.n, score: r.score, distance_m: r.d, guess: r.guess, answer: [r.loc.lat, r.loc.lon], commune: r.loc.commune, region: r.loc.region, author: "Testfotograf", license: "CC-BY-SA-4.0", captured: "2025-06-14" })) };
+          rounds: g.rounds.filter((r) => r.guessed).map((r) => ({ n: r.n, score: r.score, distance_m: r.d, guess: r.guess, answer: [r.loc.lat, r.loc.lon], commune: r.loc.commune, region: r.loc.region, author: "Testfotograf", license: "CC-BY-SA-4.0", source: sourceOf(r.loc), link: linkOf(r.loc), captured: "2025-06-14" })) };
       },
       wou_daily_status: () => (daily.done ? { day: "2026-12-05", state: "done", total: daily.done } : { day: "2026-12-05", state: "open" }),
       wou_daily_board: () => daily.board.sort((a, b) => b.total - a.total).map((r, i) => ({ ...r, rank: i + 1, players: daily.board.length })),
@@ -128,7 +134,7 @@ async function mockProxy(context, seen) {
     if (parts[0] === "n") {
       const tok = parts[1];
       const depth = (tok.match(/S/g) || []).length;
-      const body = { heading: 90, pano: true, fov: 360, dims: [5760, 2880], tiles: { cols: 8, rows: 4, size: 720 },
+      const body = { heading: 90, pano: true, fov: 360, dims: [5760, 2880], tiles: tok.startsWith("TM") ? null : { cols: 8, rows: 4, size: 720 },
         links: [{ token: tok.replace(/x$/, "S"), bearing: 90 + depth, dist: 8.4, kind: "next" }, { token: tok.replace(/x$/, "P"), bearing: 270, dist: 8.1, kind: "prev" }, { token: tok.replace(/x$/, "X"), bearing: 0, dist: 12, kind: "x" }] };
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body), headers: cors });
     }
@@ -206,7 +212,7 @@ export const flow = {
     const bodies = [];
     await mockProxy(context, seen);
     await blankTiles(context);
-    page.on("request", (r) => { if (/panoramax/i.test(r.url())) seen.push("DIRECT " + r.url()); });
+    page.on("request", (r) => { if (/panoramax|mapillary\.com|fbcdn\.net/i.test(r.url())) seen.push("DIRECT " + r.url()); });
     page.on("response", async (r) => { try { if (/json|javascript/.test(r.headers()["content-type"] || "") && !/\.js(\?|$)/.test(r.url())) bodies.push(await r.text()); } catch { /* gone */ } });
 
     h.step("boot: the menu with the daily challenge, the three modes and the timer");
@@ -227,10 +233,10 @@ export const flow = {
     const reqBefore = seen.length;
     await page.click("#btnStart");
     await phase(page, "play", 40000);
-    const s0 = await page.evaluate(() => ({ yaw: window.__wou.viewer.state.yaw, links: window.__wou.viewer.state.links.length, move: window.__wou.game.round.move, hud: document.getElementById("hudRound").textContent, credit: document.getElementById("credit").textContent }));
+    const s0 = await page.evaluate(() => ({ yaw: window.__wou.viewer.state.yaw, links: window.__wou.viewer.state.links.length, move: window.__wou.game.round.move, hud: document.getElementById("hudRound").textContent, credit: document.getElementById("credit").textContent, creditHref: document.querySelector("#credit a")?.href || "", logo: !!document.querySelector("#credit img[src*='mapillary']") }));
     h.expect(s0.links === 3 && s0.move, `Move mode with 3 arrows (next, prev, other road) (${JSON.stringify(s0)})`);
     h.expect(/Ronn 1\/5/.test(s0.hud.replace(/\s+/g, " ")), `HUD says round 1/5 (${s0.hud})`);
-    h.expect(/Panoramax/.test(s0.credit) && !/Testfotograf/.test(s0.credit), `neutral credit during the round (${s0.credit})`);
+    h.expect(/Mapillary/.test(s0.credit) && !/Testfotograf/.test(s0.credit) && s0.logo && s0.creditHref === "https://www.mapillary.com/", `round 1 is a Mapillary picture: neutral credit with the logo and a link to mapillary.com only (${s0.credit} ${s0.creditHref})`);
     const box = await page.locator("#pano").boundingBox();
     // touch drag = look around
     const cdp = await context.newCDPSession(page).catch(() => null);
@@ -253,7 +259,9 @@ export const flow = {
     await page.click("#btnBackStart");
     await until(page, () => window.__wou.game.walked === false, 15000);
     h.eq(await page.evaluate(() => window.__wou.game.token === window.__wou.game.startToken), true, "back to start returns to the first frame");
-    h.expect(!seen.some((u) => u.startsWith("DIRECT")), "the page never requests Panoramax directly");
+    h.expect(!seen.some((u) => u.startsWith("DIRECT")), "the page never requests Panoramax or Mapillary directly");
+    await h.pause(1200);
+    h.expect(!seen.some((u) => /\/i\/TM[^/]*\/t\//.test(u)), "no tile requests for a Mapillary picture (the Worker has none)");
     const proxied = seen.slice(reqBefore);
     h.expect(proxied.some((u) => /\/i\/[^/]+\/sd$/.test(u)) && proxied.some((u) => /\/n\//.test(u)), "pictures and walking go through the proxy by token");
     const loc1 = [...server.games.values()].at(-1).locs[0];
@@ -265,11 +273,12 @@ export const flow = {
     h.eq(layoutPlay.overlaps, [], `nothing overlaps on the phone (${layoutPlay.n} controls)`);
     h.eq(layoutPlay.off, [], "nothing off screen on the phone");
     await playRound(h, server, { touch: true, phone: true, n: 1, checkCheat: true });
-    const res1 = await page.evaluate(() => ({ score: window.__wou.game.results[0].score, dist: document.getElementById("resDist").textContent, place: document.getElementById("resPlace").textContent, credit: document.getElementById("resCredit").textContent }));
-    h.expect(res1.score > 0 && /km|m/.test(res1.dist), `the result shows the distance (${res1.dist}) and points (${res1.score})`);
+    const res1 = await page.evaluate(() => ({ score: window.__wou.game.results[0].score, dist: document.getElementById("resDist").textContent, place: document.getElementById("resPlace").textContent, credit: document.getElementById("resCredit").textContent, links: [...document.querySelectorAll("#resCredit a")].map((a) => a.href) }));
     const want1 = [...server.games.values()].at(-1).locs[0];
+    h.expect(res1.score > 0 && /km|m/.test(res1.dist), `the result shows the distance (${res1.dist}) and points (${res1.score})`);
     h.expect(res1.place.includes(want1.commune), `the commune and the region (${res1.place})`);
-    h.expect(/Testfotograf/.test(res1.credit) && /CC BY-SA 4.0/.test(res1.credit), `full credit after the guess (${res1.credit})`);
+    h.expect(/Testfotograf/.test(res1.credit) && /CC BY-SA 4.0/.test(res1.credit) && /Mapillary/.test(res1.credit), `full credit after the guess (${res1.credit})`);
+    h.expect(res1.links.some((u) => u === `https://www.mapillary.com/app/?pKey=${want1.mly}`), `after the guess the credit links the picture's Mapillary page (${res1.links.join(" ")})`);
     await h.pause(1000);
     h.eq(await page.evaluate(() => document.getElementById("resScore").textContent.replace(/\D/g, "")), String(res1.score), "the score counted up to the server's points");
     await h.shot("result");
@@ -277,6 +286,11 @@ export const flow = {
     h.step("rounds 2-5, then the final screen");
     for (let n = 2; n <= 5; n++) {
       await page.click("#btnNext");
+      if (n === 2) {
+        await phase(page, "play", 40000);
+        const c2 = await page.evaluate(() => ({ text: document.getElementById("credit").textContent, logo: !!document.querySelector("#credit img") }));
+        h.expect(/Panoramax/.test(c2.text) && !c2.logo, `round 2 is a Panoramax picture: its own credit (${c2.text})`);
+      }
       await playRound(h, server, { touch: true, phone: true, n, checkCheat: true });
     }
     await page.click("#btnNext");

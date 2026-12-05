@@ -159,7 +159,8 @@ export function createViewer(canvas, opts = {}) {
     if (state.pano) {
       orientSphere(state.heading);
       setTexture(img, false);
-      if (!keepView) { state.yaw = state.heading; state.pitch = -4; state.fov = defaultFov(); }
+      // start looking along the road (the Worker's `view`; a camera can be mounted sideways), else the camera's own heading
+      if (!keepView) { state.yaw = Number.isFinite(nav.view) ? norm(nav.view) : state.heading; state.pitch = -4; state.fov = defaultFov(); }
     } else {
       state.flatHfov = Math.max(40, Math.min(120, Number(nav.fov) || 70));
       state.flatAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
