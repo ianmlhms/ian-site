@@ -37,6 +37,7 @@ PAGES = (
     ("/pixelbreak.html", "pixelbreak.html"),
     ("/skylens.html", "skylens.html"),
     ("/countries.html", "countries.html"),
+    ("/hotels/", "hotels/index.html"),
     ("/kaart/", "kaart/index.html"),
     ("/geoportal/", "geoportal/index.html"),
     ("/privacy.html", "privacy.html"),

@@ -58,6 +58,8 @@ export const APPS = Object.freeze([
     keywords: ["weather", "wieder", "météo", "forecast", "prévisions"] },
   { url: "skylens.html", name: "SkyLens", icon: "🛩️", group: "grp.maps", locked: false,
     keywords: ["flights", "fliger", "flugzeuge", "avions", "radar"] },
+  { url: "hotels/", name: "Hotel Atlas", icon: "🏨", group: "grp.maps", locked: false,
+    keywords: ["hotels", "hotellen", "urlaub", "vacances", "holiday", "padel", "resort", "travel"] },
   { url: "kaart/", name: "Wanderkaart", icon: "🗺️", group: "grp.maps", locked: false,
     keywords: ["map", "karte", "carte", "wandern", "randonnée", "mtb"] },
   { url: "geoportal/", name: "Geoportal", icon: "🛰️", group: "grp.maps", locked: false,
