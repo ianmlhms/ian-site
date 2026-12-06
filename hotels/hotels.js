@@ -55,6 +55,22 @@
     "Caribbean": { lb: "Karibik", en: "Caribbean" }, "Asia": { lb: "Asien", en: "Asia" }, "Americas": { lb: "Amerika", en: "Americas" },
     "Africa": { lb: "Afrika", en: "Africa" }, "Middle East": { lb: "Mëttleren Osten", en: "Middle East" }, "Oceania": { lb: "Ozeanien", en: "Oceania" }
   };
+  /* Country names in Luxembourgish (CLDR lb, checked on spellchecker.lu). The data keeps the English name as the key. */
+  var COUNTRY_LB = {
+    "Albania": "Albanien", "Antigua and Barbuda": "Antigua a Barbuda", "Argentina": "Argentinien", "Australia": "Australien", "Austria": "Éisträich",
+    "Belgium": "Belsch", "Botswana": "Botsuana", "Brazil": "Brasilien", "British Virgin Islands": "Brittesch Joffereninselen", "Bulgaria": "Bulgarien",
+    "Cambodia": "Kambodscha", "Canada": "Kanada", "Cape Verde": "Kap Verde", "Cayman Islands": "Kaimaninselen", "Croatia": "Kroatien",
+    "Czech Republic": "Tschechien", "Denmark": "Dänemark", "Dominican Republic": "Dominikanesch Republik", "Egypt": "Ägypten", "Fiji": "Fidschi",
+    "Finland": "Finnland", "France": "Frankräich", "French Polynesia": "Franséisch-Polynesien", "Germany": "Däitschland", "Greece": "Griicheland",
+    "Hungary": "Ungarn", "Indonesia": "Indonesien", "Ireland": "Irland", "Italy": "Italien", "Jamaica": "Jamaika", "Kenya": "Kenia",
+    "Maldives": "Malediven", "Mexico": "Mexiko", "Morocco": "Marokko", "Netherlands": "Holland", "New Zealand": "Neiséiland", "Norway": "Norwegen",
+    "Philippines": "Philippinnen", "Poland": "Polen", "Qatar": "Katar", "Rwanda": "Ruanda", "Saint Barthélemy": "Saint-Barthélemy",
+    "Saint Kitts and Nevis": "St. Kitts an Nevis", "Saint Lucia": "St. Lucia", "Saint Martin": "Saint-Martin",
+    "Saint Vincent and the Grenadines": "St. Vincent an d’Grenadinnen", "Saudi Arabia": "Saudi-Arabien", "Seychelles": "Seychellen",
+    "Singapore": "Singapur", "South Africa": "Südafrika", "South Korea": "Südkorea", "Spain": "Spuenien", "Sweden": "Schweden",
+    "Switzerland": "Schwäiz", "Tanzania": "Tansania", "Tunisia": "Tunesien", "Turkey": "Tierkei", "Turks and Caicos Islands": "Turks- a Caicosinselen",
+    "United Arab Emirates": "Vereenegt Arabesch Emirater", "United Kingdom": "Groussbritannien", "United States": "Vereenegt Staaten"
+  };
   var SORTS = ["match", "ta", "food", "name", "rooms"];
   var CHIPS = [["d", "chipDinner", "sd"], ["h", "chipHb", "hb"], ["p", "chipPadel", "pd"], ["n", "chipTennis", "tn"], ["fb", "chipForbes", "fb"]];
   var PAGE = 30;
@@ -65,6 +81,7 @@
     var s = entry[lang()] || entry.lb || key;
     return vars ? s.replace(/\{(\w+)\}/g, function (_, k) { return vars[k] == null ? "" : vars[k]; }) : s;
   };
+  var countryName = function (k) { return (lang() === "lb" && COUNTRY_LB[k]) || k; };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var num = function (n) { return new Intl.NumberFormat(lang() === "en" ? "en-GB" : "de-LU").format(n); };
@@ -117,7 +134,7 @@
     if (state.type === "c" && !h.cy) return false;
     for (var i = 0; i < CHIPS.length; i++) if (state.flags[CHIPS[i][0]] && !h[CHIPS[i][2]]) return false;
     if (state.q) {
-      var hay = (h.n + " " + h.p + " " + h.k + " " + h.r).toLowerCase();
+      var hay = (h.n + " " + h.p + " " + h.k + " " + (COUNTRY_LB[h.k] || "") + " " + h.r + " " + (REGIONS[h.r] ? REGIONS[h.r].lb : "")).toLowerCase();
       var words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
       for (var j = 0; j < words.length; j++) if (hay.indexOf(words[j]) < 0) return false;
     }
@@ -151,10 +168,10 @@
     if (h.ta) scores.push("TripAdvisor <b>" + h.ta[0].toFixed(1) + "</b>");
     if (h.bk) scores.push("Booking.com <b>" + h.bk[0].toFixed(1) + "</b>");
     if (h.fs) scores.push(esc(t("food")) + foodBars(h.fs));
-    var place = [h.p, h.k].filter(Boolean).join(", ");
+    var place = [h.p, countryName(h.k)].filter(Boolean).join(", ");
     return '<article class="hx-row" id="h-' + esc(h.i) + '" data-id="' + esc(h.i) + '">' +
       '<button type="button" class="hx-head" aria-expanded="false" aria-controls="d-' + esc(h.i) + '">' +
-      '<span><span class="hx-name" lang="en">' + esc(h.n) + '</span><span class="hx-place" lang="en">' + esc(place) + "</span></span>" +
+      '<span><span class="hx-name" lang="en">' + esc(h.n) + '</span><span class="hx-place">' + esc(place) + "</span></span>" +
       '<span class="hx-side"><span class="gt-tag ' + (h.f ? "green" : "") + '">' + esc(h.f ? t("fit") : t("border")) + '</span><span class="hx-chev" aria-hidden="true"></span></span>' +
       (scores.length ? '<span class="hx-scores">' + scores.map(function (s) { return "<span>" + s + "</span>"; }).join("") + "</span>" : "") +
       '<span class="hx-tags">' + tags.map(function (g) { return '<span class="gt-tag ' + g[0] + '">' + esc(g[1]) + "</span>"; }).join("") + "</span>" +
@@ -200,8 +217,8 @@
     });
     var regions = Object.keys(REGIONS).filter(function (r) { return regionCounts[r] || r === state.region; });
     $("hxRegion").innerHTML = optionList([["", t("allRegions")]].concat(regions.map(function (r) { return [r, REGIONS[r][lang()] + " (" + (regionCounts[r] || 0) + ")"]; })), state.region);
-    var countries = Object.keys(countryCounts).sort(function (a, b) { return a.localeCompare(b); });
-    $("hxCountry").innerHTML = optionList([["", t("allCountries")]].concat(countries.map(function (c) { return [c, c + " (" + countryCounts[c] + ")"]; })), state.country);
+    var countries = Object.keys(countryCounts).sort(function (a, b) { return countryName(a).localeCompare(countryName(b), lang()); });
+    $("hxCountry").innerHTML = optionList([["", t("allCountries")]].concat(countries.map(function (c) { return [c, countryName(c) + " (" + countryCounts[c] + ")"]; })), state.country);
   }
   function fillStatic() {
     document.documentElement.lang = lang();

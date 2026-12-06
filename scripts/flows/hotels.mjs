@@ -141,9 +141,16 @@ export const flow = {
     await page.waitForSelector(".hx-row");
     h.expect((await page.locator("#hxLead").textContent()).startsWith("Hotellen op der ganzer Welt"), "lead text in Luxembourgish");
     h.expect((await page.locator("#hxCount").textContent()).includes(" vun "), "count line in Luxembourgish");
+    const lbCountries = await page.locator("#hxCountry option").allTextContents();
+    h.expect(lbCountries.some(o => o.startsWith("Belsch")) && !lbCountries.some(o => o.startsWith("Belgium")), "country names in Luxembourgish");
+    await page.fill("#hxQ", "Spuenien");
+    await page.waitForTimeout(400);
+    h.expect((await page.locator(".hx-place").first().textContent()).includes("Spuenien"), "search finds the Luxembourgish country name");
+    await page.fill("#hxQ", "");
     await h.goto("/hotels/?lang=en");
     await page.waitForSelector(".hx-row");
     h.expect((await page.locator("#hxLead").textContent()).startsWith("Hotels worldwide"), "and in English");
+    h.expect((await page.locator("#hxCountry option").allTextContents()).some(o => o.startsWith("Belgium")), "country names in English");
 
     h.eq(errors, [], "no uncaught page errors");
   },
