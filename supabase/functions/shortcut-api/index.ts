@@ -7,10 +7,12 @@
 // Deploy (no login required so Shortcuts can call it):
 //   supabase functions deploy shortcut-api --no-verify-jwt --project-ref lvksqmgfwkfbblfsozfk
 //
-// POST JSON: { "token": "…", "action": "steps" }
-// or GET:    ?token=…&action=steps
+// Auth: header  x-watch-token: …   (or POST JSON { "token": "…" })
+// GET  ?action=steps   or   POST JSON { "action": "steps" }
 //   (GET exists because the Shortcuts importer silently drops hand-built
-//    JSON request bodies — a bare URL always survives.)
+//    JSON request bodies. The token never goes in the URL: URLs end up in
+//    logs. The ?token= fallback was removed on 6 Dec 2026 once the iPhone
+//    Shortcut "Schrett haut v5" sent the header.)
 // → { ok, date, steps, sleep_h, water_ml, speak }
 //   `speak` is a ready Luxembourgish sentence the Shortcut can read aloud.
 // Extend with more actions (water, homework, countdowns…) as needed.
@@ -23,7 +25,7 @@ const SB_SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-watch-token",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "content-type": "application/json" } });
@@ -44,10 +46,7 @@ Deno.serve(async (req) => {
 
   const query = new URL(req.url).searchParams;
   const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
-  // TODO(security): drop the ?token= query fallback once the iPhone Shortcut
-// ("Schrett haut", GET with a bare URL because the Shortcuts importer drops
-// hand-built headers/bodies) sends the x-watch-token header. URLs end up in logs.
-const token = String(req.headers.get("x-watch-token") || body.token || query.get("token") || "").trim();
+  const token = String(req.headers.get("x-watch-token") || body.token || "").trim();
   const action = String(body.action || query.get("action") || "steps").trim();
   if (!token) return json({ error: "no token" }, 400);
 
