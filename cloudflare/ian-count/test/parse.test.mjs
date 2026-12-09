@@ -39,6 +39,13 @@ test('paths lose queries and hashes, except the arcade game id', () => {
   assert.equal(cleanPath(`/${'a'.repeat(300)}`).length, 160);
   assert.equal(cleanPath(42), null);
 });
+test('a promo tag (?via=) wins over the referrer, junk tags are ignored', () => {
+  assert.equal(parseHit(JSON.stringify({ ...ok, via: 'ski' })).ref, 'via:ski');
+  assert.equal(parseHit(JSON.stringify({ ...ok, via: 'Ski<script>' })).ref, 'google.com');
+  assert.equal(parseHit(JSON.stringify({ ...ok, via: 'x'.repeat(21) })).ref, 'google.com');
+  assert.equal(parseHit(JSON.stringify({ ...ok, via: '' })).ref, 'google.com');
+});
+
 test('referrers become hosts, own site and junk become empty', () => {
   assert.equal(refHost('https://www.bing.com/search?q=x'), 'bing.com');
   assert.equal(refHost('https://ian.lu/'), '');

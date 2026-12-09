@@ -35,6 +35,19 @@ export const flow = {
     h.expect(await page.evaluate((sid) => sessionStorage.getItem("ic_sid") === sid && !localStorage.getItem("ic_sid") && !document.cookie, sent[0]?.sid), "sid only in sessionStorage, no cookie");
     h.expect(await page.evaluate(() => document.querySelectorAll("#gtIndex a").length > 5), "home page still renders its index");
     const sid = sent[0]?.sid;
+    h.eq(sent[0]?.via, "", "no promo tag without ?via=");
+
+    h.step("a promo link (?via=ski) sends its tag with the first view only, nothing else from the query");
+    await page.evaluate(() => sessionStorage.removeItem("ic_first"));
+    sent.length = 0;
+    await h.goto("/index.html?via=ski&x=secret");
+    await page.waitForFunction(() => !!window.ianCount);
+    await h.pause(800);
+    h.eq(sent.map((s) => [s.path, s.f, s.via]), [["/index.html", 1, "ski"]], "first view carries via=ski and a clean path");
+    h.expect(!JSON.stringify(sent).includes("secret"), "the rest of the query is not sent");
+    await page.evaluate(() => window.ianCount.view("/x.html"));
+    await h.pause(300);
+    h.eq(sent[1]?.via, "", "later views carry no tag");
 
     h.step("arcade hub: loading it is a view, opening a game is another with ?g=<id>, the game frame sends nothing");
     sent.length = 0;

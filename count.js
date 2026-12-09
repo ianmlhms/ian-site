@@ -1,7 +1,7 @@
 /* ian.lu's own visitor counter (the Worker in cloudflare/ian-count). One small request per page view plus a few "still here" pings,
  * so the traffic page can show visits, pages and time on page. What it sends: a random id that lives in sessionStorage (it ends
  * with the tab and is never stored anywhere permanent), the page path (no query, except the arcade's game id and Ski Alpen's resort id), the referrer's
- * host, screen size, language and time zone. No cookies, no localStorage, no fingerprint; the server does not keep the address.
+ * host (or, when the link carried one, a short campaign tag like ?via=ski from a promo post), screen size, language and time zone. No cookies, no localStorage, no fingerprint; the server does not keep the address.
  * Off with Do Not Track / Global Privacy Control, in automated browsers, on local copies and inside game frames, and in the site
  * owner's own browsers: localStorage 'ic_skip' = '1' (set automatically when the admin traffic page loads, or by opening any ian.lu
  * page with ?nocount=1; ?nocount=0 removes it). It is only that flag, nothing else is stored; it is not sent anywhere.
@@ -62,11 +62,14 @@
       return path === '/pixelbreak.html' && game ? path + '?g=' + game[1] : path;
     }
 
+    // A promo post links to ian.lu/?via=<tag> (e.g. ?via=ski): the first view of the visit sends the tag, so the traffic page can tell
+    // which post brought people. Only a short lowercase tag, nothing else from the address.
+    var via = /(?:^\?|&)via=([a-z0-9-]{1,20})(?:&|$)/.exec(loc.search || '');
     function view(path, title, isFirst) {
       var ref = '';
       try { ref = doc.referrer || ''; } catch (error) { ref = ''; }
       send({
-        sid: sid, kind: 'view', path: path, title: String(title || '').slice(0, 100), ref: isFirst ? ref : '',
+        sid: sid, kind: 'view', path: path, title: String(title || '').slice(0, 100), ref: isFirst ? ref : '', via: isFirst && via ? via[1] : '',
         w: win.screen ? win.screen.width : 0, h: win.screen ? win.screen.height : 0, dpr: win.devicePixelRatio || 1,
         lang: nav.language || '', tz: tz(), tp: nav.maxTouchPoints || 0, f: isFirst ? 1 : 0
       });

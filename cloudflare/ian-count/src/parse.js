@@ -13,6 +13,7 @@ const ARCADE = '/pixelbreak.html';
 const SKI = '/pb/ski.html';
 const SKI_RESORT = /^[a-z0-9_-]{1,20}$/;
 const GAME_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const VIA = /^[a-z0-9-]{1,20}$/;                 // a promo post's campaign tag (?via=ski), stored as the referrer 'via:ski'
 
 const clean = (value, max) =>
   String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -66,7 +67,7 @@ export function parseHit(text) {
   return {
     kind, sid: body.sid, path, name,
     title: clean(body.title, 100),
-    ref: refHost(body.ref),
+    ref: typeof body.via === 'string' && VIA.test(body.via) ? `via:${body.via}` : refHost(body.ref),
     w: int(body.w, 20000), h: int(body.h, 20000),
     dpr: Number.isFinite(dpr) && dpr > 0 && dpr <= 10 ? dpr : 0,
     lang: typeof body.lang === 'string' && LANG.test(body.lang.slice(0, 20)) ? body.lang.slice(0, 20).toLowerCase() : '',
