@@ -128,6 +128,26 @@ export const flow = {
     h.eq(mine(), 1e300, "1e300 reaches the table");
     h.eq(writes.at(-1).score, 1e300, "sent as a JSON number");
 
+    h.step("switching games: a late score from the previous game does not land on the next one (11 Dec 2026, Cookie Clicker → Surf Spot)");
+    const writesBefore = writes.length;
+    await page.evaluate(() => openGame(GAMES.findIndex((g) => g.id === "snake")));
+    await page.waitForFunction(() => window.PB?.current?.id === "snake");
+    const snakeFrame = async () => (await page.$("#gf")).contentFrame();
+    await (await snakeFrame()).evaluate(() => {
+      parent.postMessage({ __pb: 1, score: 123456, game: "cookie-clicker" }, "*");   // tagged with the old game
+      parent.postMessage({ __pb: 1, score: 654321 }, "*");                          // untagged, right after the switch
+    });
+    await h.pause(700);
+    await page.evaluate(() => window.__pbFlushSave());
+    await h.pause(300);
+    const snakeBest = await page.evaluate(() => Number(localStorage.getItem("pb_best_snake") || 0));
+    h.expect(snakeBest !== 123456 && snakeBest !== 654321, `neither late score became the Snake best (${snakeBest})`);
+    h.expect(!writes.slice(writesBefore).some((w) => w.score === 123456 || w.score === 654321), "neither late score was sent to the table");
+    await h.pause(1600);
+    await (await snakeFrame()).evaluate(() => parent.postMessage({ __pb: 1, score: 777, game: "snake" }, "*"));
+    await h.pause(500);
+    h.eq(await page.evaluate(() => Number(localStorage.getItem("pb_best_snake") || 0)), 777, "a score tagged with the open game still counts");
+
     h.eq(problems.filter((text) => !/Ignored an invalid score/.test(text)), [], "no console errors");
   },
 };

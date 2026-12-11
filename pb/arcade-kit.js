@@ -105,7 +105,7 @@
     const board = boardId || "";
     const detail = Object.freeze({ score: value, final: Boolean(final), ...(board ? { board } : {}), ...(final ? { run: runNumber } : {}) });
     if (!options.standalone) {
-      try { window.parent.postMessage({ __pb: 1, score: value, ...(final ? { final: true, run: runNumber } : {}), ...(board ? { board } : {}) }, "*"); }
+      try { window.parent.postMessage({ __pb: 1, score: value, ...(options.id ? { game: options.id } : {}), ...(final ? { final: true, run: runNumber } : {}), ...(board ? { board } : {}) }, "*"); }
       catch (error) { warn("Could not report the score to Arcade.", error); }
       return;
     }
@@ -139,7 +139,7 @@
 
   function announceBoard(board) {
     if (!options.standalone) {
-      try { window.parent.postMessage({ __pbBoard: 1, board }, "*"); }
+      try { window.parent.postMessage({ __pbBoard: 1, board, ...(options.id ? { game: options.id } : {}) }, "*"); }
       catch (error) { warn("Could not report the leaderboard to Arcade.", error); }
       return;
     }

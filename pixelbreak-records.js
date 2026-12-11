@@ -29,7 +29,17 @@ const SCORE_SYNC_MS = 60_000;
 const cloudBests = new Map();   // "userId:boardId" -> best score known in the cloud (null = none)
 let pendingScores = new Map(), scoreTimer = null;
 let activeBoard = null;         // sub-leaderboard chosen by the game (e.g. one per level), or null
-const GAME_MESSAGE_KEYS = new Set(["__pb", "score", "final", "board", "run"]);
+const GAME_MESSAGE_KEYS = new Set(["__pb", "score", "final", "board", "run", "game"]);
+/* The game frame is reused when the player switches games, so a message the old game sends while it unloads (a last score
+ * on pagehide) arrives from the same window after PB.current already names the new game. Messages carry their game id;
+ * untagged ones (an old cached kit) are ignored for a short moment after a switch. 11 Dec 2026: a Cookie Clicker score
+ * landed on the Surf Spot board this way. */
+const SWITCH_GRACE_MS = 1500;
+let gameOpenedAt = 0;
+function fromCurrentGame(d) {
+  if (typeof d.game === "string") return d.game === PB.current?.id;
+  return performance.now() - gameOpenedAt >= SWITCH_GRACE_MS;
+}
 const BOARD_ID_PATTERN = /^[a-z0-9-]{1,48}$/;
 let sb = null, session = null, username = null, sessionKnown = false;
 
@@ -156,7 +166,7 @@ const REPORTER = `<script>(function(){
     }catch(e){}
     return null;
   }
-  function rep(){var s=read();if(s!=null&&s!==last){last=s;try{parent.postMessage({__pb:1,score:s},'*');}catch(e){}}}
+  function rep(){var s=read();if(s!=null&&s!==last){last=s;try{parent.postMessage({__pb:1,score:s,game:__PB_GAME__},'*');}catch(e){}}}
   setInterval(rep,800);
   window.addEventListener('pagehide',rep);
   document.addEventListener('visibilitychange',rep);
@@ -203,7 +213,7 @@ const isMuted = () => localStorage.getItem("pb_muted") === "1";
 
 PB.instrument = (html) => {
   // Paket Express and Kart Lëtzebuerg report only finished shifts/races themselves; DOM polling would submit free-drive points or half-race clocks. Wou ass dat? reports its final itself (its HUD shows the running total).
-  const automaticFeedback = ["paket-express", "kart-letzebuerg", "wou"].includes(PB.current?.id) ? "" : REPORTER + SOUND.replace("__PB_MUTED__", isMuted() ? "true" : "false");
+  const automaticFeedback = ["paket-express", "kart-letzebuerg", "wou"].includes(PB.current?.id) ? "" : REPORTER.replace("__PB_GAME__", JSON.stringify(String(PB.current?.id || ""))) + SOUND.replace("__PB_MUTED__", isMuted() ? "true" : "false");
   // Test mode: the flag and the storage redirect come first, ahead of every other script of the game.
   let inject = testMode ? testModeInject(PB.current) : "";
   inject += `<script>window.addEventListener('message',function(event){
@@ -236,7 +246,7 @@ PB.onOpenGame = (g, options = {}) => {
   flushScores();                          // the previous game's scores go out before the mode flips
   dismissModeDialog(null);
   setTestMode(options.testMode === true);
-  PB.current = g; weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
+  PB.current = g; gameOpenedAt = performance.now(); weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
 };
 PB.onCloseGame = () => {
   dismissModeDialog(null);
@@ -774,6 +784,7 @@ function receiveScore(detail) {
 window.addEventListener("message", (e) => {
   if (!isGameMessage(e)) return;
   const d = e.data;
+  if ((d.__pbBoard === 1 || d.__pb === 1) && !fromCurrentGame(d)) { console.warn("[Arcade] ignored a message from a game that is no longer open", d.game); return; }
   if (d.__pbBoard === 1) { setActiveBoard(d.board); return; }
   if (d.__pb !== 1 || !Object.keys(d).every((key) => GAME_MESSAGE_KEYS.has(key))) return;
   receiveScore(d);
