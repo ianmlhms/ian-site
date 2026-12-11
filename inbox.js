@@ -99,7 +99,7 @@ function formatFileSize(bytes) {
 }
 
 function syncComposerAttachmentUi() {
-  const canAttach = state.mode === MODE_CHATS && currentChat()?.service === "whatsapp";
+  const canAttach = state.mode === MODE_CHATS && ["whatsapp", "imessage"].includes(currentChat()?.service);
   document.getElementById("attachButton").hidden = !canAttach;
   document.getElementById("messageInput").placeholder = state.mode === MODE_MAIL
     ? "Äntwert…"
@@ -465,7 +465,7 @@ function removePending(localId) {
 }
 
 async function sendAttachment(chat, body, attachment) {
-  if (chat.service !== "whatsapp") return;
+  if (!["whatsapp", "imessage"].includes(chat.service)) return;
   if (!isAttachmentSizeAllowed(attachment.file.size)) {
     showNotice("Ze grouss (max. 64 MB)", "error");
     return;

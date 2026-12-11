@@ -108,11 +108,29 @@ export const flow = {
     h.expect(await page.isVisible("#messages .message"), "messages still visible");
     await h.shot("portrait");
 
+    h.step("iMessage file composer on iPad");
+    await page.click('#chatList [data-chat-id="2"]');
+    await page.waitForSelector("#messages .message");
+    h.expect(await page.isVisible("#attachButton"), "iMessage attachment button visible");
+    await page.setInputFiles("#attachmentInput", { name: "ipad-photo.png", mimeType: "image/png", buffer: Buffer.from("mock photo") });
+    h.expect(await page.isVisible("#attachmentPreview"), "selected file preview visible");
+    await page.fill("#messageInput", "Foto vum iPad");
+    await page.locator('#composer button[type="submit"]').click();
+    await page.waitForFunction(() => document.getElementById("attachmentPreview").hidden);
+    const sentFile = mock.callsTo("POST", "/v1/outbox").at(-1).body;
+    h.eq(sentFile.chat_id, 2, "queued for iMessage chat");
+    h.eq(sentFile.body, "Foto vum iPad", "caption preserved");
+    h.expect(/^outbox\/[0-9a-f-]+\/ipad-photo\.png$/.test(sentFile.media_path), "file uploaded and queued");
+
     h.step("the normal inbox is unchanged");
     await h.goto(`/inbox.html?cloud=${encodeURIComponent(CLOUD_ORIGIN)}`);
     await page.waitForSelector("#chatList li");
     h.expect(await page.isVisible(".mode-switch"), "mode switch visible on inbox.html");
     h.eq(await page.getAttribute('link[rel="manifest"]', "href"), "inbox.webmanifest", "inbox keeps its manifest");
+    for (const chatId of [1, 2]) {
+      await page.click(`#chatList [data-chat-id="${chatId}"]`);
+      h.expect(await page.isVisible("#attachButton"), `inbox attachment button visible for chat ${chatId}`);
+    }
   },
 };
 
