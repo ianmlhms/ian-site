@@ -16,6 +16,8 @@ import re
 import sys
 import urllib.request
 
+from export import ALL_MONTHS, CHUNK_BYTES, INDEX_BYTES, valid_fact, valid_website
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(REPO, "hotels", "data")
 FORBIDDEN = re.compile(
@@ -44,16 +46,40 @@ def load(source):
         base = source.rstrip("/") + "/data/"
         html = urllib.request.urlopen(urllib.request.Request(source, headers={"User-Agent": "hotel-check"}), timeout=30).read().decode()
         version = re.search(r'name="hotels-data" content="([0-9a-f]+)"', html).group(1)
-        index = json.load(urllib.request.urlopen(f"{base}index.{version}.json", timeout=60))
-        files = {"index": index}
-        for name in [*index["chunks"], index["geo"]]:
-            files[name] = json.load(urllib.request.urlopen(f"{base}{name}.{version}.json", timeout=60))
+        def fetch(name):
+            with urllib.request.urlopen(f"{base}{name}.{version}.json", timeout=60) as response:
+                body = response.read()
+            return json.loads(body), len(body)
+
+        files = {"index": fetch("index")}
+        index = files["index"][0]
+        for name in [*index["chunks"], index["geo"], index.get("trip")]:
+            if name:
+                files[name] = fetch(name)
         return files
     files = {}
     for name in sorted(os.listdir(source)):
         if name.endswith(".json"):
-            files[name] = json.load(open(os.path.join(source, name), encoding="utf-8"))
+            with open(os.path.join(source, name), "rb") as handle:
+                body = handle.read()
+            files[name] = json.loads(body), len(body)
     return files
+
+
+def check_trip(files, index, suffix, problems):
+    name = index.get("trip")
+    if not name:
+        return
+    data = files.get(name + suffix, (None, 0))[0]
+    ids = {hotel["i"] for hotel in index["hotels"]}
+    if not isinstance(data, dict) or set(data) != ids:
+        problems.append((name, "", "trip facts must cover exactly the published hotel ids", ""))
+        return
+    for rid, row in data.items():
+        if not isinstance(row, list) or len(row) != 3 or not all(
+            valid_fact(value, limit) for value, limit in zip(row, (ALL_MONTHS, 1, 1))
+        ):
+            problems.append((name, rid, "invalid trip fact values", ""))
 
 
 def main():
@@ -62,7 +88,21 @@ def main():
     args = parser.parse_args()
     files = load(args.live or DATA)
     problems, checked = [], 0
-    for name, data in files.items():
+    index_names = [name for name in files if name.split(".")[0] == "index"]
+    if len(index_names) != 1:
+        sys.exit("expected exactly one published hotel index")
+    index_name = index_names[0]
+    index = files[index_name][0]
+    check_trip(files, index, index_name[len("index"):], problems)
+    for name, (data, size) in files.items():
+        kind = name.split(".")[0]
+        limit = INDEX_BYTES if kind == "index" else CHUNK_BYTES
+        if size > limit:
+            problems.append((name, "", f"{size} bytes exceeds {limit}", ""))
+        if kind.startswith("d-"):
+            for rid, detail in data.items():
+                if "web" in detail and not valid_website(detail["web"]):
+                    problems.append((name, rid, "invalid hotel website", ""))
         for path, text in strings(data):
             if path.endswith((".src", "tau", "bku")) or URL.fullmatch(text):
                 continue
@@ -71,7 +111,7 @@ def main():
                 problems.append((name, path, match.group(0), text[:120]))
             if path.endswith(".q") and len(text.split()) > 15 and not URL.match(text) and not re.match(r"^[A-Z][a-z]+ 20\d\d$", text):
                 problems.append((name, path, "excerpt > 15 words", text[:120]))
-    raw = json.dumps(files, ensure_ascii=False)
+    raw = json.dumps({name: data for name, (data, _) in files.items()}, ensure_ascii=False)
     for needle in ("ownStay", "Our stay", "our stay"):
         if needle in raw:
             problems.append(("all", "", needle, ""))

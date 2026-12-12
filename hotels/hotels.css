@@ -7,6 +7,25 @@
 .gt .hx-stats b { color: var(--ink); font-weight: 500; }
 
 .gt .hx-filters { gap: 12px; }
+.gt .hx-trip { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--soft); background: var(--tint); min-width: 0; }
+.gt .hx-trip-bar, .gt .hx-trip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.gt .hx-trip-bar { flex-wrap: nowrap; justify-content: space-between; }
+.gt .hx-trip-overview { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.gt .hx-trip-overview h2 { margin: 0; font-size: 15px; }
+.gt .hx-trip-overview span { font-size: 14px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gt .hx-trip-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1.4fr)) repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gt .hx-trip input[type="date"] { min-width: 0; padding-inline: 8px; }
+.gt .hx-trip input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.gt .hx-ages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.gt .hx-trip form .hx-trip-actions { margin-top: 8px; }
+.gt .hx-trip p { margin: 0; }
+.gt .hx-trip .hx-trip-error { margin-top: 8px; color: var(--ink); }
+.gt .hx-trip .gt-link, .gt .hx-prices .gt-link { min-height: 44px; min-width: 44px; color: var(--green); }
+.gt .hx-trip-forget { justify-self: start; }
+.gt .hx-prices .hx-trip-actions { align-items: baseline; }
+.gt .hx-prices .gt-btn { text-decoration: none; }
+.gt .hx-prices small { color: var(--muted); }
+.gt .hx-prices .gt-link { text-align: left; white-space: normal; }
 .gt .hx-search { display: flex; gap: 8px; }
 .gt .hx-search .gt-input { flex: 1; min-width: 0; }
 .gt .hx-toggle { display: none; white-space: nowrap; padding: 0 14px; }
@@ -91,6 +110,14 @@ html[data-theme="dark"] .gt .hx-map .leaflet-tile-pane { filter: invert(1) hue-r
 .gt .hx-foot .gt-hint { margin: 0; max-width: 90ch; }
 
 @media (max-width: 700px) {
+  .gt .hx-trip-bar { gap: 6px; }
+  .gt .hx-trip-bar .gt-btn { min-width: 44px; padding-inline: 8px; }
+  .gt .hx-trip-overview { flex-wrap: wrap; }
+  .gt .hx-trip-overview span { font-size: 13px; }
+  .gt .hx-trip[data-set="true"] .hx-trip-overview h2 { position: absolute; clip-path: inset(50%); }
+  .gt .hx-trip-fields { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .gt .hx-trip-fields .hx-field { grid-column: span 2; }
+  .gt .hx-trip-fields .hx-date { grid-column: span 3; }
   .gt .hx-views button { width: 56px; }
   .gt .hx-count { font-size: 12px; }
   .gt .hx-map-count { font-size: 12px; }

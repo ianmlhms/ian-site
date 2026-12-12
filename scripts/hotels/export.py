@@ -7,6 +7,7 @@ keeps hotels that fit or are borderline, cleans every text for a public page and
   hotels/data/index.<v>.json     what the list and the filters need (~327 KB)
   hotels/data/d-<region>-<n>.<v>.json   the detail of one region, loaded when a card opens
   hotels/data/geo.<v>.json       coordinates, loaded when the map opens
+  hotels/data/trip.<v>.json      opening months and room capacities, loaded when a trip is set
   hotels/index.html              its <meta name="hotels-data"> tag is rewritten with the data version <v>
 
 Public rules (the page is on the open web):
@@ -28,12 +29,15 @@ import re
 import sys
 from urllib.parse import urlparse
 
+from websites import NOT_OWN_SITE, URL
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(REPO, "hotels", "data")
 PAGE = os.path.join(REPO, "hotels", "index.html")
 DEFAULT_SRC = os.path.expanduser("~/Library/CloudStorage/OneDrive-Mulheims/hotel-atlas")
 CHUNK_BYTES = 310 * 1024
-INDEX_BYTES = 335_058 + 100      # original index plus room for the geo key
+INDEX_BYTES = 335_070 + 2_000   # map release index plus room for trip and chunk names
+ALL_MONTHS = (1 << 12) - 1
 MAX_QUOTE_WORDS = 15
 
 # ---------------------------------------------------------------- places
@@ -463,6 +467,73 @@ def normalise_name(name):
     return re.sub(r"[^a-z0-9]+", "", name.lower())
 
 
+def research_entries(src, skipped):
+    base_hotels = {h["code"]: h for h in read_json(os.path.join(src, "data", "hotels.json")) or []}
+    for group, name in (("l", "out"), ("w", "out_wide"), ("o", "out_world"), ("c", "out_city")):
+        for stem, record in folder(src, name):
+            if record.get("fitStatus") not in ("fit", "borderline"):
+                skipped[(group, record.get("fitStatus"))] += 1
+                continue
+            base = base_hotels.get(record.get("code") or stem) if group == "l" else None
+            if group == "l" and not base:
+                print(f"no base data for {stem}", file=sys.stderr)
+                continue
+            yield record, group, base, stem.lower()
+
+
+def valid_fact(value, maximum):
+    return value is None or type(value) is int and 0 <= value <= maximum
+
+
+def trip_facts(src, ids):
+    data = read_json(os.path.join(src, "derived", "trip-facts.json"))
+    if not isinstance(data, dict) or set(data) != ids:
+        raise ValueError("trip-facts.json must cover exactly the published hotel ids")
+    result = {}
+    for rid, row in sorted(data.items()):
+        if not isinstance(row, dict) or set(row) != {"monthMask", "r3", "r4", "why"}:
+            raise ValueError(f"invalid trip fact fields for {rid}")
+        values = [row["monthMask"], row["r3"], row["r4"]]
+        if not all(valid_fact(value, limit) for value, limit in zip(values, (ALL_MONTHS, 1, 1))):
+            raise ValueError(f"invalid trip fact values for {rid}")
+        if not isinstance(row["why"], str) or not row["why"].strip():
+            raise ValueError(f"missing trip fact rationale for {rid}")
+        result[rid] = values
+    return result
+
+
+OTHER_PLATFORMS = re.compile(
+    r"(?:^|\.)(?:kayak|trivago|hotelscombined|hotelsclick|priceline|travelocity|orbitz|"
+    r"trip|vrbo|hostelworld|holidaycheck|lastminute|traveloka|makemytrip|halalbooking)\.", re.I
+)
+
+
+def valid_website(value):
+    if not isinstance(value, str) or not URL.fullmatch(value) or "\\" in value:
+        return False
+    try:
+        parsed = urlparse(value)
+        host = parsed.hostname
+        return bool(host and "." in host and not parsed.username and not parsed.password
+                    and not NOT_OWN_SITE.search(host) and not OTHER_PLATFORMS.search(host)
+                    and parsed.port in (None, 80, 443))
+    except ValueError:
+        return False
+
+
+def hotel_websites(src, ids):
+    data = read_json(os.path.join(src, "geo", "websites.json"))
+    if not isinstance(data, dict):
+        raise ValueError("expected a website dictionary in websites.json")
+    result = {}
+    for rid, url in data.items():
+        if rid not in ids or not valid_website(url) or urlparse(url).hostname == "simec.conanp.gob.mx":
+            print(f"skip websites.json: invalid website or unpublished hotel {rid}", file=sys.stderr)
+            continue
+        result[rid] = urlparse(url)._replace(query="", fragment="").geturl()
+    return result
+
+
 def coordinates(src, ids):
     pins = {}
     for name in ("coords.json", "manual.json"):
@@ -494,20 +565,9 @@ def main():
     args = parser.parse_args()
     stats = collections.Counter()
     stats["examples"] = collections.defaultdict(list)
-    base_hotels = {h["code"]: h for h in read_json(os.path.join(args.src, "data", "hotels.json")) or []}
-
-    entries = []     # (flags, detail)
     skipped = collections.Counter()
-    for group, name in (("l", "out"), ("w", "out_wide"), ("o", "out_world"), ("c", "out_city")):
-        for stem, record in folder(args.src, name):
-            if record.get("fitStatus") not in ("fit", "borderline"):
-                skipped[(group, record.get("fitStatus"))] += 1
-                continue
-            base = base_hotels.get(record.get("code") or stem) if group == "l" else None
-            if group == "l" and not base:
-                print(f"no base data for {stem}", file=sys.stderr)
-                continue
-            entries.append(build(record, group, base, stem.lower(), stats))
+    entries = [build(record, group, base, rid, stats)
+               for record, group, base, rid in research_entries(args.src, skipped)]
 
     # the same hotel in two sets: keep the first (Luxair data before the wider passes)
     seen, unique = {}, []
@@ -521,11 +581,15 @@ def main():
     ids = [f["i"] for f, _ in unique]
     assert len(ids) == len(set(ids)), "duplicate ids"
     pins = coordinates(args.src, set(ids))
+    trip = trip_facts(args.src, set(ids))
+    websites = hotel_websites(args.src, set(ids))
 
     # detail chunks by region, split by country so each file stays small
     chunks = []          # [(name, [ids])]
     by_region = collections.defaultdict(list)
     for flags, detail in unique:
+        if flags["i"] in websites:
+            detail = {**detail, "web": websites[flags["i"]]}
         by_region[flags["r"]].append((flags, detail))
     chunk_files = {}
     for region in sorted(by_region):
@@ -556,6 +620,7 @@ def main():
         digest.update(json.dumps(chunk_files[name], sort_keys=True, ensure_ascii=False).encode())
     digest.update(json.dumps([f for f, _ in unique], sort_keys=True, ensure_ascii=False).encode())
     digest.update(compact(pins))
+    digest.update(compact(trip))
     version = digest.hexdigest()[:8]
     chunk_names = sorted(chunk_files)
     for flags, _ in unique:
@@ -563,11 +628,12 @@ def main():
     index = {
         "v": version,
         "geo": "geo",
+        "trip": "trip",
         "chunks": chunk_names,
         "n": collections.Counter(f["g"] for f, _ in unique),
         "hotels": sorted((f for f, _ in unique), key=lambda f: (f["r"], f["k"] or "", f["n"])),
     }
-    files = {name: compact(data) for name, data in {"index": index, "geo": pins, **chunk_files}.items()}
+    files = {name: compact(data) for name, data in {"index": index, "geo": pins, "trip": trip, **chunk_files}.items()}
     sizes = {name: len(data) for name, data in files.items()}
     for name, size in sizes.items():
         limit = INDEX_BYTES if name == "index" else CHUNK_BYTES
@@ -590,6 +656,7 @@ def main():
     counts = collections.Counter((f["g"], "fit" if f["f"] else "borderline") for f, _ in unique)
     print(f"version {version}: {len(unique)} hotels, {len(chunk_files)} detail files")
     print(f"  {len(pins)} pins, geo file: {sizes['geo']} bytes")
+    print(f"  {len(websites)} hotel websites, trip file: {sizes['trip']} bytes")
     for g in GROUPS:
         print(f"  group {g}: fit {counts[(g, 'fit')]}  borderline {counts[(g, 'borderline')]}")
     print("  skipped:", dict(skipped), "duplicates:", stats["duplicates"], "without a usable review excerpt:", stats["noQuote"])

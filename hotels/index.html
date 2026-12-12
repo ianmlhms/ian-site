@@ -6,7 +6,7 @@
   <title>Hotel Atlas — ian.lu</title>
   <meta name="description" content="Hotel Atlas: about 1,640 five-star and luxury hotels worldwide, checked for dinner, food, size, location and guest ratings. Search and filter by region, country, padel, tennis and more.">
   <link rel="canonical" href="https://ian.lu/hotels/">
-  <meta name="hotels-data" content="51daaa65">
+  <meta name="hotels-data" content="27cdb130">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ian.lu">
   <meta property="og:title" content="Hotel Atlas — ian.lu">
@@ -22,14 +22,14 @@
   <script src="/gitter-theme.js?v=3"></script>
   <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/gitter.css?v=13">
-  <link rel="stylesheet" href="/hotels/hotels.css?v=2">
+  <link rel="stylesheet" href="/hotels/hotels.css?v=3">
   <script src="/lang.js?v=1"></script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"CollectionPage","name":"Hotel Atlas","url":"https://ian.lu/hotels/","description":"A searchable list of luxury hotels worldwide, checked for dinner, food, size, location and guest ratings.","inLanguage":["lb","en"]}
   </script>
   <script data-goatcounter="https://ianm.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <script defer src="/count.js?v=4"></script>
-  <script defer src="/hotels/hotels.js?v=4"></script>
+  <script defer src="/hotels/hotels.js?v=5"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -48,6 +48,37 @@
     </section>
 
     <section class="c full top hx-filters" aria-label="Filters" id="hxFiltersBox">
+      <div class="hx-trip" id="hxTrip" role="group" aria-labelledby="hxTripTitle">
+        <div class="hx-trip-bar">
+          <div class="hx-trip-overview">
+            <h2 id="hxTripTitle"></h2>
+            <span id="hxTripSummary"></span>
+          </div>
+          <button type="button" class="gt-btn ghost" id="hxTripEdit" aria-expanded="false" aria-controls="hxTripForm"></button>
+        </div>
+        <form id="hxTripForm" novalidate autocomplete="off" hidden>
+          <div class="hx-trip-fields">
+            <label class="hx-field hx-date"><span id="hxLblArrival"></span><input id="hxArrival" class="gt-input" type="date" required></label>
+            <label class="hx-field hx-date"><span id="hxLblDeparture"></span><input id="hxDeparture" class="gt-input" type="date" required></label>
+            <label class="hx-field"><span id="hxLblAdults"></span><select id="hxAdults" class="gt-input" required></select></label>
+            <label class="hx-field"><span id="hxLblChildren"></span><select id="hxChildren" class="gt-input" required></select></label>
+            <label class="hx-field"><span id="hxLblRooms"></span><select id="hxRooms" class="gt-input" required></select></label>
+          </div>
+          <div id="hxAges" class="hx-ages" hidden></div>
+          <p id="hxTripError" class="gt-hint hx-trip-error" role="alert" hidden></p>
+          <div class="hx-trip-actions">
+            <button type="submit" class="gt-btn" id="hxTripSave"></button>
+            <button type="button" class="gt-btn ghost" id="hxTripCancel"></button>
+            <p class="gt-hint" id="hxTripNote"></p>
+          </div>
+        </form>
+        <button type="button" class="gt-link hx-trip-forget" id="hxTripForget" hidden></button>
+        <p id="hxTripStorage" class="gt-hint" role="status" hidden></p>
+        <div id="hxTripMsg" class="hx-trip-actions" hidden>
+          <span id="hxTripStatus" role="status"></span>
+          <button type="button" id="hxTripRetry" class="gt-link" hidden></button>
+        </div>
+      </div>
       <div class="hx-search">
         <input id="hxQ" class="gt-input" type="search" autocomplete="off" enterkeyhint="search">
         <button type="button" class="gt-btn ghost hx-toggle" id="hxToggle" aria-expanded="false" aria-controls="hxPanel"></button>
@@ -59,9 +90,14 @@
           <label class="hx-field"><span id="hxLblStatus"></span><select id="hxStatus" class="gt-input"></select></label>
           <label class="hx-field"><span id="hxLblSize"></span><select id="hxSize" class="gt-input"></select></label>
           <label class="hx-field"><span id="hxLblType"></span><select id="hxType" class="gt-input"></select></label>
+          <label class="hx-field"><span id="hxLblRating"></span><select id="hxRating" class="gt-input"></select></label>
           <label class="hx-field"><span id="hxLblSort"></span><select id="hxSort" class="gt-input"></select></label>
         </div>
         <div class="hx-chips" id="hxChips" role="group"></div>
+        <div class="hx-chips" id="hxTripChips" role="group" hidden>
+          <button type="button" class="hx-chip" id="hxSeasonFilter" aria-pressed="true"></button>
+          <button type="button" class="hx-chip" id="hxPartyFilter" aria-pressed="true"></button>
+        </div>
       </div>
       <div class="hx-count">
         <div class="hx-totals">

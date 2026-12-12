@@ -13,6 +13,7 @@ const FORBIDDEN = new RegExp([
 ].join("|"), "i");
 const MAX_FILE_BYTES = 1_500_000;
 const MAX_CHUNK_BYTES = 310 * 1024;
+const MAX_INDEX_BYTES = 335_070 + 2_000;
 const TILE_HOST = "https://tile.openstreetmap.org/";
 const EMPTY_TILE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=", "base64");
 
@@ -31,6 +32,193 @@ async function checkPins(h, hotels, geo, label) {
   h.eq(await h.page.locator("#hxCount").innerText().then((text) => text.split(" of ")[0]), format(hotels.length), "same filtered total as the list");
 }
 
+async function checkTripLink(h, card, hotel, detail, trip) {
+  const link = card.locator('[data-price="booking"]');
+  await link.waitFor();
+  const url = new URL(await link.getAttribute("href"));
+  const params = new URLSearchParams();
+  if (!detail.bku) params.set("ss", [hotel.n, hotel.p, hotel.k].filter(Boolean).join(", "));
+  params.set("checkin", trip.arrival);
+  params.set("checkout", trip.departure);
+  params.set("group_adults", trip.adults);
+  params.set("group_children", trip.children);
+  for (const age of trip.ages) params.append("age", age);
+  params.set("no_rooms", trip.rooms);
+  params.set("selected_currency", "EUR");
+  h.eq(url.origin, "https://www.booking.com", "booking opens Booking.com");
+  h.eq(url.pathname, detail.bku ? new URL(detail.bku).pathname : "/searchresults.html", "booking uses the hotel page or hotel-name search");
+  h.eq([...url.searchParams], [...params], "booking has exactly the trip parameters");
+  h.eq(await link.getAttribute("target"), "_blank", "booking opens in a new tab");
+  h.eq(await link.getAttribute("rel"), "noopener nofollow", "booking link attributes");
+}
+
+async function checkTrip(h, index, details, geo, network, hits, walk) {
+  const { page } = h;
+  await page.click('#langSw [data-lang="en"]');
+  const byId = Object.fromEntries(details);
+  const tripPath = `/hotels/data/${index.trip}.${index.v}.json`;
+  const tripRequests = () => network.filter(({ url }) => new URL(url).pathname === tripPath);
+  h.eq(tripRequests(), [], "trip facts stay lazy throughout list and map interactions without a trip");
+  h.eq(await page.evaluate(() => localStorage.getItem("hotelAtlasTrip")), null, "no trip saved initially");
+
+  h.step("practical filters work without a trip");
+  await page.selectOption("#hxRating", "45");
+  await page.click('[data-k="food"]');
+  await page.click('[data-k="beach"]');
+  await page.click('[data-k="modern"]');
+  const filtered = index.hotels.filter((hotel) => (hotel.ta ? hotel.ta[0] >= 4.5 : hotel.bk?.[0] >= 9) &&
+    hotel.fs >= 4 && hotel.bt === "own" && hotel.st === "modern");
+  h.expect(filtered.length > 0, "combined practical filters have results");
+  h.eq(Number((await page.locator("#hxCount").innerText()).split(" of ")[0].replace(/\D/g, "")), filtered.length, "practical filters share the list pipeline");
+  const filters = new URL(page.url()).searchParams;
+  h.expect(filters.get("rating") === "45" && ["food", "beach", "modern"].every((key) => filters.get(key) === "1"), "practical filters are shareable");
+  await page.click("#hxReset");
+  h.eq(tripRequests(), [], "practical filters do not fetch trip data");
+
+  h.step("an empty trip has no default party, validates dates and requires each child's age");
+  await page.locator("#hxList .hx-head").first().click();
+  await page.locator("[data-trip-edit]").click();
+  h.eq(await page.evaluate(() => document.activeElement.id), "hxArrival", "the card prompt opens and focuses the trip editor");
+  h.eq(await page.locator("#hxAdults").inputValue(), "", "no default adults");
+  h.eq(await page.locator("#hxChildren").inputValue(), "", "no default children");
+  h.eq(await page.locator("#hxRooms").inputValue(), "", "no default rooms");
+  await page.click("#hxTripSave");
+  h.eq(await page.locator("#hxTripError").innerText(), "Enter the arrival and departure dates.", "empty dates are rejected");
+  const year = await page.evaluate(() => new Date().getFullYear() + 1);
+  const trip = { v: 1, arrival: `${year}-01-12`, departure: `${year}-01-19`, adults: 2, children: 1, rooms: 1, ages: [8] };
+  await page.fill("#hxArrival", trip.arrival);
+  await page.fill("#hxDeparture", trip.departure);
+  await page.selectOption("#hxAdults", "2");
+  await page.selectOption("#hxChildren", "1");
+  await page.selectOption("#hxRooms", "1");
+  h.eq(await page.locator("#hxAge0").inputValue(), "", "no default child age");
+  await page.click("#hxTripSave");
+  h.eq(await page.locator("#hxTripError").innerText(), "Choose an age for each child.", "child age is required");
+  h.eq(tripRequests(), [], "invalid trips do not fetch facts");
+  await page.selectOption("#hxAge0", "8");
+  const response = page.waitForResponse((r) => new URL(r.url()).pathname === tripPath);
+  await page.click("#hxTripSave");
+  const bytes = await (await response).body();
+  const facts = JSON.parse(bytes);
+  h.eq(tripRequests().length, 1, "setting the trip fetches one trip data file");
+  h.expect(bytes.length <= MAX_CHUNK_BYTES, "trip facts stay within 310 KB");
+  h.expect(Object.keys(facts).length === index.hotels.length && index.hotels.every(({ i }) => Array.isArray(facts[i]) &&
+    facts[i].length === 3 && facts[i].every((v, k) => v === null || (Number.isInteger(v) && v >= 0 && v <= (k === 0 ? 4095 : 1)))),
+  "trip data has only a month mask and two capacity flags per hotel id");
+  walk(facts, "trip", "trip");
+  h.eq(hits, [], "trip data passes the privacy scan");
+  h.eq(await page.evaluate(() => JSON.parse(localStorage.getItem("hotelAtlasTrip"))), trip, "trip data is saved on this device");
+  h.expect(!page.url().includes(trip.arrival) && !page.url().includes(trip.departure), "saving does not put dates in the address");
+
+  const open = (hotel) => facts[hotel.i][0] === null || (facts[hotel.i][0] & 1) !== 0;
+  const fits = (hotel) => facts[hotel.i][1] !== 0;
+  const childrenOK = index.hotels.filter((hotel) => !hotel.ao);
+  const shown = childrenOK.filter((hotel) => open(hotel) && fits(hotel));
+  const listCount = `${shown.length.toLocaleString("en-GB")} of ${index.hotels.length.toLocaleString("en-GB")} hotels · ${(index.hotels.length - shown.length).toLocaleString("en-GB")} hidden for this trip`;
+  await page.waitForFunction((count) => document.querySelector("#hxCount").textContent === count, listCount);
+  h.expect(childrenOK.length < index.hotels.length && childrenOK.some((hotel) => !open(hotel) && fits(hotel)) &&
+    childrenOK.some((hotel) => open(hotel) && !fits(hotel)), "adults-only, closed and known-too-small exclusions each have a fixture");
+  h.expect(await page.locator("#hxList .hx-row").evaluateAll((rows, ids) => rows.every((row) => ids.includes(row.dataset.id)), shown.map((hotel) => hotel.i)), "visible list cards all pass the trip filters");
+
+  h.step("booking and hotel website links use the same trip in list details");
+  const direct = shown.find((hotel) => /^https?:\/\/(?:[\w-]+\.)?booking\.com\/hotel\/[a-z]{2}\/[^/?#]+\.html(?:[?#]|$)/i.test(byId[hotel.i].bku || "") && byId[hotel.i].web);
+  const fallback = shown.find((hotel) => !byId[hotel.i].bku && facts[hotel.i][0] === null && facts[hotel.i][1] === null);
+  h.expect(direct && fallback, "both direct booking and fallback fixtures exist");
+  const openSharedCard = async (hotel) => {
+    const id = encodeURIComponent(hotel.i);
+    await h.goto(`/hotels/?lang=en&card=${id}#h-${id}`);
+    const card = page.locator(`#h-${hotel.i}`);
+    await card.locator(".hx-prices").waitFor();
+    return card;
+  };
+  const directCard = await openSharedCard(direct);
+  h.eq(await directCard.locator(".hx-prices h3").textContent(), "Prices for your trip", "English pricing heading");
+  await checkTripLink(h, directCard, direct, byId[direct.i], trip);
+  const website = directCard.locator('[data-price="website"]');
+  h.eq(await website.innerText(), "Hotel website", "English hotel website button");
+  h.eq(await website.getAttribute("href"), new URL(byId[direct.i].web).href, "website URL carries no trip parameters");
+  h.eq(await website.getAttribute("target"), "_blank", "hotel website opens in a new tab");
+  h.eq(await website.getAttribute("rel"), "noopener nofollow", "website link attributes");
+  h.eq(await directCard.locator(".hx-prices small").innerText(), "Enter the dates again there", "website date note");
+  const fallbackCard = await openSharedCard(fallback);
+  await checkTripLink(h, fallbackCard, fallback, byId[fallback.i], trip);
+  await fallbackCard.getByText("Season unknown", { exact: true }).waitFor();
+  h.expect(await fallbackCard.getByText("Room for 3: not confirmed", { exact: true }).isVisible(), "unknown facts remain visible and are labelled");
+
+  h.step("map pin count reflects the trip and both trip chips");
+  await page.click("#hxMapView");
+  await page.waitForSelector("#hxMap .leaflet-tile-loaded");
+  await checkPins(h, shown, geo, "trip filters on");
+  h.eq(await page.locator("#hxSeasonFilter").innerText(), "Open on your dates", "English season chip");
+  h.eq(await page.locator("#hxPartyFilter").innerText(), "Fits 3 people", "English party chip");
+  await page.click("#hxSeasonFilter");
+  await checkPins(h, childrenOK.filter(fits), geo, "season filter off");
+  await page.click("#hxPartyFilter");
+  await checkPins(h, childrenOK, geo, "both trip chips off; adults-only still excluded");
+  h.expect(new URL(page.url()).searchParams.get("season") === "0" && new URL(page.url()).searchParams.get("party") === "0", "trip filter switches are shareable");
+  await page.click("#hxReset");
+  await checkPins(h, shown, geo, "trip filters restored by Reset");
+  const mapHotel = shown.find((hotel) => hotel.n === "Abu Camp");
+  await page.fill("#hxQ", mapHotel.n);
+  await checkPins(h, [mapHotel], geo, "one hotel with trip filters active");
+  await page.locator("#hxMap .hx-pin").click();
+  await checkTripLink(h, page.locator("#hxMapCard"), mapHotel, byId[mapHotel.i], trip);
+
+  h.step("trip survives reload, translates, and fits the phone and both tablet layouts");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await checkPins(h, [mapHotel], geo, "remembered trip after reload");
+  h.eq(await page.evaluate(() => JSON.parse(localStorage.getItem("hotelAtlasTrip"))), trip, "same trip after reload");
+  h.expect((await page.locator("#hxTripSummary").innerText()).includes("2 adults · 1 child (8)"), "English summary carries the saved party");
+  await page.click('#langSw [data-lang="lb"]');
+  h.eq(await page.locator("#hxSeasonFilter").innerText(), "Op an deem Zäitraum", "Luxembourgish season chip");
+  h.eq(await page.locator("#hxPartyFilter").innerText(), "Passt fir 3 Persounen", "Luxembourgish party chip");
+  h.expect((await page.locator("#hxTripSummary").innerText()).includes("2 Erw. · 1 Kand (8)"), "Luxembourgish summary");
+  await page.locator("#hxMap .hx-pin").click();
+  await page.locator("#hxMapCard .hx-prices h3").waitFor();
+  h.eq(await page.locator("#hxMapCard .hx-prices h3").textContent(), "Präisser fir är Rees", "Luxembourgish prices heading");
+  for (const [width, height] of [[390, 844], [820, 1180], [1180, 820]]) {
+    await page.setViewportSize({ width, height });
+    h.expect(await page.isHidden("#hxTripForm"), `${width}px: trip starts collapsed`);
+    await page.click("#hxTripEdit");
+    h.eq(await page.locator("#hxAge0").inputValue(), "8", "editor retains the saved age");
+    h.expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px: trip fields fit the viewport`);
+    await page.click("#hxTripCancel");
+  }
+
+  h.step("multiple child ages repeat in the link, and two rooms disable the room filter");
+  await page.click('#langSw [data-lang="en"]');
+  await page.click("#hxListView");
+  await page.click("#hxTripEdit");
+  await page.selectOption("#hxChildren", "2");
+  h.eq(await page.locator("#hxAge0").inputValue(), "8", "existing age stays when adding a child");
+  await page.selectOption("#hxAge1", "0");
+  await page.selectOption("#hxRooms", "2");
+  await page.click("#hxTripSave");
+  h.expect(await page.isHidden("#hxPartyFilter"), "two rooms remove the party filter");
+  const multiTrip = { ...trip, children: 2, rooms: 2, ages: [8, 0] };
+  await checkTripLink(h, await openSharedCard(direct), direct, byId[direct.i], multiTrip);
+  const beforeForget = tripRequests().length;
+  await page.click("#hxTripForget");
+  h.eq(await page.evaluate(() => localStorage.getItem("hotelAtlasTrip")), null, "Forget removes the local trip");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#hxList .hx-row");
+  h.eq(tripRequests().length, beforeForget, "reloading after Forget does not request trip facts");
+  h.eq(await page.locator("#hxTripEdit").innerText(), "Add trip", "empty trip after reload");
+  h.expect(await page.isHidden("#hxTripChips"), "trip chips disappear after forgetting");
+  for (const [label, raw] of [["corrupt", "{"], ["expired", JSON.stringify({ ...trip, arrival: "2000-01-12", departure: "2000-01-19" })]]) {
+    await page.evaluate((value) => localStorage.setItem("hotelAtlasTrip", value), raw);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#hxList .hx-row");
+    h.eq(await page.evaluate(() => localStorage.getItem("hotelAtlasTrip")), null, `${label} trip is discarded on read`);
+  }
+  h.eq(tripRequests().length, beforeForget, "discarded trips do not load the trip facts");
+
+  const leaks = network.filter(({ url, body }) => /(?:checkin|checkout|group_adults|group_children|no_rooms|(?:[?&])age|hotelAtlasTrip)=|hotelAtlasTrip|"(?:arrival|departure|adults|children|ages)"\s*:/.test(decodeURIComponent(url) + " " + (body || "")) ||
+    [trip.arrival, trip.departure].some((date) => (url + (body || "")).includes(date)));
+  h.eq(leaks, [], "no request to the site, analytics or any third party carries trip entry data");
+  h.expect(![...new URL(page.url()).searchParams.keys()].some((key) => ["checkin", "checkout", "group_adults", "group_children", "age", "no_rooms"].includes(key)), "the address contains no trip inputs");
+}
+
 export const flow = {
   name: "hotels",
   locale: "en-US",
@@ -38,12 +226,13 @@ export const flow = {
     const { page } = h;
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const policyErrors = [], mapRequests = [];
+    const policyErrors = [], mapRequests = [], network = [];
     page.on("console", (message) => {
       if (/integrity|digest|content.security.policy|\bCSP\b/i.test(message.text())) policyErrors.push(message.text());
     });
     page.on("request", (request) => {
       const url = request.url();
+      network.push({ url, body: request.postData() });
       if (url.startsWith(TILE_HOST) || url.includes("cdnjs.cloudflare.com/") || url.includes("/geo.")) mapRequests.push(url);
     });
     await page.route(TILE_HOST + "**", (route) => route.fulfill({ contentType: "image/png", body: EMPTY_TILE }));
@@ -203,7 +392,7 @@ export const flow = {
     h.step("geo privacy and uncompressed byte limits");
     const sizes = [...Object.entries(chunks).map(([name, [len]]) => [name, len]), ["geo", geoBytes.length]];
     h.expect(sizes.every(([, len]) => len < MAX_FILE_BYTES), `every data file is under 1.5 MB (largest ${Math.max(...sizes.map(([, l]) => l))} bytes)`);
-    h.expect(sizes.every(([name, len]) => len <= (name === "index" ? 335_158 : MAX_CHUNK_BYTES)), "index within 100 bytes of original, each region and geo within 310 KB");
+    h.expect(sizes.every(([name, len]) => len <= (name === "index" ? MAX_INDEX_BYTES : MAX_CHUNK_BYTES)), "index within 2 KB of map release, each region and geo within 310 KB");
     const ids = new Set(index.hotels.map((hotel) => hotel.i));
     h.expect(Object.entries(geo).every(([id, p]) => ids.has(id) && Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) &&
       Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180), "geo contains only hotel ids and coordinate pairs");
@@ -272,6 +461,7 @@ export const flow = {
     h.expect(!mapRequests.some((url) => /marker-(icon|shadow)/.test(url)), "no default Leaflet marker images");
     h.eq(policyErrors, [], "no SRI or CSP errors");
 
+    await checkTrip(h, index, details, geo, network, hits, walk);
     h.eq(errors, [], "no uncaught page errors");
   },
 };

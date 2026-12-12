@@ -25,6 +25,37 @@
     sortName: { lb: "Numm (A–Z)", en: "Name (A–Z)" }, sortRooms: { lb: "Wéinegst Zëmmeren", en: "Fewest rooms" },
     chipDinner: { lb: "Zerwéiert Owesiessen", en: "Served dinner" }, chipHb: { lb: "Hallefpensioun-Menü", en: "Half-board menu" },
     chipPadel: { lb: "Padel", en: "Padel" }, chipTennis: { lb: "Tennis", en: "Tennis" }, chipForbes: { lb: "Forbes", en: "Forbes" },
+    rating: { lb: "Bewäertung", en: "Minimum rating" },
+    anyRating: { lb: "All Bewäertungen", en: "Any rating" },
+    minRating: { lb: "TripAdvisor {n}+ (soss Booking.com 9+)", en: "TripAdvisor {n}+ (otherwise Booking.com 9+)" },
+    foodMin: { lb: "Iessen 4+", en: "Food 4+" }, modern: { lb: "Moderne Stil", en: "Modern style" },
+    trip: { lb: "Rees", en: "Trip" }, tripAdd: { lb: "Rees aginn", en: "Add trip" }, tripEdit: { lb: "Änneren", en: "Edit" },
+    tripSave: { lb: "Späicheren", en: "Save" }, tripCancel: { lb: "Ofbriechen", en: "Cancel" }, tripForget: { lb: "Vergiessen", en: "Forget" },
+    tripNote: { lb: "Dës Donnéeë bleiwen op dësem Apparat.", en: "Your trip stays on this device." },
+    tripStorage: { lb: "D'Rees konnt net op dësem Apparat gespäichert ginn.", en: "The trip could not be saved on this device." },
+    tripRemoveError: { lb: "D'Rees konnt net um Apparat geläscht ginn.", en: "The trip could not be removed from this device." },
+    arrival: { lb: "Arrivée", en: "Arrival" }, departure: { lb: "Depart", en: "Departure" },
+    adults: { lb: "Erwuessener", en: "Adults" }, children: { lb: "Kanner", en: "Children" }, tripRooms: { lb: "Zëmmeren", en: "Rooms" },
+    age: { lb: "Alter vum Kand {n}", en: "Age of child {n}" },
+    oneAdult: { lb: "1 Erw.", en: "1 adult" }, manyAdults: { lb: "{n} Erw.", en: "{n} adults" },
+    oneChild: { lb: "1 Kand ({ages})", en: "1 child ({ages})" }, manyChildren: { lb: "{n} Kanner ({ages})", en: "{n} children ({ages})" },
+    tripDates: { lb: "Gëff d'Arrivée an den Depart an.", en: "Enter the arrival and departure dates." },
+    tripPast: { lb: "D'Arrivée däerf net an der Vergaangenheet leien.", en: "Arrival must be today or later." },
+    tripOrder: { lb: "Den Depart muss no der Arrivée leien.", en: "Departure must be after arrival." },
+    tripLength: { lb: "D'Rees däerf héchstens 30 Nuechten daueren.", en: "The trip can be at most 30 nights." },
+    tripParty: { lb: "Wiel d'Zuel vun den Erwuessenen, de Kanner an den Zëmmeren.", en: "Choose the number of adults, children and rooms." },
+    tripAges: { lb: "Wiel den Alter vun all Kand.", en: "Choose an age for each child." },
+    tripPrices: { lb: "Präisser fir är Rees", en: "Prices for your trip" },
+    tripPrompt: { lb: "Datumer uewen aginn, da kommen hei d'Präisser", en: "Enter your dates at the top to see prices here" },
+    hotelWebsite: { lb: "Websäit vum Hotel", en: "Hotel website" },
+    repeatDates: { lb: "Datumer do nach eng Kéier aginn", en: "Enter the dates again there" },
+    openDates: { lb: "Op an deem Zäitraum", en: "Open on your dates" },
+    fitsParty: { lb: "Passt fir {n} Persounen", en: "Fits {n} people" },
+    seasonUnknown: { lb: "Saison onbekannt", en: "Season unknown" },
+    roomUnknown: { lb: "Zëmmer fir {n}: net bestätegt", en: "Room for {n}: not confirmed" },
+    tripHidden: { lb: "{n} fir dës Rees verstoppt", en: "{n} hidden for this trip" },
+    tripLoading: { lb: "D'Donnéeë fir d'Rees gi gelueden…", en: "Loading trip filters…" },
+    tripLoadError: { lb: "D'Filter fir d'Rees konnten net geluede ginn.", en: "The trip filters could not be loaded." },
     count: { lb: "{n} vun {t} Hotellen", en: "{n} of {t} hotels" }, reset: { lb: "Zerécksetzen", en: "Reset" },
     view: { lb: "Usiicht", en: "View" }, list: { lb: "Lëscht", en: "List" }, map: { lb: "Kaart", en: "Map" },
     mapLabel: { lb: "Kaart mat den Hotellen", en: "Hotel map" },
@@ -48,7 +79,8 @@
     fRooms: { lb: "Zëmmeren", en: "Rooms" }, fOpened: { lb: "Opgemaach", en: "Opened" }, fReno: { lb: "Renovéiert", en: "Renovated" }, fStyle: { lb: "Stil", en: "Style" },
     fBeach: { lb: "Strand", en: "Beach" }, fSea: { lb: "Bléck op d'Mier", en: "Sea view" }, fSports: { lb: "Sport", en: "Sport" }, fArea: { lb: "Lag", en: "Area" },
     fBreakfast: { lb: "Moiesiessen", en: "Breakfast" }, fAdults: { lb: "Nëmmen Erwuessener", en: "Adults only" }, fSeason: { lb: "Saison", en: "Season" },
-    fPrice: { lb: "Präis", en: "Price" }, fExtras: { lb: "Extraen", en: "Extras" }, fRestaurants: { lb: "Restauranten", en: "Restaurants" }, fMichelin: { lb: "Michelin", en: "Michelin" },
+    fPrice: { lb: "Präis (fréier Quell)", en: "Price (earlier source)" },
+    fExtras: { lb: "Extraen", en: "Extras" }, fRestaurants: { lb: "Restauranten", en: "Restaurants" }, fMichelin: { lb: "Michelin", en: "Michelin" },
     fVia: { lb: "Format vum Owesiessen", en: "Dinner plan" },
     note1: {
       lb: "Infoen aus ëffentleche Quellen, si kéinten net méi aktuell sinn: kuckt ëmmer beim Hotel no. D'Bewäertunge gehéieren TripAdvisor, Booking.com an den anere Plattformen; de Link féiert dohin. D'Hotel-Texter sinn op Englesch.",
@@ -78,7 +110,15 @@
     "United Arab Emirates": "Vereenegt Arabesch Emirater", "United Kingdom": "Groussbritannien", "United States": "Vereenegt Staaten"
   };
   var SORTS = ["match", "ta", "food", "name", "rooms"];
-  var CHIPS = [["d", "chipDinner", "sd"], ["h", "chipHb", "hb"], ["p", "chipPadel", "pd"], ["n", "chipTennis", "tn"], ["fb", "chipForbes", "fb"]];
+  var CHIPS = [["d", "chipDinner", "sd"], ["h", "chipHb", "hb"], ["p", "chipPadel", "pd"], ["n", "chipTennis", "tn"], ["fb", "chipForbes", "fb"],
+    ["food", "foodMin"], ["beach", "ownBeach"], ["modern", "modern"]];
+  var RATINGS = ["45", "40"];
+  var TRIP_KEY = "hotelAtlasTrip";
+  var TRIP_VERSION = 1;
+  var DAY_MS = 86400000;
+  var MAX_NIGHTS = 30;
+  var ALL_MONTHS = (1 << 12) - 1;
+  var TRIP_FIELDS = [["Arrival", "arrival"], ["Departure", "departure"], ["Adults", "adults"], ["Children", "children"], ["Rooms", "tripRooms"]];
   var PAGE = 30;
 
   var lang = function () { return window.SiteLang && SiteLang.get() === "en" ? "en" : "lb"; };
@@ -95,7 +135,8 @@
 
   var meta = document.querySelector('meta[name="hotels-data"]');
   var VERSION = meta ? meta.content : "";
-  var state = { hotels: [], chunks: [], geo: "", map: false, q: "", region: "", country: "", status: "", size: "", type: "", sort: "match", flags: {}, limit: PAGE, open: "" };
+  var state = { hotels: [], chunks: [], geo: "", tripFile: "", trip: null, months: 0, seasonOff: false, partyOff: false,
+    map: false, q: "", region: "", country: "", status: "", size: "", type: "", rating: "", sort: "match", flags: {}, limit: PAGE, open: "" };
   var shown = [];
   var chunkCache = {};
 
@@ -108,6 +149,9 @@
     state.status = ["f", "b"].indexOf(p.get("s")) >= 0 ? p.get("s") : "";
     state.size = ["60", "150", "300", "301"].indexOf(p.get("z")) >= 0 ? p.get("z") : "";
     state.type = ["l", "c"].indexOf(p.get("t")) >= 0 ? p.get("t") : "";
+    state.rating = RATINGS.indexOf(p.get("rating")) >= 0 ? p.get("rating") : "";
+    state.seasonOff = p.get("season") === "0";
+    state.partyOff = p.get("party") === "0";
     state.sort = SORTS.indexOf(p.get("o")) >= 0 ? p.get("o") : "match";
     CHIPS.forEach(function (c) { state.flags[c[0]] = p.get(c[0]) === "1"; });
     state.open = state.map ? "" : decodeURIComponent((location.hash || "").replace(/^#h-?/, ""));
@@ -121,6 +165,9 @@
     if (state.status) p.set("s", state.status);
     if (state.size) p.set("z", state.size);
     if (state.type) p.set("t", state.type);
+    if (state.rating) p.set("rating", state.rating);
+    if (state.trip && state.seasonOff) p.set("season", "0");
+    if (state.trip && partySize() && state.partyOff) p.set("party", "0");
     if (state.sort !== "match") p.set("o", state.sort);
     CHIPS.forEach(function (c) { if (state.flags[c[0]]) p.set(c[0], "1"); });
     var qs = p.toString();
@@ -128,7 +175,206 @@
     try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + hash); } catch (e) { /* sandboxed frame */ }
   }
 
+  /* ---------- trip ---------- */
+  var tripFacts, tripLoading, tripFailed, tripError, storageMessage;
+
+  function today() {
+    var now = new Date();
+    return now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
+  }
+  function dateValue(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+    var time = Date.parse(value + "T00:00:00Z");
+    return isFinite(time) && new Date(time).toISOString().slice(0, 10) === value ? time : NaN;
+  }
+  function integerBetween(value, min, max) {
+    return Number.isInteger(value) && value >= min && value <= max;
+  }
+  function validateTrip(trip) {
+    var arrival = dateValue(trip.arrival), departure = dateValue(trip.departure);
+    if (!isFinite(arrival) || !isFinite(departure)) return ["tripDates", !isFinite(arrival) ? "hxArrival" : "hxDeparture"];
+    if (trip.arrival < today()) return ["tripPast", "hxArrival"];
+    if (departure <= arrival) return ["tripOrder", "hxDeparture"];
+    if (departure - arrival > MAX_NIGHTS * DAY_MS) return ["tripLength", "hxDeparture"];
+    if (!integerBetween(trip.adults, 1, 4)) return ["tripParty", "hxAdults"];
+    if (!integerBetween(trip.children, 0, 3)) return ["tripParty", "hxChildren"];
+    if (!integerBetween(trip.rooms, 1, 2)) return ["tripParty", "hxRooms"];
+    if (!Array.isArray(trip.ages) || trip.ages.length !== trip.children) return ["tripAges", "hxChildren"];
+    var missing = trip.ages.findIndex(function (age) { return !integerBetween(age, 0, 17); });
+    return missing >= 0 ? ["tripAges", "hxAge" + missing] : null;
+  }
+  function storeTrip(trip) {
+    try {
+      if (trip) localStorage.setItem(TRIP_KEY, JSON.stringify(trip));
+      else localStorage.removeItem(TRIP_KEY);
+      return true;
+    } catch (error) {
+      console.warn("Hotel trip storage", error);
+      return false;
+    }
+  }
+  function readTrip() {
+    var raw;
+    try { raw = localStorage.getItem(TRIP_KEY); }
+    catch (error) { console.warn("Hotel trip storage", error); return null; }
+    if (raw === null) return null;
+    try {
+      var trip = JSON.parse(raw);
+      if (trip && trip.v === TRIP_VERSION && !validateTrip(trip)) return trip;
+    } catch (error) { console.warn("Invalid saved hotel trip"); }
+    storeTrip(null);
+    return null;
+  }
+  function stayMonths(trip) {
+    var mask = 0, end = dateValue(trip.departure);
+    for (var day = dateValue(trip.arrival); day < end; day += DAY_MS) mask |= 1 << new Date(day).getUTCMonth();
+    return mask;
+  }
+  function partySize() {
+    var trip = state.trip;
+    if (!trip || trip.rooms !== 1) return 0;
+    var people = trip.adults + trip.children;
+    return people >= 3 ? people : 0;
+  }
+  function tripFactsFor(h) { return (tripFacts && tripFacts[h.i]) || []; }
+  function roomFact(facts, people) { return people === 3 ? facts[1] : people === 4 ? facts[2] : null; }
+  function matchesTrip(h) {
+    if (!state.trip) return true;
+    if (state.trip.children && h.ao) return false;
+    var facts = tripFactsFor(h);
+    if (!state.seasonOff && facts[0] != null && (facts[0] & state.months) !== state.months) return false;
+    return state.partyOff || roomFact(facts, partySize()) !== 0;
+  }
+  function validTripFacts(data) {
+    return state.hotels.every(function (h) {
+      var row = data[h.i];
+      return Array.isArray(row) && row.length === 3 && row.every(function (value, i) {
+        return value === null || integerBetween(value, 0, i === 0 ? ALL_MONTHS : 1);
+      });
+    });
+  }
+  function loadTripFacts() {
+    if (!state.trip || !state.tripFile || tripFacts || tripLoading || tripFailed) return;
+    tripLoading = loadChunk(state.tripFile).then(function (data) {
+      if (!validTripFacts(data)) throw new Error("Invalid trip facts");
+      tripFacts = data;
+    }).catch(function (error) {
+      delete chunkCache[state.tripFile];
+      console.error("Hotel trip filters", error);
+      tripFailed = true;
+    }).then(function () {
+      tripLoading = null;
+      syncTripMessage();
+      if (state.trip) render();
+    });
+    syncTripMessage();
+  }
+  function syncTripMessage() {
+    $("hxTripMsg").hidden = !state.trip || !(tripLoading || tripFailed);
+    $("hxTripStatus").textContent = t(tripFailed ? "tripLoadError" : "tripLoading");
+    $("hxTripRetry").hidden = !tripFailed;
+  }
+  function setTrip(trip) {
+    state.trip = trip;
+    state.months = trip ? stayMonths(trip) : 0;
+  }
+  function tripSummary(trip) {
+    var first = new Date(dateValue(trip.arrival)), last = new Date(dateValue(trip.departure));
+    var locale = lang() === "lb" ? "lb-LU" : "en-GB";
+    var month = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+    var sameYear = first.getUTCFullYear() === last.getUTCFullYear();
+    var sameMonth = sameYear && first.getUTCMonth() === last.getUTCMonth();
+    var dot = lang() === "lb" ? "." : "";
+    var firstLabel = first.getUTCDate() + dot + (sameMonth ? "" : " " + month.format(first));
+    if (!sameYear) firstLabel += " " + first.getUTCFullYear();
+    var dates = firstLabel + "–" + last.getUTCDate() + dot + " " + month.format(last);
+    if (!sameYear || last.getUTCFullYear() !== new Date().getFullYear()) dates += " " + last.getUTCFullYear();
+    var parts = [dates, t(trip.adults === 1 ? "oneAdult" : "manyAdults", { n: trip.adults })];
+    if (trip.children) parts.push(t(trip.children === 1 ? "oneChild" : "manyChildren", { n: trip.children, ages: trip.ages.join(", ") }));
+    if (trip.rooms > 1) parts.push(t("rooms", { n: trip.rooms }));
+    return parts.join(" · ");
+  }
+  function numberOptions(min, max, current) {
+    var options = [["", "–"]];
+    for (var i = min; i <= max; i++) options.push([String(i), String(i)]);
+    return optionList(options, String(current));
+  }
+  function readAges() {
+    return Array.prototype.map.call($("hxAges").querySelectorAll("select"), function (field) { return field.value; });
+  }
+  function renderAges(count, ages) {
+    var parent = $("hxAges"), fields = [];
+    for (var i = 0; i < count; i++) {
+      fields.push('<label class="hx-field"><span>' + esc(t("age", { n: i + 1 })) +
+        '</span><select id="hxAge' + i + '" class="gt-input" required>' + numberOptions(0, 17, ages[i]) + "</select></label>");
+    }
+    parent.innerHTML = fields.join("");
+    parent.hidden = !fields.length;
+  }
+  function syncTripForm() {
+    var trip = state.trip || {};
+    $("hxArrival").min = today();
+    $("hxArrival").value = trip.arrival || "";
+    $("hxDeparture").value = trip.departure || "";
+    $("hxAdults").innerHTML = numberOptions(1, 4, trip.adults);
+    $("hxChildren").innerHTML = numberOptions(0, 3, trip.children);
+    $("hxRooms").innerHTML = numberOptions(1, 2, trip.rooms);
+    renderAges(trip.children || 0, trip.ages || []);
+    tripError = null;
+  }
+  function syncTripText() {
+    TRIP_FIELDS.forEach(function (field) { $("hxLbl" + field[0]).textContent = t(field[1]); });
+    $("hxTripTitle").textContent = t("trip");
+    $("hxTripEdit").textContent = t(state.trip ? "tripEdit" : "tripAdd");
+    var summary = $("hxTripSummary");
+    summary.textContent = summary.title = state.trip ? tripSummary(state.trip) : "";
+    $("hxTrip").dataset.set = String(!!state.trip);
+    $("hxTripForget").hidden = !state.trip;
+    $("hxTripForget").textContent = t("tripForget");
+    $("hxTripSave").textContent = t("tripSave");
+    $("hxTripCancel").textContent = t("tripCancel");
+    $("hxTripNote").textContent = t("tripNote");
+    $("hxTripStorage").hidden = !storageMessage;
+    $("hxTripStorage").textContent = storageMessage ? t(storageMessage) : "";
+    $("hxTripError").hidden = !tripError;
+    $("hxTripError").textContent = tripError ? t(tripError[0]) : "";
+    syncTripMessage();
+  }
+  function showTripForm(show, focus) {
+    if (show && $("hxTripForm").hidden) syncTripForm();
+    $("hxTripForm").hidden = !show;
+    $("hxTripEdit").setAttribute("aria-expanded", String(show));
+    syncTripText();
+    if (focus) $(show ? "hxArrival" : "hxTripEdit").focus();
+  }
+  function updateTrip(trip) {
+    if (!state.trip || !trip) state.seasonOff = state.partyOff = false;
+    setTrip(trip);
+    storageMessage = storeTrip(trip) ? "" : trip ? "tripStorage" : "tripRemoveError";
+    showTripForm(false, true);
+    syncTripForm();
+    loadTripFacts();
+    state.limit = PAGE;
+    writeUrl();
+    if (state.hotels.length) render();
+  }
+  function saveTrip(event) {
+    event.preventDefault();
+    var trip = { v: TRIP_VERSION, arrival: $("hxArrival").value, departure: $("hxDeparture").value,
+      adults: parseInt($("hxAdults").value, 10), children: parseInt($("hxChildren").value, 10),
+      rooms: parseInt($("hxRooms").value, 10), ages: readAges().map(function (value) { return parseInt(value, 10); }) };
+    tripError = validateTrip(trip);
+    if (tripError) { syncTripText(); $(tripError[1]).focus(); return; }
+    updateTrip(trip);
+  }
+
   /* ---------- filtering ---------- */
+  function matchChip(h, chip) {
+    if (chip[0] === "food") return h.fs >= 4;
+    if (chip[0] === "beach") return h.bt === "own";
+    if (chip[0] === "modern") return h.st === "modern";
+    return !!h[chip[2]];
+  }
   function matches(h, skip) {
     if (skip !== "region" && state.region && h.r !== state.region) return false;
     if (skip !== "country" && state.country && h.k !== state.country) return false;
@@ -141,7 +387,8 @@
     }
     if (state.type === "l" && h.cy) return false;
     if (state.type === "c" && !h.cy) return false;
-    for (var i = 0; i < CHIPS.length; i++) if (state.flags[CHIPS[i][0]] && !h[CHIPS[i][2]]) return false;
+    if (state.rating && !(h.ta ? h.ta[0] >= Number(state.rating) / 10 : h.bk && h.bk[0] >= 9)) return false;
+    for (var i = 0; i < CHIPS.length; i++) if (state.flags[CHIPS[i][0]] && !matchChip(h, CHIPS[i])) return false;
     if (state.q) {
       var hay = (h.n + " " + h.p + " " + h.k + " " + (COUNTRY_LB[h.k] || "") + " " + h.r + " " + (REGIONS[h.r] ? REGIONS[h.r].lb : "")).toLowerCase();
       var words = state.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -173,6 +420,11 @@
     if (h.tn) tags.push(["on", t("tennis")]);
     if (h.fb) tags.push(["", "Forbes " + h.fb + "★"]);
     if (h.ao) tags.push(["", t("adultsOnly")]);
+    if (state.trip && tripFacts) {
+      var facts = tripFactsFor(h), people = partySize();
+      if (!state.seasonOff && facts[0] == null) tags.push(["", t("seasonUnknown")]);
+      if (!state.partyOff && people && roomFact(facts, people) == null) tags.push(["", t("roomUnknown", { n: people })]);
+    }
     var scores = [];
     if (h.ta) scores.push("TripAdvisor <b>" + h.ta[0].toFixed(1) + "</b>");
     if (h.bk) scores.push("Booking.com <b>" + h.bk[0].toFixed(1) + "</b>");
@@ -202,14 +454,20 @@
   }
 
   function render(relabel) {
-    shown = state.hotels.filter(function (h) { return matches(h); }).sort(cmp[state.sort]);
-    $("hxCount").textContent = t("count", { n: num(shown.length), t: num(state.hotels.length) });
+    var candidates = state.hotels.filter(function (h) { return matches(h); });
+    shown = candidates.filter(matchesTrip).sort(cmp[state.sort]);
+    var count = t("count", { n: num(shown.length), t: num(state.hotels.length) });
+    if (state.trip) count += " · " + t("tripHidden", { n: num(candidates.length - shown.length) });
+    $("hxCount").textContent = count;
     $("hxEmpty").hidden = shown.length > 0;
     $("hxEmpty").textContent = t("empty");
-    var filtering = !!(state.q || state.region || state.country || state.status || state.size || state.type || CHIPS.some(function (c) { return state.flags[c[0]]; }));
+    var filtering = !!(state.q || state.region || state.country || state.status || state.size || state.type || state.rating ||
+      state.seasonOff && state.trip || state.partyOff && partySize() || CHIPS.some(function (c) { return state.flags[c[0]]; }));
     $("hxReset").hidden = !filtering;
-    var active = [state.region, state.country, state.status, state.size, state.type].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
+    var active = [state.region, state.country, state.status, state.size, state.type, state.rating].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
+    if (state.trip) active += Number(!state.seasonOff) + Number(!!partySize() && !state.partyOff);
     $("hxToggle").textContent = t("filters") + (active ? " (" + active + ")" : "");
+    syncTripChips();
     syncSelects();
     $("hxListView").setAttribute("aria-pressed", String(!state.map));
     $("hxMapView").setAttribute("aria-pressed", String(state.map));
@@ -228,16 +486,27 @@
   function optionList(items, current) {
     return items.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === current ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("");
   }
+  function syncTripChips() {
+    var people = partySize();
+    $("hxTripChips").hidden = !state.trip;
+    $("hxSeasonFilter").textContent = t("openDates");
+    $("hxSeasonFilter").setAttribute("aria-pressed", String(!state.seasonOff));
+    $("hxPartyFilter").hidden = !people;
+    $("hxPartyFilter").textContent = t("fitsParty", { n: people });
+    $("hxPartyFilter").setAttribute("aria-pressed", String(!state.partyOff));
+  }
   function syncSelects() {
     var regionCounts = {}, countryCounts = {};
     state.hotels.forEach(function (h) {
+      if (!matchesTrip(h)) return;
       if (matches(h, "region")) regionCounts[h.r] = (regionCounts[h.r] || 0) + 1;
       if (matches(h, "country")) countryCounts[h.k] = (countryCounts[h.k] || 0) + 1;
     });
     var regions = Object.keys(REGIONS).filter(function (r) { return regionCounts[r] || r === state.region; });
     $("hxRegion").innerHTML = optionList([["", t("allRegions")]].concat(regions.map(function (r) { return [r, REGIONS[r][lang()] + " (" + (regionCounts[r] || 0) + ")"]; })), state.region);
     var countries = Object.keys(countryCounts).sort(function (a, b) { return countryName(a).localeCompare(countryName(b), lang()); });
-    $("hxCountry").innerHTML = optionList([["", t("allCountries")]].concat(countries.map(function (c) { return [c, countryName(c) + " (" + countryCounts[c] + ")"]; })), state.country);
+    if (state.country && !countryCounts[state.country]) countries.push(state.country);
+    $("hxCountry").innerHTML = optionList([["", t("allCountries")]].concat(countries.map(function (c) { return [c, countryName(c) + " (" + (countryCounts[c] || 0) + ")"]; })), state.country);
   }
   function fillStatic() {
     document.documentElement.lang = lang();
@@ -245,10 +514,11 @@
     $("hxHow").textContent = t("how");
     $("hxQ").placeholder = t("search");
     $("hxQ").setAttribute("aria-label", t("search"));
-    [["Region", "region"], ["Country", "country"], ["Status", "status"], ["Size", "size"], ["Type", "type"], ["Sort", "sort"]].forEach(function (p) { $("hxLbl" + p[0]).textContent = t(p[1]); });
+    [["Region", "region"], ["Country", "country"], ["Status", "status"], ["Size", "size"], ["Type", "type"], ["Sort", "sort"], ["Rating", "rating"]].forEach(function (p) { $("hxLbl" + p[0]).textContent = t(p[1]); });
     $("hxStatus").innerHTML = optionList([["", t("allStatus")], ["f", t("onlyFit")], ["b", t("onlyBorder")]], state.status);
     $("hxSize").innerHTML = optionList([["", t("anySize")], ["60", t("s60")], ["150", t("s150")], ["300", t("s300")], ["301", t("s301")]], state.size);
     $("hxType").innerHTML = optionList([["", t("typeAll")], ["l", t("typeLeisure")], ["c", t("typeCity")]], state.type);
+    $("hxRating").innerHTML = optionList([["", t("anyRating")], ["45", t("minRating", { n: "4.5" })], ["40", t("minRating", { n: "4.0" })]], state.rating);
     $("hxSort").innerHTML = optionList([["match", t("sortMatch")], ["ta", t("sortTa")], ["food", t("sortFood")], ["name", t("sortName")], ["rooms", t("sortRooms")]], state.sort);
     $("hxChips").innerHTML = CHIPS.map(function (c) { return '<button type="button" class="hx-chip" data-k="' + c[0] + '" aria-pressed="' + !!state.flags[c[0]] + '">' + esc(t(c[1])) + "</button>"; }).join("");
     $("hxReset").textContent = t("reset");
@@ -259,6 +529,7 @@
     $("hxMapRetry").textContent = t("retry");
     $("hxNote").textContent = t("note1");
     $("hxBack").textContent = lang() === "en" ? "‹ Home" : "‹ Heem";
+    syncTripText();
     if (state.hotels.length) {
       var countries = {}, fits = 0;
       state.hotels.forEach(function (h) { countries[h.k] = 1; if (h.f) fits++; });
@@ -286,8 +557,50 @@
   function ul(items) { return items && items.length ? "<ul>" + items.map(function (i) { return "<li>" + esc(i) + "</li>"; }).join("") + "</ul>" : ""; }
   function block(title, body, wide) { return body ? '<div class="hx-blk' + (wide ? " wide" : "") + '">' + (title ? "<h3>" + esc(title) + "</h3>" : "") + body + "</div>" : ""; }
 
+  var BOOKING_ORIGIN = "https://www.booking.com";
+  function httpUrl(value) {
+    try {
+      var url = new URL(safeUrl(value));
+      return !url.username && !url.password ? url : null;
+    } catch (error) { return null; }
+  }
+  function bookingUrl(h, d, trip) {
+    var url = httpUrl(d.bku), params = new URLSearchParams(), path;
+    if (url && /(^|\.)booking\.com$/.test(url.hostname)) {
+      var reviewPath = /^\/reviews\/([a-z]{2})\/hotel\/([^/]+\.html)$/i.exec(url.pathname);
+      if (reviewPath) path = "/hotel/" + reviewPath[1] + "/" + reviewPath[2];
+      else if (/^\/hotel\/[a-z]{2}\/[^/]+\.html$/i.test(url.pathname)) path = url.pathname;
+    }
+    if (!path) {
+      path = "/searchresults.html";
+      params.set("ss", [h.n, h.p, h.k].filter(Boolean).join(", "));
+    }
+    params.set("checkin", trip.arrival);
+    params.set("checkout", trip.departure);
+    params.set("group_adults", trip.adults);
+    params.set("group_children", trip.children);
+    trip.ages.forEach(function (age) { params.append("age", age); });
+    params.set("no_rooms", trip.rooms);
+    params.set("selected_currency", "EUR");
+    return BOOKING_ORIGIN + path + "?" + params.toString();
+  }
+  function priceLink(key, label, url) {
+    return '<a data-price="' + key + '" class="gt-btn ghost" href="' + esc(url) +
+      '" target="_blank" rel="noopener nofollow" referrerpolicy="no-referrer">' + esc(label) + "</a>";
+  }
+  function pricesHtml(h, d) {
+    var start = '<div class="hx-blk wide hx-prices" lang="' + lang() + '">';
+    if (!state.trip) {
+      return start + '<button type="button" class="gt-link" data-trip-edit>' + esc(t("tripPrompt")) + "</button></div>";
+    }
+    var website = httpUrl(d.web);
+    return start + "<h3>" + esc(t("tripPrices")) + '</h3><div class="hx-trip-actions">' +
+      priceLink("booking", "Booking.com", bookingUrl(h, d, state.trip)) +
+      (website ? priceLink("website", t("hotelWebsite"), website.href) + "<small>" + esc(t("repeatDates")) + "</small>" : "") +
+      "</div></div>";
+  }
   function detailHtml(h, d) {
-    var parts = [];
+    var parts = [pricesHtml(h, d)];
     var why = (d.why ? "<p>" + '<span class="fit-label ' + (h.f ? "" : "b") + '">' + esc(h.f ? t("fit") : t("border")) + ".</span> " + esc(d.why) + "</p>" : "") + (d.note ? "<p>" + esc(d.note) + "</p>" : "");
     parts.push(block(t("why"), why, true));
     if (d.q) {
@@ -504,6 +817,14 @@
   }
   function bind() {
     var timer;
+    $("hxTripEdit").addEventListener("click", function () { showTripForm($("hxTripForm").hidden, true); });
+    $("hxTripCancel").addEventListener("click", function () { showTripForm(false, true); });
+    $("hxTripForget").addEventListener("click", function () { updateTrip(null); });
+    $("hxTripForm").addEventListener("submit", saveTrip);
+    $("hxChildren").addEventListener("change", function () { renderAges(Number(this.value), readAges()); });
+    $("hxTripRetry").addEventListener("click", function () { tripFailed = false; loadTripFacts(); });
+    $("hxSeasonFilter").addEventListener("click", function () { state.seasonOff = !state.seasonOff; changed(); });
+    $("hxPartyFilter").addEventListener("click", function () { state.partyOff = !state.partyOff; changed(); });
     $("hxListView").addEventListener("click", function () { switchView(false); });
     $("hxMapView").addEventListener("click", function () { switchView(true); });
     $("hxMapRetry").addEventListener("click", function () {
@@ -515,7 +836,7 @@
       var v = e.target.value.trim();
       timer = setTimeout(function () { state.q = v; changed(); }, 120);
     });
-    [["hxRegion", "region"], ["hxCountry", "country"], ["hxStatus", "status"], ["hxSize", "size"], ["hxType", "type"], ["hxSort", "sort"]].forEach(function (p) {
+    [["hxRegion", "region"], ["hxCountry", "country"], ["hxStatus", "status"], ["hxSize", "size"], ["hxType", "type"], ["hxRating", "rating"], ["hxSort", "sort"]].forEach(function (p) {
       $(p[0]).addEventListener("change", function (e) {
         state[p[1]] = e.target.value;
         if (p[1] === "region") state.country = "";
@@ -531,7 +852,8 @@
     });
     $("hxReset").addEventListener("click", function () {
       clearTimeout(timer);
-      state.q = state.region = state.country = state.status = state.size = state.type = "";
+      state.q = state.region = state.country = state.status = state.size = state.type = state.rating = "";
+      state.seasonOff = state.partyOff = false;
       state.sort = "match";
       CHIPS.forEach(function (c) { state.flags[c[0]] = false; });
       $("hxQ").value = "";
@@ -549,6 +871,7 @@
       $("hxToggle").setAttribute("aria-expanded", String(!collapsed));
     });
     function cardClick(e) {
+      if (e.target.closest("[data-trip-edit]")) { showTripForm(true, true); return; }
       var retry = e.target.closest("[data-retry]");
       if (retry) { openCard(retry.dataset.retry, false); return; }
       var head = e.target.closest(".hx-head");
@@ -566,12 +889,18 @@
     }
     $("hxList").addEventListener("click", cardClick);
     $("hxMapCard").addEventListener("click", cardClick);
-    if (window.SiteLang && SiteLang.onChange) SiteLang.onChange(function () { fillStatic(); if (state.hotels.length) render(true); });
+    if (window.SiteLang && SiteLang.onChange) SiteLang.onChange(function () {
+      renderAges(Number($("hxChildren").value), readAges());
+      fillStatic();
+      if (state.hotels.length) render(true);
+    });
   }
 
   /* ---------- start ---------- */
   function start() {
     readUrl();
+    setTrip(readTrip());
+    syncTripForm();
     $("hxQ").value = state.q;
     var narrow = window.matchMedia && matchMedia("(max-width: 700px)").matches;
     if (narrow) $("hxPanel").classList.add("is-collapsed");
@@ -584,6 +913,8 @@
       state.hotels = idx.hotels;
       state.chunks = idx.chunks;
       state.geo = idx.geo;
+      state.tripFile = idx.trip;
+      loadTripFacts();
       $("hxViews").hidden = !state.geo;
       if (!state.geo) state.map = false;
       var openId = state.open;
@@ -591,7 +922,7 @@
       if (state.open) {
         // a shared link to one hotel: show it even when the other filters in the link would hide it
         var h0 = state.hotels.find(function (h) { return h.i === state.open; });
-        if (!matches(h0)) { state.q = state.region = state.country = state.status = state.size = state.type = ""; CHIPS.forEach(function (c) { state.flags[c[0]] = false; }); $("hxQ").value = ""; }
+        if (!matches(h0)) { state.q = state.region = state.country = state.status = state.size = state.type = state.rating = ""; CHIPS.forEach(function (c) { state.flags[c[0]] = false; }); $("hxQ").value = ""; }
       }
       fillStatic();
       render();
