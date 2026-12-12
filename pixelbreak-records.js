@@ -13,7 +13,7 @@ import * as auth from "./auth.js?v=51";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 
 import { compactScore, scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=14";
-import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
+import { loadWeekly, installWeeklyUi, countdownText, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
 
 const cfg = window.PB_CONFIG || {};
 const cloudEnabled = /^https:\/\/.+\.supabase\.co\/?$/.test((cfg.url || "").trim()) &&
@@ -962,13 +962,21 @@ document.getElementById("gf")?.addEventListener("load", sendStreak);
 function renderWeeklyHome() {
   const card = document.getElementById("weeklyCard");
   if (!card || !homeWeekly) return;
+  const game = window.arcadeGameById(homeWeekly.gameId);
+  const thumb = window.ArcadeCatalogue.smallThumb(game.id);
   const joined = fullAccount();
-  card.innerHTML = weeklyHeadingHtml(homeWeekly) + (joined ? weeklyRowsHtml(homeWeekly, 5) : `<p>${esc(arcadeText("arc.weeklySignin"))}</p>`) +
-    `<button type="button" class="ui-btn ui-btn--primary weekly-play">${esc(arcadeText("arc.weeklyPlay"))}</button>`;
-  card.querySelector(".weekly-play").onclick = () => {
-    const game = window.arcadeGameById?.(homeWeekly.gameId);
-    if (game) window.openGame(window.arcadeGameIndex?.(game.id));
-  };
+  const details = joined ? weeklyRowsHtml(homeWeekly, 5) : `<p>${esc(arcadeText("arc.weeklySignin"))}</p>`;
+  const boardAttrs = joined ? ` tabindex="0" role="region" aria-label="${esc(arcadeText("nav.leaderboard"))}"` : "";
+  card.innerHTML = `<div class="weekly-feature">
+    <div class="game-thumb"><span aria-hidden="true">${esc(game.emoji)}</span><img src="${esc(thumb)}" alt="" decoding="async" onerror="this.classList.add('failed')"></div>
+    <div>
+      <p class="weekly-label">${esc(arcadeText("arc.weeklyTitle"))}</p>
+      <h2>${esc(game.name)}</h2>
+      <p class="weekly-countdown" data-weekly-end="${esc(homeWeekly.endsAt)}">${esc(countdownText(homeWeekly.endsAt))}</p>
+      <button type="button" class="ui-btn ui-btn--primary weekly-play">${esc(arcadeText("arc.weeklyPlay"))}</button>
+    </div>
+  </div><div class="weekly-aside"${boardAttrs}>${details}</div>`;
+  card.querySelector(".weekly-play").onclick = () => window.openGame(window.arcadeGameIndex(game.id));
   card.hidden = false;
   window.__pbWeeklyGame = homeWeekly.gameId;
   window.applyFilters?.();
@@ -1054,7 +1062,7 @@ function renderAccount() {
     btn.onclick = openAuth;
     host.appendChild(btn);
   }
-  btn.innerHTML = session ? esc(username) : L("Umellen", "Sign in");
+  btn.textContent = session ? username : arcadeText("auth.signinShort");
 }
 
 document.addEventListener("i18n:change", () => { try { renderAccount(); } catch (error) { console.warn("[Arcade] account button", error); } });

@@ -1,5 +1,11 @@
 /* Hotel Atlas (ian.lu/hotels/) on top of gitter.css: hairline grid, sharp corners, paper / ink / one green, Geist.
  * Prefix hx-. Everything uses the gitter tokens, so dark mode comes for free. */
+@media (max-width: 430px) {
+  .gt .gt-nav { padding-inline: 8px !important; }
+  .gt-nav-l, .gt-navr { flex-wrap: nowrap; gap: 4px; }
+  .gt-back, .gt-page-title { white-space: nowrap; }
+}
+
 .gt .hx-intro { gap: 12px; padding-block: 22px; }
 .gt .hx-intro .gt-big { font-size: clamp(22px, 5.2vw, 34px); max-width: 28ch; text-wrap: balance; }
 .gt .hx-intro .gt-hint { max-width: 74ch; margin: 0; }

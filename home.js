@@ -1,4 +1,4 @@
-/* ian.lu homepage (Gitter look, Nov 2026): greeting + clock, the ⌘K search
+/* ian.lu homepage (Gitter look, Nov 2026): clock, the ⌘K search
  * button, who sees which entry, and the arcade's game of the week.
  * While arcade-feature.js features a game (Ski Alpen from 23 Nov 2026), that game is the big arcade tile
  * and the game of the week is drawn into the first small tile (#gtWeekTile) instead; both are kept current.
@@ -32,7 +32,7 @@ const t = (key) => (window.I18N ? window.I18N.t(key) : key);
 const lang = () => window.I18N?.lang || "lb";
 
 /* The GoTrue session in localStorage, read synchronously (like theme.js does) so
- * the first frame already greets a returning user by name. auth.js has the
+ * the first frame already shows the account name. auth.js has the
  * truth a moment later and every render after that uses it. */
 function storedSession() {
   try {
@@ -50,25 +50,15 @@ function storedSession() {
 let clientReady = false;
 const currentSession = () => (clientReady ? session() : storedSession());
 
-/* ---------------- greeting, date, clock ---------------- */
-function greetingKey(hour) {
-  if (hour < 11) return "home.hi.morning";
-  if (hour < 14) return "home.hi.noon";
-  if (hour < 18) return "home.hi.afternoon";
-  if (hour < 23) return "home.hi.evening";
-  return "home.hi.night";
-}
-
+/* ---------------- account, date, clock ---------------- */
 function displayName(current) {
   const user = current?.user;
   if (!user) return "";
   return String(user.user_metadata?.username || (user.email || "").split("@")[0] || "").slice(0, 24);
 }
 
-function renderGreeting() {
+function renderAccount() {
   const name = displayName(currentSession());
-  const hello = t(greetingKey(new Date().getHours()));
-  $("gtHello").textContent = name ? `${hello}, ${name}` : hello;
   const acct = $("gtAcct");
   if (name) {
     acct.removeAttribute("data-i18n");
@@ -279,7 +269,7 @@ async function refresh(sbPromise) {
   const run = ++refreshRun;
   const sb = await sbPromise;
   const current = session();
-  renderGreeting();
+  renderAccount();
   if (!current) { applyGates(NO_GATES); saveGates(NO_GATES); return; }
   const gates = await readGates(sb, current);
   if (run !== refreshRun) return;
@@ -289,7 +279,7 @@ async function refresh(sbPromise) {
 
 function boot() {
   applyGates(cachedGates(storedSession()?.user?.id));
-  renderGreeting();
+  renderAccount();
   renderAllGames();
   weekly = cachedWeekly();
   if (weekly) { renderWeek(); markWeekLoaded(); }
@@ -302,8 +292,8 @@ function boot() {
     const link = event.target.closest?.("a[data-app]");
     if (link) recordUsage(link.dataset.app);
   });
-  document.addEventListener("i18n:change", () => { renderGreeting(); renderAllGames(); renderWeek(); });
-  setInterval(() => { renderGreeting(); renderWeek(); }, MINUTE_MS);
+  document.addEventListener("i18n:change", () => { renderAccount(); renderAllGames(); renderWeek(); });
+  setInterval(() => { renderAccount(); renderWeek(); }, MINUTE_MS);
 
   const sbPromise = client().catch((error) => {
     console.warn("[home] Supabase client unavailable", error);

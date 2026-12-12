@@ -110,7 +110,6 @@ html.auth-in .gt-acct { color: var(--ink); }
 
 /* ---- hero row ---- */
 .gt-hero { grid-column: span 4; justify-content: flex-end !important; min-height: 250px; }
-.gt-hello { color: var(--muted); font-size: 15px; min-height: 1.45em; }
 .gt-word {
   font-size: 120px; font-weight: 800; letter-spacing: -0.065em; line-height: 0.85;
   margin: 8px 0 4px -4px !important; color: var(--ink);
@@ -167,7 +166,7 @@ html.auth-in .gt .kont { display: none; }
 .gt-admin a { text-decoration: none; font-weight: 600; font-size: 15px; }
 
 /* ---- arcade ---- */
-.gt-lbl { flex-direction: row !important; align-items: center; padding: 10px 20px !important; font-weight: 600; font-size: 14px; background: var(--tint); }
+.gt-lbl { flex-direction: row !important; align-items: center; padding: 10px 20px !important; font-weight: 800; font-size: 19px; }
 .gt-lbl a { text-decoration: none; }
 .gt-lbl a:hover { color: var(--green); }
 .gt-week { grid-column: span 3; padding: 0 !important; gap: 0 !important; justify-content: flex-start !important; }

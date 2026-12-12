@@ -7,8 +7,8 @@
  * - English catalogue names, t(dict, key), withLang(), and no console errors. */
 import { runIfMain, ME, fakeJwt } from "./lib.mjs";
 
-const LB_KICKER = "Spiller fir Pausen";
-const EN_KICKER = "Games for breaks";
+const LB_INTRO = "Direkt am Browser, ouni Download. Op iPad, Handy a Laptop.";
+const EN_INTRO = "Right in your browser, no download. On iPad, phone and laptop.";
 
 async function pageWithLanguages(h, languages) {
   const page = await h.context.newPage();
@@ -30,10 +30,10 @@ async function accountPage(h, languages, withLang) {
   await page.addInitScript(([key, value]) => { try { if (!sessionStorage.getItem("seeded")) { localStorage.clear(); sessionStorage.setItem("seeded", "1"); localStorage.setItem(key, JSON.stringify(value)); } } catch { /* about:blank has no storage */ } }, ["sb-lvksqmgfwkfbblfsozfk-auth-token", session]);
   return page;
 }
-const kicker = (page) => page.evaluate(() => document.querySelector(".arc-kicker")?.textContent.trim());
+const intro = (page) => page.evaluate(() => document.querySelector(".arc-sub")?.textContent.trim());
 async function openHub(h, page, query = "") {
   await page.goto(h.origin + "/pixelbreak.html" + query, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.SiteLang && document.querySelector(".arc-kicker")?.textContent.trim());
+  await page.waitForFunction(() => window.SiteLang && document.querySelector(".arc-sub")?.textContent.trim());
   await page.waitForTimeout(300);
 }
 
@@ -50,7 +50,7 @@ export const flow = {
       const page = await pageWithLanguages(h, languages);
       await openHub(h, page);
       h.eq(await page.evaluate(() => [SiteLang.get(), document.documentElement.lang, localStorage.getItem("site_lang"), localStorage.getItem("site_lang_pref")]), [expected, expected, expected, null], `${languages.join(",")} -> ${expected} (html lang + mirror set, no own choice stored)`);
-      h.eq(await kicker(page), expected === "lb" ? LB_KICKER : EN_KICKER, `${languages[0]}: hub text is ${expected}`);
+      h.eq(await intro(page), expected === "lb" ? LB_INTRO : EN_INTRO, `${languages[0]}: hub text is ${expected}`);
       await page.close();
     }
 
@@ -59,18 +59,18 @@ export const flow = {
     await openHub(h, page);
     h.eq(await page.evaluate(() => [...document.querySelectorAll("#langSw button")].map((b) => [b.dataset.lang, b.textContent, b.getAttribute("aria-pressed")])), [["lb", "LB", "false"], ["en", "EN", "true"]], "switch shows LB and EN, EN pressed");
     await page.click('#langSw button[data-lang="lb"]');
-    await page.waitForFunction(() => document.querySelector(".arc-kicker").textContent.trim() === "Spiller fir Pausen");
+    await page.waitForFunction(() => document.querySelector(".arc-sub").textContent.trim() === "Direkt am Browser, ouni Download. Op iPad, Handy a Laptop.");
     h.eq(await page.evaluate(() => [SiteLang.get(), localStorage.getItem("site_lang_pref"), localStorage.getItem("site_lang"), document.documentElement.lang]), ["lb", "lb", "lb", "lb"], "LB clicked: hub in Luxembourgish, choice stored");
     h.eq(await page.evaluate(() => document.getElementById("search").placeholder), "Spiller sichen…", "search placeholder follows");
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.querySelector(".arc-kicker")?.textContent.trim());
-    h.eq(await kicker(page), LB_KICKER, "after reload an English browser still shows the own choice (Luxembourgish)");
+    await page.waitForFunction(() => document.querySelector(".arc-sub")?.textContent.trim());
+    h.eq(await intro(page), LB_INTRO, "after reload an English browser still shows the own choice (Luxembourgish)");
     const second = await context.newPage();
     await second.addInitScript(() => { Object.defineProperty(navigator, "languages", { get: () => ["en-US"] }); });
     await openHub(h, second);
-    h.eq(await kicker(second), LB_KICKER, "a second tab sees the stored choice");
+    h.eq(await intro(second), LB_INTRO, "a second tab sees the stored choice");
     await second.click('#langSw button[data-lang="en"]');
-    await second.waitForFunction(() => document.querySelector(".arc-kicker").textContent.trim() === "Games for breaks");
+    await second.waitForFunction(() => document.querySelector(".arc-sub").textContent.trim() === "Right in your browser, no download. On iPad, phone and laptop.");
     h.eq(await second.evaluate(() => localStorage.getItem("site_lang_pref")), "en", "EN clicked: stored");
     await second.close();
 
@@ -87,13 +87,13 @@ export const flow = {
     h.step("?lang= overrides the browser and the stored choice; a wrong value is ignored; no URL choice is stored");
     await page.evaluate(() => localStorage.clear());
     await openHub(h, page, "?lang=lb");
-    h.eq(await kicker(page), LB_KICKER, "English browser + ?lang=lb -> Luxembourgish");
+    h.eq(await intro(page), LB_INTRO, "English browser + ?lang=lb -> Luxembourgish");
     h.eq(await page.evaluate(() => localStorage.getItem("site_lang_pref")), null, "the URL does not become the visitor's own choice");
     await page.evaluate(() => SiteLang.set("lb"));
     await openHub(h, page, "?lang=en");
-    h.eq(await kicker(page), EN_KICKER, "stored lb + ?lang=en -> English");
+    h.eq(await intro(page), EN_INTRO, "stored lb + ?lang=en -> English");
     await openHub(h, page, "?lang=xx");
-    h.eq(await kicker(page), LB_KICKER, "?lang=xx ignored, stored choice wins");
+    h.eq(await intro(page), LB_INTRO, "?lang=xx ignored, stored choice wins");
     h.eq(await page.evaluate(() => [SiteLang.withLang("pb/ski.html?x=1"), SiteLang.t({ a: { lb: "Moien {n}", en: "Hello {n}" } }, "a", { n: 2 }), SiteLang.t({ lb: { b: "Jo" }, en: {} }, "b"), SiteLang.t({}, "zz")]), ["/pb/ski.html?x=1&lang=lb", "Moien 2", "Jo", "zz"], "withLang and t() (both dict shapes, vars, fallback to lb, missing key visible)");
     await page.evaluate(() => localStorage.clear());
 
@@ -144,8 +144,8 @@ export const flow = {
     h.step("an account saved as English reaches an lb browser that has no own choice yet");
     const fresh = await accountPage(h, ["lb-LU"], "en");
     await openHub(h, fresh);
-    await fresh.waitForFunction(() => document.querySelector(".arc-kicker").textContent.trim() === "Games for breaks", null, { timeout: 8000 }).catch(() => {});
-    h.eq(await kicker(fresh), EN_KICKER, "account language (en) applied on a device with an lb browser");
+    await fresh.waitForFunction(() => document.querySelector(".arc-sub").textContent.trim() === "Right in your browser, no download. On iPad, phone and laptop.", null, { timeout: 8000 }).catch(() => {});
+    h.eq(await intro(fresh), EN_INTRO, "account language (en) applied on a device with an lb browser");
     h.eq(await fresh.evaluate(() => localStorage.getItem("site_lang_pref")), "en", "and kept as this device's choice");
     await fresh.close();
     await page.close();

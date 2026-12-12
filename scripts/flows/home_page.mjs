@@ -1,6 +1,6 @@
 /* Flow — the homepage (Gitter look, Nov 2026) as a visitor, a signed-in member
  * outside 4C6, and Ian: which index entries each one sees, the "Kont" tags, the
- * greeting, the game of the week, the "All N games" count (must equal GAMES in
+ * the game of the week, the "All N games" count (must equal GAMES in
  * pixelbreak.html), the ⌘K search button, Luxembourgish only, no horizontal
  * scroll from phone to desktop, and no console errors.
  *
@@ -146,7 +146,6 @@ export const flow = {
     ], "member: no Tester, no studios, no Ian-only entries");
     h.eq(await page.$$eval("#gtIndex .kont", (els) => els.filter((e) => e.offsetParent).length), 0, "member: no 'Kont' tags");
     h.eq(await page.textContent("#gtAcct"), "Gilles", "member: nav shows the name");
-    h.expect(/, Gilles$/.test(await page.textContent("#gtHello")), "member: greeting carries the name");
     h.expect(await page.isVisible('.gt-time a[href="profile.html"]'), "member: 'Mäi Profil' link");
     h.expect(!(await page.isVisible(".gt-about")), "member: no about row");
     await shots(h, "member");

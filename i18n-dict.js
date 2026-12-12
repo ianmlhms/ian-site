@@ -116,11 +116,6 @@ window.I18N_DICT = {
   /* ---------- index / landing ---------- */
   "index.homeSub": { lb: "Wieder, Schoul-Tools, Noriichten a Projeten op enger Plaz.", de: "Wetter, Schul-Tools, Nachrichten und Projekte an einem Ort.", en: "Weather, school tools, messages and projects in one place." },
   /* ---------- homepage (Gitter look, Nov 2026) ---------- */
-  "home.hi.morning":   { lb: "Moien", de: "Guten Morgen", en: "Good morning" },
-  "home.hi.noon":      { lb: "Gudde Mëtteg", de: "Guten Tag", en: "Hello" },
-  "home.hi.afternoon": { lb: "Schéinen Nomëtteg", de: "Schönen Nachmittag", en: "Good afternoon" },
-  "home.hi.evening":   { lb: "Gudden Owend", de: "Guten Abend", en: "Good evening" },
-  "home.hi.night":     { lb: "Gutt Nuecht", de: "Gute Nacht", en: "Good night" },
   "home.freeCta":      { lb: "Messenger, Frënn an Noten:", de: "Messenger, Freunde und Noten:", en: "Messenger, friends and grades:" },
   "home.freeAccount":  { lb: "gratis Kont", de: "kostenloses Konto", en: "free account" },
   "home.myProfile":    { lb: "Mäi Profil", de: "Mein Profil", en: "My profile" },
@@ -598,15 +593,13 @@ window.I18N_DICT = {
 
   /* ---------- pixelbreak.html (Arcade hub) ---------- */
   "arc.skip":{lb:"Direkt zum Inhalt",de:"Direkt zum Inhalt",en:"Skip to content"},
-  "arc.kicker":{lb:"Spiller fir Pausen",de:"Spiele für die Pause",en:"Games for breaks"},
   "arc.sub":{lb:"Direkt am Browser, ouni Download. Op iPad, Handy a Laptop.",de:"Direkt im Browser, ohne Download. Auf iPad, Handy und Laptop.",en:"Right in your browser, no download. On iPad, phone and laptop."},
   "arc.install":{lb:"Installéieren",de:"Installieren",en:"Install"},
   "arc.search":{lb:"Spiller sichen…",de:"Spiele suchen…",en:"Search games…"},
   "arc.searchLabel":{lb:"Spiller sichen",de:"Spiele suchen",en:"Search games"},
   "arc.browse":{lb:"Spiller no Genre filteren",de:"Spiele nach Genre filtern",en:"Browse games by genre"},
   "arc.g.all":{lb:"All Spiller",de:"Alle Spiele",en:"All games"},
-  "arc.big":{lb:"Grouss Spiller",de:"Große Spiele",en:"Big games"},
-  "arc.bigSub":{lb:"De Fortschrëtt gëtt gespäichert, du kanns also weiderspillen, wou s du opgehalen hues.",de:"Dein Fortschritt wird gespeichert, du machst also einfach dort weiter, wo du aufgehört hast.",en:"Progress saves, so you can come back and keep going."},
+  "arc.bigSub":{lb:"De Fortschrëtt gëtt gespäichert.",de:"Dein Fortschritt wird gespeichert.",en:"Your progress is saved."},
   "arc.saves":{lb:"Späichert Fortschrëtt",de:"Speichert Fortschritt",en:"Progress saves"},
   "arc.mp":{lb:"Multiplayer",de:"Multiplayer",en:"Multiplayer"},
   "arc.ext":{lb:"Extern",de:"Extern",en:"External"},
