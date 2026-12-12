@@ -6,7 +6,7 @@
   <title>Hotel Atlas — ian.lu</title>
   <meta name="description" content="Hotel Atlas: about 1,640 five-star and luxury hotels worldwide, checked for dinner, food, size, location and guest ratings. Search and filter by region, country, padel, tennis and more.">
   <link rel="canonical" href="https://ian.lu/hotels/">
-  <meta name="hotels-data" content="0eaf1996">
+  <meta name="hotels-data" content="51daaa65">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ian.lu">
   <meta property="og:title" content="Hotel Atlas — ian.lu">
@@ -22,14 +22,14 @@
   <script src="/gitter-theme.js?v=3"></script>
   <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/gitter.css?v=13">
-  <link rel="stylesheet" href="/hotels/hotels.css?v=1">
+  <link rel="stylesheet" href="/hotels/hotels.css?v=2">
   <script src="/lang.js?v=1"></script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"CollectionPage","name":"Hotel Atlas","url":"https://ian.lu/hotels/","description":"A searchable list of luxury hotels worldwide, checked for dinner, food, size, location and guest ratings.","inLanguage":["lb","en"]}
   </script>
   <script data-goatcounter="https://ianm.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <script defer src="/count.js?v=4"></script>
-  <script defer src="/hotels/hotels.js?v=3"></script>
+  <script defer src="/hotels/hotels.js?v=4"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -64,16 +64,31 @@
         <div class="hx-chips" id="hxChips" role="group"></div>
       </div>
       <div class="hx-count">
-        <span class="gt-mono" id="hxCount" role="status" aria-live="polite"></span>
-        <button type="button" class="gt-link" id="hxReset" hidden></button>
+        <div class="hx-totals">
+          <span class="gt-mono" id="hxCount" role="status" aria-live="polite"></span>
+          <button type="button" class="gt-link" id="hxReset" hidden></button>
+        </div>
+        <div class="hx-views" id="hxViews" role="group" hidden>
+          <button type="button" class="hx-chip" id="hxListView" aria-pressed="true" aria-controls="hxList"></button>
+          <button type="button" class="hx-chip" id="hxMapView" aria-pressed="false" aria-controls="hxMapBox"></button>
+        </div>
       </div>
+      <p class="gt-mono hx-map-count" id="hxMapCount" role="status" hidden></p>
     </section>
 
     <section class="c full top hx-list-box" aria-label="Hotels">
-      <div id="hxList" class="hx-list"></div>
-      <div class="hx-more"><button type="button" class="gt-btn ghost" id="hxMore" hidden></button></div>
       <p class="gt-hint" id="hxEmpty" hidden></p>
       <p class="gt-hint" id="hxError" role="alert" hidden></p>
+      <div id="hxList" class="hx-list"></div>
+      <div class="hx-more" id="hxMoreBox"><button type="button" class="gt-btn ghost" id="hxMore" hidden></button></div>
+      <div id="hxMapBox" hidden>
+        <div class="hx-map-msg" id="hxMapMsg" role="status">
+          <span id="hxMapStatus"></span>
+          <button type="button" class="gt-btn ghost" id="hxMapRetry" hidden></button>
+        </div>
+        <div class="hx-map" id="hxMap" role="region" hidden></div>
+        <div id="hxMapCard"></div>
+      </div>
       <noscript><p class="gt-hint">Hotel Atlas needs JavaScript: it loads the hotel list and filters in your browser. / Den Hotel Atlas brauch JavaScript.</p></noscript>
     </section>
 

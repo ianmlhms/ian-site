@@ -4,8 +4,9 @@
 Reads the research folders (out, out_wide, out_world, out_city and data/hotels.json) of the atlas working copy,
 keeps hotels that fit or are borderline, cleans every text for a public page and writes compact, lazy-loadable files:
 
-  hotels/data/index.<v>.json     what the list and the filters need (one line per hotel, ~250 KB)
-  hotels/data/d-<region>-<n>.<v>.json   the detail of the hotels of one region, loaded when a card opens (each < 600 KB)
+  hotels/data/index.<v>.json     what the list and the filters need (~327 KB)
+  hotels/data/d-<region>-<n>.<v>.json   the detail of one region, loaded when a card opens
+  hotels/data/geo.<v>.json       coordinates, loaded when the map opens
   hotels/index.html              its <meta name="hotels-data"> tag is rewritten with the data version <v>
 
 Public rules (the page is on the open web):
@@ -31,7 +32,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(REPO, "hotels", "data")
 PAGE = os.path.join(REPO, "hotels", "index.html")
 DEFAULT_SRC = os.path.expanduser("~/Library/CloudStorage/OneDrive-Mulheims/hotel-atlas")
-CHUNK_BYTES = 450_000            # per detail file, uncompressed; the limit is 1.5 MB, school iPads like small files
+CHUNK_BYTES = 310 * 1024
+INDEX_BYTES = 335_058 + 100      # original index plus room for the geo key
 MAX_QUOTE_WORDS = 15
 
 # ---------------------------------------------------------------- places
@@ -461,6 +463,30 @@ def normalise_name(name):
     return re.sub(r"[^a-z0-9]+", "", name.lower())
 
 
+def coordinates(src, ids):
+    pins = {}
+    for name in ("coords.json", "manual.json"):
+        path = os.path.join(src, "geo", name)
+        if name == "manual.json" and not os.path.exists(path):
+            continue
+        data = read_json(path)
+        if not isinstance(data, dict):
+            raise ValueError(f"expected a coordinate dictionary in {name}")
+        for rid, point in data.items():
+            if rid not in ids:
+                continue
+            lat, lon = map(num, point[:2]) if isinstance(point, list) and len(point) >= 2 else (None, None)
+            if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                print(f"skip {name}: invalid coordinates for {rid}", file=sys.stderr)
+                continue
+            pins[rid] = [round(lat, 4), round(lon, 4)]
+    return dict(sorted(pins.items()))
+
+
+def compact(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--src", default=DEFAULT_SRC)
@@ -494,6 +520,7 @@ def main():
         unique.append((flags, detail))
     ids = [f["i"] for f, _ in unique]
     assert len(ids) == len(set(ids)), "duplicate ids"
+    pins = coordinates(args.src, set(ids))
 
     # detail chunks by region, split by country so each file stays small
     chunks = []          # [(name, [ids])]
@@ -504,16 +531,16 @@ def main():
     for region in sorted(by_region):
         members = sorted(by_region[region], key=lambda e: (e[0]["k"] or "", e[0]["n"]))
         slug = re.sub(r"[^a-z]+", "-", region.lower()).strip("-")
-        part, size, number = [], 0, 1
+        part, size = [], 1  # closing brace, each country contributes its entries and one separator
         groups_by_country = collections.OrderedDict()
         for entry in members:
             groups_by_country.setdefault(entry[0]["k"], []).append(entry)
         batches = []
         for country_entries in groups_by_country.values():
-            weight = sum(len(json.dumps(d, ensure_ascii=False, separators=(",", ":"))) for _, d in country_entries)
+            weight = len(compact({f["i"]: d for f, d in country_entries})) - 1
             if part and size + weight > CHUNK_BYTES:
                 batches.append(part)
-                part, size = [], 0
+                part, size = [], 1
             part.extend(country_entries)
             size += weight
         if part:
@@ -528,29 +555,33 @@ def main():
     for name in sorted(chunk_files):
         digest.update(json.dumps(chunk_files[name], sort_keys=True, ensure_ascii=False).encode())
     digest.update(json.dumps([f for f, _ in unique], sort_keys=True, ensure_ascii=False).encode())
+    digest.update(compact(pins))
     version = digest.hexdigest()[:8]
     chunk_names = sorted(chunk_files)
     for flags, _ in unique:
         flags["x"] = chunk_names.index(flags["x"])
     index = {
         "v": version,
+        "geo": "geo",
         "chunks": chunk_names,
         "n": collections.Counter(f["g"] for f, _ in unique),
         "hotels": sorted((f for f, _ in unique), key=lambda f: (f["r"], f["k"] or "", f["n"])),
     }
+    files = {name: compact(data) for name, data in {"index": index, "geo": pins, **chunk_files}.items()}
+    sizes = {name: len(data) for name, data in files.items()}
+    for name, size in sizes.items():
+        limit = INDEX_BYTES if name == "index" else CHUNK_BYTES
+        if size > limit:
+            raise ValueError(f"{name} is {size} bytes, over the {limit} byte limit")
+
     os.makedirs(OUT, exist_ok=True)
     for old in os.listdir(OUT):
         if old.endswith(".json"):
             os.remove(os.path.join(OUT, old))
-    sizes = {}
-    def dump(name, data):
+    for name, data in files.items():
         path = os.path.join(OUT, f"{name}.{version}.json")
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(data, handle, ensure_ascii=False, separators=(",", ":"))
-        sizes[name] = os.path.getsize(path)
-    dump("index", index)
-    for name, data in chunk_files.items():
-        dump(name, data)
+        with open(path, "wb") as handle:
+            handle.write(data)
     if os.path.exists(PAGE):
         html = open(PAGE, encoding="utf-8").read()
         html = re.sub(r'(<meta name="hotels-data" content=")[^"]*(")', rf"\g<1>{version}\g<2>", html)
@@ -558,6 +589,7 @@ def main():
 
     counts = collections.Counter((f["g"], "fit" if f["f"] else "borderline") for f, _ in unique)
     print(f"version {version}: {len(unique)} hotels, {len(chunk_files)} detail files")
+    print(f"  {len(pins)} pins, geo file: {sizes['geo']} bytes")
     for g in GROUPS:
         print(f"  group {g}: fit {counts[(g, 'fit')]}  borderline {counts[(g, 'borderline')]}")
     print("  skipped:", dict(skipped), "duplicates:", stats["duplicates"], "without a usable review excerpt:", stats["noQuote"])

@@ -22,6 +22,30 @@
 .gt .hx-chip:focus-visible, .gt .hx-head:focus-visible, .gt .hx-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .gt .hx-count { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; font-size: 13px; color: var(--muted); }
 .gt .hx-count .gt-link { min-height: 36px; color: var(--green); }
+.gt .hx-totals { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.gt .hx-views { display: flex; flex: none; }
+.gt .hx-views button { flex: none; width: 72px; height: 44px; line-height: 42px; padding: 0; }
+.gt .hx-views button + button { margin-left: -1px; }
+.gt .hx-map-count { color: var(--muted); font-size: 13px; }
+
+.gt .hx-map-msg { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 20px; }
+.gt .hx-map { height: clamp(360px, 70vh, 640px); background: var(--sunk); font-family: inherit; isolation: isolate; }
+.gt .hx-map .leaflet-tile-pane { filter: saturate(.52); }
+html[data-theme="dark"] .gt .hx-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(.45) brightness(.84); }
+.gt .hx-map .leaflet-control-zoom { border: 1px solid var(--ink); border-radius: 0; box-shadow: none; }
+.gt .hx-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; background: var(--paper); color: var(--ink); border-radius: 0; border-color: var(--ink); }
+.gt .hx-map .leaflet-control-zoom a:hover { background: var(--sunk); color: var(--green); }
+.gt .hx-map .leaflet-control-zoom a.leaflet-disabled { color: var(--muted); }
+.gt .hx-map .leaflet-control-attribution { background: var(--paper); color: var(--muted); padding: 3px 6px; }
+.gt .hx-map .leaflet-control-attribution a { color: var(--green); }
+.gt .hx-map .hx-pin, .gt .hx-map .hx-cluster { display: grid; place-items: center; border-radius: 50%; }
+.gt .hx-map .hx-pin::after, .gt .hx-map .hx-cluster { background: var(--ink); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--soft); }
+.gt .hx-map .hx-pin::after { content: ""; width: 14px; height: 14px; border-radius: 50%; }
+.gt .hx-map .hx-pin.fit::after { background: var(--green); }
+.gt .hx-map .hx-cluster { color: var(--paper); font: 600 13px/1 "Geist Mono", ui-monospace, monospace; }
+.gt .hx-map .hx-cluster:hover, .gt .hx-map .hx-pin:hover::after { outline: 2px solid var(--green); }
+.gt #hxMapCard:not(:empty) { border-top: 1px solid var(--line); }
+.gt .hx-close { font-size: 13px; font-weight: 600; color: var(--green); }
 
 .gt .hx-list-box { padding: 0; gap: 0; }
 .gt .hx-list { display: block; }
@@ -67,6 +91,9 @@
 .gt .hx-foot .gt-hint { margin: 0; max-width: 90ch; }
 
 @media (max-width: 700px) {
+  .gt .hx-views button { width: 56px; }
+  .gt .hx-count { font-size: 12px; }
+  .gt .hx-map-count { font-size: 12px; }
   .gt .hx-toggle { display: inline-flex; }
   .gt .hx-panel.is-collapsed { display: none; }
   .gt .hx-selects { grid-template-columns: 1fr 1fr; }

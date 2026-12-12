@@ -46,7 +46,7 @@ def load(source):
         version = re.search(r'name="hotels-data" content="([0-9a-f]+)"', html).group(1)
         index = json.load(urllib.request.urlopen(f"{base}index.{version}.json", timeout=60))
         files = {"index": index}
-        for name in index["chunks"]:
+        for name in [*index["chunks"], index["geo"]]:
             files[name] = json.load(urllib.request.urlopen(f"{base}{name}.{version}.json", timeout=60))
         return files
     files = {}

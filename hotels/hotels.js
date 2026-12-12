@@ -1,4 +1,4 @@
-/* Hotel Atlas (ian.lu/hotels/). Plain script, no dependencies.
+/* Hotel Atlas (ian.lu/hotels/). Plain script. Only the map loads Leaflet and geo.<v>.json.
  * Data: /hotels/data/index.<v>.json (one line per hotel: what the list and the filters need) and, when a card opens,
  * /hotels/data/<chunk>.<v>.json (the detail of one region). Written by scripts/hotels/export.py.
  * UI texts: Luxembourgish + English (SiteLang). The hotel texts are English and carry lang="en". */
@@ -8,7 +8,7 @@
   var TXT = {
     lead: { lb: "Hotellen op der ganzer Welt, gepréift op Iessen, Gréisst, Lag a Bewäertungen.", en: "Hotels worldwide, checked for food, size, location and guest ratings." },
     how: {
-      lb: "Passt: en zerwéiert Owesiessen mat Auswiel, gutt Bewäertungen, roueg, modern oder gutt gefleegt. Grenzfall: passt bis op ee Punkt, deen op der Kaart steet. Hotellen an der Stad: roueg, zentral, super Moiesiessen.",
+      lb: "Passt: e zerwéiert Owesiessen mat Auswiel, gutt Bewäertungen, roueg, modern oder gutt gefleegt. Grenzfall: passt bis op ee Punkt, deen op der Fiche steet. Hotellen an der Stad: roueg, zentral, super Moiesiessen.",
       en: "Fit: a served dinner with choices, strong reviews, calm, modern or well kept. Borderline: fits except for one point, named on the card. City hotels: quiet, central, great breakfast."
     },
     stats: { lb: "{n} Hotellen · {c} Länner · {f} passen", en: "{n} hotels · {c} countries · {f} fit" },
@@ -26,6 +26,12 @@
     chipDinner: { lb: "Zerwéiert Owesiessen", en: "Served dinner" }, chipHb: { lb: "Hallefpensioun-Menü", en: "Half-board menu" },
     chipPadel: { lb: "Padel", en: "Padel" }, chipTennis: { lb: "Tennis", en: "Tennis" }, chipForbes: { lb: "Forbes", en: "Forbes" },
     count: { lb: "{n} vun {t} Hotellen", en: "{n} of {t} hotels" }, reset: { lb: "Zerécksetzen", en: "Reset" },
+    view: { lb: "Usiicht", en: "View" }, list: { lb: "Lëscht", en: "List" }, map: { lb: "Kaart", en: "Map" },
+    mapLabel: { lb: "Kaart mat den Hotellen", en: "Hotel map" },
+    mapCount: { lb: "{n} op der Kaart · {m} ouni Positioun", en: "{n} on the map · {m} without a position" },
+    mapError: { lb: "D'Kaart konnt net geluede ginn.", en: "The map could not be loaded." },
+    zoomIn: { lb: "Vergréisseren", en: "Zoom in" }, zoomOut: { lb: "Verklengeren", en: "Zoom out" },
+    close: { lb: "Zoumaachen", en: "Close" },
     more: { lb: "Méi weisen ({n})", en: "Show more ({n})" },
     empty: { lb: "Keen Hotel fonnt. Probéier manner Filteren.", en: "No hotel found. Try fewer filters." },
     error: { lb: "D'Hotellen konnten net gelueden ginn. Probéier et méi spéit nach eng Kéier.", en: "The hotels could not be loaded. Please try again later." },
@@ -89,12 +95,13 @@
 
   var meta = document.querySelector('meta[name="hotels-data"]');
   var VERSION = meta ? meta.content : "";
-  var state = { hotels: [], chunks: [], q: "", region: "", country: "", status: "", size: "", type: "", sort: "match", flags: {}, limit: PAGE, open: "" };
+  var state = { hotels: [], chunks: [], geo: "", map: false, q: "", region: "", country: "", status: "", size: "", type: "", sort: "match", flags: {}, limit: PAGE, open: "" };
   var shown = [];
-  var detailCache = {};
+  var chunkCache = {};
 
   function readUrl() {
     var p = new URLSearchParams(location.search);
+    state.map = p.get("view") === "map";
     state.q = p.get("q") || "";
     state.region = p.get("r") || "";
     state.country = p.get("c") || "";
@@ -103,10 +110,11 @@
     state.type = ["l", "c"].indexOf(p.get("t")) >= 0 ? p.get("t") : "";
     state.sort = SORTS.indexOf(p.get("o")) >= 0 ? p.get("o") : "match";
     CHIPS.forEach(function (c) { state.flags[c[0]] = p.get(c[0]) === "1"; });
-    state.open = decodeURIComponent((location.hash || "").replace(/^#h-?/, ""));
+    state.open = state.map ? "" : decodeURIComponent((location.hash || "").replace(/^#h-?/, ""));
   }
   function writeUrl() {
     var p = new URLSearchParams();
+    if (state.map) p.set("view", "map");
     if (state.q) p.set("q", state.q);
     if (state.region) p.set("r", state.region);
     if (state.country) p.set("c", state.country);
@@ -116,7 +124,8 @@
     if (state.sort !== "match") p.set("o", state.sort);
     CHIPS.forEach(function (c) { if (state.flags[c[0]]) p.set(c[0], "1"); });
     var qs = p.toString();
-    try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash); } catch (e) { /* sandboxed frame */ }
+    var hash = state.open ? "#h-" + encodeURIComponent(state.open) : "";
+    try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + hash); } catch (e) { /* sandboxed frame */ }
   }
 
   /* ---------- filtering ---------- */
@@ -169,17 +178,17 @@
     if (h.bk) scores.push("Booking.com <b>" + h.bk[0].toFixed(1) + "</b>");
     if (h.fs) scores.push(esc(t("food")) + foodBars(h.fs));
     var place = [h.p, countryName(h.k)].filter(Boolean).join(", ");
+    var action = state.map ? '<span class="hx-close">' + esc(t("close")) + ' ×</span>' : '<span class="hx-chev" aria-hidden="true"></span>';
     return '<article class="hx-row" id="h-' + esc(h.i) + '" data-id="' + esc(h.i) + '">' +
       '<button type="button" class="hx-head" aria-expanded="false" aria-controls="d-' + esc(h.i) + '">' +
       '<span><span class="hx-name" lang="en">' + esc(h.n) + '</span><span class="hx-place">' + esc(place) + "</span></span>" +
-      '<span class="hx-side"><span class="gt-tag ' + (h.f ? "green" : "") + '">' + esc(h.f ? t("fit") : t("border")) + '</span><span class="hx-chev" aria-hidden="true"></span></span>' +
+      '<span class="hx-side"><span class="gt-tag ' + (h.f ? "green" : "") + '">' + esc(h.f ? t("fit") : t("border")) + '</span>' + action + '</span>' +
       (scores.length ? '<span class="hx-scores">' + scores.map(function (s) { return "<span>" + s + "</span>"; }).join("") + "</span>" : "") +
       '<span class="hx-tags">' + tags.map(function (g) { return '<span class="gt-tag ' + g[0] + '">' + esc(g[1]) + "</span>"; }).join("") + "</span>" +
       '</button><div class="hx-detail" id="d-' + esc(h.i) + '" lang="en" hidden></div></article>';
   }
 
-  function render() {
-    shown = state.hotels.filter(function (h) { return matches(h); }).sort(cmp[state.sort]);
+  function renderList() {
     var list = $("hxList");
     var openId = state.open;
     if (openId) {
@@ -188,8 +197,13 @@
     }
     var slice = shown.slice(0, state.limit);
     list.innerHTML = slice.map(rowHtml).join("");
-    $("hxCount").textContent = t("count", { n: num(shown.length), t: num(state.hotels.length) });
     updateMore();
+    if (openId && slice.some(function (h) { return h.i === openId; })) openCard(openId, false);
+  }
+
+  function render(relabel) {
+    shown = state.hotels.filter(function (h) { return matches(h); }).sort(cmp[state.sort]);
+    $("hxCount").textContent = t("count", { n: num(shown.length), t: num(state.hotels.length) });
     $("hxEmpty").hidden = shown.length > 0;
     $("hxEmpty").textContent = t("empty");
     var filtering = !!(state.q || state.region || state.country || state.status || state.size || state.type || CHIPS.some(function (c) { return state.flags[c[0]]; }));
@@ -197,7 +211,12 @@
     var active = [state.region, state.country, state.status, state.size, state.type].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
     $("hxToggle").textContent = t("filters") + (active ? " (" + active + ")" : "");
     syncSelects();
-    if (openId && slice.some(function (h) { return h.i === openId; })) openCard(openId, false);
+    $("hxListView").setAttribute("aria-pressed", String(!state.map));
+    $("hxMapView").setAttribute("aria-pressed", String(state.map));
+    $("hxMapBox").hidden = !state.map;
+    $("hxList").hidden = $("hxMoreBox").hidden = state.map;
+    if (state.map) renderMap(relabel);
+    else renderList();
   }
 
   function updateMore() {
@@ -233,6 +252,11 @@
     $("hxSort").innerHTML = optionList([["match", t("sortMatch")], ["ta", t("sortTa")], ["food", t("sortFood")], ["name", t("sortName")], ["rooms", t("sortRooms")]], state.sort);
     $("hxChips").innerHTML = CHIPS.map(function (c) { return '<button type="button" class="hx-chip" data-k="' + c[0] + '" aria-pressed="' + !!state.flags[c[0]] + '">' + esc(t(c[1])) + "</button>"; }).join("");
     $("hxReset").textContent = t("reset");
+    $("hxViews").setAttribute("aria-label", t("view"));
+    $("hxListView").textContent = t("list");
+    $("hxMapView").textContent = t("map");
+    $("hxMap").setAttribute("aria-label", t("mapLabel"));
+    $("hxMapRetry").textContent = t("retry");
     $("hxNote").textContent = t("note1");
     $("hxBack").textContent = lang() === "en" ? "‹ Home" : "‹ Heem";
     if (state.hotels.length) {
@@ -244,13 +268,16 @@
 
   /* ---------- detail (lazy) ---------- */
   function loadChunk(name) {
-    if (!detailCache[name]) {
-      detailCache[name] = fetch("/hotels/data/" + name + "." + VERSION + ".json").then(function (r) {
+    if (!chunkCache[name]) {
+      chunkCache[name] = fetch("/hotels/data/" + name + "." + VERSION + ".json").then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
-      }).catch(function (e) { delete detailCache[name]; throw e; });
+      }).then(function (data) {
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid hotel data: " + name);
+        return data;
+      }).catch(function (e) { delete chunkCache[name]; throw e; });
     }
-    return detailCache[name];
+    return chunkCache[name];
   }
   function dl(rows) {
     rows = rows.filter(function (r) { return r[1]; });
@@ -307,7 +334,8 @@
       panel.innerHTML = detailHtml(h, d);
       panel.dataset.ready = "1";
       if (scroll) row.scrollIntoView({ block: "nearest" });
-    }).catch(function () {
+    }).catch(function (error) {
+      console.error("Hotel details", error);
       panel.innerHTML = '<p class="hx-msg" lang="' + lang() + '">' + esc(t("detailError")) + ' <button type="button" class="gt-link" data-retry="' + esc(id) + '">' + esc(t("retry")) + "</button></p>";
     });
   }
@@ -316,6 +344,155 @@
     if (!row) return;
     row.querySelector(".hx-head").setAttribute("aria-expanded", "false");
     row.querySelector(".hx-detail").hidden = true;
+  }
+
+  /* ---------- map (lazy) ---------- */
+  var LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/";
+  var CLUSTER = "https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/";
+  var MAX_PIN_ZOOM = 15;
+  var CLUSTER_RADIUS = 64;
+  var WORLD_CLUSTER_RADIUS = 42;
+  var ICON_SIZE = 36;
+  var assets = {}, mapLoading, positions, map, clusters, selectedHotel;
+  var mapFailed = false;
+
+  function mapAsset(url, hash) {
+    if (assets[url]) return assets[url];
+    assets[url] = new Promise(function (resolve, reject) {
+      var css = /\.css$/.test(url);
+      var tag = document.createElement(css ? "link" : "script");
+      tag.integrity = "sha384-" + hash;
+      tag.crossOrigin = "anonymous";
+      tag.referrerPolicy = "no-referrer";
+      if (css) { tag.rel = "stylesheet"; tag.href = url; }
+      else tag.src = url;
+      tag.onload = resolve;
+      tag.onerror = function () {
+        tag.remove();
+        delete assets[url];
+        reject(new Error("Could not load " + url));
+      };
+      document.head.appendChild(tag);
+    });
+    return assets[url];
+  }
+
+  function loadMap() {
+    if (mapLoading) return;
+    mapLoading = Promise.all([
+      loadChunk(state.geo),
+      mapAsset(LEAFLET + "leaflet.min.css", "c6Rcwz4e4CITMbu/NBmnNS8yN2sC3cUElMEMfP3vqqKFp7GOYaaBBCqmaWBjmkjb"),
+      mapAsset(CLUSTER + "MarkerCluster.min.css", "uIZNAcoEHVWMk8LrCSX95DJk6FQzH6zG00LQC9BykRY1UKKpkDzDhbDLYQ1Ho3mI"),
+      mapAsset(LEAFLET + "leaflet.min.js", "NElt3Op+9NBMCYaef5HxeJmU4Xeard/Lku8ek6hoPTvYkQPh3zLIrJP7KiRocsxO").then(function () {
+        return mapAsset(CLUSTER + "leaflet.markercluster.min.js", "SIh+qcEBNMda8tT+rx66aCBuWtVYMVzRABqhK4eeQh4pjDHoRdVx8nYU4LQ5eGzI");
+      })
+    ]).then(function (results) {
+      positions = results[0];
+      if (state.map) renderMap();
+    }).catch(mapError);
+  }
+
+  function clearMap() {
+    if (map) map.remove();
+    map = clusters = selectedHotel = null;
+    $("hxMapCard").innerHTML = "";
+    $("hxMapCount").hidden = $("hxMap").hidden = true;
+    $("hxMap").removeAttribute("data-pins");
+  }
+
+  function mapError(error) {
+    console.error("Hotel map", error);
+    mapLoading = null;
+    mapFailed = true;
+    clearMap();
+    if (state.map) renderMap();
+  }
+
+  function createMap() {
+    var animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map = L.map("hxMap", {
+      zoomAnimation: animate, fadeAnimation: animate, markerZoomAnimation: animate,
+      zoomSnap: 0.1, scrollWheelZoom: false, maxZoom: 19, minZoom: 0,
+      maxBounds: [[-90, -180], [90, 180]]
+    });
+    var tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, noWrap: true,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    });
+    var loaded = false;
+    tiles.on("tileload", function () { loaded = true; });
+    tiles.on("load", function () {
+      if (!loaded && map && map.hasLayer(tiles)) mapError(new Error("No map tiles loaded"));
+    });
+    tiles.addTo(map);
+    clusters = L.markerClusterGroup({
+      animate: animate, showCoverageOnHover: false,
+      maxClusterRadius: function (zoom) { return zoom < 2 ? WORLD_CLUSTER_RADIUS : CLUSTER_RADIUS; },
+      iconCreateFunction: function (group) {
+        return L.divIcon({ className: "hx-cluster", iconSize: [ICON_SIZE, ICON_SIZE], html: String(group.getChildCount()) });
+      }
+    });
+  }
+
+  function hotelMarker(h) {
+    var icon = L.divIcon({ className: "hx-pin" + (h.f ? " fit" : ""), iconSize: [ICON_SIZE, ICON_SIZE] });
+    return L.marker(positions[h.i], { icon: icon, title: h.n }).on("click", function () {
+      showMapCard(h, true);
+    });
+  }
+
+  function updatePins() {
+    selectedHotel = null;
+    $("hxMapCard").innerHTML = "";
+    var pinned = shown.filter(function (h) { return positions[h.i]; });
+    $("hxMap").dataset.pins = pinned.length;
+    clusters.clearLayers();
+    var bounds = L.latLngBounds(pinned.map(function (h) { return positions[h.i]; }));
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [24, 24], maxZoom: MAX_PIN_ZOOM, animate: false });
+    else map.fitWorld({ animate: false });
+    if (!map.hasLayer(clusters)) clusters.addTo(map);
+    clusters.addLayers(pinned.map(hotelMarker));
+  }
+
+  function showMapCard(h, focus) {
+    selectedHotel = h;
+    var card = $("hxMapCard");
+    card.innerHTML = rowHtml(h);
+    openCard(h.i, false);
+    var close = card.querySelector(".hx-head");
+    close.setAttribute("aria-label", t("close") + " · " + h.n);
+    if (focus) {
+      close.focus({ preventScroll: true });
+      card.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function renderMap(relabel) {
+    $("hxMapMsg").hidden = !!positions && !mapFailed;
+    $("hxMapStatus").textContent = t(mapFailed ? "mapError" : "loading");
+    $("hxMapRetry").hidden = !mapFailed;
+    if (mapFailed) return;
+    if (!positions) { loadMap(); return; }
+    $("hxMap").hidden = false;
+    if (!map) createMap();
+    if (!relabel) updatePins();
+    else if (selectedHotel) showMapCard(selectedHotel, false);
+    var n = Number($("hxMap").dataset.pins);
+    $("hxMapCount").hidden = false;
+    $("hxMapCount").textContent = t("mapCount", { n: num(n), m: num(shown.length - n) });
+    ["in", "out"].forEach(function (dir) {
+      var button = $("hxMap").querySelector(".leaflet-control-zoom-" + dir);
+      button.title = t(dir === "in" ? "zoomIn" : "zoomOut");
+      button.setAttribute("aria-label", button.title);
+    });
+  }
+
+  function switchView(useMap) {
+    if (state.map === useMap) return;
+    state.map = useMap;
+    if (useMap) $("hxList").innerHTML = "";
+    else clearMap();
+    changed(false);
   }
 
   /* ---------- events ---------- */
@@ -327,6 +504,12 @@
   }
   function bind() {
     var timer;
+    $("hxListView").addEventListener("click", function () { switchView(false); });
+    $("hxMapView").addEventListener("click", function () { switchView(true); });
+    $("hxMapRetry").addEventListener("click", function () {
+      mapFailed = false;
+      renderMap();
+    });
     $("hxQ").addEventListener("input", function (e) {
       clearTimeout(timer);
       var v = e.target.value.trim();
@@ -347,6 +530,7 @@
       changed();
     });
     $("hxReset").addEventListener("click", function () {
+      clearTimeout(timer);
       state.q = state.region = state.country = state.status = state.size = state.type = "";
       state.sort = "match";
       CHIPS.forEach(function (c) { state.flags[c[0]] = false; });
@@ -364,16 +548,25 @@
       var panel = $("hxPanel"), collapsed = panel.classList.toggle("is-collapsed");
       $("hxToggle").setAttribute("aria-expanded", String(!collapsed));
     });
-    $("hxList").addEventListener("click", function (e) {
+    function cardClick(e) {
       var retry = e.target.closest("[data-retry]");
-      if (retry) { var rid = retry.dataset.retry; var p = $("d-" + rid); if (p) p.dataset.ready = ""; openCard(rid, false); return; }
+      if (retry) { openCard(retry.dataset.retry, false); return; }
       var head = e.target.closest(".hx-head");
       if (!head) return;
+      if (state.map) {
+        selectedHotel = null;
+        $("hxMapCard").innerHTML = "";
+        $("hxMap").focus();
+        return;
+      }
       var id = head.parentNode.dataset.id;
-      if (head.getAttribute("aria-expanded") === "true") { closeCard(id); try { history.replaceState(null, "", location.pathname + location.search); } catch (x) { /* ignore */ } }
-      else { openCard(id, true); try { history.replaceState(null, "", location.search + "#h-" + encodeURIComponent(id)); } catch (x) { /* ignore */ } }
-    });
-    if (window.SiteLang && SiteLang.onChange) SiteLang.onChange(function () { fillStatic(); if (state.hotels.length) render(); });
+      if (head.getAttribute("aria-expanded") === "true") { closeCard(id); state.open = ""; }
+      else { openCard(id, true); state.open = id; }
+      writeUrl();
+    }
+    $("hxList").addEventListener("click", cardClick);
+    $("hxMapCard").addEventListener("click", cardClick);
+    if (window.SiteLang && SiteLang.onChange) SiteLang.onChange(function () { fillStatic(); if (state.hotels.length) render(true); });
   }
 
   /* ---------- start ---------- */
@@ -390,6 +583,9 @@
     }).then(function (idx) {
       state.hotels = idx.hotels;
       state.chunks = idx.chunks;
+      state.geo = idx.geo;
+      $("hxViews").hidden = !state.geo;
+      if (!state.geo) state.map = false;
       var openId = state.open;
       if (openId && !state.hotels.some(function (h) { return h.i === openId; })) state.open = "";
       if (state.open) {
@@ -400,7 +596,8 @@
       fillStatic();
       render();
       if (state.open) { var el = $("h-" + state.open); if (el) el.scrollIntoView({ block: "start" }); }
-    }).catch(function () {
+    }).catch(function (error) {
+      console.error("Hotel index", error);
       $("hxError").hidden = false;
       $("hxError").textContent = t("error");
     });
