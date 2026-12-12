@@ -7,7 +7,7 @@ Reads the published index (hotels/data/index.<v>.json: id, name, place, country)
 (never in this public repo):
 
   <src>/geo/geocode-cache.json   every Nominatim answer, keyed by query, so a re-run sends no request it already sent
-  <src>/geo/coords.json          {hotel id: [lat, lon, "luxair" | "osm"]}, read by export.py
+  <src>/geo/coords.json          {hotel id: [lat, lon, "luxair" | "osm", osm ref like "W123"]}, read by export.py
   <src>/geo/review.md            hotels without a pin (no hit, or a doubtful one) for a human to check
 
 Hotels of the Luxair set take the coordinates of the Luxair data (data/hotels.json). The rest are searched by name + place,
@@ -370,7 +370,9 @@ def main():
                 found = accepted
                 break
         if found:
-            coords[hid] = [round(found[0], 4), round(found[1], 4), "osm"]
+            hit = found[2]
+            osm_ref = f"{(hit.get('osm_type') or ' ')[0].upper()}{hit.get('osm_id')}" if hit.get("osm_id") else None
+            coords[hid] = [round(found[0], 4), round(found[1], 4), "osm"] + ([osm_ref] if osm_ref else [])
         elif first_doubt:
             review.append((hotel, "doubtful hit: " + first_doubt[1], first_doubt[0]))
         else:
@@ -382,22 +384,27 @@ def main():
 
     with open(os.path.join(geo_dir, "coords.json"), "w", encoding="utf-8") as handle:
         json.dump(coords, handle, ensure_ascii=False, indent=0, sort_keys=True)
+    manual_path = os.path.join(geo_dir, "manual.json")
+    manual = json.load(open(manual_path, encoding="utf-8")) if os.path.exists(manual_path) else {}
+    review = [item for item in review if item[0]["i"] not in manual]       # placed by hand: not missing any more
+    pinned = len(set(coords) | set(manual))
     lines = [
         "# Hotel Atlas map: hotels without a pin", "",
-        f"{len(coords)} of {len(hotels)} hotels have a pin ({sum(1 for c in coords.values() if c[2] == 'luxair')} from the Luxair data, "
-        f"{sum(1 for c in coords.values() if c[2] == 'osm')} from OpenStreetMap). The {len(review)} below have none: no hit, or a hit that "
-        "looked wrong. To add one by hand, put `\"<id>\": [lat, lon, \"manual\"]` into geo/manual.json and run export.py again.", "",
-        "| Hotel | Place | Country | Why | Best candidate | id |", "|---|---|---|---|---|---|",
+        f"{pinned} of {len(hotels)} hotels have a pin ({sum(1 for c in coords.values() if c[2] == 'luxair')} from the Luxair data, "
+        f"{sum(1 for c in coords.values() if c[2] == 'osm')} from OpenStreetMap, {len(set(manual) - set(coords))} by hand). "
+        f"The {len(review)} below have none: no hit, or a hit that looked wrong. To add one by hand, put "
+        "`\"<id>\": [lat, lon, \"manual\"]` into geo/manual.json and run export.py again.", "",
+        "| Region | Country | Hotel | Place | Why | Best candidate | id |", "|---|---|---|---|---|---|---|",
     ]
-    for hotel, why, candidate in sorted(review, key=lambda x: (x[0]["k"], x[0]["n"])):
+    for hotel, why, candidate in sorted(review, key=lambda x: (x[0]["r"], x[0]["k"], x[0]["n"])):
         cand = ""
         if candidate:
             cand = f"[{(candidate.get('display_name') or '')[:70]}](https://www.openstreetmap.org/?mlat={candidate['lat']}&mlon={candidate['lon']}#map=15/{candidate['lat']}/{candidate['lon']})"
         cell = lambda s: str(s).replace("|", "/")
-        lines.append(f"| {cell(hotel['n'])} | {cell(hotel.get('p', ''))} | {cell(hotel['k'])} | {cell(why)} | {cand} | `{hotel['i']}` |")
+        lines.append(f"| {hotel['r']} | {cell(hotel['k'])} | {cell(hotel['n'])} | {cell(hotel.get('p', ''))} | {cell(why)} | {cand} | `{hotel['i']}` |")
     with open(os.path.join(geo_dir, "review.md"), "w", encoding="utf-8") as handle:
         handle.write("\n".join(lines) + "\n")
-    print(f"done: {len(coords)} pins ({len(hotels)} hotels), {len(review)} for review, {nom.sent} requests sent")
+    print(f"done: {pinned} pins with {len(manual)} by hand ({len(hotels)} hotels), {len(review)} for review, {nom.sent} requests sent")
 
 
 if __name__ == "__main__":
