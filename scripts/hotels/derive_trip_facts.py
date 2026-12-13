@@ -215,6 +215,56 @@ def derive(records, overrides):
     return facts
 
 
+RESEARCH_KEYS = (("season", "monthMask", ALL_MONTHS, "mask"), ("r3", "r3", 1, "value"), ("r4", "r4", 1, "value"))
+
+
+def load_research(derived):
+    """Web research results (derived/research/results/*.json): {id: {season|r3|r4: {mask|value, text, source}}}."""
+    found = {}
+    for path in sorted((derived / "research" / "results").glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError(f"research file {path.name} is not an object")
+        for rid, row in data.items():
+            if isinstance(row, dict):
+                found.setdefault(rid, {}).update({k: v for k, v in row.items() if v})
+    return found
+
+
+def widen_season(mask):
+    """Researched seasons get one month of margin on each side: a hotel that reopens on 12 Feb must not be hidden for
+    February (a review found such edge months wrong more often than anything else). Hidden = surely closed."""
+    left = ((mask << 1) | (mask >> 11)) & ALL_MONTHS
+    right = ((mask >> 1) | (mask << 11)) & ALL_MONTHS
+    return mask | left | right
+
+
+def fill_gaps(facts, research):
+    """Research fills only facts that are still unknown; every value needs a source and a valid number."""
+    filled = {key: 0 for _, key, _, _ in RESEARCH_KEYS}
+    out = {}
+    for rid, row in facts.items():
+        row = dict(row)
+        for name, key, limit, field in RESEARCH_KEYS:
+            item = research.get(rid, {}).get(name)
+            if row[key] is not None or not isinstance(item, dict):
+                continue
+            value, source = item.get(field), item.get("source")
+            if not valid_fact(value, limit) or not value and key == "monthMask" or value is None or not (isinstance(source, str) and source.startswith(("http://", "https://"))):
+                continue
+            if key == "monthMask":
+                value = widen_season(value)
+            row[key] = value
+            row["why"] = f"{row['why']} Research {name}: {item.get('text', '')} ({source})"
+            filled[key] += 1
+        if row["r3"] == 0 and row["r4"] is None:
+            row["r4"] = 0          # no room for 3 means no room for 4
+        if row["r4"] == 1 and row["r3"] is None:
+            row["r3"] = 1          # a room for 4 also takes 3
+        out[rid] = row
+    return out, filled
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--src", default=DEFAULT_SRC)
@@ -222,7 +272,8 @@ def main():
     derived = Path(args.src) / "derived"
     records = dict(source_records(args.src))
     overrides = json.loads((derived / "trip-overrides.json").read_text(encoding="utf-8"))
-    facts = derive(records, overrides)
+    facts, filled = fill_gaps(derive(records, overrides), load_research(derived))
+    print(f"research filled: {filled}")
     (derived / "trip-facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (derived / "trip-report.md").write_text(format_report(facts, records, overrides), encoding="utf-8")
     print(f"{len(facts)} hotels, {len(overrides)} hand overrides")
