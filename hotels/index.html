@@ -22,14 +22,14 @@
   <script src="/gitter-theme.js?v=3"></script>
   <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/gitter.css?v=13">
-  <link rel="stylesheet" href="/hotels/hotels.css?v=4">
+  <link rel="stylesheet" href="/hotels/hotels.css?v=5">
   <script src="/lang.js?v=1"></script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"CollectionPage","name":"Hotel Atlas","url":"https://ian.lu/hotels/","description":"A searchable list of luxury hotels worldwide, checked for dinner, food, size, location and guest ratings.","inLanguage":["lb","en"]}
   </script>
   <script data-goatcounter="https://ianm.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <script defer src="/count.js?v=4"></script>
-  <script defer src="/hotels/hotels.js?v=5"></script>
+  <script defer src="/hotels/hotels.js?v=6"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -85,11 +85,41 @@
       </div>
       <div class="hx-panel" id="hxPanel">
         <div class="hx-selects">
-          <label class="hx-field"><span id="hxLblRegion"></span><select id="hxRegion" class="gt-input"></select></label>
-          <label class="hx-field"><span id="hxLblCountry"></span><select id="hxCountry" class="gt-input"></select></label>
+          <div class="hx-field hx-facet">
+            <span id="hxLblRegion"></span>
+            <button type="button" class="gt-input hx-facet-button" id="hxRegion" aria-expanded="false" aria-controls="hxRegionChoices" aria-labelledby="hxLblRegion hxRegion" disabled></button>
+            <div class="hx-choices" id="hxRegionChoices" role="group" aria-labelledby="hxLblRegion" hidden>
+              <button type="button" class="gt-link hx-clear"></button>
+              <div class="hx-options"></div>
+            </div>
+          </div>
+          <div class="hx-field hx-facet">
+            <span id="hxLblCountry"></span>
+            <button type="button" class="gt-input hx-facet-button" id="hxCountry" aria-expanded="false" aria-controls="hxCountryChoices" aria-labelledby="hxLblCountry hxCountry" disabled></button>
+            <div class="hx-choices" id="hxCountryChoices" role="group" aria-labelledby="hxLblCountry" hidden>
+              <input type="search" class="gt-input" id="hxCountrySearch" autocomplete="off">
+              <button type="button" class="gt-link hx-clear"></button>
+              <div class="hx-options"></div>
+              <p id="hxCountryEmpty" role="status" hidden></p>
+            </div>
+          </div>
           <label class="hx-field"><span id="hxLblStatus"></span><select id="hxStatus" class="gt-input"></select></label>
-          <label class="hx-field"><span id="hxLblSize"></span><select id="hxSize" class="gt-input"></select></label>
-          <label class="hx-field"><span id="hxLblType"></span><select id="hxType" class="gt-input"></select></label>
+          <div class="hx-field hx-facet">
+            <span id="hxLblSize"></span>
+            <button type="button" class="gt-input hx-facet-button" id="hxSize" aria-expanded="false" aria-controls="hxSizeChoices" aria-labelledby="hxLblSize hxSize" disabled></button>
+            <div class="hx-choices" id="hxSizeChoices" role="group" aria-labelledby="hxLblSize" hidden>
+              <button type="button" class="gt-link hx-clear"></button>
+              <div class="hx-options"></div>
+            </div>
+          </div>
+          <div class="hx-field hx-facet">
+            <span id="hxLblType"></span>
+            <button type="button" class="gt-input hx-facet-button" id="hxType" aria-expanded="false" aria-controls="hxTypeChoices" aria-labelledby="hxLblType hxType" disabled></button>
+            <div class="hx-choices" id="hxTypeChoices" role="group" aria-labelledby="hxLblType" hidden>
+              <button type="button" class="gt-link hx-clear"></button>
+              <div class="hx-options"></div>
+            </div>
+          </div>
           <label class="hx-field"><span id="hxLblRating"></span><select id="hxRating" class="gt-input"></select></label>
           <label class="hx-field"><span id="hxLblSort"></span><select id="hxSort" class="gt-input"></select></label>
         </div>

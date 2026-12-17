@@ -23,6 +23,105 @@ async function storage(page) {
   }));
 }
 
+function choice(page, field, value) {
+  return page.locator(`#hx${field}Choices input[type="checkbox"][value="${value}"]`);
+}
+
+async function selectChoices(page, field, ...values) {
+  await page.click(`#hx${field}`);
+  for (const value of values) await choice(page, field, value).check();
+  await page.keyboard.press("Escape");
+}
+
+async function checkMultipleChoices(h, hotels) {
+  const { page } = h;
+  const count = async () => Number((await page.locator("#hxCount").innerText()).split(" of ")[0].replace(/\D/g, ""));
+  const checked = (field) => page.locator(`#hx${field}Choices input:checked`).evaluateAll((boxes) => boxes.map((box) => box.value));
+  const params = () => new URL(page.url()).searchParams;
+
+  h.step("country search and checkboxes work with the keyboard");
+  const country = page.getByRole("button", { name: "Country All countries", exact: true });
+  await country.press("Enter");
+  h.eq(await country.getAttribute("aria-expanded"), "true", "Enter opens the country disclosure");
+  h.expect(await page.getByRole("group", { name: "Country", exact: true }).isVisible(), "the panel has an accessible group name");
+  await page.keyboard.press("Tab");
+  h.eq(await page.evaluate(() => document.activeElement.id), "hxCountrySearch", "Tab reaches the country search");
+  const search = page.getByRole("searchbox", { name: "Search countries" });
+  await search.fill("zzzzz");
+  h.expect(await page.isVisible("#hxCountryEmpty"), "a search with no matching countries has a status message");
+  await search.fill("france");
+  const france = page.getByRole("checkbox", { name: /^France \(\d+\)$/ });
+  h.eq(await page.getByRole("group", { name: "Country", exact: true }).getByRole("checkbox").count(), 1, "search narrows the checkbox list");
+  // WebKit on macOS uses Option-Tab to include every interactive element.
+  const fullTab = process.env.FLOW_BROWSER === "webkit" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(fullTab);
+  h.eq(await page.evaluate(() => document.activeElement.textContent), "Clear all", "keyboard navigation reaches the panel's Clear all button");
+  await page.keyboard.press(fullTab);
+  h.eq(await page.evaluate(() => document.activeElement.value), "France", "Tab reaches the matching checkbox");
+  await page.keyboard.press("Space");
+  h.expect(await france.isChecked(), "Space selects France");
+  h.eq(await page.evaluate(() => document.activeElement.value), "France", "the checkbox keeps focus when counts update");
+  h.eq(await count(), hotels.filter((hotel) => hotel.k === "France").length, "one country returns only its hotels");
+  await search.fill("italy");
+  await page.getByRole("checkbox", { name: /^Italy \(\d+\)$/ }).check();
+  const union = hotels.filter((hotel) => ["France", "Italy"].includes(hotel.k));
+  h.eq(await count(), union.length, "France plus Italy gives the union");
+  h.eq(await page.locator("#hxCountry").innerText(), `2 of ${new Set(hotels.map((hotel) => hotel.k)).size} selected`, "country summary counts selections, including those hidden by search");
+  await page.keyboard.press("Escape");
+  h.eq(await page.locator("#hxCountry").getAttribute("aria-expanded"), "false", "Escape closes the disclosure");
+  h.eq(await page.evaluate(() => document.activeElement.id), "hxCountry", "Escape returns focus to the button");
+
+  h.step("multiple choices combine across facets and round-trip in the URL");
+  await selectChoices(page, "Region", "Europe", "Alps");
+  await selectChoices(page, "Type", "l", "c");
+  await selectChoices(page, "Size", "60", "301");
+  await page.selectOption("#hxStatus", "f");
+  const inRegions = (hotel) => ["Europe", "Alps"].includes(hotel.r);
+  const inSizes = (hotel) => hotel.m > 0 && (hotel.m <= 60 || hotel.m > 300);
+  const expected = union.filter((hotel) => inRegions(hotel) && inSizes(hotel) && hotel.f);
+  h.eq(await count(), expected.length, "choices are ANDed across facets and status");
+  h.eq(await page.locator("#hxToggle").textContent(), "Filters (5)", "the badge counts five active filter groups");
+  const selectedParams = { r: "Europe,Alps", c: "France,Italy", t: "l,c", z: "60,301", s: "f" };
+  h.eq(Object.fromEntries(Object.keys(selectedParams).map((key) => [key, params().get(key)])), selectedParams, "multi-value URL contains comma-separated choices");
+  const roundTrip = new URL(page.url());
+  await h.goto(roundTrip.pathname + roundTrip.search);
+  await page.waitForSelector(".hx-row");
+  h.eq(await count(), expected.length, "the shared URL restores the same results");
+  h.eq(await checked("Country"), ["France", "Italy"], "the shared URL restores both country checkboxes");
+  h.eq(await checked("Region"), ["Europe", "Alps"], "the shared URL restores both regions");
+  h.eq(await checked("Type"), ["l", "c"], "the shared URL restores both types");
+  h.eq(await checked("Size"), ["60", "301"], "the shared URL restores both sizes");
+  await page.click("#hxCountry");
+  const belgium = hotels.filter((hotel) => hotel.k === "Belgium" && inRegions(hotel) && inSizes(hotel) && hotel.f).length;
+  h.expect(await page.getByRole("checkbox", { name: `Belgium (${belgium})`, exact: true }).isVisible(), "country counts ignore country selections and respect other filters");
+  h.eq(await choice(page, "Country", "Japan").count(), 0, "country options stay within the selected regions");
+  await choice(page, "Country", "Belgium").check();
+  await page.click("#hxRegion");
+  h.expect(await page.isHidden("#hxCountryChoices"), "clicking outside closes the previous disclosure");
+  await choice(page, "Region", "Europe").uncheck();
+  h.eq(params().get("c"), "France,Italy", "narrowing the region drops Belgium and keeps both Alpine countries");
+  await page.keyboard.press("Escape");
+  await page.click("#hxCountry");
+  await page.getByRole("button", { name: "Clear all", exact: true }).click();
+  h.eq(await checked("Country"), [], "panel Clear all deselects all countries");
+  h.expect(!params().has("c") && params().get("r") === "Alps", "panel Clear all affects only that filter");
+  await page.click("#hxReset");
+  h.eq(await count(), hotels.length, "page Reset restores the full list");
+  h.expect(["r", "c", "t", "z", "s"].every((key) => !params().has(key)), "page Reset clears filter URL parameters");
+  h.eq(await page.locator("#hxRegion").innerText(), "All regions", "empty selections use the unfiltered summary");
+
+  h.step("old single-value links and mixed-validity URLs");
+  const legacy = hotels.filter((hotel) => hotel.r === "Europe" && hotel.k === "France" && !hotel.cy && hotel.m > 0 && hotel.m <= 150);
+  await h.goto("/hotels/?r=Europe&c=France&t=l&z=150&lang=en");
+  await page.waitForSelector(".hx-row");
+  h.eq(await count(), legacy.length, "a legacy single-value URL keeps its original meaning");
+  await h.goto("/hotels/?r=Europe,toString&c=France,France,Japan,unknown&t=l,invalid&z=150,999&lang=en");
+  await page.waitForSelector(".hx-row");
+  h.eq(await count(), legacy.length, "invalid, duplicate and out-of-region values do not change the result");
+  h.eq(await checked("Country"), ["France"], "only the valid country in the selected region is checked");
+  await page.click("#hxReset");
+}
+
 async function checkPins(h, hotels, geo, label) {
   const count = hotels.filter((hotel) => geo[hotel.i]).length;
   const format = (n) => n.toLocaleString("en-GB");
@@ -149,6 +248,9 @@ async function checkTrip(h, index, details, geo, network, hits, walk) {
   await page.click("#hxMapView");
   await page.waitForSelector("#hxMap .leaflet-tile-loaded");
   await checkPins(h, shown, geo, "trip filters on");
+  await selectChoices(page, "Country", "France", "Italy");
+  await checkPins(h, shown.filter((hotel) => ["France", "Italy"].includes(hotel.k)), geo, "country union with trip filters on");
+  await page.click("#hxReset");
   h.eq(await page.locator("#hxSeasonFilter").innerText(), "Open on your dates", "English season chip");
   h.eq(await page.locator("#hxPartyFilter").innerText(), "Fits 3 people", "English party chip");
   await page.click("#hxSeasonFilter");
@@ -226,9 +328,10 @@ export const flow = {
     const { page } = h;
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const policyErrors = [], mapRequests = [], network = [];
+    const policyErrors = [], consoleErrors = [], mapRequests = [], network = [];
     page.on("console", (message) => {
       if (/integrity|digest|content.security.policy|\bCSP\b/i.test(message.text())) policyErrors.push(message.text());
+      if (message.type() === "error") consoleErrors.push(message.text());
     });
     page.on("request", (request) => {
       const url = request.url();
@@ -260,7 +363,7 @@ export const flow = {
     h.step("filters: region, status, served dinner, padel; reset brings everything back");
     await page.click("#hxReset");
     await page.waitForFunction((n) => document.getElementById("hxCount").textContent.endsWith(`of ${n.toLocaleString("en-GB")} hotels`) && document.querySelectorAll(".hx-row").length === 30, all);
-    await page.selectOption("#hxRegion", "Alps");
+    await selectChoices(page, "Region", "Alps");
     await page.selectOption("#hxStatus", "f");
     const alpsFit = Number((await page.locator("#hxCount").textContent()).split(" of ")[0].replace(/\D/g, ""));
     h.expect(alpsFit > 5 && alpsFit < 200, `Alps + fit = ${alpsFit}`);
@@ -271,15 +374,17 @@ export const flow = {
     h.expect(await page.evaluate(() => [...document.querySelectorAll(".hx-row")].every((r) => r.querySelector(".hx-tags").textContent.includes("Padel"))), "every card shows the Padel tag");
     h.expect(page.url().includes("r=Alps") && page.url().includes("p=1"), "the filters are in the URL (shareable)");
     await page.click("#hxReset");
-    await page.selectOption("#hxType", "c");
+    await selectChoices(page, "Type", "c");
     const cityCount = Number((await page.locator("#hxCount").textContent()).split(" of ")[0].replace(/\D/g, ""));
     h.expect(cityCount > 100 && cityCount < all, `city only = ${cityCount}`);
-    await page.selectOption("#hxType", "");
+    await page.click("#hxType");
+    await page.getByRole("button", { name: "Clear all", exact: true }).click();
+    await page.keyboard.press("Escape");
     await page.click('.hx-chip[data-k="fb"]');
     const forbes = Number((await page.locator("#hxCount").textContent()).split(" of ")[0].replace(/\D/g, ""));
     h.expect(forbes > 50 && forbes < all, `Forbes-rated = ${forbes}`);
     await page.click("#hxReset");
-    await page.selectOption("#hxSize", "60");
+    await selectChoices(page, "Size", "60");
     h.expect(await page.evaluate(() => [...document.querySelectorAll(".hx-row .hx-tags")].every((t) => { const m = /(\d+) rooms/.exec(t.textContent); return m && Number(m[1]) <= 60; })), "size filter: every card has at most 60 rooms");
     await page.click("#hxReset");
 
@@ -356,8 +461,14 @@ export const flow = {
     await page.waitForSelector(".hx-row");
     h.expect((await page.locator("#hxLead").textContent()).startsWith("Hotellen op der ganzer Welt"), "lead text in Luxembourgish");
     h.expect((await page.locator("#hxCount").textContent()).includes(" vun "), "count line in Luxembourgish");
-    const lbCountries = await page.locator("#hxCountry option").allTextContents();
+    const lbCountries = await page.locator("#hxCountryChoices label").allTextContents();
     h.expect(lbCountries.some(o => o.startsWith("Belsch")) && !lbCountries.some(o => o.startsWith("Belgium")), "country names in Luxembourgish");
+    await selectChoices(page, "Region", "Alps", "Europe");
+    h.eq(await page.locator("#hxRegion").innerText(), "2 vun 9 gewielt", "Luxembourgish selection summary");
+    await page.click("#hxRegion");
+    await page.getByRole("button", { name: "Alles läschen", exact: true }).click();
+    h.eq(await page.locator("#hxRegion").innerText(), "All Regiounen", "Luxembourgish clear and unfiltered summary");
+    await page.keyboard.press("Escape");
     await page.fill("#hxQ", "Spuenien");
     await page.waitForTimeout(400);
     h.expect((await page.locator(".hx-place").first().textContent()).includes("Spuenien"), "search finds the Luxembourgish country name");
@@ -365,13 +476,14 @@ export const flow = {
     await h.goto("/hotels/?lang=en");
     await page.waitForSelector(".hx-row");
     h.expect((await page.locator("#hxLead").textContent()).startsWith("Hotels worldwide"), "and in English");
-    h.expect((await page.locator("#hxCountry option").allTextContents()).some(o => o.startsWith("Belgium")), "country names in English");
+    h.expect((await page.locator("#hxCountryChoices label").allTextContents()).some(o => o.startsWith("Belgium")), "country names in English");
+    const index = chunks.index[1];
+    await checkMultipleChoices(h, index.hotels);
 
     h.step("map opens on demand with real cdnjs assets, clustered pins and stubbed tiles");
     h.eq(mapRequests, [], "no cdnjs, tile or geo request during any list interaction");
     h.expect(await page.locator("#hxViews button").evaluateAll((buttons) => buttons.every((b) => b.offsetHeight >= 44 && b.offsetWidth >= 44)), "view buttons have 44 px touch targets");
     const initialStorage = await storage(page);
-    const index = chunks.index[1];
     const geoResponse = page.waitForResponse((response) => response.url().endsWith(`/hotels/data/${index.geo}.${index.v}.json`));
     await page.focus("#hxMapView");
     await page.keyboard.press("Enter");
@@ -400,7 +512,7 @@ export const flow = {
     h.expect(!hits.length && !/ownStay|Our stay|our stay/.test(JSON.stringify(geo)), "geo passes the privacy checks");
 
     h.step("filter map by region, status and search, then open a pin");
-    await page.selectOption("#hxRegion", "Alps");
+    await selectChoices(page, "Region", "Alps");
     await page.selectOption("#hxStatus", "f");
     await checkPins(h, index.hotels.filter((hotel) => hotel.r === "Alps" && hotel.f), geo, "Alps + fit");
     await page.click("#hxReset");
@@ -436,7 +548,15 @@ export const flow = {
       if (width === 390) {
         await h.goto("/hotels/?view=map&lang=lb");
         await page.waitForSelector("#hxMap .leaflet-tile-loaded");
+        await page.click("#hxToggle");
       }
+      await page.click("#hxCountry");
+      h.expect(await page.evaluate(() => {
+        const panel = document.querySelector("#hxCountryChoices");
+        const { left, right, width } = panel.getBoundingClientRect();
+        return width > 0 && left >= 0 && right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
+      }), `${width}×${height}: open country panel fits without horizontal scrolling`);
+      await page.keyboard.press("Escape");
       await page.locator("#hxMap").scrollIntoViewIfNeeded();
       h.expect(await page.isVisible("#hxMap") && await page.evaluate(() =>
         document.documentElement.scrollWidth <= innerWidth && document.getElementById("hxMap").offsetHeight >= 360), `${width}×${height}: visible map, no overflow`);
@@ -448,6 +568,7 @@ export const flow = {
         }
       }
     }
+    h.eq(consoleErrors, [], "no console errors during list and map interactions");
     await page.route("**/hotels/data/geo.*.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
     await h.goto("/hotels/?view=map&lang=en");
     await page.waitForSelector("#hxMapRetry");

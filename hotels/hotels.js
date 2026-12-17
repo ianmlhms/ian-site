@@ -20,7 +20,11 @@
     allStatus: { lb: "Passt + Grenzfall", en: "Fit + borderline" }, onlyFit: { lb: "Nëmmen: passt", en: "Fit only" }, onlyBorder: { lb: "Nëmmen: Grenzfall", en: "Borderline only" },
     anySize: { lb: "Egal", en: "Any size" }, s60: { lb: "Bis 60 Zëmmeren", en: "Up to 60 rooms" }, s150: { lb: "Bis 150 Zëmmeren", en: "Up to 150 rooms" },
     s300: { lb: "Bis 300 Zëmmeren", en: "Up to 300 rooms" }, s301: { lb: "Méi wéi 300 Zëmmeren", en: "Over 300 rooms" },
-    typeAll: { lb: "Fräizäit + Stad", en: "Leisure + city" }, typeLeisure: { lb: "Nëmme Fräizäit", en: "Leisure only" }, typeCity: { lb: "Nëmme Stad", en: "City only" },
+    typeAll: { lb: "Fräizäit + Stad", en: "Leisure + city" }, typeLeisure: { lb: "Fräizäit", en: "Leisure" }, typeCity: { lb: "Stad", en: "City" },
+    selected: { lb: "{n} vun {total} gewielt", en: "{n} of {total} selected" },
+    clearChoices: { lb: "Alles läschen", en: "Clear all" },
+    countrySearch: { lb: "Land sichen", en: "Search countries" },
+    countryEmpty: { lb: "Keng Länner fonnt.", en: "No countries found." },
     sortMatch: { lb: "Beschte Match", en: "Best match" }, sortTa: { lb: "TripAdvisor", en: "TripAdvisor score" }, sortFood: { lb: "Iessen", en: "Food score" },
     sortName: { lb: "Numm (A–Z)", en: "Name (A–Z)" }, sortRooms: { lb: "Wéinegst Zëmmeren", en: "Fewest rooms" },
     chipDinner: { lb: "Zerwéiert Owesiessen", en: "Served dinner" }, chipHb: { lb: "Hallefpensioun-Menü", en: "Half-board menu" },
@@ -109,6 +113,15 @@
     "Switzerland": "Schwäiz", "Tanzania": "Tansania", "Tunisia": "Tunesien", "Turkey": "Tierkei", "Turks and Caicos Islands": "Turks- a Caicosinselen",
     "United Arab Emirates": "Vereenegt Arabesch Emirater", "United Kingdom": "Groussbritannien", "United States": "Vereenegt Staaten"
   };
+  var SIZES = { "60": "s60", "150": "s150", "300": "s300", "301": "s301" };
+  var TYPES = { l: "typeLeisure", c: "typeCity" };
+  var FACETS = {
+    region: { id: "Region", param: "r", all: "allRegions", values: Object.keys(REGIONS) },
+    country: { id: "Country", param: "c", all: "allCountries", values: [] },
+    size: { id: "Size", param: "z", all: "anySize", values: Object.keys(SIZES) },
+    type: { id: "Type", param: "t", all: "typeAll", values: Object.keys(TYPES) }
+  };
+  var FACET_KEYS = Object.keys(FACETS);
   var SORTS = ["match", "ta", "food", "name", "rooms"];
   var CHIPS = [["d", "chipDinner", "sd"], ["h", "chipHb", "hb"], ["p", "chipPadel", "pd"], ["n", "chipTennis", "tn"], ["fb", "chipForbes", "fb"],
     ["food", "foodMin"], ["beach", "ownBeach"], ["modern", "modern"]];
@@ -136,7 +149,7 @@
   var meta = document.querySelector('meta[name="hotels-data"]');
   var VERSION = meta ? meta.content : "";
   var state = { hotels: [], chunks: [], geo: "", tripFile: "", trip: null, months: 0, seasonOff: false, partyOff: false,
-    map: false, q: "", region: "", country: "", status: "", size: "", type: "", rating: "", sort: "match", flags: {}, limit: PAGE, open: "" };
+    map: false, q: "", region: [], country: [], status: "", size: [], type: [], rating: "", sort: "match", flags: {}, limit: PAGE, open: "" };
   var shown = [];
   var chunkCache = {};
 
@@ -144,11 +157,14 @@
     var p = new URLSearchParams(location.search);
     state.map = p.get("view") === "map";
     state.q = p.get("q") || "";
-    state.region = p.get("r") || "";
-    state.country = p.get("c") || "";
+    FACET_KEYS.forEach(function (key) {
+      var facet = FACETS[key];
+      state[key] = Array.from(new Set((p.get(facet.param) || "").split(",").filter(function (value) {
+        // The hotel index validates countries once it has loaded.
+        return value && (key === "country" || facet.values.includes(value));
+      })));
+    });
     state.status = ["f", "b"].indexOf(p.get("s")) >= 0 ? p.get("s") : "";
-    state.size = ["60", "150", "300", "301"].indexOf(p.get("z")) >= 0 ? p.get("z") : "";
-    state.type = ["l", "c"].indexOf(p.get("t")) >= 0 ? p.get("t") : "";
     state.rating = RATINGS.indexOf(p.get("rating")) >= 0 ? p.get("rating") : "";
     state.seasonOff = p.get("season") === "0";
     state.partyOff = p.get("party") === "0";
@@ -158,13 +174,14 @@
   }
   function writeUrl() {
     var p = new URLSearchParams();
+    var language = new URLSearchParams(location.search).get("lang");
+    if (language === "lb" || language === "en") p.set("lang", lang());
     if (state.map) p.set("view", "map");
     if (state.q) p.set("q", state.q);
-    if (state.region) p.set("r", state.region);
-    if (state.country) p.set("c", state.country);
+    FACET_KEYS.forEach(function (key) {
+      if (state[key].length) p.set(FACETS[key].param, state[key].join(","));
+    });
     if (state.status) p.set("s", state.status);
-    if (state.size) p.set("z", state.size);
-    if (state.type) p.set("t", state.type);
     if (state.rating) p.set("rating", state.rating);
     if (state.trip && state.seasonOff) p.set("season", "0");
     if (state.trip && partySize() && state.partyOff) p.set("party", "0");
@@ -375,18 +392,34 @@
     if (chip[0] === "modern") return h.st === "modern";
     return !!h[chip[2]];
   }
+  function includesChoice(values, value) {
+    return !values.length || values.includes(value);
+  }
+  function matchesSize(h, size) {
+    return h.m && (size === "301" ? h.m > 300 : h.m <= Number(size));
+  }
+  function syncCountries() {
+    var countries = new Set();
+    state.hotels.forEach(function (h) {
+      if (includesChoice(state.region, h.r)) countries.add(h.k);
+    });
+    FACETS.country.values = Array.from(countries);
+    state.country = state.country.filter(function (c) { return countries.has(c); });
+  }
+  function clearHotelFilters() {
+    FACET_KEYS.forEach(function (key) { state[key] = []; });
+    state.q = state.status = state.rating = "";
+    CHIPS.forEach(function (c) { state.flags[c[0]] = false; });
+    $("hxQ").value = "";
+    syncCountries();
+  }
   function matches(h, skip) {
-    if (skip !== "region" && state.region && h.r !== state.region) return false;
-    if (skip !== "country" && state.country && h.k !== state.country) return false;
+    if (skip !== "region" && !includesChoice(state.region, h.r)) return false;
+    if (skip !== "country" && !includesChoice(state.country, h.k)) return false;
     if (state.status === "f" && !h.f) return false;
     if (state.status === "b" && h.f) return false;
-    if (state.size) {
-      var z = +state.size;
-      if (!h.m) return false;
-      if (z === 301 ? h.m <= 300 : h.m > z) return false;
-    }
-    if (state.type === "l" && h.cy) return false;
-    if (state.type === "c" && !h.cy) return false;
+    if (skip !== "size" && state.size.length && !state.size.some(function (size) { return matchesSize(h, size); })) return false;
+    if (skip !== "type" && !includesChoice(state.type, h.cy ? "c" : "l")) return false;
     if (state.rating && !(h.ta ? h.ta[0] >= Number(state.rating) / 10 : h.bk && h.bk[0] >= 9)) return false;
     for (var i = 0; i < CHIPS.length; i++) if (state.flags[CHIPS[i][0]] && !matchChip(h, CHIPS[i])) return false;
     if (state.q) {
@@ -461,14 +494,13 @@
     $("hxCount").textContent = count;
     $("hxEmpty").hidden = shown.length > 0;
     $("hxEmpty").textContent = t("empty");
-    var filtering = !!(state.q || state.region || state.country || state.status || state.size || state.type || state.rating ||
-      state.seasonOff && state.trip || state.partyOff && partySize() || CHIPS.some(function (c) { return state.flags[c[0]]; }));
-    $("hxReset").hidden = !filtering;
-    var active = [state.region, state.country, state.status, state.size, state.type, state.rating].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
+    var active = FACET_KEYS.filter(function (key) { return state[key].length; }).length +
+      [state.status, state.rating].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
+    $("hxReset").hidden = !(active || state.q || state.seasonOff && state.trip || state.partyOff && partySize());
     if (state.trip) active += Number(!state.seasonOff) + Number(!!partySize() && !state.partyOff);
     $("hxToggle").textContent = t("filters") + (active ? " (" + active + ")" : "");
     syncTripChips();
-    syncSelects();
+    syncFacets();
     $("hxListView").setAttribute("aria-pressed", String(!state.map));
     $("hxMapView").setAttribute("aria-pressed", String(state.map));
     $("hxMapBox").hidden = !state.map;
@@ -495,18 +527,55 @@
     $("hxPartyFilter").textContent = t("fitsParty", { n: people });
     $("hxPartyFilter").setAttribute("aria-pressed", String(!state.partyOff));
   }
-  function syncSelects() {
-    var regionCounts = {}, countryCounts = {};
+  function countrySearchText(value) {
+    return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+  function filterCountryChoices() {
+    var query = countrySearchText($("hxCountrySearch").value.trim()), found = false;
+    $("hxCountryChoices").querySelectorAll(".hx-options label").forEach(function (label) {
+      var value = label.firstChild.value;
+      label.hidden = ![value, countryName(value)].some(function (name) { return countrySearchText(name).includes(query); });
+      if (!label.hidden) found = true;
+    });
+    $("hxCountryEmpty").hidden = found;
+  }
+  function syncFacet(key, counts, name) {
+    var facet = FACETS[key], selected = state[key], values = facet.values;
+    var button = $("hx" + facet.id), list = $("hx" + facet.id + "Choices").querySelector(".hx-options");
+    if (key === "country") values = values.slice().sort(function (a, b) { return name(a).localeCompare(name(b), lang()); });
+    button.disabled = !state.hotels.length;
+    button.textContent = selected.length ? t("selected", { n: num(selected.length), total: num(values.length) }) : t(facet.all);
+    // Keep the focused checkbox and the list's scroll position when only counts or selections change.
+    if (list.children.length !== values.length || values.some(function (value, i) { return value !== list.children[i].firstChild.value; })) {
+      list.innerHTML = values.map(function (value) {
+        return '<label><input type="checkbox" value="' + esc(value) + '"><span></span></label>';
+      }).join("");
+    }
+    values.forEach(function (value, i) {
+      var label = list.children[i];
+      label.firstChild.checked = selected.includes(value);
+      label.lastChild.textContent = name(value) + " (" + num(counts[value] || 0) + ")";
+    });
+  }
+  function syncFacets() {
+    var region = Object.create(null), country = Object.create(null), size = {}, type = {};
     state.hotels.forEach(function (h) {
       if (!matchesTrip(h)) return;
-      if (matches(h, "region")) regionCounts[h.r] = (regionCounts[h.r] || 0) + 1;
-      if (matches(h, "country")) countryCounts[h.k] = (countryCounts[h.k] || 0) + 1;
+      if (matches(h, "region")) region[h.r] = (region[h.r] || 0) + 1;
+      if (matches(h, "country")) country[h.k] = (country[h.k] || 0) + 1;
+      if (matches(h, "size")) FACETS.size.values.forEach(function (value) {
+        if (matchesSize(h, value)) size[value] = (size[value] || 0) + 1;
+      });
+      if (matches(h, "type")) {
+        var value = h.cy ? "c" : "l";
+        type[value] = (type[value] || 0) + 1;
+      }
     });
-    var regions = Object.keys(REGIONS).filter(function (r) { return regionCounts[r] || r === state.region; });
-    $("hxRegion").innerHTML = optionList([["", t("allRegions")]].concat(regions.map(function (r) { return [r, REGIONS[r][lang()] + " (" + (regionCounts[r] || 0) + ")"]; })), state.region);
-    var countries = Object.keys(countryCounts).sort(function (a, b) { return countryName(a).localeCompare(countryName(b), lang()); });
-    if (state.country && !countryCounts[state.country]) countries.push(state.country);
-    $("hxCountry").innerHTML = optionList([["", t("allCountries")]].concat(countries.map(function (c) { return [c, countryName(c) + " (" + (countryCounts[c] || 0) + ")"]; })), state.country);
+    syncFacet("region", region, function (value) { return REGIONS[value][lang()]; });
+    syncFacet("country", country, countryName);
+    syncFacet("size", size, function (value) { return t(SIZES[value]); });
+    syncFacet("type", type, function (value) { return t(TYPES[value]); });
+    filterCountryChoices();
   }
   function fillStatic() {
     document.documentElement.lang = lang();
@@ -516,8 +585,15 @@
     $("hxQ").setAttribute("aria-label", t("search"));
     [["Region", "region"], ["Country", "country"], ["Status", "status"], ["Size", "size"], ["Type", "type"], ["Sort", "sort"], ["Rating", "rating"]].forEach(function (p) { $("hxLbl" + p[0]).textContent = t(p[1]); });
     $("hxStatus").innerHTML = optionList([["", t("allStatus")], ["f", t("onlyFit")], ["b", t("onlyBorder")]], state.status);
-    $("hxSize").innerHTML = optionList([["", t("anySize")], ["60", t("s60")], ["150", t("s150")], ["300", t("s300")], ["301", t("s301")]], state.size);
-    $("hxType").innerHTML = optionList([["", t("typeAll")], ["l", t("typeLeisure")], ["c", t("typeCity")]], state.type);
+    FACET_KEYS.forEach(function (key) {
+      var facet = FACETS[key];
+      if (!state.hotels.length) $("hx" + facet.id).textContent = t(facet.all);
+      $("hx" + facet.id + "Choices").querySelector(".hx-clear").textContent = t("clearChoices");
+    });
+    $("hxCountrySearch").placeholder = t("countrySearch");
+    $("hxCountrySearch").setAttribute("aria-label", t("countrySearch"));
+    $("hxCountryEmpty").textContent = t("countryEmpty");
+    $("hxFiltersBox").setAttribute("aria-label", t("filters"));
     $("hxRating").innerHTML = optionList([["", t("anyRating")], ["45", t("minRating", { n: "4.5" })], ["40", t("minRating", { n: "4.0" })]], state.rating);
     $("hxSort").innerHTML = optionList([["match", t("sortMatch")], ["ta", t("sortTa")], ["food", t("sortFood")], ["name", t("sortName")], ["rooms", t("sortRooms")]], state.sort);
     $("hxChips").innerHTML = CHIPS.map(function (c) { return '<button type="button" class="hx-chip" data-k="' + c[0] + '" aria-pressed="' + !!state.flags[c[0]] + '">' + esc(t(c[1])) + "</button>"; }).join("");
@@ -809,6 +885,59 @@
   }
 
   /* ---------- events ---------- */
+  var openFacet = null;
+  function closeFacet(restoreFocus) {
+    if (!openFacet) return;
+    var button = openFacet;
+    openFacet = null;
+    $(button.getAttribute("aria-controls")).hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (button.id === "hxCountry") {
+      $("hxCountrySearch").value = "";
+      filterCountryChoices();
+    }
+    if (restoreFocus) button.focus();
+  }
+  function bindFacets() {
+    FACET_KEYS.forEach(function (key) {
+      var id = "hx" + FACETS[key].id, button = $(id), panel = $(id + "Choices");
+      button.addEventListener("click", function () {
+        var opening = panel.hidden;
+        closeFacet(false);
+        if (!opening) return;
+        openFacet = button;
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        button.focus({ preventScroll: true });
+      });
+      panel.addEventListener("change", function (e) {
+        var input = e.target;
+        if (input.type !== "checkbox") return;
+        if (input.checked) state[key].push(input.value);
+        else state[key] = state[key].filter(function (value) { return value !== input.value; });
+        if (key === "region") syncCountries();
+        changed();
+      });
+      panel.querySelector(".hx-clear").addEventListener("click", function () {
+        if (!state[key].length) return;
+        state[key] = [];
+        if (key === "region") syncCountries();
+        changed();
+      });
+    });
+    $("hxCountrySearch").addEventListener("input", filterCountryChoices);
+    ["click", "focusin"].forEach(function (type) {
+      document.addEventListener(type, function (e) {
+        if (openFacet && !openFacet.parentElement.contains(e.target)) closeFacet(false);
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && openFacet) {
+        e.preventDefault();
+        closeFacet(true);
+      }
+    });
+  }
   function changed(resetLimit) {
     if (resetLimit !== false) state.limit = PAGE;
     state.open = "";
@@ -817,6 +946,7 @@
   }
   function bind() {
     var timer;
+    bindFacets();
     $("hxTripEdit").addEventListener("click", function () { showTripForm($("hxTripForm").hidden, true); });
     $("hxTripCancel").addEventListener("click", function () { showTripForm(false, true); });
     $("hxTripForget").addEventListener("click", function () { updateTrip(null); });
@@ -836,10 +966,9 @@
       var v = e.target.value.trim();
       timer = setTimeout(function () { state.q = v; changed(); }, 120);
     });
-    [["hxRegion", "region"], ["hxCountry", "country"], ["hxStatus", "status"], ["hxSize", "size"], ["hxType", "type"], ["hxRating", "rating"], ["hxSort", "sort"]].forEach(function (p) {
+    [["hxStatus", "status"], ["hxRating", "rating"], ["hxSort", "sort"]].forEach(function (p) {
       $(p[0]).addEventListener("change", function (e) {
         state[p[1]] = e.target.value;
-        if (p[1] === "region") state.country = "";
         changed();
       });
     });
@@ -852,11 +981,10 @@
     });
     $("hxReset").addEventListener("click", function () {
       clearTimeout(timer);
-      state.q = state.region = state.country = state.status = state.size = state.type = state.rating = "";
+      closeFacet(false);
+      clearHotelFilters();
       state.seasonOff = state.partyOff = false;
       state.sort = "match";
-      CHIPS.forEach(function (c) { state.flags[c[0]] = false; });
-      $("hxQ").value = "";
       fillStatic();
       changed();
     });
@@ -868,6 +996,7 @@
     });
     $("hxToggle").addEventListener("click", function () {
       var panel = $("hxPanel"), collapsed = panel.classList.toggle("is-collapsed");
+      if (collapsed) closeFacet(false);
       $("hxToggle").setAttribute("aria-expanded", String(!collapsed));
     });
     function cardClick(e) {
@@ -904,6 +1033,7 @@
     $("hxQ").value = state.q;
     var narrow = window.matchMedia && matchMedia("(max-width: 700px)").matches;
     if (narrow) $("hxPanel").classList.add("is-collapsed");
+    $("hxToggle").setAttribute("aria-expanded", String(!narrow));
     fillStatic();
     bind();
     fetch("/hotels/data/index." + VERSION + ".json").then(function (r) {
@@ -914,6 +1044,7 @@
       state.chunks = idx.chunks;
       state.geo = idx.geo;
       state.tripFile = idx.trip;
+      syncCountries();
       loadTripFacts();
       $("hxViews").hidden = !state.geo;
       if (!state.geo) state.map = false;
@@ -922,7 +1053,7 @@
       if (state.open) {
         // a shared link to one hotel: show it even when the other filters in the link would hide it
         var h0 = state.hotels.find(function (h) { return h.i === state.open; });
-        if (!matches(h0)) { state.q = state.region = state.country = state.status = state.size = state.type = state.rating = ""; CHIPS.forEach(function (c) { state.flags[c[0]] = false; }); $("hxQ").value = ""; }
+        if (!matches(h0)) clearHotelFilters();
       }
       fillStatic();
       render();
