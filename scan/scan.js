@@ -12,6 +12,11 @@
   var ENDPOINT = 'https://lvksqmgfwkfbblfsozfk.supabase.co/functions/v1/fiche-scan';
   var KEY_PATTERN = /^[\x21-\x7E]{1,512}$/; // printable ASCII: safe as an HTTP header value
 
+  // Automatic page framing (OpenCV page detection, crop/warp and auto-capture) is OFF since 18 Dec 2026:
+  // it often framed the page wrong and cut half of it off. Every shot is now the whole camera frame.
+  // Set to true to bring it back.
+  var AUTO_FRAME = false;
+
   var DETECT_WIDTH = 480;
   var MAX_SOURCE_SIDE = 2600; // working size for photos from the file input
   var PAGE_MAX_SIDE = 1800;
@@ -76,7 +81,7 @@
   var state = Object.freeze({
     key: resolveKey(),
     pages: [],
-    autoOn: safeStorageGet(AUTO_STORAGE) !== '0',
+    autoOn: AUTO_FRAME && safeStorageGet(AUTO_STORAGE) !== '0',
     mode: 'camera', // 'camera' | 'fallback'
     isBusy: false,
     hasUnsentPages: false,
@@ -124,7 +129,7 @@
     els.send.disabled = count === 0 || state.isBusy;
     els.shutter.disabled = state.isBusy;
     els.hint.hidden = count === 0;
-    els.autoToggle.hidden = isFallback;
+    els.autoToggle.hidden = isFallback || !AUTO_FRAME;
     els.fallbackHint.hidden = !isFallback;
     els.video.hidden = isFallback;
     els.overlay.hidden = isFallback;
@@ -426,7 +431,7 @@
       showToast(MSG_NO_CAMERA);
     }
     // OpenCV loads only after the camera had its chance, so it never delays the preview.
-    camera.startOpenCv();
+    if (AUTO_FRAME) camera.startOpenCv();
   }
 
   function init() {
