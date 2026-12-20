@@ -22,3 +22,5 @@ python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/test.cjs > "$C/tes
 ```
 
 The test drives prescribed graph centrelines with the car's fixed-step update. It controls heading and longitudinal speed, so stuck time measures lack of motion during an update. It cannot certify steering difficulty. The test checks the active ground block every step, compares against the baked profile and samples rendered triangles with a downward ray approximately every 15 m. A separate throttle run at each start measures real animation frames. The test query parameter exposes the simulation for this harness.
+
+Kilometre members are gzip-compressed independently in 8 × 8 km regions. The world index stores the bundle number, offset and compressed length. Content-addressed packs split before 1,500,000 bytes. After a bake run `python3 -B scripts/luxroam/bundles.py` to validate all slices, then `python3 -B scripts/luxroam/hashes.py` to update the game cache manifest.

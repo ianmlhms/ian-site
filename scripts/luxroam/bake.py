@@ -124,13 +124,12 @@ for k,h,l,p in areas:
     size=number(h,3*number(l,[8 if p.area<300 else 11,9,15,3][kind]/3))
     tiles[x,z].extend(struct.pack('<BBH',kind,max(3,min(255,round(size*2))),len(pts)))
     for px,pz in pts: tiles[x,z].extend(struct.pack('<hh',round((px-x*1000)*10),round((pz-z*1000)*10)))
-files=[]
+from bundles import pack
+streams={}
 for x in range(80):
     for z in range(100):
         if not border.intersects(sh.box(x*1000,z*1000,x*1000+1000,z*1000+1000)) and (x,z) not in tiles: continue
         key=x*100+z
-        files.append(key)
-        (out/f'{key}.bin').write_bytes(gzip.compress(paint[z*100:z*100+100,x*100:x*100+100].tobytes()+tiles[x,z],6,mtime=0))
-manifest['tiles']=files
-(out/'world.json').write_text(json.dumps(manifest,separators=(',',':'),ensure_ascii=False))
+        streams[key]=gzip.compress(paint[z*100:z*100+100,x*100:x*100+100].tobytes()+tiles[x,z],6,mtime=0)
+pack(manifest,streams)
 print(time.time()-start,sum(p.stat().st_size for p in out.iterdir()),max((p.stat().st_size,p.name) for p in out.iterdir()))

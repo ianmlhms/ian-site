@@ -34,3 +34,9 @@ Open work is deployment and live verification.
 English touch emulation reached 11.09 m/s using the gas pedal. The default route visits Kirchberg and ends at the school. A simulated arrival displayed time, distance and fines. Clervaux to Esch-sur-Alzette routed 86.63 km through 1,736 nodes.
 
 Fetch and rebase succeeded. No conflict markers. Generated the game-only cache manifest (70,291 bytes outside data/). The only remaining site error is the required GAMEDATA_GAMES registration in sw.js, which is outside the authorised scope. No push yet.
+
+## Round 2
+
+### 1 · Regional delivery
+
+The authorised service worker registration passed the site check without a version bump. Round 1's first FTPS job exhausted retries. Replaced 2,803 standalone tiles with 57 independently addressable region bundles. All original compressed tiles compared byte for byte and decoded. Data now totals 13,849,422 bytes across 65 files, largest 1,200,000 bytes, largest region 558,908. The server advertised a valid 206 response. In Chromium nine tiles loaded from one local whole-file request or nine simulated 206 responses. Release verification in progress.

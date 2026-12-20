@@ -1,3 +1,4 @@
+import { tileReader } from './tiles.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -143,7 +144,8 @@ export async function load() {
     bed,
     elevation,
     near,
-    tiles: new Set(m.tiles),
+    tiles: new Set(Object.keys(m.tiles).map(Number)),
+    tile: tileReader(m),
     border: m.border,
   };
 }

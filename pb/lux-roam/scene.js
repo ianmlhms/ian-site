@@ -1,4 +1,4 @@
-import { binary, mix, distance } from './world.js';
+import { mix } from './world.js';
 const T = THREE,
   V = T.Vector3,
   colors = new Map();
@@ -206,7 +206,7 @@ export function landscape(scene, world) {
   async function request(k) {
     pending.add(k);
     try {
-      const buf = await binary([k + '.bin']);
+      const buf = await world.tile(k);
       if (!wanted.has(k)) return;
       const batches = new Map();
       buildings(batches, world, buf, Math.floor(k / 100) * 1000, (k % 100) * 1000);
@@ -216,6 +216,7 @@ export function landscape(scene, world) {
       last = '';
     } catch (e) {
       console.error(e);
+      setTimeout(() => { last = ''; }, 2000);
     } finally {
       pending.delete(k);
     }
