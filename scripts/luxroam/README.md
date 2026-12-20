@@ -11,3 +11,14 @@ uv pip install --python "$C/env/bin/python" osmium numpy scipy rasterio shapely 
 ```
 
 The first pass caches features for repeat bakes. The manifest orders gzip stream fragments. The DEM stores signed quarter-metre row deltas. Graph indices refer to shared junctions. Place anchors use the largest strongly connected component so each selectable start can route to every destination. Kilometre files contain a 100 × 100 paint mask followed by building rings in local decimetres.
+
+## Local evidence
+
+Serve the worktree root on 127.0.0.1 port 8743 with Python's http.server. Set C as above, put Playwright on NODE_PATH, and optionally point CHROME to the local Chromium executable.
+
+```sh
+mkdir -p "$C/shots"
+python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/test.cjs > "$C/test.log" 2>&1
+```
+
+The test drives prescribed graph centrelines with the car's fixed-step update. It controls heading and longitudinal speed, so stuck time measures lack of motion during an update. It cannot certify steering difficulty. The test checks the active ground block every step, compares against the baked profile and samples rendered triangles with a downward ray approximately every 15 m. A separate throttle run at each start measures real animation frames. The test query parameter exposes the simulation for this harness.

@@ -2,8 +2,29 @@
 
 ## Country bake complete
 
-OSM admin level 2, SRTM, 2,803 kilometre tiles, 262,167 nodes and 270,683 road segments. 721 place choices anchored to the main directed component. Extraction 30.17 s, bake 10.72 s. Data 13,798,726 bytes, largest 1,200,000 bytes.
+OSM admin level 2, SRTM, 2,803 kilometre tiles, 262,167 nodes and 270,683 road segments. 721 place choices anchored to the main directed component. Extraction 30.17 s, bake 11.72 s (bake script timer). Data 13,799,150 bytes, largest 1,200,000 bytes.
 
 ## Runtime complete, validation in progress
 
 The default trip goes via Kirchberg to the actual OSM school southwest of the centre. The shared graph drives A*, traffic and the map. Car and input adapted from Lux Drive. First Chromium keyboard test loaded 9 tiles, reached 75 km/h and triggered a fine. Initial headless 13.2 fps. Open work includes optimisation, six routes and release checks.
+
+## Road and performance fixes
+
+The first ray checks caught overlapping decks and sloped junctions. The bake now separates crossings by OSM layer, relaxes grades on approaches and flattens junctions. Bend caps follow the road slope. Smaller building batches and frustum culling reduced off-screen work. All 2,803 tile streams decoded. An independent directed-component check on the shipping binary found all 721 anchors mutually reachable. Traffic tests saw 1,201 signals, a €49 speeding fine and €145 each for red and wrong way. An AI vehicle stopped on red and moved on green.
+
+## Browser evidence complete
+
+Playwright Chromium, 1100 × 700, local boot to start 832 ms. Scripted centreline simulation at 50 km/h except A1 at 130 km/h. FPS measured in separate live throttle windows at each start. All six had 9 loaded tiles at peak, zero missing samples, zero falls, zero launches and zero holes. Longest low-motion interval under 8 ms. Seven PNGs in ~/Library/Caches/luxroam-work/shots/ and detailed results in routes.json in its parent.
+
+| Trip | km | Ground rays | fps |
+|---|---:|---:|---:|
+| Niederanven to Kirchberg | 10.66 | 699 | 47.4 |
+| Kirchberg to Gare via Pont Rouge and Pont Adolphe | 4.91 | 322 | 52.6 |
+| A1 | 4.50 | 289 | 38.9 |
+| Esch-sur-Alzette to Schifflange | 2.41 | 159 | 32.6 |
+| Clervaux to Marnach | 4.28 | 281 | 25.3 |
+| Vianden to Bettel | 3.26 | 214 | 31.4 |
+
+Prototype limits include approximate stacked roads, open-cut tunnel portals, decorative buildings and traffic without collision response. The scripted test controls heading and speed. It does not evaluate manual steering over whole trips. Headless FPS misses the 60 fps target and dips below 30 in Clervaux. Physical iPad and MacBook Air performance remains unmeasured.
+
+Open work is deployment and live verification.

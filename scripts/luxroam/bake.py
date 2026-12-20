@@ -69,11 +69,33 @@ for _ in range(3):
 for chain in profiles:
     dist=np.r_[0,np.cumsum(np.linalg.norm(np.diff(xy[chain,:2],axis=0),axis=1))]
     if dist[-1]: height[chain]=np.interp(dist,[0,dist[-1]],height[chain[::len(chain)-1]])
-# Shared nodes guarantee common junction heights. Relax steep edges symmetrically.
-for _ in range(35):
+# The DEM cannot resolve overpasses. Separate crossing layers, extending the
+# vertical correction along their approaches with the grade constraint below.
+lines=sh.linestrings(np.stack([xy[a,:2],xy[b,:2]],axis=1))
+tree=sh.STRtree(lines)
+i,j=tree.query(lines,predicate='crosses')
+mask=layer[i]>layer[j]
+i,j=i[mask],j[mask]
+cross=sh.intersection(lines[i],lines[j])
+def weights(idx):
+    t=sh.line_locate_point(lines[idx],cross,normalized=True)
+    return 1-t,t
+wa,wb=weights(i)
+wc,wd=weights(j)
+degree=np.bincount(np.r_[a,b],minlength=len(xy))
+junction=(degree[a]>2)|(degree[b]>2)
+grade=np.where(junction,.055,.12)*length
+for step in range(165):
+    if step<125:
+        gap=height[a[i]]*wa+height[b[i]]*wb-height[a[j]]*wc-height[b[j]]*wd
+        lift=np.maximum(0,6.8-gap)*.4
+        shifts=np.zeros_like(height)
+        np.maximum.at(shifts,np.r_[a[i],b[i]],np.tile(lift,2))
+        np.minimum.at(shifts,np.r_[a[j],b[j]],np.tile(-lift,2))
+        height+=shifts
     delta=height[b]-height[a]
-    excess=(delta-np.clip(delta,-.12*length,.12*length))*.45
-    height+=(np.bincount(a,excess,len(xy))-np.bincount(b,excess,len(xy)))/np.maximum(1,np.bincount(np.r_[a,b],minlength=len(xy)))
+    excess=(delta-np.clip(delta,-grade,grade))*.48
+    height+=(np.bincount(a,excess,len(xy))-np.bincount(b,excess,len(xy)))/np.maximum(1,degree)
 both=f&16==0
 u,v=np.r_[a,b[both]],np.r_[b,a[both]]
 _,labels=connected_components(csr_matrix((np.ones(len(u)),(u,v)),shape=(len(xy),)*2),connection='strong')
