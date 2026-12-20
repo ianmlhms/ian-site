@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="lb"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lux Roam · ian.lu</title>
+<link rel="stylesheet" href="lux-roam/touch.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(155deg,#20485c,#11262f);color:#fff9eb;font:600 16px system-ui;--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-b:env(safe-area-inset-bottom,0px);--ink:white;overflow:hidden}
+button,input{font:inherit;border:none;border-radius:14px;padding:13px;cursor:pointer}button{background:#ffcf56;color:#152f39;font-weight:800}button:hover{filter:brightness(1.09)}
+#view{display:block;width:100vw;height:100dvh}#menu{position:fixed;inset:0;background:linear-gradient(90deg,#112e3dbb,transparent);display:flex;align-items:center;padding:5vw;z-index:30}
+form,.glass{background:#102936ed;border:1px solid #fff3;box-shadow:0 6px 24px #11293533;border-radius:22px}
+form{width:min(410px,90vw);padding:clamp(16px,4vh,36px);max-height:94dvh;overflow:auto}
+h1{font-size:clamp(36px,6vh,60px);letter-spacing:-.065em;margin:0 0 12px;font-style:italic}em,#arrow{color:#ffcf56}label,small{font-size:13px;color:#b5d5d6}input{width:100%;margin:5px 0 14px;background:#ffffff14;color:white;border:1px solid #fff3}form button{width:100%;margin-top:8px}#resume{background:#b4edcf}p{line-height:1.55}small{display:block;margin-top:14px}a{color:inherit}footer{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;text-shadow:0 1px 3px #000;z-index:32}
+.glass,#map,#pause,#limit{position:fixed}#nav{top:16px;left:16px;padding:12px 18px;max-width:65vw}#arrow{font-size:30px;float:left;margin-right:15px}#info{font-size:14px;color:#aeddd7}#map{bottom:22px;right:20px;width:min(28vw,250px);border:4px solid #fff9;border-radius:30px;cursor:pointer}#map.big{width:min(82vw,82vh);left:50%;top:50%;transform:translate(-50%,-50%);z-index:29}
+#speed{bottom:24px;left:50%;transform:translateX(-50%);padding:8px 20px;font-variant-numeric:tabular-nums}#speed b{font-size:32px}#limit{right:80px;top:15px;border-radius:100%;background:white;color:#162029;border:6px solid #e33837;width:62px;line-height:50px;text-align:center;font-size:22px;font-weight:900}#pause{right:16px;top:22px}#fine{top:25%;left:50%;transform:translateX(-50%);background:#b83632;padding:12px}
+[hidden]{display:none!important}@media(pointer:coarse){#map:not(.big){bottom:auto;top:96px;width:min(21vw,26vh)}#speed{bottom:auto;top:16px}#nav{max-width:39vw}}
+</style>
+<body><canvas id="view"></canvas>
+<section id="menu"><form id="trip"><h1>Lux <em>Roam</em></h1><p id="result"></p>
+<label><span id="from"></span><input id="start" list="places" required autocomplete="off" value="Niederanven"></label>
+<label><span id="to"></span><input id="end" list="places" required autocomplete="off" value="Lycée Aline Mayrisch"></label>
+<datalist id="places"></datalist><button id="go" disabled>…</button><button type="button" id="resume" hidden></button><small id="hint"></small></form></section>
+<div id="hud" hidden><div class="glass" id="nav"><span id="arrow">↑</span><div id="road"></div><div id="info"></div></div><div id="limit"></div><button id="pause">Ⅱ</button><canvas id="map" width="520" height="520"></canvas><div class="glass" id="speed"><b id="km"></b> km/h</div><div id="fine" class="glass" hidden></div></div>
+<footer>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL · SRTM</footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
+<script type="module" src="lux-roam/main.js"></script></body></html>
