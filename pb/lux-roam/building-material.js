@@ -159,7 +159,7 @@ const FRAGMENT = `
         if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
           float cells = max(1.0, floor(len / (2.4 + seed * 0.9))), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
-          float rowH = clamp(eave / levels,2.52,3.8), row = floor((v - 0.05) / rowH), rows = floor((eave - 0.3) / rowH);
+          float rowH = clamp(eave / levels,2.52,3.8), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
           float vc = (row + 0.5) * rowH + 0.35;
           float hasRow = step(0.0, row) * step(row, rows - 0.999);
           float present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), 0.9);

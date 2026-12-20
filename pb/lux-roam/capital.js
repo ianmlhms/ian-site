@@ -1,0 +1,171 @@
+import { tileReader } from './tiles.js';
+import { insidePoly } from './landmark-util.js';
+
+const clamp = (t) => Math.max(0, Math.min(1, t));
+const mix = (a, b, t) => a + (b - a) * t;
+const decks = {
+  'Pont Adolphe': 'pont-adolphe',
+  'Pont Grande-Duchesse Charlotte': 'pont-rouge',
+  'Pont Viaduc': 'passerelle',
+};
+
+export function cityHeights(bytes, meta, nodes, edges) {
+  const { width: w, height: h, x: X, z: Z, step } = meta.grid;
+  const grid = new Int16Array(bytes, 0, w * h);
+  for (let i = 1; i < grid.length; i++) if (i % w) grid[i] += grid[i - 1];
+  function weight(x, z) {
+    return clamp(Math.min(x - X, z - Z, X + step * (w - 1) - x, Z + step * (h - 1) - z) / 320);
+  }
+  function elevation(x, z, y) {
+    const k = weight(x, z);
+    if (!k) return y;
+    const u = (x - X) / step,
+      v = (z - Z) / step,
+      i = Math.floor(u) + Math.floor(v) * w;
+    return mix(
+      y,
+      mix(mix(grid[i], grid[i + 1], u % 1), mix(grid[i + w], grid[i + w + 1], u % 1), v % 1) / 10,
+      k,
+    );
+  }
+  const dv = new DataView(bytes);
+  for (let i = w * h * 2; i < bytes.byteLength; i += 6) {
+    const n = nodes[dv.getUint32(i, true)];
+    n.y = mix(n.y, dv.getInt16(i + 4, true) / 10, weight(n.x, n.z));
+  }
+  const fixed = new Set(),
+    local = [];
+  for (const e of edges) {
+    if (!weight(e.a.x, e.a.z) && !weight(e.b.x, e.b.z)) continue;
+    local.push(e);
+    if (!e.bridge || !decks[e.name]) continue;
+    const m = meta.models.find((m) => m.id === decks[e.name]);
+    if (!m.profile || Math.hypot(m.x - e.a.x, m.z - e.a.z) > m.radius + 40) continue;
+    const [x, z, X, Z, ys] = m.profile,
+      dx = X - x,
+      dz = Z - z;
+    e.landmark = m.id;
+    for (const n of [e.a, e.b]) {
+      const f = clamp(((n.x - x) * dx + (n.z - z) * dz) / (dx * dx + dz * dz)) * (ys.length - 1);
+      const i = Math.min(ys.length - 2, Math.floor(f));
+      n.y = mix(ys[i], ys[i + 1], f - i);
+      fixed.add(n);
+    }
+  }
+  // Spread corrections out along the approaches without moving the hand-built decks.
+  for (let it = 0; it < 55; it++)
+    for (const { a, b, len } of local) {
+      const d = b.y - a.y,
+        excess = d - Math.sign(d) * Math.min(Math.abs(d), len * 0.135);
+      if (!excess) continue;
+      if (!fixed.has(a)) a.y += excess * (fixed.has(b) ? 1 : 0.5);
+      if (!fixed.has(b)) b.y -= excess * (fixed.has(a) ? 1 : 0.5);
+    }
+  return elevation;
+}
+
+function decode(bytes, m, world, day) {
+  const T = THREE;
+  const d = new DataView(bytes),
+    n = m.triangles;
+  if (bytes.byteLength !== n * 21) throw Error('Incorrect landmark stream ' + m.id);
+  const pos = new Float32Array(n * 9),
+    colors = new Uint8Array(n * 9);
+  const outside = m.id === 'oberanven-kierch';
+  const dy = outside ? world.height(m.x, m.z) - m.anchor : 0;
+  const decal = m.id === 'campus-ground';
+  for (let i = 0, off = 0; i < n; i++, off += 21) {
+    for (let j = 0; j < 9; j++) {
+      const a = j % 3;
+      pos[9 * i + j] = m.low[a] + d.getUint16(off + 2 * j, true) * m.step[a] + (a === 1 ? dy : 0);
+      colors[9 * i + j] = d.getUint8(off + 18 + a);
+    }
+    if (decal)
+      for (let v = 0; v < 3; v++) {
+        const j = i * 9 + v * 3;
+        pos[j + 1] = world.bed(pos[j], pos[j + 2]) + 0.015;
+      }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  const mesh = new T.Mesh(g, day.solid);
+  mesh.name = m.id;
+  return mesh;
+}
+
+export function capital(scene, world, day) {
+  const meta = world.capital;
+  const read = tileReader({
+    bundles: Array.from({ length: meta.parts }, (_, i) => 'capital' + i + '.bin'),
+    tiles: Object.fromEntries(meta.models.map((m) => [m.id, m.range])),
+  });
+  for (const e of world.area(64408.6, 63299.3, 36)) {
+    if (e.bridge && e.name === 'N 1') e.landmark = 'wasserbillig';
+  }
+  const models = [...meta.models, ...world.sites];
+  // ACT 2023 includes the train station and museum, absent in the older survey.
+  const extra = [
+    [37976, 74192, 23],
+    [37546, 76060, 28],
+  ];
+  const masks = [...meta.hide, ...world.sites.flatMap((m) => m.hide)].map((poly) => ({
+    poly,
+    x0: Math.min(...poly.map((p) => p[0])),
+    x1: Math.max(...poly.map((p) => p[0])),
+    z0: Math.min(...poly.map((p) => p[1])),
+    z1: Math.max(...poly.map((p) => p[1])),
+  }));
+  const hidden = (x, z) =>
+    extra.some(([u, v, r]) => (x - u) ** 2 + (z - v) ** 2 < r * r) ||
+    masks.some((m) => x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && insidePoly(m.poly, x, z));
+  const active = new Map(),
+    wanted = new Set(),
+    pending = new Set();
+  const retry = new Map();
+  async function request(m) {
+    pending.add(m.id);
+    try {
+      const bytes = m.range ? await read(m.id) : null;
+      const site = bytes ? null : await import('./regional.js');
+      if (wanted.has(m.id)) {
+        const mesh = bytes ? decode(bytes, m, world, day) : await site.buildSite(m, world, day);
+        active.set(m.id, mesh);
+        scene.add(mesh);
+      }
+    } catch (e) {
+      console.error(e);
+      retry.set(m.id, performance.now() + 4000);
+    } finally {
+      pending.delete(m.id);
+    }
+  }
+  function update(s) {
+    for (const m of models) {
+      const dist = Math.hypot(s.x - m.x, s.z - m.z) - m.radius;
+      const mesh = active.get(m.id);
+      if (dist < (m.bridge ? 730 : 560)) {
+        wanted.add(m.id);
+        if (!mesh && !pending.has(m.id) && !(retry.get(m.id) > performance.now())) request(m);
+        if (mesh) mesh.visible = dist < 490 || m.bridge;
+      } else if (dist > 685) {
+        wanted.delete(m.id);
+        if (mesh) {
+          scene.remove(mesh);
+          mesh.traverse((child) => {
+            if (child.isInstancedMesh) child.dispose();
+            else {
+              child.geometry?.dispose();
+              if (child.material !== day.solid) child.material?.dispose();
+            }
+            child.userData.foam?.dispose();
+          });
+          active.delete(m.id);
+        }
+      }
+    }
+  }
+  return { update, active, pending, hidden };
+}

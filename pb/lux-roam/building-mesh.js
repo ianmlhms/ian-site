@@ -354,6 +354,6 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty) {
     const low=frame.eaveY-.06, bottom=p=>[p[0],low,p[2]];
     const [p,q]=a[1]>b[1]?[a,b]:[b,a];
     const v=p=>p[1]-frame.ref;
-    face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,frame.facadeH,sty);
+    face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,Math.max(frame.facadeH,Math.min(v(p),v(q))),sty);
   }
 }

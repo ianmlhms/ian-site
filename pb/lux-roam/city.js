@@ -172,7 +172,7 @@ function readCellData(buf, x, z, places) {
   return { cells, planes };
 }
 
-export function city(scene, world, day) {
+export function city(scene, world, day, hidden) {
   const places = resolvePlaces({ landmarks: world.quarters });
   const all = new Set();
   function drop(c) {
@@ -196,6 +196,8 @@ export function city(scene, world, day) {
   function load(buf, x, z) {
     const data = readCellData(buf, x, z, places);
     for (const c of data.cells.values()) {
+      c.items = c.items.filter((b) => !hidden(b.cx, b.cz, b));
+      c.trees = c.trees.filter(([x, z]) => !hidden(x, z));
       c.planes = data.planes;
       all.add(c);
     }
@@ -220,7 +222,14 @@ export function city(scene, world, day) {
       const detail = level === 2;
       if (!detail && b.ridge < 3) continue;
       const base = world.height(b.cx, b.cz);
-      const item = detail && b.count ? { ...b, planes: c.planes(b) } : b;
+      // A large height spread on a stepped office block is not a giant pitched roof.
+      const stepped = b.ridge - b.eave > 7 && !(b.flags & 32);
+      const item =
+        (detail || (stepped && b.ridge > 21)) && b.count
+          ? { ...b, planes: c.planes(b) }
+          : stepped
+            ? { ...b, eave: b.ridge - 2, roof: 0 }
+            : b;
       const paint = b.flags & 16 ? { wall: [0.65, 0.32, 0.21], roof: [0.27, 0.26, 0.25] } : null;
       addBuilding(m, item, detail ? world.height : () => base, () => base, 5, paint);
     }

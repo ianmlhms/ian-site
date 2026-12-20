@@ -1,3 +1,5 @@
+import { transit } from './transit.js';
+import { capital } from './capital.js';
 import { city, trees } from './city.js';
 import { mix } from './world.js';
 const T = THREE,
@@ -75,7 +77,8 @@ function ribbon(batch, e, detail) {
   }
   for (const v of [-w + 0.32, w - 0.32]) {
     if (e.kind <= 5) strip(v - 0.065, v + 0.065, 0xeae6cd, 0.035);
-    if (e.bridge) batch.quad(at(0, v, -0.5), at(len, v, -0.5), at(len, v, 0.8), at(0, v, 0.8), 0xb6b8b2);
+    if (e.bridge && !e.landmark)
+      batch.quad(at(0, v, -0.5), at(len, v, -0.5), at(len, v, 0.8), at(0, v, 0.8), 0xb6b8b2);
   }
   for (let j = 1; j < e.lanes; j++) {
     const v = w * ((2 * j) / e.lanes - 1);
@@ -83,7 +86,9 @@ function ribbon(batch, e, detail) {
   }
 }
 export function landscape(scene, world, day) {
-  const town = city(scene, world, day);
+  const transport = transit(scene, world, day);
+  const places = capital(scene, world, day);
+  const town = city(scene, world, day, (x, z, b) => places.hidden(x, z) || transport.keepClear(x, z, b));
   const blocks = new Map(),
     tiles = new Map(),
     pending = new Set();
@@ -122,13 +127,41 @@ export function landscape(scene, world, day) {
             0x86a664,
           ][c],
         );
+        // Vineyard rows and trellises follow the slope of individual OSM parcels.
+        if (detail && c === 7) {
+          for (let offset = 1; offset < 5; offset += 2.5) {
+            const h = (dx, dz) => [
+              X - dx,
+              mix(
+                mix(row[i][1], row[i - 1][1], dx / 5),
+                mix(rows[j - 1][i][1], rows[j - 1][i - 1][1], dx / 5),
+                dz / 5,
+              ),
+              Z - dz,
+            ];
+            const at = (u, dh, v) => {
+              const a = h(offset + u, v);
+              a[1] += dh;
+              return a;
+            };
+            batch.quad(at(-0.34, 1.3, 0), at(0.34, 1.3, 0), at(0.34, 1.3, 5), at(-0.34, 1.3, 5), 0x6a9637);
+            for (const sign of [-1, 1]) {
+              const w = sign * 0.34;
+              batch.quad(at(w, 0.33, 0), at(w, 1.3, 0), at(w, 1.3, 5), at(w, 0.33, 5), 0x4c772e);
+            }
+            batch.quad(at(-0.08, 0, 0), at(0.08, 0, 0), at(0.08, 1.54, 0), at(-0.08, 1.54, 0), 0x97633f);
+          }
+        }
         if (
           detail &&
           ((c === 1 && (i * 37 + j * 17) % 13 === 0) ||
             ((i * 71 + j * 97) % 257 === 0 && (c === 0 || c === 8)))
         ) {
           const q = world.near(X, Z);
-          if (!q || q.dist > q.e.w + 2) points.push([X, Y, Z]);
+          if ((!q || q.dist > q.e.w + 2) && !transport.keepClear(X, Z) && !places.hidden(X, Z)) {
+            const angle = Math.sin((X + 9) * 12.3 + (Z - 8) * 46.4) * 6.28;
+            points.push([X + 1.9 * Math.cos(angle), Y, Z + 1.9 * Math.sin(angle)]);
+          }
         }
       }
     }
@@ -170,7 +203,7 @@ export function landscape(scene, world, day) {
       pending.delete(k);
     }
   }
-  function update(car) {
+  function update(car, dt = 0) {
     const { x, z, heading: h } = car,
       key = Math.floor(x / 100) + ',' + Math.floor(z / 100);
     if (last !== key) {
@@ -213,6 +246,8 @@ export function landscape(scene, world, day) {
         }
       queue.sort((a, b) => a.rank - b.rank);
     }
+    transport.update(car, dt);
+    places.update(car);
     town.update(car);
     const start = performance.now();
     while (queue.length && (queue[0].rank < 255 || performance.now() - start < 5)) {
@@ -227,6 +262,8 @@ export function landscape(scene, world, day) {
     tiles,
     blocks,
     town,
+    places,
+    transport,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

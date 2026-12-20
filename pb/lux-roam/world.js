@@ -1,3 +1,4 @@
+import { cityHeights } from './capital.js';
 import { tileReader } from './tiles.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
@@ -14,14 +15,25 @@ export async function binary(names) {
 }
 export async function load() {
   const m = await (await get('world.json')).json();
-  const [raw, grid] = await Promise.all([binary(m.graph), binary(m.dem)]);
+  const [raw, grid, capital, valley, sites, transit] = await Promise.all([
+    binary(m.graph),
+    binary(m.dem),
+    get('capital.json').then((r) => r.json()),
+    binary(['valley.bin']),
+    get('sites.json').then((r) => r.json()),
+    binary(['transit.bin']),
+  ]);
   const dem = new Int16Array(grid);
   for (let i = 1; i < dem.length; i++) if (i % 2001) dem[i] += dem[i - 1];
   function elevation(x, z) {
     x = clamp(x / 79999) * 1999.975;
     z = clamp(z / 99999) * 2499.975;
     const i = Math.floor(z) * 2001 + Math.floor(x);
-    return mix(mix(dem[i], dem[i + 1], x % 1), mix(dem[i + 2001], dem[i + 2002], x % 1), z % 1) / 4;
+    return detailed(
+      x * 40,
+      z * 40,
+      mix(mix(dem[i], dem[i + 1], x % 1), mix(dem[i + 2001], dem[i + 2002], x % 1), z % 1) / 4,
+    );
   }
   const d = new DataView(raw),
     nodes = [],
@@ -81,6 +93,7 @@ export async function load() {
       },
     );
   }
+  const detailed = cityHeights(valley, capital, nodes, edges);
   function area(x, z, r) {
     const found = new Set();
     cells(x - r, z - r, x + r, z + r, (k) => {
@@ -148,6 +161,9 @@ export async function load() {
     tile: tileReader(m),
     border: m.border,
     quarters: m.quarters,
+    capital,
+    sites,
+    transit: JSON.parse(new TextDecoder().decode(transit)),
   };
 }
 export const other = (e, n) => (n === e.a ? e.b : e.a);

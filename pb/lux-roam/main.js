@@ -245,7 +245,7 @@ function display(dt) {
   }
 }
 function render(dt) {
-  land.update(s);
+  land.update(s,dt);
   ai.update(s, dt, elapsed);
   const dx = Math.cos(s.heading),
     dz = Math.sin(s.heading);
