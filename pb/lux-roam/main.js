@@ -245,7 +245,7 @@ function display(dt) {
   }
 }
 function render(dt) {
-  land.update(s,dt);
+  land.update(s, dt);
   ai.update(s, dt, elapsed);
   const dx = Math.cos(s.heading),
     dz = Math.sin(s.heading);
@@ -253,7 +253,9 @@ function render(dt) {
   model.rotation.set(s.roll, -s.heading, s.pitch, 'YZX');
   const x = s.x - dx * 8,
     z = s.z - dz * 8;
-  camera.position.set(x, Math.max(s.y + 4.1, ground.height(x, z) + 2.5), z);
+  const roof = world.tunnelRoof(x, z);
+  const y = Math.max(s.y + 4.1, ground.height(x, z) + 2.5);
+  camera.position.set(x, roof > s.y && roof < s.y + 6 ? Math.min(y, roof - 1.6) : y, z);
   camera.lookAt(s.x + dx * 8, s.y + 1, s.z + dz * 8);
   day.update(camera, elapsed, quality);
   renderer.render(scene, camera);

@@ -5,6 +5,7 @@
 "dem1.bin":"6f87921ca2",
 "dem2.bin":"08a602a0d6",
 "dem3.bin":"b2fa734e53",
+"fair.bin":"9676ec0775",
 "foam.webp":"1858e722a8",
 "graph0.bin":"753efaab6e",
 "graph1.bin":"8c2b7327a8",
@@ -74,8 +75,10 @@
 "region-fb253c6b55b3ea.bin":"fb253c6b55",
 "region-fccfea06ee6dee.bin":"fccfea06ee",
 "sites.json":"88ae3a3283",
+"streets.bin":"40ad35fcde",
 "tex/sky.webp":"9df5b484a2",
 "transit.bin":"8eaf80746b",
 "valley.bin":"75b9f4a92c",
+"verges.bin":"d874c6e043",
 "world.json":"935f3c7e4d"
 }}

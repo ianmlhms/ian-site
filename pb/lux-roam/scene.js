@@ -1,14 +1,24 @@
+import { frontage } from './verges.js';
+import { groundPaint } from './ground.js';
+import { fittings } from './fittings.js';
+import { street, island, pavedAt } from './streets.js';
+import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
-import { city, trees } from './city.js';
+import { city, trees, shrubs } from './city.js';
 import { mix } from './world.js';
-const T = THREE,
-  colors = new Map();
-function color(c) {
-  if (!colors.has(c)) colors.set(c, new T.Color(c));
-  return colors.get(c);
-}
-const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, flatShading: true });
+const T = THREE;
+const surfaces = new Map([
+  [0x505963, 1],
+  [0xbbb4a7, 2],
+  [0xb7b5a3, 2],
+  [0xb9b5aa, 3],
+  [0x6ab6cf, 5],
+  [0x877f79, 6],
+  ...[0x9db978, 0x528961, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962, 0x86a664, 0x7d9e50].map(
+    (c) => [c, 4],
+  ),
+]);
 const pool = [];
 // Unindexed flat triangles, recycled in power-of-two buckets.
 class Batch {
@@ -16,22 +26,31 @@ class Batch {
   c = [];
   tri(a, b, c, tint) {
     this.p.push(...a, ...b, ...c);
-    const { r, g, b: blue } = color(tint);
-    for (let i = 0; i < 3; i++) this.c.push(r, g, blue);
+    const r = tint >> 16,
+      g = (tint >> 8) & 255,
+      blue = tint & 255,
+      kind = surfaces.get(tint) || 0;
+    for (let i = 0; i < 3; i++) this.c.push(r, g, blue, kind);
   }
   quad(a, b, c, d, tint) {
     this.tri(a, b, c, tint);
     this.tri(a, c, d, tint);
   }
-  mesh() {
+  mesh(material) {
     const n = 2 ** Math.ceil(Math.log2(Math.max(1, this.p.length / 3)));
     const i = pool.findIndex((g) => g.attributes.position.count === n);
     const g = i < 0 ? new T.BufferGeometry() : pool.splice(i, 1)[0];
     for (const [key, data] of [
       ['position', this.p],
-      ['color', this.c],
+      ['paint', this.c],
     ]) {
-      if (!g.attributes[key]) g.setAttribute(key, new T.BufferAttribute(new Float32Array(n * 3), 3));
+      if (!g.attributes[key])
+        g.setAttribute(
+          key,
+          key === 'paint'
+            ? new T.BufferAttribute(new Uint8Array(n * 4), 4, true)
+            : new T.BufferAttribute(new Float32Array(n * 3), 3),
+        );
       const attr = g.attributes[key];
       attr.array.set(data);
       attr.needsUpdate = true;
@@ -45,48 +64,11 @@ class Batch {
     return mesh;
   }
 }
-function ribbon(batch, e, detail) {
-  const { a, b, w, len, h } = e,
-    s = Math.sin(h),
-    c = Math.cos(h);
-  function at(u, v, y = 0) {
-    return [a.x + c * u - s * v, mix(a.y, b.y, u / len) + 0.07 + y, a.z + s * u + c * v];
-  }
-  function strip(l, r, tint, y = 0, start = 0, end = len) {
-    batch.quad(at(start, l, y), at(start, r, y), at(end, r, y), at(end, l, y), tint);
-  }
-  const asphalt = 0x545e68;
-  strip(-w, w, asphalt);
-  if (!detail) return;
-  for (const u of [0, len]) {
-    for (let j = 0; j < 10; j++) {
-      const point = (i) => {
-        const v = at(u + w * Math.cos(i * 0.628319), w * Math.sin(i * 0.628319));
-        // Interior bends follow the grade. Flatten only true junctions.
-        if ((u ? b : a).degree > 2) v[1] = (u ? b : a).y + 0.045;
-        else v[1] -= 0.025;
-        return v;
-      };
-      batch.tri(at(u, 0, -0.012), point(j), point(j + 1), asphalt);
-    }
-    if (e.tube && (u ? b : a).out.some((r) => !r.tube)) {
-      batch.quad(at(u, -w - 1, 5), at(u, w + 1, 5), at(u, w + 1, 6), at(u, -w - 1, 6), 0x959392);
-      for (const v of [-w, w])
-        batch.quad(at(u, v), at(u, v + Math.sign(v)), at(u, v + Math.sign(v), 6), at(u, v, 6), 0x85868a);
-    }
-  }
-  for (const v of [-w + 0.32, w - 0.32]) {
-    if (e.kind <= 5) strip(v - 0.065, v + 0.065, 0xeae6cd, 0.035);
-    if (e.bridge && !e.landmark)
-      batch.quad(at(0, v, -0.5), at(len, v, -0.5), at(len, v, 0.8), at(0, v, 0.8), 0xb6b8b2);
-  }
-  for (let j = 1; j < e.lanes; j++) {
-    const v = w * ((2 * j) / e.lanes - 1);
-    for (let i = 0.65; i < len; i += 7) strip(v - 0.085, v + 0.085, 0xfff5dc, 0.04, i, Math.min(len, i + 3));
-  }
-}
 export function landscape(scene, world, day) {
+  const { material, update: shade } = groundPaint(day, world);
+  const makeTube = tunnels(day);
   const transport = transit(scene, world, day);
+  const furniture = fittings(scene, world, day, transport);
   const places = capital(scene, world, day);
   const town = city(scene, world, day, (x, z, b) => places.hidden(x, z) || transport.keepClear(x, z, b));
   const blocks = new Map(),
@@ -98,15 +80,24 @@ export function landscape(scene, world, day) {
   function remove(mesh) {
     scene.remove(mesh);
     if (mesh.isInstancedMesh) mesh.dispose();
-    else if (pool.length < 24) pool.push(mesh.geometry);
+    else if (mesh.material === material && pool.length < 24) pool.push(mesh.geometry);
     else mesh.geometry.dispose();
   }
   function ground(x, z, detail, mask) {
     const batch = new Batch(),
       points = [],
+      bushes = [],
+      walls = [],
       step = detail ? 5 : 25,
       n = 250 / step;
     const rows = [];
+    const site = world.streets.get((x / 250) * 4096 + z / 250),
+      tube = makeTube();
+    const around = world.area(x + 125, z + 125, 200);
+    const innerCity =
+      Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 ||
+      Math.hypot(x + 125 - 37600, z + 125 - 76100) < 440;
+    const urban = innerCity || around.filter((e) => e.flags & 32).length > 80;
     for (let j = 0; j <= n; j++) {
       const row = [];
       rows.push(row);
@@ -114,18 +105,24 @@ export function landscape(scene, world, day) {
         const X = x + i * step,
           Z = z + j * step;
         const Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1;
-        row.push([X, Y - 0.26, Z]);
+        row.push([X, Y - 0.095, Z]);
         if (!i || !j) continue;
         const c = mask?.[Math.floor(((Z - 1) % 1000) / 10) * 100 + Math.floor(((X - 1) % 1000) / 10)] || 0;
+        const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
+        const paved = square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2);
         batch.quad(
           rows[j - 1][i - 1],
           row[i - 1],
           row[i],
           rows[j - 1][i],
-          [
-            0x9db978, 0x528961, 0x6ab6cf, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962,
-            0x86a664,
-          ][c],
+          paved
+            ? 0xbbb4a7
+            : urban && c === 4
+              ? 0xb7b5a3
+              : [
+                  0x9db978, 0x528961, 0x6ab6cf, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962,
+                  0x86a664,
+                ][c],
         );
         // Vineyard rows and trellises follow the slope of individual OSM parcels.
         if (detail && c === 7) {
@@ -154,11 +151,12 @@ export function landscape(scene, world, day) {
         }
         if (
           detail &&
+          !paved &&
           ((c === 1 && (i * 37 + j * 17) % 13 === 0) ||
-            ((i * 71 + j * 97) % 257 === 0 && (c === 0 || c === 8)))
+            ((i * 71 + j * 97) % (c === 4 ? 71 : 145) === 0 && (c === 0 || (c === 4 && !urban) || c === 8)))
         ) {
           const q = world.near(X, Z);
-          if ((!q || q.dist > q.e.w + 2) && !transport.keepClear(X, Z) && !places.hidden(X, Z)) {
+          if ((!q || q.dist > q.e.w + 3.2) && !transport.keepClear(X, Z) && !places.hidden(X, Z)) {
             const angle = Math.sin((X + 9) * 12.3 + (Z - 8) * 46.4) * 6.28;
             points.push([X + 1.9 * Math.cos(angle), Y, Z + 1.9 * Math.sin(angle)]);
           }
@@ -171,14 +169,28 @@ export function landscape(scene, world, day) {
       for (let i = 1; i <= n; i++)
         batch.quad(line[i - 1], line[i], down(line[i]), down(line[i - 1]), 0x91ac73);
     }
-    for (const e of world.area(x + 125, z + 125, 200)) {
+    if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, transport, walls, bushes);
+    if (detail && site) for (const m of site.islands) island(batch, m, world, points);
+    for (const e of around) {
       const X = (e.a.x + e.b.x) / 2,
         Z = (e.a.z + e.b.z) / 2;
-      if (X >= x && X < x + 250 && Z >= z && Z < z + 250 && (detail || e.kind <= 2)) ribbon(batch, e, detail);
+      if (X >= x && X < x + 250 && Z >= z && Z < z + 250 && (detail || e.kind <= 2))
+        street(batch, tube, world, e, detail);
     }
-    const mesh = batch.mesh();
+    const mesh = batch.mesh(material);
     scene.add(mesh);
     const result = [mesh];
+    result.grove = points;
+    result.walls = walls;
+    if (bushes.length) {
+      const b = shrubs(bushes);
+      scene.add(b);
+      result.push(b);
+    }
+    for (const t of tube.meshes()) {
+      scene.add(t);
+      result.push(t);
+    }
     if (points.length) {
       const t = trees(points);
       scene.add(t);
@@ -247,6 +259,7 @@ export function landscape(scene, world, day) {
       queue.sort((a, b) => a.rank - b.rank);
     }
     transport.update(car, dt);
+    furniture.update(car);
     places.update(car);
     town.update(car);
     const start = performance.now();
@@ -254,8 +267,11 @@ export function landscape(scene, world, day) {
       const b = queue.shift();
       blocks.get(b.k)?.meshes.forEach(remove);
       b.meshes = ground(b.x, b.z, b.detail, b.mask);
+      b.grove = b.meshes.grove;
+      b.walls = b.meshes.walls;
       blocks.set(b.k, b);
     }
+    shade(car, town, furniture, blocks);
   }
   return {
     update,
@@ -264,6 +280,7 @@ export function landscape(scene, world, day) {
     town,
     places,
     transport,
+    furniture,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

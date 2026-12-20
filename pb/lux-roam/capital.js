@@ -1,3 +1,4 @@
+import { fairSeason, loadFair } from './fair.js';
 import { tileReader } from './tiles.js';
 import { insidePoly } from './landmark-util.js';
 
@@ -106,6 +107,7 @@ export function capital(scene, world, day) {
     if (e.bridge && e.name === 'N 1') e.landmark = 'wasserbillig';
   }
   const models = [...meta.models, ...world.sites];
+  if (fairSeason()) models.push({ id: 'fouer', x: 36793, z: 74204, radius: 157 });
   // ACT 2023 includes the train station and museum, absent in the older survey.
   const extra = [
     [37976, 74192, 23],
@@ -128,6 +130,14 @@ export function capital(scene, world, day) {
   async function request(m) {
     pending.add(m.id);
     try {
+      if (m.id === 'fouer') {
+        const mesh = await loadFair(decode, world, day);
+        if (wanted.has(m.id)) {
+          active.set(m.id, mesh);
+          scene.add(mesh);
+        } else mesh.geometry.dispose();
+        return;
+      }
       const bytes = m.range ? await read(m.id) : null;
       const site = bytes ? null : await import('./regional.js');
       if (wanted.has(m.id)) {

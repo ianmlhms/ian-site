@@ -1,3 +1,5 @@
+import { verges } from './verges.js';
+import { decodeStreets } from './streets.js';
 import { cityHeights } from './capital.js';
 import { tileReader } from './tiles.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -15,13 +17,15 @@ export async function binary(names) {
 }
 export async function load() {
   const m = await (await get('world.json')).json();
-  const [raw, grid, capital, valley, sites, transit] = await Promise.all([
+  const [raw, grid, capital, valley, sites, transit, streetData, vergeData] = await Promise.all([
     binary(m.graph),
     binary(m.dem),
     get('capital.json').then((r) => r.json()),
     binary(['valley.bin']),
     get('sites.json').then((r) => r.json()),
     binary(['transit.bin']),
+    binary(['streets.bin']),
+    binary(['verges.bin']),
   ]);
   const dem = new Int16Array(grid);
   for (let i = 1; i < dem.length; i++) if (i % 2001) dem[i] += dem[i - 1];
@@ -41,6 +45,8 @@ export async function load() {
     bins = new Map();
   const count = d.getUint32(0, true),
     size = d.getUint32(4, true);
+  const streetView = new DataView(streetData),
+    byId = new Array(size);
   let p = 8;
   for (let i = 0; i < count; i++, p += 11)
     nodes.push({
@@ -50,6 +56,12 @@ export async function load() {
       y: d.getUint16(p + 8, true) / 20,
       light: d.getUint8(p + 10),
       degree: 0,
+      w: 0,
+      first: null,
+      second: null,
+      cross: null,
+      tubes: 0,
+      give: false,
       out: [],
     });
   function cells(x, z, X, Z, fn) {
@@ -62,7 +74,12 @@ export async function load() {
       f = d.getUint8(p + 10),
       len = distance(a, b);
     if (len < 0.1) continue;
+    const flags = streetView.getUint8(3 * i);
     const e = {
+      id: i,
+      flags,
+      round: !!(flags & 4),
+      along: streetView.getUint16(3 * i + 1, true) / 10,
       a,
       b,
       len,
@@ -77,7 +94,14 @@ export async function load() {
       name: m.names[d.getUint16(p + 12, true)],
       lanes: d.getUint8(p + 14),
     };
+    byId[i] = e;
     edges.push(e);
+    for (const n of [a, b]) {
+      n.w = Math.max(n.w, e.w);
+      if (!n.first) n.first = e;
+      else if (!n.second) n.second = e;
+      if (e.tube) n.tubes++;
+    }
     a.degree++;
     b.degree++;
     a.out.push(e);
@@ -93,6 +117,7 @@ export async function load() {
       },
     );
   }
+  const streets = decodeStreets(streetData, size, byId, nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
   function area(x, z, r) {
     const found = new Set();
@@ -142,6 +167,35 @@ export async function load() {
     }
     return floor === Infinity ? base : floor;
   }
+  // Clearance for wall feet over road tunnels, in the same profile as
+  // tunnels.js. A parallel or crossing surface road must not hide a bore.
+  function tunnelRoof(x, z) {
+    let roof = -Infinity;
+    for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
+      if (!e.tube) continue;
+      const { a, b, len } = e,
+        dx = b.x - a.x,
+        dz = b.z - a.z;
+      const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
+      if (Math.hypot(x - a.x - u * dx, z - a.z - u * dz) < e.w + 1.18)
+        roof = Math.max(roof, mix(a.y, b.y, u) + (e.kind === 0 ? 5.15 : 4.9));
+    }
+    return roof;
+  }
+  function occupied(x, y, z, except, pad = 0) {
+    for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
+      if (e === except) continue;
+      const { a, b, len } = e,
+        dx = b.x - a.x,
+        dz = b.z - a.z;
+      const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
+      if (Math.abs(mix(a.y, b.y, u) - y) > 1.3) continue;
+      const ex = x - a.x - u * dx,
+        ez = z - a.z - u * dz;
+      if (ex * ex + ez * ez < (e.w + pad) ** 2) return true;
+    }
+    return false;
+  }
   function height(x, z, y) {
     const q = near(x, z, y, y == null);
     if (!q) return elevation(x, z);
@@ -150,10 +204,13 @@ export async function load() {
   const places = Object.fromEntries(Object.entries(m.places).map(([k, i]) => [k, nodes[i]]));
   return {
     nodes,
+    verges: verges(vergeData),
     edges,
     places,
     area,
     height,
+    occupied,
+    tunnelRoof,
     bed,
     elevation,
     near,
@@ -162,6 +219,7 @@ export async function load() {
     border: m.border,
     quarters: m.quarters,
     capital,
+    streets,
     sites,
     transit: JSON.parse(new TextDecoder().decode(transit)),
   };

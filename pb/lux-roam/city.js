@@ -6,7 +6,7 @@ import { createSolidMaterial } from './solid-material.js';
 import { createBuildingMaterial } from './building-material.js';
 import { addBuilding, createBuildingMesh, STYLE } from './building-mesh.js';
 import { placeAt, resolvePlaces, styleFor } from './quarters.js';
-import { buildBroadleaf } from './tree-models.js';
+import { buildBroadleaf, buildBush } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 
@@ -51,6 +51,25 @@ function geometry(m) {
 const broad = buildBroadleaf(1, 4);
 const treeGeo = geometry(broad);
 const treeMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+const bushGeo = geometry(buildBush(42));
+export function shrubs(points) {
+  const mesh = new T.InstancedMesh(bushGeo, treeMat, points.length);
+  const m = new T.Matrix4(),
+    scale = new T.Vector3(),
+    tint = new T.Color();
+  points.forEach(([x, y, z, h, l, a, b], i) => {
+    mesh.setMatrixAt(
+      i,
+      m
+        .makeRotationY(-h)
+        .scale(scale.set(l, a, b))
+        .setPosition(x, y, z),
+    );
+    mesh.setColorAt(i, tint.setRGB(0.42, 0.52 + 0.11 * Math.cos(x + z), 0.38));
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
 export function trees(points) {
   const mesh = new T.InstancedMesh(treeGeo, treeMat, points.length);
   const matrix = new T.Matrix4(),
@@ -217,11 +236,13 @@ export function city(scene, world, day, hidden) {
     if (!level) return;
     const m = createBuildingMesh(),
       spires = new Soup();
+    const tunnel = world.area(c.x, c.z, 110).some((e) => e.tube);
+    const bottom = tunnel ? (x, z) => Math.max(world.height(x, z), world.tunnelRoof(x, z)) : world.height;
     for (const b of c.items) {
       if (b.flags & 32 && b.ridge < 17 && b.eave > 4) steeple(spires, world.height, b);
       const detail = level === 2;
       if (!detail && b.ridge < 3) continue;
-      const base = world.height(b.cx, b.cz);
+      const base = bottom(b.cx, b.cz);
       // A large height spread on a stepped office block is not a giant pitched roof.
       const stepped = b.ridge - b.eave > 7 && !(b.flags & 32);
       const item =
@@ -231,7 +252,15 @@ export function city(scene, world, day, hidden) {
             ? { ...b, eave: b.ridge - 2, roof: 0 }
             : b;
       const paint = b.flags & 16 ? { wall: [0.65, 0.32, 0.21], roof: [0.27, 0.26, 0.25] } : null;
-      addBuilding(m, item, detail ? world.height : () => base, () => base, 5, paint);
+      addBuilding(
+        m,
+        item,
+        detail ? bottom : () => base,
+        () => base,
+        5,
+        paint,
+        tunnel ? world.tunnelRoof : null,
+      );
     }
     if (spires.idx.length) {
       c.spire = new T.Mesh(geometry(spires), day.solid);
@@ -244,7 +273,7 @@ export function city(scene, world, day, hidden) {
     const pts = [];
     for (const [X, Z, h] of c.trees) {
       const q = world.near(X, Z);
-      if (!q || q.dist > q.e.w + 0.35) pts.push([X, world.bed(X, Z), Z, h]);
+      if (!q || q.dist > q.e.w + (q.e.tube ? 2 : 0.35)) pts.push([X, world.bed(X, Z), Z, h]);
     }
     if (pts.length) {
       c.grove = trees(pts);

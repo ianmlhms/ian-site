@@ -1,0 +1,332 @@
+// OSM carriageways. Shared mitres turn adjacent driven edges into one surface.
+// The node patch is only required at junctions, sharp kinks and dead ends.
+import { MARK, laneLayout } from './markings.js';
+import { insidePoly } from './landmark-util.js';
+import { PAVED_SQUARES } from './paved-squares.js';
+
+const classes =
+  'motorway trunk primary secondary tertiary unclassified residential living_street road service'.split(' ');
+const ASPHALT = 0x505963,
+  WHITE = 0xf5f2e3,
+  SLAB = 0xb9b5aa,
+  KERB = 0xd4cdc0;
+const mix = (a, b, t) => a + (b - a) * t;
+const SLIM_RAILS = [
+    [0.93, 1],
+    [0.45, 0.5],
+  ],
+  SLIM_POST = 3;
+const MAX_TURN = -0.4;
+
+export function decodeStreets(data, n, byId, nodes) {
+  const details = JSON.parse(new TextDecoder().decode(new Uint8Array(data, n * 3)));
+  const geo = new Map();
+  function cell(x, z) {
+    const key = Math.floor(x / 250) * 4096 + Math.floor(z / 250);
+    if (!geo.has(key)) geo.set(key, { signs: [], benches: [], paved: [], islands: [] });
+    return geo.get(key);
+  }
+  for (const [id, b] of details.cross) {
+    const e = byId[id];
+    if (e && !e.tube) (b ? e.b : e.a).cross = e;
+  }
+  for (const i of details.give) nodes[i].give = true;
+  for (const p of details.benches) cell(...p).benches.push(p);
+  for (const [id, x, z, r] of details.islands) {
+    const e = byId[id];
+    if (e) cell(x, z).islands.push({ x, z, r, e });
+  }
+  for (const [id, t, dir, kind, label, dests] of details.signs) {
+    const e = byId[id];
+    if (!e || e.tube) continue;
+    const x = mix(e.a.x, e.b.x, t),
+      z = mix(e.a.z, e.b.z, t);
+    cell(x, z).signs.push({ x, z, e, t, dir, kind, label: label || String(e.limit), dests });
+  }
+  for (const i of details.give) {
+    const n = nodes[i];
+    const e = [n.first, n.second, ...n.out].find((e) => e && !e.tube && (!e.one || e.b === n));
+    if (!e) continue;
+    const t = e.b === n ? 1 : 0;
+    cell(n.x, n.z).signs.push({ x: n.x, z: n.z, e, t, dir: t ? 1 : -1, kind: 4 });
+  }
+  for (const p of PAVED_SQUARES) details.paved.push(p.pts.map(([x, z]) => [x + 32192, z + 66032]));
+  for (const poly of details.paved) {
+    const xs = poly.map((p) => p[0]),
+      zs = poly.map((p) => p[1]),
+      x0 = Math.min(...xs),
+      z0 = Math.min(...zs),
+      x1 = Math.max(...xs),
+      z1 = Math.max(...zs);
+    for (let i = Math.floor(x0 / 250); i <= x1 / 250; i++)
+      for (let j = Math.floor(z0 / 250); j <= z1 / 250; j++) {
+        cell(i * 250, j * 250).paved.push({ poly, x0, z0, x1, z1 });
+      }
+  }
+  return geo;
+}
+export function pavedAt(c, x, z) {
+  if (!c) return false;
+  for (const m of c.paved)
+    if (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && insidePoly(m.poly, x, z)) return true;
+  return false;
+}
+function joinNormal(e, n, c, s) {
+  if (n.degree === 2) {
+    const q = n.first === e ? n.second : n.first;
+    const sign = (e.a === n) === (q.a === n) ? -1 : 1;
+    const C = sign * Math.cos(q.h),
+      S = sign * Math.sin(q.h);
+    const dot = C * c + S * s;
+    if (dot > MAX_TURN && (!e.tube || q.tube)) {
+      // Intersection of the two parallel offsets. Limit the tip on short
+      // switchbacks to keep the opposite side from folding back across traffic.
+      const k = (e.tube || q.tube ? 1 : (e.w + q.w) / (2 * e.w)) / (1 + dot);
+      return [-(s + S) * k, (c + C) * k, true];
+    }
+  }
+  return [-s, c, false];
+}
+export function frame(e) {
+  const { a, b, h } = e,
+    s = Math.sin(h),
+    c = Math.cos(h);
+  const [rx, rz, aJoin] = joinNormal(e, a, c, s),
+    [bx, bz, bJoin] = joinNormal(e, b, c, s);
+  return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin };
+}
+const layouts = new Map();
+function lines(e) {
+  const key = e.kind + ':' + e.w + ':' + e.lanes + ':' + e.one;
+  if (!layouts.has(key))
+    layouts.set(
+      key,
+      laneLayout({
+        width: e.w * 2,
+        lanes: e.lanes,
+        kind: classes[e.kind],
+        oneway: e.one,
+        info: { lines: e.kind <= 1 ? 2 : 1 },
+      }),
+    );
+  return layouts.get(key);
+}
+// Cut footways and railings clear of intersecting carriageways, as in
+// deck-barriers.js. Check other roads on the same level, even at a fork.
+function clear(world, x, y, z, e, margin = 0.2) {
+  return !world.occupied(x, y, z, e, margin);
+}
+function patch(batch, n, r, tint) {
+  const centre = [n.x, n.y + 0.052, n.z];
+  const around = (i) => [
+    n.x + Math.cos((i * Math.PI) / 6) * r,
+    n.y + 0.049,
+    n.z + Math.sin((i * Math.PI) / 6) * r,
+  ];
+  for (let i = 0; i < 12; i++) batch.tri(centre, around(i), around(i + 1), tint);
+}
+function barrier(batch, e, at, v, lo, hi) {
+  // Lux Drive deck-view's two slim rails, knee rail and posts.
+  const bridge = e.bridge;
+  const wall = (low, high, tint, start = lo, end = hi, o = v) =>
+    batch.quad(at(start, o, low), at(end, o, low), at(end, o, high), at(start, o, high), tint);
+  if (bridge) {
+    wall(-0.95, 0.16, 0x93989b);
+    for (const [a, b] of SLIM_RAILS) wall(a, b, 0x69818a);
+  } else {
+    wall(0.42, 0.71, 0xb7c2c6);
+    wall(0.47, 0.52, 0x6f858e);
+  }
+  const top = bridge ? 1 : 0.69,
+    col = bridge ? 0x66767d : 0x788589;
+  batch.quad(
+    at(lo, v - 0.08, top),
+    at(lo, v + 0.08, top),
+    at(hi, v + 0.08, top),
+    at(hi, v - 0.08, top),
+    0xd6dadd,
+  );
+  const spacing = bridge ? SLIM_POST : 4;
+  for (let u = lo + ((spacing - ((lo + e.along) % spacing)) % spacing); u < hi; u += spacing) {
+    wall(0, top, col, u - 0.055, u + 0.055);
+    batch.quad(at(u, v - 0.07, 0), at(u, v + 0.07, 0), at(u, v + 0.07, top), at(u, v - 0.07, top), col);
+  }
+}
+export function island(batch, m, world, trees) {
+  const { x, z, r, e } = m;
+  const edges = world.area(x, z, r + 9).filter((e) => e.round);
+  let base = 0,
+    weight = 0;
+  for (const f of edges) {
+    if (Math.hypot(f.a.x - x, f.a.z - z) < r + 15) {
+      base += f.a.y;
+      weight++;
+    }
+  }
+  base = weight ? base / weight : e.a.y;
+  const centre = [x, base + Math.min(0.62, r / 5), z];
+  function at(i, rad) {
+    const X = x + Math.sin((i * Math.PI) / 16) * rad,
+      Z = z + Math.cos((i * Math.PI) / 16) * rad;
+    return [X, world.height(X, Z, base), Z];
+  }
+  const point = (p, dy) => [p[0], p[1] + dy, p[2]];
+  for (let i = 0; i < 32; i++) {
+    const a = at(i, r),
+      b = at(i + 1, r),
+      u = at(i, r * 0.86),
+      v = at(i + 1, r * 0.86);
+    batch.quad(point(a, -0.42), point(b, -0.42), point(b, 0.26), point(a, 0.26), i % 4 < 2 ? KERB : 0x818b93);
+    batch.quad(point(a, 0.26), point(u, 0.28), point(v, 0.28), point(b, 0.26), SLAB);
+    batch.tri(centre, point(u, 0.28), point(v, 0.28), r > 2.6 ? 0x7d9e50 : 0xbba99a);
+  }
+  if (r > 5) trees.push([x, centre[1], z, Math.min(7, r * 0.82)]);
+}
+export function street(batch, tube, world, e, detail) {
+  const { a, b, w, len } = e;
+  const f = frame(e);
+  function at(u, v, y = 0) {
+    const t = u / len;
+    return [
+      mix(a.x, b.x, t) + mix(f.rx, f.bx, t) * v,
+      mix(a.y, b.y, t) + 0.07 + y,
+      mix(a.z, b.z, t) + mix(f.rz, f.bz, t) * v,
+    ];
+  }
+  function strip(l, r, tint, y = 0, start = 0, end = len) {
+    if (end - start > 0.025) batch.quad(at(start, l, y), at(start, r, y), at(end, r, y), at(end, l, y), tint);
+  }
+  function up(v, low, high, tint, start = 0, end = len) {
+    batch.quad(at(start, v, low), at(end, v, low), at(end, v, high), at(start, v, high), tint);
+  }
+  if (detail && e.tube) {
+    tube.add(e, f, world.bed);
+    return;
+  }
+  const asphalt = e.flags & 128 ? 0x877f79 : ASPHALT;
+  strip(-w, w, asphalt);
+  if (!detail) return;
+  const leftCut = a.degree > 2 ? Math.min(len * 0.5, a.w + 1) : 0,
+    rightCut = b.degree > 2 ? Math.min(len * 0.5, b.w + 1) : 0;
+  for (const [n, joined, t] of [
+    [a, f.aJoin, 0],
+    [b, f.bJoin, len],
+  ]) {
+    if (!joined && n.first === e) patch(batch, n, n.w, ASPHALT);
+    if (n.cross === e) {
+      const sw = Math.min(1.64, w * 0.6);
+      for (let v = -w + 0.29; v < w - 0.5; v += 0.92) strip(v, v + 0.48, WHITE, 0.062, t - sw, t + sw);
+    }
+    if ((n.light || n.give || (n.degree > 2 && e.kind >= 6)) && (!e.one || n === b) && len > 9 && !e.round) {
+      const u = t ? len - Math.max(rightCut, 2.4) - 0.5 : Math.max(leftCut, 2.4) + 0.5;
+      const l = e.one ? -w + 0.28 : t ? 0.14 : -w + 0.28,
+        r = e.one || t ? w - 0.28 : -0.14;
+      if (n.give && !n.light)
+        for (let v = l; v < r - 0.15; v += 0.78)
+          strip(v, Math.min(r, v + 0.45), WHITE, 0.044, u - 0.18, u + 0.18);
+      else strip(l, r, WHITE, 0.044, u - 0.13, u + 0.13);
+    }
+  }
+  const first = Math.max(leftCut, a.cross ? 2 : 0),
+    last = len - Math.max(rightCut, b.cross ? 2 : 0);
+  if (!e.round && e.kind <= 6 && e.lanes >= 1 && (e.one || e.kind < 6 || e.w >= 3.4)) {
+    for (const l of lines(e)) {
+      const v = l.o;
+      const dash = (u, t) => {
+        if (a.degree > 2) while (u < t && world.occupied(...at(u, v), e, -0.12)) u += 0.48;
+        if (b.degree > 2) while (t > u && world.occupied(...at(t, v), e, -0.12)) t -= 0.48;
+        if (t - u > 0.3) strip(v - MARK.lineHalf, v + MARK.lineHalf, WHITE, 0.034, u, t);
+      };
+      if (l.dashed) {
+        for (
+          let u = Math.floor((first + e.along) / MARK.dashPeriod) * MARK.dashPeriod - e.along;
+          u < last;
+          u += MARK.dashPeriod
+        )
+          dash(Math.max(first, u), Math.min(last, u + MARK.dashLength));
+      } else dash(first, last);
+    }
+    if (e.one && e.kind > 0 && len > 24 && e.lanes === 1) {
+      const k = len * 0.48;
+      batch.tri(at(k, -0.68, 0.04), at(k + 1.6, 0, 0.04), at(k, 0.68, 0.04), WHITE);
+      strip(-0.16, 0.16, WHITE, 0.04, k - 1.6, k + 0.1);
+    }
+  }
+  if (e.landmark) return;
+  // Keep the whole embankment connected to the ribbon, even on steep slopes.
+  for (const side of [-1, 1]) {
+    const v = side * w,
+      hw = e.flags & (side < 0 ? 1 : 2) ? (e.kind <= 4 ? 1.85 : 1.43) : 0;
+    up(v, e.bridge ? -0.86 : -1.25, 0, e.bridge ? 0x777e81 : 0x837f70);
+    const guard = e.bridge || (e.kind === 0 && !e.round);
+    if (!hw && !guard) continue;
+    const lo = guard ? leftCut : 0,
+      hi = guard ? len - rightCut : len;
+    if (hi - lo < 0.15) continue;
+    const segments = Math.max(1, Math.ceil((hi - lo) / (guard ? 5 : 3)));
+    let start = null;
+    function section(left, right) {
+      if (hw) {
+        const lower = (a.cross && left < 2) || (b.cross && right > len - 2);
+        const top = lower ? 0.038 : 0.145;
+        up(v, -0.55, top, 0x8e8f8b, left, right);
+        strip(v - side * 0.19, v, 0x3e474e, 0.014, left, right);
+        strip(v, v + side * 0.19, KERB, top + 0.009, left, right);
+        strip(v + side * 0.19, v + side * hw, SLAB, top, left, right);
+        up(v + side * hw, -1, top, 0x949087, left, right);
+        for (const u of [left, right]) {
+          batch.quad(
+            at(u, v, -0.72),
+            at(u, v + side * hw, -0.72),
+            at(u, v + side * hw, top),
+            at(u, v, top),
+            0xaba79e,
+          );
+        }
+        for (let u = left + ((3 - ((left + e.along) % 3)) % 3); u < right; u += 3)
+          strip(v + side * 0.19, v + side * hw, 0x9f9e98, top + 0.008, u, Math.min(right, u + 0.045));
+      }
+      if (guard) {
+        const r = v + side * (hw || 0.45);
+        if (!hw) strip(v, r, 0x909597, 0.02, left, right);
+        barrier(batch, e, at, r, left, right);
+      }
+    }
+    for (let i = 0; i <= segments; i++) {
+      const u = mix(lo, hi, i / segments),
+        mid = u + (hi - lo) / segments / 2;
+      const ok =
+        i < segments &&
+        clear(world, ...at(mid, v + side * (hw || 0.43)), e) &&
+        (!hw || clear(world, ...at(mid, v + side * 0.36), e, -0.06));
+      if (ok && start == null) start = u;
+      if (!ok && start != null) {
+        section(start, u);
+        start = null;
+      }
+    }
+  }
+  if (e.bridge) {
+    strip(-w, w, 0x686862, -0.84);
+    for (let u = 18; u < len - 12; u += 31) {
+      const [x, y, z] = at(u, 0),
+        q = world.near(x, z, undefined, true);
+      if (q && q.dist < q.e.w + 4) continue;
+      batch.quad(
+        at(u, -w * 0.58, -0.8),
+        at(u, w * 0.58, -0.8),
+        at(u, w * 0.58, -34),
+        at(u, -w * 0.58, -34),
+        0x9c9b95,
+      );
+      for (const side of [-1, 1])
+        batch.quad(
+          at(u - 0.8, side * w * 0.58, -0.8),
+          at(u + 0.8, side * w * 0.58, -0.8),
+          at(u + 0.8, side * w * 0.58, -34),
+          at(u - 0.8, side * w * 0.58, -34),
+          0x858580,
+        );
+    }
+  }
+}
