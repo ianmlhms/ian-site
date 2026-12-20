@@ -169,6 +169,7 @@ export function landscape(scene, world, day) {
       for (let i = 1; i <= n; i++)
         batch.quad(line[i - 1], line[i], down(line[i]), down(line[i - 1]), 0x91ac73);
     }
+    batch.walls = walls;
     if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, transport, walls, bushes);
     if (detail && site) for (const m of site.islands) island(batch, m, world, points);
     for (const e of around) {

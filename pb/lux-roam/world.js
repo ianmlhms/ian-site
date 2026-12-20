@@ -182,6 +182,20 @@ export async function load() {
     }
     return roof;
   }
+  function overheadAt(x, z, above) {
+    let ceiling = Infinity;
+    for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
+      if (!e.bridge && !e.tube) continue;
+      const { a, b, len } = e,
+        dx = b.x - a.x,
+        dz = b.z - a.z;
+      const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
+      if (Math.hypot(x - a.x - u * dx, z - a.z - u * dz) > e.w + 1.6) continue;
+      const h = mix(a.y, b.y, u) + (e.tube ? (e.kind === 0 ? 4.7 : 4.44) : -0.88);
+      if (h > above) ceiling = Math.min(ceiling, h);
+    }
+    return ceiling;
+  }
   function occupied(x, y, z, except, pad = 0) {
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
       if (e === except) continue;
@@ -211,6 +225,7 @@ export async function load() {
     height,
     occupied,
     tunnelRoof,
+    overheadAt,
     bed,
     elevation,
     near,

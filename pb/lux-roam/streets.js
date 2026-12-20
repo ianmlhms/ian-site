@@ -126,6 +126,18 @@ function patch(batch, n, r, tint) {
   for (let i = 0; i < 12; i++) batch.tri(centre, around(i), around(i + 1), tint);
 }
 function barrier(batch, e, at, v, lo, hi) {
+  const l = at(lo, v),
+    r = at(hi, v);
+  batch.walls.push([
+    l[0],
+    l[2],
+    r[0],
+    r[2],
+    0.085,
+    Math.min(l[1], r[1]) - 0.35,
+    Math.max(l[1], r[1]) + 1,
+    'rail',
+  ]);
   // Lux Drive deck-view's two slim rails, knee rail and posts.
   const bridge = e.bridge;
   const wall = (low, high, tint, start = lo, end = hi, o = v) =>
@@ -180,6 +192,7 @@ export function island(batch, m, world, trees) {
     batch.quad(point(a, 0.26), point(u, 0.28), point(v, 0.28), point(b, 0.26), SLAB);
     batch.tri(centre, point(u, 0.28), point(v, 0.28), r > 2.6 ? 0x7d9e50 : 0xbba99a);
   }
+  batch.walls.push([x, z, x, z, Math.max(0.3, r - 0.12), base - 1, base + 0.5, 'island']);
   if (r > 5) trees.push([x, centre[1], z, Math.min(7, r * 0.82)]);
 }
 export function street(batch, tube, world, e, detail) {
@@ -200,6 +213,20 @@ export function street(batch, tube, world, e, detail) {
     batch.quad(at(start, v, low), at(end, v, low), at(end, v, high), at(start, v, high), tint);
   }
   if (detail && e.tube) {
+    for (const side of [-1, 1]) {
+      const l = at(0, side * (w + 0.56)),
+        r = at(len, side * (w + 0.56));
+      batch.walls.push([
+        l[0],
+        l[2],
+        r[0],
+        r[2],
+        0.1,
+        Math.min(l[1], r[1]) - 0.4,
+        Math.max(l[1], r[1]) + 4.6,
+        'tunnel',
+      ]);
+    }
     tube.add(e, f, world.bed);
     return;
   }

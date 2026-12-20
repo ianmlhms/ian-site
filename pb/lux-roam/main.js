@@ -1,58 +1,45 @@
 import { paintedDay } from './city.js';
-import { load, angle, distance, route, other } from './world.js';
+import { load, angle, distance, route, other, clamp } from './world.js';
 import { landscape } from './scene.js';
-import { traffic, vehicle, red } from './traffic.js';
+import { traffic, lane, red } from './traffic.js';
 import { createInput } from './input.js';
 import { createCar } from './car.js';
+import { createCarModel } from './car-model.js';
+import { createChaseCamera } from './camera.js';
+import { createSound } from './sound.js';
 import { drawMap } from './map.js';
+import { garage } from './garage.js';
+import { solids } from './collisions.js';
+import { navigation, itinerary } from './navigation.js';
+import { lang, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
-const lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'lb';
 document.documentElement.lang = lang;
-const t = {
-  lb: {
-    from: 'Depart',
-    to: 'Zil',
-    go: 'Lassfueren',
-    resume: 'Weiderfueren',
-    hint: 'WASD / ↑ ↓ ← → · R Zeréck · M Kaart · Esc Paus',
-    steer: 'Steieren',
-    throttle: 'Gas',
-    brake: 'Brems',
-    handbrake: 'Handbrems',
-    speed: 'Ze séier',
-    wrong: 'Falsch Richtung',
-    red: 'Rout Luucht',
-    done: 'Ukomm',
-    fines: 'Strofen',
-    error: 'Plaz auswielen',
-    fail: 'Luede feelgeschloen',
-    free: 'Fräi Faart',
-  },
-  en: {
-    from: 'Start',
-    to: 'Destination',
-    go: 'Start driving',
-    resume: 'Resume',
-    hint: 'WASD / ↑ ↓ ← → · R Reset · M Map · Esc Pause',
-    steer: 'Steer',
-    throttle: 'Gas',
-    brake: 'Brake',
-    handbrake: 'Handbrake',
-    speed: 'Speeding',
-    wrong: 'Wrong way',
-    red: 'Red light',
-    done: 'Arrived',
-    fines: 'Fines',
-    error: 'Choose a place',
-    fail: 'Loading failed',
-    free: 'Free drive',
-  },
-}[lang];
-for (const id of ['from', 'to', 'hint', 'resume']) $(id).textContent = t[id];
-const T = THREE,
-  renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: false }),
-  scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(62, 1, 0.25, 1350);
+for (const [id, k] of Object.entries({
+  from: 'from',
+  to: 'to',
+  hint: 'hint',
+  resume: 'resume',
+  routeMode: 'trip',
+  freeMode: 'free',
+  carLabel: 'car',
+  drive: 'loading',
+}))
+  $(id).textContent = t[k];
+for (const [id, k] of Object.entries({
+  reset: 'reset',
+  pause: 'pause',
+  audio: 'sound',
+  cam: 'camera',
+  map: 'map',
+  swap: 'swap',
+})) {
+  $(id).title = t[k];
+  $(id).setAttribute('aria-label', t[k]);
+}
+const T = THREE;
+const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: false, alpha: true });
+const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(62, 1, 0.21, 1350);
 scene.background = new T.Color(0xbde2ef);
 scene.fog = new T.FogExp2(0xcbe3ec, 0.0021);
 scene.add(new T.HemisphereLight(0xfffaf0, 0xcac1b2, 1.8));
@@ -67,123 +54,224 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 resize();
-window.addEventListener('resize', resize);
 const world = await load().catch((e) => {
   $('result').textContent = t.fail;
   throw e;
 });
 const day = paintedDay(scene, renderer);
-const land = landscape(scene, world, day),
-  model = vehicle(scene, 0xf79129),
-  ai = traffic(scene, world);
-const shadow = new T.Mesh(
-  new T.CircleGeometry(1, 24),
-  new T.MeshBasicMaterial({ color: 0x192331, transparent: true, opacity: 0.38, depthWrite: false }),
-);
-shadow.rotation.x = -Math.PI / 2;
-shadow.scale.set(2.6, 1.24, 1);
-shadow.position.y = 0.065;
-model.add(shadow);
-const ground = {
-  height: (x, z) => world.height(x, z, reference),
-  normal(x, z, n) {
-    n.x = ground.height(x - 0.5, z) - ground.height(x + 0.5, z);
-    n.z = ground.height(x, z - 0.5) - ground.height(x, z + 0.5);
-    n.y = 1;
-  },
-};
-let reference,
-  path = [],
-  remaining = [],
-  seconds = [],
-  index = 1,
+const land = landscape(scene, world, day);
+const ai = traffic(scene, world, land.transport);
+const collider = solids(world, land, ai);
+const nav = navigation(world);
+const sound = createSound();
+let previewReady = false,
+  reference,
   playing = false,
+  manual = false,
   elapsed = 0,
   metres = 0,
   fines = 0,
-  cool = {},
-  lastSignal,
+  damage = 0,
   fade = 0,
-  free = false;
+  free = false,
+  finished = false;
+let previewFree = false,
+  mode = 0,
+  lastSignal = null,
+  cool = {},
+  mapTime = 0;
+const ground = {
+  height: (x, z) => world.height(x, z, reference),
+  overheadAt: world.overheadAt,
+  tubeHeading(x, z) {
+    const q = world.near(x, z, reference);
+    return q?.e.tube && q.dist < q.e.w + 1 ? q.e.h : NaN;
+  },
+  normal(x, z, n) {
+    const q = world.near(x, z, reference);
+    if (q && q.dist <= q.e.w) {
+      const d = (q.e.a.y - q.e.b.y) / q.e.len;
+      n.x = d * Math.cos(q.e.h);
+      n.z = d * Math.sin(q.e.h);
+    } else {
+      n.x = ground.height(x - 0.5, z) - ground.height(x + 0.5, z);
+      n.z = ground.height(x, z - 0.5) - ground.height(x, z + 0.5);
+    }
+    n.y = 1;
+  },
+};
 const car = createCar({
   ground,
+  collide: collider.collide,
   roadInfoAt(x, z, info) {
     const q = world.near(x, z, reference);
-    info.coverage = q && q.dist < q.e.w + 0.7 ? 1 : 0;
+    info.coverage = q && q.dist < q.e.w + 0.45 ? 1 : 0;
+    info.surface = q?.e.flags & 128 ? 1 : 0;
   },
 });
-const s = car.state;
+const s = car.state,
+  model = createCarModel({ material: day.solid, groundAt: (x, z) => ground.height(x, z) + 0.07 });
+scene.add(model.group);
+const chase = createChaseCamera(ground, collider.solid);
+garage(renderer, day, model, (id) => {
+  model.setDesign(id, false);
+  car.setDesign(id);
+  if (previewReady) paint(0);
+});
 function place(a, b) {
   reference = a.y;
   car.reset(a.x, a.z, angle(a, b));
+  chase.snap(s);
 }
-function plan(nodes) {
-  path = nodes;
-  index = 1;
-  remaining = [];
-  seconds = [];
-  seconds[path.length - 1] = remaining[path.length - 1] = 0;
-  for (let i = path.length - 2; i >= 0; i--) {
-    const a = path[i],
-      b = path[i + 1],
-      e = a.out.find((edge) => other(edge, a) === b);
-    remaining[i] = remaining[i + 1] + e.len;
-    seconds[i] = seconds[i + 1] + (e.len * 3.6) / (e.limit * 0.82) + (b.light ? 5 : 0);
-  }
+function spawn(a, b) {
+  const e = a.out.find((edge) => other(edge, a) === b);
+  const h = angle(a, b),
+    w = e && a.degree < 3 ? lane(e) : 0;
+  place(
+    { x: a.x - Math.sin(h) * w, z: a.z + Math.cos(h) * w, y: a.y },
+    { x: b.x - Math.sin(h) * w, z: b.z + Math.cos(h) * w },
+  );
 }
 function pause(value) {
   playing = !value;
   input.setBlocked(value);
   $('menu').hidden = !value;
   $('hud').hidden = value;
-  $('resume').hidden = !path.length;
+  $('resume').hidden = !nav.path.length || finished;
+  $('drive').textContent = nav.path.length ? t.again : t.go;
   input.showTouchUi(playing && matchMedia('(pointer:coarse)').matches);
+  if (value) {
+    sound.update(0, s, { throttle: 0 }, 0, false);
+    if (previewReady) paint(0);
+  } else {
+    document.activeElement?.blur();
+    sound.unlock();
+    stamp = last = performance.now();
+    frames = 0;
+  }
 }
 function action(key) {
-  if (key === 'menu' && path.length) pause(playing);
+  if (key === 'menu' && nav.path.length && !finished) pause(playing);
   if (!playing) return;
-  if (key === 'map') $('map').classList.toggle('big');
-  if (key === 'reset') place(path[index - 1], path[index] || other(path[0].out[0], path[0]));
+  if (key === 'map') {
+    $('map').classList.toggle('big');
+    mapTime = 0;
+  }
+  if (key === 'camera') {
+    mode = (mode + 1) % 3;
+    chase.snap(s);
+  }
+  if (key === 'reset') {
+    const q = world.near(s.x, s.z, reference);
+    if (free && q) {
+      const e = q.e,
+        forward = e.one || Math.cos(s.heading - e.h) > 0;
+      spawn(forward ? e.a : e.b, forward ? e.b : e.a);
+    } else {
+      const path = nav.path,
+        i = nav.index;
+      spawn(path[i - 1], path[i] || other(path[0].out[0], path[0]));
+    }
+    ai.reset();
+    lastSignal = null;
+  }
 }
 const input = createInput({ root: document.body, onAction: action, labels: t });
 $('pause').onclick = () => pause(true);
 $('resume').onclick = () => pause(false);
 $('map').onclick = () => action('map');
+$('map').onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    action('map');
+  }
+};
+$('reset').onclick = () => action('reset');
+$('cam').onclick = () => action('camera');
+$('audio').setAttribute('aria-pressed', 'true');
+$('audio').onclick = () => {
+  sound.setMuted(!sound.muted);
+  $('audio').setAttribute('aria-pressed', String(!sound.muted));
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && playing && !manual) pause(true);
+});
 function start(nodes) {
   free = nodes.length === 1;
-  plan(nodes);
-  place(nodes[0], nodes[1] || other(nodes[0].out[0], nodes[0]));
-  elapsed = metres = fines = fade = 0;
+  nav.plan(nodes);
+  spawn(nodes[0], nodes[1] || other(nodes[0].out[0], nodes[0]));
+  elapsed = metres = fines = damage = fade = mapTime = 0;
+  finished = false;
   cool = {};
   lastSignal = null;
+  ai.reset();
   $('result').textContent = '';
+  $('fine').hidden = true;
+  $('map').classList.remove('big');
   pause(false);
+  render(0);
+  display(0);
 }
 const places = world.places;
-for (const name of Object.keys(places).sort()) $('places').append(new Option(name, name));
-for (const field of [$('start'), $('end')]) field.onfocus = () => field.select();
+const names = Object.keys(places).sort();
+for (const name of names) $('places').append(new Option(name, name));
+const norm = (value) =>
+  value
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+const find = (value) => places[value] || places[names.find((name) => norm(name) === norm(value))];
+function chosen() {
+  const a = find($('start').value),
+    b = previewFree ? a : find($('end').value);
+  return a?.out && b?.out ? itinerary(world, a, b) : null;
+}
+function preview() {
+  const nodes = chosen();
+  const via = nodes && nodes[0] === places.Niederanven && nodes.at(-1) === places['Lycée Aline Mayrisch'];
+  let length = 0;
+  if (nodes) for (let i = 1; i < nodes.length; i++) length += distance(nodes[i - 1], nodes[i]);
+  $('length').textContent = length ? (length / 1000).toFixed(1) + ' km' + (via ? ' · ' + t.via : '') : '';
+}
+for (const field of [$('start'), $('end')]) {
+  field.onfocus = () => field.select();
+  field.oninput = preview;
+}
+function selectMode(value) {
+  previewFree = value;
+  $('routeMode').setAttribute('aria-pressed', String(!value));
+  $('freeMode').setAttribute('aria-pressed', String(value));
+  $('destination').hidden = $('swap').hidden = $('end').disabled = value;
+  preview();
+}
+$('routeMode').onclick = () => selectMode(false);
+$('freeMode').onclick = () => selectMode(true);
+$('swap').onclick = () => {
+  const x = $('end').value;
+  $('end').value = $('start').value;
+  $('start').value = x;
+  preview();
+};
 $('trip').onsubmit = (e) => {
   e.preventDefault();
-  const a = places[$('start').value],
-    b = places[$('end').value];
-  if (!a?.out || !b?.out) {
+  const nodes = chosen();
+  $('result').classList.toggle('error', !nodes);
+  if (!nodes) {
     $('result').textContent = t.error;
     return;
   }
-  start(
-    a === places.Niederanven && b === places['Lycée Aline Mayrisch']
-      ? route(world, a, places.Kirchberg)
-          .slice(0, -1)
-          .concat(route(world, places.Kirchberg, b))
-      : route(world, a, b),
-  );
+  start(nodes);
 };
+function notice(text) {
+  fade = elapsed + 2.7;
+  $('fine').textContent = text;
+}
 function fine(key, amount) {
   if (cool[key] > elapsed) return;
-  cool[key] = elapsed + 10;
+  cool[key] = elapsed + (key === 'collision' ? 1.5 : 10);
   fines += amount;
-  fade = elapsed + 3;
-  $('fine').textContent = t[key] + ' · ' + amount + ' €';
+  notice(t[key] + ' · ' + amount + ' €');
 }
 function rules(q, speed) {
   if (!q || q.dist > q.e.w + 2) return;
@@ -202,80 +290,113 @@ function rules(q, speed) {
   if (n.light && distance(s, n) < 10 && speed > 1)
     lastSignal = { node: n, h: forward > 0 ? e.h : e.h + Math.PI };
 }
-function display(dt) {
+function distanceString(m) {
+  return m < 995 ? Math.round(m / 5) * 5 + ' m' : (m / 1000).toFixed(1) + ' km';
+}
+function display(dt, draw = true) {
   const q = world.near(s.x, s.z, reference),
-    speed = Math.round(Math.abs(s.speed) * 3.6);
+    speed = Math.round(Math.abs(s.speed) * 3.6),
+    limit = q?.e.limit || 90;
   rules(q, speed);
+  if (!free && nav.update(s, q, dt)) notice(t.reroute);
+  if (!free && distance(s, nav.path.at(-1)) < 18 && elapsed > 1) {
+    $('result').classList.remove('error');
+    $('result').textContent = [
+      t.done,
+      Math.floor(elapsed / 60) + ' min ' + Math.floor(elapsed % 60) + ' s',
+      (metres / 1000).toFixed(2) + ' km',
+      t.fines + ' ' + fines + ' €',
+      t.damage + ' ' + damage + '%',
+    ].join(' · ');
+    finished = true;
+    free = true;
+    pause(true);
+    return;
+  }
+  if (!draw) return;
   $('fine').hidden = elapsed > fade || !fade;
-  $('limit').textContent = q?.e.limit || 90;
+  $('limit').textContent = limit;
   $('km').textContent = speed;
-  while (index < path.length - 1 && distance(s, path[index]) < 15) index++;
-  const left = free ? 0 : distance(s, path[index]) + remaining[index];
-  let next = index;
-  while (next < path.length - 1 && distance(s, path[next]) < 32) next++;
-  $('arrow').style.transform = 'rotate(' + (free ? 0 : angle(s, path[next]) - s.heading) + 'rad)';
-  $('road').textContent = q?.e.name || $('end').value;
+  $('speed').classList.toggle('fast', speed > limit + 5);
+  $('damage').textContent = t.damage + ' ' + damage + '%';
+  $('damage').hidden = !damage;
+  const cue = nav.cue(s);
+  $('turn').hidden = free;
+  $('arrow').style.transform = 'rotate(' + (free ? 0 : cue.diff) + 'rad)';
+  $('next').textContent = distanceString(cue.metres);
+  $('road').textContent = free
+    ? q?.e.name || t.free
+    : cue.key === 'arrival' && cue.metres < 300
+      ? t.arrival + ' · ' + $('end').value
+      : cue.metres < 450 && cue.key !== 'arrival'
+        ? t[cue.key] + (cue.name ? ' · ' + cue.name : '')
+        : q?.e.name || t.straight;
   $('info').textContent =
-    (free
-      ? t.free
-      : (left / 1000).toFixed(2) +
-        ' km · ' +
-        Math.ceil((seconds[index] + (distance(s, path[index]) * 3.6) / (q?.e.limit || 50)) / 60) +
-        ' min') +
+    (free ? t.free : distanceString(cue.left) + ' · ' + Math.ceil(cue.time / 60) + ' min') +
     ' · ' +
     fines +
     ' €';
-  drawMap($('map'), world, s, path, index);
-  if (!free && distance(s, path.at(-1)) < 22 && elapsed > 1) {
-    $('result').textContent =
-      t.done +
-      ' · ' +
-      Math.floor(elapsed / 60) +
-      ' min ' +
-      Math.floor(elapsed % 60) +
-      ' s · ' +
-      (metres / 1000).toFixed(2) +
-      ' km · ' +
-      t.fines +
-      ' ' +
-      fines +
-      ' €';
-    free = true;
-    pause(true);
+  $('progress').style.transform = 'scaleX(' + (free ? 0 : clamp(1 - cue.left / (nav.total || 1))) + ')';
+  if (elapsed >= mapTime || !dt) {
+    drawMap($('map'), world, s, nav.path, nav.index, ai, land, elapsed);
+    mapTime = elapsed + 0.085;
   }
 }
-function render(dt) {
-  land.update(s, dt);
-  ai.update(s, dt, elapsed);
-  const dx = Math.cos(s.heading),
-    dz = Math.sin(s.heading);
-  model.position.set(s.x, s.y - 0.34, s.z);
-  model.rotation.set(s.roll, -s.heading, s.pitch, 'YZX');
-  const x = s.x - dx * 8,
-    z = s.z - dz * 8;
-  const roof = world.tunnelRoof(x, z);
-  const y = Math.max(s.y + 4.1, ground.height(x, z) + 2.5);
-  camera.position.set(x, roof > s.y && roof < s.y + 6 ? Math.min(y, roof - 1.6) : y, z);
-  camera.lookAt(s.x + dx * 8, s.y + 1, s.z + dz * 8);
+function paint(dt) {
+  const menu = !$('menu').hidden;
+  if (menu && innerWidth > 720 && innerHeight > 560)
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      -Math.min(innerWidth * 0.21, 236),
+      0,
+      innerWidth,
+      innerHeight,
+    );
+  else if (!menu && matchMedia('(pointer:coarse)').matches && (innerHeight < 480 || innerWidth < 530))
+    camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.085, innerWidth, innerHeight);
+  else if (camera.view?.enabled) camera.clearViewOffset();
+  const view = chase.update(s, dt, menu ? 0 : mode, elapsed);
+  camera.position.set(view.x, view.y, view.z);
+  camera.lookAt(view.tx, view.ty, view.tz);
+  if (Math.abs(camera.fov - view.fov) > 0.05) {
+    camera.fov = view.fov;
+    camera.updateProjectionMatrix();
+  }
   day.update(camera, elapsed, quality);
+  model.apply(s, dt, { head: Number(world.tunnelRoof(s.x, s.z) > s.y + 2), night: 0 });
+  ai.draw(elapsed);
   renderer.render(scene, camera);
 }
-function guidedStep(a, b, u, speed, dt) {
-  // Drive a prescribed centreline with the normal suspension and streaming code.
-  const h = angle(a, b);
+function surroundings(dt) {
+  land.transport.sim.setObstacle(s.x, s.z);
+  land.update(s, dt);
+  collider.update(s);
+  ai.move(s, dt, elapsed);
+}
+function render(dt) {
+  surroundings(dt);
+  paint(dt);
+}
+function advance(dt, draw = true) {
+  if (!playing) return;
+  const drive = input.read(),
+    hits = s.hits;
   reference = s.y - 0.42;
-  Object.assign(s, {
-    x: a.x + Math.cos(h) * u,
-    z: a.z + Math.sin(h) * u,
-    heading: h,
-    vx: speed * Math.cos(h),
-    vz: speed * Math.sin(h),
-    speed,
-  });
-  car.update(dt, { steer: 0, throttle: 0, brake: 0 });
+  car.update(dt, drive);
+  reference = s.y - 0.42;
   elapsed += dt;
-  metres += speed * dt;
-  land.update(s);
+  metres += Math.abs(s.speed) * dt;
+  if (s.hits !== hits) {
+    damage = Math.min(100, damage + Math.max(1, Math.round(s.lastHitSpeed * 1.6)));
+    fine('collision', s.lastHitType === 'traffic' || s.lastHitType === 'tram' ? 150 : 75);
+  }
+  surroundings(dt);
+  display(dt, draw);
+  if (draw) {
+    sound.update(dt, s, drive, 0, playing);
+    paint(dt);
+  }
 }
 let last = performance.now(),
   frames = 0,
@@ -284,13 +405,8 @@ let last = performance.now(),
 function frame(now) {
   const dt = Math.max(0.001, Math.min(0.1, (now - last) / 1000));
   last = now;
-  if (playing) {
-    reference = s.y - 0.42;
-    car.update(dt, input.read());
-    elapsed += dt;
-    metres += Math.abs(s.speed) * dt;
-    display(dt);
-    render(dt);
+  if (!manual && playing) {
+    advance(dt);
     frames++;
     if (now - stamp > 1500) {
       fps = (frames * 1000) / (now - stamp);
@@ -306,11 +422,18 @@ function frame(now) {
   } else stamp = now;
   requestAnimationFrame(frame);
 }
-place(places.Niederanven, places.Kirchberg);
+window.addEventListener('resize', () => {
+  resize();
+  if (!playing) paint(0);
+});
+preview();
+const initial = chosen();
+spawn(initial[0], initial[1]);
 render(0);
-$('go').textContent = t.go;
+previewReady = true;
+$('drive').textContent = t.go;
 $('go').disabled = false;
-if (location.search.includes('test'))
+if (new URLSearchParams(location.search).has('test')) {
   window.roam = {
     world,
     land,
@@ -319,14 +442,28 @@ if (location.search.includes('test'))
     renderer,
     day,
     car,
+    model,
     ai,
-    guidedStep,
+    collider,
+    chase,
+    sound,
+    nav,
+    advance,
     start,
     route,
     render,
+    paint,
     display,
     place,
     pause,
+    setManual(value) {
+      manual = value;
+      stamp = last = performance.now();
+      frames = 0;
+    },
+    get input() {
+      return { ...input.state };
+    },
     get fps() {
       return fps;
     },
@@ -334,7 +471,20 @@ if (location.search.includes('test'))
       return fines;
     },
     get path() {
-      return path;
+      return nav.path;
+    },
+    get trip() {
+      return { damage, elapsed, metres, fines, free, finished, playing, mode, quality };
     },
   };
+}
+// Populate the streamed scenery behind the menu as it arrives, then leave
+// the GPU idle until the driver chooses a route or resumes.
+let warm = 0;
+function warmup() {
+  if (playing || manual || nav.path.length) return;
+  render(0);
+  if (++warm < 12 || (land.tiles.size < 5 && warm < 48)) requestAnimationFrame(warmup);
+}
+requestAnimationFrame(warmup);
 requestAnimationFrame(frame);

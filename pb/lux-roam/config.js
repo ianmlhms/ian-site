@@ -84,3 +84,41 @@ export const TRAM = Object.freeze({
   catenary: { spacing: 38, height: 5.6, arm: 1.9 },   // m between the poles, the height of the contact wire, the reach of the arm
   platform: { length: 46, width: 3.0, height: 0.28, setback: 0.35 },
 });
+export const CAMERA = Object.freeze({
+  fov: 62,
+  near: 0.1,
+  followDistance: 7.2,       // m behind the car
+  followHeight: 3.1,
+  sideOffset: 0,             // the car sits in the middle of the picture
+  lookAhead: 8.0,            // m the camera looks this far ahead along the heading
+  lookHeight: 1.2,           // ... at this height above the car's ground
+  minClearance: 0.6,         // m: the camera never gets closer than this to the ground
+  farDistance: 11.5,         // the far chase camera
+  farHeight: 4.6,
+  bonnetForward: 1.35, bonnetHeight: 1.15, bonnetFov: 74,
+  shake: 0.05,               // m of camera shake at full speed
+  shakeFrom: 12,             // m/s: the shake starts here (95 km/h)
+  shakeSpan: 22,
+  fovGain: 16,               // degrees the field of view widens at speed ...
+  fovFrom: 8,                // ... starting at 8 m/s and full at fovTo (30 m/s = 108 km/h)
+  fovTo: 30,
+  clearanceProbe: 6,         // ground probes along the camera boom
+  occlusionProbe: 12,        // probes along the boom for houses, trees, tunnel portals and bridge decks
+  minBoom: 3.2,              // m: the camera never comes closer to the car than this (then it is pushed out of the obstacle instead)
+  boomRelax: 2.2,            // 1/s: how quickly the boom grows back after an obstacle has pulled it in (it shortens at once)
+  deckClearance: 0.35,       // m: the lens stays this far under the deck of a bridge the car drives under
+  bodyRadius: 0.6,           // the camera is a ball of this radius: it never sits inside a building
+  turnLag: 3.2,              // 1/s: how quickly the camera swings round after a turn
+  heightLag: 5,              // 1/s: how quickly the camera follows the height of the car
+});
+export const CAR_COLOURS = Object.freeze({
+  red: '#c0392b', blue: '#2d6ca2', white: '#e8e8e4', black: '#2b2b2e', green: '#3d7a4a', yellow: '#d9a327', grey: '#7d8288', orange: '#d4691f',
+});
+
+// Distinct arcade tuning in SI units. The lighter hatch can turn tighter,
+// the taxi takes longer to accelerate and the coupé has the strongest brakes.
+export const TUNING = Object.freeze({
+  hatch: { mass:1140,power:104000,maxSpeed:47,brakeDecel:8.7,launchCap:4.7,wheelbase:2.52,steerMax:.68,cornerGrip:.97,steerRate:6.4,bodyCircles:[1.08,-1.08,0],bodyRadius:.91 },
+  coupe: { mass:1380,power:211000,maxSpeed:60,brakeDecel:9.8,launchCap:6.2,wheelbase:2.69,steerMax:.63,cornerGrip:1.10,steerRate:6,bodyCircles:[1.27,-1.27,0],bodyRadius:.96 },
+  taxi: { mass:1720,power:129000,maxSpeed:51,brakeDecel:8.2,launchCap:4.3,wheelbase:2.9,steerMax:.67,cornerGrip:.94,steerRate:5.7,bodyCircles:[1.4,-1.4,0],bodyRadius:.96 },
+});

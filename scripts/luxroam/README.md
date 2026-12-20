@@ -21,7 +21,7 @@ mkdir -p "$C/shots"
 python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/test.cjs > "$C/test.log" 2>&1
 ```
 
-The test drives prescribed graph centrelines with the car's fixed-step update. It controls heading and longitudinal speed, so stuck time measures lack of motion during an update. It cannot certify steering difficulty. The test checks the active ground block every step, compares against the baked profile and samples rendered triangles with a downward ray approximately every 15 m. A separate throttle run at each start measures real animation frames. The test query parameter exposes the simulation for this harness.
+The test runner checks regional delivery, acceleration and braking with each design, traffic collisions, building contacts, signals, the trip result and simultaneous touch controls. Set WEBKIT to the Playwright WebKit executable for WebKit touch checks. Game controls use W/A/S/D or the arrow keys, Space for the handbrake, C to change cameras, R to reset, M to enlarge the map and Escape to pause. Brake to a stop, release, then brake again for reverse. Holding the brake at rest for one second also engages reverse.
 
 Kilometre members are gzip-compressed independently in 8 × 8 km regions. The world index stores the bundle number, offset and compressed length. Content-addressed packs split before 1,500,000 bytes. After a bake run `python3 -B scripts/luxroam/bundles.py` to validate all slices, then `python3 -B scripts/luxroam/hashes.py` to update the game cache manifest.
 
@@ -36,3 +36,5 @@ The 10,000-byte land mask precedes two uint16 counts, tree instances and buildin
 Use the graph and regions from the previous steps. Run `node scripts/luxroam/capital.mjs` to project the Lux Drive models and city survey. Run `sites.py`, `streets.py` and `verges.py` with the cache Python and `-B`. The latter two overlays keep the original graph order and compact half-metre paths. If changing the OSM input, clear the derived caches in the work cache first and repeat the graph bake.
 
 Run the worktree server and set the browser environment as above. `node scripts/luxroam/fair.cjs` bakes the seasonal Glacis model from the original Schueberfouer pitch list. Refresh the hashes after all data changes. The test scripts `transfer.cjs`, `views.cjs`, `transit.cjs`, `streets.cjs` and `season.cjs` exercise transfer modes, landmarks, transit, street detail and the seasonal window respectively. Run each with the browser slot as for test.cjs. All derived photographs, logs and measurements stay in the work cache.
+
+After streets.py run anchors.py to move place anchors off one-way slip lanes, then refresh hashes. The relocation is constrained to the largest strongly connected component and only considers through streets within 65 m.
