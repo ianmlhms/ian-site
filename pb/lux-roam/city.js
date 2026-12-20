@@ -1,0 +1,262 @@
+import { Soup } from './landmark-soup.js';
+import { steeple } from './steeple.js';
+import { createSolidMaterial } from './solid-material.js';
+// Adapted from Lux Drive's building-view. Keep only offsets into the tile
+// while distant. Decode detailed ACT roof polygons within the near ring.
+import { createBuildingMaterial } from './building-material.js';
+import { addBuilding, createBuildingMesh, STYLE } from './building-mesh.js';
+import { placeAt, resolvePlaces, styleFor } from './quarters.js';
+import { buildBroadleaf } from './tree-models.js';
+import { createPaintTextures } from './paint-textures.js';
+import { createEnv } from './env.js';
+
+const T = THREE;
+export function paintedDay(scene, renderer) {
+  const textures = createPaintTextures(renderer, 'low');
+  const env = createEnv({ noiseTexture: textures.noise, params: { time: 'morning', weather: 'clear' } });
+  env.uniforms.uSkyPaint.value = textures.sky;
+  scene.add(env.sky);
+  const material = createBuildingMaterial(env, textures.noise);
+  return {
+    solid: createSolidMaterial(env),
+    material,
+    textures,
+    env,
+    update(camera, t, quality) {
+      env.update(0, camera, t);
+      env.uniforms.uFogDensity.value = scene.fog.density;
+      env.uniforms.uFogColor.value.set(0.8, 0.89, 0.92);
+      material.uniforms.uDetail.value = quality < 0.8 ? 0.5 : 1;
+    },
+  };
+}
+
+function geometry(m) {
+  const g = new T.BufferGeometry();
+  for (const [name, values, n] of [
+    ['position', m.pos, 3],
+    ['normal', m.nor, 3],
+    ['color', m.col, 3],
+    ['aInfo', m.info, 4],
+    ['aGeo', m.geo, 2],
+    ['aStyle', m.sty, 2],
+  ]) {
+    if (values) g.setAttribute(name, new T.Float32BufferAttribute(values, n));
+  }
+  g.setIndex(m.idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+const broad = buildBroadleaf(1, 4);
+const treeGeo = geometry(broad);
+const treeMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+export function trees(points) {
+  const mesh = new T.InstancedMesh(treeGeo, treeMat, points.length);
+  const matrix = new T.Matrix4(),
+    tint = new T.Color();
+  points.forEach(([x, y, z, h], i) => {
+    const seed = Math.abs(Math.sin(x * 873.3 + z * 976.4));
+    const height = h || 6 + 5 * seed;
+    matrix
+      .makeRotationY(x + z)
+      .scale(new T.Vector3(height * (0.7 + seed * 0.4), height, height * 0.88))
+      .setPosition(x, y - 0.2, z);
+    mesh.setMatrixAt(i, matrix);
+    mesh.setColorAt(i, tint.setRGB(0.37 + seed * 0.31, 0.52 + seed * 0.24, 0.44 + seed * 0.34));
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+function readCellData(buf, x, z, places) {
+  const d = new DataView(buf),
+    cells = new Map();
+  let i = 10000;
+  const u8 = () => d.getUint8(i++),
+    u16 = () => {
+      const v = d.getUint16(i, true);
+      i += 2;
+      return v;
+    };
+  const dm = () => {
+    const v = d.getInt16(i, true);
+    i += 2;
+    return v / 10;
+  };
+  const cell = (x, z) => {
+    const a = Math.floor(x / 125),
+      b = Math.floor(z / 125),
+      id = a * 4096 + b;
+    if (!cells.has(id))
+      cells.set(id, { x: a * 125 + 62.5, z: b * 125 + 62.5, items: [], trees: [], level: 0 });
+    return cells.get(id);
+  };
+  const nTrees = u16(),
+    nBuildings = u16();
+  for (let n = 0; n < nTrees; n++) {
+    const X = x + u16() / 10,
+      Z = z + u16() / 10;
+    cell(X, Z).trees.push([X, Z, u8() / 10]);
+  }
+  for (let n = 0; n < nBuildings; n++) {
+    const flags = u8(),
+      levels = u8(),
+      eave = u16() / 10,
+      ridge = u16() / 10,
+      size = u16(),
+      count = u16();
+    const pts = new Float64Array(size * 2);
+    let cx = 0,
+      cz = 0,
+      dir = 0,
+      longest = 0;
+    for (let v = 0; v < size; v++) {
+      const X = x + dm(),
+        Z = z + dm();
+      pts[2 * v] = X;
+      pts[2 * v + 1] = Z;
+      cx += X;
+      cz += Z;
+      if (v) {
+        const dx = X - pts[2 * v - 2],
+          dz = Z - pts[2 * v - 1],
+          len = dx * dx + dz * dz;
+        if (len > longest) {
+          longest = len;
+          dir = Math.atan2(dz, dx);
+        }
+      }
+    }
+    cx /= size;
+    cz /= size;
+    const id = Math.imul(Math.round(cx * 10), 65537) ^ Math.round(cz * 10);
+    const b = {
+      id,
+      pts,
+      cx,
+      cz,
+      style: flags & 15,
+      flags,
+      eave,
+      ridge,
+      levels,
+      roof: ridge > eave + 0.5 ? 1 : 0,
+      ridgeDir: dir,
+      count,
+      start: i,
+    };
+    const place = placeAt(places, cx, cz);
+    const district = place?.character || (flags & 128 ? 'modern' : 'village');
+    if (district === 'modern' && (b.style & 7) < 2 && eave >= 10 && ridge - eave < 1.6)
+      b.style = STYLE.office;
+    Object.assign(b, styleFor(b, district));
+    cell(cx, cz).items.push(b);
+    for (let j = 0; j < count; j++) {
+      const vertices = u16();
+      i += vertices * 6;
+    }
+  }
+  if (i !== buf.byteLength) throw Error('Incorrect building stream length ' + x + ',' + z);
+  function planes(b) {
+    i = b.start;
+    const faces = [];
+    for (let f = 0; f < b.count; f++) {
+      const n = u16(),
+        ring = [];
+      for (let j = 0; j < n; j++) ring.push([x + dm(), z + dm(), u16() / 10]);
+      faces.push(ring);
+    }
+    return faces;
+  }
+  return { cells, planes };
+}
+
+export function city(scene, world, day) {
+  const places = resolvePlaces({ landmarks: world.quarters });
+  const all = new Set();
+  function drop(c) {
+    if (c.mesh) {
+      scene.remove(c.mesh);
+      c.mesh.geometry.dispose();
+      c.mesh = null;
+    }
+    if (c.spire) {
+      scene.remove(c.spire);
+      c.spire.geometry.dispose();
+      c.spire = null;
+    }
+    if (c.grove) {
+      scene.remove(c.grove);
+      c.grove.dispose();
+      c.grove = null;
+    }
+    c.level = 0;
+  }
+  function load(buf, x, z) {
+    const data = readCellData(buf, x, z, places);
+    for (const c of data.cells.values()) {
+      c.planes = data.planes;
+      all.add(c);
+    }
+    return {
+      cells: data.cells,
+      dispose() {
+        for (const c of data.cells.values()) {
+          drop(c);
+          all.delete(c);
+        }
+      },
+    };
+  }
+  function build(c, level) {
+    drop(c);
+    c.level = level;
+    if (!level) return;
+    const m = createBuildingMesh(),
+      spires = new Soup();
+    for (const b of c.items) {
+      if (b.flags & 32 && b.ridge < 17 && b.eave > 4) steeple(spires, world.height, b);
+      const detail = level === 2;
+      if (!detail && b.ridge < 3) continue;
+      const base = world.height(b.cx, b.cz);
+      const item = detail && b.count ? { ...b, planes: c.planes(b) } : b;
+      const paint = b.flags & 16 ? { wall: [0.65, 0.32, 0.21], roof: [0.27, 0.26, 0.25] } : null;
+      addBuilding(m, item, detail ? world.height : () => base, () => base, 5, paint);
+    }
+    if (spires.idx.length) {
+      c.spire = new T.Mesh(geometry(spires), day.solid);
+      scene.add(c.spire);
+    }
+    if (m.idx.length) {
+      c.mesh = new T.Mesh(geometry(m), day.material);
+      scene.add(c.mesh);
+    }
+    const pts = [];
+    for (const [X, Z, h] of c.trees) {
+      const q = world.near(X, Z);
+      if (!q || q.dist > q.e.w + 0.35) pts.push([X, world.bed(X, Z), Z, h]);
+    }
+    if (pts.length) {
+      c.grove = trees(pts);
+      scene.add(c.grove);
+    }
+  }
+  function update(s) {
+    const queue = [];
+    for (const c of all) {
+      const d = Math.hypot(c.x - s.x, c.z - s.z);
+      const level = d < (c.level === 2 ? 285 : 235) ? 2 : d < (c.level ? 650 : 565) ? 1 : 0;
+      if (level === c.level) continue;
+      if (!level) drop(c);
+      else queue.push({ c, level, d });
+    }
+    queue.sort((a, b) => a.d - b.d);
+    const start = performance.now();
+    for (const { c, level, d } of queue) {
+      if (d > 105 && performance.now() - start > 4) break;
+      build(c, level);
+    }
+  }
+  return { load, update, all };
+}

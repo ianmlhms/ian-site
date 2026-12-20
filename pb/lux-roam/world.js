@@ -147,6 +147,7 @@ export async function load() {
     tiles: new Set(Object.keys(m.tiles).map(Number)),
     tile: tileReader(m),
     border: m.border,
+    quarters: m.quarters,
   };
 }
 export const other = (e, n) => (n === e.a ? e.b : e.a);

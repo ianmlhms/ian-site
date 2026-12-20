@@ -112,24 +112,6 @@ for (x,z,l),y in zip(xy,height): buf.extend(struct.pack('<iiHB',round(x*10),roun
 for e in edges: buf.extend(struct.pack('<IIBBBbHB',*e))
 manifest.update(graph=chunks('graph',buf),places=targets,names=list(names),border=list(border.simplify(50).exterior.coords))
 print(len(xy),len(edges),len(targets),xy.min(0),xy.max(0),height.min(),height.max(),flush=True)
-from rasterio.features import rasterize
-paint=rasterize([(p,k) for k,h,l,p in areas if type(k)==int],out_shape=(10000,8000),transform=rasterio.Affine.scale(10),dtype='uint8')
-tiles=defaultdict(bytearray)
-for k,h,l,p in areas:
-    if type(k)==int or p.area<10: continue
-    pts=list(p.simplify(.35).exterior.coords)[:-1]
-    if len(pts)<3: continue
-    x,z=map(lambda v:int(v//1000),p.centroid.coords[0])
-    kind=1 if k in ('industrial','warehouse','retail','commercial') else 2 if k in ('apartments','office','hotel') else 3 if k in ('garage','shed','garages') else 0
-    size=number(h,3*number(l,[8 if p.area<300 else 11,9,15,3][kind]/3))
-    tiles[x,z].extend(struct.pack('<BBH',kind,max(3,min(255,round(size*2))),len(pts)))
-    for px,pz in pts: tiles[x,z].extend(struct.pack('<hh',round((px-x*1000)*10),round((pz-z*1000)*10)))
-from bundles import pack
-streams={}
-for x in range(80):
-    for z in range(100):
-        if not border.intersects(sh.box(x*1000,z*1000,x*1000+1000,z*1000+1000)) and (x,z) not in tiles: continue
-        key=x*100+z
-        streams[key]=gzip.compress(paint[z*100:z*100+100,x*100:x*100+100].tobytes()+tiles[x,z],6,mtime=0)
-pack(manifest,streams)
+from regions import regions
+regions(manifest, areas, border)
 print(time.time()-start,sum(p.stat().st_size for p in out.iterdir()),max((p.stat().st_size,p.name) for p in out.iterdir()))

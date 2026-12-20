@@ -1,3 +1,4 @@
+import { paintedDay } from './city.js';
 import { load, angle, distance, route, other } from './world.js';
 import { landscape } from './scene.js';
 import { traffic, vehicle, red } from './traffic.js';
@@ -71,7 +72,8 @@ const world = await load().catch((e) => {
   $('result').textContent = t.fail;
   throw e;
 });
-const land = landscape(scene, world),
+const day = paintedDay(scene, renderer);
+const land = landscape(scene, world, day),
   model = vehicle(scene, 0xf79129),
   ai = traffic(scene, world);
 const shadow = new T.Mesh(
@@ -253,6 +255,7 @@ function render(dt) {
     z = s.z - dz * 8;
   camera.position.set(x, Math.max(s.y + 4.1, ground.height(x, z) + 2.5), z);
   camera.lookAt(s.x + dx * 8, s.y + 1, s.z + dz * 8);
+  day.update(camera, elapsed, quality);
   renderer.render(scene, camera);
 }
 function guidedStep(a, b, u, speed, dt) {
@@ -310,6 +313,9 @@ if (location.search.includes('test'))
     world,
     land,
     scene,
+    camera,
+    renderer,
+    day,
     car,
     ai,
     guidedStep,

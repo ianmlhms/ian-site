@@ -1,6 +1,6 @@
+import { city, trees } from './city.js';
 import { mix } from './world.js';
 const T = THREE,
-  V = T.Vector3,
   colors = new Map();
 function color(c) {
   if (!colors.has(c)) colors.set(c, new T.Color(c));
@@ -82,62 +82,8 @@ function ribbon(batch, e, detail) {
     for (let i = 0.65; i < len; i += 7) strip(v - 0.085, v + 0.085, 0xfff5dc, 0.04, i, Math.min(len, i + 3));
   }
 }
-function buildings(batches, world, buf, x, z) {
-  const d = new DataView(buf);
-  let p = 10000;
-  while (p < buf.byteLength) {
-    const k = d.getUint8(p),
-      h = d.getUint8(p + 1) / 2,
-      n = d.getUint16(p + 2, true),
-      pts = [];
-    p += 4;
-    for (let j = 0; j < n; j++, p += 4)
-      pts.push(new T.Vector2(x + d.getInt16(p, true) / 10, z + d.getInt16(p + 2, true) / 10));
-    const key = Math.floor(pts[0].x / 125) * 4096 + Math.floor(pts[0].y / 125);
-    if (!batches.has(key)) batches.set(key, new Batch());
-    const batch = batches.get(key);
-    const side = T.ShapeUtils.isClockWise(pts) ? -1 : 1;
-    const y = world.height(pts[0].x, pts[0].y) + h;
-    const wall = k
-      ? [0, 0xb7c4c7, 0xf1dfbb, 0xb89c82][k]
-      : [0xffedcd, 0xe4c3a9, 0xf6e9d8, 0xe8cda3][(p >> 2) & 3];
-    const at = (i, t = 0) => [pts[i].x, y + t, pts[i].y];
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n;
-      batch.quad(at(i), at(j), at(j, -h - 9), at(i, -h - 9), wall);
-      if (h >= 5 && pts[i].distanceTo(pts[j]) > 3) {
-        const a = pts[i],
-          b = pts[j],
-          len = a.distanceTo(b);
-        for (let u = 1; u < len - 0.8; u += 3) {
-          const windowAt = (v, t) => [
-            mix(a.x, b.x, v / len) + ((b.y - a.y) * 0.055 * side) / len,
-            y - t,
-            mix(a.y, b.y, v / len) - ((b.x - a.x) * 0.055 * side) / len,
-          ];
-          for (let t = 1; t < h - 1; t += 3.4)
-            batch.quad(
-              windowAt(u, t),
-              windowAt(u + 1.15, t),
-              windowAt(u + 1.15, t + 1.45),
-              windowAt(u, t + 1.45),
-              0x627785,
-            );
-        }
-      }
-    }
-    for (const [a, b, c] of T.ShapeUtils.triangulateShape(pts, []))
-      batch.tri(at(a), at(b), at(c), k ? 0x889196 : p & 4 ? 0x95584c : 0x62697a);
-  }
-}
-const treeGeo = new T.ConeGeometry(2.6, 8, 7),
-  treeMat = new T.MeshLambertMaterial({ color: 0x407657, flatShading: true });
-function trees(points) {
-  const mesh = new T.InstancedMesh(treeGeo, treeMat, points.length);
-  points.forEach(([x, y, z], i) => mesh.setMatrixAt(i, new T.Matrix4().makeTranslation(x, y + 3.4, z)));
-  return mesh;
-}
-export function landscape(scene, world) {
+export function landscape(scene, world, day) {
+  const town = city(scene, world, day);
   const blocks = new Map(),
     tiles = new Map(),
     pending = new Set();
@@ -171,11 +117,15 @@ export function landscape(scene, world) {
           row[i - 1],
           row[i],
           rows[j - 1][i],
-          [0x9db978, 0x528961, 0x6ab6cf, 0xcac37d, 0xc4bfaa][c],
+          [
+            0x9db978, 0x528961, 0x6ab6cf, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962,
+            0x86a664,
+          ][c],
         );
         if (
           detail &&
-          ((c === 1 && (i * 37 + j * 17) % 13 === 0) || ((i * 71 + j * 97) % 257 === 0 && c !== 2))
+          ((c === 1 && (i * 37 + j * 17) % 13 === 0) ||
+            ((i * 71 + j * 97) % 257 === 0 && (c === 0 || c === 8)))
         ) {
           const q = world.near(X, Z);
           if (!q || q.dist > q.e.w + 2) points.push([X, Y, Z]);
@@ -208,15 +158,14 @@ export function landscape(scene, world) {
     try {
       const buf = await world.tile(k);
       if (!wanted.has(k)) return;
-      const batches = new Map();
-      buildings(batches, world, buf, Math.floor(k / 100) * 1000, (k % 100) * 1000);
-      const meshes = Array.from(batches.values(), (b) => b.mesh());
-      for (const mesh of meshes) scene.add(mesh);
-      tiles.set(k, { mask: new Uint8Array(buf, 0, 10000), meshes });
+      const buildings = town.load(buf, Math.floor(k / 100) * 1000, (k % 100) * 1000);
+      tiles.set(k, { mask: new Uint8Array(buf, 0, 10000), buildings });
       last = '';
     } catch (e) {
       console.error(e);
-      setTimeout(() => { last = ''; }, 2000);
+      setTimeout(() => {
+        last = '';
+      }, 2000);
     } finally {
       pending.delete(k);
     }
@@ -239,7 +188,7 @@ export function landscape(scene, world) {
         }
       for (const [k, t] of tiles)
         if (!wanted.has(k)) {
-          t.meshes.forEach(remove);
+          t.buildings.dispose();
           tiles.delete(k);
         }
       for (const [, k] of list.sort((a, b) => a[0] - b[0])) request(k);
@@ -264,11 +213,7 @@ export function landscape(scene, world) {
         }
       queue.sort((a, b) => a.rank - b.rank);
     }
-    for (const t of tiles.values())
-      for (const mesh of t.meshes) {
-        const b = mesh.geometry.boundingSphere;
-        mesh.visible = Math.hypot(b.center.x - x, b.center.z - z) < 530 + b.radius;
-      }
+    town.update(car);
     const start = performance.now();
     while (queue.length && (queue[0].rank < 255 || performance.now() - start < 5)) {
       const b = queue.shift();
@@ -281,6 +226,7 @@ export function landscape(scene, world) {
     update,
     tiles,
     blocks,
+    town,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

@@ -24,3 +24,9 @@ python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/test.cjs > "$C/tes
 The test drives prescribed graph centrelines with the car's fixed-step update. It controls heading and longitudinal speed, so stuck time measures lack of motion during an update. It cannot certify steering difficulty. The test checks the active ground block every step, compares against the baked profile and samples rendered triangles with a downward ray approximately every 15 m. A separate throttle run at each start measures real animation frames. The test query parameter exposes the simulation for this harness.
 
 Kilometre members are gzip-compressed independently in 8 × 8 km regions. The world index stores the bundle number, offset and compressed length. Content-addressed packs split before 1,500,000 bytes. After a bake run `python3 -B scripts/luxroam/bundles.py` to validate all slices, then `python3 -B scripts/luxroam/hashes.py` to update the game cache manifest.
+
+## Round 2 building bake
+
+Install lxml and requests in the cache environment as well. After extract.py, run act.py, roofs.py, landuse.py, buildings.py and bake.py in that order with `"$C/env/bin/python" -B`. For building-only updates use regions.py in place of bake.py. Then refresh hashes as above. ACT reads from the Zuch and Luxtram caches first. It uses byte ranges to retrieve only missing CityGML members of [the ACT national 3D building survey](https://data.public.lu/fr/datasets/base-de-donnees-nationale-des-batiments-3d-2023/) (CC0). Coordinates are EPSG:2169 with GML's northing-first axis order.
+
+The 10,000-byte land mask precedes two uint16 counts, tree instances and buildings. Tree positions and heights are decimetres. Each building stores style flags, level count, eave and ridge heights, vertex and roof polygon counts, its footprint and each measured plane. The renderer keeps the expensive data compressed in local coordinates until its cell is close.

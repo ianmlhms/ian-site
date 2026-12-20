@@ -40,3 +40,11 @@ Fetch and rebase succeeded. No conflict markers. Generated the game-only cache m
 ### 1 · Regional delivery
 
 The authorised service worker registration passed the site check without a version bump. Round 1's first FTPS job exhausted retries. Replaced 2,803 standalone tiles with 57 independently addressable region bundles. All original compressed tiles compared byte for byte and decoded. Data now totals 13,849,422 bytes across 65 files, largest 1,200,000 bytes, largest region 558,908. The server advertised a valid 206 response. In Chromium nine tiles loaded from one local whole-file request or nine simulated 206 responses. Release verification in progress.
+
+The original retry timed out. The bundled build a3febc1a then deployed successfully. Its SHA matched the live marker, HTML, index and 558,908-byte region matched the worktree and all nine tile responses were 206 during live keyboard acceleration. The earlier six scripted routes passed again with the packs. Images of the original game are in shots-r2/before/.
+
+### 2 · Buildings and trees
+
+ACT 2023 v2, CC0, all 100 communes. Reused the Zuch and Luxtram caches for 35, streamed only the GML members for 65 (697,144,481 compressed bytes) into the work cache. Adapted the Zuch reader and Lux Drive's building classification, wall mesh, quarter rules, palettes, painted shader, sky, tree models and measured avenue trees. Close meshes use the national roof polygons. Distant buildings use simpler roofs. The Oberanven-style spire fills in low church silhouettes. Original game sources are unchanged.
+
+Readback of 2,796 in-country kilometre tiles verified 234,319 ACT buildings, 9,827 OSM fallbacks, 2,019,450 roof planes, 551 church or chapel tags, 3,344 shop fronts and 87,092 trees. Removed the seven tiles entirely outside the border. 45,698,500 bytes in 73 files including 64 regional packs, largest 1,469,701. ACT parsing 67.8 s. Browser checks of range and whole-resource loading passed. Eight close views in shots-r2/facades/ show 83–189 draw calls in initial checks. Ground, landmarks, gameplay and frame pacing are still in progress.
