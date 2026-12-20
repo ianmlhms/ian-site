@@ -28,3 +28,9 @@ Playwright Chromium, 1100 × 700, local boot to start 832 ms. Scripted centrelin
 Prototype limits include approximate stacked roads, open-cut tunnel portals, decorative buildings and traffic without collision response. The scripted test controls heading and speed. It does not evaluate manual steering over whole trips. Headless FPS misses the 60 fps target and dips below 30 in Clervaux. Physical iPad and MacBook Air performance remains unmeasured.
 
 Open work is deployment and live verification.
+
+## Release check pending
+
+English touch emulation reached 11.09 m/s using the gas pedal. The default route visits Kirchberg and ends at the school. A simulated arrival displayed time, distance and fines. Clervaux to Esch-sur-Alzette routed 86.63 km through 1,736 nodes.
+
+Fetch and rebase succeeded. No conflict markers. Generated the game-only cache manifest (70,291 bytes outside data/). The only remaining site error is the required GAMEDATA_GAMES registration in sw.js, which is outside the authorised scope. No push yet.
