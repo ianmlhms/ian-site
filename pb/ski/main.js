@@ -1911,7 +1911,7 @@ async function boot() {
       } else ghostModel.setVisible(false);
       // spray: carving hard, braking, or skidding
       // R7-C: spray.js works out the arc / powder / tracks from the skier state itself
-      spray.update(rpOn ? replay.effectDt(dt) : dt, st, rpOn ? replay.sprayAmount : game.screen === 'ski' && !ride && !game.paused ? 1 : 0, pixelRatio(), camera, (canvas.clientHeight || window.innerHeight) * pixelRatio());
+      spray.update(rpOn ? replay.effectDt(dt) : dt, st, rpOn ? replay.sprayAmount : game.screen === 'ski' && !ride && !game.paused ? 1 : 0, pixelRatio(), camera, (canvas.clientHeight || window.innerHeight) * pixelRatio(), skier.board);
     }
     // world upkeep (time-sliced)
     const watched = mp && mp.focusPoint ? mp.focusPoint() : null;             // a spectator: the tiles follow the racer / the pack he watches
