@@ -36,7 +36,7 @@ export function createAutopilot({ ocean, peak }) {
     // out of the mouth: when the pocket gets tight, after the tube he planned for this wave (1.5-5 s in, out ~2 s later), or when he did not want it
     if (!ap.exitAt) ap.exitAt = ap.greedy ? 99 : 1.5 + rand() * 3.5;
     const leave = s.foamD < TUBE_EXIT_FOAM || s.tubeT > ap.exitAt || !wantTube();
-    const want = leave ? -4 : clamp(s.foamD * 0.3, 0.5, 2);      // m behind the curl he aims for
+    const want = leave ? (wantTube() ? -4 : -14) : clamp(s.foamD * 0.3, 0.5, 2);      // m behind the curl he aims for
     ap.decideT -= dt;
     if (ap.decideT <= 0) {
       ap.decideT = 0.2;

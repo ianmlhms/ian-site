@@ -90,7 +90,7 @@ export const SURF = Object.freeze({
   stallTurn: 3.2,          // rad/s the nose drops back down when he runs out of speed on the way up
   stallT: 0.55, stallSteer: 0.25,   // s he slides back after running out of speed under the lip / share of the steering he has meanwhile
   kickHeading: 0.8,        // sine of the angle on the face: steeper than this at the top he means to leave over the back
-  launchVy: 3.3,           // m/s upwards at the lip from which it throws him into an air (slower: a turn off the top or over the back)
+  launchVy: 4.3,           // m/s upwards at the lip from which it throws him into an air (slower: a turn off the top or over the back)
   launchBack: -0.8,        // m/s over the wave (towards the beach) the lip gives him, so an air comes down on the face again
   holdSlope: 0.3,          // under the lip he stays only on a face at least this steep (on the far shoulder he slips off the back)
   overVy: 1.1, overUp: 0.35,   // m/s upwards he needs at least to get over the top, and the share of the height still missing (under a lip:

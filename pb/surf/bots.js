@@ -47,7 +47,7 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
           b.z += (SPOTS[b.i][1] - b.z) * dt * 0.05;
         }
         ocean.sample(b.x, b.z, b.y + 0.3, smp);
-        b.y += (smp.y - b.y) * Math.min(1, dt * 10);
+        b.y += (smp.y - b.y) * Math.min(1, dt * 30);
         b.nx = -smp.gx; b.ny = 1; b.nz = -smp.gz;
       } else if (b.state === 'ride') {
         const w = b.wave;
@@ -61,7 +61,7 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         b.x += clamp(tx - b.x, -2, 14 * dt + 0.05);
         const frac = 0.48 + 0.32 * Math.sin(b.t * 1.25 + b.i * 2.1);
         const nz = w.zc - ocean.faceAt(w, b.x, clamp(frac, 0.15, 0.85), face).p;
-        b.z = b.rideT < 0.6 ? b.z + (nz - b.z) * Math.min(1, dt * 4) : nz;
+        b.z += clamp((nz - b.z) * (b.rideT < 0.6 ? Math.min(1, dt * 4) : 1), -14 * dt, 9 * dt);
         ocean.sample(b.x, b.z, face.y - 0.4, smp);
         let y = smp.y;
         // an air now and then at the top
@@ -74,7 +74,7 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
           s.grab = Math.sin(Math.min(1, b.airT / T) * Math.PI);
           if (b.airT >= T) { b.airT = -1; s.spin = 0; s.grab = 0; effects.burst(b.x, y, b.z, 14, 0.8); }
         }
-        b.y = y;
+        b.y = b.airT < 0 && b.rideT > 0.6 ? b.y + clamp(y - b.y, -14 * dt, 14 * dt) : y;
         const vx = (b.x - b.px) / Math.max(dt, 1e-3), vz = (b.z - b.pz) / Math.max(dt, 1e-3);
         if (b.rideT > 0.05) b.phi = Math.atan2(vz, vx);
         const turn = wrapAngle(b.phi - (b.lastPhi ?? b.phi)) / Math.max(dt, 1e-3);
@@ -102,7 +102,7 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         s.mode = 'paddle'; s.paddling = 0.6; s.paddlePhase += dt * 4;
         b.phi += wrapAngle(Math.PI / 2 - b.phi) * Math.min(1, dt * 2);
         ocean.sample(b.x, b.z, b.y + 0.3, smp);
-        b.y += (smp.y - b.y) * Math.min(1, dt * 10);
+        b.y += (smp.y - b.y) * Math.min(1, dt * 30);
         b.z += 1.2 * dt;
         if ((camD > 70 && b.t > 3) || b.t > 25) { b.state = 'wait'; b.x = SPOTS[b.i][0] + rnd() * 6; b.z = SPOTS[b.i][1] + rnd() * 6; b.wave = null; }
       }
