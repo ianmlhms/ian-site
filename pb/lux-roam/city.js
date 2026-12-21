@@ -191,6 +191,21 @@ function readCellData(buf, x, z, places) {
   return { cells, planes };
 }
 
+// Zero inside the footprint.
+export function wallDistance(pts, x, z) {
+  let inside = false,
+    best = Infinity;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const ax = pts[j],
+      az = pts[j + 1],
+      dx = pts[i] - ax,
+      dz = pts[i + 1] - az;
+    if (pts[i + 1] > z !== az > z && x < ax + (dx * (z - az)) / dz) inside = !inside;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
+  }
+  return inside ? 0 : best;
+}
 export function city(scene, world, day, hidden) {
   const places = resolvePlaces({ landmarks: world.quarters });
   const all = new Set();
@@ -296,5 +311,28 @@ export function city(scene, world, day, hidden) {
       build(c, level);
     }
   }
-  return { load, update, all };
+  // Houses within reach of a 250 m block, with the distance to their walls.
+  function around(x, z) {
+    const list = [];
+    for (const c of all) {
+      if (Math.abs(c.x - x - 125) > 190 || Math.abs(c.z - z - 125) > 190) continue;
+      for (const { pts } of c.items) {
+        let x0 = Infinity,
+          x1 = -Infinity,
+          z0 = Infinity,
+          z1 = -Infinity;
+        for (let i = 0; i < pts.length; i += 2) {
+          x0 = Math.min(x0, pts[i]);
+          x1 = Math.max(x1, pts[i]);
+          z0 = Math.min(z0, pts[i + 1]);
+          z1 = Math.max(z1, pts[i + 1]);
+        }
+        list.push({
+          clear: (X, Z) => Math.max(x0 - X, X - x1, z0 - Z, Z - z1) > 5 ? Infinity : wallDistance(pts, X, Z),
+        });
+      }
+    }
+    return list;
+  }
+  return { load, update, around, all };
 }

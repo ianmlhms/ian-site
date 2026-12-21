@@ -6,27 +6,19 @@ import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { mix } from './world.js';
+import { canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
   [0xbbb4a7, 2],
-  [0xb7b5a3, 2],
   [0xb9b5aa, 3],
-  [0x6ab6cf, 5],
   [0x877f79, 6],
-  ...[0x9db978, 0x528961, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962, 0x86a664, 0x7d9e50].map(
-    (c) => [c, 4],
-  ),
+  [0x7d9e50, 4],
+  [0x97b06f, 4],
+  [0x6d9350, 4],
+  [0x4c7440, 4],
 ]);
 const pool = [];
-// Stable local coordinates keep the treeline in place across tile reloads.
-function scatter(x, z) {
-  let k = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
-  k = Math.imul(k ^ (k >>> 16), 0x7feb352d);
-  k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
-  return (k ^ (k >>> 16)) >>> 0;
-}
 // Unindexed flat triangles, recycled in power-of-two buckets.
 class Batch {
   p = [];
@@ -38,6 +30,13 @@ class Batch {
       blue = tint & 255,
       kind = surfaces.get(tint) || 0;
     for (let i = 0; i < 3; i++) this.c.push(r, g, blue, kind);
+  }
+  // One surface kind, with a colour per corner.
+  blend(points, tints, kind) {
+    points.forEach((p, i) => {
+      this.p.push(...p);
+      this.c.push(...tints[i], kind);
+    });
   }
   quad(a, b, c, d, tint) {
     this.tri(a, b, c, tint);
@@ -80,6 +79,7 @@ export function landscape(scene, world, day) {
   const town = city(scene, world, day, (x, z, b) => places.hidden(x, z) || transport.keepClear(x, z, b));
   const blocks = new Map(),
     tiles = new Map(),
+    classAt = landClass(tiles),
     pending = new Set();
   let queue = [],
     last = '',
@@ -97,83 +97,68 @@ export function landscape(scene, world, day) {
       walls = [],
       step = detail ? 5 : 25,
       n = 250 / step;
-    const rows = [];
     const site = world.streets.get((x / 250) * 4096 + z / 250),
       tube = makeTube();
     const around = world.area(x + 125, z + 125, 200);
     const innerCity =
       Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 ||
       Math.hypot(x + 125 - 37600, z + 125 - 76100) < 440;
-    const urban = innerCity || around.filter((e) => e.flags & 32).length > 80;
+    const light = slopeLight(world, x, z),
+      houses = detail ? town.around(x, z) : [];
+    // Open ground for a tree, a hedge or a vine: off the roads and houses.
+    const free = (X, Z, road, house) => {
+      const q = world.near(X, Z);
+      return (
+        (!q || q.dist > q.e.w + road) &&
+        !houses.some((b) => b.clear(X, Z) < house) &&
+        !transport.keepClear(X, Z) &&
+        !places.hidden(X, Z)
+      );
+    };
+    const rows = [];
     for (let j = 0; j <= n; j++) {
-      const row = [];
-      rows.push(row);
+      rows.push([]);
       for (let i = 0; i <= n; i++) {
         const X = x + i * step,
-          Z = z + j * step;
-        const Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1;
-        row.push([X, Y - 0.095, Z]);
-        if (!i || !j) continue;
-        const c = mask?.[Math.floor(((Z - 1) % 1000) / 10) * 100 + Math.floor(((X - 1) % 1000) / 10)] || 0;
-        const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
-        const paved = square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2);
-        batch.quad(
-          rows[j - 1][i - 1],
-          row[i - 1],
-          row[i],
-          rows[j - 1][i],
-          paved
-            ? 0xbbb4a7
-            : urban && c === 4
-              ? 0xb7b5a3
-              : [
-                  0x9db978, 0x528961, 0x6ab6cf, 0xcac37d, 0x9dae7c, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962,
-                  0x86a664,
-                ][c],
-        );
-        // Vineyard rows and trellises follow the slope of individual OSM parcels.
-        if (detail && c === 7) {
-          for (let offset = 1; offset < 5; offset += 2.5) {
-            const h = (dx, dz) => [
-              X - dx,
-              mix(
-                mix(row[i][1], row[i - 1][1], dx / 5),
-                mix(rows[j - 1][i][1], rows[j - 1][i - 1][1], dx / 5),
-                dz / 5,
-              ),
-              Z - dz,
-            ];
-            const at = (u, dh, v) => {
-              const a = h(offset + u, v);
-              a[1] += dh;
-              return a;
-            };
-            batch.quad(at(-0.34, 1.3, 0), at(0.34, 1.3, 0), at(0.34, 1.3, 5), at(-0.34, 1.3, 5), 0x6a9637);
-            for (const sign of [-1, 1]) {
-              const w = sign * 0.34;
-              batch.quad(at(w, 0.33, 0), at(w, 1.3, 0), at(w, 1.3, 5), at(w, 0.33, 5), 0x4c772e);
-            }
-            batch.quad(at(-0.08, 0, 0), at(0.08, 0, 0), at(0.08, 1.54, 0), at(-0.08, 1.54, 0), 0x97633f);
-          }
-        }
-        const seed = scatter(X, Z);
-        if (
-          detail &&
-          !paved &&
-          ((c === 1 && seed % 8 === 0) ||
-            (seed % (c === 4 ? 71 : 145) === 0 && (c === 0 || (c === 4 && !urban) || c === 8)))
-        ) {
-          const tx = X - 0.25 - ((seed >>> 8) & 255) / 57,
-            tz = Z - 0.25 - ((seed >>> 16) & 255) / 57;
-          const q = world.near(tx, tz);
-          if ((!q || q.dist > q.e.w + 2.6) && !transport.keepClear(tx, tz) && !places.hidden(tx, tz)) {
-            points.push([tx, world.bed(tx, tz), tz, (c === 1 ? 8 : 5) + (seed >>> 24) / 35]);
-          }
-        }
+          Z = z + j * step,
+          Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1,
+          { wet, land } = corner(classAt, X, Z),
+          k = light(X, Z);
+        rows[j].push({ p: [X, Y - 0.095, Z], wet, tint: land.map((v) => Math.min(255, v * k)) });
       }
     }
+    const roofed = mask ? canopy(batch, classAt, world, x, z, around, light) : () => false;
+    for (let j = 1; j <= n; j++)
+      for (let i = 1; i <= n; i++) {
+        const X = x + i * step,
+          Z = z + j * step,
+          c = classAt(X - step / 2, Z - step / 2);
+        const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
+        const paved = square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2);
+        const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]];
+        if (paved) batch.quad(...ring.map((v) => v.p), 0xbbb4a7);
+        else paintCell(batch, ring);
+        if (!detail || paved) continue;
+        // Vineyard rows follow the slope of individual OSM parcels.
+        if (c === 7) {
+          if (free(X - 2.5, Z - 2.5, 5.6, 3.6)) vines(batch, [ring[0].p, ring[3].p, ring[2].p, ring[1].p]);
+          continue;
+        }
+        const seed = scatter(X, Z);
+        const every = { 0: 145, 1: 4, 4: 24, 8: 40, 9: 7 }[c];
+        if (!every || seed % every) continue;
+        const tx = X - 0.25 - ((seed >>> 8) & 255) / 57,
+          tz = Z - 0.25 - ((seed >>> 16) & 255) / 57;
+        if (roofed(tx, tz) || !free(tx, tz, 2.6, 3)) continue;
+        const grow = (seed >>> 24) / 255;
+        if (c === 4 && grow < 0.45)
+          bushes.push([tx, world.bed(tx, tz) - 0.1, tz, grow * 14, 2 + grow * 2, 1.7 + grow, 2]);
+        else
+          points.push([tx, world.bed(tx, tz), tz, c === 1 ? 9 + grow * 8 : c === 9 ? 4 + grow * 2 : 4.5 + grow * 5]);
+      }
     // Skirts close the edges between different resolutions.
-    for (const line of [rows[0], rows[n], rows.map((r) => r[0]), rows.map((r) => r[n])]) {
+    const edge = rows.map((r) => r.map((v) => v.p));
+    for (const line of [edge[0], edge[n], edge.map((r) => r[0]), edge.map((r) => r[n])]) {
       const down = ([x, y, z]) => [x, y - 50, z];
       for (let i = 1; i <= n; i++)
         batch.quad(line[i - 1], line[i], down(line[i]), down(line[i - 1]), 0x91ac73);
@@ -185,7 +170,11 @@ export function landscape(scene, world, day) {
       const X = (e.a.x + e.b.x) / 2,
         Z = (e.a.z + e.b.z) / 2;
       if (X >= x && X < x + 250 && Z >= z && Z < z + 250 && (detail || e.kind <= 2))
+      {
         street(batch, tube, world, e, detail);
+        if (detail && !innerCity)
+          hedges(batch, e, world, (X, Z) => classAt(X, Z) === 4 && free(X, Z, 1.2, 1.4));
+      }
     }
     const mesh = batch.mesh(material);
     scene.add(mesh);
@@ -261,9 +250,9 @@ export function landscape(scene, world, day) {
             r = Math.hypot(X + 125 - x, Z + 125 - z);
           if (r > 1350) continue;
           const detail = r < 505,
-            mask = detail ? tiles.get(Math.floor(i / 4) * 100 + Math.floor(j / 4))?.mask : null;
+            mask = tiles.get(Math.floor(i / 4) * 100 + Math.floor(j / 4))?.mask;
           const b = blocks.get(k);
-          if (!b || detail !== b.detail || mask !== b.mask)
+          if (!b || detail !== b.detail || (mask && mask !== b.mask))
             queue.push({ k, x: X, z: Z, detail, mask, rank: rank(X + 125, Z + 125) });
         }
       queue.sort((a, b) => a.rank - b.rank);

@@ -18,6 +18,11 @@ const SLIM_RAILS = [
   ],
   SLIM_POST = 3;
 const MAX_TURN = -0.4;
+const KERB_TOP = 0.145,
+  KERB_LOW = 0.038, // at a pedestrian crossing
+  RAMP = 1.1,
+  VERGE = 0.7, // m of grass between the footway and the ground
+  GRASS = 0x97b06f;
 
 export function decodeStreets(data, n, byId, nodes) {
   const details = JSON.parse(new TextDecoder().decode(new Uint8Array(data, n * 3)));
@@ -91,22 +96,75 @@ function joinNormal(e, n, c, s) {
   const width = (n === e.a ? e.flareA : e.flareB) ? Math.max(1, 3.35 / e.w) : 1;
   return [-s * width, c * width, false];
 }
-export function frame(e) {
-  const { a, b, h } = e,
+// Round a bend between two surface segments with a short parabola. The curve
+// stays close to the surveyed line, which steers traffic and collisions.
+const BEND_SHIFT = 0.8,
+  MAX_BEND = 14,
+  MIN_TURN = 0.05;
+function bendAt(e, n, out) {
+  if (n.degree !== 2) return null;
+  const q = n.first === e ? n.second : n.first;
+  if (q === e || [e, q].some((r) => r.tube || r.landmark)) return null;
+  const sign = q.a === n ? 1 : -1,
+    away = [sign * Math.cos(q.h), sign * Math.sin(q.h)];
+  const turn = Math.acos(Math.max(-1, Math.min(1, -(out[0] * away[0] + out[1] * away[1]))));
+  if (turn < MIN_TURN) return null;
+  const half = Math.sin(turn / 2),
+    d = Math.min(0.45 * Math.min(e.len, q.len), (2 * BEND_SHIFT) / half, MAX_BEND);
+  // Too tight for the inner pavement: keep the mitre.
+  if (d < 0.5 || (d * (1 - half * half)) / half < Math.max(e.w, q.w) + 2.2) return null;
+  return { d, out, away, parts: turn > 0.3 ? 3 : 2 };
+}
+export function frame(e, curved = true) {
+  const { a, b, h, len } = e,
     s = Math.sin(h),
     c = Math.cos(h);
   const [rx, rz, aJoin] = joinNormal(e, a, c, s),
     [bx, bz, bJoin] = joinNormal(e, b, c, s);
-  return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin };
+  const start = curved ? bendAt(e, a, [c, s]) : null,
+    end = curved ? bendAt(e, b, [-c, -s]) : null;
+  const cuts = [];
+  if (start) for (let i = 1; i <= start.parts; i++) cuts.push((start.d * i) / start.parts);
+  if (end) for (let i = end.parts; i > 0; i--) cuts.push(len - (end.d * i) / end.parts);
+  return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin, start, end, cuts };
 }
-// Use the mitred edge of the rendered ribbon. The nominal OSM width
+// Width of the ribbon at a node relative to the segment, without the mitre.
+function spread(e, n) {
+  const q = n.first === e ? n.second : n.first;
+  return (e.w + q.w) / (2 * e.w);
+}
+// A point on the drawn road, u along and v across.
+export function roadPoint(e, f, u, v) {
+  const { a, b, len } = e,
+    t = u / len;
+  const near = f.start && u < f.start.d ? f.start : f.end && len - u < f.end.d ? f.end : null;
+  const ka = f.start ? spread(e, a) : 1,
+    kb = f.end ? spread(e, b) : 1;
+  const width = v * mix(ka, kb, t);
+  if (near) {
+    const first = near === f.start,
+      n = first ? a : b,
+      { d, out, away } = near;
+    const k = 0.5 + (0.5 * (first ? u : len - u)) / d, // 0 on the neighbour, 1 on this segment
+      far = d * (1 - k) ** 2,
+      own = d * k * k;
+    const tx = out[0] * k - away[0] * (1 - k),
+      tz = out[1] * k - away[1] * (1 - k),
+      l = (first ? 1 : -1) / Math.hypot(tx, tz);
+    return [n.x + away[0] * far + out[0] * own - tz * l * width, n.z + away[1] * far + out[1] * own + tx * l * width];
+  }
+  const from = f.start ? f.start.d : 0,
+    to = len - (f.end ? f.end.d : 0),
+    k = (u - from) / (to - from);
+  const nx = mix(f.start ? -f.s : f.rx, f.end ? -f.s : f.bx, k),
+    nz = mix(f.start ? f.c : f.rz, f.end ? f.c : f.bz, k);
+  return [mix(a.x, b.x, t) + nx * width, mix(a.z, b.z, t) + nz * width];
+}
+// Use the edge of the rendered ribbon. The nominal OSM width
 // alone can put a post in a lane that narrows over the next segment.
 export function vergePoint(e, f, t, side, gap) {
-  const width = side * roadWidth(e, t);
-  return [
-    mix(e.a.x, e.b.x, t) + mix(f.rx, f.bx, t) * width - side * gap * f.s,
-    mix(e.a.z, e.b.z, t) + mix(f.rz, f.bz, t) * width + side * gap * f.c,
-  ];
+  const [x, z] = roadPoint(e, f, t * e.len, side * roadWidth(e, t));
+  return [x - side * gap * f.s, z + side * gap * f.c];
 }
 const layouts = new Map();
 function lines(e) {
@@ -210,48 +268,43 @@ export function island(batch, m, world, trees) {
 }
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
-  const f = frame(e);
+  const f = frame(e, detail);
   function at(u, v, y = 0) {
-    const t = u / len;
-    if (e.shoulder) v *= roadWidth(e, t) / w;
-    return [
-      mix(a.x, b.x, t) + mix(f.rx, f.bx, t) * v,
-      roadHeight(e, t) + 0.07 + y,
-      mix(a.z, b.z, t) + mix(f.rz, f.bz, t) * v,
-    ];
+    const t = u / len,
+      [x, z] = roadPoint(e, f, u, e.shoulder ? (v * roadWidth(e, t)) / w : v);
+    return [x, roadHeight(e, t) + 0.07 + y, z];
   }
-  function split(start, end) {
-    if (e.shoulder) {
-      const { start: a, end: b, length } = e.shoulder;
-      if (a && length > start + 0.03 && length < end - 0.03) return length;
-      if (b && len - length > start + 0.03 && len - length < end - 0.03) return len - length;
-    }
-    if (!e.rise) return 0;
-    const { from, to } = e.rise;
-    if (from > start + 0.03 && from < end - 0.03) return from;
-    if (to > start + 0.03 && to < end - 0.03) return to;
-    return 0;
-  }
-  function strip(l, r, tint, y = 0, start = 0, end = len) {
+  const cuts = [...f.cuts];
+  if (e.shoulder) cuts.push(e.shoulder.length, len - e.shoulder.length);
+  if (e.rise) cuts.push(e.rise.from, e.rise.to);
+  cuts.sort((p, q) => p - q);
+  const split = (start, end) => cuts.find((u) => u > start + 0.03 && u < end - 0.03) || 0;
+  // A quad between two edges [v, height at the start, height at the end].
+  function loft(l, r, tint, start, end) {
     if (end - start <= 0.025) return;
     const cut = split(start, end);
-    if (cut) {
-      strip(l, r, tint, y, start, cut);
-      strip(l, r, tint, y, cut, end);
-    } else batch.quad(at(start, l, y), at(start, r, y), at(end, r, y), at(end, l, y), tint);
+    if (!cut) {
+      batch.quad(at(start, l[0], l[1]), at(start, r[0], r[1]), at(end, r[0], r[2]), at(end, l[0], l[2]), tint);
+      return;
+    }
+    const k = (cut - start) / (end - start),
+      middle = (p) => mix(p[1], p[2], k);
+    loft([l[0], l[1], middle(l)], [r[0], r[1], middle(r)], tint, start, cut);
+    loft([l[0], middle(l), l[2]], [r[0], middle(r), r[2]], tint, cut, end);
   }
-  function up(v, low, high, tint, start = 0, end = len) {
-    const cut = split(start, end);
-    if (cut) {
-      up(v, low, high, tint, start, cut);
-      up(v, low, high, tint, cut, end);
-    } else batch.quad(at(start, v, low), at(end, v, low), at(end, v, high), at(start, v, high), tint);
-  }
+  const strip = (l, r, tint, y = 0, start = 0, end = len) => loft([l, y, y], [r, y, y], tint, start, end);
+  const up = (v, low, high, tint, start = 0, end = len) => loft([v, low, low], [v, high, high], tint, start, end);
   // The ground follows the lower of two adjacent roads in a cutting.
   // Bring the raised verge down to that ground, leaving bridge spans
   // open. Never extend a skirt into another traffic lane below it.
   function support(v, high, tint, start = 0, end = len) {
     if (e.bridge || !detail) return;
+    const cut = split(start, end);
+    if (cut) {
+      support(v, high, tint, start, cut);
+      support(v, high, tint, cut, end);
+      return;
+    }
     const n = Math.ceil((end - start) / 7);
     let prev, base;
     for (let i = 0; i <= n; i++) {
@@ -362,33 +415,40 @@ export function street(batch, tube, world, e, detail) {
     if (hi - lo < 0.15) continue;
     const segments = Math.max(1, Math.ceil((hi - lo) / (guard ? 5 : 3)));
     let start = null;
-    function section(left, right) {
-      const bend = split(left, right);
+    function section(left, right, from = left, to = right) {
+      const bend =
+        split(left, right) ||
+        (hw && !e.bridge && right - left > 2.2 * RAMP
+          ? left === from
+            ? left + RAMP
+            : right === to
+              ? right - RAMP
+              : 0
+          : 0);
       if (bend) {
-        section(left, bend);
-        section(bend, right);
+        section(left, bend, from, to);
+        section(bend, right, from, to);
         return;
       }
       if (hw) {
         const lower = (a.cross && left < 2) || (b.cross && right > len - 2);
-        const top = lower ? 0.038 : 0.145;
-        up(v, -0.55, top, 0x8e8f8b, left, right);
+        const top = lower ? KERB_LOW : KERB_TOP,
+          // Slope the ends of a footway down to the ground at a junction.
+          y0 = left === from ? 0.02 : top,
+          y1 = right === to ? 0.02 : top,
+          outer = v + side * hw;
+        loft([v, -0.55, -0.55], [v, y0, y1], 0x8e8f8b, left, right);
         strip(v - side * 0.19, v, 0x3e474e, 0.014, left, right);
-        strip(v, v + side * 0.19, KERB, top + 0.009, left, right);
-        strip(v + side * 0.19, v + side * hw, SLAB, top, left, right);
-        up(v + side * hw, -1, top, 0x949087, left, right);
-        support(v + side * hw, -1, 0x8e897e, left, right);
-        for (const u of [left, right]) {
-          batch.quad(
-            at(u, v, -0.72),
-            at(u, v + side * hw, -0.72),
-            at(u, v + side * hw, top),
-            at(u, v, top),
-            0xaba79e,
-          );
+        loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], KERB, left, right);
+        loft([v + side * 0.19, y0, y1], [outer, y0, y1], SLAB, left, right);
+        if (e.bridge) up(outer, -1, top, 0x949087, left, right);
+        else {
+          loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], GRASS, left, right);
+          support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
         }
-        for (let u = left + ((3 - ((left + e.along) % 3)) % 3); u < right; u += 3)
-          strip(v + side * 0.19, v + side * hw, 0x9f9e98, top + 0.008, u, Math.min(right, u + 0.045));
+        if (left > from && right < to)
+          for (let u = left + ((3 - ((left + e.along) % 3)) % 3); u < right; u += 3)
+            strip(v + side * 0.19, outer, 0x9f9e98, top + 0.008, u, Math.min(right, u + 0.045));
       }
       if (guard) {
         const r = v + side * (hw || 0.45);
