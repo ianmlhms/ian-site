@@ -400,7 +400,7 @@ async function boot() {
         if (paddleTick > 1) { paddleTick -= 1; const side = rnd() < 0.5 ? -1 : 1; effects.splash(s.x + Math.cos(s.phi) * 0.3 - Math.sin(s.phi) * 0.4 * side, s.y, s.z + Math.sin(s.phi) * 0.3 + Math.cos(s.phi) * 0.4 * side, 3); audio.paddle(); }
       } else if (s.mode === 'wipe' || s.mode === 'duck') { if (rnd() < dt * 18) effects.bubbles(s.x, s.y, s.z, 2); }
     }
-    bots.step(dt, ocean.time, camera, s.waveId);
+    bots.step(dt, ocean.time, camera, s);
     focusPos.set(s.x, s.y + 0.9, s.z);
     effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width, focus: game.phase === 'play' && (s.mode === 'ride' || s.mode === 'air') ? focusPos : null });
     const sunL = env.sunDir;

@@ -5,6 +5,8 @@
  * the tail. Board frame: x = nose, y = up, z = the rider's toe side (he faces +z, regular stance: left foot forward). */
 const THREE = window.THREE;
 
+const UPRIGHT = 0.55;          // share of the board's tilt the rider's body does not follow
+const UPPER_BODY = ['pelvis', 'chest', 'headAt', 'lHand', 'rHand'];
 const BONES = { thigh: 0.43, shin: 0.43, upper: 0.29, fore: 0.27 };
 
 function boardGeometry({ length = 1.86, width = 0.52, deck = 0xf4f1ea, stripe = 0x2c9bd1, bottom = 0x1f6fa3 } = {}) {
@@ -399,6 +401,14 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
           L.lHand.lerp(tmpA.set(0.12, 0.08, 0.24), push); L.rHand.lerp(tmpA.set(0.12, 0.08, -0.24), push);
         }
       } else savePose();
+      // on a steep face the board tilts with the water, but he stays over his feet: his body turns part of the way back to upright
+      if (mode === 'ride' && s.stand > 0.5) {
+        down.copy(up).applyQuaternion(qF.copy(qN).multiply(qY).invert());        // the world's up in the board's frame
+        down.lerp(up, 1 - UPRIGHT).normalize();
+        qF.setFromUnitVectors(up, down);
+        for (const k of UPPER_BODY) L[k].applyQuaternion(qF);
+        L.pelvis.y -= 0.12 * (1 - down.y);
+      }
       // tumbling: flailing limbs
       const wiping = mode === 'wipe' || mode === 'fall';
       if (wiping) {

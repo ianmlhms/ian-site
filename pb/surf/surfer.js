@@ -213,7 +213,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
    * or went into the air. */
   function atTheTop(dt, inp, sm, px, pz, py, climb, slope) {
     const heading = Math.sin(s.phi);
-    if (climb > SURF.launchVy && s.t > 0.45 && heading < SURF.kickHeading) {
+    // (already steering back down: he hits the lip and turns, only at a real speed it still throws him)
+    if (climb > SURF.launchVy + (downSteer(inp) > 0.25 ? SURF.launchTurn : 0) && s.t > 0.45 && heading < SURF.kickHeading) {
       s.x = px; s.z = pz;
       s.y = py + 0.02; s.vy = Math.min(climb * 1.1, SURF.launchVyMax);
       s.vz = -WAVE.speed + SURF.launchBack;
@@ -425,6 +426,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.lean *= Math.exp(-dt * 3);
     const sm = sample(s.x, s.z, s.y + 0.1);
     s.b = sm.b; s.p = sm.p; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
+    // the board levels out in the air (it kept the tilt of the steep face) and meets the water at its slope again
+    {
+      const k = 1 - Math.exp(-dt * SURF.airLevel), down = left < 0.3 ? 1 : 0;
+      s.nx += (-sm.gx * down - s.nx) * k; s.ny += (1 - s.ny) * k; s.nz += (-sm.gz * down - s.nz) * k;
+    }
     if (s.through) s.through = s.vy > 0.5 && s.y < sample(s.x, s.z, 99).y;      // going up through the edge of the lip
     else if (s.y <= sm.y) land(sm);
     else if (s.airT > 6) wipe('land');

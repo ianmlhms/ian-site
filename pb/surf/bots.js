@@ -9,6 +9,7 @@ const LOOKS = [
   { suit: 0x1b2229, panel: 0x2bb3a3, skin: 0x8d5a3b, hair: 0x15100c, hairStyle: 'bun', sleeves: 'short', board: { deck: 0xf2e6c9, stripe: 0xe8873a, bottom: 0xd2622a } },
   { suit: 0x241c2e, panel: 0xf2c84b, skin: 0xe0b08a, hair: 0xc9a25a, hairStyle: 'long', board: { deck: 0xeaf3f6, stripe: 0x7a4fd1, bottom: 0x5a3aa8 } },
 ];
+const BOT_ROOM = 16;         // m: a bot riding this close to the player on the same wave kicks out
 const SPOTS = [[-8, 10], [30, 12]];
 
 export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
@@ -21,7 +22,8 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
     bots.push({ i, model, s, state: 'wait', x: SPOTS[i][0], z: SPOTS[i][1], y: 0, phi: Math.PI / 2, wave: null, t: 0, off: 14, rideT: 0, rideMax: 20, airT: -1, airY0: 0, vx: 0, vz: 0, px: 0, pz: 0, skip: i, nx: 0, ny: 1, nz: 0 });
   }
 
-  function step(dt, t, camera, playerWaveId) {
+  /** player = the player's surfer state: his wave is his (nobody drops in on him or rides through him) */
+  function step(dt, t, camera, player) {
     for (const b of bots) {
       b.t += dt;
       const s = b.s;
@@ -39,7 +41,8 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
           s.paddling = 1; s.paddlePhase += dt * 5.2;
           b.z -= 1.9 * dt;
           const w = b.wave;
-          if (w && w.zc - b.z < 3) { b.state = 'ride'; b.rideT = 0; b.rideMax = 14 + rnd() * 14; b.airT = -1; s.stand = 0; }
+          if (w && (player.mode === 'ride' || player.caught) && player.waveId === w.id && w.zc - b.z < 6) { b.state = 'wait'; b.t = 0; }     // the player is up: he pulls back
+          else if (w && w.zc - b.z < 3) { b.state = 'ride'; b.rideT = 0; b.rideMax = 14 + rnd() * 14; b.airT = -1; s.stand = 0; }
         } else {
           s.paddling = 0;
           b.phi += wrapAngle(Math.PI / 2 - b.phi) * Math.min(1, dt * 1.5);
@@ -84,7 +87,8 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         s.inTube = smp.gap < 4;
         b.nx = -smp.gx; b.ny = 1; b.nz = -smp.gz;
         if (Math.abs(turn) > 1.2 && camD < 70 && b.airT < 0) effects.carve(b.x, b.y, b.z, Math.cos(b.phi), Math.sin(b.phi), Math.sign(turn), Math.min(1, Math.abs(turn) / 3), 9);
-        if ((b.rideT > b.rideMax || b.x > WAVE.endX - 5) && b.airT < 0) { b.state = 'kick'; b.t = 0; b.kickV = 1; }
+        const crowded = (player.mode === 'ride' || player.mode === 'air') && player.waveId === w.id && Math.abs(player.x - b.x) < BOT_ROOM;
+        if ((crowded || b.rideT > b.rideMax || b.x > WAVE.endX - 5) && b.airT < 0) { b.state = 'kick'; b.t = 0; b.kickV = 1; }
         else if (smp.b > 1.7) { b.state = 'out'; b.t = 0; s.stand = 0; }
       } else if (b.state === 'kick') {
         // kick out like the player: up the face, over the top, and the wave is gone
@@ -107,7 +111,6 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         if ((camD > 70 && b.t > 3) || b.t > 25) { b.state = 'wait'; b.x = SPOTS[b.i][0] + rnd() * 6; b.z = SPOTS[b.i][1] + rnd() * 6; b.wave = null; }
       }
       b.px = b.x; b.pz = b.z;
-      void playerWaveId;
       b.model.update(s, { x: b.x, y: b.y + (s.mode === 'paddle' ? -0.05 : 0), z: b.z, yaw: -b.phi, nx: b.nx, ny: b.ny, nz: b.nz, roll: -s.lean * 0.6, t, spin: -(s.spin || 0) });
       b.model.setVisible(camD < 400);
     }
