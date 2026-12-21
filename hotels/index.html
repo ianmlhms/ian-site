@@ -6,7 +6,7 @@
   <title>Hotel Atlas — ian.lu</title>
   <meta name="description" content="Hotel Atlas: about 1,640 five-star and luxury hotels worldwide, checked for dinner, food, size, location and guest ratings. Search and filter by region, country, padel, tennis and more.">
   <link rel="canonical" href="https://ian.lu/hotels/">
-  <meta name="hotels-data" content="416b773c">
+  <meta name="hotels-data" content="ea3da9c5">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ian.lu">
   <meta property="og:title" content="Hotel Atlas — ian.lu">
@@ -22,14 +22,14 @@
   <script src="/gitter-theme.js?v=3"></script>
   <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/gitter.css?v=13">
-  <link rel="stylesheet" href="/hotels/hotels.css?v=5">
+  <link rel="stylesheet" href="/hotels/hotels.css?v=6">
   <script src="/lang.js?v=1"></script>
   <script type="application/ld+json">
   {"@context":"https://schema.org","@type":"CollectionPage","name":"Hotel Atlas","url":"https://ian.lu/hotels/","description":"A searchable list of luxury hotels worldwide, checked for dinner, food, size, location and guest ratings.","inLanguage":["lb","en"]}
   </script>
   <script data-goatcounter="https://ianm.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <script defer src="/count.js?v=4"></script>
-  <script defer src="/hotels/hotels.js?v=6"></script>
+  <script defer src="/hotels/hotels.js?v=7"></script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
@@ -120,8 +120,13 @@
               <div class="hx-options"></div>
             </div>
           </div>
-          <label class="hx-field"><span id="hxLblRating"></span><select id="hxRating" class="gt-input"></select></label>
           <label class="hx-field"><span id="hxLblSort"></span><select id="hxSort" class="gt-input"></select></label>
+          <label class="hx-field hx-rating"><span id="hxLblRating"></span><select id="hxRating" class="gt-input"></select></label>
+          <div class="hx-field hx-beach">
+            <label id="hxLblBeach" for="hxBeach"></label>
+            <select id="hxBeach" class="gt-input" aria-describedby="hxBeachHint"></select>
+            <small id="hxBeachHint"></small>
+          </div>
         </div>
         <div class="hx-chips" id="hxChips" role="group"></div>
         <div class="hx-chips" id="hxTripChips" role="group" hidden>
@@ -132,6 +137,7 @@
       <div class="hx-count">
         <div class="hx-totals">
           <span class="gt-mono" id="hxCount" role="status" aria-live="polite"></span>
+          <button type="button" class="gt-link" id="hxBeachRetry" hidden></button>
           <button type="button" class="gt-link" id="hxReset" hidden></button>
         </div>
         <div class="hx-views" id="hxViews" role="group" hidden>

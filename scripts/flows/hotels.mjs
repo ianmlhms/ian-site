@@ -131,6 +131,109 @@ async function checkPins(h, hotels, geo, label) {
   h.eq(await h.page.locator("#hxCount").innerText().then((text) => text.split(" of ")[0]), format(hotels.length), "same filtered total as the list");
 }
 
+async function checkBeach(h, index, geo, network) {
+  const { page } = h;
+  const path = `/hotels/data/beach.${index.v}.json`;
+  const requests = () => network.filter(({ url }) => new URL(url).pathname === path).length;
+  const select = page.getByRole("combobox", { name: "Distance to the beach", exact: true });
+  const count = async () => Number((await page.locator("#hxCount").innerText()).split(" of ")[0].replace(/\D/g, ""));
+  const params = () => new URL(page.url()).searchParams;
+  h.step("beach distances stay lazy until a valid radius is selected");
+  h.eq(index.beach, "beach", "the index names the beach dataset");
+  await h.goto("/hotels/?lang=en&b=501");
+  await page.waitForSelector(".hx-row");
+  h.eq(await select.inputValue(), "", "an unsupported radius is ignored");
+  h.eq(await count(), index.hotels.length, "invalid radius leaves the list unfiltered");
+  h.eq(requests(), 0, "list, details, map and invalid radius have not requested beach data");
+  const response = page.waitForResponse((r) => new URL(r.url()).pathname === path);
+  await select.selectOption("10000");
+  const bytes = await (await response).body();
+  const distances = JSON.parse(bytes);
+  const ids = new Set(index.hotels.map((hotel) => hotel.i));
+  h.expect(bytes.length <= 64 * 1024 && Object.entries(distances).every(([id, m]) =>
+    ids.has(id) && Number.isInteger(m) && m >= 0 && m <= 10000), "beach file fits 64 KiB and only contains published ids and integer metres");
+  await page.waitForSelector("#hxList .hx-row");
+  const within = (radius) => index.hotels.filter((hotel) => hotel.bt === "own" || distances[hotel.i] <= radius);
+  let previous = ids;
+  for (const radius of [10000, 5000, 2000, 1000, 500, 100]) {
+    await select.selectOption(String(radius));
+    const expected = within(radius);
+    h.eq(await count(), expected.length, `${radius} m includes ${expected.length} hotels`);
+    const rows = await page.evaluate((limit) => {
+      const more = document.querySelector("#hxMore");
+      for (let i = 0; !more.hidden && i < limit; i++) more.click();
+      return [...document.querySelectorAll("#hxList .hx-row")].map((row) => row.dataset.id);
+    }, Math.ceil(index.hotels.length / 30));
+    const current = new Set(rows);
+    h.expect(rows.length === expected.length && expected.every(({ i }) => current.has(i)), `${radius} m returns exactly the mapped matches plus own beaches`);
+    h.expect(current.size < previous.size && rows.every((id) => previous.has(id)), `${radius} m is a strict subset of the previous results`);
+    previous = current;
+  }
+  h.eq(requests(), 1, "all six radii reuse one file");
+  h.eq(params().get("b"), "100", "beachfront is shareable in metres");
+  h.eq(await page.locator("#hxToggle").textContent(), "Filters (1)", "distance counts as one active filter");
+  const own = index.hotels.find((hotel) => hotel.bt === "own" && distances[hotel.i] == null);
+  h.expect(own && !(await page.locator(`#h-${own.i} .hx-tags`).innerText()).includes("OpenStreetMap"), "own beach without a distance gets no estimate");
+  h.expect(await page.getByText("Beach approx. 0 m (OpenStreetMap)", { exact: true }).count() > 0, "a known zero is shown");
+  await page.click('[data-k="beach"]');
+  h.eq(await count(), index.hotels.filter((hotel) => hotel.bt === "own").length, "own beach remains a separate filter");
+  await page.click('[data-k="beach"]');
+  await page.fill("#hxQ", "zzzzzzzz");
+  await page.waitForSelector("#hxEmpty");
+  h.expect((await page.locator("#hxEmpty").innerText()).includes("distance to the beach"), "empty results suggest changing the radius");
+  await page.fill("#hxQ", "");
+  await page.waitForSelector(".hx-row");
+
+  h.step("shared beach radius restores the list, translates, fits a phone and filters the map");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".hx-row");
+  await page.click("#hxToggle");
+  h.eq(await select.inputValue(), "100", "shared link selects beachfront");
+  h.eq(await count(), within(100).length, "the URL restores the same results");
+  await page.click('#langSw [data-lang="lb"]');
+  h.eq(await page.locator("#hxLblBeach").innerText(), "Distanz zum Strand", "Luxembourgish beach label");
+  h.expect(await page.locator(".hx-tags").filter({ hasText: /Strand ca\. .* m \(OpenStreetMap\)/ }).count() > 0, "Luxembourgish card distances");
+  h.expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "phone filters and cards fit without horizontal scrolling");
+  await page.click('#langSw [data-lang="en"]');
+  await page.click("#hxMapView");
+  await page.waitForSelector("#hxMap .leaflet-tile-loaded");
+  await checkPins(h, within(100), geo, "beachfront");
+  await select.selectOption("500");
+  await checkPins(h, within(500), geo, "500 m");
+  await selectChoices(page, "Region", "Europe", "Asia");
+  await checkPins(h, within(500).filter((hotel) => ["Europe", "Asia"].includes(hotel.r)), geo, "500 m in Europe or Asia");
+  h.eq(await page.locator("#hxToggle").textContent(), "Filters (2)", "the radius and multiple regions count as two filters");
+  await page.click("#hxReset");
+  await checkPins(h, index.hotels, geo, "reset beach radius");
+  h.expect(!params().has("b") && await select.inputValue() === "", "Reset clears the radius and URL");
+  await page.setViewportSize({ width: 1180, height: 820 });
+
+  h.step("unavailable distances show a message and can be retried");
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  await page.route("**" + path, async (route) => {
+    await pending;
+    await route.fulfill({ json: { invalid: -1 } });
+  }, { times: 1 });
+  await h.goto("/hotels/?lang=en&b=500");
+  await page.getByText("Loading beach distances…").waitFor();
+  h.expect(await page.isHidden(".hx-row") && await page.isHidden("#hxEmpty"), "loading shows neither unfiltered hotels nor an empty result");
+  release();
+  await page.waitForSelector("#hxBeachRetry");
+  h.expect((await page.locator("#hxCount").innerText()).includes("could not be loaded") && await page.isHidden(".hx-row"), "invalid data never shows unfiltered results");
+  await page.click("#hxBeachRetry");
+  await page.waitForSelector("#hxList .hx-row");
+  h.eq(await count(), within(500).length, "retry applies the shared radius");
+
+  const outside = index.hotels.find((hotel) => hotel.bt !== "own" && distances[hotel.i] > 100 && distances[hotel.i] < 1000);
+  await h.goto(`/hotels/?lang=en&b=100#h-${outside.i}`);
+  const card = page.locator(`#h-${outside.i}`);
+  await card.locator(".hx-detail:not([hidden]) .hx-prices").waitFor();
+  h.expect(!params().has("b") && await select.inputValue() === "", "a shared hotel clears a conflicting radius after distances load");
+  h.expect((await card.locator(".hx-tags").innerText()).includes(`Beach approx. ${distances[outside.i]} m (OpenStreetMap)`), "the open card shows the mapped distance");
+}
+
 async function checkTripLink(h, card, hotel, detail, trip) {
   const link = card.locator('[data-price="booking"]');
   await link.waitFor();
@@ -568,6 +671,7 @@ export const flow = {
         }
       }
     }
+    await checkBeach(h, index, geo, network);
     h.eq(consoleErrors, [], "no console errors during list and map interactions");
     await page.route("**/hotels/data/geo.*.json", (route) => route.fulfill({ status: 503 }), { times: 1 });
     await h.goto("/hotels/?view=map&lang=en");

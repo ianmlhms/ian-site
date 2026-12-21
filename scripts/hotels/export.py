@@ -8,6 +8,7 @@ keeps hotels that fit or are borderline, cleans every text for a public page and
   hotels/data/d-<region>-<n>.<v>.json   the detail of one region, loaded when a card opens
   hotels/data/geo.<v>.json       coordinates, loaded when the map opens
   hotels/data/trip.<v>.json      opening months and room capacities, loaded when a trip is set
+  hotels/data/beach.<v>.json     metres to a mapped beach, loaded when a radius is set
   hotels/index.html              its <meta name="hotels-data"> tag is rewritten with the data version <v>
 
 Public rules (the page is on the open web):
@@ -37,6 +38,7 @@ PAGE = os.path.join(REPO, "hotels", "index.html")
 DEFAULT_SRC = os.path.expanduser("~/Library/CloudStorage/OneDrive-Mulheims/hotel-atlas")
 CHUNK_BYTES = 310 * 1024
 INDEX_BYTES = 335_070 + 2_000   # map release index plus room for trip and chunk names
+BEACH_BYTES = 64 * 1024
 ALL_MONTHS = (1 << 12) - 1
 MAX_QUOTE_WORDS = 15
 
@@ -485,6 +487,16 @@ def valid_fact(value, maximum):
     return value is None or type(value) is int and 0 <= value <= maximum
 
 
+def valid_beach(data, ids):
+    return isinstance(data, dict) and all(
+        rid in ids and type(metres) is int and 0 <= metres <= 10_000 for rid, metres in data.items()
+    )
+
+
+def size_limit(name):
+    return {"index": INDEX_BYTES, "beach": BEACH_BYTES}.get(name, CHUNK_BYTES)
+
+
 def trip_facts(src, ids):
     data = read_json(os.path.join(src, "derived", "trip-facts.json"))
     if not isinstance(data, dict) or set(data) != ids:
@@ -581,6 +593,10 @@ def main():
     ids = [f["i"] for f, _ in unique]
     assert len(ids) == len(set(ids)), "duplicate ids"
     pins = coordinates(args.src, set(ids))
+    beach = read_json(os.path.join(args.src, "geo", "beach.json"))
+    if not valid_beach(beach, set(ids)):
+        raise ValueError("beach.json must map published hotel ids to integer distances in 0..10000 metres")
+    beach = dict(sorted(beach.items()))
     trip = trip_facts(args.src, set(ids))
     websites = hotel_websites(args.src, set(ids))
 
@@ -621,6 +637,7 @@ def main():
     digest.update(json.dumps([f for f, _ in unique], sort_keys=True, ensure_ascii=False).encode())
     digest.update(compact(pins))
     digest.update(compact(trip))
+    digest.update(compact(beach))
     version = digest.hexdigest()[:8]
     chunk_names = sorted(chunk_files)
     for flags, _ in unique:
@@ -629,14 +646,16 @@ def main():
         "v": version,
         "geo": "geo",
         "trip": "trip",
+        "beach": "beach",
         "chunks": chunk_names,
         "n": collections.Counter(f["g"] for f, _ in unique),
         "hotels": sorted((f for f, _ in unique), key=lambda f: (f["r"], f["k"] or "", f["n"])),
     }
-    files = {name: compact(data) for name, data in {"index": index, "geo": pins, "trip": trip, **chunk_files}.items()}
+    datasets = {"index": index, "geo": pins, "trip": trip, "beach": beach, **chunk_files}
+    files = {name: compact(data) for name, data in datasets.items()}
     sizes = {name: len(data) for name, data in files.items()}
     for name, size in sizes.items():
-        limit = INDEX_BYTES if name == "index" else CHUNK_BYTES
+        limit = size_limit(name)
         if size > limit:
             raise ValueError(f"{name} is {size} bytes, over the {limit} byte limit")
 
@@ -656,6 +675,7 @@ def main():
     counts = collections.Counter((f["g"], "fit" if f["f"] else "borderline") for f, _ in unique)
     print(f"version {version}: {len(unique)} hotels, {len(chunk_files)} detail files")
     print(f"  {len(pins)} pins, geo file: {sizes['geo']} bytes")
+    print(f"  {len(beach)} beach distances, beach file: {sizes['beach']} bytes")
     print(f"  {len(websites)} hotel websites, trip file: {sizes['trip']} bytes")
     for g in GROUPS:
         print(f"  group {g}: fit {counts[(g, 'fit')]}  borderline {counts[(g, 'borderline')]}")

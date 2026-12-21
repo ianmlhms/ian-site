@@ -31,6 +31,14 @@
     chipPadel: { lb: "Padel", en: "Padel" }, chipTennis: { lb: "Tennis", en: "Tennis" }, chipForbes: { lb: "Forbes", en: "Forbes" },
     rating: { lb: "Bewäertung", en: "Minimum rating" },
     anyRating: { lb: "All Bewäertungen", en: "Any rating" },
+    beachDistance: { lb: "Distanz zum Strand", en: "Distance to the beach" },
+    anyDistance: { lb: "Egal", en: "Any distance" },
+    beachfront: { lb: "Direkt um Strand (≤ 100 m)", en: "Beachfront (≤ 100 m)" },
+    beachHint: { lb: "D'Distanz a Loftlinn gëtt mat Date vun OpenStreetMap geschat.", en: "Approximate straight-line distance based on OpenStreetMap data." },
+    beachMetres: { lb: "Strand ca. {n} m (OpenStreetMap)", en: "Beach approx. {n} m (OpenStreetMap)" },
+    beachLoading: { lb: "D'Distanze gi gelueden…", en: "Loading beach distances…" },
+    beachError: { lb: "D'Distanze konnten net geluede ginn.", en: "Beach distances could not be loaded." },
+    beachEmpty: { lb: "Keen Hotel fonnt. Änner d'Distanz zum Strand oder probéier manner Filteren.", en: "No hotels found. Try changing the distance to the beach or using fewer filters." },
     minRating: { lb: "TripAdvisor {n}+ (soss Booking.com 9+)", en: "TripAdvisor {n}+ (otherwise Booking.com 9+)" },
     foodMin: { lb: "Iessen 4+", en: "Food 4+" }, modern: { lb: "Moderne Stil", en: "Modern style" },
     trip: { lb: "Rees", en: "Trip" }, tripAdd: { lb: "Rees aginn", en: "Add trip" }, tripEdit: { lb: "Änneren", en: "Edit" },
@@ -126,6 +134,7 @@
   var CHIPS = [["d", "chipDinner", "sd"], ["h", "chipHb", "hb"], ["p", "chipPadel", "pd"], ["n", "chipTennis", "tn"], ["fb", "chipForbes", "fb"],
     ["food", "foodMin"], ["beach", "ownBeach"], ["modern", "modern"]];
   var RATINGS = ["45", "40"];
+  var BEACH_RADII = ["100", "500", "1000", "2000", "5000", "10000"];
   var TRIP_KEY = "hotelAtlasTrip";
   var TRIP_VERSION = 1;
   var DAY_MS = 86400000;
@@ -149,6 +158,7 @@
   var meta = document.querySelector('meta[name="hotels-data"]');
   var VERSION = meta ? meta.content : "";
   var state = { hotels: [], chunks: [], geo: "", tripFile: "", trip: null, months: 0, seasonOff: false, partyOff: false,
+    beachFile: "", radius: "",
     map: false, q: "", region: [], country: [], status: "", size: [], type: [], rating: "", sort: "match", flags: {}, limit: PAGE, open: "" };
   var shown = [];
   var chunkCache = {};
@@ -166,6 +176,7 @@
     });
     state.status = ["f", "b"].indexOf(p.get("s")) >= 0 ? p.get("s") : "";
     state.rating = RATINGS.indexOf(p.get("rating")) >= 0 ? p.get("rating") : "";
+    state.radius = BEACH_RADII.includes(p.get("b")) ? p.get("b") : "";
     state.seasonOff = p.get("season") === "0";
     state.partyOff = p.get("party") === "0";
     state.sort = SORTS.indexOf(p.get("o")) >= 0 ? p.get("o") : "match";
@@ -183,6 +194,7 @@
     });
     if (state.status) p.set("s", state.status);
     if (state.rating) p.set("rating", state.rating);
+    if (state.radius) p.set("b", state.radius);
     if (state.trip && state.seasonOff) p.set("season", "0");
     if (state.trip && partySize() && state.partyOff) p.set("party", "0");
     if (state.sort !== "match") p.set("o", state.sort);
@@ -386,6 +398,27 @@
   }
 
   /* ---------- filtering ---------- */
+  var beachDistances, beachLoading, beachFailed;
+  function loadBeachDistances() {
+    if (beachLoading || beachFailed) return;
+    if (!state.beachFile) { beachFailed = !!state.hotels.length; return; }
+    beachLoading = loadChunk(state.beachFile).then(function (data) {
+      var ids = new Set(state.hotels.map(function (h) { return h.i; }));
+      if (!Object.keys(data).every(function (id) { return ids.has(id) && integerBetween(data[id], 0, 10000); })) {
+        throw new Error("Invalid beach distances");
+      }
+      beachDistances = data;
+    }).catch(function () {
+      delete chunkCache[state.beachFile];
+      beachFailed = true;
+    }).then(function () {
+      beachLoading = null;
+      if (state.radius && state.open) showResults();
+      else if (state.radius) render();
+      // Reset during the fetch: add the new estimates without moving the map.
+      else if (beachDistances) render(true);
+    });
+  }
   function matchChip(h, chip) {
     if (chip[0] === "food") return h.fs >= 4;
     if (chip[0] === "beach") return h.bt === "own";
@@ -408,7 +441,7 @@
   }
   function clearHotelFilters() {
     FACET_KEYS.forEach(function (key) { state[key] = []; });
-    state.q = state.status = state.rating = "";
+    state.q = state.status = state.rating = state.radius = "";
     CHIPS.forEach(function (c) { state.flags[c[0]] = false; });
     $("hxQ").value = "";
     syncCountries();
@@ -421,6 +454,10 @@
     if (skip !== "size" && state.size.length && !state.size.some(function (size) { return matchesSize(h, size); })) return false;
     if (skip !== "type" && !includesChoice(state.type, h.cy ? "c" : "l")) return false;
     if (state.rating && !(h.ta ? h.ta[0] >= Number(state.rating) / 10 : h.bk && h.bk[0] >= 9)) return false;
+    if (state.radius && beachDistances && h.bt !== "own") {
+      var metres = beachDistances[h.i];
+      if (metres == null || metres > Number(state.radius)) return false;
+    }
     for (var i = 0; i < CHIPS.length; i++) if (state.flags[CHIPS[i][0]] && !matchChip(h, CHIPS[i])) return false;
     if (state.q) {
       var hay = (h.n + " " + h.p + " " + h.k + " " + (COUNTRY_LB[h.k] || "") + " " + h.r + " " + (REGIONS[h.r] ? REGIONS[h.r].lb : "")).toLowerCase();
@@ -448,6 +485,7 @@
     var tags = [];
     if (h.m) tags.push(["", t("rooms", { n: h.m })]);
     if (h.cy) tags.push(["", t("city")]); else if (h.bt === "own") tags.push(["on", t("ownBeach")]);
+    if (beachDistances && beachDistances[h.i] != null) tags.push(["", t("beachMetres", { n: num(beachDistances[h.i]) })]);
     if (h.sd) tags.push(["on", h.hb ? t("hbMenu") : t("dinner")]);
     if (h.pd) tags.push(["on", t("padel")]);
     if (h.tn) tags.push(["on", t("tennis")]);
@@ -487,15 +525,18 @@
   }
 
   function render(relabel) {
-    var candidates = state.hotels.filter(function (h) { return matches(h); });
+    var pending = !!state.radius && !beachDistances;
+    if (pending) loadBeachDistances();
+    var candidates = pending ? [] : state.hotels.filter(function (h) { return matches(h); });
     shown = candidates.filter(matchesTrip).sort(cmp[state.sort]);
     var count = t("count", { n: num(shown.length), t: num(state.hotels.length) });
     if (state.trip) count += " · " + t("tripHidden", { n: num(candidates.length - shown.length) });
-    $("hxCount").textContent = count;
-    $("hxEmpty").hidden = shown.length > 0;
-    $("hxEmpty").textContent = t("empty");
+    $("hxCount").textContent = pending ? t(beachFailed ? "beachError" : "beachLoading") : count;
+    $("hxBeachRetry").hidden = !pending || !beachFailed;
+    $("hxEmpty").hidden = pending || shown.length > 0;
+    $("hxEmpty").textContent = t(state.radius ? "beachEmpty" : "empty");
     var active = FACET_KEYS.filter(function (key) { return state[key].length; }).length +
-      [state.status, state.rating].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
+      [state.status, state.rating, state.radius].filter(Boolean).length + CHIPS.filter(function (c) { return state.flags[c[0]]; }).length;
     $("hxReset").hidden = !(active || state.q || state.seasonOff && state.trip || state.partyOff && partySize());
     if (state.trip) active += Number(!state.seasonOff) + Number(!!partySize() && !state.partyOff);
     $("hxToggle").textContent = t("filters") + (active ? " (" + active + ")" : "");
@@ -503,9 +544,10 @@
     syncFacets();
     $("hxListView").setAttribute("aria-pressed", String(!state.map));
     $("hxMapView").setAttribute("aria-pressed", String(state.map));
-    $("hxMapBox").hidden = !state.map;
+    $("hxMapBox").hidden = !state.map || pending;
     $("hxList").hidden = $("hxMoreBox").hidden = state.map;
-    if (state.map) renderMap(relabel);
+    if (state.map && pending) $("hxMapCount").hidden = true;
+    else if (state.map) renderMap(relabel);
     else renderList();
   }
 
@@ -595,6 +637,12 @@
     $("hxCountryEmpty").textContent = t("countryEmpty");
     $("hxFiltersBox").setAttribute("aria-label", t("filters"));
     $("hxRating").innerHTML = optionList([["", t("anyRating")], ["45", t("minRating", { n: "4.5" })], ["40", t("minRating", { n: "4.0" })]], state.rating);
+    $("hxLblBeach").textContent = t("beachDistance");
+    $("hxBeachHint").textContent = t("beachHint");
+    $("hxBeachRetry").textContent = t("retry");
+    $("hxBeach").innerHTML = optionList([["", t("anyDistance")]].concat(BEACH_RADII.map(function (r) {
+      return [r, r === "100" ? t("beachfront") : "≤ " + (r < 1000 ? r + " m" : r / 1000 + " km")];
+    })), state.radius);
     $("hxSort").innerHTML = optionList([["match", t("sortMatch")], ["ta", t("sortTa")], ["food", t("sortFood")], ["name", t("sortName")], ["rooms", t("sortRooms")]], state.sort);
     $("hxChips").innerHTML = CHIPS.map(function (c) { return '<button type="button" class="hx-chip" data-k="' + c[0] + '" aria-pressed="' + !!state.flags[c[0]] + '">' + esc(t(c[1])) + "</button>"; }).join("");
     $("hxReset").textContent = t("reset");
@@ -857,6 +905,7 @@
   }
 
   function renderMap(relabel) {
+    if (state.radius && !beachDistances) return;
     $("hxMapMsg").hidden = !!positions && !mapFailed;
     $("hxMapStatus").textContent = t(mapFailed ? "mapError" : "loading");
     $("hxMapRetry").hidden = !mapFailed;
@@ -966,8 +1015,10 @@
       var v = e.target.value.trim();
       timer = setTimeout(function () { state.q = v; changed(); }, 120);
     });
-    [["hxStatus", "status"], ["hxRating", "rating"], ["hxSort", "sort"]].forEach(function (p) {
+    $("hxBeachRetry").addEventListener("click", function () { beachFailed = false; render(); });
+    [["hxStatus", "status"], ["hxRating", "rating"], ["hxBeach", "radius"], ["hxSort", "sort"]].forEach(function (p) {
       $(p[0]).addEventListener("change", function (e) {
+        if (p[1] === "radius") beachFailed = false;
         state[p[1]] = e.target.value;
         changed();
       });
@@ -1026,6 +1077,20 @@
   }
 
   /* ---------- start ---------- */
+  function showResults() {
+    // A shared hotel link takes precedence over conflicting filters once their data is ready.
+    if (state.open && (!state.radius || beachDistances)) {
+      var hotel = state.hotels.find(function (h) { return h.i === state.open; });
+      if (!hotel) state.open = "";
+      else if (!matches(hotel)) {
+        clearHotelFilters();
+        writeUrl();
+      }
+    }
+    fillStatic();
+    render();
+    if (state.open) { var el = $("h-" + state.open); if (el) el.scrollIntoView({ block: "start" }); }
+  }
   function start() {
     readUrl();
     setTrip(readTrip());
@@ -1044,20 +1109,12 @@
       state.chunks = idx.chunks;
       state.geo = idx.geo;
       state.tripFile = idx.trip;
+      state.beachFile = idx.beach;
       syncCountries();
       loadTripFacts();
       $("hxViews").hidden = !state.geo;
       if (!state.geo) state.map = false;
-      var openId = state.open;
-      if (openId && !state.hotels.some(function (h) { return h.i === openId; })) state.open = "";
-      if (state.open) {
-        // a shared link to one hotel: show it even when the other filters in the link would hide it
-        var h0 = state.hotels.find(function (h) { return h.i === state.open; });
-        if (!matches(h0)) clearHotelFilters();
-      }
-      fillStatic();
-      render();
-      if (state.open) { var el = $("h-" + state.open); if (el) el.scrollIntoView({ block: "start" }); }
+      showResults();
     }).catch(function (error) {
       console.error("Hotel index", error);
       $("hxError").hidden = false;

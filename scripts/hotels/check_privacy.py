@@ -16,7 +16,7 @@ import re
 import sys
 import urllib.request
 
-from export import ALL_MONTHS, CHUNK_BYTES, INDEX_BYTES, valid_fact, valid_website
+from export import ALL_MONTHS, size_limit, valid_beach, valid_fact, valid_website
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(REPO, "hotels", "data")
@@ -53,7 +53,7 @@ def load(source):
 
         files = {"index": fetch("index")}
         index = files["index"][0]
-        for name in [*index["chunks"], index["geo"], index.get("trip")]:
+        for name in [*index["chunks"], index["geo"], index.get("trip"), index.get("beach")]:
             if name:
                 files[name] = fetch(name)
         return files
@@ -93,12 +93,18 @@ def main():
         sys.exit("expected exactly one published hotel index")
     index_name = index_names[0]
     index = files[index_name][0]
-    check_trip(files, index, index_name[len("index"):], problems)
+    suffix = index_name[len("index"):]
+    check_trip(files, index, suffix, problems)
+    ids = {hotel["i"] for hotel in index["hotels"]}
+    if index.get("beach") != "beach" or "beach" + suffix not in files:
+        problems.append(("beach", "", "missing beach file or index reference", ""))
     for name, (data, size) in files.items():
         kind = name.split(".")[0]
-        limit = INDEX_BYTES if kind == "index" else CHUNK_BYTES
+        limit = size_limit(kind)
         if size > limit:
             problems.append((name, "", f"{size} bytes exceeds {limit}", ""))
+        if kind == "beach" and not valid_beach(data, ids):
+            problems.append((name, "", "expected published hotel ids and integer distances in 0..10000 metres", ""))
         if kind.startswith("d-"):
             for rid, detail in data.items():
                 if "web" in detail and not valid_website(detail["web"]):
