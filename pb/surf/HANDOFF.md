@@ -341,3 +341,38 @@ is often full (1200 on Mëttel, 2600 on Héich): it is a ring buffer, the oldest
 - The foam ball still takes about a quarter of the tubes of a rider who waits for the warning and stalls deep (it is meant to be a
   skill); whether that feels fair needs a real player.
 - The paddling pose's feet look like long flat blocks behind the tail when the camera is low (stylised model, not changed).
+
+## The top of the wave (22 Dec 2026): real surfing at the crest, and the bugs around it
+What Ian saw: riders get on and off the top of the wave far too easily. Measured with a new headless probe
+(`scripts/surf/crest-probe.mjs`, 60 rides per scripted rider, `--root <old pb/surf>` for another version, `--check` = regression test):
+
+| rider | old (0ee9d5dc) | new |
+|---|---|---|
+| turner (turns at the top): time on top / got back in from the top per ride | 48 % / 3.7 | 0 % / 0 |
+| cheater (over the back, steers back in): back in per ride | 1.4 | 0 |
+| masher (random keys): longest stay on top | 3.7 s | 0.4 s |
+| topper (rides along the crest): time at the edge | 85 % | 0 % (slides back down the face) |
+| slow climber: over the top within 1.5 s | 56 of 60 | 1 of 60 |
+| kicker (fast, straight up): over the back | 60 of 60 | 60 of 60 |
+
+**The rule now** (`atTheTop` in surfer.js, constants in config.js SURF): climbing costs height energy, so without speed the board stalls and
+slides back. At the edge of the face (`ocean.edgeIndex`): enough climb speed (`launchVy`, more when he already steers down: `launchTurn`)
+= an air; steering back down = a re-entry (new event `reentry`: spray + sound); straight on = over the back, a kick-out, and the wave is
+gone; where the lip pitches = over the falls. Nobody stands on the crest or comes back in from behind.
+
+### Other bugs found by playing (cause -> fix)
+1. **The physics depended on the frame rate**: the wave moved once per frame, the rider 120 times a second. At 20 fps there were 11 "airs"
+   of 0.07 s in 20 rides. The ocean now steps with the rider (main.js): 0.
+2. An ollie near the top landed behind the wave: he is thrown back onto the face.
+3. Lying on the board facing the sea, a wave swept him 35 m to the beach and he could stand up: he rises over it now.
+4. Bots jumped between lip and trough (up to 217 m/s) and floated over the swell: they follow the wall under the lip (`ocean.faceAt`),
+   with speed caps; they also rode through the player: they pull back or kick out within 16 m of him.
+5. The rider lay flat on the air when the face went vertical: the upper body stays over the feet; the board levels out in the air.
+6. After the reef the ride went on for up to 17 s on a flat swell: it ends about 2 s after the wave backs off ("end").
+7. A wipeout while lying down showed the last ride's lost chain again.
+8. The camera could sit behind the lip for up to 0.5 s in turns: it swings and moves out faster.
+9. Phone in landscape: the wipeout banner lay on the wave card, the last move's pop-up on the clock.
+
+**Points**: the same simple scripted human scores more than before when he turns well (medium zigzag mean 8,300 -> 10,100, wide turns
+12,100 -> 14,300, single best 15,100 -> 24,100 in 24 rides; a random masher is equal: 1,950 -> 1,930), because a turn at the top now is one clean
+move and the ride goes on. With ollies in every turn the best is lower (33,800 -> 26,000). The scoring table and the server are untouched.
