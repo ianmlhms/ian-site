@@ -5,7 +5,7 @@
  * barrel on about every second wave, turns and airs on the others). Pure (no
  * THREE, no DOM): the game and the headless simulator use the same code. */
 import { clamp, wrapAngle } from './noise.js';
-import { dangerAhead } from './surfer.js';
+import { dangerAhead, upflow } from './surfer.js';
 import { SURF, WAVE } from './config.js';
 
 const AIR_GAP = 4.5;          // s at least between two airs (+ up to AIR_JITTER)
@@ -20,15 +20,14 @@ export function createAutopilot({ ocean, peak }) {
   const tmp = { b: 0, hf: 1, h: 0, e: 0 };
   const rand = () => { ap.seed = (ap.seed * 16807) % 2147483647; return ap.seed / 2147483647; };
 
-  /** The heading that keeps him at `frac` wave lengths in front of the crest (low on the face ~0.8): the wave runs at WAVE.speed
-   * towards the beach, so the board has to go that fast towards the beach too (plus a correction); in the pocket the water helps. */
+  /** The angle on the face that keeps him at `frac` wave lengths in front of the crest (low on the face ~0.8): the board has to point
+   * down through the water that runs up the face (upflow), plus a correction up or down. */
   function holdLine(s, frac) {
-    const L = smp.w.L;
+    const L = smp.w.L, m = Math.min(4, Math.hypot(1, smp.gx, smp.gz));
     const pErr = clamp((smp.p - frac * L) / L, -1, 1);          // + = too far out in front (low), - = too high up the face
-    const vzWant = -WAVE.speed + 4 * pErr;
-    const wz = s.inTube ? -WAVE.speed * SURF.pocketCarry : 0;
-    const vr = Math.max(2.5, Math.hypot(s.vx, s.vz - wz));
-    return Math.asin(clamp((vzWant - wz) / vr, -0.97, 0.6));
+    const flow = upflow(smp, m), up = 4 * pErr * m;
+    const through = Math.max(2.5, Math.hypot(s.vx, up - flow));
+    return Math.asin(clamp((up - flow) / through, -0.97, 0.6));
   }
 
   /** In the barrel (wanted, or he ended up there): hold the pocket. Decides every 0.22 s (a player's reaction), so it is not perfect. */

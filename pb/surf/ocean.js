@@ -119,6 +119,10 @@ export function breakOf(d, hf) {
   return 2 + (d - l3) / 85;
 }
 
+/** Where the face ends at the top, as a profile index: on the open swell the crest itself (5), on a steep wave the edge of the lip (8).
+ * A board on a smaller index stands on the flat top, on the back of the wave or on a thrown lip: the wave has nothing more to give there. */
+export const edgeIndex = (b) => 5 + 3 * sstep(0.2, 0.6, b);
+
 export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
   const rnd = mulberry32(seed);
   const travel = (WAVE.spawnZ - WAVE.breakZ) / WAVE.speed;     // s from birth to the break
@@ -250,7 +254,8 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
       for (let k = 0; k < c; k++) { evalCR(cp, knots, s, k / c, pts, n); n++; }
     }
     pts[2 * n] = cp[2 * NP - 2]; pts[2 * n + 1] = cp[2 * NP - 1]; n++;
-    entry = { pts, n, b: st2.b, h: st2.h, e: st2.e, crestY: Math.max(cp[9], cp[11]), cp };
+    const ei = edgeIndex(st2.b), ek = Math.floor(ei);
+    entry = { pts, n, b: st2.b, h: st2.h, e: st2.e, crestY: Math.max(cp[9], cp[11]), edgeP: lerp(cp[2 * ek], cp[2 * ek + 2], ei - ek), cp };
     cache.set(key, entry);
     return entry;
   }
@@ -263,12 +268,12 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
   /**
    * The water surface under (x, z) for something at height refY: the highest upward-facing water at or below refY + 0.7.
    * out: y, gx, gz (height gradient), gap (m of air up to the next water above: the lip; Infinity when open sky), b, w (the wave or null),
-   * p (forward position on the profile in m, 0 = crest), s (profile index 0..12), crestY, h.
+   * p (forward position on the profile in m, 0 = crest), s (profile index 0..17), crestY, h, edgeP (where the face ends at the top, m).
    */
   function sample(x, z, refY, out) {
     const t = st.time, amp = st.swellAmp;
     const base = swellAt(x, z, t, amp);
-    out.w = null; out.b = 0; out.p = 0; out.s = -1; out.gap = Infinity; out.crestY = 0; out.h = 0; out.e = 0;
+    out.w = null; out.b = 0; out.p = 0; out.s = -1; out.gap = Infinity; out.crestY = 0; out.h = 0; out.e = 0; out.edgeP = 0;
     const w = waveAt(z);
     if (!w) {
       out.y = base;
@@ -279,13 +284,15 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     }
     const pl = polyline(w, x);
     const hit = intersect(pl, w, z, refY - base);
-    out.w = w; out.b = pl.b; out.h = pl.h; out.e = pl.e; out.crestY = pl.crestY + base;
+    out.w = w; out.b = pl.b; out.h = pl.h; out.e = pl.e; out.crestY = pl.crestY + base; out.edgeP = pl.edgeP;
     out.y = hit.y + base; out.p = hit.p; out.s = hit.s; out.gap = hit.gap;
     // dy/dz from the segment; dy/dx from a neighbour column (same layer)
     out.gz = hit.dydz;
     const pl2 = polyline(w, x + 0.5);
     const hit2 = intersect(pl2, w, z, hit.y + 0.05);
     out.gx = clamp((hit2.y - hit.y) / 0.5, -3, 3);
+    // the columns are 0.25 m apart: follow the slope in between (the board shook up and down by up to 5 cm at speed)
+    out.y += clamp(out.gx, -1, 1) * (x - Math.round(x * 4) / 4);
     const e = 0.5;
     out.gx += (swellAt(x + e, z, t, amp) - swellAt(x - e, z, t, amp)) / (2 * e);
     out.gz += (swellAt(x, z + e, t, amp) - swellAt(x, z - e, t, amp)) / (2 * e);

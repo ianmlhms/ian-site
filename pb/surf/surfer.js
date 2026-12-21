@@ -3,15 +3,18 @@
  * Modes: paddle (lying on the board: steer, paddle, duck dive, pop up), duck (under the whitewater), ride (standing), air, wipe
  * (tumbling under water, then back on the board), fall (a failed pop-up: a short tumble).
  * Heading phi is the board's direction in the x/z plane: dir = (cos phi, sin phi); steering right (as seen from behind) raises phi.
- * Riding: gravity down the face, the fins turn the velocity towards the board's direction (losing a little speed), drag relative to the
- * water (which moves with the crest near the top of the face), pumping on the face, crouching stalls. The board leaves the water when
- * the surface falls away faster than a free fall (the lip) or on an ollie; in the air steering spins, up / down grab; a released spin
+ * Riding is computed in the plane of the water under the board, moving with the wave: phi is his angle on the face (0 = along the wave,
+ * + = up), going up costs the height's energy, gravity pulls down the face, the water runs up it (fast at the bottom, hardly at the top),
+ * the fins turn the velocity towards the board's direction (losing a little speed; too slow, they let go and he slides back down), drag
+ * relative to the water, pumping on the face, crouching stalls. At the top (atTheTop): fast = the lip throws him into an air, turning
+ * back down = a turn off the top, else he goes over the back and the wave is gone (or over the falls where the lip pitches). An ollie
+ * works anywhere on the face; in the air steering spins, up / down grab; a released spin
  * finishes itself to the next half turn, and the landing is forgiving (clean up to SURF.landClean off a half turn, a wobble up to
  * SURF.landCrash, more is a fall). Jump in the air = a backflip (the rider rolls over the board's long axis, head towards the heel side);
  * it is timed to the air time that is left, so it always comes round if there is time for it (with a spin: a corked rotation). The lip coming down closer than the headroom, the whitewater, or landing badly is a wipeout.
  */
 import { G, SURF, WAVE, SCORE } from './config.js';
-import { seabedY } from './ocean.js';
+import { seabedY, edgeIndex } from './ocean.js';
 import { clamp, wrapAngle } from './noise.js';
 
 const AIR_DT = 0.04, AIR_MAX = 3;      // s: the air time prediction's step and horizon
@@ -44,6 +47,16 @@ export function foamDist(t, hf, assist = false) {
   return Math.max(SURF.foamMin, k) * Math.sqrt(hf);
 }
 
+/** Inside the barrel, in the air pocket under the lip. */
+const inPocket = (sm) => !!sm.w && sm.gap < 4.4 && sm.b > 0.95 && sm.b < 1.6;
+
+/** m/s the water runs up the face (measured along it, against the moving wave) at a sample `sm`: fast at the bottom, hardly at the top.
+ * m = the face's stretch, sqrt(1 + slope^2). */
+export function upflow(sm, m) {
+  if (inPocket(sm)) return WAVE.speed * (1 - SURF.pocketCarry) * m;      // inside the barrel the wave draws the board along with it
+  return WAVE.speed * (1 - 0.95 * clamp((sm.y - 0.1) / (sm.h * 1.05), 0, 1));
+}
+
 export function createSurfer({ ocean, onEvent = () => {} }) {
   const s = {
     mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
@@ -52,7 +65,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
     duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
-    tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
+    over: 0, through: false, stallT: 0, lipT: 0, reentry: false, slopeM: 0, climbDebt: 0, tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
   };
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
@@ -69,17 +82,16 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (cx !== s.x) { s.x = cx; s.vx = 0; }
     if (cz !== s.z) { s.z = cz; s.vz = Math.min(0, s.vz); }
   }
-  function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; onEvent('mode', { from: prev, to: m, ...data }); }
+  function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; s.over = 0; s.stallT = 0; s.lipT = 0; s.reentry = false; s.slopeM = 0; s.climbDebt = 0; if (m !== 'air') s.through = false; onEvent('mode', { from: prev, to: m, ...data }); }
 
   function normalFrom(sm) {
     const l = Math.hypot(sm.gx, 1, sm.gz);
     s.nx = -sm.gx / l; s.ny = 1 / l; s.nz = -sm.gz / l;
   }
   /** Water velocity near the surface: the crest carries the water towards the beach. */
-  const inPocket = (sm) => !!sm.w && sm.gap < 4.4 && sm.b > 0.95 && sm.b < 1.6;
   function waterVel(sm) {
     if (!sm.w || sm.h <= 0) return 0;
-    if (inPocket(sm)) return -WAVE.speed * SURF.pocketCarry;      // inside the barrel the wave draws the board along with it
+    if (inPocket(sm)) return -WAVE.speed * SURF.pocketCarry;
     const lift = clamp((sm.y - 0.1) / (sm.h * 1.1), 0, 1);
     const broken = sm.b > 1.6 ? 0.75 : 0;
     return -WAVE.speed * (0.62 * lift + broken * (sm.p > -1 && sm.p < sm.h * 3.5 ? 1 : 0));
@@ -193,71 +205,135 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   }
 
   /* ---------------------------------------------------------------- ride */
+  /** Which way is "down the face" for the steering: he turns right (+) or left (-). */
+  const downSteer = (inp) => -inp.steer * (Math.cos(s.phi) >= 0 ? 1 : -1);
+
+  /** The board has reached the end of the face at the top (from px, pz, py, climbing at `climb` m/s). Returns true when the ride is over
+   * or went into the air. */
+  function atTheTop(dt, inp, sm, px, pz, py, climb, slope) {
+    const heading = Math.sin(s.phi);
+    if (climb > SURF.launchVy && s.t > 0.45 && heading < SURF.kickHeading) {
+      s.x = px; s.z = pz;
+      s.y = py + 0.02; s.vy = Math.min(climb * 1.1, SURF.launchVyMax);
+      s.vz = -WAVE.speed + SURF.launchBack;
+      s.through = true;
+      toAir();
+      return true;
+    }
+    const need = Math.max(SURF.overVy, Math.sqrt(2 * G * SURF.overUp * Math.max(0, sm.y - py)));
+    const turning = (downSteer(inp) > 0.25 || heading < -0.2) && s.lipT < SURF.lipHold;
+    const waiting = !turning && s.lipT < SURF.lipWait && downSteer(inp) > -0.25;
+    if (turning || waiting || (climb < need && slope > SURF.holdSlope)) {
+      // the lip carries him along while he turns back down; too slow to get over it, the nose drops and he slides back
+      if (turning && !s.reentry) { s.reentry = true; onEvent('reentry', {}); }
+      if (turning || waiting) s.lipT += dt; else if (heading > 0) s.stallT = SURF.stallT;
+      if (turning && heading > -0.6) s.phi = wrapAngle(s.phi - Math.sign(Math.cos(s.phi)) * SURF.stallTurn * 0.5 * dt);
+      s.vz = Math.min(s.vz, -WAVE.speed - (heading > 0.1 || turning ? 0.5 : 0.05));
+      s.x = px + s.vx * dt; s.z = pz + s.vz * dt;
+      // stay on the face: where the wall has moved back under the lip, go with it
+      for (let k = 0; k < 12 && sample(s.x, s.z, py - 0.5).y > py + 0.2; k++) s.z -= 0.06;
+      return false;
+    }
+    if (sm.b >= SURF.lateB) { wipe('lip'); return true; }
+    s.over = 1e-6;
+    return false;
+  }
+
   function stepRide(dt, inp) {
     s.stand = Math.min(1, s.stand + dt * 3.2);
     const sm0 = sample(s.x, s.z, s.y + 0.25);
     let speed = Math.hypot(s.vx, s.vz);
     const rate = (SURF.turnRateLow + (SURF.turnRate - SURF.turnRateLow) * clamp(speed / 9, 0, 1)) * (1 + s.crouch * 0.15);
-    s.steerRate = inp.steer * rate;
+    // out of speed under the lip: the fins have let go, he slides back down and the nose drops down the line
+    const sliding = s.stallT > 0;
+    s.stallT = Math.max(0, s.stallT - dt);
+    s.steerRate = inp.steer * rate * (sliding ? SURF.stallSteer : 1);
     s.phi = wrapAngle(s.phi + s.steerRate * dt);
+    if (sliding && Math.sin(s.phi) > -0.35) s.phi = wrapAngle(s.phi - Math.sign(Math.cos(s.phi)) * SURF.stallTurn * dt);
     if (s.fakie) { s.fakieT += dt; if (s.fakieT > 0.55) { s.fakie = false; s.wantRevert = 1; onEvent('revert', {}); } }
     const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
-    // gravity along the slope
-    let ax = -G * sm0.gx / (1 + sm0.gx * sm0.gx + sm0.gz * sm0.gz);
-    let az = -G * sm0.gz / (1 + sm0.gx * sm0.gx + sm0.gz * sm0.gz);
-    // pumping on the face
-    const slope = Math.hypot(sm0.gx, sm0.gz);
+    const onWave = !!sm0.w, c = onWave ? WAVE.speed : 0;
+    const front = onWave && !s.over && sm0.b < 1.7;                    // the side of the wave that drives a board
+    const slope = Math.hypot(sm0.gx, sm0.gz), m = Math.sqrt(1 + slope * slope);
+    const ux = slope > 1e-3 ? sm0.gx / slope : 0, uz = slope > 1e-3 ? sm0.gz / slope : 1;      // up the face
+    // velocity over the wave in the plane of the face (a, b); its part up the face keeps its length when the face steepens: that is
+    // what makes a climb cost its height
+    let U = s.vx, V = s.vz + c;
+    {
+      const up = (U * ux + V * uz), full = up * (s.slopeM > 0 ? s.slopeM : m);
+      // (a wall steeper than the sampled slope: the height it gave him beyond that slope is paid here)
+      const paid = full > 0 && s.climbDebt > 0 ? Math.sqrt(Math.max(0, full * full - 2 * G * s.climbDebt)) : full;
+      U += ux * (paid - up); V += uz * (paid - up);
+      s.climbDebt = 0;
+    }
+    const inBarrel = front && inPocket(sm0);
+    // the water over the wave: it runs up the face, slower the higher it gets, hardly at all at the crest
+    let flow = c;
+    if (front) flow = upflow(sm0, m);
+    else if (onWave && !s.over && sm0.p > -1 && sm0.p < sm0.h * 3.5) flow = c * 0.25;              // whitewater carries everything along
+    const side = uz >= 0 ? flow : -flow, wx = ux * side, wz = uz * side;      // (always out to sea, over the wave)
+    // gravity down the face
+    U -= G * slope / m * ux * dt; V -= G * slope / m * uz * dt;
+    // pumping on the face, and the wave's push: the board planes towards a trim speed that grows with the steepness; none on flat water,
+    // over the back, or with the nose pointing up the face
     s.pump = inp.up ? Math.min(1, s.pump + dt * 3) : Math.max(0, s.pump - dt * 3);
-    const trimSlope = inPocket(sm0) ? Math.max(slope, SURF.pocketSlope) : slope;     // the pocket drives like a steep face
-    if (inp.up && trimSlope > 0.12 && speed < SURF.maxSpeed * 0.85) { ax += dx * SURF.pumpAccel; az += dz * SURF.pumpAccel; }
-    // the wave's push: on a face the board planes towards a trim speed that grows with the steepness (flat water: none)
-    if (sm0.w && trimSlope > 0.1 && sm0.b < 1.7) {
+    const trimSlope = !front ? 0 : inBarrel ? Math.max(slope, SURF.pocketSlope) : slope;     // the pocket drives like a steep face
+    const drive = clamp((trimSlope - 0.1) / 0.15, 0, 1);
+    if (inp.up && drive > 0 && speed < SURF.maxSpeed * 0.85) { U += dx * SURF.pumpAccel * drive * dt; V += dz * SURF.pumpAccel * drive * dt; }
+    if (drive > 0) {
       // crouching stalls (unless he pumps at the same time: low and compressed, under a lip, keeps the speed)
       const stall = inp.down && !inp.up;
-      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inPocket(sm0) ? SURF.pocketPump : 0);
-      const along = s.vx * dx + s.vz * dz;
-      const a = clamp((vt - along) * SURF.trimK, -2.5, 6);
-      ax += dx * a; az += dz * a;
+      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inBarrel ? SURF.pocketPump : 0);
+      let a = clamp((vt - (s.vx * dx + s.vz * dz)) * SURF.trimK, -2.5, 6) * drive;
+      if (a > 0) a *= clamp(1 - SURF.climbPush * (dx * ux + dz * uz), 0, 1);
+      U += dx * a * dt; V += dz * a * dt;
     }
     s.crouch += ((inp.down ? 1 : 0) - s.crouch) * Math.min(1, dt * 6);
-    s.vx += ax * dt; s.vz += az * dt;
-    // fins: the velocity through the water follows the board (the water high on the face moves with the wave)
-    const wz = waterVel(sm0);
+    // fins: the velocity through the water follows the board
+    let rx = U - wx, rz = V - wz;
     {
-      const rx = s.vx, rz = s.vz - wz, rs = Math.hypot(rx, rz);
+      const rs = Math.hypot(rx, rz);
       if (rs > 0.05) {
-        const va = Math.atan2(rz, rx);
-        const turn = clamp(wrapAngle(s.phi - va), -SURF.grip * dt, SURF.grip * dt);
+        const va = Math.atan2(rz, rx), off = wrapAngle(s.phi - va);
+        // out of speed on the way up (the water comes from the wrong side): the fins let go, the nose drops down the line
+        const stalled = sliding || (front && slope > 0.25 && Math.cos(off) < 0.25);
+        if (stalled && !sliding) s.phi = wrapAngle(s.phi - Math.sign(off || 1) * SURF.stallTurn * dt);
+        const turn = clamp(off * (1 - Math.exp(-SURF.finK * clamp(rs / 8, 0.1, 1.3) * (stalled ? 0.2 : 1) * dt)), -SURF.grip * dt, SURF.grip * dt);
         const na = va + turn, loss = 1 - SURF.turnLoss * Math.abs(turn);
-        s.vx = Math.cos(na) * rs * loss; s.vz = Math.sin(na) * rs * loss + wz;
+        rx = Math.cos(na) * rs * loss; rz = Math.sin(na) * rs * loss;
       }
+      const kd = 1 - (SURF.rideDrag + SURF.rideDrag2 * rs + SURF.flatDrag * (1 - drive) + (s.over ? SURF.overDrag : 0) + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
+      U = wx + rx * kd; V = wz + rz * kd;
     }
-    // drag relative to the water
-    const rvx = s.vx, rvz = s.vz - wz, rv = Math.hypot(rvx, rvz);
-    const kd = (SURF.rideDrag + SURF.rideDrag2 * rv + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
-    s.vx -= rvx * kd; s.vz -= rvz * kd;
+    s.slopeM = m;
+    const climb = (U * ux + V * uz) * slope / m;                          // m/s upwards over the wave
+    { const up = (U * ux + V * uz), k = 1 / m - 1; s.vx = U + ux * up * k; s.vz = V + uz * up * k - c; }
     speed = Math.hypot(s.vx, s.vz);
     if (speed > SURF.maxSpeed) { s.vx *= SURF.maxSpeed / speed; s.vz *= SURF.maxSpeed / speed; speed = SURF.maxSpeed; }
     s.speed = speed;
+    const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
-    const sm = sample(s.x, s.z, s.y + 0.35);
-    // the board leaves the water when the surface falls away faster than a free fall (the lip), or on an ollie
-    const yb = s.y + s.vy * dt - 0.5 * G * dt * dt;
-    let launched = false;
-    if (inp.jumpPressed && s.stand > 0.8 && s.t > SURF.ollieCool && sm.gap > SURF.ollieRoom) {
+    let sm = sample(s.x, s.z, s.over ? 99 : s.y + 0.35);
+    // an ollie: the board leaves the water
+    if (inp.jumpPressed && !s.over && s.stand > 0.8 && s.t > SURF.ollieCool && sm.gap > SURF.ollieRoom) {
       const nearTop = sm.w && sm.p < sm.h * 0.9 && sm.y > sm.h * 0.55;
       s.vy = clamp(s.vy, 0, 3) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
       s.y = Math.max(s.y, sm.y) + 0.02;
-      launched = true;
-    } else if (s.t > 0.45 && sm.w && s.vy > 1.6 && sm.p < Math.max(0.7, sm.h * 0.3) && sm.y > sm.h * 0.68 && (dx * sm.gx + dz * sm.gz) > 0.05 && yb > sm.y) {
-      // up the face fast and over the top of it: the lip throws you
-      s.y = Math.max(s.y, sm.y) + 0.02; s.vy = Math.min(s.vy * 1.1 + 0.6, SURF.launchVyMax); launched = true;
+      toAir(); return;
     }
-    if (launched) { toAir(); return; }
+    // the end of the face at the top (also the overhang of a thrown lip: the wall he climbs ends under it)
+    if (front && sm.w && sm.b < 1.6 && (sm.s < edgeIndex(sm.b) || sm.y - s.y > SURF.lipJump)) {
+      if (atTheTop(dt, inp, sm, px, pz, s.y, climb, slope)) return;
+      sm = sample(s.x, s.z, s.over ? 99 : s.y - 0.5);
+      s.slopeM = 0;                                                       // (over the edge the speed upwards does not turn into speed forwards)
+    } else if (!s.over && sm.w && sm.b >= 1.6 && sm.s < edgeIndex(sm.b)) s.over = 1e-6;      // the back of the whitewater drives nobody
+    else if (s.lipT > 0 && sm.w && sm.p > sm.edgeP + SURF.lipRearm) { s.lipT = 0; s.reentry = false; }
+    if (s.over) { s.over += dt; if (s.over > SURF.overT) { endRide('over'); return; } }
     // the board's vertical speed from the surface under it; a jump of the surface (onto another layer: the top of the lip) is no
     // speed (it threw riders 13 m up with an ollie on top of it)
     s.vy = clamp((sm.y - s.y) / Math.max(dt, 1e-3), -12, SURF.rideVyMax);
-    s.y = sm.y;
+    if (front && !s.over && climb > 0) s.climbDebt = Math.max(0, sm.y - s.y - climb * dt);
+    s.y = s.over ? Math.min(sm.y, s.y + SURF.rideVyMax * dt) : sm.y;
     normalFrom(sm);
     s.b = sm.b; s.p = sm.p; s.prof = sm.s; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
     s.lean += (clamp(-s.steerRate * speed * 0.055, -0.8, 0.8) - s.lean) * Math.min(1, dt * 7);
@@ -285,7 +361,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (sm.gap < head && sm.b > SURF.lipPitchB && s.x < WAVE.endX) { wipe(s.foamTouch > 0 ? 'foam' : 'lip'); return; }     // (the foam already on him: the tube closed)
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
-    if (!sm.w || sm.p < -SURF.windowBack * Math.max(1, sm.h)) { endRide('over'); return; }
+    if (!sm.w) { endRide('over'); return; }
     if (speed < 2.2) { s.slowT += dt; if (s.slowT > 0.9) { endRide('slow'); return; } } else s.slowT = 0;
   }
 
@@ -347,7 +423,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.lean *= Math.exp(-dt * 3);
     const sm = sample(s.x, s.z, s.y + 0.1);
     s.b = sm.b; s.p = sm.p; s.gap = sm.gap; s.waveId = sm.w ? sm.w.id : 0;
-    if (s.y <= sm.y) land(sm);
+    if (s.through) s.through = s.vy > 0.5 && s.y < sample(s.x, s.z, 99).y;      // going up through the edge of the lip
+    else if (s.y <= sm.y) land(sm);
     else if (s.airT > 6) wipe('land');
   }
 
@@ -356,12 +433,13 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
    * The old estimate (the water right under him stays where it is) missed the face rising under a rider in the pocket: flips were
    * accepted that could not come round and landed as "Schlecht gelant". */
   function airTimeLeft() {
-    const sm0 = sample(s.x, s.z, s.y);
-    if (s.y <= sm0.y) return 0;
+    const y0 = s.through ? Math.max(s.y, sample(s.x, s.z, 99).y + 0.02) : s.y;
+    const sm0 = sample(s.x, s.z, y0);
+    if (y0 <= sm0.y) return 0;
     const vp = sm0.w && s.x >= WAVE.peakX ? ocean.peelSpeed(sm0.w) : 0, c = WAVE.speed;
-    let tPrev = 0, gPrev = s.y - sm0.y;
+    let tPrev = 0, gPrev = y0 - sm0.y;
     for (let t = AIR_DT; t <= AIR_MAX + 1e-9; t += AIR_DT) {
-      const by = s.y + s.vy * t - 0.5 * G * t * t;
+      const by = y0 + s.vy * t - 0.5 * G * t * t;
       const g = by - sample(s.x + (s.vx - vp) * t, s.z + (s.vz + c) * t, by).y;
       if (g <= 0) return tPrev + AIR_DT * gPrev / Math.max(1e-6, gPrev - g);
       tPrev = t; gPrev = g;
@@ -385,8 +463,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.fakie = halves % 2 === 1; s.fakieT = 0;
     s.vy = 0; s.spin = 0; s.spinVel = 0; s.spinTarget = undefined; s.grab = 0; s.flip = 0; s.flipTarget = 0; s.flipRate = 0;
     onEvent('land', { quality, halves, flips, air: s.airT, grab: s.grabT });
+    // down on the flat top or on the back of the wave: it is gone (never back onto the face from there)
+    const behind = sm.w && sm.b < 1.6 && sm.s < edgeIndex(sm.b) && sm.p < sm.edgeP - 0.4;
     setMode('ride');
     s.stand = 1;
+    if (behind) s.over = 1e-6;
   }
 
   /* ---------------------------------------------------------------- wipe / fall */
