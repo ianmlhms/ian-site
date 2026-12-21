@@ -402,8 +402,8 @@ async function boot() {
     scatterView.invalidate();
     farForest.invalidate(...rect);
     poles.reset();
-    if (runProps && game.piste) { runProps.dispose(); runProps = createRunProps({ scene, piste: game.piste, height: (x, z) => surface.height(x, z), gates: game.run ? game.run.gates : [], ...runPropsOpts }); }
-    if (courseView) courseView.reseat();                                     // R7-C2: barriers, arrows and the ZIL arch onto the final snow
+    if (runProps) runProps.reseat(rect);
+    if (courseView) courseView.reseat(rect);                                 // R7-C2: barriers, arrows and the ZIL arch onto the final snow
     if (modes) modes.onTiles(rect);
     if (streamer.done()) document.documentElement.dataset.skiTilesDone = '1';
     if (markers) markers.reseat();
@@ -466,7 +466,7 @@ async function boot() {
     screen: 'picker', piste: null, mode: MODES.run, run: null, state: null, phase: 'idle', countdown: 0, paused: false, ghost: null,
     override: null, bot: null, freeRide: false, lastNearest: 0,
   };
-  let runProps = null, runPropsOpts = {};
+  let runProps = null;
   // R8b (3V QA: skis sank into every boarding platform): the skier stands on a station deck where one is drawn above the snow
   const snowAt = (x, z) => field.height(x, z);                                // lifts.js draws the decks on field.height at the frame
   const deckAt = (x, z) => (nearStation(x, z) ? modes.lifts.world.deckTop(x, z, snowAt) : -Infinity);
@@ -1029,8 +1029,7 @@ async function boot() {
     placeAt(a.x - a.dz * lat, a.z + a.dx * lat, Math.atan2(a.dz, a.dx));
     if (runProps) runProps.dispose();
     const startAt = { x: a.x - a.dz * lat, z: a.z + a.dx * lat, dx: a.dx, dz: a.dz };
-    runPropsOpts = { start: startAt, finish: mode !== MODES.run };            // R7-C2: START at the gate, one ZIL arch (the course's)
-    runProps = createRunProps({ scene, piste: p, height: (x, z) => surface.height(x, z), gates: game.run.gates, ...runPropsOpts });
+    runProps = createRunProps({ scene, piste: p, height: (x, z) => surface.height(x, z), gates: game.run.gates, start: startAt, finish: mode !== MODES.run });
     const g = mode === MODES.run ? decodeGhost(store.get().ghosts[pisteKey(rid, p.id)]) : null;
     game.ghost = g;
     ghostModel.setVisible(false);

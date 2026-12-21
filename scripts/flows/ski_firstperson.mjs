@@ -88,7 +88,9 @@ export const flow = {
             const at = k.field.attrs(x, z, {});
             const g = (k.surface.height(x - 8, z) - k.surface.height(x + 8, z)) / 16, gz = (k.surface.height(x, z - 8) - k.surface.height(x, z + 8)) / 16;
             const sl = Math.atan(Math.hypot(g, gz)) * 180 / Math.PI;
-            if (at.forest < 0.1 && at.rock < 0.2 && at.built === 0 && sl > 20 && sl < 32) { k.place(x, z, Math.atan2(gz, g)); return { x, z, sl }; }
+            // Selectable centre lines omit some groomed links. Require fresh snow at the
+            // actual starting point as well (Rendl in Arlberg can otherwise start 100% on piste).
+            if (k.world.snow(x, z) < 0.1 && at.forest < 0.1 && at.rock < 0.2 && at.built === 0 && sl > 20 && sl < 32) { k.place(x, z, Math.atan2(gz, g)); return { x, z, sl }; }
           }
         }
         return null;

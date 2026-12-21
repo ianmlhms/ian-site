@@ -168,24 +168,27 @@ export function shapeGeometry(shape, w, h, d, inset = 0.4, form = null) {
   return new THREE.BoxGeometry(w, h, d);
 }
 
-/** Merge [geometry, colour, matrix, glow] parts into one geometry (position, normal, colour, aGlow). The parts' geometries are disposed. */
+/** Merge [geometry, colour, matrix, glow] parts into one geometry (position, normal, colour, aGlow).
+ *  Read the source parts directly. No temporary non-indexed mesh per part and no edits to shared boxes. */
 export function mergeLit(parts) {
   let count = 0;
-  const flat = parts.map(([geo, colour, matrix, glow]) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    if (g !== geo) geo.dispose();
-    if (matrix) g.applyMatrix4(matrix);
-    count += g.attributes.position.count;
-    return [g, new THREE.Color(colour), glow || 0];
-  });
+  for (const [g] of parts) count += g.index ? g.index.count : g.attributes.position.count;
   const pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), col = new Float32Array(count * 3), glw = new Float32Array(count);
+  const p = new THREE.Vector3(), normal = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
   let o = 0;
-  for (const [g, c, glow] of flat) {
-    const P = g.attributes.position.array, N = g.attributes.normal.array, n = g.attributes.position.count;
-    pos.set(P, o * 3); nrm.set(N, o * 3);
-    for (let i = 0; i < n; i++) { col[(o + i) * 3] = c.r; col[(o + i) * 3 + 1] = c.g; col[(o + i) * 3 + 2] = c.b; glw[o + i] = glow; }
-    o += n;
-    g.dispose();
+  for (const [g, colour, matrix, glow] of parts) {
+    const { position, normal: normals } = g.attributes;
+    const index = g.index && g.index.array, n = index ? index.length : position.count;
+    if (matrix) nm.getNormalMatrix(matrix);
+    c.set(colour);
+    for (let i = 0; i < n; i++, o++) {
+      const j = index ? index[i] : i;
+      p.fromBufferAttribute(position, j);
+      normal.fromBufferAttribute(normals, j);
+      if (matrix) { p.applyMatrix4(matrix); normal.applyNormalMatrix(nm); }
+      p.toArray(pos, o * 3); normal.toArray(nrm, o * 3);
+      col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b; glw[o] = glow || 0;
+    }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));

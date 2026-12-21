@@ -2,7 +2,7 @@
  * powder off it, grey-brown rock with strata where the mountain is too steep to hold snow, darker snow under the trees, trodden snow in the
  * villages, frozen snow-covered lakes. All colours are ours: no photo or satellite texture anywhere.
  *   aInfo  = (piste, forest, rock, water - built) from the tile builder
- *   aExtra = (groom direction x, z: the nearest piste line; terrain occlusion -1 ridge .. 1 hollow; 0)
+ *   aExtra = (groom direction x, z: the nearest piste line; terrain occlusion -1 ridge .. 1 hollow; metres across the piste)
  * Light: sun (N.L, the baked mountain shadows, the near shadow map on Mëttel / Héich) + sky ambient darkened in hollows (the occlusion).
  * Round 5: a fine detail texture bends the light close by (grain, wind crust; env.js createDetailTexture, mipmapped + anisotropic, so it
  * neither shimmers nor blurs), the far grid's normal map lights the distant mountains per pixel (ridges, gullies and faces stay crisp on
@@ -56,31 +56,23 @@ export const FOG_GLSL = `
 
 /** Shared GLSL (streets round): the light on snow, one source for the ground and for everything painted ON the snow (roads.js): the soft
  *  blue-grey shade and the warm lit side for a surface whose normal's y is nY, ao = -1 ridge .. 1 hollow. `shade` = the raw sky light.
- *  Needs uSunColor, uAmbSky, uAmbGround, uOvercast. */
+ *  Needs uAmbSky, uAmbGround, uOvercast and uAir (time and weather). */
 export const SNOW_LIGHT_GLSL = `
-  float snowBand(float x){ return mix(x, floor(x * 4.0 + 0.5) / 4.0, 0.22); }
+  float snowBand(float x){
+    float v = x * 4.0;
+    return mix(x, (floor(v) + smoothstep(0.25, 0.75, fract(v))) * 0.25, 0.16);
+  }
   void snowLight(float nY, float ao, out vec3 shade, out vec3 shadeC, out vec3 litC){
     float sky = 0.5 + 0.5 * nY;
     shade = mix(uAmbGround, uAmbSky, sky) * (1.0 - 0.32 * max(ao, 0.0) + 0.09 * max(-ao, 0.0));
-    // snow: clear blue in the shade (the sky's light), warm white in the sun; never brighter than paper white
-    float blue = (0.72 + 0.25 * max(ao, 0.0)) * (1.0 - 0.6 * uOvercast);
-    shadeC = mix(vec3(0.8), vec3(0.79, 0.895, 1.04), blue) * (shade * 0.95 + 0.12);   // overcast light is whiter
-    // R7-D: under a low warm evening sun (its blue / red ratio, so morning and midday stay as they were) the sky light on the snow
-    //       is a cool blue-grey, not the saturated violet-blue of the doubled sky tint: keep the brightness, take out most of the colour
-    float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
-    float shadeL = dot(shadeC, vec3(0.3, 0.59, 0.11));
-    shadeC = mix(shadeC, shadeL * vec3(0.9, 0.975, 1.12) * 1.04, 0.62 * evK);
-    // R8 (coordinator review: big flat royal-blue patches in the shade, both engines, every time of day): sunny shade on snow is a
-    //    soft, light blue-grey. Lift it a little and take most of the saturation out (blue / red ~1.25 instead of ~2), hue kept.
-    float shadeL2 = dot(shadeC, vec3(0.3, 0.59, 0.11));
-    shadeC = mix(shadeC, shadeL2 * vec3(0.92, 0.985, 1.1) * 1.1, 0.66 * (1.0 - 0.5 * uOvercast));
-    // R8f (Ian: evening shade still a fairly dark blue-grey, measured ~(135, 156, 197) on the screen): under the low evening sun the
-    //     shade is a light, soft blue-grey like midday's: ~1.3 x brighter, blue / red ~1.14 (the warm lit side keeps the contrast)
-    float shadeL3 = dot(shadeC, vec3(0.3, 0.59, 0.11));
-    shadeC = mix(shadeC, shadeL3 * vec3(0.93, 0.985, 1.06) * 1.32, evK);
-    float top = max(shadeC.r, max(shadeC.g, shadeC.b));
-    shadeC *= mix(1.0, 0.97 / top, smoothstep(0.9, 1.15, top));              // bright overcast light: a soft shoulder, hue kept, no cyan clip
-    litC = max(shadeC * 1.02, shadeC * vec3(0.3, 0.28, 0.24) + uSunColor * vec3(0.775, 0.79, 0.815));   // a weak sun (fog, cloud) never makes the lit side darker than the shade
+    // Two paint colours. Diffuse sky fills hollows, turning almost white in fog. Only the sun-facing
+    // snow catches the peach light. Keeping blue out of the direct light keeps a sunset from going pink.
+    float warm = uAir.y * uAir.z;
+    vec3 fill = mix(vec3(0.59, 0.69, 0.835), vec3(0.65, 0.705, 0.815), warm);
+    fill = mix(fill, vec3(0.85, 0.885, 0.932), clamp(uOvercast * 1.25, 0.0, 1.0));
+    shadeC = fill * (0.84 + 0.16 * nY) * (1.0 - 0.23 * max(ao, 0.0) + 0.09 * max(-ao, 0.0));
+    vec3 ivory = mix(vec3(0.997, 0.994, 0.978), vec3(1.01, 0.899, 0.795), warm * warm);
+    litC = mix(shadeC, ivory * (1.0 - ao * 0.06), smoothstep(0.06, 0.92, uAir.z));
   }`;
 
 export function createSnowMaterial(env, { cheap = false, treeRadius = 400, forest = null, lodScale = 1 } = {}) {
@@ -135,13 +127,12 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // ---- corduroy: grooves along the nearest piste line (the way the groomer drove), in lanes of one groomer width (~5 m) whose
         //      phase and depth differ a little. Faded by the groove's own footprint on the screen (fwidth of its phase): crisp close by,
         //      a clean even tone where a pixel spans a groove; no moire, no shimmer.
-        vec2 g = vExtra.xy; g /= max(length(g), 1e-3);
-        vec2 acr = vec2(-g.y, g.x);
-        float across = dot(wp, acr);
+        vec2 acr = vec2(-vExtra.y, vExtra.x);
+        float across = vExtra.w;
         float lane = floor(across / 5.2);
         float laneR = fract(sin(lane * 12.9898) * 43758.5453);
-        float gp = across * 34.0 + laneR * 3.0 + nA.r * 0.6;
-        float gw = fwidth(across) * 34.0;
+        float gp = across * 46.0 + laneR * 1.9 + nA.r * 0.6;
+        float gw = fwidth(across) * 46.0;
         #ifdef CHEAP
         // Niddreg (28 Nov 2026): at its lower internal resolution the grooves beat with the pixel grid into a coarse blotchy checker
         // close to the skier: they fade out while a groove still spans ~4 px (Mëttel / Héich: ~2.5 px)
@@ -149,10 +140,10 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         #else
         float aa = clamp(1.0 - gw * 0.4, 0.0, 1.0); aa *= aa * (1.0 - smoothstep(70.0, 160.0, vDist));
         #endif
-        float onPiste = smoothstep(0.25, 0.7, piste);
+        float onPiste = smoothstep(0.25, 0.7, piste) * smoothstep(0.55, 0.95, dot(acr, acr));
         float cordS = sin(gp), cordC = cos(gp);
         float cord = cordS * aa * (0.5 + 0.35 * laneR) * onPiste;
-        float laneEdge = (1.0 - smoothstep(0.0, 0.35, abs(fract(across / 5.2) - 0.5) * 2.0 - 0.65)) * aa;  // a faint ridge between groomer passes
+        float laneEdge = smoothstep(0.464, 0.497, abs(fract(across / 5.2) - 0.5)) * onPiste * aa;
         // ---- normal detail: corduroy ridges on the piste; grain, lumps and wind ripples (sastrugi: long, along the wind) off it
         vec2 wind = vec2(0.8, 0.6);
         #ifdef CHEAP
@@ -165,9 +156,9 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec2 grain = (d1.rg - 0.5) * nearK * 0.9 + (d2.rg - 0.5) * midK * 1.1;
         float soft = (1.0 - water) * (1.0 - 0.72 * piste);                    // the groomer irons the piste flat: little grain there
         vec3 Nb = N;
-        Nb.xz += acr * cordC * aa * (0.5 + 0.35 * laneR) * onPiste * 0.085
-          + fall * drift * 0.2 * (1.0 - piste) * (1.0 - water) * (0.35 + 0.65 * near)
-          + grain * soft * 0.3;
+        Nb.xz += acr * cordC * aa * (0.5 + 0.35 * laneR) * onPiste * 0.045
+          + fall * drift * 0.17 * (1.0 - piste) * (1.0 - water) * (0.35 + 0.65 * near)
+          + grain * soft * (0.16 + 0.04 * uAir.w);
         Nb = normalize(Nb);
         // ---- light
         float nl = dot(Nb, uSunDir);
@@ -193,18 +184,22 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec3 shade, shadeC, litC;
         snowLight(Nb.y, ao, shade, shadeC, litC);
         vec3 snow = mix(shadeC, litC, lit);
-        snow *= 0.955 + 0.05 * nA.b + 0.035 * (nL.r - 0.5);
+        snow *= 0.948 + 0.062 * nA.b + 0.045 * (nL.r - 0.5);
         // ---- groomed: smooth, compact, a touch greyer-blue than powder, corduroy shading (lit ridges, shaded grooves), lane ridges,
         //      a soft packed edge line
         float edgeLine = smoothstep(0.25, 0.5, piste) * (1.0 - smoothstep(0.5, 0.8, piste));
-        vec3 packed = snow * vec3(0.97, 0.982, 1.0) * (1.0 + 0.03 * cord + 0.014 * laneEdge) * (0.99 + 0.02 * (nL.g - 0.5));
+        vec3 packed = snow * vec3(0.976, 0.987, 1.0) * (1.0 + 0.025 * cord + 0.012 * laneEdge) * (0.99 + 0.03 * (nL.g - 0.5));
         snow = mix(snow, packed, piste);
         snow *= 1.0 - 0.05 * edgeLine;
         // ---- off-piste: wind-scoured crusts (a little greyer) and fresh powder pillows (brighter), small lumps close by
         float crust = smoothstep(0.55, 0.85, nW.g * 0.7 + nB.r * 0.3);
         float off = (1.0 - piste) * (1.0 - water);
         snow *= 1.0 - off * (0.05 * crust - 0.025 * smoothstep(0.4, 0.8, nL.b));
-        snow *= 1.0 + off * (d2.a - 0.5) * 0.05 * midK;
+        // Even a fully shaded drift reflects sky from above. Pick out its top and the short broken
+        // blue strokes between ridges with the same samples as the normals, softer on a packed trail.
+        float brushed = (d2.a - 0.64) * 0.13 * midK + (d1.a - 0.64) * 0.09 * nearK;
+        float windEdge = (smoothstep(0.26, 0.67, nW.a + drift * 0.35) - 0.55) * 0.053;
+        snow *= 1.0 + vec3(1.0, 0.91, 0.69) * (brushed + windEdge * off * nearK) * (0.52 + 0.48 * off) * (0.75 + 0.125 * uAir.w);
         // ---- under the trees: blue-grey dappled shade, needle litter
         float under = forest * (0.55 + 0.45 * nB.a);
         snow = mix(snow, snow * vec3(0.8, 0.84, 0.92), under * 0.5);
@@ -307,16 +302,24 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
           col = mix(col, mix(canopyCol, farCol, beyond), canopy * mix(0.3, mix(0.9, 0.66, smoothstep(0.36, 0.72, crowns)), beyond));
         }
         // sheen: packed and wind-polished snow shines towards a low sun (Niddreg too since 28 Nov 2026: a few ALU, no texture)
-        float clearSun = lit * (1.0 - rockAmt) * (1.0 - uOvercast);
+        float clearSun = lit * (1.0 - rockAmt) * uAir.z;
         vec3 Hh = normalize(uSunDir + V);
         float ndh = max(dot(Nb, Hh), 0.0);
-        col += uSunColor * (pow(ndh, 70.0) * 0.26 + pow(ndh, 12.0) * 0.05) * clearSun * (0.55 + 0.45 * piste);
+        float sheen = (pow(ndh, 65.0) * 0.55 + pow(ndh, 12.0) * 0.2) * clearSun * (0.46 + 0.54 * piste);
+        col += (1.0 - col) * uSunColor * sheen;
+        // The scene target is 8-bit. Roll off the brightest paint before it clips and save white for the crystals.
+        vec3 high = max(col - 0.9, 0.0);
+        col = min(col, 0.9) + high / (1.0 + high * 6.0);
         #ifndef CHEAP
-        // sparkle: single grains flash as the view moves over them
-        vec4 sA = texture2D(uDetail, wp * 0.9 + 0.13), sB = texture2D(uDetail, wp * 0.23 + 0.57);
-        vec3 gA = normalize(N + vec3(sA.r - 0.5, 0.0, sA.g - 0.5) * 5.0), gB = normalize(N + vec3(sB.r - 0.5, 0.0, sB.g - 0.5) * 5.0);
-        float spark = sA.b * pow(max(dot(gA, Hh), 0.0), 24.0) * 3.2 + sB.b * pow(max(dot(gB, Hh), 0.0), 24.0) * 2.2 * (1.0 - smoothstep(30.0, 90.0, vDist));
-        col += vec3(1.0, 0.98, 0.94) * spark * clearSun * (1.0 - 0.45 * piste);
+        // World-locked grains flash as the view crosses their half-vector. Reuse the grain map on Mëttel.
+        vec3 facet = normalize(N + vec3(d1.r - 0.5, 0.0, d1.g - 0.5) * 3.2);
+        float spark = d1.b * pow(max(dot(facet, Hh), 0.0), 42.0) * 2.4;
+        if (uAir.w > 1.5) {
+          vec4 fine = texture2D(uDetail, wp * 0.87 + 0.13);
+          vec3 flake = normalize(Nb + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 4.0);
+          spark += fine.b * pow(max(dot(flake, Hh), 0.0), 38.0) * 3.0;
+        }
+        col += vec3(1.0, 0.99, 0.94) * spark * nearK * clearSun * (0.33 + 0.67 * off) * (1.0 - built);
         #endif
         // round 7 (A): the far grid ends 14 km outside the resort: its last 3.5 km fade into the haze (never a cut edge)
         vec2 er = min(wp - uShadowRect.xy, uShadowRect.xy + uShadowRect.zw - wp);

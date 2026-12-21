@@ -155,7 +155,7 @@ export function parkSnowGeometry(layout) {
         const p = layout.world(s, v);
         pos.push(p.x, y + (sink ? -SINK : LIFT), p.z);
         rim.push(sink || under ? 1 : 0);
-        info.push(1, 0, 0, 0); extra.push(ux, uz, occ, 0); nrm.push(0, 0, 0);
+        info.push(1, 0, 0, 0); extra.push(ux, uz, occ, v); nrm.push(0, 0, 0);
       }
     }
     for (let i = 0; i < sList.length - 1; i++) for (let j = 0; j < n - 1; j++) {

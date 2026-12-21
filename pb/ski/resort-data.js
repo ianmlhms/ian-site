@@ -8,15 +8,15 @@ import { unpackResort } from './linepack.js';
 export const RESORTS = Object.freeze([
   { id: 'killy', name: "Val d'Isère · Tignes", short: 'Espace Killy', country: 'FR', ready: true },
   { id: '3vallees', name: 'Les 3 Vallées', short: 'Courchevel · Méribel · Val Thorens', country: 'FR', ready: true },
-  { id: 'zermatt', name: 'Zermatt · Cervinia', short: 'Matterhorn', country: 'CH', ready: true },
-  { id: 'arlberg', name: 'St. Anton · Arlberg', short: 'Ski Arlberg', country: 'AT', ready: true },
-  { id: 'kronplatz', name: 'Kronplatz', short: 'Plan de Corones', country: 'IT', ready: true },
+  { id: 'zermatt', name: 'Zermatt · Cervinia', short: 'Matterhorn', country: 'CH', ready: true, hasTransfers: true },
+  { id: 'arlberg', name: 'St. Anton · Arlberg', short: 'Ski Arlberg', country: 'AT', ready: true, hasTransfers: true },
+  { id: 'kronplatz', name: 'Kronplatz', short: 'Plan de Corones', country: 'IT', ready: true, hasTransfers: true },
   { id: 'vialattea', name: 'Via Lattea', short: "Sestriere · Sauze d'Oulx · Montgenèvre", country: 'IT', ready: true },
   { id: 'obertauern', name: 'Obertauern', short: 'Tauernrunde', country: 'AT', ready: true },
-  { id: 'livigno', name: 'Livigno', short: 'Mottolino · Carosello 3000', country: 'IT', ready: true },
-  { id: 'davos', name: 'Davos Klosters', short: 'Parsenn · Jakobshorn · Madrisa', country: 'CH', ready: true },
+  { id: 'livigno', name: 'Livigno', short: 'Mottolino · Carosello 3000', country: 'IT', ready: true, hasTransfers: true },
+  { id: 'davos', name: 'Davos Klosters', short: 'Parsenn · Jakobshorn · Madrisa', country: 'CH', ready: true, hasTransfers: true },
   { id: 'laax', name: 'Laax', short: 'Flims · Laax · Falera', country: 'CH', ready: true },
-  { id: 'soelden', name: 'Sölden', short: 'Gaislachkogl · Giggijoch · Gletscher', country: 'AT', ready: true },
+  { id: 'soelden', name: 'Sölden', short: 'Gaislachkogl · Giggijoch · Gletscher', country: 'AT', ready: true, hasTransfers: true },
 ]);
 
 const base = (rid) => new URL(`./data/${rid}/`, import.meta.url).href;
@@ -54,7 +54,9 @@ export async function loadResortCore(rid, onProgress = () => {}) {
     }
     return get('classes.bin');
   };
-  const [jsonBytes, farBytes, classBytes, transfersBytes] = await Promise.all([get('resort.json'), get('far.bin'), getClasses(), get('transfers.json').catch(() => null)]);
+  // Skip the extra round trip and 404 on first play where there are no bus or train links.
+  const transfers = RESORTS.some((r) => r.id === rid && r.hasTransfers) ? get('transfers.json').catch(() => null) : null;
+  const [jsonBytes, farBytes, classBytes, transfersBytes] = await Promise.all([get('resort.json'), get('far.bin'), getClasses(), transfers]);
   onProgress(0.5);
   const resort = unpackResort(JSON.parse(new TextDecoder().decode(jsonBytes)));          // R7-D: packed piste lines (linepack.js)
   const far = decodeGrid(farBytes);

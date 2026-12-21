@@ -9,6 +9,7 @@
  *   - the «Liicht Pisten» route never skis more black than the fast one over all pairs; «no ski routes» never skis more routes.
  * Plus the long cross-area routes, an unreachable target (graceful: reason + nearest + alternative) and the target search. Exit 1 on a failure. */
 import { loadResort, ALL, nav, run } from './nav-lib.mjs';
+import { RESORTS } from '../../pb/ski/resort-data.js';
 
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? Number(args[i + 1]) : d; };
@@ -117,6 +118,7 @@ const longRoutes = [
 
 for (const rid of resorts) {
   const R = loadResort(rid);
+  ok(RESORTS.some((r) => r.id === rid && !!r.hasTransfers === !!R.resort.transfers), rid + ' transfer flag matches transfers.json');
   const { graph, lifts, pistes, resort } = R;
   console.log(`\n${rid}: ${graph.stats.nodes} nodes, ${graph.stats.edges} edges, ${graph.stats.pistes} pistes, ${graph.stats.lifts} lifts, graph ${Math.round(R.buildMs)} ms`);
   // ---- reach from the first lift

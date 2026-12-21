@@ -71,7 +71,15 @@ export function createLifts({ scene, resort, height, env = null }) {
   const fine = [];
   const nearParts = [];                 // station look: the near detail (NEAR_DETAIL)
   const bin = (w, h, d, near = false) => (near ? nearParts : Math.max(w, h, d) < FINE.size ? fine : parts);
-  const boxAt = (w, h, d, x, y, z, fx, fz, colour, glow = 0, near = false, shape = null, inset = 0.4, form = null) => bin(w, h, d, near).push([shape ? shapeGeometry(shape, w, h, d, inset, form) : new THREE.BoxGeometry(w, h, d), colour, rot(fx, fz).setPosition(x, y, z), glow]);
+  // Thousands of identical beams, windows and sheaves arrive in the last terrain frame.
+  // Box vertices store half-extents in Float32. Share the source for equal dimensions.
+  const boxes = new Map();
+  function box(w, h, d) {
+    const key = Math.fround(w) + '/' + Math.fround(h) + '/' + Math.fround(d);
+    if (!boxes.has(key)) boxes.set(key, new THREE.BoxGeometry(w, h, d));
+    return boxes.get(key);
+  }
+  const boxAt = (w, h, d, x, y, z, fx, fz, colour, glow = 0, near = false, shape = null, inset = 0.4, form = null) => bin(w, h, d, near).push([shape ? shapeGeometry(shape, w, h, d, inset, form) : box(w, h, d), colour, rot(fx, fz).setPosition(x, y, z), glow]);
   const cylAt = (r0, r1, h, x, y, z, colour, n = 8, glow = 0, near = false) => bin(2 * Math.max(r0, r1), h, 2 * Math.max(r0, r1), near).push([new THREE.CylinderGeometry(r0, r1, h, n), colour, new THREE.Matrix4().makeTranslation(x, y, z), glow]);
   const tmpW = {};
   const signSpots = [];                 // R8: { x, y, z, nx, nz, w, h, text } of every uncut name sign
@@ -414,6 +422,7 @@ export function createLifts({ scene, resort, height, env = null }) {
   disposables.push(cg, cableMat);
   // R8f (memory): the source parts (thousands of BoxGeometry / CylinderGeometry, ribbons, rope points) are merged now; the closures
   // below keep this function's context alive for the page's life, so the lists are emptied (else every part stays in memory)
+  boxes.clear();
   parts.length = 0; fine.length = 0; nearParts.length = 0; trackParts.length = 0; for (const lf of leaves) { lf.l = { index: lf.l.index }; } beltParts.length = 0; tunnelParts.length = 0; tunnelLamps.length = 0; cablePts.length = 0;
 
   // ---------------- carriers: instanced pools per model (near + far detail) ----------------

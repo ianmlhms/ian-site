@@ -82,7 +82,7 @@ export function stitchesOf(leaf, split) {
   return out;
 }
 
-const gdir = { x: 1, z: 0 };
+const gdir = { x: 1, z: 0, across: 0 };
 const AO_RINGS = Object.freeze([[10, 0.5, 6], [34, 0.32, 4], [95, 0.18, 4]]);    // [radius m, weight, directions]     // [radius m, weight]: gullies, hollows, valleys
 /** -1 (sharp ridge) .. 1 (deep hollow): how far the ground around rises above this point on average, by ring (the curvature: a plane
  *  gives 0 whatever its slope). A cheap ambient occlusion of the terrain in the vertex data; rings finer than the tile spacing are
@@ -120,7 +120,7 @@ export function buildTileMesh(leaf, nodes, split, field) {
   const positions = new Float32Array((vertexCount + skirtVerts) * 3);
   const normals = new Float32Array((vertexCount + skirtVerts) * 3);
   const info = new Float32Array((vertexCount + skirtVerts) * ATTR);
-  const extra = new Float32Array((vertexCount + skirtVerts) * 4);      // (groom direction x, z, ambient occlusion, 0)
+  const extra = new Float32Array((vertexCount + skirtVerts) * 4);      // (groom direction x, z, ambient occlusion, metres across)
   const skirtDepth = QUADTREE.skirtDepth + QUADTREE.skirtPerStep * step;
   const stitchAt = new Map();
   for (const st of stitchesOf(leaf, split)) stitchAt.set(st.v, st);
@@ -135,11 +135,14 @@ export function buildTileMesh(leaf, nodes, split, field) {
       positions[v * 3] = i * step; positions[v * 3 + 1] = y; positions[v * 3 + 2] = j * step;
       const dhdx = (h[a + 1] - h[a - 1]) / (2 * step);
       const dhdz = (h[a + APRON_SIDE] - h[a - APRON_SIDE]) / (2 * step);
-      const inv = 1 / Math.hypot(dhdx, 1, dhdz);
+      const inv = 1 / Math.sqrt(dhdx * dhdx + 1 + dhdz * dhdz);
       normals[v * 3] = -dhdx * inv; normals[v * 3 + 1] = inv; normals[v * 3 + 2] = -dhdz * inv;
       for (let k = 0; k < ATTR; k++) info[v * ATTR + k] = src[a * ATTR + k];
       const wx = x0 + i * step, wz = z0 + j * step;
-      if (src[a * ATTR] > 0.01 && field.groomDir) { field.groomDir(wx, wz, gdir); extra[v * 4] = gdir.x; extra[v * 4 + 1] = gdir.z; } else { extra[v * 4] = 1; extra[v * 4 + 1] = 0; }
+      if (src[a * ATTR] > 0.01 && field.groomDir) {
+        field.groomDir(wx, wz, gdir);
+        extra[v * 4] = gdir.x; extra[v * 4 + 1] = gdir.z; extra[v * 4 + 3] = gdir.across;
+      }
       if (!(i & 1) && !(j & 1)) extra[v * 4 + 2] = occlusion(field, wx, wz, y, step);       // every second node; the rest is interpolated below
     }
   }

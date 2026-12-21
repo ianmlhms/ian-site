@@ -2,7 +2,7 @@
  * orange safety nets on the edges where the slope falls away steeply beside the piste, signposts with the piste's name in its colour at
  * the top of every piste, and the run objects: start gate, finish arch, slalom gates (flag pairs, red and blue alternating).
  * Plain Lambert materials (scene lights, shadows + fog). */
-import { DIFF } from './config.js';
+import { DIFF, LATTICE } from './config.js';
 import { placePoles, netFilter } from './pole-place.js';
 import { t as tr } from './i18n.js';
 
@@ -289,7 +289,7 @@ export function createRunProps({ scene, piste, height, gates, start = null, fini
   const group = new THREE.Group();
   group.name = 'ski-run';
   const post = new THREE.MeshLambertMaterial({ color: 0x2b2f36 });
-  const top = piste.at(0, {}), end = piste.at(piste.length, {});
+  const top = piste.at(0, {}), anchors = [];
   const arch = (p, text, bg, fg, width) => {
     const g = new THREE.Group();
     const y = height(p.x, p.z);
@@ -305,6 +305,7 @@ export function createRunProps({ scene, piste, height, gates, start = null, fini
     g.add(banner);
     g.position.set(p.x, y, p.z);
     g.rotation.y = -Math.atan2(p.dz, p.dx) + Math.PI / 2;           // the banner faces along the piste
+    anchors.push({ base: g });
     group.add(g);
     return g;
   };
@@ -326,6 +327,7 @@ export function createRunProps({ scene, piste, height, gates, start = null, fini
       const flag = new THREE.Mesh(flagGeo, mat);
       flag.position.copy(pole.position);
       flag.rotation.y = -Math.atan2(g.dz, g.dx);
+      anchors.push({ base: pole, flag });
       one.add(pole, flag);
     }
     group.add(one);
@@ -334,6 +336,15 @@ export function createRunProps({ scene, piste, height, gates, start = null, fini
   scene.add(group);
   return {
     group,
+    // Streaming changes the height only. Keep the same banner textures and missed-gate colours.
+    reseat([x0, z0, x1, z1]) {
+      for (const { base, flag } of anchors) {
+        const { x, z } = base.position;
+        if (x < x0 - LATTICE || x > x1 + LATTICE || z < z0 - LATTICE || z > z1 + LATTICE) continue;
+        base.position.y = height(x, z) - (flag ? 0.1 : 0);
+        if (flag) flag.position.y = base.position.y;
+      }
+    },
     markGate(i, ok) { const one = gateMeshes[i]; if (!one) return; one.children.forEach((c) => { c.material = ok ? c.material : new THREE.MeshLambertMaterial({ color: 0x777777, side: THREE.DoubleSide }); }); },
     dispose() { scene.remove(group); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); },
   };

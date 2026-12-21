@@ -66,7 +66,7 @@ export function createPisteNet(network) {
   /** out = { mask, diff, dist }: soft groomed mask (soft edge widened to `soft` m), colour of the nearest line, distance beyond its edge. */
   function query(x, z, out, soft = 5) {
     const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || empty;
-    let best = 0, bestEdge = 1e9, diff = -1, gx = 1, gz = 0;
+    let best = 0, bestEdge = 1e9, diff = -1, gx = 1, gz = 0, nearest = null;
     for (let n = 0; n < list.length; n++) {
       const s = segs[list[n]];
       const ax = s[0], az = s[1], dx = s[2] - ax, dz = s[3] - az;
@@ -75,12 +75,12 @@ export function createPisteNet(network) {
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       const ex = ax + dx * t - x, ez = az + dz * t - z;
       const edge = Math.sqrt(ex * ex + ez * ez) - s[4];
-      if (edge < bestEdge) { bestEdge = edge; diff = s[5]; gx = dx; gz = dz; }
+      if (edge < bestEdge) { bestEdge = edge; diff = s[5]; gx = dx; gz = dz; nearest = s; }
       const m = smoothstep(soft, -3, edge);
       if (m > best) best = m;
     }
-    out.mask = best; out.diff = diff; out.dist = bestEdge;
-    const gl = Math.hypot(gx, gz) || 1;
+    out.mask = best; out.diff = diff; out.dist = bestEdge; out.segment = nearest;
+    const gl = Math.sqrt(gx * gx + gz * gz) || 1;
     out.gx = gx / gl; out.gz = gz / gl;            // direction of the nearest piste line (the groomer drives along it: the corduroy)
     return out;
   }
@@ -156,7 +156,7 @@ export function createField({ resort, far, classes, net, kickers = createKickers
   const tiles = new Map();                 // tx*1000+tz -> { data: Float32Array, near: [[x0,z0,x1,z1], ...] missing-neighbour rects }
   const feather = DATA.feather;
   const tileSize = DATA.tileSize, step = DATA.nearStep;
-  const pq = { mask: 0, diff: -1, dist: 1e9 };
+  const pq = { mask: 0, diff: -1, dist: 1e9, gx: 1, gz: 0, segment: null };
 
   const farHeight = (x, z) => sampleBicubic(far, (x + margin) / farStep, (z + margin) / farStep);
 
@@ -301,9 +301,20 @@ export function createField({ resort, far, classes, net, kickers = createKickers
     return [tx * tileSize - pad, tz * tileSize - pad, (tx + 1) * tileSize + pad, (tz + 1) * tileSize + pad];
   }
 
-  /** Unit direction of the nearest piste line at (x, z) into out = { x, z } (render only: the corduroy runs along it). */
-  const gq = { mask: 0, diff: -1, dist: 1e9, gx: 1, gz: 0 };
-  function groomDir(x, z, out) { net.query(x, z, gq); out.x = gq.gx; out.z = gq.gz; return out; }
+  /** Render only. Measure across the groomer's path relative to the closest piste segment. Projecting the world
+   * position onto a turning direction used to slide the grooves by hundreds of metres on gentle bends. */
+  const gq = { mask: 0, diff: -1, dist: 1e9, gx: 1, gz: 0, segment: null };
+  function groomDir(x, z, out) {
+    if (park && park.mask(x, z) > 0.5) {
+      out.x = park.ux; out.z = park.uz;
+      out.across = (z - park.z0) * park.ux - (x - park.x0) * park.uz;
+      return out;
+    }
+    const s = net.query(x, z, gq).segment;
+    out.x = s ? gq.gx : 0; out.z = s ? gq.gz : 0;
+    out.across = s ? (z - s[1]) * gq.gx - (x - s[0]) * gq.gz : 0;
+    return out;
+  }
 
   return {
     baseHeight, height, heightWith, kickers, park, heightForStep, attrs, farHeight, addTile, groomDir,

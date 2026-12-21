@@ -5,7 +5,7 @@
  *             warn ("Zréck op d'Pist" + an arrow back) -> after COURSE.abortAfter s: abort (main.js: "Challenge ofgebrach" with
  *             Nach eng Kéier / Weider fräi fueren). NEVER a silent teleport (pure: createCourse)
  *   view      instanced barriers + arrows, the arch (4 draw calls; built on start, disposed at the end), the HUD bits (DOM) */
-import { COURSE } from '../config.js';
+import { COURSE, LATTICE } from '../config.js';
 import { createLineIndex } from '../pistes.js';
 import { createNetMaterial } from '../netmesh.js';
 import { t as tr } from '../i18n.js';
@@ -328,9 +328,17 @@ export function createCourseView({ scene, layout, height }) {
   const arch = new THREE.Group();
   arch.name = 'ski-course-finish';
   objs.push(arch);
-  let seats = null;
-  function seat() {
-    seats = courseSeats(layout, height);
+  // The layout is fixed. Remember its footprint on the first pass, including the lattice
+  // corners under each height sample. A tile on another mountain cannot move the nets.
+  let seats = null, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  function firstHeight(x, z) {
+    x0 = Math.min(x0, x - LATTICE); x1 = Math.max(x1, x + LATTICE);
+    z0 = Math.min(z0, z - LATTICE); z1 = Math.max(z1, z + LATTICE);
+    return height(x, z);
+  }
+  function seat(rect) {
+    if (rect && (rect[0] > x1 || rect[1] > z1 || rect[2] < x0 || rect[3] < z0)) return;
+    seats = courseSeats(layout, seats ? height : firstHeight);
     seats.barriers.forEach((b, i) => {
       dummy.position.set(b.x, b.y, b.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, b.size[1], 1);
       dummy.updateMatrix(); net.setMatrixAt(i, dummy.matrix);
