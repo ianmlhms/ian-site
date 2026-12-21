@@ -1,7 +1,9 @@
+import { gradeAt } from './profiles.js';
 import { paintedDay } from './city.js';
 import { load, angle, distance, route, other, clamp } from './world.js';
 import { landscape } from './scene.js';
-import { traffic, lane, red } from './traffic.js';
+import { traffic, signal } from './traffic.js';
+import { stopLine, controls } from './markings.js';
 import { createInput } from './input.js';
 import { createCar } from './car.js';
 import { createCarModel } from './car-model.js';
@@ -10,7 +12,8 @@ import { createSound } from './sound.js';
 import { drawMap } from './map.js';
 import { garage } from './garage.js';
 import { solids } from './collisions.js';
-import { navigation, itinerary } from './navigation.js';
+import { navigation } from './navigation.js';
+import { departure, pose } from './departures.js';
 import { lang, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 document.documentElement.lang = lang;
@@ -66,6 +69,12 @@ const nav = navigation(world);
 const sound = createSound();
 let previewReady = false,
   reference,
+  bearing,
+  previousRoad,
+  overLimit = 0,
+  againstTraffic = 0,
+  graceUntil = 0,
+  vista = null,
   playing = false,
   manual = false,
   elapsed = 0,
@@ -81,16 +90,16 @@ let previewFree = false,
   cool = {},
   mapTime = 0;
 const ground = {
-  height: (x, z) => world.height(x, z, reference),
+  height: (x, z) => world.height(x, z, reference, bearing, previousRoad),
   overheadAt: world.overheadAt,
   tubeHeading(x, z) {
-    const q = world.near(x, z, reference);
+    const q = world.near(x, z, reference, false, bearing, previousRoad);
     return q?.e.tube && q.dist < q.e.w + 1 ? q.e.h : NaN;
   },
   normal(x, z, n) {
-    const q = world.near(x, z, reference);
+    const q = world.near(x, z, reference, false, bearing, previousRoad);
     if (q && q.dist <= q.e.w) {
-      const d = (q.e.a.y - q.e.b.y) / q.e.len;
+      const d = -gradeAt(q.e, q.t);
       n.x = d * Math.cos(q.e.h);
       n.z = d * Math.sin(q.e.h);
     } else {
@@ -104,7 +113,7 @@ const car = createCar({
   ground,
   collide: collider.collide,
   roadInfoAt(x, z, info) {
-    const q = world.near(x, z, reference);
+    const q = world.near(x, z, reference, false, bearing, previousRoad);
     info.coverage = q && q.dist < q.e.w + 0.45 ? 1 : 0;
     info.surface = q?.e.flags & 128 ? 1 : 0;
   },
@@ -112,25 +121,35 @@ const car = createCar({
 const s = car.state,
   model = createCarModel({ material: day.solid, groundAt: (x, z) => ground.height(x, z) + 0.07 });
 scene.add(model.group);
-const chase = createChaseCamera(ground, collider.solid);
+const chase = createChaseCamera(
+  ground,
+  (x, z, r, y) => collider.solid(x, z, r, y) || ai.collide(x, z, r, y, true),
+);
 garage(renderer, day, model, (id) => {
   model.setDesign(id, false);
   car.setDesign(id);
   if (previewReady) paint(0);
 });
 function place(a, b) {
+  previousRoad = null;
+  graceUntil = elapsed + 3;
+  fade = 0;
+  vista = null;
+  lastSignal = null;
+  overLimit = againstTraffic = 0;
   reference = a.y;
-  car.reset(a.x, a.z, angle(a, b));
+  bearing = angle(a, b);
+  car.reset(a.x, a.z, bearing);
   chase.snap(s);
 }
-function spawn(a, b) {
-  const e = a.out.find((edge) => other(edge, a) === b);
-  const h = angle(a, b),
-    w = e && a.degree < 3 ? lane(e) : 0;
-  place(
-    { x: a.x - Math.sin(h) * w, z: a.z + Math.cos(h) * w, y: a.y },
-    { x: b.x - Math.sin(h) * w, z: b.z + Math.cos(h) * w },
-  );
+function spawn(a, b, point) {
+  if (!point) {
+    const e = a.out.find((edge) => other(edge, a) === b);
+    point = pose(e, a === e.b, 0);
+  }
+  const { x, z, h } = point;
+  place(point, { x: x + Math.cos(h), z: z + Math.sin(h) });
+  previousRoad = point.e;
 }
 function pause(value) {
   playing = !value;
@@ -162,15 +181,20 @@ function action(key) {
     chase.snap(s);
   }
   if (key === 'reset') {
-    const q = world.near(s.x, s.z, reference);
+    const q = world.near(s.x, s.z, reference, false, s.heading, previousRoad);
     if (free && q) {
       const e = q.e,
         forward = e.one || Math.cos(s.heading - e.h) > 0;
-      spawn(forward ? e.a : e.b, forward ? e.b : e.a);
+      const t = forward ? q.t : 1 - q.t;
+      spawn(
+        forward ? e.a : e.b,
+        forward ? e.b : e.a,
+        pose(e, !forward, Math.min(0.85, Math.max(0.15, t)) * e.len),
+      );
     } else {
       const path = nav.path,
         i = nav.index;
-      spawn(path[i - 1], path[i] || other(path[0].out[0], path[0]));
+      spawn(path[i - 1], path[i] || other(path[0].out[0], path[0]), i === 1 ? path.spawn : null);
     }
     ai.reset();
     lastSignal = null;
@@ -199,8 +223,9 @@ document.addEventListener('visibilitychange', () => {
 function start(nodes) {
   free = nodes.length === 1;
   nav.plan(nodes);
-  spawn(nodes[0], nodes[1] || other(nodes[0].out[0], nodes[0]));
   elapsed = metres = fines = damage = fade = mapTime = 0;
+  spawn(nodes[0], nodes[1] || other(nodes[0].out[0], nodes[0]), nodes.spawn);
+  vista = openingViews[nodes.origin];
   finished = false;
   cool = {};
   lastSignal = null;
@@ -214,6 +239,11 @@ function start(nodes) {
 }
 const places = world.places;
 const names = Object.keys(places).sort();
+const openingViews = {
+  Echternach: [-0.28, 0.65, 1.5, 13],
+  Belval: [0.31, 0.65, 1.45, 14],
+  'Lycée Aline Mayrisch': [0.38, 0.55, 1.1, 10],
+};
 for (const name of names) $('places').append(new Option(name, name));
 const norm = (value) =>
   value
@@ -221,17 +251,19 @@ const norm = (value) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
-const find = (value) => places[value] || places[names.find((name) => norm(name) === norm(value))];
+const find = (value) =>
+  Object.hasOwn(places, value) ? value : names.find((name) => norm(name) === norm(value));
 function chosen() {
   const a = find($('start').value),
     b = previewFree ? a : find($('end').value);
-  return a?.out && b?.out ? itinerary(world, a, b) : null;
+  return a && b ? departure(world, a, places[b]) : null;
 }
 function preview() {
   const nodes = chosen();
-  const via = nodes && nodes[0] === places.Niederanven && nodes.at(-1) === places['Lycée Aline Mayrisch'];
+  const via = nodes?.origin === 'Niederanven' && nodes.at(-1) === places['Lycée Aline Mayrisch'];
   let length = 0;
   if (nodes) for (let i = 1; i < nodes.length; i++) length += distance(nodes[i - 1], nodes[i]);
+  if (length) length -= nodes.spawn?.metres || 0;
   $('length').textContent = length ? (length / 1000).toFixed(1) + ' km' + (via ? ' · ' + t.via : '') : '';
 }
 for (const field of [$('start'), $('end')]) {
@@ -268,36 +300,84 @@ function notice(text) {
   $('fine').textContent = text;
 }
 function fine(key, amount) {
-  if (cool[key] > elapsed) return;
+  if (elapsed < graceUntil || cool[key] > elapsed) return;
   cool[key] = elapsed + (key === 'collision' ? 1.5 : 10);
   fines += amount;
   notice(t[key] + ' · ' + amount + ' €');
 }
-function rules(q, speed) {
-  if (!q || q.dist > q.e.w + 2) return;
+function rules(q, speed, dt) {
+  // A junction can briefly put an adjacent access road under one wheel.
+  // Confirm the lower limit before issuing a fine.
+  overLimit = q && q.dist <= q.e.w + 2 && speed > q.e.limit + 5 ? overLimit + dt : 0;
+  if (!q || q.dist > q.e.w + 2) {
+    againstTraffic = 0;
+    return;
+  }
   const { e } = q,
     forward = Math.cos(s.heading - e.h) * Math.sign(s.speed);
-  if (speed > e.limit + 5) fine('speed', 49);
-  if (e.one && forward < -0.55 && speed > 8) fine('wrong', 145);
+  if (overLimit > 0.45) fine('speed', 49);
+  // During a left turn the front of the car may momentarily point
+  // down an incoming one-way street. Confirm sustained wrong-way travel.
+  const crossing = e.b.degree > 2 && distance(s, e.b) < e.b.w + 1;
+  againstTraffic = e.one && !crossing && forward < -0.55 && speed > 8 ? againstTraffic + dt : 0;
+  if (againstTraffic > (s.speed < 0 ? 3 : 0.48)) fine('wrong', 145);
+  // When backing away from an obstacle the rear crossing a stop line
+  // is not a new entry into the junction.
+  if (s.speed < 0) {
+    lastSignal = null;
+    return;
+  }
   const n = forward > 0 ? e.b : e.a;
   if (lastSignal) {
-    const { node, h } = lastSignal;
-    if ((s.x - node.x) * Math.cos(h) + (s.z - node.z) * Math.sin(h) >= 0) {
-      if (red(node, elapsed) && distance(s, node) < 9) fine('red', 145);
+    const { node, h, bar } = lastSignal;
+    if ((s.x - node.x) * Math.cos(h) + (s.z - node.z) * Math.sin(h) >= -bar) {
+      if (signal(node, elapsed) === 'red' && distance(s, node) < bar + 10) fine('red', 145);
       lastSignal = null;
-    } else if (distance(s, node) > 15) lastSignal = null;
+    } else if (distance(s, node) > bar + 15) lastSignal = null;
   }
-  if (n.light && distance(s, n) < 10 && speed > 1)
-    lastSignal = { node: n, h: forward > 0 ? e.h : e.h + Math.PI };
+  if (controls(n, e) && speed > 1) {
+    const ahead = (forward > 0 ? 1 - q.t : q.t) * e.len;
+    const bar = stopLine(n, e);
+    if (ahead > bar && ahead < bar + 10) lastSignal = { node: n, h: forward > 0 ? e.h : e.h + Math.PI, bar };
+  }
+}
+// Repeat the next roadside light beside the speedometer. A bus in front
+// can completely hide the post, especially in the bonnet camera.
+function nextSignal(q) {
+  if (!q || q.dist > q.e.w + 1 || s.speed < -0.5) return null;
+  let e = q.e;
+  const forward = Math.cos(s.heading - e.h) > 0;
+  let n = forward ? e.b : e.a;
+  let d = (forward ? 1 - q.t : q.t) * e.len;
+  const path = nav.path;
+  let i = nav.index;
+  if (n !== path[i] && n === path[i + 1]) i++;
+  for (let k = 0; k < 18 && d <= 100; k++) {
+    if (controls(n, e)) {
+      const metres = d - stopLine(n, e);
+      if (metres >= 0 && metres <= 90) return { phase: signal(n, elapsed), metres };
+    }
+    // Follow this road only until the first ambiguous junction in free drive.
+    const next = !free && path[i] === n ? path[++i] : null;
+    const edge = next
+      ? n.out.find((a) => other(a, n) === next)
+      : n.degree === 2 && n.out.find((a) => a !== e);
+    if (!edge) break;
+    n = other(edge, n);
+    d += edge.len;
+    e = edge;
+  }
+  return null;
 }
 function distanceString(m) {
   return m < 995 ? Math.round(m / 5) * 5 + ' m' : (m / 1000).toFixed(1) + ' km';
 }
 function display(dt, draw = true) {
-  const q = world.near(s.x, s.z, reference),
+  const q = world.near(s.x, s.z, reference, false, s.heading, previousRoad),
     speed = Math.round(Math.abs(s.speed) * 3.6),
     limit = q?.e.limit || 90;
-  rules(q, speed);
+  previousRoad = q?.e;
+  rules(q, speed, dt);
   if (!free && nav.update(s, q, dt)) notice(t.reroute);
   if (!free && distance(s, nav.path.at(-1)) < 18 && elapsed > 1) {
     $('result').classList.remove('error');
@@ -318,6 +398,13 @@ function display(dt, draw = true) {
   $('limit').textContent = limit;
   $('km').textContent = speed;
   $('speed').classList.toggle('fast', speed > limit + 5);
+  const light = nextSignal(q);
+  $('signal').hidden = !light;
+  if (light) {
+    $('signal').dataset.phase = light.phase;
+    $('signal').setAttribute('aria-label', t[light.phase] + ' ' + Math.ceil(light.metres) + ' m');
+    $('bar').textContent = Math.ceil(light.metres) + ' m';
+  }
   $('damage').textContent = t.damage + ' ' + damage + '%';
   $('damage').hidden = !damage;
   const cue = nav.cue(s);
@@ -357,6 +444,38 @@ function paint(dt) {
     camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.085, innerWidth, innerHeight);
   else if (camera.view?.enabled) camera.clearViewOffset();
   const view = chase.update(s, dt, menu ? 0 : mode, elapsed);
+  // The school access road faces west, with the school to the left.
+  // Once parked show its courtyard, the glazed Forum and the arrival lane.
+  if (finished && menu && nav.path.at(-1) === world.places['Lycée Aline Mayrisch']) {
+    const campus = world.capital.models.find((m) => m.id === 'campus-S');
+    if (campus && land.places.active.has(campus.id)) {
+      const gate = nav.path.at(-1);
+      view.x = gate.x - 26;
+      view.y = gate.y + 29;
+      view.z = gate.z - 23;
+      view.tx = campus.x - 19;
+      view.ty = gate.y + 4;
+      view.tz = campus.z - 23;
+      view.fov = 65;
+    }
+  }
+  // Let landmark starts open on the site. Return to the regular chase
+  // view over the first few metres, without moving or steering the car.
+  if (vista && !mode && metres < 14 && !menu) {
+    const u = 1 - metres / 14,
+      k = u * u * (3 - 2 * u);
+    const [pan, up, lift, wide] = vista,
+      yaw = pan * k;
+    const dx = (view.x - s.x) * (1 + k * 0.18),
+      dz = (view.z - s.z) * (1 + k * 0.18);
+    view.x = s.x + Math.cos(yaw) * dx - Math.sin(yaw) * dz;
+    view.z = s.z + Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+    view.y += up * k;
+    view.tx += Math.cos(s.heading + yaw) * 2 * k;
+    view.tz += Math.sin(s.heading + yaw) * 2 * k;
+    view.ty += lift * k;
+    view.fov += wide * k;
+  }
   camera.position.set(view.x, view.y, view.z);
   camera.lookAt(view.tx, view.ty, view.tz);
   if (Math.abs(camera.fov - view.fov) > 0.05) {
@@ -383,8 +502,10 @@ function advance(dt, draw = true) {
   const drive = input.read(),
     hits = s.hits;
   reference = s.y - 0.42;
+  bearing = s.heading;
   car.update(dt, drive);
   reference = s.y - 0.42;
+  bearing = s.heading;
   elapsed += dt;
   metres += Math.abs(s.speed) * dt;
   if (s.hits !== hits) {
@@ -428,7 +549,7 @@ window.addEventListener('resize', () => {
 });
 preview();
 const initial = chosen();
-spawn(initial[0], initial[1]);
+spawn(initial[0], initial[1], initial.spawn);
 render(0);
 previewReady = true;
 $('drive').textContent = t.go;

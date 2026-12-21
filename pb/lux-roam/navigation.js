@@ -1,14 +1,6 @@
 import { distance, angle, route, other, clamp } from './world.js';
+import { controls } from './markings.js';
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
-export function itinerary(world, a, b) {
-  const p = world.places;
-  if (!b || a === b) return [a];
-  return a === p.Niederanven && b === p['Lycée Aline Mayrisch']
-    ? route(world, a, p.Kirchberg)
-        .slice(0, -1)
-        .concat(route(world, p.Kirchberg, b))
-    : route(world, a, b);
-}
 export function navigation(world) {
   let nodes = [],
     at = 1,
@@ -36,7 +28,7 @@ export function navigation(world) {
       if (!e) throw Error('Illegal route edge');
       edges[i] = e;
       remaining[i] = remaining[i + 1] + e.len;
-      seconds[i] = seconds[i + 1] + (e.len * 3.6) / (e.limit * 0.82) + (b.light ? 5 : 0);
+      seconds[i] = seconds[i + 1] + (e.len * 3.6) / (e.limit * 0.82) + (controls(b, e) ? 5 : 0);
       if (edges[i + 1]) {
         let k = i + 2;
         while (k < path.length - 1 && distance(b, path[k]) < 8) k++;
@@ -122,7 +114,7 @@ export function navigation(world) {
       return at;
     },
     get total() {
-      return remaining[0] || 0;
+      return Math.max(0, (remaining[0] || 0) - (nodes.spawn?.metres || 0));
     },
   };
 }

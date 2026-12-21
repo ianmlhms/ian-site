@@ -232,7 +232,9 @@ export function createCar({ ground, roadInfoAt, collide = null, start = null }) 
             Math.max(into, Math.min(0, state.vx * hit.nx + state.vz * hit.nz) - 2) * (1 + CAR.hitSpeedLoss);
           state.vx -= push * hit.nx;
           state.vz -= push * hit.nz;
-          if (hit.vehicle) {
+          // Do not renew a stop on every glancing touch. A crossing
+          // vehicle must be able to clear the player's stationary nose.
+          if (hit.vehicle && -into > HIT_SOUND_SPEED) {
             hit.vehicle.v = 0;
             hit.vehicle.hold = 1.35;
           }

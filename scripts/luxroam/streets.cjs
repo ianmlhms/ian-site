@@ -19,6 +19,10 @@ const assert = require('node:assert/strict');
     });
     await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
     await p.waitForFunction(() => window.roam);
+    await p.evaluate(() => {
+      roam.setManual?.(true);
+      roam.camera.clearViewOffset();
+    });
     const list = await p.evaluate(() => {
       document.querySelector('#menu').hidden = true;
       const { world } = roam,

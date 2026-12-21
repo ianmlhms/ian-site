@@ -62,6 +62,37 @@ fs.mkdirSync(dir, { recursive: true });
       await p.screenshot({ path: dir + '/touch-' + width + '.png' });
       await p.tap('#pause');
       await p.tap('#resume');
+      await p.evaluate(() => {
+        roam.setManual(true);
+        const e = roam.world.edges.find((e) => e.id === 6180);
+        roam.start([e.a]);
+        const d = 48;
+        roam.place(
+          {
+            x: e.b.x - d * Math.cos(e.h),
+            z: e.b.z - d * Math.sin(e.h),
+            y: e.b.y - (d / e.len) * (e.b.y - e.a.y),
+          },
+          e.b,
+        );
+        roam.render(0);
+        roam.display(0);
+      });
+      await p.waitForFunction(() => {
+        const { x, z } = roam.car.state;
+        roam.render(0);
+        return roam.land.tiles.has(Math.floor(x / 1000) * 100 + Math.floor(z / 1000));
+      });
+      assert.equal(await p.locator('#signal:visible').getAttribute('aria-label'), 'Red light 46 m');
+      const overlap = await p.evaluate(() => {
+        const a = document.querySelector('#speed').getBoundingClientRect();
+        return ['.pad', '[data-btn="brake"]', '#map', '#nav'].some((q) => {
+          const b = document.querySelector(q).getBoundingClientRect();
+          return a.left < b.right && a.right > b.left && a.bottom > b.top && a.top < b.bottom;
+        });
+      });
+      assert(!overlap, 'speedometer covers a control');
+      await p.screenshot({ path: dir + '/signal-' + width + '.png' });
       assert.deepEqual(errors, []);
       await p.close();
     }

@@ -1,4 +1,40 @@
 // Adapted from Lux Drive markings.js. All distances in metres.
+// One offset for the painted bar, the traffic queue and the driver's
+// signal. Short connectors have no painted bar and can end in a bend.
+export function stopLine(n, e) {
+  const cut = n.degree > 2 ? Math.min(e.len * 0.5, n.w + 1) : 0;
+  return Math.min(e.len * 0.5, Math.max(cut, 2.4) + 0.5);
+}
+// OSM often records one post per direction on the two sides of the
+// same zebra. The far post does not stop vehicles leaving a crossing.
+export const controls = (n, e) => n.light && n.insideCrossing !== e;
+
+export function pairSignals(nodes) {
+  for (const n of nodes) {
+    if (!n.light || n.insideCrossing || n.degree !== 2) continue;
+    for (const first of [n.first, n.second]) {
+      let a = n,
+        e = first,
+        d = 0;
+      while ((d += e.len) <= 21) {
+        const b = e.a === a ? e.b : e.a;
+        if (b.degree !== 2 || b.insideCrossing) break;
+        if (b.light) {
+          n.insideCrossing = first;
+          b.insideCrossing = e;
+          n.cycle = b.cycle = Math.min(n.i, b.i) % 9;
+          break;
+        }
+        a = b;
+        const next = b.first === e ? b.second : b.first;
+        if (Math.abs(Math.cos(next.h - first.h)) < 0.92 || next.one !== first.one) break;
+        e = next;
+      }
+      if (n.insideCrossing) break;
+    }
+  }
+}
+
 export const MARK = Object.freeze({
   lineHalf: 0.075,          // m: half the width of a line (15 cm of paint)
   edgeInset: 0.5,           // m: an edge line lies this far inside the edge of the carriageway (a street without a hard shoulder) ...

@@ -17,6 +17,8 @@ void main(){
 }`;
 const fragment = `
 uniform sampler2D uAsphalt,uPavement,uCobble,uGround,uNoise,uMask;
+uniform sampler2D uCampus;
+uniform vec4 uBounds;
 uniform vec2 uCentre;
 uniform vec3 uFogColor;
 varying vec4 vPaint;
@@ -46,6 +48,13 @@ void main(){
  }
  if(kind==2.||kind==4.){
    c=mix(c,mask.b>.65?vec3(.62,.35,.30):vec3(.42,.44,.47),w*min(1.,mask.b*1.9));
+   if(uBounds.z>0.){
+     vec2 uv=(P-uBounds.xy)/uBounds.zw;
+     if(min(uv.x,uv.y)>=0. && max(uv.x,uv.y)<=1.){
+       vec4 area=texture2D(uCampus,uv);
+       c=mix(c,area.rgb,area.a);
+     }
+   }
  }
  c *= 1.-mask.r*w*vec3(.35,.31,.215);
  gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
@@ -71,6 +80,8 @@ export function groundPaint(day, world) {
       uCobble: { value: cobble },
       uCentre: { value: centre },
       uMask: { value: texture },
+      uCampus: { value: null },
+      uBounds: { value: new T.Vector4(0, 0, 0, 0) },
     },
     side: T.DoubleSide,
     vertexShader: vertex,
@@ -78,7 +89,11 @@ export function groundPaint(day, world) {
   });
   const M = new T.Matrix4();
   let total = 0;
-  function update(s, town, furniture, blocks) {
+  function update(s, town, furniture, blocks, campus) {
+    material.uniforms.uCampus.value = campus?.userData.paint || null;
+    const bounds = material.uniforms.uBounds.value;
+    if (campus) bounds.copy(campus.userData.bounds);
+    else bounds.set(0, 0, 0, 0);
     if (total === town.all.size && Math.hypot(s.x - centre.x, s.z - centre.y) < 26) return;
     total = town.all.size;
     centre.set(Math.floor(s.x), Math.floor(s.z));

@@ -21,6 +21,25 @@ export function transit(scene, world, day) {
   const cell = (x, z) => Math.floor(x / 4) * 32768 + Math.floor(z / 4);
   for (const { pts } of network.tracks)
     for (let i = 0; i < pts.length; i += 4) routeCells.add(cell(pts[i], pts[i + 1]));
+  // Reserve clearance for the tram on parallel roads. OSM's two traffic
+  // lanes and the actual track are less than a metre apart on Pont Rouge.
+  for (const track of network.tracks) {
+    for (let i = 0; i < track.length; i += 4) {
+      const { x, z, dx, dz } = track.at(i, {});
+      const near = world.near(x, z);
+      if (!near || near.dist > 12) continue;
+      for (const e of world.area(x, z, 10)) {
+        if (!e.one || e.lanes < 2 || e.tube) continue;
+        const vx = (e.b.x - e.a.x) / e.len,
+          vz = (e.b.z - e.a.z) / e.len;
+        if (Math.abs(dx * vx + dz * vz) < 0.98) continue;
+        const u = (x - e.a.x) * vx + (z - e.a.z) * vz;
+        const lat = (z - e.a.z) * vx - (x - e.a.x) * vz;
+        if (u < 0 || u > e.len || lat < e.w * 0.68 || lat > e.w + 1.65) continue;
+        e.tramEdge = Math.min(e.tramEdge ?? Infinity, lat - 3.1);
+      }
+    }
+  }
   function keepClear(x, z, building) {
     if (building)
       return (

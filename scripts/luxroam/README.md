@@ -38,3 +38,26 @@ Use the graph and regions from the previous steps. Run `node scripts/luxroam/cap
 Run the worktree server and set the browser environment as above. `node scripts/luxroam/fair.cjs` bakes the seasonal Glacis model from the original Schueberfouer pitch list. Refresh the hashes after all data changes. The test scripts `transfer.cjs`, `views.cjs`, `transit.cjs`, `streets.cjs` and `season.cjs` exercise transfer modes, landmarks, transit, street detail and the seasonal window respectively. Run each with the browser slot as for test.cjs. All derived photographs, logs and measurements stay in the work cache.
 
 After streets.py run anchors.py to move place anchors off one-way slip lanes, then refresh hashes. The relocation is constrained to the largest strongly connected component and only considers through streets within 65 m.
+
+## Lane clearance and launches
+
+Run regions.py after building or changing the graph. The setbacks pass applies the same affine transformation to each measured wall and its roof where road widths would put a façade in a through lane. A small number of constrained corners use the existing procedural roof. Run the independent footprint check on the shipping bytes with the cache environment.
+
+```sh
+"$C/env/bin/python" -B scripts/luxroam/audit.py --clearance
+python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/starts.cjs --bake
+python3 -B scripts/luxroam/hashes.py
+python3 ~/Library/Caches/browser-slot.py node scripts/luxroam/starts.cjs
+```
+
+Bake the starts last, with the local server running. The bake matches legal lanes against the streaming game, including buildings, traffic barriers and poles. It writes one edge index, a distance from the edge start in centimetres and two flags per place. Bit 0 reverses the direction. Bit 1 allows A* to choose the opposite lane as well. The original points remain the destinations. Regenerate hashes.py output after any data, JS or CSS change. It updates the data hashes, import map and stylesheet URLs for this game only.
+
+The verification run checks directed connectivity, road grade, camera and vehicle clearance and two seconds of W input at each place and each permitted alternate lane. Results go to starts-verify.json. A list of names on the command line checks just those choices and saves individual views. A partial bake never updates the world index.
+
+## Driving evidence
+
+Run the following scripts with the same Playwright environment, one at a time. Set C, CHROME and WEBKIT as above. The default origin is http://127.0.0.1:8743 and HOST may point to a deployed copy. Screenshots go in subfolders of `$C/shots-r2`. VIEWS can override the subfolder. An optional list of case names selects individual routes.
+
+- `steer.cjs` opens an interactive keyboard session. Enter a place name and read the view after each input. Enter chords such as `w120 wd8 w40 -15 s20` to hold each combination for that many 60 Hz frames. A dash coasts and b operates the handbrake. For fine adjustments over distance, `v40 20 r18/14 5` requests 40 km/h, 20 m straight, 18 degrees right over 14 m and 5 m straight. These inputs also use only key presses. Speed and yaw feedback control the pulses. The operator chooses every direction and length. Read-only notes after each instruction show upcoming road distances, headings, lane offsets and limits, and nearby traffic. Enter q to close. The session saves the input log, pulse records and screenshots.
+- `keyboard.cjs` repeats all six trips with driver.js. This separate feedback driver reads the route, signals, nearby cars and current motion to decide W/A/S/D/Space events at 25 Hz. It leaves the player transform, velocity and physics untouched. It runs simulation time faster than real time and samples ground meshes every eight metres, including tunnel floors. It records missing tiles, air time, stops, hits and fines. Set ENGINE=webkit to check the second engine.
+- `performance.cjs` measures wall-clock animation frames during driving at the six starts. The default run covers both engines at 1180 × 820 DPR 2 and 1440 × 900 DPR 1. SECONDS_PER_PLACE defaults to 12. ENGINE and DEVICE can limit runs to chromium or webkit and tablet or desktop. Each JSON includes the browser, viewport, GPU and frame intervals. DPR is the browser setting. The game's render scale starts at up to 1.25 and can decrease under load.

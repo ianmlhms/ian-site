@@ -8,6 +8,7 @@ import rasterio
 from rasterio.features import rasterize
 from act import C
 from bundles import pack, OUT
+from setbacks import setbacks
 
 
 def regions(manifest, areas, border):
@@ -17,7 +18,7 @@ def regions(manifest, areas, border):
     masks = [(p,k) for k,h,l,p in areas if type(k)==int]
     masks += [(p,classes[k]) for k,p in zones if k in classes]
     paint = rasterize(masks,out_shape=(10000,8000),transform=rasterio.Affine.scale(10),dtype='uint8')
-    tiles = pickle.loads((C/'buildings.pkl').read_bytes())
+    tiles = setbacks(pickle.loads((C/'buildings.pkl').read_bytes()),manifest)
     drive = json.loads(open('pb/lux-drive/data/places.json').read())
     manifest['quarters'] = [dict(name=p['name'],x=p['x']+32192,z=p['z']+66032) for p in drive['landmarks']]
     manifest['format'] = 2

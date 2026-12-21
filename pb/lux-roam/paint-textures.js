@@ -289,12 +289,18 @@ export function createPaintTextures(renderer, quality) {
   const textures = {
     asphalt: make(asphalt(size, 21)), pavement: make(pavement(size, 22)), cobble: make(cobble(size, 23)),
     gravel: make(gravel(size, 24)), ground: make(ground(size, 25)), litter: make(litter(size, 26)),
-    stone: make(stone(size, 27)), sky: make(sky(size, 28)), noise, size,
+    stone: make(stone(size, 27)), sky: make(sky(512, 28)), noise, size,
   };
-  // the painted cloud tile replaces the canvas before the first frame; a missing file never breaks the game
+  // The game can render before the WebP arrives. Keep the 512 px storage
+  // allocated at first paint, even if the other materials use small tiles.
   textures.ready = loadImage('sky')
-    .then((img) => { textures.sky.image = img; textures.sky.needsUpdate = true; return textures; })
-    .catch((error) => { console.warn('[luxdrive] painted sky missing, using the canvas fallback:', error); return textures; });
+    .then((img) => {
+      const tile = textures.sky.image;
+      tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
+      textures.sky.needsUpdate = true;
+      return textures;
+    })
+    .catch((error) => { console.warn('[lux-roam] painted sky missing, using the canvas fallback:', error); return textures; });
   return textures;
 }
 

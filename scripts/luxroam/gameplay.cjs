@@ -25,6 +25,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     await p.goto(url);
     await p.waitForFunction(() => window.roam?.land.tiles.size >= 8);
     await p.waitForTimeout(500);
+    assert.match(await p.locator('#length').innerText(), /Kirchberg/);
     const shot = async (n) => p.screenshot({ path: dir + '/' + n + '.png' });
     await shot('menu');
     await p.evaluate(() => roam.setManual(true));
@@ -110,6 +111,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
       roam.place(e.a, e.b);
     });
     await ready();
+    await step(3.1);
     await p.evaluate(() => {
       const { ai } = roam,
         e = window.testEdge,
@@ -143,25 +145,53 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     await step(0.15);
     const reverse = await step(1.25, 's');
     assert(reverse.speed < 0 && Math.hypot(reverse.x - impact.x, reverse.z - impact.z) > 1);
-    await p.evaluate(() => {
-      const e = window.testEdge;
-      roam.start([e.a]);
-      const a = {
-        x: e.b.x - 28 * Math.cos(e.h),
-        z: e.b.z - 28 * Math.sin(e.h),
-        y: e.b.y - (28 / e.len) * (e.b.y - e.a.y),
-      };
-      roam.place(a, e.b);
-    });
-    const red = await step(3.35, 'w');
+    const approach = (metres) =>
+      p.evaluate((m) => {
+        const e = window.testEdge;
+        roam.start([e.a]);
+        const a = {
+          x: e.b.x - m * Math.cos(e.h),
+          z: e.b.z - m * Math.sin(e.h),
+          y: e.b.y - (m / e.len) * (e.b.y - e.a.y),
+        };
+        roam.place(a, e.b);
+      }, metres);
+    await approach(13.2);
+    await step(18);
+    const phase = () => p.locator('#signal:visible').getAttribute('data-phase', { timeout: 1000 });
+    assert.equal(await phase(), 'green');
+    await step(4);
+    assert.equal(await phase(), 'amber');
+    await shot('amber');
+    // At the end of amber the centre of the car has crossed the painted
+    // bar but is still short of the signal node. Finish crossing on red.
+    const entered = await step(2, 'w');
+    assert(entered.metres > 10.3 && entered.metres < 13.2);
+    const cleared = await step(0.5);
+    console.log('amber entry', entered.metres, 'cleared', cleared.metres, cleared.fines);
+    assert(cleared.metres > 13.2 && cleared.fines === 0);
+    await approach(13.2);
+    // Let the initial grace period and one complete signal cycle pass.
+    await step(24.1);
+    assert.equal(await phase(), 'red');
+    const red = await step(2.2, 'w');
     console.log('red light', red.fines, red.hits);
-    assert(red.fines >= 145);
+    assert.equal(red.fines, 145);
+    await approach(-5);
+    await step(24.1);
+    const retreat = await step(2.25, 's');
+    console.log('reverse clear of signal', retreat.metres, retreat.fines);
+    assert(retreat.metres > 9 && retreat.speed < 0 && retreat.fines === 0);
     await p.evaluate(() => {
       const e = window.testEdge;
       roam.start([e.a]);
       roam.place(e.b, e.a);
     });
-    const wrong = await step(1, 'w');
+    const grace = await step(1, 'w');
+    assert.equal(grace.fines, 0);
+    await p.evaluate(() => roam.place(window.testEdge.b, window.testEdge.a));
+    await step(3.1);
+    const wrong = await step(2.4, 'w');
     console.log('wrong way', wrong.fines);
     assert.equal(wrong.fines, 145);
     await p.evaluate(() => {
@@ -169,6 +199,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
       roam.start([e.a]);
       roam.place(e.a, e.b);
     });
+    await step(3.1);
     const speeding = await step(4.05, 'w');
     console.log('speeding', speeding.fines);
     assert(speeding.fines >= 49);
@@ -203,6 +234,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     });
     assert(target);
     await ready();
+    await step(3.1);
     const wall = await step(2.35, 'w');
     console.log(
       'building impact',
@@ -215,6 +247,9 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     assert(wall.lastHitType === 'building' && wall.damage > 0 && wall.fines === 75);
     await shot('wall');
     await p.keyboard.press('r');
+    const reset = await step(2, 'w');
+    assert.equal(reset.fines, wall.fines);
+    console.log('Initial and reset grace', grace.fines, reset.fines - wall.fines);
     await p.evaluate(() => {
       const e = window.testEdge;
       roam.start([e.a, e.b]);
@@ -224,6 +259,35 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     console.log('arrival', done.finished, await p.locator('#result').innerText());
     assert(done.finished && done.fines > 0);
     await shot('result');
+    // Replay the two road-edge hazards found in manual driving. Probe
+    // the full dimensions of the car against the loaded street meshes.
+    for (const [label, x, z, y, h] of [
+      ['exit-shoulder', 41810.33, 71489.78, 377.48, 2.914],
+      ['lamp-clearance', 35783.84, 75341.68, 285.61, 1.0682],
+    ]) {
+      await p.evaluate(
+        ([x, z, y, h]) => {
+          const q = roam.world.near(x, z, y, false, h);
+          roam.start([q.e.a]);
+          roam.place({ x, z, y }, { x: x + Math.cos(h), z: z + Math.sin(h) });
+        },
+        [x, z, y, h],
+      );
+      await ready();
+      const obstacles = await p.evaluate(
+        ([x, z, y, h]) => {
+          const hits = [];
+          for (let d = -2; d <= 4; d += 0.1) {
+            const hit = roam.collider.solid(x + d * Math.cos(h), z + d * Math.sin(h), 1.02, y);
+            if (hit) hits.push(hit.type);
+          }
+          return [...new Set(hits)];
+        },
+        [x, z, y, h],
+      );
+      assert.deepEqual(obstacles, [], label);
+      await shot(label);
+    }
     assert.deepEqual(errors, []);
   } finally {
     await b.close();

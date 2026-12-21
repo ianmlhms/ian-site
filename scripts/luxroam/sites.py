@@ -177,6 +177,12 @@ def bake(sites, rails, stops, vineyards, crossings):
         add(id, sid, r)
     waterfall = add("schiessentuempel", "n736210094", 20)
     waterfall["footbridge"] = by_id["w59359021"][2:4]
+    # The forest mask has 10 m pixels. Clear the bridge and plunge pool
+    # of scattered trees, leaving the MTB model's two wooded banks.
+    bx, bz = waterfall["footbridge"]
+    x, z = waterfall["x"], waterfall["z"]
+    stream = sh.LineString([(bx, bz), (x + 2 * (x - bx), z + 2 * (z - bz))])
+    waterfall["hide"].append(ring(stream.buffer(6)))
     resort = add("mondorf", "w128046356", 48, False)
     # Entrance forecourt of the bath complex, the ACT record supplies the rear wings.
     resort["hide"].append(ring(sh.Point(resort["x"], resort["z"]).buffer(18)))

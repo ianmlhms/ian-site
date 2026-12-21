@@ -1,0 +1,234 @@
+/* Injected by Playwright only. A feedback driver reads the route, traffic
+ * and vehicle state. Its sole outputs are keydown / keyup events. There is
+ * no substitution of velocity, position or yaw and no resetting en route. */
+window.createDriver = async function (name) {
+  const { lane, laneAt, signal } = await import('/pb/lux-roam/traffic.js');
+  const { stopLine, controls } = await import('/pb/lux-roam/markings.js');
+  const { world, ai, car, path } = roam;
+  const s = car.state;
+  const clamp = (x) => Math.max(0, Math.min(1, x)),
+    signed = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const edges = path.slice(1).map((b, i) => {
+    const a = path[i],
+      e = a.out.find((e) => e.b === b || (!e.one && e.a === b));
+    return { e, a, b, h: Math.atan2(b.z - a.z, b.x - a.x), len: e.len };
+  });
+  let total = 0;
+  for (const [i, v] of edges.entries()) {
+    v.start = total;
+    total += v.len;
+    v.end = total;
+    v.dx = Math.cos(v.h);
+    v.dz = Math.sin(v.h);
+    v.turn = edges[i + 1] ? signed(edges[i + 1].h - v.h) : 0;
+    v.lat = lane(v.e, name === 'A1');
+    v.in = laneAt(v.e, v.a, name === 'A1');
+    v.out = laneAt(v.e, v.b, name === 'A1');
+    const next = edges[i + 1];
+    const bend = Math.abs(v.turn);
+    const length = Math.max(2, Math.min(v.len, next?.len || 50));
+    v.corner =
+      bend > 0.42
+        ? Math.max(3, Math.min(9, 5 / Math.sqrt(bend)))
+        : Math.sqrt((4.5 * length) / Math.max(0.0001, bend));
+    if (v.e.round) v.corner = 5.1;
+    if (name === 'A1' && bend < 0.13) v.corner = 37;
+  }
+  // A right turn from a wide one-way road reaches its corner several
+  // metres before the centreline junction. Look through that corner along
+  // the actual lanes rather than aiming for the middle of the junction.
+  for (const [i, v] of edges.entries()) {
+    const prev = edges[i - 1];
+    const p = { x: v.a.x - v.dz * v.in, z: v.a.z + v.dx * v.in };
+    if (prev) {
+      const t = prev.turn,
+        denom = 1 + Math.cos(t);
+      const r = (v.in + prev.out) / 2;
+      const k = denom > 0.5 ? r / denom : r;
+      p.x = v.a.x - (v.dz + prev.dz) * k;
+      p.z = v.a.z + (v.dx + prev.dx) * k;
+      prev.target = p;
+    }
+    v.source = p;
+    v.target = { x: v.b.x - v.dz * v.out, z: v.b.z + v.dx * v.out };
+  }
+  for (const v of edges) {
+    v.laneLen = Math.hypot(v.target.x - v.source.x, v.target.z - v.source.z);
+  }
+  let at = 0,
+    m = 0,
+    stopped = 0,
+    desired = 0,
+    reason = '',
+    keystrokes = 0;
+  const down = new Set(),
+    trace = [];
+  function key(code, on) {
+    if (on === down.has(code)) return;
+    if (on) down.add(code);
+    else down.delete(code);
+    keystrokes++;
+    window.dispatchEvent(
+      new KeyboardEvent(on ? 'keydown' : 'keyup', {
+        code,
+        key: code === 'Space' ? ' ' : code.slice(3).toLowerCase(),
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+  function release() {
+    for (const k of down) key(k, false);
+  }
+  function position() {
+    let best = Infinity,
+      index = at,
+      d = m;
+    for (let i = Math.max(0, at - 2); i < Math.min(edges.length, at + 12); i++) {
+      const { a, dx, dz, len, start, h } = edges[i];
+      const u = len * clamp(((s.x - a.x) * dx + (s.z - a.z) * dz) / len);
+      const dist =
+        Math.hypot(s.x - a.x - dx * u, s.z - a.z - dz * u) +
+        Math.max(0, m - start - u - 2) * 0.6 +
+        1.15 * (1 - Math.cos(s.heading - h));
+      if (dist < best) {
+        best = dist;
+        index = i;
+        d = start + u;
+      }
+    }
+    at = index;
+    m = d;
+  }
+  function point(ahead) {
+    let i = at;
+    const now = edges[at],
+      a = now.source,
+      b = now.target;
+    let u =
+      ahead +
+      clamp(((s.x - a.x) * (b.x - a.x) + (s.z - a.z) * (b.z - a.z)) / Math.max(0.01, now.laneLen ** 2)) *
+        now.laneLen;
+    while (i < edges.length - 1 && u > edges[i].laneLen) u -= edges[i++].laneLen;
+    const { source, target, laneLen } = edges[i];
+    const t = u / Math.max(0.01, laneLen);
+    return { x: source.x + (target.x - source.x) * t, z: source.z + (target.z - source.z) * t };
+  }
+  function drive(dt) {
+    position();
+    const v = Math.max(0, s.speed),
+      now = roam.trip.elapsed;
+    const cur = edges[at],
+      e = cur.e;
+    const look = Math.max(4.9, 3.8 + 0.51 * v);
+    const p = point(look);
+    const err = signed(Math.atan2(p.z - s.z, p.x - s.x) - s.heading);
+    const d = Math.hypot(p.x - s.x, p.z - s.z);
+    const angle = Math.atan2(5.38 * Math.sin(err), Math.max(1.8, d));
+    const limit = Math.min(0.63 / (1 + v / 13), Math.atan(26.7 / Math.max(v * v, 1)));
+    const command = (angle - s.steer * 0.68) / limit;
+    let speed = Math.min(name === 'A1' ? 36.18 : 24, (e.limit / 3.6) * (name === 'A1' ? 1.004 : 0.91));
+    reason = 'cruise';
+    const cap = (u, why) => {
+      if (u < speed) {
+        speed = Math.max(0, u);
+        reason = why;
+      }
+    };
+    for (let i = at; i < edges.length; i++) {
+      const edge = edges[i],
+        ahead = edge.end - m;
+      cap(Math.sqrt(edge.corner ** 2 + Math.max(0, ahead - 3.5) * 9), 'bend');
+      if (edges[i + 1])
+        cap(Math.sqrt((edges[i + 1].e.limit / 3.6) ** 2 + Math.max(0, ahead - 3) * 9), 'limit');
+      if (controls(edge.b, edge.e) && ahead > 0 && ahead < 85) {
+        const lamp = signal(edge.b, now);
+        const line = ahead - stopLine(edge.b, edge.e);
+        const gap = Math.max(0, line - 3.4);
+        if (line > 0 && (lamp === 'red' || (lamp === 'amber' && v * v <= 12 * gap + 3)))
+          cap(Math.sqrt(gap * 8), 'red');
+      }
+      if (ahead > Math.max(42, (v * v) / 8 + 20)) break;
+    }
+    if (Math.abs(err) > 0.23) cap(Math.max(3.2, 6 / Math.sqrt(Math.abs(err))), 'steer');
+    for (const c of ai.cars) {
+      if (!c.e) continue;
+      const x = c.x - s.x,
+        z = c.z - s.z,
+        dx = Math.cos(s.heading),
+        dz = Math.sin(s.heading);
+      const ahead = dx * x + dz * z,
+        offset = z * dx - x * dz;
+      const cos = Math.cos(c.h - s.heading);
+      if (ahead < 0 || ahead > Math.max(20, v * 3.4) || Math.abs(offset) > 22) continue;
+      let follow = false;
+      for (let i = at; i < edges.length && edges[i].start - m < Math.max(30, v * 3.4); i++) {
+        const edge = edges[i];
+        if (c.e !== edge.e || c.b !== edge.b) continue;
+        const next = edges[i + 1]?.e;
+        const merge = next && (next.round || next.lanes < c.e.lanes) && edge.end - m < Math.max(22, 2.4 * v);
+        if (merge || Math.abs(lane(c.e, c.passing) - edge.lat) < 2.25) follow = true;
+        break;
+      }
+      if (!follow) {
+        if (Math.abs(c.y - s.y) > 2.35) continue;
+        const sideways = Math.sin(c.h - s.heading);
+        const side = offset + sideways * c.v * Math.min(ahead / Math.max(2, v), 1.2);
+        const reach = 2.12 + 0.5 * (c.length - c.width) * Math.abs(sideways);
+        if (Math.abs(offset) > reach && Math.abs(side) > reach && offset * side > 0) continue;
+        if (cos < -0.5 && Math.abs(offset) > 1.85) continue;
+      }
+      const pace = Math.max(0, c.v * (follow ? 1 : cos));
+      const gap = ahead - c.length * 0.5 - 5.15 - pace * 0.96;
+      cap(Math.min(Math.sqrt(Math.max(0, pace * pace + gap * 7)), Math.max(0, pace + gap * 0.55)), 'queue');
+    }
+    const brake = v > speed + 0.38;
+    key('KeyW', v < speed - 0.21 && !brake);
+    key('KeyS', brake && v > 1.3);
+    key('Space', speed < 0.1 && v <= 1.4);
+    key('KeyA', command < -0.055);
+    key('KeyD', command > 0.055);
+    desired = speed;
+    stopped = v < 0.55 ? stopped + dt : 0;
+    if (!trace.length || now - trace.at(-1)[0] > 0.4) {
+      trace.push([
+        +now.toFixed(2),
+        at,
+        +m.toFixed(1),
+        +s.x.toFixed(1),
+        +s.z.toFixed(1),
+        +s.y.toFixed(1),
+        +s.speed.toFixed(1),
+        +err.toFixed(2),
+        +speed.toFixed(1),
+        reason,
+        [...down].join('+'),
+      ]);
+      if (trace.length > 32) trace.shift();
+    }
+  }
+  return {
+    drive,
+    release,
+    trace,
+    edges,
+    get at() {
+      return at;
+    },
+    get progress() {
+      return m;
+    },
+    get wanted() {
+      return desired;
+    },
+    get stopped() {
+      return stopped;
+    },
+    get keys() {
+      return keystrokes;
+    },
+    get reason() {
+      return reason;
+    },
+  };
+};

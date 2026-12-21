@@ -13,7 +13,16 @@ const { chromium } = require('playwright');
     await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
     await p.waitForFunction(() => window.roam);
     const result = await p.evaluate(async () => {
-      const { traffic } = await import('/pb/lux-roam/traffic.js');
+      const { traffic, signal } = await import('/pb/lux-roam/traffic.js');
+      const { controls } = await import('/pb/lux-roam/markings.js');
+      const [west, east] = [22903, 166788].map((i) => roam.world.nodes[i]);
+      const paired =
+        west.cycle === east.cycle &&
+        signal(west, 3) === signal(east, 3) &&
+        controls(west, west.first) &&
+        !controls(west, west.second) &&
+        !controls(east, east.first) &&
+        controls(east, east.second);
       const player = { x: 120, z: 120, y: 0, speed: 0, heading: 0, vx: 0, vz: 0 };
       const ai = traffic(new THREE.Scene(), { area: () => [], near: () => null });
       function node(x, z, light = 0) {
@@ -86,6 +95,18 @@ const { chromium } = require('playwright');
       };
       run(10, 110);
       const green = { v: stopped.v, x: stopped.x, back: follower.x };
+      ai.reset();
+      const approach = car(0, a, 16, 8);
+      run(21, 100);
+      const amber = {
+        x: approach.x,
+        v: approach.v,
+        phases: [0, 10, 20.9, 21, 23.9, 24].map((t) => signal(lamp, t)),
+      };
+      ai.reset();
+      const close = car(0, a, 3, 10);
+      run(21, 45);
+      amber.cleared = close.x > 0 && close.v > 0;
       function encounter(circle) {
         ai.reset();
         const n = node(0, 0),
@@ -112,16 +133,65 @@ const { chromium } = require('playwright');
       const junction = encounter(false),
         roundabout = encounter(true);
       ai.reset();
+      const corner = node(0, 0),
+        approachRoad = edge(node(0, -50), corner),
+        exitRoad = edge(corner, node(-100, 0));
+      edge(node(40, 0), corner);
+      const turning = car(0, approachRoad, 16, 8),
+        queue = car(1, exitRoad, 93, 0);
+      queue.hold = 10;
+      run(0, 125);
+      const blockedExit = { z: turning.z, speed: turning.v, reason: turning.reason };
+      queue.hold = 0;
+      run(5, 150);
+      blockedExit.cleared = turning.e === exitRoad && turning.x < -5;
+      // Another car approaches in the outer lane on a wide avenue, at
+      // a greater distance than the narrow crossing's usual lookahead.
+      ai.reset();
+      const boulevard = edge(node(90, 0), corner, 2);
+      boulevard.w = exitRoad.w = corner.w = 5.5;
+      const cross = car(0, approachRoad, 14, 5);
+      const through = { ...player, x: 27, z: -3.3, heading: Math.PI, vx: -10, speed: 10 };
+      const movement = {
+        node: corner,
+        from: approachRoad.a,
+        incoming: approachRoad,
+        after: exitRoad,
+        exit: exitRoad.b,
+        priority: 3,
+        d: 14,
+      };
+      const waits = ai.yields(cross, movement, through, boulevard);
+      through.x = -12;
+      const goes = !ai.yields(cross, movement, through, exitRoad);
+      ai.reset();
       const e = edge(node(-100, 0), node(100, 0));
       const c = car(0, e, 100);
       const hit = ai.collide(c.x, c.z + 0.5, 1, 0),
         above = ai.collide(c.x, c.z + 0.5, 1, 9);
-      return { red, green, junction, roundabout, contact: !!hit, above: !!above };
+      return {
+        red,
+        green,
+        amber,
+        paired,
+        junction,
+        roundabout,
+        blockedExit,
+        waits,
+        goes,
+        contact: !!hit,
+        above: !!above,
+      };
     });
     console.log(JSON.stringify(result));
-    const { red, green, junction, roundabout } = result;
-    assert(red.v === 0 && red.x < 0 && red.x > -5 && red.tail < 0.1 && red.gap > 4.5);
+    const { red, green, amber, junction, roundabout } = result;
+    assert(red.v === 0 && red.x < -3.5 && red.x > -5 && red.tail < 0.1 && red.gap > 4.5);
     assert(green.v > 1 && green.x > 0 && green.back > red.back);
+    assert.deepEqual(amber.phases, ['red', 'green', 'green', 'amber', 'amber', 'red']);
+    assert(amber.cleared && amber.v === 0 && Math.abs(amber.x - red.x) < 0.1);
+    const turn = result.blockedExit;
+    assert(turn.cleared && turn.z < -4 && turn.speed === 0 && turn.reason === 'junction');
+    assert(result.paired && result.waits && result.goes);
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);
       assert.deepEqual(q.crossed, [1, 0]);

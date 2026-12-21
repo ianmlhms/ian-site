@@ -1,3 +1,5 @@
+import { roadHeight } from './profiles.js';
+import { frame, vergePoint } from './streets.js';
 // Adapted from Lux Drive street-light-view, street-lights and bench-view,
 // and the Train Sim crossing-roads-mesh speed and give-way atlas.
 import { PartBuilder } from './part-builder.js';
@@ -263,12 +265,10 @@ export function fittings(scene, world, day, transport) {
       const w = big ? 6.6 : town ? 2.77 : 1.04,
         h = big ? 2.58 : town ? 1.09 : 1.04,
         high = big ? 4.7 : 2.5;
-      const offset = e.w + (big ? 4.15 : town ? 1.86 : 1.03);
-      const x = spec.x - v * offset,
-        z = spec.z + c * offset;
+      const [x, z] = vergePoint(e, frame(e), t, dir, big ? 4.15 : town ? 1.86 : 1.03);
       const q = world.near(x, z);
       if ((!big && !town && q && q.dist < q.e.w + 0.2) || !reserve(x, z)) continue;
-      const y = mix(e.a.y, e.b.y, t) + 0.08;
+      const y = roadHeight(e, t) + 0.08;
       const foot = Math.min(y - 0.38, world.bed(x, z) - 0.25),
         top = y + high + h * 0.34;
       for (const d of big || town ? [-1, 1] : [0]) {
@@ -303,22 +303,18 @@ export function fittings(scene, world, day, transport) {
     for (const e of world.area(s.x, s.z, 222)) {
       if (!(e.flags & 8) || e.tube || e.landmark || e.round || !spacing[e.kind]) continue;
       const gap = spacing[e.kind],
-        c = Math.cos(e.h),
-        v = Math.sin(e.h);
+        f = frame(e);
       for (let u = (gap + gap * 0.33 - (e.along % gap)) % gap; u < e.len; u += gap) {
         if ((e.a.degree > 2 && u < 7) || (e.b.degree > 2 && e.len - u < 7)) continue;
         const t = u / e.len;
         const sides = e.kind < 4 && e.w > 3.1 ? [-1, 1] : [Math.floor((u + e.along) / gap) % 2 ? -1 : 1];
         for (const side of sides) {
-          const lat = side * (e.w + 1.05),
-            x = e.a.x + c * u - v * lat,
-            z = e.a.z + v * u + c * lat;
+          const [x, z] = vergePoint(e, f, t, side, 1.05);
           if (Math.hypot(x - s.x, z - s.z) > 232 || transport.keepClear(x, z)) continue;
-          const y = mix(e.a.y, e.b.y, t);
-          const q = world.near(x, z, y);
-          if ((q && q.dist < q.e.w + 0.6) || !reserve(x, z)) continue;
+          const y = roadHeight(e, t);
+          if (world.occupied(x, y, z, null, 0.6) || !reserve(x, z)) continue;
           const size = e.kind <= 4 ? 1.1 : 0.88;
-          instance(lamps, x, y + (e.flags & 3 ? 0.18 : -0.26), z, Math.atan2(side * v, -side * c), size);
+          instance(lamps, x, y + (e.flags & 3 ? 0.18 : -0.26), z, Math.atan2(side * f.s, -side * f.c), size);
         }
       }
     }

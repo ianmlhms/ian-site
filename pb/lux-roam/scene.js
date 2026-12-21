@@ -20,6 +20,13 @@ const surfaces = new Map([
   ),
 ]);
 const pool = [];
+// Stable local coordinates keep the treeline in place across tile reloads.
+function scatter(x, z) {
+  let k = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
+  k = Math.imul(k ^ (k >>> 16), 0x7feb352d);
+  k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
+  return (k ^ (k >>> 16)) >>> 0;
+}
 // Unindexed flat triangles, recycled in power-of-two buckets.
 class Batch {
   p = [];
@@ -149,16 +156,18 @@ export function landscape(scene, world, day) {
             batch.quad(at(-0.08, 0, 0), at(0.08, 0, 0), at(0.08, 1.54, 0), at(-0.08, 1.54, 0), 0x97633f);
           }
         }
+        const seed = scatter(X, Z);
         if (
           detail &&
           !paved &&
-          ((c === 1 && (i * 37 + j * 17) % 13 === 0) ||
-            ((i * 71 + j * 97) % (c === 4 ? 71 : 145) === 0 && (c === 0 || (c === 4 && !urban) || c === 8)))
+          ((c === 1 && seed % 8 === 0) ||
+            (seed % (c === 4 ? 71 : 145) === 0 && (c === 0 || (c === 4 && !urban) || c === 8)))
         ) {
-          const q = world.near(X, Z);
-          if ((!q || q.dist > q.e.w + 3.2) && !transport.keepClear(X, Z) && !places.hidden(X, Z)) {
-            const angle = Math.sin((X + 9) * 12.3 + (Z - 8) * 46.4) * 6.28;
-            points.push([X + 1.9 * Math.cos(angle), Y, Z + 1.9 * Math.sin(angle)]);
+          const tx = X - 0.25 - ((seed >>> 8) & 255) / 57,
+            tz = Z - 0.25 - ((seed >>> 16) & 255) / 57;
+          const q = world.near(tx, tz);
+          if ((!q || q.dist > q.e.w + 2.6) && !transport.keepClear(tx, tz) && !places.hidden(tx, tz)) {
+            points.push([tx, world.bed(tx, tz), tz, (c === 1 ? 8 : 5) + (seed >>> 24) / 35]);
           }
         }
       }
@@ -272,7 +281,7 @@ export function landscape(scene, world, day) {
       b.walls = b.meshes.walls;
       blocks.set(b.k, b);
     }
-    shade(car, town, furniture, blocks);
+    shade(car, town, furniture, blocks, places.active.get('campus-ground'));
   }
   return {
     update,

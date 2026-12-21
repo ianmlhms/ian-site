@@ -1,3 +1,5 @@
+import { roadHeight, roadWidth, resolveRoads } from './profiles.js';
+import { pairSignals } from './markings.js';
 import { verges } from './verges.js';
 import { decodeStreets } from './streets.js';
 import { cityHeights } from './capital.js';
@@ -7,7 +9,12 @@ export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
 export const mix = (a, b, t) => a + (b - a) * t;
 export const clamp = (t) => Math.max(0, Math.min(1, t));
 async function get(name) {
-  const r = await fetch(new URL('./data/' + name, import.meta.url));
+  // The index names the current regional packs. Revalidate it even on a
+  // direct visit before the site's game-data service worker is active.
+  const r = await fetch(
+    new URL('./data/' + name, import.meta.url),
+    name === 'world.json' ? { cache: 'no-cache' } : {},
+  );
   if (!r.ok) throw Error(name + ' ' + r.status);
   return r;
 }
@@ -118,7 +125,9 @@ export async function load() {
     );
   }
   const streets = decodeStreets(streetData, size, byId, nodes);
+  pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
+  resolveRoads(edges, bins);
   function area(x, z, r) {
     const found = new Set();
     cells(x - r, z - r, x + r, z + r, (k) => {
@@ -127,7 +136,7 @@ export async function load() {
     return [...found];
   }
   // Height continuity keeps a vehicle on its current deck at crossings.
-  function near(x, z, y, terrain = false) {
+  function near(x, z, y, terrain = false, heading, previous) {
     let best = Infinity,
       hit;
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
@@ -135,12 +144,20 @@ export async function load() {
       const { a, b, len } = e,
         dx = b.x - a.x,
         dz = b.z - a.z;
-      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
+      const u = ((x - a.x) * dx + (z - a.z) * dz) / len;
+      const t = clamp(u / len);
       const dist = Math.hypot(x - a.x - t * dx, z - a.z - t * dz),
-        h = mix(a.y, b.y, t);
+        h = roadHeight(e, t);
+      // On a broad avenue a side street's centreline can be several metres
+      // closer than the player's own. Match within the full carriageway,
+      // preferring the current level and the axis of travel at a crossing.
+      const lateral = y == null ? dist : Math.min(dist / e.w, 1) * 2 + Math.max(0, dist - e.w) * 1.6;
       const score =
-        dist +
-        (y == null ? 0 : Math.min(16, Math.abs(y - h) * 1.6)) -
+        lateral +
+        (y == null ? 0 : Math.abs(u - t * len)) -
+        (e === previous && t > 0 && t < 1 && dist <= e.w + 0.1 ? 1.55 : 0) +
+        (heading == null ? 0 : 3.5 * Math.sin(e.h - heading) ** 2) +
+        (y == null ? 0 : Math.min(24, Math.abs(y - h) * 2.5)) -
         (terrain && e.tube ? 3 : 0) -
         (y == null && !terrain ? e.layer * 0.01 : 0);
       if (score < best) {
@@ -161,7 +178,7 @@ export async function load() {
         dz = b.z - a.z;
       const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
       const dist = Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
-      const h = mix(a.y, b.y, t);
+      const h = roadHeight(e, t);
       const target = e.bridge ? Math.min(base, h - 0.4) : h;
       floor = Math.min(floor, mix(target, base, clamp((dist - e.w - 5) / 10)));
     }
@@ -178,7 +195,7 @@ export async function load() {
         dz = b.z - a.z;
       const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
       if (Math.hypot(x - a.x - u * dx, z - a.z - u * dz) < e.w + 1.18)
-        roof = Math.max(roof, mix(a.y, b.y, u) + (e.kind === 0 ? 5.15 : 4.9));
+        roof = Math.max(roof, roadHeight(e, u) + (e.kind === 0 ? 5.15 : 4.9));
     }
     return roof;
   }
@@ -191,7 +208,7 @@ export async function load() {
         dz = b.z - a.z;
       const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
       if (Math.hypot(x - a.x - u * dx, z - a.z - u * dz) > e.w + 1.6) continue;
-      const h = mix(a.y, b.y, u) + (e.tube ? (e.kind === 0 ? 4.7 : 4.44) : -0.88);
+      const h = roadHeight(e, u) + (e.tube ? (e.kind === 0 ? 4.7 : 4.44) : -0.88);
       if (h > above) ceiling = Math.min(ceiling, h);
     }
     return ceiling;
@@ -203,15 +220,17 @@ export async function load() {
         dx = b.x - a.x,
         dz = b.z - a.z;
       const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
-      if (Math.abs(mix(a.y, b.y, u) - y) > 1.3) continue;
+      // Forks can overlap for dozens of metres before two slip roads
+      // diverge. Do not start a rail in the other road's headroom.
+      if (Math.abs(roadHeight(e, u) - y) > 3.7) continue;
       const ex = x - a.x - u * dx,
         ez = z - a.z - u * dz;
-      if (ex * ex + ez * ez < (e.w + pad) ** 2) return true;
+      if (ex * ex + ez * ez < (roadWidth(e, u) + pad) ** 2) return true;
     }
     return false;
   }
-  function height(x, z, y) {
-    const q = near(x, z, y, y == null);
+  function height(x, z, y, heading, previous) {
+    const q = near(x, z, y, y == null, heading, previous);
     if (!q) return elevation(x, z);
     return mix(q.h, elevation(x, z), clamp((q.dist - q.e.w - 3) / 12));
   }
@@ -221,6 +240,12 @@ export async function load() {
     verges: verges(vergeData),
     edges,
     places,
+    starts: Object.fromEntries(
+      Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => [
+        name,
+        { edge: byId[id], dist: cm / 100, reverse: !!(flags & 1), both: !!(flags & 2) },
+      ]),
+    ),
     area,
     height,
     occupied,
@@ -241,7 +266,7 @@ export async function load() {
 }
 export const other = (e, n) => (n === e.a ? e.b : e.a);
 // A* with time costs and an admissible straight-line lower bound.
-export function route(world, start, end) {
+export function route(world, start, end, avoidFirst) {
   const cost = new Float64Array(world.nodes.length).fill(Infinity),
     prev = new Map(),
     heap = [];
@@ -277,8 +302,9 @@ export function route(world, start, end) {
     }
     if (g > cost[n.i]) continue;
     for (const e of n.out) {
-      const b = other(e, n),
-        next = g + e.len / e.limit;
+      const b = other(e, n);
+      if (n === start && b === avoidFirst) continue;
+      const next = g + e.len / e.limit;
       if (next < cost[b.i]) {
         cost[b.i] = next;
         prev.set(b, n);

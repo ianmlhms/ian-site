@@ -1,6 +1,7 @@
+import { roadHeight, roadWidth } from './profiles.js';
 // OSM carriageways. Shared mitres turn adjacent driven edges into one surface.
 // The node patch is only required at junctions, sharp kinks and dead ends.
-import { MARK, laneLayout } from './markings.js';
+import { MARK, laneLayout, stopLine, controls } from './markings.js';
 import { insidePoly } from './landmark-util.js';
 import { PAVED_SQUARES } from './paved-squares.js';
 
@@ -78,14 +79,17 @@ function joinNormal(e, n, c, s) {
     const C = sign * Math.cos(q.h),
       S = sign * Math.sin(q.h);
     const dot = C * c + S * s;
-    if (dot > MAX_TURN && (!e.tube || q.tube)) {
+    if (dot > MAX_TURN) {
       // Intersection of the two parallel offsets. Limit the tip on short
       // switchbacks to keep the opposite side from folding back across traffic.
-      const k = (e.tube || q.tube ? 1 : (e.w + q.w) / (2 * e.w)) / (1 + dot);
+      // Share a single cross-section at the portal. The tunnel floor
+      // used to meet a mitred approach with a square end, leaving a gap.
+      const k = (e.w + q.w) / (2 * e.w * (1 + dot));
       return [-(s + S) * k, (c + C) * k, true];
     }
   }
-  return [-s, c, false];
+  const width = (n === e.a ? e.flareA : e.flareB) ? Math.max(1, 3.35 / e.w) : 1;
+  return [-s * width, c * width, false];
 }
 export function frame(e) {
   const { a, b, h } = e,
@@ -94,6 +98,15 @@ export function frame(e) {
   const [rx, rz, aJoin] = joinNormal(e, a, c, s),
     [bx, bz, bJoin] = joinNormal(e, b, c, s);
   return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin };
+}
+// Use the mitred edge of the rendered ribbon. The nominal OSM width
+// alone can put a post in a lane that narrows over the next segment.
+export function vergePoint(e, f, t, side, gap) {
+  const width = side * roadWidth(e, t);
+  return [
+    mix(e.a.x, e.b.x, t) + mix(f.rx, f.bx, t) * width - side * gap * f.s,
+    mix(e.a.z, e.b.z, t) + mix(f.rz, f.bz, t) * width + side * gap * f.c,
+  ];
 }
 const layouts = new Map();
 function lines(e) {
@@ -200,17 +213,59 @@ export function street(batch, tube, world, e, detail) {
   const f = frame(e);
   function at(u, v, y = 0) {
     const t = u / len;
+    if (e.shoulder) v *= roadWidth(e, t) / w;
     return [
       mix(a.x, b.x, t) + mix(f.rx, f.bx, t) * v,
-      mix(a.y, b.y, t) + 0.07 + y,
+      roadHeight(e, t) + 0.07 + y,
       mix(a.z, b.z, t) + mix(f.rz, f.bz, t) * v,
     ];
   }
+  function split(start, end) {
+    if (e.shoulder) {
+      const { start: a, end: b, length } = e.shoulder;
+      if (a && length > start + 0.03 && length < end - 0.03) return length;
+      if (b && len - length > start + 0.03 && len - length < end - 0.03) return len - length;
+    }
+    if (!e.rise) return 0;
+    const { from, to } = e.rise;
+    if (from > start + 0.03 && from < end - 0.03) return from;
+    if (to > start + 0.03 && to < end - 0.03) return to;
+    return 0;
+  }
   function strip(l, r, tint, y = 0, start = 0, end = len) {
-    if (end - start > 0.025) batch.quad(at(start, l, y), at(start, r, y), at(end, r, y), at(end, l, y), tint);
+    if (end - start <= 0.025) return;
+    const cut = split(start, end);
+    if (cut) {
+      strip(l, r, tint, y, start, cut);
+      strip(l, r, tint, y, cut, end);
+    } else batch.quad(at(start, l, y), at(start, r, y), at(end, r, y), at(end, l, y), tint);
   }
   function up(v, low, high, tint, start = 0, end = len) {
-    batch.quad(at(start, v, low), at(end, v, low), at(end, v, high), at(start, v, high), tint);
+    const cut = split(start, end);
+    if (cut) {
+      up(v, low, high, tint, start, cut);
+      up(v, low, high, tint, cut, end);
+    } else batch.quad(at(start, v, low), at(end, v, low), at(end, v, high), at(start, v, high), tint);
+  }
+  // The ground follows the lower of two adjacent roads in a cutting.
+  // Bring the raised verge down to that ground, leaving bridge spans
+  // open. Never extend a skirt into another traffic lane below it.
+  function support(v, high, tint, start = 0, end = len) {
+    if (e.bridge || !detail) return;
+    const n = Math.ceil((end - start) / 7);
+    let prev, base;
+    for (let i = 0; i <= n; i++) {
+      const u = mix(start, end, i / n);
+      const p = at(u, v, high);
+      const [x, y, z] = p;
+      const foot = Math.min(y - 0.1, world.bed(x, z) - 0.55);
+      const depth = y - foot;
+      const lower = depth > 0.15 && !world.occupied(x, foot + 0.55, z, e, 0.12);
+      const q = [x, lower ? foot : y, z];
+      if (i && (q[1] < y || base[1] < prev[1])) batch.quad(base, q, p, prev, tint);
+      prev = p;
+      base = q;
+    }
   }
   if (detail && e.tube) {
     for (const side of [-1, 1]) {
@@ -244,8 +299,13 @@ export function street(batch, tube, world, e, detail) {
       const sw = Math.min(1.64, w * 0.6);
       for (let v = -w + 0.29; v < w - 0.5; v += 0.92) strip(v, v + 0.48, WHITE, 0.062, t - sw, t + sw);
     }
-    if ((n.light || n.give || (n.degree > 2 && e.kind >= 6)) && (!e.one || n === b) && len > 9 && !e.round) {
-      const u = t ? len - Math.max(rightCut, 2.4) - 0.5 : Math.max(leftCut, 2.4) + 0.5;
+    if (
+      (controls(n, e) || n.give || (n.degree > 2 && e.kind >= 6)) &&
+      (!e.one || n === b) &&
+      len > 9 &&
+      !e.round
+    ) {
+      const u = t ? len - stopLine(n, e) : stopLine(n, e);
       const l = e.one ? -w + 0.28 : t ? 0.14 : -w + 0.28,
         r = e.one || t ? w - 0.28 : -0.14;
       if (n.give && !n.light)
@@ -256,6 +316,15 @@ export function street(batch, tube, world, e, detail) {
   }
   const first = Math.max(leftCut, a.cross ? 2 : 0),
     last = len - Math.max(rightCut, b.cross ? 2 : 0);
+  if (e.round && e.lanes > 1) {
+    // Short, frequent guide marks follow each curved lane. Avoid painting
+    // full-width edge lines across the exits.
+    for (let i = 1; i < e.lanes; i++) {
+      const v = w * ((2 * i) / e.lanes - 1);
+      for (let u = -(e.along % 4.5); u < len; u += 4.5)
+        strip(v - 0.075, v + 0.075, WHITE, 0.034, Math.max(0, u), Math.min(len, u + 1.55));
+    }
+  }
   if (!e.round && e.kind <= 6 && e.lanes >= 1 && (e.one || e.kind < 6 || e.w >= 3.4)) {
     for (const l of lines(e)) {
       const v = l.o;
@@ -285,6 +354,7 @@ export function street(batch, tube, world, e, detail) {
     const v = side * w,
       hw = e.flags & (side < 0 ? 1 : 2) ? (e.kind <= 4 ? 1.85 : 1.43) : 0;
     up(v, e.bridge ? -0.86 : -1.25, 0, e.bridge ? 0x777e81 : 0x837f70);
+    support(v, -1.25, 0x766f64);
     const guard = e.bridge || (e.kind === 0 && !e.round);
     if (!hw && !guard) continue;
     const lo = guard ? leftCut : 0,
@@ -293,6 +363,12 @@ export function street(batch, tube, world, e, detail) {
     const segments = Math.max(1, Math.ceil((hi - lo) / (guard ? 5 : 3)));
     let start = null;
     function section(left, right) {
+      const bend = split(left, right);
+      if (bend) {
+        section(left, bend);
+        section(bend, right);
+        return;
+      }
       if (hw) {
         const lower = (a.cross && left < 2) || (b.cross && right > len - 2);
         const top = lower ? 0.038 : 0.145;
@@ -301,6 +377,7 @@ export function street(batch, tube, world, e, detail) {
         strip(v, v + side * 0.19, KERB, top + 0.009, left, right);
         strip(v + side * 0.19, v + side * hw, SLAB, top, left, right);
         up(v + side * hw, -1, top, 0x949087, left, right);
+        support(v + side * hw, -1, 0x8e897e, left, right);
         for (const u of [left, right]) {
           batch.quad(
             at(u, v, -0.72),

@@ -1,5 +1,7 @@
 # Lux Roam
 
+These are chronological build notes. The [Round 2 results](#round-2) cover the current game. Earlier performance, delivery and gameplay notes describe the prototype.
+
 ## Country bake complete
 
 OSM admin level 2, SRTM, 2,803 kilometre tiles, 262,167 nodes and 270,683 road segments. 721 place choices anchored to the main directed component. Extraction 30.17 s, bake 11.72 s (bake script timer). Data 13,799,150 bytes, largest 1,200,000 bytes.
@@ -81,3 +83,82 @@ Release 61ec1334 matched the live SHA, HTML, world index and region. Live Chromi
 - Lokféierer's nine vehicle designs, paint and signals support 18 nearby vehicles. The queue test stopped two cars 6.24 m apart on red. Both restarted on green. In the roundabout and junction fixtures the priority vehicle crossed first, then the waiting driver proceeded. A second level 9 m higher registered no contact. This is local traffic with simplified priorities and signal phases. It does not simulate full traffic regulations.
 - Added a free-drive choice, turn guidance, off-route recalculation, rotating map and cached country overview. Three slip-lane starts moved to nearby through roads including Niederanven (33 m). All 721 place choices verified in the main directed component. The default 16.4 km trip goes via Kirchberg to the actual school.
 - Browser evidence in shots-r2/gameplay/ includes menu, hatch, coupe, taxi, overview, impact, wall, result and three English WebKit touch sizes. Data size unchanged. Full keyboard journeys, frame pacing and paired screenshots remain open.
+
+Release 78c7952c matched the live SHA, HTML, world index and region. Chromium loaded nine HTTP 206 responses and accelerated on the live game.
+
+### 6 · Keyboard journeys and frame pacing
+
+Early keyboard runs found a guard rail across a slip road, opposing traffic meeting nose to nose where a dual carriageway splits, a blocking queue and a surface road dropping onto the Schuman underpass. The approach now keeps each lane separate, the road match considers direction and width, and the tunnel clearance pass uses the whole crossing. Long vehicles leave more room in traffic. The chase camera checks the vehicle behind. WebKit caught the 512 px sky image being uploaded into a 256 px canvas. The fallback now reserves the full size and both WebKit viewports passed the sky upload test.
+
+#### Departure and street fixes
+
+- Start choices now use lanes checked against roads, walls, trees, street furniture, camera clearance and the main directed component. The mapped points remain the destinations. Belval looks down Avenue des Hauts-Fourneaux at the furnaces, Echternach faces the basilica from Porte Saint-Willibrord and the school starts on Nouvelle route d'Esch at 50 km/h. Each view returns to the chase camera over the first 14 m. A three-second grace period follows a start or reset. Turning across the mouth of an incoming one-way street no longer issues an instant wrong-way fine.
+- Verified all 721 choices and 502 permitted opposite lanes in Chromium. All 1,223 keyboard starts travelled 9.29–14.65 m in two seconds with no blocked cameras, impacts, fines or airborne frames. Checked connectivity in both directions and planned trips from each start. The three landmark starts are 213–238 m from their destination anchors. The last clearance audit moved the Binsfeld departure to avoid a lamp.
+- A wall extended into Faubourg in Esch. Comparing the packed footprints with OSM through-road widths found 13,547 such intersections across Luxembourg. Fitted 10,003 frontages and their roofs together. A further 23 tight corners use the clipped outline with a simplified roof. The independent packed-file audit verified all 244,146 footprints clear of nominal through-road widths on the surface. This excludes service roads, bridges and tunnels. The updated regions bake took 10.25 s from cached inputs. Readback counted 2,019,201 roof planes.
+- Traffic now leaves room at merging lanes and for the tail of a vehicle stopped across a junction. Roundabouts have lane guides, portals share their approach cross-section and forest positions use stable local variation. The painted paths, areas and markings of Lux Drive's campus now share a single texture projected onto the road-carved terrain. The game page uses the site's module hash generator so a returning driver gets matching scripts.
+- The final photo comparison exposed a tree growing out of the Schiessentümpel pool. Cleared the forest mask between the mapped footbridge and the pool, leaving the trees on the two banks.
+- 49,842,050 bytes in 82 data files. The largest is region-05bdf9a04417d7.bin at 1,469,866 bytes. There are 2,796 independently compressed kilometre tiles in 64 regions.
+
+#### Interactive keyboard drives
+
+I picked the turns, braking points and distances from the driving views and the harness's road and traffic notes. `steer.cjs` accepts held key combinations and translates hand-entered relative turns and speed targets to W/A/S/D/Space pulses at 60 Hz. The car always moves under its own physics. The practice session pauses between instructions. For the long default trip I replayed my earlier inputs through the motorway exit before continuing by hand. Times are in-game seconds. Each row is a completed exploratory drive during development, including mistakes and problems found along the way.
+
+| Trip | Metres | Seconds | Contacts | Damage | Fines | Finish image under shots-r2/ |
+|---|---:|---:|---:|---:|---:|---|
+| Niederanven via Kirchberg to LAML | 16,417.4 | 1,421.35 | 6 | 46% | €815 | hand6/174-Niederanven.png |
+| Kirchberg via Pont Rouge and Pont Adolphe to Gare | 4,872.8 | 589.95 | 3 | 30% | €1,025 | hand3/155-Kirchberg.png |
+| A1, peak 131.4 km/h | 4,486.9 | 137.17 | 1 | 4% | €75 | hand2/023-A1.png |
+| Esch-sur-Alzette to Schifflange | 2,965.7 | 386.30 | 1 | 9% | €150 | hand3/075-Esch-sur-Alzette.png |
+| Clervaux to Marnach | 4,238.7 | 402.23 | 3 | 30% | €450 | hand3/034-Clervaux.png |
+| Vianden to Bettel | 3,227.8 | 289.95 | 0 | 0% | €0 | hand2/077-Vianden.png |
+
+The first Vianden drive had three contacts. Braking earlier and taking a wider turn cleared the second attempt. On the way to LAML I backed out of traffic and a lamp without resetting. The arrival view now shows the school and Forum from above the access lane.
+
+- The Kirchberg exit guard rail used to jump into a through lane where three lanes split. Tapering the shoulder over up to 48 m let the same inputs clear the exit at 76.5 km/h. Lamps and signs follow the same changing verge as the road, including the narrowing on Boulevard Pierre Dupong. A regression test probes both locations.
+- A three-second amber phase and an approach indicator make a signal visible behind a bus. The queue, painted line and fine share a stopping point. Paired posts on the same short crossing now show the same phase. Entering on amber and reversing out of a blockage both cost €0. Entering on red cost €145. Sustained wrong-way driving still cost €145.
+- In the traffic fixtures, a car waited 5.29 m short of a junction with a blocked exit and moved when the exit cleared. Cars stopped 4.34–4.35 m before the signal on red and amber. The two cars in the red queue kept a 6.57 m gap between centres. Roundabout and merging traffic yielded in the priority tests.
+
+#### Repeatable keyboard checks
+
+After the fixes, the separate `keyboard.cjs` feedback driver used key events at 25 Hz to complete all six routes in Chromium and WebKit. Each engine covered 36.21 km with 73,893 simulation samples and 4,347 ground rays. Each loaded up to nine detail tiles. Both recorded zero collisions, damage, fines, missing tiles, holes, falls, launches and airborne frames. Longest low-motion spell while trying to move was 0.08 s. At Boulevard de la Foire on the Gare route the width check flagged 0.20 s outside the approach lane. Extra rays at all five samples hit the asphalt junction patch 4.9–5.0 cm above the physics surface. Both engines crossed the two specified bridges. The A1 run peaked at 130.4 km/h and spent 13.08 s at or above 129.5 km/h.
+
+| Start | km | Ground rays per engine | Peak km/h |
+|---|---:|---:|---:|
+| Niederanven | 16.385 | 1,959 | 87.2 |
+| Kirchberg | 4.885 | 590 | 46.8 |
+| A1 | 4.488 | 539 | 130.4 |
+| Esch-sur-Alzette | 2.982 | 361 | 46.9 |
+| Clervaux | 4.239 | 507 | 82.5 |
+| Vianden | 3.231 | 391 | 82.6 |
+
+#### Frame pacing
+
+The frame test uses real animation frames while driving for 12 seconds per location after streaming. The six full journeys above run on an accelerated simulation clock and are excluded from these numbers. Both Playwright engines ran on the same Apple M1 Mac mini with GPU acceleration. Tablet emulation used touch, 1180 × 820 CSS pixels and DPR 2. Desktop used 1440 × 900 and DPR 1. The game caps the 3D render scale at 1.25 and steps it down below 42 fps.
+
+| Start | Chromium tablet fps | Chromium desktop fps | WebKit tablet fps | WebKit desktop fps |
+|---|---:|---:|---:|---:|
+| Niederanven | 60.00 | 60.00 | 60.04 | 59.98 |
+| Kirchberg | 60.00 | 60.00 | 59.99 | 59.95 |
+| A1 | 60.00 | 60.00 | 59.99 | 59.90 |
+| Esch-sur-Alzette | 60.00 | 60.00 | 59.81 | 59.70 |
+| Clervaux | 60.00 | 60.00 | 59.87 | 59.99 |
+| Vianden | 60.00 | 60.00 | 59.75 | 59.78 |
+
+All 24 windows had nine detail tiles, keyboard movement, zero contacts and the initial render scale. The 95th percentile frame time was at most 16.8 ms in Chromium and 18 ms in WebKit. Of 17,282 frames, 13 took more than 33.45 ms, with a 42 ms maximum. Peak load was 100 draw calls and 187,363 triangles in these windows. The local menu was ready in 1.27–1.39 seconds. An interrupted WebKit desktop pass lost the local server. The table uses a complete replacement run, and the harness now rejects timings with missing tiles.
+
+#### Evidence
+
+All images are local under `~/Library/Caches/luxroam-work/shots-r2/`. Each name below refers to a PNG unless specified.
+
+- `landmarks-before/` and `landmarks/` contain 27 matching pairs using the IDs in [the photograph list](REFERENCES.md). The latter also has `sheet-0`, `sheet-9` and `sheet-18` for side-by-side inspection.
+- `before/`, `after/` and `after-webkit/` include Niederanven, Kirchberg, A1, Esch-sur-Alzette, Clervaux, Vianden and minimap. After images include six `-end` results, A1-130, kirchberg-exit, Kirchberg-verge, serra, pont-rouge, pont-adolphe, schuman and laml.
+- `moving/` has each of the six starts in motion for both engines and sizes. File names use the engine, tablet or desktop, then the start name.
+- `starts/` includes Belval, Lycée-Aline-Mayrisch and Echternach. `hand/` through `hand6/` contain interactive practice, screenshots and `keys.json` logs, including interrupted attempts and the finishes listed above.
+- `gameplay/` includes the menu, three cars, overview, wall, impact, result, amber, exit-shoulder, lamp-clearance and touch, menu and signal views at widths 390, 844 and 1180. Further examples are in `facades/`, `streets/` and `transit/` as described above.
+- The parent work cache holds `starts-verify.json`, `keyboard-*.json`, `drive-*.json` and `fps-*.json`. The [bake and test guide](../../scripts/luxroam/README.md) explains how to reproduce them.
+
+#### Remaining limitations
+
+The hardware tests cover an M1 Mac mini. Physical iPad and MacBook Air performance and school network latency remain unmeasured. Distant buildings switch to simpler roofs. The coarse land mask, some abrupt kerbs or portal sides and simplified regional landmarks are visible in close views. Bridge and rail heights outside the surveyed city remain approximate. Traffic uses local rules and simple signal cycles. It can hesitate in tight traffic. The countrywide checks cover graph connectivity, lane departures and building setbacks. Only the six named journeys were driven in full.
+
+The local checks are complete. Release verification is pending.

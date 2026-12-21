@@ -1,20 +1,26 @@
+import { roadHeight, gradeAt } from './profiles.js';
 import { other, angle, distance, mix, clamp } from './world.js';
 import { mulberry, SPEC, pickType, trafficModels } from './motor-pool.js';
 import { contact } from './collisions.js';
-import { laneLayout } from './markings.js';
+import { laneLayout, stopLine, controls } from './markings.js';
+import { frame, vergePoint } from './streets.js';
 
 const T = THREE;
 const COUNT = 18,
   POSTS = 42;
-export const red = (n, t) => n.light && (t + (n.i % 9)) % 24 < 10;
+export function signal(n, t) {
+  if (!n.light) return null;
+  const phase = (t + (n.cycle ?? n.i % 9)) % 24;
+  return phase < 10 ? 'red' : phase < 21 ? 'green' : 'amber';
+}
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
-const grade = (a, b, len) => Math.atan2(b.y - a.y, len);
+
 const laneOffsets = new WeakMap();
 
 // The rightmost through lane, clear of the motorway hard shoulder. Vehicles
 // on a one-lane two-way road leave room for meeting traffic where possible.
 export function lane(e, passing = false) {
-  if (!e.one) return Math.max(0, Math.min(e.w - 1.08, e.w > 0.1 && e.lanes >= 4 ? e.w * 0.68 : e.w * 0.48));
+  if (!e.one) return Math.max(0, Math.min(e.w - 1.08, e.lanes >= 4 ? e.w * 0.68 : e.w * 0.415));
   if (e.round || e.lanes < 2) return 0;
   let offsets = laneOffsets.get(e);
   if (!offsets) {
@@ -35,7 +41,13 @@ export function lane(e, passing = false) {
     offsets = [r - width * 0.5, l + width * 0.5];
     laneOffsets.set(e, offsets);
   }
-  return offsets[passing ? 1 : 0];
+  // Some OSM lane counts include a reserved tram or bus lane.
+  return Math.min(offsets[passing ? 1 : 0], e.tramEdge ?? Infinity);
+}
+
+// A divided road tapers into the two-way lanes at the shared node.
+export function laneAt(e, n, passing = false) {
+  return (n === e.a ? e.flareA : e.flareB) ? 1.53 : lane(e, passing);
 }
 
 // Two batches for the signal posts and heads, one for the coloured lenses.
@@ -55,6 +67,7 @@ function signals(scene) {
   const heads = make(new T.BoxGeometry(0.52, 1.34, 0.52), new T.MeshLambertMaterial({ color: 0x18202b }));
   const lenses = make(new T.SphereGeometry(0.21, 10, 7), new T.MeshBasicMaterial());
   const RED = new T.Color('#ff2a18'),
+    AMBER = new T.Color('#ffb217'),
     GREEN = new T.Color('#33fa88'),
     matrix = new T.Matrix4();
   return (lights, t) => {
@@ -62,12 +75,11 @@ function signals(scene) {
     posts.count = heads.count = lenses.count = n;
     for (let i = 0; i < n; i++) {
       const a = lights[i],
-        e = a.first,
-        h = e.h,
-        w = e.w + 0.46,
-        r = red(a, t);
-      const x = a.x - Math.sin(h) * w,
-        z = a.z + Math.cos(h) * w;
+        e = a.postEdge,
+        forward = e.b === a,
+        h = e.h + (forward ? 0 : Math.PI),
+        phase = signal(a, t);
+      const [x, z] = a.post;
       posts.setMatrixAt(i, matrix.makeTranslation(x, a.y + 1.7, z));
       heads.setMatrixAt(i, matrix.makeRotationY(-h).setPosition(x, a.y + 3.38, z));
       lenses.setMatrixAt(
@@ -75,9 +87,9 @@ function signals(scene) {
         matrix
           .makeRotationY(-h)
           .scale(new T.Vector3(1.86, 1, 1))
-          .setPosition(x, a.y + (r ? 3.77 : 3), z),
+          .setPosition(x, a.y + (phase === 'red' ? 3.77 : phase === 'amber' ? 3.38 : 3), z),
       );
-      lenses.setColorAt(i, r ? RED : GREEN);
+      lenses.setColorAt(i, phase === 'red' ? RED : phase === 'amber' ? AMBER : GREEN);
     }
     posts.instanceMatrix.needsUpdate =
       heads.instanceMatrix.needsUpdate =
@@ -134,14 +146,21 @@ export function traffic(scene, world, transport) {
     if (c.plan[0] && c.plan[0].a !== c.b) c.plan = [];
     let d = c.e.len - c.u,
       q = c;
-    const reach = Math.max(42, (c.v * c.v) / 6 + 18);
+    const reach = Math.max(c.e.kind <= 1 ? 125 : 42, (c.v * c.v) / 6 + 18);
     let target = Math.min((c.e.limit / 3.6) * c.ability, c.length > 6 ? 23 : 36);
     let stop = Infinity,
       junction = null;
     for (let i = 0; d < reach && i < 32; i++) {
-      if (q.b.light && red(q.b, now)) {
-        stop = d;
-        break;
+      if (controls(q.b, q.e)) {
+        const phase = signal(q.b, now);
+        const line = d - stopLine(q.b, q.e);
+        const space = line - c.length / 2 - 0.7;
+        // Brake on amber if there is still room. Once across the bar,
+        // clear the crossing even if the light changes behind the car.
+        if (line > 0 && (phase === 'red' || (phase === 'amber' && c.v ** 2 <= 10 * Math.max(0, space) + 1))) {
+          stop = line;
+          break;
+        }
       }
       let next = c.plan[i];
       if (!next) {
@@ -156,6 +175,7 @@ export function traffic(scene, world, transport) {
           incoming: q.e,
           from: q.a,
           after: next.e,
+          exit: next.b,
           entry,
           d,
           priority: q.e.round ? -3 : entry || q.b.give ? 12 : q.e.kind,
@@ -179,51 +199,51 @@ export function traffic(scene, world, transport) {
     const h = angle(a, b),
       dx = Math.cos(h),
       dz = Math.sin(h);
-    const lat = lane(e, c.passing);
+    const start = laneAt(e, a, c.passing),
+      end = laneAt(e, b, c.passing);
+    const lat = mix(start, end, u / e.len);
     const before = c.previous || e,
       after = c.plan[0]?.e || e;
-    const left = lane(before, c.passing),
-      right = lane(after, c.passing);
+    const left = laneAt(before, a, c.passing),
+      right = laneAt(after, b, c.passing);
     const f = Math.min(e.len * 0.5, 5);
     const offset =
-      u < f ? mix((left + lat) / 2, lat, u / f) : mix((right + lat) / 2, lat, clamp((e.len - u) / f));
-    // Blend the road normals near a turn. In particular keep the left
-    // and right lane centres continuous at a bend in a two-way street.
-    const normal = (a, b) => [-Math.sin(angle(a, b)), Math.cos(angle(a, b))];
+      u < f ? mix((left + start) / 2, lat, u / f) : mix((right + end) / 2, lat, clamp((e.len - u) / f));
+    // Mitre the offset lines as well as turning the body. Averaging
+    // normals alone pulls both lanes into the same point on a sharp bend.
     let nx = -dz,
       nz = dx;
-    if (c.previous && u < f) {
-      const [x, z] = normal(other(before, a), a),
-        k = (1 - u / f) * 0.5;
-      nx = mix(nx, x, k);
-      nz = mix(nz, z, k);
-    } else if (c.plan[0] && e.len - u < f) {
-      const [x, z] = normal(b, c.plan[0].b),
-        k = (1 - (e.len - u) / f) * 0.5;
-      nx = mix(nx, x, k);
-      nz = mix(nz, z, k);
+    if ((c.previous && u < f) || (c.plan[0] && e.len - u < f)) {
+      const joining = u < f;
+      const bearing = joining ? angle(other(before, a), a) : angle(b, c.plan[0].b);
+      const k = 1 - (joining ? u : e.len - u) / f;
+      const m = 1 / Math.max(0.94, 1 + Math.cos(bearing - h));
+      nx = mix(nx, (nx - Math.sin(bearing)) * m, k);
+      nz = mix(nz, (nz + Math.cos(bearing)) * m, k);
     }
     c.x = a.x + dx * u + nx * offset;
     c.z = a.z + dz * u + nz * offset;
-    c.y = mix(a.y, b.y, u / e.len);
+    const t = e.a === a ? u / e.len : 1 - u / e.len;
+    c.y = roadHeight(e, t);
     const next = c.plan[0],
       turn = next ? signed(angle(b, next.b) - h) : 0;
     const aim = h + turn * 0.47 * clamp(1 - (e.len - u) / Math.min(5, e.len));
-    c.pitch = grade(a, b, e.len);
+    c.pitch = Math.atan(gradeAt(e, t)) * (e.a === a ? 1 : -1);
     c.h = dt && Number.isFinite(c.h) ? c.h + signed(aim - c.h) * Math.min(1, dt * 11) : aim;
   }
   function spawn(c, player) {
     c.e = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const e = local[Math.floor(rng() * local.length)];
-      if (!e || e.len < 4 || e.kind === 9 || e.round) continue;
+      if (!e || e.len < 6 || e.kind === 9 || e.round || (e.w < 2.35 && !e.one)) continue;
       const a = e.one || rng() < 0.5 ? e.a : e.b,
         b = other(e, a),
         u = rng() * e.len;
       const type = pickType(rng, e.kind),
         spec = SPEC[type];
       if (spec.W > e.w || e.len < spec.L || (e.w < 2.8 && spec.L > 5)) continue;
-      if (b.light && e.len - u < spec.L + 2) continue;
+      if (spec.L > 7 && !e.one && e.w < 4.2) continue;
+      if (((b.light || b.degree > 2) && e.len - u < spec.L + 3) || (a.degree > 2 && u < spec.L + 1)) continue;
       Object.assign(c, {
         e,
         a,
@@ -245,22 +265,68 @@ export function traffic(scene, world, transport) {
       });
       position(c, 0);
       const dist = distance(player, c);
-      if (dist > 320 || dist < 52 || cars.some((q) => q !== c && q.e && distance(c, q) < 14)) {
+      if (
+        dist > 320 ||
+        dist < Math.max(75, Math.abs(player.speed) * 3.2) ||
+        cars.some((q) => q !== c && q.e && distance(c, q) < 23)
+      ) {
         c.e = null;
         continue;
       }
-      c.v = Math.min(8, e.limit / 5.6, (e.len - u) * 0.55);
+      c.v =
+        e.kind === 0 && e.limit >= 90
+          ? Math.min(e.limit / 4.7, c.length > 6 ? 20 : 28)
+          : Math.min(9, e.limit / 5.6, (e.len - u) * 0.55);
       return;
     }
   }
   // A vehicle already on the circle always goes first. At a junction,
   // explicit give-way, road class and then arrival order decide priority.
-  function yields(c, j, player) {
+  function yields(c, j, player, playerRoad) {
     if (!j || j.d > Math.max(24, c.v * 2.7) || j.incoming.round) return false;
     const n = j.node,
       h = angle(j.from, n);
     const owner = owners.get(n);
-    if (owner && owner.car !== c && owner.until > now) return true;
+    // Do not stop a car already straddling the junction. A following
+    // vehicle cannot reserve the intersection ahead of it.
+    if (j.d < c.length * 0.5 + 0.7) return false;
+    // On a turn the queue on the exit road can be behind the driver's
+    // shoulder. Leave room for the full car before entering the junction.
+    const exitHeading = angle(n, j.exit);
+    if (Math.cos(exitHeading - h) < 0.88) {
+      const dx = Math.cos(exitHeading),
+        dz = Math.sin(exitHeading),
+        offset = laneAt(j.after, n, c.passing);
+      for (let i = 0; i <= cars.length; i++) {
+        const q = cars[i] || player;
+        if (q === c || (q === player ? playerRoad : q.e) !== j.after || (q.v ?? q.speed) > 2.5) continue;
+        if (Math.cos((q.h ?? q.heading) - exitHeading) < 0.65) continue;
+        const x = q.x - n.x,
+          z = q.z - n.z,
+          along = x * dx + z * dz;
+        if (along < -1 || along > c.length + (q.length || 4.4) * 0.5 + 2.2) continue;
+        if (Math.abs(z * dx - x * dz - offset) < (c.width + (q.width || 1.86)) * 0.5 + 0.2) return true;
+      }
+    }
+    // At a wide junction the turning car reaches a lane several metres
+    // before its graph node. Let an approaching driver clear that lane
+    // even if another vehicle previously reserved the same turn.
+    if (
+      playerRoad &&
+      playerRoad !== j.incoming &&
+      Math.abs(player.y - n.y) < 2.8 &&
+      player.speed > 1 &&
+      Math.cos(h - player.heading) < 0.6 &&
+      Math.cos(exitHeading - player.heading) > 0.72
+    ) {
+      const x = n.x - player.x,
+        z = n.z - player.z;
+      const along = x * Math.cos(player.heading) + z * Math.sin(player.heading);
+      const lateral = z * Math.cos(player.heading) - x * Math.sin(player.heading);
+      const time = 2.3 + Math.min(1.3, (n.w + c.length * 0.4) / 6);
+      if (Math.abs(lateral) < j.after.w + 1 && along > -1 && along < 4 + time * player.speed) return true;
+    }
+    if (owner && owner.until > now) return owner.car !== c && owner.incoming !== j.incoming;
     const playerDist = distance(n, player);
     if (Math.abs(player.y - n.y) < 2.8 && playerDist < Math.max(8, Math.abs(player.speed) * 1.65)) {
       const q = world.near(player.x, player.z, player.y);
@@ -283,7 +349,7 @@ export function traffic(scene, world, transport) {
           (d < Math.max(8, q.v * 2.65) && (n.x - q.x) * Math.cos(q.h) + (n.z - q.z) * Math.sin(q.h) > 0))
       )
         return true;
-      if (q.e === j.incoming) continue;
+      if (q.e === j.incoming || (q.wait > 2 && q.reason === 'queue')) continue;
       if (d < 1.6 + q.length * 0.45 && q.v > 0) return true;
       const k = q.junction;
       if (!k || k.node !== n || k.d > Math.max(q.v * 2.8, 14)) continue;
@@ -295,7 +361,7 @@ export function traffic(scene, world, transport) {
         return true;
     }
     if (j.d < c.length * 0.5 + 4 && (!owner || owner.until <= now))
-      owners.set(n, { car: c, until: now + 1.7 });
+      owners.set(n, { car: c, incoming: j.incoming, until: now + 1.7 });
     return false;
   }
   let now = 0;
@@ -304,10 +370,19 @@ export function traffic(scene, world, transport) {
     if (distance(origin, player) > 58) {
       origin = { x: player.x, z: player.z };
       local = world.area(player.x, player.z, 270);
-      lights = [...new Set(local.flatMap((e) => [e.a, e.b]).filter((n) => n.light))].sort(
-        (a, b) => distance(a, player) - distance(b, player),
-      );
+      lights = [...new Set(local.flatMap((e) => [e.a, e.b]).filter((n) => n.light))]
+        .filter((n) => {
+          if (n.post) return true;
+          const e = [n.first, n.second].find((q) => q && controls(n, q) && (!q.one || q.b === n));
+          if (!e && n.insideCrossing) return false;
+          n.postEdge = e || n.first;
+          const forward = n.postEdge.b === n;
+          n.post = vergePoint(n.postEdge, frame(n.postEdge), forward ? 1 : 0, forward ? 1 : -1, 0.65);
+          return true;
+        })
+        .sort((a, b) => distance(a, player) - distance(b, player));
     }
+    const playerRoad = world.near(player.x, player.z, player.y, false, player.heading)?.e;
     for (const [n, o] of owners) if (o.until < now) owners.delete(n);
     for (const c of cars) {
       if (!c.e || distance(c, player) > 355) spawn(c, player);
@@ -330,10 +405,27 @@ export function traffic(scene, world, transport) {
       if (!c.e) continue;
       let target = c.target,
         free = c.stop - c.length * 0.5 - 0.7;
+      c.behind = null;
       let reason = c.stop < Infinity ? 'red' : '';
       const j = c.junction;
-      if (yields(c, j, player)) {
-        free = Math.min(free, j.d - c.length * 0.5 - Math.max(2, j.node.w * 0.8));
+      // Divided intersections often have a second give-way point
+      // closer than a car length. Look through that short connector
+      // before entering so a queue does not stop in the crossing.
+      if (
+        j &&
+        j.after.len < 10 &&
+        j.exit.degree > 2 &&
+        !j.incoming.round &&
+        Math.abs(player.y - j.exit.y) < 2.8 &&
+        playerRoad !== j.incoming &&
+        distance(player, j.exit) < Math.max(6, player.speed * 1.65) &&
+        (j.exit.x - player.x) * player.vx + (j.exit.z - player.z) * player.vz > 0
+      ) {
+        free = Math.min(free, j.d + j.after.len - c.length * 0.5 - j.exit.w - 1.1);
+        reason = 'junction';
+      }
+      if (yields(c, j, player, playerRoad)) {
+        free = Math.min(free, j.d - c.length * 0.5 - Math.max(2.5, j.node.w + 1.15));
         reason = j.entry ? 'roundabout' : 'junction';
       }
       const dx = Math.cos(c.h),
@@ -346,18 +438,75 @@ export function traffic(scene, world, transport) {
         const x = q.x - c.x,
           z = q.z - c.z,
           along = x * dx + z * dz;
-        if (along < 0.1 || along > Math.max(18, 3 * c.v)) continue;
-        if (Math.abs(x * dz - z * dx) > (c.width + (q.width || 1.86)) * 0.5 + 0.15) continue;
+        if (along < -6 || along > Math.max(18, 3 * c.v)) continue;
         const facing = Math.cos(c.h - (q.h ?? q.heading));
-        if (facing < -0.6 && along > 10) continue;
-        const gap = along - (c.length + (q.length || 4.4)) * 0.5 - 1.15;
+        // A queue across a junction may leave the player's rear bumper
+        // across the path of a turning car. Project the whole capsule
+        // onto the lateral axis when the car has almost stopped.
+        const tail =
+          q === player && Math.abs(player.speed) < 2.5 ? 1.35 * Math.abs(Math.sin(c.h - player.heading)) : 0;
+        const reach =
+          (c.width + (q.width || 1.86)) * 0.5 + tail + (facing > 0.55 && c.length > 6 ? 0.68 : 0.17);
+        const side = z * dx - x * dz;
+        // Match speed and leave a gap before the two ribbons begin to
+        // overlap. At equal speed two drivers can stay side by side on
+        // an entry ramp until the last moment.
+        const road = q === player ? playerRoad : q.e;
+        const h = q.h ?? q.heading;
+        const ramp =
+          j &&
+          road &&
+          facing > 0.91 &&
+          Math.abs(side) < 13 &&
+          j.incoming.kind <= 1 &&
+          road.kind <= 1 &&
+          road !== c.e &&
+          road.w > j.incoming.w + 0.25 &&
+          j.after.w > j.incoming.w &&
+          j.d < 110 &&
+          Math.abs((j.node.x - q.x) * Math.sin(h) - (j.node.z - q.z) * Math.cos(h)) < j.after.w + 1.5;
+        // Adjacent lanes converge on a single path around the island.
+        // Queue before the entry, while the two cars still have room.
+        const narrowing =
+          j &&
+          j.incoming.one &&
+          j.incoming.lanes > 1 &&
+          (j.entry || j.after.lanes < j.incoming.lanes) &&
+          j.d < Math.max(20, c.v * 2.5) &&
+          along > 0.1 &&
+          facing > 0.8 &&
+          (road === j.incoming || road === c.e || road === j.after) &&
+          Math.abs(side) < 2 * j.incoming.w;
+        const merging = ramp || narrowing;
+        if (!merging && along < 0.1) continue;
+        if (!merging && Math.abs(side) > reach) {
+          if (facing < 0.9 || Math.abs(side) > 6 || along < 1) continue;
+          const speed = q === player ? q.speed : q.v;
+          const closing = c.v - speed * facing;
+          if (closing <= 0.2) continue;
+          const t = Math.min(2.4, along / closing);
+          const later = side + t * speed * Math.sin((q.h ?? q.heading) - c.h);
+          if (Math.abs(later) > reach && Math.sign(later) === Math.sign(side)) continue;
+        }
+        // Right of way at a fork is settled above. Projecting the queue
+        // through a bend made stationary cars on crossing streets block
+        // each other. Only follow traffic travelling down the same lane.
+        if (q !== player && facing < 0.5) continue;
+        if (q === player && facing < 0.5 && along > c.length * 0.5 + 4) continue;
         const rate = Math.max(0, facing * (q === player ? q.speed : q.v));
-        const pace = Math.max(0, Math.min(rate + gap * 0.63, Math.sqrt(rate * rate + Math.max(0, gap) * 7)));
+        const gap = along - (c.length + (q.length || 4.4)) * 0.5 - 1.15 - 0.68 * rate;
+        // Come to a finite stop behind a stationary car. Chasing a
+        // fraction of the remaining gap alone makes a queue creep forever.
+        const pace =
+          rate < 0.2
+            ? Math.sqrt(5.5 * Math.max(0, gap - 1.15))
+            : Math.max(0, Math.min(rate + gap * 0.63, Math.sqrt(rate * rate + Math.max(0, gap) * 7)));
         if (pace < target) {
           target = pace;
           reason = 'queue';
+          c.behind = q === player ? 'player' : q.id;
         }
-        if (rate < 0.2) free = Math.min(free, gap < 0.85 ? 0 : gap - 0.5);
+        if (rate < 0.2) free = Math.min(free, Math.max(0, gap - 1.15));
       }
       if (transport) {
         const tram = transport.sim.collide(c.x + dx * (c.length / 2 + 4), c.z + dz * (c.length / 2 + 4), 2);
@@ -389,9 +538,13 @@ export function traffic(scene, world, transport) {
       if (c.e) position(c, dt);
     }
   }
-  function collide(x, z, radius, y) {
+  function collide(x, z, radius, y, camera = false) {
     for (const c of cars) {
-      if (!c.e || Math.abs(c.y - y) > 2.35 || Math.abs(x - c.x) + Math.abs(z - c.z) > 13) continue;
+      if (!c.e || Math.abs(x - c.x) + Math.abs(z - c.z) > 13) continue;
+      if (camera) {
+        const height = SPEC[c.type].roof ?? SPEC[c.type].H ?? 3.55;
+        if (y < c.y - radius || y > c.y + height + radius) continue;
+      } else if (Math.abs(c.y - y) > 2.35) continue;
       const dx = Math.cos(c.h),
         dz = Math.sin(c.h),
         half = (c.length - c.width) * 0.5;

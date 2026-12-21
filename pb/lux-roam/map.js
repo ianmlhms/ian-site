@@ -1,5 +1,5 @@
 import { distance } from './world.js';
-import { red } from './traffic.js';
+import { signal } from './traffic.js';
 const mapSize = 520;
 let overview;
 function country(world) {
@@ -175,7 +175,10 @@ export function drawMap(canvas, world, s, path, index, ai, land, time) {
     dot(path.at(-1), big ? 6 : 12, '#ef4e36');
   }
   if (!big) {
-    for (const n of ai.lights) dot(n, 6, red(n, time) ? '#dc3934' : '#229b6c');
+    for (const n of ai.lights) {
+      const phase = signal(n, time);
+      dot(n, 7, phase === 'red' ? '#dc3934' : phase === 'amber' ? '#f8941c' : '#229b6c');
+    }
     for (const c of ai.cars) if (c.e && Math.abs(s.y - c.y) < 4) dot(c, 4.7, '#5e707b');
   }
   g.save();

@@ -7,7 +7,8 @@ mkdirSync(out, { recursive: true });
 (async () => {
   const b = await chromium.launch({
     executablePath: process.env.CHROME,
-    args: ['--enable-unsafe-swiftshader'],
+    args:
+      process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-unsafe-swiftshader'],
   });
   try {
     const errors = [];
@@ -18,6 +19,10 @@ mkdirSync(out, { recursive: true });
     });
     await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
     await p.waitForFunction(() => window.roam);
+    await p.evaluate(() => {
+      roam.setManual?.(true);
+      roam.camera.clearViewOffset();
+    });
     await p.addStyleTag({ content: 'body > :not(#view){display:none!important}' });
     console.log(
       await p.evaluate(() => {

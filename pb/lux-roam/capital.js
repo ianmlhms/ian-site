@@ -65,27 +65,54 @@ export function cityHeights(bytes, meta, nodes, edges) {
   return elevation;
 }
 
+// Lux Drive's ground model paints the areas, paths and field markings in
+// order. Project them onto this game's road-carved terrain. Drawing them as
+// separate meshes on a coarser DEM hid the lines and caused z-fighting.
+function campusPaint(d, m) {
+  const tile = document.createElement('canvas');
+  tile.width = 2048;
+  tile.height = Math.ceil((tile.width * m.step[2]) / m.step[0]);
+  const g = tile.getContext('2d');
+  const sx = tile.width / 65535,
+    sz = tile.height / 65535;
+  g.lineJoin = 'round';
+  g.lineWidth = 0.85;
+  for (let off = 0; off < d.byteLength; off += 21) {
+    const colour =
+      'rgb(' + d.getUint8(off + 18) + ',' + d.getUint8(off + 19) + ',' + d.getUint8(off + 20) + ')';
+    g.fillStyle = g.strokeStyle = colour;
+    g.beginPath();
+    for (let i = off; i < off + 18; i += 6)
+      g.lineTo(d.getUint16(i, true) * sx, d.getUint16(i + 4, true) * sz);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  const mesh = new THREE.Group(),
+    paint = new THREE.CanvasTexture(tile);
+  paint.flipY = false;
+  mesh.name = m.id;
+  mesh.userData.paint = paint;
+  mesh.userData.bounds = new THREE.Vector4(m.low[0], m.low[2], m.step[0] * 65535, m.step[2] * 65535);
+  return mesh;
+}
+
 function decode(bytes, m, world, day) {
   const T = THREE;
   const d = new DataView(bytes),
     n = m.triangles;
   if (bytes.byteLength !== n * 21) throw Error('Incorrect landmark stream ' + m.id);
+  if (m.id === 'campus-ground') return campusPaint(d, m);
   const pos = new Float32Array(n * 9),
     colors = new Uint8Array(n * 9);
   const outside = m.id === 'oberanven-kierch';
   const dy = outside ? world.height(m.x, m.z) - m.anchor : 0;
-  const decal = m.id === 'campus-ground';
   for (let i = 0, off = 0; i < n; i++, off += 21) {
     for (let j = 0; j < 9; j++) {
       const a = j % 3;
       pos[9 * i + j] = m.low[a] + d.getUint16(off + 2 * j, true) * m.step[a] + (a === 1 ? dy : 0);
       colors[9 * i + j] = d.getUint8(off + 18 + a);
     }
-    if (decal)
-      for (let v = 0; v < 3; v++) {
-        const j = i * 9 + v * 3;
-        pos[j + 1] = world.bed(pos[j], pos[j + 2]) + 0.015;
-      }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
@@ -171,6 +198,7 @@ export function capital(scene, world, day) {
               if (child.material !== day.solid) child.material?.dispose();
             }
             child.userData.foam?.dispose();
+            child.userData.paint?.dispose();
           });
           active.delete(m.id);
         }

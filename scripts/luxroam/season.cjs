@@ -18,8 +18,12 @@ const { chromium } = require('playwright');
         if (m.type() === 'error') errors.push(m.text());
       });
       await p.clock.setFixedTime(new Date(summer ? '2026-08-31T12:00Z' : '2026-12-01T12:00Z'));
-      await p.goto('http://127.0.0.1:8743/pb/lux-roam.html?test');
+      await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
       await p.waitForFunction(() => window.roam);
+      await p.evaluate(() => {
+        roam.setManual?.(true);
+        roam.camera.clearViewOffset();
+      });
       const visible = await p.evaluate(async () => {
         const { land, world, scene, camera, renderer, car, day } = roam;
         document.querySelector('#menu').hidden = true;
