@@ -161,4 +161,12 @@ All images are local under `~/Library/Caches/luxroam-work/shots-r2/`. Each name 
 
 The hardware tests cover an M1 Mac mini. Physical iPad and MacBook Air performance and school network latency remain unmeasured. Distant buildings switch to simpler roofs. The coarse land mask, some abrupt kerbs or portal sides and simplified regional landmarks are visible in close views. Bridge and rail heights outside the surveyed city remain approximate. Traffic uses local rules and simple signal cycles. It can hesitate in tight traffic. The countrywide checks cover graph connectivity, lane departures and building setbacks. Only the six named journeys were driven in full.
 
-The local checks are complete. Release verification is pending.
+#### Live verification
+
+The [unlisted game](https://ian.lu/pb/lux-roam.html) deployed from 25449d64 after rebasing, scanning for conflict markers and checking the site. The live SHA matched. The HTML, index, module samples, sites, data manifest and 1,384,620-byte region matched the worktree byte for byte. Tile 3774 returned HTTP 206 and decoded to 457 trees and 885 buildings. A separate range check sampled one tile from every region. All 64 responses matched the local bytes and decompressed successfully.
+
+The public menu showed all 721 choices and the 16.4 km default trip. It was ready in 1.87 s in Luxembourgish Chromium and 1.92 s in English WebKit on this connection. Both accelerated from Belval, LAML and Echternach with €0 fines, calculated Clervaux to Esch at 86.6 km and displayed the reverse trip on the country map. Each browser recorded 44 partial responses and no page errors. Two further Chromium reloads with the site service worker active used 15 cached data files matching the current manifest and loaded the driving tiles via HTTP 206.
+
+The live views in `shots-r2/live-menu/` use the prefixes `lb-chromium-` and `en-webkit-` with menu, Belval, Lycée, Echternach and country. The regional readback is in `live-regions.json` in the work cache.
+
+ALL DONE
