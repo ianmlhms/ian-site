@@ -238,7 +238,7 @@ async function boot() {
         stats.wipes++;
         const txt = { early: T.early, late: T.late, lip: T.lip, whitewater: T.whitewater, land: T.landCrash, pushed: T.pushed, foam: T.foam }[data.reason] || T.wipeout;
         audio.wipe(); effects.burst(s.x, s.y + 0.4, s.z, 46, 1.4);
-        if (game.riding) finishWave(false); else lineup.rideEnded();
+        if (game.riding) finishWave(false); else { lineup.rideEnded(); game.lostChain = 0; }      // (lying down there is no chain: the last ride's loss came up again)
         // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
         const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${num(game.lostChain)})` : '';
         ui.bannerShow(data.reason === 'pushed' ? T.pushed : `${T.wipeout} ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
