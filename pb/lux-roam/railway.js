@@ -2,7 +2,7 @@
 // furniture, station signs) and stations-lu-b.js (glassRoofShelter).
 // Geometry is grouped by 250 m cell. The station patches are in sites.py.
 import { KL } from './kart.js';
-import { clamp, mix } from './world.js';
+import { mix } from './world.js';
 const L = KL.lm,
   T = THREE;
 const col = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -192,10 +192,11 @@ function segment(B, world, line, close) {
   const at = (u, v, h) => [x + dx * u - dz * v, h, z + dz * u + dx * v];
   const yAt = (u) => {
     const [X, , Z] = at(u, 0, 0),
-      q = world.near(X, Z);
-    if (flags & 2) return mix(line.ya, line.yb, u / len);
-    if (q && !q.e.bridge && !q.e.tube && q.dist < q.e.w + 1) return q.h - 0.115;
-    return world.bed(X, Z) + 0.08;
+      y = mix(line.ya, line.yb, u / len);
+    if (flags & 2) return y;
+    const q = world.near(X, Z, y);
+    // Set the rails into the asphalt at a level crossing.
+    return q && !q.e.bridge && !q.e.tube && q.dist < q.e.w + 1 && Math.abs(q.h - y) < 0.7 ? q.h - 0.115 : y;
   };
   let start = 0,
     a = yAt(0);
@@ -206,6 +207,7 @@ function segment(B, world, line, close) {
     const strip = (lo, hi, h, k, tint) =>
       B.quad(at(start, lo, a + h), at(start, hi, a + k), at(end, hi, b + k), at(end, lo, b + h), tint);
     strip(-2, 2, 0, 0, BED);
+    if (flags & 2) strip(-2, 2, -1.6, -1.6, steel);
     for (const side of [-1, 1]) {
       strip(side * 2, side * 2.7, 0, -0.55, BED);
       if (flags & 2) strip(side * 2, side * 2, 0.24, -1.62, concrete);
@@ -251,14 +253,8 @@ export function railway(scene, world, day, tracks, stops, crossings, platforms) 
       cells.set(k, { x: i * 250 + 125, z: j * 250 + 125, lines: [], crossings: [], platforms: [] });
     return cells.get(k);
   }
-  for (const [flags, p] of tracks) {
+  for (const [flags, p, ys] of tracks) {
     if (flags & 5) continue; // tram tracks have their own builder, underground rail is hidden
-    const xa = p[0] / 10,
-      za = p[1] / 10,
-      xb = p.at(-2) / 10,
-      zb = p.at(-1) / 10;
-    const ya = flags & 2 ? world.elevation(xa, za) + 0.3 : 0,
-      yb = flags & 2 ? world.elevation(xb, zb) + 0.3 : 0;
     let d = 0;
     for (let i = 2; i < p.length; i += 2) {
       const x = p[i - 2] / 10,
@@ -267,19 +263,16 @@ export function railway(scene, world, day, tracks, stops, crossings, platforms) 
         Z = p[i + 1] / 10;
       const len = Math.hypot(X - x, Z - z);
       if (len < 0.05) continue;
-      const dx = (X - x) / len,
-        dz = (Z - z) / len;
-      const t = (u, v) => clamp(Math.hypot(u - xa, v - za) / Math.max(0.1, Math.hypot(xb - xa, zb - za)));
       cell((x + X) / 2, (z + Z) / 2).lines.push({
         x,
         z,
-        dx,
-        dz,
+        dx: (X - x) / len,
+        dz: (Z - z) / len,
         len,
         flags,
         d,
-        ya: mix(ya, yb, t(x, z)),
-        yb: mix(ya, yb, t(X, Z)),
+        ya: ys[i / 2 - 1] / 20,
+        yb: ys[i / 2] / 20,
       });
       d += len;
     }

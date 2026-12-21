@@ -22,6 +22,43 @@ export async function binary(names) {
   const parts = await Promise.all(names.map(async (n) => (await get(n)).arrayBuffer()));
   return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
+// Surface tracks in 50 m bins. Viaducts and tunnels leave the terrain alone.
+function railbed(tracks) {
+  const bins = new Map(),
+    none = [];
+  for (const [flags, p, ys] of tracks) {
+    if (flags & 7 || !ys) continue;
+    for (let i = 1; i < ys.length; i++) {
+      const x = p[2 * i - 2] / 10,
+        z = p[2 * i - 1] / 10,
+        dx = p[2 * i] / 10 - x,
+        dz = p[2 * i + 1] / 10 - z;
+      const len2 = dx * dx + dz * dz;
+      if (!len2) continue;
+      const s = [x, z, dx, dz, len2, ys[i - 1] / 20, ys[i] / 20];
+      for (let a = Math.floor((Math.min(x, x + dx) - 13) / 50); a <= (Math.max(x, x + dx) + 13) / 50; a++)
+        for (let b = Math.floor((Math.min(z, z + dz) - 13) / 50); b <= (Math.max(z, z + dz) + 13) / 50; b++) {
+          const k = a * 4096 + b;
+          if (!bins.has(k)) bins.set(k, []);
+          bins.get(k).push(s);
+        }
+    }
+  }
+  function near(x, z) {
+    let dist = 13,
+      y = 0;
+    for (const [ax, az, dx, dz, len2, ya, yb] of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || none) {
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / len2),
+        d = Math.hypot(x - ax - t * dx, z - az - t * dz);
+      if (d < dist) {
+        dist = d;
+        y = mix(ya, yb, t);
+      }
+    }
+    return dist < 13 ? { dist, y } : null;
+  }
+  return { near };
+}
 export async function load() {
   const m = await (await get('world.json')).json();
   const [raw, grid, capital, valley, sites, transit, streetData, vergeData] = await Promise.all([
@@ -40,12 +77,17 @@ export async function load() {
     x = clamp(x / 79999) * 1999.975;
     z = clamp(z / 99999) * 2499.975;
     const i = Math.floor(z) * 2001 + Math.floor(x);
-    return detailed(
+    const y = detailed(
       x * 40,
       z * 40,
       mix(mix(dem[i], dem[i + 1], x % 1), mix(dem[i + 2001], dem[i + 2002], x % 1), z % 1) / 4,
     );
+    // The formation of a railway, in a cutting or on a bank (rails.mjs).
+    const r = rails.near(x * 40, z * 40);
+    return r ? mix(r.y - 0.35, y, clamp((r.dist - 3.4) / 9)) : y;
   }
+  const routes = JSON.parse(new TextDecoder().decode(transit)),
+    rails = railbed(routes[0]);
   const d = new DataView(raw),
     nodes = [],
     edges = [],
@@ -128,6 +170,8 @@ export async function load() {
   pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
   resolveRoads(edges, bins);
+  // Bridges over and under the railway, solved with the final road heights.
+  for (const [i, y] of routes[4] || []) nodes[i].y = y / 20;
   function area(x, z, r) {
     const found = new Set();
     cells(x - r, z - r, x + r, z + r, (k) => {
@@ -182,7 +226,10 @@ export async function load() {
       const target = e.bridge ? Math.min(base, h - 0.4) : h;
       floor = Math.min(floor, mix(target, base, clamp((dist - e.w - 5) / 10)));
     }
-    return floor === Infinity ? base : floor;
+    if (floor === Infinity) return base;
+    // An embankment beside the line must not bury the track.
+    const r = rails.near(x, z);
+    return r && r.dist < 3.4 ? Math.min(floor, r.y - 0.15) : floor;
   }
   // Clearance for wall feet over road tunnels, in the same profile as
   // tunnels.js. A parallel or crossing surface road must not hide a bore.
@@ -261,7 +308,7 @@ export async function load() {
     capital,
     streets,
     sites,
-    transit: JSON.parse(new TextDecoder().decode(transit)),
+    transit: routes,
   };
 }
 export const other = (e, n) => (n === e.a ? e.b : e.a);
