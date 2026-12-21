@@ -639,7 +639,8 @@ document.getElementById('om').addEventListener('click',function(e){if(e.target.i
   if(!tc)return;
   tc.querySelectorAll('.tb').forEach(function(b){
     var k=b.getAttribute('data-k');
-    var press=function(e){e.preventDefault();b.classList.add('on');sendKey('keydown',k);};
+    // a touch is captured by the button it started on; let go of it, so a finger sliding off releases the key (pointerleave)
+    var press=function(e){e.preventDefault();if(b.hasPointerCapture&&b.hasPointerCapture(e.pointerId))b.releasePointerCapture(e.pointerId);b.classList.add('on');sendKey('keydown',k);};
     var release=function(e){e.preventDefault();b.classList.remove('on');sendKey('keyup',k);};
     b.addEventListener('pointerdown',press);
     b.addEventListener('pointerup',release);
