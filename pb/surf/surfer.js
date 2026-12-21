@@ -125,10 +125,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       if (along < SURF.paddleMax) { ax += dx * SURF.paddleAccel * pulse; az += dz * SURF.paddleAccel * pulse; }
       s.strokes = (s.strokes || 0) + dt;
     } else s.paddling = Math.max(0, s.paddling - dt * 3);
-    // the slope pulls the lying surfer down the face; paddling into it the board starts to plane (catch assist)
-    ax += -G * sm.gx * 0.8 / (1 + sm.gx * sm.gx); az += -G * sm.gz * 0.8 / (1 + sm.gz * sm.gz);
+    // the slope pulls the lying surfer down the face; paddling into it the board starts to plane (catch assist). With the nose to the
+    // sea he rises over the wave instead: it hardly takes him along
+    const towardsBeach = -dz, pull = G * (0.2 + 0.6 * clamp(towardsBeach + 0.3, 0, 1));
+    ax += -pull * sm.gx / (1 + sm.gx * sm.gx); az += -pull * sm.gz / (1 + sm.gz * sm.gz);
     const faceNow = !!sm.w && sm.gz > 0.06 && sm.p > -0.5 && sm.b < 1.5;
-    const towardsBeach = -dz;
     if (faceNow && inp.up && towardsBeach > 0.3) { const a = SURF.catchAssist * (s.assist ? 1.4 : 1) * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
     s.vx += ax * dt; s.vz += az * dt;
     const wz = waterVel(sm);
@@ -150,7 +151,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // has the wave got you?
     s.share = -s.vz / c;
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55;
-    s.caught = s.onFace && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
+    s.caught = s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
     else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; onEvent('duck', {}); }
     // too late: lying on the face where the lip pitches = over the falls
@@ -169,7 +170,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   }
   function pop(sm) {
     const wasCaught = s.caught;
-    if (s.caught || (s.onFace && s.share >= (s.assist ? 0.25 : SURF.popEarlyShare))) {
+    if (s.caught || (s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.25 : SURF.popEarlyShare))) {
       s.lateTakeoff = sm.b > 0.82;
       const v = Math.hypot(s.vx, s.vz);
       // the board turns down the line a little as you stand (right-hand wave: +x)

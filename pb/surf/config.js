@@ -34,6 +34,7 @@ export const SURF = Object.freeze({
   paddleDrag: 0.9,
   paddleTurn: 1.9,         // rad/s
   catchShare: 0.66,        // world speed towards the beach / wave speed: the wave has you
+  catchHeading: -0.1,      // sine of the heading: the nose has to point (a little) towards the beach to stand up on the wave
   popEarlyShare: 0.46,     // under this share a pop-up is too early
   catchAssist: 7.5,        // m/s^2 per unit of face slope while paddling down the face (the board planes)
   lateB: 0.97,             // lying on the face when the lip there pitches harder than this: over the falls

@@ -256,6 +256,7 @@ async function boot() {
       } else if (type === 'duck') { audio.duck(); effects.bubbles(s.x, s.y - 0.5, s.z, 16); }
       else if (type === 'surface') { effects.splash(s.x, s.y, s.z, 4); }
       else if (type === 'launch') { audio.carve(0.6); }
+      else if (type === 'reentry') { audio.carve(0.9); effects.plume(s.x, s.y, s.z, Math.cos(s.phi), Math.sin(s.phi), Math.sign(s.steerRate) || 1, 1, s.speed); effects.burst(s.x, s.y, s.z, 14, 0.9); }   // off the lip
       else if (type === 'flip') { audio.carve(0.45); }
       else if (type === 'revert') { /* the board turns back round */ }
     }
@@ -317,11 +318,12 @@ async function boot() {
     const playing = game.phase === 'play' && !game.paused;
     const inp = input.read(ap.on && playing ? autopilotInput(dt) : override);
     if ((playing || game.phase === 'menu' || game.phase === 'result') && !game.freeze) {
-      ocean.step(dt);
-      if (playing) {
+      if (!playing) ocean.step(dt);
+      else {
         acc += dt;
         let first = true, n = 0;
         while (acc >= STEP && n < 8) {
+          ocean.step(STEP);          // with the rider, step by step: a wave that jumps 0.3 m a frame on a slow device throws him off its top
           player.s.assist = tutorial.assist;
           player.step(STEP, first ? inp : { ...inp, jumpPressed: false, downPressed: false });
           first = false; acc -= STEP; n++;
