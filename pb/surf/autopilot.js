@@ -10,7 +10,7 @@ import { SURF, WAVE } from './config.js';
 
 const AIR_GAP = 4.5;          // s at least between two airs (+ up to AIR_JITTER)
 const AIR_JITTER = 3;
-const SETUP_FRAC = 0.8;       // setting up the barrel: wave lengths in front of the crest he holds
+const SETUP_FRAC = 1.1;       // setting up the barrel: wave lengths in front of the crest he holds
 const SETUP_STALL_REL = 0.55;   // and he stalls only below this share of the wave's height (tuned below)
 const TUBE_EXIT_FOAM = 2.6;   // m: the pocket is this tight -> race out of the mouth (a decent player does not wait for the foam)
 
@@ -98,17 +98,18 @@ export function createAutopilot({ ocean, peak }) {
         // the lip is coming down right behind him: race down the line, low on the face, pumping
         target = -0.12 - clamp((rel - 0.35) * 1.2, -0.3, 0.5);
         inp.up = true; ap.phase = 'down';
-      } else if (ap.phase === 'cut' || (s.pocket < -30 && s.pocket > -90 && ap.rideT > 3 && (ap.phase === 'down' || ap.phase === 'bottom') && s.speed > 7)) {
-        // far out on the shoulder, away from the steep part: a cutback towards the curl, then down the line again
+      } else if (ap.phase === 'cut' || (s.pocket < -26 && s.pocket > -90 && ap.rideT > 3 && ap.phase === 'top' && rel > 0.5 && s.speed > 7)) {
+        // far out on the shoulder, away from the steep part: a cutback from high on the face, down and back towards the curl, then
+        // down the line again
         if (ap.phase !== 'cut') { ap.phase = 'cut'; ap.cutDir = 1; }
-        if (Math.cos(s.phi) < -0.55 || s.pocket > -20) ap.cutDir = -1;
-        target = ap.cutDir > 0 ? 2.7 : -0.5;
+        if (Math.cos(s.phi) < -0.35 || s.pocket > -16 || rel < 0.2) ap.cutDir = -1;
+        target = ap.cutDir > 0 ? -2.4 : -0.35;
         if (ap.cutDir < 0 && Math.cos(s.phi) > 0.6) ap.phase = 'down';
       } else {
         // down the line with turns: a bottom turn low on the face, up to the top, a top turn back down
         if (ap.phase === 'drop' || ap.phase === 'down') { if (rel < 0.3 || (ap.phase === 'drop' && rel < 0.4)) ap.phase = 'bottom'; }
         else if (ap.phase === 'bottom') { if (s.phi > 0.45 || rel > 0.55) ap.phase = 'up'; }
-        else if (ap.phase === 'up') { if (rel > (ap.trick ? 0.72 : 0.66) || smp.gz < 0.12) ap.phase = 'top'; }
+        else if (ap.phase === 'up') { if (rel > (ap.trick ? 0.72 : 0.66) || (rel > 0.4 && smp.gz < 0.12) || smp.gap < 1.5) ap.phase = 'top'; }
         else if (ap.phase === 'top') { if (s.phi < -0.55) ap.phase = 'down'; }
         target = ap.phase === 'bottom' ? 0.75 : ap.phase === 'up' ? 0.4 : ap.phase === 'top' ? -0.9 : -0.55;
         inp.up = ap.phase === 'up' || (ap.phase === 'down' && rel > 0.45);

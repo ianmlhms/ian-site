@@ -47,7 +47,7 @@ export const SURF = Object.freeze({
   pumpAccel: 2.2,          // m/s^2 while pumping on the face
   stallDrag: 0.9,          // extra 1/s while crouching / stalling
   maxSpeed: 17,
-  jumpVy: 3.4,             // m/s ollie off the face
+  jumpVy: 3.4, jumpVyMax: 6,   // m/s ollie off the face / at most with the speed of the climb
   launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
   rideVyMax: 6,            // m/s at most upwards while the board follows the face
   airSpin: 7.2,            // rad/s
@@ -83,7 +83,8 @@ export const SURF = Object.freeze({
   softBoreE: 0.35,         // an older bore than this (e, 0..1) only pushes a paddler back (no tumble)
   wipeTime: 2.4,
   // the top of the wave (surfer.js stepRide / atTheTop)
-  flatDrag: 0.55,          // extra 1/s where no face drives the board (flat water, the back of the wave): it comes off the plane
+  flatDrag: 0.6, troughDrag: 0.2,   // extra 1/s where no face drives the board (flat water, behind the wave / the trough in front of
+                           // it, where it still planes): it comes off the plane
   finK: 6,                 // 1/s at 8 m/s: how fast the velocity follows the board (less at low speed: the fins let go)
   climbPush: 1.25,         // the wave's push fades as the board points up the face (0 from ~50 degrees up)
   stallTurn: 3.2,          // rad/s the nose drops back down when he runs out of speed on the way up

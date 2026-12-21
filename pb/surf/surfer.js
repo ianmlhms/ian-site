@@ -278,7 +278,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // over the back, or with the nose pointing up the face
     s.pump = inp.up ? Math.min(1, s.pump + dt * 3) : Math.max(0, s.pump - dt * 3);
     const trimSlope = !front ? 0 : inBarrel ? Math.max(slope, SURF.pocketSlope) : slope;     // the pocket drives like a steep face
-    const drive = clamp((trimSlope - 0.1) / 0.15, 0, 1);
+    const drive = clamp((trimSlope - 0.05) / 0.3, 0, 1);
     if (inp.up && drive > 0 && speed < SURF.maxSpeed * 0.85) { U += dx * SURF.pumpAccel * drive * dt; V += dz * SURF.pumpAccel * drive * dt; }
     if (drive > 0) {
       // crouching stalls (unless he pumps at the same time: low and compressed, under a lip, keeps the speed)
@@ -302,7 +302,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
         const na = va + turn, loss = 1 - SURF.turnLoss * Math.abs(turn);
         rx = Math.cos(na) * rs * loss; rz = Math.sin(na) * rs * loss;
       }
-      const kd = 1 - (SURF.rideDrag + SURF.rideDrag2 * rs + SURF.flatDrag * (1 - drive) + (s.over ? SURF.overDrag : 0) + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
+      const kd = 1 - (SURF.rideDrag + SURF.rideDrag2 * rs + (front ? SURF.troughDrag : SURF.flatDrag) * (1 - drive) + (s.over ? SURF.overDrag : 0) + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
       U = wx + rx * kd; V = wz + rz * kd;
     }
     s.slopeM = m;
@@ -317,7 +317,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // an ollie: the board leaves the water
     if (inp.jumpPressed && !s.over && s.stand > 0.8 && s.t > SURF.ollieCool && sm.gap > SURF.ollieRoom) {
       const nearTop = sm.w && sm.p < sm.h * 0.9 && sm.y > sm.h * 0.55;
-      s.vy = clamp(s.vy, 0, 3) + SURF.jumpVy * (nearTop ? 1.25 : 0.85);
+      s.vy = Math.min(SURF.jumpVyMax, clamp(climb, 0, 3) + SURF.jumpVy * (nearTop ? 1.25 : 0.85));
+      if (nearTop && onWave && dz < SURF.kickHeading) s.vz = Math.min(s.vz, -WAVE.speed + SURF.launchBack);      // back onto the face, not out over it
       s.y = Math.max(s.y, sm.y) + 0.02;
       toAir(); return;
     }
@@ -362,7 +363,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w) { endRide('over'); return; }
-    if (speed < 2.2) { s.slowT += dt; if (s.slowT > 0.9) { endRide('slow'); return; } } else s.slowT = 0;
+    if (speed < 2.2) { s.slowT += dt; if (s.slowT > (front ? 1.8 : 0.9)) { endRide('slow'); return; } } else s.slowT = 0;
   }
 
   function toAir() {

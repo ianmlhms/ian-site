@@ -14,25 +14,11 @@ const SPOTS = [[-8, 10], [30, 12]];
 export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
   const rnd = mulberry32(seed);
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
-  const bots = [];
+  const bots = [], face = { p: 0, y: 0 };
   for (let i = 0; i < count; i++) {
     const model = createSurferModel({ scene, ...LOOKS[i % LOOKS.length] });
     const s = { mode: 'paddle', paddlePhase: rnd() * 6, paddling: 0, stand: 0, crouch: 0, lean: 0, pump: 0, inTube: false, grab: 0, tumble: 0, spin: 0 };
     bots.push({ i, model, s, state: 'wait', x: SPOTS[i][0], z: SPOTS[i][1], y: 0, phi: Math.PI / 2, wave: null, t: 0, off: 14, rideT: 0, rideMax: 20, airT: -1, airY0: 0, vx: 0, vz: 0, px: 0, pz: 0, skip: i, nx: 0, ny: 1, nz: 0 });
-  }
-
-  function faceP(w, x, frac) {
-    // the forward position p (m) on the front face where the water is at frac of the crest height
-    let lo = 0.15 * w.L, hi = 4.2 * w.L;
-    ocean.sample(x, w.zc - lo, 20, smp);
-    const top = smp.y;
-    const target = top * frac;
-    for (let k = 0; k < 9; k++) {
-      const mid = (lo + hi) / 2;
-      ocean.sample(x, w.zc - mid, 20, smp);
-      if (smp.y > target) lo = mid; else hi = mid;
-    }
-    return (lo + hi) / 2;
   }
 
   function step(dt, t, camera, playerWaveId) {
@@ -74,10 +60,9 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         const tx = Math.max(peel + b.off, b.x + 4 * dt);
         b.x += clamp(tx - b.x, -2, 14 * dt + 0.05);
         const frac = 0.48 + 0.32 * Math.sin(b.t * 1.25 + b.i * 2.1);
-        const p = faceP(w, b.x, clamp(frac, 0.15, 0.85));
-        const nz = w.zc - p;
+        const nz = w.zc - ocean.faceAt(w, b.x, clamp(frac, 0.15, 0.85), face).p;
         b.z = b.rideT < 0.6 ? b.z + (nz - b.z) * Math.min(1, dt * 4) : nz;
-        ocean.sample(b.x, b.z, 20, smp);
+        ocean.sample(b.x, b.z, face.y - 0.4, smp);
         let y = smp.y;
         // an air now and then at the top
         if (b.airT < 0 && frac > 0.76 && b.rideT > 3 && rnd() < dt * 0.25) { b.airT = 0; b.airY0 = y; }
@@ -99,7 +84,20 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
         s.inTube = smp.gap < 4;
         b.nx = -smp.gx; b.ny = 1; b.nz = -smp.gz;
         if (Math.abs(turn) > 1.2 && camD < 70 && b.airT < 0) effects.carve(b.x, b.y, b.z, Math.cos(b.phi), Math.sin(b.phi), Math.sign(turn), Math.min(1, Math.abs(turn) / 3), 9);
-        if (b.rideT > b.rideMax || b.x > WAVE.endX - 5 || smp.b > 1.7) { b.state = 'out'; b.t = 0; s.stand = 0; }
+        if ((b.rideT > b.rideMax || b.x > WAVE.endX - 5) && b.airT < 0) { b.state = 'kick'; b.t = 0; b.kickV = 1; }
+        else if (smp.b > 1.7) { b.state = 'out'; b.t = 0; s.stand = 0; }
+      } else if (b.state === 'kick') {
+        // kick out like the player: up the face, over the top, and the wave is gone
+        s.mode = 'ride';
+        const w = b.wave, p = w.zc - b.z;
+        b.kickV = Math.min(4, b.kickV + dt * 5);
+        b.x += 4 * dt; b.z += (b.kickV - WAVE.speed) * dt;
+        b.phi += wrapAngle(1.1 - b.phi) * Math.min(1, dt * 4);
+        ocean.sample(b.x, b.z, p < 1.2 * w.L ? 99 : b.y + 0.3, smp);
+        b.y += clamp(smp.y - b.y, -4 * dt, 6 * dt);
+        b.nx = -smp.gx; b.ny = 1; b.nz = -smp.gz;
+        s.lean *= Math.exp(-dt * 4); s.crouch = 0.15; s.inTube = false;
+        if (p < -0.5 * w.L || b.t > 3) { b.state = 'out'; b.t = 0; s.stand = 0; }
       } else if (b.state === 'out') {
         s.mode = 'paddle'; s.paddling = 0.6; s.paddlePhase += dt * 4;
         b.phi += wrapAngle(Math.PI / 2 - b.phi) * Math.min(1, dt * 2);

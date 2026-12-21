@@ -6,7 +6,7 @@
  *   slow     drops in slowly, then points the board up the face
  * "On top" = standing more than 0.4 m behind the edge where the face ends (the flat top, the back, the top of a thrown lip).
  * Prints per rider: onTop = share of the time on top, backIns = times per ride he was on top and got back onto the face standing,
- * longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
+ * atEdge = share of the time within 0.3 m of the edge or on top, longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -55,7 +55,7 @@ function edgeP(ocean, w, x, cp) {
 
 function run(name) {
   const drive = RIDERS[name];
-  const sum = { time: 0, onTop: 0, backIns: 0, viaAir: 0, longest: 0, ends: {}, len: 0, afterOver: [], reentry: 0, quick: 0 };
+  const sum = { time: 0, onTop: 0, high: 0, backIns: 0, viaAir: 0, longest: 0, ends: {}, len: 0, afterOver: [], reentry: 0, quick: 0 };
   for (let r = 0; r < RIDES; r++) {
     let seed = 1000 + r * 7919;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -78,6 +78,7 @@ function run(name) {
       p.step(STEP, { steer: 0, up: false, down: false, jump: false, jumpPressed: false, downPressed: false, ...drive(s, c) });
       if (end) break;
       sum.time += STEP; sum.len += STEP;
+      if (s.mode === "ride" && d < 0.3 && s.prof < 9.5) sum.high += STEP;
       const top = d < -0.4 && s.prof < 8.5;                                              // (under the lip, on the face, prof is 12+)
       if (s.mode === "ride" && top) { sum.onTop += STEP; backT += STEP; sum.longest = Math.max(sum.longest, backT); if (!wasBehind) overAt = c.t; wasBehind = true; }
       else if (!top && s.prof > 8) { if (wasBehind) { if (s.mode === "air") sum.viaAir++; else { sum.backIns++; } } wasBehind = false; backT = 0; }
@@ -88,7 +89,7 @@ function run(name) {
   }
   const r2 = (v) => Math.round(v * 100) / 100;
   const over = sum.afterOver.sort((a, b) => a - b);
-  return { rider: name, onTop: r2(sum.onTop / sum.time), backIns: r2(sum.backIns / RIDES), viaAir: r2(sum.viaAir / RIDES), longest: r2(sum.longest), overToEnd: r2(over[Math.floor(over.length / 2)] || 0), len: r2(sum.len / RIDES), turnedAtTop: sum.reentry, overIn1_5s: sum.quick, ends: sum.ends };
+  return { rider: name, onTop: r2(sum.onTop / sum.time), atEdge: r2(sum.high / sum.time), backIns: r2(sum.backIns / RIDES), viaAir: r2(sum.viaAir / RIDES), longest: r2(sum.longest), overToEnd: r2(over[Math.floor(over.length / 2)] || 0), len: r2(sum.len / RIDES), turnedAtTop: sum.reentry, overIn1_5s: sum.quick, ends: sum.ends };
 }
 
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));

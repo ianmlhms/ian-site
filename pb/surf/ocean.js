@@ -336,6 +336,16 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
       for (const w of waves) if (w.T >= st.time - 0.5 && (!best || w.T < best.T)) best = w;
       return best ? { wave: best, in: best.T - st.time } : null;
     },
+    /** The point on the face of wave w at x where the water is `frac` of the wave's height (under a lip: on the wall, not on the lip):
+     * out.p = metres in front of the crest, out.y. */
+    faceAt(w, x, frac, out) {
+      const pl = polyline(w, x), pts = pl.pts, y = frac * pl.h;
+      let k = pl.n - 1;
+      while (k > 1 && pts[2 * k - 1] < y) k--;
+      const y1 = pts[2 * k + 1], y0 = pts[2 * k - 1], u = y0 > y1 ? clamp((y - y1) / (y0 - y1), 0, 1) : 0;
+      out.p = pts[2 * k] + (pts[2 * k - 2] - pts[2 * k]) * u; out.y = y1 + (y0 - y1) * u;
+      return out;
+    },
     /** The waves breaking at x now (the peel point and b there), newest first. */
     peelX(w) { return WAVE.peakX + Math.max(0, w.P); },
     /** How fast the curl of wave w runs along the beach now (m/s, 0 before it breaks). */
