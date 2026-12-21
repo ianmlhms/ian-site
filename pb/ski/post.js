@@ -17,9 +17,50 @@ const DOWN_AFTER_MS = 450, UP_AFTER_MS = 2600, RETRY_MS = 12000, RETRY_MAX_MS = 
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const FRAG = `
-  uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uSharpen, uGrade;
+  uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uSharpen;
+  uniform vec4 uAir, uSolar;
   varying vec2 vUv;
   float luma(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+  // The sky writes how much light gets through the clouds into 1-alpha. Opaque roofs, firs, peaks and the rider
+  // block the same samples. Only look up the mask in a patch around a low, on-screen sun. No extra render target.
+  float lightAt(vec2 uv){ return 1.0 - texture2D(tSrc, uv).a; }
+  vec3 scatter(vec3 col, float noise){
+    if (uSolar.z <= 0.0) return col;
+    vec2 delta = vUv - uSolar.xy;
+    vec2 tangent = delta * uSolar.zw;
+    float r2 = dot(tangent, tangent);
+    if (r2 > 0.45) return col;
+    vec2 rim = min(uSolar.xy, 1.0 - uSolar.xy);
+    float fade = smoothstep(0.0, 0.065, min(rim.x, rim.y));
+    // Dither two perpendicular diameters. A passing cable should not switch a quarter of the glow off in one frame.
+    vec2 spoke = vec2(noise, 1.0 - noise) * 0.018;
+    vec2 h = spoke / uSolar.zw, k = vec2(spoke.y, -spoke.x) / uSolar.zw;
+    float visible = 0.25 * (lightAt(uSolar.xy + h) + lightAt(uSolar.xy - h)
+                           + lightAt(uSolar.xy + k) + lightAt(uSolar.xy - k));
+    float glow = 0.36 * exp(-r2 * 115.0) + 0.14 * exp(-r2 * 25.0);
+    if (uAir.w > 1.5) {
+      // Short stratified radial integral. Screen-stable jitter breaks up repeated copies of a skyline.
+      float shafts = 0.0;
+      for (int i = 0; i < 10; i++) {
+        float s = (float(i) + noise) * 0.1;
+        shafts += lightAt(uSolar.xy + delta * (0.045 + 0.84 * s)) * (1.0 - s * 0.5);
+      }
+      glow += shafts * 0.049 * (1.0 - smoothstep(0.015, 0.45, r2));
+    }
+    return col + (1.0 - col) * vec3(1.0, 0.81, 0.56) * glow * fade * visible * smoothstep(0.12, 0.97, uAir.y);
+  }
+  // The painted materials are authored in display values. A lifted toe, cooler low tones and a smooth shoulder
+  // for sunlit snow preserve that palette and leave a final sliver of white for the disc.
+  vec3 grade(vec3 col){
+    float l = luma(col);
+    float warm = uAir.y * uAir.z;
+    float shade = 1.0 - smoothstep(0.04, 0.67, l);
+    float strength = 0.78 + 0.11 * uAir.w;
+    col = mix(vec3(l), col, 1.045 - 0.065 * warm);
+    col += strength * (shade * vec3(0.014, 0.022, 0.04) + warm * smoothstep(0.4, 0.95, l) * vec3(0.013, 0.003, -0.014));
+    vec3 hi = max(col - 0.8, 0.0);
+    return min(col, 0.8) + hi / (1.0 + 0.82 * hi);
+  }
   void main(){
     vec3 m = texture2D(tSrc, vUv).rgb;
     vec3 nw = texture2D(tSrc, vUv + vec2(-0.5, -0.5) * uTexel).rgb, ne = texture2D(tSrc, vUv + vec2(0.5, -0.5) * uTexel).rgb;
@@ -40,21 +81,29 @@ const FRAG = `
       // flat or textured area: unsharp mask with the four diagonal taps (never on the hard edges: no halos, no jaggies back)
       col += (m - (nw + ne + sw + se) * 0.25) * uSharpen;
     }
-    // grade: a little more depth in the darks and a little more colour (snow stays white: the curve is pinned at 0 and 1)
-    float l = luma(col);
-    col = mix(vec3(l), col, 1.0 + 0.1 * uGrade);
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.16 * uGrade);
     // dither: half a step of noise hides the 8-bit bands of the sky gradient and the fog
-    float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+    float n = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    col = grade(scatter(col, n));
     gl_FragColor = vec4(col + (n - 0.5) / 255.0, 1.0);
   }`;
 
 /** spec = QUALITY[level].res: { start, min, max, samples, sharpen, supersample } (pixel ratios against CSS pixels). */
-export function createPost({ renderer, spec, first = null }) {
+export function createPost({ renderer, spec, first = null, env }) {
   let cfg = spec, cssW = 1, cssH = 1, ratio = spec.start, target = null, dynamic = true, safe = 0;      // safe: round 7 (A) fallback level
   let BUDGET_MS = 1000 / 60;         // 28 Nov 2026: the frame the display allows (quality-ctl.js: 1/60 s, or 1/30 s under a 30 fps cap)
+  const solar = new THREE.Vector4(), dir = new THREE.Vector3();
+  function projectSun(camera) {
+    solar.z = 0;
+    const air = env.u.uAir.value;
+    if (!air.w || air.z <= 0.22 || air.y <= 0.12) return;
+    dir.copy(env.u.uSunDir.value).transformDirection(camera.matrixWorldInverse);
+    if (dir.z > -0.01) return;
+    const m = camera.projectionMatrix.elements;
+    const x = 0.5 - 0.5 * m[0] * dir.x / dir.z, y = 0.5 - 0.5 * m[5] * dir.y / dir.z;
+    if (x > 0 && x < 1 && y > 0 && y < 1) solar.set(x, y, 2 / m[0], 2 / m[5]);
+  }
   const material = new THREE.ShaderMaterial({
-    uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) }, uSharpen: { value: 0.4 }, uGrade: { value: 1 } },
+    uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2(1, 1) }, uSharpen: { value: 0.4 }, uAir: env.u.uAir, uSolar: { value: solar } },
     vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, fog: false,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
@@ -125,6 +174,7 @@ export function createPost({ renderer, spec, first = null }) {
       if (safe >= 2) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }       // round 7 (A): the direct fallback
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      projectSun(camera);
       renderer.setRenderTarget(null);
       renderer.render(quadScene, quadCam);
     },

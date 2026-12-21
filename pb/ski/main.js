@@ -223,9 +223,8 @@ async function boot() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   noise.anisotropy = Math.min(4, maxAniso);
   const detail = createDetailTexture(Math.min(8, maxAniso));           // round 5: fine ground detail (grain, crags, sparkle)
-  const env = createEnv({ scene, noise, detail, params });
-  Object.assign(env.u, { uFarEnd: { value: quality.far } });          // round 7 (A): the horizon fade (FOG_GLSL)
-  post = createPost({ renderer, spec: quality.res, first: env.sky });
+  const env = createEnv({ scene, noise, detail, params, quality });
+  post = createPost({ renderer, spec: quality.res, first: env.sky, env });
   if (param('res') === 'fixed') post.setDynamic(false);                 // ?res=fixed: tests that compare pictures keep the starting resolution
   const qctl = createQualityControl({ level, manual: manualPick() });
   let recoverToldOnce = false;
@@ -252,6 +251,7 @@ async function boot() {
   const core = await loadResortCore(rid, (p) => LOAD.set(0.25 + p * 0.45, tr('Bierger ginn opgebaut …')));
   mark('core');
   const { resort } = core;
+  env.setValley(resort.pistes);
   {
     const st = resort.far.step, m = resort.far.margin;
     const farRect = [-m - st / 2, -m - st / 2, resort.far.nx * st, resort.far.nz * st];      // the far grid's rectangle (pixel edges)
@@ -1632,7 +1632,7 @@ async function boot() {
     level = next; quality = QUALITY[level];
     post.setSpec(quality.res); resize();
     camera.far = quality.far * 1.3; camera.updateProjectionMatrix();
-    env.u.uFarEnd.value = quality.far;
+    env.setQuality(quality);
     snowMat = createSnowMaterial(env, { cheap: quality.cheapSnow, treeRadius: quality.treeRadius, forest: forestTex, lodScale: quality.lodScale });
     terrain.setMaterial(snowMat);
     scatterView.setQuality(quality);

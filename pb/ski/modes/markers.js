@@ -131,7 +131,7 @@ export function createMarkers({ scene, list, height, overlay, starsOf }) {
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   const dummy = new THREE.Object3D();
-  let order = list.map((_, i) => i), lastX = Infinity, lastZ = Infinity;     // R8c: the gates drawn (instance k = list[order[k]])
+  let order = [], lastX = Infinity, lastZ = Infinity;     // R8c: the gates drawn (instance k = list[order[k]])
   function seat() {
     order.forEach((idx, k) => {
       const m = list[idx];
@@ -157,8 +157,10 @@ export function createMarkers({ scene, list, height, overlay, starsOf }) {
     seat(); paint();
     mesh.count = order.length;
   }
-  seat(); paint();
-  mesh.count = list.length;
+  // Prime the tinted shader for renderer.compile. The first update culls and seats the gates before drawing.
+  // Seating the entire resort here built a full-resolution terrain block for every distant gate on the loading screen.
+  mesh.setColorAt(0, c.setHex(0xffffff));
+  mesh.count = 0;
   scene.add(mesh);
 
   // labels

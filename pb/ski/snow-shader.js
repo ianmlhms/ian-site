@@ -11,19 +11,47 @@
  * `cheap` = the Niddreg variant (no sparkle, no shadow map but a painted forest shadow, fewer noise reads; 28 Nov 2026: the sheen
  * on every level, the lake / canopy reads only where there is a lake / canopy). */
 import { SHADOW_GLSL } from './shadows.js';
+import { HORIZON_GLSL } from './env.js';
 
 const THREE = window.THREE;
 
-/** Shared GLSL: the fog of every painted material (weather fog + a blue aerial perspective that grows with distance, so depth reads). */
+/** Same air for snow, streets, trees and villages. World distance keeps the haze fixed while turning the camera.
+ * The inversion lies mostly below the eye on high runs, with clearer air above it and warm forward scattering at low sun. */
 export const FOG_GLSL = `
+  ${HORIZON_GLSL}
   uniform float uFarEnd;
-  vec3 applyFog(vec3 col, float dist, vec3 fogCol, float density){
-    float f = 1.0 - exp(-pow(density * dist, 2.0));
-    float aerial = (1.0 - exp(-dist * 0.000062)) * 0.6;
-    // round 7 (A): the last stretch before the end of the drawn terrain melts into the horizon haze (the sky's colour there): no hard
-    // edge of the world against the sky
-    float farEnd = uFarEnd > 0.0 ? smoothstep(uFarEnd * 0.62, uFarEnd * 0.97, dist) : 0.0;
-    return mix(col, fogCol, clamp(max(max(f, aerial), farEnd), 0.0, 1.0));
+  #ifndef CHEAP
+  uniform sampler2D uCloudTex;
+  #endif
+  vec3 applyFog(vec3 col, vec3 world, float edge){
+    vec3 ray = world - cameraPosition;
+    float dist = length(ray);
+    float toward = clamp(dot(ray, uSunDir) / max(dist, 0.1), 0.0, 1.0);
+    float sunward = toward * toward * toward * toward;
+    float lowSun = uAir.y * uAir.z;
+    vec3 horizon = horizonLight(uFogColor, toward);
+    float top = max(uAir.x, cameraPosition.y - 570.0);
+    #ifndef CHEAP
+    // Héich only. Broad, world-locked scallops, sampled at the same scale on either side of a material boundary.
+    if (uAir.w > 1.5 && dist > 180.0 && abs(world.y - top) < 730.0) {
+      vec3 wisps = textureLod(uCloudTex, world.xz * 0.00024, 0.0).rgb;
+      float layer = (1.0 - smoothstep(450.0, 730.0, abs(world.y - top))) * smoothstep(180.0, 560.0, dist);
+      top += dot(wisps.rb - 0.5, vec2(800.0, 260.0)) * layer;
+    }
+    #endif
+    float pool = 1.0 - smoothstep(top - 190.0, top + 280.0, world.y);
+    float aloft = smoothstep(100.0, 1250.0, world.y - top);
+    float thickness = (0.000105 + lowSun * (0.000035 + 0.000045 * sunward)) * (1.0 - 0.60 * aloft);
+    float aerial = 1.0 - exp(-dist * thickness);
+    float mist = pool * smoothstep(140.0, 2000.0, dist) * (0.37 + lowSun * 0.3) * (0.8 + 0.1 * uAir.w);
+    float veil = 1.0 - (1.0 - aerial * 0.91) * (1.0 - mist);
+    // A cool veil against the snow and pale gold in the sun. The weather and the far grid fade to the sky itself.
+    vec3 blue = mix(vec3(0.5, 0.65, 0.82), vec3(0.56, 0.6, 0.77), lowSun);
+    vec3 air = mix(blue, horizon, clamp(0.1 + 0.26 * aerial + 0.42 * mist + sunward * sunward * 0.33, 0.0, 1.0));
+    float extinction = dist * uFogDensity;
+    float farEnd = max(edge, smoothstep(uFarEnd * 0.62, uFarEnd * 0.97, dist));
+    float weather = max(farEnd, 1.0 - exp(-extinction * extinction));
+    return mix(mix(col, air, veil), horizon, weather);
   }`;
 
 /** Shared GLSL (streets round): the light on snow, one source for the ground and for everything painted ON the snow (roads.js): the soft
@@ -53,10 +81,6 @@ export const SNOW_LIGHT_GLSL = `
     float top = max(shadeC.r, max(shadeC.g, shadeC.b));
     shadeC *= mix(1.0, 0.97 / top, smoothstep(0.9, 1.15, top));              // bright overcast light: a soft shoulder, hue kept, no cyan clip
     litC = max(shadeC * 1.02, shadeC * vec3(0.3, 0.28, 0.24) + uSunColor * vec3(0.775, 0.79, 0.815));   // a weak sun (fog, cloud) never makes the lit side darker than the shade
-  }
-  // fog and haze: brighter towards the sun (light scattered forward), the same glow as the sky's horizon
-  vec3 snowFogColor(vec3 V){
-    return uFogColor + uSunColor * pow(max(dot(-V, uSunDir), 0.0), 5.0) * 0.14 + vec3(1.0, 0.985, 0.95) * uMilk * pow(max(dot(-V, uSunDir), 0.0), 10.0) * 0.1;
   }`;
 
 export function createSnowMaterial(env, { cheap = false, treeRadius = 400, forest = null, lodScale = 1 } = {}) {
@@ -80,7 +104,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
       }`,
     fragmentShader: `
       #include <packing>
-      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uTime, uOvercast, uSnowfall, uTreeRadius, uForestOuter, uShadowOn, uFarNOn, uFarFrom, uMilk;
+      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uTime, uOvercast, uSnowfall, uTreeRadius, uForestOuter, uShadowOn, uFarNOn, uFarFrom;
       uniform sampler2D uNoise, uShadow, uForestTex, uDetail, uFarN; uniform vec4 uShadowRect; uniform vec2 uForestSize; uniform float uForestOn;
       varying vec3 vWorld; varying vec3 vNormal; varying vec4 vInfo; varying vec4 vExtra; varying float vDist;
       ${cheap ? '' : SHADOW_GLSL}
@@ -294,12 +318,10 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         float spark = sA.b * pow(max(dot(gA, Hh), 0.0), 24.0) * 3.2 + sB.b * pow(max(dot(gB, Hh), 0.0), 24.0) * 2.2 * (1.0 - smoothstep(30.0, 90.0, vDist));
         col += vec3(1.0, 0.98, 0.94) * spark * clearSun * (1.0 - 0.45 * piste);
         #endif
-        vec3 fogC = snowFogColor(V);
         // round 7 (A): the far grid ends 14 km outside the resort: its last 3.5 km fade into the haze (never a cut edge)
         vec2 er = min(wp - uShadowRect.xy, uShadowRect.xy + uShadowRect.zw - wp);
         float edgeFade = 1.0 - smoothstep(0.0, 3500.0, min(er.x, er.y));
-        col = mix(col, fogC, edgeFade * smoothstep(1500.0, 6000.0, vDist));
-        gl_FragColor = vec4(applyFog(col, vDist, fogC, uFogDensity), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld, edgeFade * smoothstep(1500.0, 6000.0, vDist)), 1.0);
       }`,
   });
 }

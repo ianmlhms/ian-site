@@ -174,7 +174,7 @@ function rockGeometry() {
 /* ---------------- material ---------------- */
 const SCATTER_VERTEX = `
       attribute vec4 color; attribute vec4 aInst; attribute float aSeed;
-      varying vec4 vCol; varying vec3 vN; varying float vDist; varying float vSeed; varying float vH; varying vec2 vXZ; varying vec3 vW;
+      varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
       void main(){
         float a = aSeed * 6.2831;
         float c = cos(a), s = sin(a);
@@ -182,9 +182,8 @@ const SCATTER_VERTEX = `
         p.xz = mat2(c, -s, s, c) * p.xz;
         vec3 n = normal; n.xz = mat2(c, -s, s, c) * n.xz;
         vec4 w = vec4(p + aInst.xyz, 1.0);
-        vCol = color; vN = n; vSeed = aSeed; vH = position.y; vXZ = w.xz; vW = w.xyz;
-        vec4 mv = viewMatrix * w; vDist = -mv.z;
-        gl_Position = projectionMatrix * mv;
+        vCol = color; vN = n; vSeed = aSeed; vH = position.y; vW = w.xyz;
+        gl_Position = projectionMatrix * (viewMatrix * w);
       }`;
 function scatterMaterial(env, cheap) {
   return new THREE.ShaderMaterial({
@@ -194,13 +193,13 @@ function scatterMaterial(env, cheap) {
     fragmentShader: `
       #include <packing>
       ${SHADOW_GLSL}
-      ${FOG_GLSL}
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uShadowOn; uniform sampler2D uShadow; uniform vec4 uShadowRect;
-      varying vec4 vCol; varying vec3 vN; varying float vDist; varying float vSeed; varying float vH; varying vec2 vXZ; varying vec3 vW;
+      ${FOG_GLSL}
+      varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
       void main(){
         vec3 N = normalize(vN);
         float nl = dot(N, uSunDir);
-        float vis = mix(1.0, texture2D(uShadow, (vXZ - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
+        float vis = mix(1.0, texture2D(uShadow, (vW.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #ifndef CHEAP
         vis = min(vis, sunMapShadow(vW, N));
         #endif
@@ -212,7 +211,7 @@ function scatterMaterial(env, cheap) {
         float snow = vCol.a * smoothstep(0.15, 0.55, N.y + (fract(vSeed * 37.0 + vH * 0.7) - 0.5) * 0.35);
         base = mix(base, vec3(0.93, 0.95, 1.0), snow);
         vec3 col = base * (amb * 0.62 + uSunColor * lit * 0.85);
-        gl_FragColor = vec4(applyFog(col, vDist, uFogColor, uFogDensity), 1.0);
+        gl_FragColor = vec4(applyFog(col, vW, 0.0), 1.0);
       }`,
   });
 }

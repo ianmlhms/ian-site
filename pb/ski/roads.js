@@ -52,7 +52,7 @@ function material(env, segs) {
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `
       #include <packing>
-      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uOvercast, uShadowOn, uMilk, uSnowfall;
+      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uOvercast, uShadowOn, uSnowfall;
       uniform sampler2D uNoise, uDetail, uShadow; uniform vec4 uShadowRect; uniform highp sampler2D uSegs;
       flat varying vec4 vSeg; varying vec3 vW; varying vec3 vN; varying float vDist;
       ${SHADOW_GLSL}
@@ -166,7 +166,7 @@ function material(env, segs) {
         float cover = max(street, (1.0 - smoothstep(0.4, ${BANK.toFixed(2)}, e + (nB.a - 0.5) * 0.3)) * (1.0 - accPath) * (0.35 + 0.65 * midK));
         cover *= smoothstep(0.0, 0.75, accF + (nB.r + d2.a - 1.0) * 0.5 * (1.0 - accF));
         if (cover < 0.004) discard;
-        gl_FragColor = vec4(applyFog(col, vDist, snowFogColor(V), uFogDensity), cover);
+        gl_FragColor = vec4(applyFog(col, vW, 0.0), cover);
       }`,
   });
 }

@@ -108,7 +108,7 @@ function material(env, atlas) {
     vertexShader: `
       attribute vec4 aInst; attribute vec2 aKind;
       uniform vec3 uSunDir;
-      varying vec2 vUv; varying float vDist; varying float vSide; varying float vSeed; varying vec2 vXZ;
+      varying vec2 vUv; varying float vSide; varying float vSeed; varying vec3 vWorld;
       void main(){
         vec3 base = aInst.xyz;
         vec3 toCam = cameraPosition - base; toCam.y = 0.0;
@@ -120,14 +120,14 @@ function material(env, atlas) {
         vUv = vec2(0.25 * (aKind.x + position.x + 0.5), position.y);
         // which side of the card faces the sun (screen right or left), and how much the sun is behind the tree
         vSide = dot(right, normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * (1.0 - 0.6 * uSunDir.y);
-        vSeed = aKind.y; vXZ = base.xz;
-        vec4 mv = viewMatrix * vec4(p, 1.0); vDist = -mv.z;
+        vSeed = aKind.y; vWorld = p;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       uniform sampler2D uAtlas, uShadow; uniform vec4 uShadowRect; uniform float uShadowOn;
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity;
-      varying vec2 vUv; varying float vDist; varying float vSide; varying float vSeed; varying vec2 vXZ;
+      varying vec2 vUv; varying float vSide; varying float vSeed; varying vec3 vWorld;
       ${FOG_GLSL}
       void main(){
         vec4 t = texture2D(uAtlas, vUv);                  // the canvas atlas is flipY (its top row = v 1): no second flip (the far trees stood on their tips, QA 23 Nov)
@@ -136,11 +136,11 @@ function material(env, atlas) {
         if (a < 0.03) discard;                            // round 5: the edge goes out as coverage (MSAA + alpha to coverage): smooth silhouettes
         float u = fract(vUv.x * 4.0) * 2.0 - 1.0;
         float snow = smoothstep(0.75, 0.9, max(t.r, max(t.g, t.b)));
-        float vis = mix(1.0, texture2D(uShadow, (vXZ - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
+        float vis = mix(1.0, texture2D(uShadow, (vWorld.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         float lit = clamp(0.45 + 0.55 * u * vSide, 0.0, 1.0) * vis;
         vec3 amb = mix(uAmbGround, uAmbSky, 0.6 + 0.4 * snow);
         vec3 col = t.rgb * (0.88 + 0.24 * vSeed) * (amb * 0.66 + uSunColor * lit * 0.62);
-        gl_FragColor = vec4(applyFog(col, vDist, uFogColor, uFogDensity), clamp(a, 0.0, 1.0));
+        gl_FragColor = vec4(applyFog(col, vWorld, 0.0), clamp(a, 0.0, 1.0));
       }`,
   });
 }

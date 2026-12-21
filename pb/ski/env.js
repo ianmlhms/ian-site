@@ -22,9 +22,9 @@ const DAY_KEYS = Object.freeze({ morning: 9.5, midday: 12.5, evening: 16.2 });  
 const c = (r, g, b) => [r, g, b];
 /* sun azimuth (deg from north, clockwise) and elevation; colours are display values (the renderer does no sRGB conversion) */
 const TIMES = Object.freeze({
-  morning: { az: 128, el: 16, sun: c(1.0, 0.93, 0.84), i: 1.0, top: c(0.32, 0.5, 0.82), hor: c(0.86, 0.86, 0.9), amb: c(0.5, 0.62, 0.86), gnd: c(0.62, 0.64, 0.7), fog: c(0.78, 0.84, 0.94), glow: 0.5 },
-  midday: { az: 182, el: 29, sun: c(1.0, 0.97, 0.9), i: 1.06, top: c(0.22, 0.44, 0.82), hor: c(0.74, 0.84, 0.95), amb: c(0.5, 0.62, 0.84), gnd: c(0.66, 0.68, 0.74), fog: c(0.74, 0.83, 0.95), glow: 0.1 },
-  evening: { az: 236, el: 7, sun: c(1.0, 0.66, 0.4), i: 0.95, top: c(0.26, 0.36, 0.66), hor: c(1.0, 0.74, 0.56), amb: c(0.47, 0.56, 0.8), gnd: c(0.57, 0.56, 0.64), fog: c(0.92, 0.76, 0.7), glow: 1.0 },
+  morning: { az: 128, el: 16, sun: c(1.0, 0.9, 0.78), i: 1.0, top: c(0.32, 0.51, 0.75), hor: c(0.87, 0.86, 0.9), amb: c(0.5, 0.62, 0.84), gnd: c(0.62, 0.64, 0.7), fog: c(0.76, 0.83, 0.93), glow: 0.58 },
+  midday: { az: 182, el: 29, sun: c(1.0, 0.97, 0.9), i: 1.06, top: c(0.22, 0.45, 0.75), hor: c(0.77, 0.86, 0.95), amb: c(0.5, 0.62, 0.84), gnd: c(0.66, 0.68, 0.74), fog: c(0.71, 0.81, 0.92), glow: 0.1 },
+  evening: { az: 236, el: 7, sun: c(1.0, 0.77, 0.48), i: 0.96, top: c(0.28, 0.39, 0.63), hor: c(0.96, 0.78, 0.69), amb: c(0.47, 0.56, 0.8), gnd: c(0.61, 0.6, 0.66), fog: c(0.79, 0.79, 0.87), glow: 1.0 },
 });
 /* cloud cover, sun share, fog density (1/m), greyness, ambient boost, snowfall, milky white-out */
 const WEATHER = Object.freeze({
@@ -49,22 +49,11 @@ function writeChoice(key, value) {
 export function createNoiseTexture() {
   const N = 256;
   const data = new Uint8Array(N * N * 4);
-  const lattice = (seed, cells) => { const g = new Float32Array(cells * cells); let s = seed; for (let i = 0; i < g.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; g[i] = s / 4294967296; } return g; };
-  const octave = [[7, 8], [13, 16], [29, 32], [41, 64]];
-  const grids = octave.map(([seed, cells]) => ({ g: lattice(seed, cells), cells }));
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      for (let k = 0; k < 4; k++) {
-        const { g, cells } = grids[k];
-        const fx = x / N * cells, fy = y / N * cells;
-        const ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
-        const ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty);
-        const at = (i, j) => g[((j + cells) % cells) * cells + ((i + cells) % cells)];
-        const v = (at(ix, iy) * (1 - ux) + at(ix + 1, iy) * ux) * (1 - uy) + (at(ix, iy + 1) * (1 - ux) + at(ix + 1, iy + 1) * ux) * uy;
-        data[(y * N + x) * 4 + k] = Math.round(v * 255);
-      }
-    }
-  }
+  // Share the snow texture's row-wise sampler. No per-texel closures on the cold start.
+  [7, 13, 29, 41].forEach((seed, k) => {
+    const channel = octave(N, 8 << k, seed);
+    for (let i = 0; i < channel.length; i++) data[i * 4 + k] = Math.round(channel[i] * 255);
+  });
   const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
@@ -191,7 +180,7 @@ export function createFarNormalTexture(far, spacing = 40) {
       const iw = Math.max(0, i - 1), ie = Math.min(nx - 1, i + 1);
       const c = h[j * nx + i], w = h[j * nx + iw], e = h[j * nx + ie], n = h[jn * nx + i], so = h[js * nx + i];
       const dx = (e - w) / ((ie - iw) * st), dz = (so - n) / ((js - jn) * st);
-      const inv = 1 / Math.hypot(dx, 1, dz);
+      const inv = 1 / Math.sqrt(dx * dx + 1 + dz * dz);             // bounded slopes, over a million texels on a cold start
       const curve = (w + e + n + so - 4 * c) / st;                   // > 0 in a hollow, < 0 on a ridge
       const o = (j * nx + i) * 4;
       px[o] = Math.round(127.5 - dx * inv * 127); px[o + 1] = Math.round(127.5 - dz * inv * 127);
@@ -208,7 +197,19 @@ export function createFarNormalTexture(far, spacing = 40) {
   return tex;
 }
 
-export function createEnv({ scene, noise, detail = null, params = {} }) {
+// The sky and all the painted surfaces must agree at the horizon, even at the edge of a resort's height grid.
+// uAir = height of pooled mist in metres, time-of-day warmth, weather's direct light, graphics tier (0..2).
+export const HORIZON_GLSL = `
+  uniform vec4 uAir; uniform float uMilk;
+  vec3 horizonLight(vec3 mist, float toward){
+    float t = clamp(toward, 0.0, 1.0);
+    float f = t * t * t * t;
+    vec3 pearl = mix(vec3(0.96, 0.96, 1.0), vec3(1.0, 0.85, 0.68), uAir.y);
+    // At full white-out even the unpainted cables (THREE fog) must disappear into this same colour.
+    return mix(mist, pearl, uAir.z * f * f * (0.34 + 0.6 * uAir.y) * (1.0 - uMilk));
+  }`;
+
+export function createEnv({ scene, noise, detail = null, params = {}, quality }) {
   let timeMode = params.time && (params.time === 'random' || TIME_IDS.includes(params.time)) ? params.time : readChoice(STORE.time, TIME_IDS);
   let weatherMode = params.weather && (params.weather === 'random' || WEATHER_IDS.includes(params.weather)) ? params.weather : readChoice(STORE.weather, WEATHER_IDS);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -216,6 +217,7 @@ export function createEnv({ scene, noise, detail = null, params = {} }) {
   let weatherId = weatherMode === 'random' ? pick(RANDOM_WEATHER) : weatherMode;
   const V = () => new THREE.Vector3();
   const u = {
+    uAir: { value: new THREE.Vector4(1800, 0, 1, quality.atmosphere) }, uFarEnd: { value: quality.far },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: V() }, uSkyTop: { value: V() }, uSkyHorizon: { value: V() },
     uAmbSky: { value: V() }, uAmbGround: { value: V() }, uFogColor: { value: V() }, uFogDensity: { value: 3e-5 },
     uTime: { value: 0 }, uCloud: { value: 0 }, uSnowfall: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 }, uNoise: { value: noise }, uCloudTex: { value: createCloudTexture() },
@@ -284,6 +286,8 @@ export function createEnv({ scene, noise, detail = null, params = {} }) {
     const si = T.i * cur.sun;
     u.uSunColor.value.set(T.sun[0] * si, T.sun[1] * si, T.sun[2] * si);
     u.uFogDensity.value = cur.fog;
+    u.uAir.value.y = T.glow;
+    u.uAir.value.z = cur.sun;
     u.uCloud.value = cur.cloud; u.uSnowfall.value = cur.snow; u.uGlow.value = T.glow * (1 - cur.grey); u.uOvercast.value = cur.grey; u.uMilk.value = cur.milk;
     state.snowfall = cur.snow;
     u.uShadowOn.value = lerp(u.uShadowOn.value, shadowTarget, snap ? 1 : Math.min(1, dt * 2));
@@ -296,16 +300,17 @@ export function createEnv({ scene, noise, detail = null, params = {} }) {
     hemi.intensity = Math.PI;                       // three r160 lights are physically based: x PI gives colour * cos as authored
     sun.intensity = Math.PI * 0.7 * sunScale;
     scene.fog.color.setRGB(fog[0], fog[1], fog[2]);
-    scene.fog.density = cur.fog;
+    // THREE's unpainted lifts and cables have only exponential fog. Soften their outlines beyond the nearest ridge too.
+    scene.fog.density = Math.max(cur.fog, 0.00015 + 0.000025 * T.glow);
   }
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
     uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }',
     fragmentShader: `
-      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uFogColor; uniform float uTime, uCloud, uGlow, uOvercast, uFogDensity, uMilk; uniform sampler2D uNoise, uCloudTex;
+      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uFogColor; uniform float uTime, uCloud, uGlow, uOvercast, uFogDensity; uniform sampler2D uCloudTex;
+      ${HORIZON_GLSL}
       varying vec3 vDir;
-      // four octaves in one read: the channels of the noise texture hold 8, 16, 32 and 64 lattice cells
       // R8: the cloud body from the sky's own gradient-noise texture (16 bit in r + g): smooth when magnified, no lattice blobs; a second
       // read, rotated and scaled, breaks the tile's repeat
       float cloudBody(vec2 p){ vec4 a = texture2D(uCloudTex, p); return a.r + a.g / 255.0; }
@@ -313,41 +318,55 @@ export function createEnv({ scene, noise, detail = null, params = {} }) {
       void main(){
         vec3 d = normalize(vDir);
         float up = max(d.y, 0.0);
-        float sd = max(dot(d, uSunDir), 0.0);
+        float sd = clamp(dot(d, uSunDir), 0.0, 1.0);
         float clear = 1.0 - uOvercast;
         // the painted gradient: a pale band at the horizon, the sky's blue, a deeper zenith
-        vec3 col = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 1.0, pow(up, 0.48)));
+        vec3 col = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 1.0, pow(up, 0.41)));
         col = mix(col, uSkyTop * vec3(0.8, 0.86, 0.96), pow(up, 1.5) * 0.5);
-        // the sun: a wide warm glow (low sun), a halo, the disc
-        col += uSunColor * (pow(sd, 5.0) * 0.2 * uGlow + pow(sd, 36.0) * 0.2 * clear + pow(sd, 420.0) * 0.5 * clear);
+        // Warm the lower, sunward sky. Keep some headroom for the much smaller, brilliant disc.
+        float aureole = pow(sd, 12.0) * uGlow;
+        col = mix(col, vec3(1.0, 0.75, 0.49), aureole * 0.65);
         col += vec3(1.0, 0.985, 0.95) * uOvercast * (pow(sd, 18.0) * 0.1 + pow(sd, 160.0) * 0.16);          // behind cloud: a pale bright patch
-        float disc = smoothstep(0.99955, 0.99975, sd) * clear;
-        col = mix(col, mix(uSunColor, vec3(1.0), 0.6), disc);
         // painted clouds on a flat layer: body from the noise, a crisp brushed edge, lit from the sun's side, grey-blue bellies
         vec2 cp = d.xz / max(d.y + 0.1, 0.07);
         vec2 wind = vec2(uTime * 0.0032, uTime * 0.0011);
         vec2 q = cp * 0.085 + wind;
         // small tufts, faded out towards the horizon where they would shrink below a pixel and sparkle (R8)
         float fine = texture2D(uCloudTex, cp * 0.55 + wind * 4.0).b * smoothstep(0.03, 0.25, d.y) + 0.5 * (1.0 - smoothstep(0.03, 0.25, d.y));
-        float n = cloudField(q) * 0.9 + fine * 0.1;
-        float lo = 0.55 - uCloud * 0.32;
-        float cover = (smoothstep(lo, lo + 0.12, n) * 0.65 + smoothstep(lo, lo + 0.26, n) * 0.35) * smoothstep(0.0, 0.13, d.y);
+        float n = cloudField(q) * 0.84 + fine * 0.16;
+        float lo = 0.53 - uCloud * 0.3 - uGlow * 0.048;
+        float cover = (smoothstep(lo, lo + 0.095, n) * 0.65 + smoothstep(lo, lo + 0.24, n) * 0.35) * smoothstep(0.0, 0.1, d.y);
         vec2 toSun = uSunDir.xz / max(length(uSunDir.xz), 1e-3);
-        float n2 = cloudField(q + toSun * 0.022) * 0.9 + fine * 0.1;
-        float sunSide = clamp((n - n2) * 7.0 + 0.55, 0.0, 1.0);
+        float n2 = cloudField(q + toSun * 0.022) * 0.84 + 0.08;
+        float sunSide = clamp((n - n2) * 8.0 + 0.43, 0.0, 1.0);
         vec3 bright = mix(vec3(1.0, 0.995, 0.985), uSunColor, 0.35 * clear) * (0.93 + 0.07 * clear);
-        vec3 belly = mix(uSkyHorizon * vec3(0.74, 0.78, 0.86), vec3(0.6, 0.66, 0.78), 0.45);
-        float thick = smoothstep(lo + 0.05, lo + 0.34, n);
+        vec3 belly = mix(uSkyHorizon * vec3(0.66, 0.72, 0.82), vec3(0.51, 0.57, 0.7), 0.65);
+        float thick = smoothstep(lo + 0.025, lo + 0.24, n);
         vec3 cloud = mix(belly, bright, clamp(sunSide * (1.0 - 0.45 * thick) + 0.25 * (1.0 - thick), 0.0, 1.0));
         cloud = mix(cloud, mix(vec3(0.9, 0.92, 0.95), vec3(0.72, 0.75, 0.81), thick * (1.0 - sunSide * 0.6)), uOvercast * 0.85);   // overcast: a moving grey ceiling, never flat
-        cloud += uSunColor * 0.22 * pow(sd, 6.0) * (1.0 - thick);                                              // thin edges glow near the sun
+        cloud = mix(cloud, vec3(1.0, 0.91, 0.73), (1.0 - thick) * aureole * 0.84);
+        cloud += vec3(0.13, 0.08, 0.03) * aureole * (1.0 - thick) * sunSide;
         col = mix(col, cloud, cover * (0.9 + 0.1 * uCloud));
         // haze near the horizon and below it: the colour the far mountains fade into; a white-out takes the whole sky
-        float haze = 1.0 - smoothstep(-0.05, 0.2, d.y);
-        vec3 hazeCol = uFogColor + uSunColor * pow(sd, 5.0) * 0.14;
+        float haze = 1.0 - smoothstep(-0.03, 0.145, d.y);
+        vec3 hazeCol = horizonLight(uFogColor, sd);
         col = mix(col, hazeCol, clamp(haze * 0.92 + uMilk * 0.55 + min(uFogDensity * 900.0, 1.0) * 0.75, 0.0, 1.0));
-        col += vec3(1.0, 0.985, 0.95) * uMilk * pow(sd, 10.0) * 0.1;                                          // the sun's glow through the fog
-        gl_FragColor = vec4(col, 1.0);
+        // Paint the disc last. Clouds veil it, and the main scene occludes it naturally. Sky transmittance in the
+        // unused alpha of the scene target gives the final pass a sun mask without a second scene render.
+        float trans = smoothstep(0.22, 0.92, uAir.z) * (1.0 - cover * (0.25 + 0.74 * thick));
+        float halo = pow(sd, 26.0) * 0.34 + pow(sd, 170.0) * 0.35 + pow(sd, 930.0) * 0.31;
+        col = mix(col, vec3(1.0, 0.962, 0.76), halo * trans * (0.86 + 0.07 * uAir.w));
+        float disc = smoothstep(0.99980, 0.99995, sd);
+        col = mix(col, vec3(1.0, 1.0, 0.98), disc * trans);
+        // Project breaks in the thin cloud close to the sun out along each ray. Moving the view leaves
+        // these breaks anchored to the sky. A slow drift follows the clouds.
+        if (uAir.w > 1.5 && uGlow > 0.12 && sd > 0.68) {
+          vec2 offset = vec2(dot(d.xz, vec2(-toSun.y, toSun.x)), d.y - uSunDir.y);
+          vec2 ring = offset * (0.24 / max(length(offset), 0.035));
+          float gaps = textureLod(uCloudTex, ring + wind, 0.0).r;
+          trans *= mix(1.0, smoothstep(0.39, 0.61, gaps), smoothstep(0.02, 0.046, length(offset)));
+        }
+        gl_FragColor = vec4(col, 1.0 - trans);
       }`,
   }));
   sky.frustumCulled = false;
@@ -385,6 +404,12 @@ export function createEnv({ scene, noise, detail = null, params = {} }) {
 
   return {
     u, state, sky, sun,
+    setQuality(q) { u.uFarEnd.value = q.far; u.uAir.value.w = q.atmosphere; },
+    // The lower quartile follows the valley floor in both low-lying Kronplatz and glacial Zermatt.
+    setValley(pistes) {
+      const ends = pistes.map((p) => p.bottom).filter(Number.isFinite).sort((a, b) => a - b);
+      if (ends.length) u.uAir.value.x = ends[ends.length >> 2] + 110;
+    },
     update(dt, t, camera) {
       u.uTime.value = t;
       apply(dt, false);

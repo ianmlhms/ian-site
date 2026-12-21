@@ -28,10 +28,12 @@ export const SHADOW_GLSL = `
     if (uSunMapOn < 0.5) return 1.0;
     // round 7: the offsets grow where the sun grazes the surface (a low sun on the snow drew dark acne streaks)
     float graze = 1.0 - clamp(dot(n, uSunL), 0.0, 1.0);
-    vec4 sc = uSunMatrix * vec4(wp + n * uSunNormalBias * (1.0 + 2.5 * graze), 1.0);
+    vec4 sc = uSunMatrix * vec4(wp + n * uSunNormalBias * (0.38 + 0.92 * graze), 1.0);
     vec3 c = sc.xyz / sc.w;
     if (c.x <= 0.0 || c.x >= 1.0 || c.y <= 0.0 || c.y >= 1.0 || c.z >= 1.0) return 1.0;
-    float z = c.z - 0.0006 - 0.0014 * graze * graze;
+    // At 4400 m depth even a 0.0006 bias used to discard 2.64 m of shadow, including the whole rider.
+    // Keep a small grazing allowance for distant terrain, and let the normal offset handle neighbouring taps.
+    float z = c.z - 0.000012 - 0.000055 * graze * graze;
     // R8d (QA: stair-step shadow edges at the stations): a 3 x 3 tap quadratic B-spline (the 2 x 2 bilinear PCF averaged over a texel):
     //      smooth edges instead of the texel staircase; separable weights round the nearest texel centre
     vec2 size = 1.0 / uSunTexel;

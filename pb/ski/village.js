@@ -423,8 +423,8 @@ function material(env, cheap) {
     fragmentShader: `
       #include <packing>
       ${cheap ? '' : SHADOW_GLSL}
-      ${FOG_GLSL}
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uGlow, uOvercast, uShadowOn; uniform sampler2D uShadow; uniform vec4 uShadowRect;
+      ${FOG_GLSL}
       varying vec2 vUv; varying vec4 vInfo; varying vec3 vN; varying float vDist; varying vec3 vW;
       float h1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
       void main(){
@@ -525,7 +525,7 @@ function material(env, cheap) {
         float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
         amb = mix(amb, dot(amb, vec3(0.3, 0.59, 0.11)) * vec3(0.93, 0.985, 1.06) * 1.32, evK * snowy);
         vec3 c = col * (amb * mix(0.62, 0.9, evK * snowy) + uSunColor * lit * 0.82) + glow * vec3(1.0, 0.72, 0.36) * 0.9;
-        gl_FragColor = vec4(applyFog(c, vDist, uFogColor, uFogDensity), 1.0);
+        gl_FragColor = vec4(applyFog(c, vW, 0.0), 1.0);
       }`,
   });
 }
