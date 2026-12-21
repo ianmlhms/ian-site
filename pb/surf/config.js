@@ -39,6 +39,7 @@ export const SURF = Object.freeze({
   catchAssist: 7.5,        // m/s^2 per unit of face slope while paddling down the face (the board planes)
   lateB: 0.97,             // lying on the face when the lip there pitches harder than this: over the falls
   trimBase: 6.5, trimSlope: 7.5, trimK: 0.9,   // m/s, m/s per unit slope, 1/s: the wave's push on its face
+  trimFull: 0.45,           // slope from which the push is a full one (a fading shoulder lets him go)
   rideDrag: 0.16,          // 1/s
   rideDrag2: 0.0045,       // 1/m (quadratic)
   grip: 5.5,               // rad/s the velocity follows the board

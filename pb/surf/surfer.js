@@ -285,7 +285,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (drive > 0) {
       // crouching stalls (unless he pumps at the same time: low and compressed, under a lip, keeps the speed)
       const stall = inp.down && !inp.up;
-      const vt = SURF.trimBase + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inBarrel ? SURF.pocketPump : 0);
+      const vt = SURF.trimBase * clamp(trimSlope / SURF.trimFull, 0, 1) + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inBarrel ? SURF.pocketPump : 0);
       let a = clamp((vt - (s.vx * dx + s.vz * dz)) * SURF.trimK, -2.5, 6) * drive;
       if (a > 0) a *= clamp(1 - SURF.climbPush * (dx * ux + dz * uz), 0, 1);
       U += dx * a * dt; V += dz * a * dt;
@@ -365,7 +365,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w) { endRide('over'); return; }
-    if (speed < 2.2) { s.slowT += dt; if (s.slowT > (front ? 1.8 : 0.9)) { endRide('slow'); return; } } else s.slowT = 0;
+    const faded = s.x > WAVE.endX && sm.b < 0.2;              // past the reef the wave backs off into a swell: the ride is over
+    if (speed < 2.2 || faded) { s.slowT += dt; if (s.slowT > (front ? 1.8 : 0.9)) { endRide(faded ? 'end' : 'slow'); return; } } else s.slowT = 0;
   }
 
   function toAir() {

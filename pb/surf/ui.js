@@ -246,7 +246,7 @@ export function createUI({ root, onAction }) {
         ${lost > 0 ? `<div class="wc-lost">${T.chainLost}: −${fmt(lost)}</div>` : ''}
         <button type="button" class="primary" data-act="peak">${T.back} <kbd>R</kbd></button>`;
       waveCard.querySelector('[data-act="peak"]').addEventListener('click', (e) => { e.stopPropagation(); onAction('peak'); });
-      waveCard.hidden = false;
+      waveCard.hidden = false; pop.classList.remove('show');       // the last move's pop-up gives way to the card and the banner
       placeToast();
       if (!again) cardTimer = setTimeout(() => { waveCard.hidden = true; lastCard = null; }, 6500);
     },

@@ -8,7 +8,7 @@ const THREE = window.THREE;
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
   const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, lineSign = 1;
+  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, lineSign = 1, blocked = false;
   const los = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   /** Is the view from (cx, cy, cz) to the rider's chest clear? Water (the back of the wave, the crest, the lip) closer than `margin`
    * to the line anywhere between them = blocked; so is a camera low over broken water (it would sit in the foam and the spray). */
@@ -101,7 +101,8 @@ export function createChaseCam(camera, ocean) {
           while (swing < 1.3 && !clearView(at(swing, want).x, want.y, want.z, t)) swing += 0.26;
         } else {
           at(swing, want);
-          if (!clearView(want.x, want.y, want.z, t)) swing = Math.min(1.3, swing + dt * 2.6);
+          blocked = !clearView(pos.x, pos.y, pos.z, t, 0.35, false);
+          if (!clearView(want.x, want.y, want.z, t)) swing = Math.min(1.3, swing + dt * 6);
           else if (swing > 0) { at(Math.max(0, swing - 0.3), tmpW); if (clearView(tmpW.x, tmpW.y, tmpW.z, t)) swing = Math.max(0, swing - dt * 0.7); }
         }
         at(swing, want);
@@ -128,7 +129,7 @@ export function createChaseCam(camera, ocean) {
       const tubeOk = riding && t.mode === 'ride' && t.inTube && tubeTarget(t);
       tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * 2.2 : -dt * 1.6), 0, 1);
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
-      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 : 3.5));
+      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5));
       const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
       // the spring works on the offset from the rider, not on the world position: a world-space spring trails metres behind a
       // rider at 10 m/s (up the face, into the lip and the foam he just left)

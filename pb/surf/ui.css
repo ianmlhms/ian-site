@@ -212,4 +212,4 @@ body.touch .wcard{width:min(420px,calc(100vw - 2 * (252px + env(safe-area-inset-
 body.touch .shud .toast{left:calc(14px + env(safe-area-inset-left));transform:none;bottom:calc(112px + env(safe-area-inset-bottom))}
 @media (min-width:760px) and (min-height:600px){body.touch .shud .toast{bottom:calc(136px + env(safe-area-inset-bottom))}}
 /* short screens (a phone in landscape): the move pop-up and the banner one under the other (they touched at 402 px) */
-@media (max-height:500px){.shud .pop{top:21%}.shud .banner{top:42%}}
+@media (max-height:500px){.shud .pop{top:21%}.shud .banner{top:42%} .shud:has(.wcard:not([hidden])) .banner{top:29%;font-size:20px}}
