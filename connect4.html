@@ -33,7 +33,7 @@
   .me{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin:0 4px}
   @media(max-width:420px){.colbtns{gap:3px;padding-inline:6px}}
   .board{border:1px solid var(--ink)}
-  .cell{background:var(--soft);box-shadow:none}
+  .cell{background:rgba(22,23,26,.14);box-shadow:none}   /* the board stays light in dark mode, --soft would be white on white */
   .cell.r{background:var(--red)}.cell.y{background:var(--yellow)}
   .colbtns button{border:1px solid var(--ink);background:transparent;color:var(--ink)}
   .cell{position:relative}

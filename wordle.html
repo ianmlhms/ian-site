@@ -84,6 +84,8 @@
     .bar .home{display:inline-flex;align-items:center;min-height:44px}
     .lb-tabs button{min-height:44px}
   }
+  /* phones: the light/dark button goes to the end of the page instead of floating over the keys / score column */
+  @media (max-width:700px){body>.gt-theme-float{position:static;flex:none;align-self:center;margin:8px auto}}
 </style>
 <script data-goatcounter="https://ianm.goatcounter.com/count"
         async src="//gc.zgo.at/count.js"></script>
