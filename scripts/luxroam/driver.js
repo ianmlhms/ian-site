@@ -177,6 +177,8 @@ window.createDriver = async function (name) {
         const reach = 2.12 + 0.5 * (c.length - c.width) * Math.abs(sideways);
         if (Math.abs(offset) > reach && Math.abs(side) > reach && offset * side > 0) continue;
         if (cos < -0.5 && Math.abs(offset) > 1.85) continue;
+        // Face to face in a turn: after a while somebody has to finish it.
+        if (cos < -0.5 && c.v < 0.1 && stopped > 6 && Math.abs(offset) > 0.7) continue;
       }
       const pace = Math.max(0, c.v * (follow ? 1 : cos));
       const gap = ahead - c.length * 0.5 - 5.15 - pace * 0.96;

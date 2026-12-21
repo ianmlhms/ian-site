@@ -6,7 +6,7 @@ import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, vines } from './landcover.js';
+import { canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
@@ -15,8 +15,6 @@ const surfaces = new Map([
   [0x877f79, 6],
   [0x7d9e50, 4],
   [0x97b06f, 4],
-  [0x6d9350, 4],
-  [0x4c7440, 4],
 ]);
 const pool = [];
 // Unindexed flat triangles, recycled in power-of-two buckets.
@@ -93,6 +91,7 @@ export function landscape(scene, world, day) {
   function ground(x, z, detail, mask) {
     const batch = new Batch(),
       points = [],
+      spruces = [],
       bushes = [],
       walls = [],
       step = detail ? 5 : 25,
@@ -154,7 +153,12 @@ export function landscape(scene, world, day) {
         if (c === 4 && grow < 0.45)
           bushes.push([tx, world.bed(tx, tz) - 0.1, tz, grow * 14, 2 + grow * 2, 1.7 + grow, 2]);
         else
-          points.push([tx, world.bed(tx, tz), tz, c === 1 ? 9 + grow * 8 : c === 9 ? 4 + grow * 2 : 4.5 + grow * 5]);
+          (c === 1 && spruceStand(tx, tz) ? spruces : points).push([
+            tx,
+            world.bed(tx, tz),
+            tz,
+            c === 1 ? 10 + grow * 8 : c === 9 ? 4 + grow * 2 : 5 + grow * 5,
+          ]);
       }
     // Skirts close the edges between different resolutions.
     const edge = rows.map((r) => r.map((v) => v.p));
@@ -179,7 +183,7 @@ export function landscape(scene, world, day) {
     const mesh = batch.mesh(material);
     scene.add(mesh);
     const result = [mesh];
-    result.grove = points;
+    result.grove = [...points, ...spruces];
     result.walls = walls;
     if (bushes.length) {
       const b = shrubs(bushes);
@@ -190,8 +194,9 @@ export function landscape(scene, world, day) {
       scene.add(t);
       result.push(t);
     }
-    if (points.length) {
-      const t = trees(points);
+    for (const list of [points, spruces]) {
+      if (!list.length) continue;
+      const t = trees(list, list === spruces);
       scene.add(t);
       result.push(t);
     }

@@ -84,7 +84,7 @@ export function navigation(world) {
       const { e } = q;
       const start = e.one || Math.cos(s.heading - e.h) > 0 ? e.b : e.a;
       try {
-        const tail = route(world, start, v);
+        const tail = route(world, start, v, undefined, other(e, start));
         if (v !== goal) tail.push(...route(world, v, goal).slice(1));
         plan([other(e, start), ...tail]);
         retry = 4;

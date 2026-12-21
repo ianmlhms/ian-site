@@ -28,13 +28,13 @@ export function departure(world, name, destination) {
     const { edge, dist, reverse, both } = start;
     let a = reverse ? edge.b : edge.a,
       b = other(edge, a);
-    let tail = free ? [] : route(world, b, firstGoal);
+    let tail = free ? [] : route(world, b, firstGoal, undefined, a);
     // Reverse the departure only when the opposite lane also passed
     // clearance checks. In a one-way system follow the next legal turn.
     if (tail[1] === a) {
       if (both) {
         [a, b] = [b, a];
-        tail = route(world, b, firstGoal);
+        tail = route(world, b, firstGoal, undefined, a);
       } else if (b.out.length > 1) {
         try {
           tail = route(world, b, firstGoal, a);

@@ -311,7 +311,7 @@ export function street(batch, tube, world, e, detail) {
       const u = mix(start, end, i / n);
       const p = at(u, v, high);
       const [x, y, z] = p;
-      const foot = Math.min(y - 0.1, world.bed(x, z) - 0.55);
+      const foot = Math.max(Math.min(y - 0.1, world.bed(x, z) - 0.55), world.tunnelRoof(x, z));
       const depth = y - foot;
       const lower = depth > 0.15 && !world.occupied(x, foot + 0.55, z, e, 0.12);
       const q = [x, lower ? foot : y, z];

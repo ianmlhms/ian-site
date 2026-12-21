@@ -21,7 +21,8 @@ async function setup() {
   let maxGrade = 0;
   for (const e of edges.values()) {
     const at = e.rise ? (e.rise.from + e.rise.to) / (2 * e.len) : 0.5;
-    maxGrade = Math.max(maxGrade, Math.abs(gradeAt(e, at)));
+    // Heights are stored to the centimetre, which counts on edges of a few metres.
+    maxGrade = Math.max(maxGrade, Math.abs(gradeAt(e, at)) - 0.02 / e.len);
   }
   if (!(maxGrade < 0.1351)) throw Error('Grade outside limit ' + maxGrade);
   const back = Array.from(world.nodes, () => []);

@@ -226,7 +226,7 @@ report('after');
 const cuts = P.map((p, i) => p.y - start[i]).sort((a, b) => a - b);
 console.log('rail moved', cuts[0].toFixed(1), 'to', cuts.at(-1).toFixed(1), 'm');
 const lifts = [];
-for (const [n, y] of before) if (Math.abs(n.y - y) > 0.04) lifts.push([n.i, Math.round(n.y * 20)]);
+for (const [n, y] of before) if (Math.abs(n.y - y) > 0.005) lifts.push([n.i, Math.round(n.y * 100)]);
 console.log('points', P.length, 'road nodes moved', lifts.length, 'of', before.size);
 for (const c of cross) if (Math.abs(error(c)) > 1) console.log(c.kind, c.e.name, c.e.a.x, c.e.a.z, error(c).toFixed(1));
 const out = tracks.map((t) => (t.ids ? [t[0], t[1], t.ids.map((i) => Math.round(P[i].y * 20))] : [t[0], t[1]]));

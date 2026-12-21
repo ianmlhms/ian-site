@@ -25,7 +25,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
     await p.goto(url);
     await p.waitForFunction(() => window.roam?.land.tiles.size >= 8);
     await p.waitForTimeout(500);
-    assert.match(await p.locator('#length').innerText(), /Kirchberg/);
+    assert.match(await p.locator('#length').innerText(), /Kierchbierg/);
     const shot = async (n) => p.screenshot({ path: dir + '/' + n + '.png' });
     await shot('menu');
     await p.evaluate(() => roam.setManual(true));

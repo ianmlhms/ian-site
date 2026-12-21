@@ -57,7 +57,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 resize();
-const OWN_FAULT = 1.4; // m/s towards the obstacle
+const OWN_FAULT = 2.6; // m/s towards the obstacle, a scrape at walking pace is free
 const world = await load().catch((e) => {
   $('result').textContent = t.fail;
   throw e;

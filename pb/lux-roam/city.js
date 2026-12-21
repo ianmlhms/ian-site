@@ -6,7 +6,7 @@ import { createSolidMaterial } from './solid-material.js';
 import { createBuildingMaterial } from './building-material.js';
 import { addBuilding, createBuildingMesh, STYLE } from './building-mesh.js';
 import { placeAt, resolvePlaces, styleFor } from './quarters.js';
-import { buildBroadleaf, buildBush } from './tree-models.js';
+import { buildBush, buildRound, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 
@@ -48,8 +48,8 @@ function geometry(m) {
   return g;
 }
 
-const broad = buildBroadleaf(1, 4);
-const treeGeo = geometry(broad);
+const treeGeo = geometry(buildRound(4)),
+  spruceGeo = geometry(buildSpruce(2));
 const treeMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 const bushGeo = geometry(buildBush(42));
 export function shrubs(points) {
@@ -70,8 +70,8 @@ export function shrubs(points) {
   mesh.computeBoundingSphere();
   return mesh;
 }
-export function trees(points) {
-  const mesh = new T.InstancedMesh(treeGeo, treeMat, points.length);
+export function trees(points, spruce = false) {
+  const mesh = new T.InstancedMesh(spruce ? spruceGeo : treeGeo, treeMat, points.length);
   const matrix = new T.Matrix4(),
     tint = new T.Color();
   points.forEach(([x, y, z, h], i) => {
@@ -82,7 +82,7 @@ export function trees(points) {
       .scale(new T.Vector3(height * (0.7 + seed * 0.4), height, height * 0.88))
       .setPosition(x, y - 0.2, z);
     mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, tint.setRGB(0.37 + seed * 0.31, 0.52 + seed * 0.24, 0.44 + seed * 0.34));
+    mesh.setColorAt(i, tint.setRGB(0.46 + seed * 0.34, 0.68 + seed * 0.22, 0.56 + seed * 0.3));
   });
   mesh.computeBoundingSphere();
   return mesh;

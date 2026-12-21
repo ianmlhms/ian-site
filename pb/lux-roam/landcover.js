@@ -22,6 +22,11 @@ export function scatter(x, z) {
   k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
   return (k ^ (k >>> 16)) >>> 0;
 }
+// Spruce is planted in whole stands, mostly in the Éislek north of Ettelbruck.
+export function spruceStand(x, z) {
+  const share = z < 48000 ? 45 : 14;
+  return scatter(Math.floor(x / 90), Math.floor(z / 90)) % 100 < share;
+}
 const lit = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
 
 export function landClass(tiles) {
@@ -123,7 +128,7 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
       seed = scatter(Math.round(X * 2), Math.round(Z * 2)),
       px = X + ((seed & 255) / 255 - 0.5) * 6,
       pz = Z + (((seed >>> 8) & 255) / 255 - 0.5) * 6;
-    return [px, world.elevation(X, Z) + (inner(i, j) ? ROOF : RIM) + ((seed >>> 16) & 255) / (inner(i, j) ? 42 : 84), pz];
+    return [px, world.elevation(X, Z) + (inner(i, j) ? ROOF : RIM) + ((seed >>> 16) & 255) / (inner(i, j) ? 42 : 170), pz];
   };
   const n = 250 / CANOPY;
   for (let j = 0; j < n; j++)
@@ -148,7 +153,7 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
           nx = uy * vz - uz * vy,
           ny = uz * vx - ux * vz,
           nz = ux * vy - uy * vx;
-        const tint = lit(LEAVES, k * (0.94 + (0.75 * (nx * 0.9 + nz * 0.42)) / Math.hypot(nx, ny, nz)));
+        const tint = lit(LEAVES, k * Math.max(0.74, 0.94 + (0.75 * (nx * 0.9 + nz * 0.42)) / Math.hypot(nx, ny, nz)));
         batch.blend(t, [tint, tint, tint], 4);
       }
       for (const [open, p, q] of [
@@ -159,7 +164,7 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
       ]) {
         if (open) continue;
         const foot = ([X, y, Z]) => [X, y - RIM - 9, Z],
-          edge = lit(LEAVES, 0.7);
+          edge = lit(LEAVES, 0.85);
         batch.blend([p, q, foot(q)], [edge, edge, TRUNKS], 4);
         batch.blend([p, foot(q), foot(p)], [edge, TRUNKS, TRUNKS], 4);
       }

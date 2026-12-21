@@ -173,7 +173,7 @@ export async function load() {
   const detailed = cityHeights(valley, capital, nodes, edges);
   resolveRoads(edges, bins);
   // Bridges over and under the railway, solved with the final road heights.
-  for (const [i, y] of routes[4] || []) nodes[i].y = y / 20;
+  for (const [i, y] of routes[4] || []) nodes[i].y = y / 100;
   function area(x, z, r) {
     const found = new Set();
     cells(x - r, z - r, x + r, z + r, (k) => {
@@ -290,6 +290,7 @@ export async function load() {
     edges,
     places,
     alias: m.alias || {},
+    bans: turnBans(m.turns || [], nodes.length),
     starts: Object.fromEntries(
       Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => [
         name,
@@ -316,23 +317,38 @@ export async function load() {
 }
 export const other = (e, n) => (n === e.a ? e.b : e.a);
 // A* with time costs and an admissible straight-line lower bound.
-export function route(world, start, end, avoidFirst) {
-  const cost = new Float64Array(world.nodes.length).fill(Infinity),
-    prev = new Map(),
+// Turn bans: junction -> turns, one number for the pair of neighbours.
+function turnBans(flat, size) {
+  const bans = new Map();
+  for (let i = 0; i < flat.length; i += 3) {
+    const n = flat[i];
+    bans.set(n, new Set([...(bans.get(n) || []), (n + flat[i + 1]) * size + n + flat[i + 2]]));
+  }
+  return bans;
+}
+// `from` is the node the car comes from, for the bans at the first junction.
+export function route(world, start, end, avoidFirst, from = avoidFirst, bans = world.bans) {
+  const size = world.nodes.length,
+    cost = new Float64Array(size).fill(Infinity),
+    arrivals = new Map(), // a junction with bans counts once per road into it
     heap = [];
-  cost[start.i] = 0;
-  function push(n, g) {
+  function push(n, g, prev) {
+    const key = bans.has(n.i) && prev ? prev.n.i * size + n.i : -1;
+    if (!(g < (key < 0 ? cost[n.i] : (arrivals.get(key) ?? Infinity)))) return;
+    if (key < 0) cost[n.i] = g;
+    else arrivals.set(key, g);
     let i = heap.length;
-    const item = { n, g, f: g + distance(n, end) / 150 };
+    const item = { n, g, key, prev, f: g + distance(n, end) / 150 };
     while (i && heap[(i - 1) >> 1].f > item.f) {
       heap[i] = heap[(i - 1) >> 1];
       i = (i - 1) >> 1;
     }
     heap[i] = item;
   }
-  push(start, 0);
+  push(start, 0, null);
   while (heap.length) {
-    const { n, g } = heap[0],
+    const item = heap[0],
+      { n, g, key, prev } = item,
       last = heap.pop();
     if (heap.length) {
       let i = 0;
@@ -346,21 +362,21 @@ export function route(world, start, end, avoidFirst) {
       heap[i] = last;
     }
     if (n === end) {
-      const path = [end];
-      while (path.at(-1) !== start) path.push(prev.get(path.at(-1)));
+      const path = [];
+      for (let q = item; q; q = q.prev) path.push(q.n);
       return path.reverse();
     }
-    if (g > cost[n.i]) continue;
+    if (g > (key < 0 ? cost[n.i] : arrivals.get(key))) continue;
+    const before = prev ? prev.n : from,
+      closed = before && bans.get(n.i);
     for (const e of n.out) {
       const b = other(e, n);
-      if (n === start && b === avoidFirst) continue;
-      const next = g + e.len / e.limit;
-      if (next < cost[b.i]) {
-        cost[b.i] = next;
-        prev.set(b, n);
-        push(b, next);
-      }
+      if ((n === start && b === avoidFirst) || b === prev?.n) continue;
+      if (closed?.has(before.i * size + b.i)) continue;
+      push(b, g + e.len / e.limit, item);
     }
   }
+  // A few places can only be left against a ban.
+  if (bans.size) return route(world, start, end, avoidFirst, from, new Map());
   throw Error('Disconnected route');
 }

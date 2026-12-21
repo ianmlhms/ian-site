@@ -138,3 +138,66 @@ export function buildBush(seed = 1) {
   addBlob(m, r * 0.5, r * 0.6, r * 0.2, r * 0.6, LEAF_DARK, rng, 0.8);
   return m;
 }
+
+/** One flat-shaded triangle, lit from the sky: light on top, dark under the crown. */
+function addFace(m, [a, b, c], colour, k) {
+  const u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]);
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  const l = Math.hypot(...n) || 1;
+  const base = m.pos.length / 3;
+  for (const p of [a, b, c]) {
+    m.pos.push(...p);
+    m.nor.push(...n.map((w) => w / l));
+    m.col.push(...colour.map((w) => w * k(p[1])));
+  }
+  m.idx.push(base, base + 1, base + 2);
+}
+
+/** A full round crown that starts low on the trunk, as an oak or a lime beside a road. */
+export function buildRound(seed = 1) {
+  const rng = rngOf(seed * 6151 + 3);
+  const m = createTreeMesh();
+  addTrunk(m, 0.5, 0.034, 0.024, 0.016, 0.01, 0.01, rng, 5);
+  const points = new Map();
+  const at = (p) => {
+    const l = Math.hypot(...p), key = p.map((v) => (v / l).toFixed(3)).join();
+    if (!points.has(key)) {
+      const k = 1 + 0.36 * (rng() - 0.5), y = p[1] / l;
+      // egg shaped: narrow at the top, a flat underside
+      const r = (0.36 - 0.05 * y) * k;
+      points.set(key, [(p[0] / l) * r, 0.63 + y * (y < 0 ? 0.31 : 0.37) * k, (p[2] / l) * r]);
+    }
+    return points.get(key);
+  };
+  const light = (y) => 0.62 + 0.62 * Math.max(0, Math.min(1, (y - 0.3) / 0.65));
+  const half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+  for (const face of ICO_FACES) {
+    const [a, b, c] = face.map((i) => ICO_VERTICES[i]);
+    const ab = half(a, b), bc = half(b, c), ca = half(c, a);
+    for (const t of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) {
+      const k = 0.93 + 0.14 * rng();
+      addFace(m, t.map(at), LEAF, (y) => light(y) * k);
+    }
+  }
+  return m;
+}
+
+/** A spruce: four skirts of branches around a straight stem. */
+export function buildSpruce(seed = 1) {
+  const rng = rngOf(seed * 4421 + 9);
+  const m = createTreeMesh();
+  addTrunk(m, 0.3, 0.022, 0.018, 0.014, 0, 0, rng, 4);
+  const NEEDLE = [0.15, 0.29, 0.17], SIDES = 7;
+  for (const [low, high, r] of [[0.13, 0.5, 0.2], [0.33, 0.68, 0.165], [0.53, 0.85, 0.12], [0.71, 1, 0.075]]) {
+    const ring = Array.from({ length: SIDES }, (_, i) => {
+      const a = (i / SIDES) * Math.PI * 2 + low * 5, k = r * (0.85 + 0.3 * rng());
+      return [Math.cos(a) * k, low + 0.04 * (rng() - 0.5), Math.sin(a) * k];
+    });
+    ring.forEach((p, i) => {
+      const q = ring[(i + 1) % SIDES], k = 0.9 + 0.2 * rng();
+      addFace(m, [p, [0, high, 0], q], NEEDLE, (y) => k * (0.72 + 0.6 * ((y - low) / (high - low))));
+      addFace(m, [q, [0, low + 0.03, 0], p], NEEDLE, () => 0.5);
+    });
+  }
+  return m;
+}

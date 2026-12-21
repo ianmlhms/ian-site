@@ -95,8 +95,8 @@ const FRAGMENT = `
       } else if (isTown) {
         // The stone façade of the 19th / early 20th century: a rusticated ground floor (or a shopfront), tall windows with stone
         // frames, a lintel and a sill, a string course between the floors, a wrought-iron rail on the first floor, a cornice.
-        albedo *= 0.94 + 0.12 * grain;
-        albedo *= 1.0 - 0.16 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 4.0, v));      // the damp streaks low on the wall
+        albedo *= 0.96 + 0.08 * grain;
+        albedo *= 1.0 - 0.07 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 4.0, v));      // the damp streaks low on the wall
         float floors = max(1.0, floor(eave / 3.4 + 0.5));
         float fh = eave / floors;                                    // the real floor height of this wall
         float row = floor(v / fh), ly = v - row * fh;                // the floor and the height inside it
@@ -153,9 +153,9 @@ const FRAGMENT = `
         }
       } else {
         // The house: a plinth, the windows, the shutters, the door.
-        albedo *= 0.9 + 0.2 * grain;
-        albedo = mix(albedo, albedo * vec3(0.6, 0.58, 0.56), 1.0 - smoothstep(0.3, 0.75, v));
-        albedo *= 1.0 - 0.18 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // the damp streaks low on the wall
+        albedo *= 0.97 + 0.07 * grain;
+        albedo = mix(albedo, albedo * vec3(0.74, 0.72, 0.7), 1.0 - smoothstep(0.44, 0.5, v));          // a painted plinth with a clean edge
+        albedo *= 1.0 - 0.06 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // a little weather low on the wall
         if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
           float cells = max(1.0, floor(len / (2.4 + seed * 0.9))), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
@@ -177,7 +177,7 @@ const FRAGMENT = `
           vec3 glass = mix(vec3(0.07, 0.1, 0.14), vec3(0.34, 0.44, 0.54), smoothstep(-0.6, 0.6, v - vc));
           vec3 shutterCol = mix(vec3(0.2, 0.36, 0.24), mix(vec3(0.42, 0.2, 0.16), vec3(0.3, 0.34, 0.4), step(0.5, h1(seed * 31.0))), step(0.45, h1(seed * 13.0)));
           float bars = (step(fx, 0.025) + step(fy, 0.025)) * rich;
-          albedo = mix(albedo, vec3(0.93, 0.92, 0.88), frame * on);
+          albedo = mix(albedo, mix(vec3(0.95, 0.94, 0.9), vec3(0.8, 0.69, 0.52), step(0.6, h1(seed * 43.0))), frame * on);   // white render or sandstone
           albedo = mix(albedo, shutterCol, shut * on);
           albedo = mix(albedo, mix(glass, vec3(0.9, 0.9, 0.86), clamp(bars, 0.0, 1.0)), inner * on);
           float lit = step(0.55, h2(vec2(fi + row * 3.0, seed * 7.0)));

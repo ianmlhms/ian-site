@@ -13,6 +13,11 @@ export function signal(n, t) {
   const phase = (t + (n.cycle ?? n.i % 9)) % 24;
   return phase < 10 ? 'red' : phase < 21 ? 'green' : 'amber';
 }
+// Two vehicles only pass on a narrow two-way road if one uses the verge.
+const NARROW = 2.9, // m from the middle to the edge
+  MEETING = 60, // m
+  VERGE = 0.45,
+  MEETING_SPEED = 7;
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 
 const laneOffsets = new WeakMap();
@@ -117,6 +122,7 @@ export function traffic(scene, world, transport) {
       c.plan = [];
       c.v = 0;
       c.hold = 0;
+      c.aside = 0;
       c.junction = null;
     }
   }
@@ -201,7 +207,7 @@ export function traffic(scene, world, transport) {
       dz = Math.sin(h);
     const start = laneAt(e, a, c.passing),
       end = laneAt(e, b, c.passing);
-    const lat = mix(start, end, u / e.len);
+    const lat = mix(start, end, u / e.len) + (c.aside || 0);
     const before = c.previous || e,
       after = c.plan[0]?.e || e;
     const left = laneAt(before, a, c.passing),
@@ -254,6 +260,7 @@ export function traffic(scene, world, transport) {
         length: spec.L,
         previous: null,
         hold: 0,
+        aside: 0,
         plan: [],
         passing: e.kind === 0 && rng() < 0.18,
         ability: 0.74 + rng() * 0.18,
@@ -326,7 +333,11 @@ export function traffic(scene, world, transport) {
       const time = 2.3 + Math.min(1.3, (n.w + c.length * 0.4) / 6);
       if (Math.abs(lateral) < j.after.w + 1 && along > -1 && along < 4 + time * player.speed) return true;
     }
-    if (owner && owner.until > now) return owner.car !== c && owner.incoming !== j.incoming;
+    // A car held up behind another one gives up its turn. Otherwise the two
+    // can wait for each other on a slip road for good.
+    const heldUp = (q) => q.wait > 2 && q.reason === 'queue';
+    if (owner && owner.until > now && !heldUp(owner.car))
+      return owner.car !== c && owner.incoming !== j.incoming;
     const playerDist = distance(n, player);
     if (Math.abs(player.y - n.y) < 2.8 && playerDist < Math.max(8, Math.abs(player.speed) * 1.65)) {
       const q = world.near(player.x, player.z, player.y);
@@ -334,7 +345,8 @@ export function traffic(scene, world, transport) {
       if (
         q &&
         q.e !== j.incoming &&
-        (playerDist < 4.2 || (approaching && (q.e.round || q.e.kind <= j.priority)))
+        // A player who just stands there does not hold up everybody.
+        ((playerDist < 4.2 && (player.speed > 0.5 || c.wait < 3)) || (approaching && (q.e.round || q.e.kind <= j.priority)))
       )
         return true;
     }
@@ -349,7 +361,7 @@ export function traffic(scene, world, transport) {
           (d < Math.max(8, q.v * 2.65) && (n.x - q.x) * Math.cos(q.h) + (n.z - q.z) * Math.sin(q.h) > 0))
       )
         return true;
-      if (q.e === j.incoming || (q.wait > 2 && q.reason === 'queue')) continue;
+      if (q.e === j.incoming || heldUp(q)) continue;
       if (d < 1.6 + q.length * 0.45 && q.v > 0) return true;
       const k = q.junction;
       if (!k || k.node !== n || k.d > Math.max(q.v * 2.8, 14)) continue;
@@ -360,9 +372,23 @@ export function traffic(scene, world, transport) {
       )
         return true;
     }
-    if (j.d < c.length * 0.5 + 4 && (!owner || owner.until <= now))
+    if (j.d < c.length * 0.5 + 4 && !heldUp(c) && (!owner || owner.until <= now || heldUp(owner.car)))
       owners.set(n, { car: c, incoming: j.incoming, until: now + 1.7 });
     return false;
+  }
+  function meeting(c, player) {
+    if (c.e.one || c.e.w > NARROW) return false;
+    const dx = Math.cos(c.h),
+      dz = Math.sin(c.h);
+    return [player, ...cars].some((q) => {
+      if (q === c || (q !== player && !q.e) || Math.abs(q.y - c.y) > 4) return false;
+      const x = q.x - c.x,
+        z = q.z - c.z,
+        along = x * dx + z * dz;
+      return (
+        along > -6 && along < MEETING && Math.abs(z * dx - x * dz) < 9 && Math.cos((q.h ?? q.heading) - c.h) < -0.4
+      );
+    });
   }
   let now = 0;
   function move(player, dt, t) {
@@ -399,6 +425,10 @@ export function traffic(scene, world, transport) {
           wait: 0,
         });
       prepare(c);
+      const meets = meeting(c, player),
+        shift = meets ? Math.max(0, c.e.w - c.width / 2 + VERGE - lane(c.e)) : 0;
+      if (meets) c.target = Math.min(c.target, MEETING_SPEED);
+      c.aside = (c.aside || 0) + Math.max(-1, Math.min(1, (shift - (c.aside || 0)) * 2.5)) * dt;
       position(c, dt);
     }
     for (const c of cars) {

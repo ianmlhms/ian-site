@@ -39,6 +39,25 @@ Run the worktree server and set the browser environment as above. `node scripts/
 
 After streets.py run anchors.py to move place anchors off one-way slip lanes, then refresh hashes. The relocation is constrained to the largest strongly connected component and only considers through streets within 65 m.
 
+## Heights, water and names
+
+These steps work on the shipped data, in this order, after regions.py and anchors.py:
+
+```sh
+"$C/env/bin/python" -B scripts/luxroam/aliases.py
+"$C/env/bin/python" -B scripts/luxroam/turns.py
+"$C/env/bin/python" -B scripts/luxroam/water.py
+node scripts/luxroam/rails.mjs
+node scripts/luxroam/railcheck.mjs
+python3 -B scripts/luxroam/hashes.py
+```
+
+- `aliases.py` adds the Luxembourgish names of the places to world.json for the search and shortens doubled place names.
+- `turns.py` adds the turn bans of the map for the route guidance. `node scripts/luxroam/turns.mjs` checks that routes keep to them.
+- `water.py` levels lakes and wide rivers in the terrain, one water body at a time.
+- `rails.mjs` solves the height of every track together with the roads it crosses and writes transit.bin. Run it again after any change to the terrain or the graph. The level crossings, bridges and tunnels come from the map. `railcheck.mjs` measures the headroom again on the shipped bytes and exits with 1 if a crossing is wrong.
+- `node scripts/luxroam/landcover.mjs` checks the painted land cover (borders, forest roof, vines, hedges).
+
 ## Lane clearance and launches
 
 Run regions.py after building or changing the graph. The setbacks pass applies the same affine transformation to each measured wall and its roof where road widths would put a façade in a through lane. A small number of constrained corners use the existing procedural roof. Run the independent footprint check on the shipping bytes with the cache environment.
