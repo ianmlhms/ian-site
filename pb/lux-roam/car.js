@@ -54,6 +54,7 @@ export function createCar({ ground, roadInfoAt, collide = null, start = null }) 
     crashed: false,
     crashTime: 0,
     hits: 0,
+    lastHitOwn: 0,
     lastHitSpeed: 0, // every collision counts: the sound makes a thud when the count changes
     braking: false,
     reversing: false,
@@ -225,6 +226,7 @@ export function createCar({ ground, roadInfoAt, collide = null, start = null }) 
           if (-into > HIT_SOUND_SPEED && hitCool <= 0) {
             state.hits += 1;
             state.lastHitSpeed = -into;
+            state.lastHitOwn = -(state.vx * hit.nx + state.vz * hit.nz); // the player's own share
             state.lastHitType = hit.type;
             hitCool = HIT_COOLDOWN_S;
           }

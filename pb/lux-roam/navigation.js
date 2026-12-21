@@ -11,6 +11,17 @@ export function navigation(world) {
     retry = 0,
     deviation = 0,
     via = -1;
+  // Count the ways out of a roundabout up to the one the route takes.
+  function exitOf(i, from) {
+    let exit = 0,
+      k = i;
+    while (k < nodes.length - 1 && edges[k].round) {
+      k++;
+      if (nodes[k].out.some((e) => !e.round && (e.kind < 8 || e === edges[k]))) exit++;
+    }
+    if (k >= nodes.length - 1) return { name: '', diff: 0 };
+    return { exit, name: edges[k].name, diff: signed(angle(nodes[k], nodes[k + 1]) - from) };
+  }
   function plan(path) {
     nodes = path;
     at = 1;
@@ -37,11 +48,11 @@ export function navigation(world) {
           diff = signed(to - from);
         const round = !e.round && edges[i + 1].round;
         if (round || (!e.round && b.degree > 2 && Math.abs(diff) > 0.46)) {
+          const ring = round ? exitOf(i + 1, from) : { name: edges[i + 1].name, diff };
           turns[i + 1] = {
             i: i + 1,
             key: round ? 'round' : Math.abs(diff) > 2.58 ? 'reverse' : diff < 0 ? 'left' : 'right',
-            name: edges[i + 1].name,
-            diff,
+            ...ring,
           };
         }
       }

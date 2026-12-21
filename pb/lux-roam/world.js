@@ -92,6 +92,8 @@ export async function load() {
     nodes = [],
     edges = [],
     bins = new Map();
+  // OSM joins the numbers of a shared road with a semicolon.
+  const roadNames = m.names.map((name) => name.replace(/;\s*/g, ' / '));
   const count = d.getUint32(0, true),
     size = d.getUint32(4, true);
   const streetView = new DataView(streetData),
@@ -140,7 +142,7 @@ export async function load() {
       bridge: f & 32,
       tube: f & 64,
       layer: d.getInt8(p + 11),
-      name: m.names[d.getUint16(p + 12, true)],
+      name: roadNames[d.getUint16(p + 12, true)],
       lanes: d.getUint8(p + 14),
     };
     byId[i] = e;
@@ -287,6 +289,7 @@ export async function load() {
     verges: verges(vergeData),
     edges,
     places,
+    alias: m.alias || {},
     starts: Object.fromEntries(
       Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => [
         name,

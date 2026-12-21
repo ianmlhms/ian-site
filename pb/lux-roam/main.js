@@ -57,6 +57,7 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 resize();
+const OWN_FAULT = 1.4; // m/s towards the obstacle
 const world = await load().catch((e) => {
   $('result').textContent = t.fail;
   throw e;
@@ -74,6 +75,7 @@ let previewReady = false,
   overLimit = 0,
   againstTraffic = 0,
   graceUntil = 0,
+  scrapeUntil = 0,
   vista = null,
   playing = false,
   manual = false,
@@ -223,7 +225,7 @@ document.addEventListener('visibilitychange', () => {
 function start(nodes) {
   free = nodes.length === 1;
   nav.plan(nodes);
-  elapsed = metres = fines = damage = fade = mapTime = 0;
+  elapsed = metres = fines = damage = fade = mapTime = scrapeUntil = 0;
   spawn(nodes[0], nodes[1] || other(nodes[0].out[0], nodes[0]), nodes.spawn);
   vista = openingViews[nodes.origin];
   finished = false;
@@ -250,9 +252,27 @@ const norm = (value) =>
     .trim()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-const find = (value) =>
-  Object.hasOwn(places, value) ? value : names.find((name) => norm(name) === norm(value));
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+// Accept the Luxembourgish name, a missing accent and the start or a longer
+// form of a name. The best-known places win when several start the same way.
+const spelling = [
+  ...names.map((name) => [norm(name), name]),
+  ...Object.entries(world.alias).map(([other, name]) => [norm(other), name]),
+];
+const FAMOUS = ['Luxembourg', 'Esch-sur-Alzette', 'Mondorf-les-Bains', 'Lycée Aline Mayrisch', 'Redange'];
+const find = (value) => {
+  if (Object.hasOwn(places, value)) return value;
+  const key = norm(value);
+  if (key.length < 3) return spelling.find(([k]) => k === key)?.[1];
+  const starts = spelling.filter(([k]) => k.startsWith(key)).map(([, name]) => name);
+  return (
+    spelling.find(([k]) => k === key)?.[1] ||
+    FAMOUS.find((name) => starts.includes(name)) ||
+    starts[0] ||
+    spelling.find(([k]) => k.length > 4 && key.startsWith(k + 'sur'))?.[1]
+  );
+};
 function chosen() {
   const a = find($('start').value),
     b = previewFree ? a : find($('end').value);
@@ -301,7 +321,7 @@ function notice(text) {
 }
 function fine(key, amount) {
   if (elapsed < graceUntil || cool[key] > elapsed) return;
-  cool[key] = elapsed + (key === 'collision' ? 1.5 : 10);
+  cool[key] = elapsed + 10;
   fines += amount;
   notice(t[key] + ' · ' + amount + ' €');
 }
@@ -412,12 +432,14 @@ function display(dt, draw = true) {
   $('arrow').style.transform = 'rotate(' + (free ? 0 : cue.diff) + 'rad)';
   $('next').textContent = distanceString(cue.metres);
   $('road').textContent = free
-    ? q?.e.name || t.free
+    ? q?.e.name || t.unnamed
     : cue.key === 'arrival' && cue.metres < 300
       ? t.arrival + ' · ' + $('end').value
       : cue.metres < 450 && cue.key !== 'arrival'
-        ? t[cue.key] + (cue.name ? ' · ' + cue.name : '')
-        : q?.e.name || t.straight;
+        ? t[cue.key] +
+          (cue.exit ? ' · ' + cue.exit + '. ' + t.exit : '') +
+          (cue.name ? ' · ' + cue.name : '')
+        : q?.e.name || t.unnamed;
   $('info').textContent =
     (free ? t.free : distanceString(cue.left) + ' · ' + Math.ceil(cue.time / 60) + ' min') +
     ' · ' +
@@ -510,7 +532,10 @@ function advance(dt, draw = true) {
   metres += Math.abs(s.speed) * dt;
   if (s.hits !== hits) {
     damage = Math.min(100, damage + Math.max(1, Math.round(s.lastHitSpeed * 1.6)));
-    fine('collision', s.lastHitType === 'traffic' || s.lastHitType === 'tram' ? 150 : 75);
+    // Somebody else drove into the player, or the same scrape goes on.
+    if (s.lastHitOwn > OWN_FAULT && elapsed > scrapeUntil)
+      fine('collision', s.lastHitType === 'traffic' || s.lastHitType === 'tram' ? 150 : 75);
+    scrapeUntil = elapsed + 4;
   }
   surroundings(dt);
   display(dt, draw);
