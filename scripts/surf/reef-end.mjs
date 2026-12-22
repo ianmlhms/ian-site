@@ -37,3 +37,21 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   }
 }
 console.log(ends.join("\n"));
+
+// after the ride is over, somebody who keeps hitting jump must not get a string of rides of 0 seconds (and 0 points on the wave card)
+let blips = 0;
+for (let seed = 1; seed <= 10; seed++) {
+  const ocean = createOcean({ seed });
+  ocean.prime(13);
+  let up = 0, over = -1;
+  const player = createSurfer({ ocean, onEvent: (type) => { if (type === "takeoff") up = ocean.time; if (type === "rideEnd") { over = ocean.time; if (ocean.time - up < 1.5) blips++; } } });
+  const { ap, input } = createAutopilot({ ocean, peak: PEAK });
+  ap.on = true; ap.toEnd = true;
+  player.place(PEAK.x, 3, -Math.PI / 2);
+  for (let i = 0; i < 70 * 120 && !(over > 0 && ocean.time - over > 5); i++) {
+    ocean.step(STEP);
+    player.step(STEP, over > 0 ? { steer: 0, up: true, down: false, jumpPressed: i % 20 === 0, downPressed: false } : input(player.s, STEP));
+  }
+}
+console.log(blips ? `FAIL ${blips} rides under 1.5 s after the end` : "ok   no new ride starts on the faded wave");
+process.exit(blips ? 1 : 0);

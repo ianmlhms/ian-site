@@ -110,6 +110,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.stand = 0;
   }
 
+  /** Past the reef the wave backs off into a swell: the ride is over there, and none starts (a jump just then made a wave of 0 points). */
+  const hasFaded = (sm) => s.x > WAVE.endX && sm.b < 0.2;
+
   /* ---------------------------------------------------------------- paddle / duck */
   function stepPaddle(dt, inp) {
     const sm = sample(s.x, s.z, s.y + 0.3);
@@ -150,7 +153,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.speed = Math.hypot(s.vx, s.vz);
     // has the wave got you?
     s.share = -s.vz / c;
-    s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55;
+    s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55 && !hasFaded(sm2);
     s.caught = s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
     else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; onEvent('duck', {}); }
@@ -177,7 +180,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.phi = wrapAngle(s.phi);
       setMode('ride', { late: s.lateTakeoff, early: !wasCaught });
       s.vx = Math.cos(s.phi) * v; s.vz = Math.sin(s.phi) * v;
-      s.stand = 0; s.caught = false;
+      s.stand = 0; s.caught = false; s.slowT = 0;
       onEvent('takeoff', { late: s.lateTakeoff, early: !wasCaught, b: sm.b });
       return;
     }
@@ -365,7 +368,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w) { endRide('over'); return; }
-    const faded = s.x > WAVE.endX && sm.b < 0.2;              // past the reef the wave backs off into a swell: the ride is over
+    const faded = hasFaded(sm);
     if (speed < 2.2 || faded) { s.slowT += dt; if (s.slowT > (front ? 1.8 : 0.9)) { endRide(faded ? 'end' : 'slow'); return; } } else s.slowT = 0;
   }
 
