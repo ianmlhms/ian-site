@@ -17,6 +17,7 @@ export const flow = {
   viewport: { width: 390, height: 844 },
   touch: true,
   backend: {
+    functions: { "vir-places": (body) => ({ places: body.q === "museum" ? [{ name: "Google museum", address: "alpha" }] : [], sources: body.q === "museum" ? [{ title: "Google museum - Google Maps", uri: "https://maps.google.com/?cid=1" }] : [] }) },
     tables: {
       front_seat_people: () => (member ? [{ user_id: ME, seat: "a", name: "Anna", home: { name: "Test home, Teststad", lat: 49.62, lon: 6.15 }, places: [{ name: "Test garage, Suburb", lat: 49.6, lon: 6.14 }] }, { user_id: OTHER, seat: "b", name: "Ben" }] : []),
       front_seat_log: () => (member ? log : []),
@@ -68,6 +69,12 @@ export const flow = {
     await page.waitForFunction(() => /net fir dëse Kont/.test(document.body.textContent));
     h.expect(await page.isHidden("#app"), "app stays hidden");
     member = true;
+
+    h.step("a place OpenStreetMap does not know comes from Google Maps");
+    await h.goto("/vir.html");
+    await page.waitForSelector('[data-place="0"]');
+    await page.fill('[data-place="0"]', "museum");
+    await page.waitForFunction(() => /Google museum, alpha.*Google Maps/.test(document.querySelector('[data-sugg="0"]').textContent));
 
     h.step("no stops: one brother takes it");
     await h.goto("/vir.html");

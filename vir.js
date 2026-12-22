@@ -25,6 +25,7 @@ const TXT = {
   stop: { lb: "Arrêt {n}", en: "Stop {n}" },
   dest: { lb: "Zil", en: "Destination" },
   home: { lb: "Doheem", en: "Home" },
+  askGoogle: { lb: "Op Google Maps sichen", en: "Search Google Maps" },
   notFound: { lb: "Näischt fonnt. Probéier d'Strooss, oder looss den Numm stoen an tipp d'Minutten an.", en: "Nothing found. Try the street, or keep the name and type the minutes." },
   addStop: { lb: "+ Arrêt", en: "+ Stop" },
   remove: { lb: "Ewechhuelen", en: "Remove" },
@@ -60,7 +61,7 @@ const TXT = {
   log_edit: { lb: "{name} huet geännert", en: "{name} changed" },
   log_delete: { lb: "{name} huet geläscht", en: "{name} deleted" },
   nobody: { lb: "keen", en: "nobody" },
-  privacy: { lb: "Fir Plazen a Fuerzäit ze fannen, ginn d'Adressen un OpenStreetMap-Servicer geschéckt.", en: "To find places and driving times, addresses are sent to OpenStreetMap services." },
+  privacy: { lb: "Fir Plazen a Fuerzäit ze fannen, ginn d'Adressen u Google an OpenStreetMap geschéckt.", en: "To find places and driving times, addresses are sent to Google and OpenStreetMap." },
 };
 const tr = (key, vars) => window.SiteLang.t(TXT, key, vars);
 const $ = (id) => document.getElementById(id);
@@ -133,6 +134,20 @@ async function photon(params, signal) {
   }).filter((place) => place.name);
 }
 
+/* Google Maps through our own function (it holds the key). It names the places; OpenStreetMap supplies the
+ * coordinates for the address. A place without a match keeps its name, and the minutes are typed. */
+async function googlePlaces(query, near, signal) {
+  const { data, error } = await sb.functions.invoke("vir-places", { body: { q: query, lat: near.lat, lon: near.lon } });
+  if (error) throw error;
+  const places = await Promise.all((data?.places ?? []).map(async ({ name, address }) => {
+    const q = `q=${encodeURIComponent(address)}&lat=${near.lat}&lon=${near.lon}`;
+    const [hit] = await photon(q, signal).catch(() => []);
+    return { name: `${name}, ${address}`.slice(0, 200), ...(hit ? { lat: hit.lat, lon: hit.lon } : {}) };
+  }));
+  if (signal.aborted) throw new DOMException("superseded", "AbortError");
+  return { places, sources: data?.sources ?? [] };
+}
+
 /* Places containing every typed word come first, nearby before far: Photon otherwise fills the list with
  * loose matches. Only when none has them all, its nearby guesses are shown (typos). */
 async function searchPlaces(query, near, signal) {
@@ -144,7 +159,7 @@ async function searchPlaces(query, near, signal) {
   let full = complete(close);
   if (!full.length) full = complete(await photon(q, signal));   // second request only when nearby has no real hit
   const unique = new Map((full.length ? full : close).map((place) => [place.name, place]));
-  return [...unique.values()].slice(0, 5).map(({ words: _, ...place }) => place);
+  return { places: [...unique.values()].slice(0, 5).map(({ words: _, ...place }) => place), complete: full.length > 0 };
 }
 
 async function driveMinutes(from, to) {
@@ -367,19 +382,40 @@ function wirePlace(input) {
     offer(known);
     timer = setTimeout(async () => {
       abort = new AbortController();
+      const { signal } = abort;
       const near = draft.places.find((p) => p.lat != null) || recentPlaces().find((p) => p.lat != null) || LUXEMBOURG;
-      try {
-        const found = await searchPlaces(query, near, abort.signal);
-        const places = [...known, ...found.filter((f) => !known.some((k) => k.name === f.name))];
-        offer(places);
-        if (!places.length) box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
-      }
-      catch (error) {
-        if (error.name === "AbortError") return;
-        console.warn("[vir] search", error);
-        if (!known.length) box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
-      }
-    }, 350);
+      const note = (key) => box.insertAdjacentHTML("beforeend", `<span class="small" role="status">${esc(tr(key))}</span>`);
+      const merged = (...lists) => [...new Map(lists.flat().map((p) => [p.name, p])).values()];
+      let osm = { places: [], complete: false };
+      try { osm = await searchPlaces(query, near, signal); }
+      catch (error) { if (error.name === "AbortError") return; console.warn("[vir] search", error); }
+      if (signal.aborted) return;
+      const askGoogle = async () => {
+        offer(merged(known, osm.places));
+        note("searching");
+        try {
+          const found = await googlePlaces(query, near, signal);
+          const places = merged(known, found.places, osm.places);
+          offer(places);
+          if (found.places.length) {
+            box.insertAdjacentHTML("beforeend", found.sources.map((s) => `<a class="small" href="${esc(s.uri)}" target="_blank" rel="noopener" translate="no">${esc(s.title || "Google Maps")}</a>`).join(""));
+          }
+          if (!places.length) note("notFound");
+        } catch (error) {
+          if (error.name === "AbortError") return;
+          console.warn("[vir] google maps", error);
+          offer(merged(known, osm.places));
+          note("notFound");
+        }
+      };
+      // Google only when OpenStreetMap has no real hit, or on request: it is slower and has a monthly quota
+      if (!osm.complete && !known.length) { await askGoogle(); return; }
+      offer(merged(known, osm.places));
+      box.insertAdjacentHTML("beforeend", `<button type="button" class="chip" data-google>${esc(tr("askGoogle"))}</button>`);
+      const button = box.querySelector("[data-google]");
+      button.onpointerdown = (event) => event.preventDefault();
+      button.onclick = askGoogle;
+    }, 600);
   };
 }
 
