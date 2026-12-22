@@ -13,6 +13,8 @@ function beside(e, x, z) {
     t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
   return { t, dist: Math.hypot(x - a.x - t * dx, z - a.z - t * dz) };
 }
+// Too far away for a closer look, which would leave an object behind each time.
+const far = ({ a, len }, n, most) => Math.abs(n.x - a.x) > len + most || Math.abs(n.z - a.z) > len + most;
 // Every roundabout: the nodes and roads of the ring, those of its arms, and
 // `level`, all nodes at the height of the ring. Surveyed ones keep their heights.
 export function roundabouts(edges) {
@@ -110,7 +112,7 @@ export function alongside({ arms }, pinned, allowed, roadHeight) {
   for (const n of new Set(arms.flatMap((e) => [e.a, e.b]))) {
     if (pinned.has(n) || n.tubes) continue;
     for (const e of arms) {
-      if (e.a === n || e.b === n) continue;
+      if (e.a === n || e.b === n || far(e, n, e.w + n.w + APART)) continue;
       const { t, dist } = beside(e, n.x, n.z);
       if (dist < e.w + n.w + APART && Math.abs(roadHeight(e, t) - n.y) < SAME) pairs.push([n, e, t]);
     }

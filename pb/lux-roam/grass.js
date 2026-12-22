@@ -35,11 +35,14 @@ function tuft() {
 }
 const VERTEX = `
 attribute float tip; attribute vec4 place; attribute vec4 hue;
-uniform vec3 uCar; uniform float uTime;
+uniform vec3 uCar; uniform float uTime; uniform sampler2D uMask; uniform vec2 uCentre;
 varying vec3 vHue;
 void main(){
   float far=distance(place.xz,uCar.xz);
   float grow=place.w*(1.-smoothstep(${(REACH * 0.62).toFixed(1)},${REACH.toFixed(1)},far));
+  // Paths and paving are painted on the ground (ground.js).
+  vec3 paint=texture2D(uMask,(place.xz-uCentre)/224.+.5).rgb;
+  grow*=step(max(paint.g,paint.b),.12);
   float a=place.x*7.+place.z*3.;
   mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
   vec3 p=vec3(turn*position.xz,position.y*grow).xzy;
@@ -50,7 +53,7 @@ void main(){
 }`;
 const FRAGMENT = `varying vec3 vHue; void main(){ gl_FragColor=vec4(vHue,1.); }`;
 
-export function grass(scene, world, day, classAt, tiles, bare) {
+export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre }) {
   const g = tuft(),
     count = SIDE * SIDE,
     place = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4),
@@ -62,7 +65,7 @@ export function grass(scene, world, day, classAt, tiles, bare) {
   const mesh = new T.Mesh(
     g,
     new T.ShaderMaterial({
-      uniforms: { uCar, uTime: day.env.uniforms.uTime },
+      uniforms: { uCar, uMask, uCentre, uTime: day.env.uniforms.uTime },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: T.DoubleSide,

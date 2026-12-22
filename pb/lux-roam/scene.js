@@ -136,7 +136,7 @@ export function landscape(scene, world, day) {
   const blocks = new Map(),
     tiles = new Map(),
     classAt = landClass(tiles),
-    tufts = grass(scene, world, day, classAt, tiles, bare),
+    tufts = grass(scene, world, day, classAt, tiles, bare, material.uniforms),
     pending = new Map(); // tile -> when it was asked for
   let queue = [],
     last = '',

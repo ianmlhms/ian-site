@@ -185,14 +185,19 @@ const slot = (k) => (k >> 12) * 2048 + (k & 2047);
 // Which roads are near a 50 m cell. One flat list of road numbers instead of
 // half a million small arrays. Cells in use are kept as arrays.
 export function roadGrid(edges, visit) {
-  let last = 0;
-  for (const e of edges) visit(e, (k) => (last = Math.max(last, slot(k))));
+  let last = 0,
+    i;
+  // Three functions for all roads, not three for each of them.
+  const reach = (k) => (last = Math.max(last, slot(k)));
+  for (const e of edges) visit(e, reach);
   const start = new Uint32Array(last + 2);
-  for (const e of edges) visit(e, (k) => start[slot(k)]++);
+  const count = (k) => start[slot(k)]++;
+  for (const e of edges) visit(e, count);
   for (let s = 0; s <= last; s++) start[s + 1] += start[s];
   const list = new Uint32Array(start[last + 1]);
   // Each start stands at the end of its cell. From the last road back to the first it moves to the front.
-  for (let i = edges.length - 1; i >= 0; i--) visit(edges[i], (k) => (list[--start[slot(k)]] = i));
+  const place = (k) => (list[--start[slot(k)]] = i);
+  for (i = edges.length - 1; i >= 0; i--) visit(edges[i], place);
   const recent = new Map();
   return {
     get(k) {

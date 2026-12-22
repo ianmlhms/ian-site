@@ -183,7 +183,8 @@ window.createDriver = async function (name) {
       way = null;
       return null;
     }
-    return way[Math.min(way.length - 1, best + 4)];
+    const next = (i) => way[Math.min(way.length - 1, best + i)];
+    return { ...next(4), far: next(9) };
   }
   // On a lane for one car at a time, keep right while somebody comes the other way.
   let shift = 0;
@@ -236,7 +237,23 @@ window.createDriver = async function (name) {
       }
       if (ahead > Math.max(42, (v * v) / 8 + 20)) break;
     }
-    if (planned) cap(2.8, 'corner');
+    // Give way to the ring of a roundabout and on a bigger road.
+    for (let i = at; i < edges.length - 1 && edges[i].end - m < 24 && stopped < 12; i++) {
+      const n = edges[i].b,
+        from = edges[i].e,
+        to = edges[i + 1].e,
+        gap = edges[i].end - m - n.w - 3;
+      if (from.round || gap < -2.5 || !(to.round || (n.degree > 2 && to.kind < from.kind))) continue;
+      const comes = ai.cars.some((c) => {
+        if (!c.e || c.e === from || (to.round && !c.e.round) || Math.abs(c.y - n.y) > 2.5) return false;
+        const x = n.x - c.x,
+          z = n.z - c.z;
+        return Math.hypot(x, z) < 6 + 3 * c.v && x * Math.cos(c.h) + z * Math.sin(c.h) > -2;
+      });
+      if (comes) cap(Math.sqrt(8 * Math.max(0, gap)), 'give way');
+      break;
+    }
+    if (planned) cap(ai.collide(planned.far.x, planned.far.z, 1.5, s.y) ? 0 : 2.8, 'corner');
     else if (sharpTurn()) cap(3.2, 'corner');
     if (Math.abs(err) > 0.23) cap(Math.max(3.2, 6 / Math.sqrt(Math.abs(err))), 'steer');
     for (const c of ai.cars) {
@@ -264,7 +281,7 @@ window.createDriver = async function (name) {
         const side = offset + sideways * c.v * Math.min(ahead / Math.max(2, v), 1.2);
         const reach = 2.12 + 0.5 * (c.length - c.width) * Math.abs(sideways);
         if (Math.abs(offset) > reach && Math.abs(side) > reach && offset * side > 0) continue;
-        if (cos < -0.5 && Math.abs(offset) > 1.85) continue;
+        if (cos < -0.9 && Math.abs(offset) > 1.85) continue;
         // Face to face in a turn: after a while somebody has to finish it.
         if (cos < -0.5 && c.v < 0.1 && stopped > 6 && Math.abs(offset) > 0.7) continue;
       }

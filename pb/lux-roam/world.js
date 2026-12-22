@@ -96,6 +96,8 @@ function buildRoads(raw, streetData, names) {
     n.light = d.getUint8(18 + i * 11);
   }
   let id = size;
+  // One object for all roads: the store copies it. A new one each time left 40 MB of waste.
+  const values = {};
   for (let i = 0, p = first; i < size; i++, p += 15) {
     const a = nodes[d.getUint32(p, true)],
       b = nodes[d.getUint32(p + 4, true)],
@@ -103,20 +105,18 @@ function buildRoads(raw, streetData, names) {
     if (len < 0.1) continue;
     const parts = Math.max(1, Math.ceil(len / MAX_EDGE)),
       from = streetView.getUint16(3 * i + 1, true) / 10;
-    const values = {
-      a,
-      b,
-      len: len / parts,
-      h: angle(a, b),
-      w: d.getUint8(p + 8) / 20,
-      limit: d.getUint8(p + 9),
-      bits: d.getUint8(p + 10),
-      layer: d.getInt8(p + 11),
-      name: d.getUint16(p + 12, true),
-      lanes: d.getUint8(p + 14),
-      flags: streetView.getUint8(3 * i),
-      along: from,
-    };
+    values.a = a;
+    values.b = b;
+    values.len = len / parts;
+    values.h = angle(a, b);
+    values.w = d.getUint8(p + 8) / 20;
+    values.limit = d.getUint8(p + 9);
+    values.bits = d.getUint8(p + 10);
+    values.layer = d.getInt8(p + 11);
+    values.name = d.getUint16(p + 12, true);
+    values.lanes = d.getUint8(p + 14);
+    values.flags = streetView.getUint8(3 * i);
+    values.along = from;
     if (parts === 1) {
       add(store.edge(i, values));
       continue;
