@@ -10,6 +10,8 @@ const ROUND_MAX = 1.75;        // rad: how far round (1.57 = beside him; further
 const NARROW_K = 0.45;         // how far sideways he may be, as a part of half the picture's width
 const EDGE_K = 0.85;           // how far out the ends of his board may be when he lies on it
 const BOARD_ENDS = [-1.1, 1], MIDDLE = [0];      // m from his middle
+const STEP = 0.25;             // rad
+const ACROSS = 0.5;            // more than this along the coast (1 = exactly): the side his turn comes from counts
 const SOON = 0.8;              // s ahead: it moves before the wave hides him
 const SKIN = 0.16;             // m: how near to the surface the lens may come
 const LYING = 0.5;             // m: his back above the water when he lies on the board (a wave cut him in half)
@@ -20,7 +22,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
   const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, round = 0, lineSign = 1, blocked = false, wasUnder = false;
+  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, round = 0, side = 1, lineSign = 1, blocked = false, wasUnder = false;
   const los = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   /** Is the view from (cx, cy, cz) to the rider (his chest, lying down his back) clear? Water (the back of the wave, the crest, the lip) closer than `margin`
    * to the line anywhere between them = blocked; so is a camera low over broken water (it would sit in the foam and the spray).
@@ -128,23 +130,30 @@ export function createChaseCam(camera, ocean) {
       } else {
         swing = 0; lineSign = 1;                                         // a new ride starts down the line
         // the wave he paddles for rises between him and the camera: up over its crest and closer; when that is not enough, round to the side
-        // the ride is seen from (he was hidden when he stood up late)
-        const behind = (a, out) => {
-          const side = fz <= 0 ? 1 : -1, ca = Math.cos(a), sa = Math.sin(a) * side, ox = -fx * ca + fz * sa, oz = -fx * sa - fz * ca;
+        // the ride is seen from (he was hidden when he stood up late), or to the other one when the wave stands there
+        if (round === 0) side = fx < (fz > 0 ? 0 : -ACROSS) ? -1 : 1;      // the way that leads to the beach
+        const ahead = Math.max(0, WAVE.speed + t.vz) * SOON;                // how far the wave gains on him
+        const behind = (a, out, isSoon = true) => {
+          const ca = Math.cos(a), sa = Math.sin(a) * side, ox = -fx * ca + fz * sa, oz = -fx * sa - fz * ca;
           for (lift = 0; ; lift += 0.5) {
             const d = dist * (1 - LIFT_CLOSER * lift);
             out.set(t.x + ox * d, t.y + height + lift, t.z + oz * d);
-            if (under || (clearView(out.x, out.y, out.z, t, 0.35, false) && clearView(out.x, out.y, out.z, t, 0.35, false, Math.max(0, WAVE.speed + t.vz) * SOON)      // (as far as the wave gains on him)
-            )) return true;
+            if (under || (clearView(out.x, out.y, out.z, t, 0.35, false) && (!isSoon || clearView(out.x, out.y, out.z, t, 0.35, false, ahead)))) return true;
             if (lift >= LIFT_MAX * (1 - a / ROUND_MAX)) return false;      // (beside him it stays low, or the falling lip lifts it up)
           }
+        };
+        const find = () => {      // this side, then the other: clear for the next moment too, else as far round as it is clear now
+          for (let n = 0, from = round; n < 2; n++, from = 0, side = -side) {
+            for (let a = from; a < ROUND_MAX + STEP; a += STEP) if (behind(Math.min(a, ROUND_MAX), want)) { round = Math.min(a, ROUND_MAX); return true; }
+            for (let a = ROUND_MAX; a >= 0; a -= STEP) if (behind(a, want, false)) { round = a; return true; }
+          }
+          return false;
         };
         if (instant || under) round = 0;
         if (round > 0 && behind(Math.max(0, round - 0.3), tmpW)) round = Math.max(0, round - dt * 0.7);
         // he comes up and a wave stands between them: the picture changes here anyway, so it cuts straight to the side with a clear view
         cut = wasUnder && !under && !behind(0, want);
-        if (cut) while (round < ROUND_MAX && !behind(round, want)) round = Math.min(ROUND_MAX, round + 0.25);
-        else if (!behind(round, want)) round = Math.min(ROUND_MAX, round + dt * 6);
+        if (!behind(round, want) && !find()) behind(round, want);
       }
       if (under) { want.set(t.x - fx * 3.2, t.y + 0.35, t.z - fz * 3.2); }
       else {

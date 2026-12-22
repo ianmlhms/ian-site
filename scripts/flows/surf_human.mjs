@@ -163,6 +163,19 @@ export const flow = {
       return { under, bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
     });
     h.expect(fallMsg.under > 10 && fallMsg.bottom < 0.36, `below the clock, in the top third (${JSON.stringify(fallMsg)})`);
+    h.step("a phone held sideways, a heat: the last move's points leave the clock alone, the longest tube line the points");
+    await page.setViewportSize({ width: 874, height: 402 });
+    const small = await S(() => {
+      const $ = (id) => document.querySelector(id), pop = $("#hudPop"), st = $("#hudStatus"), clock = $("#hudClock"), nav = $("#hudNav"), pts = $("#hudPts");
+      const was = [st.textContent, st.className, clock.textContent, nav.hidden, pts.textContent];
+      nav.hidden = false; const praise = getComputedStyle(pop).visibility;
+      nav.hidden = true; clock.textContent = "4:00"; pts.textContent = "16.903"; st.className = "status tube"; st.textContent = "Tube! 2,1 s · 2 s geséchert · Méi séier!";
+      const rg = document.createRange(); rg.selectNodeContents(st);
+      const gap = Math.round(rg.getBoundingClientRect().left - pts.getBoundingClientRect().right);
+      [st.textContent, st.className, clock.textContent, nav.hidden, pts.textContent] = was;
+      return { praise, gap, lines: Math.round(rg.getBoundingClientRect().height / 18) };
+    });
+    h.expect(small.praise === "hidden" && small.gap > 12, `(${JSON.stringify(small)})`);
     await page.setViewportSize({ width: 1180, height: 820 });
 
     h.step("paddling for a wave and never standing up: he stays in view, the whole board (upright screen); the lip rolls him, he comes up at his board");

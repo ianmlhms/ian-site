@@ -105,7 +105,7 @@ await page.evaluate(() => {
       if (!vis(e) || !e.textContent.trim() && !["pad", "tbtns", "btns"].includes(k)) continue;
       // text lines: the box of the text itself (the status line is a full-width block that pulses)
       let r = e.getBoundingClientRect();
-      if (["status", "pop", "banner"].includes(k)) { const rg = document.createRange(); rg.selectNodeContents(e); r = rg.getBoundingClientRect(); }
+      if (["status", "pop", "banner", "tl"].includes(k)) { const rg = document.createRange(); rg.selectNodeContents(e); r = rg.getBoundingClientRect(); }
       if (r.width < 2 || r.height < 2) continue;
       rects.push({ k, r, text: e.textContent.trim().slice(0, 40) });
       if (/undefined|NaN|null|\{[a-z]+\}|Infinity/.test(e.textContent)) flag("bad-text", `${k}: ${e.textContent.trim().slice(0, 80)}`);
