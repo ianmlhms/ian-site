@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Bubble Shooter - Arcade</title>
+<title data-en="Bubble Shooter - Arcade">Bubble Shooter - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -15,15 +15,15 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="bubble-shooter" data-arcade-title="Bubble Shooter"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="bubble-shooter" data-arcade-title="Bubble Shooter"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" aria-label="Bubble Shooter arcade game"></canvas>
+  <canvas id="c" aria-label="Bubble-Shooter-Spill" data-en-aria="Bubble Shooter arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
-    <span class="arcade-pill">New row in <b id="rowIn">6</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
+    <span class="arcade-pill"><span data-en="New row in">Nei Rei an</span> <b id="rowIn">6</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -33,8 +33,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -68,7 +68,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -174,12 +174,12 @@ function startGame(){Arcade.startRun();hidePanel();init();state='playing'}
 function endGame(){
   state='over';flying=null;Arcade.gameOver(score);
   const isBest=recordBest(score);
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),body:'The bubbles reached the bottom.',label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('D\'Bulle sinn ënnen ukomm.','The bubbles reached the bottom.'),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 
 function getPos(row,col){
@@ -318,7 +318,7 @@ function draw(){
   drawBubble(W/2,SHOOTER_Y,shooter.color,R);
   drawBubble(W/2+50,SHOOTER_Y+5,nextColor,R*0.7);
   X.fillStyle=COLOR.muted;X.font='700 11px '+FONT;X.textAlign='center';
-  X.fillText('NEXT',W/2+50,SHOOTER_Y+25);
+  X.fillText(L('NÄCHST','NEXT'),W/2+50,SHOOTER_Y+25);
 }
 function runFrame(){update();draw()}
 
@@ -340,7 +340,7 @@ document.addEventListener('keydown',e=>{
 Arcade.onRestart(startGame);
 init();
 fitCanvas();
-showPanel({title:'Bubble Shooter',body:'Tap or click to aim and shoot, or steer with ← → and fire with Space. Match three or more of a colour to pop them.',label:'Play',action:startGame});
+showPanel({title:'Bubble Shooter',body:L('Tipp oder klick fir ze zilen a schéissen, oder lenk mat ← → a schéiss mat Space. Setz dräi oder méi vun enger Faarf zesummen, da platzen se.','Tap or click to aim and shoot, or steer with ← → and fire with Space. Match three or more of a colour to pop them.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
