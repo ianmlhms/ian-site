@@ -18,6 +18,9 @@ const NARROW = 2.9, // m from the middle to the edge
   MEETING = 60, // m
   VERGE = 0.45,
   MEETING_SPEED = 7;
+// Nose to nose with the player for this long (s), a car leaves the road.
+// shortcut: it disappears in view, let it reverse once cars can drive backwards.
+const STANDOFF = 10;
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 
 const laneOffsets = new WeakMap();
@@ -531,7 +534,21 @@ export function traffic(scene, world, transport) {
           facing > 0.8 &&
           (road === j.incoming || road === c.e || road === j.after) &&
           Math.abs(side) < 2 * j.incoming.w;
-        const merging = ramp || narrowing;
+        // Make room for a player who is ahead on the slip road.
+        const joining =
+          q === player &&
+          j &&
+          road &&
+          player.speed > 8 &&
+          along > 0.1 &&
+          facing > 0.91 &&
+          Math.abs(side) < 13 &&
+          j.incoming.kind <= 1 &&
+          road.kind <= 1 &&
+          road.w < j.incoming.w - 0.25 &&
+          (j.node.x - q.x) * dx + (j.node.z - q.z) * dz > 0 &&
+          Math.abs((j.node.x - q.x) * Math.sin(h) - (j.node.z - q.z) * Math.cos(h)) < j.after.w + 1.5;
+        const merging = ramp || narrowing || joining;
         if (!merging && along < 0.1) continue;
         if (!merging && Math.abs(side) > reach) {
           if (facing < 0.9 || Math.abs(side) > 6 || along < 1) continue;
@@ -576,6 +593,10 @@ export function traffic(scene, world, transport) {
       if (free <= 0.03) c.v = 0;
       c.wait = c.v < 0.1 ? c.wait + dt : 0;
       c.reason = reason;
+      if (c.behind === 'player' && c.wait > STANDOFF && Math.cos(c.h - player.heading) < -0.3) {
+        c.e = null;
+        continue;
+      }
       c.u += Math.min(c.v * dt, Math.max(0, free));
       for (let i = 0; i < 6 && c.e && c.u >= c.e.len; i++) {
         const q = c.plan.shift();

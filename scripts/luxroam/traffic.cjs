@@ -24,7 +24,8 @@ const { chromium } = require('playwright');
         !controls(east, east.first) &&
         controls(east, east.second);
       const player = { x: 120, z: 120, y: 0, speed: 0, heading: 0, vx: 0, vz: 0 };
-      const ai = traffic(new THREE.Scene(), { area: () => [], near: () => null });
+      let under = null; // the road below the player
+      const ai = traffic(new THREE.Scene(), { area: () => [], near: () => under });
       function node(x, z, light = 0) {
         return { x, z, y: 0, i: 0, w: 2, out: [], degree: 0, light };
       }
@@ -164,6 +165,43 @@ const { chromium } = require('playwright');
       const waits = ai.yields(cross, movement, through, boulevard);
       through.x = -12;
       const goes = !ai.yields(cross, movement, through, exitRoad);
+      // A car turning left lets the player come through, even from a slow start.
+      const oncoming = edge(node(0, 90), corner);
+      const leftTurn = { ...movement, d: 9 };
+      Object.assign(through, { x: 0, z: 14, heading: -Math.PI / 2, vx: 0, vz: -4, speed: 4 });
+      under = { e: oncoming };
+      const lets = ai.yields(cross, { ...leftTurn, exit: node(100, 0) }, through, oncoming);
+      const nearSide = ai.yields(cross, leftTurn, through, oncoming);
+      // Traffic on the motorway makes room for a player ahead on the slip road.
+      ai.reset();
+      const join = node(0, 0);
+      const main = edge(node(-300, 0), join, 0),
+        slip = edge(node(-300, 14), join, 0);
+      Object.assign(main, { w: 3.65, limit: 130 });
+      Object.assign(slip, { w: 2.25, limit: 130 });
+      Object.assign(edge(join, node(300, 0), 0), { w: 3.65, limit: 130 });
+      const fast = car(0, main, 104, 28);
+      const guest = { ...player, x: -90, speed: 24, heading: slip.h };
+      let room = Infinity;
+      for (let i = 0; i < 260; i++) {
+        guest.x += 24 / 30;
+        guest.z = Math.max(0, (-guest.x * 14) / 300);
+        guest.heading = guest.x < 0 ? slip.h : 0;
+        under = { e: guest.x < 0 ? slip : join.out[0] };
+        ai.move(guest, 1 / 30, i / 30);
+        if (guest.x > -30) room = Math.min(room, Math.hypot(fast.x - guest.x, fast.z - guest.z));
+      }
+      // Nobody stands nose to nose with the player for good.
+      ai.reset();
+      const lane = edge(node(200, 200), node(100, 200));
+      const facing = car(0, lane, 50);
+      const blocker = { ...player, x: 140, z: 200 };
+      let gone = 0;
+      for (let i = 0; i < 600 && facing.e; i++) {
+        ai.move(blocker, 1 / 30, i / 30);
+        gone = i / 30;
+      }
+      under = null;
       ai.reset();
       const e = edge(node(-100, 0), node(100, 0));
       const c = car(0, e, 100);
@@ -179,6 +217,10 @@ const { chromium } = require('playwright');
         blockedExit,
         waits,
         goes,
+        lets,
+        nearSide,
+        room,
+        gone,
         contact: !!hit,
         above: !!above,
       };
@@ -192,6 +234,8 @@ const { chromium } = require('playwright');
     const turn = result.blockedExit;
     assert(turn.cleared && turn.z < -4 && turn.speed === 0 && turn.reason === 'junction');
     assert(result.paired && result.waits && result.goes);
+    assert(result.lets && result.room > 16, 'cars give way to the player');
+    assert(result.gone > 9 && result.gone < 15, 'a stand-off ends');
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);
       assert.deepEqual(q.crossed, [1, 0]);

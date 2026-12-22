@@ -1,5 +1,5 @@
 import { roadHeight, roadWidth } from './profiles.js';
-import { piece } from './world.js';
+import { other, piece } from './world.js';
 // OSM carriageways. Shared mitres turn adjacent driven edges into one surface.
 // The node patch is only required at junctions, sharp kinks and dead ends.
 import { MARK, laneLayout, stopLine, controls } from './markings.js';
@@ -195,6 +195,15 @@ function patch(batch, n, r, tint) {
     n.z + Math.sin((i * Math.PI) / 6) * r,
   ];
   for (let i = 0; i < 12; i++) batch.tri(centre, around(i), around(i + 1), tint);
+}
+// Metres of `e` from its end `n` that stay without a crash barrier: room to
+// turn from an ordinary road into a slip road.
+const MOUTH = 14;
+function mouth(n, e, left = MOUTH) {
+  const roads = [...new Set([n.first, n.second, ...n.out])].filter((q) => q && q !== e);
+  if (roads.some((q) => q.kind > 1)) return left;
+  const next = roads.length === 1 && roads[0];
+  return next && next.len < left ? mouth(other(next, n), next, left - next.len) : 0;
 }
 function barrier(batch, e, at, v, lo, hi) {
   const l = at(lo, v),
@@ -437,8 +446,9 @@ export function street(batch, tube, world, e, detail) {
     support(v, -1.25, 0x766f64);
     const guard = e.bridge || (e.kind === 0 && !e.round);
     if (!hw && !guard) continue;
-    const lo = guard ? leftCut : 0,
-      hi = guard ? len - rightCut : len;
+    const open = guard && !e.bridge && !hw;
+    const lo = guard ? Math.max(leftCut, open ? mouth(a, e) : 0) : 0,
+      hi = guard ? len - Math.max(rightCut, open ? mouth(b, e) : 0) : len;
     if (hi - lo < 0.15) continue;
     const segments = Math.max(1, Math.ceil((hi - lo) / (guard ? 5 : 3)));
     let start = null;
