@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Space Invaders - Arcade</title>
+<title data-en="Space Invaders - Arcade">Space Invaders - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 :root{--hud-h:54px;--pad:10px;--pad-b:10px}
@@ -16,34 +16,34 @@ body{display:flex;flex-direction:column}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 @media (max-width:520px){.arcade-pill{padding:7px 9px;font-size:12px}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="space-invaders" data-arcade-title="Space Invaders"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="space-invaders" data-arcade-title="Space Invaders"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Space invaders playfield"></canvas>
+  <canvas id="c" role="img" aria-label="Spillfeld Space Invaders" data-en-aria="Space invaders playfield"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="pts">0</b></span>
-    <span class="arcade-pill">Wave <b id="wv">1</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="pts">0</b></span>
+    <span class="arcade-pill"><span data-en="Wave">Well</span> <b id="wv">1</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
     <span class="arcade-pill lives" id="lives" role="img" aria-label="Lives: 3">♥♥♥</span>
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
     <h2 id="startTitle">Space Invaders</h2>
-    <p>Shoot the invaders before they reach the bottom. Left / right move, Space fires. On touch use the D-pad and the A button.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <p data-en="Shoot the invaders before they reach the bottom. Left / right move, Space fires. On touch use the D-pad and the A button.">Schéiss d'Ugräifer of, ier se ënnen ukommen. Lénks a riets réckelen, Space schéisst. Um Touchscreen huel d'Feiler an den A-Knäppchen.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="arcade-panel">
-    <h2 id="pauseTitle">Paused</h2><p>The invaders wait for you.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseTitle" data-en="Paused">Paus</h2><p data-en="The invaders wait for you.">D'Ugräifer waarden op dech.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overTitle"><div class="arcade-panel">
-    <h2 id="overTitle">Game over</h2>
+    <h2 id="overTitle" data-en="Game over">Spill eriwwer</h2>
     <span class="arcade-big" id="overBig">0</span>
-    <p>Wave <strong id="overWave">1</strong> · Best <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="Wave">Well</span> <strong id="overWave">1</strong> · <span data-en="Best">Rekord</span> <strong id="overBest">0</strong></p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
@@ -87,7 +87,7 @@ function start(){
 }
 function showHud(){
   $('pts').textContent=score;$('wv').textContent=wave;$('bestHud').textContent=Math.max(best,score);
-  $('lives').textContent=lives>0?'♥'.repeat(lives):'–';$('lives').setAttribute('aria-label','Lives: '+Math.max(0,lives));
+  $('lives').textContent=lives>0?'♥'.repeat(lives):'–';$('lives').setAttribute('aria-label',L('Liewen: ','Lives: ')+Math.max(0,lives));
 }
 function begin(){Arcade.startRun();
   start();state='playing';paused=false;
