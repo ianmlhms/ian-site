@@ -161,9 +161,12 @@ function gableRoof(w, P, hl, hw, e, pitch, over, gableOver, ground) {
   return r;
 }
 
+const RISE = Object.freeze({ max: 8, low: 2, perWall: 0.9 });          // m: how high a gable roof rises at most, less over low walls
 /** A gabled house's roof numbers (chalet() and its dressing share them). */
 function roofOf(row, seed, style) {
-  const pitch = style === CHAPEL ? 0.95 : style === HUT ? 0.5 : style === HOTEL ? 0.49 + 0.11 * h1(seed * 3.1) : 0.36 + 0.14 * h1(seed * 3.1);
+  const steep = style === CHAPEL ? 0.95 : style === HUT ? 0.5 : style === HOTEL ? 0.49 + 0.11 * h1(seed * 3.1) : 0.36 + 0.14 * h1(seed * 3.1);
+  // a hall 30-60 m deep gets a flatter roof: at the chalets' pitch it was a white pyramid higher than its walls (Lech)
+  const pitch = style === CHAPEL ? steep : Math.min(steep, Math.min(RISE.max, RISE.low + RISE.perWall * row[5]) / (row[3] / 2));
   const over = style === CHAPEL ? 0.5 : style === HOTEL ? 1.35 + 0.35 * h1(seed * 5.3) : 1.1 + 0.5 * h1(seed * 5.3);
   return { pitch, over, gableOver: style === CHAPEL ? 0.4 : over * 0.9, hl: row[2] / 2, hw: row[3] / 2, e: row[7] + row[5] };
 }
@@ -780,15 +783,21 @@ let HEIGHT = null;                    // round 7 (A): the ground for the plinths
 const SEAT = Object.freeze({ area: 400, share: 0.4 });
 /** Obertauern: a house on a steep bank (a 60 x 26 m hotel on 30 m of slope) stood on a blank plinth up to 21 m high. Past DEEP.from m of
  *  ground falling away below its ground floor it goes down by whole storeys instead (the same roof line; the lower floors get the
- *  house's own windows and balconies), so at most one storey of plinth is left. Pure: returns a new row or the same one. */
-const DEEP = Object.freeze({ from: 6 });
-export function deepRow(row, height) {
-  if (!height || (row[8] !== 0 && row[8] !== 1) || !(row[5] > 0)) return row;
-  const c = Math.cos(row[4]), s = Math.sin(row[4]);
+ *  house's own windows and balconies), so about one storey of plinth is left at most. Pure: returns a new row or the same one. */
+const DEEP = Object.freeze({ from: 3.2 });
+/** The ground under a house: its lowest point under the corners and sides of its box and the corners of its real outline. */
+export function lowestGround(row, height) {
+  const c = Math.cos(row[4]), s = Math.sin(row[4]), foot = Array.isArray(row[9]) && row[9].length >= 6 ? row[9] : [];
   let low = Infinity;
   for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]]) {
     low = Math.min(low, height(row[0] + c * u * row[2] / 2 - s * v * row[3] / 2, row[1] + s * u * row[2] / 2 + c * v * row[3] / 2));
   }
+  for (let i = 0; i + 1 < foot.length; i += 2) low = Math.min(low, height(row[0] + foot[i] / 10, row[1] + foot[i + 1] / 10));
+  return low;
+}
+export function deepRow(row, height) {
+  if (!height || (row[8] !== 0 && row[8] !== 1) || !(row[5] > 0)) return row;
+  const low = lowestGround(row, height);
   if (!(row[7] - low > DEEP.from)) return row;
   const down = Math.floor((row[7] - low) / FLOOR) * FLOOR;
   const out = row.slice();
@@ -823,7 +832,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
   const alpine = ALPINE_RESORTS.has(resort), piedmont = PIEDMONT_RESORTS.has(resort);
   const byCell = new Map();
   rows.forEach((row0, i) => {
-    const row = alpine ? deepRow(tameRow(row0, alpine), height) : tameRow(row0, alpine);
+    const row = deepRow(tameRow(row0, alpine), height);
     const k = Math.floor(row[0] / CELL) + ',' + Math.floor(row[1] / CELL);
     let l = byCell.get(k);
     if (!l) byCell.set(k, (l = []));
