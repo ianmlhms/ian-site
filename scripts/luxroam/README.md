@@ -54,6 +54,8 @@ python3 -B scripts/luxroam/hashes.py
 
 - `aliases.py` adds the Luxembourgish names of the places to world.json for the search and shortens doubled place names.
 - `turns.py` adds the turn bans of the map for the route guidance. `node scripts/luxroam/turns.mjs` checks that routes keep to them.
+- `underpasses.cjs` does the same for the roads under railway bridges. Run it after changes to platforms, tracks or the ground.
+- `node scripts/luxroam/roads.mjs` compares the compact road store (road-store.js) with a plain reading of the map file. Run it after changes to world.js or the graph.
 - `water.py` levels lakes and wide rivers in the terrain, one water body at a time.
 - `rails.mjs` solves the height of every track together with the roads it crosses and writes transit.bin. Run it again after any change to the terrain or the graph. The level crossings, bridges and tunnels come from the map. `railcheck.mjs` measures the headroom again on the shipped bytes and exits with 1 if a crossing is wrong.
 - `tunnels.cjs` sends rays up from the lanes of every tunnel and fails if a hill, a wall or a house hangs into it. Run it after changes to the ground, the tubes or the street edges.

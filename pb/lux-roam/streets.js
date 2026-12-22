@@ -25,7 +25,8 @@ const KERB_TOP = 0.145,
   VERGE = 0.7, // m of grass between the footway and the ground
   GRASS = 0x97b06f;
 
-export function decodeStreets(data, n, byId, nodes) {
+// `mapped` gives the pieces of a road of the map by its number.
+export function decodeStreets(data, n, mapped, nodes) {
   const details = JSON.parse(new TextDecoder().decode(new Uint8Array(data, n * 3)));
   const geo = new Map();
   function cell(x, z) {
@@ -34,17 +35,17 @@ export function decodeStreets(data, n, byId, nodes) {
     return geo.get(key);
   }
   for (const [id, b] of details.cross) {
-    const e = byId[id]?.at(b ? -1 : 0);
+    const e = mapped(id)?.at(b ? -1 : 0);
     if (e && !e.tube) (b ? e.b : e.a).cross = e;
   }
   for (const i of details.give) nodes[i].give = true;
   for (const p of details.benches) cell(...p).benches.push(p);
   for (const [id, x, z, r] of details.islands) {
-    const e = byId[id]?.[0];
+    const e = mapped(id)?.[0];
     if (e) cell(x, z).islands.push({ x, z, r, e });
   }
   for (const [id, along, dir, kind, label, dests] of details.signs) {
-    const parts = byId[id];
+    const parts = mapped(id);
     if (!parts || parts[0].tube) continue;
     const metres = along * parts.length * parts[0].len,
       e = piece(parts, metres),

@@ -1,5 +1,5 @@
-// Every tunnel in the country: rays go up from the lanes. Whatever they meet
-// under the ceiling (hill, wall, house) does not belong there. About 4 minutes.
+// Every tunnel in the country: rays go up from the lanes and forward along them.
+// Whatever they meet (hill, wall, house) does not belong there. About 5 minutes.
 const { chromium } = require('playwright');
 const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
 (async () => {
@@ -21,8 +21,8 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
       const tubes = world.edges.filter((e) => e.tube && e.kind < 9),
         done = new Set(),
         found = [],
+        across = [],
         ray = new THREE.Raycaster();
-      ray.far = 4;
       const up = new THREE.Vector3(0, 1, 0);
       let rays = 0;
       for (const e of tubes) {
@@ -48,6 +48,14 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
           for (let u = 1; u < q.len; u += 2.5)
             for (const v of [0.7 - q.w, 0, q.w - 0.7]) {
               rays++;
+              const at = [q.a.x + dx * u - dz * v, q.a.z + dz * u + dx * v];
+              // Forward: a wall across the lanes. The slope is far below the height of the ray.
+              ray.far = Math.min(2.5, q.len - u);
+              ray.set(new THREE.Vector3(at[0], roadHeight(q, u / q.len) + 1.3, at[1]), new THREE.Vector3(dx, 0, dz));
+              const wall = ray.intersectObjects(meshes, false)[0];
+              if (wall && Math.hypot(wall.point.x - car.state.x, wall.point.z - car.state.z) > 4)
+                across.push([q.name, Math.round(wall.point.x), Math.round(wall.point.z)]);
+              ray.far = 4;
               const y = roadHeight(q, u / q.len);
               ray.set(new THREE.Vector3(q.a.x + dx * u - dz * v, y + 0.45, q.a.z + dz * u + dx * v), up);
               const hit = ray.intersectObjects(meshes, false)[0];
@@ -57,10 +65,10 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
             }
         }
       }
-      return { tubes: tubes.length, rays, found };
+      return { tubes: tubes.length, rays, found, across };
     });
     console.log(JSON.stringify(out));
-    if (out.rays < 30000 || out.found.length > ALLOWED) throw Error('Something hangs into a tunnel');
+    if (out.rays < 30000 || out.found.length > ALLOWED || out.across.length) throw Error('Something hangs into a tunnel');
   } finally {
     await b.close();
   }

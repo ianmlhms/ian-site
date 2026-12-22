@@ -14,7 +14,8 @@ const steel = col('#79868b'),
 const WIRE = col('#645d56'),
   WOOD = col('#63564e'),
   BED = col('#776e66');
-const RAIL_X = 0.7175;
+const RAIL_X = 0.7175,
+  SLAB = 1.4; // m: platform over a road
 function canvasTex(key, w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -155,15 +156,18 @@ function crossing(B, world, [x, z]) {
       L.box(B, f, u + 1 * s, 1.1 + i * 0.54, v, 0.11, 0.54, 0.15, 0, i % 2 ? white : [0.89, 0.1, 0.1]);
   }
 }
-function platform(B, group, world, [name, ring]) {
+// `level` gives the height of the closest track, or -Infinity far from one.
+function platform(B, group, world, [name, ring], level) {
   // Build the surveyed ring at local rail height. Furniture follows its long axis.
+  // The ground is no guide: beside a road under the line it sinks to that road.
+  const height = (x, z) => Math.max(world.bed(x, z) + 0.77, level(x, z) + 0.62);
   const pts = ring.map(([x, z]) => new T.Vector2(x, z));
   // Flat over an underpass, not hanging into it.
   let roof = -Infinity;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
     for (let t = 0; t < 1; t += 0.05)
       roof = Math.max(roof, world.tunnelRoof(mix(ring[j][0], ring[i][0], t), mix(ring[j][1], ring[i][1], t)));
-  const top = ring.map(([x, z]) => [x, Math.max(world.bed(x, z) + 0.77, roof + 0.05), z]);
+  const top = ring.map(([x, z]) => [x, Math.max(height(x, z), roof + 0.05), z]);
   const tri = T.ShapeUtils.triangulateShape(pts, []);
   for (const [a, b, c] of tri) B.tri(top[a], top[b], top[c], concrete);
   let best = 0,
@@ -173,13 +177,23 @@ function platform(B, group, world, [name, ring]) {
       b = top[(i + 1) % top.length],
       dx = b[0] - a[0],
       dz = b[2] - a[2];
-    const down = ([x, y, z]) => [x, Math.min(y, Math.max(y - 2.1, world.tunnelRoof(x, z))), z],
+    // The wall ends in the ground, or as a thin slab over a road.
+    const foot = ([x, y, z]) => {
+        const q = world.near(x, z),
+          open = q && !q.e.tube && q.dist < q.e.w + 2 && y - q.h > 4,
+          low = open ? y - SLAB : Math.min(y - 2.1, world.bed(x, z) - 0.2);
+        return { open, y: Math.min(y, Math.max(low, world.tunnelRoof(x, z))) };
+      },
       at = (t) => a.map((p, k) => p + (b[k] - p) * t),
-      n = Math.ceil(Math.hypot(dx, dz) / 4) || 1;
+      n = Math.ceil(Math.hypot(dx, dz) / 2) || 1;
     for (let k = 0; k < n; k++) {
       const p = at(k / n),
-        q = at((k + 1) / n);
-      B.quad(p, q, down(q), down(p), steel);
+        q = at((k + 1) / n),
+        f = foot(p),
+        g = foot(q);
+      // Upright beside the road, along the ground elsewhere.
+      if (f.open !== g.open) f.y = g.y = Math.min(f.y, g.y);
+      B.quad(p, q, [q[0], g.y, q[2]], [p[0], f.y, p[2]], steel);
     }
     if (Math.hypot(dx, dz) > best) {
       best = Math.hypot(dx, dz);
@@ -196,7 +210,7 @@ function platform(B, group, world, [name, ring]) {
     z = -centre(u) * s + centre(v) * c;
   const q = world.near(x, z);
   if (!q || q.dist > q.e.w + 1.5)
-    fittings(B, group, { x, z, y: world.bed(x, z) + 0.77, yaw: yaw + Math.PI / 2 }, name);
+    fittings(B, group, { x, z, y: height(x, z), yaw: yaw + Math.PI / 2 }, name);
 }
 function segment(B, world, line, close) {
   const { x, z, dx, dz, flags, len, d } = line;
@@ -263,6 +277,22 @@ export function railway(scene, world, day, tracks, stops, crossings, platforms) 
     if (!cells.has(k))
       cells.set(k, { x: i * 250 + 125, z: j * 250 + 125, lines: [], crossings: [], platforms: [] });
     return cells.get(k);
+  }
+  // Rail height at the closest track, up to 13 m away.
+  function level(x, z) {
+    let best = 13,
+      y = -Infinity;
+    for (const i of [-125, 125])
+      for (const j of [-125, 125])
+        for (const e of cells.get(key(Math.floor((x + i) / 250), Math.floor((z + j) / 250)))?.lines || []) {
+          const u = Math.max(0, Math.min(e.len, (x - e.x) * e.dx + (z - e.z) * e.dz)),
+            d = Math.hypot(x - e.x - u * e.dx, z - e.z - u * e.dz);
+          if (d < best) {
+            best = d;
+            y = mix(e.ya, e.yb, u / e.len);
+          }
+        }
+    return y;
   }
   for (const [flags, p, ys] of tracks) {
     if (flags & 5) continue; // tram tracks have their own builder, underground rail is hidden
@@ -354,7 +384,7 @@ export function railway(scene, world, day, tracks, stops, crossings, platforms) 
     const group = new T.Group(),
       B = new KL.Batch();
     for (const line of c.lines) segment(B, world, line, close);
-    for (const p of c.platforms) platform(B, group, world, p);
+    for (const p of c.platforms) platform(B, group, world, p, level);
     for (const p of c.crossings) crossing(B, world, p);
     if (B.i.length) group.add(B.toMesh(day.solid));
     group.userData.close = close;

@@ -18,36 +18,54 @@ const surfaces = new Map([
 ]);
 const pool = [];
 const PAVING = 0xbbb4a7;
-// Unindexed flat triangles, recycled in power-of-two buckets.
+// Unindexed flat triangles, recycled in power-of-two buckets. One block is
+// built at a time, so all of them are collected in the same two arrays.
+let points3 = new Float32Array(3 * 2 ** 16),
+  paints = new Uint8Array(4 * 2 ** 16);
 class Batch {
-  p = [];
-  c = [];
+  count = 0; // corners
+  corner(p, r, g, b, kind) {
+    const n = this.count++;
+    if (4 * n === paints.length) {
+      const [oldPoints, oldPaints] = [points3, paints];
+      points3 = new Float32Array(2 * oldPoints.length);
+      points3.set(oldPoints);
+      paints = new Uint8Array(2 * oldPaints.length);
+      paints.set(oldPaints);
+    }
+    points3[3 * n] = p[0];
+    points3[3 * n + 1] = p[1];
+    points3[3 * n + 2] = p[2];
+    paints[4 * n] = r;
+    paints[4 * n + 1] = g;
+    paints[4 * n + 2] = b;
+    paints[4 * n + 3] = kind;
+  }
   tri(a, b, c, tint) {
-    this.p.push(...a, ...b, ...c);
     const r = tint >> 16,
       g = (tint >> 8) & 255,
       blue = tint & 255,
       kind = surfaces.get(tint) || 0;
-    for (let i = 0; i < 3; i++) this.c.push(r, g, blue, kind);
+    this.corner(a, r, g, blue, kind);
+    this.corner(b, r, g, blue, kind);
+    this.corner(c, r, g, blue, kind);
   }
   // One surface kind, with a colour per corner.
-  blend(points, tints, kind) {
-    points.forEach((p, i) => {
-      this.p.push(...p);
-      this.c.push(...tints[i], kind);
-    });
+  blend(corners, tints, kind) {
+    for (let i = 0; i < corners.length; i++) this.corner(corners[i], tints[i][0], tints[i][1], tints[i][2], kind);
   }
   quad(a, b, c, d, tint) {
     this.tri(a, b, c, tint);
     this.tri(a, c, d, tint);
   }
   mesh(material) {
-    const n = 2 ** Math.ceil(Math.log2(Math.max(1, this.p.length / 3)));
+    const n = 2 ** Math.ceil(Math.log2(Math.max(1, this.count))),
+      points = points3.subarray(0, 3 * this.count);
     const i = pool.findIndex((g) => g.attributes.position.count === n);
     const g = i < 0 ? new T.BufferGeometry() : pool.splice(i, 1)[0];
     for (const [key, data] of [
-      ['position', this.p],
-      ['paint', this.c],
+      ['position', points],
+      ['paint', paints.subarray(0, 4 * this.count)],
     ]) {
       if (!g.attributes[key])
         g.setAttribute(
@@ -60,9 +78,9 @@ class Batch {
       attr.array.set(data);
       attr.needsUpdate = true;
     }
-    g.setDrawRange(0, this.p.length / 3);
+    g.setDrawRange(0, this.count);
     const bounds = new T.Box3();
-    bounds.setFromArray(this.p);
+    bounds.setFromArray(points);
     g.boundingSphere = bounds.getBoundingSphere(new T.Sphere());
     const mesh = new T.Mesh(g, material);
     mesh.frustumCulled = true;
@@ -81,7 +99,14 @@ const between = (ring, u, v) => {
   };
 };
 function pierces(world, ring) {
-  return PROBES.some((u) => PROBES.some((v) => world.inBore(...between(ring, u, v).p, null, 0, -0.1)));
+  const [a, b, c, d] = ring;
+  for (const u of PROBES)
+    for (const v of PROBES) {
+      const on = (k) =>
+        (1 - u) * (1 - v) * a.p[k] + (1 - u) * v * b.p[k] + u * v * c.p[k] + u * (1 - v) * d.p[k];
+      if (world.inBore(on(0), on(1), on(2), null, 0, -0.1)) return true;
+    }
+  return false;
 }
 function quarter(ring, n) {
   const parts = [];

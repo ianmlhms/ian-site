@@ -4,6 +4,7 @@ import { verges } from './verges.js';
 import { decodeStreets } from './streets.js';
 import { cityHeights } from './capital.js';
 import { tileReader } from './tiles.js';
+import { roadStore, roadGrid } from './road-store.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -23,6 +24,8 @@ export async function binary(names) {
   return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 const MAX_EDGE = 220; // m
+const mapX = (d, i) => d.getInt32(8 + i * 11, true) / 10,
+  mapZ = (d, i) => d.getInt32(12 + i * 11, true) / 10;
 const at = ({ a, b }, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
 // The piece of a mapped road that holds a distance from its start.
 export const piece = (parts, metres) => parts.findLast((e) => e.from <= metres) || parts[0];
@@ -65,6 +68,98 @@ function railbed(tracks) {
   }
   return { near };
 }
+// Outside of load(), whose functions would keep the raw files in memory.
+function buildRoads(raw, streetData, names) {
+  const d = new DataView(raw),
+    edges = [];
+  // OSM joins the numbers of a shared road with a semicolon.
+  const roadNames = names.map((name) => name.replace(/;\s*/g, ' / '));
+  const count = d.getUint32(0, true),
+    size = d.getUint32(4, true);
+  const streetView = new DataView(streetData),
+    pieces = new Map();
+  // The scenery is drawn in blocks of 250 m. A straight road without any
+  // node in the map data gets some, or it appears only from its middle on.
+  const first = 8 + count * 11,
+    lengths = new Float64Array(size);
+  let extra = 0;
+  for (let i = 0, p = first; i < size; i++, p += 15) {
+    const a = d.getUint32(p, true),
+      b = d.getUint32(p + 4, true);
+    lengths[i] = Math.hypot(mapX(d, a) - mapX(d, b), mapZ(d, a) - mapZ(d, b));
+    extra += Math.max(0, Math.ceil(lengths[i] / MAX_EDGE) - 1);
+  }
+  const store = roadStore(count + extra, size + extra, roadNames),
+    { nodes } = store;
+  for (let i = 0; i < count; i++) {
+    const n = store.node(mapX(d, i), d.getUint16(16 + i * 11, true) / 20, mapZ(d, i));
+    n.light = d.getUint8(18 + i * 11);
+  }
+  let id = size;
+  for (let i = 0, p = first; i < size; i++, p += 15) {
+    const a = nodes[d.getUint32(p, true)],
+      b = nodes[d.getUint32(p + 4, true)],
+      len = lengths[i];
+    if (len < 0.1) continue;
+    const parts = Math.max(1, Math.ceil(len / MAX_EDGE)),
+      from = streetView.getUint16(3 * i + 1, true) / 10;
+    const values = {
+      a,
+      b,
+      len: len / parts,
+      h: angle(a, b),
+      w: d.getUint8(p + 8) / 20,
+      limit: d.getUint8(p + 9),
+      bits: d.getUint8(p + 10),
+      layer: d.getInt8(p + 11),
+      name: d.getUint16(p + 12, true),
+      lanes: d.getUint8(p + 14),
+      flags: streetView.getUint8(3 * i),
+      along: from,
+    };
+    if (parts === 1) {
+      add(store.edge(i, values));
+      continue;
+    }
+    const stops = [a];
+    for (let k = 1; k < parts; k++) {
+      const { x, y, z } = at(values, k / parts),
+        n = store.node(x, y, z);
+      n.between = { a, b, t: k / parts };
+      stops.push(n);
+    }
+    stops.push(b);
+    pieces.set(
+      i,
+      stops.slice(1).map((end, k) => {
+        const metres = (k * len) / parts,
+          e = store.edge(k ? id++ : i, { ...values, a: stops[k], b: end, along: from + metres });
+        if (k) {
+          e.source = i;
+          e.from = metres;
+        }
+        return e;
+      }),
+    );
+    pieces.get(i).forEach(add);
+  }
+  // A mapped road as a list, most are in one piece.
+  const mapped = (i) => pieces.get(i) || (store.road(i) ? [store.road(i)] : undefined);
+  function add(e) {
+    const { a, b } = e;
+    edges.push(e);
+    for (const n of [a, b]) {
+      n.w = Math.max(n.w, e.w);
+      if (!n.first) n.first = e;
+      else if (!n.second) n.second = e;
+      if (e.tube) n.tubes++;
+    }
+    a.degree++;
+    b.degree++;
+  }
+  store.link(edges);
+  return { nodes, edges, mapped, size };
+}
 export async function load() {
   const m = await (await get('world.json')).json();
   const [raw, grid, capital, valley, sites, transit, streetData, vergeData] = await Promise.all([
@@ -94,129 +189,22 @@ export async function load() {
   }
   const routes = JSON.parse(new TextDecoder().decode(transit)),
     rails = railbed(routes[0]);
-  const d = new DataView(raw),
-    nodes = [],
-    edges = [],
-    bins = new Map();
-  // OSM joins the numbers of a shared road with a semicolon.
-  const roadNames = m.names.map((name) => name.replace(/;\s*/g, ' / '));
-  const count = d.getUint32(0, true),
-    size = d.getUint32(4, true);
-  const streetView = new DataView(streetData),
-    byId = new Array(size);
-  let extra = size;
-  let p = 8;
-  for (let i = 0; i < count; i++, p += 11)
-    nodes.push({
-      i,
-      x: d.getInt32(p, true) / 10,
-      z: d.getInt32(p + 4, true) / 10,
-      y: d.getUint16(p + 8, true) / 20,
-      light: d.getUint8(p + 10),
-      degree: 0,
-      w: 0,
-      first: null,
-      second: null,
-      cross: null,
-      tubes: 0,
-      give: false,
-      out: [],
-    });
+  const { nodes, edges, mapped, size } = buildRoads(raw, streetData, m.names);
   function cells(x, z, X, Z, fn) {
     for (let i = Math.floor(x / 50); i <= X / 50; i++)
       for (let j = Math.floor(z / 50); j <= Z / 50; j++) fn(i * 4096 + j);
   }
-  for (let i = 0; i < size; i++, p += 15) {
-    const a = nodes[d.getUint32(p, true)],
-      b = nodes[d.getUint32(p + 4, true)],
-      f = d.getUint8(p + 10),
-      len = distance(a, b);
-    if (len < 0.1) continue;
-    const flags = streetView.getUint8(3 * i);
-    const e = {
-      id: i,
-      flags,
-      round: !!(flags & 4),
-      along: streetView.getUint16(3 * i + 1, true) / 10,
-      mapped: i,
-      from: 0,
-      a,
-      b,
-      len,
-      h: angle(a, b),
-      w: d.getUint8(p + 8) / 20,
-      limit: d.getUint8(p + 9),
-      kind: f & 15,
-      one: f & 16,
-      bridge: f & 32,
-      tube: f & 64,
-      layer: d.getInt8(p + 11),
-      name: roadNames[d.getUint16(p + 12, true)],
-      lanes: d.getUint8(p + 14),
-    };
-    byId[i] = split(e);
-    byId[i].forEach(add);
-  }
-  // The scenery is drawn in blocks of 250 m. A straight road without any
-  // node in the map data gets some, or it appears only from its middle on.
-  function split(e) {
-    const n = Math.ceil(e.len / MAX_EDGE);
-    if (n < 2) return [e];
-    const stops = [e.a];
-    for (let k = 1; k < n; k++) {
-      const node = {
-        ...e.a,
-        ...at(e, k / n),
-        i: nodes.length,
-        between: { a: e.a, b: e.b, t: k / n },
-        light: 0,
-        out: [],
-        degree: 0,
-        w: 0,
-        tubes: 0,
-        first: null,
-        second: null,
-      };
-      nodes.push(node);
-      stops.push(node);
-    }
-    stops.push(e.b);
-    return stops.slice(1).map((b, k) => ({
-      ...e,
-      id: k ? extra++ : e.id,
-      a: stops[k],
-      b,
-      len: e.len / n,
-      along: e.along + (k * e.len) / n,
-      from: (k * e.len) / n,
-    }));
-  }
-  function add(e) {
-    const { a, b } = e;
-    edges.push(e);
-    for (const n of [a, b]) {
-      n.w = Math.max(n.w, e.w);
-      if (!n.first) n.first = e;
-      else if (!n.second) n.second = e;
-      if (e.tube) n.tubes++;
-    }
-    a.degree++;
-    b.degree++;
-    a.out.push(e);
-    if (!e.one) b.out.push(e);
+  const bins = roadGrid(edges, ({ a, b }, fn) =>
     cells(
       Math.min(a.x, b.x) - 23,
       Math.min(a.z, b.z) - 23,
       Math.max(a.x, b.x) + 23,
       Math.max(a.z, b.z) + 23,
-      (k) => {
-        if (!bins.has(k)) bins.set(k, []);
-        bins.get(k).push(e);
-      },
-    );
-  }
+      fn,
+    ),
+  );
   joinWidths(nodes, edges);
-  const streets = decodeStreets(streetData, size, byId, nodes);
+  const streets = decodeStreets(streetData, size, mapped, nodes);
   pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
   resolveRoads(edges, bins);
@@ -241,7 +229,10 @@ export async function load() {
   // Height continuity keeps a vehicle on its current deck at crossings.
   function near(x, z, y, terrain = false, heading, previous) {
     let best = Infinity,
-      hit;
+      hit,
+      along,
+      away,
+      level;
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
       // Without a level the question is about the surface, never a tunnel below it.
       if ((terrain && e.bridge) || (y == null && e.tube)) continue;
@@ -267,10 +258,13 @@ export async function load() {
         (y == null && !terrain ? e.layer * 0.01 : 0);
       if (score < best) {
         best = score;
-        hit = { e, t, dist, h };
+        hit = e;
+        along = t;
+        away = dist;
+        level = h;
       }
     }
-    return hit;
+    return hit && { e: hit, t: along, dist: away, h: level };
   }
   // Lower the terrain lattice in every overlapping corridor, including under decks.
   // One cell of margin keeps coarse triangles from cutting across the carriageway.
@@ -370,6 +364,12 @@ export async function load() {
     return mix(q.h, elevation(x, z), clamp((q.dist - q.e.w - 3) / 12));
   }
   const places = Object.fromEntries(Object.entries(m.places).map(([k, i]) => [k, nodes[i]]));
+  const starts = Object.fromEntries(
+    Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => {
+      const edge = piece(mapped(id), cm / 100);
+      return [name, { edge, dist: cm / 100 - edge.from, reverse: !!(flags & 1), both: !!(flags & 2) }];
+    }),
+  );
   return {
     nodes,
     verges: verges(vergeData),
@@ -377,12 +377,7 @@ export async function load() {
     places,
     alias: m.alias || {},
     bans: turnBans(m.turns || [], nodes),
-    starts: Object.fromEntries(
-      Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => {
-        const edge = piece(byId[id], cm / 100);
-        return [name, { edge, dist: cm / 100 - edge.from, reverse: !!(flags & 1), both: !!(flags & 2) }];
-      }),
-    ),
+    starts,
     area,
     height,
     occupied,

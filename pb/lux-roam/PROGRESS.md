@@ -198,4 +198,6 @@ Played in more than 90 keyboard drives from Weiswampach to Rumelange and in one 
 
 ### Tablet
 
-WebKit with iPad emulation, both orientations: 55 to 60 fps over 15 minutes (14 km from Clervaux to the south), memory 190 to 320 MB without growth. Measured on a Mac, not on a real iPad.
+WebKit with iPad emulation, both orientations: 55 to 60 fps over two drives of 15 minutes, no growth of memory. Measured on a Mac, not on a real iPad.
+
+The page took about 800 MB, enough for a tablet to close it. The road network of the country (270,000 roads and as many nodes) now lives in typed arrays (`road-store.js`), the car previews and the ground no longer produce hundreds of megabytes of throwaway arrays. The same drive from Mersch: 847 MB before, 374 MB now. Peak while loading: 820 MB before, about 470 MB now. `roads.mjs` compares the store with the map file.
