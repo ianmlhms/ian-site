@@ -454,6 +454,6 @@ Still painted 3D: no photo textures, no data files, everything is built at load.
 - **Level knobs** (`config.js` QUALITY): skyMap, skySteps, skyStrips, coarse, plants, trackEvery, trackMap, fanN.
 - **Cost against 917385d0, everything together** (as above): low 2.71 -> 2.92 ms (+8 %), medium 6.48 -> 7.35 (+13 %), high 11.68 -> 14.18 (+21 %). Paid for on low and medium
   with a few columns of the water mesh (91 -> 87, 141 -> 133).
-  Loading on the Mini takes 0.4 s (low) to 0.65 s (medium, high) longer: the body's mesh and the first sky.
+  Loading on the Mini takes about 0.35 s (low), 0.45 s (medium), 0.7 s (high) longer: the body's mesh and the first sky.
   Measure under load (many frames, one readback at the end): with a readback per frame the GPU clocks down and cheap scenes look dear.
 - **Not tested**: a real iPad or iPhone.
