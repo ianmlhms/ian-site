@@ -205,3 +205,10 @@ A check with rays along the lanes found eleven walls inside nine tunnels: feet o
 WebKit with iPad emulation, both orientations: 55 to 60 fps over three drives of 15 minutes. Measured on a Mac, not on a real iPad.
 
 The page took about 800 MB, enough for a tablet to close it. The road network of the country (270,000 roads and as many nodes) now lives in typed arrays (`road-store.js`), the car previews and the ground no longer produce hundreds of megabytes of throwaway arrays. The same drive from Mersch on ian.lu: about 820 MB before, 430 to 450 MB now after half a minute and 610 MB after 16 minutes. That growth is garbage the browser has not collected yet: after a forced clean-up the page takes 285 MB at km 1 and 271 MB at km 16. Peak while loading, measured locally: 820 MB before, about 470 MB now. `roads.mjs` compares the store with the map file.
+
+## Round 4
+
+- Stand-off: a car that faces the player backs off or drives around. Cars only appear or go where the player cannot see them. Over 12 trips of 3 km, 125 cars appeared in view before, none now, and 8 vanished in view before, none now.
+- Roundabouts on slopes: each ring lies on one plane and its arms climb to it. Of 337 roundabouts, 24 had a step of more than half a metre at a lane edge, none now. The Um Däich ring in Schifflange went from 1.59 m to 0.36 m. `roundabouts.mjs` measures them.
+- Tight village corners: roads and kerbs are wide enough, the test driver took them too fast and too straight. It now searches a way for the whole car.
+- Look: crowns with leaves and a frayed outline, spruces with needles, leaves on hedges and forest roofs, tufts of grass around the car, meadows in more than one green, a clearer sky. Far trees are simpler and the sky is painted last, to pay for it.
