@@ -55,6 +55,22 @@ function boardGeometry({ length = 1.86, width = 0.52, deck = 0xf4f1ea, stripe = 
   return g;
 }
 
+/** Wet: the sky's light glances off the edges of the suit, the skin and the board (more on what faces up), so he does not read as a flat
+ * black shape against a bright sea. */
+function wet(mat, k = 1) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      #if NUM_HEMI_LIGHTS > 0
+      float wetRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.5);
+      float wetUp = 0.5 + 0.5 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+      outgoingLight += hemisphereLights[0].skyColor * (wetRim * (0.12 + 0.3 * wetUp) + 0.02 * wetUp * wetUp) * ${k.toFixed(2)};
+      #endif
+      #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => `wet${k}`;
+  return mat;
+}
+
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const tmpQ = new THREE.Quaternion();
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), tmpC = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -84,9 +100,7 @@ function limbGeometry(len, prof, radial = 10) {
   for (const [t, r] of prof) pts.push(new THREE.Vector2(r, t * len));
   const last = prof[prof.length - 1][1];
   for (let i = 1; i <= capN; i++) { const a = (i / capN) * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * last + 0.0001, len + Math.sin(a) * last * 0.55)); }
-  const g = new THREE.LatheGeometry(pts, radial);
-  g.computeVertexNormals();
-  return g;
+  return new THREE.LatheGeometry(pts, radial);
 }
 /** The torso (pelvis at y 0 to the base of the neck at y len): wide shoulders, a waist, flattened front to back; the shoulder line is
  * local x. Vertex colours: the suit, a panel down the sides and a thin accent line across the chest. */
@@ -100,12 +114,18 @@ function torsoGeometry(len, suit, panel) {
     p.setZ(i, z * 0.66);                                    // flatter front to back
     const ang = Math.abs(Math.atan2(z, x));                 // 0 / PI at the sides
     const side = Math.min(ang, Math.PI - ang) < 0.15 && y > len * 0.15 && y < len * 0.62;
-    const chest = Math.abs(y - len * 0.7) < len * 0.025 && z > 0;
-    const c = side || chest ? cP : cS;
+    const yoke = y > len * 0.72;                            // the shoulders: the colour the chase camera sees
+    const c = side || yoke ? cP : cS;
     col.push(c.r, c.g, c.b);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.computeVertexNormals();
+  // the first and the last column are the same line down the back: one normal, else a hard seam shows there
+  const nr = g.attributes.normal, rows = p.count / 17, last = p.count - rows, n = new THREE.Vector3();
+  for (let i = 0; i < rows; i++) {
+    n.set(nr.getX(i) + nr.getX(last + i), nr.getY(i) + nr.getY(last + i), nr.getZ(i) + nr.getZ(last + i)).normalize();
+    nr.setXYZ(i, n.x, n.y, n.z); nr.setXYZ(last + i, n.x, n.y, n.z);
+  }
   return g;
 }
 /** Colour every vertex of g with c (for merging differently coloured parts into one mesh). */
@@ -147,8 +167,16 @@ function headGeometry(style, skinHex, hairHex) {
   }
   parts.push(paint(at(ell(0.021, 0.0055, 0.008, 8, 4), on(0, -0.42, -0.02)), lip));                // the mouth
   // the hair
-  const cap = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  cap.scale(0.103, 0.124, 0.113); cap.rotateX(-0.72); cap.translate(0, 0.012, -0.006);
+  const cap = new THREE.SphereGeometry(1, 32, 10, 0, Math.PI * 2, 0, Math.PI * 0.6);
+  { // wet locks: ridges from the crown outwards, a ragged hairline
+    const p = cap.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const az = Math.atan2(p.getZ(i), p.getX(i)), low = 1 - p.getY(i), k = 1 + 0.09 * low * Math.sin(az * 7 + 1.3) + 0.05 * low * Math.sin(az * 13);
+      p.setXYZ(i, p.getX(i) * k, p.getY(i) - 0.16 * low * low * Math.abs(Math.sin(az * 5)), p.getZ(i) * k);
+    }
+    cap.computeVertexNormals();
+  }
+  cap.scale(0.104, 0.124, 0.116); cap.rotateX(-0.72); cap.translate(0, 0.012, -0.008);
   parts.push(paint(cap, hair));
   if (style === 'long') {
     const tail = limbGeometry(0.3, [[0, 0.07], [0.3, 0.085], [0.7, 0.07], [1, 0.03]], 10);
@@ -173,6 +201,15 @@ function handGeometry(side = 1) {
   th.rotateX(-0.9 * side); th.rotateZ(0.25); th.translate(0.006, 0.03, 0.03 * side);
   parts.push(th);
   return mergeGeometries(parts);
+}
+/** A foot: from the heel (behind the ankle) along +z to the toes, sole down; flat and wide at the ball, thin at the toes. */
+function footGeometry() {
+  const g = limbGeometry(0.21, [[0, 0.028], [0.3, 0.027], [0.7, 0.042], [0.9, 0.038], [1, 0.024]], 10);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = Math.min(1, Math.max(0, p.getY(i) / 0.21)); p.setZ(i, p.getZ(i) * (1 - 0.62 * t)); }
+  g.rotateX(Math.PI / 2).translate(0, -0.014, -0.045);
+  g.computeVertexNormals();
+  return g;
 }
 function mergeGeometries(list) {
   let n = 0;
@@ -232,41 +269,47 @@ function createLeash(color) {
   };
 }
 
-export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, skin = 0xc68a62, hair = 0x4a2e18, hairStyle = 'short', sleeves = 'full', board = { deck: 0xf4f1ea, stripe: 0x2c9bd1, bottom: 0x1f6fa3 } } = {}) {
+export function createSurferModel({ scene, suit = 0x35404b, panel = 0x3aa6bf, skin = 0xc68a62, hair = 0x5a3a22, hairStyle = 'short', sleeves = 'full', board = { deck: 0xf4f1ea, stripe: 0x2c9bd1, bottom: 0x1f6fa3 } } = {}) {
   const root = new THREE.Group();            // the board frame
-  const boardMesh = new THREE.Mesh(boardGeometry(board), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.0 }));
+  const boardMesh = new THREE.Mesh(boardGeometry(board), wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.0 }), 0.6));
   const boardHolder = new THREE.Group();
   boardHolder.add(boardMesh);
   const rider = new THREE.Group();
   root.add(rider);
   // wet neoprene: dark with a soft sheen
-  const suitMat = new THREE.MeshStandardMaterial({ color: suit, roughness: 0.42, metalness: 0.05 });
-  const torsoMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.62 });
-  const armMat = sleeves === 'short' ? skinMat : suitMat;
+  const suitMat = wet(new THREE.MeshStandardMaterial({ color: suit, roughness: 0.34, metalness: 0.05 }));
+  const torsoMat = wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.05 }));
+  const skinMat = wet(new THREE.MeshStandardMaterial({ color: skin, roughness: 0.45 }), 0.7);
   const mesh = (g, mat) => { const m = new THREE.Mesh(g, mat); rider.add(m); return m; };
   const limb = (len, prof, mat) => { const m = mesh(limbGeometry(len, prof), mat); m.userData.len = len; return m; };
+  // the upper arm: the shoulder in the yoke's colour (it runs on from the torso), the rest in the suit's or the skin's
+  const sleeve = () => {
+    const g = limbGeometry(BONES.upper, [[0, 0.066], [0.3, 0.06], [1, 0.043]]), p = g.attributes.position, col = [];
+    const cP = new THREE.Color(panel), cA = new THREE.Color(sleeves === 'short' ? skin : suit);
+    for (let i = 0; i < p.count; i++) { const c = p.getY(i) < BONES.upper * 0.32 ? cP : cA; col.push(c.r, c.g, c.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const m = mesh(g, torsoMat); m.userData.len = BONES.upper; return m;
+  };
   const TORSO = 0.46;
   const parts = {
     torso: mesh(torsoGeometry(TORSO, suit, panel), torsoMat),
     hips: mesh(new THREE.SphereGeometry(1, 14, 10).scale(0.15, 0.11, 0.115), suitMat),
-    neck: limb(0.09, [[0, 0.052], [1, 0.047]], suitMat),
+    neck: limb(0.09, [[0, 0.052], [1, 0.047]], skinMat),
     lThigh: limb(BONES.thigh, [[0, 0.082], [0.25, 0.08], [0.7, 0.064], [1, 0.05]], suitMat),
     rThigh: limb(BONES.thigh, [[0, 0.082], [0.25, 0.08], [0.7, 0.064], [1, 0.05]], suitMat),
     lShin: limb(BONES.shin, [[0, 0.05], [0.28, 0.056], [0.75, 0.04], [1, 0.032]], suitMat),
     rShin: limb(BONES.shin, [[0, 0.05], [0.28, 0.056], [0.75, 0.04], [1, 0.032]], suitMat),
-    lUpper: limb(BONES.upper, [[0, 0.06], [0.3, 0.057], [1, 0.043]], armMat),
-    rUpper: limb(BONES.upper, [[0, 0.06], [0.3, 0.057], [1, 0.043]], armMat),
+    lUpper: sleeve(), rUpper: sleeve(),
     lFore: limb(BONES.fore, [[0, 0.044], [0.3, 0.046], [1, 0.031]], skinMat),
     rFore: limb(BONES.fore, [[0, 0.044], [0.3, 0.046], [1, 0.031]], skinMat),
     lHand: mesh(handGeometry(), skinMat),
     rHand: mesh(handGeometry(-1), skinMat),
-    lFoot: mesh(limbGeometry(0.22, [[0, 0.03], [0.35, 0.036], [0.8, 0.038], [1, 0.03]], 8).scale(1.15, 1, 0.75).rotateX(Math.PI / 2).translate(0, -0.012, -0.04), skinMat),
-    rFoot: mesh(limbGeometry(0.22, [[0, 0.03], [0.35, 0.036], [0.8, 0.038], [1, 0.03]], 8).scale(1.15, 1, 0.75).rotateX(Math.PI / 2).translate(0, -0.012, -0.04), skinMat),
+    lFoot: mesh(footGeometry(), skinMat),
+    rFoot: mesh(footGeometry(), skinMat),
   };
   // the wetsuit sleeve ends at the wrist: forearms are suit coloured except a short skin cuff (the hand covers it)
   if (sleeves !== 'short') { parts.lFore.material = suitMat; parts.rFore.material = suitMat; }
-  const head = new THREE.Mesh(headGeometry(hairStyle, skin, hair), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }));
+  const head = new THREE.Mesh(headGeometry(hairStyle, skin, hair), wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }), 0.7));
   rider.add(head);
   const leash = createLeash(new THREE.Color(panel).multiplyScalar(0.35));
   root.add(leash.mesh);
@@ -309,7 +352,7 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
   }
 
   /** Pose targets for a state, in the board frame. s = surfer state (surfer.js or a bot), t = time. */
-  const P = { pelvis: v(), chest: v(), headAt: v(), lHand: v(), rHand: v(), lFoot: v(), rFoot: v(), lPole: v(), rPole: v(), aPoleL: v(), aPoleR: v() };
+  const P = { pelvis: v(), chest: v(), headAt: v(), lHand: v(), rHand: v(), lFoot: v(), rFoot: v(), lPole: v(), rPole: v(), aPoleL: v(), aPoleR: v(), twist: 0 };
   function lyingPose(s, t) {
     const ph = s.paddlePhase || 0, pad = s.paddling || 0;
     P.pelvis.set(-0.3, 0.2, 0); P.chest.set(0.22, 0.3 + 0.03 * Math.sin(ph * 2) * pad, 0); P.headAt.set(0.52, 0.52, 0);   // back arched, head up
@@ -331,21 +374,23 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
   function standPose(s, t) {
     const cr = s.crouch || 0, lean = s.lean || 0, pump = s.pump || 0;
     const bob = Math.sin(t * 7) * 0.03 * pump;
-    const hipH = 0.8 - 0.32 * cr - 0.07 * Math.abs(lean) + bob;          // knees always a little bent
-    P.pelvis.set(-0.04, hipH, 0.03 + lean * 0.12);
-    P.chest.set(0.07 + 0.08 * cr, hipH + 0.44 - 0.1 * cr, 0.1 + 0.2 * cr + lean * 0.28);
-    P.headAt.set(0.32, hipH + 0.7 - 0.12 * cr, 0.18 + lean * 0.32);
-    P.lFoot.set(0.3, 0.07, 0.02); P.rFoot.set(-0.33, 0.07, -0.01);
+    const turn = Math.abs(lean);
+    const hipH = 0.75 - 0.3 * cr - 0.15 * turn * (1 - cr) + bob;         // knees always bent, he sinks into a turn
+    P.pelvis.set(-0.07, hipH, -0.03 + lean * 0.13);
+    P.chest.set(0.09 + 0.08 * cr, hipH + 0.42 - 0.1 * cr - 0.05 * turn, 0.13 + 0.17 * cr + lean * 0.3);
+    P.headAt.set(0.34, hipH + 0.67 - 0.12 * cr, 0.2 + lean * 0.34);
+    P.lFoot.set(0.34, 0.07, 0.03); P.rFoot.set(-0.38, 0.07, -0.02);
     P.lPole.set(0.5, 0, 1); P.rPole.set(-0.1, 0, 1);
     // arms out for balance: the front arm reaches down the line, the back arm trails; leaning into a carve the inside hand drops to the water
     const sway = 0.1 * Math.sin(t * 1.7), sway2 = 0.08 * Math.cos(t * 1.3);
-    P.lHand.set(0.82 - 0.22 * cr, hipH + 0.42 + sway - 0.22 * cr - Math.max(0, lean) * 0.45, 0.22 + lean * 0.36);
-    P.rHand.set(-0.62 + 0.18 * cr, hipH + 0.34 + sway2 - 0.26 * cr + Math.min(0, lean) * 0.35, 0.36 + lean * 0.22);
+    P.lHand.set(0.68 - 0.12 * cr, hipH + 0.24 + sway - 0.12 * cr - Math.max(0, lean) * 0.4, 0.3 + lean * 0.4);
+    P.rHand.set(-0.52 + 0.12 * cr, hipH + 0.24 + sway2 - 0.16 * cr + lean * 0.25, 0.26 + lean * 0.2);
     if (s.inTube) {
       // in the barrel: low, the front hand forward for balance, the back hand dragging in the face to stall
       P.lHand.set(0.62, hipH + 0.3, 0.35);
       P.rHand.set(-0.18, 0.12 + 0.03 * Math.sin(t * 9), 0.78);
     }
+    P.twist = 0.45 + lean * 0.35;                 // the shoulders open towards the nose and lead the turn
     P.aPoleL.set(0, -1, 0.4); P.aPoleR.set(0, -1, 0.4);
   }
   function airPose(s, t) {
@@ -364,7 +409,7 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
   function savePose() { for (const k of Object.keys(L)) L[k].copy(P[k]); }
 
   const boardState = { free: false, x: 0, y: 0, z: 0, rx: 0, rz: 0 };
-  const qF = new THREE.Quaternion(), ankle = v(), tail = v(), down = v();
+  const qF = new THREE.Quaternion(), ankle = v(), tail = v(), down = v(), upright = v();
   return {
     root, rider, boardMesh, boardHolder,
     /** world position (x, y, z), board yaw (rad, three.js rotation about y), surface normal, roll, state, time */
@@ -402,12 +447,14 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
         }
       } else savePose();
       // on a steep face the board tilts with the water, but he stays over his feet: his body turns part of the way back to upright
+      upright.copy(up);
       if (mode === 'ride' && s.stand > 0.5) {
         down.copy(up).applyQuaternion(qF.copy(qN).multiply(qY).invert());        // the world's up in the board's frame
         down.lerp(up, 1 - UPRIGHT).normalize();
         qF.setFromUnitVectors(up, down);
         for (const k of UPPER_BODY) L[k].applyQuaternion(qF);
         L.pelvis.y -= 0.12 * (1 - down.y);
+        upright.copy(down);
       }
       // tumbling: flailing limbs
       const wiping = mode === 'wipe' || mode === 'fall';
@@ -424,16 +471,17 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
       const lying = mode === 'paddle' || mode === 'duck' || (mode === 'ride' && s.stand < 0.4);
       if (lying) side.set(0, 0, 1);
       J.lHip.copy(J.pelvis).addScaledVector(side, 0.1); J.rHip.copy(J.pelvis).addScaledVector(side, -0.1);
-      J.lSh.copy(J.chest).addScaledVector(side, 0.19); J.rSh.copy(J.chest).addScaledVector(side, -0.19);
+      if (!lying && !wiping) side.set(Math.cos(P.twist), 0, -Math.sin(P.twist));
+      J.lSh.copy(J.chest).addScaledVector(side, 0.17); J.rSh.copy(J.chest).addScaledVector(side, -0.17);
       if (lying) { J.lSh.z = J.chest.z + 0.19; J.rSh.z = J.chest.z - 0.19; J.lHip.z = 0.07; J.rHip.z = -0.07; }
       tmpB.subVectors(J.chest, J.pelvis).normalize();
-      J.neck.copy(J.chest).addScaledVector(tmpB, 0.1);
+      J.neck.copy(J.chest).addScaledVector(tmpB, 0.075);
       J.head.copy(J.neck).addScaledVector(tmpC.subVectors(L.headAt, J.neck).normalize(), 0.1);
       J.lFoot.copy(L.lFoot); J.rFoot.copy(L.rFoot); J.lHand.copy(L.lHand); J.rHand.copy(L.rHand);
       const kneePole = lying ? tmpC.set(0, -1, 0) : tmpC.set(0.15, 0.1, 1);
       solveIK(J.lHip, J.lFoot, BONES.thigh, BONES.shin, kneePole, J.lKnee);
       solveIK(J.rHip, J.rFoot, BONES.thigh, BONES.shin, kneePole, J.rKnee);
-      const elbowPole = v(-0.2, -1, -0.5);
+      const elbowPole = tmpC.copy(upright).multiplyScalar(-1).add(tmpA.set(-0.1, 0, -0.45));
       solveIK(J.lSh, J.lHand, BONES.upper, BONES.fore, lying ? P.aPoleL : elbowPole, J.lEl);
       solveIK(J.rSh, J.rHand, BONES.upper, BONES.fore, lying ? P.aPoleR : elbowPole, J.rEl);
       // re-derive hands / feet at the bone ends (the IK clamps reach)
@@ -447,7 +495,7 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
       orient(parts.hips, tmpA.copy(J.lHip).add(J.rHip).multiplyScalar(0.5).addScaledVector(tmpB.normalize(), 0.03), tmpB, tmpC.subVectors(J.lHip, J.rHip), 1);
       place(parts.neck, J.chest, J.neck);
       head.position.copy(J.head);
-      const face = lying ? tmpA.set(1, 0.5, 0) : s.inTube ? tmpA.set(1, -0.12, 0.28) : tmpA.set(1, -0.12, 0.5 + (s.lean || 0) * 0.3);
+      const face = lying ? tmpA.set(1, 0.5, 0) : s.inTube ? tmpA.set(1, -0.12, 0.28) : tmpA.set(1, -0.1, 0.25 + (s.lean || 0) * 0.55);
       if (wiping) face.set(Math.sin(s.tumble || 0), 0.2, Math.cos(s.tumble || 0));
       orientZ(head, J.head, face, lying ? tmpB.set(-0.5, 1, 0) : tmpB.subVectors(J.neck, J.chest));
       place(parts.lThigh, J.lHip, J.lKnee); place(parts.rThigh, J.rHip, J.rKnee);
@@ -456,8 +504,8 @@ export function createSurferModel({ scene, suit = 0x2b333c, panel = 0x3aa6bf, sk
       place(parts.lFore, J.lEl, J.lHand); place(parts.rFore, J.rEl, J.rHand);
       orient(parts.lHand, J.lHand, tmpB.subVectors(J.lHand, J.lEl), tmpC.subVectors(J.lSh, J.rSh), 1);
       orient(parts.rHand, J.rHand, tmpB.subVectors(J.rHand, J.rEl), tmpC.subVectors(J.lSh, J.rSh), 1);
-      const toe = lying ? tmpA.set(-1, -0.25, 0) : tmpA.set(0.35, 0, 1);
-      const sole = lying ? tmpB.set(0, 0, 1) : tmpB.set(0, 1, 0);
+      const toe = lying ? tmpA.set(-1, -0.12, 0) : tmpA.set(0.35, 0, 1);
+      const sole = lying ? tmpB.set(-0.3, -1, 0) : tmpB.set(0, 1, 0);
       orientZ(parts.lFoot, J.lFoot, toe, sole); orientZ(parts.rFoot, J.rFoot, lying ? toe : tmpC.set(0.1, 0, 1), sole);
       // the board: with the rider, or tumbling loose on its leash in a wipeout
       if (wiping) {

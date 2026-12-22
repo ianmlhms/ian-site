@@ -30,7 +30,9 @@ void main() {
     vec2 dir = (vUv - 0.5) * uMotion;
     float edge = smoothstep(0.15, 0.6, length(vUv - 0.5));
     vec3 m = col;
-    for (int i = 1; i < 6; i++) m += texture2D(tColor, vUv - dir * float(i) / 6.0).rgb;
+    // the samples start at a different point for every pixel: fixed steps drew thin spray five times over, like a barcode
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 5; i++) m += texture2D(tColor, vUv - dir * (float(i) + j) / 5.0).rgb;
     col = mix(col, m / 6.0, edge);
   }
   float vig = smoothstep(0.95, 0.35, length((vUv - 0.5) * vec2(1.0, 0.8)));

@@ -23,17 +23,18 @@ void main() {
   if (aData.z < 0.5) {
     // a droplet: a thin streak (its width a third of its size, at least a pixel) as long as its motion in a short exposure
     float len = 0.0;
-    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.045, 1.0));
+    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.021, 1.0));
     if (p2.w > 0.05 && gl_Position.w > 0.05) {
       vec2 d = (p2.xy / p2.w - gl_Position.xy / gl_Position.w) * uRes * 0.5;
       len = min(length(d), 90.0);
       if (len > 0.5) dir = d / length(d);
     }
-    float thick = max(1.0, size * 0.26);
+    float thick = clamp(size * 0.3, 1.3, max(1.6, uRes.y / 340.0));      // hair-fine even close to the camera
     float along = max(len + size * 0.6, thick * 1.5);
-    full = min(along + thick * 3.0, 200.0);
+    full = min(along + thick, 200.0);
     vShape = vec2(along / full, thick / full);       // half-length and half-width as fractions of the sprite
   }
+  if (aData.z > 1.5) vShape.x = smoothstep(0.3, 1.6, aData.x);        // a small puff is only a breath of mist
   vDir = dir;
   gl_PointSize = max(full, 1.0);
   vAlpha = aData.y * (aData.z < 0.5 ? clamp(size * 0.6, 0.35, 1.0) : 1.0); vKind = aData.z; vSeed = aData.w;
@@ -71,21 +72,15 @@ void main() {
   float fwd = pow(max(dot(-V, L), 0.0), 6.0);           // spray lit from behind glows
   vec3 col;
   if (vKind < 0.5) {
-    // droplets: a feathery tuft of two or three hair-fine streaks, brightest at the head, fading along the tail
+    // a droplet: one fine streak, round and bright at the head, thinning out along the tail
     float t = dot(c, vDir) / vShape.x;                  // -1 tail .. +1 head
     float w = dot(c, vec2(-vDir.y, vDir.x)) / vShape.y;  // across, in streak widths
-    if (abs(t) > 1.0 || abs(w) > 4.0) discard;
-    float f1 = fract(vSeed * 7.13), f2 = fract(vSeed * 13.7), f3 = fract(vSeed * 3.31);
-    float head = smoothstep(-1.0, 0.7, t) * (1.0 - smoothstep(0.82, 1.0, t));
-    float s0 = exp(-w * w * 2.2) * head;
-    float o1 = 1.3 + 1.2 * f1, o2 = -1.2 - 1.3 * f2;
-    float s1 = exp(-(w - o1) * (w - o1) * 3.0) * smoothstep(-0.2 - 0.6 * f2, 0.6, t) * (1.0 - smoothstep(0.7, 0.95, t)) * 0.7;
-    float s2 = exp(-(w - o2) * (w - o2) * 3.0) * smoothstep(0.1 - 0.5 * f3, 0.7, t) * (1.0 - smoothstep(0.75, 1.0, t)) * 0.55;
-    float strand = max(s0, max(s1, s2) * step(0.35, vShape.x - vShape.y));
+    float slim = mix(0.35, 1.3, smoothstep(-1.0, 0.75, t));
+    float strand = exp(-w * w * 1.4 / (slim * slim)) * smoothstep(-1.0, 0.6, t) * (1.0 - smoothstep(0.8, 1.0, t));
     if (strand < 0.02) discard;
     float shade = 0.75 + 0.25 * dot(normalize(vec2(L.x, L.y) + 1e-4), vDir);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.55 * shade + ambL * 0.85) + sunL * fwd * 0.9;
-    a *= strand * (0.7 + 0.3 * f3);
+    a *= strand * (0.55 + 0.45 * fract(vSeed * 3.31));
   } else if (vKind < 1.5) {     // bubble: a ring
     float r = dot(c, c);
     if (r > 1.0) discard;
@@ -94,9 +89,9 @@ void main() {
   } else {                      // mist: a soft sunlit puff with a wispy edge
     float r = dot(c, c);
     if (r > 1.0) discard;
-    float n = 0.7 + 0.3 * sin(vSeed * 40.0 + c.x * 4.0 + c.y * 2.0) * cos(vSeed * 17.0 + c.y * 5.0 - c.x * 1.5);
+    float n = 1.5 * smoothstep(0.3, 0.8, texture2D(uCloudTex, c * 0.16 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.25);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
-    a *= exp(-r * 3.2) * 0.3 * n;
+    a *= exp(-r * 3.2) * 0.32 * n * vShape.x;
   }
   col = applyFog(col, d, -V);
   gl_FragColor = vec4(col, a);
@@ -382,8 +377,8 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
           0.025 + rnd() * 0.045 + k * 0.025, 0.7 + rnd() * 0.7, 0, 0.9);
       }
       // mist: a few puffs (a hard carve fires this every 45 ms: more puffs piled up into a white cloud that hid the rider)
-      const nm = Math.round((0.25 + 1.0 * k) * scale);
-      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 + dz * speed * 0.15 + r(0.8), 0.7 + rnd() * 1.1 * k, 1 + rnd() * 0.8, 2, 1.1);
+      const nm = Math.round((0.5 + 1.3 * k) * scale);
+      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 + dz * speed * 0.15 + r(0.8), 0.9 + rnd() * 1.3 * k, 0.8 + rnd() * 0.7, 2, 1.1);
     },
     /** A fan of spray (a snap, a landing, a wipeout). */
     burst(x, y, z, n, power = 1) {

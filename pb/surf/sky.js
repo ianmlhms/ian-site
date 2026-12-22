@@ -2,7 +2,7 @@
  * behind the beach. Original, stylised shapes; everything reads the shared env uniforms. */
 import { SKY_GLSL } from './env.js';
 import { WAVE } from './config.js';
-import { mulberry32 } from './noise.js';
+import { mulberry32, vnoise } from './noise.js';
 import { seabedY } from './ocean.js';
 
 const THREE = window.THREE;
@@ -10,7 +10,7 @@ const THREE = window.THREE;
 const SKY_VS = /* glsl */`varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
 const SKY_FS = /* glsl */`varying vec3 vDir; ${SKY_GLSL}
 void main() { vec3 d = normalize(vDir); vec3 c = skyColor(d); c = mix(c, uFogColor, clamp(uFogDensity * 140.0 - 0.1, 0.0, 0.85) * smoothstep(0.35, 0.0, d.y));
-  c = mix(c, vec3(0.012, 0.19, 0.17) * (uSunColor.g * 0.22 + 0.06), step(0.5, uUnder));
+  c = mix(c, waterHaze(d), step(0.5, uUnder));
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -82,7 +82,7 @@ export function createCoast({ scene, quality }) {
     const far = i >= 9;
     const geo = new THREE.IcosahedronGeometry(1, far ? 2 : 3);
     const p = geo.attributes.position;
-    for (let k = 0; k < p.count; k++) { const y = p.getY(k); p.setY(k, Math.max(y, -0.2) * (1 + (rnd() - 0.5) * 0.1)); }
+    for (let k = 0; k < p.count; k++) { const y = p.getY(k); p.setY(k, Math.max(y, -0.2) * (1 + (vnoise(p.getX(k) * 5 + i * 9, p.getZ(k) * 5) - 0.5) * 0.35)); }       // (by position: a corner shared by several triangles stays one corner, no cracks)
     const m = new THREE.Matrix4().compose(
       new THREE.Vector3(-560 + (far ? i - 9 : i) * (far ? 150 : 120) + rnd() * 50, -6, (far ? -660 : -370) - rnd() * 80),
       new THREE.Quaternion(), new THREE.Vector3(70 + rnd() * 90, (far ? 75 : 30) + rnd() * 40, 50 + rnd() * 40));

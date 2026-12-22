@@ -6,10 +6,10 @@ import { sstep } from './noise.js';
 const THREE = window.THREE;
 
 export const TIMES = {
-  moien: { label: 'Moien', sun: [-0.62, 0.21, 0.76], sunColor: [1.0, 0.8, 0.6], sunPower: 2.7, zenith: [0.18, 0.37, 0.7], horizon: [0.78, 0.7, 0.64], ambient: 0.85 },
+  moien: { label: 'Moien', sun: [-0.62, 0.21, 0.76], sunColor: [1.0, 0.78, 0.54], sunPower: 2.9, zenith: [0.13, 0.34, 0.74], horizon: [0.86, 0.7, 0.55], ambient: 0.85 },
   mettes: { label: 'Mëttes', sun: [0.28, 0.83, 0.48], sunColor: [1.0, 0.97, 0.92], sunPower: 3.1, zenith: [0.07, 0.24, 0.62], horizon: [0.42, 0.6, 0.8], ambient: 1.0 },
   nomettes: { label: 'Nomëttes', sun: [0.5, 0.52, 0.69], sunColor: [1.0, 0.93, 0.83], sunPower: 3.0, zenith: [0.11, 0.31, 0.68], horizon: [0.52, 0.66, 0.8], ambient: 0.95 },
-  owes: { label: 'Owes', sun: [0.36, 0.1, 0.93], sunColor: [1.0, 0.58, 0.3], sunPower: 2.6, zenith: [0.2, 0.29, 0.55], horizon: [1.0, 0.64, 0.43], ambient: 0.7 },
+  owes: { label: 'Owes', sun: [0.36, 0.1, 0.93], sunColor: [1.0, 0.58, 0.3], sunPower: 2.6, zenith: [0.13, 0.22, 0.5], horizon: [0.98, 0.6, 0.4], ambient: 0.7 },
   nuecht: { label: 'Nuecht', sun: [-0.3, 0.55, 0.78], sunColor: [0.62, 0.72, 1.0], sunPower: 0.5, zenith: [0.012, 0.022, 0.06], horizon: [0.05, 0.08, 0.15], ambient: 0.22, night: 1 },
 };
 export const WEATHERS = {
@@ -104,6 +104,7 @@ export function createEnv({ time = 'random', weather = 'random', random = Math.r
       sunLight.color.copy(sc).multiplyScalar(0.9);
       sunLight.intensity = 1;
       hemi.color.copy(z).lerp(h, 0.35).multiplyScalar(1.6 * cur.ambient + 0.1);
+      hemi.color.r += 0.14 * cur.night; hemi.color.g += 0.2 * cur.night; hemi.color.b += 0.34 * cur.night;       // moonlight on the surfers
       hemi.groundColor.setRGB(0.05, 0.28, 0.32).multiplyScalar(0.9 * cur.ambient + 0.1);
       if (scene.fog) { scene.fog.color.copy(uniforms.uFogColor.value); scene.fog.density = cur.fogDensity; }
     },
@@ -123,6 +124,8 @@ vec3 skyBase(vec3 dir) {
   col = mix(col, uHorizon * 0.92, smoothstep(0.0, -0.25, dir.y));
   float sd = max(dot(dir, uSunDir), 0.0);
   col += uSunColor * (pow(sd, 6.0) * 0.07 + pow(sd, 48.0) * 0.18) * (1.0 - uNight * 0.6);
+  // a low sun: a warm band along the horizon, strongest on the sun's side
+  col += uSunColor * vec3(0.13, 0.075, 0.03) * exp(-h * 7.0) * (0.35 + 0.65 * sd * sd) * smoothstep(0.35, 0.05, uSunDir.y) * (1.0 - uNight) * (1.0 - uCloudCover * 0.7);
   return col;
 }
 float cloudDensity(vec3 dir, float lod) {
@@ -152,9 +155,14 @@ vec3 skyColor(vec3 dir) {
     col += vec3(0.9, 0.95, 1.0) * smoothstep(0.9993, 0.9996, md) * uNight * 1.5;
   } else {
     float sd = max(dot(dir, uSunDir), 0.0);
-    col += uSunColor * smoothstep(0.99955, 0.99975, sd) * 6.0 * (1.0 - c * 0.9);
+    col += uSunColor * smoothstep(0.99955, 0.99975, sd) * 3.0 * (1.0 - c * 0.9);
   }
   return col;
+}
+// under water: brighter and bluer towards the surface and the sun, dark towards the deep
+vec3 waterHaze(vec3 dir) {
+  float up = smoothstep(-0.35, 0.6, dir.y), sd = max(dot(dir, normalize(uSunDir + vec3(0.0, 0.7, 0.0))), 0.0);
+  return mix(vec3(0.004, 0.09, 0.1), vec3(0.03, 0.34, 0.32), up + 0.5 * pow(sd, 4.0)) * (uSunColor.g * 0.22 + 0.06);
 }
 vec3 applyFog(vec3 col, float dist, vec3 dir) {
   float f = 1.0 - exp(-dist * uFogDensity);

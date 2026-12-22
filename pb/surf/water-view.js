@@ -10,6 +10,7 @@ import { SEA_RECT, SEABED_MIN, SEABED_SPAN } from './textures.js';
 import { sstep } from './noise.js';
 
 const THREE = window.THREE;
+const BORE_SPEED = (WAVE.speed * 0.85).toFixed(2);      // m/s: the foam pattern of the whitewater rolls along a little slower than the wave
 const HALF_W = 330;                 // m: the grid reaches this far left / right of the camera
 
 const SWELL_GLSL = `float swellH(vec2 p, float t) { return ${SWELL.map((s) => `${s[0].toFixed(4)} * sin(${s[1].toFixed(4)} * p.x + ${s[2].toFixed(4)} * p.y - ${s[3].toFixed(4)} * t + ${s[4].toFixed(4)})`).join(' + ')}; }
@@ -17,7 +18,7 @@ vec2 swellG(vec2 p, float t) { vec2 g = vec2(0.0); ${SWELL.map((s) => `{ float c
 
 const WATER_VS = /* glsl */`
 attribute vec4 aWave;
-uniform float uTime; uniform float uSwellAmp; uniform vec2 uCam;
+uniform float uTime; uniform float uSwellAmp; uniform vec2 uCam; uniform sampler2D uNoiseTex;
 varying vec3 vWorld; varying vec3 vNormal; varying vec4 vWave;
 ${SWELL_GLSL}
 void main() {
@@ -28,6 +29,9 @@ void main() {
   #else
     vWave = aWave;
     vec3 n = normal;
+    // the whitewater is a tumbling pile, not a smooth ramp: its front and top are pushed out into lumps
+    float pile = aWave.z * smoothstep(1.45, 1.8, aWave.x) * smoothstep(3.0, 5.0, aWave.y * ${NSEG.toFixed(1)}) * (1.0 - smoothstep(13.0, 15.0, aWave.y * ${NSEG.toFixed(1)}));
+    if (pile > 0.01) p += n * pile * 1.1 * (texture2D(uNoiseTex, vec2(p.x, p.z + uTime * ${BORE_SPEED} - p.y) * 0.07).g - 0.42);
     float fade = 1.0 - smoothstep(250.0, 325.0, max(abs(p.x - uCam.x), abs(p.z - uCam.y)));
     float a = uSwellAmp * fade;
     p.y += swellH(p.xz, uTime) * a;
@@ -41,7 +45,7 @@ void main() {
 
 const WATER_FS = /* glsl */`
 uniform sampler2D uSeabed; uniform vec4 uSeaRect; uniform sampler2D uNormTex; uniform sampler2D uNoiseTex;
-uniform vec4 uShadow; uniform float uRipple; uniform vec4 uHole;
+uniform vec4 uShadow; uniform vec4 uBoard; uniform vec3 uBoardDir; uniform float uRipple; uniform vec4 uHole;
 varying vec3 vWorld; varying vec3 vNormal; varying vec4 vWave;
 ${SKY_GLSL}
 vec4 seabedAt(vec2 xz) { return texture2D(uSeabed, (xz - uSeaRect.xy) / uSeaRect.zw); }
@@ -67,25 +71,28 @@ void main() {
   {
     vec3 d1 = texture2D(uNormTex, vWorld.xz * 0.045 + vec2(uTime * 0.018, uTime * 0.011)).xyz * 2.0 - 1.0;
     vec3 d2 = texture2D(uNormTex, vWorld.xz * 0.13 - vec2(uTime * 0.027, -uTime * 0.017)).xyz * 2.0 - 1.0;
-    dn = (d1.xy + d2.xy * 0.65) * (0.13 + 0.22 * uWind) * uRipple * (1.0 - lod * 0.6);
+    dn = d1.xy + d2.xy * 0.65;
+    #ifndef LOW
+    // fine wind chop close by: it breaks the sun's reflection up into small glints
+    dn += (texture2D(uNormTex, vWorld.xz * 0.41 + vec2(uTime * 0.05, -uTime * 0.03)).xy * 2.0 - 1.0) * 0.6 * (1.0 - smoothstep(12.0, 70.0, dist));
+    #endif
+    dn *= (0.13 + 0.22 * uWind) * uRipple * (1.0 - lod * 0.75);
     if (onWave > 0.5) {
       vec3 d3 = texture2D(uNormTex, vec2(vWorld.x * 0.05, s * 6.0 - uTime * 0.11)).xyz * 2.0 - 1.0;
       dn += d3.xy * (0.24 + 0.2 * thin) * smoothstep(0.25, 0.9, b) * uRipple;
     }
   }
   #endif
-  #ifdef FAR
-  bool fromAir = cameraPosition.y > vWorld.y;
-  #else
-  bool fromAir = gl_FrontFacing;
-  #endif
+  // the camera's side decides, not the triangle's: two overlapping wave strips can fold a flat bit of the grid over
+  bool fromAir = uUnder < 0.5;
+  if (gl_FrontFacing != fromAir) N = -N;
   if (!fromAir) {
     // seen from under the water: Snell's window to the sky, total reflection of the deep blue outside it
     vec3 Nw = -N;
     Nw = normalize(Nw + vec3(dn.x, 0.0, dn.y));
     vec3 D = -V;
     vec3 t = refract(D, -Nw, 1.33);
-    vec3 deepC = vec3(0.01, 0.16, 0.15) * (uSunColor * 0.22 + uAmbient * 0.2);
+    vec3 deepC = waterHaze(D) * 0.9;
     vec3 col = deepC;
     if (dot(t, t) > 0.0) {
       float w = smoothstep(0.0, 0.25, t.y);
@@ -94,7 +101,7 @@ void main() {
     float fb = foamBase;
     float nn = texture2D(uNoiseTex, vWorld.xz * 0.05 + uTime * 0.01).g;
     col = mix(col, vec3(0.7, 0.88, 0.9) * (uAmbient * 0.5 + 0.3), smoothstep(1.0 - fb, 1.2 - fb, nn) * 0.8);
-    col = mix(col, vec3(0.012, 0.19, 0.17) * (uSunColor.g * 0.22 + 0.06), 1.0 - exp(-dist * 0.07));
+    col = mix(col, waterHaze(-V), 1.0 - exp(-dist * 0.07));
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -111,7 +118,8 @@ void main() {
   #endif
   float sunVis = 1.0 - uCloudCover * 0.82;
   float rl = max(dot(R, L), 0.0);
-  vec3 specCol = uSunColor * (pow(rl, 1400.0) * 90.0 + pow(rl, 160.0) * 2.2 + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7);
+  // far away the ripples are smaller than a pixel: there the sun's path is a wide soft shimmer instead of single glints
+  vec3 specCol = uSunColor * (pow(rl, mix(1400.0, 260.0, lod)) * mix(90.0, 5.0, lod) + pow(rl, mix(160.0, 50.0, lod)) * mix(2.2, 0.7, lod) + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7);
   // light reaching into the water
   float sunUp = clamp(L.y, 0.0, 1.0);
   vec3 sunL = uSunColor * (0.3 + 0.7 * sunUp);
@@ -145,7 +153,9 @@ void main() {
   float hN = clamp(vWorld.y / 3.6, 0.0, 1.3);
   float back = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
   float sss = onWave * (thin * (0.32 + 0.8 * back) + hN * hN * hN * (0.07 + 0.3 * back) * (1.0 - min(1.0, insideK)));
-  vec3 sssCol = vec3(0.03, 0.8, 0.62) * (sunL * 0.26 + ambL * 0.28);
+  // a low sun shines flat through the wave: the light is not weaker there, and it turns the thin water golden green
+  float lowSun = (1.0 - smoothstep(0.08, 0.5, L.y)) * sunVis * (1.0 - uNight);
+  vec3 sssCol = mix(vec3(0.03, 0.8, 0.62), vec3(0.2, 0.7, 0.24), lowSun * clamp(0.2 + thin, 0.0, 1.0)) * (mix(sunL, uSunColor * 0.62, lowSun) * 0.26 + ambL * 0.28);
   body += sssCol * sss * (1.0 - min(1.0, insideK));
   body *= mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.85, hN)), onWave);
   vec3 deepTeal = vec3(0.012, 0.15, 0.17) * (sunL * 0.32 + ambL * 0.55);
@@ -209,13 +219,23 @@ void main() {
   col = mix(col, vec3(lum) * vec3(0.92, 0.99, 1.02), roofK * 0.45 + wallK * 0.18 + floorK * 0.3);
   #endif
   // foam: the broken wave, the lip line, streaks down the face, lace behind the whitewater, the shore break
-  vec2 fuv = onWave > 0.5 ? vec2(vWorld.x * 0.055, s * 4.2 - uTime * 0.085) : vWorld.xz * 0.045 + vec2(0.0, uTime * 0.004);
+  bool bore = b > 1.66;                                                 // its foam tumbles along with the wave
+  vec2 boreUv = vec2(vWorld.x, vWorld.z + uTime * ${BORE_SPEED} - vWorld.y * 1.2);
+  vec2 fuv = bore ? boreUv * 0.06 : onWave > 0.5 ? vec2(vWorld.x * 0.055, s * 4.2 - uTime * 0.085) : vWorld.xz * 0.045 + vec2(0.0, uTime * 0.004);
   float n1 = texture2D(uNoiseTex, fuv).g;
   float n2 = texture2D(uNoiseTex, vWorld.xz * 0.17 + vec2(uTime * 0.012, 0.0)).g;
   float nn = n1 * 0.62 + n2 * 0.38;
   float shore = smoothstep(0.9, 0.12, depth);
   float fb = clamp(foamBase + shore * 0.6, 0.0, 1.0);
   float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) : 0.0;
+  #ifndef LOW
+  if (fb > 0.001) {
+    // old foam thins out into a net of white threads round dark holes
+    vec2 lp = (bore ? boreUv * 0.055 : onWave > 0.5 ? vec2(vWorld.x * 0.07, s * 2.6) : vWorld.xz * 0.055) + (vec2(n1, n2) - 0.5) * 0.12;
+    float net = max(texture2D(uNoiseTex, lp).b, texture2D(uNoiseTex, lp * 2.3 + 0.37).b * 0.92);
+    foam = max(foam, smoothstep(1.02 - fb * 0.5, 1.08 - fb * 0.3, net + n1 * 0.12) * (onWave > 0.5 && !bore ? smoothstep(0.14, 0.4, fb) * 0.6 : smoothstep(0.0, 0.12, fb) * 0.85));
+  }
+  #endif
   #ifndef LOW
   if (floorK > 0.01) {
     // whitewater streaming along the floor of the tube (streaks along the tube's axis)
@@ -224,9 +244,18 @@ void main() {
     foam = max(foam * (1.0 - floorK * 0.6), smoothstep(0.42, 0.7, fs * 0.65 + fs2 * 0.45) * floorK * (0.6 + 0.4 * smoothstep(1.2, 1.5, b)));
   }
   #endif
-  vec3 fN = normalize(N + vec3(n2 - 0.5, 0.0, n1 - 0.5) * 1.2);
+  // thick foam is lumpy: lit from the sun's side, blue shade in the hollows
+  vec2 fb2 = texture2D(uNormTex, (bore ? boreUv * 0.1 : onWave > 0.5 ? vec2(vWorld.x * 0.09, s * 5.0 - uTime * 0.06) : vWorld.xz * 0.11)).xy * 2.0 - 1.0;
+  // where the board sits in the water: a dark patch under it and a broken white line along its rails
+  vec3 bd = vWorld - uBoard.xyz;
+  if (uBoard.w > 0.0 && dot(bd, bd) < 2.5) {
+    float al = dot(bd, uBoardDir), el = length(vec2(al, sqrt(max(0.0, dot(bd, bd) - al * al)) * 3.0));
+    col *= 1.0 - 0.45 * (1.0 - smoothstep(0.7, 1.25, el));
+    foam = max(foam, uBoard.w * smoothstep(0.7, 0.92, el) * (1.0 - smoothstep(1.0, 1.35, el)) * smoothstep(0.4, 0.62, texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
+  }
+  vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
   float fd = max(dot(fN, L), 0.0);
-  vec3 foamCol = mix(vec3(0.55, 0.78, 0.86), vec3(0.95, 0.98, 1.0), smoothstep(0.25, 0.75, n2 * 0.6 + fd * 0.6)) * (sunL * (0.3 + 0.7 * fd) * 0.45 + ambL * 0.75);
+  vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + ambL * 0.72);
   col = mix(col, foamCol, foam * 0.96);
   col = applyFog(col, dist, -V);
   gl_FragColor = vec4(col, 1.0);
@@ -251,7 +280,7 @@ function foamOf(b, si, e) {
   if (b > 1.35 && b < 2) f = Math.max(f, 0.7 * sstep(9.5, 10.2, si) * (1 - sstep(13.2, 14, si)) * sstep(1.4, 1.62, b));
   // the outside of the lip whitens as it lands and turns into the whitewater pile
   const wh = sstep(1.48, 1.78, b);
-  if (wh > 0) f = Math.max(f, wh * (si > 4 ? 0.85 : 0.3 + 0.12 * si) * (1 - 0.8 * e));
+  if (wh > 0) f = Math.max(f, wh * (si > 4 ? 0.9 : 0.3 + 0.1 * si) * (1 - 0.6 * e) * (1 - sstep(14, 15.6, si)));
   return Math.min(1, f);
 }
 function thinOf(b, si) {
@@ -303,7 +332,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     uSwellAmp: { value: 1 }, uCam: { value: new THREE.Vector2() },
     uSeabed: { value: textures.seabed }, uSeaRect: { value: new THREE.Vector4(SEA_RECT.x, SEA_RECT.z, SEA_RECT.w, SEA_RECT.d) },
     uNormTex: { value: textures.normal }, uNoiseTex: { value: textures.noise },
-    uShadow: { value: new THREE.Vector4(0, 0, 1, 0) }, uRipple: { value: q.ripples > 1 ? 1 : 0.75 },
+    uShadow: { value: new THREE.Vector4(0, 0, 1, 0) }, uRipple: { value: q.ripples > 1 ? 1 : 0.75 }, uBoard: { value: new THREE.Vector4() }, uBoardDir: { value: new THREE.Vector3(1, 0, 0) },
     uHole: { value: new THREE.Vector4() },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: WATER_VS, fragmentShader: WATER_FS, side: THREE.DoubleSide, fog: false, defines: q.ripples > 1 ? {} : { LOW: 1 } });
@@ -357,6 +386,8 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
           const band = bands[bi], counts = band.hero ? heroCounts : bandCounts, wi = ocean.waves.indexOf(band.w);
           for (let s = 0; s < NSEG; s++) for (let c = 0; c < counts[s]; c++) push(1, 0, wi, s, c / counts[s]);
           push(1, 0, wi, NSEG - 1, 1);
+          push(0, band.bot, -1, 0, 0);           // the open sea starts right at the wave's last row (across a gap the profile index ran
+                                                 // backwards through the whole wave: a thin dark dashed line on the sea)
           z = band.bot - 1.5 * factor;
           bi++;
           continue;
@@ -420,7 +451,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
         for (const w of lumps) { const p = (w.zc - z) / w.L / 4; if (p > -2.6 && p < 2.6) y += hTab[waves.indexOf(w) * C + j] * Math.exp(-p * p); }
         const vi = rr * C + j;
         pos[vi * 3] = x; pos[vi * 3 + 1] = y * fadeX[j] * fz; pos[vi * 3 + 2] = z;
-        const lb = lace >= 0 ? sstep(1.6, 2.0, bTab[lace * C + j]) * 0.26 * Math.exp(-Math.max(0, laceDist) / 26) : 0;
+        const lb = lace >= 0 ? sstep(1.6, 2.0, bTab[lace * C + j]) * 0.42 * Math.exp(-Math.max(0, laceDist) / 30) : 0;
         wav[vi * 4] = 0; wav[vi * 4 + 1] = -1; wav[vi * 4 + 2] = lb; wav[vi * 4 + 3] = 0;
       }
     }
@@ -462,6 +493,8 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     mesh, far, material, uniforms, info,
     update,
     setShadow(x, z, radius, strength) { uniforms.uShadow.value.set(x, z, radius, strength); },
+    /** The board on the water at (x, y, z), pointing along (dx, dy, dz); foam 0..1 = the white line along its rails, 0 = not on the water. */
+    setBoard(x, y, z, dx, dy, dz, foam) { uniforms.uBoard.value.set(x, y, z, foam); uniforms.uBoardDir.value.set(dx, dy, dz).normalize(); },
     setQualityRipple(v) { uniforms.uRipple.value = v; },
     dispose() { scene.remove(mesh); scene.remove(far); geo.dispose(); material.dispose(); farMat.dispose(); },
   };
@@ -492,10 +525,10 @@ void main() {
     float caus = pow(min(a, b), 5.0) * 2.2 * smoothstep(12.0, 1.0, depth);
     col = alb * vec3(0.7, 0.9, 0.85) * (sunL * nd * (0.3 + 1.6 * caus) * exp(-depth * vec3(0.4, 0.1, 0.09)) + ambL * 0.22);
     // seen from under water: the blue-green haze
-    col = mix(col, vec3(0.012, 0.19, 0.17) * (uSunColor.g * 0.22 + 0.06), 1.0 - exp(-dist * 0.07 * uUnder));
+    col = mix(col, waterHaze(-V), 1.0 - exp(-dist * 0.07 * uUnder));
     if (uUnder < 0.5) col = applyFog(col, dist, -V);
   } else {
-    col = alb * (sunL * nd + ambL * 0.6);
+    col = alb * (sunL * nd * 0.6 + ambL * 0.55);
     col = applyFog(col, dist, -V);
   }
   gl_FragColor = vec4(col, 1.0);

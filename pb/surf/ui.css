@@ -62,8 +62,9 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .shud .banner{position:absolute;left:50%;top:38%;transform:translate(-50%,0) scale(.92);opacity:0;transition:opacity .2s,transform .2s;font:900 30px/1.15 "Geist",system-ui,sans-serif;letter-spacing:-.02em;text-align:center;max-width:90vw}
 .shud .banner.show{opacity:1;transform:translate(-50%,0) scale(1)}
 .shud .banner.bad{color:#ffc2b4}
-.shud .toast{position:absolute;left:50%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;transition:opacity .25s;padding:7px 14px;background:var(--white);color:var(--ink);border:1px solid var(--ink);font-weight:700;font-size:14px;text-shadow:none;white-space:nowrap}
+.shud .toast{position:absolute;left:27%;bottom:calc(196px + env(safe-area-inset-bottom));transform:translateX(-50%);opacity:0;transition:opacity .25s;padding:7px 14px;background:var(--white);color:var(--ink);border:1px solid var(--ink);font-weight:700;font-size:14px;text-shadow:none;white-space:nowrap}
 .shud .toast.show{opacity:1}
+.shud:has(.wcard:not([hidden])) .toast{left:50%}      /* beside the rider while he rides, above the card when it is open */
 .wcard{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(420px,92vw);background:var(--white);color:var(--ink);border:1px solid var(--ink);padding:12px 14px;text-shadow:none;pointer-events:auto;z-index:20}
 .wc-head{font-weight:800;font-size:17px}
 .wc-row{display:flex;gap:10px;margin:8px 0 10px}
