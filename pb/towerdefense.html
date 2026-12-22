@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -8,13 +8,14 @@
 <script type="importmap">
 {"imports":{
 "/pb/towerdefense/content.js":"/pb/towerdefense/content.js?v=ab8fc32e50",
-"/pb/towerdefense/main.js":"/pb/towerdefense/main.js?v=7c00f9e972",
+"/pb/towerdefense/lb.js":"/pb/towerdefense/lb.js?v=ba5aae6f40",
+"/pb/towerdefense/main.js":"/pb/towerdefense/main.js?v=9b34859eb4",
 "/pb/towerdefense/progress.js":"/pb/towerdefense/progress.js?v=c5c63a442d",
 "/pb/towerdefense/renderer.js":"/pb/towerdefense/renderer.js?v=e3b6a1dbf2",
 "/pb/towerdefense/simulation.js":"/pb/towerdefense/simulation.js?v=ccea8713c0"
 }}
 </script>
-<link rel="modulepreload" href="/pb/towerdefense/main.js?v=7c00f9e972">
+<link rel="modulepreload" href="/pb/towerdefense/main.js?v=9b34859eb4">
 <!-- importmap:end -->
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
@@ -84,77 +85,78 @@ button:hover:not(:disabled){filter:none;border-color:var(--g-ink)}button:focus-v
 </head>
 <body>
 <main id="shell">
-  <header id="hud" role="group" aria-label="Battle statistics">
-    <div class="stat"><b id="gold">—</b><span>Gold</span></div>
-    <div class="stat"><b id="lives">—</b><span>Lives</span></div>
-    <div class="stat"><b id="wave">—</b><span>Wave</span></div>
-    <div class="stat"><b id="foes">—</b><span>Foes</span></div>
-    <div class="stat"><b id="kills">0</b><span>Lifetime</span></div>
-    <div class="stat"><b id="shards">0</b><span>Shards</span></div>
+  <header id="hud" role="group" aria-label="Statistike vun der Schluecht" data-en-aria="Battle statistics">
+    <div class="stat"><b id="gold">—</b><span data-en="Gold">Gold</span></div>
+    <div class="stat"><b id="lives">—</b><span data-en="Lives">Liewen</span></div>
+    <div class="stat"><b id="wave">—</b><span data-en="Wave">Well</span></div>
+    <div class="stat"><b id="foes">—</b><span data-en="Foes">Géigner</span></div>
+    <div class="stat"><b id="kills">0</b><span data-en="Lifetime">Am Ganzen</span></div>
+    <div class="stat"><b id="shards">0</b><span data-en="Shards">Splitter</span></div>
   </header>
   <section id="stage">
-    <canvas id="battlefield" role="img" aria-label="3D tower defense battlefield. Drag to pan, pinch or scroll to zoom, and tap to interact."></canvas>
+    <canvas id="battlefield" role="img" aria-label="3D-Schluechtfeld. Zéi fir ze réckelen, zoom mat zwee Fanger oder dem Rad, tipp fir ze handelen." data-en-aria="3D tower defense battlefield. Drag to pan, pinch or scroll to zoom, and tap to interact."></canvas>
     <div id="notice" role="status" aria-live="polite"></div>
-    <div id="targetMode" class="hidden" role="status">Choose meteor target</div>
+    <div id="targetMode" class="hidden" role="status" data-en="Choose meteor target">Wiel en Zil fir de Meteor</div>
   </section>
-  <section id="dock" role="group" aria-label="Battle controls">
+  <section id="dock" role="group" aria-label="Steierung" data-en-aria="Battle controls">
     <div id="skillRow">
-      <button class="skill" id="skill-meteor" aria-label="Meteor strike"><span aria-hidden="true">☄</span><small>Meteor</small></button>
-      <button class="skill" id="skill-freeze" aria-label="Freeze pulse"><span aria-hidden="true">❄</span><small>Freeze</small></button>
-      <button class="skill" id="skill-rally" aria-label="Rally damage boost"><span aria-hidden="true">⚔</span><small>Rally</small></button>
-      <button class="skill" id="skill-heal" aria-label="Repair base"><span aria-hidden="true">♥</span><small>Repair</small></button>
+      <button class="skill" id="skill-meteor" aria-label="Meteor-Aschlag" data-en-aria="Meteor strike"><span aria-hidden="true">☄</span><small data-en="Meteor">Meteor</small></button>
+      <button class="skill" id="skill-freeze" aria-label="Äis-Well" data-en-aria="Freeze pulse"><span aria-hidden="true">❄</span><small data-en="Freeze">Äis</small></button>
+      <button class="skill" id="skill-rally" aria-label="Méi Schued" data-en-aria="Rally damage boost"><span aria-hidden="true">⚔</span><small data-en="Rally">Attack</small></button>
+      <button class="skill" id="skill-heal" aria-label="Basis flécken" data-en-aria="Repair base"><span aria-hidden="true">♥</span><small data-en="Repair">Flécken</small></button>
     </div>
     <div id="actionRow">
-      <button id="waveBtn">Start wave</button>
-      <button id="speedBtn" aria-label="Game speed 1×, change">1×</button>
-      <button id="pauseBtn" aria-label="Pause game">Ⅱ</button>
-      <button id="menuBtn" aria-label="Open level menu">☰</button>
+      <button id="waveBtn" data-en="Start wave">Well starten</button>
+      <button id="speedBtn" aria-label="Tempo 1×, änneren">1×</button>
+      <button id="pauseBtn" aria-label="Spill stoppen" data-en-aria="Pause game">Ⅱ</button>
+      <button id="menuBtn" aria-label="Levellëscht opmaachen" data-en-aria="Open level menu">☰</button>
     </div>
-    <div id="towerTray" role="group" aria-label="Tower types"></div>
+    <div id="towerTray" role="group" aria-label="Zorte vun Tierm" data-en-aria="Tower types"></div>
     <div id="inspectPanel" class="hidden">
       <div id="inspectText"></div>
-      <button id="upgradeBtn">Upgrade</button>
-      <button id="sellBtn">Sell</button>
+      <button id="upgradeBtn" data-en="Upgrade">Verbesseren</button>
+      <button id="sellBtn" data-en="Sell">Verkafen</button>
     </div>
   </section>
   <section id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
     <div class="panel">
       <h1 id="overlayTitle">Tower Defense 3D</h1>
-      <p id="overlayText">Command the battlefield, trigger skills, and forge permanent realm upgrades.</p>
+      <p id="overlayText" data-en="Command the battlefield, trigger skills, and forge permanent realm upgrades.">Kommandéier d'Schluechtfeld, benotz Fäegkeeten a bau dauerhaft Verbesserungen.</p>
       <div id="menuSections">
-        <div class="menuTitle"><span>Battlefields</span><span class="pill"><span id="starTotal">0</span> stars</span></div>
+        <div class="menuTitle"><span data-en="Battlefields">Schluechtfelder</span><span class="pill" data-en-html="&lt;span id=&quot;starTotal&quot;>0&lt;/span> stars"><span id="starTotal">0</span> Stären</span></div>
         <div id="levelGrid"></div>
-        <div class="menuTitle"><span>Permanent upgrades</span><span class="pill"><span aria-hidden="true">◆</span> <span id="metaShardLabel">Spend shards</span></span></div>
+        <div class="menuTitle"><span data-en="Permanent upgrades">Dauerhaft Verbesserungen</span><span class="pill"><span aria-hidden="true">◆</span> <span id="metaShardLabel" data-en="Spend shards">Splitter ausginn</span></span></div>
         <div id="metaGrid"></div>
         <div id="gfx" role="group" aria-label="Grafik"></div>
-        <button id="helpBtn" aria-expanded="false" aria-controls="helpPanel">How to command</button>
-        <div id="helpPanel" class="hidden">Build on glowing pads. During battle, tap open terrain to move your commander; nearby towers gain an aura bonus. Tap Meteor, then choose a target. Freeze, Rally, and Repair activate immediately. Starting a wave before the timer expires earns bonus gold. At tower level 3, choose one of two permanent branches for that tower.</div>
+        <button id="helpBtn" aria-expanded="false" aria-controls="helpPanel" data-en="How to command">Sou gëtt gespillt</button>
+        <div id="helpPanel" class="hidden" data-en="Build on glowing pads. During battle, tap open terrain to move your commander; nearby towers gain an aura bonus. Tap Meteor, then choose a target. Freeze, Rally, and Repair activate immediately. Starting a wave before the timer expires earns bonus gold. At tower level 3, choose one of two permanent branches for that tower.">Bau op de liichtende Felder. An der Schluecht tipp op e fräie Buedem, fir däi Kommandant ze réckelen; Tierm an der Noperschaft kréien e Bonus. Tipp op Meteor a wiel dann en Zil. Äis, Attack a Flécken wierke direkt. Wann s du eng Well virun der Zäit starts, kriss du Extragold. Um Tuerm-Level 3 wiels du ee vun zwee Weeër fir ëmmer.</div>
       </div>
       <div id="resultActions" class="hidden">
-        <button id="continueBtn">Next level</button>
-        <button id="resultMenuBtn">Levels</button>
+        <button id="continueBtn" data-en="Next level">Nächste Level</button>
+        <button id="resultMenuBtn" data-en="Levels">Level</button>
       </div>
     </div>
   </section>
   <section id="branchSheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="branchTitle">
     <div class="sheet">
-      <h2 id="branchTitle">Choose upgrade path</h2>
-      <p id="branchCost">0 gold</p>
+      <h2 id="branchTitle" data-en="Choose upgrade path">Wiel däi Wee</h2>
+      <p id="branchCost" data-en="0 gold">0 Gold</p>
       <div class="branchGrid">
-        <button class="branch" id="branchA"><strong>Path A</strong><span>Specialization</span></button>
-        <button class="branch" id="branchB"><strong>Path B</strong><span>Specialization</span></button>
+        <button class="branch" id="branchA"><strong data-en="Path A">Wee A</strong><span data-en="Specialization">Spezialiséierung</span></button>
+        <button class="branch" id="branchB"><strong data-en="Path B">Wee B</strong><span data-en="Specialization">Spezialiséierung</span></button>
       </div>
-      <button id="branchCancel">Cancel</button>
+      <button id="branchCancel" data-en="Cancel">Ofbriechen</button>
     </div>
   </section>
 </main>
+<script src="/pb/lang-dom.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script>
 window.addEventListener("error",function(event){document.documentElement.dataset.bootError=event.message||"script-error"});
 window.addEventListener("unhandledrejection",function(event){document.documentElement.dataset.bootError=String(event.reason||"promise-error")});
 if(!window.THREE){
   document.documentElement.dataset.bootError="three-missing";
-  document.getElementById("overlayText").textContent="The 3D engine could not load. Check your connection and reload.";
+  document.getElementById("overlayText").textContent=window.L('Den 3D-Motor konnt net lueden. Kuck deng Verbindung a lued nei.', 'The 3D engine could not load. Check your connection and reload.');
   throw new Error("three.js r160 failed to load");
 }
 </script>

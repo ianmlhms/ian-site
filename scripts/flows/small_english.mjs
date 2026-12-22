@@ -74,7 +74,7 @@ const GAMES = [
     after: async (page) => { await page.click("#playBtn"); await page.waitForTimeout(300); return visibleText(page); } },
   { name: "chill-drive", url: "/pb/chill-drive.html", lb: "VERKÉIER", en: "TRAFFIC", wait: 3000 },
   { name: "drive-mad", url: "/pb/drive-mad.html", lb: "STUNT-FOERER", en: "STUNT DRIVER", wait: 3000, full: true },
-  { name: "towerdefense", url: "/pb/towerdefense.html", lb: "Tower", en: "Tower", wait: 2500 },
+  { name: "towerdefense", url: "/pb/towerdefense.html", lb: "Schluechtfelder", en: "Battlefields", wait: 2500, full: true },
   { name: "cookie-clicker", url: "/pb/cookie-clicker.html", lb: "Cookie", en: "Cookie", wait: 2000 },
   { name: "idle-empire", url: "/pb/idle-empire.html", lb: "Business", en: "Business", wait: 2000 },
   { name: "bus-tycoon", url: "/pb/bus-tycoon.html", lb: "Schoulbus", en: "School bus", wait: 2000 },

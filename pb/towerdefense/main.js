@@ -5,6 +5,7 @@ import {
 } from "./simulation.js";
 import { cleanProgress, completeLevel, isStrictlyMoreProgress, metaSummary, totalStars } from "./progress.js";
 import { BattlefieldView } from "./renderer.js";
+import { tx } from "./lb.js";
 
 const SAVE_INTERVAL_MS = 5000;
 const NOTICE_MS = 1700;
@@ -63,7 +64,7 @@ function applyIncomingSave(save) {
 
 function showNotice(message) {
   const notice = $("notice");
-  notice.textContent = safeText(message);
+  notice.textContent = tx(safeText(message));
   notice.classList.add("show");
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => notice.classList.remove("show"), NOTICE_MS);
@@ -120,13 +121,13 @@ function finishLevel() {
 function showResult(won, stars) {
   resultShown = true;
   window.Arcade?.gameOver(progress.kills);
-  $("overlayTitle").textContent = won ? "Realm secured" : "Defenses breached";
+  $("overlayTitle").textContent = won ? window.L('D\'Räich ass gerett', 'Realm secured') : window.L('D\'Verteidegung ass duerchbrach', 'Defenses breached');
   $("overlayText").textContent = won
-    ? `${"★".repeat(stars)}${"☆".repeat(3 - stars)} · ${game.lives} lives remain · ${progress.kills} lifetime defeats`
-    : `Level ${game.level} fell. Reposition your commander and try a different upgrade path.`;
+    ? `${"★".repeat(stars)}${"☆".repeat(3 - stars)} · ${game.lives} ${window.L('Liewen iwwreg', 'lives remain')} · ${progress.kills} ${window.L('Géigner am Ganzen', 'lifetime defeats')}`
+    : `Level ${game.level} ${window.L('ass verluer. Stell däi Kommandant anescht a probéier en anere Wee.', 'fell. Reposition your commander and try a different upgrade path.')}`;
   $("menuSections").classList.add("hidden");
   $("resultActions").classList.remove("hidden");
-  $("continueBtn").textContent = won && game.level < MAX_LEVEL ? "Next level" : "Retry level";
+  $("continueBtn").textContent = won && game.level < MAX_LEVEL ? window.L('Nächste Level', 'Next level') : window.L('Level nach eng Kéier', 'Retry level');
   $("overlay").classList.remove("hidden");
   focusDialog("overlay");
   updateUi();
@@ -145,7 +146,7 @@ function showMenu() {
   targetSkill = null;
   paused = false;
   $("overlayTitle").textContent = "Tower Defense 3D";
-  $("overlayText").textContent = "Command the battlefield, trigger skills, and forge permanent realm upgrades.";
+  $("overlayText").textContent = window.L('Kommandéier d\'Schluechtfeld, benotz Fäegkeeten a bau dauerhaft Verbesserungen.', 'Command the battlefield, trigger skills, and forge permanent realm upgrades.');
   $("menuSections").classList.remove("hidden");
   $("resultActions").classList.add("hidden");
   $("overlay").classList.remove("hidden");
@@ -216,17 +217,17 @@ function upgradeSelected() {
 
 function showBranchChoices(tower) {
   const definition = TOWERS[tower.type];
-  $("branchTitle").textContent = `Choose ${definition.name} path`;
+  $("branchTitle").textContent = `${tx(definition.name)}: ${window.L('wiel däi Wee', 'choose a path')}`;
   ["A", "B"].forEach((branch) => {
     const button = $(`branch${branch}`);
     button.replaceChildren();
     const name = document.createElement("strong");
     const note = document.createElement("span");
-    name.textContent = definition.branches[branch].name;
-    note.textContent = definition.branches[branch].note;
+    name.textContent = tx(definition.branches[branch].name);
+    note.textContent = tx(definition.branches[branch].note);
     button.append(name, note);
   });
-  $("branchCost").textContent = `${upgradeCost(game, tower)} gold`;
+  $("branchCost").textContent = `${upgradeCost(game, tower)} Gold`;
   $("branchSheet").classList.remove("hidden");
   focusDialog("branchSheet");
 }
@@ -290,7 +291,7 @@ function renderTowerButtons() {
     button.className = `towerCard${selectedBuild === type ? " selected" : ""}`;
     button.dataset.type = type;
     button.setAttribute("aria-pressed", String(selectedBuild === type));
-    button.setAttribute("aria-label", `${definition.name}, ${definition.role}, ${towerPrice(type, progress.meta)} gold`);
+    button.setAttribute("aria-label", `${tx(definition.name)}, ${tx(definition.role)}, ${towerPrice(type, progress.meta)} Gold`);
     name.textContent = definition.short;
     price.textContent = `${towerPrice(type, progress.meta)}g`;
     button.append(name, price);
@@ -306,11 +307,11 @@ function updateInspect() {
     return;
   }
   const stats = towerStats(tower);
-  const branchName = tower.branch ? ` · ${TOWERS[tower.type].branches[tower.branch].name}` : "";
-  $("inspectText").textContent = `${stats.name} L${tower.level}${branchName} · ${stats.role}`;
-  $("upgradeBtn").textContent = tower.level >= 3 ? "Max level" : tower.level === 2 ? `Choose path · ${upgradeCost(game, tower)}g` : `Upgrade · ${upgradeCost(game, tower)}g`;
+  const branchName = tower.branch ? ` · ${tx(TOWERS[tower.type].branches[tower.branch].name)}` : "";
+  $("inspectText").textContent = `${tx(stats.name)} L${tower.level}${branchName} · ${tx(stats.role)}`;
+  $("upgradeBtn").textContent = tower.level >= 3 ? window.L('Héchste Level', 'Max level') : tower.level === 2 ? `${window.L('Wee wielen', 'Choose path')} · ${upgradeCost(game, tower)}g` : `${window.L('Verbesseren', 'Upgrade')} · ${upgradeCost(game, tower)}g`;
   $("upgradeBtn").disabled = tower.level >= 3;
-  $("sellBtn").textContent = `Sell · ${Math.floor(tower.spent * RULES.sellRate)}g`;
+  $("sellBtn").textContent = `${window.L('Verkafen', 'Sell')} · ${Math.floor(tower.spent * RULES.sellRate)}g`;
   panel.classList.remove("hidden");
 }
 
@@ -321,7 +322,7 @@ function updateSkills() {
     const ratio = remaining / skill.cooldown;
     button.style.setProperty("--cool", `${Math.round(ratio * 360)}deg`);
     button.disabled = !game || game.status !== "wave" || remaining > 0 || paused;
-    button.querySelector("small").textContent = remaining > 0 ? `${Math.ceil(remaining)}s` : skill.name;
+    button.querySelector("small").textContent = remaining > 0 ? `${Math.ceil(remaining)}s` : tx(skill.name);
   });
 }
 
@@ -333,12 +334,12 @@ function updateUi() {
   $("kills").textContent = progress.kills;
   $("shards").textContent = progress.meta.shards;
   $("speedBtn").textContent = `${speed}×`;
-  $("speedBtn").setAttribute("aria-label", `Game speed ${speed}×, change`);
+  $("speedBtn").setAttribute("aria-label", `${window.L('Tempo', 'Game speed')} ${speed}×, ${window.L('änneren', 'change')}`);
   $("pauseBtn").textContent = paused ? "▶" : "Ⅱ";
-  $("pauseBtn").setAttribute("aria-label", paused ? "Resume game" : "Pause game");
+  $("pauseBtn").setAttribute("aria-label", paused ? window.L('Weiderspillen', 'Resume game') : window.L('Spill stoppen', 'Pause game'));
   const canWave = game?.status === "build";
   $("waveBtn").disabled = !canWave || paused;
-  $("waveBtn").textContent = canWave ? `Start early +${Math.ceil(game.buildRemaining) * RULES.earlyGoldPerSecond}g` : "Wave active";
+  $("waveBtn").textContent = canWave ? `${window.L('Fréi starten', 'Start early')} +${Math.ceil(game.buildRemaining) * RULES.earlyGoldPerSecond}g` : window.L('Well leeft', 'Wave active');
   $("targetMode").classList.toggle("hidden", !targetSkill);
   updateSkills();
   updateInspect();
@@ -356,8 +357,8 @@ function renderLevels() {
     button.disabled = level > progress.level;
     button.dataset.level = String(level);
     label.textContent = String(level);
-    detail.textContent = stars ? "★".repeat(stars) : level > progress.level ? "Locked" : "Ready";
-    button.setAttribute("aria-label", `Battlefield ${level}: ${stars ? `${stars} of 3 stars` : level > progress.level ? "locked" : "ready"}`);
+    detail.textContent = stars ? "★".repeat(stars) : level > progress.level ? window.L('Gespaart', 'Locked') : window.L('Prett', 'Ready');
+    button.setAttribute("aria-label", `${window.L('Schluechtfeld', 'Battlefield')} ${level}: ${stars ? `${stars} ${window.L('vun 3 Stären', 'of 3 stars')}` : level > progress.level ? window.L('gespaart', 'locked') : window.L('prett', 'ready')}`);
     button.append(label, detail);
     grid.appendChild(button);
   }
@@ -376,8 +377,8 @@ function renderMeta() {
     button.className = "metaButton";
     button.dataset.meta = item.key;
     button.disabled = atCap || progress.meta.shards < cost;
-    title.textContent = `${item.name} ${item.level}/${item.cap}`;
-    detail.textContent = atCap ? `${item.description} · Max` : `${item.description} · ${cost} shards`;
+    title.textContent = `${tx(item.name)} ${item.level}/${item.cap}`;
+    detail.textContent = atCap ? `${tx(item.description)} · Max` : `${tx(item.description)} · ${cost} ${window.L('Splitter', 'shards')}`;
     button.append(title, detail);
     container.appendChild(button);
   });
@@ -477,5 +478,6 @@ renderTowerButtons();
 renderLevels();
 renderMeta();
 showMenu();
+window.addEventListener("langdom", () => { renderTowerButtons(); renderLevels(); renderMeta(); updateUi(); });
 document.documentElement.dataset.gameBooted = "true";
 requestAnimationFrame(frame);

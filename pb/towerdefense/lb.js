@@ -1,0 +1,75 @@
+// Luxembourgish for the names and notices the game data keeps in English
+const LB = {
+ "Rapid ground fire": "Séiert Feier um Buedem",
+ "Extreme fire rate": "Extrem séier Schëss",
+ "Armour-piercing rounds": "Schëss duerch de Panzer",
+ "Slows ground units": "Bremst Géigner um Buedem",
+ "Stronger, longer freeze": "Méi staark a méi laang gefruer",
+ "Brittle targets take more damage": "Bréicheg Ziler kréie méi Schued",
+ "Heavy ground splash": "Grousse Flächeschued um Buedem",
+ "Huge blast radius": "Risege Radius",
+ "Shrapnel can strike flyers": "Splittere treffen och Fliger",
+ "Long range, hits all": "Grouss Reechwäit, trëfft all",
+ "Devastating single shots": "Déidlech eenzel Schëss",
+ "Faster, stronger vs bosses": "Méi séier a méi staark géint Bossen",
+ "Dedicated anti-air": "Géint Fliger",
+ "Splash damage to air groups": "Flächeschued géint Gruppe vu Fliger",
+ "Long-range heavy missiles": "Schwéier Rakéite mat grousser Reechwäit",
+ "Buffs nearby towers": "Stäerkt Tierm an der Noperschaft",
+ "Stronger damage aura": "Méi staarke Bonus op de Schued",
+ "Discounts nearby upgrades": "Méi bëlleg Upgrades an der Noperschaft",
+ "Repeater": "Schnellfeier",
+ "Frost Spire": "Äistuerm",
+ "Bombard": "Bommewerfer",
+ "Longshot": "Scharfschëtz",
+ "Skyguard": "Loftofwier",
+ "War Beacon": "Krichsfeier",
+ "Gatling": "Gatling",
+ "Penetrator": "Duerchschlag",
+ "Deep Winter": "Déiwe Wanter",
+ "Crystal Lance": "Kristalllanz",
+ "Earthshaker": "Äerdbiewen",
+ "Skyburst": "Loftsplitter",
+ "Deadeye": "Volltreffer",
+ "Boss Hunter": "Bossejeeër",
+ "Flak Array": "Flak",
+ "Seekers": "Sichrakéiten",
+ "Overcharge": "Iwwerluedung",
+ "Quartermaster": "Versuerger",
+ "Meteor": "Meteor",
+ "Freeze": "Äis",
+ "Rally": "Attack",
+ "Repair": "Flécken",
+ "War Chest": "Krichskeess",
+ "Hero Training": "Heldentraining",
+ "Engineering": "Technik",
+ "Fortification": "Befestegung",
+ "+25 starting gold": "+25 Gold um Ufank",
+ "+15% hero damage": "+15 % Schued vum Held",
+ "3% tower discount": "3 % Rabatt op Tierm",
+ "+1 starting life": "+1 Liewen um Ufank",
+ "Tap a glowing pad to build. Tap the field to move your commander.": "Tipp op e Liichtfeld fir ze bauen. Tipp op d'Schluechtfeld, fir däi Kommandant ze réckelen.",
+ "That pad is occupied": "Dat Feld ass besat",
+ "Not enough gold": "Net genuch Gold",
+ "Commander moving": "De Kommandant geet",
+ "Maximum level reached": "Héchste Level erreecht",
+ "Skills activate during a wave": "Fäegkeeten ginn nëmme während enger Well",
+ "Tap the battlefield to call the meteor": "Tipp op d'Schluechtfeld, fir de Meteor ze ruffen",
+ "Base is already at full life": "D'Basis huet schonn all Liewen",
+ "Skill unavailable": "Fäegkeet net verfügbar",
+ "Meteor unavailable": "Meteor net verfügbar",
+ "Meteor inbound": "De Meteor kënnt"
+};
+const PATTERNS = [
+  [/^Early deployment \+(\d+) gold$/, (n) => `Fréi gestart: +${n} Gold`],
+  [/^Wave cleared \+(\d+) gold$/, (n) => `Well iwwerstanen: +${n} Gold`],
+  [/^Tower sold \+(\d+) gold$/, (n) => `Tuerm verkaaft: +${n} Gold`],
+];
+export function tx(en) {
+  if (LB[en]) return window.L(LB[en], en);
+  for (const [pattern, lb] of PATTERNS) {
+    const match = pattern.exec(en);
+    if (match) return window.L(lb(match[1]), en);
+  }
+  return en;
+}
