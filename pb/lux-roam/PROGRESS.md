@@ -173,7 +173,7 @@ ALL DONE
 
 ## Round 3
 
-Played in about 170 keyboard drives from Weiswampach to Rumelange and in one 15 minute touch drive, then fixed at the cause.
+Played in about 210 keyboard drives from Weiswampach to Rumelange and in one 15 minute touch drive, then fixed at the cause.
 
 ### Roads, rails and tunnels
 
@@ -202,6 +202,6 @@ A check with rays along the lanes found eleven walls inside nine tunnels: feet o
 
 ### Tablet
 
-WebKit with iPad emulation, both orientations: 55 to 60 fps over two drives of 15 minutes, no growth of memory. Measured on a Mac, not on a real iPad.
+WebKit with iPad emulation, both orientations: 55 to 60 fps over three drives of 15 minutes. Measured on a Mac, not on a real iPad.
 
-The page took about 800 MB, enough for a tablet to close it. The road network of the country (270,000 roads and as many nodes) now lives in typed arrays (`road-store.js`), the car previews and the ground no longer produce hundreds of megabytes of throwaway arrays. The same drive from Mersch on ian.lu: about 820 MB before, 450 to 580 MB now, depending on when the browser cleans up (about 360 MB from a local server). Peak while loading, measured locally: 820 MB before, about 470 MB now. `roads.mjs` compares the store with the map file.
+The page took about 800 MB, enough for a tablet to close it. The road network of the country (270,000 roads and as many nodes) now lives in typed arrays (`road-store.js`), the car previews and the ground no longer produce hundreds of megabytes of throwaway arrays. The same drive from Mersch on ian.lu: about 820 MB before, 430 to 450 MB now after half a minute and 610 MB after 16 minutes. That growth is garbage the browser has not collected yet: after a forced clean-up the page takes 285 MB at km 1 and 271 MB at km 16. Peak while loading, measured locally: 820 MB before, about 470 MB now. `roads.mjs` compares the store with the map file.
