@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Memory Match - Arcade</title>
+<title data-en="Memory Match - Arcade">Memory Match - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -32,16 +32,16 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
   .card .front{transform:none;opacity:0}.card .back{transform:none}.card.flipped .front,.card.matched .front{opacity:1}
   .card.flipped .back,.card.matched .back{transform:none;opacity:0}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="memory" data-arcade-title="Memory Match" data-arcade-lower-is-better></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="memory" data-arcade-title="Memory Match" data-arcade-lower-is-better></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div id="board" role="group" aria-label="Memory cards"></div>
+  <div id="board" role="group" aria-label="Memory-Kaarten" data-en-aria="Memory cards"></div>
   <div class="arcade-hud">
-    <span class="arcade-pill">Moves <b id="moves">0</b></span>
-    <span class="arcade-pill">Pairs <b id="pairs">0</b>/<b id="total">8</b></span>
-    <span class="arcade-pill">Time <b id="timer">0s</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">-</b></span>
+    <span class="arcade-pill"><span data-en="Moves">Zich</span> <b id="moves">0</b></span>
+    <span class="arcade-pill"><span data-en="Pairs">Puer</span> <b id="pairs">0</b>/<b id="total">8</b></span>
+    <span class="arcade-pill"><span data-en="Time">Zäit</span> <b id="timer">0s</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">-</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -51,8 +51,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -86,7 +86,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -128,7 +128,7 @@ function stopTimer(){if(timerInt)clearInterval(timerInt);timerInt=0}
 function startTimer(){stopTimer();timerInt=setInterval(()=>{seconds++;$('timer').textContent=seconds+'s'},TICK_MS)}
 function sizePicker(){
   const seg=document.createElement('div');
-  seg.className='arcade-seg';seg.setAttribute('role','group');seg.setAttribute('aria-label','Board size');
+  seg.className='arcade-seg';seg.setAttribute('role','group');seg.setAttribute('aria-label',L('Gréisst','Board size'));
   SIZES.forEach((s,i)=>{
     const b=document.createElement('button');
     b.type='button';b.textContent=s.label;b.setAttribute('aria-pressed',String(i===sizeIdx));
@@ -144,7 +144,7 @@ function buildBoard(){
   board.style.setProperty('--ratio',(cols*CARD_ASPECT/rows).toFixed(4));
   board.replaceChildren(...cards.map((emoji,i)=>{
     const b=document.createElement('button');
-    b.type='button';b.className='card';b.dataset.i=i;b.setAttribute('aria-label','Card '+(i+1)+', face down');
+    b.type='button';b.className='card';b.dataset.i=i;b.setAttribute('aria-label',L('Kaart ','Card ')+(i+1)+L(', zou',', face down'));
     const back=document.createElement('span');back.className='face back';
     const front=document.createElement('span');front.className='face front';front.textContent=emoji;
     b.append(back,front);
@@ -167,8 +167,8 @@ function startGame(){
 }
 function cardEl(i){return $('board').children[i]}
 function labelCard(i){
-  const el=cardEl(i),n='Card '+(i+1);
-  el.setAttribute('aria-label',matched.has(i)?n+', '+cards[i]+', matched':el.classList.contains('flipped')?n+', '+cards[i]:n+', face down');
+  const el=cardEl(i),n=L('Kaart ','Card ')+(i+1);
+  el.setAttribute('aria-label',matched.has(i)?n+', '+cards[i]+', matched':el.classList.contains('flipped')?n+', '+cards[i]:n+L(', zou',', face down'));
 }
 function flip(i){
   if(state!=='playing'||locked||flipped.includes(i)||matched.has(i))return;
@@ -191,13 +191,13 @@ function flip(i){
 function finish(){
   state='over';stopTimer();Arcade.gameOver(moves);
   const isBest=recordBest(moves);updateHud();
-  showPanel({title:'Complete!',big:moves,bestLine:isBest?'New best!':'Best '+bestText()+' moves',
-    body:'Moves - finished in '+seconds+'s.',extra:sizePicker(),label:'Play again',action:startGame});
+  showPanel({title:L('Gepackt!','Complete!'),big:moves,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText()+' '+L('Zich','moves'),
+    body:L('Zich. Fäerdeg an ','Moves - finished in ')+seconds+'s.',extra:sizePicker(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';stopTimer();
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing';startTimer()}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing';startTimer()}});
 }
 $('board').addEventListener('click',e=>{
   const card=e.target.closest('.card');
@@ -206,7 +206,7 @@ $('board').addEventListener('click',e=>{
 Arcade.onRestart(startGame);
 cards=[...EMOJIS.slice(0,8),...EMOJIS.slice(0,8)];
 buildBoard();updateHud();
-showPanel({title:'Memory Match',body:'Tap two cards to flip them and find every pair in as few moves as you can.',extra:sizePicker(),label:'Play',action:startGame});
+showPanel({title:'Memory Match',body:L('Tipp op zwou Kaarten, fir se ëmzedréinen, a fann all Puer mat esou wéineg Zich wéi méiglech.','Tap two cards to flip them and find every pair in as few moves as you can.'),extra:sizePicker(),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
 </html>
