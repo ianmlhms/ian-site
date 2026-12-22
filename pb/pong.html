@@ -185,7 +185,7 @@ NET.onPeers=(p)=>{peerN=p.n;
 NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?tr('offline'):tr('netErr'))};
 NET.onMsg=(r,d)=>{
   if(mode==='host'&&d&&d.t==='k'){remoteKeys.up=!!d.up;remoteKeys.down=!!d.down;remoteKeys.sp=!!d.sp}
-  if(mode==='guest'&&d&&d.t==='s')guestTarget=d;
+  if(mode==='guest'&&d&&d.t==='s'){guestTarget=d;p1.score=d.s1;p2.score=d.s2}   // also on the result screen, or a rematch never reaches the guest
 };
 /* touch: a finger on the left half of the court steers the left paddle, one on the right half the right paddle
  * (local game on one device); against the computer or online a finger anywhere steers my own paddle. */
@@ -306,7 +306,7 @@ function loop(ts){
       if(ball.x<0){p2.score++;addP(50,p1.y,PAL.hit,20);resetBall(1)}
       if(ball.x>GW){p1.score++;addP(GW-50,p2.y,PAL.hit,20);resetBall(-1);
         if(mode==='ai'&&p1.score>=WIN_SCORE){window.score=(window.score||0)+1;Arcade.gameOver(window.score)}}
-      if(mode==='host'&&++netFrame%5===0)
+      if(mode==='host'&&(++netFrame%5===0||p1.score>=WIN_SCORE||p2.score>=WIN_SCORE))   // the winning point is always sent: nothing is simulated after it
         NET.send({t:'s',p1y:Math.round(p1.y),p2y:Math.round(p2.y),bx:Math.round(ball.x),by:Math.round(ball.y),s1:p1.score,s2:p2.score});
     }
   }

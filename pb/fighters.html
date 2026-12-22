@@ -206,7 +206,7 @@ NET.onPeers=(p)=>{
 NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?tr('offline'):tr('netErr'))};
 NET.onMsg=(r,d)=>{
   if(mode==='host'&&d&&d.t==='k')Object.assign(remoteKeys,d.k);
-  if(mode==='guest'&&d&&d.t==='s')guestState=d;
+  if(mode==='guest'&&d&&d.t==='s'){guestState=d;if(p1){p1.score=d.a.sc;p2.score=d.b.sc}}   // also on the result screen, or a rematch never reaches the guest
 };
 const meU=()=>keys['w']||keys['W']||keys['ArrowUp'],
       meL=()=>keys['a']||keys['A']||keys['ArrowLeft'],meR=()=>keys['d']||keys['D']||keys['ArrowRight'],
@@ -367,7 +367,7 @@ function loop(ts){
           if(mode==='ai'){window.score=Math.max(window.score||0,p1.score);Arcade.score(window.score);Arcade.gameOver(window.score)}
           setTimeout(resetRound,1200)}
       }
-      if(mode==='host'&&++netFrame%5===0)
+      if(mode==='host'&&(++netFrame%5===0||p1.score>=WIN_ROUNDS||p2.score>=WIN_ROUNDS))   // the winning point is always sent: nothing is simulated after it
         NET.send({t:'s',
           a:{x:Math.round(p1.x),y:Math.round(p1.y),d:p1.dir,hp:p1.hp,sc:p1.score,at:Math.round(p1.attacking),sp:Math.round(p1.special),vx:+p1.vx.toFixed(1)},
           b:{x:Math.round(p2.x),y:Math.round(p2.y),d:p2.dir,hp:p2.hp,sc:p2.score,at:Math.round(p2.attacking),sp:Math.round(p2.special),vx:+p2.vx.toFixed(1)}});

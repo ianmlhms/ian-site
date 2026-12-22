@@ -235,7 +235,7 @@ NET.onPeers=(p)=>{
 NET.onErr=(e)=>{if(mode==='host'||mode==='guest')backToMenu(e==='offline'?tr('offline'):tr('netErr'))};
 NET.onMsg=(r,d)=>{
   if(mode==='host'&&d&&d.t==='k')Object.assign(remoteKeys,d.k);
-  if(mode==='guest'&&d&&d.t==='s')guestTarget=d;
+  if(mode==='guest'&&d&&d.t==='s'){guestTarget=d;if(p1){p1.score=d.s1;p2.score=d.s2}}   // also on the result screen, or a rematch never reaches the guest
 };
 const guestTouch=()=>mode==='guest'&&targets[2]?targets[2]:null;   // a guest sends the host key flags, so a finger becomes "which way is the target"
 const meU=()=>keys['w']||keys['W']||keys['ArrowUp']||(guestTouch()&&guestTouch().y<p2.y-TOUCH_DEAD),
@@ -383,7 +383,7 @@ function loop(ts){
           addP(puck.x,puck.y,p.color);
         }
       }
-      if(mode==='host'&&++netFrame%5===0)
+      if(mode==='host'&&(++netFrame%5===0||p1.score>=WIN_SCORE||p2.score>=WIN_SCORE))   // the winning point is always sent: nothing is simulated after it
         NET.send({t:'s',p1x:Math.round(p1.x),p1y:Math.round(p1.y),p2x:Math.round(p2.x),p2y:Math.round(p2.y),
           px:Math.round(puck.x),py:Math.round(puck.y),s1:p1.score,s2:p2.score});
     }
