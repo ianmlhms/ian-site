@@ -660,12 +660,13 @@ function cellsBetween(x0, y0, x1, y1) {
 const useLoupe = (type) => type !== "mouse" && cellPx() < 56;
 
 function onDown(e) {
+  if (press) return; // one finger at a time: a second one must not take over a hold
   if (!G || G.status !== "playing" || e.button > 0 || !e.target.closest("#mfBoardWrap")) return;
   const cell = cellFromPoint(e.clientX, e.clientY);
   if (cell < 0) return;
   startClock();
   G.cursor = cell; G.kbd = false; G.msg = G.msg && !G.msgBad ? "" : G.msg;
-  press = { cell0: cell, cur: cell, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, type: e.pointerType, mode: null, ringT: 0, holdT: 0 };
+  press = { id: e.pointerId, cell0: cell, cur: cell, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, type: e.pointerType, mode: null, ringT: 0, holdT: 0 };
   const blocked = G.model.blocked[cell];
   if (G.notes) { // ✕ mode: nobody can be here (applies to everyone); dragging paints the same state over more cells
     if (blocked) return;
@@ -691,7 +692,7 @@ function setCross(cell, on) { const k = markKey(CROSS, cell); if (on) G.marks.ad
 function addLetter(cell) { if (canWrite(cell)) G.marks.add(markKey(G.sel, cell)); }
 
 function onMove(e) {
-  if (!G) return;
+  if (!G || (press && e.pointerId !== press.id)) return;
   const cell = cellFromPoint(e.clientX, e.clientY);
   if (!press) {
     if (e.pointerType === "mouse" && !document.querySelector(".mf-modal")) {
@@ -726,7 +727,7 @@ function onMove(e) {
   }
 }
 function onUp(e) {
-  if (!press) return;
+  if (!press || e.pointerId !== press.id) return;
   const pr = press;
   endPress();
   if (pr.mode === "cross" || pr.mode === "swipe" || pr.mode === "placed") { if (e.type !== "pointercancel") afterChange(); else renderPlay(); return; }
