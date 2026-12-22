@@ -192,9 +192,10 @@ void main() {
     // the roof seen from inside: grey-white spray streaming round the curl, darker streaks between
     float fl3 = texture2D(uNoiseTex, vec2(vWorld.x * 0.05 + si * 0.06, si * 2.6 - uTime * 0.12)).g;
     float fl4 = texture2D(uNoiseTex, vec2(vWorld.x * 0.08 + si * 0.13, si * 3.1 - uTime * 0.16)).a;
-    float streak = smoothstep(0.2, 0.95, fl3 * 0.6 + fl4 * 0.5);
+    float veil = smoothstep(0.3, 0.7, texture2D(uNoiseTex, vec2(vWorld.x * 0.035 + uTime * 0.03, si * 0.55 - uTime * 0.05)).r);        // thick and thin places in the curtain
+    float streak = smoothstep(0.2, 0.95, fl3 * 0.6 + fl4 * 0.5) * (0.45 + 0.35 * veil) + 0.25 * veil;
     vec3 roofCol = mix(vec3(0.46, 0.53, 0.55), vec3(0.8, 0.84, 0.85), streak) * (sunL * 0.26 + ambL * 0.7);
-    col = mix(col, roofCol, roofK * (0.72 + 0.2 * streak));
+    col = mix(col, roofCol, roofK * (0.5 + 0.35 * veil + 0.15 * streak));
   }
   #else
   col = mix(col, vec3(0.72, 0.8, 0.82) * (sunL * 0.3 + ambL * 0.75), roofK * 0.7);
