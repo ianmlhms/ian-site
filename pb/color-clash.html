@@ -31,6 +31,8 @@ body{user-select:none;-webkit-user-select:none}
 #feedback{min-height:1.6em;margin:0;font:750 18px/1.3 var(--font)}
 #feedback.good{color:var(--good)}#feedback.bad{color:var(--danger)}#feedback.slow{color:var(--amber)}
 @media (prefers-reduced-motion:reduce){.opt{transition:filter .12s ease}.opt:active{transform:none}}
+/* sideways phone: all four answers in one row, a timed game can not be scrolled */
+@media(max-height:420px){.arcade-stage{padding-top:44px}.clash{gap:6px}#word{font-size:44px}#buttons{grid-template-columns:repeat(4,1fr);gap:6px}.opt{min-height:48px;font-size:14px}}
 </style>
 <script src="/pb/arcade-kit.js?v=59" data-arcade-id="color-clash" data-arcade-title="Colour Word Match"></script>
 </head>
