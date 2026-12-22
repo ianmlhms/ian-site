@@ -28,45 +28,45 @@ body{display:flex;flex-direction:column}
 @media (prefers-reduced-motion:reduce){#prog-fill{transition:none}}
 </style>
 <script src="/lang.js"></script>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="typing" data-arcade-title="Typing Speed"></script>
+<script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="typing" data-arcade-title="Typing Speed"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div class="arcade-hud" role="group" aria-label="Words per minute, accuracy and time">
+  <div class="arcade-hud" role="group" aria-label="Wierder pro Minutt, Genauegkeet an Zäit" data-en-aria="Words per minute, accuracy and time">
     <span class="arcade-pill">WPM <b id="wpm">0</b></span>
-    <span class="arcade-pill">Accuracy <b><span id="acc">100</span>%</b></span>
-    <span class="arcade-pill">Time <b><span id="timer">0</span> s</b></span>
-    <span class="arcade-pill">Best <b><span id="bestHud">0</span> WPM</b></span>
+    <span class="arcade-pill"><span data-en="Accuracy">Genauegkeet</span> <b><span id="acc">100</span>%</b></span>
+    <span class="arcade-pill"><span data-en="Time">Zäit</span> <b><span id="timer">0</span> s</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b><span id="bestHud">0</span> WPM</b></span>
   </div>
   <div class="typing">
     <div id="text-display" aria-live="off"></div>
-    <input id="inp" placeholder="Start typing..." aria-label="Type the text above" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
+    <input id="inp" placeholder="Fänk un ze tippen …" data-en-placeholder="Start typing..." aria-label="Tipp den Text uewen of" data-en-aria="Type the text above" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
     <div id="progress" aria-hidden="true"><div id="prog-fill"></div></div>
     <div class="row">
-      <div class="arcade-seg" role="group" aria-label="Language">
+      <div class="arcade-seg" role="group" aria-label="Sprooch vum Text" data-en-aria="Language">
         <button type="button" id="langEn" aria-pressed="true">EN</button>
         <button type="button" id="langLb" aria-pressed="false">LB</button>
       </div>
-      <button class="arcade-btn secondary" id="newBtn" type="button">New text</button>
+      <button class="arcade-btn secondary" id="newBtn" type="button" data-en="New text">Neien Text</button>
     </div>
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
-    <h2 id="startOvT">Typing Speed</h2>
-    <p>Type the sentence exactly as shown. The timer starts with your first key. Use a keyboard; on touch the on-screen keyboard opens when you press Play.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <h2 id="startOvT" data-en="Typing Speed">Tipp-Test</h2>
+    <p data-en="Type the sentence exactly as shown. The timer starts with your first key. Use a keyboard; on touch the on-screen keyboard opens when you press Play.">Tipp de Saz genee esou of, wéi e do steet. D'Zäit leeft vun der éischter Tast un. Huel eng Tastatur; um Touchscreen geet d'Tastatur um Ecran op, wann s du op Spillen drécks.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT">Paused</h2><p>Your timer stopped while you were away.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="Your timer stopped while you were away.">D'Zäit stoung, wärend s du fort waars.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT">Done</h2>
+    <h2 id="overOvT" data-en="Done">Fäerdeg</h2>
     <span class="arcade-big"><span id="overBig">0</span> WPM</span>
-    <p><strong id="overAcc">100</strong>% accuracy in <strong id="overSecs">0</strong> s · Best <strong id="overBest">0</strong> WPM</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Next text</button></div>
+    <p><strong id="overAcc">100</strong><span data-en="% accuracy in">% genee an</span> <strong id="overSecs">0</strong> s · <span data-en="Best">Rekord</span> <strong id="overBest">0</strong> WPM</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Next text">Nächsten Text</button></div>
   </div></div>
 </main>
 <script>
