@@ -59,9 +59,9 @@ function renderMenu() {
     grid.append(card);
   });
   $("menuFoot").innerHTML = pick(`Beim éischte Mol gëtt eemol eppes erofgelueden (Hänn ≈ ${DOWNLOAD_MB.hands} MB, Kierper ≈ ${DOWNLOAD_MB.pose} MB); duerno bleift de Modell um Apparat. Op engem iPad: Safari, Landschaft oder Portrait. ` +
-    `Hand- a Kierpererkennung: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) mat Hand Landmarker a Pose Landmarker (lite), lokal vun ian.lu gehost. Grafiken a Sounds si Originaler, am Code gemaach.`,
+    `Hand- a Kierpererkennung: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" target="_blank" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) mat Hand Landmarker a Pose Landmarker (lite), lokal vun ian.lu gehost. Grafiken a Sounds si Originaler, am Code gemaach.`,
     `The first time, a model is downloaded once (hands ≈ ${DOWNLOAD_MB.hands} MB, body ≈ ${DOWNLOAD_MB.pose} MB); after that it stays on your device. On an iPad: Safari, landscape or portrait. ` +
-    `Hand and body tracking: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) with Hand Landmarker and Pose Landmarker (lite), hosted locally on ian.lu. Graphics and sounds are originals, made in code.`);
+    `Hand and body tracking: <a href="https://ai.google.dev/edge/mediapipe/solutions/guide" target="_blank" rel="noopener">MediaPipe Tasks Vision</a> ${MEDIAPIPE_VERSION} (Google, Apache-2.0) with Hand Landmarker and Pose Landmarker (lite), hosted locally on ian.lu. Graphics and sounds are originals, made in code.`);
 }
 const defaultOpts = (def) => {
   const out = {};
