@@ -39,6 +39,14 @@ export function lbLeftovers(lines) {
 const EN_WORDS = /\b(Play|Paused|Resume|Score|Best|Lives|Wave|Lines|Next|Undo|Game over|again|the|your|you|Tap|Swipe|Moves|Pairs|Height|Continue)\b/;
 
 const GAMES = [
+  { name: "breakout", url: "/pb/breakout.html", lb: "Spillen", en: "Play", full: true },
+  { name: "flappy", url: "/pb/flappy.html", lb: "Spillen", en: "Play", full: true },
+  { name: "bubble-shooter", url: "/pb/bubble-shooter.html", lb: "Spillen", en: "Play", full: true },
+  { name: "memory", url: "/pb/memory.html", lb: "Spillen", en: "Play", full: true },
+  { name: "snake", url: "/pb/snake.html", lb: "Spillen", en: "Play", full: true },
+  { name: "pacman", url: "/pb/pacman.html", lb: "Spillen", en: "Play", full: true },
+  { name: "minesweeper", url: "/pb/minesweeper.html", lb: "Gruewen", en: "Dig", full: true },
+  { name: "solitaire", url: "/pb/solitaire.html", lb: "Neit", en: "New", full: true },
   { name: "tetris", url: "/pb/tetris.html", lb: "Spillen", en: "Play", full: true },
   { name: "space-invaders", url: "/pb/space-invaders.html", lb: "Spillen", en: "Play", full: true },
   { name: "asteroids", url: "/pb/asteroids.html", lb: "Spillen", en: "Play", full: true },
