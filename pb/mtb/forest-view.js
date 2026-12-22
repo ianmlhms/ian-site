@@ -3,7 +3,7 @@
  * Trees come from forest.js, ferns / shrubs / hedges / logs / roots from undergrowth.js, both per 32 m block; the instance buffers are refilled when the camera has moved. */
 import { BLOCK, SPECIES, STRIDE, girthOf } from './forest.js';
 import { U_STRIDE } from './undergrowth.js';
-import { buildBroadleaf, buildSapling, buildShrub, buildFern, buildHedge, buildLog, buildStump, buildRoot, buildBlobTree, buildSpruce, buildTuft } from './tree-models.js';
+import { buildBroadleaf, buildSapling, buildShrub, buildFern, buildHedge, buildLog, buildStump, buildRoot, buildSpruce, buildTuft } from './tree-models.js';
 import { TILE_ID } from './leaf-textures.js';
 import { hash2 } from './noise.js';
 import { sampleWorldMap } from './world-map.js';
@@ -12,18 +12,22 @@ import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const THREE = window.THREE;
 const REFILL_DISTANCE = 5;
 const ALWAYS_DRAWN = 45;                // trees closer than this are drawn at every quality (the bike collides with them)
-const FADE_SECONDS = 0.5;               // a newly built instance grows from 0 to full scale over this long (hides the rebuild, never an instant pop)
+const FADE_SECONDS = 0.9;               // a newly built instance dissolves in over this long (hides the rebuild, never an instant pop)
+const FADE_STEPS = 32;                  // iParams.w = the sway phase (0 .. 1) + the dissolve step (0 .. FADE_STEPS)
 const SCAN_BUDGET_MS = 1.2;             // time-sliced block scan: a rebuild pays at most this many ms of CPU per frame, never one big hitch
 const LOOKAHEAD_SECONDS = 2.0;          // the cheap far tier leans this many seconds of travel into the heading (built and visible before the rider gets there)
 const LOOKAHEAD_MAX = 70;               // m
 const LOD_JITTER = 0.12;                // the near/mid LOD swap distance is staggered +/- this share per tree, so a whole ring never pops at once
+const swayPhase = (seed) => ((seed * 7.31) % 1) * 0.999;
 const now_ = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 const VERTEX = `
+  #define FADE_STEPS ${FADE_STEPS}
   attribute vec3 iPos; attribute vec4 iParams; attribute vec3 iShape; attribute vec3 color; attribute float aLeaf;
   uniform vec2 uWind; uniform float uBend, uFlutter, uTime;
-  varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed;
+  varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed; varying float vFade;
   void main(){
+    float phase = fract(iParams.w); vFade = floor(iParams.w) / float(FADE_STEPS);
     float s = iParams.x, ang = iParams.y;
     vec3 shape = iShape;
     float c = cos(ang), sn = sin(ang);
@@ -34,7 +38,7 @@ const VERTEX = `
     vec3 r = vec3(c * p.x + sn * p.z, p.y, -sn * p.x + c * p.z);
     float h = max(position.y, 0.0);
     float bend = pow(h, 1.7) * s * uBend;
-    float gust = sin(uTime * 1.25 + iParams.w * 6.283 + iPos.x * 0.05) * 0.6 + sin(uTime * 2.7 + iParams.w * 11.0 + iPos.z * 0.07) * 0.25;
+    float gust = sin(uTime * 1.25 + phase * 6.283 + iPos.x * 0.05) * 0.6 + sin(uTime * 2.7 + phase * 11.0 + iPos.z * 0.07) * 0.25;
     r.x += gust * bend * (0.5 + uWind.x); r.z += gust * bend * 0.6 * (0.5 + uWind.y);
     if (aLeaf >= 0.0) {                                           // leaves flutter on top of the sway
       float ph = dot(position, vec3(7.3, 5.1, 6.7)) + iParams.z * 40.0;
@@ -55,9 +59,10 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float;
   uniform float uCrown; uniform sampler2D uNoise, uAtlas, uBarkBeech, uBarkOak;
-  varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed;
+  varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed; varying float vFade;
   ${PAINT_LIGHT_GLSL}
   void main(){
+    if (vFade < 0.99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vFade) discard;
     float tile = floor(vLeaf + 0.001);
     float rnd = fract(vLeaf) * 2.0;
     vec3 N = normalize(vNormal);
@@ -90,6 +95,9 @@ const FRAGMENT = `
       albedo = tb * ao * (tile > -2.5 ? 1.15 : 1.0);
       float k = texture2D(uNoise, vWorld.xz * 0.35 + vWorld.yy * 0.12).g;
       albedo *= 0.88 + 0.24 * k;
+      // a green film on the weather side, more of it low down
+      float film = smoothstep(0.35, 0.75, k + 0.35 * dot(N.xz, vec2(-0.6, -0.8)) + 0.25 * (1.0 - smoothstep(0.0, 0.25, vHeight)));
+      albedo = mix(albedo, dot(albedo, vec3(0.3, 0.59, 0.11)) * vec3(0.82, 1.06, 0.5), film * 0.3);
       bump = dot(tb, vec3(0.3, 0.59, 0.11));
     } else {
       // far tier (flat blobs and cones, no leaf cards): paint the canopy instead of a plain teal wash. Leaf-sized noise breaks the facets up, the green is warmed towards the
@@ -125,7 +133,7 @@ const FRAGMENT = `
     } else {
       lightUnder = farCrown > 0.5 ? 1.0 - smoothstep(0.3, 0.8, vHeight) : 1.0;
       if (tile < -1.5) { float dist = length(cameraPosition - vWorld); N = bumpNormal(N, vWorld, bump, 0.05 * (1.0 - smoothstep(10.0, 40.0, dist))); }
-      col = paintLightW(albedo * (tile < -1.5 ? 1.12 : 1.3), N, sunMul, 1.1, vWorld);                // bark: lifted out of the shade, stems read as stems, not as poles
+      col = paintLightW(albedo * (tile < -1.5 ? 0.98 : 1.3), N, sunMul, 1.05, vWorld);
     }
     col = mix(col, uFogColor * vec3(0.8, 0.88, 0.8), farCrown * 0.38 * smoothstep(50.0, 220.0, vDist));          // air between you and the far stand: the distance recedes instead of standing as a flat green strip
     col = col * (1.0 - 0.22 * uWet);
@@ -149,8 +157,8 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
   // name, geometry, material, capacity, stride of its source list
   const defs = {
     nearBeechA: [buildBroadleaf('beech', 0, 0), treeMat, 420], nearBeechB: [buildBroadleaf('beech', 1, 0), treeMat, 420], nearOak: [buildBroadleaf('oak', 0, 0), treeMat, 320], nearSpruce: [buildSpruce(2), treeMat, 300],
-    midBeech: [buildBroadleaf('beech', 2, 1), treeMat, 1400], midOak: [buildBroadleaf('oak', 1, 1), treeMat, 900], midSpruce: [buildSpruce(1), treeMat, 700],
-    farBeech: [buildBlobTree('beech', 0), treeMat, 4800], farOak: [buildBlobTree('oak', 0), treeMat, 2400], farSpruce: [buildSpruce(0), treeMat, 2200],
+    midBeechA: [buildBroadleaf('beech', 0, 1), treeMat, 900], midBeechB: [buildBroadleaf('beech', 1, 1), treeMat, 900], midOak: [buildBroadleaf('oak', 0, 1), treeMat, 900], midSpruce: [buildSpruce(1), treeMat, 700],
+    farBeechA: [buildBroadleaf('beech', 0, 2), treeMat, 2600], farBeechB: [buildBroadleaf('beech', 1, 2), treeMat, 2600], farOak: [buildBroadleaf('oak', 0, 2), treeMat, 2400], farSpruce: [buildSpruce(0), treeMat, 2200],
     sapling: [buildSapling(0), lowMat, 900],
     fern: [buildFern(), lowMat, 2600], holly: [buildShrub('holly'), lowMat, 420], bramble: [buildShrub('bramble'), lowMat, 420], hedge: [buildHedge(), lowMat, 700],
     tuft: [buildTuft(TILE_ID.grass), grassMat, 3600], herbs: [buildTuft(TILE_ID.herbs), grassMat, 900],
@@ -169,8 +177,8 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     const mesh = new THREE.Mesh(g, material);
     mesh.frustumCulled = false; mesh.name = `veg ${name}`;
     group.add(mesh);
-    // base = the true (un-faded) scale of each live instance, spawn = the game-clock time it was first built: applyFade() grows iParams.x from 0 to base over FADE_SECONDS
-    sets[name] = { g, pos, par, shp, cap, n: 0, base: new Float32Array(cap), spawn: new Float32Array(cap) };
+    // spawn = the game-clock time each live instance was first built: applyFade() dissolves it in over FADE_SECONDS
+    sets[name] = { g, pos, par, shp, cap, n: 0, spawn: new Float32Array(cap) };
   }
   /** Writes an instance straight into the live, drawn set (used for the one-off synchronous build and for grass tufts): no time-slicing, no fade. */
   function putLive(name, x, y, z, scale, yaw, seed, stretch = 1, pitch = 0, girth = 1) {
@@ -178,9 +186,9 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     if (s.n >= s.cap) return false;
     const o = s.n++;
     s.pos.array[o * 3] = x; s.pos.array[o * 3 + 1] = y; s.pos.array[o * 3 + 2] = z;
-    s.par.array[o * 4] = scale; s.par.array[o * 4 + 1] = yaw; s.par.array[o * 4 + 2] = seed; s.par.array[o * 4 + 3] = (seed * 7.31) % 1;
+    s.par.array[o * 4] = scale; s.par.array[o * 4 + 1] = yaw; s.par.array[o * 4 + 2] = seed; s.par.array[o * 4 + 3] = swayPhase(seed) + FADE_STEPS;
     s.shp.array[o * 3] = stretch; s.shp.array[o * 3 + 1] = pitch; s.shp.array[o * 3 + 2] = girth;
-    s.base[o] = scale; s.spawn[o] = -1e9;                     // spawn far in the past: already fully faded in, no animation
+    s.spawn[o] = -1e9;                     // spawn far in the past: already fully faded in, no animation
     return true;
   }
 
@@ -248,6 +256,7 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
         continue;
       }
       const girth = girthOf(seed, species);
+      const model = species === SPECIES.spruce ? 'Spruce' : species === SPECIES.oak ? 'Oak' : (seed * 3.7) % 1 < 0.5 ? 'BeechA' : 'BeechB';      // (the same model at every level of detail)
       const jitter = 1 + LOD_JITTER * (((seed * 13.7) % 1) * 2 - 1);
       let d = dTrue, farOnly = false;
       if (dTrue > s.R) {                                        // beyond the normal radius: only the cheap far tier reaches ahead of travel
@@ -258,13 +267,12 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
       if (dTrue > ALWAYS_DRAWN && ((seed * 7.31) % 1) > Q.treeDensity) continue;      // thinning for the quality level (never near the rider)
       const yaw = seed * 6.283;
       if (!farOnly && d < s.nearR * jitter) {
-        const name = species === SPECIES.spruce ? 'nearSpruce' : species === SPECIES.oak ? 'nearOak' : (seed * 3.7) % 1 < 0.5 ? 'nearBeechA' : 'nearBeechB';
-        if (putStage(name, x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) { s.near++; continue; }
+        if (putStage(`near${model}`, x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) { s.near++; continue; }
       }
       if (!farOnly && d < s.midR * jitter) {
-        if (putStage(species === SPECIES.spruce ? 'midSpruce' : species === SPECIES.oak ? 'midOak' : 'midBeech', x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) { s.mid++; continue; }
+        if (putStage(`mid${model}`, x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) { s.mid++; continue; }
       }
-      if (putStage(species === SPECIES.spruce ? 'farSpruce' : species === SPECIES.oak ? 'farOak' : 'farBeech', x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) s.far++;
+      if (putStage(`far${model}`, x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) s.far++;
     }
     if (Math.hypot(bx * BLOCK + BLOCK / 2 - s.cx, bz * BLOCK + BLOCK / 2 - s.cz) > s.groundR + BLOCK) return;
     const u = undergrowth.block(bx, bz);
@@ -305,10 +313,9 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
       const live = sets[name];
       live.n = st.n;
       live.pos.array.set(st.pos.subarray(0, st.n * 3));
-      live.base.set(st.scale.subarray(0, st.n));
       live.spawn.set(instant ? new Float32Array(st.n).fill(-1e9) : st.spawn.subarray(0, st.n));
       for (let o = 0; o < st.n; o++) {
-        live.par.array[o * 4 + 1] = st.yaw[o]; live.par.array[o * 4 + 2] = st.seed[o]; live.par.array[o * 4 + 3] = (st.seed[o] * 7.31) % 1;
+        live.par.array[o * 4] = st.scale[o]; live.par.array[o * 4 + 1] = st.yaw[o]; live.par.array[o * 4 + 2] = st.seed[o]; live.par.array[o * 4 + 3] = swayPhase(st.seed[o]) + FADE_STEPS;
         live.shp.array[o * 3] = st.stretch[o]; live.shp.array[o * 3 + 1] = st.pitch[o]; live.shp.array[o * 3 + 2] = st.girth[o];
       }
       touch(live.pos, st.n); touch(live.shp, st.n); touch(live.par, st.n);
@@ -317,10 +324,10 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     if (Q.tuftRadius > 0 && meadow) { sets.tuft.n = 0; sets.herbs.n = 0; fillTufts(s.cx, s.cz); }
     stats.near = s.near; stats.mid = s.mid; stats.far = s.far; stats.undergrowth = s.under; stats.blocks = trees.blocks.size;
     last = { x: s.cx, z: s.cz };
-    applyFade(s.now);                                         // write the correct (possibly zero) starting scale before the next render
+    applyFade(s.now);                                         // write the correct (possibly zero) dissolve step before the next render
     for (const kg of Object.values(sets)) kg.g.instanceCount = kg.n;
   }
-  /** Grows every instance younger than FADE_SECONDS toward its true scale; called every frame, cheap (plain array math, no block scanning). */
+  /** Dissolves every instance younger than FADE_SECONDS in; called every frame, cheap (plain array math, no block scanning). */
   function applyFade(now) {
     for (const s of Object.values(sets)) {
       let fading = false;
@@ -328,9 +335,10 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
         const t = Math.min(1, (now - s.spawn[o]) / FADE_SECONDS);
         if (t < 1) fading = true;
         const e = t * t * (3 - 2 * t);
-        s.par.array[o * 4] = s.base[o] * e;
+        s.par.array[o * 4 + 3] = (s.par.array[o * 4 + 3] % 1) + Math.floor(e * FADE_STEPS);
       }
-      if (fading) touch(s.par, s.n);
+      if (fading || s.fading) touch(s.par, s.n);              // (once more after the last one is through)
+      s.fading = fading;
     }
   }
 

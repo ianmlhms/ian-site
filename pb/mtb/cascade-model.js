@@ -117,9 +117,8 @@ export function buildCascadeModel(c, surface, network) {
   const ledge = new Mesh();
   addLedge(ledge, c.faceU, c.drop);
   for (const b of BOULDERS) {
-    const ry = Math.min(1.35, Math.max(0.75, b.rv * 0.95));
     const u = faceAt(c.faceU, b.v) - 0.1 - b.rz * 0.35;
-    addBoulder(ledge, b.v, b.up - ry, u, b.rv, ry, b.rz, b.seed);
+    addBoulder(ledge, b.v, b.up - b.ry, u, b.rv, b.ry, b.rz, b.seed);
   }
   const stones = new Mesh();
   for (const s of POOL_STONES) addBoulder(stones, s.v, -c.drop + s.r * 0.15, c.faceU + s.u, s.r * 1.1, s.r * 0.85, s.r, s.seed, -c.drop + s.r * 0.1);

@@ -163,18 +163,27 @@ function bramble(color, mask, rng) {
   }
 }
 
+/** A spruce branch seen from above: side twigs along the stem, each a brush of short needles, lighter at the young tips. */
 function spruceTwig(color, mask, rng) {
-  const cx = 128;
-  dual(color, mask, (ctx, isMask) => { ctx.strokeStyle = isMask ? '#fff' : 'rgb(80,56,38)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx, 252); ctx.lineTo(cx + 8, 8); ctx.stroke(); });
-  for (let i = 0; i < 60; i++) {
-    const t = i / 60, y = 244 - t * 232, x = cx + 8 * t, side = i % 2 ? 1 : -1, len = 70 * (1 - 0.6 * t) + 10, ang = -Math.PI / 2 + side * (1.05 - 0.2 * t) + (rng() - 0.5) * 0.3;
-    const dark = mix([20, 56, 38], [34, 82, 52], rng()), light = mix([52, 108, 62], [88, 140, 76], rng());
-    dual(color, mask, (ctx, isMask) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.lineCap = 'round';
-      ctx.strokeStyle = isMask ? '#fff' : rgb(rng() < 0.5 ? dark : light, 6, rng); ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(len, (rng() - 0.5) * 6); ctx.stroke(); ctx.restore();
-    });
+  const cx = 128, SIDE = 26, NEEDLES = 15;
+  dual(color, mask, (ctx, isMask) => { ctx.strokeStyle = isMask ? '#fff' : 'rgb(80,58,40)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, 252); ctx.lineTo(cx + 6, 10); ctx.stroke(); });
+  const brush = (x, y, ang, len) => {
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len;
+    dual(color, mask, (ctx, isMask) => { ctx.lineCap = 'round'; ctx.strokeStyle = isMask ? '#fff' : 'rgb(42,62,38)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke(); });
+    for (let k = 0; k < NEEDLES; k++) {
+      const t = k / NEEDLES, px = x + (ex - x) * t, py = y + (ey - y) * t, n = 11 * (1 - 0.35 * t);
+      const tone = mix(mix([30, 62, 42], [44, 84, 52], rng()), [96, 134, 74], t * t * 0.8);
+      for (const s of [-1, 1]) {
+        const a = ang + s * (0.75 + rng() * 0.3);
+        dual(color, mask, (ctx, isMask) => { ctx.strokeStyle = isMask ? '#fff' : rgb(tone, 8, rng); ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(a) * n, py + Math.sin(a) * n); ctx.stroke(); });
+      }
+    }
+  };
+  for (let i = 0; i < SIDE; i++) {
+    const t = i / SIDE, side = i % 2 ? 1 : -1;
+    brush(cx + 6 * t, 244 - t * 226, -Math.PI / 2 + side * (1.05 - 0.3 * t + (rng() - 0.5) * 0.2), 92 * Math.pow(1 - t, 0.7) + 12);
   }
+  brush(cx, 200, -Math.PI / 2 + 0.03, 186);
 }
 
 function herbs(color, mask, rng) {

@@ -129,7 +129,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
     u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey; u.uSeason.value = cur.season;
     // under the trees: dim green light (flatter when the sky is grey), and the lit air between the trunks: thicker in the cool hours and in the wet
     const day = smooth(-8, 14, kf.el), low = 1 - smooth(8, 40, kf.el);
-    u.uUnderTint.value.set(...lerp3(UNDER_CLEAR, UNDER_GREY, cur.grey));
+    u.uUnderTint.value.set(...lerp3(UNDER_CLEAR, UNDER_GREY, cur.grey).map((v) => v * (1 + 0.24 * low)));      // (the eye opens up at a low sun)
     const airBase = lerp3(fog, AIR_GREEN.map((v) => v * (0.12 + 0.88 * day) * dim), 0.62 * (1 - cur.milk));
     u.uAirColor.value.set(...airBase.map((v) => v * (0.72 + 0.16 * cur.grey)));
     u.uAirSun.value.copy(u.uSunColor.value).multiplyScalar(0.55);

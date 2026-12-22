@@ -1,10 +1,9 @@
 /* Painted tree models, built from code (vertex colours carry the bark, leaf-card clusters carry the foliage). Unit size: a tree is 1 m tall at scale 1,
  * the instance scale carries the real height.
  *   buildBroadleaf(species, variant, detail)  beech (light grey bark, tall clear trunk, forking limbs) or oak (dark rugged bark, wide crown)
- *        detail 0 = full: trunk + limbs + twigs + about 22 leaf clusters of 7 alpha-tested cards each (volumetric crown, light comes through)
- *        detail 1 = mid:  trunk + 3 limbs + 9 clusters of 3 cards
+ *        detail 0 = near: trunk + limbs + twigs + 29 leaf clusters of 6 alpha-tested cards each (volumetric crown, light comes through)
+ *        detail 1 = mid, 2 = far: the same tree with fewer, bigger cards (TREE_LOD)
  *   buildSapling(variant)         a young tree with a thin trunk and a few clusters
- *   buildBlobTree(species, detail) the far model: a few lumpy blobs on a trunk (the ground shader paints the canopy beyond it)
  *   buildSpruce(detail)           stacked cones (needle forest only)
  *   buildShrub(kind)              holly / bramble bush: clusters of cards close to the ground
  *   buildFern()                   a fern: 7 arching fronds
@@ -20,7 +19,7 @@ const OAK_BARK = [0.44, 0.38, 0.31];
 const BARK_BEECH = -3, BARK_DARK = -2;      // aLeaf: >= 0 a leaf atlas tile, -1 plain vertex colours, -2 painted dark furrowed bark (oak, dead wood), -3 painted smooth grey beech bark
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const SPECIES_STYLE = Object.freeze({
-  beech: { bark: BEECH_BARK, fork: 0.5, crownR: 0.235, trunkR: 0.0148, limbs: 5, tile: TILE_ID.beech, tint: [1.0, 1.0, 0.94], clusterSize: 0.1, lean: 0.03 },
+  beech: { bark: BEECH_BARK, fork: 0.5, crownR: 0.27, trunkR: 0.0148, limbs: 5, tile: TILE_ID.beech, tint: [1.0, 1.0, 0.94], clusterSize: 0.1, lean: 0.03 },
   oak: { bark: OAK_BARK, fork: 0.34, crownR: 0.34, trunkR: 0.0175, limbs: 6, tile: TILE_ID.oak, tint: [0.96, 0.98, 0.86], clusterSize: 0.105, lean: 0.03 },
 });
 
@@ -65,66 +64,70 @@ function limbPoint(fork, azimuth, reach, rise) {
   return V3(fork.x + Math.cos(azimuth) * reach, fork.y + rise, fork.z + Math.sin(azimuth) * reach);
 }
 
+/* What each level of detail draws of ONE tree (0 near, 1 mid, 2 far): the limbs and the places of the leaves come from the same random walk at every level, so a tree
+ * keeps its shape when it changes level (it used to turn into another tree). `every` = one leaf cluster in so many, `grow` = its size, to fill the same crown. */
+const TREE_LOD = Object.freeze([
+  { rings: 9, sides: 9, limbSteps: 5, limbSides: 5, twigs: true, every: 1, cards: 6, grow: 1 },
+  { rings: 5, sides: 6, limbSteps: 3, limbSides: 3, twigs: false, every: 2, cards: 2, grow: 1.5 },
+  { rings: 2, sides: 3, limbSteps: 0, limbSides: 0, twigs: false, every: 3, cards: 1, grow: 2.3 },
+]);
+
 export function buildBroadleaf(species, variant, detail) {
-  const style = SPECIES_STYLE[species];
-  const rng = createRng((species === 'oak' ? 7000 : 3000) + variant * 131 + detail * 17);
+  const style = SPECIES_STYLE[species], lod = TREE_LOD[detail];
+  const seed = (species === 'oak' ? 7000 : 3000) + variant * 131;
+  const rng = createRng(seed), leafRng = createRng(seed + 17);
   const b = new Builder();
   const bark = barkColor(species, rng);
   const fork = V3(style.lean * (rng() - 0.5) * 2, style.fork * (0.92 + rng() * 0.16), style.lean * (rng() - 0.5) * 2);
   // --- trunk: a gentle curve, a flared foot, tapering to the fork
-  const rings = detail === 0 ? 9 : 5;
   const pts = [], radii = [];
-  for (let i = 0; i < rings; i++) {
-    const t = i / (rings - 1);
+  for (let i = 0; i < lod.rings; i++) {
+    const t = i / (lod.rings - 1);
     const yy = -0.012 + (fork.y + 0.012) * t;
     pts.push(V3(fork.x * t * t, yy, fork.z * t * t));
-    radii.push(style.trunkR * (1 + 1.0 * Math.exp(-(yy + 0.012) / 0.035)) * (1 - 0.26 * t));
+    radii.push(style.trunkR * (1 + (detail < 2 ? 1.0 : 0.25) * Math.exp(-(yy + 0.012) / 0.035)) * (1 - 0.26 * t));
   }
-  const tr = tube(pts, radii, detail === 0 ? 9 : 6, true);
+  const tr = tube(pts, radii, lod.sides, detail < 2);
   const BARK = species === 'oak' ? BARK_DARK : BARK_BEECH;
   b.addArrays(tr.pos, tr.nor, tr.idx, (v, n, i) => bark(v, n, i), null, BARK);
   // --- primary limbs and twigs
   const crownH = 1 - fork.y;
   const crown = { cx: fork.x, cy: fork.y + crownH * 0.52, cz: fork.z, rad: style.crownR };
-  const limbCount = detail === 0 ? style.limbs : 3;
-  const ends = [], mids = [];
+  const spots = [];                                                              // where leaves hang: [position, size, brightness]
+  const mids = [];
   const baseAz = rng() * 6.28;
-  for (let j = 0; j < limbCount; j++) {
-    const az = baseAz + j * (6.28 / limbCount) + (rng() - 0.5) * 0.6;
+  for (let j = 0; j < style.limbs; j++) {
+    const az = baseAz + j * (6.28 / style.limbs) + (rng() - 0.5) * 0.6;
     const reach = style.crownR * (0.55 + rng() * 0.5), rise = crownH * (0.38 + rng() * 0.5);
     const start = V3(fork.x, fork.y - 0.01, fork.z);
     const end = limbPoint(fork, az, reach, rise);
     const c1 = V3(start.x + Math.cos(az) * reach * 0.12, start.y + rise * 0.45, start.z + Math.sin(az) * reach * 0.12);
     const c2 = V3(end.x - Math.cos(az) * reach * 0.35, end.y - rise * 0.25, end.z - Math.sin(az) * reach * 0.35);
-    const steps = detail === 0 ? 5 : 3;
-    const path = bezier(start, c1, c2, end, steps);
     const r0 = radii[radii.length - 1] * (0.62 + rng() * 0.2);
-    const lr = path.map((_, i) => Math.max(0.0016, r0 * (1 - i / steps) * (1 - 0.15 * i / steps)));
-    const lt = tube(path, lr, detail === 0 ? 5 : 4, true);
-    b.addArrays(lt.pos, lt.nor, lt.idx, (v, n, i) => { const c = bark(v, n, i); return [c[0] * 0.95, c[1] * 0.95, c[2] * 0.95]; }, null, BARK);
-    ends.push(end); mids.push(path[Math.floor(steps * 0.62)]);
-    if (detail === 0) {
-      for (const t of [0.5, 0.78]) {                                          // twigs
-        const p = path[Math.round(steps * t)];
-        const az2 = az + (rng() < 0.5 ? -1 : 1) * (0.5 + rng() * 0.6), len = 0.07 + rng() * 0.06;
-        const e2 = V3(p.x + Math.cos(az2) * len, p.y + len * (0.3 + rng() * 0.5), p.z + Math.sin(az2) * len);
-        const tw = tube(bezier(p, V3(p.x + Math.cos(az2) * len * 0.3, p.y + len * 0.2, p.z + Math.sin(az2) * len * 0.3), V3(e2.x - Math.cos(az2) * len * 0.3, e2.y - len * 0.1, e2.z - Math.sin(az2) * len * 0.3), e2, 3), [0.0034, 0.003, 0.0022, 0.0014], 3, true);
-        b.addArrays(tw.pos, tw.nor, tw.idx, (v, n, i) => { const c = bark(v, n, i); return [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]; }, null, BARK);
-        ends.push(e2);
-      }
+    if (lod.limbSteps) {
+      const path = bezier(start, c1, c2, end, lod.limbSteps);
+      const lt = tube(path, path.map((_, i) => Math.max(0.0016, r0 * (1 - i / lod.limbSteps) * (1 - 0.15 * i / lod.limbSteps))), lod.limbSides, detail === 0);
+      b.addArrays(lt.pos, lt.nor, lt.idx, (v, n, i) => { const c = bark(v, n, i); return [c[0] * 0.95, c[1] * 0.95, c[2] * 0.95]; }, null, BARK);
+    }
+    const along = bezier(start, c1, c2, end, 5);
+    spots.push([end, 1, 1]); mids.push([along[3], 0.9, 1]);
+    for (const t of [0.5, 0.78]) {                                          // twigs
+      const p = along[Math.round(5 * t)];
+      const az2 = az + (rng() < 0.5 ? -1 : 1) * (0.5 + rng() * 0.6), len = 0.07 + rng() * 0.06;
+      const e2 = V3(p.x + Math.cos(az2) * len, p.y + len * (0.3 + rng() * 0.5), p.z + Math.sin(az2) * len);
+      spots.push([e2, 1, 1]);
+      if (!lod.twigs) continue;
+      const tw = tube(bezier(p, V3(p.x + Math.cos(az2) * len * 0.3, p.y + len * 0.2, p.z + Math.sin(az2) * len * 0.3), V3(e2.x - Math.cos(az2) * len * 0.3, e2.y - len * 0.1, e2.z - Math.sin(az2) * len * 0.3), e2, 3), [0.0034, 0.003, 0.0022, 0.0014], 3, true);
+      b.addArrays(tw.pos, tw.nor, tw.idx, (v, n, i) => { const c = bark(v, n, i); return [c[0] * 0.9, c[1] * 0.9, c[2] * 0.9]; }, null, BARK);
     }
   }
   // --- leaf clusters: at the limb ends, along the limbs, and scattered through the crown volume
-  const size = style.clusterSize;
-  const cards = detail === 0 ? 6 : 3;
-  const cardSize = detail === 0 ? size : size * 1.45;
-  for (const e of ends) addCluster(b, rng, e, cardSize, cards, crown, style);
-  if (detail === 0) for (const m of mids) addCluster(b, rng, m, cardSize * 0.9, cards, crown, style);
-  const fill = detail === 0 ? 9 : 3;
-  for (let i = 0; i < fill; i++) {
+  spots.push(...mids);
+  for (let i = 0; i < 9; i++) {
     const a = rng() * 6.28, rr = Math.sqrt(rng()) * style.crownR * 0.9, yy = crown.cy + (rng() - 0.35) * crownH * 0.6;
-    addCluster(b, rng, V3(crown.cx + Math.cos(a) * rr, yy, crown.cz + Math.sin(a) * rr), cardSize, cards, crown, style, 0.95);
+    spots.push([V3(crown.cx + Math.cos(a) * rr, yy, crown.cz + Math.sin(a) * rr), 1, 0.95]);
   }
+  spots.forEach(([p, k, bright], i) => { if (i % lod.every === 0) addCluster(b, leafRng, p, style.clusterSize * k * lod.grow, lod.cards, crown, style, bright); });
   return b.build();
 }
 
@@ -244,43 +247,7 @@ export function buildRoot() {
   return b.build();
 }
 
-// ---- far models (no cards): lumpy blobs on a trunk
 function tint3(base, rng, amount) { return [base[0] * (1 + (rng() - 0.5) * amount), base[1] * (1 + (rng() - 0.5) * amount), base[2] * (1 + (rng() - 0.5) * amount)]; }
-function blob(radius, detail, lump, flatten) {
-  const g = new THREE.IcosahedronGeometry(radius, detail);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const k = 1 + lump * (valueNoise(x * 3.1 + 5, z * 3.1 + y * 2.3, 3) - 0.5);
-    p.setXYZ(i, x * k, y * k * flatten, z * k);
-  }
-  const n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) { const nx = p.getX(i), ny = p.getY(i) / flatten, nz = p.getZ(i); const l = Math.hypot(nx, ny, nz) || 1; n.setXYZ(i, nx / l, ny / l, nz / l); }
-  return g;
-}
-
-export function buildBlobTree(species, detail) {
-  const rng = createRng(101 + detail + (species === 'oak' ? 50 : 0));
-  const b = new Builder();
-  const style = SPECIES_STYLE[species];
-  const fork = style.fork;
-  const trunkG = new THREE.CylinderGeometry(style.trunkR * 0.7, style.trunkR * 1.05, fork + 0.2, 4, 1, true).translate(0, (fork + 0.2) / 2 - 0.02, 0);
-  const bark = barkColor(species, rng);
-  b.add(trunkG.toNonIndexed(), M(0, 0, 0), (v, n, i) => bark(v, n, i));
-  const cy = fork + (1 - fork) * 0.5, r = style.crownR * 1.35, h = (1 - fork) * 0.5;
-  const crowns = detail === 0 ? [[0, cy, 0, r * 1.05], [r * 0.55, cy - h * 0.25, 0.1 * r, r * 0.7]] : [[0, cy, 0, r], [r * 0.5, cy - h * 0.25, 0.1 * r, r * 0.72], [-r * 0.45, cy - h * 0.1, -0.2 * r, r * 0.74]];
-  const green = tint3(species === 'oak' ? [0.3, 0.44, 0.16] : [0.32, 0.5, 0.18], rng, 0.4);
-  for (const [x, y, z, rad] of crowns) {
-    const geo = blob(rad, 0, 0.45, 0.78);
-    b.add(geo, M(x, y, z, 1, 1, 1, rng() * 6), (v, n) => {
-      const top = clamp01((v.y - (y - rad)) / (2 * rad));
-      const shade = 0.5 + 0.55 * top + 0.12 * n.y;
-      const gold = Math.max(0, valueNoise(v.x * 9, v.z * 9 + v.y * 4, 5) - 0.7) * 0.7;
-      return [(green[0] + gold * 0.5) * shade, (green[1] + gold * 0.2) * shade, green[2] * shade * (1 - gold * 0.3)];
-    }, -1);
-  }
-  return b.build();
-}
 
 /** Spruce: drooping tiers of twig cards around a straight trunk (detail 0 = far: stacked cones; 1 = mid: 5 tiers of 6 cards; 2 = near: 9 tiers of 8 cards). Only used where OSM says needle forest. */
 export function buildSpruce(detail) {
@@ -314,7 +281,7 @@ export function buildSpruce(detail) {
       const ln = V3(dir.x * 0.4, 0.8, dir.z * 0.4).normalize();
       const q = card(centre, right, dir, len * 0.5, len * 0.5, ln, rect);
       const ao = 0.62 + 0.45 * f + 0.15 * rng();
-      b.addArrays(q.pos, q.nor, q.idx, () => [0.82 * ao, 0.95 * ao, 0.85 * ao], q.uvs, TILE_ID.spruce + rng() * 0.49);
+      b.addArrays(q.pos, q.nor, q.idx, () => [1.3 * ao, 1.36 * ao, 1.25 * ao], q.uvs, TILE_ID.spruce + rng() * 0.49);
     }
   }
   return b.build();

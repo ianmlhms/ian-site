@@ -23,7 +23,7 @@ import { SCHIESSENTUEMPEL } from './landmarks.js';
 import { buildBridge } from './bridge-model.js';
 import { buildCascadeModel } from './cascade-model.js';
 import { createTownView } from './town-view.js';
-import { finishFov } from './cascade.js';
+import { finishFov, toWorld } from './cascade.js';
 import { RUIN, CHURCH } from './town-data.js';
 import { createSolidMaterial } from './solid-material.js';
 import { createTerrainView } from './terrain-view.js';
@@ -267,6 +267,19 @@ async function boot() {
   // two more collectibles at the new landmarks: a spot with a view of the Beaufort castle ruin and one at the Berdorf church (an open, flat place near, away from every house).
   // They are the LAST entries of the list (the saved "found" bits count by index), so they are added when the town is built: ensureTown runs before any ride or free ride starts.
   const vpNormal = { x: 0, y: 1, z: 0 };
+  // Roudi watches the falls from the bank (the mapped point lies in the middle of the pool, his flag pole stood in the water in front of the falls)
+  const atFalls = viewpoints.findIndex((v) => Math.hypot(v.x - fall.x, v.z - fall.z) < 60);
+  const dryBank = () => {
+    const c = world.cascade, spot = { x: 0, z: 0 };
+    for (let d = 5; d < 24; d += 1) for (const side of [-1, 1]) for (const u of [0, 4, 8, 12, -4]) {
+      toWorld(c, c.faceU + u, side * d, spot);
+      surface.normal(spot.x, spot.z, vpNormal);
+      if (vpNormal.y > 0.9 && surface.height(spot.x, spot.z) > c.poolY + 0.8) return { ...spot };
+    }
+    return null;
+  };
+  const bank = world.cascade && atFalls >= 0 ? dryBank() : null;
+  if (bank) viewpoints[atFalls] = { ...viewpoints[atFalls], ...bank };
   const viewSpot = (name, tx, tz, ring) => {
     for (let a = 0; a < 360; a += 20) {
       const x = tx + Math.cos(a * Math.PI / 180) * ring, z = tz + Math.sin(a * Math.PI / 180) * ring;

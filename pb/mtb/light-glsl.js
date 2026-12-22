@@ -52,7 +52,7 @@ export const PAINT_LIGHT_GLSL = `
     vec3 x = c * 0.8;
     vec3 t = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     float l = dot(t, vec3(0.3, 0.59, 0.11));
-    return clamp(mix(vec3(l), t, 1.08), 0.0, 1.0);
+    return clamp(mix(vec3(l), t, 1.13), 0.0, 1.0);
   }
   vec3 paintLight(vec3 albedo, vec3 N, float sunMul, float shade){
     float ndl = dot(N, normalize(uSunDir));

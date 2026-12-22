@@ -89,7 +89,7 @@ const FRAGMENT = `
     float dark = (1.0 - 0.72 * joint * face) * (1.0 - 0.55 * crack * face);
     vec3 albedo = mix(sand * dark, mossT * mix(dark, 1.0, 0.5), mossAmt) * mix(vec3(1.0), vColor, 0.5) * 1.06;
     albedo *= 0.88 + 0.24 * nC;
-    float bumpL = 0.13 * belly * face * (1.0 - 0.6 * mossAmt) - 0.05 * crack * face + 0.05 * nC + 0.05 * mix(sandL, lum(mossT), mossAmt);       // metres
+    float bumpL = 0.13 * belly * face * (1.0 - 0.6 * mossAmt) - 0.05 * crack * face + 0.05 * nC + mix(0.05 * sandL, 0.02 * lum(mossT), mossAmt);       // metres
     if (abs(vSeed - 2.0) < 0.01) {                       // old rough masonry (the footbridge): irregular courses of dark wet stone, moss and ivy
       float across = abs(N.z) > 0.5 ? vMP.x : vMP.z;
       float row = floor(vMP.y / 0.32 + 0.35 * sin(across * 0.9));
@@ -105,10 +105,10 @@ const FRAGMENT = `
     }
     if (vSeed > 2.5) {                                    // stones in and by the water: dark, wet, mossy, with a lit rim
       vec3 wet = tri(uRockWet, P, w, 0.45);
-      albedo = mix(wet, mossT * vec3(0.56, 0.68, 0.46), 0.35 + 0.3 * nB) * 1.08;
+      albedo = mix(wet * 1.25, mossT * vec3(0.72, 0.84, 0.5), 0.2 + 0.3 * nB + 0.5 * smoothstep(0.2, 0.7, N.y)) * 1.15;      // (cushions on top, dark bare stone where it hangs over)
       // ferns and ivy hang from the top edge down the wet face (the Schiessentuempel ledge, the bank boulders)
       albedo = mix(albedo, mossT * vec3(0.52, 0.78, 0.4), curtain * 0.6);
-      bumpL = 0.05 * lum(wet) + 0.05 * nC;
+      bumpL = 0.045 * mix(lum(wet), lum(mossT), 0.6);
     }
     if (uDetail > 0.5) N = bumpNormal(N, P, bumpL, 1.0 - smoothstep(25.0, 80.0, vDist));
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);

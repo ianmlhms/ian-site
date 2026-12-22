@@ -129,7 +129,7 @@ export const GROUND_FRAGMENT = `
       float blades = dot(texture2D(uGrassTex, Q * 0.34).rgb, vec3(0.3, 0.59, 0.11));
     #endif
     grassC *= mix(1.0, 0.42 + 1.35 * blades, 1.0 - 0.75 * smoothstep(90.0, 400.0, vDist));
-    grassC = mix(grassC, grassC * vec3(1.18, 1.04, 0.78), smoothstep(0.45, 0.7, nMid.b));
+    grassC = mix(grassC, grassC * vec3(1.08, 1.02, 0.84), smoothstep(0.45, 0.7, nMid.b));
     grassC *= vec3(1.0, 0.93, 0.86);
     grassC = mix(grassC, vec3(0.7, 0.62, 0.32), uSeason * 0.25);
     // bare sandstone: the beds of the cliffs (rock-view.js) run on through the slope: grey to ochre, open joints between them, dark water streaks
@@ -171,7 +171,7 @@ export const GROUND_FRAGMENT = `
     vec3 roadC = mix(vec3(grit), gritT, 0.2) * vec3(0.8, 0.79, 0.79) * (0.62 + 0.62 * nMid.g) * (0.8 + 0.4 * nHi.a);
     float verge = 1.0 - smoothstep(0.6, 1.0, mc.g);
     roadC = mix(roadC, litter * 0.92, mk.r * smoothstep(0.54, 0.66, nHi.b * 0.45 + nHi.g * 0.45 + 0.05 + 0.3 * verge) * 0.85);
-    roadC = mix(roadC, grassC, smoothstep(0.4, 0.52, nMid.g * 0.5 + nLo.b * 0.5) * (1.0 - mk.r));
+    roadC = mix(roadC, grassC, max(smoothstep(0.4, 0.52, nMid.g * 0.5 + nLo.b * 0.5), smoothstep(0.985, 0.94, N.y)) * (1.0 - mk.r));      // (banks and slopes are lawn, never grit)
     albedo = mix(albedo, roadC, builtW);
     trailW *= 1.0 - smoothstep(110.0, 260.0, vDist);
     albedo *= 1.0 - 0.3 * smoothstep(0.05, 0.4, vCover) * (1.0 - trailW);                 // the banks beside the tread lie in its shade: the line of the trail reads from afar
@@ -179,6 +179,10 @@ export const GROUND_FRAGMENT = `
     albedo = mix(albedo, mossC * vec3(0.55, 0.7, 0.55), smoothstep(0.4, 0.8, mc.b));        // mapped ponds: dark wet mud and moss (no blue paint on the slopes)
     // stream channel: dark wet gravel and stones on the bed, mossy banks
     vec3 bedC = mix(dirtC * vec3(0.55, 0.55, 0.5), rockC * 0.62, smoothstep(0.35, 0.7, nHi.g));
+    #ifndef LOW
+      float cobble = texture2D(uNoise, P * 0.36 + 0.4).b;                                // rounded stones on the bed: pale ochre and grey, dark gaps between them
+      bedC = mix(bedC * 0.8, mix(vec3(0.4, 0.35, 0.26), vec3(0.3, 0.3, 0.26), nMid.a) * (0.7 + 0.6 * nFine.g), smoothstep(0.42, 0.62, cobble) * 0.8);
+    #endif
     albedo = mix(albedo, mossC * vec3(0.85, 1.0, 0.8), bankW * 0.75);
     albedo = mix(albedo, bedC * 0.78, streamW);
     // hedgerows: dense dark green on the marked field borders (the bushes stand on it)
