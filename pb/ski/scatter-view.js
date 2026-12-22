@@ -231,9 +231,7 @@ function scatterMaterial(env, cheap, frond = 0) {
       #endif
       void main(){
         vec3 N = normalize(vN);
-        #ifndef CHEAP
         vec4 tufts = texture2D(uNoise, (vW.xz + vW.y * vec2(-0.49, 0.76)) * 0.154) - 0.5;
-        #endif
         float cover = 1.0;
         #ifdef FROND
         vec2 leaf = frond(tufts);
@@ -254,12 +252,8 @@ function scatterMaterial(env, cheap, frond = 0) {
         vec3 base = vCol.rgb * (0.86 + 0.28 * vSeed);
         // A continuous depth of snow from shoulder to tip. Break the edge into small tufts in world space.
         float load = vCol.a + (fract(vSeed * 7.49) - 0.5) * 0.36;
-        #ifndef CHEAP
-          load += dot(tufts, vec4(0.20, 0.34, 0.48, 0.32)) * (0.18 + uAir.w * 0.39);
-          base *= 1.0 + 0.27 * tufts.a;
-        #else
-          load -= 0.17;          // no tufts to break the snow up here: less of it, or the trees turn into white cones
-        #endif
+        load += dot(tufts, vec4(0.20, 0.34, 0.48, 0.32)) * (0.72 + uAir.w * 0.12);
+        base *= 1.0 + 0.27 * tufts.a;
         float snow = smoothstep(0.38, 0.57, load) * smoothstep(0.0, 0.24, vCol.a);
         #ifdef FROND
         // lumps of snow lie on the twigs, green shows between them and along the rim; from below only needles
