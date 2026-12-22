@@ -3,6 +3,12 @@
  * <title data-en="..."> works too. Needs /lang.js first. Fires "langdom" on window after every swap. */
 (function () {
   "use strict";
+  /* Text a game sets from script: L(lb, en) returns the active one and remembers the pair, so a live switch also swaps it. */
+  var PAIRS = { lb: new Map(), en: new Map() };
+  window.L = function (lb, en) {
+    PAIRS.en.set(lb, en); PAIRS.lb.set(en, lb);
+    return window.SiteLang && SiteLang.get() === "en" ? en : lb;
+  };
   var ATTRS = [["data-en-aria", "aria-label"], ["data-en-title", "title"], ["data-en-content", "content"], ["data-en-placeholder", "placeholder"]];
   function swap(lang) {
     var en = lang === "en";
@@ -23,6 +29,8 @@
         node.setAttribute(pair[1], en ? node.getAttribute(pair[0]) : node.getAttribute("data-" + store));
       });
     });
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (var text; (text = walker.nextNode());) if (PAIRS[lang].has(text.nodeValue)) text.nodeValue = PAIRS[lang].get(text.nodeValue);
     window.dispatchEvent(new Event("langdom"));
   }
   function start() { if (window.SiteLang) SiteLang.onChange(swap); }
