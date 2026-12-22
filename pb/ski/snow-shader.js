@@ -226,7 +226,16 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // flat or groomed snow never shows stone: the noise adds < 0.17 to the slope there
         if (off > 0.01 && (slope > 0.04 || rockCls > 0.1)) {
         float farK = smoothstep(220.0, 2800.0, vDist);
-        float crag = mix(d2.a, d3.a, farK);
+        // Seen from above, the stone's grain runs down a steep face as long smears: there it is laid on from the side.
+        vec4 stone = d2, crags = d3;
+        float steep = smoothstep(0.24, 0.42, slope);
+        if (steep > 0.0) {
+          vec2 sN = N.xz * N.xz; float sx = smoothstep(0.35, 0.65, sN.x / max(sN.x + sN.y, 1e-4));
+          vec2 pa = vWorld.zy, pb = vWorld.xy;
+          stone = mix(stone, mix(textureGrad(uDetail, pb * 0.057 + 0.21, wgx.xy * 0.057, wgy.xy * 0.057), textureGrad(uDetail, pa * 0.057 + 0.21, wgx.zy * 0.057, wgy.zy * 0.057), sx), steep);
+          crags = mix(crags, mix(textureGrad(uDetail, pb * 0.0093 + 0.6, wgx.xy * 0.0093, wgy.xy * 0.0093), textureGrad(uDetail, pa * 0.0093 + 0.6, wgx.zy * 0.0093, wgy.zy * 0.0093), sx), steep);
+        }
+        float crag = mix(stone.a, crags.a, farK);
         float bed = vWorld.y + dot(wp, vec2(0.13, -0.084)) + 19.0 * nL.r + 4.0 * nA.g;
         vec2 axes = mat2(0.81, -0.586, 0.586, 0.81) * wp;
         mat2 turn = mat2(0.81, -0.586, 0.586, 0.81);
@@ -268,14 +277,14 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         float runnel = smoothstep(0.14, 0.31, -block - relief * 0.17 + (nL.a - 0.5) * 0.19);
         // Beside the piste the big shapes above are flat patches: snow lies in the small cracks there, the stone gets its grain.
         float close = 1.0 - smoothstep(120.0, 700.0, vDist);
-        float dust = smoothstep(0.5, 0.6, d2.g * 0.55 + nA.b * 0.3 + (1.0 - crag) * 0.25) * (1.0 - smoothstep(0.4, 0.75, slope)) * close;
+        float dust = smoothstep(0.5, 0.6, stone.g * 0.55 + nA.b * 0.3 + (1.0 - crag) * 0.25) * (1.0 - smoothstep(0.4, 0.75, slope)) * close;
         float cover = clamp(cap + 0.82 * runnel + 0.9 * dust, 0.0, 1.0);
         rockAmt *= 1.0 - cover;
         float rw = max(0.21, fwidth(rockAmt) * 1.18);
         rockAmt = smoothstep(0.45 - rw, 0.45 + rw, rockAmt);
         // Broad planes of slate and warm gneiss with small lit facets. Retain the form even in the shade.
         float plane = block + 0.31 * grit;
-        vec3 Nr = normalize(N + vec3(plane, -cuts, -plane * 0.65) * (0.64 - 0.4 * wall) + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 0.22);
+        vec3 Nr = normalize(N + vec3(plane, -cuts, -plane * 0.65) * (0.64 - 0.4 * wall) + vec3(crags.r - 0.5, 0.0, crags.g - 0.5) * 0.22);
         float rockLit = snowBand(smoothstep(-0.1, 0.71, dot(Nr, uSunDir)) * sunVis) * uAir.z;
         float chisel = smoothstep(-0.24, 0.24, block * 0.69 + grit * 0.62 - cuts * 0.52);
         float seam = 1.0 - smoothstep(fw, fw + 0.071, abs(layer - line + 0.083));
@@ -283,7 +292,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec3 ochre = mix(vec3(0.404, 0.386, 0.402), vec3(0.757, 0.689, 0.611), chisel);
         vec3 rockCol = mix(slate * (1.0 + uOvercast * 0.31), ochre * mix(vec3(1.0), uSunColor, 0.48), rockLit);
         rockCol *= (1.0 + 0.15 * relief - 0.18 * max(ao, 0.0)) * (1.0 - seam * 0.22 * (1.0 - fw * 3.0));
-        rockCol *= 1.0 + close * ((crag - 0.5) * 0.95 + (d2.r - 0.5) * 0.4);
+        rockCol *= 1.0 + close * ((crag - 0.5) * 0.95 + (stone.r - 0.5) * 0.4);
         rockCol *= 1.0 + wall * mix(-0.5, 0.3, rockLit);
         float shoulder = smoothstep(0.11, 0.34, slope) * off;
         vec3 cornice = mix(shadeC, litC, (0.32 + lit * 0.68) * sunVis);

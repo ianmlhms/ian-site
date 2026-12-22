@@ -534,6 +534,12 @@ async function boot() {
     }
     return hit / n;
   }
+  /** Is (x, y, z) inside the cabin / train that waits at its dock beside him (the station tests above know the building only)? */
+  function inDockedCabin(path, x, y, z) {
+    if (!path || !path.shuttle) return false;
+    const w = path.shuttleAt(path.docks[0], 1, true, {}), c = path.carrier, dx = x - w.x, dz = z - w.z, fx = Math.cos(w.heading), fz = Math.sin(w.heading);
+    return Math.abs(dx * fx + dz * fz) < c.hl + 0.3 && Math.abs(dz * fx - dx * fz) < c.hw + 0.3 && y > w.y - c.drop - 0.5 && y < w.y + c.top + 0.2;
+  }
   let frameAt = null, frameK = 0, frameMiss = null;
   const FRAME_REFRESH = 1, FRAME_AHEAD = 9;                                  // s; m up the line the view aims at (nearer = he stands further in)
   function stationFrame(cam, view, dt) {
@@ -548,11 +554,12 @@ async function boot() {
       const fx = Math.cos(view.heading), fz = Math.sin(view.heading), rx = -fz, rz = fx, y0 = view.y;
       const tx = view.x + fx * FRAME_AHEAD, tz = view.z + fz * FRAME_AHEAD, ty = Math.max(y0 + 2.2, surface.height(tx, tz) + 1.6);       // him + the line up
       let best = null;
+      const dock = lifts && modes.liftAt && !modes.liftDown ? lifts.pathOf(modes.liftAt.index) : null;
       for (const [back, lat, up] of [[5.2, 0, 2.3], [4.2, 0, 1.5], [5.2, 3, 2.0], [5.2, -3, 2.0], [4.5, 5.5, 1.8], [4.5, -5.5, 1.8], [3.5, 7.5, 2.4], [3.5, -7.5, 2.4], [6.5, 9, 3.2], [6.5, -9, 3.2], [2.5, 10, 1.8], [2.5, -10, 1.8], [0, 9, 2.6], [0, -9, 2.6], [1.5, 12.5, 3.2], [1.5, -12.5, 3.2]]) {
         const cx = view.x - fx * back + rx * lat, cz = view.z - fz * back + rz * lat, cy = Math.max(y0 + up, surface.height(cx, cz) + 0.6);
-        if (camBlocked(cx, cy, cz)) continue;
+        if (camBlocked(cx, cy, cz) || inDockedCabin(dock, cx, cy, cz)) continue;
         let seen = true;                                                                                  // a clear line to his chest
-        for (let k = 0.1; k < 0.95 && seen; k += 0.1) if (camBlocked(cx + (view.x - cx) * k, cy + (y0 + 1.2 - cy) * k, cz + (view.z - cz) * k)) seen = false;
+        for (let k = 0.1; k < 0.95 && seen; k += 0.1) { const x = cx + (view.x - cx) * k, y = cy + (y0 + 1.2 - cy) * k, z = cz + (view.z - cz) * k; if (camBlocked(x, y, z) || inDockedCabin(dock, x, y, z)) seen = false; }
         if (!seen) continue;
         const share = roofShare(cx, cy, cz, tx, ty, tz, CAMERA.fov);
         // he must stay well inside the picture (not cut at its edge): the angle between the view axis and him, horizontally

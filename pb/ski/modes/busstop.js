@@ -51,6 +51,8 @@ html[data-ski-screen="map"] #busPrompt{display:none!important}
 #busPrompt button{min-height:46px;border-radius:12px;border:0;background:#f6c61a;color:#14202b;font:700 16px/1.2 system-ui,sans-serif;padding:8px 14px;text-align:left;cursor:pointer}
 #busPrompt button.no{background:rgba(255,255,255,.14);color:#fff;min-height:40px;text-align:center}
 #busPrompt button small{display:block;font-weight:600;opacity:.75;font-size:12px}
+/* room beside him: left under the counters, not over the rider and the lift button */
+@media (min-width:760px) and (min-height:600px){#busPrompt{left:12px;top:230px;bottom:auto;transform:none}}
 `;
 
 export function createBusStops({ scene, transfers, height, ui, onGo }) {
@@ -68,9 +70,12 @@ export function createBusStops({ scene, transfers, height, ui, onGo }) {
     add(new THREE.BoxGeometry(0.08, 0.5, 0.12), 0x1b2733, 0, 3.3, 0);                          // its dark bar
     add(new THREE.BoxGeometry(0.08, 0.12, 0.5), 0x1b2733, 0, 3.3, 0);
     add(new THREE.BoxGeometry(1.5, 0.12, 3.0), 0x2d3a46, 3.4, 2.35, 0);                        // the shelter: roof
-    add(new THREE.BoxGeometry(0.1, 2.25, 3.0), 0x8fb6cb, 4.1, 1.17, 0);                        // back wall
-    add(new THREE.BoxGeometry(1.5, 2.25, 0.08), 0xa9c7d6, 3.4, 1.17, -1.46);                    // side walls
-    add(new THREE.BoxGeometry(1.5, 2.25, 0.08), 0xa9c7d6, 3.4, 1.17, 1.46);
+    add(new THREE.BoxGeometry(1.62, 0.24, 3.12), 0xf1f5fb, 3.4, 2.53, 0);                      // the snow on it
+    add(new THREE.BoxGeometry(0.1, 1.15, 3.0), 0x7d5638, 4.1, 0.57, 0);                        // timber to the hip, open above
+    for (const z of [-1.44, 1.44]) {
+      add(new THREE.BoxGeometry(1.4, 1.15, 0.08), 0x7d5638, 3.4, 0.57, z);
+      for (const x of [2.72, 4.08]) add(new THREE.BoxGeometry(0.12, 2.3, 0.12), 0x5e4029, x, 1.15, z);
+    }
     add(new THREE.BoxGeometry(1.2, 0.1, 2.4), 0xb98a52, 3.5, 0.55, 0);                         // the bench
     let count = 0;
     for (const [g] of parts) count += g.attributes.position.count;

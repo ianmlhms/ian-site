@@ -21,7 +21,7 @@
  *           chimneys, terrace rails, roof housings) merged per DCELL m cell and drawn only within DETAIL_RADIUS m of the camera (not on
  *           Niddreg beyond a short radius). A street of chalets is ~40 triangles per house from afar instead of ~200. */
 import { SHADOW_GLSL } from './shadows.js';
-import { FOG_GLSL } from './snow-shader.js';
+import { FOG_GLSL, SNOW_LIGHT_GLSL } from './snow-shader.js';
 import { gpuOnly, still } from './gpu-mem.js';
 
 const THREE = window.THREE;
@@ -589,6 +589,7 @@ function material(env, cheap) {
       ${cheap ? '' : SHADOW_GLSL}
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uGlow, uOvercast, uShadowOn; uniform sampler2D uShadow, uNoise, uDetail; uniform vec4 uShadowRect;
       ${FOG_GLSL}
+      ${SNOW_LIGHT_GLSL}
       varying vec2 vUv; varying vec4 vInfo; varying vec3 vN; varying float vDist; varying vec3 vW;
       float h1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
       // a soft-edged box: 1 inside a..b, anti-aliased over w
@@ -730,7 +731,9 @@ function material(env, cheap) {
           // snow pushed against the wall at the foot, a dark damp line above it
           float foot = y + 0.2 - 0.55 * (bl.b - 0.35) - 0.2 * (gr.a - 0.5);
           col *= 1.0 - 0.25 * (1.0 - smoothstep(0.35, 1.0, foot));
-          col = mix(col, vec3(0.92, 0.94, 0.98), (1.0 - smoothstep(0.0, 0.32, foot)) * 0.92);
+          // (where the ground falls away the wall goes on below it: bare stone there, not a white sheet)
+          col = mix(col, stone * (0.8 + 0.4 * bl.g), 1.0 - smoothstep(-0.75, -0.45, foot));
+          col = mix(col, vec3(0.92, 0.94, 0.98), (1.0 - smoothstep(0.0, 0.32, foot)) * smoothstep(-0.7, -0.4, foot) * 0.92);
         }
         float vis = mix(1.0, texture2D(uShadow, (vW.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #ifndef CHEAP
@@ -738,17 +741,15 @@ function material(env, cheap) {
         #endif
         float lit = smoothstep(-0.1, 0.6, dot(N, uSunDir)) * vis;
         lit = mix(lit, floor(lit * 3.0 + 0.5) / 3.0, 0.3);
-        vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * (snowy > 0.5 ? 1.08 : 1.0);
-        // R8c: snow on a roof in the shade is the same soft light blue-grey as the snow on the ground (R8 snow-shader shadeL2), not the
-        //      saturated sky blue (the shaded roof sides read as blue tin roofs from above)
-        amb = mix(amb, vec3(dot(amb, vec3(0.3, 0.59, 0.11))) * vec3(0.93, 0.98, 1.08) * 1.06, snowy * 0.62);
-        // R8f: under the low evening sun a snowy roof in the shade is the light soft blue-grey of the ground's shade (snow-shader evK)
-        float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
-        amb = mix(amb, dot(amb, vec3(0.3, 0.59, 0.11)) * vec3(0.93, 0.985, 1.06) * 1.32, evK * snowy);
+        vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y);
         // the snow field in front of a wall throws light back at it: shaded timber stays timber, not black
         float bounce = (1.0 - snowy) * (1.0 - abs(N.y));
         amb = mix(amb, dot(amb, vec3(0.3, 0.59, 0.11)) * vec3(1.04, 1.0, 0.98), 0.45 * bounce);
-        vec3 c = col * (amb * (mix(0.62, 0.9, evK * snowy) + 0.42 * bounce) + uSunColor * lit * 0.82) + glow * vec3(1.0, 0.72, 0.36) * 0.9 + warm * vec3(1.0, 0.6, 0.27) * (0.12 + 0.55 * col);
+        vec3 c = col * (amb * (0.62 + 0.42 * bounce) + uSunColor * lit * 0.82) + glow * vec3(1.0, 0.72, 0.36) * 0.9 + warm * (1.0 - 0.7 * lit) * vec3(1.0, 0.6, 0.27) * (0.12 + 0.55 * col);
+        // snow on a roof has the light of the snow on the ground (one source: snow-shader.js), so both match in the shade and at any hour
+        vec3 shade, shadeC, litC;
+        snowLight(max(N.y, 0.2), 0.0, shade, shadeC, litC);
+        c = mix(c, col * mix(shadeC, litC, lit) * 1.03, snowy);
         if (snowy > 0.5) c += vec3(1.0, 0.62, 0.3) * uGlow * 0.05 * max(-N.y + 0.35, 0.0);              // the rolled edges catch the light from below
         gl_FragColor = vec4(applyFog(c, vW, 0.0), 1.0);
       }`,
