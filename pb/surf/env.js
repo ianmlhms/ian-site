@@ -155,7 +155,7 @@ vec3 skyColor(vec3 dir) {
     col += vec3(0.9, 0.95, 1.0) * smoothstep(0.9993, 0.9996, md) * uNight * 1.5;
   } else {
     float sd = max(dot(dir, uSunDir), 0.0);
-    col += uSunColor * smoothstep(0.99955, 0.99975, sd) * 3.0 * (1.0 - c * 0.9);
+    col += uSunColor * (smoothstep(0.9993, 0.99985, sd) * 3.0 + pow(sd, 900.0) * 0.45) * (1.0 - c * 0.9);   // soft rim and a glow: a hard edge looks like a paper disc
   }
   return col;
 }
