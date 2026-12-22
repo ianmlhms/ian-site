@@ -30,8 +30,9 @@ void main() {
     vWave = aWave;
     vec3 n = normal;
     // the whitewater is a tumbling pile, not a smooth ramp: its front and top are pushed out into lumps
+    // (not right at the camera: there the lumps are only a few triangles each)
     float pile = aWave.z * smoothstep(1.45, 1.8, aWave.x) * smoothstep(3.0, 5.0, aWave.y * ${NSEG.toFixed(1)}) * (1.0 - smoothstep(13.0, 15.0, aWave.y * ${NSEG.toFixed(1)}));
-    if (pile > 0.01) p += n * pile * 1.1 * (texture2D(uNoiseTex, vec2(p.x, p.z + uTime * ${BORE_SPEED} - p.y) * 0.07).g - 0.42);
+    if (pile > 0.01) p += n * pile * 1.1 * smoothstep(2.0, 16.0, distance(p.xz, uCam)) * (texture2D(uNoiseTex, vec2(p.x, p.z + uTime * ${BORE_SPEED} - p.y) * 0.07).g - 0.42);
     float fade = 1.0 - smoothstep(250.0, 325.0, max(abs(p.x - uCam.x), abs(p.z - uCam.y)));
     float a = uSwellAmp * fade;
     p.y += swellH(p.xz, uTime) * a;
@@ -85,10 +86,7 @@ void main() {
     }
   }
   #endif
-  // the camera's side decides, not the triangle's: two overlapping wave strips can fold a flat bit of the grid over
-  bool fromAir = uUnder < 0.5;
-  if (gl_FrontFacing != fromAir) N = -N;
-  if (!fromAir) {
+  if (uUnder > 0.5) {
     // seen from under the water: Snell's window to the sky, total reflection of the deep blue outside it
     vec3 Nw = -N;
     Nw = normalize(Nw + vec3(dn.x, 0.0, dn.y));
@@ -229,7 +227,7 @@ void main() {
   // the pattern's own gradients: where it changes over, the pixel next door has another uv and the automatic mip level draws a dotted line
   vec2 bx = dFdx(boreUv), by = dFdy(boreUv), sx = dFdx(vec2(vWorld.x, s)), sy = dFdy(vec2(vWorld.x, s));
   if (fb > 0.001 || floorK > 0.01 || atBoard) {
-    bool onIt = waveK > textureGrad(uNoiseTex, vWorld.xz * 0.05, bx * 0.05, by * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
+    bool onIt = waveK > 0.1 + 0.8 * textureGrad(uNoiseTex, vWorld.xz * 0.05, bx * 0.05, by * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
     bool bore = b > 1.66 && onIt;                                         // its foam tumbles along with the wave
     bool face = b <= 1.66 && onIt;
     vec2 fp = bore ? boreUv : face ? vec2(vWorld.x, s) : vWorld.xz;
@@ -491,6 +489,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
 
   function computeNormals() {
     for (let r = 0; r < nRows; r++) {
+      const isFlat = rowKind[r] === 0 || rowS[r] < 3 || rowS[r] >= 15;      // the sea and a wave's outer rows: always facing up, also where two close waves overlap and the grid folds
       const ra = Math.max(0, r - 1), rb = Math.min(nRows - 1, r + 1);
       for (let j = 0; j < C; j++) {
         const ja = Math.max(0, j - 1), jb = Math.min(C - 1, j + 1);
@@ -500,7 +499,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
         let nx = xy * sz - xz * sy, ny = xz * sx - xx * sz, nz = xx * sy - xy * sx;
         const l = Math.hypot(nx, ny, nz);
         const vi = (r * C + j) * 3;
-        if (l < 1e-9) { nx = 0; ny = 1; nz = 0; } else { nx /= l; ny /= l; nz /= l; }
+        if (l < 1e-9) { nx = 0; ny = 1; nz = 0; } else { const k = isFlat && ny < 0 ? -1 / l : 1 / l; nx *= k; ny *= k; nz *= k; }
         nrm[vi] = nx; nrm[vi + 1] = ny; nrm[vi + 2] = nz;
       }
     }
