@@ -150,8 +150,8 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
   function lyingPose(s, t) {
     const ph = s.paddlePhase || 0, pad = s.paddling || 0;
     P.pelvis.set(-0.2, 0.175, 0); P.chest.set(0.225, 0.29 + 0.03 * Math.sin(ph * 2) * pad, 0); P.headAt.set(0.5, 0.5, 0);   // back arched, head up
-    // legs together, the feet resting on the tail (a little kick while paddling)
-    P.lFoot.set(-1.0, 0.2 + 0.05 * Math.sin(t * 2) + 0.06 * pad * Math.sin(ph * 2), 0.05); P.rFoot.set(-1.01, 0.2 + 0.05 * Math.sin(t * 2 + 1) - 0.06 * pad * Math.sin(ph * 2), -0.05);
+    // (on his belly, the head to the nose: his left is -z) legs together, the feet resting on the tail (a little kick while paddling)
+    P.lFoot.set(-1.0, 0.2 + 0.05 * Math.sin(t * 2) + 0.06 * pad * Math.sin(ph * 2), -0.05); P.rFoot.set(-1.01, 0.2 + 0.05 * Math.sin(t * 2 + 1) - 0.06 * pad * Math.sin(ph * 2), 0.05);
     P.lPole.set(0, 1, 0); P.rPole.set(0, 1, 0);
     // the crawl: the hand enters the water ahead of the head next to the rail, pulls back under the board's edge to the hip, then
     // swings forward through the air with the elbow up
@@ -162,8 +162,8 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       else { const k = (u - 0.55) / 0.45; out.set(-0.27 + 1.05 * k, 0.12 + 0.26 * Math.sin(k * Math.PI), (0.36 + 0.08 * Math.sin(k * Math.PI)) * side); }
       out.lerp(tmpB.set(0.74, -0.06, 0.27 * side), 1 - pad);
     };
-    stroke(ph * 2, 1, P.lHand); stroke(ph * 2 + Math.PI, -1, P.rHand);
-    P.aPoleL.set(-0.3, 0.9 * pad - 0.3, 1); P.aPoleR.set(-0.3, 0.9 * pad - 0.3, -1);
+    stroke(ph * 2, -1, P.lHand); stroke(ph * 2 + Math.PI, 1, P.rHand);
+    P.aPoleL.set(-0.3, 0.9 * pad - 0.3, -1); P.aPoleR.set(-0.3, 0.9 * pad - 0.3, 1);
   }
   function standPose(s, t) {
     const cr = s.crouch || 0, lean = s.lean || 0, pump = s.pump || 0;
@@ -238,7 +238,7 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
           // the pop-up: hands on the rails press the chest up, then the feet swing under
           L.pelvis.y = Math.max(L.pelvis.y, 0.2 + st * 0.9); L.chest.y += 0.25 * Math.sin(st * Math.PI * 2);
           const push = 1 - st / 0.5;
-          L.lHand.lerp(tmpA.set(0.12, 0.08, 0.24), push); L.rHand.lerp(tmpA.set(0.12, 0.08, -0.24), push);
+          L.lHand.lerp(tmpA.set(0.12, 0.08, -0.24), push); L.rHand.lerp(tmpA.set(0.12, 0.08, 0.24), push);
         }
       } else savePose();
       // on a steep face the board tilts with the water, but he stays over his feet: his body turns part of the way back to upright
@@ -265,13 +265,13 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       const lying = mode === 'paddle' || mode === 'duck' || (mode === 'ride' && s.stand < 0.4);
       const trunk = tmpB.subVectors(J.chest, J.pelvis).normalize();
       // the hips / shoulders line runs along the board (left = nose side); lying it runs across it
-      const across = (out, turn) => { if (lying) out.set(0, 0, 1); else out.set(Math.cos(turn), 0, -Math.sin(turn)).addScaledVector(trunk, -Math.cos(turn) * trunk.x + Math.sin(turn) * trunk.z).normalize(); return out; };
+      const across = (out, turn) => { if (lying) out.set(0, 0, -1); else out.set(Math.cos(turn), 0, -Math.sin(turn)).addScaledVector(trunk, -Math.cos(turn) * trunk.x + Math.sin(turn) * trunk.z).normalize(); return out; };
       across(O.hipX, wiping ? 0 : P.twist * 0.35); across(O.shoulderX, wiping ? 0 : P.twist);
       O.pelvisY.copy(trunk).lerp(lying ? tmpA.set(1, 0, 0) : upright, lying ? 0.8 : 0.35).normalize();
       O.chestY.copy(trunk);
       if (lying) O.chestY.lerp(up, 0.22); else O.chestY.addScaledVector(tmpA.crossVectors(O.shoulderX, trunk), 0.16);        // the back is rounded
       O.chestY.normalize(); O.curl = lying ? -0.02 : 0.028;
-      const hipW = lying ? 0.085 : 0.1;
+      const hipW = lying ? 0.08 : 0.088;
       J.lHip.copy(J.pelvis).addScaledVector(O.hipX, hipW); J.rHip.copy(J.pelvis).addScaledVector(O.hipX, -hipW);
       J.lSh.copy(J.chest).addScaledVector(O.shoulderX, 0.17); J.rSh.copy(J.chest).addScaledVector(O.shoulderX, -0.17);
       // a raised arm lifts its shoulder
@@ -279,8 +279,8 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       J.neck.copy(J.chest).addScaledVector(O.chestY, 0.085);
       J.head.copy(J.neck).addScaledVector(tmpC.subVectors(L.headAt, J.neck).normalize(), 0.12);
       J.lFoot.copy(L.lFoot); J.rFoot.copy(L.rFoot); J.lHand.copy(L.lHand); J.rHand.copy(L.rHand);
-      solveIK(J.lHip, J.lFoot, BONES.thigh, BONES.shin, lying ? tmpC.set(0, -1, 0.1) : tmpC.copy(P.lPole), J.lKnee);
-      solveIK(J.rHip, J.rFoot, BONES.thigh, BONES.shin, lying ? tmpC.set(0, -1, -0.1) : tmpC.copy(P.rPole), J.rKnee);
+      solveIK(J.lHip, J.lFoot, BONES.thigh, BONES.shin, lying ? tmpC.set(0, -1, -0.1) : tmpC.copy(P.lPole), J.lKnee);
+      solveIK(J.rHip, J.rFoot, BONES.thigh, BONES.shin, lying ? tmpC.set(0, -1, 0.1) : tmpC.copy(P.rPole), J.rKnee);
       const elbowPole = tmpC.copy(upright).multiplyScalar(-1).add(tmpA.set(-0.1, 0, -0.45));
       solveIK(J.lSh, J.lHand, BONES.upper, BONES.fore, lying ? P.aPoleL : elbowPole, J.lEl);
       elbowPole.copy(upright).multiplyScalar(-1).add(tmpA.set(-0.35, 0, -0.35));
@@ -295,7 +295,7 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       if (wiping) face.set(Math.sin(s.tumble || 0), 0.2, Math.cos(s.tumble || 0));
       orientZ(head, J.head, face, lying ? tmpB.set(-0.2, 1, 0) : tmpB.subVectors(J.neck, J.chest).normalize().add(upright));
       O.neckX.set(1, 0, 0).applyQuaternion(head.quaternion).lerp(O.shoulderX, 0.4);
-      if (lying) { O.lToe.set(-1, -0.12, 0.08); O.rToe.set(-1, -0.12, -0.08); O.lSole.set(-0.3, -1, 0); O.rSole.copy(O.lSole); }
+      if (lying) { O.lToe.set(-1, -0.12, -0.08); O.rToe.set(-1, -0.12, 0.08); O.lSole.set(-0.3, -1, 0); O.rSole.copy(O.lSole); }
       else { O.lToe.set(0.62, 0, 0.8); O.rToe.set(0.12, 0, 1); O.lSole.copy(up); O.rSole.copy(up); }
       O.lBack.copy(up).addScaledVector(O.chestY, 0.3); O.rBack.copy(O.lBack);
       poseBones(J, O);

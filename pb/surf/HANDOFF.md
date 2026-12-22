@@ -443,8 +443,14 @@ Still painted 3D: no photo textures, no data files, everything is built at load.
 - **Track and spray** (`wake.js`): the board's track (two foam lines, the cut of the fins) is painted from above into a small map (`uTrail`, `uTrailRect`)
   that the water shader reads; it lies still on the water, so it climbs the face behind him. The fan off the rail is a ribbon of slices on their own
   arcs (`fan.feed`), torn into threads by noise; round drops fly off it. `pose({ steer })` lays both for screenshots.
-- **Legs in the wave**: in a deep turn the steep face cut the rider's knees off; body and head are drawn up to 0.5 m nearer than they are (not the feet).
+- **Whitewater and under water** (`water-view.js`, `env.js`): the broken wave's foam is laid out by z and y added (`boreUv`: both fall down its front, so it no
+  longer hangs in curtain folds) with heads and shade; the seabed has reef patches, rippled sand and fine caustics, the surface overhead dances, `waterHaze` has sun rays.
+- **Rider in the wave**: a steep face cut his legs off; board and feet are drawn 0.25 m nearer than they are, the rest of him 0.5 m (`surfer-paint.js`).
+- **Lying down his left is -z** (`surfer-model.js`): it was +z, so the body lay on its back under a head that looked forward, legs twisted.
+- **Mist** close to the camera fades by its size on screen (`PARTICLE_VS`): a puff wider than a third of the screen is only a pale ball.
+- **Low sun**: behind a cloud it is one wide glow (`skyColor`); on a clear day no small clouds stand in front of it (`sunGap` in clouds.js).
 - **Level knobs** (`config.js` QUALITY): skyMap, skySteps, skyStrips, coarse, plants, trackEvery, trackMap, fanN.
-- **Cost against 917385d0, everything together** (as above): low 2.74 -> 3.02 ms (+10 %), medium 6.50 -> 7.33 (+13 %), high 11.84 -> 14.22 (+20 %).
+- **Cost against 917385d0, everything together** (as above): low 2.66 -> 2.70 ms (+2 %, after 87 instead of 91 columns), medium 5.97 -> 6.69 (+12 %), high 10.80 -> 12.90 (+19 %).
+  Loading on the Mini takes 0.4 s (low) to 0.65 s (medium, high) longer: the body's mesh and the first sky.
   Measure under load (many frames, one readback at the end): with a readback per frame the GPU clocks down and cheap scenes look dear.
 - **Not tested**: a real iPad or iPhone.

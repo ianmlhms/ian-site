@@ -150,7 +150,11 @@ vec3 skyColor(vec3 dir) {
     vec2 sp = dir.xz / (dir.y + 0.3) * 220.0;
     float s = step(0.9965, hash12(floor(sp))) * smoothstep(0.05, 0.3, dir.y) * clear;
     col += vec3(s) * uNight * 0.9 + vec3(0.9, 0.95, 1.0) * smoothstep(0.9993, 0.9996, sd) * uNight * 1.5 * clear;
-  } else col += uSunColor * (smoothstep(0.9993, 0.99985, sd) * 3.0 + pow(sd, 900.0) * 0.45) * clear;   // soft rim and a glow: a hard edge looks like a paper disc
+  } else if (sd > 0.97) {
+    // soft rim and a glow (a hard edge looks like a paper disc); behind a cloud one wide glow, not a white blob in every gap
+    float open = smoothstep(0.75, 0.3, textureLod(uSkyMap, uSunDir.xz / (1.0 + uSunDir.y) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5, 4.5).a);
+    col += uSunColor * (smoothstep(0.9993, 0.99985, sd) * 3.0 * clear * open + pow(sd, 900.0) * 0.45 * mix(0.6, clear, open) + pow(sd, 220.0) * 0.4 * (1.0 - open));
+  }
   return col;
 }
 // under water: brighter and bluer towards the surface and the sun, dark towards the deep

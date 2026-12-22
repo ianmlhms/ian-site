@@ -185,7 +185,7 @@ void main() {
   float lowSun = (1.0 - smoothstep(0.08, 0.5, L.y)) * sunVis * (1.0 - uNight);
   vec3 sssCol = mix(vec3(0.03, 0.8, 0.62), vec3(0.2, 0.7, 0.24), lowSun * clamp(0.2 + thin, 0.0, 1.0)) * (mix(sunL, uSunColor * 0.62, lowSun) * 0.26 + ambL * 0.28);
   body += sssCol * sss * (1.0 - min(1.0, insideK));
-  body *= mix(1.0, mix(0.36 + 0.25 * uNight, 1.0, smoothstep(0.05, 0.8, hN + (bands - 0.5) * 0.35)), max(drawn, waveK * 0.7));
+  body *= mix(1.0, mix(0.36 + 0.25 * uNight + 0.34 * lowSun, 1.0, smoothstep(0.05, 0.8, hN + (bands - 0.5) * 0.35)), max(drawn, waveK * 0.7));
   vec3 deepTeal = vec3(0.012, 0.15, 0.17) * (sunL * 0.32 + ambL * 0.55);
   // the back wall: deep teal, a little lighter towards the top where the lip leaves it
   body = mix(body, deepTeal * (1.0 + 0.5 * smoothstep(13.6, 12.4, si)) + sssCol * 0.12 * smoothstep(12.9, 12.1, si), wallK * 0.85);
@@ -293,9 +293,8 @@ void main() {
     }
     if (trail.r > 0.02) {
       float tn = texture2D(uNoiseTex, w * vec2(0.8, 0.4)).g * 0.6 + texture2D(uNoiseTex, w * vec2(2.3, 1.1) + 0.3).a * 0.45;
-      foam = max(foam, smoothstep(1.02 - trail.r * 0.8, 1.42 - trail.r * 0.8, tn + 0.1) * (1.0 - 0.55 * drawn * smoothstep(0.35, 0.8, hN)));
+      foam = max(foam, smoothstep(0.3, 0.85, trail.r + (tn - 0.5) * (0.9 - 0.5 * trail.r)) * (1.0 - 0.55 * drawn * smoothstep(0.35, 0.8, hN)));
     }
-    float lumps = bore ? texture2D(uNoiseTex, boreUv * 0.13).r * 0.62 + texture2D(uNoiseTex, boreUv * 0.37 + 0.2).r * 0.38 : 0.75;       // the pile: heads of foam with shade between them
     if (foam > 0.004) {
       // thick foam is lumpy: lit from the sun's side, blue shade in the hollows
       vec2 nk = bore ? vec2(0.1) : face ? vec2(0.13, 0.07) : vec2(0.11);
@@ -303,7 +302,11 @@ void main() {
       vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
       float fd = max(dot(fN, L), 0.0);
       vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + mix(ambL, vec3(dot(ambL, vec3(0.3, 0.5, 0.2))), 0.45) * 0.78 + sssCol * sss * 0.5);
-      if (bore) foamCol *= mix(vec3(0.62, 0.76, 0.82), vec3(1.0), smoothstep(0.28, 0.6, lumps)) * (0.95 + 0.35 * lumps);
+      if (bore) {
+        // the pile: heads of foam with shade between them
+        float lumps = textureGrad(uNoiseTex, boreUv * 0.13, bx * 0.13, by * 0.13).r * 0.62 + textureGrad(uNoiseTex, boreUv * 0.37 + 0.2, bx * 0.37, by * 0.37).r * 0.38;
+        foamCol *= mix(vec3(0.62, 0.76, 0.82), vec3(1.0), smoothstep(0.28, 0.6, lumps)) * (0.95 + 0.35 * lumps);
+      }
       col = mix(col, foamCol, foam * 0.96);
     }
   }

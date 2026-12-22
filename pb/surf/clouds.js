@@ -99,16 +99,18 @@ void main() {
 
   // ---- the cumulus
   float t0 = shell(dir.y, 1.0), t1 = shell(dir.y, 1.0 + uKind.y);
+  float sunGap = 1.0 - low * smoothstep(0.96, 0.985, sd) * smoothstep(0.62, 0.45, uKind.x);     // on a clear day no crumbs of cloud in front of a low sun
   const int STEPS = STEP_COUNT;
   float dt = min(t1 - t0, 7.0) / float(STEPS), j = 0.35 + 0.3 * hash12(gl_FragCoord.xy), tHit = 0.0, wHit = 0.0;
   // light scatters forwards (a silver edge against the sun) and a little back
   float g1 = 0.62, g2 = -0.25;
   float phase = mix((1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * sd, 1.5), (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * sd, 1.5), 0.42);
+  phase /= 1.0 + 0.35 * low * phase;                           // (small clouds beside a low sun would shine like more suns)
   vec3 up = mix(zen * 1.15 + uHorizon * 0.25, uAnti * 0.9 + uGlow * 0.25, low) * uAmbient, under = mix(zen * 0.35 + uHorizon * 0.32 + vec3(0.0, 0.03, 0.05), uAnti * 0.5 + uGlow * 0.12, low) * uAmbient;
   vec3 Ls = normalize(vec3(L.x, max(L.y, 0.16), L.z));
   if (uKind.x > 0.01) for (int i = 0; i < STEPS; i++) {
     float t = t0 + (float(i) + j) * dt; vec3 p = dir * t;
-    float d = density(p, true);
+    float d = density(p, true) * sunGap;
     if (d <= 0.0) continue;
     float od = 0.0, st = 0.06;
     for (int k = 0; k < 5; k++) { od += density(p + Ls * st * 1.4, k < 2) * st; st *= 1.75; }

@@ -10,7 +10,7 @@ const along = (from, len, x, y, z) => v(x, y, z).normalize().multiplyScalar(len)
 
 /** The rest joints (rider space: y up, he faces +z, his left is +x; the pelvis is the origin). R = the mirror image of L. */
 export const REST = (() => {
-  const lHip = v(0.1, 0, 0), lSh = v(0.17, 0.44, 0);
+  const lHip = v(0.088, 0, 0), lSh = v(0.17, 0.44, 0);
   const lKnee = along(lHip, BONES.thigh, 0.36, -0.78, 0.5), lFoot = along(lKnee, BONES.shin, 0.04, -0.9, -0.44);
   const lEl = along(lSh, BONES.upper, 0.8, -0.58, -0.1), lHand = along(lEl, BONES.fore, 0.8, -0.3, 0.42);
   const out = { pelvis: v(0, 0, 0), chest: v(0, 0.44, 0), neck: v(0, 0.525, 0), lHip, lSh, lKnee, lFoot, lEl, lHand };
@@ -113,12 +113,12 @@ function bodyField() {
   const calf = mid(R0.lKnee, R0.lFoot, 0.3).add(v(0, 0, -0.016)), knee = R0.lKnee, thigh = mid(R0.lHip, R0.lKnee, 0.35).add(v(0.004, 0.006, 0.012));
   const deltoid = mid(R0.lSh, R0.lEl, 0.16), biceps = mid(R0.lSh, R0.lEl, 0.55), foreM = mid(R0.lEl, R0.lHand, 0.25);
   const torso = blend([
-    [ellipsoid(0, 0.03, -0.004, 0.134, 0.11, 0.096), 0.01],          // the pelvis
-    [ellipsoid(0, 0.17, 0.0, 0.119, 0.14, 0.086), 0.07],           // the waist
+    [ellipsoid(0, 0.03, -0.002, 0.118, 0.115, 0.086), 0.01],          // the pelvis
+    [ellipsoid(0, 0.17, 0.0, 0.12, 0.15, 0.085), 0.07],           // the waist
     [ellipsoid(0, 0.315, -0.006, 0.15, 0.16, 0.103), 0.07],         // the ribs
     [ellipsoid(0.07, 0.375, 0.05, 0.078, 0.06, 0.036), 0.06],     // the chest
     [ellipsoid(0.086, 0.335, -0.062, 0.07, 0.1, 0.04), 0.045],       // the back
-    [ellipsoid(0.06, -0.018, -0.032, 0.074, 0.084, 0.062), 0.07],     // the bottom
+    [ellipsoid(0.048, -0.022, -0.02, 0.06, 0.085, 0.052), 0.07],     // the bottom
     [cone(v(0.02, 0.5, -0.018), v(0.145, 0.452, -0.012), 0.046, 0.046), 0.05],    // the shoulders' slope to the neck
     [cone(v(0, 0.44, -0.012), v(0, 0.6, 0.01), 0.057, 0.049), 0.045],            // the neck
   ]);
@@ -127,7 +127,7 @@ function bodyField() {
     [cone(R0.lEl, foreM, 0.037, 0.043), 0.03], [cone(foreM, R0.lHand, 0.042, 0.027), 0.03],
   ]);
   const leg = blend([
-    [cone(R0.lHip, thigh, 0.088, 0.085), 0.01], [cone(thigh, knee, 0.083, 0.052), 0.04],
+    [cone(R0.lHip, thigh, 0.07, 0.077), 0.01], [cone(thigh, knee, 0.076, 0.054), 0.04],
     [ellipsoid(knee.x, knee.y, knee.z + 0.014, 0.042, 0.05, 0.042), 0.03],
     [cone(knee, calf, 0.05, 0.055), 0.03], [cone(calf, R0.lFoot, 0.053, 0.033), 0.04],
   ]);

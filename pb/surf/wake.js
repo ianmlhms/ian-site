@@ -20,7 +20,7 @@ const TRACK_FS = /* glsl */`
 varying vec4 vWake;              // across (-1..1), age (0..1), shown (0..1), how hard the board turned (0..1)
 void main() {
   float across = abs(vWake.x), age = vWake.y;
-  float railAt = 0.42 + 0.2 * age, rail = 1.0 - smoothstep(0.08, 0.3 + 0.3 * age, abs(across - railAt));
+  float railAt = 0.42 + 0.2 * age, rail = 1.0 - smoothstep(0.05, 0.22 + 0.32 * age, abs(across - railAt));
   float churn = (1.0 - smoothstep(0.35, 0.95, across)) * (0.3 + 0.4 * vWake.w) * smoothstep(0.0, 0.12, age);
   float foam = max(rail * (0.72 + 0.28 * vWake.w), churn) * pow(1.0 - age, 0.8) * smoothstep(1.0, 0.8, across);
   float cut = (1.0 - smoothstep(0.05, 0.24, across)) * (1.0 - smoothstep(0.05, 0.6, age));

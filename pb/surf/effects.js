@@ -48,7 +48,7 @@ void main() {
   vAlpha = aData.y * (aData.z < 0.5 ? clamp(size * 0.6, 0.35, 1.0) : 1.0); vKind = aData.z; vSeed = aData.w;
   // spray right at the camera would fill the screen (white streaks): it fades out within a few metres of the lens
   float dz = -mv.z;
-  vAlpha *= aData.z > 1.5 ? smoothstep(1.2, 4.5, dz) : smoothstep(0.5, 2.2, dz);
+  vAlpha *= aData.z > 1.5 ? smoothstep(2.0, 6.5, dz) * smoothstep(0.42, 0.16, full / uRes.y) : smoothstep(0.5, 2.2, dz);      // (a puff wider than a third of the screen is only a pale ball)
   // and spray between the camera and the rider (or at his own depth: the rail spray of a hard turn) is thinned out over his body on
   // screen, from his feet to his head, so he stays visible; the fan beside and behind him stays
   vec4 fv = viewMatrix * vec4(uFocusPos, 1.0);
@@ -101,6 +101,7 @@ void main() {
     if (r > 1.0) discard;
     float n = 1.8 * smoothstep(0.38, 0.8, texture2D(uCloudTex, c * 0.22 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.12);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
+    col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.2, 0.55);     // (all orange it looks like smoke)
     a *= exp(-r * 3.0) * (1.0 - r) * 0.11 * n * vShape.x;
   }
   col = applyFog(col, d, -V);
