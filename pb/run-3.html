@@ -70,7 +70,7 @@ function fit(){ // size the canvas to the stage, backing store at device resolut
   C.width=Math.round(GW*k*dpr);C.height=Math.round(GH*k*dpr);
 }
 new ResizeObserver(fit).observe(stage);fit();
-const RESTART_LOCK_MS=600,PLATFORM_COUNT=1500;
+const RESTART_LOCK_MS=600,PLATFORM_COUNT=6000;
 let player,platforms,speed,dist,gameOver,overAt=0,touchJump=false,started=false,keys={},gravity;
 
 class Player{
@@ -88,7 +88,7 @@ class Player{
     this.onGround=false;
     for(let p of platforms){
       let px=p.x-cameraX;
-      if(this.x+this.w>px&&this.x<px+p.w&&this.y+this.h>p.y&&this.y+this.h<p.y+20&&this.vy>=0){
+      if(this.x+this.w>px&&this.x<px+p.w&&this.y+this.h>p.y&&this.y+this.h<p.y+Math.max(20,this.vy*m+1)&&this.vy>=0){   // a long frame falls further than 20 px
         this.y=p.y-this.h;this.vy=0;this.onGround=true;this.jumping=false;
       }
     }
