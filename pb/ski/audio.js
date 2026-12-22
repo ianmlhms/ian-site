@@ -281,7 +281,7 @@ export function createAudio({ win = window } = {}) {
       const L = layers;
       const live = f.riding && !f.paused ? 1 : 0;
       const v = f.speed || 0;
-      const g = f.grounded ? 1 : 0;
+      const g = f.grounded ? 1 : 0, floor = f.ground === 'floor' ? 1 : 0;       // a station floor: no snow under the skis, only a dry scrape
       const windy = f.weather === 'snow' || f.weather === 'fog' ? 1.6 : f.weather === 'cloudy' ? 1.2 : 1;
       // wind by speed (it roars from ~60 km/h), gusting
       const wv = smooth(3, 22, v);
@@ -295,15 +295,15 @@ export function createAudio({ win = window } = {}) {
       const sp = smooth(2, 16, v) * g * live;
       const carve = clamp(Math.abs(f.edge || 0) * 1.4, 0, 1) * (1 - clamp((f.slip || 0) * 2, 0, 1));
       const piste = clamp(f.piste == null ? 1 : f.piste, 0, 1);
-      set(L.carveG.gain, sp * carve * 0.32 * (0.35 + 0.65 * piste));
+      set(L.carveG.gain, (1 - floor) * sp * carve * 0.32 * (0.35 + 0.65 * piste));
       set(L.carveBp.frequency, 2200 + 1800 * smooth(4, 25, v));
-      set(L.powderG.gain, sp * (1 - piste) * (0.12 + 0.25 * carve));
+      set(L.powderG.gain, (1 - floor) * sp * (1 - piste) * (0.12 + 0.25 * carve));
       set(L.powderLp.frequency, 500 + 900 * smooth(3, 20, v));
-      const scrape = clamp((f.slip || 0) * 2.2 + (f.brake || 0) * 0.9, 0, 1) * smooth(1, 10, v) * g * live;
+      const scrape = clamp((f.slip || 0) * 2.2 + (f.brake || 0) * 0.9 + 0.35 * floor, 0, 1) * smooth(1, 10, v) * g * live;
       set(L.scrapeG.gain, scrape * 0.28 * (0.5 + 0.5 * piste));
       set(L.scrapeBp.frequency, (700 + 500 * smooth(2, 18, v)) * (0.65 + 0.55 * piste));      // hard groomed snow rings higher than off-piste
       L.am.frequency.setTargetAtTime(18 + v * 1.6, ctx.currentTime, 0.1);
-      set(L.glideG.gain, sp * 0.08 * (1 - carve * 0.6));
+      set(L.glideG.gain, (1 - floor) * sp * 0.08 * (1 - carve * 0.6));
       // lift: the line drones within ~150 m; a station (<~90 m) adds the bull wheel's machinery, a crowd and the chairs clacking over the sheaves
       const liftK = Number.isFinite(f.lift) ? clamp(1 - f.lift / 160, 0, 1) : 0;
       const stK = Number.isFinite(f.station) ? clamp(1 - f.station / 90, 0, 1) : 0;

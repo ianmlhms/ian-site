@@ -489,6 +489,9 @@ async function boot() {
   const snowAt = (x, z) => field.height(x, z);                                // lifts.js draws the decks on field.height at the frame
   const deckAt = (x, z) => (nearStation(x, z) ? modes.lifts.world.deckTop(x, z, snowAt) : -Infinity);
   const standHeight = (x, z) => { const g = surface.height(x, z), d = deckAt(x, z); return d > g ? d : g; };
+  /** What the skis stand on: 'floor' = a station deck (no snow), 'street' = a ploughed village street (packed), else 'snow'. */
+  const underSkis = (x, z) => (deckAt(x, z) > surface.height(x, z) ? 'floor' : roads && roads.onStreet(x, z) ? 'street' : 'snow');
+  let skiGround = 'snow';
   const standNormal = (x, z, out) => { if (deckAt(x, z) > surface.height(x, z)) { out.x = 0; out.y = 1; out.z = 0; return out; } return surface.normal(x, z, out); };
   const world = {
     height: standHeight,
@@ -1931,7 +1934,8 @@ async function boot() {
       } else ghostModel.setVisible(false);
       // spray: carving hard, braking, or skidding
       // R7-C: spray.js works out the arc / powder / tracks from the skier state itself
-      spray.update(rpOn ? replay.effectDt(dt) : dt, st, rpOn ? replay.sprayAmount : game.screen === 'ski' && !ride && !game.paused ? 1 : 0, pixelRatio(), camera, (canvas.clientHeight || window.innerHeight) * pixelRatio(), skier.board);
+      skiGround = underSkis(st.x, st.z);
+      spray.update(rpOn ? replay.effectDt(dt) : dt, st, skiGround === 'floor' ? 0 : rpOn ? replay.sprayAmount : game.screen === 'ski' && !ride && !game.paused ? 1 : 0, pixelRatio(), camera, (canvas.clientHeight || window.innerHeight) * pixelRatio(), skier.board, skiGround === 'street');
     }
     // world upkeep (time-sliced)
     const watched = mp && mp.focusPoint ? mp.focusPoint() : null;             // a spectator: the tiles follow the racer / the pack he watches
@@ -1974,7 +1978,7 @@ async function boot() {
       const info3 = surface.info(st.x, st.z, 3);
       audio.update({
         riding, paused: game.paused, speed: st.speed, edge: st.edge, slip: st.slip, brake: st.brake, grounded: st.grounded,
-        piste: surface.info(st.x, st.z, 0), forest: surface.info(st.x, st.z, 1), village: Math.max(0, -info3) > 0.05 ? 1 : nearVillage,
+        ground: skiGround, piste: skiGround === 'street' ? 1 : surface.info(st.x, st.z, 0), forest: surface.info(st.x, st.z, 1), village: Math.max(0, -info3) > 0.05 ? 1 : nearVillage,
         lift: lifts ? liftDist : Infinity, station: lifts ? stationDist : Infinity, altitude: st.y, weather: env.state.weatherId, time: env.state.timeId,
         avalanche: avalanches ? avalanches.loudness(camera.position.x, camera.position.z) : 0,          // R7-C2: the rumble
       });

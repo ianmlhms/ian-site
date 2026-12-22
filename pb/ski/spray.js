@@ -166,15 +166,16 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
   }
   return {
     stats, points, tracks,
-    /** amount: 1 = skiing (0 = nothing new is thrown: map / pause); viewH = drawing buffer height (px), fov in degrees. */
-    update(dt, s, amount, pixelRatio, camera = null, viewH = 900, board = false) {
+    /** amount: 1 = skiing (0 = nothing new is thrown: map / pause); viewH = drawing buffer height (px), fov in degrees; packed = a
+     *  ploughed street: no loose powder, no tracks. On a floor without snow (a station deck) the caller passes amount 0. */
+    update(dt, s, amount, pixelRatio, camera = null, viewH = 900, board = false, packed = false) {
       time += dt; tu.uTime.value = time;
       u.uRider.value.set(s.x, s.y + 1.18, s.z);
       if (camera) u.uScale.value = viewH / (2 * Math.tan((camera.fov * Math.PI / 180) / 2));
       u.uMaxPoint.value = Math.min(budget.maxPoint * Math.max(1, pixelRatio), viewH * 0.38, 510);
       if (dt <= 0) return;                                          // a paused replay keeps the same cloud
       const speed = s.speed || 0, emitted = stats.emitted;
-      const fresh = s.snow !== undefined ? clamp(1 - s.snow * 1.6, 0, 1) : 0;     // world.snow = the piste share: off the piste = fresh snow
+      const fresh = s.snow !== undefined && !packed ? clamp(1 - s.snow * 1.6, 0, 1) : 0;     // world.snow = the piste share: off the piste = fresh snow
       const onSnow = amount > 0 && !(s.rail >= 0);
       const grounded = s.grounded && !s.crash && onSnow;
       const fx = Math.cos(s.heading), fz = Math.sin(s.heading), sx = -fz, sz = fx;

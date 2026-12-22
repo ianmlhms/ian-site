@@ -42,6 +42,26 @@ export const flow = {
       // every tile in before the next page load (WebKit reports fetches cut off by a navigation as page errors)
       await page.waitForFunction(() => document.documentElement.dataset.skiTilesDone === "1", null, { timeout: 240000 }).catch(() => {});
     }
+    h.step("no powder and no ski tracks on the station floor or a ploughed street, both off the piste");
+    const snow = await page.evaluate(async () => {
+      const k = window.__ski, s0 = k.state, out = {};
+      await new Promise((ok, no) => { let n = 0; const t = setInterval(() => { if (k.roads && k.lifts) { clearInterval(t); ok(); } else if (n++ > 300) { clearInterval(t); no(new Error("no streets / lifts")); } }, 100); });
+      const find = (test, from = 0) => { for (let r = from; r < 700; r += 4) for (let i = 0; i < 48; i++) { const a = i / 48 * 2 * Math.PI, x = s0.x + Math.cos(a) * r, z = s0.z + Math.sin(a) * r; if (test(x, z)) return [x, z]; } return null; };
+      const onDeck = (x, z) => k.deckAt(x, z) > k.surface.height(x, z), piste = (x, z) => k.surface.info(x, z, 0);
+      const spots = { floor: find(onDeck), street: find((x, z) => !onDeck(x, z) && k.roads.onStreet(x, z) && piste(x, z) < 0.05 && !k.world.hit(x, z, 3, k.standHeight(x, z)), 60), field: find((x, z) => !onDeck(x, z) && !k.roads.onStreet(x, z) && piste(x, z) < 0.05 && !k.world.hit(x, z, 3, k.standHeight(x, z)), 60) };
+      for (const [name, p] of Object.entries(spots)) {
+        if (!p) { out[name] = null; continue; }
+        k.place(p[0], p[1], 0);
+        k.game.hold = false;                                               // (and state.hold: he would stand still until an input)
+        const before = { ...k.spray.stats };
+        for (let i = 0; i < 25; i++) { const x = p[0] + (i % 2) * 0.8, y = k.standHeight(x, p[1]); Object.assign(k.state, { x, z: p[1], y, vx: 9, vz: 0, speed: 9, grounded: true, crash: 0, brake: 0, edge: 0, hold: 0 }); await new Promise((r) => requestAnimationFrame(r)); }
+        out[name] = { grains: k.spray.stats.emitted - before.emitted, tracks: k.spray.stats.tracks - before.tracks };
+      }
+      return out;
+    });
+    h.expect(snow.floor && snow.floor.grains === 0 && snow.floor.tracks === 0, `the station floor: ${JSON.stringify(snow.floor)}`);
+    h.expect(snow.street && snow.street.tracks === 0 && snow.street.grains < snow.field.grains, `the street: ${JSON.stringify(snow.street)}`);
+    h.expect(snow.field && snow.field.grains > 0 && snow.field.tracks > 0, `the open field: ${JSON.stringify(snow.field)}`);
     console.log(lines.map((l) => `      ${l}`).join("\n"));
     h.eq(errors, [], "no page errors");
   },

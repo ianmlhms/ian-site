@@ -293,6 +293,15 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
       }
       stats.triangles = t;
     },
+    /** Is (x, z) on a ploughed street or path (not on its bank)? */
+    onStreet(x, z) {
+      const c = keys.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)), D = net.data;
+      return !!c && c.segs.some((s) => {
+        const o = s * STRIDE, ax = D[o], az = D[o + 1], ux = D[o + 2] - ax, uz = D[o + 3] - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1e-9)));
+        return Math.hypot(x - ax - ux * t, z - az - uz * t) < D[o + 6];
+      });
+    },
     setLevel(next) { fineR = FINE_RADIUS[next] || FINE_RADIUS.medium; },
   };
 }
