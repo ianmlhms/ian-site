@@ -144,20 +144,20 @@ function resetWorld(){
   updateHud();Arcade.score(score);
 }
 function startGame(){Arcade.startRun();hidePanel();resetWorld();state='playing'}
-function endGame(){
+function endGame(why){
   state='over';mouseTrail=[];Arcade.gameOver(score);
   const isBest=recordBest(score);updateHud();
-  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),body:why,big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';mouseTrail=[];
   showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
-function loseLife(){
+function loseLife(why){
   if(state!=='playing')return;
   lives--;updateHud();
-  if(lives<=0)endGame();
+  if(lives<=0)endGame(why);
 }
 
 function spawn(){
@@ -197,7 +197,7 @@ C.addEventListener('pointermove',e=>{
     // distance from the fruit to the whole swipe segment, so a fast swipe cannot skip over it
     if(distToSegment(f.x,f.y,from.x,from.y,mx,my)<f.r+SLICE_REACH){
       f.sliced=true;
-      if(f.bomb){addP(f.x,f.y,COLOR.danger,20);loseLife()}
+      if(f.bomb){addP(f.x,f.y,COLOR.danger,20);loseLife(L('Du hues eng Bomm getraff.','You hit a bomb.'))}
       else{score++;Arcade.score(score);updateHud();addP(f.x,f.y,COLOR.amber,15)}
     }
   }
@@ -210,7 +210,7 @@ function update(){
   for(let i=fruits.length-1;i>=0;i--){
     let f=fruits[i];f.x+=f.vx;f.y+=f.vy;f.vy+=GRAVITY;f.rot+=f.rv;
     if(f.y>H+50){
-      if(!f.sliced&&!f.bomb)loseLife();
+      if(!f.sliced&&!f.bomb)loseLife(L('Uebst ass erofgefall.','You let fruit fall.'));
       fruits.splice(i,1);
     }
   }
