@@ -81,7 +81,7 @@
     $('phoneTitle').textContent = t('devicePhoneTitle');
     $('phoneText').textContent = t('devicePhoneBlock');
     $('phoneHint').textContent = t('devicePhoneHint');
-    $('phoneBack').addEventListener('click', () => { const a = document.querySelector('.arcade-bar__back'); if (a) a.click(); else location.href = '/pixelbreak.html'; });
+    $('phoneBack').addEventListener('click', () => { /* in the arcade the back button belongs to the page around this frame: loading the arcade here would nest it */ const a = document.querySelector('.arcade-bar__back') || window.parent.document.querySelector('.arcade-bar__back'); if (a) a.click(); else location.href = '/pixelbreak.html'; });
     $('pauseQuality').textContent = gfxTitle() + ': ' + qualityName();
     $('btnQuality').textContent = 'Q · ' + (GFX ? GFX.LABELS[quality] : qualityName());   // the HUD chip stays as short as before (the pause screen shows "Automatesch (Niddreg)")
     $('btnFast').title = t('fastTitle'); $('btnRev').title = t('reverseTitle');
