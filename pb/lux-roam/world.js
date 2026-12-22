@@ -393,6 +393,7 @@ export async function load() {
     bed,
     elevation,
     near,
+    rails,
     tiles: new Set(Object.keys(m.tiles).map(Number)),
     tile: tileReader(m),
     border: m.border,

@@ -5,6 +5,7 @@ import { other, piece } from './world.js';
 import { MARK, laneLayout, stopLine, controls } from './markings.js';
 import { insidePoly } from './landmark-util.js';
 import { PAVED_SQUARES } from './paved-squares.js';
+const PAVED_NEAR = 8; // m, more than a ground cell across
 
 const classes =
   'motorway trunk primary secondary tertiary unclassified residential living_street road service'.split(' ');
@@ -81,6 +82,23 @@ export function pavedAt(c, x, z) {
   for (const m of c.paved)
     if (x >= m.x0 && x <= m.x1 && z >= m.z0 && z <= m.z1 && insidePoly(m.poly, x, z)) return true;
   return false;
+}
+// Metres to the closest edge of a paved area, more than 0 inside it.
+export function pavedDepth(c, x, z) {
+  let best = -PAVED_NEAR;
+  for (const { x0, x1, z0, z1, poly } of c?.paved || []) {
+    if (x < x0 + best || x > x1 - best || z < z0 + best || z > z1 - best) continue;
+    let d = Infinity;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [ax, az] = poly[j],
+        dx = poly[i][0] - ax,
+        dz = poly[i][1] - az,
+        t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+    }
+    best = Math.max(best, insidePoly(poly, x, z) ? d : -d);
+  }
+  return best;
 }
 function joinNormal(e, n, c, s) {
   if (n.degree === 2) {

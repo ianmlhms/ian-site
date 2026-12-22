@@ -15,7 +15,10 @@ const WIRE = col('#645d56'),
   WOOD = col('#63564e'),
   BED = col('#776e66');
 const RAIL_X = 0.7175,
-  SLAB = 1.4; // m: platform over a road
+  SLAB = 1.4, // m: platform over a road
+  FINE = 1.75, // m between two cuts where the ground falls away
+  BANK = 3, // m: a higher drop gets a wall
+  ABUTMENT = 1.7; // m between a road and the wall under the track
 function canvasTex(key, w, h, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -224,19 +227,66 @@ function segment(B, world, line, close) {
     // Set the rails into the asphalt at a level crossing.
     return q && !q.e.bridge && !q.e.tube && q.dist < q.e.w + 1 && Math.abs(q.h - y) < 0.7 ? q.h - 0.115 : y;
   };
+  // What holds the ballast up where the ground falls away, mostly beside a road under the line.
+  const support = (u, y) => {
+    if (flags & 2) return { deck: true };
+    const sides = [-1, 1].map((side) => {
+      const [X, , Z] = at(u, side * 2.7, 0),
+        q = world.near(X, Z),
+        fall = y - 0.55 - world.bed(X, Z);
+      return {
+        fall: fall > 0.4 ? fall : 0,
+        room: q ? q.dist - q.e.w : Infinity,
+        under: q && !q.e.tube && q.dist < q.e.w + ABUTMENT && y - q.h > 4,
+      };
+    });
+    const [X, , Z] = at(u, 0, 0),
+      q = world.near(X, Z);
+    return {
+      deck: sides.some((o) => o.under) || (q && !q.e.tube && q.dist < q.e.w + ABUTMENT && y - q.h > 4),
+      held: sides.some((o) => o.fall),
+      sides,
+    };
+  };
   let start = 0,
-    a = yAt(0);
+    a = yAt(0),
+    from = support(0, a);
   const gauge = flags & 32 ? 0.5 : RAIL_X;
   while (start < len) {
-    const end = Math.min(start + 7, len),
+    let end = Math.min(start + 7, len),
+      b = yAt(end),
+      to = support(end, b);
+    if (!(flags & 2) && (from.deck || from.held || to.deck || to.held) && end - start > FINE) {
+      end = start + FINE;
       b = yAt(end);
+      to = support(end, b);
+    }
+    const deck = from.deck && to.deck;
     const strip = (lo, hi, h, k, tint) =>
       B.quad(at(start, lo, a + h), at(start, hi, a + k), at(end, hi, b + k), at(end, lo, b + h), tint);
+    // A bank of ballast in open land, a wall beside a road.
+    const hold = (side, p, q) => {
+      const foot = (u, y, { sides }) => {
+        const o = sides?.[(side + 1) / 2] || { fall: 0, room: 0 },
+          out = o.fall < BANK && o.room > o.fall * 1.5 + 1 ? o.fall * 1.5 : 0;
+        return { p: at(u, side * (2.7 + out), y - 0.55 - o.fall - 0.4), wall: o.fall && !out };
+      };
+      const f = foot(start, a, p),
+        g = foot(end, b, q);
+      B.quad(at(start, side * 2.7, a - 0.55), at(end, side * 2.7, b - 0.55), g.p, f.p, f.wall || g.wall ? concrete : BED);
+    };
+    if (!(flags & 2) && from.deck !== to.deck) {
+      // The abutment.
+      const [u, y] = from.deck ? [end, b] : [start, a],
+        low = Math.max(...(from.deck ? to : from).sides.map((o) => o.fall)) + 0.95;
+      B.quad(at(u, -2.7, y), at(u, 2.7, y), at(u, 2.7, y - low), at(u, -2.7, y - low), concrete);
+    }
     strip(-2, 2, 0, 0, BED);
-    if (flags & 2) strip(-2, 2, -1.6, -1.6, steel);
+    if (deck) strip(-2, 2, -1.6, -1.6, steel);
     for (const side of [-1, 1]) {
       strip(side * 2, side * 2.7, 0, -0.55, BED);
-      if (flags & 2) strip(side * 2, side * 2, 0.24, -1.62, concrete);
+      if (deck) strip(side * 2, side * 2, 0.24, -1.62, concrete);
+      else if (from.held || to.held) hold(side, from, to);
       const v = side * gauge;
       strip(v - 0.062, v + 0.062, 0.24, 0.24, white);
       if (close) strip(v, v, 0.23, 0, coal);
@@ -265,6 +315,7 @@ function segment(B, world, line, close) {
     }
     start = end;
     a = b;
+    from = to;
   }
 }
 export function railway(scene, world, day, tracks, stops, crossings, platforms) {

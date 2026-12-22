@@ -6,7 +6,7 @@ const PALETTE = [
 ].map((c) => [c >> 16, (c >> 8) & 255, c & 255]);
 const FOREST = 1,
   WATER = 2;
-const SHORE = 0.45, // share of water around a point that makes it wet
+const SHORE = 0.37, // share of water around a point that makes it wet
   CANOPY = 12.5, // m between two points of the forest roof
   ROOF = 11,
   RIM = 1.5,
@@ -35,39 +35,45 @@ export function landClass(tiles) {
     return mask ? mask[Math.floor((z % 1000) / 10) * 100 + Math.floor((x % 1000) / 10)] : 0;
   };
 }
-// Land colour and share of water at one corner, from the four cells around it.
+// Land colour and share of water at one corner, from the 20 m around it.
+// Less than that and the shore follows the 10 m squares of the mask like stairs.
+const AROUND = [-7.5, -2.5, 2.5, 7.5];
 export function corner(classAt, x, z) {
   const sum = [0, 0, 0];
   let wet = 0;
-  for (const dx of [-4.9, 4.9])
-    for (const dz of [-4.9, 4.9]) {
+  for (const dx of AROUND)
+    for (const dz of AROUND) {
       const c = classAt(x + dx, z + dz);
       if (c === WATER) wet++;
       else for (let i = 0; i < 3; i++) sum[i] += PALETTE[c][i];
     }
-  return { wet: wet / 4, land: wet < 4 ? sum.map((v) => v / (4 - wet)) : PALETTE[0] };
+  return { wet: wet / 16, land: wet < 16 ? sum.map((v) => v / (16 - wet)) : PALETTE[0] };
 }
-// Split a convex ring where the share of water passes the shore level.
-export function clipShore(ring, wantWet) {
+// Split a convex ring where one of its values passes a level: the share of water
+// at the shore, the distance to the edge of a paved area.
+export function clip(ring, key, level, above) {
   const out = [];
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length],
-      ina = a.wet >= SHORE === wantWet,
-      inb = b.wet >= SHORE === wantWet;
+      ina = a[key] >= level === above,
+      inb = b[key] >= level === above;
     if (ina) out.push(a);
     if (ina === inb) return;
-    const t = (SHORE - a.wet) / (b.wet - a.wet);
+    const t = (level - a[key]) / (b[key] - a[key]),
+      blend = (k) => a[k] + (b[k] - a[k]) * t;
     out.push({
       p: a.p.map((v, k) => v + (b.p[k] - v) * t),
       tint: a.tint.map((v, k) => v + (b.tint[k] - v) * t),
-      wet: SHORE,
+      wet: blend('wet'),
+      paved: blend('paved'),
+      [key]: level,
     });
   });
   return out;
 }
 export function paintCell(batch, ring) {
   for (const wantWet of [false, true]) {
-    const part = clipShore(ring, wantWet);
+    const part = clip(ring, 'wet', SHORE, wantWet);
     for (let i = 2; i < part.length; i++)
       batch.blend(
         [part[0].p, part[i - 1].p, part[i].p],

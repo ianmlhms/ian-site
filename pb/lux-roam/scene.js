@@ -2,12 +2,12 @@ import { frontage } from './verges.js';
 import { groundPaint } from './ground.js';
 import { fittings } from './fittings.js';
 import { grass } from './grass.js';
-import { street, island, pavedAt } from './streets.js';
+import { street, island, pavedAt, pavedDepth } from './streets.js';
 import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { HEDGE_SIDE, HEDGE_TOP, canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
+import { HEDGE_SIDE, HEDGE_TOP, canopy, clip, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
@@ -98,6 +98,7 @@ const between = (ring, u, v) => {
   return {
     p: [0, 1, 2].map((i) => sum((c) => c.p[i])),
     wet: sum((c) => c.wet),
+    paved: sum((c) => c.paved),
     tint: [0, 1, 2].map((i) => sum((c) => c.tint[i])),
   };
 };
@@ -194,8 +195,11 @@ export function landscape(scene, world, day) {
           Z = z + j * step,
           Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1,
           { wet, land } = corner(classAt, X, Z),
-          k = light(X, Z);
-        rows[j].push({ p: [X, Y - 0.095, Z], wet, tint: land.map((v) => Math.min(255, v * k)) });
+          k = light(X, Z),
+          rail = detail && world.rails.near(X, Z);
+        // Railway land is only paved level with the track, not down a bank.
+        const paved = !detail || (rail && rail.y - Y > 1) ? -1 : pavedDepth(site, X, Z);
+        rows[j].push({ p: [X, Y - 0.095, Z], wet, paved, tint: land.map((v) => Math.min(255, v * k)) });
       }
     }
     // The slope at a tunnel mouth passes the driving space. Leave a hole there.
@@ -215,13 +219,16 @@ export function landscape(scene, world, day) {
         const X = x + i * step,
           Z = z + j * step,
           c = classAt(X - step / 2, Z - step / 2);
-        const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
-        const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]];
+        const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]],
+          square = ring.reduce((sum, v) => sum + v.paved, 0) > 0;
         // At a river the ground follows the bank, not the squares of the paving.
-        const paved =
-          square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet));
-        lay(ring, paved ? (r) => batch.quad(...r.map((v) => v.p), PAVING) : (r) => paintCell(batch, r));
-        if (!detail || paved) continue;
+        const oldTown = innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet > 0.2);
+        lay(ring, (r) => {
+          const part = oldTown ? r : clip(r, 'paved', 0, true);
+          for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, PAVING);
+          if (!oldTown) paintCell(batch, part.length ? clip(r, 'paved', 0, false) : r);
+        });
+        if (!detail || square || oldTown) continue;
         // Vineyard rows follow the slope of individual OSM parcels.
         if (c === 7) {
           if (free(X - 2.5, Z - 2.5, 5.6, 3.6)) vines(batch, [ring[0].p, ring[3].p, ring[2].p, ring[1].p]);
