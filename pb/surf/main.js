@@ -13,7 +13,7 @@ import { createClouds } from './clouds.js';
 import { createSurfer, dangerAhead } from './surfer.js';
 import { createAutopilot } from './autopilot.js';
 import { createLineupReturn, peakSpot, PEAK, LINEUP } from './lineup.js';
-import { createSurferModel } from './surfer-model.js';
+import { createSurferModel, placeModel } from './surfer-model.js';
 import { createBots } from './bots.js';
 import { createEffects } from './effects.js';
 import { createChaseCam } from './camera.js';
@@ -93,7 +93,7 @@ async function boot() {
   const events = [];
   const player = createSurfer({ ocean, onEvent: (type, data) => events.push({ type, data }) });
   const model = createSurferModel({ scene, coarse: q.coarse });
-  const bots = createBots({ scene, ocean, effects, count: 2, coarse: q.coarse * 1.5 });
+  const bots = createBots({ scene, ocean, effects, onDropIn: () => ui.toast(T.dropIn), count: 2, coarse: q.coarse * 1.5 });
   const chase = createChaseCam(camera, ocean);
   let post = q.post ? createPost(renderer) : null;
   const audio = createAudio();
@@ -329,14 +329,15 @@ async function boot() {
     const playing = game.phase === 'play' && !game.paused;
     const inp = input.read(ap.on && playing ? autopilotInput(dt) : override);
     if ((playing || game.phase === 'menu' || game.phase === 'result') && !game.freeze) {
-      if (!playing) ocean.step(dt);
+      acc += dt;
+      if (!playing) for (; acc >= STEP; acc -= STEP) { ocean.step(STEP); bots.step(STEP, player.s); }
       else {
-        acc += dt;
         let first = true, n = 0;
         while (acc >= STEP && n < 8) {
           ocean.step(STEP);          // with the rider, step by step: a wave that jumps 0.3 m a frame on a slow device throws him off its top
           player.s.assist = tutorial.assist;
           player.step(STEP, first ? inp : { ...inp, jumpPressed: false, downPressed: false });
+          bots.step(STEP, player.s);
           first = false; acc -= STEP; n++;
           handleEvents();
           if (game.riding) scoring.frame(player.s, STEP, Math.max(1.5, smp.h || 3));
@@ -393,8 +394,7 @@ async function boot() {
     sunLight.position.copy(camera.position).addScaledVector(env.sunDir, 60);
     sunLight.target.position.copy(camera.position);
     // the player's model, effects
-    const yawPhi = s.phi + (s.fakie ? Math.PI : 0) + (s.wantRevert > 0 ? Math.PI * s.wantRevert : 0);
-    model.update(s, { x: s.x, y: s.y + (s.mode === 'paddle' ? -0.04 : 0), z: s.z, yaw: -yawPhi, nx: s.nx, ny: s.ny, nz: s.nz, roll: -s.lean * 0.55, t: ocean.time, spin: -(s.spin || 0), flip: s.flip || 0 });
+    placeModel(model, s, ocean.time);
     model.setVisible(game.phase !== 'menu' || debugView.on);
     if (game.phase === 'play') {
       if (s.mode === 'ride') {
@@ -409,7 +409,7 @@ async function boot() {
         if (paddleTick > 1) { paddleTick -= 1; const side = rnd() < 0.5 ? -1 : 1; effects.splash(s.x + Math.cos(s.phi) * 0.3 - Math.sin(s.phi) * 0.4 * side, s.y, s.z + Math.sin(s.phi) * 0.3 + Math.cos(s.phi) * 0.4 * side, 3); audio.paddle(); }
       } else if (s.mode === 'wipe' || s.mode === 'duck') { if (rnd() < dt * 18) effects.bubbles(s.x, s.y, s.z, 2); }
     }
-    bots.step(dt, ocean.time, camera, s);
+    bots.draw(dt, ocean.time, camera);
     focusPos.set(s.x, s.y + 0.9, s.z);
     effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width, focus: game.phase === 'play' && (s.mode === 'ride' || s.mode === 'air') ? focusPos : null });
     const sunL = env.sunDir;

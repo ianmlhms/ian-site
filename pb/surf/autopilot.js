@@ -2,7 +2,8 @@
  * wave and rides it like a decent player: down the line ahead of the curl with bottom and top turns, now and then an air at the top
  * of the face (ap.trick; a spin on every second one when ap.spin, let go in time so it lands on the half turn), the barrel on request
  * (ap.tube: holds the pocket, pumps when the foam ball comes close, kicks out of the mouth when the tube gets too tight; ap.mix: the
- * barrel on about every second wave, turns and airs on the others). Pure (no
+ * barrel on about every second wave, turns and airs on the others; ap.hold: waits in the line-up, facing the sea; ap.leave: kicks out).
+ * The other surfers (bots.js) ride with it too. Pure (no
  * THREE, no DOM): the game and the headless simulator use the same code. */
 import { clamp, wrapAngle } from './noise.js';
 import { dangerAhead, upflow } from './surfer.js';
@@ -15,7 +16,7 @@ const SETUP_STALL_REL = 0.55;   // and he stalls only below this share of the wa
 const TUBE_EXIT_FOAM = 2.6;   // m: the pocket is this tight -> race out of the mouth (a decent player does not wait for the foam)
 
 export function createAutopilot({ ocean, peak }) {
-  const ap = { on: false, trick: false, stall: false, tube: false, duck: true, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0, mix: false, tubeWave: false, greedy: false, toEnd: false, phase: 'drop', nextAir: 0, airs: 0, spinNow: 0, decideT: 0, tubeCmd: 0, seed: 1 };
+  const ap = { on: false, hold: false, leave: false, trick: false, stall: false, tube: false, duck: true, spin: 0, flip: false, flipped: false, jumpAt: 0, rideT: 0, mix: false, tubeWave: false, greedy: false, toEnd: false, phase: 'drop', nextAir: 0, airs: 0, spinNow: 0, decideT: 0, tubeCmd: 0, seed: 1 };
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const tmp = { b: 0, hf: 1, h: 0, e: 0 };
   const rand = () => { ap.seed = (ap.seed * 16807) % 2147483647; return ap.seed / 2147483647; };
@@ -61,10 +62,10 @@ export function createAutopilot({ ocean, peak }) {
       const nxt = ocean.nextArrival();
       const d = Math.hypot(peak.x - s.x, peak.z - s.z);
       let want;
-      const go = nxt && nxt.in < 3.4 && nxt.in > -1.5 && d < 30;
+      const go = !ap.hold && nxt && nxt.in < 3.4 && nxt.in > -1.5 && d < 30;
       if (go) want = -Math.PI / 2;
       else if (d > 3) want = Math.atan2(peak.z - s.z, peak.x - s.x);
-      else want = -Math.PI / 2;
+      else want = ap.hold ? Math.PI / 2 : -Math.PI / 2;
       inp.steer = clamp(wrapAngle(want - s.phi) * 2, -1, 1);
       inp.up = go || d > 3;
       if (s.caught) inp.jumpPressed = true;
@@ -85,7 +86,7 @@ export function createAutopilot({ ocean, peak }) {
       const curlNear = s.pocket > -3.5 && smp.b > 0.8;           // the curl is right behind him (or over him)
       let target;
       if (ap.rideT < 0.8) target = -1.25;                       // the drop
-      else if (!ap.toEnd && !s.inTube && (s.x > WAVE.endX - 10 || (s.x > WAVE.endX - 40 && s.pocket < -6))) { target = 1.45; inp.up = s.pocket < -4; }   // the reef ends (it closes out there): kick out over the back, well ahead of the curl
+      else if (!s.inTube && (ap.leave || (!ap.toEnd && (s.x > WAVE.endX - 10 || (s.x > WAVE.endX - 40 && s.pocket < -6))))) { target = 1.45; inp.up = s.pocket < -4; }   // the reef ends (it closes out there): kick out over the back, well ahead of the curl
       else if (smp.w && (s.inTube || (tube && s.pocket > -9 && smp.b > 0.75) || (smp.gap < 3.2 && smp.b > 0.84))) target = tubeRide(s, inp, dt);   // (the lip over him: low in the pocket, out the front)
       else if (ap.stall) { target = 0.25; inp.down = true; }
       else if (tube && smp.w && s.pocket > -40 && ap.rideT > 1.6) {

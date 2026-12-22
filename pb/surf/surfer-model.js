@@ -111,6 +111,12 @@ function createLeash(color) {
   };
 }
 
+/** Draws a surfer's state s (surfer.js) with its model. */
+export function placeModel(model, s, t) {
+  const yawPhi = s.phi + (s.fakie ? Math.PI : 0) + (s.wantRevert > 0 ? Math.PI * s.wantRevert : 0);
+  model.update(s, { x: s.x, y: s.y + (s.mode === 'paddle' ? -0.04 : 0), z: s.z, yaw: -yawPhi, nx: s.nx, ny: s.ny, nz: s.nz, roll: -s.lean * 0.55, t, spin: -(s.spin || 0), flip: s.flip || 0 });
+}
+
 export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, skin = 0xc68a62, hair = 0x6b4426, hairStyle = 'short', sleeves = 'full', coarse = 1, board = { deck: 0xf6f0e2, stripe: 0xf2603a, bottom: 0x14506e } } = {}) {
   const root = new THREE.Group();            // the board frame
   const boardHolder = new THREE.Group(), rider = new THREE.Group();

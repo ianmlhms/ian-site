@@ -7,9 +7,14 @@
  * "On top" = standing more than 0.4 m behind the edge where the face ends (the flat top, the back, the top of a thrown lip).
  * Prints per rider: onTop = share of the time on top, backIns = times per ride he was on top and got back onto the face standing,
  * atEdge = share of the time within 0.3 m of the edge or on top, longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
+ * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers.
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { registerHooks } from "node:module";
+
+// bots.js draws its surfers with three.js: headless they are nobody
+registerHooks({ load: (url, ctx, next) => (url.endsWith("/surfer-model.js") ? { format: "module", shortCircuit: true, source: "export const createSurferModel = () => ({ update() {}, setVisible() {} }); export const placeModel = () => {};" } : next(url, ctx)) });
 
 const args = process.argv.slice(2);
 const at = args.indexOf("--root");
@@ -17,6 +22,7 @@ const ROOT = at >= 0 ? path.resolve(args[at + 1]) : path.resolve(import.meta.dir
 const mod = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
 const { createOcean } = await mod("ocean.js");
 const { createSurfer } = await mod("surfer.js");
+const { createBots } = await mod("bots.js");
 const STEP = 1 / 120, RIDES = 60, SECS = 14;
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -92,6 +98,52 @@ function run(name) {
   return { rider: name, onTop: r2(sum.onTop / sum.time), atEdge: r2(sum.high / sum.time), backIns: r2(sum.backIns / RIDES), viaAir: r2(sum.viaAir / RIDES), longest: r2(sum.longest), overToEnd: r2(over[Math.floor(over.length / 2)] || 0), len: r2(sum.len / RIDES), turnedAtTop: sum.reentry, overIn1_5s: sum.quick, ends: sum.ends };
 }
 
+/* ---- feel: the other surfers. `player` puts the player in their way: "away" (alone), "lying" on the face in front of a rider,
+ * "dropin" (takes off right in front of a rider) */
+function lineUp(player) {
+  const camera = { position: { x: 0, y: 2, z: 900 }, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };      // far out: nobody looks
+  const r = { rides: 0, falls: 0, jumps: 0, flicker: 0, frames: 0, inside: 0, dropIns: 0, together: 0, met: 0 };
+  for (let seed = 1; seed <= 6; seed++) {
+    const ocean = createOcean({ seed }); ocean.prime(13);
+    const p = createSurfer({ ocean });
+    p.place(-200, 60);
+    const line = createBots({ scene: null, ocean, effects: {}, seed, onDropIn: () => { r.dropIns++; } });
+    const last = [], side = [];
+    let metAt = -20;
+    for (let i = 0; i < 240 / STEP; i++) {
+      ocean.step(STEP);
+      const rider = line.bots.find((b) => b.s.mode === "ride" && b.s.t > 3 && !b.s.inTube);
+      if (player !== "away" && rider && ocean.time > metAt + 12) {
+        metAt = ocean.time; r.met++;
+        const ahead = 9 + (r.met % 5) * 2, w = ocean.waves.find((v) => v.id === rider.s.waveId), face = {};
+        ocean.faceAt(w, rider.s.x + ahead, 0.3 + (r.met % 3) * 0.15, face);
+        p.place(rider.s.x + ahead, w.zc - face.p, player === "lying" ? Math.PI / 2 : -0.5);
+        if (player === "dropin") p.forceRide(-0.5, 7);
+      }
+      p.step(STEP, { steer: 0, up: player === "lying", down: false, jump: false, jumpPressed: false, downPressed: false });
+      line.step(STEP, p.s);
+      line.bots.forEach((b, k) => {
+        const s = b.s, l = last[k];
+        for (const e of b.events) { if (e.type === "takeoff") r.rides++; if (e.type === "wipe") r.falls++; }
+        b.events.length = 0;
+        if (l) {
+          if (Math.hypot(s.x - l.x, s.z - l.z) > 0.4 && ocean.time > metAt + 0.1) r.jumps++;      // (just now the player was put next to him)
+          if (s.mode === "ride") { r.frames++; if (Math.abs(wrap(s.phi - l.phi)) / STEP > 8) r.flicker++; }
+        }
+        if (Math.hypot(s.x - p.s.x, s.z - p.s.z) < 1.4 && Math.abs(s.y - p.s.y) < 1.4) r.inside++;
+        const isNear = s.mode === "ride" && p.s.mode === "ride" && !s.inTube && s.waveId === p.s.waveId && Math.hypot(s.x - p.s.x, s.z - p.s.z) < 16;
+        side[k] = isNear ? (side[k] || 0) + STEP : 0;
+        r.together = Math.max(r.together, side[k]);                                       // s in one go close to each other on one wave
+      });
+      if (i % 2 === 0) line.draw(2 * STEP, ocean.time, camera);                              // (puts them back in the line-up)
+      line.bots.forEach((b, k) => { last[k] = { x: b.s.x, z: b.s.z, phi: b.s.phi }; });
+    }
+  }
+  return r;
+}
+const line = Object.fromEntries(["away", "lying", "dropin"].map((k) => [k, lineUp(k)]));
+console.log(JSON.stringify({ line }));
+
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
 for (const r of Object.values(res)) console.log(JSON.stringify(r));
 if (args.includes("--check")) {
@@ -104,6 +156,11 @@ if (args.includes("--check")) {
   ok((res.kicker.ends.over || 0) >= RIDES * 0.8, `steering up and over is a kick-out (${JSON.stringify(res.kicker.ends)})`);
   ok((res.turner.ends.over || 0) <= RIDES * 0.05, `a turn at the top does not end the ride (${JSON.stringify(res.turner.ends)})`);
   ok(res.slow.overIn1_5s <= RIDES * 0.1, `too slow for the climb: he stalls first (over the top within 1.5 s: ${res.slow.overIn1_5s} of ${RIDES})`);
+  const { away, lying, dropin } = line, three = [away, lying, dropin];
+  ok(three.every((r) => r.jumps === 0 && r.flicker < r.frames * 0.002), `the other surfers never jump or flicker (${three.map((r) => `${r.jumps}/${r.flicker}`)})`);
+  ok(away.rides >= 40 && away.falls >= 3 && away.falls < away.rides * 0.4, `they ride, and fall now and then (${away.rides} rides, ${away.falls} falls)`);
+  ok(three.every((r) => r.inside === 0), `they never ride through the player (${three.map((r) => r.inside)})`);
+  ok(dropin.dropIns >= dropin.met * 0.6 && dropin.together < 4, `a drop-in is noticed and the other one leaves the wave (${dropin.dropIns} of ${dropin.met}, at most ${dropin.together.toFixed(1)} s together)`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }

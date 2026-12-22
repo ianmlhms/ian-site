@@ -1,4 +1,4 @@
-/* One surfer's physics (the player; the other surfers are scripted in bots.js). Pure: no THREE, no DOM.
+/* One surfer's physics (the player and the other surfers, bots.js). Pure: no THREE, no DOM.
  *
  * Modes: paddle (lying on the board: steer, paddle, duck dive, pop up), duck (under the whitewater), ride (standing), air, wipe
  * (tumbling under water, then back on the board), fall (a failed pop-up: a short tumble).
@@ -530,6 +530,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');
     },
+    /** Lets go of the board (before he would hit somebody). */
+    bail() { wipe('bail'); },
     setVelocity(vx, vz) { s.vx = vx; s.vz = vz; },
     forceRide(phi, speed) { s.phi = phi; s.vx = Math.cos(phi) * speed; s.vz = Math.sin(phi) * speed; s.stand = 1; setMode('ride'); },
   };
