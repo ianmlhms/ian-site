@@ -228,22 +228,31 @@ function segment(B, world, line, close) {
     return q && !q.e.bridge && !q.e.tube && q.dist < q.e.w + 1 && Math.abs(q.h - y) < 0.7 ? q.h - 0.115 : y;
   };
   // What holds the ballast up where the ground falls away, mostly beside a road under the line.
+  const roofAt = (u, v) => {
+    const [X, , Z] = at(u, v, 0);
+    return world.tunnelRoof(X, Z);
+  };
   const support = (u, y) => {
     if (flags & 2) return { deck: true };
     const sides = [-1, 1].map((side) => {
       const [X, , Z] = at(u, side * 2.7, 0),
         q = world.near(X, Z),
-        fall = y - 0.55 - world.bed(X, Z);
+        // Nothing may reach down into a tunnel.
+        roof = roofAt(u, side * 2.7),
+        fall = y - 0.55 - Math.max(world.bed(X, Z) - 0.4, roof);
       return {
-        fall: fall > 0.4 ? fall : 0,
-        room: q ? q.dist - q.e.w : Infinity,
+        bored: roof > -Infinity,
+        fall: fall > 0.8 ? fall : 0,
+        room: roofAt(u, side * (2.7 + BANK * 1.5)) > -Infinity ? 0 : q ? q.dist - q.e.w : Infinity,
         under: q && !q.e.tube && q.dist < q.e.w + ABUTMENT && y - q.h > 4,
       };
     });
     const [X, , Z] = at(u, 0, 0),
       q = world.near(X, Z);
+    const bored = sides.some((o) => o.bored) || roofAt(u, 0) > -Infinity;
     return {
-      deck: sides.some((o) => o.under) || (q && !q.e.tube && q.dist < q.e.w + ABUTMENT && y - q.h > 4),
+      bored,
+      deck: !bored && (sides.some((o) => o.under) || (q && !q.e.tube && q.dist < q.e.w + ABUTMENT && y - q.h > 4)),
       held: sides.some((o) => o.fall),
       sides,
     };
@@ -266,19 +275,21 @@ function segment(B, world, line, close) {
       B.quad(at(start, lo, a + h), at(start, hi, a + k), at(end, hi, b + k), at(end, lo, b + h), tint);
     // A bank of ballast in open land, a wall beside a road.
     const hold = (side, p, q) => {
-      const foot = (u, y, { sides }) => {
-        const o = sides?.[(side + 1) / 2] || { fall: 0, room: 0 },
-          out = o.fall < BANK && o.room > o.fall * 1.5 + 1 ? o.fall * 1.5 : 0;
-        return { p: at(u, side * (2.7 + out), y - 0.55 - o.fall - 0.4), wall: o.fall && !out };
+      const [o1, o2] = [p, q].map(({ sides }) => sides?.[(side + 1) / 2] || { fall: 0, room: 0 });
+      const most = o1.bored === o2.bored ? Infinity : Math.min(o1.fall, o2.fall);
+      const foot = (u, y, o) => {
+        const fall = Math.min(o.fall, most),
+          out = fall < BANK && o.room > fall * 1.5 + 1 ? fall * 1.5 : 0;
+        return { p: at(u, side * (2.7 + out), y - 0.55 - fall), wall: fall && !out };
       };
-      const f = foot(start, a, p),
-        g = foot(end, b, q);
+      const f = foot(start, a, o1),
+        g = foot(end, b, o2);
       B.quad(at(start, side * 2.7, a - 0.55), at(end, side * 2.7, b - 0.55), g.p, f.p, f.wall || g.wall ? concrete : BED);
     };
-    if (!(flags & 2) && from.deck !== to.deck) {
+    if (!(flags & 2) && from.deck !== to.deck && !from.bored && !to.bored) {
       // The abutment.
       const [u, y] = from.deck ? [end, b] : [start, a],
-        low = Math.max(...(from.deck ? to : from).sides.map((o) => o.fall)) + 0.95;
+        low = Math.max(...(from.deck ? to : from).sides.map((o) => o.fall)) + 0.55;
       B.quad(at(u, -2.7, y), at(u, 2.7, y), at(u, 2.7, y - low), at(u, -2.7, y - low), concrete);
     }
     strip(-2, 2, 0, 0, BED);
