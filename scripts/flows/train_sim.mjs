@@ -1421,12 +1421,9 @@ async function resumeEndlessChecks(h, frame) {
   return frame;
 }
 
-export const flow = {
-  name: 'train-sim', touch: true, fullChromium: true,
-  backend: { tables: { game_saves: () => [], scores: () => [] } },
-  async run(h) {
+/* Setup both train flows share. */
+async function openTrainSim(h) {
     const errors = [];
-    let sA = 0;
     h.page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text() + ' @ ' + (m.location().url || '').slice(-60)); });
     await h.signIn();
     await openBothCareers(h);
@@ -1450,6 +1447,15 @@ export const flow = {
     });
     await gotoNormal(h, '/pixelbreak.html?g=train-sim&test=1');
     let frame = await gameFrame(h);
+    return { frame, errors };
+}
+
+export const flow = {
+  name: 'train-sim', touch: true, fullChromium: true,
+  backend: { tables: { game_saves: () => [], scores: () => [] } },
+  async run(h) {
+    let sA = 0;
+    let { frame, errors } = await openTrainSim(h);
     if (process.env.TS_LUXTRAM_ONLY) { await luxtramNormalChecks(h, frame); await directionAndGearChecks(h, frame); return; }
     if (process.env.TS_RESUME_ONLY) {   // just the resume checks (quick): a fresh save, rail first, then the Luxtram endless run
       await frame.evaluate(() => __tsTest.grant(0));
@@ -1926,8 +1932,25 @@ export const flow = {
     s = await S(frame);
     h.eq([s.tb, s.careers.tram.wallet, s.career], [15800, 9000, 'tram'], 'a cloud save with more total progress wins');
 
-    await luxtramNormalChecks(h, frame);
-    await directionAndGearChecks(h, frame);
+
+    h.expect(errors.length === 0, 'no console errors: ' + errors.slice(0, 3).join(' | '));
+    h.expect((await S(frame)).errors === 0, 'no frame errors');
+  },
+};
+/* The later checks, each part in its own browser: in one go the memory guard of the Mac killed the run. */
+const part = (name, checks) => ({
+  name: 'train-sim-' + name, touch: true, fullChromium: true,
+  backend: flow.backend,
+  async run(h) {
+    let { frame, errors } = await openTrainSim(h);
+    await checks(h, frame);
+    h.expect(errors.length === 0, 'no console errors: ' + errors.slice(0, 3).join(' | '));
+  },
+});
+export const tramFlow = part('tram', luxtramNormalChecks);
+export const directionFlow = part('direction', directionAndGearChecks);
+export const menusFlow = part('menus', async (h, frame) => {
+    let s;
     await railTunnelChecks(h, frame);
     frame = await weatherChecks(h, frame);
     frame = await backNavChecks(h, frame);
@@ -1978,9 +2001,7 @@ export const flow = {
     h.expect(await frame.evaluate(() => localStorage.getItem('pb_save_train-sim') === null), 'and nothing was written to the local save either: ' + String(await frame.evaluate(() => localStorage.getItem('pb_save_train-sim'))).slice(0, 200));
     await h.page.evaluate(() => localStorage.removeItem('__flowPbTestMode'));
 
-    h.expect(errors.length === 0, 'no console errors: ' + errors.slice(0, 3).join(' | '));
     h.expect((await S(frame)).errors === 0, 'no frame errors');
-  },
-};
+});
 export { driveTwoStops, finishWest, reloadToMenu, gameFrame, S, key, waitState };
 runIfMain(import.meta.url, flow);
