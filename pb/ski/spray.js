@@ -80,7 +80,8 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
         }
         float body = (1.0 - r) * smoothstep(0.0, 0.24, dot(vec3(c, 1.0), vFloor));
         vec2 offset = (vRider.xy + vec2(c.x, -c.y) * vRider.z) * vec2(1.13, 1.0);
-        body *= 0.13 + 0.87 * smoothstep(0.1, 0.95, dot(offset, offset));
+        offset.y -= clamp(offset.y, -1.0, 0.55);                                // the whole figure from the boots to the helmet, not just the chest
+        body *= 0.1 + 0.9 * smoothstep(0.05, 0.62, dot(offset, offset));
         float light = -c.y;
         #if POWDER > 0
           // The seed travels with the puff. Erode the fringe into wisps with the sky's existing noise.

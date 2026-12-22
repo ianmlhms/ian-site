@@ -17,6 +17,7 @@ export function shadowUniforms() {
   return {
     uSunMap: { value: null }, uSunMatrix: { value: new THREE.Matrix4() }, uSunMapOn: { value: 0 }, uSunTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
     uSunNormalBias: { value: 0.25 }, uSunL: { value: new THREE.Vector3(0, 1, 0) },
+    uFeet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uHips: { value: new THREE.Vector3() },      // the rider's legs (legShadow); uFeet[0].w = 1: draw it
   };
 }
 
@@ -46,6 +47,23 @@ export const SHADOW_GLSL = `
             + wHi.y * (wLo.x * sunTap(b + vec2(-e.x, e.y), z) + w0.x * sunTap(b + vec2(0.0, e.y), z) + wHi.x * sunTap(b + vec2(e.x, e.y), z));
     float edge = smoothstep(0.0, 0.12, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y)));
     return mix(1.0, s, edge);
+  }`;
+
+/** GLSL: legShadow(worldPos) -> 1 lit .. 0. The shadow map's normal offset (0.2 m on the snow) cuts off the first metre of the rider's own
+ *  shadow at a low sun, so it lay beside him like a blob: both legs are worked out as rods from the boots to the hips. After SHADOW_GLSL. */
+export const LEG_SHADOW_GLSL = `
+  uniform vec4 uFeet[2]; uniform vec3 uHips;
+  float rodShadow(vec3 p, vec3 a, vec3 b){
+    vec3 u = b - a, w = p - a;
+    vec3 uf = u - uSunL * dot(u, uSunL), wf = w - uSunL * dot(w, uSunL);      // both seen along the sun's rays
+    float k = clamp(dot(wf, uf) / max(dot(uf, uf), 1e-4), 0.0, 1.0);
+    float ahead = dot(a + u * k - p, uSunL);
+    float soft = 0.03 + 0.05 * max(ahead, 0.0);
+    return 1.0 - (1.0 - smoothstep(0.09 - soft, 0.09 + soft, length(wf - uf * k))) * smoothstep(-0.12, 0.0, ahead);
+  }
+  float legShadow(vec3 p){
+    if (uFeet[0].w < 0.5 || uSunMapOn < 0.5 || distance(p, uHips) > 7.0) return 1.0;
+    return min(rodShadow(p, uFeet[0].xyz, uHips), rodShadow(p, uFeet[1].xyz, uHips));
   }`;
 
 /** Depth material for the instanced scatter meshes (same vertex transform as their colour material). */

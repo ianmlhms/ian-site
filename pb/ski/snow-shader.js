@@ -10,7 +10,7 @@
  * craggy rock, a light-blue aerial haze that grows with distance.
  * `cheap` = the Niddreg variant (no sparkle, no shadow map but a painted forest shadow, fewer noise reads; 28 Nov 2026: the sheen
  * on every level, the lake / canopy reads only where there is a lake / canopy). */
-import { SHADOW_GLSL } from './shadows.js';
+import { SHADOW_GLSL, LEG_SHADOW_GLSL } from './shadows.js';
 import { HORIZON_GLSL } from './env.js';
 
 const THREE = window.THREE;
@@ -41,7 +41,7 @@ export const FOG_GLSL = `
     #endif
     float pool = 1.0 - smoothstep(top - 190.0, top + 280.0, world.y);
     float aloft = smoothstep(100.0, 1250.0, world.y - top);
-    float thickness = (0.000105 + lowSun * (0.000035 + 0.000045 * sunward)) * (1.0 - 0.60 * aloft);
+    float thickness = (0.000105 + lowSun * (0.000035 + 0.000045 * sunward)) * (1.0 - 0.85 * aloft);
     float aerial = 1.0 - exp(-dist * thickness);
     float mist = pool * smoothstep(140.0, 2000.0, dist) * (0.37 + lowSun * 0.3) * (0.8 + 0.1 * uAir.w);
     float veil = 1.0 - (1.0 - aerial * 0.91) * (1.0 - mist);
@@ -99,7 +99,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uTime, uOvercast, uSnowfall, uTreeRadius, uForestOuter, uShadowOn, uFarNOn, uFarFrom;
       uniform sampler2D uNoise, uShadow, uForestTex, uDetail, uFarN; uniform vec4 uShadowRect; uniform vec2 uForestSize; uniform float uForestOn;
       varying vec3 vWorld; varying vec3 vNormal; varying vec4 vInfo; varying vec4 vExtra; varying float vDist;
-      ${cheap ? '' : SHADOW_GLSL}
+      ${cheap ? '' : SHADOW_GLSL + LEG_SHADOW_GLSL}
       ${FOG_GLSL}
       ${SNOW_LIGHT_GLSL}
       void main(){
@@ -164,7 +164,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         float nl = dot(Nb, uSunDir);
         float sunVis = mix(1.0, texture2D(uShadow, fuv).r, uShadowOn);                                         // in a ridge's shadow?
         #ifndef CHEAP
-        sunVis = min(sunVis, sunMapShadow(vWorld, N));                                                         // trees, houses, the skier, small ridges
+        sunVis = min(sunVis, min(sunMapShadow(vWorld, N), legShadow(vWorld)));                                                         // trees, houses, the skier, small ridges
         #else
         // Niddreg (28 Nov 2026): no shadow map, so the woods cast a soft painted shadow: the forest share of the 10 m raster up-sun
         // of this point (two taps on coarser mips = soft), as far as a ~14 m tree's shadow reaches at this sun height
@@ -257,7 +257,9 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // immediately below it stays blue. Filter the edge by its actual footprint in the picture.
         float layer = cuts + grit * 0.23 - block * 0.25;
         float fw = clamp(fwidth(layer), 0.036, 0.3);
-        float line = mix(0.07, 0.31, smoothstep(0.24, 0.61, slope));
+        // A far, steep wall (the Matterhorn from across the valley) reads by its two sides, not by its ledges: fewer snow bands up there.
+        float wall = farK * smoothstep(0.3, 0.55, slope);
+        float line = mix(0.07, 0.31, smoothstep(0.24, 0.61, slope)) + 0.2 * wall;
         float cap = smoothstep(line - fw, line + fw, layer);
         float runnel = smoothstep(0.14, 0.31, -block - relief * 0.17 + (nL.a - 0.5) * 0.19);
         // Beside the piste the big shapes above are flat patches: snow lies in the small cracks there, the stone gets its grain.
@@ -269,7 +271,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         rockAmt = smoothstep(0.45 - rw, 0.45 + rw, rockAmt);
         // Broad planes of slate and warm gneiss with small lit facets. Retain the form even in the shade.
         float plane = block + 0.31 * grit;
-        vec3 Nr = normalize(N + vec3(plane, -cuts, -plane * 0.65) * 0.64 + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 0.22);
+        vec3 Nr = normalize(N + vec3(plane, -cuts, -plane * 0.65) * (0.64 - 0.4 * wall) + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 0.22);
         float rockLit = snowBand(smoothstep(-0.1, 0.71, dot(Nr, uSunDir)) * sunVis) * uAir.z;
         float chisel = smoothstep(-0.24, 0.24, block * 0.69 + grit * 0.62 - cuts * 0.52);
         float seam = 1.0 - smoothstep(fw, fw + 0.071, abs(layer - line + 0.083));
@@ -278,6 +280,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec3 rockCol = mix(slate * (1.0 + uOvercast * 0.31), ochre * mix(vec3(1.0), uSunColor, 0.48), rockLit);
         rockCol *= (1.0 + 0.15 * relief - 0.18 * max(ao, 0.0)) * (1.0 - seam * 0.22 * (1.0 - fw * 3.0));
         rockCol *= 1.0 + close * ((crag - 0.5) * 0.95 + (d2.r - 0.5) * 0.4);
+        rockCol *= 1.0 + wall * mix(-0.5, 0.3, rockLit);
         float shoulder = smoothstep(0.11, 0.34, slope) * off;
         vec3 cornice = mix(shadeC, litC, (0.32 + lit * 0.68) * sunVis);
         snow = mix(snow, cornice, cap * shoulder * 0.78);

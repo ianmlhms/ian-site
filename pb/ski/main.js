@@ -1956,6 +1956,7 @@ async function boot() {
     snowfall.update(time, camera, pixelRatio());
     if (game.screen === 'ski') {
       const t0 = performance.now();
+      skier.legLine(env.u.uFeet.value, env.u.uHips.value);
       shadows.update(camera, env.u.uSunDir.value, env.sunStrength());
       post.render(scene, camera);
       // dynamic resolution first; the Grafik level (Automatesch only) once the resolution can not help any more (quality-ctl.js)

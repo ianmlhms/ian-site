@@ -1185,6 +1185,14 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     }
     return out;
   }
+  /** The rider's legs for the snow's legShadow (shadows.js): fills feet[0..1] (Vector4, w = 1 when drawn) and hips. */
+  function legLine(feet, hips) {
+    const on = group.visible && !firstPerson && !ghost;
+    feet[0].w = feet[1].w = on ? 1 : 0;
+    if (!on) return;
+    for (let i = 0; i < 2; i++) { legs[i].ankle.getWorldPosition(bwA); feet[i].set(bwA.x, bwA.y - ANKLE, bwA.z, 1); }
+    torso.getWorldPosition(hips);
+  }
   /** 28 Nov 2026, tests: the boots in the board's frame [{ side, x (m along the board, + = the nose), z }] (goofy: the right foot, side +1, forward). */
   function bootsOnBoard() { root.updateMatrixWorld(true); return legs.map((L) => { L.ankle.getWorldPosition(bwA); board.worldToLocal(bwA); return { side: L.side, x: bwA.x, y: bwA.y, z: bwA.z }; }); }
   /** R8e, tests: the largest distance (m) of a boot (ankle) from straight above its ski's binding, in the ski's frame, after the last pose. */
@@ -1194,5 +1202,5 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     for (let i = 0; i < 2; i++) { legs[i].ankle.getWorldPosition(bwA); skis[i].g.worldToLocal(bwA); m = Math.max(m, Math.hypot(bwA.x, bwA.z)); }      // in the ski's own frame (above the binding)
     return m;
   }
-  return { root: group, slots: SLOTS, pose, setOutfit, setPack, setSki, setBoard, get board() { return boarding; }, setStance, get goofy() { return goofy; }, setFirstPerson, skiEnds, bootGap, gearPoints, bootsOnBoard, debugSkis: () => skis.map((sk) => ({ g: r3(sk.g.rotation), gp: r3(sk.g.position), e: r3(sk.edge.rotation) })), get skiClearance() { return lastClear; }, get firstPerson() { return firstPerson; }, setBlob, setVisible(v) { group.visible = v; } };
+  return { root: group, slots: SLOTS, pose, setOutfit, setPack, setSki, setBoard, get board() { return boarding; }, setStance, get goofy() { return goofy; }, setFirstPerson, skiEnds, bootGap, gearPoints, legLine, bootsOnBoard, debugSkis: () => skis.map((sk) => ({ g: r3(sk.g.rotation), gp: r3(sk.g.position), e: r3(sk.edge.rotation) })), get skiClearance() { return lastClear; }, get firstPerson() { return firstPerson; }, setBlob, setVisible(v) { group.visible = v; } };
 }

@@ -121,6 +121,10 @@ export const flow = {
           h.expect(park.n > 100 && park.worst <= 0.05, `${rid} ${q}: ${park.n} rays onto the kickers / ramps / pipe: drawn vs physics worst ${(park.worst * 100).toFixed(1)} cm`);
         } else h.expect(false, `${rid} ${q}: the park view exists (${park ? "no snow mesh" : "no park layout"})`);
 
+        // ---- the rider's own shadow starts at the boots (shadows.js legShadow)
+        const legs = await page.evaluate(() => { const S = window.__ski, u = S.env.u; S.skier.legLine(u.uFeet.value, u.uHips.value); return u.uFeet.value.map((f) => ({ on: f.w, rod: u.uHips.value.y - f.y, near: Math.abs(f.y - S.surface.height(f.x, f.z)) })); });
+        h.expect(legs.every((l) => l.on === 1 && l.rod > 0.35 && l.rod < 1.2 && l.near < 0.35), `${rid} ${q}: leg shadow from the boots (${legs.map((l) => (l.near * 100).toFixed(0)).join(" / ")} cm off the snow) to the hips`);
+
         // ---- a challenge gate: base white, banner in the piste colour (rendered pixels)
         const gate = await page.evaluate(async () => {
           const S = window.__ski, M = S.markers, list = M.list;
