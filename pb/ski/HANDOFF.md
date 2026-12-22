@@ -2963,3 +2963,8 @@ ALL DONE
   (one a frame while skiing), streets are built in steps (`roadSteps`) and their lattice in 3 ms slices. A new heavy one-off build: hand it to `inTurn`.
 - **Lamps**: `env.u.uLamps` (windows, lamps in stations) = the evening / morning glow plus a share for grey weather; `uGlow` is only the sky's.
   There is no night in the game (morning, midday, evening).
+- **Houses on slopes**: `deepRow` in `village.js` runs for every area and looks at a house's real outline (`lowestGround`): whole storeys go down to the
+  snow, at most 3.3 m of bare stone is left (Courchevel had 42 m). A gable roof rises 8 m at most (`RISE`). Check: `node scripts/ski/house-check.mjs`.
+- **Raised station roofs**: fascia and name board go up with the roof (`EDGE_BOARD` in `lift-site.js`); long lift names wrap (`fitSign` in `lifts.js`).
+  Check: `node scripts/ski/lift-sign-check.mjs`. Known: `station-diag.mjs` lists 10 station parts in their own carriers' path (3vallees 7, zermatt 2,
+  arlberg 1), most of them roof edges the hanger grazes; older than this round.
