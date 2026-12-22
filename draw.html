@@ -86,6 +86,7 @@ const WORDS_EN = ["HOUSE","TREE","CAR","DOG","CAT","SUN","MOON","STAR","FLOWER",
 const WORDS_LB = WORDS;
 const WORDS_ALL = WORDS_LB.concat(WORDS_EN);
 const EN={
+"Nach eng Partie":"Play again",
 "Zeechnen a roden":"Draw & Guess","Raum":"Room","Verbindung …":"Connecting …","Spiller":"Player","Däin Numm:":"Your name:"," (du)":" (you)",
 "Ee Spiller zeechent e geheimt Wuert, all déi aner roden et am Chat. Wien no":"One player draws a secret word, everyone else guesses it in the chat. Whoever has the most points after",
 "Ronnen déi meescht Punkten huet, gewënnt.":"rounds wins.",
@@ -180,7 +181,7 @@ function render(){
     const sorted=[...ps].sort((a,b)=>(scores[b.cid]||0)-(scores[a.cid]||0));
     const top=sorted[0];
     html = `<div class="win">🏆 ${top?esc(top.name)+(top.cid===cid?T(" (du)"):""):"-"} ${T("gewënnt!")}</div>`+html;
-    html += role==="host" ? `<button class="big" id="againBtn">Play again</button>`
+    html += role==="host" ? `<button class="big" id="againBtn">${T("Nach eng Partie")}</button>`
                           : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>`
                                       : `<p class="center muted">${T("⚠️ Den Host ass fort — ")}<a href="pixelbreak.html">${T("fänk e neit Spill un")}</a>.</p>`);
     $("app").innerHTML=html; if(role==="host") $("againBtn").onclick=()=>{ ch.send({type:"broadcast",event:"reset",payload:{}}); resetAll(); render(); }; return;

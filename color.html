@@ -96,8 +96,8 @@ const EN={
 " (fixéiert)":" (locked in)","Ronn":"Round","👀 Prägt der se an!":"👀 Remember it!","Triff dës Faarf":"Match this colour","Däin Tipp":"Your guess",
 "Faarf vun dengem Tipp":"Colour of your guess","Rout":"Red","Gréng":"Green","Blo":"Blue",
 "🔒 Fixéiert — waart op déi aner":"🔒 Locked in — waiting for the others","Elo opdecken":"Reveal now","Meng Faarf fixéieren":"Lock in my colour",
-"D'Faarf war":"The colour was","D'Zilfaarf":"The target colour","Tipp ":"Guess ","Kee Tipp":"No guess","Spiller_th":"Player","Tipp":"Guess","Genauegkeet":"Accuracy",
-"Play again":"Play again","Nächst Ronn":"Next round","Waart op den Host …":"Waiting for the host …","Rangliste":"Standings",
+"D'Faarf war":"The colour was","D'Zilfaarf":"The target colour","Tipp ":"Guess ","Kee Tipp":"No guess","Tipp":"Guess","Genauegkeet":"Accuracy",
+"Nach eng Partie":"Play again","Nächst Ronn":"Next round","Waart op den Host …":"Waiting for the host …","Rangliste":"Standings",
 "🤝 Onentschidden!":"🤝 It's a tie!","gewënnt!":"wins!","Zilfaarf":"Target colour","&nbsp;aus dem Kapp":"&nbsp;from memory"
 };
 const T=(s)=>(window.SiteLang&&SiteLang.get()==="en"&&EN[s])||s;
@@ -265,14 +265,14 @@ function drawApp(ps){
       ${isFinal?finalBanner(ps):`<p class="muted center">${T("Ronn")} ${round} / ${rounds}</p>`}
       <div class="lbl">${T("D'Faarf war")}</div>
       <div class="swatch" role="img" aria-label="${T("D'Zilfaarf")}" style="background:${rgbCss(target)}"></div>
-      <table><tr><th>${T("Spiller_th")}</th><th>${T("Tipp")}</th><th>${T("Genauegkeet")}</th></tr>
+      <table><tr><th>${T("Spiller")}</th><th>${T("Tipp")}</th><th>${T("Genauegkeet")}</th></tr>
         ${(results||[]).map(r=>`<tr><td>${winner===r.cid?"🏆 ":""}${esc(r.name)}${r.cid===cid?T(" (du)"):""}</td>
           <td><span class="swatch sm" role="img" aria-label="${r.rgb?T("Tipp ")+rgbCss(r.rgb):T("Kee Tipp")}" style="background:${rgbCss(r.rgb)}"></span></td>
           <td class="pts">${r.acc}%</td></tr>`).join("")}
       </table>
       ${standings(ps)}
       ${role==="host"
-        ? (isFinal?`<button type="button" class="big" id="againBtn" style="margin-top:18px">Play again</button>`
+        ? (isFinal?`<button type="button" class="big" id="againBtn" style="margin-top:18px">${T("Nach eng Partie")}</button>`
                   :`<button type="button" class="big" id="nextBtn" style="margin-top:18px">${T("Nächst Ronn")}</button>`)
         : `<p class="center muted">${T("Waart op den Host …")}</p>`}`;
     if(role==="host"){
@@ -340,7 +340,7 @@ function applyReveal(p){
   round=p.round; target=p.target; results=p.results; winner=p.winner; wins=p.wins; distTot=p.distTot; isFinal=p.isFinal; rounds=p.rounds;
   phase="results"; render();
   const top=(results||[]).find(r=>r.cid===winner);
-  announce(isFinal?"Game over.":SiteLang.get()==="en"?`Round ${round} result: ${top?(top.cid===cid?"you win":top.name+" wins"):"no winner"}.`:`Resultat vun der Ronn ${round}: ${top?(top.cid===cid?"du gewënns":top.name+" gewënnt"):"kee Gewënner"}.`);
+  announce(isFinal?(SiteLang.get()==="en"?"Game over.":"D'Spill ass eriwwer."):SiteLang.get()==="en"?`Round ${round} result: ${top?(top.cid===cid?"you win":top.name+" wins"):"no winner"}.`:`Resultat vun der Ronn ${round}: ${top?(top.cid===cid?"du gewënns":top.name+" gewënnt"):"kee Gewënner"}.`);
   if(isFinal && !AI && !recorded){
     recorded=true;
     const sorted=[...players()].sort((a,b)=>(wins[b.cid]||0)-(wins[a.cid]||0)||(distTot[a.cid]||0)-(distTot[b.cid]||0));

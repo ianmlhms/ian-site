@@ -81,6 +81,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.js" integrity="sha384-K1nraABOP/zFehpLIUksXebbs7jMpB8gYMlb+uhVKZcWT/9Vkq1+qhv6ndC+1Yuz" crossorigin="anonymous"></script>
 <script>
 const EN={
+"D'Spill ass eriwwer.":"Game over","Nach eng Partie":"Play again",
 "Meme-Party":"Meme Party","Raum":"Room","Verbindung …":"Connecting …","Spiller":"Player","Däin Numm:":"Your name:"," (du)":" (you)",
 "Jiddereen kritt e Meme — behal et oder ":"Everyone gets a meme — keep it or ","wiesel et bis zu ":"swap it up to ",
 " — schreif eng Ënnerschrëft dozou a vot dann fir dat lëschtegst. Wien no ":" — add a caption and then vote for the funniest. Whoever gets the most votes after ",
@@ -181,7 +182,7 @@ function announcePhase(){
   if(phase==="caption") say(`${T("Ronn")} ${round} ${T("vun")} ${totalRounds}: ${T("schreif deng Ënnerschrëft")}`);
   else if(phase==="vote") say(T("Vot fir dat lëschtegst Meme"));
   else if(phase==="reveal") say(`${T("Resultater vun der Ronn")} ${round}`);
-  else if(phase==="final") say("Game over");
+  else if(phase==="final") say(T("D'Spill ass eriwwer."));
 }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
 function memeNode(url,top,bottom){
@@ -225,7 +226,7 @@ function render(){
     const ps=[...players()].sort((a,b)=>(scores[b.cid]||0)-(scores[a.cid]||0));
     const top=ps[0];
     let html = `<div class="win">${top?esc(top.name)+(top.cid===cid?T(" (du)"):""):"-"} ${T("gewënnt!")}</div>`+scoreChips();
-    html += role==="host" ? `<button class="big" id="againBtn">Play again</button>`
+    html += role==="host" ? `<button class="big" id="againBtn">${T("Nach eng Partie")}</button>`
                           : (hostHere ? `<p class="center muted">${T("Waart op den Host …")}</p>` : `<p class="center muted" role="alert">${T("Den Host ass fort.")}</p>`);
     $("app").innerHTML=html;
     if(role==="host"&&$("againBtn")) $("againBtn").onclick=()=>{ ch.send({type:"broadcast",event:"reset",payload:{}}); resetAll(); render(); };
