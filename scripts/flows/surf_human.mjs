@@ -7,7 +7,7 @@
  *   - the guide far from the peak says "back to the peak", not "turn to the beach" (a beginner paddled to the beach for minutes)
  *   - paddling at the beach stops on the sand line (he paddled up the beach, under the sand)
  *   - iPad portrait: the wave card leaves the touch buttons free, the status line clears the top-right buttons
- *   - nor does the card cover the surfer; paddling for a wave without ever standing up: he stays in view until the lip comes down;
+ *   - nor does the card cover the surfer; paddling for a wave without ever standing up: he stays in view all the way;
  *     a fall: he comes up next to his board, and the card waits until then
  *   - a language switch while the wave card shows: it still hides
  *   - touch: steering with the thumb anywhere on the left of the picture
@@ -151,6 +151,17 @@ export const flow = {
     const hid = await until(page, () => document.querySelector("#waveCard").hidden, 9000).then(() => true).catch(() => false);
     h.expect(hid, "and hid within 9 s (it stayed for ever)");
     await S(() => window.SiteLang && window.SiteLang.set("lb"));
+
+    h.step("a small phone held sideways: the fall message fits between the clock and the surfer (he hangs in the middle of the picture)");
+    await page.setViewportSize({ width: 667, height: 375 });
+    const fallMsg = await S(() => {
+      const el = document.querySelector("#hudBanner"), clock = document.querySelector("#hudClock"), nav = document.querySelector("#hudNav"), was = [el.textContent, el.className, clock.hidden, nav.hidden];
+      el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show"; clock.hidden = false; nav.hidden = true;      // (no arrow to the peak during a fall)
+      const view = document.querySelector("#surfCanvas").getBoundingClientRect(), b = el.getBoundingClientRect(), c = clock.getBoundingClientRect();
+      [el.textContent, el.className, clock.hidden, nav.hidden] = was;
+      return { under: Math.round(b.top - c.top), bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
+    });
+    h.expect(fallMsg.under > 10 && fallMsg.bottom < 0.36, `below the clock, in the top third (${JSON.stringify(fallMsg)})`);
     await page.setViewportSize({ width: 1180, height: 820 });
 
     h.step("paddling for a wave and never standing up: he stays in view; the lip rolls him, he comes up at his board");
@@ -162,7 +173,7 @@ export const flow = {
       window.__lateTimer = setInterval(() => {
         const s = G.player.s, c = G.camera.position;
         if (s.mode === "wipe") { L.fell = true; L.card = L.card || !document.querySelector("#waveCard").hidden; L.up = Math.hypot(s.x - s.board.x, s.z - s.board.z); }
-        if (s.mode !== "paddle" || L.fell || s.b > 0.95 || s.b < 0.3) return;
+        if (s.mode !== "paddle" || L.fell || s.b < 0.3) return;
         L.n++;
         let clear = true;
         for (let u = 0.05; u < 0.85; u += 0.1) { const y = c.y + (s.y + 0.45 - c.y) * u; if (G.ocean.sample(c.x + (s.x - c.x) * u, c.z + (s.z - c.z) * u, y + 0.1, {}).y > y) clear = false; }
@@ -171,7 +182,7 @@ export const flow = {
     });
     await until(page, () => window.__late.fell && window.__surf.player.s.mode === "paddle", 25000).catch(() => {});
     const late = await S(() => { clearInterval(window.__lateTimer); window.__surf.setInput(null); return window.__late; });
-    h.expect(late.n > 20 && late.seen >= late.n * 0.8, `in view in ${late.seen} of ${late.n} looks`);
+    h.expect(late.n > 20 && late.seen >= late.n * 0.93, `in view in ${late.seen} of ${late.n} looks`);
     h.expect(late.fell && late.up < 1 && !late.card, `rolled, and up again next to his board (${JSON.stringify(late)})`);
 
     h.step("touch: the thumb steers anywhere on the left of the picture");

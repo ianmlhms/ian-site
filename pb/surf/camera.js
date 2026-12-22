@@ -5,20 +5,24 @@ import { clamp } from './noise.js';
 
 const THREE = window.THREE;
 const LIFT_CLOSER = 0.17;      // share of the distance the paddling camera gives up per metre it has to rise over a wave
+const LIFT_MAX = 2;            // m: the most it rises; a wave higher than that and it goes round to his side
+const ROUND_MAX = 1.75;        // rad: how far round (1.57 = beside him; further and left and right would be swapped)
+const SOON = 0.8;              // s ahead: it moves before the wave hides him
 
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
   const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, lineSign = 1, blocked = false;
+  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, round = 0, lineSign = 1, blocked = false;
   const los = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   /** Is the view from (cx, cy, cz) to the rider's chest clear? Water (the back of the wave, the crest, the lip) closer than `margin`
-   * to the line anywhere between them = blocked; so is a camera low over broken water (it would sit in the foam and the spray). */
-  function clearView(cx, cy, cz, t, margin = 0.35, room = true) {
+   * to the line anywhere between them = blocked; so is a camera low over broken water (it would sit in the foam and the spray).
+   * soon = with the water as it is when the wave has come on that many metres. */
+  function clearView(cx, cy, cz, t, margin = 0.35, room = true, soon = 0) {
     const tx = t.x, ty = t.y + 1.0, tz = t.z;
     for (let k = 0; k <= 9; k++) {
       const u = k / 10;
       const x = cx + (tx - cx) * u, y = cy + (ty - cy) * u, z = cz + (tz - cz) * u;
-      ocean.sample(x, z, y + margin, los);
+      ocean.sample(x, z + soon, y + margin, los);
       if (los.y > y - margin * (1 - u * 0.6)) return false;
       if (k === 0 && los.b > 1.0 && los.e < 0.9 && y - los.y < 1.4) return false;
     }
@@ -84,6 +88,7 @@ export function createChaseCam(camera, ocean) {
       if (mode === 'far') { dist *= 2.2; height *= 2.2; }
       if (t.inTube) { dist *= 1.35; height *= 0.72; }
       if (riding) {
+        round = 0;
         // behind him along the line, never out behind the wave: a forward that points at the beach (the drop) would put the camera
         // up on the back of the wave and in the lip, with the crest between the camera and him. So the "behind" direction is
         // mostly along the line (the side he is going), and it swings round towards the beach (a more frontal view of the face,
@@ -112,10 +117,21 @@ export function createChaseCam(camera, ocean) {
         want.z -= 0.5;                                                  // a little to the open side, so the face shows
       } else {
         swing = 0; lineSign = 1;                                         // a new ride starts down the line
-        want.set(t.x - fx * dist, t.y + height, t.z - fz * dist);
-        // the wave he paddles for rises between him and the camera: up over its crest (he was hidden for the last half second before the take-off)
-        // (and closer over him: low in front of a steep wall the face itself is in the way)
-        while (!under && lift < 4 && !clearView(want.x, want.y, want.z, t, 0.35, false)) { lift += 0.5; const d = dist * (1 - LIFT_CLOSER * lift); want.set(t.x - fx * d, t.y + height + lift, t.z - fz * d); }
+        // the wave he paddles for rises between him and the camera: up over its crest and closer; when that is not enough, round to the side
+        // the ride is seen from (he was hidden when he stood up late)
+        const behind = (a, out) => {
+          const side = fz <= 0 ? 1 : -1, ca = Math.cos(a), sa = Math.sin(a) * side, ox = -fx * ca + fz * sa, oz = -fx * sa - fz * ca;
+          for (lift = 0; ; lift += 0.5) {
+            const d = dist * (1 - LIFT_CLOSER * lift);
+            out.set(t.x + ox * d, t.y + height + lift, t.z + oz * d);
+            if (under || (clearView(out.x, out.y, out.z, t, 0.35, false) && clearView(out.x, out.y, out.z, t, 0.35, false, Math.max(0, WAVE.speed + t.vz) * SOON)      // (as far as the wave gains on him)
+            )) return true;
+            if (lift >= LIFT_MAX * (1 - a / ROUND_MAX)) return false;      // (beside him it stays low, or the falling lip lifts it up)
+          }
+        };
+        if (instant || under) round = 0;
+        if (round > 0 && behind(Math.max(0, round - 0.3), tmpW)) round = Math.max(0, round - dt * 0.7);
+        if (!behind(round, want)) round = Math.min(ROUND_MAX, round + dt * 6);
       }
       if (under) { want.set(t.x - fx * 3.2, t.y + 0.35, t.z - fz * 3.2); }
       else {
@@ -128,14 +144,17 @@ export function createChaseCam(camera, ocean) {
           if (!inPocket) want.y = top + 0.55;
         }
       }
-      const ahead = (riding ? CAMERA.lookAhead : 5 - lift) * (1 - 0.6 * swing / 1.3);       // swung round: look more at him
+      const ahead = (riding ? CAMERA.lookAhead : 5 - lift) * (1 - 0.6 * (swing + round) / 1.3);       // swung round: look more at him
       wantLook.set(t.x + fx * ahead, t.y + (riding ? 0.95 : 0.55), t.z + fz * ahead);
       if (under) wantLook.set(t.x + fx * 2, t.y, t.z + fz * 2);
       // in the barrel: blend over to the tube camera (and back out when the tube closes or he leaves it)
       const tubeOk = (t.mode === 'ride' || t.mode === 'paddle') && t.inTube && tubeTarget(t);
-      tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * 2.2 : -dt * 1.6), 0, 1);
+      // (lying under the lip: at once, and it stays there while the tube shuts over him)
+      const lyingIn = t.mode === 'paddle' && t.inTube;
+      tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * (lyingIn ? 5 : 2.2) : lyingIn ? 0 : -dt * 1.6), 0, 1);
+      if (lyingIn && !tubeOk && tubeK > 0) { tubePos.set(t.x, t.y, t.z).add(off); tubeLook.set(t.x, t.y, t.z).add(lookOff); }
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
-      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2));
+      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2 + round * 3));
       const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
       // the spring works on the offset from the rider, not on the world position: a world-space spring trails metres behind a
       // rider at 10 m/s (up the face, into the lip and the foam he just left)
@@ -162,7 +181,7 @@ export function createChaseCam(camera, ocean) {
       }
       camera.position.copy(pos);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
-      if (riding) {
+      if (riding || round > 0) {
         // keep him well inside the frame whatever the springs do (a big air, a hard landing, a swing round him): the look point
         // is turned towards him until he is within ~45 % of the half field of view (vertically; wider sideways)
         rid.set(t.x, t.y + 0.9, t.z).sub(pos);
