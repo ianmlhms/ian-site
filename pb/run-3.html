@@ -70,7 +70,7 @@ function fit(){ // size the canvas to the stage, backing store at device resolut
   C.width=Math.round(GW*k*dpr);C.height=Math.round(GH*k*dpr);
 }
 new ResizeObserver(fit).observe(stage);fit();
-const RESTART_LOCK_MS=600,PLATFORM_COUNT=6000;
+const RESTART_LOCK_MS=600,PLATFORM_COUNT=6000,LEAD_IN=1000;   // px of flat floor before the track; it is not scored, so old records stay comparable
 let player,platforms,speed,dist,gameOver,overAt=0,touchJump=false,started=false,keys={},gravity;
 
 class Player{
@@ -123,6 +123,7 @@ function generatePlatforms(){
     let gap=30+Math.random()*60+Math.min(i*0.5,40);
     let y=300+Math.sin(i*0.3)*80+(Math.random()-0.5)*60;
     y=Math.max(200,Math.min(420,y));
+    if(i===0)w+=LEAD_IN;
     platforms.push({x,y,w,gap:false,accent:i%10===0});
     // Add gaps
     if(i>5&&Math.random()<0.3){
@@ -146,7 +147,7 @@ function drawStars(){
 
 function resetRun(){
   player=new Player();speed=3;dist=0;gameOver=false;cameraX=0;
-  generatePlatforms();$('dist').textContent=0;$('bestHud').textContent=best;touchJump=false;
+  generatePlatforms();player.y=platforms[0].y-player.h;$('dist').textContent=0;$('bestHud').textContent=best;touchJump=false;
 }
 function startGame(){Arcade.startRun();
   resetRun();started=true;state='playing';paused=false;
@@ -178,7 +179,7 @@ function loop(ts){
   if(state==='playing'&&!paused&&!gameOver){
     cameraX+=speed*m;
     speed=4.2+Math.min(dist/1200,5.5);
-    dist=Math.floor(cameraX/10);
+    dist=Math.max(0,Math.floor((cameraX-LEAD_IN)/10));
     $('dist').textContent=dist;
     window.score=dist;Arcade.score(dist);
     player.update(m);
@@ -187,7 +188,7 @@ function loop(ts){
   // Draw platforms
   for(let p of platforms){
     let px=p.x-cameraX;
-    if(px<-200||px>GW+100)continue;
+    if(px+p.w<0||px>GW+100)continue;
     X.fillStyle=p.accent?PAL.platAccent:PAL.plat;
     X.fillRect(px,p.y,p.w,15);
     X.fillStyle=p.accent?PAL.platAccentTop:PAL.platTop;
