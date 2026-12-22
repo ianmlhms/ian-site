@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Gravity Switch - Arcade</title>
+<title data-en="Gravity Switch - Arcade">Gravity Switch - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -15,14 +15,14 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="gravity-ball" data-arcade-title="Gravity Switch"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="gravity-ball" data-arcade-title="Gravity Switch"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Gravity Switch arcade game"></canvas>
+  <canvas id="c" role="img" aria-label="Gravity-Switch-Spill" data-en-aria="Gravity Switch arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Level <b id="level">1</b></span>
-    <span class="arcade-pill">Gravity <b id="grav">↓</b></span>
+    <span class="arcade-pill"><span data-en="Level">Level</span> <b id="level">1</b></span>
+    <span class="arcade-pill"><span data-en="Gravity">Schwéierkraaft</span> <b id="grav">↓</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -32,8 +32,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -163,13 +163,13 @@ function nextLevel(){hidePanel();initLevel(level+1);state='playing'}
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';keys={};
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 function winLevel(){
   state='won';
   Arcade.score(level+1);Arcade.gameOver(level+1);addP(goal.x,goal.y,COLOR.amber);
-  if(level>=LEVELS.length-1){showPanel({title:'All levels cleared',big:LEVELS.length,body:'You rolled through every level. Play again from the start?',label:'Play again',action:startGame});return}
-  showPanel({title:'Level complete',body:'Level '+(level+1)+' done. Ready for the next one?',label:'Next level',action:nextLevel});
+  if(level>=LEVELS.length-1){showPanel({title:L('All Level gepackt','All levels cleared'),big:LEVELS.length,body:L('Du bass duerch all Level gerullt. Nach eng Kéier vu vir?','You rolled through every level. Play again from the start?'),label:L('Nach eng Kéier','Play again'),action:startGame});return}
+  showPanel({title:L('Level gepackt','Level complete'),body:'Level '+(level+1)+L(' fäerdeg. Prett fir deen nächsten?',' done. Ready for the next one?'),label:L('Nächste Level','Next level'),action:nextLevel});
 }
 
 function update(){
@@ -238,7 +238,7 @@ C.addEventListener('pointerdown',e=>{
 Arcade.onRestart(startGame);
 initLevel(0);
 fitCanvas();
-showPanel({title:'Gravity Switch',body:'Flip gravity with the arrow keys (or WASD), or tap the side of the ball you want to fall toward. Roll into the gold goal.',label:'Play',action:startGame});
+showPanel({title:'Gravity Switch',body:L('Dréi d\'Schwéierkraaft mat de Pfeiltasten (oder WASD) ëm, oder tipp op déi Säit vum Ball, wou e soll hifalen. Rull an dat gëllent Zil.','Flip gravity with the arrow keys (or WASD), or tap the side of the ball you want to fall toward. Roll into the gold goal.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
