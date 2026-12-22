@@ -15,8 +15,9 @@
     document.documentElement.lang = lang;
     document.querySelectorAll("[data-en]").forEach(function (node) {
       if (node.dataset.lb === undefined) node.dataset.lb = node.textContent;
-      var next = en ? node.dataset.en : node.dataset.lb;
-      if (node.textContent !== next) node.textContent = next;
+      var next = en ? node.dataset.en : node.dataset.lb, now = node.textContent;
+      // a game may have written its own text here since (a button that now says Resume): leave that to L()
+      if (now !== next && (now === node.dataset.lb || now === node.dataset.en)) node.textContent = next;
     });
     document.querySelectorAll("[data-en-html]").forEach(function (node) {
       if (node.dataset.lbHtml === undefined) node.dataset.lbHtml = node.innerHTML;
@@ -33,6 +34,11 @@
     for (var text; (text = walker.nextNode());) if (PAIRS[lang].has(text.nodeValue)) text.nodeValue = PAIRS[lang].get(text.nodeValue);
     window.dispatchEvent(new Event("langdom"));
   }
-  function start() { if (window.SiteLang) SiteLang.onChange(swap); }
+  // remember the markup text before any game script can change it; this file may load before the markup it describes
+  function remember() { document.querySelectorAll("[data-en]:not([data-lb])").forEach(function (node) { node.dataset.lb = node.textContent; }); }
+  var seen = new MutationObserver(remember);
+  seen.observe(document.documentElement, { childList: true, subtree: true });
+  remember();
+  function start() { seen.disconnect(); if (window.SiteLang) SiteLang.onChange(swap); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

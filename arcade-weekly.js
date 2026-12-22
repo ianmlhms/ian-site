@@ -3,7 +3,7 @@ import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 import { arcadeText, escapeHtml as esc, scoreHtml, scoreKeyHtml } from "./score-format.js?v=14";
 
 const GAMES = Object.freeze({
-  tetris: ["Tetris", "🧱"], flappy: ["Flappy Bird", "🐦"], "crossy-road": ["Stross iwwerquéieren", "🐔"],
+  tetris: ["Tetris", "🧱"], flappy: ["Flappy Bird", "🐦"], "crossy-road": ["Strooss iwwerquéieren", "🐔"],
   "doodle-jump": ["Doodle Jump", "🚀"], dino: ["Dino Run", "🦖"], snake: ["Snake", "🐍"],
   "tower-stack": ["Tuerm stapelen", "🏗️"], pacman: ["Pac-Man", "🟡"], "2048": ["2048", "🔢"],
   asteroids: ["Asteroids", "☄️"], "fruit-slash": ["Fruit Slicer", "🍉"], reaction: ["Reaktiounszäit", "⚡"],

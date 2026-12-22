@@ -99,7 +99,7 @@ export const flow = {
 
     h.step("a game in the hub frame: language before its first script, a message on every switch, lang.js inside follows");
     await openHub(h, page, "?lang=en");
-    await page.evaluate(() => openGame(GAMES.findIndex((g) => g.id === "snake")));
+    await page.evaluate(() => openGame(GAMES.findIndex((g) => g.id === "lux-drive")));
     await page.waitForFunction(() => document.getElementById("gf")?.contentDocument?.querySelector("canvas") && document.getElementById("gf").contentWindow.__pbLang);
     const frameInfo = () => page.evaluate(() => { const w = document.getElementById("gf").contentWindow; return [w.__pbLang, w.SiteLang ? w.SiteLang.get() : null, w.__got || null, w.document.documentElement.lang]; });
     h.eq((await frameInfo()).slice(0, 2), ["en", null], "frame has window.__pbLang = en (set by the hub, game has no lang.js yet)");

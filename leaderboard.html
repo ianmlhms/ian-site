@@ -128,7 +128,7 @@
 import * as auth from "./auth.js?v=51";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 import { scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=14";
-import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
+import { loadWeekly, installWeeklyUi, weeklyHeadingHtml, weeklyRowsHtml } from "./arcade-weekly.js?v=16";
 installWeeklyUi();
 const $ = (id)=>document.getElementById(id);
 const esc=(s)=>(""+(s??"")).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));

@@ -13,7 +13,7 @@ import * as auth from "./auth.js?v=51";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 
 import { compactScore, scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=14";
-import { loadWeekly, installWeeklyUi, countdownText, weeklyRowsHtml } from "./arcade-weekly.js?v=15";
+import { loadWeekly, installWeeklyUi, countdownText, weeklyRowsHtml } from "./arcade-weekly.js?v=16";
 
 const cfg = window.PB_CONFIG || {};
 const cloudEnabled = /^https:\/\/.+\.supabase\.co\/?$/.test((cfg.url || "").trim()) &&
