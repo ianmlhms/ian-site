@@ -216,11 +216,11 @@ function sendKeys(){NET.send({t:'k',k:{u:+!!meU(),l:+!!meL(),r:+!!meR(),a:+!!meA
 
 /* ---------- AI fighter: climbs platforms to reach the player ---------- */
 let aiJumpT=0;
-function aiKeys(){
+function aiKeys(m){
   const dx=p1.x-p2.x,adx=Math.abs(dx),ady=Math.abs(p1.y-p2.y);
   const pcx=p1.x+p1.w/2,mcx=p2.x+p2.w/2;
   const myFoot=p2.y+p2.h,pFoot=p1.y+p1.h;
-  aiJumpT--;
+  aiJumpT-=m;
   const retreat=p2.hp<25&&Math.random()<0.3;
   let tx=pcx,dead=30,jump=false;
   if(!retreat&&pFoot<myFoot-60){
@@ -242,7 +242,7 @@ function aiKeys(){
       if(Math.abs(mcx-best.cx)<best.w/2+80&&p2.onGround){jump=true;aiJumpT=40;}
     }
   }else if(p1.y<p2.y-60&&p2.onGround&&aiJumpT<=0){jump=true;aiJumpT=40;}
-  if(!jump&&p2.onGround&&Math.random()<0.006&&aiJumpT<=0){jump=true;aiJumpT=40;}
+  if(!jump&&p2.onGround&&Math.random()<0.006*m&&aiJumpT<=0){jump=true;aiJumpT=40;}
   const dtx=tx-mcx;
   return{u:+jump,
     l:+(retreat?dx>0:dtx<-dead),r:+(retreat?dx<0:dtx>dead),
@@ -262,7 +262,7 @@ function updatePlayer(p,inp,other,m){
 
   p.onGround=false;
   for(let pl of PLATS){
-    if(p.x+p.w>pl.x&&p.x<pl.x+pl.w&&p.y+p.h>pl.y&&p.y+p.h<pl.y+18&&p.vy>=0){
+    if(p.x+p.w>pl.x&&p.x<pl.x+pl.w&&p.y+p.h>pl.y&&p.y+p.h<pl.y+Math.max(18,p.vy*m+1)&&p.vy>=0   // a long frame falls further than 18 px){
       p.y=pl.y-p.h;p.vy=0;p.onGround=true;
     }
   }
@@ -360,7 +360,7 @@ function loop(ts){
           updatePlayer(p2,{u:keys['ArrowUp']||t2.u,l:keys['ArrowLeft']||t2.l,r:keys['ArrowRight']||t2.r,a:keys['k']||keys['K']||t2.a,s:keys['l']||keys['L']||t2.s},p1,m);
         }else{
           updatePlayer(p1,{u:meU(),l:meL(),r:meR(),a:meA(),s:meS()},p2,m);
-          updatePlayer(p2,mode==='ai'?aiKeys():remoteKeys,p1,m);
+          updatePlayer(p2,mode==='ai'?aiKeys(m):remoteKeys,p1,m);
         }
         if(p1.hp<=0){p2.score++;addP(p1.x,p1.y,PAL.p1,30);koPending=true;setTimeout(resetRound,1200)}
         else if(p2.hp<=0){p1.score++;addP(p2.x,p2.y,PAL.p2,30);koPending=true;

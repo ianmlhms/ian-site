@@ -215,7 +215,7 @@ function pathClear(x,y,ang,len){
   }
   return true;
 }
-function aiKeys(){
+function aiKeys(m){
   const dx=p1.x-p2.x,dy=p1.y-p2.y,dist=Math.hypot(dx,dy);
   const direct=Math.atan2(dy,dx);
   const los=losClear(p2.x,p2.y,p1.x,p1.y);
@@ -226,7 +226,7 @@ function aiKeys(){
     want=direct+(dist>220?aiWander*0.4:0);
   }else{
     // no line of sight: drive along a committed detour heading around the wall
-    aiDirT--;
+    aiDirT-=m;   // counted in 60 Hz frames, like every timer here
     if(aiDir===null||aiDirT<=0||!pathClear(p2.x,p2.y,aiDir,60)){
       aiDir=direct+Math.PI;
       for(const off of [0.5,-0.5,1,-1,1.6,-1.6,2.2,-2.2]){
@@ -325,7 +325,7 @@ function loop(ts){
       }else{
         moveTank(p1,meU(),meD(),meL(),meR(),m);
         shoot(p1,meF());
-        const k=mode==='ai'?aiKeys():remoteKeys;
+        const k=mode==='ai'?aiKeys(m):remoteKeys;
         moveTank(p2,k.u,k.d,k.l,k.r,m);
         shoot(p2,k.f);
       }

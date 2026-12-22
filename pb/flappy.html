@@ -128,8 +128,7 @@ function tick(ts){
   requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  frameAcc-=FRAME_MS;
-  runFrame();
+  do{frameAcc-=FRAME_MS;runFrame();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
 }
 
 

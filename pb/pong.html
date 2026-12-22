@@ -226,7 +226,7 @@ function foldY(y0,vy,frames){
   const f=((yu%(2*H))+2*H)%(2*H);
   return f>H?2*H-f:f;
 }
-function aiMove(){
+function aiMove(m){
   let target=GH/2;
   if(ball.vx>0){
     const H=GH, frames=(PX2-ball.x)/ball.vx;
@@ -243,7 +243,7 @@ function aiMove(){
     target=py-bestOff;                           // contact offset angles the shot
   }
   const d=target-p2.y;
-  if(Math.abs(d)>6)p2.y+=Math.sign(d)*Math.min(5.4,Math.abs(d)*0.12);
+  if(Math.abs(d)>6)p2.y+=Math.sign(d)*Math.min(5.4,Math.abs(d)*0.12)*m;
   p2.y=Math.max(p2.h/2,Math.min(GH-p2.h/2,p2.y));
 }
 
@@ -284,7 +284,7 @@ function loop(ts){
         if(p1Up)p1.y=Math.max(p1.h/2,p1.y-6*m);
         if(p1Down)p1.y=Math.min(GH-p1.h/2,p1.y+6*m);
       }
-      if(mode==='ai')aiMove();
+      if(mode==='ai')aiMove(m);
       else{
         const p2Up=mode==='host'?remoteKeys.up:keys['ArrowUp'];
         const p2Down=mode==='host'?remoteKeys.down:keys['ArrowDown'];

@@ -122,8 +122,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  frameAcc-=FRAME_MS;
-  update();draw();
+  do{frameAcc-=FRAME_MS;update();draw();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
 }
 function update(){
   if(state==='playing'&&!paused&&!gameOver){
