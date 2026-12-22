@@ -14,6 +14,7 @@ globalThis.fetch = async (url) =>
   new Response(String(url).endsWith('/transit.bin') ? plain : fs.readFileSync(new URL(url)));
 const { load } = await import('../../pb/lux-roam/world.js');
 const { roadHeight } = await import('../../pb/lux-roam/profiles.js');
+const { roundabouts } = await import('../../pb/lux-roam/roundabouts.js');
 const world = await load();
 
 const STEP = 35, // m between profile points
@@ -133,8 +134,17 @@ while (queue.length) {
 const fixed = new Set([...edges].filter((e) => e.landmark).flatMap((e) => [e.a, e.b])),
   before = new Map();
 for (const e of edges) for (const n of [e.a, e.b]) before.set(n, n.y);
+// A roundabout moves as one piece.
+const ringOf = new Map(),
+  gentle = new Set(); // the arms next to it
+for (const ring of roundabouts(world.edges)) {
+  for (const e of ring.close) gentle.add(e);
+  if (ring.level.some((n) => reach.has(n))) for (const n of ring.level) ringOf.set(n, ring.level);
+}
+for (const n of ringOf.keys()) if (!before.has(n)) before.set(n, n.y);
 const move = (n, d) => {
-  if (reach.has(n) && !fixed.has(n)) n.y += d;
+  if (!reach.has(n) || fixed.has(n)) return;
+  for (const m of ringOf.get(n) || [n]) m.y += d;
 };
 // Two carriageways that already clear each other keep their distance.
 const decks = [];
@@ -213,7 +223,7 @@ for (let it = 0; it < 1500; it++) {
   for (const e of edges) {
     const run = e.rise ? e.rise.to - e.rise.from : e.len,
       was = Math.abs(before.get(e.b) - before.get(e.a)),
-      cap = Math.max(was, run * (e.kind < 2 ? 0.06 : 0.125)),
+      cap = Math.max(was, run * (e.kind < 2 || gentle.has(e) ? 0.06 : 0.125)),
       d = e.b.y - e.a.y,
       x = d - Math.max(-cap, Math.min(cap, d));
     if (!x) continue;

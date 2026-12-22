@@ -1,3 +1,4 @@
+import { roundabouts, flatten, alongside } from './roundabouts.js';
 // Road and pavement meshes, fitted objects, tyres and traffic use the
 // same piecewise-linear profile. t runs from the graph start to the end.
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -88,11 +89,14 @@ export function resolveRoads(edges, bins) {
   // At intersections the carriageways meet at the same height. Keep
   // each approach level across the junction and put the slope outside
   // it. Very short links share the nearly horizontal junction grade.
-  const allowed = new Float32Array(edges.at(-1).id + 1);
+  const rings = roundabouts(edges),
+    inRing = new Set(rings.flatMap((r) => r.nodes));
+  const allowed = new Float32Array(edges.reduce((most, e) => Math.max(most, e.id), 0) + 1);
   for (const e of edges) {
     const { a, b, len } = e;
     allowed[e.id] = len * 0.135;
-    if (e.tube || e.bridge || e.kind < 2 || (a.degree <= 2 && b.degree <= 2)) continue;
+    if (e.tube || e.bridge || e.round || (a.degree <= 2 && b.degree <= 2)) continue;
+    if (e.kind < 2 && !inRing.has(a) && !inRing.has(b)) continue;
     const from = a.degree > 2 ? a.w * 1.1 + 0.6 : 0;
     const to = len - (b.degree > 2 ? b.w * 1.1 + 0.6 : 0);
     if (to - from < 3) {
@@ -105,9 +109,11 @@ export function resolveRoads(edges, bins) {
   // Compute both grade-limited envelopes before taking their mean.
   // This distributes small DEM errors between the hilltop and the valley.
   const floor = new Map(),
-    changed = new Set();
+    changed = new Set(),
+    pinned = new Set();
   function limit(direction) {
     const relax = (a, b, step) => {
+      if (pinned.has(b)) return;
       const cap = a.y + direction * step;
       if ((b.y - cap) * direction > 0.00001) {
         if (!floor.has(b)) floor.set(b, b.y);
@@ -135,6 +141,19 @@ export function resolveRoads(edges, bins) {
   }
   limit(-1);
   for (const [n, y] of floor) n.y = (n.y + y) / 2;
+  floor.clear();
+  // The arms take up what a level roundabout moves.
+  for (const ring of rings) {
+    flatten(ring);
+    for (const n of ring.level) pinned.add(n);
+    for (const e of ring.close) allowed[e.id] *= 0.42;
+  }
+  limit(1);
+  limit(-1);
+  floor.clear();
+  for (const ring of rings) alongside(ring, pinned, allowed, roadHeight);
+  limit(1);
+  limit(-1);
   floor.clear();
 
   // The city survey updates surface roads after the DEM grade pass.
