@@ -239,7 +239,7 @@ export function createChaseCam(camera, ocean) {
         lookDir.divideScalar(ll);
         const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1)), half = camera.fov * Math.PI / 360;
         const maxA = half * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
-        if (!under && (riding || round > 0) && ang > maxA) lookDir.lerp(rid, 1 - maxA / ang).normalize();
+        if ((riding || under || round > 0) && ang > maxA) lookDir.lerp(rid, 1 - maxA / ang).normalize();
         // the same in the width of the picture (an upright screen is narrow); lying down the whole board stays in, nose and tail
         const maxYaw = Math.atan(Math.tan(half) * camera.aspect) * (riding ? NARROW_K : EDGE_K), maxPitch = half * EDGE_K;
         for (const e of riding || under ? MIDDLE : BOARD_ENDS) {

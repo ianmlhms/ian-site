@@ -331,6 +331,19 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     get time() { return st.time; },
     setSwell(a) { st.swellAmp = a; },
     step, prime, sample, stateAt, controlPoints, waveAt,
+    /** Is there water at this point? (Air under a lip is not: an odd number of surfaces above it. `sample` also takes water up to 0.7 m above.) */
+    inWater(x, y, z) {
+      const base = swellAt(x, z, st.time, st.swellAmp), w = waveAt(z);
+      if (!w) return y < base;
+      const { pts, n } = polyline(w, x), p = w.zc - z;
+      let isIn = false;
+      for (let k = 0; k < n - 1; k++) {
+        const p0 = pts[2 * k], p1 = pts[2 * k + 2];
+        if ((p < p0) === (p < p1)) continue;
+        if (base + pts[2 * k + 1] + (pts[2 * k + 3] - pts[2 * k + 1]) * (p - p0) / (p1 - p0) > y) isIn = !isIn;
+      }
+      return isIn;
+    },
     /** Seconds until the next wave reaches the break (for the HUD), and that wave. */
     nextArrival() {
       let best = null;

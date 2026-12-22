@@ -268,6 +268,23 @@ for (let seed = 1; seed <= 12; seed++) {
 }
 console.log(JSON.stringify({ near }));
 
+/* "is the camera under water?": in the water yes, in the air under a thrown lip no (22 Dec 2026: the picture went green in the barrel) */
+const wet = { barrels: 0, shut: 0, wrong: 0 };
+for (let seed = 1; seed <= 6; seed++) {
+  const ocean = createOcean({ seed }), at = {}; ocean.prime(8);
+  for (let t = 0; t < 30; t++) {
+    for (let k = 0; k < 120; k++) ocean.step(STEP);
+    for (const w of ocean.waves) for (let x = 0; x < 80; x += 4) for (let z = w.zc - 9; z < w.zc + 3; z += 0.5) {
+      const top = ocean.sample(x, z, 60, at).y;
+      if (ocean.inWater(x, top + 0.05, z)) wet.wrong++;
+      const { y, gap } = ocean.sample(x, z, -5, at);                 // the lowest surface, the lip's underside `gap` above it
+      if (!ocean.inWater(x, y - 0.3, z)) wet.wrong++;
+      if (gap > 0.5 && gap < 9) { wet.barrels++; if (ocean.inWater(x, y + gap / 2, z)) wet.shut++; }      // (shut: the lip has just touched down there, `gap` is its thickness)
+    }
+  }
+}
+console.log(JSON.stringify({ wet }));
+
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
 for (const r of Object.values(res)) console.log(JSON.stringify(r));
 if (args.includes("--check")) {
@@ -293,6 +310,7 @@ if (args.includes("--check")) {
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
   ok(ducks.early <= 1 && ducks.late >= 9, `a duck dive in time is safe, one at the last moment is not (rolled ${ducks.early} and ${ducks.late} of 12)`);
   ok(near.least > -0.5 && near.later < 0.1, `a wave called in early keeps its distance (${near.least.toFixed(1)} m to spare), a late one comes late`);
+  ok(wet.barrels > 100 && wet.wrong === 0 && wet.shut < wet.barrels / 100, `under water or in the air under the lip is told apart (${wet.wrong} wrong, ${wet.barrels} points in barrels)`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }

@@ -92,6 +92,15 @@ export const flow = {
     lay = await layout();
     h.expect(lay.hit === 0 && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
     await save("phone-small");
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const gap = await page.evaluate(() => {
+      const st = document.querySelector("#hudStatus"), clock = document.querySelector("#hudClock"), nav = document.querySelector("#hudNav"), was = [st.textContent, st.className, clock.hidden, nav.hidden];
+      st.textContent = "Dréi dech Richtung Strand a paddel!"; st.className = "status go"; clock.hidden = false; nav.hidden = false;
+      const under = Math.round(document.querySelector(".stut").getBoundingClientRect().top - Math.max(clock.getBoundingClientRect().bottom, st.getBoundingClientRect().bottom));
+      [st.textContent, st.className, clock.hidden, nav.hidden] = was;
+      return under;
+    });
+    h.expect(gap >= 0, `an upright tablet: the guide card is below the arrow, a hint of two lines and the clock (${gap} px)`);
     await page.setViewportSize({ width: 1180, height: 820 });
     const fall = await page.evaluate(() => {
       const el = document.querySelector("#hudBanner"), was = [el.textContent, el.className];

@@ -97,7 +97,7 @@ await page.evaluate(() => {
       return true;
     });
   };
-  const names = { status: "#hudStatus", nav: "#hudNav", pop: "#hudPop.show", banner: "#hudBanner.show", toast: "#hudToast.show", card: "#waveCard", tut: ".stut", tl: ".shud .hud-tl .pts", btns: ".shud .hud-btns", clock: "#hudClock", pad: "#touchControls .pad", tbtns: "#touchControls .btns" };
+  const names = { status: "#hudStatus", nav: "#hudNav", pop: "#hudPop.show", banner: "#hudBanner.show", toast: "#hudToast.show", card: "#waveCard", tut: ".stut", tl: "#hudPts", btns: ".shud .hud-btns", clock: "#hudClock", pad: "#touchControls .pad", tbtns: "#touchControls .btns" };
   const hudCheck = () => {
     const rects = [];
     for (const [k, sel] of Object.entries(names)) {
@@ -140,7 +140,7 @@ await page.evaluate(() => {
       if (maxT && inMode > maxT) { flag("stuck-mode", `${s.mode} for ${inMode.toFixed(1)} s`); M.modeSince = performance.now(); }
       // the camera: under water (not on purpose), inside the water while riding, too far / too close
       S.ocean.sample(cam.position.x, cam.position.z, cam.position.y + 0.05, smp);
-      const camUnder = cam.position.y < smp.y - 0.05;
+      const camUnder = S.ocean.inWater(cam.position.x, cam.position.y + 0.05, cam.position.z);
       if (camUnder && !["duck", "wipe", "fall"].includes(s.mode)) flag("cam-under", `cam ${cam.position.y.toFixed(2)} < water ${smp.y.toFixed(2)} mode ${s.mode} inTube ${s.inTube}`);
       const d = Math.hypot(cam.position.x - s.x, cam.position.y - s.y, cam.position.z - s.z);
       if (!["wipe", "fall"].includes(s.mode) && (d > 14 || d < 1.2)) flag("cam-dist", `${d.toFixed(1)} m in ${s.mode}`);

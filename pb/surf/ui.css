@@ -191,8 +191,8 @@ body.tut:has(.banner.bad.show) .stut{visibility:hidden}      /* (a fall: its mes
 body.menuopen .stut{display:none}
 .shud .status.info{color:#d6f6ff}
 
-/* upright screens */
-@media (max-aspect-ratio:1/1){.wcard{left:50%;transform:translateX(-50%);top:calc(150px + env(safe-area-inset-top));width:min(420px,92vw)} .shud .banner.bad{top:21%}}
+/* upright screens (the hint over the clock takes two lines: the guide card starts below them) */
+@media (max-aspect-ratio:1/1){.stut{top:calc(140px + env(safe-area-inset-top))} .wcard{left:50%;transform:translateX(-50%);top:calc(150px + env(safe-area-inset-top));width:min(420px,92vw)} .shud .banner.bad{top:21%}}
 @media (max-width:520px){.shud .banner.bad{font-size:21px}}
 
 /* tablets (iPad): bigger targets for the thumbs */
