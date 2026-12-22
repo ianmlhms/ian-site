@@ -477,8 +477,12 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
   Under water the pale horizontal line is gone (haze on the coast).
 
 ### Not done / not checked
-- Never played on a real iPad or iPhone, only touch emulation. Frame cost of the other surfers' physics is not measured against 917385d0.
+- Never played on a real iPad or iPhone, only touch emulation.
+- Frame cost against 917385d0 (drawing, two rounds): Niddreg +8 %, Mëttel +10 %, Héich +30 % = exactly at the limit, nothing more may be added there.
+  The other surfers' physics: 0.02 ms a frame.
+- A late take-off (standing up when the wave is 5 m away or less): the wave still hides him for 0.5 s on average, 1 s at worst (2.1 s before);
+  not standing up at all: 1.3 s. Seen on iPad upright, the same on every screen shape.
 - 40 m out on the shoulder he can trim at 10-12 m/s until the wave ends (the face there is still 24 degrees; it earns ~45 points a second).
 - Phone lying down in small sizes (667 x 375): the fall message touches the surfer.
-- After a fall in the guide, a hard straight edge in the foam was seen on iPad upright; the folded rows are the likely cause, not proven by a
-  before / after picture of the same spot.
+- A hard straight edge in the foam (iPad upright, after a fall): the folded rows are the likely cause. It did not come back in a second session,
+  but that one had other weather and other waves.
