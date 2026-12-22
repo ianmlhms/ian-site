@@ -19,7 +19,7 @@ const c = (r, g, b) => [r, g, b];
 const KEYS = [
   { h: 5, el: -9, sun: c(0.45, 0.35, 0.5), i: 0.0, top: c(0.025, 0.035, 0.08), hor: c(0.08, 0.09, 0.15), amb: c(0.17, 0.19, 0.25), gnd: c(0.07, 0.08, 0.1), fog: c(0.07, 0.08, 0.12), dens: 0.0007, stars: 1, glow: 0.0, moon: 1 },
   { h: 6.5, el: 5, sun: c(1.0, 0.62, 0.38), i: 0.7, top: c(0.28, 0.42, 0.7), hor: c(0.98, 0.72, 0.55), amb: c(0.56, 0.6, 0.74), gnd: c(0.4, 0.34, 0.28), fog: c(0.86, 0.7, 0.62), dens: 0.0006, stars: 0, glow: 0.9, moon: 0 },
-  { h: 9, el: 28, sun: c(1.0, 0.9, 0.72), i: 1.0, top: c(0.38, 0.55, 0.78), hor: c(0.76, 0.84, 0.9), amb: c(0.52, 0.62, 0.76), gnd: c(0.34, 0.3, 0.24), fog: c(0.72, 0.82, 0.9), dens: 0.0004, stars: 0, glow: 0.1, moon: 0 },
+  { h: 9, el: 28, sun: c(1.0, 0.9, 0.72), i: 1.0, top: c(0.2, 0.44, 0.78), hor: c(0.76, 0.87, 0.95), amb: c(0.52, 0.62, 0.76), gnd: c(0.34, 0.3, 0.24), fog: c(0.72, 0.82, 0.9), dens: 0.0004, stars: 0, glow: 0.1, moon: 0 },
   { h: 13, el: 56, sun: c(1.0, 0.96, 0.86), i: 1.05, top: c(0.34, 0.52, 0.78), hor: c(0.72, 0.83, 0.92), amb: c(0.54, 0.66, 0.82), gnd: c(0.36, 0.32, 0.26), fog: c(0.7, 0.82, 0.93), dens: 0.00035, stars: 0, glow: 0.0, moon: 0 },
   { h: 17, el: 32, sun: c(1.0, 0.86, 0.62), i: 1.0, top: c(0.36, 0.5, 0.74), hor: c(0.9, 0.84, 0.76), amb: c(0.5, 0.57, 0.7), gnd: c(0.36, 0.3, 0.22), fog: c(0.86, 0.8, 0.7), dens: 0.0004, stars: 0, glow: 0.3, moon: 0 },
   { h: 18.8, el: 9, sun: c(1.0, 0.64, 0.3), i: 0.92, top: c(0.2, 0.34, 0.64), hor: c(1.0, 0.68, 0.42), amb: c(0.62, 0.58, 0.7), gnd: c(0.46, 0.34, 0.26), fog: c(0.94, 0.7, 0.5), dens: 0.0005, stars: 0, glow: 1.0, moon: 0 },
@@ -122,7 +122,7 @@ export function createEnv({ noiseTexture, params = {} }) {
 
   // sky dome
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
-    uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
       uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
@@ -161,7 +161,7 @@ export function createEnv({ noiseTexture, params = {} }) {
           vec3 pc2 = texture2D(uSkyPaint, uv * 0.37 + w * 0.6 + 0.43).rgb;
           float cl = smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, pc.r * 0.7 + pc2.r * 0.3);
           cl *= smoothstep(0.0, 0.2, d.y);
-          float lit = clamp(0.55 + 0.6 * dot(normalize(uSunDir.xz + 0.001), normalize(d.xz + 0.001)), 0.0, 1.2);
+          float lit = clamp(0.95 + 0.25 * dot(normalize(uSunDir.xz + 0.001), normalize(d.xz + 0.001)), 0.0, 1.2);
           vec3 cloudCol = pc * mix(vec3(0.5, 0.55, 0.7), vec3(1.0, 0.98, 0.94) * (0.7 + 0.45 * clamp(uSunDir.y * 2.2, 0.0, 1.0)), lit * 0.8 * (1.0 - uNight));
           cloudCol = mix(cloudCol, cloudCol * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.75 * uNight);
           cloudCol = mix(cloudCol, uSkyHorizon * (0.6 - 0.18 * uRain), uOvercast * 0.65);
@@ -176,7 +176,7 @@ export function createEnv({ noiseTexture, params = {} }) {
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
-  sky.renderOrder = -10;
+  sky.renderOrder = 10;      // after the solid world: only the open sky is painted
   sky.frustumCulled = false;
   sky.name = 'luxdrive-sky';
 

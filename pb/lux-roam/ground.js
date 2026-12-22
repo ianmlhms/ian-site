@@ -16,7 +16,7 @@ void main(){
  gl_Position=projectionMatrix*mv;
 }`;
 const fragment = `
-uniform sampler2D uAsphalt,uPavement,uCobble,uGround,uNoise,uMask;
+uniform sampler2D uAsphalt,uPavement,uCobble,uGround,uNoise,uMask,uLeaves;
 uniform sampler2D uCampus;
 uniform vec4 uBounds;
 uniform vec2 uCentre;
@@ -38,13 +38,24 @@ void main(){
    c *= .49 + .84*texture2D(uPavement,P*.28).rgb;
  } else if(kind==4.) {
    vec3 mid=texture2D(uNoise,P*.019).rgb;
-   c *= (.38 + texture2D(uGround,P*.085).rgb*vec3(1.,.98,1.3))*(.84+.32*mid.r);
+   vec3 broad=texture2D(uNoise,P*.0037).rgb;
+   c *= (.38 + texture2D(uGround,P*.085).rgb*vec3(1.,.98,1.16))*(.80+.40*mid.r);
+   // Meadows are never one green: dry and lush patches, and blades close by.
+   c *= mix(vec3(1.04,.99,.88),vec3(.92,1.,.90),smoothstep(.35,.65,broad.g));
+   float close=1.-smoothstep(8.,30.,distance(cameraPosition,vWorld));
+   c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.34;
    c=mix(c,vec3(.69,.67,.61),mask.g*w*.9);
  } else if(kind==5.) {
    vec3 n=texture2D(uNoise,P*vec2(.01,.048)).rgb;
    c *= .91 + .18*n.b;
  } else if(kind==6.) {
    c *= .5+texture2D(uCobble,P*.36).rgb;
+ } else if(kind==7.) {
+   // Hedges and the roof of the forest: leaves, projected along the steepest axis.
+   vec3 n=abs(cross(dFdx(vWorld),dFdy(vWorld)));
+   vec2 uv=n.y>=max(n.x,n.z)?P:n.x>n.z?vWorld.zy:vWorld.xy;
+   float near=texture2D(uLeaves,uv*.26).r,clump=texture2D(uLeaves,uv*.047).r;
+   c *= .42+.6*mix(near,.55,smoothstep(40.,140.,distance(cameraPosition,vWorld)))+.5*clump;
  }
  if(kind==2.||kind==4.){
    c=mix(c,mask.b>.65?vec3(.62,.35,.30):vec3(.42,.44,.47),w*min(1.,mask.b*1.9));
@@ -78,6 +89,7 @@ export function groundPaint(day, world) {
       uGround: { value: ground },
       uNoise: { value: noise },
       uCobble: { value: cobble },
+      uLeaves: { value: day.leaves },
       uCentre: { value: centre },
       uMask: { value: texture },
       uCampus: { value: null },

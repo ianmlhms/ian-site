@@ -120,51 +120,6 @@ function cobble(size, seed) {
   return c;
 }
 
-/** The paved stone of a square: big calm slabs, a soft joint between them, a fine grain.  The slabs are almost
- *  the same tone - a square is a calm surface, not a pattern of coloured dots. */
-function stone(size, seed) {
-  const rng = createRng(seed), c = canvas(size), ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgb(150,145,136)'; ctx.fillRect(0, 0, size, size);
-  const rows = 6, h = size / rows;
-  for (let r = 0; r < rows; r++) {
-    const cols = 6 + (r % 2), w = size / cols;
-    for (let k = 0; k < cols; k++) {
-      const x = k * w + (r % 2) * w * 0.5, y = r * h;
-      const shade = 146 + rng() * 12;
-      ctx.fillStyle = `rgb(${shade | 0},${(shade - 4) | 0},${(shade - 11) | 0})`;
-      ctx.fillRect(x + 1.2, y + 1.2, w - 2.4, h - 2.4);         // the joint is the ground between the slabs
-      ctx.globalAlpha = 0.16 + rng() * 0.12;                     // the grain of the stone
-      for (let i = 0; i < 10; i++) {
-        const px = x + rng() * w, py = y + rng() * h;
-        ctx.fillStyle = rgb([shade - 6, shade - 10, shade - 16], 8, rng);
-        ctx.fillRect(px, py, 1 + rng() * 2.2, 1 + rng() * 2.2);
-      }
-      ctx.globalAlpha = 1;
-    }
-  }
-  return c;
-}
-
-/** A gravel track: loose stones in sandy earth. */
-function gravel(size, seed) {
-  const rng = createRng(seed), c = canvas(size), ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgb(142,130,108)'; ctx.fillRect(0, 0, size, size);
-  const palette = [[156, 144, 120], [130, 120, 100], [168, 156, 130], [118, 108, 92]];
-  for (let i = 0; i < size * 2.6; i++) {
-    const x = rng() * size, y = rng() * size, r = 1.2 + rng() * 3.6;
-    const col = rgb(palette[(rng() * palette.length) | 0], 12, rng);
-    wrapped(ctx, size, x, y, r + 2, (g, px, py) => stroke(g, px, py, r, r * (0.6 + rng() * 0.35), rng() * TAU, col, 0.4 + rng() * 0.35));
-  }
-  for (let i = 0; i < size * 0.8; i++) {                         // the bigger stones with a lit edge
-    const x = rng() * size, y = rng() * size, r = 1.4 + rng() * 2.6;
-    wrapped(ctx, size, x, y, r + 2, (g, px, py) => {
-      stroke(g, px, py, r, r * 0.85, rng() * TAU, rgb([116, 106, 88], 18, rng), 0.9);
-      stroke(g, px - r * 0.3, py - r * 0.3, r * 0.5, r * 0.4, 0.6, 'rgb(214,202,176)', 0.5);
-    });
-  }
-  return c;
-}
-
 /** The ground: a soft painted mix of grass and earth, tinted per land class in the shader. */
 function ground(size, seed) {
   const rng = createRng(seed), c = canvas(size), ctx = c.getContext('2d');
@@ -178,26 +133,6 @@ function ground(size, seed) {
   for (let i = 0; i < size * 1.2; i++) {                         // the blades and the little flowers
     const x = rng() * size, y = rng() * size, l = 2 + rng() * 5, a = rng() * TAU;
     ctx.strokeStyle = rgb([118, 132, 88], 14, rng); ctx.globalAlpha = 0.4 + rng() * 0.3; ctx.lineWidth = 0.8;
-    wrapped(ctx, size, x, y, l, (g, px, py) => { g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke(); });
-  }
-  ctx.globalAlpha = 1;
-  return c;
-}
-
-/** The forest floor: beech leaf litter and twigs, the brown ground under the trees. */
-function litter(size, seed) {
-  const rng = createRng(seed), c = canvas(size), ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgb(112,92,66)'; ctx.fillRect(0, 0, size, size);
-  const palette = [[146, 112, 74], [126, 96, 60], [158, 124, 82], [104, 82, 56], [168, 138, 96]];
-  for (let i = 0; i < size * 2.6; i++) {
-    const x = rng() * size, y = rng() * size, len = 3 + rng() * 8, wid = len * (0.35 + rng() * 0.3), a = rng() * TAU;
-    const col = rgb(palette[(rng() * palette.length) | 0], 12, rng);
-    wrapped(ctx, size, x, y, len + 2, (g, px, py) => stroke(g, px, py, len, wid, a, col, 0.4 + rng() * 0.35));
-  }
-  ctx.lineCap = 'round';
-  for (let i = 0; i < size * 0.3; i++) {                           // the twigs
-    const x = rng() * size, y = rng() * size, l = 6 + rng() * 13, a = rng() * TAU;
-    ctx.strokeStyle = rgb([88, 66, 44], 10, rng); ctx.globalAlpha = 0.65; ctx.lineWidth = 0.8 + rng() * 0.8;
     wrapped(ctx, size, x, y, l, (g, px, py) => { g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); g.stroke(); });
   }
   ctx.globalAlpha = 1;
@@ -288,8 +223,7 @@ export function createPaintTextures(renderer, quality) {
   noise.colorSpace = THREE.NoColorSpace; noise.needsUpdate = true;
   const textures = {
     asphalt: make(asphalt(size, 21)), pavement: make(pavement(size, 22)), cobble: make(cobble(size, 23)),
-    gravel: make(gravel(size, 24)), ground: make(ground(size, 25)), litter: make(litter(size, 26)),
-    stone: make(stone(size, 27)), sky: make(sky(512, 28)), noise, size,
+    ground: make(ground(size, 25)), sky: make(sky(512, 28)), noise, size,
   };
   // The game can render before the WebP arrives. Keep the 512 px storage
   // allocated at first paint, even if the other materials use small tiles.
@@ -303,5 +237,3 @@ export function createPaintTextures(renderer, quality) {
     .catch((error) => { console.warn('[lux-roam] painted sky missing, using the canvas fallback:', error); return textures; });
   return textures;
 }
-
-export { asphalt as drawAsphalt, pavement as drawPavement, cobble as drawCobble, gravel as drawGravel, ground as drawGround, litter as drawLitter, stone as drawStone, sky as drawSky };

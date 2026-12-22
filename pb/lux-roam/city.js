@@ -9,18 +9,23 @@ import { placeAt, resolvePlaces, styleFor } from './quarters.js';
 import { buildBush, buildRound, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
+import { createFoliage } from './foliage.js';
 
 const T = THREE;
+let treeMat; // one material for all trees, made with the light of the day
 export function paintedDay(scene, renderer) {
   const textures = createPaintTextures(renderer, 'low');
   const env = createEnv({ noiseTexture: textures.noise, params: { time: 'morning', weather: 'clear' } });
   env.uniforms.uSkyPaint.value = textures.sky;
   scene.add(env.sky);
   const material = createBuildingMaterial(env, textures.noise);
+  const foliage = createFoliage(renderer, env);
+  treeMat = foliage.material;
   return {
     solid: createSolidMaterial(env),
     material,
     textures,
+    leaves: foliage.leaves,
     env,
     update(camera, t, quality) {
       env.update(0, camera, t);
@@ -40,6 +45,7 @@ function geometry(m) {
     ['aInfo', m.info, 4],
     ['aGeo', m.geo, 2],
     ['aStyle', m.sty, 2],
+    ['aLeaf', m.leaf, 3],
   ]) {
     if (values) g.setAttribute(name, new T.Float32BufferAttribute(values, n));
   }
@@ -49,8 +55,9 @@ function geometry(m) {
 }
 
 const treeGeo = geometry(buildRound(4)),
+  farGeo = geometry(buildRound(4, true)),
   spruceGeo = geometry(buildSpruce(2));
-const treeMat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+const FAR = 90; // m
 const bushGeo = geometry(buildBush(42));
 export function shrubs(points) {
   const mesh = new T.InstancedMesh(bushGeo, treeMat, points.length);
@@ -65,7 +72,7 @@ export function shrubs(points) {
         .scale(scale.set(l, a, b))
         .setPosition(x, y, z),
     );
-    mesh.setColorAt(i, tint.setRGB(1.05, 1.2 + 0.2 * Math.cos(x + z), 0.95));
+    mesh.setColorAt(i, tint.setRGB(1.02, 1.05 + 0.1 * Math.cos(x + z), 0.95));
   });
   mesh.computeBoundingSphere();
   return mesh;
@@ -82,9 +89,14 @@ export function trees(points, spruce = false) {
       .scale(new T.Vector3(height * (0.7 + seed * 0.4), height, height * 0.88))
       .setPosition(x, y - 0.2, z);
     mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, tint.setRGB(0.46 + seed * 0.34, 0.68 + seed * 0.22, 0.56 + seed * 0.3));
+    mesh.setColorAt(i, tint.setRGB(0.9 + seed * 0.4, 0.94 + seed * 0.16, 0.95 + seed * 0.2));
   });
   mesh.computeBoundingSphere();
+  if (!spruce)
+    mesh.onBeforeRender = (renderer, scene, camera) => {
+      const { center, radius } = mesh.boundingSphere;
+      mesh.geometry = center.distanceTo(camera.position) - radius > FAR ? farGeo : treeGeo;
+    };
   return mesh;
 }
 

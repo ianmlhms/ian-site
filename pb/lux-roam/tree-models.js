@@ -1,11 +1,9 @@
-/* The trees of Lux Drive as painted low-poly models, built from code (no picture files).
+/* The trees and bushes as small models, built from code (no picture files).
  *
  * A tree is one unit tall at scale 1: the instance carries the real height, so one model serves every tree of the
- * forest.  The shapes are flat shaded (every face carries its own normal), so a crown reads as a handful of facets
- * the way the rest of the game is painted.  The crown is a lumpy blob: the lumpiness comes from the vertices, not
- * from a texture, so a tree never shows the same silhouette twice.
- *
- * Pure (no THREE), so the Node harness measures the very same shapes as the browser. */
+ * country. The crown is a lumpy shell with sprays of leaves around it. Its normals point away from the middle of the
+ * crown, so the light runs round it; foliage.js paints the leaves and frays the outline.
+ * aLeaf = (u, v, kind of surface). */
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const ICO_VERTICES = [
@@ -23,40 +21,12 @@ const ICO_FACES = [
 const BARK = [0.40, 0.37, 0.32];         // the grey brown of a beech
 const BARK_DARK = [0.30, 0.27, 0.23];
 const LEAF = [0.27, 0.42, 0.16];         // the green of a crown
-const LEAF_DARK = [0.19, 0.31, 0.12];    // the shade under the crown
+const NEEDLE = [0.15, 0.29, 0.17];
+const LEAVES = 1.9;                      // sheets of leaves over the height of a tree
+const BARE = 0, CROWN = 1, SPRAY = 2, SKIRT = 3;      // kinds of surface
 
-/** The mesh of a tree: the arrays the view turns into a buffer geometry. */
-export function createTreeMesh() {
-  return { pos: [], nor: [], col: [], idx: [] };
-}
-
-/**
- * A lumpy blob: an icosahedron whose vertices are pushed about, flat shaded.
- * The vertices are shared before they are drawn, so the shell stays closed.
- */
-function addBlob(m, cx, cy, cz, radius, colour, rng, flatten = 0.86) {
-  const pts = ICO_VERTICES.map(([vx, vy, vz]) => {
-    const l = Math.hypot(vx, vy, vz);
-    const k = 1 + 0.24 * (rng() - 0.5) * 2;
-    return [cx + (vx / l) * radius * k, cy + (vy / l) * radius * k * flatten, cz + (vz / l) * radius * k];
-  });
-  for (const [ia, ib, ic] of ICO_FACES) {
-    const a = pts[ia], b = pts[ib], c = pts[ic];
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-    // the faces that look at the sky are lighter, the ones under the crown are darker
-    const shade = 0.78 + 0.34 * (ny * 0.5 + 0.5);
-    const base = m.pos.length / 3;
-    for (const p of [a, b, c]) {
-      m.pos.push(p[0], p[1], p[2]);
-      m.nor.push(nx, ny, nz);
-      const k = shade * (0.94 + 0.12 * rng());
-      m.col.push(colour[0] * k, colour[1] * k, colour[2] * k);
-    }
-    m.idx.push(base, base + 1, base + 2);
-  }
+function createTreeMesh() {
+  return { pos: [], nor: [], col: [], leaf: [], idx: [] };
 }
 
 /**
@@ -78,14 +48,15 @@ function addTrunk(m, height, r0, r1, r2, leanX, leanZ, rng, sides = 6) {
       const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-      const shade = ring === 0 ? 0.78 : ring === 1 ? 0.92 : 1.0;      // the foot of a trunk is in its own shade
+      const shade = 1.1;
       const base = m.pos.length / 3;
-      for (const p of [a, b, c, d]) {
+      for (const [i, p] of [a, b, c, d].entries()) {
         m.pos.push(p[0], p[1], p[2]);
         m.nor.push(nx, ny, nz);
-        const col = ring === 0 ? BARK_DARK : BARK;
+        const col = ring === 0 && i < 2 ? BARK_DARK : BARK;
         m.col.push(col[0] * shade, col[1] * shade, col[2] * shade);
       }
+      for (let i = 0; i < 4; i++) m.leaf.push(0, 0, BARE);
       m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
@@ -103,106 +74,107 @@ function rngOf(seed) {
   };
 }
 
-/**
- * A broadleaf: a clear trunk and a crown of one, two or three blobs.
- * detail 0 = near (three blobs, a forked trunk), 1 = mid (two blobs), 2 = far (one blob).
- */
-export function buildBroadleaf(detail, seed = 1) {
-  const rng = rngOf(seed * 7919 + detail * 31);
-  const m = createTreeMesh();
-  const fork = 0.42 + rng() * 0.12;
-  const leanX = (rng() - 0.5) * 0.05, leanZ = (rng() - 0.5) * 0.05;
-  const crownR = detail === 0 ? 0.30 : detail === 1 ? 0.32 : 0.34;
-  const cy = fork + (1 - fork) * 0.46;
-  // The trunk runs up INTO the crown (to its middle).  It stopped at the fork, and the underside of a crown blob (its centre minus 0.85 x the flattened,
-  // jittered radius) lies up to 0.07 of the height above the fork: on a 20 m tree a 1.4 m gap of sky between the trunk and the crown, the floating hats (QA TR01).
-  addTrunk(m, cy, 0.028, 0.018, 0.011, leanX, leanZ, rng);
-  const blobs = detail === 0
-    ? [[0, cy, 0, crownR], [crownR * 0.62, cy - 0.1, crownR * 0.2, crownR * 0.66], [-crownR * 0.5, cy - 0.06, -crownR * 0.3, crownR * 0.62]]
-    : detail === 1
-      ? [[0, cy, 0, crownR], [crownR * 0.5, cy - 0.08, 0, crownR * 0.7]]
-      : [[0, cy, 0, crownR * 1.05]];
-  for (const [x, y, z, r] of blobs) {
-    const under = y < cy + 0.02 ? LEAF_DARK : LEAF;
-    addBlob(m, x + leanX * 0.6, y, z + leanZ * 0.6, r, under, rng);
-  }
-  return m;
+const unit = (v) => {
+  const l = Math.hypot(...v) || 1;
+  return v.map((w) => w / l);
+};
+const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+
+/** One face. at(p) gives the normal, k(p) the light and leaf(i) the texture place of a corner. */
+function addFace(m, points, { colour, at, k, leaf }) {
+  const base = m.pos.length / 3;
+  points.forEach((p, i) => {
+    m.pos.push(...p);
+    m.nor.push(...at(p));
+    m.col.push(...colour.map((w) => w * k(p)));
+    m.leaf.push(...leaf(i));
+  });
+  for (let i = 2; i < points.length; i++) m.idx.push(base, base + i - 1, base + i);
 }
 
-/** A bush: a single blob close to the ground (the hedges and the shrubs of the parks). */
+/** A lumpy shell around (0, cy, 0) and sprays of leaves on it. reach(direction) = distance to the middle. */
+function addCrown(m, { cy, reach, sprays, size, rng, far }) {
+  const points = new Map();
+  const place = (p) => {
+    const d = unit(p), key = d.map((v) => v.toFixed(3)).join();
+    if (!points.has(key)) points.set(key, reach(d).map((v, i) => v + (i === 1 ? cy : 0)));
+    return points.get(key);
+  };
+  const at = ([x, y, z]) => unit([x, (y - cy) * 0.9 + 0.03, z]);
+  const top = Math.max(...ICO_VERTICES.map((v) => place(v)[1])), low = Math.min(...ICO_VERTICES.map((v) => place(v)[1]));
+  // Dark below and inside, light at the top.
+  const k = ([, y]) => 0.66 + 0.5 * Math.max(0, Math.min(1, (y - low) / (top - low)));
+  const half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
+  for (const face of ICO_FACES) {
+    const [a, b, c] = face.map((i) => ICO_VERTICES[i]);
+    const ab = half(a, b), bc = half(b, c), ca = half(c, a);
+    for (const t of far ? [face.map((i) => ICO_VERTICES[i])] : [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) {
+      const p = t.map(place);
+      // Each face takes the leaves from the side it looks to. The dabs hide the seams.
+      const n = cross(p[1].map((v, i) => v - p[0][i]), p[2].map((v, i) => v - p[0][i])).map(Math.abs);
+      const [u, v] = n[1] >= n[0] && n[1] >= n[2] ? [0, 2] : n[0] >= n[2] ? [2, 1] : [0, 1];
+      addFace(m, p, { colour: LEAF, at, k, leaf: (i) => [p[i][u] * LEAVES, p[i][v] * LEAVES, CROWN] });
+    }
+  }
+  for (let i = 0; i < sprays; i++) {
+    // Evenly around the crown, fewer below.
+    const y = 1 - (1.72 * (i + 0.5)) / sprays, a = i * 2.39996 + rng() * 0.5, r = Math.sqrt(Math.max(0, 1 - y * y));
+    const d = [Math.cos(a) * r, y, Math.sin(a) * r];
+    const middle = reach(d).map((v, j) => v * 0.93 + (j === 1 ? cy : 0));
+    const facing = unit(d.map((v) => v + (rng() - 0.5) * 1.3)), s = size * (0.8 + 0.5 * rng());
+    const side = unit(cross([0, 1, 0.01], facing)), up = cross(facing, side);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    addFace(m, corners.map(([u, v]) => middle.map((w, j) => w + s * (u * side[j] + v * up[j]))), {
+      colour: LEAF, at: () => at(middle), k: () => k(middle) * 1.04, leaf: (j) => [corners[j][0] * 0.5 + 0.5, corners[j][1] * 0.5 + 0.5, SPRAY],
+    });
+  }
+}
+
+/** A bush: one low crown on the ground (the hedges and the shrubs of the parks). */
 export function buildBush(seed = 1) {
   const rng = rngOf(seed * 3571 + 5);
   const m = createTreeMesh();
-  const r = 0.42 + rng() * 0.1;
-  addBlob(m, 0, r * 0.85, 0, r, LEAF, rng, 0.8);
-  addBlob(m, r * 0.5, r * 0.6, r * 0.2, r * 0.6, LEAF_DARK, rng, 0.8);
+  addCrown(m, { cy: 0.36, sprays: 9, size: 0.2, rng, reach: (d) => d.map((v, i) => v * (i === 1 ? 0.38 : 0.48) * (0.85 + 0.2 * rng())) });
   return m;
 }
 
-/** One flat-shaded triangle, lit from the sky: light on top, dark under the crown. */
-function addFace(m, [a, b, c], colour, k) {
-  const u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]);
-  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  const l = Math.hypot(...n) || 1;
-  const base = m.pos.length / 3;
-  for (const p of [a, b, c]) {
-    m.pos.push(...p);
-    m.nor.push(...n.map((w) => w / l));
-    m.col.push(...colour.map((w) => w * k(p[1])));
-  }
-  m.idx.push(base, base + 1, base + 2);
-}
-
-/** A full round crown that starts low on the trunk, as an oak or a lime beside a road. */
-export function buildRound(seed = 1) {
+/** A full round crown that starts low on the trunk, as an oak or a lime beside a road. Far away 32 faces do. */
+export function buildRound(seed = 1, far = false) {
   const rng = rngOf(seed * 6151 + 3);
   const m = createTreeMesh();
-  addTrunk(m, 0.5, 0.034, 0.024, 0.016, 0.01, 0.01, rng, 5);
+  addTrunk(m, 0.55, 0.03, 0.02, 0.013, 0.01, 0.01, rng, far ? 3 : 5);
   // Limbs push the crown out here and there, so that no two sides look the same.
   const limbs = Array.from({ length: 6 }, (_, i) => {
     const a = i * 2.4 + rng(), y = -0.45 + i * 0.24, r = Math.sqrt(1 - y * y);
     return [Math.cos(a) * r, y, Math.sin(a) * r];
   });
-  const points = new Map();
-  const at = (p) => {
-    const l = Math.hypot(...p), key = p.map((v) => (v / l).toFixed(3)).join();
-    if (!points.has(key)) {
-      const reach = Math.max(...limbs.map((q) => (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / l));
-      const k = 0.62 + 0.46 * reach ** 2 + 0.16 * rng(), y = p[1] / l;
-      // egg shaped: narrow at the top, a flat underside
-      const r = (0.36 - 0.05 * y) * k;
-      points.set(key, [(p[0] / l) * r, 0.63 + y * (y < 0 ? 0.31 : 0.37) * k, (p[2] / l) * r]);
-    }
-    return points.get(key);
+  const reach = (d) => {
+    const near = Math.max(...limbs.map((q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]));
+    const k = 0.64 + 0.36 * near ** 2, r = (0.35 - 0.05 * d[1]) * k;      // egg shaped: narrow at the top, a flat underside
+    return [d[0] * r, d[1] * (d[1] < 0 ? 0.3 : 0.35) * k, d[2] * r];
   };
-  const light = (y) => 0.62 + 0.62 * Math.max(0, Math.min(1, (y - 0.3) / 0.65));
-  const half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
-  for (const face of ICO_FACES) {
-    const [a, b, c] = face.map((i) => ICO_VERTICES[i]);
-    const ab = half(a, b), bc = half(b, c), ca = half(c, a);
-    for (const t of [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]) {
-      const k = 0.93 + 0.14 * rng();
-      addFace(m, t.map(at), LEAF, (y) => light(y) * k);
-    }
-  }
+  addCrown(m, { cy: 0.63, sprays: far ? 0 : 22, size: 0.125, rng, reach, far });
   return m;
 }
 
-/** A spruce: four skirts of branches around a straight stem. */
+/** A spruce: five skirts of branches around a straight stem. */
 export function buildSpruce(seed = 1) {
   const rng = rngOf(seed * 4421 + 9);
   const m = createTreeMesh();
   addTrunk(m, 0.3, 0.022, 0.018, 0.014, 0, 0, rng, 4);
-  const NEEDLE = [0.15, 0.29, 0.17], SIDES = 7;
-  for (const [low, high, r] of [[0.13, 0.5, 0.2], [0.33, 0.68, 0.165], [0.53, 0.85, 0.12], [0.71, 1, 0.075]]) {
+  const SIDES = 7, TWIGS = 3;      // twigs per side
+  for (const [low, high, r] of [[0.1, 0.42, 0.215], [0.26, 0.58, 0.185], [0.42, 0.73, 0.15], [0.58, 0.87, 0.112], [0.73, 1, 0.075]]) {
     const ring = Array.from({ length: SIDES }, (_, i) => {
-      const a = (i / SIDES) * Math.PI * 2 + low * 5, k = r * (0.85 + 0.3 * rng());
+      const a = (i / SIDES) * Math.PI * 2 + low * 5, k = r * (0.88 + 0.26 * rng());
       return [Math.cos(a) * k, low + 0.04 * (rng() - 0.5), Math.sin(a) * k];
     });
+    const at = ([x, , z]) => (x || z ? unit([x, r * 0.75, z]) : [0, 1, 0]);
     ring.forEach((p, i) => {
-      const q = ring[(i + 1) % SIDES], k = 0.9 + 0.2 * rng();
-      addFace(m, [p, [0, high, 0], q], NEEDLE, (y) => k * (0.72 + 0.6 * ((y - low) / (high - low))));
-      addFace(m, [q, [0, low + 0.03, 0], p], NEEDLE, () => 0.5);
+      const q = ring[(i + 1) % SIDES], tone = 0.92 + 0.16 * rng();
+      addFace(m, [p, [0, high, 0], q], {
+        colour: NEEDLE, at, k: ([, y]) => tone * (0.8 + 0.42 * ((y - low) / (high - low))),
+        leaf: (j) => [[i * TWIGS, 0, SKIRT], [(i + 0.5) * TWIGS, 1, SKIRT], [(i + 1) * TWIGS, 0, SKIRT]][j],
+      });
     });
   }
   return m;

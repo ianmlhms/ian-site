@@ -1,12 +1,13 @@
 import { frontage } from './verges.js';
 import { groundPaint } from './ground.js';
 import { fittings } from './fittings.js';
+import { grass } from './grass.js';
 import { street, island, pavedAt } from './streets.js';
 import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
+import { HEDGE_SIDE, HEDGE_TOP, canopy, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
@@ -15,6 +16,8 @@ const surfaces = new Map([
   [0x877f79, 6],
   [0x7d9e50, 4],
   [0x97b06f, 4],
+  [HEDGE_TOP, 7],
+  [HEDGE_SIDE, 7],
 ]);
 const pool = [];
 const PAVING = 0xbbb4a7;
@@ -132,6 +135,7 @@ export function landscape(scene, world, day) {
   const blocks = new Map(),
     tiles = new Map(),
     classAt = landClass(tiles),
+    tufts = grass(scene, world, day, classAt, tiles, bare),
     pending = new Set();
   let queue = [],
     last = '',
@@ -141,6 +145,20 @@ export function landscape(scene, world, day) {
     if (mesh.isInstancedMesh) mesh.dispose();
     else if (mesh.material === material && pool.length < 24) pool.push(mesh.geometry);
     else mesh.geometry.dispose();
+  }
+  // The 250 m squares of the old town and the station quarter are paved.
+  const isInnerCity = (x, z) =>
+    Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 || Math.hypot(x + 125 - 37600, z + 125 - 76100) < 440;
+  // Rails, landmarks with their own ground and paving: no grass there.
+  function bare(X, Z) {
+    const i = Math.floor(X / 250),
+      j = Math.floor(Z / 250);
+    return (
+      isInnerCity(i * 250, j * 250) ||
+      pavedAt(world.streets.get(i * 4096 + j), X, Z) ||
+      transport.keepClear(X, Z) ||
+      places.hidden(X, Z)
+    );
   }
   function ground(x, z, detail, mask) {
     const batch = new Batch(),
@@ -153,9 +171,7 @@ export function landscape(scene, world, day) {
     const site = world.streets.get((x / 250) * 4096 + z / 250),
       tube = makeTube();
     const around = world.area(x + 125, z + 125, 200);
-    const innerCity =
-      Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 ||
-      Math.hypot(x + 125 - 37600, z + 125 - 76100) < 440;
+    const innerCity = isInnerCity(x, z);
     const light = slopeLight(world, x, z),
       houses = detail ? town.around(x, z) : [];
     // Open ground for a tree, a hedge or a vine: off the roads and houses.
@@ -334,6 +350,7 @@ export function landscape(scene, world, day) {
     }
     transport.update(car, dt);
     furniture.update(car);
+    tufts.update(car);
     places.update(car);
     town.update(car);
     const start = performance.now();

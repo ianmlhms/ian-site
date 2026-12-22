@@ -131,6 +131,19 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
       pz = Z + (((seed >>> 8) & 255) / 255 - 0.5) * 6;
     return [px, world.elevation(X, Z) + (inner(i, j) ? ROOF : RIM) + ((seed >>> 16) & 255) / (inner(i, j) ? 42 : 170), pz];
   };
+  // Light on the lumps of the roof, per point, so that it runs on without edges.
+  const tints = new Map();
+  const tint = (i, j) => {
+    const k = i * 64 + j;
+    if (!tints.has(k)) {
+      const [w, e, m, o] = [top(i - 1, j), top(i + 1, j), top(i, j - 1), top(i, j + 1)],
+        nx = (w[1] - e[1]) / (2 * CANOPY),
+        nz = (m[1] - o[1]) / (2 * CANOPY),
+        steep = (nx * 0.9 + nz * 0.42) / Math.hypot(nx, 1, nz);
+      tints.set(k, lit(LEAVES, light(x + i * CANOPY, z + j * CANOPY) * Math.max(0.74, 0.94 + 0.75 * steep)));
+    }
+    return tints.get(k);
+  };
   const n = 250 / CANOPY;
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
@@ -138,25 +151,9 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
       const a = top(i, j),
         b = top(i, j + 1),
         c = top(i + 1, j + 1),
-        d = top(i + 1, j),
-        k = light(x + i * CANOPY, z + j * CANOPY);
-      for (const t of [
-        [a, b, c],
-        [a, c, d],
-      ]) {
-        const [p, q, r] = t,
-          ux = q[0] - p[0],
-          uy = q[1] - p[1],
-          uz = q[2] - p[2],
-          vx = r[0] - p[0],
-          vy = r[1] - p[1],
-          vz = r[2] - p[2],
-          nx = uy * vz - uz * vy,
-          ny = uz * vx - ux * vz,
-          nz = ux * vy - uy * vx;
-        const tint = lit(LEAVES, k * Math.max(0.74, 0.94 + (0.75 * (nx * 0.9 + nz * 0.42)) / Math.hypot(nx, ny, nz)));
-        batch.blend(t, [tint, tint, tint], 4);
-      }
+        d = top(i + 1, j);
+      batch.blend([a, b, c], [tint(i, j), tint(i, j + 1), tint(i + 1, j + 1)], 7);
+      batch.blend([a, c, d], [tint(i, j), tint(i + 1, j + 1), tint(i + 1, j)], 7);
       for (const [open, p, q] of [
         [closed(i - 1, j), a, b],
         [closed(i + 1, j), d, c],
@@ -166,8 +163,8 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
         if (open) continue;
         const foot = ([X, y, Z]) => [X, y - RIM - 9, Z],
           edge = lit(LEAVES, 0.85);
-        batch.blend([p, q, foot(q)], [edge, edge, TRUNKS], 4);
-        batch.blend([p, foot(q), foot(p)], [edge, TRUNKS, TRUNKS], 4);
+        batch.blend([p, q, foot(q)], [edge, edge, TRUNKS], 7);
+        batch.blend([p, foot(q), foot(p)], [edge, TRUNKS, TRUNKS], 7);
       }
     }
   // Only the rim still has single trees growing through it.
@@ -192,9 +189,9 @@ export function vines(batch, [a, d, c, b]) {
     batch.quad(at(-0.016, 0, 0), at(0.016, 0, 0), at(0.016, 1.54, 0), at(-0.016, 1.54, 0), 0x97633f);
   }
 }
-const PLOT = 15,
-  HEDGE_TOP = 0x6d9350,
+export const HEDGE_TOP = 0x6d9350,
   HEDGE_SIDE = 0x4c7440;
+const PLOT = 15;
 // Front hedges along village streets, with a gap for the drive of each plot.
 export function hedges(batch, e, world, free) {
   if (e.kind < 4 || e.kind > 7 || e.bridge || e.tube || e.round || e.len < 9) return;

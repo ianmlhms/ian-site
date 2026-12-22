@@ -114,6 +114,77 @@ window.createDriver = async function (name) {
     const t = u / Math.max(0.01, laneLen);
     return { x: source.x + (target.x - source.x) * t, z: source.z + (target.z - source.z) * t };
   }
+  // Round a sharp turn the lanes are no guide: search a way for the whole car,
+  // past the walls that are really there, with the wheels it really has.
+  const SHARP = 1.6,
+    AHEAD = 11; // m before the turn
+  let way = null,
+    tried = -9;
+  function sharpTurn() {
+    for (let i = at; i < edges.length - 1 && edges[i].end - m < AHEAD; i++) {
+      let k = i + 1;
+      while (k < edges.length - 1 && edges[k].end - edges[i].end < 5) k++;
+      if (Math.abs(signed(edges[k].h - edges[i].h)) > SHARP) return { i, k };
+    }
+    return null;
+  }
+  function search({ k }, room) {
+    const goal = edges[k],
+      R = 3.95,
+      STEP = 0.6;
+    const free = (x, z, h) =>
+      [1.27, 0, -1.27].every(
+        (f) => !roam.collider.solid(x + Math.cos(h) * f, z + Math.sin(h) * f, room, s.y - 0.4),
+      );
+    const arrived = ({ x, z, h }) => {
+      const u = (x - goal.a.x) * goal.dx + (z - goal.a.z) * goal.dz,
+        side = (z - goal.a.z) * goal.dx - (x - goal.a.x) * goal.dz;
+      return u > Math.min(6, goal.len * 0.7) && Math.abs(side) < goal.e.w - 0.6 && Math.cos(h - goal.h) > 0.93;
+    };
+    const seen = new Set();
+    let front = [{ x: s.x, z: s.z, h: s.heading, from: null }];
+    for (let level = 0; level < 90 && front.length; level++) {
+      const next = [];
+      for (const c of front)
+        for (const turn of [0, -0.5, 0.5, -1, 1]) {
+          const mid = c.h + (turn * STEP) / R / 2,
+            h = c.h + (turn * STEP) / R,
+            x = c.x + Math.cos(mid) * STEP,
+            z = c.z + Math.sin(mid) * STEP;
+          const id = [x / 0.45, z / 0.45, signed(h) / 0.17].map(Math.round).join();
+          if (seen.has(id) || Math.hypot(x - s.x, z - s.z) > 34) continue;
+          seen.add(id);
+          if (!free(x, z, h)) continue;
+          const q = { x, z, h, from: c };
+          if (arrived(q)) {
+            const list = [];
+            for (let v = q; v; v = v.from) list.unshift(v);
+            return list;
+          }
+          next.push(q);
+        }
+      front = next;
+    }
+    return null;
+  }
+  function corner() {
+    const sharp = way ? null : sharpTurn();
+    if (sharp && m - tried > 1.5 && s.speed < 4) {
+      tried = m;
+      way = search(sharp, 1.25) || search(sharp, 1);
+      if (!way) console.log('@no way', edges[at].e.id, m.toFixed(1));
+    }
+    if (!way) return null;
+    let best = 0;
+    way.forEach((q, i) => {
+      if (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(way[best].x - s.x, way[best].z - s.z)) best = i;
+    });
+    if (best > way.length - 4) {
+      way = null;
+      return null;
+    }
+    return way[Math.min(way.length - 1, best + 4)];
+  }
   function drive(dt) {
     position();
     const v = Math.max(0, s.speed),
@@ -121,7 +192,8 @@ window.createDriver = async function (name) {
     const cur = edges[at],
       e = cur.e;
     const look = Math.max(4.9, 3.8 + 0.51 * v);
-    const p = point(look);
+    const planned = corner(),
+      p = planned || point(look);
     const err = signed(Math.atan2(p.z - s.z, p.x - s.x) - s.heading);
     const d = Math.hypot(p.x - s.x, p.z - s.z);
     const angle = Math.atan2(5.38 * Math.sin(err), Math.max(1.8, d));
@@ -138,7 +210,7 @@ window.createDriver = async function (name) {
     for (let i = at; i < edges.length; i++) {
       const edge = edges[i],
         ahead = edge.end - m;
-      cap(Math.sqrt(edge.corner ** 2 + Math.max(0, ahead - 3.5) * 9), 'bend');
+      cap(Math.sqrt(edge.corner ** 2 + Math.max(0, ahead - (Math.abs(edge.turn) > 1.2 ? AHEAD : 3.5)) * 9), 'bend');
       if (edges[i + 1])
         cap(Math.sqrt((edges[i + 1].e.limit / 3.6) ** 2 + Math.max(0, ahead - 3) * 9), 'limit');
       if (controls(edge.b, edge.e) && ahead > 0 && ahead < 85) {
@@ -150,6 +222,8 @@ window.createDriver = async function (name) {
       }
       if (ahead > Math.max(42, (v * v) / 8 + 20)) break;
     }
+    if (planned) cap(2.8, 'corner');
+    else if (sharpTurn()) cap(3.2, 'corner');
     if (Math.abs(err) > 0.23) cap(Math.max(3.2, 6 / Math.sqrt(Math.abs(err))), 'steer');
     for (const c of ai.cars) {
       if (!c.e) continue;
