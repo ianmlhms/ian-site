@@ -43,7 +43,7 @@ export const SURF = Object.freeze({
   rideDrag: 0.16,          // 1/s
   rideDrag2: 0.0045,       // 1/m (quadratic)
   grip: 5.5,               // rad/s the velocity follows the board
-  turnLoss: 0.11,          // speed lost per radian the velocity is turned
+  turnLoss: 0.18,          // speed lost per radian the velocity is turned
   turnRate: 2.9,           // rad/s at full steer
   turnRateLow: 1.8,        // at low speed
   pumpAccel: 2.2,          // m/s^2 while pumping on the face
@@ -79,6 +79,7 @@ export const SURF = Object.freeze({
   foamStart: 9, foamClose: 1.1, foamKnee: 6, foamLate: 0.55, foamMin: -1.8,
   foamGrace: 0.35, foamDeep: 1.2,   // s the foam ball touches him before it takes him / m past him it takes him at once
   foamWarnT: 1.6, foamWarnD: 3.2,   // the HUD warns ("Méi séier!") this many s before the foam reaches him, or when it is this close (m)
+  whiteReach: 3.4,         // wave heights in front of the crest the broken water reaches a rider
   whitewaterB: 1.74,       // the broken part of the wave takes you
   sitAfter: 1.2,           // s without a stroke until he sits up on his board
   duckUnder: 1.2,          // m under the surface he is safe from the broken water (0.23 s after the press)
@@ -117,7 +118,7 @@ export const SCORE = Object.freeze({
   perMetre: 4,             // along the wave
   chainBank: 2.4,          // s without a new move: the chain is banked
   chainMax: 6,             // moves: a chain this long is banked at once
-  tubePerSec: 345, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
+  tubePerSec: 335, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
   tubeMerge: 1,            // s: out of the barrel for less than this and back in = the same tube (not two)
   tubeBank: 2,             // s: inside the tube the points so far are banked every tubeBank s (a wipeout loses only the open part)
   airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,

@@ -289,8 +289,10 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     // the water over the wave: it runs up the face, slower the higher it gets, hardly at all at the crest
     let flow = c;
     if (front) flow = upflow(sm0, m);
-    else if (onWave && !s.over && sm0.p > -1 && sm0.p < sm0.h * 3.5) flow = c * 0.25;              // whitewater carries everything along
-    const side = uz >= 0 ? flow : -flow, wx = ux * side, wz = uz * side;      // (always out to sea, over the wave)
+    else if (onWave && !s.over && sm0.p > -1 && sm0.p < sm0.h * SURF.whiteReach) flow = c * 0.25;              // whitewater carries everything along
+    // always out to sea, over the wave; on (almost) flat water straight out: "up the face" is any direction there
+    const side = uz >= 0 ? flow : -flow, onFace = clamp((slope - 0.1) / 0.2, 0, 1);
+    const wx = ux * side * onFace, wz = lerp(flow, uz * side, onFace);
     // gravity down the face
     U -= G * slope / m * ux * dt; V -= G * slope / m * uz * dt;
     // pumping on the face, and the wave's push: the board planes towards a trim speed that grows with the steepness; none on flat water,
@@ -379,7 +381,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (foamIn > SURF.foamDeep || s.foamTouch > SURF.foamGrace) { wipe('foam'); return; }
     // a crest that only feathers over the top does not take you, nor does the wave backing off into the channel past the reef's end
     if (sm.gap < head && sm.b > SURF.lipPitchB && s.x < WAVE.endX) { wipe(s.foamTouch > 0 ? 'foam' : 'lip'); return; }     // (the foam already on him: the tube closed)
-    if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * 3.4) { wipe('whitewater'); return; }
+    if (sm.w && sm.b >= SURF.whitewaterB && sm.p > -0.6 && sm.p < sm.h * SURF.whiteReach) { wipe('whitewater'); return; }
     if (seabedY(s.x, s.z) > s.y - 0.45) { endRide('shallow'); return; }
     if (!sm.w) { endRide('over'); return; }
     const faded = hasFaded(sm);

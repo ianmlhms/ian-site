@@ -224,6 +224,32 @@ function duck(early) {
   }
   return rolled;
 }
+/** Speed needs a cause. "beach": straight to the beach and on in front of the wave; "cutback": one hard turn at 11 m/s.
+ *  gain = the most energy (as m/s) he wins in 0.5 s that no drop explains; left = the speed after the turn; caught = how often the broken water gets him. */
+function speed(kind) {
+  const r = { gain: 0, left: 0, caught: 0 };
+  for (let seed = 1; seed <= 10; seed++) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + (kind === "beach" ? 12 : 30), face = {}, was = [];
+    let end = "", turned = 0;
+    const p = createSurfer({ ocean, onEvent: (t, d) => { if (t === "wipe" || t === "rideEnd") end = end || d.reason; } }), s = p.s;
+    ocean.faceAt(w, x, 0.5, face); p.place(x, w.zc - face.p, -0.3); p.forceRide(kind === "beach" ? -1.2 : -0.3, kind === "beach" ? 9 : 11);
+    for (let i = 0; i < (kind === "beach" ? 12 : 3) / STEP && !end && turned < 2.1; i++) {
+      ocean.step(STEP);
+      p.step(STEP, { steer: kind === "beach" ? toward(s, -1.5) : -1, up: false, down: false, jump: false, jumpPressed: false, downPressed: false });
+      if (kind === "cutback") { turned = Math.abs(s.phi + 0.3); continue; }
+      was.push({ e: s.speed * s.speed / 2 + 9.81 * s.y, v: s.speed });
+      const old = was[was.length - 61];
+      if (old && !end && s.mode === "ride") r.gain = Math.max(r.gain, (s.speed * s.speed / 2 + 9.81 * s.y - old.e) / Math.max(1, old.v));
+    }
+    r.left = Math.max(r.left, s.speed); if (end === "whitewater") r.caught++;
+  }
+  return r;
+}
+const beach = speed("beach"), cut = speed("cutback");
+console.log(JSON.stringify({ beach, cut }));
+
 const ducks = { early: duck(0.7), late: duck(0.05) };
 console.log(JSON.stringify({ ducks }));
 console.log(JSON.stringify({ fell }));
@@ -246,6 +272,8 @@ if (args.includes("--check")) {
   ok(three.every((r) => r.inside === 0), `they never ride through the player (${three.map((r) => r.inside)})`);
   ok(dropin.dropIns >= dropin.met * 0.6 && dropin.together < 4, `a drop-in is noticed and the other one leaves the wave (${dropin.dropIns} of ${dropin.met}, at most ${dropin.together.toFixed(1)} s together)`);
   ok(stalled.wait < 7 && stalled.speed < 8.2, `crouching stalls: the curl catches him (after ${stalled.wait.toFixed(1)} s, ${stalled.speed.toFixed(1)} m/s after 2 s)`);
+  ok(beach.gain < 3 && beach.caught >= 8, `straight to the beach: no speed out of nothing, the broken water catches him (${beach.gain.toFixed(1)} m/s in 0.5 s, ${beach.caught} of 10)`);
+  ok(cut.left < 10.9, `a hard turn at 11 m/s costs speed (${cut.left.toFixed(1)} m/s left)`);
   ok(fell.n >= 16 && fell.step < 16 && fell.leash < 2.2, `a fall is one path through the water, the board on its leash (${fell.n} falls, at most ${fell.step.toFixed(0)} m/s, ${fell.leash.toFixed(1)} m of leash)`);
   ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
