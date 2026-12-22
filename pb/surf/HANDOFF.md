@@ -402,6 +402,11 @@ painted 3D, no photo textures, nothing new to download.
   check at the end of `scripts/surf/reef-end.mjs`); one wave rolls a surfer once (`rolledBy`; before: 40 of 178 waves twice); nights were
   too dark to see the wave (moonlight up); fog now veils the whole sky, not only the horizon; the arrows of the touch steering pad were cut
   off by the screen's edge and sit in the pad now.
+- **Seams and sky, found by an idle paddler**: the sea switched to "wave" in one step at a wave's outer rows (a straight dark line, foam cut off
+  or wiped away along it): `waveK` fades it in, `laceAt` carries the old foam onto the next wave's front. Where two waves run close together the
+  grid folds and its normals pointed down (a bright blue wedge): `isFlat` rows always face up, so the shader no longer flips normals. The
+  foam lumps are calm right at the camera (they showed their triangles). The sun has a soft rim, does not shine through rain clouds, no
+  rain under water, and the view changes to under water in the same frame as the camera (it was up to 0.1 s late).
 - **Cost** (`__surf.bench`, iPad profile 1180x820 @2, best of 5 rounds, CPU water + spray + GPU, ms per frame, on the Mac Mini):
   low 3.87 -> 4.01 (+4 %), medium 7.06 -> 7.53 (+7 %), high 11.93 -> 12.52 (+5 %). The live game held 60 fps on high on the Mini.
 - **Points** (headless riders, before part 1 -> now): normal zigzag mean 8,300 -> 10,100, wide zigzag 12,100 -> 14,300 (best 15,100 ->
