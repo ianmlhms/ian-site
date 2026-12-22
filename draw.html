@@ -218,11 +218,12 @@ let ctx=null, drawing=false, last=null, curColor="#000000", curSize=6, sendBuf=[
 function setupCanvas(){
   const cv=$("cv"); if(!cv) return; ctx=cv.getContext("2d");
   ctx.lineCap="round"; ctx.lineJoin="round"; ctx.fillStyle="#fff"; ctx.fillRect(0,0,600,600);
+  drawing=false;
   if(phase!=="drawing" || !isDrawer()) return;
   const pos=(e)=>{ const r=cv.getBoundingClientRect(); const t=e.touches?e.touches[0]:e; return {x:(t.clientX-r.left)/r.width, y:(t.clientY-r.top)/r.height}; };
-  const down=(e)=>{ e.preventDefault(); drawing=true; last=pos(e); try{ cv.setPointerCapture(e.pointerId); }catch{} seg(last.x,last.y,last.x,last.y,curColor,curSize); sendBuf.push([last.x,last.y,last.x,last.y]); };   // a tap leaves a dot
-  const move=(e)=>{ if(!drawing) return; e.preventDefault(); const p=pos(e); seg(last.x,last.y,p.x,p.y,curColor,curSize); sendBuf.push([last.x,last.y,p.x,p.y]); last=p; };
-  const up=()=>{ drawing=false; last=null; flush(); };
+  const down=(e)=>{ e.preventDefault(); if(drawing!==false) return; drawing=e.pointerId;   /* one finger draws: a resting hand must not pull lines */ last=pos(e); try{ cv.setPointerCapture(e.pointerId); }catch{} seg(last.x,last.y,last.x,last.y,curColor,curSize); sendBuf.push([last.x,last.y,last.x,last.y]); };   // a tap leaves a dot
+  const move=(e)=>{ if(drawing!==e.pointerId) return; e.preventDefault(); const p=pos(e); seg(last.x,last.y,p.x,p.y,curColor,curSize); sendBuf.push([last.x,last.y,p.x,p.y]); last=p; };
+  const up=(e)=>{ if(drawing!==e.pointerId) return; drawing=false; last=null; flush(); };
   cv.onpointerdown=down; cv.onpointermove=move; cv.onpointerup=up; cv.onpointerleave=up; cv.onpointercancel=up;
 }
 function seg(x0,y0,x1,y1,color,size){ if(!ctx) return; ctx.strokeStyle=color; ctx.lineWidth=size; ctx.beginPath(); ctx.moveTo(x0*600,y0*600); ctx.lineTo(x1*600,y1*600); ctx.stroke(); }
