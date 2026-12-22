@@ -407,8 +407,11 @@ painted 3D, no photo textures, nothing new to download.
   grid folds and its normals pointed down (a bright blue wedge): `isFlat` rows always face up, so the shader no longer flips normals. The
   foam lumps are calm right at the camera (they showed their triangles). The sun has a soft rim, does not shine through rain clouds, no
   rain under water, and the view changes to under water in the same frame as the camera (it was up to 0.1 s late).
-- **Cost** (`__surf.bench`, iPad profile 1180x820 @2, best of 5 rounds, CPU water + spray + GPU, ms per frame, on the Mac Mini):
-  low 3.87 -> 4.01 (+4 %), medium 7.06 -> 7.53 (+7 %), high 11.93 -> 12.52 (+5 %). The live game held 60 fps on high on the Mini.
+- **Barrel camera**: a rider who just went straight drifted a little sideways, and the camera turned round in front of him (37 % of those
+  frames, now 0; `lineSign` in camera.js).
+- **Cost** (`__surf.bench`, iPad profile 1180x820 @2, best of 3-5 rounds, CPU water + spray + GPU, ms per frame, on the Mac Mini; the numbers
+  move by 5 % between runs): low 3.83 -> 3.97 (+4 %), medium 6.62 -> 6.90 (+4 %, another run +9 %), high 11.54 -> 12.11 (+5 %).
+  The live game held 60 fps on high on the Mini. Explicit texture gradients (`textureGrad`) are the expensive part of the foam: keep them few.
 - **Points** (headless riders, before part 1 -> now): normal zigzag mean 8,300 -> 10,100, wide zigzag 12,100 -> 14,300 (best 15,100 ->
   24,100), button masher 1,950 -> 1,870, an ollie on every turn best 33,800 -> 29,600. Floors and board untouched.
 - **Still weak**: mist puffs can read as soft balls close to the camera; the autopilot (test rider only) rides stiffly.
