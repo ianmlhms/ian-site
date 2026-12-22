@@ -2953,3 +2953,13 @@ ALL DONE
 - **Frame cost**: things that never move go through `still()` (gpu-mem.js); the snow shader reads rock, lake and canopy textures only where they show.
   Steep rock takes its grain from the side (biplanar), not from above. Arlberg on Heich, iPad profile: 58 to 60 fps after the first 10 s; the
   first 10 s stay near 33 fps while lifts and streets are built.
+
+## Look round 3 (22 Dec 2026): courses clear, smoother first seconds, lamps
+- **Nothing solid on a course**: `pole-place.js` `placeSigns` puts a signpost beside EVERY piste (and in no house, lift or tree), `slidePylons`
+  moves a pylon along its rope off a piste's middle (used by `createLiftNet` when it gets the pistes), `street-net.js` `housesOnPistes` leaves out
+  houses closer than 4 m to a piste's line. Stations stay where they really are; a lane of 6 m past them is free.
+  Check: `node scripts/ski/barrier-check.mjs` (all resorts, ~3 min, `--list` names everything on a course's width).
+- **First seconds**: height tiles are decoded in `tile-worker.js` (on the page without workers), one-off builds go through `inTurn` in `main.js`
+  (one a frame while skiing), streets are built in steps (`roadSteps`) and their lattice in 3 ms slices. A new heavy one-off build: hand it to `inTurn`.
+- **Lamps**: `env.u.uLamps` (windows, lamps in stations) = the evening / morning glow plus a share for grey weather; `uGlow` is only the sky's.
+  There is no night in the game (morning, midday, evening).
