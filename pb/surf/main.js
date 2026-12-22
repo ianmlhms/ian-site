@@ -87,7 +87,7 @@ async function boot() {
   createCoast({ scene, env, quality: q });
   const sunLight = new THREE.DirectionalLight(0xffffff, 1); scene.add(sunLight); scene.add(sunLight.target);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x226666, 1); scene.add(hemi);
-  const effects = createEffects({ scene, env, ocean, quality: q, textures });
+  const effects = createEffects({ renderer, scene, env, ocean, quality: q });
 
   // ---- the player, the others
   const events = [];
@@ -310,6 +310,14 @@ async function boot() {
   window.addEventListener('resize', resize);
   resize();
 
+  /** The board's track and the sheet of water off its rail: the rail in the wave always peels up a little, in a turn the outer one throws a fan. */
+  function feedWater(x, y, z, phi, steerRate, speed, t) {
+    const dx = Math.cos(phi), dz = Math.sin(phi), k = Math.abs(steerRate) * speed / 22, isTurning = k > 0.3;
+    effects.track.add(x - dx * 0.6, z - dz * 0.6, t, Math.min(1, k));
+    effects.fan.feed(x, y, z, dx, dz, isTurning ? Math.sign(steerRate) : Math.sign(dx) || 1, isTurning ? Math.min(1, 0.25 + 0.7 * k) : clamp(speed / 40, 0.1, 0.3), speed, t);
+    return k;
+  }
+
   // ---- the loop
   let last = performance.now(), acc = 0, attractT = 0, under = 0, paddleTick = 0, carveCool = 0, plumeCool = 0;
   const perf = { frames: 0, ms: 0, worst: 0 };
@@ -391,14 +399,11 @@ async function boot() {
     if (game.phase === 'play') {
       if (s.mode === 'ride') {
         const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
-        effects.addWake(s.x - dx * 0.7, s.z - dz * 0.7, 0.4 + Math.min(0.4, s.speed * 0.03), ocean.time, smp.w && smp.b < 1.7 ? 1 : 0.3, s.y);
-        if (rnd() < dt * 40) effects.carve(s.x, s.y, s.z, dx, dz, rnd() < 0.5 ? -1 : 1, 0.2, s.speed);
-        const k = Math.abs(s.steerRate) * s.speed / 22;
+        const k = feedWater(s.x, s.y, s.z, s.phi, s.steerRate, s.speed, ocean.time);
         carveCool -= dt;
         if (k > 0.35 && carveCool <= 0) { effects.carve(s.x, s.y, s.z, dx, dz, Math.sign(s.steerRate), Math.min(1, k), s.speed); carveCool = 0.016; if (k > 0.8 && rnd() < 0.08) audio.carve(Math.min(1, k)); }
         plumeCool -= dt;
         if (k > 0.55 && plumeCool <= 0) { effects.plume(s.x, s.y, s.z, dx, dz, Math.sign(s.steerRate), Math.min(1, (k - 0.4) * 1.4), s.speed); plumeCool = 0.045; }
-        if (s.speed > 9 && rnd() < dt * 20) effects.splash(s.x - dx * 0.9, s.y, s.z - dz * 0.9, 1);
       } else if (s.mode === 'paddle' && s.paddling > 0.3) {
         paddleTick += dt * 5.2 * 2 / Math.PI;
         if (paddleTick > 1) { paddleTick -= 1; const side = rnd() < 0.5 ? -1 : 1; effects.splash(s.x + Math.cos(s.phi) * 0.3 - Math.sin(s.phi) * 0.4 * side, s.y, s.z + Math.sin(s.phi) * 0.3 + Math.cos(s.phi) * 0.4 * side, 3); audio.paddle(); }
@@ -484,7 +489,7 @@ async function boot() {
     setupTakeoff(sec = 3) { player.place(PEAK.x, PEAK.z - 2, -Math.PI / 2); ocean.scheduleNext(sec); chase.snap(camTarget()); },
     gfx: () => ({ level: qualityId, ...qctl.stats() }),
     /** Screenshot helper: put the player on the breaking wave (off = metres ahead of the peel point, frac = height on the face) and freeze time. */
-    pose({ p = null, off = 8, frac = 0.5, phi = -0.35, speed = 10, mode = 'ride', crouch = 0, lean = 0, air = 0, spin = 0, grab = 0, minP = 40, freeze = true } = {}) {
+    pose({ p = null, off = 8, frac = 0.5, phi = -0.35, speed = 10, mode = 'ride', crouch = 0, lean = 0, air = 0, spin = 0, grab = 0, steer = 0, minP = 40, freeze = true } = {}) {
       if (game.phase !== 'play') startGame('free');
       game.freeze = false;
       const cands = ocean.waves.filter((x) => x.P > minP && x.P < WAVE.endX - 60);
@@ -505,6 +510,16 @@ async function boot() {
       ocean.sample(st.x, st.z, st.y + 0.3, smp); st.inTube = smp.gap < 4.4; st.gap = smp.gap; st.b = smp.b;
       events.length = 0;
       chase.snap(camTarget());
+      // what the board has done to the water in the seconds before
+      effects.clearWake(); st.steerRate = steer;
+      if (mode === 'ride') {
+        const path = [], dt = 0.025;
+        for (let t = 0, px = st.x, pz = st.z; t < 3; t += dt) {
+          const h = phi - steer * Math.min(t, 0.8) * 0.6;
+          path.unshift({ px, pz, h, t: ocean.time - t }); px -= Math.cos(h) * speed * dt; pz -= Math.sin(h) * speed * dt;
+        }
+        for (const o of path) feedWater(o.px, st.y, o.pz, o.h, o.t > ocean.time - 0.8 ? steer : 0, speed, o.t);
+      }
       game.freeze = freeze;
       return { b: smp.b, gap: smp.gap, x, z: st.z, y: st.y, h: smp.h };
     },

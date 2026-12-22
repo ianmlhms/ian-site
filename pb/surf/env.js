@@ -8,7 +8,7 @@ const THREE = window.THREE;
 /* horizon = the sky low down, beside the sun; glow = under the sun; anti = opposite the sun. clouds = [cover added to the weather's, height of the
  * cumulus, high clouds, share of those combed into ripples] */
 export const TIMES = {
-  moien: { label: 'Moien', sun: [-0.6, 0.19, 0.78], sunColor: [1.0, 0.76, 0.52], sunPower: 3.0, zenith: [0.12, 0.36, 0.8], horizon: [0.98, 0.72, 0.62], glow: [1.35, 0.82, 0.42], anti: [0.7, 0.62, 0.78], ambient: 0.9, haze: 1.8, clouds: [0.01, 0.9, 0.75, 0.35] },
+  moien: { label: 'Moien', sun: [-0.6, 0.19, 0.78], sunColor: [1.0, 0.76, 0.52], sunPower: 3.0, zenith: [0.12, 0.36, 0.8], horizon: [0.98, 0.72, 0.62], glow: [1.35, 0.82, 0.42], anti: [0.7, 0.62, 0.78], ambient: 0.9, haze: 1.35, clouds: [0.01, 0.9, 0.75, 0.35] },
   mettes: { label: 'Mëttes', sun: [0.28, 0.83, 0.48], sunColor: [1.0, 0.97, 0.92], sunPower: 3.2, zenith: [0.035, 0.17, 0.56], horizon: [0.4, 0.62, 0.86], glow: [0.5, 0.68, 0.86], anti: [0.36, 0.6, 0.86], ambient: 1.0, haze: 0.8, clouds: [0.06, 1.7, 0.4, 0] },
   nomettes: { label: 'Nomëttes', sun: [0.5, 0.52, 0.69], sunColor: [1.0, 0.92, 0.8], sunPower: 3.1, zenith: [0.07, 0.24, 0.6], horizon: [0.56, 0.68, 0.8], glow: [0.86, 0.78, 0.66], anti: [0.46, 0.62, 0.82], ambient: 0.95, haze: 1.2, clouds: [0.02, 1.4, 0.55, 0.2] },
   owes: { label: 'Owes', sun: [0.7, 0.105, 0.71], sunColor: [1.0, 0.5, 0.2], sunPower: 3.0, zenith: [0.1, 0.13, 0.4], horizon: [0.92, 0.42, 0.3], glow: [1.5, 0.62, 0.16], anti: [0.42, 0.27, 0.5], ambient: 0.78, haze: 1.5, clouds: [0.02, 1.1, 1, 0.75] },
@@ -50,6 +50,7 @@ export function createEnv({ time = 'random', weather = 'random', random = Math.r
     uUnder: { value: 0 },                  // camera under water (0/1, eased)
     uCloudTex: { value: null },
     uKind: { value: new THREE.Vector4() }, uSkyMap: { value: null },      // the clouds (clouds.js)
+    uTrail: { value: null }, uTrailRect: { value: new THREE.Vector4(0, 0, 1, 0) },      // the board's track seen from above (wake.js): x, z, 1 / size, on
   };
   // the targets and the current (eased) values as plain numbers
   const cur = {}, tgt = {};

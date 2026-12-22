@@ -118,6 +118,8 @@ export function paintedMaterial(kind, { a, b, c, cut = 0.54, k = 1, sway = null 
     Object.assign(shader.uniforms, own);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${kind === 'board' ? '' : 'attribute vec4 aPaint;'} ${sway ? 'uniform vec3 uSway;' : ''} varying vec3 vRest; varying vec3 vRestN; varying vec4 vPaint;`)
+      // in a deep turn his knees dip into the steep face: drawn a little nearer than they are, so the water does not cut his legs off (not the feet: they stay behind the board's rail)
+      .replace('#include <project_vertex>', `#include <project_vertex>${kind === 'board' ? '' : `\nvec4 nearer = projectionMatrix * vec4(mvPosition.xy, mvPosition.z + ${kind === 'head' ? '0.5' : '0.5 * smoothstep(-0.74, -0.4, position.y)'}, 1.0); if (nearer.w > 0.1) gl_Position.z = nearer.z / nearer.w * gl_Position.w;`}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position; vRestN = normal; vPaint = ${kind === 'board' ? 'vec4(0.0, 0.0, 0.0, 1.0)' : 'aPaint'};${sway ? ' transformed += uSway * aPaint.y * aPaint.y;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${COMMON}${PAINT[kind]}`)

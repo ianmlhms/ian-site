@@ -434,3 +434,17 @@ Still painted 3D: no photo textures, no data files, everything is built at load.
   into the sea ahead of the rider, mountains in the haze behind it; palms, shrubs and four huts (instanced).
 - **Cost** of these three (iPad profile 1180x820 @2, measured under load so the GPU keeps its clock, CPU water + spray + GPU): low 2.77 -> 2.95 ms
   (+6 %), medium 6.31 -> 6.89 (+9 %), high 11.63 -> 13.28 (+14 %).
+- **Water** (`water-view.js`): ripples, bands and foam are laid out by `w = (x, z + y)`, so they run from the sea onto the wave without a seam and are
+  drawn up the face as the wave comes through (before: by the profile index, which gave the vertical comb left of the rider). `drawn` = how steep the
+  face is: long bands (`bands` also decides how much light shines through), finer threads, fine chop with sun glints near the camera. The trough is
+  darker, the lip whitens from its edge and its edge is torn in the vertex shader (noise read at a coarse mip: finer noise makes a zigzag along
+  the grid columns). Inside the barrel: rings of water round the tube that screw towards the mouth, light from the mouth. Clouds throw shadows on
+  the sea more than 50 m away (Mëttel, Héich).
+- **Track and spray** (`wake.js`): the board's track (two foam lines, the cut of the fins) is painted from above into a small map (`uTrail`, `uTrailRect`)
+  that the water shader reads; it lies still on the water, so it climbs the face behind him. The fan off the rail is a ribbon of slices on their own
+  arcs (`fan.feed`), torn into threads by noise; round drops fly off it. `pose({ steer })` lays both for screenshots.
+- **Legs in the wave**: in a deep turn the steep face cut the rider's knees off; body and head are drawn up to 0.5 m nearer than they are (not the feet).
+- **Level knobs** (`config.js` QUALITY): skyMap, skySteps, skyStrips, coarse, plants, trackEvery, trackMap, fanN.
+- **Cost against 917385d0, everything together** (as above): low 2.74 -> 3.02 ms (+10 %), medium 6.50 -> 7.33 (+13 %), high 11.84 -> 14.22 (+20 %).
+  Measure under load (many frames, one readback at the end): with a readback per frame the GPU clocks down and cheap scenes look dear.
+- **Not tested**: a real iPad or iPhone.

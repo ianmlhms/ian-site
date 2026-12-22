@@ -5,7 +5,7 @@
  * the face and fills the broken wave, the surfer's shadow. */
 import { WAVE, SWELL } from './config.js';
 import { NP, NSEG, HERO_COUNTS, HERO_SUM, prepKnots, evalCR, seabedY } from './ocean.js';
-import { SKY_GLSL } from './env.js';
+import { SKY_GLSL, SKY_MAP_SCALE } from './env.js';
 import { SEA_RECT, SEABED_MIN, SEABED_SPAN } from './textures.js';
 import { sstep } from './noise.js';
 
@@ -33,6 +33,9 @@ void main() {
     // (not right at the camera: there the lumps are only a few triangles each)
     float pile = aWave.z * smoothstep(1.45, 1.8, aWave.x) * smoothstep(3.0, 5.0, aWave.y * ${NSEG.toFixed(1)}) * (1.0 - smoothstep(13.0, 15.0, aWave.y * ${NSEG.toFixed(1)}));
     if (pile > 0.01) p += n * pile * 1.1 * smoothstep(2.0, 16.0, distance(p.xz, uCam)) * (texture2D(uNoiseTex, vec2(p.x, p.z + uTime * ${BORE_SPEED} - p.y) * 0.07).g - 0.42);
+    // the lip's edge is torn: fingers of water hang and fly ahead of it
+    float tip = smoothstep(0.86, 1.0, aWave.x) * (1.0 - smoothstep(1.35, 1.6, aWave.x)) * exp(-pow((aWave.y * ${NSEG.toFixed(1)} - 8.0) / 0.85, 2.0));
+    if (tip > 0.02) { float q = textureLod(uNoiseTex, vec2(p.x * 0.05, uTime * 0.03), 3.0).g + 0.7 * textureLod(uNoiseTex, vec2(p.x * 0.13, uTime * 0.05 + 0.5), 3.5).g - 0.85; p += vec3(0.0, -0.75, -0.5) * q * tip * 0.95; }
     float fade = 1.0 - smoothstep(250.0, 325.0, max(abs(p.x - uCam.x), abs(p.z - uCam.y)));
     float a = uSwellAmp * fade;
     p.y += swellH(p.xz, uTime) * a;
@@ -46,7 +49,7 @@ void main() {
 
 const WATER_FS = /* glsl */`
 uniform sampler2D uSeabed; uniform vec4 uSeaRect; uniform sampler2D uNormTex; uniform sampler2D uNoiseTex;
-uniform vec4 uShadow; uniform vec4 uBoard; uniform vec3 uBoardDir; uniform float uRipple; uniform vec4 uHole;
+uniform vec4 uShadow; uniform vec4 uBoard; uniform vec3 uBoardDir; uniform float uRipple; uniform vec4 uHole; uniform sampler2D uTrail; uniform vec4 uTrailRect;
 varying vec3 vWorld; varying vec3 vNormal; varying vec4 vWave;
 ${SKY_GLSL}
 vec4 seabedAt(vec2 xz) { return texture2D(uSeabed, (xz - uSeaRect.xy) / uSeaRect.zw); }
@@ -68,21 +71,36 @@ void main() {
   float waveK = onWave * smoothstep(0.0, 1.5, s * ${NSEG.toFixed(1)}) * (1.0 - smoothstep(${(NSEG - 1).toFixed(1)}, ${NSEG.toFixed(1)}, s * ${NSEG.toFixed(1)}));
   vec3 L = normalize(uSunDir);
   float lod = smoothstep(60.0, 260.0, dist);
-  // ripples: two scrolling normal-map layers; on a wave a third layer stretched down the face so its texture flows down
-  vec2 dn = vec2(0.0);
+  // the water's own skin: laid out by x and by the way up the face (z + y), so it runs on without a seam from the sea onto the wave, and as the
+  // wave rolls on it is drawn up the face like the real thing
+  vec2 w = vec2(vWorld.x, vWorld.z + vWorld.y);
+  float si = s * ${NSEG.toFixed(1)};
+  float tubeK = onWave * smoothstep(0.9, 1.08, b) * (1.0 - smoothstep(1.62, 1.8, b));
+  float over = tubeK * smoothstep(8.0, 9.4, si) * (1.0 - smoothstep(12.0, 13.0, si));                       // hangs over: the curtain and the roof
+  float drawn = waveK * max(smoothstep(0.1, 0.6, 1.0 - abs(N.y)), 0.75 * smoothstep(0.7, 0.95, b) * smoothstep(4.5, 6.0, si)) * smoothstep(5.0, 6.5, si) * (1.0 - over) * (1.0 - smoothstep(1.45, 1.7, b));       // how steep the face is: the water is pulled into long bands there
+  vec2 dn = vec2(0.0); float bands = 0.5;
   #ifndef FAR
   {
-    vec3 d1 = texture2D(uNormTex, vWorld.xz * 0.045 + vec2(uTime * 0.018, uTime * 0.011)).xyz * 2.0 - 1.0;
-    vec3 d2 = texture2D(uNormTex, vWorld.xz * 0.13 - vec2(uTime * 0.027, -uTime * 0.017)).xyz * 2.0 - 1.0;
+    vec3 d1 = texture2D(uNormTex, w * 0.045 + vec2(uTime * 0.018, uTime * 0.011)).xyz * 2.0 - 1.0;
+    vec3 d2 = texture2D(uNormTex, w * 0.13 - vec2(uTime * 0.027, -uTime * 0.017)).xyz * 2.0 - 1.0;
     dn = d1.xy + d2.xy * 0.65;
     #ifndef LOW
     // fine wind chop close by: it breaks the sun's reflection up into small glints
-    if (dist < 70.0) dn += (texture2D(uNormTex, vWorld.xz * 0.41 + vec2(uTime * 0.05, -uTime * 0.03)).xy * 2.0 - 1.0) * 0.6 * (1.0 - smoothstep(12.0, 70.0, dist));
+    if (dist < 70.0) dn += (texture2D(uNormTex, w * 0.41 + vec2(uTime * 0.05, -uTime * 0.03)).xy * 2.0 - 1.0) * 0.7 * (1.0 - smoothstep(12.0, 70.0, dist));
     #endif
     dn *= (0.13 + 0.22 * uWind) * uRipple * (1.0 - lod * 0.75);
-    if (b > 0.25 && onWave > 0.5) {
-      vec3 d3 = texture2D(uNormTex, vec2(vWorld.x * 0.05, s * 6.0 - uTime * 0.11)).xyz * 2.0 - 1.0;
-      dn += d3.xy * (0.24 + 0.2 * thin) * smoothstep(0.25, 0.9, b) * uRipple * waveK;
+    if (drawn > 0.01) {
+      // long bands up the face, leaning with the peel, and finer threads between them
+      vec2 up = vec2(vWorld.x + vWorld.y * 0.55, w.y);
+      vec4 b1 = texture2D(uNoiseTex, up * vec2(0.085, 0.016));
+      vec3 d3 = texture2D(uNormTex, up * vec2(0.16, 0.028)).xyz * 2.0 - 1.0;
+      bands = b1.g;
+      dn = dn * mix(1.0, 0.8, drawn) + vec2(d3.x, d3.y * 0.4) * 0.42 * drawn * uRipple;
+      #ifndef LOW
+      vec3 d4 = texture2D(uNormTex, up * vec2(0.55, 0.075) + 0.3).xyz * 2.0 - 1.0;
+      dn += vec2(d4.x, d4.y * 0.5) * 0.26 * drawn * (1.0 - smoothstep(15.0, 60.0, dist));
+      bands = b1.g * 0.65 + b1.a * 0.35;
+      #endif
     }
   }
   #endif
@@ -107,7 +125,8 @@ void main() {
     #include <colorspace_fragment>
     return;
   }
-  N = normalize(N + vec3(dn.x, 0.0, dn.y));
+  // tilted in the surface's own plane (on the wall of the wave the ripples stand upright)
+  { vec3 across = normalize(cross(vec3(1.0, 0.0, 0.0), N) + vec3(0.0, 0.0, 1e-4)); N = normalize(N + vec3(1.0, 0.0, 0.0) * dn.x + across * dn.y); }
   float NdV = max(dot(N, V), 0.0);
   float F = min(0.02 + 0.98 * pow(1.0 - NdV, 5.0), 0.5);
   vec3 R = reflect(-V, N); R.y = abs(R.y) * 0.95 + 0.015; R = normalize(R);
@@ -123,6 +142,14 @@ void main() {
   // light reaching into the water
   float sunUp = clamp(L.y, 0.0, 1.0);
   vec3 sunL = uSunColor * (0.3 + 0.7 * sunUp);
+  #ifndef LOW
+  // the shadows of the clouds wander over the sea (not close by: he would surf in the dark for a minute)
+  if (dist > 50.0) {
+    vec3 toCloud = normalize(vec3((vWorld.xz - cameraPosition.xz) / 240.0, 0.0).xzy + L / max(L.y, 0.3));
+    float shade = smoothstep(0.45, 0.95, textureLod(uSkyMap, toCloud.xz / (1.0 + toCloud.y) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5, 2.0).a) * smoothstep(50.0, 220.0, dist) * (1.0 - smoothstep(0.6, 0.95, uCloudCover));
+    sunL *= 1.0 - 0.6 * shade; specCol *= 1.0 - 0.85 * shade; refl *= 1.0 - 0.18 * shade;
+  }
+  #endif
   vec3 ambL = (uZenith * 0.75 + uHorizon * 0.45) * uAmbient;
   vec4 sb = seabedAt(vWorld.xz);
   float depth = max(vWorld.y - seabedH(sb), 0.0);
@@ -142,9 +169,7 @@ void main() {
   vec3 body = floorCol * Tm + scatterC * (1.0 - Tm);
   // inside the barrel (profile index si: 8 the lip's tip, 8-10.5 the inside of the lip, 10.5-12.2 the roof, 12.2-14 the back wall,
   // 14-16 the floor). The tube is lit mostly through its walls: glassy dark teal where the water is thick, cyan only where it is thin.
-  float si = s * ${NSEG.toFixed(1)};
-  float tubeK = onWave * smoothstep(0.9, 1.08, b) * (1.0 - smoothstep(1.62, 1.8, b));
-  float lipInK = tubeK * smoothstep(8.12, 8.5, si) * (1.0 - smoothstep(9.4, 10.1, si));
+  float lipInK = tubeK * smoothstep(8.0, 8.5, si) * (1.0 - smoothstep(9.4, 10.1, si));
   float roofK = tubeK * smoothstep(9.4, 10.1, si) * (1.0 - smoothstep(12.0, 12.7, si));
   float wallK = tubeK * smoothstep(12.0, 12.7, si) * (1.0 - smoothstep(14.2, 15.0, si));
   float floorK = tubeK * smoothstep(13.6, 14.3, si) * (1.0 - smoothstep(15.8, 16.4, si));
@@ -152,12 +177,13 @@ void main() {
   // light through the wave: the thin lip and the upper face glow green-cyan, most when looking towards the sun through it
   float hN = clamp(vWorld.y / 3.6, 0.0, 1.3);
   float back = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
-  float sss = onWave * (thin * (0.32 + 0.8 * back) + hN * hN * hN * (0.07 + 0.3 * back) * (1.0 - min(1.0, insideK)));
+  float sss = onWave * (thin * (0.3 + 0.85 * back) + hN * hN * hN * (0.09 + 0.36 * back) * (1.0 - min(1.0, insideK)));
+  sss *= 1.0 + drawn * (bands - 0.5) * 2.2;                       // thick and thin water, band by band
   // a low sun shines flat through the wave: the light is not weaker there, and it turns the thin water golden green
   float lowSun = (1.0 - smoothstep(0.08, 0.5, L.y)) * sunVis * (1.0 - uNight);
   vec3 sssCol = mix(vec3(0.03, 0.8, 0.62), vec3(0.2, 0.7, 0.24), lowSun * clamp(0.2 + thin, 0.0, 1.0)) * (mix(sunL, uSunColor * 0.62, lowSun) * 0.26 + ambL * 0.28);
   body += sssCol * sss * (1.0 - min(1.0, insideK));
-  body *= mix(1.0, mix(0.5, 1.0, smoothstep(0.05, 0.85, hN)), waveK);
+  body *= mix(1.0, mix(0.36 + 0.25 * uNight, 1.0, smoothstep(0.05, 0.8, hN + (bands - 0.5) * 0.35)), max(drawn, waveK * 0.7));
   vec3 deepTeal = vec3(0.012, 0.15, 0.17) * (sunL * 0.32 + ambL * 0.55);
   // the back wall: deep teal, a little lighter towards the top where the lip leaves it
   body = mix(body, deepTeal * (1.0 + 0.5 * smoothstep(13.6, 12.4, si)) + sssCol * 0.12 * smoothstep(12.9, 12.1, si), wallK * 0.85);
@@ -181,25 +207,26 @@ void main() {
   float sh = 1.0 - smoothstep(uShadow.z * 0.35, uShadow.z, length(vec3(vWorld.xz - uShadow.xy, vWorld.y - uBoard.y)));
   body *= 1.0 - uShadow.w * sh * sunVis;
   vec3 col = mix(body, refl, F * (1.0 - 0.6 * min(1.0, insideK)) * (1.0 - 0.45 * swellK)) + specCol * (1.0 - sh * uShadow.w) * (1.0 - 0.7 * min(1.0, insideK));
-  // flow lines on the lip and the roof of the barrel (water streaming over the curl)
-  #ifndef LOW
-  if (thin > 0.05 || roofK > 0.01) {
-    float fl = texture2D(uNoiseTex, vec2(vWorld.x * 0.11, s * 9.0 - uTime * 0.22)).g;
-    float fl2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.37 + 3.1, s * 21.0 - uTime * 0.31)).a;
-    float lines = smoothstep(0.55, 0.85, fl * 0.7 + fl2 * 0.45);
-    col = mix(col, col * 1.3 + sssCol * 0.12, lines * thin * 0.7 * (1.0 - lipInK));
-    col *= 0.88 + 0.18 * fl;
-    // the roof seen from inside: grey-white spray streaming round the curl, darker streaks between
-    float fl3 = texture2D(uNoiseTex, vec2(vWorld.x * 0.05 + si * 0.06, si * 2.6 - uTime * 0.12)).g;
-    float fl4 = texture2D(uNoiseTex, vec2(vWorld.x * 0.08 + si * 0.13, si * 3.1 - uTime * 0.16)).a;
-    float veil = smoothstep(0.3, 0.7, texture2D(uNoiseTex, vec2(vWorld.x * 0.035 + uTime * 0.03, si * 0.55 - uTime * 0.05)).r);        // thick and thin places in the curtain
-    float streak = smoothstep(0.2, 0.95, fl3 * 0.6 + fl4 * 0.5) * (0.45 + 0.35 * veil) + 0.25 * veil;
-    vec3 roofCol = mix(vec3(0.46, 0.53, 0.55), vec3(0.8, 0.84, 0.85), streak) * (sunL * 0.26 + ambL * 0.7);
-    col = mix(col, roofCol, roofK * (0.5 + 0.35 * veil + 0.15 * streak));
+  // inside the barrel: the water is drawn up the back wall and thrown over, in rings round the tube that screw slowly towards the mouth. The light
+  // comes in at the mouth (b = 1) and through the thin curtain, and dies away towards the back
+  if (insideK > 0.004) {
+    float deep = smoothstep(1.02, 1.5, b);
+    float ring = si * 0.42 - uTime * 0.9;
+    #ifndef LOW
+    float r1 = texture2D(uNoiseTex, vec2(vWorld.x * 0.16 + si * 0.055, ring * 0.05)).g, r2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.47 + si * 0.12, ring * 0.11 + 0.4)).a;
+    float lines = smoothstep(0.42, 0.78, r1 * 0.68 + r2 * 0.36);
+    #else
+    float lines = smoothstep(0.4, 0.75, texture2D(uNoiseTex, vec2(vWorld.x * 0.16 + si * 0.055, ring * 0.05)).g);
+    #endif
+    float walls = min(1.0, lipInK * 0.8 + roofK + wallK);
+    vec3 mouth = (uHorizon * 0.55 + uZenith * 0.45) * uAmbient + sunL * 0.12;
+    float light = mix(1.25, 0.34, deep);
+    // clear dark water between the lines, the sky's light sliding along them; the roof is thinner than the wall
+    vec3 clear = mix(deepTeal * 1.5, sssCol * 0.75 + deepTeal, roofK * 0.45 + lipInK * 0.6 + wallK * 0.35 * smoothstep(14.0, 12.4, si));
+    vec3 tube = clear * light + mouth * vec3(0.62, 0.86, 0.9) * lines * light * (0.34 + 0.3 * roofK);
+    tube += mouth * pow(1.0 - NdV, 3.0) * 0.32 * light;
+    col = mix(col, tube, walls * 0.94);
   }
-  #else
-  col = mix(col, vec3(0.72, 0.8, 0.82) * (sunL * 0.3 + ambL * 0.75), roofK * 0.7);
-  #endif
   // the thin lip glows where the light comes through it (cyan-green), brightest at the very edge
   float rim = thin * thin * thin * tubeK * (1.0 - min(1.0, insideK));
   col += sssCol * rim * (0.35 + 0.9 * back);
@@ -214,10 +241,14 @@ void main() {
   // the lip's leading edge (the mouth of the tube): one crisp bright line
   float edge = onWave * smoothstep(0.85, 1.0, b) * exp(-(si - 8.0) * (si - 8.0) / 0.05) * (1.0 - smoothstep(1.3, 1.45, b));
   col = mix(col, vec3(0.7, 0.95, 0.95) * (sunL * 0.42 + ambL * 0.9), edge * 0.9);
-  #ifndef LOW
-  // inside the barrel the light is softer and greyer than on the open face
-  float lum = dot(col, vec3(0.3, 0.55, 0.15));
-  col = mix(col, vec3(lum) * vec3(0.92, 0.99, 1.02), roofK * 0.45 + wallK * 0.18 + floorK * 0.3);
+  // the board's track: a milky stripe with foam along both edges and the cut of the fins in the middle
+  vec2 trail = vec2(0.0);
+  #ifndef FAR
+  if (uTrailRect.w > 0.5) {
+    vec2 tu = (vWorld.xz - uTrailRect.xy) * uTrailRect.z, ed = smoothstep(0.0, 0.03, tu) * smoothstep(1.0, 0.97, tu);
+    trail = textureLod(uTrail, tu, 0.0).rg * ed.x * ed.y * (1.0 - min(1.0, over + lipInK + roofK)) * (1.0 - smoothstep(1.4, 1.7, b));
+    col = mix(col, vec3(0.2, 0.62, 0.64) * (sunL * 0.3 + ambL * 0.6), trail.r * 0.42) * (1.0 - 0.45 * trail.g * (1.0 - 0.8 * drawn * smoothstep(0.3, 0.7, hN)));
+  }
   #endif
   // foam: the broken wave, the lip line, streaks down the face, lace behind the whitewater, the shore break
   float fb = clamp(foamBase + smoothstep(0.9, 0.12, depth) * 0.6, 0.0, 1.0);
@@ -225,45 +256,50 @@ void main() {
   bool atBoard = uBoard.w > 0.0 && dot(bd, bd) < 2.5;
   vec2 boreUv = vec2(vWorld.x, vWorld.z + uTime * ${BORE_SPEED} - vWorld.y * 1.2);
   // the pattern's own gradients: where it changes over, the pixel next door has another uv and the automatic mip level draws a dotted line
-  vec2 bx = dFdx(boreUv), by = dFdy(boreUv), sx = dFdx(vec2(vWorld.x, s)), sy = dFdy(vec2(vWorld.x, s));
-  if (fb > 0.001 || floorK > 0.01 || atBoard) {
+  vec2 bx = dFdx(boreUv), by = dFdy(boreUv), sx = dFdx(vec2(vWorld.x + vWorld.y * 0.55, w.y)), sy = dFdy(vec2(vWorld.x + vWorld.y * 0.55, w.y));
+  if (fb > 0.001 || floorK > 0.01 || atBoard || trail.r > 0.02) {
     bool onIt = waveK > 0.1 + 0.8 * texture2D(uNoiseTex, vWorld.xz * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
     bool bore = b > 1.66 && onIt;                                         // its foam tumbles along with the wave
     bool face = b <= 1.66 && onIt;
-    vec2 fp = bore ? boreUv : face ? vec2(vWorld.x, s) : vWorld.xz;
+    // on the face it lies still on the water (w), so it slides up the wave as the wave comes through, pulled long on the way
+    vec2 fp = bore ? boreUv : face ? vec2(vWorld.x + vWorld.y * 0.55, w.y) : w;
     vec2 fx = face ? sx : bx, fy = face ? sy : by;
-    vec2 fk = bore ? vec2(0.06) : face ? vec2(0.055, 4.2) : vec2(0.045);
-    float n1 = textureGrad(uNoiseTex, fp * fk + vec2(0.0, bore ? 0.0 : face ? -uTime * 0.085 : uTime * 0.004), fx * fk, fy * fk).g;
-    float n2 = texture2D(uNoiseTex, vWorld.xz * 0.17 + vec2(uTime * 0.012, 0.0)).g;
+    vec2 fk = bore ? vec2(0.06) : face ? vec2(0.075, 0.034) : vec2(0.045);
+    float n1 = textureGrad(uNoiseTex, fp * fk + vec2(0.0, bore || face ? 0.0 : uTime * 0.004), fx * fk, fy * fk).g;
+    float n2 = texture2D(uNoiseTex, w * 0.17 + vec2(uTime * 0.012, 0.0)).g;
     float nn = n1 * 0.62 + n2 * 0.38;
     float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) * smoothstep(0.12, 0.28, fb) : 0.0;      // (hardly any foam: no lone white crumbs on the glassy face)
   #ifndef LOW
     if (fb > 0.001) {
       // old foam thins out into a net of white threads round dark holes
-      vec2 lk = face ? vec2(0.07, 2.6) : vec2(0.055), lp = fp * lk + (vec2(n1, n2) - 0.5) * 0.12;
+      vec2 lk = face ? vec2(0.085, 0.042) : vec2(0.055), lp = fp * lk + (vec2(n1, n2) - 0.5) * 0.12;
       float net = max(textureGrad(uNoiseTex, lp, fx * lk, fy * lk).b, textureGrad(uNoiseTex, lp * 2.3 + 0.37, fx * lk * 2.3, fy * lk * 2.3).b * 0.92);
-      foam = max(foam, smoothstep(1.02 - fb * 0.5, 1.08 - fb * 0.3, net + n1 * 0.12) * (face ? smoothstep(0.14, 0.4, fb) * 0.6 : smoothstep(0.0, 0.12, fb) * 0.85));
+      foam = max(foam, smoothstep(1.02 - fb * 0.5, 1.08 - fb * 0.3, net + n1 * 0.12) * (face ? smoothstep(0.13, 0.32, fb) * 0.7 : smoothstep(0.0, 0.12, fb) * 0.85));
     }
     if (floorK > 0.01) {
-      // whitewater streaming along the floor of the tube (streaks along the tube's axis)
-      float fs = texture2D(uNoiseTex, vec2(vWorld.x * 0.018 - uTime * 0.03, si * 0.42)).g;
-      float fs2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.05 - uTime * 0.05, si * 1.1 + 0.37)).a;
-      foam = max(foam * (1.0 - floorK * 0.6), smoothstep(0.42, 0.7, fs * 0.65 + fs2 * 0.45) * floorK * (0.6 + 0.4 * smoothstep(1.2, 1.5, b)));
+      // whitewater on the floor of the tube, sucked across it towards the wall
+      vec2 fl = vec2(vWorld.x * 0.11 + w.y * 0.02, w.y * 0.05);
+      float f1 = texture2D(uNoiseTex, fl + (n2 - 0.5) * 0.05).b, f2 = texture2D(uNoiseTex, fl * 2.7 + 0.37).g;
+      foam = max(foam * (1.0 - floorK * 0.85), smoothstep(0.98, 1.32, f1 * 0.8 + f2 * 0.5 + 0.26 * smoothstep(1.1, 1.55, b)) * floorK * 0.9);
     }
   #endif
     // where the board sits in the water: a dark patch under it and a broken white line along its rails
     if (atBoard) {
       float al = dot(bd, uBoardDir), el = length(vec2(al, sqrt(max(0.0, dot(bd, bd) - al * al)) * 3.0));
       col *= 1.0 - 0.45 * (1.0 - smoothstep(0.7, 1.25, el));
-      foam = max(foam, uBoard.w * smoothstep(0.7, 0.92, el) * (1.0 - smoothstep(1.0, 1.35, el)) * smoothstep(0.38, 0.8, texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
+      foam = max(foam, uBoard.w * smoothstep(0.35, 0.6, uBoard.w) * smoothstep(0.75, 0.95, el) * (1.0 - smoothstep(1.0, 1.3, el)) * smoothstep(0.55, -0.35, al) * (0.45 + 0.55 * texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
+    }
+    if (trail.r > 0.02) {
+      float tn = texture2D(uNoiseTex, w * vec2(0.8, 0.4)).g * 0.6 + texture2D(uNoiseTex, w * vec2(2.3, 1.1) + 0.3).a * 0.45;
+      foam = max(foam, smoothstep(1.02 - trail.r * 0.8, 1.42 - trail.r * 0.8, tn + 0.1) * (1.0 - 0.55 * drawn * smoothstep(0.35, 0.8, hN)));
     }
     if (foam > 0.004) {
       // thick foam is lumpy: lit from the sun's side, blue shade in the hollows
-      vec2 nk = bore ? vec2(0.1) : face ? vec2(0.09, 5.0) : vec2(0.11);
-      vec2 fb2 = textureGrad(uNormTex, fp * nk - vec2(0.0, face ? uTime * 0.06 : 0.0), fx * nk, fy * nk).xy * 2.0 - 1.0;
+      vec2 nk = bore ? vec2(0.1) : face ? vec2(0.13, 0.07) : vec2(0.11);
+      vec2 fb2 = textureGrad(uNormTex, fp * nk, fx * nk, fy * nk).xy * 2.0 - 1.0;
       vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
       float fd = max(dot(fN, L), 0.0);
-      vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + ambL * 0.72);
+      vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + mix(ambL, vec3(dot(ambL, vec3(0.3, 0.5, 0.2))), 0.45) * 0.78 + sssCol * sss * 0.5);
       col = mix(col, foamCol, foam * 0.96);
     }
   }
@@ -283,6 +319,10 @@ function foamOf(b, si, e) {
   if (b > 0.55 && b < 1.05) f = Math.max(f, 0.22 * bump(si, 5.6, 0.9) * sstep(0.6, 0.95, b));
   // streaks running down the face
   if (b > 0.7 && b < 1.6) f = Math.max(f, 0.16 * sstep(12.6, 13.4, si) * (1 - sstep(15.2, 15.9, si)) * sstep(0.7, 1.0, b));
+  // old foam drawn up the open face, thickest at its foot
+  if (b > 0.4 && b < 1.5) f = Math.max(f, 0.3 * sstep(12, 15.5, si) * (1 - sstep(16, 17, si)) * sstep(0.4, 0.8, b) * (1 - sstep(1.05, 1.4, b)));
+  // the lip goes white from its edge upwards as it is thrown
+  if (b > 0.85 && b < 1.7) f = Math.max(f, (0.5 + 0.35 * sstep(1.0, 1.3, b)) * sstep(6.4, 7.9, si) * (1 - sstep(8.3, 9.3, si)) * sstep(0.85, 1.02, b));
   // where the lip lands: a white explosion around the tip and the trough under it
   if (b > 1.22 && b < 2) f = Math.max(f, 0.95 * bump(si, 8, 0.75) * sstep(1.22, 1.34, b));
   if (b > 1.15 && b < 2) f = Math.max(f, 0.75 * sstep(15.2, 15.8, si) * (1 - sstep(16.3, 16.8, si)) * sstep(1.15, 1.35, b));

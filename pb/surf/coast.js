@@ -1,6 +1,6 @@
 /* The island behind the beach: jungle hills, a headland with cliffs that runs out into the sea ahead of the rider, mountains in the haze, palms and
  * a few huts on the sand. Original, stylised shapes, painted by height and steepness; lit and hazed by the same env uniforms as the sky and the water. */
-import { SKY_GLSL } from './env.js';
+import { SKY_GLSL, SKY_MAP_SCALE } from './env.js';
 import { WAVE } from './config.js';
 import { SEA_RECT } from './textures.js';
 import { mulberry32, vnoise, fbm, lerp, clamp, sstep } from './noise.js';
@@ -117,8 +117,11 @@ void main() {
   float surge = texture2D(uCloudTex, vWorld.xz * 0.02 + vec2(uTime * 0.012, 0.0)).r;
   col = mix(col, (sunL * 0.3 + uHorizon * 0.6 * uAmbient) * 0.95, vRock * smoothstep(1.0, 0.0, vWorld.y - surge * 5.0 * (0.7 + 0.3 * sin(uTime * 0.7 + vWorld.x * 0.05))) * 0.85);
   #endif
-  // the air between: hills behind hills go pale and take the colour of the sky behind them
-  col = applyFog(col, dist * (0.6 + dist * 0.0007), -V);
+  // the air between: hills behind hills go pale and take the colour of the sky behind them, its clouds included (blurred)
+  vec3 dir = normalize(vec3(-V.x, max(-V.y, 0.03), -V.z));
+  vec4 cloud = textureLod(uSkyMap, dir.xz / (1.0 + dir.y) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5, 5.0);
+  vec3 behind = skyBase(dir) * (1.0 - cloud.a) + cloud.rgb * cloud.rgb * 4.0;
+  col = mix(col, mix(uFogColor, behind, 0.8), 1.0 - exp(-dist * (0.6 + dist * 0.0007) * uFogDensity));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -210,8 +213,8 @@ export function createCoast({ scene, env, quality }) {
   // palms stand in groups along the edge of the sand, some lean out over the beach
   const clumps = Array.from({ length: isLow ? 13 : 22 }, () => [-430 + rnd() * 980, -272 - rnd() * 26]);
   const palmAt = (i) => { const c = clumps[i % clumps.length]; return { x: c[0] + (rnd() - 0.5) * 34, z: Math.min(-264, c[1] + (rnd() - 0.5) * 22), s: 1.15 + rnd() * 0.85 }; };
-  for (let v = 0; v < 3; v++) scatter(palmGeometry(rnd, isLow ? 4 : 9), isLow ? 10 : 34, (i) => palmAt(i * 3 + v));
-  scatter(shrubGeometry(rnd), isLow ? 36 : 190, () => { const s = 1.6 + rnd() * 3.4; return { x: -440 + rnd() * 1000, z: -284 - rnd() * 40, s, sy: s * (0.7 + rnd() * 0.5) }; });
+  for (let v = 0; v < 3; v++) scatter(palmGeometry(rnd, quality.plants < 0.5 ? 4 : quality.plants < 1 ? 6 : 9), Math.round(34 * quality.plants), (i) => palmAt(i * 3 + v));
+  scatter(shrubGeometry(rnd), Math.round(190 * quality.plants * quality.plants), () => { const s = 1.6 + rnd() * 3.4; return { x: -440 + rnd() * 1000, z: -284 - rnd() * 40, s, sy: s * (0.7 + rnd() * 0.5) }; });
   const hut = hutGeometry();
   for (const [x, z, turn] of HUTS) { const m = new THREE.Mesh(hut, plants); m.position.set(x, groundY(x, z) + 0.6, z); m.rotation.y = turn; group.add(m); }
   scene.add(group);

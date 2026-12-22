@@ -1,9 +1,10 @@
-/* Spray, splashes, bubbles, the white wake behind the board, spray blown off the lip and the explosion where it lands, rain, and the
+/* Spray, splashes, bubbles, spray blown off the lip and the explosion where it lands, rain, and the
  * light shafts under water. One particle pool (THREE.Points, soft round sprites drawn in the shader), CPU-simulated. */
 import { NP, seabedY } from './ocean.js';
 import { WAVE } from './config.js';
 import { SKY_GLSL } from './env.js';
 import { mulberry32, sstep } from './noise.js';
+import { createTrack, createFan } from './wake.js';
 
 const THREE = window.THREE;
 
@@ -19,20 +20,20 @@ void main() {
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * mv;
   float grain = fract(aData.w * 7.31);                   // most droplets are fine dust, a few are big drops (all alike they look like tacks)
-  float size = aData.x * (aData.z < 0.5 ? 0.4 + 1.3 * grain * grain * grain : 1.0) * uScale / max(0.5, -mv.z);
+  float size = aData.x * (aData.z < 0.5 ? 0.3 + 0.8 * grain * grain * grain : 1.0) * uScale / max(0.5, -mv.z);
   vec2 dir = vec2(1.0, 0.0);
   float full = size;
   vShape = vec2(1.0, 1.0);
   if (aData.z < 0.5) {
     // a droplet: a thin streak (its width a third of its size, at least a pixel) as long as its motion in a short exposure
     float len = 0.0;
-    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.024 * (0.4 + grain), 1.0));
+    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.009 * (0.4 + grain), 1.0));
     if (p2.w > 0.05 && gl_Position.w > 0.05) {
       vec2 d = (p2.xy / p2.w - gl_Position.xy / gl_Position.w) * uRes * 0.5;
       len = min(length(d), 90.0);
       if (len > 0.5) dir = d / length(d);
     }
-    float thick = clamp(size * 0.36, 1.1, max(1.6, uRes.y / 300.0));      // hair-fine even close to the camera
+    float thick = clamp(size * 0.42, 1.1, max(1.8, uRes.y / 260.0));      // fine even close to the camera
     float along = max(len + size * 0.6, thick * 1.5);
     full = min(along + thick, 200.0);
     vShape = vec2(along / full, thick / full);       // half-length and half-width as fractions of the sprite
@@ -107,48 +108,6 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-const WAKE_VS = /* glsl */`
-attribute vec4 aWake;            // across (-1..1), age (0..1), a seed fixed per trail point (the foam pattern sticks to the water), shown (0..1)
-varying vec4 vWake; varying vec3 vWorld;
-void main() { vWake = aWake; vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
-const WAKE_FS = /* glsl */`
-uniform sampler2D uNoiseTex;
-varying vec4 vWake; varying vec3 vWorld;
-${SKY_GLSL}
-void main() {
-  // the trail's points travel with the wave (z), so the lace is keyed to x along the trail and to the side across it
-  float n = texture2D(uNoiseTex, vec2(vWorld.x * 0.09, vWake.x * 0.35 + vWake.y * 0.6)).g;
-  float n2 = texture2D(uNoiseTex, vec2(vWorld.x * 0.31, vWake.x * 0.9 + 0.5)).a;
-  float across = abs(vWake.x);
-  float age = vWake.y;
-  float core = 1.0 - smoothstep(0.06, 0.22 + age * 0.35, across);
-  float streak = smoothstep(0.5, 0.8, n2) * (1.0 - smoothstep(0.3, 0.9, across));
-  float lace = smoothstep(0.42, 0.75, n * 0.7 + n2 * 0.5 + (1.0 - across) * 0.25 - age * 0.4);
-  // lacy and see-through (a solid core read as a white plank behind the board); it starts a little behind the board
-  float a = max(max(core * 0.55 * (0.6 + 0.4 * n) * (1.0 - age * 0.7), streak * 0.6 * (1.0 - age * 0.5)), lace * 0.62);
-  // young (the first ~1.5 s): two foam lines off the rails, spreading apart, broken up into bubbles, with a thin bright seam between
-  // them; they blend into the lace as the trail ages
-  float nb = texture2D(uNoiseTex, vec2(vWake.z * 0.37 + across * 0.21, vWake.z * 0.11 + vWake.x * 0.6)).r;
-  float nf = texture2D(uNoiseTex, vec2(vWake.z * 1.31 + vWake.x * 1.7, vWake.z * 0.53 - age)).g;
-  float railAt = 0.5 + 0.35 * age;
-  float rail = 1.0 - smoothstep(0.05, 0.2 + age * 0.4, abs(across - railAt));
-  float bubbles = smoothstep(0.3, 0.68, nb * 0.6 + nf * 0.6);
-  float seam = (1.0 - smoothstep(0.0, 0.07, across)) * 0.45;
-  float youngA = max(rail * (0.35 + 0.6 * bubbles), seam * bubbles) * 0.85;
-  float young = 1.0 - smoothstep(0.12, 0.4, age);
-  a = mix(a, youngA, young);
-  a *= (1.0 - smoothstep(0.6, 1.0, age)) * (1.0 - smoothstep(0.65, 1.0, across)) * smoothstep(0.0, 0.05, age) * vWake.w;
-  vec3 sunL = uSunColor * (0.3 + 0.7 * clamp(uSunDir.y, 0.0, 1.0)) * (1.0 - uCloudCover * 0.6);
-  vec3 col = vec3(0.93, 0.97, 1.0) * (sunL * 0.48 + (uZenith * 0.7 + uHorizon * 0.5) * uAmbient * 0.9);
-  vec3 V = cameraPosition - vWorld; float d = length(V);
-  col = applyFog(col, d, -V / d);
-  // close to the lens the trail fades (a flat ribbon a metre from the camera is a white blade across the frame)
-  a *= smoothstep(1.6, 4.0, d);
-  gl_FragColor = vec4(col, a * 0.95);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
 const RAIN_VS = /* glsl */`
 attribute float aSeed; attribute float aEnd;
 uniform vec3 uCamPos; uniform float uT;
@@ -176,7 +135,8 @@ void main() {
   gl_FragColor = vec4(vec3(0.7, 1.0, 0.9), a * 0.3 * uUnder * uLight);
 }`;
 
-export function createEffects({ scene, env, ocean, quality, textures }) {
+export function createEffects({ renderer, scene, env, ocean, quality }) {
+  const track = createTrack({ renderer, env, quality }), fan = createFan({ scene, env, quality });
   const rnd = mulberry32(99);
   const N = quality.particles;
   const pos = new Float32Array(N * 3), data = new Float32Array(N * 4);
@@ -225,72 +185,6 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     aPos.needsUpdate = true; aData.needsUpdate = true; aVel.needsUpdate = true;
   }
 
-  /* -------- the wake behind the board -------- */
-  const WN = quality.wakeN;
-  const wakePts = [];       // {x, z, t, w}
-  const wPos = new Float32Array(WN * 2 * 3), wAttr = new Float32Array(WN * 2 * 4);
-  const wIdx = [];
-  for (let i = 0; i < WN - 1; i++) { const a = i * 2; wIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  const wGeo = new THREE.BufferGeometry();
-  const wPosA = new THREE.BufferAttribute(wPos, 3).setUsage(THREE.DynamicDrawUsage), wAttrA = new THREE.BufferAttribute(wAttr, 4).setUsage(THREE.DynamicDrawUsage);
-  wGeo.setAttribute('position', wPosA); wGeo.setAttribute('aWake', wAttrA); wGeo.setIndex(wIdx);
-  wGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const wMat = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uNoiseTex: { value: textures.noise } }, vertexShader: WAKE_VS, fragmentShader: WAKE_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const wake = new THREE.Mesh(wGeo, wMat);
-  wake.frustumCulled = false; wake.renderOrder = 3;
-  scene.add(wake);
-  const WAKE_LIFE = quality.wakeN > 80 ? 4.4 : quality.wakeN > 50 ? 3.6 : 2.8;
-  const WAKE_CARRY = WAVE.speed * 0.82;            // the foam line on the face travels with the wave
-  const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
-  let lastWake = -1, wakeSeed = 0;
-  /** y = the board's height there: every point follows the surface it was laid on (a breaking wave has several layers: sampled
-   * from a fixed height the trail's sides jumped up onto the lip / the back of the wave and stood up as a white wall, the "sail"). */
-  function addWake(x, z, width, t, carry = 1, y = 0) {
-    // a new point only when the board has moved 0.3 m over the water since the last one (the points travel with the wave: on the
-    // drop he goes with them, and points piled up at the board twisted the ribbon into white shards)
-    const last = wakePts[wakePts.length - 1];
-    if (last && (t - lastWake < 0.045 || Math.hypot(x - last.x, z - last.z) < 0.3)) return;
-    lastWake = t;
-    wakePts.push({ x, z, t, w: width, carry, y, ys: [y, y], dead: false, seed: (wakeSeed += 0.37 + Math.hypot(x - (last ? last.x : x), z - (last ? last.z : z)) * 0.9) % 512 });
-    if (wakePts.length > WN) wakePts.shift();
-  }
-  function updateWake(t, dt) {
-    while (wakePts.length && t - wakePts[0].t > WAKE_LIFE) wakePts.shift();
-    for (const p of wakePts) p.z -= WAKE_CARRY * dt * p.carry;
-    const n = wakePts.length;
-    for (let i = 0; i < WN; i++) {
-      const p = wakePts[Math.min(n - 1, Math.max(0, i - (WN - n)))];
-      if (!p || n < 2) { for (let k = 0; k < 2; k++) { wPos[(i * 2 + k) * 3 + 1] = -1000; } continue; }
-      const j = wakePts.indexOf(p);
-      const q = wakePts[Math.min(n - 1, j + 1)], o = wakePts[Math.max(0, j - 1)];
-      let tx = q.x - o.x, tz = q.z - o.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-      const age = (t - p.t) / WAKE_LIFE;
-      const w = p.w * (0.55 + age * 1.3);
-      for (let k = 0; k < 2; k++) {
-        const side = k === 0 ? -1 : 1;
-        const x = p.x - tz * w * side, z = p.z + tx * w * side;
-        // the layer under this side: just above where it was (the face moves up and down under it, but never by a metre a frame)
-        ocean.sample(x, z, p.ys[k] + 0.45, smp);
-        if (Math.abs(smp.y - p.ys[k]) > 0.9) p.dead = true;           // the face it lay on has gone (broke / fell away): let it go
-        p.ys[k] = smp.y;
-        const vi = (i * 2 + k);
-        wPos[vi * 3] = x; wPos[vi * 3 + 1] = smp.y + 0.05; wPos[vi * 3 + 2] = z;
-        // where the trail lies on a steep face (the take-off, or it slid up the face: it travels a little slower than the wave) it would
-        // stand up as a white blade beside him: it fades out there (the face's own foam streaks carry on). This used to push the age up
-        // instead, which drew the old lace there: the light flat sheet behind the board for the first second after the take-off.
-        const steep = Math.hypot(smp.gx, smp.gz);
-        const shown = 1 - Math.min(1, Math.max(0, (steep - 0.55) / 0.35));
-        // its first points and what is left between two vanished ones taper off (a cut end is a white card lying on the water)
-        const end = o.dead || q.dead ? 0 : Math.min(1, j / 4);
-        wAttr[vi * 4] = side; wAttr[vi * 4 + 1] = Math.min(1, age); wAttr[vi * 4 + 2] = p.seed; wAttr[vi * 4 + 3] = shown * shown * end;
-      }
-      // a side that ends up far above or below the other one (across a lip, over the crest) would make a standing wall: hidden
-      if (p.dead || Math.abs(p.ys[0] - p.ys[1]) > Math.max(0.5, w * 1.2)) { wAttr[i * 8 + 3] = 0; wAttr[i * 8 + 7] = 0; p.dead = true; }
-    }
-    wPosA.needsUpdate = true; wAttrA.needsUpdate = true;
-  }
-
   /* -------- the lip: spray feathering off it as it pitches, the explosion where it lands, the barrel's spit -------- */
   const cp = new Float64Array(2 * NP), st = { b: 0, hf: 1, h: 0, e: 0 };
   const rich = quality.particles > 1500 ? 2 : quality.particles > 800 ? 1 : 0;
@@ -317,6 +211,11 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
           if (rnd() > amt) continue;
           const u = rnd();
           const pp = cp[10] + (cp[14] - cp[10]) * u, py = cp[11] + (cp[15] - cp[11]) * u;   // along the outside of the lip (5..7)
+          if (rnd() < 0.45) {
+            // the torn edge sheds drops: they fly on with the lip and fall into the trough
+            emit(x + r(0.3), cp[17] + r(0.12), w.zc - cp[16] - 0.05 + r(0.15), r(0.5), -0.5 + rnd() * 2.2, -WAVE.speed - 0.6 - rnd() * 2.6, 0.03 + rnd() * 0.06, 0.45 + rnd() * 0.45, 0, 0.2);
+            continue;
+          }
           const mist = rnd() < 0.18;
           emit(x + r(0.4), py + 0.05, w.zc - pp + r(0.3), r(0.6), 1.5 + rnd() * 3 + b * 1.5, 2 + rnd() * 3 + 4.5 * wind, mist ? 0.5 + rnd() * 0.7 : 0.04 + rnd() * 0.06, 0.7 + rnd() * 0.8, mist ? 2 : 0, 0.8);
         } else if (b < 1.72) {
@@ -364,10 +263,10 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
 
   return {
     emit,
-    meshes: [points, wake],
+    meshes: [points, fan.mesh], track, fan,
     /** A burst of spray from a carving rail: at (x,y,z), board direction (dx,dz), outward side sign, intensity 0..1, board speed. */
     carve(x, y, z, dx, dz, side, k, speed) {
-      const n = Math.round(3 + k * 20 * (quality.particles / 1200));
+      const n = Math.round(k * 9 * (quality.particles / 1200) + rnd());
       for (let i = 0; i < n; i++) {
         const out = 2 + rnd() * 3 + speed * 0.25 * k;
         emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.018 + rnd() * 0.028 + k * 0.02, 0.45 + rnd() * 0.45, 0, 1.2);
@@ -379,7 +278,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
      * plus soft sunlit mist. (dx, dz) board direction, side = which way the spray goes (+1 right of the board), k 0..1. */
     plume(x, y, z, dx, dz, side, k, speed) {
       const scale = quality.particles / 1600;
-      const n = Math.round((10 + 46 * k) * scale);           // (was 12 + 70 k: a hard bottom turn filled the pool and the screen)
+      const n = Math.round((5 + 30 * k) * scale);            // the drops that tear off the fan
       const ox = -dz * side, oz = dx * side;
       for (let i = 0; i < n; i++) {
         const fan = rnd() * 2 - 1, out = 2 + rnd() * 5.5 * k, upv = 2.5 + rnd() * rnd() * 9 * k;
@@ -398,15 +297,13 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
     },
     bubbles(x, y, z, n) { for (let i = 0; i < n; i++) emit(x + r(0.6), y + r(0.4), z + r(0.6), r(0.4), 0.5 + rnd(), r(0.4), 0.03 + rnd() * 0.05, 1 + rnd() * 1.2, 1, 1.5); },
     splash(x, y, z, k = 1) { for (let i = 0; i < 2 * k; i++) emit(x + r(0.15), y + 0.05, z + r(0.15), r(0.8), 1 + rnd() * 1.5, r(0.8), 0.04 + rnd() * 0.04, 0.4 + rnd() * 0.3, 0, 1.2); },
-    addWake,
-    clearWake() { wakePts.length = 0; },
+    clearWake() { track.clear(); fan.clear(); },
     update(dt, t, camera, { lip = 1, viewH = 600, viewW = 960, focus = null } = {}) {
       if (focus) pUniforms.uFocusPos.value.set(focus.x, focus.y, focus.z); else pUniforms.uFocusPos.value.set(0, -50, 0);
       lipSpray(dt, camera.position.x, camera.position.z, lip);
       stepParticles(dt);
-      updateWake(t, dt);
+      track.update(t); fan.update(t);
       pUniforms.uRes.value.set(viewW, viewH);
-      wake.visible = env.uniforms.uUnder.value < 0.5;
       pUniforms.uScale.value = camera.projectionMatrix.elements[5] * viewH * 0.5;
       rainU.uCamPos.value.copy(camera.position); rainU.uT.value = t; rainU.uRain.value = env.rain;
       rain.visible = env.rain > 0.02 && env.uniforms.uUnder.value < 0.5;
