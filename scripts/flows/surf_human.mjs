@@ -156,18 +156,20 @@ export const flow = {
     await page.setViewportSize({ width: 667, height: 375 });
     const fallMsg = await S(() => {
       const el = document.querySelector("#hudBanner"), clock = document.querySelector("#hudClock"), nav = document.querySelector("#hudNav"), was = [el.textContent, el.className, clock.hidden, nav.hidden];
-      el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show"; clock.hidden = false; nav.hidden = true;      // (no arrow to the peak during a fall)
+      el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show"; clock.hidden = false; nav.hidden = false;      // (back up at once: the arrow to the peak is there again, and gives way)
       const view = document.querySelector("#surfCanvas").getBoundingClientRect(), b = el.getBoundingClientRect(), c = clock.getBoundingClientRect();
+      const under = Math.round(b.top - c.top);
       [el.textContent, el.className, clock.hidden, nav.hidden] = was;
-      return { under: Math.round(b.top - c.top), bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
+      return { under, bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
     });
     h.expect(fallMsg.under > 10 && fallMsg.bottom < 0.36, `below the clock, in the top third (${JSON.stringify(fallMsg)})`);
     await page.setViewportSize({ width: 1180, height: 820 });
 
-    h.step("paddling for a wave and never standing up: he stays in view; the lip rolls him, he comes up at his board");
+    h.step("paddling for a wave and never standing up: he stays in view, the whole board (upright screen); the lip rolls him, he comes up at his board");
+    await page.setViewportSize({ width: 820, height: 1180 });
     await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});
     await S(() => {
-      const G = window.__surf, L = window.__late = { n: 0, seen: 0, up: null, card: false };
+      const G = window.__surf, L = window.__late = { n: 0, seen: 0, whole: 0, up: null, card: false };
       G.lineup.cancel(); G.setupTakeoff(4);
       G.setInput({ up: true });
       window.__lateTimer = setInterval(() => {
@@ -178,11 +180,15 @@ export const flow = {
         let clear = true;
         for (let u = 0.05; u < 0.85; u += 0.1) { const y = c.y + (s.y + 0.45 - c.y) * u; if (G.ocean.sample(c.x + (s.x - c.x) * u, c.z + (s.z - c.z) * u, y + 0.1, {}).y > y) clear = false; }
         if (clear) L.seen++;
+        const ends = [-1, 0.9].map((e) => new window.THREE.Vector3(s.x + Math.cos(s.phi) * e, s.y + 0.1, s.z + Math.sin(s.phi) * e).project(G.camera));
+        if (ends.every((v) => Math.abs(v.x) < 1 && Math.abs(v.y) < 1)) L.whole++;
       }, 50);
     });
     await until(page, () => window.__late.fell && window.__surf.player.s.mode === "paddle", 25000).catch(() => {});
     const late = await S(() => { clearInterval(window.__lateTimer); window.__surf.setInput(null); return window.__late; });
     h.expect(late.n > 20 && late.seen >= late.n * 0.93, `in view in ${late.seen} of ${late.n} looks`);
+    h.expect(late.whole >= late.n * 0.97, `nose and tail in the picture in ${late.whole}`);
+    await page.setViewportSize({ width: 1180, height: 820 });
     h.expect(late.fell && late.up < 1 && !late.card, `rolled, and up again next to his board (${JSON.stringify(late)})`);
 
     h.step("touch: the thumb steers anywhere on the left of the picture");

@@ -7,7 +7,11 @@ const THREE = window.THREE;
 const LIFT_CLOSER = 0.17;      // share of the distance the paddling camera gives up per metre it has to rise over a wave
 const LIFT_MAX = 2;            // m: the most it rises; a wave higher than that and it goes round to his side
 const ROUND_MAX = 1.75;        // rad: how far round (1.57 = beside him; further and left and right would be swapped)
+const NARROW_K = 0.45;         // how far sideways he may be, as a part of half the picture's width
+const EDGE_K = 0.85;           // how far out the ends of his board may be when he lies on it
+const BOARD_ENDS = [-1.1, 1], MIDDLE = [0];      // m from his middle
 const SOON = 0.8;              // s ahead: it moves before the wave hides him
+const UP = new THREE.Vector3(0, 1, 0);
 
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
@@ -181,22 +185,29 @@ export function createChaseCam(camera, ocean) {
       }
       camera.position.copy(pos);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
-      if (riding || round > 0) {
+      if (!under) {
         // keep him well inside the frame whatever the springs do (a big air, a hard landing, a swing round him): the look point
         // is turned towards him until he is within ~45 % of the half field of view (vertically; wider sideways)
-        rid.set(t.x, t.y + 0.9, t.z).sub(pos);
+        rid.set(t.x, t.y + 0.9, t.z).sub(pos).normalize();
         lookDir.copy(look).sub(pos);
-        const ll = lookDir.length(), rl = rid.length();
-        if (ll > 1e-3 && rl > 1e-3) {
-          lookDir.divideScalar(ll); rid.divideScalar(rl);
-          const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1));
-          const maxA = (camera.fov * Math.PI / 180) * 0.5 * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
-          if (ang > maxA) {
-            const k = 1 - maxA / ang;
-            lookDir.lerp(rid, k).normalize();
-            look.copy(pos).addScaledVector(lookDir, ll);
-            lookOff.copy(look).sub(tgt);
+        const ll = lookDir.length();
+        if (ll > 1e-3) {
+          lookDir.divideScalar(ll);
+          const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1)), half = camera.fov * Math.PI / 360;
+          const maxA = half * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
+          if ((riding || round > 0) && ang > maxA) lookDir.lerp(rid, 1 - maxA / ang).normalize();
+          // the same in the width of the picture (an upright screen is narrow); lying down the whole board stays in, nose and tail
+          const maxYaw = Math.atan(Math.tan(half) * camera.aspect) * (riding ? NARROW_K : EDGE_K), maxPitch = half * EDGE_K;
+          for (const e of riding ? MIDDLE : BOARD_ENDS) {
+            if (!riding) rid.set(t.x + Math.cos(t.phi) * e, t.y + 0.1, t.z + Math.sin(t.phi) * e).sub(pos).normalize();
+            const yaw = Math.atan2(rid.x * lookDir.z - rid.z * lookDir.x, rid.x * lookDir.x + rid.z * lookDir.z);
+            lookDir.applyAxisAngle(UP, yaw - clamp(yaw, -maxYaw, maxYaw));
+            if (riding) continue;
+            const pitch = Math.asin(rid.y) - Math.asin(lookDir.y);
+            lookDir.applyAxisAngle(tmpW.crossVectors(lookDir, UP).normalize(), pitch - clamp(pitch, -maxPitch, maxPitch));
           }
+          look.copy(pos).addScaledVector(lookDir, ll);
+          lookOff.copy(look).sub(tgt);
         }
       }
       camera.lookAt(look);
