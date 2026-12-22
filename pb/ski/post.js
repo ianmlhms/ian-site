@@ -56,7 +56,9 @@ const FRAG = `
     float warm = uAir.y * uAir.z;
     float shade = 1.0 - smoothstep(0.04, 0.67, l);
     float strength = 0.78 + 0.11 * uAir.w;
-    col = mix(vec3(l), col, 1.045 - 0.065 * warm);
+    col = mix(vec3(l), col, 1.17 - 0.06 * warm);
+    vec3 c = clamp(col, 0.0, 1.0);
+    col = mix(col, c * c * (3.0 - 2.0 * c), 0.22 * (1.0 - smoothstep(0.7, 0.95, l)));          // a soft S-curve below the sunlit snow: the haze no longer washes out firs, rock and rider
     col += strength * (shade * vec3(0.014, 0.022, 0.04) + warm * smoothstep(0.4, 0.95, l) * vec3(0.013, 0.003, -0.014));
     vec3 hi = max(col - 0.8, 0.0);
     return min(col, 0.8) + hi / (1.0 + 0.82 * hi);

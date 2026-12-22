@@ -260,7 +260,10 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         float line = mix(0.07, 0.31, smoothstep(0.24, 0.61, slope));
         float cap = smoothstep(line - fw, line + fw, layer);
         float runnel = smoothstep(0.14, 0.31, -block - relief * 0.17 + (nL.a - 0.5) * 0.19);
-        float cover = clamp(cap + 0.82 * runnel, 0.0, 1.0);
+        // Beside the piste the big shapes above are flat patches: snow lies in the small cracks there, the stone gets its grain.
+        float close = 1.0 - smoothstep(120.0, 700.0, vDist);
+        float dust = smoothstep(0.5, 0.6, d2.g * 0.55 + nA.b * 0.3 + (1.0 - crag) * 0.25) * (1.0 - smoothstep(0.4, 0.75, slope)) * close;
+        float cover = clamp(cap + 0.82 * runnel + 0.9 * dust, 0.0, 1.0);
         rockAmt *= 1.0 - cover;
         float rw = max(0.21, fwidth(rockAmt) * 1.18);
         rockAmt = smoothstep(0.45 - rw, 0.45 + rw, rockAmt);
@@ -274,6 +277,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec3 ochre = mix(vec3(0.404, 0.386, 0.402), vec3(0.757, 0.689, 0.611), chisel);
         vec3 rockCol = mix(slate * (1.0 + uOvercast * 0.31), ochre * mix(vec3(1.0), uSunColor, 0.48), rockLit);
         rockCol *= (1.0 + 0.15 * relief - 0.18 * max(ao, 0.0)) * (1.0 - seam * 0.22 * (1.0 - fw * 3.0));
+        rockCol *= 1.0 + close * ((crag - 0.5) * 0.95 + (d2.r - 0.5) * 0.4);
         float shoulder = smoothstep(0.11, 0.34, slope) * off;
         vec3 cornice = mix(shadeC, litC, (0.32 + lit * 0.68) * sunVis);
         snow = mix(snow, cornice, cap * shoulder * 0.78);
