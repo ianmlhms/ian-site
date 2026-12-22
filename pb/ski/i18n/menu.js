@@ -49,6 +49,7 @@ export default {
   '♪ Musek aus': '♪ Music off',
   // ui.js
   'Kleedung': 'Outfit',
+  'Rucksak': 'Backpack',
   'Méi no': 'Zoom in', 'Méi wäit': 'Zoom out', 'Bei mech': 'To me', 'Ganzt Skigebitt': 'Whole ski area', 'Vun uewen': 'From above',
   'Legend': 'Legend',
   'Standseelbunn': 'Funicular', 

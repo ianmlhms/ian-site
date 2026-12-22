@@ -12,16 +12,26 @@ const el = (html) => { const tpl = document.createElement('template'); tpl.inner
 export const DIFF_LB = labels({ green: 'Gréng', blue: 'Blo', red: 'Rout', black: 'Schwaarz' });
 
 /** The outfit choice: one swatch per colour set (jacket + accent), the name for screen readers. */
-function outfitRow(outfits, id, isOpen = () => true) {
+function outfitRow(outfits, id, isOpen, packId) {
   if (!outfits.length) return '';
   const hex = (n) => '#' + n.toString(16).padStart(6, '0');
   // round 4A: outfits with a `stars` field open at that total of stars; locked ones show the number
-  return `<div class="setrow"><span>${t('Kleedung')}</span><div class="seg swatches" id="${id}">${outfits.map((o) => { const open = isOpen(o); return `<button type="button" data-v="${o.id}" ${open ? '' : 'disabled class="locked"'} aria-label="${esc(t(o.name))}${open ? '' : `: ${t('{n} Stären', { n: o.stars })}`}" title="${esc(t(o.name))}${open ? '' : `: ${o.stars} ★`}"><i style="background:linear-gradient(135deg, ${hex(o.jacket)} 0 58%, ${hex(o.accent)} 58% 70%, ${hex(o.trousers)} 70%)"></i>${open ? '' : `<em>${o.stars}★</em>`}</button>`; }).join('')}</div></div>`;
+  return `<div class="setrow"><span>${t('Kleedung')}</span><div class="seg outfit-pick"><div class="seg swatches" id="${id}">${outfits.map((o) => { const open = isOpen(o); return `<button type="button" data-v="${o.id}" ${open ? '' : 'disabled class="locked"'} aria-label="${esc(t(o.name))}${open ? '' : `: ${t('{n} Stären', { n: o.stars })}`}" title="${esc(t(o.name))}${open ? '' : `: ${o.stars} ★`}"><i style="background:linear-gradient(135deg, ${hex(o.jacket)} 0 58%, ${hex(o.accent)} 58% 70%, ${hex(o.trousers)} 70%)"></i>${open ? '' : `<em>${o.stars}★</em>`}</button>`; }).join('')}</div>
+    ${packId ? `<button type="button" class="pack-toggle" id="${packId}">${t('Rucksak')}</button>` : ''}</div></div>`;
 }
 function bindOutfit(seg, outfit, onOutfit, setSeg) {
   if (!seg) return;
   setSeg(seg, outfit());
   seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; onOutfit(b.dataset.v); setSeg(seg, b.dataset.v); });
+}
+function bindPack(button, pack) {
+  if (!button) return;
+  const paint = () => {
+    button.classList.toggle('on', pack.on());
+    button.setAttribute('aria-pressed', String(pack.on()));
+  };
+  paint();
+  button.addEventListener('click', () => { pack.set(!pack.on()); paint(); });
 }
 
 /** The map's zoom column and legend (the piste map and the map over a lift ride). */
@@ -37,7 +47,7 @@ export function createUi(root) {
   api.showResorts = (opts) => showResorts(root, opts);           // picker.js: cards with the game's own pictures of each resort
 
   /* ---------------- piste map ---------------- */
-  api.showMap = function showMap({ resort, pistes, best, env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, starsOf = null, lockedOf = () => false, onSelect, onStart, onBack, onResume = null }) {
+  api.showMap = function showMap({ resort, pistes, best, env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, backpack = null, starsOf = null, lockedOf = () => false, onSelect, onStart, onBack, onResume = null }) {
     const groups = DIFF_IDS.map((d) => ({ d, list: pistes.list.filter((p) => p.diff === d).sort((a, b) => a.name.localeCompare(b.name, 'fr')) })).filter((g) => g.list.length);
     const s = el(`<section class="screen" id="mapScreen" aria-label="${t('Pistekaart')}">
       <header><button type="button" class="btn ghost" data-act="back" aria-label="${t('Zréck')}">←</button><h1>${esc(resort.name)}</h1><span class="sub">${t('Pistekaart')}</span>${onResume ? `<button type="button" class="btn primary" data-act="resume" id="mapResume">${t('Weiderfueren ✕')}</button>` : ''}<button type="button" class="btn ghost" data-act="credits" aria-label="${t('Quellen')}">ⓘ</button></header>
@@ -56,10 +66,10 @@ export function createUi(root) {
             <div class="setrow"><span>${t('Wieder')}</span><div class="seg" id="segWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${w === 'random' ? '' : WEATHER_ICON[w] + ' '}${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
             <div class="setrow"><span>${t('Zäit')}</span><div class="seg" id="segTime">${['random', ...TIME_IDS].map((tm) => `<button type="button" data-v="${tm}">${tm === 'random' ? '' : TIME_ICON[tm] + ' '}${TIME_LABEL[tm]}</button>`).join('')}</div></div>
             <div class="setrow"><span>${esc(t(gfx.LABELS.title))}</span><div class="seg" id="segGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(t(gfx.LABELS[q]))}</button>`).join('')}</div></div>
-            ${outfitRow(outfits, 'segOutfit', outfitOpen)}
+            ${outfitRow(outfits, 'segOutfit', outfitOpen, backpack && 'segPack')}
             <div class="status" id="pkStatus"></div>
-            <div class="startrow"><button type="button" class="btn primary big" id="startBtn" disabled>${t('Start')}</button><button type="button" class="btn big" id="navPiste" aria-label="${t('Hei hi navigéieren')}" title="${t('Hei hi navigéieren')}">🧭</button></div>
           </div>
+          <div class="startrow"><button type="button" class="btn primary big" id="startBtn" disabled>${t('Start')}</button><button type="button" class="btn big" id="navPiste" aria-label="${t('Hei hi navigéieren')}" title="${t('Hei hi navigéieren')}">🧭</button></div>
         </div>
       </div>
     </section>`);
@@ -71,6 +81,7 @@ export function createUi(root) {
     $('#segTime').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; env.setTime(b.dataset.v); setSeg($('#segTime'), b.dataset.v); });
     $('#segGfx').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; gfx.set(b.dataset.v); setSeg($('#segGfx'), b.dataset.v); });
     bindOutfit($('#segOutfit'), outfit, onOutfit, setSeg);
+    bindPack($('#segPack'), backpack);
     s.querySelectorAll('.prow').forEach((b) => b.addEventListener('click', () => onSelect(pistes.byId.get(b.dataset.id), true)));
     $('[data-act="back"]').addEventListener('click', onBack);
     if (onResume) $('[data-act="resume"]').addEventListener('click', onResume);
@@ -88,6 +99,7 @@ export function createUi(root) {
       canvas: $('#mapCanvas'),
       zoomButtons: s.querySelectorAll('[data-z]'),
       show(p, bestMs) {
+        $('.pick').scrollTop = 0;                       // the newly selected piste's name, even after scrolling to the outfit
         $('#pkChip').className = `chip ${p.diff}`;
         $('#pkName').textContent = localName(p.name);
         $('#pkFacts').textContent = `${DIFF_LB[p.diff]} · ${(p.length / 1000).toFixed(2)} km · ${t('{n} m Héichtenënnerscheed', { n: Math.round(p.src.drop) })} · ${p.src.top} → ${p.src.bottom} m${p.src.slalom ? ` · ${t('Slalom')}` : ''}`;
@@ -199,14 +211,14 @@ export function createUi(root) {
   };
 
   /* ---------------- pause menu ---------------- */
-  api.showMenu = function showMenu({ env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, sound = null, npcs = null, daily = null, gear = null, againLabel = t('Nach eng Kéier'), onResume, onAgain, onMap, onReplay = null }) {
+  api.showMenu = function showMenu({ env, gfx, outfits = [], outfit = () => '', onOutfit = () => {}, outfitOpen = () => true, backpack = null, sound = null, npcs = null, daily = null, gear = null, againLabel = t('Nach eng Kéier'), onResume, onAgain, onMap, onReplay = null }) {
     const c = el(`<div class="card" id="menuCard" role="dialog" aria-label="${t('Menü')}">
       <h2>${t('Paus')}</h2>
       <div class="setrow"><span>${t('Wieder')}</span><div class="seg" id="mWeather">${['random', ...WEATHER_IDS].map((w) => `<button type="button" data-v="${w}">${WEATHER_LABEL[w]}</button>`).join('')}</div></div>
       <div class="setrow"><span>${t('Zäit')}</span><div class="seg" id="mTime">${['random', ...TIME_IDS].map((tm) => `<button type="button" data-v="${tm}">${TIME_LABEL[tm]}</button>`).join('')}</div></div>
       <div class="setrow"><span>${esc(t(gfx.LABELS.title))}</span><div class="seg" id="mGfx">${['auto', ...gfx.LEVELS].map((q) => `<button type="button" data-v="${q}">${esc(t(gfx.LABELS[q]))}</button>`).join('')}</div></div>
       ${gear ? `<div class="setrow gearrow"><span>${t('Ausrüstung')}</span>${gearSegHtml('mGear', gear.get())}</div><p class="m gearnote" id="mGearNote"${gear.allowed() ? ' hidden' : ''}>${t('Wiesselen nëmmen am Stoen oder beim Lift.')}</p>` : ''}
-      ${outfitRow(outfits, 'mOutfit', outfitOpen)}
+      ${outfitRow(outfits, 'mOutfit', outfitOpen, backpack && 'mPack')}
       ${sound ? `<div class="setrow"><span>${t('Toun')}</span><div class="seg" id="mSound"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
       ${sound && sound.setMusic ? `<div class="setrow"><span>${t('Musek')}</span><div class="seg" id="mMusic"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
       ${npcs ? `<div class="setrow"><span>${t('Aner Skifuerer')}</span><div class="seg" id="mNpcs"><button type="button" data-v="on">${t('Un')}</button><button type="button" data-v="off">${t('Aus')}</button></div></div>` : ''}
@@ -222,6 +234,7 @@ export function createUi(root) {
     T.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { env.setTime(b.dataset.v); setSeg(T, b.dataset.v); } });
     G.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { gfx.set(b.dataset.v); setSeg(G, b.dataset.v); } });
     bindOutfit(c.querySelector('#mOutfit'), outfit, onOutfit, setSeg);
+    bindPack(c.querySelector('#mPack'), backpack);
     const S = c.querySelector('#mSound');
     if (S) { setSeg(S, sound.muted() ? 'off' : 'on'); S.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { sound.set(b.dataset.v === 'off'); setSeg(S, b.dataset.v); } }); }
     const MU = c.querySelector('#mMusic');

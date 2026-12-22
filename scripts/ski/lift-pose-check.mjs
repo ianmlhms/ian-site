@@ -107,10 +107,12 @@ try {
         if (k === "funitel") check(camIn.inside === 0 && camIn.n > 10, `${rid} funitel ${l.name}: the chase camera never inside the cabin (${camIn.inside} / ${camIn.n} frames)`);
         await page.waitForTimeout(400);
         const r = await page.evaluate(async (k) => {
+          // Finish the import before sampling either transform. At 4x speed the chair can
+          // move farther than the width of the footrest during a single frame.
+          const { carrierParts } = await import("/pb/ski/modes/carriers.js");
           const S = window.__ski, T = window.THREE, ride = S.ride, w = ride.where(), g = S.skier.gearPoints();
           const res = { phase: ride.phase, barDown: !!w.barDown };
           if (k.startsWith("chair")) {
-            const { carrierParts } = await import("/pb/ski/modes/carriers.js");
             const parts = carrierParts("chair", { seats: ride.path.seats, barUp: false }).parts;
             const boxes = [];
             for (const [geo, , m] of parts) {

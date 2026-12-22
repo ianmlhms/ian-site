@@ -32,7 +32,7 @@ import { createLandmarks } from './landmarks.js';
 import { createPisteSet } from './pistes.js';
 import { createSkierState, stepSkier, launchState, rollOn } from './skier.js';
 import { frameSeconds, planSteps } from './clock.js';          // launch fix: real time down to 10 fps (was 20)
-import { createSkierModel, readOutfit, writeOutfit, OUTFITS } from './skier-model.js';
+import { createSkierModel, readOutfit, writeOutfit, readPack, writePack, OUTFITS } from './skier-model.js';
 import { createChaseCamera } from './camera.js';
 import { createInput } from './input.js';
 import { createSnowfall } from './effects.js';
@@ -284,9 +284,11 @@ async function boot() {
   const scatterView = createScatterView({ scene, scatter, env, quality, normalAt: (x, z, o) => surface.normal(x, z, o, 2.5) });
   const farForest = createFarForest({ scene, env, classes: core.classes, resort, field, quality });
   const poles = createPoles({ scene, resort, height: (x, z) => field.height(x, z) });
-  let outfit = readOutfit();
-  const skier = createSkierModel({ outfit, skinned: true });                  // R8b: one skinned mesh (Niddreg draw calls)
-  skier.setBlob(level === 'low');
+  let outfit = readOutfit(), packOn = readPack();
+  const skier = createSkierModel({ outfit, skinned: true, backpack: packOn, env });
+  const backpack = { on: () => packOn, set(on) { packOn = on; skier.setPack(on, level); writePack(on); } };
+  skier.setPack(packOn, level);
+  skier.setBlob(level === 'low', true);
   const ghostModel = createSkierModel({ ghost: true, outfit, skinned: true });
   const setOutfit = (id) => { outfit = id; writeOutfit(id); skier.setOutfit(id); ghostModel.setOutfit(id); };
   scene.add(skier.root, ghostModel.root);
@@ -906,7 +908,7 @@ async function boot() {
     if (resumable) game.mapMode = 'freeride';
     game.mapPicked = false;
     mapScreen = ui.showMap({
-      resort, pistes, best: pisteBest, env, gfx: GFX(), outfits: OUTFITS, outfit: () => outfit, onOutfit: setOutfit,
+      resort, pistes, best: pisteBest, env, gfx: GFX(), outfits: OUTFITS, outfit: () => outfit, onOutfit: setOutfit, backpack,
       outfitOpen, starsOf: starsText, lockedOf: (p) => !modes.isOpen(p),
       onSelect: (p, center) => selectPiste(p, center),
       onStart: () => startRun(game.piste, MODES.run),
@@ -1587,7 +1589,7 @@ async function boot() {
     input.setEnabled(false);
     menuCard = ui.showMenu({
       env, gfx: GFX(), outfits: OUTFITS, outfit: () => outfit, onOutfit: setOutfit, outfitOpen, sound: { muted: () => audio.isMuted(), set: (m) => audio.setMuted(m), music: () => audio.isMusicOn(), setMusic: (m) => audio.setMusic(m) },
-      npcs: { on: () => npcOn, set: (on) => setNpcs(on) },
+      backpack, npcs: { on: () => npcOn, set: (on) => setNpcs(on) },
       daily: coach.ch ? { on: () => coach.enabled, set: (on) => coach.setEnabled(on) } : null,
       gear: { get: () => gearOf(skiType), set: (g) => setGear(g), allowed: () => gearAllowed() },
       againLabel: game.mode === MODES.freeride ? '' : game.mode === MODES.park ? tr('Park nach eng Kéier') : tr('Nach eng Kéier'),
@@ -1640,7 +1642,8 @@ async function boot() {
     shadows.setLevel(level);
     if (village) village.setLevel(level);
     if (roads && roads.setLevel) roads.setLevel(level);                 // R8d: the fine streets radius per level (was always medium)
-    skier.setBlob(level === 'low');
+    skier.setPack(packOn, level);
+    skier.setBlob(level === 'low', true);
     if (npcView) npcView.setLevel(level);
     if (crowd) crowd.setBlocked(npcBlocked);                             // (the trees of this level)
     poles.reset();

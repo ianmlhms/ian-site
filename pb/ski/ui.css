@@ -211,6 +211,13 @@ button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .seg{display:flex;flex-wrap:wrap;gap:0}
 .seg button{border:1px solid var(--soft);background:var(--white);min-height:36px;padding:0 9px;font-size:13px;margin:-1px 0 0 -1px}
 .seg button.on{border-color:var(--ink);background:var(--ink);color:#fff;z-index:1}
+.outfit-pick .swatches{display:contents}
+.outfit-pick .pack-toggle{margin-left:6px}
+.pack-toggle::before{content:"";display:inline-block;width:11px;height:11px;vertical-align:-1px;margin-right:6px;border:1px solid currentColor}
+.pack-toggle.on::before{background:currentColor;box-shadow:inset 0 0 0 2px var(--ink)}
+#mapScreen[data-mode="piste"] .side .list{min-height:min(25%,136px)}
+#mapScreen[data-mode="piste"] .side>.pick{min-height:0;overflow:auto}
+.side>.startrow{flex:none;padding:6px 12px 10px;border-top:1px solid var(--soft)}
 .seg.swatches button{width:40px;padding:0;display:grid;place-items:center}
 .seg.swatches i{display:block;width:24px;height:24px;border:1px solid rgba(0,0,0,.35)}
 .seg.swatches button.on i{outline:2px solid #fff;outline-offset:-4px}

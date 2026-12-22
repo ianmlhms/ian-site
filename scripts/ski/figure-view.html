@@ -52,7 +52,7 @@ window.renderSheet = function renderSheet({ tiles, detail = 'full', outfit = 'ro
   const rows = Math.ceil(tiles.length / cols), tw = Math.floor(W / cols), th = Math.floor(H / rows);
   renderer.setScissorTest(false); renderer.setClearColor(0xd7e2ee); renderer.clear(); renderer.setScissorTest(true);
   tiles.forEach((tile, i) => {
-    const m = createSkierModel({ outfit: tile.outfit || outfit, detail: tile.detail || detail });
+    const m = createSkierModel({ outfit: tile.outfit || outfit, detail: tile.detail || detail, backpack: tile.backpack ?? true });
     if (ski || tile.ski) m.setSki(tile.ski || ski);
     if ((tile.board ?? board) && m.setBoard) m.setBoard(true);
     m.setBlob(false);

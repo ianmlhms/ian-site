@@ -21,13 +21,20 @@ const { bakeFigure } = await import(pathToFileURL(path.join(REPO, 'pb/ski/npc-vi
 
 const out = {};
 for (const detail of ['full', 'mid', 'low']) {
-  const m = createSkierModel({ detail });
+  const m = createSkierModel({ detail, backpack: true });
   let tris = 0, verts = 0, bones = 0;
   m.root.traverse((o) => { if (o.isMesh && o.geometry.userData.slots && !o.isSkinnedMesh) { bones++; tris += o.geometry.index.count / 3; verts += o.geometry.attributes.position.count; } });
-  const s = createSkierModel({ detail, skinned: true });
+  const s = createSkierModel({ detail, skinned: true, backpack: true });
   let skinTris = 0;
   s.root.traverse((o) => { if (o.isSkinnedMesh) skinTris = o.geometry.index.count / 3; });
   out[detail] = { triangles: tris, vertices: verts, bones, skinnedTriangles: skinTris };
+  if (detail === 'full') {
+    const geometry = s.root.getObjectByName('ski-skier-figure').geometry;
+    for (const q of ['off', 'low', 'medium', 'high']) {
+      s.setPack(q !== 'off', q);
+      out[detail][q] = geometry.drawRange.count / 3;
+    }
+  }
 }
 for (const detail of ['mid', 'low']) {
   const f = bakeFigure(detail);

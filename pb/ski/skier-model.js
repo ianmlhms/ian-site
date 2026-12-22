@@ -2,7 +2,7 @@
  * collar) over ski trousers that fall over the boot cuffs, a helmet with goggles (a frame and a mirrored, tinted lens) and a neck gaiter,
  * padded gloves with gauntlets, ski boots with buckles and a power strap, poles with grips and baskets, shaped skis (sidecut, a turned-up
  * shovel, a tail kick, bindings, painted top sheet) or a snowboard (bindings with highbacks and straps). The outfit colours are the
- * player's choice (OUTFITS, saved in pb_ski_outfit).
+ * player's choice (OUTFITS, saved in pb_ski_outfit). The local player can wear a touring pack (pb_ski_pack).
  * 28 Nov 2026 (look round): the same bones (groups) and poses as before, only the parts changed: lathed / lofted shapes instead of boxes
  * and capsules (full ~4.3k triangles, the near others 'mid' ~1.7k, the crowd 'low' ~0.4k; scripts/ski/figure-stats.mjs).
  * pose() drives it from the physics state every frame with a small two-bone leg solve (the feet stay on the skis):
@@ -14,7 +14,7 @@
  *   crash   a tumble: rolls over and slides, skis and poles flailing, then lies still until the respawn
  * Snowboard (setBoard): sideways on the board (regular: the left foot forward), heel- / toe-side carving, crouch, jump + grab, skid stop,
  * crash; on lifts the board rests on the footrest, strapped to the front foot (chair), is held (cabin, walking) or ridden with the front foot strapped (drag).
- * Niddreg: a soft blob shadow under the skis (setBlob); Mëttel / Héich: the skier casts a real shadow (shadows.js). The ghost is the same
+ * Niddreg: a soft blob shadow under the skis (setBlob); Mëttel / Héich: contact shade plus a real shadow (shadows.js). The ghost is the same
  * figure, translucent. */
 import { BELT_TOP } from './lift-path.js';
 import { t as tr } from './i18n.js';
@@ -30,7 +30,7 @@ export const BOARD = Object.freeze({ foot: 0.27, front: 0.21, back: -0.1, halfWi
 
 /* jacket, accent (yoke, cuffs, gauntlets, collar trim), trousers (+ the chest stripe and gaiter), helmet, skis */
 export const OUTFITS = Object.freeze([
-  { id: 'rout', get name() { return tr('Rout'); }, jacket: 0xd23a2e, accent: 0xf4f1ea, trousers: 0x1f2a3a, helmet: 0xf3f3f1, ski: 0x2a5bd7 },
+  { id: 'rout', get name() { return tr('Rout'); }, jacket: 0xf34a29, accent: 0xffe6c6, trousers: 0x2a3749, helmet: 0xf5f2eb, ski: 0x2a5bd7 },
   { id: 'blo', get name() { return tr('Blo'); }, jacket: 0x2c6fd6, accent: 0xf2c230, trousers: 0x1b1f26, helmet: 0x1d2530, ski: 0xe8e8e4 },
   { id: 'giel', get name() { return tr('Giel'); }, jacket: 0xf2b21c, accent: 0x1b1d22, trousers: 0x2b2f36, helmet: 0x1b1d22, ski: 0xd23a2e },
   { id: 'greng', get name() { return tr('Gréng'); }, jacket: 0x2f8f5b, accent: 0xf28a1c, trousers: 0x23262b, helmet: 0xf3f3f1, ski: 0xf28a1c },
@@ -49,6 +49,12 @@ export function readOutfit() {
 }
 export function writeOutfit(id) {
   try { localStorage.setItem(OUTFIT_KEY, id); } catch (error) { console.warn('[ski] could not store the outfit', error); }
+}
+export function readPack() {
+  try { return localStorage.getItem('pb_ski_pack') !== '0'; } catch { return true; }
+}
+export function writePack(on) {
+  try { localStorage.setItem('pb_ski_pack', on ? '1' : '0'); } catch (error) { console.warn('[ski] could not store the backpack choice', error); }
 }
 /** The outfit colour each colour slot takes for the other skiers (npc-view.js): 1 jacket, 2 accent, 3 trousers, 4 helmet, 5 skis /
  *  board; 0 = the slot keeps its own fixed colour (boots, goggles, gloves ...). */
@@ -156,9 +162,84 @@ export const BOARD_FULL = mirrorHalf(BOARD_HALF, 0.013);
 const BOARD_MIDS = mirrorHalf([BOARD_HALF[0], BOARD_HALF[3], BOARD_HALF[5], BOARD_HALF[7]], 0.014);
 const BOARD_LOW = mirrorHalf([[0, 0, 0.25], [0.6, 0, 0.27], [0.785, 0.06, 0.15]], 0.016);
 
+/** A touring pack, fitted to the jacket in torso space. Each layer is merged into the player's existing skinned draw. */
+function touringPack(M) {
+  const shell = new THREE.Group(), pocket = new THREE.Group(), trim = new THREE.Group();
+  shell.name = 'ski-pack'; shell.add(pocket, trim);
+  const panel = (into, slot, x, depth, profile) => {
+    const m = new THREE.Mesh(lathe(profile, 8, depth), slot);
+    m.position.x = x; into.add(m);
+  };
+  const patch = (into, slot, x, y, z, depth, height, width, angle = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(depth, height, width), slot);
+    m.position.set(x, y, z); m.rotation.x = angle; into.add(m);
+  };
+  panel(shell, M.canvas, -0.202, 0.62, [[0, 0.04], [0.125, 0.055], [0.171, 0.108], [0.173, 0.37], [0.152, 0.498], [0.111, 0.544], [0, 0.567]]);
+  // Shoulder webbing. The last two columns give half the width in the y,z plane as it turns under each arm.
+  const route = [[-0.18, 0.442, 0.102, 0, 0.03], [-0.109, 0.559, 0.137, 0, 0.032], [0.007, 0.606, 0.144, 0, 0.03],
+    [0.106, 0.579, 0.141, 0, 0.029], [0.154, 0.50, 0.126, 0, 0.029], [0.161, 0.408, 0.109, 0, 0.027],
+    [0.147, 0.317, 0.12, 0, 0.024], [0.11, 0.247, 0.16, 0.014, 0.017], [0, 0.184, 0.215, 0.02, 0],
+    [-0.091, 0.156, 0.19, 0.018, 0], [-0.21, 0.165, 0.173, 0.018, 0]];
+  for (const side of [-1, 1]) {
+    const edge = (i, k) => {
+      const [x, y, z, dy, dz] = route[i];
+      return new THREE.Vector3(x - (i > 2 ? side * k * dz * 0.54 : 0), y + side * k * dy, z * side + k * dz);
+    };
+    const ribbon = route.slice(1).map((_, i) => [edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1)]);
+    shell.add(new THREE.Mesh(quadGeo(ribbon), M.webbing));
+    patch(pocket, M.dark, 0.155, 0.375, side * 0.114, 0.02, 0.035, 0.064);
+    patch(pocket, M.accent, -0.341, 0.334, side * 0.031, 0.009, 0.013, 0.078, -side * 0.62);
+    patch(trim, M.webbing, -0.198, 0.207, side * 0.168, 0.083, 0.17, 0.038);
+    patch(trim, M.jacket, -0.207, 0.258, side * 0.187, 0.089, 0.019, 0.008);
+    patch(trim, M.buckle, 0.164, 0.373, side * 0.114, 0.008, 0.019, 0.044);
+  }
+  panel(pocket, M.webbing, -0.282, 0.46, [[0, 0.086], [0.118, 0.119], [0.127, 0.305], [0.108, 0.376], [0, 0.427]]);
+  patch(pocket, M.dark, 0.171, 0.401, 0, 0.013, 0.025, 0.221);
+  patch(trim, M.buckle, 0.178, 0.401, -0.029, 0.012, 0.033, 0.04);
+  patch(trim, M.dark, -0.338, 0.224, 0, 0.012, 0.02, 0.142);
+  patch(trim, M.jacket, -0.346, 0.204, -0.062, 0.012, 0.059, 0.017, 0.15);
+  return [shell, pocket, trim];
+}
+
+// The bright snow bounces almost as much light up as the sky sends down. Keep the form of the
+// local jacket and pack in that soft light. Where the ridge lets the sun through, warm the edge.
+function riderLight(mat, u) {
+  mat.customProgramCacheKey = () => 'ski-rider-light';
+  mat.onBeforeCompile = (sh) => {
+    for (const k of ['uAir', 'uSunDir', 'uSunColor', 'uShadow', 'uShadowRect', 'uShadowOn']) sh.uniforms[k] = u[k];
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        uniform vec4 uAir, uShadowRect; uniform sampler2D uShadow; uniform float uShadowOn;
+        varying float vRiderSun;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vRiderSun = 0.0;
+        if (uAir.w > 0.5) {
+          float vis = texture2D(uShadow, (modelMatrix[3].xz - uShadowRect.xy) / uShadowRect.zw).r;
+          vRiderSun = mix(1.0, vis, uShadowOn) * uAir.z;
+        }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform vec4 uAir; uniform vec3 uSunDir, uSunColor; varying float vRiderSun;`)
+      .replace('#include <opaque_fragment>', `
+        vec3 sun = mat3(viewMatrix) * uSunDir;
+        vec3 view = normalize(vViewPosition);
+        float sky = 0.5 + 0.5 * dot(normal, viewMatrix[1].xyz);
+        float wrap = smoothstep(-0.74, 0.8, dot(normal, sun));
+        float edge = 1.0 - clamp(dot(view, normal), 0.0, 1.0);
+        float back = vRiderSun * smoothstep(0.1, 0.93, -dot(sun, view));
+        float tier = 0.5 + 0.25 * uAir.w;
+        outgoingLight *= 0.75 + 0.32 * sky + 0.17 * wrap;
+        outgoingLight += diffuseColor.rgb * vec3(0.135, 0.16, 0.21) * sky * sky;
+        vec3 bounce = vec3(0.087, 0.135, 0.202) * (0.25 + 0.75 * sky);
+        vec3 rim = uSunColor * (0.22 + 0.36 * uAir.y) * wrap * back;
+        outgoingLight += (bounce + rim) * edge * edge * tier;
+        #include <opaque_fragment>`);
+  };
+}
+
 /* detail (other skiers, npc-view.js): 'full' = the player's figure; 'mid' = fewer segments, no ski art / buckles (~1.7k triangles);
  * 'low' = the crowd figure (~0.4k triangles: few sides, the small parts left out). The bones and pose() are the same. */
-export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinned = false, detail = 'full' } = {}) {
+export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinned = false, detail = 'full', backpack = null, env = null } = {}) {
   const LOW = detail === 'low', MID = detail === 'mid', FULL = !LOW && !MID;
   let skiLookOf = null;                      // round 6: set once setSki exists (the outfit no longer picks the ski colour then)
   const mat = (color) => (ghost
@@ -166,9 +247,10 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     : new THREE.MeshLambertMaterial({ color }));
   const M = {
     jacket: mat(0xffffff), accent: mat(0xffffff), trousers: mat(0xffffff), helmet: mat(0xffffff), ski: mat(0xffffff),
-    dark: mat(0x1b1d22), boot: mat(0x2a2d34), buckle: mat(0xc3c9d1), lens: mat(0xf2922e), lensTop: mat(0x4a3f9e), skin: mat(0xe2ad8c),
+    dark: mat(0x1b1d22), boot: mat(0x2a2d34), buckle: mat(0xc3c9d1), lens: mat(0xff912e), lensTop: mat(0x365ba5), skin: mat(0xe2ad8c),
     pole: mat(0xb4bcc6), grip: mat(0x15171b), glove: mat(0x26292f), bootCuff: mat(0x4d5463), binding: mat(0x30343c), skiTip: mat(0xffffff),
     board: mat(0xffffff), boardArt: mat(0xffffff), boardTip: mat(0xffffff),
+    seam: mat(0xffffff), trim: mat(0xffffff), ice: mat(0xd0f7ff), webbing: mat(0x35465b), canvas: mat(0x263344),
   };
   const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   const mesh = (g, m) => new THREE.Mesh(g, m);
@@ -276,9 +358,12 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   const legs = [];
   for (const side of [-1, 1]) {
     const hip = new THREE.Group();
-    const thigh = limb([[0.08, -0.46], [0.087, -0.3], [0.097, -0.12], [0.1, 0.03]], M.trousers);
+    // Close the cuffs at the hip. The two hips move independently of the pelvis in a deep carve.
+    const thigh = limb(FULL
+      ? [[0.084, -0.46], [0.095, -0.37], [0.091, -0.337], [0.102, -0.29], [0.109, -0.132], [0.096, -0.05], [0.067, -0.005], [0, 0.033]]
+      : [[0.08, -0.46], [0.087, -0.3], [0.097, -0.12], [0.1, 0.03]], M.trousers);
     const knee = new THREE.Group(); knee.position.y = -THIGH;
-    const kneePad = mesh(sph(0.083, 9, 7), M.trousers);
+    const kneePad = mesh(sph(0.086, FULL ? 8 : 9, FULL ? 5 : 7), M.trousers);
     const shin = limb([[0.07, -0.352], [0.092, -0.344], [0.094, -0.33], [0.086, -0.26], [0.078, -0.15], [0.079, -0.04], [0.083, 0.03]], M.trousers);
     const ankle = new THREE.Group(); ankle.position.y = -SHIN;
     const boot = mesh(bootGeo(), M.boot);
@@ -291,46 +376,93 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   }
   // ---- torso: pelvis, the jacket (one lathed shape in colour bands: body, chest stripe, yoke), zip, collar; head: helmet, goggles, gaiter
   const torso = new THREE.Group();
-  const JACKET = [[0.18, -0.06], [0.192, -0.015], [0.186, 0.1], [0.184, 0.2], [0.2, 0.3], [0.212, 0.4], [0.214, 0.47], [0.2, 0.53], [0.15, 0.585], [0.085, 0.615]];
+  const JACKET = FULL
+    ? [[0.199, -0.092], [0.224, -0.077], [0.238, -0.029], [0.228, 0.025], [0.226, 0.063], [0.205, 0.09], [0.209, 0.13],
+      [0.192, 0.153], [0.196, 0.225], [0.218, 0.36], [0.23, 0.443], [0.229, 0.512], [0.191, 0.56], [0.109, 0.598], [0.085, 0.615]]
+    : [[0.18, -0.06], [0.192, -0.015], [0.186, 0.1], [0.184, 0.2], [0.2, 0.3], [0.212, 0.4], [0.214, 0.47], [0.2, 0.53], [0.15, 0.585], [0.085, 0.615]];
   const JX = 0.74;                            // the jacket's depth / width
-  const jk = (y0, y1, m) => mesh(lathe(band(JACKET, y0, y1), SEG.body, JX, 1), m);
-  const pelvis = mesh(sph(1, 12, 8), M.trousers); pelvis.position.y = 0.0; pelvis.scale.set(0.126, 0.118, 0.17);
+  // Shear the folds across the waist and dip the coloured yoke at the centre of the back.
+  // Every panel and the zip share the same deformation at the seams.
+  const cut = (g) => {
+    if (!FULL) return g;
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const tuck = 1 - smoothstep(0.14, 0.26, y);
+      const yoke = smoothstep(0.25, 0.36, y) * (1 - smoothstep(0.45, 0.56, y));
+      const dy = (z * 0.11 + 0.012 * Math.sin(z * 23 + y * 18) + x * 0.12) * tuck;
+      p.setY(i, y + dy + yoke * (Math.abs(z) - 0.115) * 0.36);
+    }
+    g.computeVertexNormals();
+    return g;
+  };
+  const jk = (y0, y1, m) => mesh(cut(lathe(band(JACKET, y0, y1), SEG.body, JX, 1)), m);
+  const pelvis = mesh(sph(1, FULL ? 10 : 12, FULL ? 6 : 8), M.trousers); pelvis.position.y = -0.015; pelvis.scale.set(0.133, 0.129, 0.184);
   const jacketParts = LOW
     ? [mesh(lathe([[0.172, -0.05], [0.21, 0.4], [0.17, 0.55]], SEG.body, JX, 1), M.jacket), mesh(lathe([[0.17, 0.55], [0.085, 0.61]], SEG.body, JX, 1), M.accent)]
-    : [jk(-0.06, 0.29, M.jacket), jk(0.29, 0.325, M.trousers), jk(0.325, 0.41, M.jacket), jk(0.41, 0.61, M.accent)];
-  const zip = mesh(lathe(band(JACKET, 0.0, 0.58, 1.012), 1, JX, 1, Math.PI / 2 - 0.022, 0.044), M.dark);
-  const collar = mesh(lathe([[0.09, 0.575], [0.1, 0.62], [0.096, 0.648]], SEG.body), M.jacket);
-  const collarTrim = mesh(lathe([[0.096, 0.644], [0.098, 0.656]], SEG.body), M.accent);
+    : FULL ? [jk(-0.092, -0.077, M.seam), jk(-0.077, 0.36, M.jacket), jk(0.36, 0.387, M.trousers), jk(0.387, 0.405, M.trim), jk(0.405, 0.45, M.jacket), jk(0.45, 0.61, M.accent)]
+      : [jk(-0.06, 0.29, M.jacket), jk(0.29, 0.325, M.trousers), jk(0.325, 0.41, M.jacket), jk(0.41, 0.61, M.accent)];
+  const zip = mesh(cut(lathe(band(JACKET, -0.068, 0.58, 1.012), 1, JX, 1, Math.PI / 2 - 0.034, 0.068)), M.dark);
+  const collar = mesh(lathe([[0.131, 0.556], [0.149, 0.61], [0.144, 0.643]], SEG.body), M.jacket);
+  const collarTrim = mesh(lathe([[0.144, 0.641], [0.141, 0.653], [0.066, 0.621]], SEG.body), M.seam);
   const neck = new THREE.Group(); neck.position.y = 0.62;
-  const face = mesh(sph(0.088, 12, 9), M.skin); face.position.set(0.03, 0.09, 0); face.scale.set(0.95, 1.05, 0.86);
-  const gaiter = mesh(lathe([[0.072, -0.03], [0.088, 0.02], [0.096, 0.05], [0.09, 0.062]], SEG.body, 1.12, 0.96), M.trousers); gaiter.position.x = 0.018;
+  const face = mesh(sph(0.088, FULL ? 8 : 12, FULL ? 5 : 9), M.skin); face.position.set(0.03, 0.09, 0); face.scale.set(0.95, 1.05, 0.86);
+  const gaiter = mesh(lathe([[0.081, -0.044], [0.105, 0.004], [0.117, 0.048], [0.122, 0.094]], SEG.body, 1.08, 0.98), M.trousers); gaiter.position.x = 0.012;
   const HELMET = [[0.15, 0.148], [0.155, 0.17], [0.148, 0.2], [0.128, 0.232], [0.094, 0.258], [0.05, 0.272], [0.0, 0.276]];
   const helmet = mesh(lathe(LOW ? [HELMET[0], HELMET[3], HELMET[6]] : MID ? [HELMET[0], HELMET[2], HELMET[4], HELMET[6]] : HELMET, SEG.body, 1.1, 0.98), M.helmet);
   // the shell's lower band round the back and the ears (the face side is open: goggles)
   const shell = mesh(lathe([[0.136, 0.035], [0.15, 0.06], [0.153, 0.11], [0.15, 0.15]], SEG.body, 1.1, 0.98, Math.PI / 2 + 0.92, Math.PI * 2 - 1.84), M.helmet);
   const GOG = { r: 0.157, y: 0.118, h: 0.074, a: 1.0 };
   const gogBand = (r, y0, y1, a, m, seg) => { const g = new THREE.CylinderGeometry(r, r, y1 - y0, seg, 1, true, Math.PI / 2 - a, a * 2); g.translate(0, (y0 + y1) / 2, 0); g.scale(1.1, 1, 0.98); return mesh(g, m); };
-  const frame = gogBand(GOG.r, GOG.y - GOG.h / 2, GOG.y + GOG.h / 2, GOG.a, M.dark, SEG.body);
-  const lensTop = gogBand(GOG.r + 0.006, GOG.y, GOG.y + GOG.h / 2 - 0.009, GOG.a - 0.1, M.lensTop, SEG.body);
-  const lensLow = gogBand(GOG.r + 0.006, GOG.y - GOG.h / 2 + 0.009, GOG.y, GOG.a - 0.1, M.lens, SEG.body);
-  const gStrap = gogBand(0.162, GOG.y - 0.019, GOG.y + 0.019, Math.PI - GOG.a - 0.05, M.dark, SEG.body); gStrap.rotation.y = Math.PI;
+  // The lens arches over the bridge of the nose. A sunlit ridge separates the two mirror colours.
+  const visor = (lo, hi, r, a, m, start = -a, end = a, n = SEG.body) => {
+    const g = lathe([[r, 0], [r, 1]], n, 1.1, 0.98, Math.PI / 2 + start, end - start);
+    const p = g.attributes.position;
+    for (let i = 0; i <= n; i++) {
+      const q = start + (end - start) * i / n, side = q * q;
+      const bottom = 0.065 + 0.025 * (1 - smoothstep(0, 0.24, Math.abs(q))) + 0.019 * side;
+      const top = 0.179 - 0.014 * side;
+      const line = 0.115 + 0.004 * Math.cos(q * 22) - q * 0.006 + 0.006 * Math.sin(q * 6);
+      const edge = (v) => v < 0 ? line + (line - bottom) * v : line + (top - line) * v;
+      p.setY(i * 2, edge(lo)); p.setY(i * 2 + 1, edge(hi));
+    }
+    return mesh(g, m);
+  };
+  const frame = FULL ? visor(-1, 1, 0.161, 1.08, M.dark) : gogBand(GOG.r, GOG.y - GOG.h / 2, GOG.y + GOG.h / 2, GOG.a, M.dark, SEG.body);
+  const lensTop = FULL ? visor(0.1, 0.81, 0.166, 0.995, M.lensTop) : gogBand(GOG.r + 0.006, GOG.y, GOG.y + GOG.h / 2 - 0.009, GOG.a - 0.1, M.lensTop, SEG.body);
+  const lensLow = FULL ? visor(-0.77, -0.03, 0.166, 0.995, M.lens) : gogBand(GOG.r + 0.006, GOG.y - GOG.h / 2 + 0.009, GOG.y, GOG.a - 0.1, M.lens, SEG.body);
+  const gStrap = gogBand(0.16, GOG.y - 0.023, GOG.y + 0.023, Math.PI - GOG.a, M.dark, SEG.body); gStrap.rotation.y = Math.PI;
   const lowLens = box(0.06, 0.07, 0.25, M.lens); lowLens.position.set(0.13, 0.12, 0);
   const lowFace = mesh(new THREE.SphereGeometry(0.09, 5, 3), M.skin); lowFace.position.set(0.02, 0.09, 0);
   const lowNeck = mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.09, 5, 1, true), M.trousers); lowNeck.position.y = 0.0;
   neck.add(...only(!LOW, face, gaiter, shell, frame, lensTop, lensLow), ...only(FULL, gStrap), helmet, ...only(LOW, lowLens, lowFace, lowNeck));
+  if (FULL) {
+    const tab = box(0.012, 0.062, 0.051, M.webbing); tab.position.set(-0.177, 0.119, 0);
+    const stripe = gogBand(0.163, 0.119, 0.129, Math.PI - GOG.a - 0.02, M.jacket, SEG.body); stripe.rotation.y = Math.PI;
+    neck.add(tab, stripe, visor(-0.03, 0.1, 0.166, 0.995, M.ice),
+      visor(0.41, 0.62, 0.169, 1, M.ice, -0.59, -0.36, 2), visor(0.41, 0.64, 0.169, 1, M.ice, -0.29, -0.24, 1));
+    for (const side of [-1, 1]) {
+      const clip = box(0.024, 0.05, 0.012, M.webbing);
+      clip.position.set(0.063, 0.119, side * 0.147); clip.rotation.y = side * 0.35;
+      const vent = box(0.044, 0.006, 0.014, M.webbing);
+      vent.position.set(-0.059, 0.256, side * 0.065); vent.rotation.set(-side * 0.32, 0, 0.28);
+      neck.add(clip, vent);
+    }
+  }
   torso.add(...only(!LOW, pelvis), ...jacketParts, ...only(FULL, zip, collarTrim), ...only(!LOW, collar), neck);
   // ---- arms: shoulder -> upper arm -> elbow -> forearm, cuff, glove (gauntlet + padded hand + thumb), pole (grip, shaft, basket, tip)
   const arms = [], poles = [];
   for (const side of [-1, 1]) {
     const sh = new THREE.Group(); sh.position.set(0, 0.52, side * 0.26);
-    const ball = mesh(sph(0.06, 10, 8), M.accent);                   // the yoke goes over the shoulder
-    const upper = limb([[0.056, -0.3], [0.061, -0.22], [0.068, -0.09]], M.jacket);
-    const upperTop = limb([[0.068, -0.09], [0.066, -0.05], [0.058, 0.0]], M.accent);
+    const ball = mesh(sph(0.078, FULL ? 8 : 10, FULL ? 5 : 8), M.accent);
+    ball.position.z = -side * 0.016;
+    const upper = limb(FULL ? [[0.067, -0.3], [0.078, -0.262], [0.071, -0.237], [0.082, -0.19], [0.084, -0.09]] : [[0.056, -0.3], [0.061, -0.22], [0.068, -0.09]], M.jacket);
+    const upperTop = limb([[FULL ? 0.084 : 0.068, -0.09], [0.082, -0.038], [0.065, 0.007]], M.accent);
     const elbow = new THREE.Group(); elbow.position.y = -0.3;
-    const elbowBall = mesh(sph(0.056, 8, 6), M.jacket);
-    const fore = limb([[0.051, -0.215], [0.056, -0.12], [0.058, 0.0]], M.jacket);
+    const elbowBall = mesh(sph(0.078, 8, FULL ? 5 : 6), M.jacket);
+    const fore = limb(FULL ? [[0.058, -0.215], [0.069, -0.162], [0.066, -0.118], [0.074, -0.066], [0.068, 0.0]] : [[0.051, -0.215], [0.056, -0.12], [0.058, 0.0]], M.jacket);
     const gauntlet = limb([[0.05, -0.3], [0.064, -0.262], [0.066, -0.2]], M.accent, SEG.small + 2);
-    const hand = mesh(sph(0.05, 10, 8), M.glove); hand.position.set(0.006, -0.322, 0); hand.scale.set(1.02, 1.22, 0.86);
+    const hand = mesh(sph(0.055, FULL ? 8 : 10, FULL ? 6 : 8), M.glove); hand.position.set(0.006, -0.322, 0); hand.scale.set(1.02, 1.22, 0.86);
     const thumb = mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.055, SEG.small), M.glove); thumb.position.set(0.04, -0.3, -side * 0.012); thumb.rotation.z = 0.75;
     const pole = new THREE.Group(); pole.position.y = -0.3;
     const grip = limb([[0.018, -0.085], [0.021, -0.03], [0.022, 0.03], [0.027, 0.05], [0.004, 0.064]], M.grip, SEG.small);
@@ -342,24 +474,33 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     elbow.add(...only(!LOW, elbowBall), fore, gauntlet, hand, ...only(!LOW, thumb), pole); sh.add(...only(!LOW, ball, upperTop), upper, elbow);
     torso.add(sh); arms.push({ sh, elbow, pole, side });
   }
+  const pack = FULL && backpack !== null ? touringPack(M) : null;
+  if (pack) torso.add(pack[0]);
   stance.add(torso);
-  // blob shadow (Niddreg)
+  // THREE reads an alpha map's green channel. Opaque greys keep the penumbra smooth on WebKit as well.
   const blobTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.42, '#aaa'); gr.addColorStop(0.75, '#333'); gr.addColorStop(1, '#000');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     return new THREE.CanvasTexture(c);
   })();
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x33405e, alphaMap: blobTex, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   blob.scale.set(1.25, 1, 0.55);
   blob.visible = false;
+  let blobStrength = 0, contactOnly = false;
+  function setBlob(on, contact = false) {
+    contactOnly = !on && contact;
+    blobStrength = ghost ? 0 : on ? 0.46 : contact ? 0.42 : 0;
+    blob.visible = blobStrength > 0 && !firstPerson;
+  }
   blob.renderOrder = 3;
   // one draw call per bone: the parts of each group are merged into a single vertex-coloured mesh (slot per vertex, so the outfit can
   // be recoloured); ~16 draw calls for the whole figure instead of ~50
   const SLOTS = Object.keys(M);
   const slotOf = new Map(SLOTS.map((k, i) => [M[k], i]));
   const shared = ghost ? new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false }) : new THREE.MeshLambertMaterial({ vertexColors: true });
+  if (env && !ghost) riderLight(shared, env.u);
   const merged = [];
   const groups = [];
   root.traverse((o) => { if (o.isGroup || o === root) groups.push(o); });
@@ -393,7 +534,10 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   // net/remotes.js createRemoteFigure): 1 draw call (+1 shadow) instead of ~16. A hidden group (poles in a cabin, the twin tips, first
   // person: all but the gear) gets a zero bone matrix, so its vertices collapse (no fragments). The per-bone meshes stay for remotes.js.
   let skin = null;
+  const packEnds = [];
   if (skinned && merged.length) {
+    // Keep accessories at the end of the index buffer. Skipping the pocket / buckles saves the vertex work, too.
+    if (pack) merged.sort((a, b) => pack.indexOf(a.parent) - pack.indexOf(b.parent));
     const bones = merged.map((m) => m.parent);
     const pos = [], nrm = [], si = [], sw = [], idx = [], slots = [];
     let base = 0;
@@ -402,6 +546,7 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
       for (let i = 0; i < P.count; i++) { pos.push(P.getX(i), P.getY(i), P.getZ(i)); nrm.push(N.getX(i), N.getY(i), N.getZ(i)); si.push(bi, 0, 0, 0); sw.push(1, 0, 0, 0); slots.push(g.userData.slots[i]); }
       for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + base);
       base += P.count;
+      if (pack) packEnds[1 + pack.indexOf(m.parent)] = idx.length;
       m.visible = false;
     });
     const geo = new THREE.BufferGeometry();
@@ -446,12 +591,22 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   const group = new THREE.Group();
   group.add(root, blob);
 
+  function setPack(on, level = 'high') {
+    if (!pack) return;
+    const layers = !on ? 0 : level === 'low' ? 1 : level === 'medium' ? 2 : 3;
+    pack.forEach((g, i) => { g.visible = i < layers; });
+    if (skin) skin.mesh.geometry.setDrawRange(0, packEnds[layers]);
+  }
+  setPack(backpack);
+
   function setOutfit(id) {
     const o = OUTFITS.find((x) => x.id === id) || OUTFITS[0];
     outfit = o.id;
     M.jacket.color.setHex(o.jacket); M.accent.color.setHex(o.accent); M.trousers.color.setHex(o.trousers); M.helmet.color.setHex(o.helmet);
     M.ski.color.setHex(ghost ? 0x9ad1ff : skiLookOf ? skiLookOf().base : o.ski);
     if (ghost) for (const k of ['jacket', 'accent', 'trousers', 'helmet']) M[k].color.lerp(new THREE.Color(0x9ad1ff), 0.5);
+    M.seam.color.copy(M.jacket.color).multiplyScalar(0.54);
+    M.trim.color.copy(M.jacket.color).lerp(M.accent.color, 0.44);
     if (merged.length) recolour();
   }
   setOutfit(outfit);
@@ -831,6 +986,24 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
   }
   const tmp = { x: 0, y: 1, z: 0 };
   const qN = new THREE.Quaternion(), qH = new THREE.Quaternion(), nv = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
+  const poleDir = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  // The baskets used to run through the snow up to the grips in a tuck. After planting the skis we know
+  // each grip's real height above the slope. Swing the tips back to skim it, out to the side for a plant.
+  function trailPoles(s, fx, fz, crouch) {
+    nv.set(tmp.x, tmp.y, tmp.z);
+    const height = 0.02 + (0.13 + 0.23 * crouch) * smoothstep(0, 8, s.speed);
+    for (const a of arms) {
+      const m = a.pole.matrixWorld.elements;
+      const grip = (m[12] - s.x) * tmp.x + (m[13] - s.y) * tmp.y + (m[14] - s.z) * tmp.z;
+      const reach = a.side === plantSide ? plant : 0;
+      const drop = clamp((grip - height + reach * (height + 0.035)) / 1.19, 0.06, 0.997);
+      const back = 1 - reach, side = a.side * (0.27 + 0.4 * reach);
+      poleDir.set(-fx * back - fz * side, 0, -fz * back + fx * side);
+      poleDir.projectOnPlane(nv).setLength(Math.sqrt(1 - drop * drop)).addScaledVector(nv, -drop);
+      poleDir.applyQuaternion(qH.setFromRotationMatrix(a.elbow.matrixWorld).invert());
+      a.pole.quaternion.setFromUnitVectors(down, poleDir);
+    }
+  }
   let lastEdge = 0, plant = 0, plantSide = 1, prevT = 0, smEdge = 0, smCrouch = 0, smPlough = 0, smAir = 0, lastGrab = 0, smGrab = 0;
   const HIP_PIVOT = 0.85;                    // flips turn the body round the hips, not the feet
   /* standing lifts: the ground the skis stand on (pose(): the snow, else the plane by the slope normal under him; a carpet: its belt) */
@@ -883,6 +1056,7 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     lean.rotation.set(edge * 0.62 * leanK + Math.atan2(across, tmp.y) * 0.2 * (state.grounded ? 1 : 0) - (boarding ? plough * 0.22 * (goofy ? -1 : 1) : 0), 0, 0);
     const skiEdge = edge * 0.45;
     const ride = state.ride || '';
+    if (pack) pack[0].rotation.y = ride === 'sit' ? Math.PI : 0;  // on the chest to clear the chair back
     const popping = !state.grounded && (state.jumpCd || 0) > 0.3;          // just popped (jumpCooldown 0.6): legs long
     // 28 Nov 2026: on the board (riding, on the snow at a station, on a drag lift / a belt); seated / in a cabin / walking: the ski stance
     const boardStance = boarding && ride !== 'sit' && ride !== 'stand' && ride !== 'carry';
@@ -922,7 +1096,8 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
         A.sh.rotation.set(-0.35 * smGrab, 0, A.sh.rotation.z + (1.9 - A.sh.rotation.z) * smGrab);
         A.elbow.rotation.z += (0.15 - A.elbow.rotation.z) * smGrab;
       }
-      A.pole.rotation.set(A.side * 0.12, 0, -(0.95 + crouch * 1.25) + p * 0.75);       // poles trail back, tips near the snow
+      if (FULL && !ride) A.pole.rotation.set(-A.side * 0.12, 0, -(1.82 + crouch * 1.53) + p * 0.75);
+      else A.pole.rotation.set(A.side * 0.12, 0, -(0.95 + crouch * 1.25) + p * 0.75);
     }
     if (smGrab > 0.05 && !state.grounded) poseSkiGrab(state.grabKind | 0, smGrab);
     }
@@ -953,18 +1128,26 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     if (boarding && !boardStance) placeBoardRide(ride);
     // round 7: both skis on the snow (carving, plough, tuck, landing, a traverse): the leg IK against the real terrain
     // (standing lifts: also while putting the skis down / clicking in at the top of a cabin ride)
-    if (ground && state.grounded && state.crash <= 0 && (!ride || ride === 'skisdown' || ride === 'clickin')) { if (boarding) plantBoard(ground); else plantSkis(ground, plough); }
+    if (ground && state.grounded && state.crash <= 0 && (!ride || ride === 'skisdown' || ride === 'clickin')) {
+      if (boarding) plantBoard(ground);
+      else {
+        plantSkis(ground, plough);
+        if (FULL && !ride) trailPoles(state, fx, fz, crouch);
+      }
+    }
     else if (ride !== 'drag' && ride !== 'belt') lastClear = 0;           // (a standing lift's pose planted them above)
-    // blob under the skis
+    // Contact darkening also anchors the figure on the shady side of the mountain.
+    blob.visible = blobStrength > 0 && !firstPerson && !ride;
     if (blob.visible) {
       const gy = ground ? ground(state.x, state.z) : state.y;
-      blob.position.set(state.x, gy + 0.06, state.z);
+      blob.position.set(state.x, gy + 0.022, state.z);
       qN.setFromUnitVectors(Y_AXIS, nv.set(tmp.x, tmp.y, tmp.z));          // lie on the slope
       qH.setFromAxisAngle(Y_AXIS, -state.heading);
       blob.quaternion.copy(qN).multiply(qH);
       const up = clamp(state.y - gy, 0, 6);
-      blob.material.opacity = 0.38 * (1 - up / 7);
-      blob.scale.set(1.25 * (1 + up * 0.08), 1, 0.55 * (1 + up * 0.08));
+      blob.material.opacity = blobStrength * (1 - smoothstep(0, contactOnly ? 0.95 : 6, up));
+      const spread = 1 + up * 0.08;
+      blob.scale.set((boarding ? 1.34 : 1.54) * spread, 1, (boarding ? 0.58 : 0.67) * spread);
     }
   }
   /** Round 7: first person: only what the skier sees of himself, the skis (their merged meshes under the ski groups) and the poles. */
@@ -1011,5 +1194,5 @@ export function createSkierModel({ outfit = OUTFITS[0].id, ghost = false, skinne
     for (let i = 0; i < 2; i++) { legs[i].ankle.getWorldPosition(bwA); skis[i].g.worldToLocal(bwA); m = Math.max(m, Math.hypot(bwA.x, bwA.z)); }      // in the ski's own frame (above the binding)
     return m;
   }
-  return { root: group, slots: SLOTS, pose, setOutfit, setSki, setBoard, get board() { return boarding; }, setStance, get goofy() { return goofy; }, setFirstPerson, skiEnds, bootGap, gearPoints, bootsOnBoard, debugSkis: () => skis.map((sk) => ({ g: r3(sk.g.rotation), gp: r3(sk.g.position), e: r3(sk.edge.rotation) })), get skiClearance() { return lastClear; }, get firstPerson() { return firstPerson; }, setBlob(on) { blob.visible = !!on && !ghost && !firstPerson; }, setVisible(v) { group.visible = v; } };
+  return { root: group, slots: SLOTS, pose, setOutfit, setPack, setSki, setBoard, get board() { return boarding; }, setStance, get goofy() { return goofy; }, setFirstPerson, skiEnds, bootGap, gearPoints, bootsOnBoard, debugSkis: () => skis.map((sk) => ({ g: r3(sk.g.rotation), gp: r3(sk.g.position), e: r3(sk.edge.rotation) })), get skiClearance() { return lastClear; }, get firstPerson() { return firstPerson; }, setBlob, setVisible(v) { group.visible = v; } };
 }
