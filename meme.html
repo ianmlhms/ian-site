@@ -206,7 +206,14 @@ function applyStatic(){
 let langFirst=true, rendered=false;
 SiteLang.onChange(()=>{ applyStatic(); if(langFirst){ langFirst=false; return; } if(rendered&&phase!=="caption") render(); });
 /* ---------- render ---------- */
-function render(){
+// mid-round nothing moves on without the host: say so instead of leaving the screen frozen
+function hostBanner(){
+  const old=$("hostGone"), gone=!hostHere&&phase!=="lobby"&&phase!=="final";
+  if(gone&&!old) $("app").insertAdjacentHTML("afterbegin",`<p id="hostGone" class="center muted" role="alert">${T("Den Host ass fort — frot en, nees bäizetrieden.")}</p>`);
+  else if(!gone&&old) old.remove();
+}
+function render(){ renderPhase(); hostBanner(); }
+function renderPhase(){
   announcePhase();
   if(window.MPGate) MPGate.setOver(phase==="lobby"||phase==="final");   // «‹ Lobby» is one tap when no game is running
   if(phase==="lobby"){
@@ -368,7 +375,7 @@ ch.on("broadcast",{event:"round"},onMessage("round",payload=>applyRound(payload)
   .on("presence",{event:"sync"},()=>{
     const st=ch.presenceState();
     hostHere = role==="host" || Object.values(st).some(m=>Array.isArray(m)&&isObject(m[0])&&m[0].role==="host");
-    if(phase==="lobby"||phase==="final") render();
+    if(phase==="lobby"||phase==="final") render(); else hostBanner();
     maybeAutoStart();
   });
 // Started from the lobby (lobby.html): the host starts the game as soon as everybody from the line-up is in the room (or after a grace period).

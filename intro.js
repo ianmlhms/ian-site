@@ -13,6 +13,7 @@
   'use strict';
 
   var EN = {
+    'Den Host ass fort — frot en, nees bäizetrieden.': 'The host has left — ask them to rejoin.',
     'Lidd roden': 'Name That Tune', 'Rot d\'Lidd': 'Guess the song',
     'Éischt <b>1 Sekonn</b>, dann 3, dann 5 … wie fréi erkennt, kritt méi Punkten.': 'First <b>1 second</b>, then 3, then 5 … the earlier you know it, the more points you get.',
     'Kategorie': 'Category', 'Wéi vill Lidder': 'How many songs', 'Toun': 'Sound', 'Spiller': 'Players', 'Starten': 'Start',
@@ -503,6 +504,9 @@
       scores = {}; revealed = null; phase = 'lobby'; show('s-lobby'); renderLobby();
     })
     .on('presence', { event: 'sync' }, function () {
+      // only the host drives the rounds: without it a guest's screen would just stand still
+      var st = ch.presenceState() || {};
+      $('hostGone').hidden = isHost || phase === 'lobby' || Object.keys(st).some(function (k) { return (st[k][0] || {}).role === 'host'; });
       if (phase === 'lobby') renderLobby();
       else if (revealed) renderScores($('revScores'), scores, null);
       else renderScores($('playScores'), scores, null);
