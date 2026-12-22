@@ -195,12 +195,6 @@ export function createUI({ root, onAction }) {
   function show(e, ms, cls) { e.className = e.className.split(' ')[0] + ' show' + (cls ? ' ' + cls : ''); return setTimeout(() => { e.className = e.className.split(' ')[0]; }, ms); }
 
   let lastCard = null, lastResult = null, bests = { heat: 0, wave: 0 };
-  /** the toast sits above the wave card when the card is open (its height changes: the "chain lost" line), else where the CSS puts it */
-  function placeToast() {
-    if (waveCard.hidden || document.body.classList.contains('touch')) { toastEl.style.bottom = ''; return; }     // (touch: at the left, clear of the card)
-    const top = waveCard.getBoundingClientRect().top, rootBox = hud.getBoundingClientRect();
-    toastEl.style.bottom = `${Math.round(rootBox.bottom - top + 12)}px`;
-  }
   const ui = {
     hud, menu,
     isMenuOpen: () => !menu.hidden || !helpBox.hidden || !result.hidden,
@@ -235,8 +229,8 @@ export function createUI({ root, onAction }) {
     },
     setStatus(text, cls = '') { if (status.textContent !== text) status.textContent = text; status.className = 'status' + (cls ? ' ' + cls : ''); },
     popMove(name, points) { clearTimeout(popTimer); pop.innerHTML = `<b>${esc(name)}</b><span>+${fmt(points)}</span>`; popTimer = show(pop, 1300); },
-    bannerShow(text, bad = false, ms = 1600) { clearTimeout(bannerTimer); banner.textContent = text; bannerTimer = show(banner, ms, bad ? 'bad' : ''); },
-    toast(text) { clearTimeout(toastTimer); toastEl.textContent = text; placeToast(); toastTimer = show(toastEl, 1800); },
+    bannerShow(text, bad = false, ms = 1600) { clearTimeout(bannerTimer); if (bad) pop.classList.remove('show'); banner.textContent = text; bannerTimer = show(banner, ms, bad ? 'bad' : ''); },
+    toast(text) { clearTimeout(toastTimer); toastEl.textContent = text; toastTimer = show(toastEl, 1800); },
     showWaveCard(args, again = false) {
       const { n, points, lost = 0, heat, best, record } = args;
       lastCard = args;
@@ -247,7 +241,6 @@ export function createUI({ root, onAction }) {
         <button type="button" class="primary" data-act="peak">${T.back} <kbd>R</kbd></button>`;
       waveCard.querySelector('[data-act="peak"]').addEventListener('click', (e) => { e.stopPropagation(); onAction('peak'); });
       waveCard.hidden = false; pop.classList.remove('show');       // the last move's pop-up gives way to the card and the banner
-      placeToast();
       if (!again) cardTimer = setTimeout(() => { waveCard.hidden = true; lastCard = null; }, 6500);
     },
     hideWaveCard() { clearTimeout(cardTimer); waveCard.hidden = true; lastCard = null; },

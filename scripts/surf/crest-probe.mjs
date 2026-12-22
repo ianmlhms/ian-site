@@ -7,7 +7,7 @@
  * "On top" = standing more than 0.4 m behind the edge where the face ends (the flat top, the back, the top of a thrown lip).
  * Prints per rider: onTop = share of the time on top, backIns = times per ride he was on top and got back onto the face standing,
  * atEdge = share of the time within 0.3 m of the edge or on top, longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
- * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers, stalling, falls.
+ * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers, stalling, falls, duck dives.
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -202,6 +202,30 @@ function falls() {
   return r;
 }
 const fell = falls();
+
+/** Paddling out into the whitewater and ducking `early` s before it is there: how many of 12 get rolled. */
+function duck(early) {
+  let rolled = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) - 6;
+    let hit = false;
+    const p = createSurfer({ ocean, onEvent: (t) => { if (t === "wipe") hit = true; } });
+    p.place(x, w.zc - 22, Math.PI / 2);
+    let at = -1;
+    for (let i = 0; i < 8 / STEP; i++) {
+      ocean.step(STEP);
+      const st = ocean.stateAt(w, p.s.x, {}), room = w.zc - p.s.z - st.h * 2.6;                  // m until the broken water is over him
+      if (at < 0 && room / (5.4 + Math.max(0, p.s.vz)) < early) at = i;
+      p.step(STEP, { steer: 0, up: true, down: at >= 0 && i - at < 60, jump: false, jumpPressed: false, downPressed: at === i });
+    }
+    if (hit) rolled++;
+  }
+  return rolled;
+}
+const ducks = { early: duck(0.7), late: duck(0.05) };
+console.log(JSON.stringify({ ducks }));
 console.log(JSON.stringify({ fell }));
 
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
@@ -225,6 +249,7 @@ if (args.includes("--check")) {
   ok(fell.n >= 16 && fell.step < 16 && fell.leash < 2.2, `a fall is one path through the water, the board on its leash (${fell.n} falls, at most ${fell.step.toFixed(0)} m/s, ${fell.leash.toFixed(1)} m of leash)`);
   ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
+  ok(ducks.early <= 1 && ducks.late >= 9, `a duck dive in time is safe, one at the last moment is not (rolled ${ducks.early} and ${ducks.late} of 12)`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }

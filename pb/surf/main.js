@@ -168,7 +168,7 @@ async function boot() {
     game.phase = 'play'; game.paused = false;
     game.waves = []; game.waveNo = 0; game.riding = false; game.bestThisSession = 0;
     game.heatLeft = game.mode === 'heat' ? SCORE.heatSeconds : 0;
-    ui.closeMenu(); ui.hideResult(); ui.hideWaveCard(); ui.closeHelp(); helpPaused = false;
+    ui.closeMenu(); ui.hideResult(); hideCard(); ui.closeHelp(); helpPaused = false;
     input.setEnabled(true); document.body.classList.remove('menuopen');
     lineup.cancel(); events.length = 0; game.lostChain = 0; game.freeze = false;
     ocean.prime(13);                       // a calm start: no broken wave passes the start in the first seconds
@@ -191,7 +191,7 @@ async function boot() {
     lineup.cancel();
     effects.clearWake();
     chase.snap(camTarget());
-    ui.hideWaveCard();
+    hideCard();
   }
   /** how far from the peak a ride must end before he is taken back to it (the guide: from 12 m, it sends a wave every 7 s) */
   const lineupDist = () => (tutorial.active ? LINEUP.tutorialDist : LINEUP.autoDist);
@@ -210,8 +210,13 @@ async function boot() {
     persistence.schedule();
     stats.scores.push(points); stats.lastWave = points;
     reporter.wave(points, game.mode === 'heat' ? heatTotal() : null);
-    if (!tutorial.active) ui.showWaveCard({ n: game.waveNo, points, lost: game.lostChain, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 });
+    if (tutorial.active) return;
+    card = { n: game.waveNo, points, lost: game.lostChain, heat: game.mode === 'heat' ? heatTotal() : null, best: Math.max(progress.wave, points), record: record && points > 0 };
+    if (player.s.mode !== 'wipe') showCard();                // (after a fall: when he comes up)
   }
+  let card = null;
+  function showCard() { if (card) ui.showWaveCard(card); card = null; }
+  function hideCard() { card = null; ui.hideWaveCard(); }
   function endHeat() {
     const total = heatTotal();
     const record = total > progress.heat;
@@ -220,7 +225,7 @@ async function boot() {
     reporter.heatEnd(total);
     game.phase = 'result';
     input.setEnabled(false);
-    ui.hideWaveCard();
+    hideCard();
     ui.showResult({ waves: game.waves, total, record: record && total > 0 });
   }
 
@@ -234,7 +239,7 @@ async function boot() {
       if (type === 'takeoff') {
         game.riding = true; stats.takeoffs++; game.rideStartX = s.x;
         scoring.start(s.waveId, { late: data.late });
-        ui.hideWaveCard();
+        hideCard();
         ui.bannerShow(data.early ? T.early.replace('!', '') + '…' : T.rideIt, false, 900);
         audio.splash(0.8); effects.burst(s.x, s.y, s.z, 10, 0.6);
       } else if (type === 'wipe') {
@@ -257,7 +262,7 @@ async function boot() {
         effects.burst(s.x, s.y, s.z, data.quality === 'clean' ? 26 : 16, 1);
         audio.splash(1);
       } else if (type === 'duck') { audio.duck(); effects.bubbles(s.x, s.y - 0.5, s.z, 16); }
-      else if (type === 'surface') { effects.splash(s.x, s.y, s.z, 4); }
+      else if (type === 'surface') { effects.splash(s.x, s.y, s.z, 4); showCard(); }
       else if (type === 'launch') { audio.carve(0.6); }
       else if (type === 'reentry') { audio.carve(0.9); effects.plume(s.x, s.y, s.z, Math.cos(s.phi), Math.sin(s.phi), Math.sign(s.steerRate) || 1, 1, s.speed); effects.burst(s.x, s.y, s.z, 14, 0.9); }   // off the lip
       else if (type === 'flip') { audio.carve(0.45); }

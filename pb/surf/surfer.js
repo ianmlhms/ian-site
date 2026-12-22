@@ -163,7 +163,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55 && !hasFaded(sm2);
     s.caught = s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
-    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; onEvent('duck', {}); }
+    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; s.isUnder = false; onEvent('duck', {}); }
     // too late: lying on the face where the lip pitches = over the falls
     const zone = s.mode === 'paddle' && sm2.w ? dangerZone(sm2.b, sm2.p, sm2.h) : null;
     if (zone === 'lip' && !s.assist && sm2.y > sm2.h * 0.45) wipe('late');
@@ -212,6 +212,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.sink += ((stay ? 1.5 : 0) - s.sink) * Math.min(1, dt * (stay ? 7 : 5));
     s.y = sm.y - s.sink;
     s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
+    // too late: the broken water is there before he is under
+    if (s.sink > SURF.duckUnder) s.isUnder = true;
+    if (!s.isUnder && dangerZone(sm.b, sm.p, sm.h) === 'white') { whitewaterHit(sm); if (s.mode !== 'duck') return; }
     if (!stay && s.sink < 0.08) { s.sink = 0; s.duckCool = 0.3; setMode('paddle'); }
   }
 
