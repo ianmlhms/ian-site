@@ -37,7 +37,7 @@ export function createChaseCam(camera, ocean) {
   /** In the barrel: a point in the middle of the air pocket a few metres behind the surfer (along the tube's axis, x), looking past him
    * at the opening. Returns false when there is no pocket big enough there (then the chase camera stays). */
   function tubeTarget(t) {
-    const axis = t.vx < -0.5 ? -1 : 1;
+    const axis = Math.abs(t.vx) > 2 ? Math.sign(t.vx) : lineSign;      // going straight he drifts a little to either side: that does not turn the view round
     const cx = t.x - axis * 3.0;
     let best = null;
     for (let k = -7; k <= 3; k++) {
@@ -109,7 +109,7 @@ export function createChaseCam(camera, ocean) {
         at(swing, want);
         want.z -= 0.5;                                                  // a little to the open side, so the face shows
       } else {
-        swing = 0;
+        swing = 0; lineSign = 1;                                         // a new ride starts down the line
         want.set(t.x - fx * dist, t.y + height, t.z - fz * dist);
         // the wave he paddles for rises between him and the camera: up over its crest (he was hidden for the last half second before the take-off)
         while (!under && lift < 4 && !clearView(want.x, want.y, want.z, t, 0.35, false)) { lift += 0.5; want.y += 0.5; }
