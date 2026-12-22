@@ -68,8 +68,7 @@ const FRAGMENT = `
     float tile = floor(vLeaf + 0.001);
     float rnd = fract(vLeaf) * 2.0;
     vec3 N = normalize(vNormal);
-    float needles = step(5.5, tile) * step(tile, 6.5), frond = step(1.5, tile) * step(tile, 2.5);
-    if (!gl_FrontFacing && tile >= 0.0 && needles + frond < 0.5) N = -N;                      // (a spruce branch and a fern frond keep the light of their upper side: from below they were black)
+// (leaf cards keep the light of the crown they belong to, from both sides: turned round by the side one sees, every second bunch was black)
     vec3 albedo = vColor;
     float isLeaf = 0.0;
     float farCrown = 0.0;

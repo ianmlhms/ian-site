@@ -93,6 +93,8 @@ export function buildBroadleaf(species, variant, detail) {
   // --- primary limbs and twigs
   const crownH = 1 - fork.y;
   const crown = { cx: fork.x, cy: fork.y + crownH * 0.52, cz: fork.z, rad: style.crownR };
+  // a crown is a dome: its upper half rises towards the middle and falls to the rim (the limbs end at one height, a tree in the open looked cut off flat)
+  const domed = (p) => { const r2 = Math.min(1, ((p.x - crown.cx) ** 2 + (p.z - crown.cz) ** 2) / (style.crownR * style.crownR)), up = clamp01((p.y - crown.cy) / (crownH * 0.25) + 0.4); return V3(p.x, p.y + up * crownH * (0.24 * (1 - r2) - 0.1 * r2), p.z); };
   const spots = [];                                                              // where leaves hang: [position, size, brightness]
   const mids = [];
   const baseAz = rng() * 6.28;
@@ -100,9 +102,9 @@ export function buildBroadleaf(species, variant, detail) {
     const az = baseAz + j * (6.28 / style.limbs) + (rng() - 0.5) * 0.6;
     const reach = style.crownR * (0.55 + rng() * 0.5), rise = crownH * (0.38 + rng() * 0.5);
     const start = V3(fork.x, fork.y - 0.01, fork.z);
-    const end = limbPoint(fork, az, reach, rise);
+    const end = Object.assign(domed(limbPoint(fork, az, reach, rise)), { isEnd: true });       // (a drawn limb always carries leaves at its end)
     const c1 = V3(start.x + Math.cos(az) * reach * 0.12, start.y + rise * 0.45, start.z + Math.sin(az) * reach * 0.12);
-    const c2 = V3(end.x - Math.cos(az) * reach * 0.35, end.y - rise * 0.25, end.z - Math.sin(az) * reach * 0.35);
+    const c2 = V3(end.x - Math.cos(az) * reach * 0.35, end.y - (end.y - start.y) * 0.25, end.z - Math.sin(az) * reach * 0.35);
     const r0 = radii[radii.length - 1] * (0.62 + rng() * 0.2);
     if (lod.limbSteps) {
       const path = bezier(start, c1, c2, end, lod.limbSteps);
@@ -125,9 +127,10 @@ export function buildBroadleaf(species, variant, detail) {
   spots.push(...mids);
   for (let i = 0; i < 9; i++) {
     const a = rng() * 6.28, rr = Math.sqrt(rng()) * style.crownR * 0.9, yy = crown.cy + (rng() - 0.35) * crownH * 0.6;
-    spots.push([V3(crown.cx + Math.cos(a) * rr, yy, crown.cz + Math.sin(a) * rr), 1, 0.95]);
+    spots.push([domed(V3(crown.cx + Math.cos(a) * rr, yy, crown.cz + Math.sin(a) * rr)), 1, 0.95]);
   }
-  spots.forEach(([p, k, bright], i) => { if (i % lod.every === 0) addCluster(b, leafRng, p, style.clusterSize * k * lod.grow, lod.cards, crown, style, bright); });
+  for (let i = 0; i < 3; i++) spots.push([domed(V3(crown.cx + Math.cos(i * 2.1 + baseAz) * style.crownR * 0.3, crown.cy + crownH * 0.3, crown.cz + Math.sin(i * 2.1 + baseAz) * style.crownR * 0.3)), 1, 1]);
+  spots.forEach(([p, k, bright], i) => { if (i % lod.every === 0 || (lod.limbSteps && p.isEnd)) addCluster(b, leafRng, p, style.clusterSize * k * lod.grow, lod.cards, crown, style, bright); });
   return b.build();
 }
 
@@ -211,9 +214,9 @@ export function buildHedge() {
   const rng = createRng(6500);
   const b = new Builder();
   const crown = { cx: 0, cy: 0.5, cz: 0, rad: 0.7 };
-  const style = { tile: TILE_ID.shrub, tint: [1.0, 1.05, 0.88] };
+  const style = { tile: TILE_ID.shrub, tint: [2.3, 2.2, 1.7] };
   // the dense dark inside: without it a hedge is a row of loose leaves
-  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 1.1 + 1.1 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; });
+  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 0.8 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; });
   for (let i = 0; i < 9; i++) addCluster(b, rng, V3((i / 8 - 0.5) * 1.1, i % 3 === 2 ? 0.6 : 0.2 + 0.2 * rng(), i % 3 === 2 ? 0 : (i % 3 - 0.5) * 0.42), 0.27, 4, crown, style, 1.25);
   return b.build();
 }

@@ -1,0 +1,12 @@
+# Look round, 22/23 Dec 2026
+
+What the picture is made of now, and what to keep when changing it. No speed, grip, trail line or rock place was changed.
+
+- **Light** (`light-glsl.js`): shade under the canopy map, sun flecks (`sunFlecks`), forest air (`uAir`, fades out beyond 110-420 m so a valley stays clear), shade of the forest edge, shadow of the rider. Materials the rider never throws a shadow on define `NO_RIDER_SHADE` before the chunk.
+- **Low level (iPads)**: materials that define `LOW` get one fleck lookup instead of three and no fine detail. Ground, rocks and trees define it; anything new in a shader belongs behind it. Limit against the build of 22 Dec 20:00: low +10 %, medium +15 %, high +25 % per frame.
+- **Sky** (`env.js`): drawn after everything solid, so hidden sky costs nothing. White clouds, gold and blue at a low sun, `uMilk` = the sky is mist in fog.
+- **Trees** (`tree-models.js`, `forest-view.js`): one tree, three levels of detail from the same random walk, so it keeps its shape; they dissolve instead of growing. Crowns are domes (`domed`), leaf cards keep the light of the crown from both sides. A jump of more than 60 m rebuilds the forest at once (one hitch).
+- **Rocks** (`rock-models.js`, `rock-view.js`): beds, joints and streaks are read from the world height, so they run on from rock to rock. Strewn stream stones: part of them bare.
+- **Water** (`water.js`, `water-view.js`): `findFalls(network)` is the list rocks, spray and sound use (do not change it, the rocks stand by it); `findFalls(network, FALL_STEP)` is what is drawn: a steep brook in steps along the slope.
+- **Signs** (`props.js`, `junctions.js` `turnAhead`): the arrow shows the way the trail really goes.
+- **Rider** (`rider.js`): one body, hands and feet are computed from the bike, both wheels spring, mud builds up over about 900 m of wet ground.

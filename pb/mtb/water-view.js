@@ -96,7 +96,8 @@ const FOAM_FRAGMENT = `
     vec2 uv = vUv * 0.5 + vSeed * 7.0;
     float n = texture2D(uNoise, uv * 1.7 + vec2(0.0, uTime * 0.25)).g * 0.6 + texture2D(uNoise, uv * 3.9 - vec2(0.0, uTime * 0.4)).b * 0.5;
     float ring = smoothstep(0.38, 0.55, r) * (1.0 - smoothstep(0.7, 1.0, r));
-    float a = ring * smoothstep(0.4, 0.8, n) * 0.5 * (1.0 - smoothstep(40.0, 80.0, vDist));
+    float arc = smoothstep(-0.5, 0.8, dot(vUv / max(r, 0.01), vec2(cos(vSeed * 40.0), sin(vSeed * 40.0))));      // the water breaks on one side of a stone, never in a full ring
+    float a = ring * arc * smoothstep(0.4, 0.8, n) * 0.42 * (1.0 - smoothstep(40.0, 80.0, vDist));
     if (a < 0.02) discard;
     vec3 col = vec3(0.9, 0.94, 0.95) * (0.7 + 0.3 * uSunColor.g + 0.2 * uAmbSky.g);
     gl_FragColor = vec4(applyFogW(col, vDist, vWorld.y), a);
