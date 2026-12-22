@@ -196,7 +196,6 @@ html[data-theme="dark"] .topping.on{background:#183324}
   .goal-text{font-size:11px;padding:0 4px}
 }
 @media (max-height:560px) and (min-aspect-ratio:1/1){.kitchen{height:172px}.station-title .sprite{display:none}}
-
 @keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @keyframes pulse{from{border-color:var(--bad)}to{border-color:var(--warn)}}
@@ -206,3 +205,12 @@ html[data-theme="dark"] .topping.on{background:#183324}
 @keyframes guest-angry{30%{transform:translateX(-4px)}60%{transform:translateX(4px)}to{opacity:0;transform:translateY(12px)}}
 @keyframes fidget{0%,100%{transform:rotate(0)}50%{transform:rotate(-3deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* a phone on its side: the dining room gives way, so grill, plate, toppings and orders all stay on screen */
+@media (max-height:420px) and (min-aspect-ratio:1/1){
+  .scene{min-height:0;--counter-h:34px;--bust:40px}
+  .hint{bottom:2px;padding:2px 8px;font-size:12px}
+  .kitchen{height:138px}
+  .toppings{display:grid;grid-template-columns:1fr 1fr;width:46%}
+  .toppings .topping{flex-direction:column;gap:1px}
+}

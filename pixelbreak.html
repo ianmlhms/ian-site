@@ -138,6 +138,15 @@ body.gt .pb-save-hint__go{border-radius:0;background:var(--ink);color:var(--pape
 #tc .act{position:static;width:78px;height:78px;border-radius:50%;background:var(--green);border:1px solid var(--green);color:var(--on-green);font-weight:800;font-size:24px;flex:none;border-radius:0}
 #tc .tb.on{background:var(--ink);color:var(--paper)}
 @media (pointer:coarse){#tc{display:flex}}
+/* a phone on its side: a pad under the game would leave it a third of the screen, so the arrows and A move to its two sides */
+@media (pointer:coarse) and (orientation:landscape) and (max-height:500px){
+#overlay.open{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+#gh{grid-column:1/-1;grid-row:1}
+#gf{grid-column:2;grid-row:2;height:100%}
+#tc{display:contents}
+#tc .dpad{grid-column:1;grid-row:2;align-self:center;margin:0 8px 0 max(8px,env(safe-area-inset-left))}
+#tc .tb.act{grid-column:3;grid-row:2;align-self:center;margin:0 max(8px,env(safe-area-inset-right)) 0 8px}
+}
 #tc.keyboard-hidden{display:none!important}
 body.game-no-pad #tc{display:none!important}
 
