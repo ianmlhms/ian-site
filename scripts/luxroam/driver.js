@@ -185,6 +185,20 @@ window.createDriver = async function (name) {
     }
     return way[Math.min(way.length - 1, best + 4)];
   }
+  // On a lane for one car at a time, keep right while somebody comes the other way.
+  let shift = 0;
+  function aside(p) {
+    const { e, dx, dz, lat } = edges[at];
+    const meets =
+      !e.one &&
+      e.w <= 2.9 &&
+      ai.cars.some((c) => {
+        const ahead = (c.x - s.x) * dx + (c.z - s.z) * dz;
+        return c.e && ahead > -5 && ahead < 45 && Math.abs((c.z - s.z) * dx - (c.x - s.x) * dz) < 6 && Math.cos(c.h - s.heading) < -0.4;
+      });
+    shift += ((meets ? Math.max(0, e.w - 0.75 - lat) : 0) - shift) * 0.08;
+    return { x: p.x - dz * shift, z: p.z + dx * shift };
+  }
   function drive(dt) {
     position();
     const v = Math.max(0, s.speed),
@@ -193,7 +207,7 @@ window.createDriver = async function (name) {
       e = cur.e;
     const look = Math.max(4.9, 3.8 + 0.51 * v);
     const planned = corner(),
-      p = planned || point(look);
+      p = planned || aside(point(look));
     const err = signed(Math.atan2(p.z - s.z, p.x - s.x) - s.heading);
     const d = Math.hypot(p.x - s.x, p.z - s.z);
     const angle = Math.atan2(5.38 * Math.sin(err), Math.max(1.8, d));

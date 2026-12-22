@@ -125,6 +125,7 @@ function quarter(ring, n) {
       );
   return parts;
 }
+const PLAIN_AFTER = 4000; // ms
 export function landscape(scene, world, day) {
   const { material, update: shade } = groundPaint(day, world);
   const makeTube = tunnels(day);
@@ -136,7 +137,7 @@ export function landscape(scene, world, day) {
     tiles = new Map(),
     classAt = landClass(tiles),
     tufts = grass(scene, world, day, classAt, tiles, bare),
-    pending = new Set();
+    pending = new Map(); // tile -> when it was asked for
   let queue = [],
     last = '',
     wanted = new Set();
@@ -289,7 +290,11 @@ export function landscape(scene, world, day) {
     return result;
   }
   async function request(k) {
-    pending.add(k);
+    pending.set(k, performance.now());
+    // Slow line: draw plain ground meanwhile.
+    setTimeout(() => {
+      if (pending.has(k)) last = '';
+    }, PLAIN_AFTER + 50);
     try {
       const buf = await world.tile(k);
       if (!wanted.has(k)) return;
@@ -341,7 +346,10 @@ export function landscape(scene, world, day) {
             r = Math.hypot(X + 125 - x, Z + 125 - z);
           if (r > 1350) continue;
           const detail = r < 505,
-            mask = tiles.get(Math.floor(i / 4) * 100 + Math.floor(j / 4))?.mask;
+            tile = Math.floor(i / 4) * 100 + Math.floor(j / 4),
+            mask = tiles.get(tile)?.mask;
+          // Wait for the map of this square. Drawing it twice costs 100 MB at the start.
+          if (!blocks.has(k) && performance.now() - pending.get(tile) < PLAIN_AFTER) continue;
           const b = blocks.get(k);
           if (!b || detail !== b.detail || (mask && mask !== b.mask))
             queue.push({ k, x: X, z: Z, detail, mask, rank: rank(X + 125, Z + 125) });

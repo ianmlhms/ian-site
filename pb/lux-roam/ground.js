@@ -43,7 +43,7 @@ void main(){
    // Meadows are never one green: dry and lush patches, and blades close by.
    c *= mix(vec3(1.04,.99,.88),vec3(.92,1.,.90),smoothstep(.35,.65,broad.g));
    float close=1.-smoothstep(8.,30.,distance(cameraPosition,vWorld));
-   c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.34;
+   c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.15;
    c=mix(c,vec3(.69,.67,.61),mask.g*w*.9);
  } else if(kind==5.) {
    vec3 n=texture2D(uNoise,P*vec2(.01,.048)).rgb;

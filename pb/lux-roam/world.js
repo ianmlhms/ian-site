@@ -208,6 +208,9 @@ export async function load() {
   pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
   resolveRoads(edges, bins);
+  // A moment for WebKit to clear away what the steps above left behind. Without
+  // it a tablet carries 150 MB of waste for the whole game.
+  await new Promise((done) => setTimeout(done, 150));
   // Bridges over and under the railway, solved with the final road heights.
   const lifted = new Map();
   for (const [i, y] of routes[4] || []) {

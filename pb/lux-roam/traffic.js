@@ -16,6 +16,7 @@ export function signal(n, t) {
 // Two vehicles only pass on a narrow two-way road if one uses the verge.
 const NARROW = 2.9, // m from the middle to the edge
   MEETING = 60, // m
+  LANE = 2.35, // m from the middle to the edge, below it cars rarely turn in
   VERGE = 0.45,
   MEETING_SPEED = 7;
 // Nose to nose with the player, or across the player's bonnet, a car waits
@@ -37,6 +38,8 @@ function unseen(c, player) {
 }
 const GRIP = 4.5, // m/s2 sideways in a bend
   BEND = 10; // m: a kink between shorter pieces counts as spread over this length
+// A lane for one car: the other one pulls out onto the grass.
+const verge = (e) => Math.max(VERGE, 2.5 - e.w);
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 
 const laneOffsets = new WeakMap();
@@ -179,7 +182,7 @@ export function traffic(scene, world, transport) {
       const cos = Math.cos(angle(b, n) - angle(a, b));
       if (cos < -0.77 && !e.round) continue;
       const weight =
-        (0.25 + Math.max(0, cos) * 1.5 + (edge.kind <= e.kind ? 0.3 : 0)) * (edge.kind === 9 ? 0.15 : 1) * (n.degree === 1 ? 0.05 : 1);
+        (0.25 + Math.max(0, cos) * 1.5 + (edge.kind <= e.kind ? 0.3 : 0)) * (edge.kind === 9 ? 0.15 : 1) * (n.degree === 1 || (edge.w < LANE && !edge.one) ? 0.05 : 1);
       total += weight;
       choices.push({ e: edge, a: b, b: n, weight });
     }
@@ -290,7 +293,7 @@ export function traffic(scene, world, transport) {
     c.e = null;
     for (let attempt = 0; attempt < 5; attempt++) {
       const e = local[Math.floor(rng() * local.length)];
-      if (!e || e.len < 6 || e.kind === 9 || e.round || (e.w < 2.35 && !e.one)) continue;
+      if (!e || e.len < 6 || e.kind === 9 || e.round || (e.w < LANE && !e.one)) continue;
       const a = e.one || rng() < 0.5 ? e.a : e.b,
         b = other(e, a),
         u = rng() * e.len;
@@ -327,7 +330,8 @@ export function traffic(scene, world, transport) {
         dist > 320 ||
         dist < Math.max(75, Math.abs(player.speed) * 3.2) ||
         (settling <= 0 && !unseen(c, player)) ||
-        cars.some((q) => q !== c && q.e && distance(c, q) < 23)
+        // Lanes are quiet: a row of cars there leaves no way past.
+        cars.some((q) => q !== c && q.e && distance(c, q) < (e.w <= NARROW && !e.one ? 110 : 23))
       ) {
         c.e = null;
         continue;
@@ -510,7 +514,7 @@ export function traffic(scene, world, transport) {
       turn = player.heading - h;
     const beside = (player.z - a.z) * dx - (player.x - a.x) * dz,
       need = (c.width + 1.86 * Math.abs(Math.cos(turn)) + 4.4 * Math.abs(Math.sin(turn))) / 2 + ELBOW,
-      most = e.w + VERGE - c.width / 2,
+      most = e.w + verge(e) - c.width / 2,
       own = lane(e, c.passing);
     const shift = [beside + need, beside - need]
       .filter((q) => Math.abs(q) <= most)
@@ -572,7 +576,7 @@ export function traffic(scene, world, transport) {
         });
       prepare(c);
       const meets = meeting(c, player);
-      let shift = meets ? Math.max(0, c.e.w - c.width / 2 + VERGE - lane(c.e)) : 0,
+      let shift = meets ? Math.max(0, c.e.w - c.width / 2 + verge(c.e) - lane(c.e)) : 0,
         rate = 1;
       if (meets) c.target = Math.min(c.target, MEETING_SPEED);
       if (c.round) {
