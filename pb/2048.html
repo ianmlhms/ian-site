@@ -183,7 +183,7 @@ function checkState(){
 function endGame(){
   state='over';undoStep=null;Arcade.gameOver(score);persist();
   const isBest=recordBest(score);updateHud();
-  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),body:L('Keng Zich méi.','No moves left.'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 
 function undo(){
