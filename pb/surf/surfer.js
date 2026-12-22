@@ -63,7 +63,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     spin: 0, spinVel: 0, spinHeld: false, spun: 0, flip: 0, flipTarget: 0, flipRate: 0, airT: 0, grabT: 0, grab: 0, fakie: false, fakieT: 0,
     lean: 0, crouch: 0, pump: 0, paddlePhase: 0, paddling: 0, stand: 0, caught: false, share: 0, onFace: false,
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
-    duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
+    duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, rolledBy: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
     over: 0, through: false, stallT: 0, lipT: 0, reentry: false, slopeM: 0, climbDebt: 0, tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
   };
@@ -98,6 +98,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   }
 
   function wipe(reason) {
+    s.rolledBy = s.waveId;
     s.wipeReason = reason;
     s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false; s.flip = 0; s.flipTarget = 0;
     setMode(reason === 'early' ? 'fall' : 'wipe', { reason });
@@ -163,7 +164,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     else if (zone === 'white') whitewaterHit(sm2);
   }
   function whitewaterHit(sm) {
-    if (s.pushT > 0) return;
+    if (s.pushT > 0 || sm.w.id === s.rolledBy) return;          // the wave that took him passes over, it does not roll him a second time
     s.pushT = 1.4;
     // an old bore far inside (it has run 30 m+ since it broke) only shoves you back; near the break it rolls you over
     if (sm.e > SURF.softBoreE) { s.vz = -WAVE.speed * 0.4; s.vx *= 0.5; onEvent('pushed', { soft: true }); return; }
@@ -499,8 +500,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.tumble += dt * (s.mode === 'fall' ? 5 : 8) * (1 - s.t / dur);
     s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
     if (s.t >= dur) {
-      s.sink = 0; s.tumble = 0;
-      s.pushT = 1.4;                                    // the wave that took him passes over, it does not roll him a second time
+      s.sink = 0; s.tumble = 0; s.pushT = 0;
       s.vx = 0; s.vz = 0; s.phi = Math.PI / 2;           // facing out to sea again
       setMode('paddle');
       onEvent('surface', {});
@@ -526,7 +526,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.fakie = false; s.fakieT = 0; s.wantRevert = 0; s.sink = 0; s.tumble = 0; s.stand = 0; s.grab = 0; s.grabT = 0; s.airT = 0;
       // every transient: R / a new game during a duck dive used to leave duckCool at 99 s (no duck dive for the next 99 s)
       s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.foamD = 99; s.foamTouch = 0; s.foamClose = 0; s.caught = false; s.crouch = 0; s.lean = 0; s.pump = 0; s.paddling = 0;
-      s.duckCool = 0; s.pushT = 0; s.slowT = 0; s.wipeReason = '';
+      s.duckCool = 0; s.pushT = 0; s.rolledBy = 0; s.slowT = 0; s.wipeReason = '';
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');
     },
