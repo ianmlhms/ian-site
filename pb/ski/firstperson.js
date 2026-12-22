@@ -13,6 +13,7 @@ const THREE = window.THREE;
 const KEY = 'pb_ski_cam';
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const SKI_FEEL = [0.3, 0.55, 0.8], SKI_LIFT_MAX = 0.15;         // m ahead of the boots where the snow is felt, the most the skis are lifted
 const SKI_WIDTH = 0.085, SKI_GAP = 0.12;                        // m: a ski's width, its middle line beside the boots' middle
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -39,6 +40,14 @@ function merge(list) {
   return out;
 }
 
+/** A ski boot along +x, its sole at y = 0: a rounded shell, a low cuff leaning forward, two buckles. Low: from above a full cuff is a mug. */
+function bootParts() {
+  const shell = new THREE.SphereGeometry(1, 12, 8); shell.scale(0.175, 0.1, 0.056); shell.translate(0.02, 0.05, 0);
+  const cuff = new THREE.SphereGeometry(1, 12, 8); cuff.scale(0.085, 0.1, 0.06); cuff.rotateZ(-0.3); cuff.translate(-0.05, 0.12, 0);
+  const buckles = [[0.115, 0.135, -0.35], [0.06, 0.155, -0.2]].map(([x, y, tilt]) => { const b = new THREE.BoxGeometry(0.022, 0.012, 0.07); b.rotateZ(tilt); b.translate(x, y, 0); return [b, 0xc3c9d1]; });
+  return [[shell, 0x363b45], [cuff, 0x2a2d34], ...buckles];
+}
+
 /** One ski along +x (tip at +x), centred on the boot: the third person's shaped plank (skier-model.js; sidecut, the shovel, the tail
  *  kick), a stripe down the middle, the binding, the boot. */
 function skiGeometry(look) {
@@ -47,7 +56,7 @@ function skiGeometry(look) {
   const shovel = secs.length - 6;
   const parts = [plankGeometry(secs, 3, (i, c) => (i >= shovel ? look.tip : c === 1 && i > 2 ? look.art : look.base), 0x16171a)];
   const binding = new THREE.BoxGeometry(0.34, 0.04, SKI_WIDTH * W * 0.85); binding.translate(0, 0.045, 0); parts.push(coloured(binding, 0x2b2f36));
-  const boot = new THREE.BoxGeometry(0.32, 0.16, 0.11); boot.translate(0.02, 0.13, 0); parts.push(coloured(boot, 0x16171a));
+  for (const [g, hex] of bootParts()) { g.translate(0, 0.05, 0); parts.push(coloured(g, hex)); }
   return parts;
 }
 /** 28 Nov 2026: the snowboard along +x (the nose), the toe edge at +z: the plank, the bindings and both boots across it. */
@@ -56,8 +65,8 @@ function boardGeometry(look) {
   for (const [x, yaw] of [[BOARD.foot, BOARD.front], [-BOARD.foot, BOARD.back]]) {
     const plate = new THREE.BoxGeometry(0.13, 0.02, 0.25); plate.translate(0, 0.023, 0);
     const high = new THREE.BoxGeometry(0.12, 0.16, 0.022); high.rotateX(-0.22); high.translate(0, 0.1, -0.118);
-    const boot = new THREE.BoxGeometry(0.11, 0.15, 0.3); boot.translate(0, 0.1, 0.02);
-    for (const [g, hex] of [[plate, 0x2b2f36], [high, 0x2b2f36], [boot, 0x16171a]]) { g.rotateY(yaw); g.translate(x, 0, 0); parts.push(coloured(g, hex)); }
+    const boot = bootParts().map(([g, hex]) => { g.rotateY(-Math.PI / 2); g.translate(0, 0.03, 0); return [g, hex]; });      // toes to the toe edge (+z)
+    for (const [g, hex] of [[plate, 0x2b2f36], [high, 0x2b2f36], ...boot]) { g.rotateY(yaw); g.translate(x, 0, 0); parts.push(coloured(g, hex)); }
   }
   return parts;
 }
@@ -132,7 +141,13 @@ export function createFirstPerson({ scene, overlay, look }) {
     up.set(n.x, n.y, n.z).normalize();
     ahead.set(fx, -(up.x * fx + up.z * fz) / Math.max(0.2, up.y), fz).normalize();
     right.crossVectors(ahead, up);
-    skis.position.set(s.x, feetY + (s.grounded ? 0.01 : 0), s.z);
+    // the snow is a mesh of flat facets: where it bulges ahead of the boots the skis ride on the bulge instead of dipping under it
+    let bulge = 0;
+    if (s.grounded) for (const d of SKI_FEEL) for (const side of [-SKI_GAP, SKI_GAP]) {
+      const x = s.x + ahead.x * d + right.x * side, z = s.z + ahead.z * d + right.z * side;
+      bulge = Math.max(bulge, height(x, z) - (feetY + ahead.y * d + right.y * side));
+    }
+    skis.position.set(s.x, feetY + (s.grounded ? 0.01 + Math.min(bulge, SKI_LIFT_MAX) : 0), s.z);
     skis.quaternion.setFromRotationMatrix(basis.makeBasis(ahead, up, right));
     const skiRoll = (s.edge || 0) * FP.skiRoll;
     for (const mesh of skis.children) { mesh.rotation.x = skiRoll; mesh.position.y = skiHalfWidth * Math.abs(Math.sin(skiRoll)); }
