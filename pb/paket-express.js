@@ -352,7 +352,7 @@
     collisionWait = CRASH_COOLDOWN; job=PX.jobs.crash(job);combo=PX.jobs.emptyCombo();crashes++;$('jobCard').classList.remove('impact');void $('jobCard').offsetWidth;$('jobCard').classList.add('impact'); dwell = 0; notify(text('crash')); audio?.thud();
   }
   function movePlayer(dt) {
-    const spec = {...activeVehicle(),grip:activeVehicle().grip*(weather==='rain'?PX.config.rainGrip:1)}, oldX = player.x, oldZ = player.z;
+    const spec = {...activeVehicle(),grip:activeVehicle().grip*(weather==='rain'?PX.config.rainGrip:1)}, oldX = player.x, oldZ = player.z, oldYaw = player.yaw;
     PX.drive(player, spec, input, dt);
     const radius = spec.id === 'bus' ? 2.25 : 1.4;
     const extentX = Math.abs(Math.cos(player.yaw)) * 1.1 + Math.abs(Math.sin(player.yaw)) * spec.length / 2;
@@ -364,7 +364,8 @@
     const hit = (PX.lux.height(player)<1&&obstacles.some(o => Math.abs(player.x - Math.sin(player.yaw) * spec.length * .32 - o.x) < o.hx + extentX && Math.abs(player.z - Math.cos(player.yaw) * spec.length * .32 - o.z) < o.hz + extentZ)) ||
       traffic.some(car => car.active && Math.hypot(player.x - Math.sin(player.yaw) * spec.length * .32 - car.x, player.z - Math.cos(player.yaw) * spec.length * .32 - car.z) < radius + car.length * .38);
     if (wall || hit) {
-      player.x = oldX; player.z = oldZ; player.vx *= -.2; player.vz *= -.2; player.longitudinal *= -.2; player.lateral *= -.2; player.yawRate *= .3;
+      // The turn is undone too: kept at the old spot it could leave the nose inside a wall, and then no move got out.
+      player.x = oldX; player.z = oldZ; player.yaw = oldYaw; player.vx *= -.2; player.vz *= -.2; player.longitudinal *= -.2; player.lateral *= -.2; player.yawRate *= .3;
       if (Math.hypot(player.vx, player.vz) > .3) crash();
     }
     player.speed = Math.hypot(player.longitudinal, player.lateral || 0); syncPlayer(dt);

@@ -122,6 +122,18 @@ export const flow = {
     const slow = await frame.evaluate(() => __pxTest.driveSample('auto', 2, [{keys:['left','drift'],seconds:2}]));
     const stationary = await frame.evaluate(() => __pxTest.driveSample('auto', 0, [{keys:['left','drift'],seconds:2}]));
     h.expect(slow[0].rearRelease === 0 && Math.abs(slow[0].slip) < .02 && stationary[0].yaw === 0, 'no drift below 20 km/h and no stationary spin');
+    h.step('a car nosed into a wall can back out');
+    for (const [z, yaw, key] of [[6, 2.8, 'a'], [8, 2.4, 'a']]) {
+      await frame.evaluate(([z, yaw]) => __pxTest.pose(-122, z, yaw), [z, yaw]);
+      const stopped = await frame.evaluate((turn) => new Promise((done) => {
+        const press = (type, k) => document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true }));
+        press('keydown', 'w'); press('keydown', turn);
+        setTimeout(() => { press('keyup', 'w'); press('keyup', turn); const from = __pxTest.state().position; press('keydown', 's');
+          setTimeout(() => { press('keyup', 's'); const to = __pxTest.state().position; done(Math.hypot(to.x - from.x, to.z - from.z)); }, 2500); }, 3000);
+      }), key);
+      h.expect(stopped > 1, `reversing out of the wall moves the car (${stopped.toFixed(1)} m)`);
+    }
+
     h.step('keyboard steering and pause');
     await h.page.keyboard.down('w'); await h.pause(200); await h.page.keyboard.down('a');
     h.expect((await frame.evaluate(() => __pxTest.state())).input.includes('left'), 'WASD controls work');
