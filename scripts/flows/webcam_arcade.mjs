@@ -271,9 +271,9 @@ export const flow = {
       const size = Math.max(maxX - minX, maxY - minY), cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
       const to = (p) => ({ x: 0.5 + (p.x - cx) / size * 0.42, y: 0.52 + (p.y - cy) / size * 0.5 });
       const track = [];
-      refs.forEach((pl) => { for (let i = 1; i < pl.length; i += 1) for (let t = 0; t < 8; t += 1) track.push({ ...to({ x: pl[i - 1].x + (pl[i].x - pl[i - 1].x) * t / 8, y: pl[i - 1].y + (pl[i].y - pl[i - 1].y) * t / 8 }), down: true }); track.push({ x: track[track.length - 1].x, y: track[track.length - 1].y, down: false }); });
+      refs.forEach((pl) => { for (let i = 1; i < pl.length; i += 1) for (let t = 0; t < 16; t += 1) track.push({ ...to({ x: pl[i - 1].x + (pl[i].x - pl[i - 1].x) * t / 16, y: pl[i - 1].y + (pl[i].y - pl[i - 1].y) * t / 16 }), down: true }); track.push({ x: track[track.length - 1].x, y: track[track.length - 1].y, down: false }); });
       const pts = q === "bad" ? Array.from({ length: 30 }, (_, i) => ({ x: 0.35 + i * 0.01, y: 0.5, down: true })) : track;
-      for (const p of pts) { window.__wc.feed({ hands: [S.hand({ x: p.x, y: p.y, g: p.down ? "pinch" : "point" })] }); await new Promise((r) => setTimeout(r, 18)); }
+      for (const p of pts) { window.__wc.feed({ hands: [S.hand({ x: p.x, y: p.y, g: p.down ? "pinch" : "point" })] }); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); }   // one point per drawn frame: faster feeding drops corners
       window.__wc.feed({ hands: [S.hand({ x: 0.5, y: 0.9, g: "flat" })] });   // let go: the drawing is handed in after a moment
       return shape.id;
     }, quality);
