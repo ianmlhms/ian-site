@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>2048 - Arcade</title>
+<title data-en="2048 - Arcade">2048 - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -27,15 +27,15 @@ body{display:flex;flex-direction:column}
 @keyframes cell-pop{from{transform:scale(.6);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.cell.pop{animation:none}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="2048" data-arcade-title="2048"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="2048" data-arcade-title="2048"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div id="board" role="group" aria-label="2048 board"></div>
+  <div id="board" role="group" aria-label="2048-Spillfeld" data-en-aria="2048 board"></div>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="sc">0</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
-    <button class="arcade-pill" id="undo" type="button" disabled aria-label="Undo the last move">Undo</button>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="sc">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
+    <button class="arcade-pill" id="undo" type="button" disabled aria-label="Lescht Zuch zeréckhuelen" data-en-aria="Undo the last move" data-en="Undo">Zréck</button>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -45,8 +45,8 @@ body{display:flex;flex-direction:column}
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -80,7 +80,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -175,7 +175,7 @@ function canMove(){
 function checkState(){
   if(!won&&grid.some(row=>row.includes(WIN_TILE))){
     won=true;state='paused';
-    showPanel({title:'You made 2048!',body:'Keep going for a higher score?',big:score,label:'Keep going',action:()=>{state='playing'},label2:'New game',action2:startGame});
+    showPanel({title:L('Du hues 2048 gepackt!','You made 2048!'),body:L('Weider fir méi Punkten?','Keep going for a higher score?'),big:score,label:L('Weiderspillen','Keep going'),action:()=>{state='playing'},label2:L('Neit Spill','New game'),action2:startGame});
     return;
   }
   if(!canMove())endGame();
@@ -183,7 +183,7 @@ function checkState(){
 function endGame(){
   state='over';undoStep=null;Arcade.gameOver(score);persist();
   const isBest=recordBest(score);updateHud();
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 
 function undo(){
@@ -206,7 +206,7 @@ function resumeSave(d){
 }
 function offerResume(d){
   if(state==='playing'||!validSave(d))return;
-  showPanel({title:'2048',body:'Your game is saved: score '+d.score+'.',label:'Continue',action:()=>resumeSave(d),label2:'New game',action2:startGame});
+  showPanel({title:'2048',body:L('Däi Spill ass gespäichert. Punkten: ','Your game is saved: score ')+d.score+'.',label:L('Weiderspillen','Continue'),action:()=>resumeSave(d),label2:L('Neit Spill','New game'),action2:startGame});
 }
 function render(){
   const board=$('board');
@@ -252,7 +252,7 @@ window.addEventListener('message',e=>{const d=e.data;if(e.source===window.parent
 grid=Array.from({length:SIZE},()=>Array(SIZE).fill(0));
 addTile();addTile();render();updateHud();
 if(validSave(window.__pbSave))offerResume(window.__pbSave);
-else showPanel({title:'2048',body:'Swipe or use the arrow keys (or WASD) to slide the tiles. Equal numbers merge - reach 2048.',label:'Play',action:startGame});
+else showPanel({title:'2048',body:L('Wësch oder huel d\'Pfeiltasten (oder WASD) fir d\'Plättercher ze réckelen. Zwou gläich Zuele ginn eng: komm op 2048.','Swipe or use the arrow keys (or WASD) to slide the tiles. Equal numbers merge - reach 2048.'),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
 </html>
