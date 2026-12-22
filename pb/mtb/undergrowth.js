@@ -9,7 +9,7 @@ import { SCHIESSENTUEMPEL } from './landmarks.js';
 
 export const BLOCK = QUADTREE.minSize;
 export const U_STRIDE = 8;
-const FERN_GRID = 11;                    // candidate cells per side (2.9 m)
+const FERN_GRID = 16;                    // candidate cells per side (2 m)
 /** m from the centre line of any trail, path or track (the way is up to 1.5 m wide each side): ferns stay 1.5 m from the edge of the narrowest, shrubs and hedges well clear, dead wood 2.5 m (roots cross the way on purpose). */
 export const CLEAR = Object.freeze({ fern: 1.9, shrub: 3.2, hedge: 3.0, dead: 2.5 });
 const SHRUB_GRID = 4;
@@ -39,7 +39,7 @@ export function undergrowthOfBlock(bx, bz, { map, surface, clearance, trees, rid
       sampleFieldCell(map, x, z, cell);
       const forest = Math.max(m.cover * (1 - m.grass * 0.6) * (1 - m.built) * (1 - m.water) * (1 - m.rock), cell.cliff * 0.7 * (1 - m.grass * 0.6) * (1 - m.water));     // ferns fill the foot of the cliffs too (a thin-cover rocky clearing still has bracken, not bare lawn)
       if (forest < 0.25) continue;
-      const clump = smooth(-0.1, 0.45, fbm(x, z, 11, 2, 41)) * (0.45 + 0.9 * m.wet + 0.9 * cell.cliff);
+      const clump = smooth(-0.08, 0.3, fbm(x, z, 11, 2, 41)) * (0.6 + 0.9 * m.wet + 0.9 * cell.cliff);      // (thickets with clear forest floor between them)
       if (roll > clump * forest) continue;
       if (!wayFree(clearance, x, z, 0.9) || !clearOf(x, z, CLEAR.fern)) continue;
       surface.normal(x, z, nrm);

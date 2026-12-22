@@ -43,7 +43,7 @@ export function createRain({ scene, env, quality }) {
         vec3 p = centre + axis * position.y * len + side * position.x * 0.009;
         vUv = position.xy;
         float d = length(rel);
-        vA = (1.0 - smoothstep(10.0, 17.0, d)) * smoothstep(0.35, 1.0, iSeed.w + 0.2) ;
+        vA = (1.0 - smoothstep(10.0, 17.0, d)) * smoothstep(1.2, 4.0, d) * smoothstep(0.35, 1.0, iSeed.w + 0.2);      // (a drop right in front of the lens would be a thick white bar)
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `

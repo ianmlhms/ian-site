@@ -16,6 +16,7 @@ const VERTEX = `
 `;
 const FRAGMENT = `
   precision highp float; varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist;
+  #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
   void main(){ vec3 c = paintLightW(vC, normalize(vN), mix(1.0, 0.8, uCloud * 0.6), 0.95, vWorld); gl_FragColor = vec4(applyFogW(pow(c, vec3(0.97)), vDist, vWorld.y), 1.0); }
 `;

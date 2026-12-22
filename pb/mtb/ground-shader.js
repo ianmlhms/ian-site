@@ -52,11 +52,18 @@ export const GROUND_FRAGMENT = `
     return c;
   }
 
+  // large, slow tone changes inside a material: a second look at its texture, on the low level the noise that is there already
+  #ifdef LOW
+    #define TONE(tex, uv, low) (low)
+  #else
+    #define TONE(tex, uv, low) texture2D(tex, uv)
+  #endif
   void main(){
     vec3 N = normalize(vNormal);
     vec2 P = vWorld.xz;
     vec2 mapUv = clamp(P / uWorldSize, 0.0, 1.0);
     vec4 mk = texture2D(uMapCanopy, mapUv);         // canopy cover, canopy height, wetness, farmland
+    lightCover = mk.r;
     vec4 nLo = texture2D(uNoise, P * 0.0063);
     vec4 nMid = texture2D(uNoise, P * 0.031 + 0.37);
     vec4 nHi = texture2D(uNoise, P * 0.17 + 0.71);
@@ -91,14 +98,14 @@ export const GROUND_FRAGMENT = `
       litter = mix(litter, texture2D(uLitter, sideU * 0.7).rgb, sideK);
     #endif
     litter = mix(vec3(dot(litter, vec3(0.3, 0.59, 0.11))), litter, 0.6) * vec3(1.06, 1.0, 0.98);
-    litter *= 0.72 + 0.62 * texture2D(uLitter, Q * 0.047).r;
+    litter *= 0.72 + 0.62 * TONE(uLitter, Q * 0.047, nMid).r;
     litter = mix(litter, litter * vec3(1.12, 1.02, 0.84), nLo.b * 0.5 * (1.0 - mk.r));  // open ground: warmer
     litter = mix(litter, litter * vec3(1.45, 0.86, 0.46) + vec3(0.07, 0.0, -0.03), uSeason * 0.75 * (0.55 + 0.45 * nMid.g)); // autumn: the floor turns copper
     vec3 mossC = texture2D(uMoss, Q * 0.55).rgb;
     #ifndef LOW
       mossC = mix(mossC, texture2D(uMoss, sideU * 0.55).rgb, sideK);
     #endif
-    mossC = mix(vec3(dot(mossC, vec3(0.3, 0.59, 0.11))), mossC, 0.72) * vec3(1.0, 0.94, 0.94) * (0.72 + 0.56 * texture2D(uMoss, Q * 0.06).g);
+    mossC = mix(vec3(dot(mossC, vec3(0.3, 0.59, 0.11))), mossC, 0.72) * vec3(1.0, 0.94, 0.94) * (0.72 + 0.56 * TONE(uMoss, Q * 0.06, nMid).g);
     // the trail: packed forest earth, damp brown and not sand; the wheels keep the middle bare and dark, leaves and small stones lie towards its edges
     vec3 gritT = texture2D(uDirt, Q * 0.62).rgb, dirtC = gritT;
     dirtC = mix(vec3(dot(dirtC, vec3(0.3, 0.59, 0.11))), dirtC, 0.52) * vec3(1.0, 0.93, 0.87) * (0.76 + 0.48 * nMid.g);
@@ -117,7 +124,7 @@ export const GROUND_FRAGMENT = `
     // meadows: calm large-scale colour (no camouflage), the fields carry their own crop pattern
     vec4 mf = texture2D(uMapField, clamp((P + (nMid.rg - 0.5) * 7.0 + (nHi.gb - 0.5) * 2.4) / uWorldSize, 0.0, 1.0));      // field id / 255, leaf type, hedge, cliff hint (the lookup is warped a few metres, ragged close up: no stair-stepped field borders)
     float fid = floor(mf.r * 255.0 + 0.5);
-    vec3 grassC = mix(vec3(0.43, 0.54, 0.25), vec3(0.5, 0.58, 0.27), smoothstep(0.35, 0.7, nLo.g)) * (0.9 + 0.2 * texture2D(uMoss, Q * 0.5).g * near + 0.0);
+    vec3 grassC = mix(vec3(0.43, 0.54, 0.25), vec3(0.5, 0.58, 0.27), smoothstep(0.35, 0.7, nLo.g)) * (0.9 + 0.2 * TONE(uMoss, Q * 0.5, nHi).g * near + 0.0);
     if (fid > 0.5) {
       vec3 fc = fieldColor(fid, P, nLo, nMid, rowNear);
       grassC = mix(grassC, fc, 0.92);
@@ -133,14 +140,21 @@ export const GROUND_FRAGMENT = `
     grassC *= vec3(1.0, 0.93, 0.86);
     grassC = mix(grassC, vec3(0.7, 0.62, 0.32), uSeason * 0.25);
     // bare sandstone: the beds of the cliffs (rock-view.js) run on through the slope: grey to ochre, open joints between them, dark water streaks
-    vec2 ruv = vec2((sideN.x > sideN.z ? vWorld.z : vWorld.x) * 0.23, vWorld.y * 0.3);
-    vec3 rockC = texture2D(uRock, ruv).rgb;
-    float bedY = vWorld.y * 0.72 + (nLo.r - 0.5) * 1.6 + (nMid.g - 0.5) * 0.5, bedF = fract(bedY);
-    rockC = mix(vec3(dot(rockC, vec3(0.3, 0.59, 0.11))), rockC, 0.38) * mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.83, 0.84), hash1(floor(bedY) + 3.0)) * (0.8 + 0.3 * nMid.g);
-    rockC *= 1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.14, min(bedF, 1.0 - bedF))) * smoothstep(0.35, 0.6, nHi.g);
-    #ifndef LOW
-      rockC *= 1.0 - 0.34 * smoothstep(0.55, 0.9, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.4, vWorld.y * 0.03)).g);
+    vec3 rockC = vec3(0.45);
+    #ifdef LOW
+      bool bare = N.y < 0.87 || mc.a > 0.01 || mf.a > 0.01 || vStream > 0.01;           // (most of the ground has none: do not paint what is not there)
+      if (bare)
     #endif
+    {
+      vec2 ruv = vec2((sideN.x > sideN.z ? vWorld.z : vWorld.x) * 0.23, vWorld.y * 0.3);
+      rockC = texture2D(uRock, ruv).rgb;
+      float bedY = vWorld.y * 0.72 + (nLo.r - 0.5) * 1.6 + (nMid.g - 0.5) * 0.5, bedF = fract(bedY);
+      rockC = mix(vec3(dot(rockC, vec3(0.3, 0.59, 0.11))), rockC, 0.38) * mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.83, 0.84), hash1(floor(bedY) + 3.0)) * (0.8 + 0.3 * nMid.g);
+      rockC *= 1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.14, min(bedF, 1.0 - bedF))) * smoothstep(0.35, 0.6, nHi.g);
+    #ifndef LOW
+        rockC *= 1.0 - 0.34 * smoothstep(0.55, 0.9, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.4, vWorld.y * 0.03)).g);
+    #endif
+    }
 
     // ---- weights
     float steep = smoothstep(0.86, 0.60, N.y);                                      // 0 flat .. 1 cliff
@@ -165,7 +179,7 @@ export const GROUND_FRAGMENT = `
     vec3 canopyC = mix(vec3(0.19, 0.31, 0.14), vec3(0.34, 0.46, 0.2), smoothstep(0.3, 0.8, nMid.g * 0.6 + nHi.b * 0.5));
     canopyC = mix(canopyC, vec3(0.36, 0.34, 0.14), smoothstep(0.78, 0.92, nLo.g) * 0.55);
     canopyC = mix(canopyC, mix(vec3(0.82, 0.55, 0.14), vec3(0.62, 0.26, 0.08), nMid.b), uSeason * smoothstep(0.25, 0.6, nLo.b + nHi.g * 0.3) * 0.85);
-    albedo = mix(albedo, canopyC * (0.8 + 0.4 * texture2D(uMoss, Q * 0.2).g), farK);
+    albedo = mix(albedo, canopyC * (0.8 + 0.4 * TONE(uMoss, Q * 0.2, nHi).g), farK);
     // villages, yards and roads: gardens and lawns between patches of rolled grit, leaves blown over it and lying thick along the verge
     float builtW = smoothstep(0.4, 0.6, mc.g + (nHi.b - 0.5) * 0.5), grit = dot(gritT, vec3(0.3, 0.59, 0.11));
     vec3 roadC = mix(vec3(grit), gritT, 0.2) * vec3(0.8, 0.79, 0.79) * (0.62 + 0.62 * nMid.g) * (0.8 + 0.4 * nHi.a);

@@ -1,7 +1,7 @@
 /* Builds the world rasters (world-map.js) off the main thread: the page posts the decoded data, gets cover / canopy / field back (the buffers are moved, not copied).
  * Same function as the main thread would run, so the result is identical. */
 /* The ?v= on the imports below is generated (scripts/game_importmap.py: import maps do not reach workers); never edit it by hand. */
-import { buildWorldMap } from './world-map.js?v=1bb7e60af2';
+import { buildWorldMap } from './world-map.js?v=0f5bcd3a2f';
 
 self.onmessage = (event) => {
   try {

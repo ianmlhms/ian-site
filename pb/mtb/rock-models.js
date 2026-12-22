@@ -124,27 +124,26 @@ function slabGeometry(variant, seed, near) {
       strip(top, bottom, [0, up ? 1 : -1, 0]);
     }
   }
-  // sides: from the front edge of each band to the back (x = +-0.5, z = -1)
+  // sides: from the front edge of each band round to the back; every bed ends at its own place there too, so the outline from the side is stepped and rounded, never the straight edge of a box
   const back = (x, y, ao = 0.6) => V(x, y, -1, ao);
+  const ends = bands.map((_, i) => [0, 1].map((side) => 0.34 + 0.08 * hash2(i, side + 3, Math.floor(seed * 89)) - 0.05 * (i === bands.length - 1 ? 1 : 0)));      // |x| of the back corners
   for (const side of [0, 1]) {
     const dir = side === 0 ? -1 : 1;
-    for (let i = 0; i < bands.length; i++) {
-      for (let r = 0; r < rows - 1; r++) {
-        const f0 = faces[i][r][side === 0 ? 0 : C - 1], f1 = faces[i][r + 1][side === 0 ? 0 : C - 1];
-        const b0 = back(dir * 0.5, f0[1]), b1 = back(dir * 0.5, f1[1]);
-        push(f0, f1, b1, [dir, 0, 0]); push(f0, b1, b0, [dir, 0, 0]);
-      }
-    }
+    const lines = bands.flatMap((_, i) => Array.from({ length: rows }, (__, r) => {
+      const f = faces[i][r][side === 0 ? 0 : C - 1], e = ends[i][side];
+      return near ? [f, V(dir * (0.44 + (e - 0.36) * 0.5), f[1], -0.62, 0.8), back(dir * e, f[1])] : [f, back(dir * e, f[1])];
+    }));
+    for (let k = 0; k < lines.length - 1; k++) strip(lines[k], lines[k + 1], [dir, 0, 0]);
   }
   // top: the front polyline of the top band, the middle (slightly domed and rolled off at the sides) and the back edge
   const topFront = faces[bands.length - 1][rows - 1];
   const mid = topFront.map((v) => V(v[0], v[1] + 0.05 + noise(v[0] * 2, 5) * 0.04, v[2] * 0.4 - 0.32, 0.95));
-  const rear = topFront.map((v) => V(v[0] * 0.98, v[1], -1, 0.8));
+  const rear = topFront.map((v) => V(v[0] / Math.max(0.01, Math.abs(topFront[v[0] < 0 ? 0 : C - 1][0])) * ends[bands.length - 1][v[0] < 0 ? 0 : 1], v[1], -1, 0.8));
   strip(topFront, mid, [0, 1, 0]); strip(mid, rear, [0, 1, 0]);
   // back: one big quad per band chain (hidden in the hill, closes the solid)
   const lastY = bands[bands.length - 1].y0, foot = rear.map((v) => back(v[0], lastY));
   strip(rear, foot, [0, 0, -1]);                                     // (the top band follows the uneven top line)
-  for (const band of bands.slice(0, -1)) { const q = [back(-0.5, band.y0), back(0.5, band.y0), back(0.5, band.y1), back(-0.5, band.y1)]; push(q[0], q[1], q[2], [0, 0, -1]); push(q[0], q[2], q[3], [0, 0, -1]); }
+  for (const [i, band] of bands.slice(0, -1).entries()) { const [l, r] = ends[i], q = [back(-l, band.y0), back(r, band.y0), back(r, band.y1), back(-l, band.y1)]; push(q[0], q[1], q[2], [0, 0, -1]); push(q[0], q[2], q[3], [0, 0, -1]); }
   const pos = new Float32Array(tri.length * 3), skirt = new Float32Array(tri.length), ao = new Float32Array(tri.length);
   tri.forEach((v, i) => { pos[i * 3] = v[0]; pos[i * 3 + 1] = v[1]; pos[i * 3 + 2] = v[2]; skirt[i] = v[3]; ao[i] = v[4]; });
   const geo = new THREE.BufferGeometry();

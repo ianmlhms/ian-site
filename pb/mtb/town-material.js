@@ -19,6 +19,7 @@ const FRAGMENT = `
   uniform float uDetail;
   uniform sampler2D uNoise;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
+  #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
   float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

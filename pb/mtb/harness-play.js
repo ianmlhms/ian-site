@@ -19,7 +19,7 @@ import { encodeGhost, decodeGhost, ghostAt } from './ghost.js';
 import { createProgress, recordRun, medalOf, bestMs, ghostFor, TRAIL_IDS } from './progress.js';
 import { serializeProgress } from './save.js';
 import { t as tr, LANGS, keysOf, placeholders } from './i18n.js';
-import { SPEED_FEEL, speedLineStrength, speedTier, gaugeFill, DUST, dustRate } from './speed-feel.js';
+import { SPEED_FEEL, speedLineStrength, speedTier, gaugeFill, DUST, dustRate, BITS, bitRate } from './speed-feel.js';
 import { featureOffset, KICKER, DROP, dropFallLength, lipFallLength } from './trail-features.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -211,7 +211,8 @@ function physicsChecks() {
   check('speedometer tiers: 0 at a walk, then a new tier at 20 / 35 / 50 / 62 km/h', speedTier(5) === 0 && speedTier(20) === 1 && speedTier(36) === 2 && speedTier(55) === 3 && speedTier(70) === 4 && gaugeFill(35) === 0.5 && gaugeFill(200) === 1);
   check('dust: a dry gravel track at speed kicks up a lot, wood and the air nothing, rain damps it, mud and water do not care', dustRate('track', 12) > dustRate('dirt', 12) && dustRate('wood', 12) === 0 && dustRate('dirt', 12, 0, 0, false) === 0 && dustRate('dirt', 12, 1) < dustRate('dirt', 12) * 0.3 && dustRate('mud', 12, 1) === dustRate('mud', 12) && dustRate('dirt', 2) === 0);
   check('dust: more speed, more dust, a skidding rear wheel digs in', dustRate('dirt', 15) > dustRate('dirt', 8) && dustRate('dirt', 10, 0, 1) > dustRate('dirt', 10) * 1.8);
-  check('every ground the physics knows has a dust profile', Object.keys(SURFACES).every((k) => DUST[k]));
+  check('every ground the physics knows has a dust profile and a bits profile', Object.keys(SURFACES).every((k) => DUST[k] && BITS[k]));
+  check('bits: leaves and clods fly with the speed, twice as many when it is wet, none in the air or at a crawl', bitRate('forest', 10) > 5 && bitRate('forest', 10, 1) === 2 * bitRate('forest', 10) && bitRate('forest', 10, 0, 0, false) === 0 && bitRate('forest', 1) === 0);
 
   // determinism and purity
   const a = ride(flat, 'dirt', startAt(flat), () => ({ throttle: 1, steer: 0.3 }), 2, env()), b = ride(flat, 'dirt', startAt(flat), () => ({ throttle: 1, steer: 0.3 }), 2, env());

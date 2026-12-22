@@ -6,7 +6,7 @@
  *   buildSapling(variant)         a young tree with a thin trunk and a few clusters
  *   buildSpruce(detail)           stacked cones (needle forest only)
  *   buildShrub(kind)              holly / bramble bush: clusters of cards close to the ground
- *   buildFern()                   a fern: 7 arching fronds
+ *   buildFern()                   a fern: a rosette of 11 fronds
  *   buildLog(), buildStump(), buildRoot()   dead wood and roots
  * Every model sits on y = 0 with its trunk base slightly below (the instance is placed 0.15 m into the ground). */
 import { Builder, M, V3, tube, bezier, card, randomUnit } from './geo-builder.js';
@@ -165,17 +165,17 @@ export function buildFern() {
   const rng = createRng(6300);
   const b = new Builder();
   const rect = tileRect(TILE_ID.fern);
-  const fronds = 7;
+  const fronds = 11, OUTER = 7;                                      // a rosette: seven arching fronds and four upright young ones in the middle
   for (let k = 0; k < fronds; k++) {
-    const az = (k / fronds) * 6.28 + rng() * 0.4, pitch = 0.5 + rng() * 0.5, len = 0.8 + rng() * 0.35;
+    const young = k >= OUTER, az = (k / (young ? 4 : OUTER)) * 6.28 + rng() * 0.4, pitch = young ? 1.15 + rng() * 0.2 : 0.5 + rng() * 0.5, len = (young ? 0.6 : 0.85) + rng() * 0.35;
     // an arching frond: two quads, the second one bent down
     const dir = V3(Math.cos(az), 0, Math.sin(az));
     const side = V3(-dir.z, 0, dir.x);
     const p0 = V3(0, 0.02, 0);
     const p1 = V3(dir.x * len * 0.55, 0.02 + Math.sin(pitch) * len * 0.5, dir.z * len * 0.55);
     const p2 = V3(dir.x * len, 0.02 + Math.sin(pitch) * len * 0.4 - len * 0.18, dir.z * len);
-    const w = len * 0.2;
-    const tint = [0.86 + rng() * 0.2, 0.9 + rng() * 0.16, 0.82 + rng() * 0.2];
+    const w = len * 0.27;
+    const tint = [1.2 + rng() * 0.25, 1.25 + rng() * 0.2, 1.05 + rng() * 0.2];
     const hash = rng();
     const verts = [], uvs = [];
     const [u0, v0, u1, v1] = rect;
@@ -254,26 +254,18 @@ export function buildSpruce(detail) {
   const rng = createRng(202 + detail);
   const b = new Builder();
   const bark = [0.36, 0.27, 0.21];
-  const trunkG = new THREE.CylinderGeometry(0.0065, 0.011, detail === 0 ? 0.35 : 0.9, 5, 1, true).translate(0, detail === 0 ? 0.17 : 0.45, 0);
+  const trunkG = new THREE.CylinderGeometry(0.0065, 0.011, 0.9, detail === 0 ? 3 : 5, 1, true).translate(0, 0.45, 0);
   b.add(trunkG, M(0, 0, 0), (v) => mul3(bark, 0.8 + 0.4 * valueNoise(v.y * 20, v.x * 90, 2)));
-  if (detail === 0) {
-    for (let i = 0; i < 3; i++) {
-      const f = i / 2, radius = 0.17 - 0.1 * f, height = 0.5 - 0.12 * f, y = 0.14 + f * 0.5;
-      const g = new THREE.ConeGeometry(radius, height, 6, 1, true);
-      const green = tint3([0.16, 0.34, 0.22], rng, 0.3);
-      b.add(g, M(0, y + height / 2 - 0.06, 0, 1, 1, 1, rng() * 6), (v, n) => { const low = clamp01((v.y - y) / height); const shade = 0.55 + 0.55 * low + 0.12 * n.y; return [green[0] * shade, green[1] * shade, green[2] * shade]; }, -1);
-    }
-    return b.build();
-  }
   const rect = tileRect(TILE_ID.spruce);
-  const tiers = detail === 1 ? 6 : 10, per = detail === 1 ? 6 : 8;
+  const tiers = [5, 6, 10][detail], per = [4, 6, 8][detail];
   for (let t = 0; t < tiers; t++) {
-    const f = t / (tiers - 1), y = 0.22 + f * 0.74;
-    const reach = (0.105 * Math.pow(1 - f, 0.9) + 0.015) * (detail === 1 ? 1.1 : 1.0);
+    const f = t / (tiers - 1), tierY = 0.34 + f * 0.62;
+    const reach = (0.105 * Math.pow(1 - f, 0.9) + 0.015) * [1.3, 1.1, 1.0][detail];
     const a0 = rng() * 6.28;
     for (let k = 0; k < per; k++) {
       const az = a0 + (k / per) * 6.28 + (rng() - 0.5) * 0.3;
       const droop = 0.5 + rng() * 0.25 - 0.25 * f;                                   // branches hang, the top ones point up
+      const y = tierY + (rng() - 0.5) * (1 - f) * 0.9 * 0.62 / (tiers - 1);              // the branches stand at every height, not in storeys like an umbrella
       const dir = V3(Math.cos(az) * Math.cos(droop), -Math.sin(droop) + 0.15, Math.sin(az) * Math.cos(droop)).normalize();
       const len = reach * (0.85 + rng() * 0.3);
       const centre = V3(dir.x * len * 0.5, y + dir.y * len * 0.5, dir.z * len * 0.5);

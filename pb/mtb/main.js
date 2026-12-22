@@ -78,6 +78,7 @@ const HUD_EVERY = 0.1;
 const WRONGWAY_DIST = 15;      // m off the trail centre line (in a timed run) before the "Falsche Wee!" hint shows
 const VIEWPOINT_KINDS = ['viewpoint', 'attraction', 'cave_entrance', 'wayside_cross', 'archaeological_site', 'spring'];
 const VIEWPOINT_MIN_GAP = 70;
+const MUD_METRES = 900, MUD_MAX = 0.75;      // m of wet trail until the bike and the rider are fully spattered, and how far it goes
 const DAILY_TRAILS = TRAIL_IDS.filter((id) => id !== 'maratoun');
 const FIRST_TRAIL = TRAIL_IDS[0];
 const REPLAY_SECONDS_MAX = 60;
@@ -240,6 +241,7 @@ async function boot() {
   const props = createProps({ scene, env, textures, surface, trails, decks, junctions });
   const riderLook = () => { const s = settingsOf(progress); void s; return { bike: progress.bk || 'hardtail', frame: COLOUR_HEX[progress.col] || COLOUR_HEX.red, helmet: HELMET_HEX[progress.hm] || HELMET_HEX.plain }; };
   let rider = createRider(env, riderLook());
+  let mudLevel = 0;
   scene.add(rider.root);
   const ghostRider = createRider(env, { bike: 'trail', frame: '#9fd6ff', jersey: '#9fd6ff', helmet: '#ffffff', ghost: true });
   ghostRider.root.visible = false;
@@ -467,6 +469,7 @@ async function boot() {
   }
   function tellRecovery() { if (recoveredFrom && !recoverToldOnce) { recoverToldOnce = true; setTimeout(() => ui.toast(`Grafik dës Kéier: ${GFX() ? GFX().LABELS[quality.id] : quality.id} (no engem Feeler)`), 1200); } }
   function startRun() {
+    mudLevel = 0;
     if (game.mode !== 'card') return;
     const t = current.trail;
     if (!isTrailUnlocked(progress, t.id) && current.kind !== 'daily') return;
@@ -479,6 +482,7 @@ async function boot() {
     setHudMode();
   }
   function startFree() {
+    mudLevel = 0;
     runDeferredNow();
     closeMenu(); ui.hideCard(); ui.hideFinish(); document.body.classList.remove('cardopen'); replay = null; ghostRider.root.visible = false;
     const t = current.trail || trailById.get(FIRST_TRAIL);
@@ -728,7 +732,8 @@ async function boot() {
     // pose
     const fx = Math.cos(bike.heading), fz = Math.sin(bike.heading), half = wheelbase / 2;
     const hF = ground.height(bike.x + fx * half, bike.z + fz * half), hR = ground.height(bike.x - fx * half, bike.z - fz * half);
-    extra.dt = dt; extra.pitch = bike.grounded ? Math.atan2(hF - hR, wheelbase) : Math.atan2(bike.vy, Math.hypot(bike.vx, bike.vz) + 0.1) * 0.5;
+    const pitchTo = bike.grounded ? Math.atan2(hF - hR, wheelbase) : Math.atan2(bike.vy, Math.hypot(bike.vx, bike.vz) + 0.1) * 0.5;
+    extra.dt = dt; extra.pitch += (pitchTo - extra.pitch) * Math.min(1, dt * (bike.grounded ? 30 : 5));      // (off a lip the nose drops with the flight, it does not snap)
     extra.standing = (bike.cadence < 5 && Math.hypot(bike.vx, bike.vz) > 5) || bike.preload > 0.1;
     extra.brake = Math.max(bike.brakeF, bike.brakeR);
     bikeY = bike.y;
@@ -775,6 +780,10 @@ async function boot() {
     rain.update(); leaves.update(); shafts.update(c.x, c.z); birds.update(); insects.update(c.x, c.z);
     const riding = !frozen() && !ui.isMenuOpen() && !replay && game.mode !== 'finished' && !frozenCamera;
     if (riding) dust.emit(bike, dt, bike.groundKind, wetNow());
+    // riding in the wet spatters the bike and the rider; a ford washes some of it off, a new start is clean
+    const splash = bike.groundKind === 'mud' ? 1 : bike.groundKind === 'water' ? -2 : wetNow();
+    mudLevel = riding && bike.grounded ? Math.min(MUD_MAX, Math.max(0, mudLevel + splash * speedKmh(bike) / 3.6 * dt / MUD_METRES)) : mudLevel;
+    rider.setMud(mudLevel);
     dust.update(dt);
     speedLines.update(Math.hypot(bike.vx, bike.vz), dt, riding && !bike.crashed);
     hikers.update(dt, bike.x, bike.z);

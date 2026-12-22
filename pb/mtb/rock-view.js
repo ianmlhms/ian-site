@@ -36,7 +36,11 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float;
   uniform sampler2D uRock, uRockMoss, uRockWet, uNoise, uMoss;
-  uniform float uDetail;
+  #ifdef LOW
+    #define DETAIL false
+  #else
+    #define DETAIL true
+  #endif
   varying vec3 vWorld; varying vec3 vNormal; varying vec3 vColor; varying float vDist; varying float vLocalY; varying float vSeed; varying float vTop; varying vec3 vMP;
   ${PAINT_LIGHT_GLSL}
   const float SCALE = 0.21;                                           // 1 / metres per texture repeat
@@ -64,7 +68,7 @@ const FRAGMENT = `
     float yw = P.y + (nA - 0.5) * 1.5 + (nB - 0.5) * 0.5;
     float bed = yw * 0.72 + 0.34 * sin(yw * 1.3), id = floor(bed), f = fract(bed);
     float rim = min(f, 1.0 - f);
-    float open = smoothstep(0.28, 0.6, texture2D(uNoise, vec2(along * 0.05, id * 0.17 + 0.05)).g);        // how far a joint is weathered open along its length
+    float open = smoothstep(0.28, 0.6, DETAIL ? texture2D(uNoise, vec2(along * 0.05, id * 0.17 + 0.05)).g : nB);        // how far a joint is weathered open along its length
     float joint = (1.0 - smoothstep(0.015, 0.05 + 0.09 * open, rim)) * (0.35 + 0.65 * open);
     float vj = along * (0.24 + 0.14 * hash1(id)) + hash1(id + 7.0) * 9.0 + (nC - 0.5) * 0.09;                 // upright cracks: every bed breaks at its own places
     float crack = (1.0 - smoothstep(0.006, 0.03, abs(fract(vj) - 0.5))) * step(0.45, hash1(floor(vj) + id * 3.1));
@@ -75,7 +79,7 @@ const FRAGMENT = `
     sand = mix(vec3(sandL), sand, 0.42) * mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.83, 0.84), hash1(id + 3.0));
     sand = mix(sand, vec3(lum(sand)) * vec3(1.02, 0.98, 0.9), 0.35);
     sand *= (0.78 + 0.36 * nB) * (0.96 + 0.05 * sin(yw * 23.0 + nA * 9.0));
-    float streak = texture2D(uNoise, vec2((P.x + P.z) * 0.33, P.y * 0.045 + 0.2)).g;
+    float streak = DETAIL ? texture2D(uNoise, vec2((P.x + P.z) * 0.33, P.y * 0.045 + 0.2)).g : 0.55;
     sand *= 1.0 - 0.5 * smoothstep(0.5, 0.78, streak + 0.12 * (1.0 - f)) * face;
     // moss: cushions on every ledge and on top, a green skin on the damp foot and on the shaded sides, more when it is wet
     float damp = 1.0 - smoothstep(0.1, 2.4, vLocalY);
@@ -83,8 +87,7 @@ const FRAGMENT = `
     float shadeSide = 1.0 - clamp(dot(N, normalize(uSunDir)), 0.0, 1.0);
     float mossAmt = smoothstep(0.35, 0.8, N.y) * 0.95 + damp * 0.45 + ledge * 0.6 * face + face * shadeSide * 0.22 + uWet * 0.1;
     mossAmt = clamp(mossAmt * smoothstep(0.3, 0.68, nA * 0.45 + nB * 0.4 + nC * 0.25 + 0.06 + smoothstep(0.4, 0.8, N.y) * 0.25), 0.0, 0.94);
-    float curtain = smoothstep(0.5, 0.78, texture2D(uNoise, vec2((P.x + P.z) * 0.9, P.y * 0.05 + vSeed)).g) * smoothstep(0.25, 0.9, vTop) * face;     // ivy hanging over the edge
-    vec3 mossT = uDetail > 0.5 ? tri(uMoss, P, w, 0.5) : vec3(0.36, 0.5, 0.2);
+    vec3 mossT = DETAIL ? tri(uMoss, P, w, 0.5) : vec3(0.36, 0.5, 0.2);
     mossT = mix(vec3(lum(mossT)), mossT, 0.66) * vec3(0.98, 0.92, 0.9) * (0.62 + 0.6 * nC);
     float dark = (1.0 - 0.72 * joint * face) * (1.0 - 0.55 * crack * face);
     vec3 albedo = mix(sand * dark, mossT * mix(dark, 1.0, 0.5), mossAmt) * mix(vec3(1.0), vColor, 0.5) * 1.06;
@@ -106,11 +109,12 @@ const FRAGMENT = `
     if (vSeed > 2.5) {                                    // stones in and by the water: dark, wet, mossy, with a lit rim
       vec3 wet = tri(uRockWet, P, w, 0.45);
       albedo = mix(wet * 1.25, mossT * vec3(0.72, 0.84, 0.5), 0.2 + 0.3 * nB + 0.5 * smoothstep(0.2, 0.7, N.y)) * 1.15;      // (cushions on top, dark bare stone where it hangs over)
+      float curtain = smoothstep(0.5, 0.78, texture2D(uNoise, vec2((P.x + P.z) * 0.9, P.y * 0.05 + vSeed)).g) * smoothstep(0.25, 0.9, vTop) * face;
       // ferns and ivy hang from the top edge down the wet face (the Schiessentuempel ledge, the bank boulders)
       albedo = mix(albedo, mossT * vec3(0.52, 0.78, 0.4), curtain * 0.6);
       bumpL = 0.045 * mix(lum(wet), lum(mossT), 0.6);
     }
-    if (uDetail > 0.5) N = bumpNormal(N, P, bumpL, 1.0 - smoothstep(25.0, 80.0, vDist));
+    if (DETAIL) N = bumpNormal(N, P, bumpL, 1.0 - smoothstep(25.0, 80.0, vDist));
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
     vec3 col = paintLightW(albedo, N, sunMul, 1.35, P);
     col *= 1.0 - 0.25 * uWet;
@@ -124,8 +128,9 @@ export function createRockView({ scene, rocks, env, quality, textures }) {
   group.name = 'mtb-rocks';
   scene.add(group);
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...env.uniforms, uRock: { value: textures.sandstone }, uRockMoss: { value: textures.rockMoss }, uRockWet: { value: textures.rockWet }, uMoss: { value: textures.moss }, uDetail: { value: quality.id === 'low' ? 0 : 1 } },
+    uniforms: { ...env.uniforms, uRock: { value: textures.sandstone }, uRockMoss: { value: textures.rockMoss }, uRockWet: { value: textures.rockWet }, uMoss: { value: textures.moss } },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
+    defines: quality.id === 'low' ? { NO_RIDER_SHADE: '', LOW: '' } : {},
   });
   const models = buildRockModels();
   const sets = {};

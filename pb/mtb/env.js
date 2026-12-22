@@ -23,7 +23,7 @@ const KEYS = [
   { h: 9, el: 28, sun: c(1.0, 0.9, 0.72), i: 1.0, top: c(0.38, 0.55, 0.78), hor: c(0.76, 0.84, 0.9), amb: c(0.52, 0.62, 0.76), gnd: c(0.34, 0.3, 0.24), fog: c(0.72, 0.82, 0.9), dens: 0.0004, stars: 0, glow: 0.1, moon: 0 },
   { h: 13, el: 56, sun: c(1.0, 0.96, 0.86), i: 1.05, top: c(0.34, 0.52, 0.78), hor: c(0.72, 0.83, 0.92), amb: c(0.54, 0.66, 0.82), gnd: c(0.36, 0.32, 0.26), fog: c(0.7, 0.82, 0.93), dens: 0.00035, stars: 0, glow: 0.0, moon: 0 },
   { h: 17, el: 32, sun: c(1.0, 0.86, 0.62), i: 1.0, top: c(0.36, 0.5, 0.74), hor: c(0.9, 0.84, 0.76), amb: c(0.5, 0.57, 0.7), gnd: c(0.36, 0.3, 0.22), fog: c(0.86, 0.8, 0.7), dens: 0.0004, stars: 0, glow: 0.3, moon: 0 },
-  { h: 18.8, el: 9, sun: c(1.0, 0.64, 0.3), i: 0.92, top: c(0.2, 0.34, 0.64), hor: c(1.0, 0.68, 0.42), amb: c(0.62, 0.58, 0.7), gnd: c(0.46, 0.34, 0.26), fog: c(0.94, 0.7, 0.5), dens: 0.0005, stars: 0, glow: 1.0, moon: 0 },
+  { h: 18.8, el: 9, sun: c(1.0, 0.64, 0.3), i: 0.92, top: c(0.2, 0.34, 0.64), hor: c(1.0, 0.68, 0.42), amb: c(0.58, 0.6, 0.62), gnd: c(0.44, 0.36, 0.26), fog: c(0.94, 0.7, 0.5), dens: 0.0005, stars: 0, glow: 1.0, moon: 0 },
   { h: 20.4, el: 1.5, sun: c(1.0, 0.34, 0.26), i: 0.5, top: c(0.12, 0.13, 0.4), hor: c(1.0, 0.46, 0.38), amb: c(0.52, 0.46, 0.7), gnd: c(0.3, 0.22, 0.3), fog: c(0.72, 0.42, 0.5), dens: 0.00055, stars: 0.35, glow: 1.0, moon: 0.2 },
   { h: 21.8, el: -12, sun: c(0.6, 0.3, 0.4), i: 0.0, top: c(0.05, 0.07, 0.2), hor: c(0.3, 0.26, 0.44), amb: c(0.36, 0.42, 0.66), gnd: c(0.16, 0.17, 0.28), fog: c(0.2, 0.2, 0.36), dens: 0.0006, stars: 0.8, glow: 0.3, moon: 0.9 },
   { h: 23, el: -22, sun: c(0.45, 0.55, 0.8), i: 0.0, top: c(0.03, 0.05, 0.14), hor: c(0.12, 0.14, 0.26), amb: c(0.38, 0.48, 0.76), gnd: c(0.16, 0.2, 0.3), fog: c(0.1, 0.13, 0.24), dens: 0.0007, stars: 1, glow: 0.0, moon: 1 },
@@ -34,7 +34,7 @@ const WEATHER = Object.freeze({
   clear: { cloud: 0.28, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0 },
   cloudy: { cloud: 1, sun: 0.14, fog: 0.55, grey: 0.62, dim: 0.95, wet: 0.08, rain: 0, amb: 1.75, hd: 0, milk: 0 },           // clear air, a flat grey-white sky, soft shadows: no haze at all
   fog: { cloud: 0.8, sun: 0.1, fog: 48, grey: 0.75, dim: 0.97, wet: 0.35, rain: 0, amb: 1.7, hd: 0.03, milk: 0.9 },       // soft white volume between the trunks: near things crisp, each tree row paler, the far ones gone
-  rain: { cloud: 1, sun: 0.12, fog: 4.2, grey: 0.82, dim: 0.6, wet: 1, rain: 1, amb: 1.45, hd: 0.0012, milk: 0.1 },
+  rain: { cloud: 1, sun: 0.12, fog: 4.2, grey: 0.7, dim: 0.74, wet: 1, rain: 1, amb: 1.8, hd: 0.0012, milk: 0.1 },
 });
 
 /* the forest's own light: ambient tint under the canopy (clear / grey sky), colour of the lit air, its density per metre (noon, added at a low sun, added when wet) */
@@ -132,7 +132,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
     u.uUnderTint.value.set(...lerp3(UNDER_CLEAR, UNDER_GREY, cur.grey).map((v) => v * (1 + 0.24 * low)));      // (the eye opens up at a low sun)
     const airBase = lerp3(fog, AIR_GREEN.map((v) => v * (0.12 + 0.88 * day) * dim), 0.62 * (1 - cur.milk));
     u.uAirColor.value.set(...airBase.map((v) => v * (0.72 + 0.16 * cur.grey)));
-    u.uAirSun.value.copy(u.uSunColor.value).multiplyScalar(0.55);
+    u.uAirSun.value.copy(u.uSunColor.value).multiplyScalar(0.55 + 0.3 * low);
     u.uAir.value = (AIR_NOON + AIR_LOW * low + AIR_WET * cur.wet) * (0.06 + 0.94 * inForest);
     // the bike lamp: on from dusk, at night, and a little in thick fog or heavy rain
     const lamp = Math.max(smooth(0.45, -1, kf.el) * 0.9 + night * 0.1, (cur.fog > 6 || cur.rain > 0.5) ? 0.3 * (1 - smooth(10, 40, kf.el) * 0.7) : 0);
@@ -142,7 +142,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
 
   // sky dome
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
-    uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+    uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
       uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
@@ -196,7 +196,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
-  sky.renderOrder = -10;
+  sky.renderOrder = 10;                 // after everything solid (it lies on the far plane): sky behind trees and rocks is not painted at all
   sky.frustumCulled = false;
   sky.name = 'mtb-sky';
 

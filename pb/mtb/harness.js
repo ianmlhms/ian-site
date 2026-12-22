@@ -31,7 +31,7 @@ import { RUIN, RENAISSANCE, CHURCH } from './town-data.js';
 import { LEDGE, CHUTES, BOULDERS, ledgeTop, toWorld, cascadeFalls, bankBoulders } from './cascade.js';
 import { findAllJunctions } from './junctions.js';
 import { WAY_KINDS } from './config.js';
-import { WATER_KINDS } from './water.js';
+import { WATER_KINDS, findFalls, FALL_STEP } from './water.js';
 import { QUADTREE, WORLD, CAMERA } from './config.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -602,6 +602,8 @@ section('J water');
     check(`the cascade has ${CHUTES.length} falls side by side with a boulder between neighbours (parallel, not in series)`, ok);
     const falls = cascadeFalls(cas);
     let along = 0; for (const f of falls) along = Math.max(along, Math.abs((f.x - falls[0].x) * cas.f[0] + (f.z - falls[0].z) * cas.f[1]));
+    const drawn = findFalls(field.network, FALL_STEP), tallest = Math.max(...drawn.map((f) => f.top - f.bottom)), floating = drawn.filter((f) => f.top - surface.height(f.x, f.z) > 4).length;
+    check(`${drawn.length} falls drawn in the brooks, the tallest ${tallest.toFixed(1)} m, none stands free above the hillside`, tallest < 6 && floating === 0, `${floating} floating`);
     check(`the falls sit on one line across the river (spread along the flow ${along.toFixed(2)} m), each ${(falls[0].top - falls[0].bottom).toFixed(1)} m high`, along < 0.01 && falls.every((f) => f.top - f.bottom > 2), `${along}`);
     // the bank boulders: none on a way the bike rides (trails, paths, tracks)
     const bank = bankBoulders(cas, surface, net), RIDE_KINDS = ['trail', 'path', 'track'];

@@ -61,7 +61,8 @@ export function buildWaterChunks(network, skip = null) {
 const FALL_MIN_DROP = 0.35;        // m of water level between two neighbouring samples that makes a waterfall
 
 /** Waterfalls: runs of steep samples along a stream become vertical curtains. Returns [{ x, z, nx, nz, fx, fz, top, bottom, width }] (nx, nz = across the stream, fx, fz = the flow direction). */
-export function findFalls(network) {
+export const FALL_STEP = 2.6;          // m: a steep brook is drawn as steps of about this height, not as one curtain as high as the hillside
+export function findFalls(network, maxDrop = Infinity) {
   const S = network.samples;
   const falls = [];
   for (const info of network.ways) {
@@ -76,7 +77,7 @@ export function findFalls(network) {
         let top = S.water[a], bottom = S.water[b], last = b;
         while (j < info.first + info.count - 1) {
           const a2 = dir > 0 ? j : j + 1, b2 = dir > 0 ? j + 1 : j;
-          if (S.water[a2] - S.water[b2] < FALL_MIN_DROP * 0.5) break;
+          if (S.water[a2] - S.water[b2] < FALL_MIN_DROP * 0.5 || top - S.water[b2] > maxDrop) break;
           bottom = S.water[b2]; last = b2; j++;
         }
         const mid = Math.round((a + last) / 2);

@@ -13,6 +13,7 @@ const THREE = window.THREE;
 const REFILL_DISTANCE = 5;
 const ALWAYS_DRAWN = 45;                // trees closer than this are drawn at every quality (the bike collides with them)
 const FADE_SECONDS = 0.9;               // a newly built instance dissolves in over this long (hides the rebuild, never an instant pop)
+const JUMP = 60;                        // m the camera moves at once: rebuild everything now instead of dissolving a forest in around the rider
 const FADE_STEPS = 32;                  // iParams.w = the sway phase (0 .. 1) + the dissolve step (0 .. FADE_STEPS)
 const SCAN_BUDGET_MS = 1.2;             // time-sliced block scan: a rebuild pays at most this many ms of CPU per frame, never one big hitch
 const LOOKAHEAD_SECONDS = 2.0;          // the cheap far tier leans this many seconds of travel into the heading (built and visible before the rider gets there)
@@ -60,13 +61,15 @@ const FRAGMENT = `
   precision highp float;
   uniform float uCrown; uniform sampler2D uNoise, uAtlas, uBarkBeech, uBarkOak;
   varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed; varying float vFade;
+  #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
   void main(){
     if (vFade < 0.99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vFade) discard;
     float tile = floor(vLeaf + 0.001);
     float rnd = fract(vLeaf) * 2.0;
     vec3 N = normalize(vNormal);
-    if (!gl_FrontFacing && tile >= 0.0) N = -N;
+    float needles = step(5.5, tile) * step(tile, 6.5), frond = step(1.5, tile) * step(tile, 2.5);
+    if (!gl_FrontFacing && tile >= 0.0 && needles + frond < 0.5) N = -N;                      // (a spruce branch and a fern frond keep the light of their upper side: from below they were black)
     vec3 albedo = vColor;
     float isLeaf = 0.0;
     float farCrown = 0.0;
@@ -90,7 +93,12 @@ const FRAGMENT = `
       // painted bark, projected from the two horizontal axes (trunks are upright): beech smooth grey-green, oak and everything else dark and furrowed
       vec3 aw = pow(abs(N), vec3(4.0)); float wx = aw.x / (aw.x + aw.z + 0.0001);
       vec2 uvx = vec2(vWorld.z * 0.62, -vWorld.y * 0.52), uvz = vec2(vWorld.x * 0.62 + 0.4, -vWorld.y * 0.52);
+      #ifdef LOW
+        vec2 uvb = wx > 0.5 ? uvx : uvz;
+        vec3 tb = tile > -2.5 ? texture2D(uBarkOak, uvb).rgb : texture2D(uBarkBeech, uvb).rgb;
+      #else
       vec3 tb = tile > -2.5 ? texture2D(uBarkOak, uvx).rgb * wx + texture2D(uBarkOak, uvz).rgb * (1.0 - wx) : texture2D(uBarkBeech, uvx).rgb * wx + texture2D(uBarkBeech, uvz).rgb * (1.0 - wx);
+      #endif
       float ao = clamp(dot(vColor, vec3(0.333)) / (tile > -2.5 ? 0.4 : 0.55), 0.35, 1.25);       // the model's own darkening (foot, moss, limbs) rides on the painting
       albedo = tb * ao * (tile > -2.5 ? 1.15 : 1.0);
       float k = texture2D(uNoise, vWorld.xz * 0.35 + vWorld.yy * 0.12).g;
@@ -132,7 +140,9 @@ const FRAGMENT = `
       col += albedo * vec3(0.86, 1.0, 0.42) * uSunColor * trans * 0.6 * sunMul;
     } else {
       lightUnder = farCrown > 0.5 ? 1.0 - smoothstep(0.3, 0.8, vHeight) : 1.0;
-      if (tile < -1.5) { float dist = length(cameraPosition - vWorld); N = bumpNormal(N, vWorld, bump, 0.05 * (1.0 - smoothstep(10.0, 40.0, dist))); }
+      #ifndef LOW
+        if (tile < -1.5) { float dist = length(cameraPosition - vWorld); N = bumpNormal(N, vWorld, bump, 0.05 * (1.0 - smoothstep(10.0, 40.0, dist))); }
+      #endif
       col = paintLightW(albedo * (tile < -1.5 ? 0.98 : 1.3), N, sunMul, 1.05, vWorld);
     }
     col = mix(col, uFogColor * vec3(0.8, 0.88, 0.8), farCrown * 0.38 * smoothstep(50.0, 220.0, vDist));          // air between you and the far stand: the distance recedes instead of standing as a flat green strip
@@ -150,7 +160,7 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
   scene.add(group);
   const make = (bend, flutter, crown = 0) => new THREE.ShaderMaterial({
     uniforms: { ...env.uniforms, uAtlas: { value: textures.leafAtlas }, uBarkBeech: { value: textures.barkBeech }, uBarkOak: { value: textures.barkOak }, uBend: { value: bend }, uFlutter: { value: flutter }, uCrown: { value: crown } },
-    vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
+    vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, defines: Q.id === 'low' ? { LOW: '' } : {},
   });
   const treeMat = make(0.035, 0.05, 1), lowMat = make(0.012, 0.03), deadMat = make(0.0, 0.0), grassMat = make(0.16, 0.02);
 
@@ -280,6 +290,7 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     for (const [name, list, radius] of lists) {
       for (let i = 0; i < list.length; i += U_STRIDE) {
         if (Math.hypot(list[i] - s.cx, list[i + 2] - s.cz) > radius) continue;
+        if (name === 'fern' && list[i + 5] > Q.treeDensity) continue;                  // (seed: thinned like the trees on the lower levels)
         if (putStage(name, list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4], list[i + 5], list[i + 6], list[i + 7], 1, s.spawnNext, s.now)) s.under++;
       }
     }
@@ -348,7 +359,7 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     update(cx, cz, vx = 0, vz = 0, now = 0, force = false) {
       const speed = Math.hypot(vx, vz), ahead = Math.min(LOOKAHEAD_MAX, speed * LOOKAHEAD_SECONDS);
       const ax = cx + (speed > 0.5 ? vx / speed : 0) * ahead, az = cz + (speed > 0.5 ? vz / speed : 0) * ahead;
-      if (force) {
+      if (force || Math.hypot(cx - last.x, cz - last.z) > JUMP) {      // (a new start or a reset far away: the forest is there with the first picture)
         startScan(cx, cz, ax, az, now);
         while (!stepScan(Infinity)) { /* no budget on the one-off synchronous build behind the loading screen */ }
         commitScan(true);

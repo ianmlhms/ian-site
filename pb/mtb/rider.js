@@ -27,24 +27,31 @@ const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 const VERTEX = `
   attribute vec3 color;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; varying vec3 vP; varying float vLow; uniform float uFloor;
   void main(){
     vec4 wp = modelMatrix * vec4(position, 1.0);
-    vN = normalize(mat3(modelMatrix) * normal); vC = color; vWorld = wp.xyz;
+    vN = normalize(mat3(modelMatrix) * normal); vC = color; vWorld = wp.xyz; vP = position; vLow = wp.y - uFloor;
     vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
     gl_Position = projectionMatrix * mv;
   }
 `;
 const FRAGMENT = `
   precision highp float;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; uniform float uAlpha; uniform vec3 uTint;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; varying vec3 vP; varying float vLow; uniform float uAlpha, uMud; uniform vec3 uTint;
+  #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
+  // mud splashes: round specks of different sizes in a grid of the part's own space
+  float specks(vec3 p, float size){
+    vec3 q = p / size, c = floor(q), h = fract(sin(vec3(dot(c, vec3(12.9, 78.2, 37.7)), dot(c, vec3(39.3, 11.1, 83.1)), dot(c, vec3(73.1, 52.2, 9.7)))) * 43758.5);
+    return smoothstep(0.42, 0.2, length(fract(q) - 0.35 - 0.3 * h) / (0.45 + h.x)) * step(h.y, uMud * (1.15 - 0.55 * vLow));
+  }
   void main(){
     vec3 N = normalize(vN);
     if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vWorld);
-    ownShadow = 0.0;
-    vec3 c = paintLightW(vC, N, mix(1.0, 0.8, uCloud * 0.6), 1.0, vWorld);
+    vec3 base = vC;
+    if (uMud > 0.02) base = mix(base, vec3(0.27, 0.2, 0.14), max(max(specks(vP, 0.03), specks(vP + 3.7, 0.055)), 0.55 * uMud * smoothstep(0.75, 0.1, vLow)) * 0.88);
+    vec3 c = paintLightW(base, N, mix(1.0, 0.8, uCloud * 0.6), 1.0, vWorld);
     c += uAmbSky * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * 0.12 * vC;              // a faint rim keeps the dark parts readable against the forest
     c *= 1.0 - 0.2 * uWet;
     gl_FragColor = vec4(applyFogW(pow(c, vec3(0.97)), vDist, vWorld.y) * uTint, uAlpha);
@@ -99,6 +106,16 @@ function wheelGeometry(rimColor, tyreColor, tyreMinor = 0.034) {
   return b.build();
 }
 
+/** A closed round body lofted along y through rings [x, y, radius, width factor in z] (the ends taper to a point). */
+function loft(b, rings, paint, segs = 14) {
+  const first = rings[0], last = rings[rings.length - 1];
+  const all = [[first[0], first[1] - first[2] * 0.4, first[2] * 0.05, first[3]], ...rings, [last[0], last[1] + last[2] * 0.4, last[2] * 0.05, last[3]]];
+  const t = tube(all.map((r) => V3(r[0], r[1], 0)), all.map((r) => r[2]), segs, false);
+  const wide = t.pos.map((v, i) => (i % 3 === 2 ? v * all[Math.floor(i / 3 / (t.pos.length / 3 / all.length))][3] : v));
+  b.addArrays(wide, t.nor, t.idx, paint);
+}
+function rodPath(b, pts, r, color) { for (let i = 1; i < pts.length; i++) rod(b, pts[i - 1], pts[i], r, r, color, 5); }
+
 /** Two-bone IK in 3D: the joint position for a chain root -> end of lengths l1, l2; `pole` is the direction the joint bends towards. */
 function ik(root, end, l1, l2, pole, out) {
   const d = end.clone().sub(root);
@@ -131,10 +148,10 @@ export const HELMET_HEX = Object.freeze({ plain: '#f2f0e6', stripe: '#f2f0e6', f
 export function createRider(env, palette = {}) {
   const look = BIKE_LOOK[palette.bike] || BIKE_LOOK.trail;
   const frameC = col(palette.frame || '#d8452e'), jerseyC = col(palette.jersey || '#2b6fd0'), helmetC = col(palette.helmet || '#f2f0e6');
-  const shortsC = col('#2a3340'), skinC = col('#d9a67f'), darkC = col('#25282b'), glovesC = col('#30343a'), shoeC = col('#3a3f46'), padC = col('#1d2023');
+  const shortsC = col('#2a3340'), skinC = col('#d9a67f'), darkC = col('#25282b'), glovesC = col('#30343a'), shoeC = col('#3a3f46'), padC = col('#1d2023'), packC = col('#2f3640'), sockC = col('#e9e7df'), soleC = col('#d8d3c4');
   const tyreC = col('#1d1e20'), rimC = col('#aeb4b8'), forkC = col('#c9a23a');
   const ghost = palette.ghost === true;
-  const material = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uAlpha: { value: ghost ? 0.42 : 1 }, uTint: { value: ghost ? new THREE.Vector3(0.7, 0.9, 1.25) : new THREE.Vector3(1, 1, 1) } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: ghost, depthWrite: !ghost });
+  const material = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uMud: { value: 0 }, uFloor: { value: 0 }, uAlpha: { value: ghost ? 0.42 : 1 }, uTint: { value: ghost ? new THREE.Vector3(0.7, 0.9, 1.25) : new THREE.Vector3(1, 1, 1) } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide, transparent: ghost, depthWrite: !ghost });
   const meshOf = (b) => { const m = new THREE.Mesh(b.build ? b.build() : b, material); m.frustumCulled = false; return m; };
 
   const root = new THREE.Group(); root.name = 'mtb-rider';
@@ -147,10 +164,6 @@ export function createRider(env, palette = {}) {
   rod(fb, V3(0.02, 0.325, 0), HEAD_LOW.clone().add(V3(-0.01, 0.01, 0)), 0.03, 0.028, frameC, 8);          // down tube
   rod(fb, SEAT_CLUSTER.clone().add(V3(0.0, -0.02, 0)), HEAD_TOP.clone().add(V3(-0.005, -0.03, 0)), 0.022, 0.024, frameC, 7);     // top tube
   rod(fb, HEAD_LOW, HEAD_TOP, 0.032, 0.032, frameC, 8);                                      // head tube
-  for (const s of [-1, 1]) {
-    rod(fb, BB.clone().add(V3(0, 0, s * 0.02)), REAR_AXLE.clone().add(V3(0, 0, s * 0.062)), 0.014, 0.011, frameC, 5);                // chain stays
-    rod(fb, REAR_AXLE.clone().add(V3(0, 0, s * 0.062)), SEAT_CLUSTER.clone().add(V3(0.01, -0.06, s * 0.012)), 0.01, 0.01, frameC, 5);   // seat stays
-  }
   if (look.shock) {
     rod(fb, V3(-0.3, 0.62, 0.0), V3(-0.38, 0.345, 0), 0.012, 0.012, darkC, 5);                // rear shock link (a small linkage rod)
     rod(fb, V3(-0.12, 0.5, 0.03), V3(-0.3, 0.36, 0.03), 0.026, 0.02, forkC, 6);                // the rear shock body
@@ -158,14 +171,22 @@ export function createRider(env, palette = {}) {
   fb.add(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20).rotateX(Math.PI / 2), M(0, 0.31, 0.055), () => darkC);     // chainring
   rod(fb, V3(0.0, 0.31, 0.058), V3(-0.56, 0.355, 0.056), 0.004, 0.004, [0.2, 0.2, 0.22], 3);       // chain (upper run)
   rod(fb, V3(0.0, 0.21, 0.058), V3(-0.56, 0.31, 0.056), 0.004, 0.004, [0.2, 0.2, 0.22], 3);        // chain (lower run)
-  fb.add(new THREE.BoxGeometry(0.06, 0.1, 0.03), M(-0.58, 0.28, 0.06), () => darkC);         // derailleur
-  fb.add(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 16).rotateX(Math.PI / 2), M(REAR_AXLE.x, REAR_AXLE.y, 0.045), () => [0.45, 0.46, 0.5]);   // cassette
-  fb.add(new THREE.BoxGeometry(0.035, 0.07, 0.02), M(REAR_AXLE.x + 0.03, REAR_AXLE.y + 0.09, -0.06), () => darkC);    // rear caliper
   bikeG.add(meshOf(fb));
+  // the rear end: stays, derailleur, cassette, caliper; it turns about the bottom bracket when the shock works
+  const swingG = new THREE.Group(); swingG.position.copy(BB); bikeG.add(swingG);
+  const wb = new Builder();
+  for (const s of [-1, 1]) {
+    rod(wb, BB.clone().add(V3(0, 0, s * 0.02)), REAR_AXLE.clone().add(V3(0, 0, s * 0.062)), 0.014, 0.011, frameC, 5);                // chain stays
+    rod(wb, REAR_AXLE.clone().add(V3(0, 0, s * 0.062)), SEAT_CLUSTER.clone().add(V3(0.01, -0.06, s * 0.012)), 0.01, 0.01, frameC, 5);   // seat stays
+  }
+  wb.add(new THREE.BoxGeometry(0.06, 0.1, 0.03), M(-0.58, 0.28, 0.06), () => darkC);         // derailleur
+  wb.add(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 16).rotateX(Math.PI / 2), M(REAR_AXLE.x, REAR_AXLE.y, 0.045), () => [0.45, 0.46, 0.5]);   // cassette
+  wb.add(new THREE.BoxGeometry(0.035, 0.07, 0.02), M(REAR_AXLE.x + 0.03, REAR_AXLE.y + 0.09, -0.06), () => darkC);    // rear caliper
+  const swing = meshOf(wb); swing.position.copy(BB).negate(); swingG.add(swing);
 
   // ---- wheels
   const wheelGeo = wheelGeometry(rimC, tyreC, look.tyre);
-  const rearWheel = new THREE.Mesh(wheelGeo, material); rearWheel.position.copy(REAR_AXLE); rearWheel.frustumCulled = false; bikeG.add(rearWheel);
+  const rearWheel = new THREE.Mesh(wheelGeo, material); rearWheel.position.copy(REAR_AXLE).sub(BB); rearWheel.frustumCulled = false; swingG.add(rearWheel);
 
   // ---- steering assembly: bars, stem, upper fork (rotates about the head-tube axis)
   const steerG = new THREE.Group(); steerG.position.copy(HEAD_TOP); bikeG.add(steerG);
@@ -220,8 +241,11 @@ export function createRider(env, palette = {}) {
   // ---- rider parts
   const body = new THREE.Group(); tilt.add(body);
   const torsoB = new Builder();
-  capsule(torsoB, TORSO, 0.105, 0.125, jerseyC, 0.78, 1.55, 10, (v, n, c) => { const back = v.x < -0.02 ? 1 : 0; return back && v.y > 0.1 && v.y < 0.42 ? mul(darkC, 1.1) : mul(c, 0.88 + 0.2 * Math.min(1, v.y / TORSO)); });   // jersey + hydration pack on the back
-  torsoB.add(new THREE.BoxGeometry(0.1, 0.34, 0.2), M(-0.095, 0.26, 0), () => [0.15, 0.17, 0.2]);
+  loft(torsoB, [[0.015, -0.13, 0.05, 1.3], [0.0, -0.07, 0.108, 1.36], [-0.015, 0.03, 0.12, 1.32]], () => shortsC);                      // the seat of the shorts: the body and the legs are one
+  loft(torsoB, [[-0.01, -0.02, 0.112, 1.3], [-0.018, 0.02, 0.123, 1.34], [-0.045, 0.14, 0.118, 1.36], [-0.06, 0.28, 0.128, 1.46], [-0.045, 0.39, 0.134, 1.56], [-0.012, 0.47, 0.118, 1.55], [0.012, 0.53, 0.08, 1.2], [0.03, 0.57, 0.05, 1.05]],
+    (v) => mul(jerseyC, v.y < 0.03 ? 0.72 : 0.92 + 0.14 * Math.min(1, Math.max(0, v.y / TORSO))));                                       // jersey: a rounded back, the hem over the shorts, up to the collar
+  loft(torsoB, [[-0.16, 0.06, 0.03, 1.8], [-0.175, 0.1, 0.066, 1.75], [-0.2, 0.25, 0.078, 1.6], [-0.19, 0.38, 0.068, 1.55], [-0.165, 0.44, 0.03, 1.5]], (v) => mul(packC, v.x < -0.225 ? 1.25 : 1));          // the hydration pack
+  for (const s of [-1, 1]) rodPath(torsoB, [V3(-0.15, 0.42, s * 0.09), V3(-0.04, 0.545, s * 0.105), V3(0.075, 0.47, s * 0.115), V3(0.085, 0.3, s * 0.13), V3(-0.02, 0.12, s * 0.155)], 0.014, packC);       // and its straps
   const torso = meshOf(torsoB); body.add(torso);
   const headB = new Builder();
   if (look.fullFace) headB.add(new THREE.BoxGeometry(0.1, 0.07, 0.14), M(0.12, 0.13, 0, 1, 1, 1, 0, 0, -0.35), () => mul(helmetC, 0.9));        // the full-face chin bar
@@ -234,14 +258,14 @@ export function createRider(env, palette = {}) {
   headB.add(new THREE.BoxGeometry(0.03, 0.05, 0.15), M(0.108, 0.19, 0, 1, 1, 1), () => [0.1, 0.12, 0.14]);                    // goggle lens
   const head = meshOf(headB); body.add(head);
 
-  const limbMeshes = {};
-  const mk = (name, len, r0, r1, color, sx = 1, sz = 1, shade = null) => { const b = new Builder(); capsule(b, len, r0, r1, color, sx, sz, 8, shade); const m = meshOf(b); body.add(m); limbMeshes[name] = m; return m; };
-  const kneePad = (v, n, c) => (v.y > 0.02 && v.y < 0.2 && n.x > 0.2 ? padC : c);
-  const thighs = [mk('thighL', THIGH, 0.073, 0.058, shortsC, 1, 1), mk('thighR', THIGH, 0.073, 0.058, shortsC, 1, 1)];
-  const shins = [mk('shinL', SHIN, 0.056, 0.04, skinC, 1, 1, (v, n, c) => (v.y > 0.01 && v.y < 0.2 ? padC : v.y < 0.33 ? c : mul(c, 0.95))), mk('shinR', SHIN, 0.056, 0.04, skinC, 1, 1, (v, n, c) => (v.y > 0.01 && v.y < 0.2 ? padC : c))];
-  const uppers = [mk('upperL', UPPER_ARM, 0.05, 0.043, jerseyC, 1, 1), mk('upperR', UPPER_ARM, 0.05, 0.043, jerseyC, 1, 1)];
-  const lowers = [mk('foreL', FOREARM, 0.042, 0.036, skinC, 1, 1, (v, n, c) => (v.y > FOREARM - 0.02 ? glovesC : c)), mk('foreR', FOREARM, 0.042, 0.036, skinC, 1, 1, (v, n, c) => (v.y > FOREARM - 0.02 ? glovesC : c))];
-  const shoeGeo = (() => { const b = new Builder(); capsule(b, 0.2, 0.04, 0.036, shoeC, 1.1, 0.95, 8); return b.build(); })();
+  // every colour is a part of its own (sleeve, bare arm, knee pad, sock): hard edges, not a blend from one ring of vertices to the next
+  const limb = (parts) => { const wrap = new Builder(); for (const [from, len, r0, r1, c, x = 0] of parts) { const p = new Builder(); capsule(p, len, r0, r1, c, 1, 1, 10); wrap.add(p.build(), M(x, from, 0), (v, n, i) => c); } const m = meshOf(wrap); body.add(m); return m; };
+  const thighOf = () => limb([[0, THIGH - 0.03, 0.088, 0.066, shortsC], [THIGH - 0.03, 0.03, 0.05, 0.048, skinC]]);
+  const shinOf = () => limb([[0, SHIN, 0.05, 0.036, skinC], [0.1, 0.1, 0.053, 0.05, skinC, -0.012], [-0.035, 0.17, 0.057, 0.052, padC, 0.008], [SHIN - 0.12, 0.12, 0.043, 0.04, sockC]]);       // (calf, knee pad, sock)
+  const upperOf = () => limb([[-0.01, UPPER_ARM - 0.05, 0.063, 0.052, jerseyC], [UPPER_ARM - 0.06, 0.06, 0.039, 0.037, skinC]]);
+  const foreOf = () => limb([[0, FOREARM, 0.039, 0.029, skinC], [FOREARM - 0.05, 0.05, 0.034, 0.036, glovesC]]);
+  const thighs = [thighOf(), thighOf()], shins = [shinOf(), shinOf()], uppers = [upperOf(), upperOf()], lowers = [foreOf(), foreOf()];
+  const shoeGeo = (() => { const b = new Builder(); capsule(b, 0.19, 0.04, 0.036, shoeC, 0.95, 1.05, 10); b.add(new THREE.BoxGeometry(0.022, 0.25, 0.086), M(0.035, 0.095, 0), () => soleC); return b.build(); })();
   const shoes = [new THREE.Mesh(shoeGeo, material), new THREE.Mesh(shoeGeo, material)];
   for (const s of shoes) { s.frustumCulled = false; body.add(s); }
   const gloveGeo = (() => { const b = new Builder(); capsule(b, 0.06, 0.04, 0.036, glovesC, 1, 1, 8); return b.build(); })();
@@ -254,7 +278,8 @@ export function createRider(env, palette = {}) {
   const forkAxisUp = FORK_AXIS.clone().negate();
   const lampWorld = V3(0, 0, 0), lampDirWorld = V3(1, -0.12, 0);
   const steerQ = new THREE.Quaternion();
-  let spin = 0;
+  let spin = 0, crankShown = 0, lastCrank = 0;
+  const bodyFromBike = new THREE.Matrix4();
 
   function poseBody(state, extra) {
     const stand = pose.stand, back = pose.back;
@@ -282,7 +307,7 @@ export function createRider(env, palette = {}) {
     // handlebar rotates with the steering: the hands follow it
     const handBase = V3(0, 0, 0);
     // legs
-    const crankAngle = stand > 0.5 ? 0 : state.crank;
+    const crankAngle = crankShown;
     const stepPos = (side) => { const a = crankAngle + (side > 0 ? 0 : Math.PI); return V3(Math.cos(a) * CRANK_R, BB.y + Math.sin(a) * CRANK_R, side * 0.095); };
     for (let k = 0; k < 2; k++) {
       const side = k === 0 ? -1 : 1;
@@ -290,6 +315,7 @@ export function createRider(env, palette = {}) {
       pedals[k].position.copy(pedal); pedals[k].position.z = side * 0.14;
       const ankle = pedal.clone().add(V3(-0.03, 0.075, 0));
       ankle.z = side * 0.115;
+      ankle.applyMatrix4(bodyFromBike);                                // (the feet stay on the pedals when the frame sinks into the suspension or the body hangs off)
       const h = V3(hip.x, hip.y, side * 0.085);
       const knee = ik(h, ankle, THIGH, SHIN, V3(1, 0.15, side * 0.28), tmpA).clone();
       place(thighs[k], h, knee); place(shins[k], knee, ankle);
@@ -305,7 +331,7 @@ export function createRider(env, palette = {}) {
       const gripLocal = V3(0.045 + Math.sin(steerAng * side * 0) * 0, 0.07, side * (BAR_HALF - 0.05));
       // rotate the grip about the head-tube axis by the steer angle
       gripLocal.applyAxisAngle(forkAxisUp.clone().normalize(), steerAng);
-      const hand = HEAD_TOP.clone().add(gripLocal);
+      const hand = HEAD_TOP.clone().add(gripLocal).applyMatrix4(bodyFromBike);
       const elbow = ik(shoulderS, hand, UPPER_ARM, FOREARM, V3(-0.3, -0.5 - 0.2 * stand, side * 1.0), tmpB).clone();
       place(uppers[k], shoulderS, elbow); place(lowers[k], elbow, hand);
       gloves[k].position.copy(hand).add(V3(0, -0.01, 0)); gloves[k].quaternion.setFromUnitVectors(V3(0, 1, 0), V3(0, 0, side)); gloves[k].position.z -= side * 0.03;
@@ -320,6 +346,7 @@ export function createRider(env, palette = {}) {
     apply(state, extra) {
       root.position.set(state.x, state.y, state.z);
       root.rotation.set(0, -state.heading, 0);
+      material.uniforms.uFloor.value = state.y;
       // the bike leans fully into the turn, the rider a little less (hips out, head up)
       tilt.rotation.set(state.lean * 0.9, 0, extra.pitch);
       body.rotation.set(-state.lean * 0.16, 0, 0);
@@ -341,8 +368,18 @@ export function createRider(env, palette = {}) {
       // steering about the (tilted) head-tube axis; the fork lowers slide up the axis when compressing
       steerQ.setFromAxisAngle(forkAxisUp.clone().normalize(), -state.steer * 0.35);
       steerG.quaternion.copy(steerQ);
-      lowerG.position.copy(forkAxisUp).multiplyScalar(comp * look.travel);
-      crankG.rotation.z = (pose.stand > 0.5 ? 0 : state.crank);
+      // the suspension works against the ground: the wheels stay on it, the frame (and the rider with it) sinks
+      const dive = comp * look.travel, squat = look.shock ? dive * 0.85 : 0;
+      lowerG.position.copy(forkAxisUp).multiplyScalar(dive / -FORK_AXIS.y);
+      swingG.rotation.z = -Math.asin(squat / (WHEELBASE / 2));
+      bikeG.position.y = -(dive + squat) / 2; bikeG.rotation.z = -(dive - squat) / WHEELBASE;
+      bikeG.updateMatrix(); body.updateMatrix();
+      bodyFromBike.copy(body.matrix).invert().multiply(bikeG.matrix);
+      // the crank turns with the legs and comes to rest with level pedals when the rider stands or coasts
+      const turned = state.crank - lastCrank; lastCrank = state.crank;
+      const level = Math.round(crankShown / Math.PI) * Math.PI;
+      crankShown += pose.stand < 0.5 && Math.abs(turned) > 1e-5 && Math.abs(turned) < 1 ? turned : (level - crankShown) * Math.min(1, dt * 7);
+      crankG.rotation.z = crankShown;
       for (const p of pedals) p.rotation.z = 0;
       poseBody(state, extra);
       root.updateMatrixWorld(true);
@@ -350,6 +387,8 @@ export function createRider(env, palette = {}) {
       steerG.localToWorld(lampWorld.set(0.1, 0.1, 0));
       lampDirWorld.set(1, -0.14, 0).transformDirection(tilt.matrixWorld);
     },
+    /** Mud on the bike and the rider, 0 clean .. 1 caked. */
+    setMud(k) { material.uniforms.uMud.value = k; },
     /** Lamp: writes the world position / direction (the bike lamp). */
     lamp(posOut, dirOut) { posOut.copy(lampWorld); dirOut.copy(lampDirWorld); },
     setVisible(v) { root.visible = v; },
