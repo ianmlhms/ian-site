@@ -119,7 +119,7 @@ void main() {
   float sunVis = 1.0 - uCloudCover * 0.82;
   float rl = max(dot(R, L), 0.0);
   // far away the ripples are smaller than a pixel: there the sun's path is a wide soft shimmer instead of single glints
-  vec3 specCol = uSunColor * (pow(rl, mix(1400.0, 260.0, lod)) * mix(90.0, 5.0, lod) + pow(rl, mix(160.0, 50.0, lod)) * mix(2.2, 0.7, lod) + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7);
+  vec3 specCol = uSunColor * (pow(rl, mix(1400.0, 260.0, lod)) * mix(90.0, 5.0, lod) + pow(rl, mix(160.0, 50.0, lod)) * mix(2.2, 0.7, lod) + pow(rl, 18.0) * 0.06) * sunVis * (1.0 - uNight * 0.7) * (1.0 - 0.8 * smoothstep(0.7, 1.0, uCloudCover));      // (hardly a glint without a sun)
   // light reaching into the water
   float sunUp = clamp(L.y, 0.0, 1.0);
   vec3 sunL = uSunColor * (0.3 + 0.7 * sunUp);
@@ -413,10 +413,11 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
   }
 
   const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C), eTab = new Float64Array(16 * C);
-  /** The broken wave that left its foam on the water at z: the nearest one in front of it (towards the beach), or null. */
-  function waveBefore(z) {
+  /** The wave that left its foam on the water at z: the nearest one in front of it (towards the beach), or null. next = the wave whose front
+   *  rows are at z (two close waves overlap there). */
+  function waveBefore(z, next = null) {
     let best = null, dist = 70;
-    for (const w of ocean.waves) { const back = z - (w.zc + 10 * w.L); if (back >= -2 && back < dist) { best = w; dist = back; } }
+    for (const w of ocean.waves) { const back = z - (w.zc + 10 * w.L); if ((next ? w.zc < next.zc : back >= -2) && back < dist) { best = w; dist = back; } }
     return best;
   }
   /** How much of it is left at z, column j. */
@@ -442,7 +443,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
       const wi = rowW[r];
       let r1 = r;
       while (r1 < nRows && rowKind[r1] === 1 && rowW[r1] === wi) r1++;
-      const w = waves[wi], before = waveBefore(w.zc - 10 * w.L);
+      const w = waves[wi], before = waveBefore(w.zc - 10 * w.L, w);
       for (let j = 0; j < C; j++) {
         const x = colX[j];
         ocean.controlPoints(w, x, cp, stOut);

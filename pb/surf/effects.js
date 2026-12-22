@@ -409,7 +409,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       wake.visible = env.uniforms.uUnder.value < 0.5;
       pUniforms.uScale.value = camera.projectionMatrix.elements[5] * viewH * 0.5;
       rainU.uCamPos.value.copy(camera.position); rainU.uT.value = t; rainU.uRain.value = env.rain;
-      rain.visible = env.rain > 0.02;
+      rain.visible = env.rain > 0.02 && env.uniforms.uUnder.value < 0.5;
       const under = env.uniforms.uUnder.value;
       shaftGroup.visible = under > 0.02;
       if (shaftGroup.visible) {

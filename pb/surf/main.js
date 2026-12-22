@@ -374,6 +374,7 @@ async function boot() {
     // under water?
     const camS = ocean.sample(camera.position.x, camera.position.z, camera.position.y + 0.05, { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 });
     const isUnder = camera.position.y < camS.y - 0.05;
+    under = isUnder ? Math.max(under, 0.51) : Math.min(under, 0.5);       // the shaders switch sides at 0.5: in the same frame as the camera, only the blur and the light shafts ease in
     under += ((isUnder ? 1 : 0) - under) * Math.min(1, dt * 12);
     env.uniforms.uUnder.value = under;
     env.applyLights({ sunLight, hemi, scene });
