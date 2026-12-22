@@ -1,0 +1,7 @@
+// node scripts/pacman/ghosts-check.mjs : all four ghosts leave their house in time and stay out, at 30 to 144 Hz
+import fs from 'node:fs';import assert from 'node:assert';
+const s=fs.readFileSync(new URL('../../pb/pacman.html',import.meta.url),'utf8'),get=re=>{const m=s.match(re);assert(m,'not found: '+re);return m[0];};
+const src=[get(/const raw=\[[\s\S]*?\]/)+';','const AT_CENTRE=1e-6,W=28,H=31;let phase=0,fright=0,ghosts=[],p={x:13,y:22,d:{x:-1,y:0}};',get(/const dirs=.*?phaseLen=\[.*?\];/),get(/function wall\(.*/).split(/(?=function )/)[0],get(/function can\(.*/).split(/(?=function )/)[0],get(/function target\(.*/),get(/const inHouse=.*/),get(/function chooseGhost\(.*/),get(/function nextCentre\(.*/),get(/function moveEntity\(.*/)].join('\n');
+const run=new Function(src+`;return (hz,ph,fr)=>{phase=ph;fright=fr;ghosts=[[13,10,0],[13,13,1.8],[12,13,4],[15,13,6]].map((a,i)=>({x:a[0],y:a[1],d:i?{x:0,y:-1}:{x:-1,y:0},id:i,release:a[2],eyes:false}));const out=ghosts.map(()=>-1);let back=0;for(let t=0;t<60;t+=1/hz)ghosts.forEach((g,i)=>{if(g.release>0){g.release-=1/hz;return;}moveEntity(g,5.1,1/hz,true);const h=inHouse(Math.round(g.x),Math.round(g.y));if(!h&&out[i]<0)out[i]=t;if(h&&out[i]>=0)back++;});return{out,back};}`)();
+for(const hz of [30,60,120,144])for(const [ph,fr] of [[0,0],[1,0],[0,5]]){const r=run(hz,ph,fr);assert(r.out.every(t=>t>=0&&t<9),`${hz} Hz: a ghost stays in the house ${r.out}`);assert.equal(r.back,0,`${hz} Hz: a ghost went back in`);console.log(hz,'Hz',ph,fr,r.out.map(t=>t.toFixed(1)).join(' '));}
+console.log('ok');
