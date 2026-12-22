@@ -102,7 +102,8 @@ export function slopeLight(world, x, z) {
 // The closed roof of a forest, away from roads. Single trees stand in front.
 export function canopy(batch, classAt, world, x, z, roads, light) {
   const cache = new Map();
-  const segments = roads.filter((e) => !e.tube);
+  // A hill of less than 16 m over a tunnel is too thin for the feet of the roof.
+  const segments = roads.filter((e) => !e.tube || world.elevation(e.a.x, e.a.z) < e.a.y + 16);
   const closed = (i, j) => {
     const X = x + (i + 0.5) * CANOPY,
       Z = z + (j + 0.5) * CANOPY,

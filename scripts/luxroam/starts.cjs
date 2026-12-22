@@ -171,7 +171,7 @@ async function setup() {
       }
       const change = !special && !e.one && !safe(pose(e, !r, e.len - d));
       return {
-        entry: [e.id, Math.round((r ? e.len - d : d) * 100), (r ? 1 : 0) + (change ? 2 : 0)],
+        entry: [e.mapped, Math.round((e.from + (r ? e.len - d : d)) * 100), (r ? 1 : 0) + (change ? 2 : 0)],
         name,
         moved: Math.round(distance(s, p)),
         road: e.name,

@@ -54,6 +54,17 @@ for name, x, z, names in spots:
             if part and part not in manifest["places"]:
                 alias.setdefault(part, name)
 alias.update({"Stad Lëtzebuerg": "Luxembourg", "Findel Fluchhafen": "Findel"})
-manifest["alias"] = dict(sorted(alias.items()))
+# The better-known namesake gets its town too, or "Fischbach" alone leads to the wrong one.
+twins = {}
+for new in rename.values():
+    name = new.split(" (bei ")[0]
+    x, z = where[name]
+    town = min(TOWNS, key=lambda t: (where[t][0] - x) ** 2 + (where[t][1] - z) ** 2)
+    full = f"{name} (bei {'Niederanven' if name == 'Hostert' else town})"
+    if full not in manifest["places"]:
+        twins[name] = full
+for field in ("places", "starts"):
+    manifest[field] = {twins.get(k, k): v for k, v in manifest[field].items()}
+manifest["alias"] = {k: twins.get(v, v) for k, v in sorted(alias.items())}
 D.write_text(json.dumps(manifest, separators=(",", ":"), ensure_ascii=False))
 print(len(rename), "renamed", len(alias), "aliases", list(alias.items())[:8], list(rename.values()))

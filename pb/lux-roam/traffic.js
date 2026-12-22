@@ -55,6 +55,26 @@ export function laneAt(e, n, passing = false) {
   return (n === e.a ? e.flareA : e.flareB) ? 1.53 : lane(e, passing);
 }
 
+// How far before the junction a car has to wait. At a sharp fork the roads
+// overlap for many metres, so it stops where its nose is clear of the other one.
+const MAX_WAIT = 20;
+function waitLine(n, from, incoming) {
+  let line = Math.max(2.5, n.w + 1.15);
+  if (incoming.kind <= 1) return line;
+  const back = angle(n, from);
+  for (const q of new Set([n.first, n.second, ...n.out])) {
+    if (!q || q === incoming || q.kind > incoming.kind) continue;
+    const turn = signed(angle(n, other(q, n)) - back),
+      cos = Math.cos(turn),
+      sin = Math.abs(Math.sin(turn));
+    if (cos < 0.5 || sin < 0.1) continue;
+    // Seen from the junction, the lane of an arriving car is on the left.
+    const side = 0.95 + (turn < 0 ? 1 : -1) * laneAt(incoming, n);
+    line = Math.max(line, Math.min(MAX_WAIT, (q.w + 0.6 + side * cos) / sin));
+  }
+  return line;
+}
+
 // Two batches for the signal posts and heads, one for the coloured lenses.
 // Adapted from the tram crossing signals in Lokféierer.
 function signals(scene) {
@@ -183,6 +203,7 @@ export function traffic(scene, world, transport) {
           after: next.e,
           exit: next.b,
           entry,
+          line: next.e.round ? Math.max(2.5, q.b.w + 1.15) : waitLine(q.b, q.a, q.e),
           d,
           priority: q.e.round ? -3 : entry || q.b.give ? 12 : q.e.kind,
         };
@@ -290,13 +311,13 @@ export function traffic(scene, world, transport) {
   // A vehicle already on the circle always goes first. At a junction,
   // explicit give-way, road class and then arrival order decide priority.
   function yields(c, j, player, playerRoad) {
-    if (!j || j.d > Math.max(24, c.v * 2.7) || j.incoming.round) return false;
+    if (!j || j.d > Math.max(24, j.line + 12, c.v * 2.7) || j.incoming.round) return false;
     const n = j.node,
       h = angle(j.from, n);
     const owner = owners.get(n);
     // Do not stop a car already straddling the junction. A following
     // vehicle cannot reserve the intersection ahead of it.
-    if (j.d < c.length * 0.5 + 0.7) return false;
+    if (j.d < c.length * 0.5 + Math.max(0.7, j.line - 3)) return false;
     // On a turn the queue on the exit road can be behind the driver's
     // shoulder. Leave room for the full car before entering the junction.
     const exitHeading = angle(n, j.exit);
@@ -372,7 +393,7 @@ export function traffic(scene, world, transport) {
       )
         return true;
     }
-    if (j.d < c.length * 0.5 + 4 && !heldUp(c) && (!owner || owner.until <= now || heldUp(owner.car)))
+    if (j.d < c.length * 0.5 + Math.max(4, j.line + 1) && !heldUp(c) && (!owner || owner.until <= now || heldUp(owner.car)))
       owners.set(n, { car: c, incoming: j.incoming, until: now + 1.7 });
     return false;
   }
@@ -455,7 +476,7 @@ export function traffic(scene, world, transport) {
         reason = 'junction';
       }
       if (yields(c, j, player, playerRoad)) {
-        free = Math.min(free, j.d - c.length * 0.5 - Math.max(2.5, j.node.w + 1.15));
+        free = Math.min(free, j.d - c.length * 0.5 - j.line);
         reason = j.entry ? 'roundabout' : 'junction';
       }
       const dx = Math.cos(c.h),

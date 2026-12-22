@@ -17,6 +17,7 @@ const surfaces = new Map([
   [0x97b06f, 4],
 ]);
 const pool = [];
+const PAVING = 0xbbb4a7;
 // Unindexed flat triangles, recycled in power-of-two buckets.
 class Batch {
   p = [];
@@ -67,6 +68,34 @@ class Batch {
     mesh.frustumCulled = true;
     return mesh;
   }
+}
+const PIECES = 8,
+  PROBES = [0, 0.25, 0.5, 0.75, 1];
+const between = (ring, u, v) => {
+  const k = [(1 - u) * (1 - v), (1 - u) * v, u * v, u * (1 - v)];
+  const sum = (pick) => ring.reduce((total, corner, i) => total + k[i] * pick(corner), 0);
+  return {
+    p: [0, 1, 2].map((i) => sum((c) => c.p[i])),
+    wet: sum((c) => c.wet),
+    tint: [0, 1, 2].map((i) => sum((c) => c.tint[i])),
+  };
+};
+function pierces(world, ring) {
+  return PROBES.some((u) => PROBES.some((v) => world.inBore(...between(ring, u, v).p)));
+}
+function quarter(ring, n) {
+  const parts = [];
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      parts.push(
+        [
+          [i, j],
+          [i, j + 1],
+          [i + 1, j + 1],
+          [i + 1, j],
+        ].map(([u, v]) => between(ring, u / n, v / n)),
+      );
+  return parts;
 }
 export function landscape(scene, world, day) {
   const { material, update: shade } = groundPaint(day, world);
@@ -126,6 +155,17 @@ export function landscape(scene, world, day) {
         rows[j].push({ p: [X, Y - 0.095, Z], wet, tint: land.map((v) => Math.min(255, v * k)) });
       }
     }
+    // The slope at a tunnel mouth passes the driving space. Leave a hole there.
+    const bored = detail && around.some((e) => e.tube);
+    function lay(ring, put) {
+      if (!bored || !pierces(world, ring)) put(ring);
+      else quarter(ring, PIECES).forEach((part) => pierces(world, part) || put(part));
+    }
+    // The skirts of the tiles are 50 m deep, or down to the roof of a tunnel.
+    const foot = ([x, y, z], [X, , Z]) => {
+      const roofs = bored ? PROBES.map((t) => world.tunnelRoof(x + (X - x) * t, z + (Z - z) * t)) : [];
+      return [x, Math.min(y, Math.max(y - 50, ...roofs)), z];
+    };
     const roofed = mask ? canopy(batch, classAt, world, x, z, around, light) : () => false;
     for (let j = 1; j <= n; j++)
       for (let i = 1; i <= n; i++) {
@@ -135,8 +175,7 @@ export function landscape(scene, world, day) {
         const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
         const paved = square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2);
         const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]];
-        if (paved) batch.quad(...ring.map((v) => v.p), 0xbbb4a7);
-        else paintCell(batch, ring);
+        lay(ring, paved ? (r) => batch.quad(...r.map((v) => v.p), PAVING) : (r) => paintCell(batch, r));
         if (!detail || paved) continue;
         // Vineyard rows follow the slope of individual OSM parcels.
         if (c === 7) {
@@ -163,11 +202,14 @@ export function landscape(scene, world, day) {
     // Skirts close the edges between different resolutions.
     const edge = rows.map((r) => r.map((v) => v.p));
     for (const line of [edge[0], edge[n], edge.map((r) => r[0]), edge.map((r) => r[n])]) {
-      const down = ([x, y, z]) => [x, y - 50, z];
-      for (let i = 1; i <= n; i++)
-        batch.quad(line[i - 1], line[i], down(line[i]), down(line[i - 1]), 0x91ac73);
+      for (let i = 1; i <= n; i++) {
+        const a = line[i - 1],
+          b = line[i];
+        batch.quad(a, b, foot(b, a), foot(a, b), 0x91ac73);
+      }
     }
     batch.walls = walls;
+    if (innerCity) batch.verge = PAVING;
     if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, transport, walls, bushes);
     if (detail && site) for (const m of site.islands) island(batch, m, world, points);
     for (const e of around) {

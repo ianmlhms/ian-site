@@ -245,6 +245,20 @@ export function city(scene, world, day, hidden) {
       },
     };
   }
+  // A house on a tunnel stands with its eaves over the roof of the tube.
+  function lift(b, base) {
+    let roof = -Infinity;
+    for (let i = 0, j = b.pts.length - 2; i < b.pts.length; j = i, i += 2)
+      for (const t of [0, 0.25, 0.5, 0.75])
+        roof = Math.max(
+          roof,
+          world.tunnelRoof(
+            b.pts[j] + (b.pts[i] - b.pts[j]) * t,
+            b.pts[j + 1] + (b.pts[i + 1] - b.pts[j + 1]) * t,
+          ),
+        );
+    return Math.max(0, roof + 2.5 - base - b.eave);
+  }
   function build(c, level) {
     drop(c);
     c.level = level;
@@ -257,7 +271,7 @@ export function city(scene, world, day, hidden) {
       if (b.flags & 32 && b.ridge < 17 && b.eave > 4) steeple(spires, world.height, b);
       const detail = level === 2;
       if (!detail && b.ridge < 3) continue;
-      const base = bottom(b.cx, b.cz);
+      const base = bottom(b.cx, b.cz) + (tunnel ? lift(b, bottom(b.cx, b.cz)) : 0);
       // A large height spread on a stepped office block is not a giant pitched roof.
       const stepped = b.ridge - b.eave > 7 && !(b.flags & 32);
       const item =
@@ -288,7 +302,7 @@ export function city(scene, world, day, hidden) {
     const pts = [];
     for (const [X, Z, h] of c.trees) {
       const q = world.near(X, Z);
-      if (!q || q.dist > q.e.w + (q.e.tube ? 2 : 0.35)) pts.push([X, world.bed(X, Z), Z, h]);
+      if (!q || q.dist > q.e.w + 0.35) pts.push([X, world.bed(X, Z), Z, h]);
     }
     if (pts.length) {
       c.grove = trees(pts);

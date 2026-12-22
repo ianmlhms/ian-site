@@ -158,7 +158,12 @@ function crossing(B, world, [x, z]) {
 function platform(B, group, world, [name, ring]) {
   // Build the surveyed ring at local rail height. Furniture follows its long axis.
   const pts = ring.map(([x, z]) => new T.Vector2(x, z));
-  const top = ring.map(([x, z]) => [x, world.bed(x, z) + 0.77, z]);
+  // Flat over an underpass, not hanging into it.
+  let roof = -Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
+    for (let t = 0; t < 1; t += 0.05)
+      roof = Math.max(roof, world.tunnelRoof(mix(ring[j][0], ring[i][0], t), mix(ring[j][1], ring[i][1], t)));
+  const top = ring.map(([x, z]) => [x, Math.max(world.bed(x, z) + 0.77, roof + 0.05), z]);
   const tri = T.ShapeUtils.triangulateShape(pts, []);
   for (const [a, b, c] of tri) B.tri(top[a], top[b], top[c], concrete);
   let best = 0,
@@ -168,8 +173,14 @@ function platform(B, group, world, [name, ring]) {
       b = top[(i + 1) % top.length],
       dx = b[0] - a[0],
       dz = b[2] - a[2];
-    const down = ([x, y, z]) => [x, y - 2.1, z];
-    B.quad(a, b, down(b), down(a), steel);
+    const down = ([x, y, z]) => [x, Math.min(y, Math.max(y - 2.1, world.tunnelRoof(x, z))), z],
+      at = (t) => a.map((p, k) => p + (b[k] - p) * t),
+      n = Math.ceil(Math.hypot(dx, dz) / 4) || 1;
+    for (let k = 0; k < n; k++) {
+      const p = at(k / n),
+        q = at((k + 1) / n);
+      B.quad(p, q, down(q), down(p), steel);
+    }
     if (Math.hypot(dx, dz) > best) {
       best = Math.hypot(dx, dz);
       yaw = Math.atan2(-dz, dx);

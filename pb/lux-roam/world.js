@@ -22,6 +22,12 @@ export async function binary(names) {
   const parts = await Promise.all(names.map(async (n) => (await get(n)).arrayBuffer()));
   return new Response(new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
+const MAX_EDGE = 220; // m
+const at = ({ a, b }, t) => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
+// The piece of a mapped road that holds a distance from its start.
+export const piece = (parts, metres) => parts.findLast((e) => e.from <= metres) || parts[0];
+// Height of a tunnel roof over its carriageway, as in tunnels.js.
+const tubeTop = (e) => (e.kind === 0 ? 5.15 : 4.9);
 // Surface tracks in 50 m bins. Viaducts and tunnels leave the terrain alone.
 function railbed(tracks) {
   const bins = new Map(),
@@ -98,6 +104,7 @@ export async function load() {
     size = d.getUint32(4, true);
   const streetView = new DataView(streetData),
     byId = new Array(size);
+  let extra = size;
   let p = 8;
   for (let i = 0; i < count; i++, p += 11)
     nodes.push({
@@ -131,6 +138,8 @@ export async function load() {
       flags,
       round: !!(flags & 4),
       along: streetView.getUint16(3 * i + 1, true) / 10,
+      mapped: i,
+      from: 0,
       a,
       b,
       len,
@@ -145,7 +154,45 @@ export async function load() {
       name: roadNames[d.getUint16(p + 12, true)],
       lanes: d.getUint8(p + 14),
     };
-    byId[i] = e;
+    byId[i] = split(e);
+    byId[i].forEach(add);
+  }
+  // The scenery is drawn in blocks of 250 m. A straight road without any
+  // node in the map data gets some, or it appears only from its middle on.
+  function split(e) {
+    const n = Math.ceil(e.len / MAX_EDGE);
+    if (n < 2) return [e];
+    const stops = [e.a];
+    for (let k = 1; k < n; k++) {
+      const node = {
+        ...e.a,
+        ...at(e, k / n),
+        i: nodes.length,
+        between: { a: e.a, b: e.b, t: k / n },
+        light: 0,
+        out: [],
+        degree: 0,
+        w: 0,
+        tubes: 0,
+        first: null,
+        second: null,
+      };
+      nodes.push(node);
+      stops.push(node);
+    }
+    stops.push(e.b);
+    return stops.slice(1).map((b, k) => ({
+      ...e,
+      id: k ? extra++ : e.id,
+      a: stops[k],
+      b,
+      len: e.len / n,
+      along: e.along + (k * e.len) / n,
+      from: (k * e.len) / n,
+    }));
+  }
+  function add(e) {
+    const { a, b } = e;
     edges.push(e);
     for (const n of [a, b]) {
       n.w = Math.max(n.w, e.w);
@@ -174,7 +221,16 @@ export async function load() {
   const detailed = cityHeights(valley, capital, nodes, edges);
   resolveRoads(edges, bins);
   // Bridges over and under the railway, solved with the final road heights.
-  for (const [i, y] of routes[4] || []) nodes[i].y = y / 100;
+  const lifted = new Map();
+  for (const [i, y] of routes[4] || []) {
+    lifted.set(nodes[i], y / 100 - nodes[i].y);
+    nodes[i].y = y / 100;
+  }
+  for (const n of nodes)
+    if (n.between) {
+      const { a, b, t } = n.between;
+      n.y += mix(lifted.get(a) || 0, lifted.get(b) || 0, t);
+    }
   function area(x, z, r) {
     const found = new Set();
     cells(x - r, z - r, x + r, z + r, (k) => {
@@ -187,7 +243,8 @@ export async function load() {
     let best = Infinity,
       hit;
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
-      if (terrain && e.bridge) continue;
+      // Without a level the question is about the surface, never a tunnel below it.
+      if ((terrain && e.bridge) || (y == null && e.tube)) continue;
       const { a, b, len } = e,
         dx = b.x - a.x,
         dz = b.z - a.z;
@@ -205,7 +262,6 @@ export async function load() {
         (e === previous && t > 0 && t < 1 && dist <= e.w + 0.1 ? 1.55 : 0) +
         (heading == null ? 0 : 3.5 * Math.sin(e.h - heading) ** 2) +
         (y == null ? 0 : Math.min(24, Math.abs(y - h) * 2.5)) -
-        (terrain && e.tube ? 3 : 0) -
         (y == null && !terrain ? e.layer * 0.01 : 0);
       if (score < best) {
         best = score;
@@ -217,22 +273,48 @@ export async function load() {
   // Lower the terrain lattice in every overlapping corridor, including under decks.
   // One cell of margin keeps coarse triangles from cutting across the carriageway.
   function bed(x, z) {
-    const base = elevation(x, z);
-    let floor = Infinity;
-    for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
+    const around = bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || [];
+    const across = (e) => {
       const { a, b, len } = e,
         dx = b.x - a.x,
         dz = b.z - a.z;
       const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
-      const dist = Math.hypot(x - a.x - t * dx, z - a.z - t * dz);
-      const h = roadHeight(e, t);
+      return { h: roadHeight(e, t), out: Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - e.w - 5 };
+    };
+    // The hill stays on a tunnel. Where the height model has no hill left,
+    // a bank covers the roof.
+    let base = elevation(x, z);
+    for (const e of around) {
+      if (!e.tube) continue;
+      const { h, out } = across(e),
+        top = h + tubeTop(e) + 0.25;
+      if (top > base) base = mix(top, base, clamp(out / 8));
+    }
+    let floor = Infinity;
+    for (const e of around) {
+      if (e.tube) continue;
+      const { h, out } = across(e);
       const target = e.bridge ? Math.min(base, h - 0.4) : h;
-      floor = Math.min(floor, mix(target, base, clamp((dist - e.w - 5) / 10)));
+      floor = Math.min(floor, mix(target, base, clamp(out / 10)));
     }
     if (floor === Infinity) return base;
     // An embankment beside the line must not bury the track.
     const r = rails.near(x, z);
     return r && r.dist < 3.4 ? Math.min(floor, r.y - 0.15) : floor;
+  }
+  // Is a point inside the driving space of a tunnel (other than `except`)?
+  function inBore(x, y, z, except) {
+    for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
+      if (!e.tube || e === except) continue;
+      const { a, b, len } = e,
+        dx = (b.x - a.x) / len,
+        dz = (b.z - a.z) / len;
+      const u = (x - a.x) * dx + (z - a.z) * dz;
+      if (u < 0 || u > len || Math.abs((z - a.z) * dx - (x - a.x) * dz) > e.w + 0.45) continue;
+      const h = y - roadHeight(e, u / len);
+      if (h > 0.2 && h < tubeTop(e) - 0.55) return true;
+    }
+    return false;
   }
   // Clearance for wall feet over road tunnels, in the same profile as
   // tunnels.js. A parallel or crossing surface road must not hide a bore.
@@ -245,7 +327,7 @@ export async function load() {
         dz = b.z - a.z;
       const u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
       if (Math.hypot(x - a.x - u * dx, z - a.z - u * dz) < e.w + 1.18)
-        roof = Math.max(roof, roadHeight(e, u) + (e.kind === 0 ? 5.15 : 4.9));
+        roof = Math.max(roof, roadHeight(e, u) + tubeTop(e));
     }
     return roof;
   }
@@ -291,17 +373,18 @@ export async function load() {
     edges,
     places,
     alias: m.alias || {},
-    bans: turnBans(m.turns || [], nodes.length),
+    bans: turnBans(m.turns || [], nodes),
     starts: Object.fromEntries(
-      Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => [
-        name,
-        { edge: byId[id], dist: cm / 100, reverse: !!(flags & 1), both: !!(flags & 2) },
-      ]),
+      Object.entries(m.starts || {}).map(([name, [id, cm, flags]]) => {
+        const edge = piece(byId[id], cm / 100);
+        return [name, { edge, dist: cm / 100 - edge.from, reverse: !!(flags & 1), both: !!(flags & 2) }];
+      }),
     ),
     area,
     height,
     occupied,
     tunnelRoof,
+    inBore,
     overheadAt,
     bed,
     elevation,
@@ -319,11 +402,24 @@ export async function load() {
 export const other = (e, n) => (n === e.a ? e.b : e.a);
 // A* with time costs and an admissible straight-line lower bound.
 // Turn bans: junction -> turns, one number for the pair of neighbours.
-function turnBans(flat, size) {
-  const bans = new Map();
+function turnBans(flat, nodes) {
+  const bans = new Map(),
+    size = nodes.length,
+    first = new Map();
+  // A split road starts with one of its own nodes.
+  for (const { i, between } of nodes)
+    if (between) {
+      const { a, b } = between;
+      if (!first.has(a.i * size + b.i)) first.set(a.i * size + b.i, i);
+      first.set(b.i * size + a.i, i);
+    }
+  const next = (n, m) => first.get(n * size + m) ?? m;
   for (let i = 0; i < flat.length; i += 3) {
     const n = flat[i];
-    bans.set(n, new Set([...(bans.get(n) || []), (n + flat[i + 1]) * size + n + flat[i + 2]]));
+    bans.set(
+      n,
+      new Set([...(bans.get(n) || []), next(n, n + flat[i + 1]) * size + next(n, n + flat[i + 2])]),
+    );
   }
   return bans;
 }

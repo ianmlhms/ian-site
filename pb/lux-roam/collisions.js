@@ -85,7 +85,7 @@ export function solids(world, land, ai) {
       }
       for (const [x, z, h] of c.trees) {
         const q = world.near(x, z);
-        if (q && q.dist <= q.e.w + (q.e.tube ? 2 : 0.35)) continue;
+        if (q && q.dist <= q.e.w + 0.35) continue;
         const y = world.bed(x, z);
         add(x, z, x, z, 0.14, y - 0.25, y + h, 'tree');
       }

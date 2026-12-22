@@ -1,4 +1,5 @@
 import { roadHeight, roadWidth } from './profiles.js';
+import { piece } from './world.js';
 // OSM carriageways. Shared mitres turn adjacent driven edges into one surface.
 // The node patch is only required at junctions, sharp kinks and dead ends.
 import { MARK, laneLayout, stopLine, controls } from './markings.js';
@@ -33,18 +34,21 @@ export function decodeStreets(data, n, byId, nodes) {
     return geo.get(key);
   }
   for (const [id, b] of details.cross) {
-    const e = byId[id];
+    const e = byId[id]?.at(b ? -1 : 0);
     if (e && !e.tube) (b ? e.b : e.a).cross = e;
   }
   for (const i of details.give) nodes[i].give = true;
   for (const p of details.benches) cell(...p).benches.push(p);
   for (const [id, x, z, r] of details.islands) {
-    const e = byId[id];
+    const e = byId[id]?.[0];
     if (e) cell(x, z).islands.push({ x, z, r, e });
   }
-  for (const [id, t, dir, kind, label, dests] of details.signs) {
-    const e = byId[id];
-    if (!e || e.tube) continue;
+  for (const [id, along, dir, kind, label, dests] of details.signs) {
+    const parts = byId[id];
+    if (!parts || parts[0].tube) continue;
+    const metres = along * parts.length * parts[0].len,
+      e = piece(parts, metres),
+      t = (metres - e.from) / e.len;
     const x = mix(e.a.x, e.b.x, t),
       z = mix(e.a.z, e.b.z, t);
     cell(x, z).signs.push({ x, z, e, t, dir, kind, label: label || String(e.limit), dests });
@@ -247,7 +251,9 @@ export function island(batch, m, world, trees) {
   function at(i, rad) {
     const X = x + Math.sin((i * Math.PI) / 16) * rad,
       Z = z + Math.cos((i * Math.PI) / 16) * rad;
-    return [X, world.height(X, Z, base), Z];
+    // A tunnel or a road below the roundabout is not its ground.
+    const y = world.height(X, Z, base);
+    return [X, Math.abs(y - base) < 2.5 ? y : base, Z];
   }
   const point = (p, dy) => [p[0], p[1] + dy, p[2]];
   for (let i = 0; i < 32; i++) {
@@ -261,6 +267,18 @@ export function island(batch, m, world, trees) {
   }
   batch.walls.push([x, z, x, z, Math.max(0.3, r - 0.12), base - 1, base + 0.5, 'island']);
   if (r > 5) trees.push([x, centre[1], z, Math.min(7, r * 0.82)]);
+}
+// Does another tube reach into this one? Twin tubes side by side do not.
+function tubesMeet(world, e) {
+  for (let u = 0; u <= e.len; u += 2)
+    for (const v of [-1, -0.5, 0, 0.5, 1]) {
+      const t = u / e.len,
+        side = v * (e.w + 0.95);
+      const x = mix(e.a.x, e.b.x, t) - side * Math.sin(e.h),
+        z = mix(e.a.z, e.b.z, t) + side * Math.cos(e.h);
+      if ([1, 4].some((y) => world.inBore(x, roadHeight(e, t) + y, z, e))) return true;
+    }
+  return false;
 }
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
@@ -302,24 +320,37 @@ export function street(batch, tube, world, e, detail) {
       return;
     }
     const n = Math.ceil((end - start) / 7);
-    let prev, base;
+    let prev, base, above;
     for (let i = 0; i <= n; i++) {
       const u = mix(start, end, i / n);
       const p = at(u, v, high);
       const [x, y, z] = p;
-      const foot = Math.max(Math.min(y - 0.1, world.bed(x, z) - 0.55), world.tunnelRoof(x, z));
+      const roof = world.tunnelRoof(x, z);
+      const foot = Math.max(Math.min(y - 0.1, world.bed(x, z) - 0.55), roof);
       const depth = y - foot;
       const lower = depth > 0.15 && !world.occupied(x, foot + 0.55, z, e, 0.12);
       const q = [x, lower ? foot : y, z];
-      if (i && (q[1] < y || base[1] < prev[1])) batch.quad(base, q, p, prev, tint);
+      if (i && (q[1] < y || base[1] < prev[1])) {
+        // Beside a tunnel the wall stays above its roof on the whole piece,
+        // or its slanted foot cuts through the corner of the tube.
+        const top = Math.max(roof, above, world.tunnelRoof((x + prev[0]) / 2, (z + prev[2]) / 2));
+        const lift = (foot, head) => [foot[0], Math.min(head[1], Math.max(foot[1], top)), foot[2]];
+        batch.quad(lift(base, prev), lift(q, p), p, prev, tint);
+      }
       prev = p;
       base = q;
+      above = roof;
     }
   }
   if (detail && e.tube) {
-    for (const side of [-1, 1]) {
-      const l = at(0, side * (w + 0.56)),
-        r = at(len, side * (w + 0.56));
+    const shared = tubesMeet(world, e);
+    const pieces = shared ? Math.ceil(len / 2) : 1;
+    for (let i = 0; i < 2 * pieces; i++) {
+      const side = i % 2 ? 1 : -1,
+        from = (len * (i >> 1)) / pieces;
+      const l = at(from, side * (w + 0.56)),
+        r = at(from + len / pieces, side * (w + 0.56));
+      if (shared && world.inBore((l[0] + r[0]) / 2, l[1] + 1.5, (l[2] + r[2]) / 2, e)) continue;
       batch.walls.push([
         l[0],
         l[2],
@@ -331,7 +362,7 @@ export function street(batch, tube, world, e, detail) {
         'tunnel',
       ]);
     }
-    tube.add(e, f, world.bed);
+    tube.add(e, f, world, shared);
     return;
   }
   const asphalt = e.flags & 128 ? 0x877f79 : ASPHALT;
@@ -439,7 +470,7 @@ export function street(batch, tube, world, e, detail) {
         loft([v + side * 0.19, y0, y1], [outer, y0, y1], SLAB, left, right);
         if (e.bridge) up(outer, -1, top, 0x949087, left, right);
         else {
-          loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], GRASS, left, right);
+          loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
           support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
         }
         if (left > from && right < to)

@@ -20,6 +20,7 @@ function frameAt(tube, s) {
 }
 const THREE = window.THREE;
 const STEP = 5; // m between the cross sections of a tube
+const CELL = 0.6; // m: the pieces of a wall where two tubes meet
 const FLOOR_STRIPS = 2; // strips across the floor (it follows the cross-section of the approaches near the faces)
 const CHAMFER = 0.7; // m: the corners between the walls and the ceiling
 const LAMP_EVERY = 6; // m between the lamps of the light band
@@ -297,12 +298,13 @@ export function buildOutside(tube, b, heightAt, onRoad = null) {
     );
   }
 }
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export function tunnels(day) {
   const insideMaterial = createTubeInsideMaterial(day.env);
   function cell() {
     const inside = new FlatBuilder(),
       outside = new FlatBuilder();
-    function add(e, join, heightAt) {
+    function add(e, join, world, shared) {
       const inner = e.w + 0.56,
         outer = inner + 0.39,
         head = inner + 1.15;
@@ -328,8 +330,31 @@ export function tunnels(day) {
         width: e.w * 2,
         floor: [e.a.y + 0.07, e.b.y + 0.07],
       };
-      buildInside(tube, inside, heightAt);
-      buildOutside(tube, outside, heightAt);
+      // Two tubes meet: no wall of the one stands on the lanes of the other.
+      const open = (target) => ({
+        quad(a, b, c, d, color) {
+          const at = (u, v) =>
+            a.map((p, i) => (p * (1 - u) + b[i] * u) * (1 - v) + (d[i] * (1 - u) + c[i] * u) * v);
+          const nu = Math.ceil(Math.max(dist(a, b), dist(d, c)) / CELL),
+            nv = Math.ceil(Math.max(dist(a, d), dist(b, c)) / CELL);
+          const free = [];
+          for (let i = 0; i < nu; i++)
+            for (let j = 0; j < nv; j++)
+              if (!world.inBore(...at((i + 0.5) / nu, (j + 0.5) / nv), e)) free.push([i, j]);
+          if (free.length === nu * nv) target.quad(a, b, c, d, color);
+          else
+            for (const [i, j] of free)
+              target.quad(
+                at(i / nu, j / nv),
+                at((i + 1) / nu, j / nv),
+                at((i + 1) / nu, (j + 1) / nv),
+                at(i / nu, (j + 1) / nv),
+                color,
+              );
+        },
+      });
+      buildInside(tube, shared ? open(inside) : inside, world.bed);
+      buildOutside(tube, shared ? open(outside) : outside, world.bed);
     }
     function meshes() {
       if (!inside.count) return [];
