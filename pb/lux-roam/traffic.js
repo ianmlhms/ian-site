@@ -360,7 +360,10 @@ export function traffic(scene, world, transport) {
     if (owner && owner.until > now && !heldUp(owner.car))
       return owner.car !== c && owner.incoming !== j.incoming;
     const playerDist = distance(n, player);
-    if (Math.abs(player.y - n.y) < 2.8 && playerDist < Math.max(8, Math.abs(player.speed) * 1.65)) {
+    // A left turn crosses the lane of an oncoming player and takes longer.
+    const across = signed(exitHeading - h) < -0.48 && Math.cos(player.heading - h) < -0.6;
+    const watch = across ? Math.max(20, player.speed * 2.8) : Math.max(8, Math.abs(player.speed) * 1.65);
+    if (Math.abs(player.y - n.y) < 2.8 && playerDist < watch) {
       const q = world.near(player.x, player.z, player.y);
       const approaching = (n.x - player.x) * player.vx + (n.z - player.z) * player.vz > 0;
       if (

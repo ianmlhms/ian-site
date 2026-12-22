@@ -261,6 +261,8 @@ export async function load() {
         (y == null ? 0 : Math.abs(u - t * len)) -
         (e === previous && t > 0 && t < 1 && dist <= e.w + 0.1 ? 1.55 : 0) +
         (heading == null ? 0 : 3.5 * Math.sin(e.h - heading) ** 2) +
+        // Where a road divides, the oncoming side overlaps the player's own.
+        (heading != null && e.one && Math.cos(e.h - heading) < -0.5 ? 1 : 0) +
         (y == null ? 0 : Math.min(24, Math.abs(y - h) * 2.5)) -
         (y == null && !terrain ? e.layer * 0.01 : 0);
       if (score < best) {
