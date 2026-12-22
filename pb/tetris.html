@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tetris - Arcade</title>
+<title data-en="Tetris - Arcade">Tetris - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 :root{--hud-h:54px;--pad:10px;--pad-b:10px}
@@ -17,34 +17,34 @@ body{display:flex;flex-direction:column}
 #next{display:block;width:72px;height:36px}
 @media (max-width:520px){.arcade-pill{padding:7px 9px;font-size:12px}.next{padding:4px 8px}.next .lbl{display:none}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="tetris" data-arcade-title="Tetris"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="tetris" data-arcade-title="Tetris"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Falling blocks board"></canvas>
+  <canvas id="c" role="img" aria-label="Spillfeld mat falende Steng" data-en-aria="Falling blocks board"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="sc">0</b></span>
-    <span class="arcade-pill">Lv <b id="lv">1</b> · <b id="ln">0</b> lines</span>
-    <span class="arcade-pill next"><span class="lbl">Next</span> <canvas id="next" role="img" aria-label="Next piece"></canvas></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="sc">0</b></span>
+    <span class="arcade-pill">Lv <b id="lv">1</b> · <b id="ln">0</b> <span data-en="lines">Reien</span></span>
+    <span class="arcade-pill next"><span class="lbl" data-en="Next">Nächst</span> <canvas id="next" role="img" aria-label="Nächste Steen" data-en-aria="Next piece"></canvas></span>
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
     <h2 id="startTitle">Tetris</h2>
-    <p>Stack the pieces and clear full lines. Left / right move, up rotates, down drops softly, Space drops hard.</p>
-    <p>On touch use the D-pad: hold left, right or down to keep moving, up rotates, A drops hard. P pauses.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <p data-en="Stack the pieces and clear full lines. Left / right move, up rotates, down drops softly, Space drops hard.">Stapel d'Steng a maach voll Reien eidel. Lénks a riets réckelen, erop dréit, erof léisst lues falen, Space léisst direkt falen.</p>
+    <p data-en="On touch use the D-pad: hold left, right or down to keep moving, up rotates, A drops hard. P pauses.">Um Touchscreen huel d'Feiler: halt lénks, riets oder erof fir weider ze réckelen, erop dréit, A léisst direkt falen. P mécht Paus.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="arcade-panel">
-    <h2 id="pauseTitle">Paused</h2><p>Your stack is waiting.</p>
-    <div class="arcade-actions"><button class="arcade-btn" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseTitle" data-en="Paused">Paus</h2><p data-en="Your stack is waiting.">Däi Stapel waart.</p>
+    <div class="arcade-actions"><button class="arcade-btn" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overTitle"><div class="arcade-panel">
-    <h2 id="overTitle">Game over</h2>
+    <h2 id="overTitle" data-en="Game over">Spill eriwwer</h2>
     <span class="arcade-big" id="overBig">0</span>
-    <p>Best <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong></p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
