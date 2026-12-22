@@ -206,16 +206,10 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // ---- villages: trodden, ploughed snow and wet tracks
         snow = mix(snow, snow * vec3(0.9, 0.9, 0.92) * (0.92 + 0.1 * nA.g), built * 0.6);
         // ---- frozen lakes: dead flat, snow drifted in long streaks over grey-blue ice, a few pressure cracks, a darker icy shore
-        #ifdef CHEAP
-        vec2 wdx = dFdx(wp), wdy = dFdy(wp);                               // Niddreg: the lake and canopy reads only where needed
+        vec2 wdx = dFdx(wp), wdy = dFdy(wp);                               // the lake, rock and canopy reads only where needed (most of a picture is plain snow)
         if (waterSoft > 0.04) {
           float iceShow = smoothstep(0.44, 0.72, nL.a * 0.6 + textureGrad(uNoise, wp * 0.006 + 0.4, wdx * 0.006, wdy * 0.006).b * 0.4) * smoothstep(0.75, 1.0, waterSoft);
           float crack = 1.0 - smoothstep(0.0, 0.02, abs(textureGrad(uNoise, wp * 0.0045 + 0.2, wdx * 0.0045, wdy * 0.0045).g - 0.5));
-        #else
-        {
-          float iceShow = smoothstep(0.44, 0.72, nL.a * 0.6 + texture2D(uNoise, wp * 0.006 + 0.4).b * 0.4) * smoothstep(0.75, 1.0, waterSoft);
-          float crack = 1.0 - smoothstep(0.0, 0.02, abs(texture2D(uNoise, wp * 0.0045 + 0.2).g - 0.5));
-        #endif
           vec3 ice = mix(vec3(0.62, 0.71, 0.8), vec3(0.74, 0.8, 0.87), nB.r) * (shade * 0.75 + uSunColor * lit * 0.45);
           float shore = smoothstep(0.08, 0.35, waterSoft) * (1.0 - smoothstep(0.45, 0.8, waterSoft));
           vec3 lake = mix(snow * vec3(0.94, 0.965, 1.0), ice, iceShow * 0.62);
@@ -226,22 +220,32 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // short shelves. The second sample crosses the first, so gullies never turn into parallel stripes.
         // These replace the old pair of fall-line streak textures, including on Niddreg.
         float slope = 1.0 - N.y;
+        vec3 col = snow;
+        float rockAmt = 0.0;
+        vec3 wgx = dFdx(vWorld), wgy = dFdy(vWorld);
+        // flat or groomed snow never shows stone: the noise adds < 0.17 to the slope there
+        if (off > 0.01 && (slope > 0.04 || rockCls > 0.1)) {
         float farK = smoothstep(220.0, 2800.0, vDist);
         float crag = mix(d2.a, d3.a, farK);
         float bed = vWorld.y + dot(wp, vec2(0.13, -0.084)) + 19.0 * nL.r + 4.0 * nA.g;
         vec2 axes = mat2(0.81, -0.586, 0.586, 0.81) * wp;
-        vec4 strata = texture2D(uNoise, vec2(axes.x + nL.b * 42.0, bed) * vec2(0.00116, 0.0039));
-        vec4 seams = texture2D(uNoise, vec2(axes.y - vWorld.y * 0.21, axes.x + vWorld.y + 32.0 * nL.g) * vec2(0.00287, 0.00093));
+        mat2 turn = mat2(0.81, -0.586, 0.586, 0.81);
+        vec2 agx = turn * wgx.xz, agy = turn * wgy.xz;                       // (the coordinates' own gradients: the noise in them is slow)
+        float bgx = wgx.y + dot(wgx.xz, vec2(0.13, -0.084)), bgy = wgy.y + dot(wgy.xz, vec2(0.13, -0.084));
+        const vec2 S1 = vec2(0.00116, 0.0039), S2 = vec2(0.00287, 0.00093), S3 = vec2(0.0043, 0.016), S4 = vec2(0.0027, 0.0049);
+        vec4 strata = textureGrad(uNoise, vec2(axes.x + nL.b * 42.0, bed) * S1, vec2(agx.x, bgx) * S1, vec2(agy.x, bgy) * S1);
+        vec4 seams = textureGrad(uNoise, vec2(axes.y - vWorld.y * 0.21, axes.x + vWorld.y + 32.0 * nL.g) * S2,
+          vec2(agx.y - wgx.y * 0.21, agx.x + wgx.y) * S2, vec2(agy.y - wgy.y * 0.21, agy.x + wgy.y) * S2);
         float block = dot(seams.rgb - 0.5, vec3(0.49, 0.36, 0.15));
         float cuts = dot(strata.rgb - 0.5, vec3(0.44, 0.39, 0.17));
         float grit = crag - 0.5;
         #ifndef CHEAP
           // Medium picks out the smaller shelves. On high, taper in a second scale of broken stone.
           vec2 crossCut = vec2(axes.y + nA.g * 6.0, bed - wp.x * 0.245);
-          vec4 ledges = texture2D(uNoise, crossCut * vec2(0.0043, 0.016));
+          vec4 ledges = textureGrad(uNoise, crossCut * S3, vec2(agx.y, bgx - wgx.x * 0.245) * S3, vec2(agy.y, bgy - wgy.x * 0.245) * S3);
           cuts += (ledges.r - 0.5) * 0.29 + (ledges.g - 0.5) * 0.19;
           if (uAir.w > 1.5) {
-            grit += (texture2D(uDetail, vec2(axes.x, bed) * vec2(0.0027, 0.0049)).a - 0.5) * 0.68;
+            grit += (textureGrad(uDetail, vec2(axes.x, bed) * S4, vec2(agx.x, bgx) * S4, vec2(agy.x, bgy) * S4).a - 0.5) * 0.68;
           }
         #endif
         // The 40 m normal grid rounds off real cliffs. Keep rock on those faces at a distance and let
@@ -252,7 +256,7 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         float face = smoothstep(threshold - 0.052, threshold + 0.075, exposure);
         float baked = smoothstep(-0.15, 0.15, rockCls - 0.52 + grit * 0.38 + block * 0.53)
           * smoothstep(0.059, 0.17, exposure);
-        float rockAmt = max(face, baked) * (1.0 - piste) * (1.0 - water);
+        rockAmt = max(face, baked) * (1.0 - piste) * (1.0 - water);
         // A broken cap follows the upper side of each bed. The displaced rim catches sky light, the seam
         // immediately below it stays blue. Filter the edge by its actual footprint in the picture.
         float layer = cuts + grit * 0.23 - block * 0.25;
@@ -285,7 +289,8 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         vec3 cornice = mix(shadeC, litC, (0.32 + lit * 0.68) * sunVis);
         snow = mix(snow, cornice, cap * shoulder * 0.78);
         snow *= 1.0 + shoulder * (0.1 * ridge + 0.17 * plane - 0.09 * cuts) * (0.68 + uAir.w * 0.16);
-        vec3 col = mix(snow, rockCol, rockAmt);
+        col = mix(snow, rockCol, rockAmt);
+        }
         // ---- forests beyond the instanced trees: a dark underlay where the far tree cards stand (forest-far.js draws the trees)
         // (beyond the box the raster's clamped edge texels were smeared outward: dark stripes down the mountains beside the resort;
         //  faded out over the last 120 m inside the box, so no hard line stands at its edge)
@@ -297,14 +302,9 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
         // beyond the last tree cards the ground itself is the forest (24 Nov, Laax: every far wood was a pale grey stain on the snow)
         float beyond = smoothstep(uForestOuter * 0.7, uForestOuter * 1.02, length(vWorld.xz - cameraPosition.xz));
         // crowns and gaps: two noise sizes (~20 m and ~70 m), the gaps show the snow between the trees
-        #ifdef CHEAP
         if (canopy > 0.002) {
           mat2 cr = mat2(0.8, 0.6, -0.6, 0.8);
           float crowns = textureGrad(uNoise, cr * wp * 0.0063 + 0.31, cr * wdx * 0.0063, cr * wdy * 0.0063).g * 0.55 + textureGrad(uNoise, wp * 0.0017 + 0.72, wdx * 0.0017, wdy * 0.0017).b * 0.45;
-        #else
-        {
-          float crowns = texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * wp * 0.0063 + 0.31).g * 0.55 + texture2D(uNoise, wp * 0.0017 + 0.72).b * 0.45;   // turned and big: no visible tiles
-        #endif
           vec3 farCol = canopyCol * mix(vec3(0.62, 0.74, 0.68), vec3(1.0), crowns);
           col = mix(col, mix(canopyCol, farCol, beyond), canopy * mix(0.3, mix(0.9, 0.66, smoothstep(0.36, 0.72, crowns)), beyond));
         }

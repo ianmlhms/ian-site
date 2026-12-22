@@ -8,7 +8,7 @@
  * The page is also loaded as a srcdoc iframe by the arcade: every URL is absolute or built from import.meta.url. */
 import { QUALITY, SKI, MODES, CAMERA, LATTICE, DATA, COURSE } from './config.js';
 import { loadResortCore, createTileStreamer, loadExtras, RESORTS } from './resort-data.js';
-import { released as gpuReleased, uploadNow, textureGpuOnly } from './gpu-mem.js';
+import { released as gpuReleased, uploadNow, textureGpuOnly, still } from './gpu-mem.js';
 import { createField, createPisteNet } from './field.js';
 import { createSurface } from './surface.js';
 import { setRoot } from './quadtree.js';
@@ -170,7 +170,7 @@ async function boot() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   let post = null;
   const pixelRatio = () => (post ? post.ratio() : 1);                  // the internal pixel ratio (point sprites)
-  const scene = new THREE.Scene();
+  const scene = still(new THREE.Scene());                     // (a moving root would make three recompute every matrix below it)
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, quality.far * 1.3);
   function resize() {
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
@@ -1822,7 +1822,7 @@ async function boot() {
     if (document.hidden || glLost) { last = now; return; }                  // R8b: nothing drawn while the WebGL context is lost
     const rawDt = (now - last) / 1000;
     const frameStart = performance.now();
-    if (pendingLifts) buildLifts(game.hold ? 18 : 10);
+    if (pendingLifts) buildLifts(game.hold ? 18 : 6);
     frameTimes.push(rawDt * 1000); if (frameTimes.length > 240) frameTimes.shift();
     last = now;
     const dt = frameSeconds(rawDt);

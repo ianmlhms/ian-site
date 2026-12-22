@@ -2,6 +2,7 @@
  * THREE.Mesh per tile. A tile is rebuilt only when its stitching changes (a neighbour got finer / coarser), never just because the skier moved. */
 import { selectTiles } from './quadtree.js';
 import { QUADTREE } from './config.js';
+import { still } from './gpu-mem.js';
 import { computeTileNodes, buildTileMesh, stitchSignature } from './tile-mesh.js';
 import { refineRidges, ridgeTile } from './ridge-mesh.js';
 
@@ -13,7 +14,7 @@ const TILE_BUDGET_MS = 2;             // wall-clock ms per frame spent building 
 export function createTerrainView({ scene, surface, field, material: initialMaterial, quality }) {
   let material = initialMaterial;
   const group = new THREE.Group();
-  group.name = 'ski-terrain';
+  group.name = 'ski-terrain'; still(group);
   scene.add(group);
   const nodeCache = new Map();              // tile key -> { leaf, nodes, lastUsed }
   const tiles = new Map();                  // tile key -> { mesh, signature, leaf }
@@ -67,7 +68,7 @@ export function createTerrainView({ scene, surface, field, material: initialMate
     if (have) { have.mesh.geometry.dispose(); have.mesh.geometry = geometry; have.signature = data.signature; stats.rebuilt++; return; }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(leaf.x0, 0, leaf.z0);
-    mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    still(mesh);
     mesh.castShadow = true;                 // ridges and banks shade the snow next to them (the shadow map near the skier)
     mesh.name = `tile ${leaf.key}`;
     mesh.visible = !retiring.length;

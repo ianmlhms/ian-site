@@ -6,7 +6,7 @@ import { FOG_GLSL } from './snow-shader.js';
 import { closeTree, FROND_GLSL } from './tree-close.js';
 
 const THREE = window.THREE;
-const REBUILD = 30, CLOSE_STEP = 7;          // m travelled before the lists / the split into close and near firs are made again
+const REBUILD = 30, CLOSE_STEP = 4, CLOSE_BAND = 9;          // m travelled before the lists / the split into close and near firs are made again; m over which one model dissolves into the other
 
 /* ---------------- geometry (pure arrays) ---------------- */
 function pushCone(pos, nrm, col, cx, y0, y1, r, sides, colour, snow, rot = 0) {
@@ -196,7 +196,13 @@ const SCATTER_VERTEX = `
       #endif
       attribute vec4 color; attribute vec4 aInst; attribute float aSeed;
       varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
+      #ifdef SWAP
+      varying float vTree;
+      #endif
       void main(){
+        #ifdef SWAP
+        vTree = distance(aInst.xz, cameraPosition.xz);
+        #endif
         float a = aSeed * 6.2831;
         float c = cos(a), s = sin(a);
         vec3 p = position * aInst.w;
@@ -212,11 +218,12 @@ const SCATTER_VERTEX = `
         vCol = color; vN = n; vSeed = aSeed; vH = position.y; vW = w.xyz;
         gl_Position = projectionMatrix * (viewMatrix * w);
       }`;
-/** frond: 0 = plain geometry, 1 = fir boughs, 2 = bare larch boughs (tree-close.js). */
-function scatterMaterial(env, cheap, frond = 0) {
+/** frond: 0 = plain geometry, 1 = fir boughs, 2 = bare larch boughs (tree-close.js). close = { value: m }: where the bough models give way to
+ *  the plain ones; both are drawn in the band before it and share its pixels (a fine dither), so no tree changes shape in one frame. */
+function scatterMaterial(env, cheap, frond = 0, close = null) {
   return new THREE.ShaderMaterial({
-    uniforms: env.u,
-    defines: { ...(cheap && { CHEAP: 1 }), ...(frond && { FROND: frond }) },
+    uniforms: close ? { ...env.u, uClose: close } : env.u,
+    defines: { ...(cheap && { CHEAP: 1 }), ...(frond && { FROND: frond }), ...(close && { SWAP: CLOSE_BAND.toFixed(1) }) },
     side: frond ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: frond > 0,
     vertexShader: SCATTER_VERTEX,
     fragmentShader: `
@@ -229,7 +236,20 @@ function scatterMaterial(env, cheap, frond = 0) {
       #ifdef FROND
       ${FROND_GLSL}
       #endif
+      #ifdef SWAP
+      varying float vTree; uniform float uClose;
+      #endif
       void main(){
+        #ifdef SWAP
+        {
+          float plain = smoothstep(uClose - SWAP, uClose, vTree), k = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          #ifdef FROND
+          if (k < plain) discard;
+          #else
+          if (k >= plain) discard;
+          #endif
+        }
+        #endif
         vec3 N = normalize(vN);
         vec4 tufts = texture2D(uNoise, (vW.xz + vW.y * vec2(-0.49, 0.76)) * 0.154) - 0.5;
         float cover = 1.0;
@@ -329,13 +349,15 @@ function instanced(geometry, material, capacity) {
 }
 
 export function createScatterView({ scene, scatter, env, quality, normalAt }) {
-  let material = scatterMaterial(env, quality.cheapSnow);
+  const closeAt = { value: quality.treeClose };
+  const plain = (cheap, close) => scatterMaterial(env, cheap, 0, close ? closeAt : null);
+  let material = plain(quality.cheapSnow, false), nearMaterial = quality.treeClose ? plain(quality.cheapSnow, true) : material;
   const depthMaterial = instancedDepthMaterial(SCATTER_VERTEX);
   const cap = 26000;
   const sets = {
-    spruceNear: instanced(spruceNear(!quality.cheapSnow), material, 6000), spruceFar: instanced(spruceFar(), material, cap),
-    spruceClose: instanced(spruceClose(), scatterMaterial(env, false, 1), 400), larchClose: instanced(larchClose(), scatterMaterial(env, false, 2), 400),
-    larchNear: instanced(larchNear(), material, 4000), larchFar: instanced(larchFar(), material, cap),
+    spruceNear: instanced(spruceNear(!quality.cheapSnow), nearMaterial, 6000), spruceFar: instanced(spruceFar(), material, cap),
+    spruceClose: instanced(spruceClose(), scatterMaterial(env, false, 1, closeAt), 400), larchClose: instanced(larchClose(), scatterMaterial(env, false, 2, closeAt), 400),
+    larchNear: instanced(larchNear(), nearMaterial, 4000), larchFar: instanced(larchFar(), material, cap),
     rocks: instanced(rockGeometry(), material, 4000),
   };
   for (const k of ['spruceClose', 'larchClose', 'spruceNear', 'larchNear', 'rocks', 'spruceFar', 'larchFar']) { sets[k].mesh.castShadow = true; sets[k].mesh.customDepthMaterial = depthMaterial; }
@@ -375,13 +397,15 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
 
   /** The trees within treeClose get the frond models, the other near ones the plain models (Niddreg: treeClose 0). */
   function splitClose(px, pz) {
-    const c2 = q.treeClose * q.treeClose;
+    const c2 = q.treeClose ? (q.treeClose + CLOSE_STEP) ** 2 : 0, in2 = Math.max(0, q.treeClose - CLOSE_BAND - CLOSE_STEP) ** 2;
     for (const [kind, list] of Object.entries(nearTrees)) {
       const close = sets[kind + 'Close'], near = sets[kind + 'Near'];
       close.count = near.count = 0;
       for (let i = 0; i < list.length; i += 5) {
         const dx = list[i] - px, dz = list[i + 2] - pz;
-        put(dx * dx + dz * dz < c2 && close.count < close.capacity ? close : near, list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4]);
+        const d2 = dx * dx + dz * dz;
+        if (d2 < c2) put(close, list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4]);
+        if (d2 >= in2) put(near, list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4]);
       }
       commit(close); commit(near);
       close.mesh.visible = close.count > 0;
@@ -492,9 +516,11 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     },
     pending: () => pending.length,
     setQuality(next) {
-      if (next.cheapSnow !== q.cheapSnow) {
-        material.dispose(); material = scatterMaterial(env, next.cheapSnow);
-        for (const st of Object.values(sets)) if (!st.mesh.material.defines.FROND) st.mesh.material = material;
+      closeAt.value = next.treeClose;
+      if (next.cheapSnow !== q.cheapSnow || !next.treeClose !== !q.treeClose) {
+        material.dispose(); nearMaterial.dispose();
+        material = plain(next.cheapSnow, false); nearMaterial = next.treeClose ? plain(next.cheapSnow, true) : material;
+        for (const [k, st] of Object.entries(sets)) if (!k.endsWith('Close')) st.mesh.material = k.endsWith('Near') ? nearMaterial : material;
         const mesh = sets.spruceNear.mesh, old = mesh.geometry;
         mesh.geometry = spruceNear(!next.cheapSnow);
         mesh.geometry.setAttribute('aInst', old.getAttribute('aInst'));

@@ -14,7 +14,7 @@ import { createLiftPath, chairWidth, CARPET_FACTOR, BELT_TOP } from './lift-path
 import { createLiftWorld, frames, stationCrawl, HALL_SLOW, SITE_COLOURS } from './lift-site.js';
 import { carrierGeometry, bubbleGeometry, BUBBLE, GLASS } from './modes/carriers.js';
 import { mergeParts } from './modes/views.js';
-import { gpuOnly } from './gpu-mem.js';
+import { gpuOnly, still } from './gpu-mem.js';
 import { carrierId } from './npc.js';
 import { createStationAprons } from './station-apron.js';
 import { DRESS_MATERIAL } from './stations.js';
@@ -331,8 +331,8 @@ function* assemble({ scene, resort, height, ground = height, env = null }) {
       chunks.push({ mesh: st, cx: (i + 0.5) * CHUNK, cz: (j + 0.5) * CHUNK });
     }
   }
-  const aprons = createStationAprons({ group, env, sites: lifts.map((l) => l.site), height: ground });
-  disposables.push(aprons);
+  const aprons = env && env.u ? createStationAprons({ group, env, sites: lifts.map((l) => l.site), height: ground }) : null;      // (none in the lifts-only test pages)
+  if (aprons) disposables.push(aprons);
   // R8d: the fine parts per FINE.cell m cell, shown within FINE.share x the lift radius
   const fineCells = [];
   if (fine.length) {
@@ -687,7 +687,7 @@ function* assemble({ scene, resort, height, ground = height, env = null }) {
       const b = c.box, dx = Math.max(b.min.x - camX, 0, camX - b.max.x), dz = Math.max(b.min.z - camZ, 0, camZ - b.max.z);
       c.mesh.visible = Math.hypot(dx, dz) < Math.min(TRACK_R, radius);
     }
-    aprons.update(camX, camZ);
+    if (aprons) aprons.update(camX, camZ);
     const fineR = Math.min(FINE.max, radius * FINE.share);
     for (const c of fineCells) {
       const dx = Math.max(c.x0 - camX, 0, camX - c.x0 - FINE.cell), dz = Math.max(c.z0 - camZ, 0, camZ - c.z0 - FINE.cell);
@@ -816,7 +816,8 @@ function* assemble({ scene, resort, height, ground = height, env = null }) {
     scene.remove(group);
     for (const d of disposables) { try { d.dispose(); } catch (error) { /* already gone */ } }
   }
-  scene.add(group);
+  group.children.forEach(still);                       // (every part is built in world metres)
+  scene.add(still(group));
   return {
     group, update, nearest, nearestStation, setRide, setGate, nextCarrier, shuttleBoard, holdShuttle, dockShuttle, dispose, count: lifts.length,
     /** The other skiers: sink(l, matrix, carrier id, distance to the camera, loop point) for each carrier on its way up (null = off). */

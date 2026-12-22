@@ -471,6 +471,8 @@ html[data-ski-replay="1"] #ui > *:not(.rpbar),html[data-ski-photo="1"] #ui > *:n
 .hud .dgstart,.hud .dgswitch{min-height:44px;padding:0 16px;font-size:15px}
 .hud .dgchip.run .dgrow{display:none}
 .hud .dgchip.wrong{border-left-color:#c8372d;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:3px 6px 3px 9px;max-width:min(300px,46vw);width:fit-content}
+/* a timed run: the course bar stands in the middle, the chip keeps left of it */
+@media (min-width:760px){html[data-ski-course="on"] .hud .dgchip{max-width:min(420px,calc(50vw - 248px))}}
 .hud .dgchip.wrong .dgtop{flex:1 1 0;min-width:0}
 .hud .dgchip.wrong .dgtitle{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;min-height:34px;display:flex;align-items:center}
 .hud .dgchip.wrong .dgswitch{min-height:34px;padding:0 10px;font-size:13px;flex:none}

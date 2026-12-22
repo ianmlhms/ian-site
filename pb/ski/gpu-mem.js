@@ -17,6 +17,9 @@ export function gpuOnly(g) {
   return g;
 }
 
+/** An object that never moves: three composes its matrices once, not in every frame (hundreds of tiles, cells and stations). Returns o. */
+export function still(o) { o.updateMatrix(); o.matrixAutoUpdate = false; return o; }
+
 /** The same for a DataTexture that is uploaded once (the far normal map, the forest raster: 3-7 MB each): its pixels go after the
  *  upload (three calls texture.onUpdate then). Returns tex. */
 export function textureGpuOnly(tex) {

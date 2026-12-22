@@ -22,7 +22,7 @@
  *           Niddreg beyond a short radius). A street of chalets is ~40 triangles per house from afar instead of ~200. */
 import { SHADOW_GLSL } from './shadows.js';
 import { FOG_GLSL } from './snow-shader.js';
-import { gpuOnly } from './gpu-mem.js';
+import { gpuOnly, still } from './gpu-mem.js';
 
 const THREE = window.THREE;
 const CELL = 1280;
@@ -766,7 +766,7 @@ function toMesh(w, mat) {
   gpuOnly(g);                                                            // R8f: drawn only, the JS copy goes after the upload
   const m = new THREE.Mesh(g, mat);
   m.castShadow = true;
-  return m;
+  return still(m);
 }
 
 /** rows = buildings.json; height(x, z) = the ground (for the downhill side of the terraced blocks); quality = QUALITY[level];
@@ -831,7 +831,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
   let mat = material(env, level === 'low');
   const group = new THREE.Group();
   group.name = 'ski-village';
-  scene.add(group);
+  scene.add(still(group));
   // cells: { items, cx, cz, base: Mesh | null, dets: [{ m, x0, z0 }], built, job }
   const cells = [];
   for (const [k, items] of byCell) {
@@ -866,7 +866,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(c.spill.pos, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(c.spill.uv, 2));
       g.computeBoundingSphere();
-      const m = new THREE.Mesh(gpuOnly(g), spillMat);
+      const m = still(new THREE.Mesh(gpuOnly(g), spillMat));
       m.name = 'ski-village-spill'; m.renderOrder = 2;
       c.meshes.push(m);
     }
@@ -883,7 +883,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
         for (const m of c.meshes) { m.visible = d < fineR && (m.material !== spillMat || lit); if (m.visible) t += tris(m); }
       } else if (d < nd) { nd = d; next = c; }
     }
-    if (next) stepFine(next, performance.now(), budget);
+    if (next && budget > 0) stepFine(next, performance.now(), budget);
     return t;
   }
 
@@ -965,7 +965,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
           if (d.m.visible) t += tris(d.m);
         }
       }
-      stats.triangles = t + updateFine(px, pz);
+      stats.triangles = t + updateFine(px, pz, FINE.budget - (performance.now() - t0));       // (a house cell under way goes first)
     },
     /** Builds every cell within `radius` of (px, pz) now (flows / checks that look at the houses right after a jump). */
     buildNear(px, pz, radius) {

@@ -16,7 +16,7 @@
 import { FOG_GLSL, SNOW_LIGHT_GLSL } from './snow-shader.js';
 import { SHADOW_GLSL } from './shadows.js';
 import { diagonalIsMain } from './surface.js';
-import { gpuOnly } from './gpu-mem.js';
+import { gpuOnly, still } from './gpu-mem.js';
 import { BANK, PATH_MAX, SEGS, STRIDE, buildStreets, packSegments, pickSegments } from './street-net.js';
 
 export { MAX_GRADE, decodeRoads, gentleRoads, housesOnStreets, roundRoads } from './street-net.js';
@@ -254,7 +254,7 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
     g.setAttribute('aSeg', new THREE.BufferAttribute(SegArray.from(c.seg), 4));
     g.computeBoundingSphere();
     gpuOnly(g);                                                          // R8f: drawn only (ground-check opens the page with keep=1)
-    const m = new THREE.Mesh(g, mat);
+    const m = still(new THREE.Mesh(g, mat));
     m.receiveShadow = false;
     if (upload) upload(m);
     group.add(m);
@@ -262,7 +262,7 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
   };
   // coarse / fine: null = not built, false = no street cell there, else the mesh
   const list = [...keys.values()].map((c) => ({ ...c, fine: null, coarse: null }));
-  scene.add(group);
+  scene.add(still(group));
   let fineR = FINE_RADIUS[level] || FINE_RADIUS.medium;
   const tris = (m) => (m ? m.geometry.attributes.position.count / 3 : 0);
   const stats = { cells: list.length, fineBuilt: 0, coarseBuilt: 0, triangles: 0, netMs: Math.round(performance.now() - t0) };
@@ -284,7 +284,7 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
       for (const [d, c] of order) {
         if (d < fineR && c.fine === null && built < FINE_BUILDS) { c.fine = buildCell(c, LAT, true); built++; if (c.fine) stats.fineBuilt++; }
         else if (d > fineR + FINE_KEEP && c.fine !== null) dropFine(c);
-        if (d < radius && c.coarse === null && coarseBuilt < COARSE_BUILDS) { c.coarse = buildCell(c, LAT_FAR, false); coarseBuilt++; if (c.coarse) stats.coarseBuilt++; }
+        if (d < radius && c.coarse === null && !built && coarseBuilt < COARSE_BUILDS) { c.coarse = buildCell(c, LAT_FAR, false); coarseBuilt++; if (c.coarse) stats.coarseBuilt++; }
         else if (d > radius + COARSE_KEEP && c.coarse !== null) dropCoarse(c);
         const nearCell = d < fineR && !!c.fine;
         if (c.fine) c.fine.visible = nearCell;
