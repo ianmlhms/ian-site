@@ -403,11 +403,11 @@ function spillMaterial(env) {
     polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -40,
     vertexShader: 'attribute vec2 aUv; varying vec2 vUv; varying float vDist; void main(){ vUv = aUv; vec4 mv = viewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }',
     fragmentShader: `
-      uniform float uGlow, uFogDensity; varying vec2 vUv; varying float vDist;
+      uniform float uLamps, uFogDensity; varying vec2 vUv; varying float vDist;
       void main(){
         float a = (1.0 - smoothstep(0.35, 1.0, abs(vUv.x))) * (1.0 - vUv.y) * (1.0 - vUv.y) * smoothstep(0.0, 0.06, vUv.y);
         a *= 1.0 - 0.35 * (1.0 - smoothstep(0.02, 0.07, abs(vUv.x))) * (1.0 - vUv.y);            // the shadow of the window's cross
-        gl_FragColor = vec4(vec3(1.0, 0.6, 0.24) * 0.6 * uGlow * a * exp(-uFogDensity * vDist * 2.0), 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.6, 0.24) * 0.6 * uLamps * a * exp(-uFogDensity * vDist * 2.0), 1.0);
       }`,
   });
 }
@@ -587,7 +587,7 @@ function material(env, cheap) {
     fragmentShader: `
       #include <packing>
       ${cheap ? '' : SHADOW_GLSL}
-      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uGlow, uOvercast, uShadowOn; uniform sampler2D uShadow, uNoise, uDetail; uniform vec4 uShadowRect;
+      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uLamps, uOvercast, uShadowOn; uniform sampler2D uShadow, uNoise, uDetail; uniform vec4 uShadowRect;
       ${FOG_GLSL}
       ${SNOW_LIGHT_GLSL}
       varying vec2 vUv; varying vec4 vInfo; varying vec3 vN; varying float vDist; varying vec3 vW;
@@ -623,7 +623,7 @@ function material(env, cheap) {
           col = mix(wood * (0.85 + 0.3 * gr.b), vec3(0.86, 0.84, 0.79), max(rim, pane * cross));
           col = mix(col, vec3(0.2, 0.25, 0.32), pane * (1.0 - cross));
           col = mix(col, vec3(0.93, 0.95, 0.99), inBox(vUv.x, 0.15, 0.85, w) * inBox(vUv.y, 0.02, 0.13, w));
-          glow = pane * (1.0 - 0.7 * cross) * step(0.45, h1(seed * 37.0)) * uGlow;
+          glow = pane * (1.0 - 0.7 * cross) * step(0.45, h1(seed * 37.0)) * uLamps;
         } else if (part > 1.5 && part < 2.5) {                                          // soffit, balcony slab: wood
           col = wood * 0.85 * (0.78 + 0.44 * texture2D(uDetail, vUv * vec2(0.09, 1.3)).b);
         } else if (part > 2.5 && part < 3.5) {                                          // balcony rail: vertical boards, dark gaps
@@ -713,10 +713,10 @@ function material(env, cheap) {
           col = mix(col, trim, max(frame, cross));
           col = mix(col, trim * 0.9, sill);
           col = mix(col, vec3(0.93, 0.95, 0.99), cushion);
-          glow = win * (1.0 - cross * 0.8) * on * uGlow * (0.8 + 0.35 * fv - 0.3 * curtain);
+          glow = win * (1.0 - cross * 0.8) * on * uLamps * (0.8 + 0.35 * fv - 0.3 * curtain);
           // the lit window warms its frame, the shutters and the wall round it
           vec2 dw = vec2(max(abs(fu - 0.5) - 0.22, 0.0) * wu, max(abs(fv - 0.555) - 0.235, 0.0) * 2.9);
-          warm = here * on * uGlow * exp(-dot(dw, dw) * 5.5) * (1.0 - win);
+          warm = here * on * uLamps * exp(-dot(dw, dw) * 5.5) * (1.0 - win);
           // the roof's and the balconies' shade on the wall: nothing meets without a soft dark line
           col *= 1.0 - 0.34 * smoothstep(eaveH - 1.5, eaveH + 0.1, y) * step(y, eaveH + 0.05);
           if (style < 0.5 || isHotel > 0.5) { float sb = fract((y + 0.35) / 2.9); col *= 1.0 - 0.2 * smoothstep(0.72, 0.98, sb) * step(3.2, y) * step(y, eaveH - 0.8) * nearK; }
@@ -726,7 +726,7 @@ function material(env, cheap) {
             float ribbon = step(3.2, y) * step(y, eaveH - 0.4) * step(0.12, gv) * step(gv, 0.86) * step(0.04, gu) * step(gu, 0.96);
             vec3 glassC = mix(vec3(0.16, 0.2, 0.26), vec3(0.42, 0.52, 0.64), clamp(gv * 0.8 + 0.1, 0.0, 1.0));
             col = mix(col, glassC, mix(ribbon * 0.9, step(3.2, y) * 0.45, 1.0 - fadeFar));
-            glow = max(glow, ribbon * uGlow * 0.6);
+            glow = max(glow, ribbon * uLamps * 0.6);
           }
           // snow pushed against the wall at the foot, a dark damp line above it
           float foot = y + 0.2 - 0.55 * (bl.b - 0.35) - 0.2 * (gr.a - 0.5);
@@ -750,7 +750,7 @@ function material(env, cheap) {
         vec3 shade, shadeC, litC;
         snowLight(max(N.y, 0.2), 0.0, shade, shadeC, litC);
         c = mix(c, col * mix(shadeC, litC, lit) * 1.03, snowy);
-        if (snowy > 0.5) c += vec3(1.0, 0.62, 0.3) * uGlow * 0.05 * max(-N.y + 0.35, 0.0);              // the rolled edges catch the light from below
+        if (snowy > 0.5) c += vec3(1.0, 0.62, 0.3) * uLamps * 0.05 * max(-N.y + 0.35, 0.0);              // the rolled edges catch the light from below
         gl_FragColor = vec4(applyFog(c, vW, 0.0), 1.0);
       }`,
   });
@@ -876,7 +876,7 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
   }
   function updateFine(px, pz, budget = FINE.budget) {
     let next = null, nd = fineR, t = 0;
-    const lit = env.u.uGlow.value > 0.02;
+    const lit = env.u.uLamps.value > 0.02;
     for (const c of fineCells.values()) {
       const d = fineDist(c, px, pz);
       if (c.meshes) {

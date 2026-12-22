@@ -26,6 +26,7 @@ const TIMES = Object.freeze({
   midday: { az: 182, el: 29, sun: c(1.0, 0.97, 0.9), i: 1.06, top: c(0.22, 0.45, 0.75), hor: c(0.77, 0.86, 0.95), amb: c(0.5, 0.62, 0.84), gnd: c(0.66, 0.68, 0.74), fog: c(0.71, 0.81, 0.92), glow: 0.1 },
   evening: { az: 236, el: 7, sun: c(1.0, 0.77, 0.48), i: 0.96, top: c(0.28, 0.39, 0.63), hor: c(0.96, 0.78, 0.69), amb: c(0.47, 0.56, 0.8), gnd: c(0.61, 0.6, 0.66), fog: c(0.79, 0.79, 0.87), glow: 1.0 },
 });
+const LAMPS_GREY = 0.7;          // the lamps in the houses and stations: evening and morning (the glow of the sky), and more of them on a grey day
 /* cloud cover, sun share, fog density (1/m), greyness, ambient boost, snowfall, milky white-out */
 const WEATHER = Object.freeze({
   sun: { cloud: 0.12, sun: 1, fog: 2.6e-5, grey: 0, amb: 1, snow: 0, milk: 0 },
@@ -220,7 +221,7 @@ export function createEnv({ scene, noise, detail = null, params = {}, quality })
     uAir: { value: new THREE.Vector4(1800, 0, 1, quality.atmosphere) }, uFarEnd: { value: quality.far },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: V() }, uSkyTop: { value: V() }, uSkyHorizon: { value: V() },
     uAmbSky: { value: V() }, uAmbGround: { value: V() }, uFogColor: { value: V() }, uFogDensity: { value: 3e-5 },
-    uTime: { value: 0 }, uCloud: { value: 0 }, uSnowfall: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 }, uNoise: { value: noise }, uCloudTex: { value: createCloudTexture() },
+    uTime: { value: 0 }, uCloud: { value: 0 }, uSnowfall: { value: 0 }, uGlow: { value: 0 }, uLamps: { value: 0 }, uOvercast: { value: 0 }, uNoise: { value: noise }, uCloudTex: { value: createCloudTexture() },
     // round 5: fine ground detail, the far grid's normal map (same rectangle as uShadowRect), the weather's haze share
     uDetail: { value: detail || noise }, uFarN: { value: noise }, uFarNOn: { value: 0 }, uMilk: { value: 0 }, uForestOuter: { value: 1e9 },
     // mountain shadows of the current time of day (baked, see scripts/ski/bake.py sun_shadows): a raster over the far grid
@@ -288,7 +289,7 @@ export function createEnv({ scene, noise, detail = null, params = {}, quality })
     u.uFogDensity.value = cur.fog;
     u.uAir.value.y = T.glow;
     u.uAir.value.z = cur.sun;
-    u.uCloud.value = cur.cloud; u.uSnowfall.value = cur.snow; u.uGlow.value = T.glow * (1 - cur.grey); u.uOvercast.value = cur.grey; u.uMilk.value = cur.milk;
+    u.uCloud.value = cur.cloud; u.uSnowfall.value = cur.snow; u.uGlow.value = T.glow * (1 - cur.grey); u.uLamps.value = Math.min(1, T.glow + LAMPS_GREY * cur.grey); u.uOvercast.value = cur.grey; u.uMilk.value = cur.milk;
     state.snowfall = cur.snow;
     u.uShadowOn.value = lerp(u.uShadowOn.value, shadowTarget, snap ? 1 : Math.min(1, dt * 2));
     // R8d (QA: station decks / shaded lift parts dark navy in the morning and evening): the Lambert objects (stations, lifts, skier) get

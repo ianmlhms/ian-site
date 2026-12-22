@@ -4,7 +4,7 @@
  *                                          inset: a soft snow cap)
  *   mergeLit(parts)                        [geometry, colour, matrix, glow] -> one geometry with vertex colours and `aGlow` (> 0 lit in
  *                                          the evening: windows, lamps; -1 snow: kept a soft grey-blue in the evening shade)
- *   stationMaterial(env)                   the painted Lambert of the stations with the warm window / lamp glow of the village (env uGlow)
+ *   stationMaterial(env)                   the painted Lambert of the stations with the warm window / lamp glow of the village (env uLamps)
  * All station parts of a resort stay in the same merged chunks as before: no extra draw call for the glow or the shapes. */
 import { SNOW_LIGHT_GLSL } from './snow-shader.js';
 
@@ -237,12 +237,12 @@ export function mergeLit(parts) {
 }
 
 /** The stations' material: vertex-coloured Lambert (lit by the sun and sky like the carriers), windows and lamps glow warm with the
- *  env's evening glow (env.u.uGlow, as the village windows), snow keeps the soft shade of the village roofs under a low sun. */
+ *  env's evening glow (env.u.uLamps, as the village windows), snow keeps the soft shade of the village roofs under a low sun. */
 export function stationMaterial(env) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = env && env.u ? env.u : { uGlow: { value: 0 }, uOvercast: { value: 0 }, uAmbSky: { value: new THREE.Vector3(1, 1, 1) }, uAmbGround: { value: new THREE.Vector3(1, 1, 1) }, uAir: { value: new THREE.Vector4(0, 0, 1, 1) }, uNoise: { value: null }, uDetail: { value: null } };
+  const u = env && env.u ? env.u : { uLamps: { value: 0 }, uOvercast: { value: 0 }, uAmbSky: { value: new THREE.Vector3(1, 1, 1) }, uAmbGround: { value: new THREE.Vector3(1, 1, 1) }, uAir: { value: new THREE.Vector4(0, 0, 1, 1) }, uNoise: { value: null }, uDetail: { value: null } };
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uGlow', 'uOvercast', 'uAmbSky', 'uAmbGround', 'uAir', 'uNoise', 'uDetail']) sh.uniforms[k] = u[k];
+    for (const k of ['uLamps', 'uOvercast', 'uAmbSky', 'uAmbGround', 'uAir', 'uNoise', 'uDetail']) sh.uniforms[k] = u[k];
     sh.uniforms.uNearFade = NEAR_FADE;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying vec3 vWp;\nvarying vec3 vWn;')
@@ -250,7 +250,7 @@ export function stationMaterial(env) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vGlow; varying vec3 vWp; varying vec3 vWn;
-        uniform float uGlow, uOvercast, uNearFade; uniform vec3 uAmbSky; uniform sampler2D uNoise, uDetail;
+        uniform float uLamps, uOvercast, uNearFade; uniform vec3 uAmbSky; uniform sampler2D uNoise, uDetail;
         uniform vec3 uAmbGround; uniform vec4 uAir;
         ${SNOW_LIGHT_GLSL}
         float plankTone(float r){ return fract(sin(r * 91.7 + 4.1) * 4375.5); }`)
@@ -296,7 +296,7 @@ export function stationMaterial(env) {
           diffuseColor.rgb = c;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vGlow > 0.0) totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * (vGlow * uGlow);`)
+        if (vGlow > 0.0) totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * (vGlow * uLamps);`)
       .replace('#include <opaque_fragment>', `
         if (vGlow < -0.5 && vGlow > -1.5) {
           // the light of the snow on the ground (snow-shader.js), with the sun three has worked out here (its angle and its shadow)
@@ -312,7 +312,7 @@ export function stationMaterial(env) {
           vec3 r = reflect(-stV, stN);
           float fr = 0.16 + 0.62 * pow(1.0 - abs(dot(stN, stV)), 3.0), st = smoothstep(0.35, 0.5, fract((dot(vWp.xz, vec2(0.31, 0.27)) + vWp.y * 0.45)));
           vec3 seen = mix(vec3(0.62, 0.68, 0.76), uAmbSky, smoothstep(-0.12, 0.3, r.y));
-          outgoingLight = mix(outgoingLight, seen, fr * (0.75 + 0.35 * st) * (1.0 - 0.65 * uGlow));
+          outgoingLight = mix(outgoingLight, seen, fr * (0.75 + 0.35 * st) * (1.0 - 0.65 * uLamps));
         } else if (vGlow > -0.5 && vGlow < 0.01) outgoingLight += uAmbSky * 0.13 * pow(1.0 - abs(dot(stN, stV)), 3.0);      // a cold sheen on the steel
         #include <opaque_fragment>`);
   };
