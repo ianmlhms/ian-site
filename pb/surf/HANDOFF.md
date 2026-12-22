@@ -397,3 +397,14 @@ painted 3D, no photo textures, nothing new to download.
   camera's); a dashed dark line on the sea beside the wave; cracks in the hills; a wipeout stood in the air above the foam and the same
   wave rolled him twice; the other surfers paddled head first down a vertical wall; motion blur drew spray five times over (barcode);
   a gap between chest and arm in hard turns; the points pop-up covered the rider.
+- **Later the same night**: before a late take-off the wave hid the rider (`takeoffcam`: 41 % of the last 1.5 s at 0.8 s late, now 0 %: the
+  camera rises, `lift` in camera.js); jumping after the wave had faded gave a string of 0-point rides (306 of 326 rides in 20 tries, now 0;
+  check at the end of `scripts/surf/reef-end.mjs`); one wave rolls a surfer once (`rolledBy`; before: 40 of 178 waves twice); nights were
+  too dark to see the wave (moonlight up); fog now veils the whole sky, not only the horizon; the arrows of the touch steering pad were cut
+  off by the screen's edge and sit in the pad now.
+- **Cost** (`__surf.bench`, iPad profile 1180x820 @2, best of 5 rounds, CPU water + spray + GPU, ms per frame, on the Mac Mini):
+  low 3.87 -> 4.01 (+4 %), medium 7.06 -> 7.53 (+7 %), high 11.93 -> 12.52 (+5 %). The live game held 60 fps on high on the Mini.
+- **Points** (headless riders, before part 1 -> now): normal zigzag mean 8,300 -> 10,100, wide zigzag 12,100 -> 14,300 (best 15,100 ->
+  24,100), button masher 1,950 -> 1,870, an ollie on every turn best 33,800 -> 29,600. Floors and board untouched.
+- **Still weak**: mist puffs can read as soft balls close to the camera; the autopilot (test rider only) rides stiffly.
+- **Not tested**: a real iPad or iPhone (only the profiles on the Mini, Chromium and WebKit), a real gamepad.
