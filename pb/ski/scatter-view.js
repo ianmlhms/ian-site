@@ -257,6 +257,8 @@ function scatterMaterial(env, cheap, frond = 0) {
         #ifndef CHEAP
           load += dot(tufts, vec4(0.20, 0.34, 0.48, 0.32)) * (0.18 + uAir.w * 0.39);
           base *= 1.0 + 0.27 * tufts.a;
+        #else
+          load -= 0.17;          // no tufts to break the snow up here: less of it, or the trees turn into white cones
         #endif
         float snow = smoothstep(0.38, 0.57, load) * smoothstep(0.0, 0.24, vCol.a);
         #ifdef FROND

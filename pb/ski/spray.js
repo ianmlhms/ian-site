@@ -61,8 +61,8 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
           direct *= mix(1.0, texture2D(uShadow, (position.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #endif
         vGlow = direct * pow(max(dot(toP, uSunDir), 0.0), 4.0);
-        vec3 tint = mix(vec3(0.73, 0.824, 0.97), vec3(0.985, 0.99, 1.0), direct * 0.82);
-        vShade = mix(vec3(0.58, 0.705, 0.88), vec3(0.83, 0.885, 0.96), direct);          // in the sun the hollows of the cloud stay bright, or it reads as blue smoke
+        vec3 tint = mix(vec3(0.82, 0.875, 0.965), vec3(0.985, 0.99, 1.0), direct * 0.82);
+        vShade = mix(vec3(0.655, 0.735, 0.86), vec3(0.83, 0.885, 0.96), direct);          // in the sun the hollows of the cloud stay bright, or it reads as blue smoke
         vTint = mix(tint, vec3(1.0, 0.957, 0.87), vGlow * (0.32 + 0.34 * uAir.y));
         vA = aLife * smoothstep(0.8, 2.65, -mv.z);
       }`,
