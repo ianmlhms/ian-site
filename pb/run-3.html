@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Space Tunnel Runner - Arcade</title>
+<title data-en="Space Tunnel Runner - Arcade">Space Tunnel Runner - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 :root{--hud-h:54px;--pad:10px;--pad-b:10px}
@@ -15,29 +15,29 @@ body{display:flex;flex-direction:column}
 .arcade-pill{font-size:15px}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="run-3" data-arcade-title="Space Tunnel Runner"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="run-3" data-arcade-title="Space Tunnel Runner"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Space tunnel runner playfield"></canvas>
-  <div class="arcade-hud"><span class="arcade-pill">Distance <b><span id="dist">0</span> m</b></span><span class="arcade-pill">Best <b><span id="bestHud">0</span> m</b></span></div>
+  <canvas id="c" role="img" aria-label="Spillfeld Tunnel" data-en-aria="Space tunnel runner playfield"></canvas>
+  <div class="arcade-hud"><span class="arcade-pill"><span data-en="Distance">Distanz</span> <b><span id="dist">0</span> m</b></span><span class="arcade-pill"><span data-en="Best">Rekord</span> <b><span id="bestHud">0</span> m</b></span></div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
     <h2 id="startTitle">Space Tunnel Runner</h2>
-    <p>Run along the tunnel platforms and don't fall off. Left / right move, up or Space jumps. On touch use the D-pad and the A button.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <p data-en="Run along the tunnel platforms and don't fall off. Left / right move, up or Space jumps. On touch use the D-pad and the A button.">Laf iwwer d'Plattformen am Tunnel a fal net erof. Lénks a riets réckelen, erop oder Space sprangen. Um Touchscreen huel d'Feiler an den A-Knäppchen.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="arcade-panel">
-    <h2 id="pauseTitle">Paused</h2><p>The tunnel waits for you.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseTitle" data-en="Paused">Paus</h2><p data-en="The tunnel waits for you.">Den Tunnel waart op dech.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overTitle"><div class="arcade-panel">
-    <h2 id="overTitle">You fell</h2>
+    <h2 id="overTitle" data-en="You fell">Du bass gefall</h2>
     <span class="arcade-big"><span id="overBig">0</span> m</span>
-    <p>Best <strong id="overBest">0</strong> m</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong> m</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
