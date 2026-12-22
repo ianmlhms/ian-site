@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Flappy Bird - Arcade</title>
+<title data-en="Flappy Bird - Arcade">Flappy Bird - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -19,16 +19,16 @@ canvas{cursor:pointer}
 .arcade-hint.off{opacity:0}
 @media (prefers-reduced-motion:reduce){.arcade-hint{transition:none}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="flappy" data-arcade-title="Flappy Bird"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="flappy" data-arcade-title="Flappy Bird"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Flappy Bird arcade game"></canvas>
+  <canvas id="c" role="img" aria-label="Flappy-Bird-Spill" data-en-aria="Flappy Bird arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
   </div>
-  <div class="arcade-hint off" id="hint">Tap or press Space to flap</div>
+  <div class="arcade-hint off" id="hint" data-en="Tap or press Space to flap">Tipp oder dréck Space fir ze fléien</div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
       <h2 id="panelTitle"></h2>
@@ -37,8 +37,8 @@ canvas{cursor:pointer}
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -72,7 +72,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -146,7 +146,7 @@ function updateHud(){
 function resetWorld(){
   bird={x:BIRD_X,y:H/2,vy:0,rot:0};pipes=[];score=0;started=false;frame=0;nextPipe=0;
   updateHud();Arcade.score(score);
-  $('hint').classList.remove('off');$('hint').textContent='Tap or press Space to flap';
+  $('hint').classList.remove('off');$('hint').textContent=L('Tipp oder dréck Space fir ze fléien','Tap or press Space to flap');
 }
 function startGame(){Arcade.startRun();hidePanel();resetWorld();state='playing'}
 function addPipe(){
@@ -159,12 +159,12 @@ function endGame(){
   if(score>=8)fails=Math.max(0,fails-2);else fails++;
   const isBest=recordBest(score);updateHud();
   $('hint').classList.add('off');
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 
 function update(){
@@ -215,7 +215,7 @@ function flap(){
   if(state!=='playing')return;
   if(!started){
     started=true;
-    $('hint').textContent='Assist on - it gets harder again as you improve';
+    $('hint').textContent=L('Hëllef un: et gëtt erëm méi schwéier, wann s du besser gëss','Assist on - it gets harder again as you improve');
     $('hint').classList.toggle('off',assist()<=ASSIST_HINT_FROM);
   }
   bird.vy=FLAP_VY;
@@ -235,7 +235,7 @@ document.addEventListener('keydown',e=>{
 Arcade.onRestart(startGame);
 resetWorld();
 fitCanvas();
-showPanel({title:'Flappy Bird',body:'Tap, click or press Space to flap. Slip through the gaps without touching a pipe.',label:'Play',action:startGame});
+showPanel({title:'Flappy Bird',body:L('Tipp, klick oder dréck Space fir ze fléien. Fléi duerch d\'Lächer, ouni e Rouer ze beréieren.','Tap, click or press Space to flap. Slip through the gaps without touching a pipe.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
