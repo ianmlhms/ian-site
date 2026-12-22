@@ -8,12 +8,14 @@ import { Builder, V3, M, tube } from './geo-builder.js';
 import { createSolidMaterial } from './solid-material.js';
 import { rootCentres } from './trail-features.js';
 import { DECK, deckAt } from './decks.js';
+import { turnAhead } from './junctions.js';
 import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 
 const THREE = window.THREE;
 const GRADE = { green: [0.25, 0.75, 0.35], blue: [0.24, 0.55, 1.0], red: [0.9, 0.28, 0.25], black: [0.12, 0.12, 0.14] };
 const WOOD = [0.5, 0.36, 0.22], WOOD_DARK = [0.34, 0.24, 0.15], WOOD_LIGHT = [0.62, 0.47, 0.3], PAINT_WHITE = [0.94, 0.92, 0.84], STONE = [0.5, 0.48, 0.44];
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const DIR_AHEAD = 16, FORK_AHEAD = 9;     // m: how far ahead a sign looks to say left or right (a fork: this far behind it)
 const RIBBON_LIFT = 0.03, RIBBON_STEP = 0.8;
 const TAPE_RED = [0.78, 0.1, 0.08], TAPE_WHITE = [0.92, 0.9, 0.84], TAPE_H = 0.72, TAPE_SEGMENTS = 8, TAPE_SAG = 0.07;
 
@@ -139,24 +141,39 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
   const gateY = (x, z) => { const g = surface.height(x, z); const hit = deckAt(decks, x, z, 1e9, deckScratch); return hit && hit.deck.kind === 'stone' && hit.top > g ? hit.top : g; };
 
   // ------------------------------------------------------------ signposts
+  /** A flat painted shape on a sign: polygon points (u to the rider's right, v up) `out` metres in front of the post, seen by the rider who comes along `yaw`. */
+  function plate(b, p, cy, pts, out, color) {
+    const bx = Math.cos(p.yaw), bz = Math.sin(p.yaw), pos = [], nor = [], idx = [];
+    for (const [u, v] of pts) { pos.push(p.x - bx * out - bz * u, cy + v, p.z - bz * out + bx * u); nor.push(-bx, 0, -bz); }
+    for (const tri of THREE.ShapeUtils.triangulateShape(pts.map(([u, v]) => new THREE.Vector2(u, v)), [])) idx.push(...tri);
+    b.addArrays(pos, nor, idx, () => color);
+  }
+  const disc = (cu, cv, r, n = 10) => Array.from({ length: n }, (_, k) => [cu + Math.cos(k / n * 6.2832) * r, cv + Math.sin(k / n * 6.2832) * r]);
+  const rounded = (w, h, r) => [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([sx, sy, q]) => [0, 1, 2].map((k) => { const a = (q + k / 2) * Math.PI / 2; return [sx * (w / 2 - r) + Math.cos(a) * r, sy * (h / 2 - r) + Math.sin(a) * r]; }));
+  const ARROW = [[-0.045, -0.13], [0.045, -0.13], [0.045, 0.01], [0.115, 0.01], [0, 0.145], [-0.115, 0.01], [-0.045, 0.01]];
+  const turned = (pts, a) => pts.map(([u, v]) => [u * Math.cos(a) + v * Math.sin(a), v * Math.cos(a) - u * Math.sin(a)]);
+  const PLATE_OUT = 0.085;
+  /** A round wooden post with a painted plate: `dir` the arrow the way the trail goes (p.turn, radians to the right) over the bike mark (a triangle and two wheels), checkpoints
+   *  their number of dots, start and finish a broad board. No logos. */
   function sign(b, p, grade) {
-    const y0 = groundY(p.x, p.z) - 0.25;
-    const yaw = p.yaw;                                                  // the board faces against the riding direction (the rider sees its face)
-    const gc = GRADE[grade] || GRADE.green;
-    box(b, p.x, y0 + 0.9, p.z, 0.11, 1.9, 0.11, yaw, WOOD_DARK);
-    const bx = Math.cos(yaw), bz = Math.sin(yaw);
-    if (p.k === 'dir') {                                                 // arrow board pointing along the trail
-      box(b, p.x - bx * 0.07, y0 + 1.5, p.z - bz * 0.07, 0.04, 0.26, 0.62, yaw, PAINT_WHITE);
-      box(b, p.x - bx * 0.1, y0 + 1.5, p.z - bz * 0.1, 0.03, 0.17, 0.5, yaw, gc);
-      box(b, p.x - bx * 0.08 - bz * 0.36, y0 + 1.5, p.z - bz * 0.08 + bx * 0.36, 0.04, 0.2, 0.2, yaw + Math.PI / 4, PAINT_WHITE);          // the arrow's tip: a diamond at the board's end
+    const y0 = groundY(p.x, p.z) - 0.25, gc = GRADE[grade] || GRADE.green, bx = Math.cos(p.yaw), bz = Math.sin(p.yaw);
+    const board = (cy, w, h, color) => { box(b, p.x - bx * 0.066, cy, p.z - bz * 0.066, 0.024, h * 0.94, w * 0.94, p.yaw, mul(WOOD, 0.8)); plate(b, p, cy, rounded(w, h, 0.045), PLATE_OUT, color); };
+    b.add(new THREE.CylinderGeometry(0.052, 0.062, 1.95, 7), M(p.x, y0 + 0.9, p.z), (v) => mul(WOOD_DARK, 0.9 + 0.25 * Math.max(0, v.y - y0 - 1.2)));
+    b.add(new THREE.ConeGeometry(0.075, 0.07, 7), M(p.x, y0 + 1.9, p.z), () => WOOD_LIGHT);
+    if (p.k === 'dir') {
+      const steps = Math.round(Math.max(-1.6, Math.min(1.6, p.turn || 0)) / (Math.PI / 4));                // straight on, half or full left / right
+      board(y0 + 1.62, 0.36, 0.36, gc); plate(b, p, y0 + 1.62, turned(ARROW, steps * Math.PI / 4), PLATE_OUT + 0.006, PAINT_WHITE);
+      board(y0 + 1.31, 0.36, 0.2, PAINT_WHITE);
+      plate(b, p, y0 + 1.29, disc(-0.075, -0.02, 0.044), PLATE_OUT + 0.006, gc); plate(b, p, y0 + 1.29, disc(0.075, -0.02, 0.044), PLATE_OUT + 0.006, gc);
+      plate(b, p, y0 + 1.29, [[-0.055, 0.035], [0.055, 0.035], [0, 0.095]], PLATE_OUT + 0.006, gc);
     } else if (p.k === 'start' || p.k === 'finish') {
-      box(b, p.x - bx * 0.07, y0 + 1.5, p.z - bz * 0.07, 0.05, 0.5, 0.7, yaw, PAINT_WHITE);
-      box(b, p.x - bx * 0.11, y0 + 1.5, p.z - bz * 0.11, 0.03, 0.36, 0.56, yaw, p.k === 'start' ? gc : [0.1, 0.1, 0.1]);
-    } else {                                                             // checkpoint: round plate with n dots
-      box(b, p.x - bx * 0.07, y0 + 1.5, p.z - bz * 0.07, 0.05, 0.42, 0.42, yaw, PAINT_WHITE);
-      for (let k = 0; k < Math.min(5, p.n); k++) box(b, p.x - bx * 0.11, y0 + 1.42 + 0.08 * k, p.z - bz * 0.11, 0.03, 0.05, 0.05, yaw, gc);
+      board(y0 + 1.5, 0.78, 0.5, PAINT_WHITE);
+      if (p.k === 'start') { plate(b, p, y0 + 1.5, [[-0.35, -0.2], [0.35, -0.2], [0.35, 0.2], [-0.35, 0.2]], PLATE_OUT + 0.006, gc); plate(b, p, y0 + 1.5, ARROW.map(([u, v]) => [u * 1.25, v * 1.25]), PLATE_OUT + 0.012, PAINT_WHITE); }
+      else for (let i = 0; i < 6; i++) for (let k = i % 2; k < 4; k += 2) { const u = -0.33 + i * 0.11, v = -0.2 + k * 0.1; plate(b, p, y0 + 1.5, [[u, v], [u + 0.11, v], [u + 0.11, v + 0.1], [u, v + 0.1]], PLATE_OUT + 0.006, [0.1, 0.1, 0.1]); }
+    } else {                                                             // checkpoint: a round plate with n dots
+      plate(b, p, y0 + 1.55, disc(0, 0, 0.23, 16), PLATE_OUT, gc); plate(b, p, y0 + 1.55, disc(0, 0, 0.185, 16), PLATE_OUT + 0.006, PAINT_WHITE);
+      const n = Math.min(5, p.n); for (let k = 0; k < n; k++) plate(b, p, y0 + 1.55, disc((k - (n - 1) / 2) * 0.07, 0, 0.028, 8), PLATE_OUT + 0.012, gc);
     }
-    box(b, p.x, y0 + 1.95, p.z, 0.2, 0.06, 0.2, yaw, WOOD_LIGHT);        // a little roof cap
   }
   const SIGN_RADIUS = 260, TAPE_RADIUS = 200, BRIDGE_RADIUS = 280, ROOT_RADIUS = 200;
   let postParts = null, barrierParts = null, bridgeParts = null, rootParts = null, junctionBranches = 0;
@@ -164,16 +181,16 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
   function buildPosts() {
   if (postParts) return;
   postParts = rangedParts(new Builder(), SIGN_RADIUS);
-  for (const t of trails) for (const p of t.posts) postParts.add(p.x, p.z, (b) => sign(b, p, t.grade));
+  for (const t of trails) for (const p of t.posts) { const q = p.k === 'dir' ? { ...p, turn: turnAhead(t, p, DIR_AHEAD) } : p; postParts.add(p.x, p.z, (b) => sign(b, q, t.grade)); }
 
   // ------------------------------------------------------------ junctions: an arrow sign before every fork, red-white barrier tape across every wrong branch
-  const gradeOf = new Map(trails.map((t) => [t.id, t.grade]));
+  const trailOf = new Map(trails.map((t) => [t.id, t]));
   barrierParts = rangedParts(new Builder(), TAPE_RADIUS);
   for (const j of junctions) {
-    const grade = gradeOf.get(j.trailId) || 'green';
+    const trail = trailOf.get(j.trailId), grade = (trail && trail.grade) || 'green';
     const { yaw } = j.approach;
     const rx = -Math.sin(yaw), rz = Math.cos(yaw);                         // the arrow board stands to the right of the trail, like every other signpost
-    const sp = { k: 'dir', x: j.approach.x + rx * 2.1, z: j.approach.z + rz * 2.1, yaw, n: 0 };
+    const sp = { k: 'dir', x: j.approach.x + rx * 2.1, z: j.approach.z + rz * 2.1, yaw, n: 0, turn: trail ? turnAhead(trail, j.approach, Math.hypot(j.x - j.approach.x, j.z - j.approach.z) + FORK_AHEAD) : 0 };
     postParts.add(sp.x, sp.z, (b) => sign(b, sp, grade));
     for (const br of j.branches) { barrierParts.add((br.postA.x + br.postB.x) / 2, (br.postA.z + br.postB.z) / 2, (b) => barrierTape(b, br.postA, br.postB, groundY)); junctionBranches++; }
   }

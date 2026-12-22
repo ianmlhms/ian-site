@@ -29,7 +29,7 @@ import { R_STRIDE, KIND, slabFrame, slabBottomRing } from './rocks.js';
 import { placeBridge, SCHIESSENTUEMPEL } from './landmarks.js';
 import { RUIN, RENAISSANCE, CHURCH } from './town-data.js';
 import { LEDGE, CHUTES, BOULDERS, ledgeTop, toWorld, cascadeFalls, bankBoulders } from './cascade.js';
-import { findAllJunctions } from './junctions.js';
+import { findAllJunctions, turnAhead } from './junctions.js';
 import { WAY_KINDS } from './config.js';
 import { WATER_KINDS, findFalls, FALL_STEP } from './water.js';
 import { QUADTREE, WORLD, CAMERA } from './config.js';
@@ -636,6 +636,9 @@ section('J water');
     check(`${list.length} junctions found on the six trails (${totalBranches} wrong branches), every trail checked`, list.length > 0 && totalBranches > 0, `${list.length} junctions, ${totalBranches} branches`);
     check('no junction barrier post stands on the trail it protects (checked against every trail sample, 1.3 m)', onTheTrail === 0, `${onTheTrail} of ${totalBranches * 2} posts`);
     check('every junction has its arrow-sign approach point within 12 m of the fork (readable before the rider gets there)', approachFar === 0, `${approachFar} too far`);
+    const bend = (sign) => { const centre = [], s = []; for (let i = 0; i < 60; i++) { centre.push(i < 30 ? [i, 0] : [30, sign * (i - 30)]); s.push(i); } return { centre, s, count: 60 }; };
+    const right = turnAhead(bend(1), { x: 22, z: 0, yaw: 0 }, 16), left = turnAhead(bend(-1), { x: 22, z: 0, yaw: 0 }, 16), on = turnAhead(bend(1), { x: 5, z: 0, yaw: 0 }, 16);
+    check('the arrow signs point the way the trail goes (right, left, straight on)', right > 1.2 && left < -1.2 && Math.abs(on) < 0.1, [right, left, on].map((v) => v.toFixed(2)).join(' '));
     stats.junctions = `${list.length} junctions, ${totalBranches} branches barred`;
   }
   // the built places (town-data.js): the Berdorf village, the Beaufort houses, the two castles and the church

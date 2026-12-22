@@ -81,7 +81,7 @@ export function findFalls(network, maxDrop = Infinity) {
           bottom = S.water[b2]; last = b2; j++;
         }
         const mid = Math.round((a + last) / 2);
-        falls.push({ x: S.px[mid], z: S.pz[mid], nx: S.nx[mid], nz: S.nz[mid], fx: -S.nz[mid] * dir, fz: S.nx[mid] * dir, top, bottom, width: (kind.halfWidth + 0.3) * 2 });
+        falls.push({ x: S.px[mid], z: S.pz[mid], nx: S.nx[mid], nz: S.nz[mid], fx: -S.nz[mid] * dir, fz: S.nx[mid] * dir, top, bottom, width: (kind.halfWidth + 0.3) * 2, run: Math.hypot(S.px[a] - S.px[last], S.pz[a] - S.pz[last]) });
         i = j;
       } else i++;
     }

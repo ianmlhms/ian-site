@@ -97,6 +97,7 @@ export const PAINT_LIGHT_GLSL = `
     // the edge of the forest throws its shade onto the open land beside it (the canopy map, looked up towards the sun)
     float edge = !FINE ? 0.0 : smoothstep(0.35, 0.8, texture2D(uCanopyTex, (P.xz + uSunDir.xz / max(uSunDir.y, 0.25) * 9.0) * uWorldInv).r);
     sunMul *= rs.x * (1.0 - 0.8 * edge * (1.0 - under) * lightUnder);
+    ambTint = mix(ambTint, ambTint * vec3(0.9, 1.04, 0.84), edge * (1.0 - under) * lightUnder);      // (that shade is green, not violet)
     if (under > 0.01) sunMul *= mix(1.0, sunFlecks(P) * 1.35, under);
     return paintLight(albedo, N, sunMul, shade) + albedo * lampLight(P, N);
   }
@@ -126,7 +127,7 @@ export const PAINT_LIGHT_GLSL = `
     float yMid = 0.5 * (cameraPosition.y + worldY) - uFogBase;
     float hf = 1.0 - exp(-dist * uFogHD * exp(-max(yMid, 0.0) * uFogHF));
     // the lit air of the forest: every row of trunks a little paler, most of it towards the sun
-    float air = (1.0 - exp(-dist * uAir)) * 0.72;
+    float air = (1.0 - exp(-dist * uAir)) * 0.72 * (1.0 - 0.8 * smoothstep(110.0, 420.0, dist));      // (what is seen farther than that is seen across a valley, not through a forest)
     float toSun = max(dot(airDir, uSunDir), 0.0);
     col = mix(col, uAirColor + uAirSun * (toSun * toSun * toSun), air);
     return mix(col, uFogColor, clamp(max(f, hf), 0.0, 1.0));

@@ -104,16 +104,17 @@ const FOAM_FRAGMENT = `
 `;
 
 const FALL_VERTEX = `
-  attribute vec4 iPos; attribute vec4 iDir; attribute vec2 iFlow;     // x, bottom y, z, width ;  across.x, across.z, height, seed ; flow.x, flow.z
+  attribute vec4 iPos; attribute vec4 iDir; attribute vec3 iFlow;     // x, bottom y, z, width ;  across.x, across.z, height, seed ; flow.x, flow.z, metres it runs forward while it drops
   varying vec2 vUv; varying vec3 vWorld; varying float vDist; varying float vSeed; varying float vH;
   void main(){
     vec3 across = vec3(iDir.x, 0.0, iDir.y);
     float v = position.y + 0.5;
     float spread = 1.0 + 0.22 * (1.0 - v) * (1.0 - v);                 // the curtain fans out as it falls
-    float s = 1.0 - v, drop = pow(s, 1.7);                              // the water bends over the lip, then plunges
+    float slide = smoothstep(0.7, 1.3, iFlow.z / max(iDir.z, 0.1));      // 1 = no free fall: the brook runs down a steep slope
+    float s = 1.0 - v, drop = mix(pow(s, 1.7), s, slide);                              // the water bends over the lip, then plunges
     vec3 world = vec3(iPos.x, iPos.y + (1.0 - drop) * iDir.z, iPos.z) + across * position.x * iPos.w * spread;
     // the water leaves the lip with some speed and arcs out over the pool: the sheet leans out as it falls
-    world += vec3(iFlow.x, 0.0, iFlow.y) * (0.75 * pow(s, 0.8) - 0.3) * min(iDir.z, 2.0) * 0.6;
+    world += vec3(iFlow.x, 0.0, iFlow.y) * mix((0.75 * pow(s, 0.8) - 0.3) * min(iDir.z, 2.0) * 0.6, (s - 0.5) * iFlow.z * 1.08, slide) + vec3(0.0, 0.08 * slide, 0.0);
     vUv = vec2(position.x + 0.5, v); vWorld = world; vSeed = iDir.w; vH = iDir.z;
     vec4 mv = viewMatrix * vec4(world, 1.0);
     vDist = length(mv.xyz);
@@ -271,9 +272,9 @@ export function createWaterView({ scene, network, env, quality, stones = [], foa
   const fq = new THREE.PlaneGeometry(1, 1, 1, 8);
   const fgeo = new THREE.InstancedBufferGeometry();
   fgeo.index = fq.index; fgeo.attributes = { ...fq.attributes };
-  const fPos = new Float32Array(Math.max(1, falls.length) * 4), fDir = new Float32Array(Math.max(1, falls.length) * 4), fFlow = new Float32Array(Math.max(1, falls.length) * 2);
-  falls.forEach((f, k) => { fPos.set([f.x, f.bottom, f.z, f.width * 1.15], k * 4); fDir.set([f.nx, f.nz, f.top - f.bottom, (k * 0.137) % 1], k * 4); fFlow.set([f.fx, f.fz], k * 2); });
-  fgeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(fPos, 4)); fgeo.setAttribute('iDir', new THREE.InstancedBufferAttribute(fDir, 4)); fgeo.setAttribute('iFlow', new THREE.InstancedBufferAttribute(fFlow, 2));
+  const fPos = new Float32Array(Math.max(1, falls.length) * 4), fDir = new Float32Array(Math.max(1, falls.length) * 4), fFlow = new Float32Array(Math.max(1, falls.length) * 3);
+  falls.forEach((f, k) => { fPos.set([f.x, f.bottom, f.z, f.width * 1.15], k * 4); fDir.set([f.nx, f.nz, f.top - f.bottom, (k * 0.137) % 1], k * 4); fFlow.set([f.fx, f.fz, f.run || 0], k * 3); });
+  fgeo.setAttribute('iPos', new THREE.InstancedBufferAttribute(fPos, 4)); fgeo.setAttribute('iDir', new THREE.InstancedBufferAttribute(fDir, 4)); fgeo.setAttribute('iFlow', new THREE.InstancedBufferAttribute(fFlow, 3));
   fgeo.instanceCount = falls.length;
   fgeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   const fallMat = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uFoam: { value: foamTexture } }, vertexShader: FALL_VERTEX, fragmentShader: FALL_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });

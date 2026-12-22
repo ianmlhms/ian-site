@@ -16,7 +16,6 @@ const VERTEX = `
 `;
 const FRAGMENT = `
   precision highp float;
-  uniform float uDetail;
   uniform sampler2D uNoise;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
   #define NO_RIDER_SHADE
@@ -37,7 +36,7 @@ const FRAGMENT = `
       albedo *= 0.9 + 0.2 * grain;
       albedo = mix(albedo, albedo * vec3(0.6, 0.58, 0.56), 1.0 - smoothstep(0.3, 0.75, v));
       albedo *= 1.0 - 0.18 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // damp streaks low on the wall
-      if (uDetail > 0.5 && eave > 2.2 && vDist < 140.0) {
+      if (eave > 2.2 && vDist < 140.0) {
         float cells = max(1.0, floor(len / 2.7)), cw = len / cells;
         float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
         float rowH = 2.75, row = floor((v - 0.05) / rowH), rows = floor((eave - 0.3) / rowH);
@@ -120,6 +119,6 @@ const FRAGMENT = `
   }
 `;
 
-export function createTownMaterial(env, quality) {
-  return new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uDetail: { value: quality && quality.id === 'low' ? 0 : 1 } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
+export function createTownMaterial(env) {
+  return new THREE.ShaderMaterial({ uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
 }

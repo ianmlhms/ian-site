@@ -108,7 +108,8 @@ const FRAGMENT = `
     }
     if (vSeed > 2.5) {                                    // stones in and by the water: dark, wet, mossy, with a lit rim
       vec3 wet = tri(uRockWet, P, w, 0.45);
-      albedo = mix(wet * 1.25, mossT * vec3(0.72, 0.84, 0.5), 0.2 + 0.3 * nB + 0.5 * smoothstep(0.2, 0.7, N.y)) * 1.15;      // (cushions on top, dark bare stone where it hangs over)
+      float mossy = fract(vSeed) < 0.001 ? 1.0 : smoothstep(0.3, 0.62, nC * 0.5 + nB * 0.25 + fract(vSeed) * 0.4);      // strewn stones: some bare, some half grown over (the built ledges, whole seeds, are green)
+      albedo = mix(wet * 1.25, mossT * vec3(0.72, 0.84, 0.5), (0.2 + 0.3 * nB + 0.5 * smoothstep(0.2, 0.7, N.y)) * mossy) * 1.15;      // (cushions on top, dark bare stone where it hangs over)
       float curtain = smoothstep(0.5, 0.78, texture2D(uNoise, vec2((P.x + P.z) * 0.9, P.y * 0.05 + vSeed)).g) * smoothstep(0.25, 0.9, vTop) * face;
       // ferns and ivy hang from the top edge down the wet face (the Schiessentuempel ledge, the bank boulders)
       albedo = mix(albedo, mossT * vec3(0.52, 0.78, 0.4), curtain * 0.6);

@@ -121,3 +121,15 @@ export function findAllJunctions(network, opt = {}) {
   }
   return out;
 }
+
+/** Which way a trail goes `ahead` metres after the point `p` { x, z, yaw }: the change of heading in radians, + = to the rider's right. A trail that passes the place twice is
+ *  read on the pass that rides along `yaw`. */
+export function turnAhead(trail, p, ahead) {
+  const { centre, s, count } = trail, SPAN = 2.5;                      // m on both sides for a heading
+  const at = (from, dist) => { let i = from; while (i > 0 && i < count - 1 && Math.abs(s[i] - s[from]) < Math.abs(dist)) i += Math.sign(dist); return i; };
+  const heading = (i) => { const a = centre[at(Math.max(1, i), -SPAN)], b = centre[at(Math.min(count - 2, Math.max(1, i)), SPAN)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < count; i++) { const d = Math.hypot(centre[i][0] - p.x, centre[i][1] - p.z); if (d < bestD && (d > 12 || Math.cos(heading(i) - p.yaw) > 0.2)) { bestD = d; best = i; } }
+  const turn = heading(at(Math.max(1, best), ahead)) - heading(best);
+  return Math.atan2(Math.sin(turn), Math.cos(turn));
+}

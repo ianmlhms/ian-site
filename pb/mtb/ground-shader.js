@@ -182,10 +182,10 @@ export const GROUND_FRAGMENT = `
     albedo = mix(albedo, canopyC * (0.8 + 0.4 * TONE(uMoss, Q * 0.2, nHi).g), farK);
     // villages, yards and roads: gardens and lawns between patches of rolled grit, leaves blown over it and lying thick along the verge
     float builtW = smoothstep(0.4, 0.6, mc.g + (nHi.b - 0.5) * 0.5), grit = dot(gritT, vec3(0.3, 0.59, 0.11));
-    vec3 roadC = mix(vec3(grit), gritT, 0.2) * vec3(0.8, 0.79, 0.79) * (0.62 + 0.62 * nMid.g) * (0.8 + 0.4 * nHi.a);
+    vec3 roadC = mix(vec3(grit), gritT, 0.55) * vec3(0.92, 0.86, 0.72) * (0.62 + 0.62 * nMid.g) * (0.8 + 0.4 * nHi.a);
     float verge = 1.0 - smoothstep(0.6, 1.0, mc.g);
     roadC = mix(roadC, litter * 0.92, mk.r * smoothstep(0.54, 0.66, nHi.b * 0.45 + nHi.g * 0.45 + 0.05 + 0.3 * verge) * 0.85);
-    roadC = mix(roadC, grassC, max(smoothstep(0.4, 0.52, nMid.g * 0.5 + nLo.b * 0.5), smoothstep(0.985, 0.94, N.y)) * (1.0 - mk.r));      // (banks and slopes are lawn, never grit)
+    roadC = mix(roadC, grassC, max(smoothstep(0.31, 0.43, nMid.g * 0.5 + nLo.b * 0.5), smoothstep(0.985, 0.94, N.y)) * (1.0 - mk.r));      // (banks and slopes are lawn, never grit)
     albedo = mix(albedo, roadC, builtW);
     trailW *= 1.0 - smoothstep(110.0, 260.0, vDist);
     albedo *= 1.0 - 0.3 * smoothstep(0.05, 0.4, vCover) * (1.0 - trailW);                 // the banks beside the tread lie in its shade: the line of the trail reads from afar

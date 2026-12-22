@@ -212,7 +212,9 @@ export function buildHedge() {
   const b = new Builder();
   const crown = { cx: 0, cy: 0.5, cz: 0, rad: 0.7 };
   const style = { tile: TILE_ID.shrub, tint: [1.0, 1.05, 0.88] };
-  for (let i = 0; i < 6; i++) addCluster(b, rng, V3((i / 5 - 0.5) * 1.1, 0.3 + rng() * 0.4, (rng() - 0.5) * 0.3), 0.3, 5, crown, style, 1.25);
+  // the dense dark inside: without it a hedge is a row of loose leaves
+  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 1.1 + 1.1 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; });
+  for (let i = 0; i < 9; i++) addCluster(b, rng, V3((i / 8 - 0.5) * 1.1, i % 3 === 2 ? 0.6 : 0.2 + 0.2 * rng(), i % 3 === 2 ? 0 : (i % 3 - 0.5) * 0.42), 0.27, 4, crown, style, 1.25);
   return b.build();
 }
 

@@ -108,25 +108,26 @@ export function createShafts({ scene, env, quality, surface, map }) {
     uniforms: { ...env.uniforms, uIntensity: { value: 0 } },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
-      attribute vec4 iBase; uniform vec3 uSunDir; uniform float uIntensity; varying vec2 vUv; varying float vA;
+      attribute vec4 iBase; uniform vec3 uSunDir; uniform float uIntensity; varying vec2 vUv; varying float vA; varying float vSeed;
       void main(){
         vec3 D = normalize(uSunDir);
         float len = 26.0 + iBase.w * 12.0;
         vec3 foot = iBase.xyz;
         vec3 toCam = normalize(cameraPosition - foot);
         vec3 side = normalize(cross(D, toCam));
-        float width = 1.1 + iBase.w * 1.7;
+        float width = 1.8 + iBase.w * 2.4;
         vec3 p = foot + D * (position.y + 0.5) * len + side * position.x * width;
         vUv = position.xy + 0.5;
         float d = length(cameraPosition - foot);
-        vA = uIntensity * smoothstep(3.0, 14.0, d) * (1.0 - smoothstep(34.0, 52.0, d));
+        float towards = max(dot(-toCam, D), 0.0);                                     // mist lights up most when one looks towards the sun
+        vSeed = iBase.w; vA = uIntensity * (0.6 + 1.5 * towards * towards) * smoothstep(3.0, 14.0, d) * (1.0 - smoothstep(34.0, 52.0, d));
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: `
-      precision highp float; uniform vec3 uSunColor; uniform sampler2D uNoise; varying vec2 vUv; varying float vA;
+      precision highp float; uniform vec3 uSunColor; uniform sampler2D uNoise; varying vec2 vUv; varying float vA; varying float vSeed;
       void main(){
         float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
-        across = smoothstep(0.0, 0.7, across);
+        across = smoothstep(0.0, 0.7, across) * (0.3 + 1.3 * smoothstep(0.38, 0.66, texture2D(uNoise, vec2(vUv.x * 0.22 + vSeed * 7.0, vSeed + uTime * 0.002)).g));      // a beam is many fine rays: every gap in the leaves makes one
         float along = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
         float shimmer = 0.7 + 0.3 * texture2D(uNoise, vec2(vUv.x * 1.3, vUv.y * 2.0 - uTime * 0.03)).g;
         float a = vA * across * along * shimmer * 0.2;

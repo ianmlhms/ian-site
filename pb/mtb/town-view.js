@@ -9,7 +9,7 @@ export function createTownView({ scene, env, quality, houses }) {
   const group = new THREE.Group();
   group.name = 'mtb-town';
   scene.add(group);
-  const material = createTownMaterial(env, quality);
+  const material = createTownMaterial(env);
   const cells = [];
   for (const [key, c] of buildTownCells(houses)) {
     const mesh = new THREE.Mesh(c.geometry, material);

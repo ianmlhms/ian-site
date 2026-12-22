@@ -230,8 +230,8 @@ async function boot() {
   }
   if (world.cascade) {                                                  // the Schiessentuempel ledge: sandstone solid with mossy boulders, stones in the pool (the falls and the water are water-view's)
     const c = world.cascade, parts = buildCascadeModel(c, surface, field.network);
-    rockView.addLandmark(parts.ledge, c.x, c.lipY, c.z, c.yaw, 0.6, 3.4, 30);
-    rockView.addLandmark(parts.stones, c.x, c.lipY, c.z, c.yaw, 0.5, 3.7, 40);
+    rockView.addLandmark(parts.ledge, c.x, c.lipY, c.z, c.yaw, 0.6, 5.0, 30);
+    rockView.addLandmark(parts.stones, c.x, c.lipY, c.z, c.yaw, 0.5, 6.0, 40);
   }
   mark('rocks+bridge+cascade');
   const water = createWaterView({ scene, network: field.network, env, quality, foamTexture: textures.foam, cascade: world.cascade });

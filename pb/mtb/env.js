@@ -88,7 +88,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
     uSeason: { value: 0 }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
     uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
     uCanopyTex: { value: canopyTexture }, uFleckTex: { value: noiseTexture }, uWorldInv: { value: new THREE.Vector2(1 / world.width, 1 / world.depth) },
-    uUnderTint: { value: V() }, uAirColor: { value: V() }, uAirSun: { value: V() }, uAir: { value: 0 }, uFine: { value: 1 },
+    uUnderTint: { value: V() }, uAirColor: { value: V() }, uAirSun: { value: V() }, uAir: { value: 0 }, uFine: { value: 1 }, uMilk: { value: 0 },
     uRider: { value: new THREE.Vector4() }, uRiderF: { value: new THREE.Vector4(1, 0, 0, 0) },
   };
   const cur = { cloud: 0.3, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0, season: seasonId === 'autumn' ? 1 : 0 };
@@ -132,6 +132,7 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
     u.uUnderTint.value.set(...lerp3(UNDER_CLEAR, UNDER_GREY, cur.grey).map((v) => v * (1 + 0.24 * low)));      // (the eye opens up at a low sun)
     const airBase = lerp3(fog, AIR_GREEN.map((v) => v * (0.12 + 0.88 * day) * dim), 0.62 * (1 - cur.milk));
     u.uAirColor.value.set(...airBase.map((v) => v * (0.72 + 0.16 * cur.grey)));
+    u.uMilk.value = cur.milk;
     u.uAirSun.value.copy(u.uSunColor.value).multiplyScalar(0.55 + 0.3 * low);
     u.uAir.value = (AIR_NOON + AIR_LOW * low + AIR_WET * cur.wet) * (0.06 + 0.94 * inForest);
     // the bike lamp: on from dusk, at night, and a little in thick fog or heavy rain
@@ -145,13 +146,20 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
     uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
-      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
+      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uMilk; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
         vec3 d = normalize(vDir);
         float up = max(d.y, 0.0);
-        vec3 col = mix(uSkyHorizon, uSkyTop, pow(up, 0.62));
+        float upK = pow(up, 0.62);
+        vec3 col = mix(uSkyHorizon, uSkyTop, upK);
+        // a low sun: gold at its foot, a pale cream and green-blue band above it, then blue (straight from orange to blue the sky was mauve); away from the sun it is cooler
+        float away = 1.0 - max(dot(normalize(uSunDir.xz + 0.0001), normalize(d.xz + 0.0001)) * 0.5 + 0.5, 0.0);
+        float dusk = uGlow * (1.0 - uOvercast) * (1.0 - uNight);
+        col = mix(col, vec3(0.78, 0.8, 0.74) * (0.55 + 0.45 * uSkyHorizon.r), dusk * smoothstep(0.02, 0.12, up) * (1.0 - smoothstep(0.12, 0.42, up)) * 0.6);
+        col = mix(col, vec3(0.4, 0.55, 0.76) * (0.4 + 0.6 * uSkyHorizon.r), dusk * smoothstep(0.1, 0.5, up) * 0.62);
+        col = mix(col, uSkyTop * 0.6 + vec3(0.3, 0.33, 0.36), dusk * away * smoothstep(0.0, 0.16, up) * 0.45);
         col = mix(col, vec3(dot(col, vec3(0.33))), 0.12 * (1.0 - up));            // a calmer haze near the horizon
         // below the horizon: the same horizon colour (the fog colour), so the far hills melt into it
         col = mix(col, uSkyHorizon * 0.9, smoothstep(0.0, -0.25, d.y));
@@ -182,7 +190,10 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
           float cl = smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, pc.r * 0.7 + pc2.r * 0.3);
           cl *= smoothstep(0.0, 0.2, d.y);
           float lit = clamp(0.55 + 0.6 * dot(normalize(uSunDir.xz + 0.001), normalize(d.xz + 0.001)), 0.0, 1.2);
-          vec3 cloudCol = pc * mix(vec3(0.5, 0.55, 0.7), vec3(1.0, 0.98, 0.94) * (0.7 + 0.45 * clamp(uSunDir.y * 2.2, 0.0, 1.0)), lit * 0.8 * (1.0 - uNight));
+          // white cumulus: the painted tile only models them, their shaded side is a light blue-grey, never darker than the sky around it
+          float body = dot(pc, vec3(0.33)), day = 1.0 - uNight;
+          vec3 cloudCol = mix(vec3(0.7, 0.75, 0.83), vec3(1.0, 0.99, 0.96), clamp(body * 1.15 - 0.25 + 0.25 * lit, 0.0, 1.0)) * mix(0.62, 1.0, max(day, 0.0));
+          cloudCol = mix(cloudCol, max(cloudCol, col * 1.04), day * (1.0 - uOvercast));
           cloudCol = mix(cloudCol, cloudCol * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.75 * uNight);
           cloudCol = mix(cloudCol, uSkyHorizon * (0.6 - 0.18 * uRain), uOvercast * 0.65);
           col = mix(col, cloudCol, cl * (0.95 - 0.2 * uCloud) * (1.0 - smoothstep(0.35, 0.0, d.y) * 0.5));
@@ -193,6 +204,8 @@ export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
           float s = step(0.9965, hash(sp)) * uStars * smoothstep(0.0, 0.25, d.y);
           col += vec3(s) * (0.6 + 0.4 * hash(sp + 3.0));
         }
+        // thick mist: the sky is the mist itself, only high up a little of the day's colour comes through
+        col = mix(col, uFogColor, smoothstep(0.15, 0.85, uMilk) * (1.0 - 0.45 * smoothstep(0.35, 0.95, up)));
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
