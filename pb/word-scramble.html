@@ -28,47 +28,47 @@ body{display:flex;flex-direction:column}
 @media (prefers-reduced-motion:reduce){#timer-fill{transition:none}}
 </style>
 <script src="/lang.js"></script>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="word-scramble" data-arcade-title="Word Unscramble"></script>
+<script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="word-scramble" data-arcade-title="Word Unscramble"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div class="arcade-hud" role="group" aria-label="Score, streak and level">
-    <span class="arcade-pill">Score <b id="sc">0</b></span>
-    <span class="arcade-pill">Streak <b id="st">0</b></span>
+  <div class="arcade-hud" role="group" aria-label="Punkten, Serie a Level" data-en-aria="Score, streak and level">
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="sc">0</b></span>
+    <span class="arcade-pill"><span data-en="Streak">Serie</span> <b id="st">0</b></span>
     <span class="arcade-pill">Level <b id="lv">1</b></span>
-    <span class="arcade-pill">Lives <b id="lives">3</b></span>
+    <span class="arcade-pill"><span data-en="Lives">Liewen</span> <b id="lives">3</b></span>
   </div>
   <div class="game">
     <div id="hint"></div>
     <div id="scrambled" aria-live="polite"></div>
-    <input id="guess" placeholder="Type your answer..." aria-label="Your answer" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
+    <input id="guess" placeholder="Schreif deng Äntwert …" data-en-placeholder="Type your answer..." aria-label="Deng Äntwert" data-en-aria="Your answer" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false">
     <div id="timer-bar" aria-hidden="true"><div id="timer-fill"></div></div>
     <div id="feedback" role="status"></div>
     <div class="row">
-      <div class="arcade-seg" role="group" aria-label="Language">
+      <div class="arcade-seg" role="group" aria-label="Sprooch vun de Wierder" data-en-aria="Language">
         <button type="button" id="langEn" aria-pressed="true">EN</button>
         <button type="button" id="langLb" aria-pressed="false">LB</button>
       </div>
-      <button class="arcade-btn secondary" id="skipBtn" type="button">Skip (−5 pts)</button>
+      <button class="arcade-btn secondary" id="skipBtn" type="button" data-en="Skip (−5 pts)">Iwwersprangen (−5)</button>
     </div>
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
-    <h2 id="startOvT">Word Unscramble</h2>
-    <p>Put the scrambled letters in the right order before the bar runs out. Streaks earn bonus points and speed things up. Three timeouts end the game. Type on a keyboard; on touch the on-screen keyboard opens when you press Play.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <h2 id="startOvT" data-en="Word Unscramble">Wierder sortéieren</h2>
+    <p data-en="Put the scrambled letters in the right order before the bar runs out. Streaks earn bonus points and speed things up. Three timeouts end the game. Type on a keyboard; on touch the on-screen keyboard opens when you press Play.">Bréng d'Buschtawen an déi richteg Reiefolleg, ier d'Zäit ofgelaf ass. Eng Serie gëtt Bonuspunkten a mécht et méi séier. No dräimol ze spéit ass d'Spill eriwwer. Schreif op der Tastatur; um Touchscreen geet se um Ecran op, wann s du op Spillen drécks.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT">Game over</h2>
+    <h2 id="overOvT" data-en="Game over">Spill eriwwer</h2>
     <span class="arcade-big" id="overBig">0</span>
-    <p>Best <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong></p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT">Paused</h2><p>The timer is stopped.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="The timer is stopped.">D'Zäit steet.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 </main>
 <script>
@@ -204,7 +204,7 @@ function skip(){
   if(state!=='playing'||paused||!roundOpen)return;
   roundOpen=false;
   score=Math.max(0,score-SKIP_PENALTY);Arcade.score(score);streak=0;
-  showFeedback('It was: '+current.w,'reveal');
+  showFeedback(L('Et war: ','It was: ')+current.w,'reveal');
   showStats();
   scheduleNext(SKIP_DELAY_MS);
 }
@@ -230,7 +230,7 @@ $('guess').addEventListener('input',e=>{
   if(roundOpen&&v===current.w){
     roundOpen=false;
     score+=BASE_POINTS+streak*STREAK_BONUS;Arcade.score(score);streak++;level=Math.floor(streak/STREAK_PER_LEVEL)+1;
-    showFeedback('Correct!','ok');
+    showFeedback(L('Richteg!','Correct!'),'ok');
     showStats();
     timeLeft=TIMER_FULL;
     scheduleNext(CORRECT_DELAY_MS);
@@ -240,7 +240,7 @@ setInterval(()=>{
   if(state!=='playing'||paused)return;
   timeLeft-=TIMER_BASE_DRAIN+level*TIMER_LEVEL_DRAIN;
   if(timeLeft<=0&&roundOpen){streak=0;lives--;roundOpen=false;showStats();
-    showFeedback('Time! It was '+current.w,'bad');
+    showFeedback(L('Zäit ofgelaf! Et war ','Time! It was ')+current.w,'bad');
     if(lives<=0){timeLeft=0;drawTimer();setTimeout(finish,TIMEOUT_DELAY_MS);return}
     scheduleNext(TIMEOUT_DELAY_MS);timeLeft=TIMER_FULL}
   drawTimer();
