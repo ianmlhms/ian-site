@@ -152,8 +152,8 @@ await page.evaluate(() => {
       if (!hid || !M.hidSince) M.hidSince = hid ? S.ocean.time : 0;      // (the game's clock: a screenshot stops the page for a while)
       else if (S.ocean.time - M.hidSince > 0.4) { flag("rider-hidden", `in ${s.mode}, cam ${camIn ? "under" : "above"} water`); M.hidSince = S.ocean.time + 2; }
       // the rider on screen
-      if (!["wipe", "fall", "duck"].includes(s.mode) && !g.freeze) {
-        M.v.set(s.x, s.y + 0.7, s.z).project(cam);
+      if (!g.freeze) {
+        M.v.set(s.x, s.y + (["wipe", "fall", "duck"].includes(s.mode) ? 0.3 : 0.7), s.z).project(cam);
         if (M.v.z > 1 || Math.abs(M.v.x) > 0.95 || Math.abs(M.v.y) > 0.95) flag("rider-offscreen", `ndc ${M.v.x.toFixed(2)},${M.v.y.toFixed(2)},${M.v.z.toFixed(2)} mode ${s.mode}`);
       }
       // rider far from the play area

@@ -192,7 +192,7 @@ export function createUI({ root, onAction }) {
   result.hidden = true;
   root.appendChild(result);
 
-  function show(e, ms, cls) { e.className = e.className.split(' ')[0] + ' show' + (cls ? ' ' + cls : ''); return setTimeout(() => { e.className = e.className.split(' ')[0]; }, ms); }
+  function show(e, ms, cls) { e.className = e.className.split(' ')[0] + ' show' + (cls ? ' ' + cls : ''); return setTimeout(() => e.classList.remove('show'), ms); }      // (only that: it fades out in the colour and place it had)
 
   let lastCard = null, lastResult = null, bests = { heat: 0, wave: 0 };
   const ui = {

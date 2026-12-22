@@ -159,10 +159,11 @@ export const flow = {
       el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show"; clock.hidden = false; nav.hidden = false;      // (back up at once: the arrow to the peak is there again, and gives way)
       const view = document.querySelector("#surfCanvas").getBoundingClientRect(), b = el.getBoundingClientRect(), c = clock.getBoundingClientRect();
       const under = Math.round(b.top - c.top);
+      el.className = "banner bad"; const fade = getComputedStyle(el).transitionDuration;
       [el.textContent, el.className, clock.hidden, nav.hidden] = was;
-      return { under, bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
+      return { under, fade, bottom: +((b.bottom - view.top) / view.height).toFixed(2) };
     });
-    h.expect(fallMsg.under > 10 && fallMsg.bottom < 0.36, `below the clock, in the top third (${JSON.stringify(fallMsg)})`);
+    h.expect(fallMsg.under > 10 && fallMsg.bottom < 0.36 && fallMsg.fade === "0s", `below the clock, in the top third, gone at once when the next hint comes (${JSON.stringify(fallMsg)})`);
     h.step("a phone held sideways, a heat: the last move's points leave the clock alone, the longest tube line the points");
     await page.setViewportSize({ width: 874, height: 402 });
     const small = await S(() => {
@@ -201,12 +202,11 @@ export const flow = {
     const late = await S(() => { clearInterval(window.__lateTimer); window.__surf.setInput(null); return window.__late; });
     h.expect(late.n > 20 && late.seen >= late.n * 0.93, `in view in ${late.seen} of ${late.n} looks`);
     h.expect(late.whole >= late.n * 0.97, `nose and tail in the picture in ${late.whole}`);
-    await page.setViewportSize({ width: 1180, height: 820 });
     h.expect(late.fell && late.up < 1 && !late.card, `rolled, and up again next to his board (${JSON.stringify(late)})`);
 
-    h.step("diving under a wave, riding into the lip: he is never lost behind the water, and the lens never sits in its surface");
+    h.step("diving under a wave, riding into the lip (still the upright screen): he is never lost behind the water or beside the picture, and the lens never sits in its surface");
     const dive = await S(async () => {
-      const G = window.__surf, D = { looks: 0, dives: 0, falls: 0, hidden: 0, longest: 0, lens: 0 };
+      const G = window.__surf, D = { looks: 0, dives: 0, falls: 0, off: 0, hidden: 0, longest: 0, lens: 0 };
       const watch = async (seconds, input) => {
        const t0 = G.ocean.time; let since = 0, was = "";
        while (G.ocean.time < t0 + seconds) {
@@ -221,6 +221,7 @@ export const flow = {
         let hid = false;
         for (let u = 0.05; u <= 1 && c.y < top && !hid; u += 0.0791) { const y = c.y + (s.y + 0.45 - c.y) * u; hid = y - 0.3 > at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u); }
         for (let u = 0.05; u < 0.9 && c.y >= top && !hid; u += 0.085) { const y = c.y + (s.y + ((s.mode === "wipe" || s.mode === "fall") && s.rise > 0.8 ? 1.3 : 0.45) - c.y) * u; hid = at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u) > y + 0.1; }
+        const v = new THREE.Vector3(s.x, s.y + 0.3, s.z).project(G.camera); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) D.off++;
         since = hid ? since || G.ocean.time : 0;
         if (hid) { D.hidden++; D.longest = Math.max(D.longest, +(G.ocean.time - since).toFixed(2)); }
        }
@@ -233,7 +234,8 @@ export const flow = {
       G.setInput(null);
       return D;
     });
-    h.expect(dive.dives > 0 && dive.falls > 0 && dive.longest < 0.4 && dive.lens <= 2, `(${JSON.stringify(dive)})`);
+    h.expect(dive.dives > 0 && dive.falls > 0 && dive.longest < 0.4 && dive.lens <= 2 && dive.off <= 2, `(${JSON.stringify(dive)})`);
+    await page.setViewportSize({ width: 1180, height: 820 });
 
     h.step("touch: the thumb steers anywhere on the left of the picture");
     await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});

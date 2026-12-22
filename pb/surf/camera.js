@@ -230,30 +230,28 @@ export function createChaseCam(camera, ocean) {
       }
       camera.position.copy(pos);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
-      if (!under) {
-        // keep him well inside the frame whatever the springs do (a big air, a hard landing, a swing round him): the look point
-        // is turned towards him until he is within ~45 % of the half field of view (vertically; wider sideways)
-        rid.set(t.x, t.y + 0.9, t.z).sub(pos).normalize();
-        lookDir.copy(look).sub(pos);
-        const ll = lookDir.length();
-        if (ll > 1e-3) {
-          lookDir.divideScalar(ll);
-          const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1)), half = camera.fov * Math.PI / 360;
-          const maxA = half * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
-          if ((riding || round > 0) && ang > maxA) lookDir.lerp(rid, 1 - maxA / ang).normalize();
-          // the same in the width of the picture (an upright screen is narrow); lying down the whole board stays in, nose and tail
-          const maxYaw = Math.atan(Math.tan(half) * camera.aspect) * (riding ? NARROW_K : EDGE_K), maxPitch = half * EDGE_K;
-          for (const e of riding ? MIDDLE : BOARD_ENDS) {
-            if (!riding) rid.set(t.x + Math.cos(t.phi) * e, t.y + 0.1, t.z + Math.sin(t.phi) * e).sub(pos).normalize();
-            const yaw = Math.atan2(rid.x * lookDir.z - rid.z * lookDir.x, rid.x * lookDir.x + rid.z * lookDir.z);
-            lookDir.applyAxisAngle(UP, yaw - clamp(yaw, -maxYaw, maxYaw));
-            if (riding) continue;
-            const pitch = Math.asin(rid.y) - Math.asin(lookDir.y);
-            lookDir.applyAxisAngle(tmpW.crossVectors(lookDir, UP).normalize(), pitch - clamp(pitch, -maxPitch, maxPitch));
-          }
-          look.copy(pos).addScaledVector(lookDir, ll);
-          lookOff.copy(look).sub(tgt);
+      // keep him well inside the frame whatever the springs do (a big air, a hard landing, a swing round him): the look point
+      // is turned towards him until he is within ~45 % of the half field of view (vertically; wider sideways)
+      rid.set(t.x, t.y + 0.9, t.z).sub(pos).normalize();
+      lookDir.copy(look).sub(pos);
+      const ll = lookDir.length();
+      if (ll > 1e-3) {
+        lookDir.divideScalar(ll);
+        const ang = Math.acos(clamp(lookDir.dot(rid), -1, 1)), half = camera.fov * Math.PI / 360;
+        const maxA = half * (0.45 + 0.3 * tubeK);      // (the tube view frames the mouth)
+        if (!under && (riding || round > 0) && ang > maxA) lookDir.lerp(rid, 1 - maxA / ang).normalize();
+        // the same in the width of the picture (an upright screen is narrow); lying down the whole board stays in, nose and tail
+        const maxYaw = Math.atan(Math.tan(half) * camera.aspect) * (riding ? NARROW_K : EDGE_K), maxPitch = half * EDGE_K;
+        for (const e of riding || under ? MIDDLE : BOARD_ENDS) {
+          if (!riding) rid.set(t.x + Math.cos(t.phi) * e, t.y + 0.1, t.z + Math.sin(t.phi) * e).sub(pos).normalize();
+          const yaw = Math.atan2(rid.x * lookDir.z - rid.z * lookDir.x, rid.x * lookDir.x + rid.z * lookDir.z);
+          lookDir.applyAxisAngle(UP, yaw - clamp(yaw, -maxYaw, maxYaw));
+          if (riding) continue;
+          const pitch = Math.asin(rid.y) - Math.asin(lookDir.y);
+          lookDir.applyAxisAngle(tmpW.crossVectors(lookDir, UP).normalize(), pitch - clamp(pitch, -maxPitch, maxPitch));
         }
+        look.copy(pos).addScaledVector(lookDir, ll);
+        lookOff.copy(look).sub(tgt);
       }
       camera.lookAt(look);
       if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
