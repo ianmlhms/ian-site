@@ -35,7 +35,7 @@ const FINE = Object.freeze({ size: 2.1, cell: 1250, share: 0.25, max: 700 });   
 const NEAR_DETAIL = Object.freeze({ cell: 640, radius: 250 });
 /** How a station part glows in the evening (station-mesh.js aGlow): its own `glow`, else lamps and windows by colour; snow = -1. */
 const MATERIAL_OF = new Map([
-  [SITE_COLOURS.light, 1.1], [SITE_COLOURS.glass, 0.45], [SITE_COLOURS.snow, MATERIAL.snow],
+  [SITE_COLOURS.light, 1.1], [SITE_COLOURS.glass, 0.45], [SITE_COLOURS.snow, MATERIAL.snow], [SITE_COLOURS.ice, MATERIAL.snow],
   ...['concrete', 'stone', 'plinth'].map((k) => [SITE_COLOURS[k], MATERIAL.stone]), ...['timber', 'batten', 'roofWood', 'larch'].map((k) => [SITE_COLOURS[k], MATERIAL.wood]),
   ...Object.entries(DRESS_MATERIAL).map(([col, k]) => [Number(col), MATERIAL[k]]),
 ]);

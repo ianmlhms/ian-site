@@ -169,7 +169,7 @@ export const CAMERA = Object.freeze({
   yawRate: 2.6,                              // 1/s the view follows the direction of travel
   lookAhead: 8,
   lookHeight: 0.5,
-  roofFade: 8,                               // m: station roofs and posts nearer than this to the chase camera thin out
+  roofFade: 8.5,                             // m: station roofs and posts nearer than this to the chase camera thin out
   skierLow: 0.7,                             // the skier never sits lower than this share of the half height below the middle
   horizonMargin: 4,                          // degrees of sky side kept above the horizontal at the top edge
   minClearance: 0.6,

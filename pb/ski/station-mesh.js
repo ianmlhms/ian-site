@@ -256,7 +256,7 @@ export function stationMaterial(env) {
         // a roof or a post right in front of the chase camera thins out (a fine dither), the floor never
         if (stD < uNearFade && vWp.y > cameraPosition.y - 2.2) {
           float k = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          if (k > smoothstep(0.42, 0.95, stD / uNearFade)) discard;
+          if (k > smoothstep(0.62, 1.0, stD / uNearFade)) discard;
         }
         {
           float flatK = step(0.6, abs(stN.y)), nearK = 1.0 - smoothstep(22.0, 80.0, stD);

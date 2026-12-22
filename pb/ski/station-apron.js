@@ -29,8 +29,8 @@ function material(env) {
         float marks = smoothstep(0.40, 0.62, d.a * 0.55 + d.b * 0.45);
         float wet = (1.0 - smoothstep(0.1, 1.15, vOut.x + (b.b - 0.5) * 1.5 + (n.g - 0.5) * 0.9));
         float nearK = 1.0 - smoothstep(18.0, 70.0, vDist);
-        vec3 k = mix(vec3(1.0), vec3(0.885, 0.88, 0.878) * (1.0 - 0.17 * marks * nearK) * (1.0 + 0.14 * (n.b - 0.5)), trod * (1.0 - 0.45 * uSnowfall));
-        k *= mix(vec3(1.0), vec3(0.62, 0.635, 0.66), wet * (1.0 - 0.4 * uSnowfall));
+        vec3 k = mix(vec3(1.0), vec3(0.915, 0.91, 0.905) * (1.0 - 0.17 * marks * nearK) * (1.0 + 0.14 * (n.b - 0.5)), trod * (1.0 - 0.45 * uSnowfall));
+        k *= mix(vec3(1.0), vec3(0.72, 0.735, 0.755), wet * (1.0 - 0.4 * uSnowfall));
         k *= 1.0 - 0.17 * (1.0 - smoothstep(-0.5, 3.2, vOut.x));                                    // the sky the roof takes away
         float air = max(1.0 - exp(-uFogDensity * vDist * 1.4), smoothstep(${(SHOW * 0.6).toFixed(1)}, ${SHOW.toFixed(1)}, vDist));
         gl_FragColor = vec4(mix(k, vec3(1.0), clamp(air, 0.0, 1.0)), 1.0);

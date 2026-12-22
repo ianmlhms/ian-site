@@ -26,7 +26,7 @@ export const AISLE = Object.freeze({ chair: 8, gondola: 9, cable: 12, drag: 7, r
 export const AISLE_HIGH = 15;                   // m between the carriers' lowest point and the treetops where the forest may stay
 export const TREE_TOP = 17;                     // m: the tallest tree of scatter-view.js (10 m x scale 1.65 + margin)
 const PYLON_R = 0.45;                           // m: a pylon column (collider and checks)
-const COL = Object.freeze({ concrete: 0xaeaba3, stone: 0x78706a, timber: 0x80563a, glass: 0x33424f, steel: 0x6b7585, wheel: 0x3e4249, snow: 0xf3f5fb, accent: 0xc8332a, deck: 0x8d8478, gate: 0xf2b21c, dark: 0x2b2f36, rubber: 0x23262b, light: 0xfff2c6, batten: 0x5b3d28, plinth: 0x8f8b84, housing: 0xd9dde2, housingDark: 0x5d6570, fascia: 0x23272e, roofWood: 0x5a3c27, roofSteel: 0x87909b, larch: 0x9a7452, cabin: 0xd3d6da, column: 0x5b636e });
+const COL = Object.freeze({ concrete: 0xaeaba3, stone: 0x78706a, timber: 0x80563a, glass: 0x33424f, steel: 0x6b7585, wheel: 0x3e4249, snow: 0xf3f5fb, ice: 0xdcebf7, accent: 0xc8332a, deck: 0x8d8478, gate: 0xf2b21c, dark: 0x2b2f36, rubber: 0x23262b, light: 0xfff2c6, batten: 0x5b3d28, plinth: 0x8f8b84, housing: 0xd9dde2, housingDark: 0x5d6570, fascia: 0x23272e, roofWood: 0x5a3c27, roofSteel: 0x87909b, larch: 0x9a7452, cabin: 0xd3d6da, column: 0x5b636e });
 export { COL as SITE_COLOURS };
 
 /** The station key of a path: the class, but rope tows have their own (smaller) layout. */
@@ -192,6 +192,7 @@ export function createLiftSite(path) {
       const rise = Math.min(2.6, (b1 - b0 + 2) / 2 * 0.27);
       add(a0 - fr - 0.3, a1 + 0.5, b0 - 0.3, b1 + 1.9, roof + 0.55, roof + 0.55 + rise, COL.roofWood, false, { cap: true, shape: 'gableA' });
       add(a0 - fr - 0.22, a1 + 0.42, b0 - 0.22, b1 + 1.82, roof + 0.67, roof + 0.67 + rise, COL.snow, false, { cap: true, shape: 'gableA' });
+      for (const b of [b0 - 0.3, b1 + 1.9]) det(a0 - fr, a1 + 0.3, b - 0.04, b + 0.04, roof - 0.15, roof + 0.66, COL.ice, { shape: 'icicles', near: true });
       add(a1 - 0.4, a1, b0, b1, 0, roof, COL.concrete, true, { wall: true });                         // back wall
       add(a0 + 4, a1 - 0.4, b0, b0 + 0.4, 0, roof * 0.42, COL.timber, true, { wall: true });           // return side: low wall,
       add(a0 + 4, a1 - 0.4, b0 + 0.05, b0 + 0.35, roof * 0.42, roof, COL.glass, true, { wall: true });  // glazed above
