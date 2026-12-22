@@ -2924,7 +2924,7 @@ Goal: closer to a photoreal snowboard clip Ian liked, still painted, still ≥ 3
 - **Mountains** (`snow-shader.js`, `ridge-mesh.js`): rock bands with snow on the ledges, grain and snow dust on rock nearer than ~500 m, far steep walls (`wall`) carry fewer snow bands and a clear light and shadow side (the Matterhorn), Héich adds real elevation points inside coarse tiles where a triangle cut a summit off. Tile edges and the skiing surface are unchanged. When the terrain level changes the old ring stays visible until the new one is complete.
 - **Loading**: village walkers, lift scenery, gates and fences are only computed when needed (first seconds after the start are smoother). A resort with transfer data needs `hasTransfers` in `resort-data.js`.
 
-Frame rate, Killy «Coupe du Monde», 10 s, before (ee9abc07) -> after (`scripts/ski/perf-probe.mjs --gpu`, screen capped at 60; the Mini was less busy for "after", so read it as "not slower"):
+Frame rate, Killy «Coupe du Monde», 10 s, before (ee9abc07) -> after (`scripts/ski/perf-probe.mjs --gpu`, screen capped at 60; one run each on a shared Mac, so read it as "not slower"):
 
 | level | iPad profile (4x CPU throttle) | start | desktop |
 |---|---|---|---|
@@ -2934,5 +2934,7 @@ Frame rate, Killy «Coupe du Monde», 10 s, before (ee9abc07) -> after (`scripts
 
 In the woods Héich costs a little: Arlberg on the iPad profile 46.7 -> 45.5 fps (Niddreg 60.0 -> 59.9, Mëttel 56.0 -> 55.9; measured before the last shader touches).
 
-- **Checks**: full ski suite 52/52 on 8db00d72 (`ski-firstperson` and `ski-npc` only on the full-quality rerun); after the later changes to shadow, powder, far rock and first person the affected flows again, 12/12 and 4/4. `node scripts/ski/look7d-check.mjs` holds the triangle budgets, `scripts/ski/ridge-check.mjs` the ridge meshes.
-- **Still weak**: right under a fir (camera < 2 m) the boughs are visibly folded sheets; trees change model at 45-55 m, visible if you look for it; Niddreg has no frond trees and no real shadows; a real school iPad was not measured (the iPad numbers are a throttled Mac). Older data slips, not from this round: a double «Coqs (2)» label in Les 3 Vallées, a start banner across 34-vecchiax34 in Via Lattea, `ski-npc`'s 1 ms limit fails when the Mini is busy.
+- **Checks**: full ski suite 52/52 on 80e2e061 (`ski-portrait`, `ski-look7d` and `ski-avalanche` first hit the 30 s page-open limit while the Mini was overloaded and passed on the rerun). `node scripts/ski/look7d-check.mjs` holds the triangle budgets, `scripts/ski/ridge-check.mjs` the ridge meshes.
+- **Still weak**: right under a fir (camera < 2 m) the boughs are visibly folded sheets; trees change model at 45-55 m, visible if you look for it; Niddreg has no frond trees and no real shadows; a real school iPad was not measured (the iPad numbers are a throttled Mac). Older data slips, not from this round: a double «Coqs (2)» label in Les 3 Vallées, a start banner across 34-vecchiax34 in Via Lattea, `ski-npc`'s 1 ms limit fails when the Mini is busy. The long label of a daily challenge covers the start of the progress bar at 1080 px width (Sölden; HUD, also in the old version).
+
+ALL DONE
