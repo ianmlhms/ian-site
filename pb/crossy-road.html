@@ -25,6 +25,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .levels button.next{background:var(--g-green);border-color:var(--g-green);color:var(--g-on-green)}
 .levels-title{margin:0 0 8px;color:var(--muted);font:800 12px/1 var(--font);letter-spacing:.06em;text-transform:uppercase}
 @media (prefers-reduced-motion:reduce){.levels button{transition:none}.levels button:active:not([disabled]){transform:none}}
+/* sideways phone: two rows of levels, so Play is on screen */
+@media(max-height:420px){.arcade-overlay{padding:6px}.arcade-panel{width:min(520px,100%);padding:10px 12px}.arcade-panel h1,.arcade-panel h2{font-size:22px;margin:0 0 4px}.arcade-panel p{font-size:12px;line-height:1.3;margin:4px 0}.levels{grid-template-columns:repeat(10,1fr);gap:4px}.levels button{min-height:40px}}
 </style>
 <script src="/pb/arcade-kit.js?v=59" data-arcade-id="crossy-road" data-arcade-title="Road Crossing"></script>
 </head>

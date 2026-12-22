@@ -23,6 +23,8 @@ body{display:flex;flex-direction:column}
   color:var(--text);font:700 16px/1 var(--font);text-transform:lowercase;text-align:center;outline:none}
 .join input:focus-visible{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(77,232,255,.25)}
 .status{min-height:22px;margin:12px 0 0!important;color:var(--cyan)!important;font-weight:650}
+/* sideways phone: the whole start menu without scrolling */
+@media(max-height:420px){#menu{padding:6px}#menu .arcade-panel{width:min(540px,100%);max-height:100%;overflow:auto;margin:0;padding:10px 12px}#menu h1,#menu h2{font-size:22px;margin:0 0 4px}#menu p{font-size:12px;line-height:1.35;margin:4px 0}#menu .arcade-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#menu .arcade-btn{min-height:44px;margin:0}}
 </style>
 <script src="/lang.js"></script>
 <script src="/mp-gate.js?v=12" data-game="pong" data-menu data-adopt="#hudMenu,#menuBtn,!#mHost" data-over="#overOv"></script>

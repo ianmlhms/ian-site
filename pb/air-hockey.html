@@ -26,6 +26,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .join input:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 .join .arcade-btn{width:auto}
 #mStatus{min-height:22px;margin:12px 0 0;color:var(--cyan);font-size:14px}
+/* sideways phone: the whole start menu without scrolling */
+@media(max-height:420px){#menu{padding:6px}#menu .arcade-panel{width:min(540px,100%);max-height:100%;overflow:auto;margin:0;padding:10px 12px}#menu h1,#menu h2{font-size:22px;margin:0 0 4px}#menu p{font-size:12px;line-height:1.35;margin:4px 0}#menu .arcade-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}#menu .arcade-btn{min-height:44px;margin:0}}
 </style>
 <script src="/lang.js"></script>
 <script src="/mp-gate.js?v=12" data-game="air-hockey" data-menu data-adopt="#hudMenu,!#mHost"></script>
