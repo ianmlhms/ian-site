@@ -39,6 +39,10 @@ jobs:
           # commit is currently live.
           fetch-depth: 0
 
+      # A page with a syntax error or a merge conflict marker stops the deploy here.
+      - name: Check that every page's scripts parse
+        run: node scripts/check-pages.mjs
+
       - name: Stage site files (web assets only)
         run: |
           mkdir -p _site
