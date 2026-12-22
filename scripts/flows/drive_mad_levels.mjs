@@ -39,7 +39,7 @@ export const flow = {
     }, legacySave());
 
     h.step("player with 16 finished levels opens the picker");
-    await h.goto("/pixelbreak.html?g=drive-mad");
+    await h.goto("/pixelbreak.html?g=drive-mad&lang=en");
     const game = await gameFrame(h, "#levels button");
     const picker = await game.evaluate(() => ({
       total: document.querySelectorAll("#levels button").length,
@@ -58,7 +58,7 @@ export const flow = {
     h.eq(preserved, { done: "16", first: "295", last: "944" }, "old progress and best times preserved");
 
     h.step("play the real level 17 with the bot (page opened directly with the test handle)");
-    await h.goto("/pb/drive-mad.html?dmTest=1");
+    await h.goto("/pb/drive-mad.html?dmTest=1&lang=en");
     await h.page.waitForFunction(() => window.__driveMad, null, { timeout: 60000 });
     const outcome17 = await driveWithBot(h.page, 17, 60000);
     h.eq(outcome17.state, "won", `level 17 won in the browser (${(outcome17.ticks / 60).toFixed(1)} s)`);

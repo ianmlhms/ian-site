@@ -3,9 +3,10 @@
 
 const THREE=window.THREE,C=window.DriveMadCore;
 const $=(id)=>document.getElementById(id);
+const HINTS_LB=["Hal de Gas. Spier, wéi d'Fiederen iwwer d'Rulle roueg ginn.", "Gewënn Tempo, da gi Gas oder brems an der Loft, fir d'Landung ze treffen.", "Fuer lues op d'Wipp a gi Gas, wann d'Enn erofgeet.", "D'Faasser sinn echt. Hal den Tempo a dréck dech duerch.", "D'Bréck fänkt un zesummenzefalen, soubal e Rad drop ass.", "Kuck, wéi d'Kugel schwéngt, da fuer ënnert hir duerch.", "D'Plattform dréint sech an ännert däi Wénkel beim Sprong.", "Brems virun der Press, da fuer séier duerch, wa se op ass.", "Fuer fest erop, hal kuerz d'Gläichgewiicht an iwwerschlo dech net no hannen.", "Keng Zäit fir ze kucken: déi laang Bréck waart net.", "Pass den Hummer of an hal d'Nues iwwer dem Waasser gerued.", "Eng Press an dann eng Wipp: éischt Gedold, dann Gas.", "Huel den Tempo mat iwwer all Deel, dee sech beweegt.", "Kuerz sécher Lächer. D'Brems ass sou wichteg wéi de Gas.", "Séier op de Briet, lues an der Loft, flaach beim Landen.", "All Lektioun an engem Laf. Gi mat Gefill op d'Pedaler a bleif couragéiert.", "Zwee Spréng hannerteneen: land deen éischte flaach, soss geheit dech déi zweet Ramp.", "Erof an den Dall, iwwer eng Bréck, déi zesummefält, erop an un der Kugel laanscht.", "Press, Kugel, Press: hal an de séchere Lächer dertëscht.", "Zwou Dréiplattforme an eng Wipp: hal d'Nues gerued, wann s du erofgees.", "Och d'Faasser rullen erof. Huel den Dall lues, klamm dann mat Tempo erop a spréng iwwer d'Lach.", "Hei schwéngt, schléit oder kippt alles. Waart bei all Deel op d'Lach.", "Dräi Spréng op an of iwwer eng Trap vu Rampen. Schätz all Landung of.", "Déi ganz Fabrik an engem Laf. Keng Lektioun kënnt zweemol, keng feelt."];
 const overlay=$('overlay'),message=$('message'),levelsBox=$('levels'),playButton=$('play');
 if(!THREE||!C){
-  message.textContent='The 3D engine could not start. Reload this page while online.';
+  message.textContent=window.L('Den 3D-Motor konnt net starten. Lued d\'Säit nei, wann s du online bass.','The 3D engine could not start. Reload this page while online.');
   document.title='ROAD_RAGE_BOOT_ERROR';
   return;
 }
@@ -222,23 +223,23 @@ function updateAudio(){if(!audioContext||!engineOsc)return;engineOsc.frequency.v
 function setPlayUI(active){$('hud').classList.toggle('hidden',!active);$('restart').classList.toggle('hidden',!active);$('touch').classList.toggle('hidden',!active);}
 function refreshLevels(){
   levelsBox.replaceChildren();const done=doneLvls(),reach=TEST_MODE?C.LEVELS.length:done;
-  C.LEVELS.forEach((level,index)=>{const button=document.createElement('button');button.type='button';button.textContent=String(index+1);button.setAttribute('aria-label','Stage '+(index+1)+(index>reach?' locked':''));button.disabled=index>reach;if(index<done)button.classList.add('done');button.title=level.name;button.addEventListener('click',()=>startLevel(index));levelsBox.appendChild(button);});
+  C.LEVELS.forEach((level,index)=>{const button=document.createElement('button');button.type='button';button.textContent=String(index+1);button.setAttribute('aria-label',window.L('Etapp ','Stage ')+(index+1)+(index>reach?window.L(' gespaart',' locked'):''));button.disabled=index>reach;if(index<done)button.classList.add('done');button.title=level.name;button.addEventListener('click',()=>startLevel(index));levelsBox.appendChild(button);});
 }
 function showMenu(){
-  state='menu';setPlayUI(false);overlay.classList.remove('hidden');message.textContent='Balance the throttle, work the suspension, and survive twenty-four short obstacle courses.\nWASD / arrows to drive and tilt. Touch pedals work anywhere on iPad.';playButton.textContent='DRIVE';refreshLevels();
+  state='menu';setPlayUI(false);overlay.classList.remove('hidden');message.textContent=window.L('Gi Gas mat Gefill, schaff mat de Fiederen an iwwerlief véieranzwanzeg kuerz Hindernis-Parcoursen.\nWASD / Feiltasten fir ze fueren a fir d\'Kippen. D\'Pedaler um Ecran ginn iwwerall um iPad.','Balance the throttle, work the suspension, and survive twenty-four short obstacle courses.\nWASD / arrows to drive and tilt. Touch pedals work anywhere on iPad.');playButton.textContent=window.L('FUEREN','DRIVE');refreshLevels();
 }
 function startLevel(index){
   levelIndex=C.clamp(index,0,C.LEVELS.length-1);terrain=C.buildLevel(C.LEVELS[levelIndex]);car=C.newCar(C.CAR_START_X,C.groundY(terrain,C.CAR_START_X)-43);ticks=0;accumulator=0;crashClock=0;winDelay=0;state='play';
   keys.up=keys.down=keys.left=keys.right=false;$('gas').classList.remove('on');$('brake').classList.remove('on');$('tiltL').classList.remove('on');$('tiltR').classList.remove('on');camera.userData.ready=false;buildWorld();syncProps();syncCar();overlay.classList.add('hidden');setPlayUI(true);
-  $('levelText').textContent=`${levelIndex+1} / ${C.LEVELS.length}`;$('timeText').textContent='0.0s';const best=bestTime(levelIndex);$('bestText').textContent=best?(best/60).toFixed(1)+'s':'—';$('hint').textContent=terrain.hint;startAudio();
+  $('levelText').textContent=`${levelIndex+1} / ${C.LEVELS.length}`;$('timeText').textContent='0.0s';const best=bestTime(levelIndex);$('bestText').textContent=best?(best/60).toFixed(1)+'s':'—';$('hint').textContent=window.L(HINTS_LB[levelIndex],terrain.hint);startAudio();
 }
-function crash(){if(state!=='play')return;state='dead';crashClock=0;$('hint').textContent='CRASHED — press gas, Space, or ↻ to retry';}
+function crash(){if(state!=='play')return;state='dead';crashClock=0;$('hint').textContent=window.L('FALL! Dréck Gas, Space oder ↻ fir nach eng Kéier','CRASHED — press gas, Space, or ↻ to retry');}
 function win(){
   if(state!=='play')return;state='won';winDelay=0;const previous=bestTime(levelIndex);if(!previous||ticks<previous)storageSet('pb_dm_bt_'+levelIndex,ticks);
-  if(levelIndex+1>doneLvls()){storageSet('pb_dm_done',levelIndex+1);window.score=levelIndex+1;window.Arcade?.score(window.score)}window.Arcade?.gameOver(levelIndex+1);dmPush();$('hint').textContent='FINISH!';
+  if(levelIndex+1>doneLvls()){storageSet('pb_dm_done',levelIndex+1);window.score=levelIndex+1;window.Arcade?.score(window.score)}window.Arcade?.gameOver(levelIndex+1);dmPush();$('hint').textContent=window.L('ZIL!','FINISH!');
 }
 function showWin(){
-  setPlayUI(false);overlay.classList.remove('hidden');message.textContent=`${C.LEVELS[levelIndex].name} complete in ${(ticks/60).toFixed(1)}s${bestTime(levelIndex)===ticks?' — new best!':''}`;playButton.textContent=levelIndex+1<C.LEVELS.length?'NEXT STAGE':'LEVEL SELECT';refreshLevels();
+  setPlayUI(false);overlay.classList.remove('hidden');message.textContent=`${C.LEVELS[levelIndex].name} ${window.L('gepackt an','complete in')} ${(ticks/60).toFixed(1)}s${bestTime(levelIndex)===ticks?window.L(' — neie Rekord!',' — new best!'):''}`;playButton.textContent=levelIndex+1<C.LEVELS.length?window.L('NÄCHST ETAPP','NEXT STAGE'):window.L('ETAPP WIELEN','LEVEL SELECT');refreshLevels();
 }
 playButton.addEventListener('click',()=>{if(state==='won'){if(levelIndex+1<C.LEVELS.length)startLevel(levelIndex+1);else showMenu();}else startLevel(Math.min(doneLvls(),C.LEVELS.length-1));});
 $('restart').addEventListener('click',()=>startLevel(levelIndex));

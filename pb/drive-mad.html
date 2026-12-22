@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -65,14 +65,15 @@ html,body,button{font-family:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,s
 <script src="/pb/gfx-quality.js?v=3"></script>
 </head>
 <body>
-<div id="hud" class="hidden"><div class="pill">Stage<b id="levelText">1 / 24</b></div><div class="pill">Time<b id="timeText">0.0s</b></div><div class="pill">Best<b id="bestText">—</b></div></div>
+<div id="hud" class="hidden"><div class="pill"><span data-en="Stage">Etapp</span><b id="levelText">1 / 24</b></div><div class="pill"><span data-en="Time">Zäit</span><b id="timeText">0.0s</b></div><div class="pill"><span data-en="Best">Rekord</span><b id="bestText">—</b></div></div>
 <div id="hint" role="status" aria-live="polite"></div>
-<button id="restart" type="button" class="hidden" aria-label="Restart level" title="Restart level">↻</button>
-<div id="touch" class="hidden" data-arcade-touch-controls><div class="grp"><button id="brake" type="button" class="pedal" aria-label="Brake and reverse"><small aria-hidden="true">▼</small>BRAKE</button><button id="tiltL" type="button" class="pedal tilt" aria-label="Tilt back (nose up) without driving" title="Tilt back"><small aria-hidden="true">↺</small></button></div><div class="grp"><button id="tiltR" type="button" class="pedal tilt" aria-label="Tilt forward (nose down) without driving" title="Tilt forward"><small aria-hidden="true">↻</small></button><button id="gas" type="button" class="pedal" aria-label="Accelerate"><small aria-hidden="true">▲</small>GAS</button></div></div>
-<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="ovTitle"><div class="card"><h1 id="ovTitle">STUNT DRIVER</h1><h2>3D STUNT TRIALS</h2><p id="message">Balance the throttle, work the suspension, and survive twenty-four short obstacle courses.<br>WASD / arrows to drive and tilt. Touch pedals work anywhere on iPad.</p><div id="levels"></div><div id="gfx" role="group" aria-label="Grafik"></div><button id="play" type="button">DRIVE</button></div></div>
+<button id="restart" type="button" class="hidden" aria-label="Etapp nei starten" data-en-aria="Restart level" title="Etapp nei starten" data-en-title="Restart level">↻</button>
+<div id="touch" class="hidden" data-arcade-touch-controls><div class="grp"><button id="brake" type="button" class="pedal" aria-label="Bremsen an hannerzeg" data-en-aria="Brake and reverse"><small aria-hidden="true">▼</small><span data-en="BRAKE">BREMS</span></button><button id="tiltL" type="button" class="pedal tilt" aria-label="No hanne kippen (Nues erop), ouni ze fueren" data-en-aria="Tilt back (nose up) without driving" title="No hanne kippen" data-en-title="Tilt back"><small aria-hidden="true">↺</small></button></div><div class="grp"><button id="tiltR" type="button" class="pedal tilt" aria-label="No vir kippen (Nues erof), ouni ze fueren" data-en-aria="Tilt forward (nose down) without driving" title="No vir kippen" data-en-title="Tilt forward"><small aria-hidden="true">↻</small></button><button id="gas" type="button" class="pedal" aria-label="Gas ginn" data-en-aria="Accelerate"><small aria-hidden="true">▲</small>GAS</button></div></div>
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="ovTitle"><div class="card"><h1 id="ovTitle" data-en="STUNT DRIVER">STUNT-FOERER</h1><h2 data-en="3D STUNT TRIALS">3D-STUNT-PARCOURSEN</h2><p id="message">Gi Gas mat Gefill, schaff mat de Fiederen an iwwerlief véieranzwanzeg kuerz Hindernis-Parcoursen.<br>WASD / Feiltasten fir ze fueren a fir d'Kippen. D'Pedaler um Ecran ginn iwwerall um iPad.</p><div id="levels"></div><div id="gfx" role="group" aria-label="Grafik"></div><button id="play" type="button">FUEREN</button></div></div>
 <script src="/assets/vendor/three/three-0.160.0.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>')</script>
 <script src="/pb/drive-mad/core.js"></script>
-<script src="/pb/drive-mad/game.js?v=9"></script>
+<script src="/pb/lang-dom.js?v=3"></script>
+<script src="/pb/drive-mad/game.js?v=10"></script>
 </body>
 </html>
