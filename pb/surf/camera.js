@@ -54,6 +54,15 @@ export function createChaseCam(camera, ocean) {
     }
     return true;
   }
+  /** In the air pocket under a lip, with room below and above. */
+  const isAir = (p, below, above) => [-below, 0, above].every((d) => !ocean.inWater(p.x, p.y + d, p.z));
+  /** Does the camera, where it hangs now, see him? (No water, no lip in between.) */
+  function isSeen(t) {
+    for (let u = 0.03; u < 0.93; u += 0.06) {
+      if (ocean.inWater(t.x + off.x * (1 - u), t.y + 0.9 * u + off.y * (1 - u), t.z + off.z * (1 - u))) return false;
+    }
+    return true;
+  }
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   const tubePos = new THREE.Vector3(), tubeLook = new THREE.Vector3(), tmpW = new THREE.Vector3();
   const off = new THREE.Vector3(0, 2, 4), lookOff = new THREE.Vector3(), wantOff = new THREE.Vector3(), tgt = new THREE.Vector3();
@@ -181,9 +190,7 @@ export function createChaseCam(camera, ocean) {
         ocean.sample(want.x, want.z, want.y + 60, smp);
         const top = smp.y;
         if (want.y < top + 0.55) {
-          ocean.sample(want.x, want.z, want.y, smp);
-          const inPocket = Number.isFinite(smp.gap) && want.y > smp.y + 0.45 && want.y < smp.y + smp.gap - 0.35;
-          if (!inPocket) want.y = top + 0.55;
+          if (!isAir(want, 0.45, 0.35)) want.y = top + 0.55;
         }
       }
       const ahead = (riding ? CAMERA.lookAhead : 5 - lift) * (1 - 0.6 * (swing + round) / 1.3);       // swung round: look more at him
@@ -194,6 +201,8 @@ export function createChaseCam(camera, ocean) {
       // (lying under the lip: at once, and it stays there while the tube shuts over him)
       const lyingIn = t.mode === 'paddle' && t.inTube;
       tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * (lyingIn ? 5 : 2.2) : lyingIn ? 0 : -dt * 1.6), 0, 1);
+      // on the way into the tube or out of it, never through the lip: straight to the other side
+      if (tubeK > 0 && tubeK < 1 && !isSeen(t)) { tubeK = tubeOk ? 1 : 0; cut = true; }
       if (lyingIn && !tubeOk && tubeK > 0) { tubePos.set(t.x, t.y, t.z).add(off); tubeLook.set(t.x, t.y, t.z).add(lookOff); }
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
       const kp = cut ? 1 : 1 - Math.exp(-dt * (under ? (isWalled ? 10 : 3) : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2 + round * 3));
@@ -216,9 +225,7 @@ export function createChaseCam(camera, ocean) {
         ocean.sample(pos.x, pos.z, pos.y + 60, smp);
         const top = smp.y;
         if (pos.y < top + 0.4) {
-          ocean.sample(pos.x, pos.z, pos.y, smp);
-          const inPocket = Number.isFinite(smp.gap) && pos.y > smp.y + 0.3 && pos.y < smp.y + smp.gap - 0.25;
-          if (!inPocket) pos.y = top + 0.4;
+          if (!isAir(pos, 0.3, 0.25)) pos.y = top + 0.4;
         }
       }
       wasUnder = under;

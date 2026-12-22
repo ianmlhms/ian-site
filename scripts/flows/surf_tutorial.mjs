@@ -83,14 +83,15 @@ export const flow = {
       const r = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; };
       const t = r(".stut"), items = [r("#touchControls .pad"), ...[...document.querySelectorAll("#touchControls .tbtn")].map((e) => e.getBoundingClientRect()), r(".shud .hud-tc"), r(".shud .hud-tl")];
       const hit = items.filter((b) => b && b.width && t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top).length;
-      return { hit, inside: t.left >= 0 && t.right <= innerWidth && t.bottom <= innerHeight && t.top >= 0, right: +(t.right / innerWidth).toFixed(2) };
+      const head = document.querySelector("#tutStep").getBoundingClientRect();
+      return { hit, isHeadOk: head.height < 20 && head.right <= document.querySelector("#tutSkip").getBoundingClientRect().left, inside: t.left >= 0 && t.right <= innerWidth && t.bottom <= innerHeight && t.top >= 0, right: +(t.right / innerWidth).toFixed(2) };
     });
     let lay = await layout();
-    h.expect(lay.hit === 0 && lay.inside && lay.right < 0.4, `the guide card overlaps no control nor the points, and leaves the middle to the surfer (${JSON.stringify(lay)})`);
+    h.expect(lay.hit === 0 && lay.isHeadOk && lay.inside && lay.right < 0.4, `the guide card overlaps no control nor the points, and leaves the middle to the surfer (${JSON.stringify(lay)})`);
     await page.setViewportSize({ width: 667, height: 375 });
     await page.evaluate(() => { document.querySelector("#tutText").textContent = "Stay close to the lip and crouch: that is how you get into the tube."; });
     lay = await layout();
-    h.expect(lay.hit === 0 && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
+    h.expect(lay.hit === 0 && lay.isHeadOk && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
     await save("phone-small");
     await page.setViewportSize({ width: 820, height: 1180 });
     const gap = await page.evaluate(() => {

@@ -395,7 +395,7 @@ async function boot() {
     under += ((isUnder ? 1 : 0) - under) * Math.min(1, dt * 12);
     env.uniforms.uUnder.value = under;
     env.applyLights({ sunLight, hemi, scene });
-    if (under > 0.5) { scene.fog.color.setRGB(0.012, 0.17, 0.16); scene.fog.density = 0.07; hemi.color.setRGB(0.12, 0.6, 0.55).multiplyScalar(0.15 + env.sunColor.g * 0.3); }
+    if (under > 0.5) { scene.fog.color.setRGB(0.012, 0.17, 0.16); scene.fog.density = 0.07; hemi.color.setRGB(0.12, 0.6, 0.55).multiplyScalar(Math.max(0.15 + env.sunColor.g * 0.3, 0.4)); }
     sunLight.position.copy(camera.position).addScaledVector(env.sunDir, 60);
     sunLight.target.position.copy(camera.position);
     // the player's model, effects

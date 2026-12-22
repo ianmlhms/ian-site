@@ -495,6 +495,7 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
   After a fall the camera leaves the water as soon as his head is out (`rise` > `RISEN`), unless a wave is just going over him.
   Under water it goes round him too when a wave's wall (with air behind it) stands between them (`DIVES`), and he is kept inside the picture like when he rides (an upright screen is narrow).
   "Is the camera under water?" is `ocean.inWater` (`sample` also takes a lip up to 0.7 m above it: the picture went green in the air).
+  Into the tube and out of it the camera never glides through the lip: with water in between it cuts to the other side (`isSeen`).
 - **Turning late for a wave** the camera went behind him straight through the wave (up to 0.85 s hidden). `find` in camera.js now takes the open
   side at once: this side, then the other; clear for the next 0.8 s, else clear now. 192 kinds of late turn: hidden 1.0 % -> 0.15 %.
 - **A wave seen from under the water** was a black slab with splinters of blue sky (the refraction had the wrong sign). Now daylight comes through

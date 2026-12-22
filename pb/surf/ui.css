@@ -182,7 +182,7 @@ body.tut:has(.banner.bad.show) .stut{visibility:hidden}      /* (a fall: its mes
   body.tut .shud .pop{top:21%} body.tut .shud .banner:not(.bad){top:42%}
   .tut-text{font-size:15px;margin:2px 0 4px} .tut-text.sub{font-size:14px}
   kbd.cap{min-width:30px;height:28px;font-size:14px}
-  .tut-head small{font-size:10px} .tut-skip{min-height:30px;padding:4px 8px}
+  .tut-head{gap:6px} .tut-head small{font-size:10px;letter-spacing:0;white-space:nowrap} .tut-skip{min-height:30px;padding:4px 6px}
 }
 @media (max-width:520px) and (min-height:461px){
   .stut{top:calc(140px + env(safe-area-inset-top));width:94vw}
