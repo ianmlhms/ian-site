@@ -1,7 +1,7 @@
 /* One surfer's physics (the player and the other surfers, bots.js). Pure: no THREE, no DOM.
  *
  * Modes: paddle (lying on the board: steer, paddle, duck dive, pop up), duck (under the whitewater), ride (standing), air, wipe
- * (tumbling under water, then back on the board), fall (a failed pop-up: a short tumble).
+ * (thrown, tumbling in the broken water, swimming up, his board on the leash; then back on it), fall (a failed pop-up: a short tumble).
  * Heading phi is the board's direction in the x/z plane: dir = (cos phi, sin phi); steering right (as seen from behind) raises phi.
  * Riding is computed in the plane of the water under the board, moving with the wave: phi is his angle on the face (0 = along the wave,
  * + = up), going up costs the height's energy, gravity pulls down the face, the water runs up it (fast at the bottom, hardly at the top),
@@ -15,7 +15,7 @@
  */
 import { G, SURF, WAVE, SCORE } from './config.js';
 import { seabedY, edgeIndex } from './ocean.js';
-import { clamp, wrapAngle } from './noise.js';
+import { clamp, lerp, wrapAngle } from './noise.js';
 
 const AIR_DT = 0.04, AIR_MAX = 3;      // s: the air time prediction's step and horizon
 const BOUNDS = Object.freeze({ xMin: WAVE.peakX - 260, xMax: WAVE.endX + 180, zMax: 260 });   // m: how far he can paddle away from the reef
@@ -67,6 +67,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
     over: 0, through: false, stallT: 0, lipT: 0, reentry: false, slopeM: 0, climbDebt: 0, tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
   };
+  // a fall: his body is a point (its middle) with the state here, the board (its middle, d = where its nose points) floats on the leash
+  Object.assign(s, { churn: 0, rise: 0, climb: 0, offX: 0, offZ: 0, board: { x: 0, y: 0, z: 0, vx: 0, vz: 0, dx: 1, dy: 0, dz: 0, roll: 0 } });
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
 
@@ -101,6 +103,10 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.rolledBy = s.waveId;
     s.wipeReason = reason;
     s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.caught = false; s.stand = 0; s.spin = 0; s.spinVel = 0; s.fakie = false; s.flip = 0; s.flipTarget = 0;
+    const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
+    s.board = { x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, dx, dy: s.ny > 0.1 ? -(s.nx * dx + s.nz * dz) / s.ny : 0, dz, roll: 0 };
+    s.y += SURF.bodyMid; s.vy = clamp(s.vy, -3, reason === 'lip' ? -2 : 2.5);      // (the lip throws him down)
+    s.tumble = 0; s.churn = 0; s.rise = 0; s.climb = 0;
     setMode(reason === 'early' ? 'fall' : 'wipe', { reason });
     onEvent('wipe', { reason });
   }
@@ -484,27 +490,70 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   }
 
   /* ---------------------------------------------------------------- wipe / fall */
+  /** The water carries him: under a breaking or broken wave it rolls him round and along with it. */
+  const isBroken = (sm) => !!sm.w && sm.b > 1.2 && sm.p > -1 && sm.p < sm.h * 3.5;
+
   function stepWipe(dt) {
-    const dur = s.mode === 'fall' ? 1.3 : s.wipeReason === 'pushed' ? 1.5 : SURF.wipeTime;
-    const sm = sample(s.x, s.z, s.y + 0.5);
-    const push = sm.w && sm.b > 1.5 && sm.p > -1 && sm.p < sm.h * 3.5 ? -WAVE.speed * 0.6 : 0;
+    const small = s.mode === 'fall';
+    const dur = small ? 1.3 : s.wipeReason === 'pushed' ? 1.5 : SURF.wipeTime;
+    const sm = sample(s.x, s.z, Math.min(s.y, s.board.y) + 0.5), top = sm.y, broken = isBroken(sm);
+    s.churn += ((broken ? 1 : 0) - s.churn) * Math.min(1, dt * 5);
+    s.rise = clamp((s.t - (dur - SURF.riseTime)) / (SURF.riseTime * 0.6), 0, 1);      // the last second: he swims up to his board
+    const calm = 1 - s.rise;
+    // along with the wave, and round in it
+    const push = broken ? -WAVE.speed * 0.6 : 0, round = Math.cos(s.tumble) * 2.4 * s.churn * calm;
     s.vx *= Math.exp(-dt * 1.6);
-    s.vz += (push - s.vz) * Math.min(1, dt * 2);
+    s.vz += (push + round - s.vz) * Math.min(1, dt * (s.y > top ? 0.5 : 2.4));
     const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
     keepInBounds(px, pz);
-    // down at once and under until he is back on the board: he is as tall as he is deep, so less would leave him standing in the air
-    const f = clamp(Math.min(s.t / 0.35, 0.45 + (dur - s.t) / 0.6), 0, 1);
-    s.sink = f * (s.mode === 'fall' ? 1.7 : 2.4);
-    s.y = sm.y - s.sink;
-    s.tumble += dt * (s.mode === 'fall' ? 5 : 8) * (1 - s.t / dur);
+    // he falls into the water, it stops him, he rolls at that depth; then up until his head is out
+    const deep = lerp((small ? 0.9 : SURF.wipeDepth) + 0.45 * Math.sin(s.tumble) * s.churn, SURF.headOut, s.rise);
+    if (s.y > top) s.vy -= G * dt;
+    else s.vy += ((top - deep - s.y) * (3.5 + 5 * s.rise) - s.vy) * Math.min(1, dt * (5 + 20 * s.rise));
+    s.vy = clamp(s.vy, -9, 7);
+    s.y += s.vy * dt;
+    const ground = seabedY(s.x, s.z) + 0.4;
+    if (s.y < ground && ground < top - SURF.headOut) { s.y = ground; s.vy = Math.max(0, s.vy); }
+    s.tumble += dt * ((small ? 2.2 : 3) + 4.5 * s.churn) * calm * Math.exp(-0.35 * s.t);
+    s.phi = wrapAngle(s.phi + wrapAngle(Math.PI / 2 - s.phi) * Math.min(1, dt * 5 * s.rise));           // he looks out to sea again
     s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
+    s.speed = Math.hypot(s.vx, s.vz);
+    floatBoard(dt);
     if (s.t >= dur) {
-      s.sink = 0; s.tumble = 0; s.pushT = 0;
-      s.vx = 0; s.vz = 0; s.phi = Math.PI / 2;           // facing out to sea again
+      // up on the board where it floats: climb is what the model still has to do
+      const b = s.board;
+      s.offX = s.x - b.x; s.offZ = s.z - b.z; s.climb = 1;
+      s.x = b.x; s.z = b.z; s.y = b.y;
+      s.tumble = 0; s.pushT = 0; s.churn = 0;
+      s.vx = 0; s.vz = 0; s.vy = 0; s.phi = Math.PI / 2;           // facing out to sea again
       setMode('paddle');
       onEvent('surface', {});
     }
+  }
+
+  /** The loose board: it floats, the broken water drags and rolls it, the leash holds it by the tail (shorter while he pulls it in). */
+  function floatBoard(dt) {
+    const b = s.board, sm = sample(b.x, b.z, b.y + 0.5), broken = isBroken(sm), calm = 1 - s.rise;
+    b.vx *= Math.exp(-dt * 1.2);
+    b.vz += ((broken ? -WAVE.speed * 0.85 : 0) - b.vz) * Math.min(1, dt * 3);
+    b.x += b.vx * dt; b.z += b.vz * dt;
+    b.y += (sm.y - b.y) * Math.min(1, dt * 7);
+    b.roll = broken ? b.roll + dt * 7 * calm : b.roll + (Math.round(b.roll / (Math.PI * 2)) * Math.PI * 2 - b.roll) * Math.min(1, dt * 5);
+    let dx = b.x - s.x, dy = b.y - s.y, dz = b.z - s.z;
+    const len = Math.hypot(dx, dy, dz) || 0.01, max = lerp(SURF.leash, SURF.leashIn, s.rise), taut = clamp(len / max, 0, 1);
+    if (len > max) {
+      const k = max / len;
+      b.x = s.x + dx * k; b.y = s.y + dy * k; b.z = s.z + dz * k;
+      dx *= k; dy *= k; dz *= k;
+    }
+    // it trails nose away from him, on a taut leash above a deep body it stands up; at the end he turns it out to sea
+    const pull = taut * calm / Math.max(0.3, Math.hypot(dx, dy, dz));
+    const want = { x: lerp(b.dx, dx * pull, pull > 0.05 ? 0.8 : 0), y: dy * pull * taut, z: lerp(b.dz, dz * pull, pull > 0.05 ? 0.8 : 0) + 1.5 * s.rise };
+    const k = Math.min(1, dt * (3 + 5 * s.rise));
+    b.dx += (want.x - b.dx) * k; b.dy += (want.y - b.dy) * k; b.dz += (want.z - b.dz) * k;
+    const l = Math.hypot(b.dx, b.dy, b.dz) || 1;
+    b.dx /= l; b.dy /= l; b.dz /= l;
   }
 
   return {
@@ -512,6 +561,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     step(dt, inp) {
       s.t += dt;
       s.duckCool = Math.max(0, s.duckCool - dt);
+      s.climb = Math.max(0, s.climb - dt / SURF.climbTime);
       s.pushT = Math.max(0, s.pushT - dt);
       if (s.wantRevert > 0) s.wantRevert = Math.max(0, s.wantRevert - dt * 3);
       if (s.mode === 'paddle') stepPaddle(dt, inp);
@@ -526,7 +576,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.fakie = false; s.fakieT = 0; s.wantRevert = 0; s.sink = 0; s.tumble = 0; s.stand = 0; s.grab = 0; s.grabT = 0; s.airT = 0;
       // every transient: R / a new game during a duck dive used to leave duckCool at 99 s (no duck dive for the next 99 s)
       s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.foamD = 99; s.foamTouch = 0; s.foamClose = 0; s.caught = false; s.crouch = 0; s.lean = 0; s.pump = 0; s.paddling = 0;
-      s.duckCool = 0; s.pushT = 0; s.rolledBy = 0; s.slowT = 0; s.wipeReason = '';
+      s.duckCool = 0; s.pushT = 0; s.climb = 0; s.rolledBy = 0; s.slowT = 0; s.wipeReason = '';
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');
     },

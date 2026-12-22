@@ -6,9 +6,11 @@
 import { BONES, bodyGeometry, createSkeleton } from './body.js';
 import { headGeometry } from './head.js';
 import { paintedMaterial } from './surfer-paint.js';
+import { SURF } from './config.js';
 
 const THREE = window.THREE;
 
+const BODY_MID = SURF.bodyMid, HEAD_OUT = SURF.headOut;
 const UPRIGHT = 0.45;          // share of the board's tilt the rider's body does not follow
 const UPPER_BODY = ['pelvis', 'chest', 'headAt', 'lHand', 'rHand'];
 
@@ -206,7 +208,43 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
   function lerpPose(f) { for (const k of Object.keys(L)) mixInto(L[k], P[k], f); }
   function savePose() { for (const k of Object.keys(L)) L[k].copy(P[k]); }
 
-  const boardState = { free: false, rx: 0, rz: 0 };
+  const qStart = new THREE.Quaternion(), qUp = new THREE.Quaternion(), lie = { pelvis: v(), chest: v(), headAt: v(), lHand: v(), rHand: v(), lFoot: v(), rFoot: v() };
+  const LIMP = { pelvis: [0, 0.78, 0], chest: [0.1, 1.14, 0.06], headAt: [0.3, 1.36, 0.12] };
+  let wasFalling = false, lastFall = 0;
+  /** The body of a fall: the root is its middle, turned about the crest's line (the water rolls him over towards the beach). */
+  function fallPose(s, t) {
+    if (!wasFalling) { qStart.copy(lastRoot); lastFall = t; }
+    wasFalling = true;
+    const dt = Math.min(0.05, Math.max(0, t - lastFall)); lastFall = t;
+    const k = s.tumble, open = Math.max(0, 1 - s.t / 0.7), soft = 0.5 + 0.5 * Math.sin(k * 1.7), kick = Math.sin(t * 9) * s.rise;
+    // (an own slow twist on top of the roll, so no two turns look the same)
+    root.quaternion.setFromAxisAngle(tmpB.set(1, 0, 0), -k).multiply(tmpQ.setFromAxisAngle(up, 0.8 * Math.sin(k * 0.6))).multiply(qStart);
+    root.quaternion.slerp(qUp.setFromAxisAngle(up, -s.phi), s.rise * s.rise * (3 - 2 * s.rise));
+    rider.quaternion.identity(); rider.position.set(0, -BODY_MID, 0);
+    const reach = 0.35 + 0.5 * open;
+    const at = {
+      pelvis: tmpA.fromArray(LIMP.pelvis), chest: tmpB.fromArray(LIMP.chest), headAt: tmpC.fromArray(LIMP.headAt),
+      lHand: v(0.2 + reach * Math.cos(k * 1.3), 1.42 + 0.35 * open - 0.25 * soft, 0.3 + 0.3 * Math.sin(k * 0.9)), rHand: v(-0.1 - reach * Math.cos(k), 1.38 + 0.4 * open - 0.35 * soft, -0.25 - 0.3 * Math.sin(k * 1.2)),
+      lFoot: v(0.28 + 0.3 * open, 0.12 + 0.3 * soft, 0.25 * Math.sin(k * 0.8)), rFoot: v(-0.32 - 0.25 * open, 0.18 + 0.28 * (1 - soft), -0.2 * Math.cos(k * 0.7)),
+    };
+    if (s.rise > 0) {
+      // upright in the water, the arms sculling at the surface, one hand on the way to the board, the legs kicking
+      const scull = Math.sin(t * 6) * 0.12;
+      for (const [key, x, y, z] of [['chest', 0.03, 1.2, 0.02], ['headAt', 0.08, 1.52, 0.03], ['lHand', 0.5, 1.28 + scull, 0.42 - scull], ['rHand', 0.42, 1.28 - scull, -0.4 + scull], ['lFoot', 0.12 + 0.2 * kick, 0.06, 0.08], ['rFoot', 0.05 - 0.2 * kick, 0.06, -0.08]]) at[key].lerp(tmpLimb.set(x, y, z), s.rise);
+    }
+    for (const key of Object.keys(L)) L[key].lerp(at[key], 1 - Math.exp(-dt * 9));      // from the pose he had
+    savePoseTo(lie);
+  }
+  /** Back onto the board: from upright next to it (where he came up) over the rail to lying on it. */
+  function climbPose(s) {
+    const e = s.climb * s.climb * (3 - 2 * s.climb);
+    tmpA.set(s.offX, 0, s.offZ).applyQuaternion(tmpQ.copy(root.quaternion).invert());
+    rider.position.set(tmpA.x * e, -(BODY_MID + HEAD_OUT) * e + 0.32 * Math.sin(Math.PI * e), tmpA.z * e);
+    rider.quaternion.identity();
+    for (const key of Object.keys(L)) L[key].lerp(lie[key], e);
+  }
+  const savePoseTo = (to) => { for (const key of Object.keys(L)) to[key].copy(L[key]); };
+  const tmpLimb = v(), lastRoot = new THREE.Quaternion();
   const O = { pelvisY: v(), hipX: v(), chestY: v(), shoulderX: v(), neckX: v(), curl: 0, lToe: v(), rToe: v(), lSole: v(), rSole: v(), lBack: v(), rBack: v() };
   const lastHead = v(), headNow = v(), wind = v();
   let lastT = -1;
@@ -230,6 +268,7 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       }
       // the pose
       const mode = s.mode;
+      if (mode !== 'wipe' && mode !== 'fall') { wasFalling = false; lastRoot.copy(root.quaternion); }
       if (mode === 'paddle' || mode === 'duck') lyingPose(s, t);
       else if (mode === 'air') airPose(s, t);
       else standPose(s, t);
@@ -246,7 +285,7 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
           const push = 1 - st / 0.5;
           L.lHand.lerp(tmpA.set(0.12, 0.08, -0.24), push); L.rHand.lerp(tmpA.set(0.12, 0.08, 0.24), push);
         }
-      } else savePose();
+      } else if (mode !== 'wipe' && mode !== 'fall') savePose();
       // on a steep face the board tilts with the water, but he stays over his feet: his body turns part of the way back to upright
       upright.copy(up);
       if (mode === 'ride' && s.stand > 0.5) {
@@ -257,18 +296,12 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
         L.pelvis.y -= 0.12 * (1 - down.y);
         upright.copy(down);
       }
-      // tumbling: flailing limbs
+      // a fall: thrown with arms and legs out, then small with the arms over his head while the water rolls him; at the end he swims up
       const wiping = mode === 'wipe' || mode === 'fall';
-      if (wiping) {
-        const k = s.tumble || 0;
-        L.lHand.set(Math.sin(k * 1.3) * 0.6, 1.2 + Math.cos(k) * 0.4, 0.5); L.rHand.set(Math.cos(k * 1.1) * 0.6, 1.0 + Math.sin(k * 0.9) * 0.4, -0.5);
-        L.lFoot.set(0.3 + Math.sin(k) * 0.3, 0.1, 0.25); L.rFoot.set(-0.3, 0.2 + Math.cos(k * 1.2) * 0.3, -0.2);
-        rider.rotation.set(Math.sin(k * 0.7) * 1.2, k * 0.6, Math.cos(k * 0.5) * 1.0);
-        rider.position.set(0, 0.5, 0);
-      } else { rider.rotation.set(0, 0, 0); rider.position.set(0, 0, 0); }
+      if (wiping) fallPose(s, t); else if (s.climb > 0) climbPose(s); else { rider.quaternion.identity(); rider.position.set(0, 0, 0); }
       // joints
       J.pelvis.copy(L.pelvis); J.chest.copy(L.chest);
-      const lying = mode === 'paddle' || mode === 'duck' || (mode === 'ride' && s.stand < 0.4);
+      const lying = (mode === 'paddle' && !(s.climb > 0.5)) || mode === 'duck' || (mode === 'ride' && s.stand < 0.4);
       const trunk = tmpB.subVectors(J.chest, J.pelvis).normalize();
       // the hips / shoulders line runs along the board (left = nose side); lying it runs across it
       const across = (out, turn) => { if (lying) out.set(0, 0, -1); else out.set(Math.cos(turn), 0, -Math.sin(turn)).addScaledVector(trunk, -Math.cos(turn) * trunk.x + Math.sin(turn) * trunk.z).normalize(); return out; };
@@ -298,7 +331,7 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
       J.rHand.copy(J.rEl).addScaledVector(tmpA.subVectors(L.rHand, J.rEl).normalize(), BONES.fore);
       // where he looks: down the line, into the turn
       const face = lying ? tmpA.set(1, 0.12, 0) : s.inTube ? tmpA.set(1, -0.1, 0.24) : tmpA.set(1, -0.08, 0.2 + (s.lean || 0) * 0.5);
-      if (wiping) face.set(Math.sin(s.tumble || 0), 0.2, Math.cos(s.tumble || 0));
+      if (wiping) face.set(0.9, -0.35 * (1 - s.rise), 0.4 * Math.sin(s.tumble * 0.7) * (1 - s.rise));
       orientZ(head, J.head, face, lying ? tmpB.set(-0.2, 1, 0) : tmpB.subVectors(J.neck, J.chest).normalize().add(upright));
       O.neckX.set(1, 0, 0).applyQuaternion(head.quaternion).lerp(O.shoulderX, 0.4);
       if (lying) { O.lToe.set(-1, -0.12, -0.08); O.rToe.set(-1, -0.12, 0.08); O.lSole.set(-0.3, -1, 0); O.rSole.copy(O.lSole); }
@@ -315,16 +348,14 @@ export function createSurferModel({ scene, suit = 0x22303c, panel = 0xf2603a, sk
         sway.lerp(wind, Math.min(1, dtH * 7));
       }
       lastHead.copy(headNow); lastT = t;
-      // the board: with the rider, or tumbling loose on its leash in a wipeout
+      // the board: under the rider, or loose on its leash in a fall
       if (wiping) {
-        if (!boardState.free) { boardState.free = true; boardState.rx = 0; boardState.rz = 0; }
-        boardState.rx += 0.09; boardState.rz += 0.05;
-        boardHolder.position.set(1.2 + Math.sin(t * 2) * 0.3, 0.9 + Math.sin(t * 3) * 0.3, 0.6);
-        boardHolder.rotation.set(boardState.rx, 0, Math.sin(boardState.rz) * 1.4);
-      } else if (boardState.free) {
-        boardState.free = false;
-        boardHolder.position.set(0, 0, 0); boardHolder.rotation.set(0, 0, 0);
-      }
+        const b = s.board;
+        qF.copy(root.quaternion).invert();
+        boardHolder.position.set(b.x, b.y, b.z).sub(root.position).applyQuaternion(qF);
+        bx.set(b.dx, b.dy, b.dz); bz.crossVectors(bx, up).normalize(); by.crossVectors(bz, bx).normalize();
+        boardHolder.quaternion.setFromRotationMatrix(basis.makeBasis(bx, by, bz)).multiply(tmpQ.setFromAxisAngle(tmpA.set(1, 0, 0), b.roll)).premultiply(qF);
+      } else { boardHolder.position.set(0, 0, 0); boardHolder.quaternion.identity(); }
       // the leash: from the back ankle to the plug on the tail
       rider.updateMatrix(); boardHolder.updateMatrix();
       ankle.copy(J.rFoot).addScaledVector(tmpA.subVectors(J.rKnee, J.rFoot).normalize(), 0.07).applyMatrix4(rider.matrix);

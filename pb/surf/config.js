@@ -85,6 +85,10 @@ export const SURF = Object.freeze({
   whiteZone: 2.6,          // the whitewater takes a paddler up to this many wave heights in front of the old crest
   softBoreE: 0.35,         // an older bore than this (e, 0..1) only pushes a paddler back (no tumble)
   wipeTime: 2.4,
+  // a fall (surfer.js stepWipe): m from the soles to the middle of his body / m that middle is rolled under / under the surface with his head out
+  bodyMid: 0.85, wipeDepth: 1.5, headOut: 0.6,
+  leash: 2.1, leashIn: 0.7,          // m of leash between him and the board's middle / once he has pulled it in
+  riseTime: 1.0, climbTime: 0.7,     // s at the end of a fall he swims up / s he then climbs onto the board (the model; he can paddle already)
   // the top of the wave (surfer.js stepRide / atTheTop)
   flatDrag: 0.6, troughDrag: 0.2,   // extra 1/s where no face drives the board (flat water, behind the wave / the trough in front of
                            // it, where it still planes): it comes off the plane

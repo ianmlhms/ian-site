@@ -7,7 +7,7 @@
  * "On top" = standing more than 0.4 m behind the edge where the face ends (the flat top, the back, the top of a thrown lip).
  * Prints per rider: onTop = share of the time on top, backIns = times per ride he was on top and got back onto the face standing,
  * atEdge = share of the time within 0.3 m of the edge or on top, longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
- * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers, stalling.
+ * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers, stalling, falls.
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const at = args.indexOf("--root");
 const ROOT = at >= 0 ? path.resolve(args[at + 1]) : path.resolve(import.meta.dirname, "../../pb/surf");
 const mod = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
-const { createOcean } = await mod("ocean.js");
+const { createOcean, seabedY } = await mod("ocean.js");
 const { createSurfer } = await mod("surfer.js");
 const { createBots } = await mod("bots.js");
 const STEP = 1 / 120, RIDES = 60, SECS = 14;
@@ -127,7 +127,7 @@ function lineUp(player) {
         for (const e of b.events) { if (e.type === "takeoff") r.rides++; if (e.type === "wipe") r.falls++; }
         b.events.length = 0;
         if (l) {
-          if (Math.hypot(s.x - l.x, s.z - l.z) > 0.4 && ocean.time > metAt + 0.1) r.jumps++;      // (just now the player was put next to him)
+          if (Math.hypot(s.x - l.x, s.z - l.z) > 0.8 && ocean.time > metAt + 0.1) r.jumps++;      // (just now the player was put next to him; 0.7 m = from the water onto his board)
           if (s.mode === "ride") { r.frames++; if (Math.abs(wrap(s.phi - l.phi)) / STEP > 8) r.flicker++; }
         }
         if (Math.hypot(s.x - p.s.x, s.z - p.s.z) < 1.4 && Math.abs(s.y - p.s.y) < 1.4) r.inside++;
@@ -170,6 +170,40 @@ function stall() {
 }
 const stalled = stall();
 
+/** Falls of every kind (straight into the curl, off the top of a hollow wave, asleep on his board in the impact zone): the path of the body. */
+function falls() {
+  const r = { n: 0, reasons: {}, step: 0, leash: 0, dry: 0, buried: 0, headOut: 0, rolled: 0, long: 0 };
+  for (let seed = 1; seed <= 8; seed++) for (const kind of ["curl", "lip", "asleep"]) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + (kind === "asleep" ? 12 : 8), face = {}, smp = {};
+    let why = "", done = false;
+    const p = createSurfer({ ocean, onEvent: (t, d) => { if (t === "wipe") why = why || d.reason; if (t === "surface") done = true; } }), s = p.s;
+    ocean.faceAt(w, x, 0.5, face);
+    p.place(x, w.zc - face.p - (kind === "asleep" ? 14 : 0), kind === "asleep" ? 1.4 : -0.3);
+    if (kind !== "asleep") p.forceRide(kind === "curl" ? -2.7 : -0.2, 8);
+    let was = null, t = 0, top = 0;
+    for (let i = 0; i < 16 / STEP && !done; i++) {
+      ocean.step(STEP);
+      p.step(STEP, { steer: kind === "curl" ? toward(s, -2.8) : 0, up: false, down: kind === "lip", jump: false, jumpPressed: false, downPressed: false });
+      if (!why || done) continue;
+      top = ocean.sample(s.x, s.z, s.y + 0.5, smp).y;
+      if (was) r.step = Math.max(r.step, Math.hypot(s.x - was.x, s.y - was.y, s.z - was.z) / STEP);
+      was = { x: s.x, y: s.y, z: s.z }; t += STEP;
+      r.leash = Math.max(r.leash, Math.hypot(s.board.x - s.x, s.board.y - s.y, s.board.z - s.z));
+      if (t > 0.7 && s.y > top - 0.2 && s.vy > -1) r.dry += STEP;                                       // he hangs in the air
+      if (s.y < seabedY(s.x, s.z)) r.buried += STEP;
+      r.headOut = s.y - top; r.rolled = Math.max(r.rolled, s.tumble);
+    }
+    if (!why) continue;
+    r.n++; r.reasons[why] = (r.reasons[why] || 0) + 1; r.long = Math.max(r.long, t);
+    r.worstHead = Math.max(r.worstHead || 0, Math.abs(r.headOut + 0.6));
+  }
+  return r;
+}
+const fell = falls();
+console.log(JSON.stringify({ fell }));
+
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
 for (const r of Object.values(res)) console.log(JSON.stringify(r));
 if (args.includes("--check")) {
@@ -188,6 +222,9 @@ if (args.includes("--check")) {
   ok(three.every((r) => r.inside === 0), `they never ride through the player (${three.map((r) => r.inside)})`);
   ok(dropin.dropIns >= dropin.met * 0.6 && dropin.together < 4, `a drop-in is noticed and the other one leaves the wave (${dropin.dropIns} of ${dropin.met}, at most ${dropin.together.toFixed(1)} s together)`);
   ok(stalled.wait < 7 && stalled.speed < 8.2, `crouching stalls: the curl catches him (after ${stalled.wait.toFixed(1)} s, ${stalled.speed.toFixed(1)} m/s after 2 s)`);
+  ok(fell.n >= 16 && fell.step < 16 && fell.leash < 2.2, `a fall is one path through the water, the board on its leash (${fell.n} falls, at most ${fell.step.toFixed(0)} m/s, ${fell.leash.toFixed(1)} m of leash)`);
+  ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
+  ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }
