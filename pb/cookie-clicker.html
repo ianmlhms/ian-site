@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <link rel="stylesheet" href="/pb/idle-extras.css?v=5">
 <link rel="stylesheet" href="/pb/idle-gitter.css?v=12">
-<script src="/lang.js"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script>
 <script src="/pb/idle-extras.js?v=11"></script>
 <style>
 body{display:flex;flex-direction:column}
@@ -57,11 +57,11 @@ body{display:flex;flex-direction:column}
 <body>
 <main class="arcade-stage cc" id="stage">
   <section id="left">
-    <div id="count">0 cookies</div>
-    <div id="persec">per second: 0</div>
-    <button id="cookie" type="button" aria-label="Bake a cookie"><canvas id="cc"></canvas></button>
+    <div id="count">0 Kichelcher</div>
+    <div id="persec">pro Sekonn: 0</div>
+    <button id="cookie" type="button" aria-label="E Kichelche baken" data-en-aria="Bake a cookie"><canvas id="cc"></canvas></button>
   </section>
-  <aside id="right" aria-label="Upgrades"><div id="shop"><div id="upgrades"></div></div></aside>
+  <aside id="right" aria-label="Verbesserungen" data-en-aria="Upgrades"><div id="shop"><div id="upgrades"></div></div></aside>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -121,6 +121,14 @@ const clickUpgrades=[
   {name:'Big Bang Click',desc:'+500M click power',baseCost:2e13,power:500000000,count:0,icon:'🎇'},
 ];
 
+const tr=(lb,en)=>window.L?window.L(lb,en):en;
+/* Luxembourgish names and descriptions, in array order (saves are positional: nothing but the shown text changes) */
+const LB_BUILD=[['Automatesche Klicker','Klickt eemol an der Sekonn'],['Boma','Baakt Kichelcher mat der Rou'],['Kichelchersfarm','Zillt Kichelchersplanzen'],['Kichelchersfabrik','Alles a grousse Quantitéiten!'],['Kichelchersminn','Grieft al Kichelcher aus'],['Kichelchersbank','Bréngt Zënsen a Kichelcher'],['Kichelcherstempel','Biet fir Kichelcher'],['Kichelcherszauberer','Zaubert Kichelcher hier'],['Kichelchersportal','Mécht Rëss an aner Dimensiounen op'],['Kichelchersplanéit','E ganze Planéit aus Kichelcher'],['Kichelchersgalaxis','Milliarde Stären aus Kichelcher'],['Zäitmaschinn','Bréngt Kichelcher aus der Vergaangenheet zeréck'],['Antimaterie-Uewen','Mécht aus Antimaterie Kichelcher'],['Kichelchers-Multiversum','All Universum baakt fir dech'],['Kichelchers-Singularitéit','Onendlech dicht Kichelcher'],['Kichelchersgott','De Kichelchen ass alles'],['Spoukuewen','🎃 Nëmmen op Halloween'],['Urknall-Bäckerei','Fänkt d\'Universum nei un, mat extra Schocki'],['Däischter-Materie-Deeg','De gréissten Deel vum Universum ass Kichelchersdeeg'],['Parallel-Bäckerei','Däi Spigelbild baakt mat'],['Entropie-Motor','Mécht aus dem Enn vum Universum waarm Kichelcher'],['Kichelchers-Architekt','Entwërft nei Universen'],['Dramuewen','Baakt d\'Kichelcher, vun deenen s du dreems'],['Alles-Uewen','Baakt an all Moment gläichzäiteg'],['Kichelchers-Onendlechkeet','De leschte Kichelchen. Oder den éischten.']];
+const LB_CLICK=['Méi staark Fanger','Duebelklick','Gëllene Grëff','Kichelchersstuerm','Kichelchersbiewen','Kosmesche Fanger','Meteorfauscht','Supernova-Grëff','Urknall-Klick'];
+function translate(item,key,lb){const en=item[key];Object.defineProperty(item,key,{get:()=>tr(lb,en),enumerable:true})}
+upgrades.forEach((u,i)=>{translate(u,'name',LB_BUILD[i][0]);translate(u,'desc',LB_BUILD[i][1])});
+clickUpgrades.forEach((u,i)=>{translate(u,'name',LB_CLICK[i]);translate(u,'desc',u.desc.replace('click power','pro Klick'))});
+
 function getCost(u){return Math.floor(u.baseCost*Math.pow(COST_GROWTH,u.count))}
 
 const SUFFIXES=[[1e33,'Dc'],[1e30,'No'],[1e27,'Oc'],[1e24,'Sp'],[1e21,'Sx'],[1e18,'Qi'],[1e15,'Qa'],[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'K']];
@@ -168,12 +176,12 @@ function buyUpgrade(i,type){
 /* The shop DOM is built ONCE and then updated in place - rebuilding it on a
  * timer destroyed the element mid-click, which ate purchases. */
 function buildUpgrades(){
-  let h='<p class="group-title">Click power</p>';
+  let h='<p class="group-title">'+tr('Klickkraaft','Click power')+'</p>';
   clickUpgrades.forEach((u,i)=>{
     h+=`<button type="button" class="upgrade" data-type="click" data-i="${i}">
       <span class="cost"></span><span class="name"></span><span class="desc">${u.desc}</span></button>`;
   });
-  h+='<p class="group-title">Production</p>';
+  h+='<p class="group-title">'+tr('Produktioun','Production')+'</p>';
   /* Saves are positional, so the shop order is separate: an event building (Haunted Oven) leads the list
    * while its event runs and is parked at the end of the list otherwise. */
   const eventRank=u=>u.halloween?(IdleExtras.halloween()?-1:1):0;
@@ -203,13 +211,13 @@ function refreshUpgrades(){
     row.setAttribute('aria-disabled',String(locked));
     setText(row.querySelector('.cost'),format(cost)+' 🍪');
     setText(row.querySelector('.name'),`${u.icon} ${u.name} (${u.count})`);
-    if(row.dataset.type==='cps')setText(row.querySelector('.desc'),`${u.halloween?(eventLocked?'🎃 Halloween only':'Limited Halloween building'):u.desc} [${format(u.cps*u.count*IdleExtras.multiplier(stars))}/s]`);
+    if(row.dataset.type==='cps')setText(row.querySelector('.desc'),`${u.halloween?(eventLocked?tr('🎃 Nëmmen op Halloween','🎃 Halloween only'):tr('Nëmme kuerz: Halloween-Gebai','Limited Halloween building')):u.desc} [${format(u.cps*u.count*IdleExtras.multiplier(stars))}/s]`);
   });
 }
 
 function updateUI(){
-  setText($('count'),format(cookies)+' cookies');
-  setText($('persec'),'per second: '+format(cps)+' | click power: '+format(clickPower));
+  setText($('count'),format(cookies)+' '+tr('Kichelcher','cookies'));
+  setText($('persec'),tr('pro Sekonn: ','per second: ')+format(cps)+tr(' | pro Klick: ',' | click power: ')+format(clickPower));
   refreshUpgrades();
   rewards?.refresh();
 }
@@ -318,8 +326,8 @@ setInterval(gameTick,TICK_MS);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pushSave();else gameTick()});
 buildUpgrades();testRefill();
 rewards=IdleExtras.mount({host:$('shop'),threshold:REBIRTH_THRESHOLD,read:()=>({rb:roundBaked,st:stars,gd:giftDay}),format,
-  resets:'cookies, all buildings (including gifted Time Machines) except Haunted Ovens, click upgrades and round clicks.',
-  keeps:'Haunted Ovens if owned.',production:()=>cps,currency:'🍪',rebirth,save:pushSave,earn:earnCookies,
+  get resets(){return tr('Kichelcher, all Gebaier (och geschenkten Zäitmaschinnen) ausser Spoukiewen, Klick-Verbesserungen a Klicks vun der Ronn.','cookies, all buildings (including gifted Time Machines) except Haunted Ovens, click upgrades and round clicks.')},
+  get keeps(){return tr('Spoukiewen, wann s du der hues.','Haunted Ovens if owned.')},production:()=>cps,currency:'🍪',rebirth,save:pushSave,earn:earnCookies,
   undoKey:'cookie-clicker',snapshot:undoSnapshot,restore:undoRestore,roundStart:()=>roundStart,
   gift:(day,amount)=>{giftDay=day;earnCookies(amount);updateUI()}});
 applySave(window.__pbSave);                       // local save (injected before load)
