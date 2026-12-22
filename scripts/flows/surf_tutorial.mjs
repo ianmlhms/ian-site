@@ -92,6 +92,16 @@ export const flow = {
     lay = await layout();
     h.expect(lay.hit === 0 && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
     await save("phone-small");
+    await page.setViewportSize({ width: 1180, height: 820 });
+    const fall = await page.evaluate(() => {
+      const el = document.querySelector("#hudBanner"), was = [el.textContent, el.className];
+      el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show";
+      const view = document.querySelector("#surfCanvas").getBoundingClientRect(), bottom = +((el.getBoundingClientRect().bottom - view.top) / view.height).toFixed(2);
+      const card = getComputedStyle(document.querySelector(".stut")).visibility;
+      [el.textContent, el.className] = was;
+      return { bottom, card };
+    });
+    h.expect(fall.bottom < 0.36 && fall.card === "hidden", `a fall during the guide: its message takes the card's place, above the surfer (${JSON.stringify(fall)})`);
     await page.setViewportSize({ width: 874, height: 402 });
     await save("phone-1");
     await page.evaluate(() => { window.__surf.player.place(16, 0, -Math.PI / 2); });
