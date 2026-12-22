@@ -12,28 +12,28 @@
 <link rel="stylesheet" href="/pb/idle-gitter.css?v=12">
 <script src="/lang.js"></script>
 <script src="/pb/lang-dom.js?v=3"></script>
-<script src="/pb/idle-extras.js?v=10"></script>
+<script src="/pb/idle-extras.js?v=11"></script>
 <script src="/pb/arcade-kit.js?v=59" data-arcade-id="bus-tycoon" data-arcade-title="Bus Tycoon 🚌"></script>
-<script src="/pb/bus-tycoon.js?v=7" defer></script>
+<script src="/pb/bus-tycoon.js?v=8" defer></script>
 </head>
 <body>
 <main id="game">
   <header id="rewards-host">
-    <div class="brand"><span class="flag" aria-hidden="true">🇱🇺</span><div><p data-en="LUXEMBOURG · TRANSPORT NETWORK">LËTZEBUERG · TRANSPORT NETWORK</p><h1>Bus Tycoon 🚌</h1></div><span class="fare">Free rides.<br>Happy passengers.</span></div>
+    <div class="brand"><span class="flag" aria-hidden="true">🇱🇺</span><div><p data-en="LUXEMBOURG · TRANSPORT NETWORK">LËTZEBUERG · VERKÉIERSNETZ</p><h1>Bus Tycoon 🚌</h1></div><span class="fare" data-en-html="Free rides.&lt;br>Happy passengers.">Gratis fueren.<br>Zefridde Leit.</span></div>
   </header>
-  <section class="depot" aria-label="Your transport network">
+  <section class="depot" aria-label="Däi Verkéiersnetz" data-en-aria="Your transport network">
     <div class="stats">
-      <div><span>Passengers to invest</span><strong id="passengers">0 🧍</strong></div>
-      <div><span>Per second</span><strong id="income">0</strong></div>
-      <div><span>Lifetime passengers</span><strong id="lifetime">0</strong></div>
+      <div><span data-en="Passengers to invest">Passagéier fir z'investéieren</span><strong id="passengers">0 🧍</strong></div>
+      <div><span data-en="Per second">Pro Sekonn</span><strong id="income">0</strong></div>
+      <div><span data-en="Lifetime passengers">Passagéier am Ganzen</span><strong id="lifetime">0</strong></div>
     </div>
     <div class="route" aria-hidden="true"><div class="skyline">🏰 &nbsp; 🏘️ &nbsp; 🏢 &nbsp; 🏗️ &nbsp; ✈️</div><div class="road" id="road"></div><div class="stops"><span>Schoul</span><span>Gare</span><span>Kirchberg</span><span>Findel</span></div></div>
-    <button id="wave" type="button"><span aria-hidden="true">👋 🚌</span> Wave a bus <small id="tap-power">+1 passenger</small></button>
-    <p id="welcome" role="status" data-en="Hello! Welcome 15 passengers to open your first school bus.">Moien! Welcome 15 passengers to open your first Schoulbus.</p>
+    <button id="wave" type="button"><span aria-hidden="true">👋 🚌</span> <span class="wave-label" data-en="Wave a bus">Engem Bus wénken</span> <small id="tap-power">+1 passenger</small></button>
+    <p id="welcome" role="status" data-en="Hello! Welcome 15 passengers to open your first school bus.">Moien! Huel 15 Passagéier mat, fir däin éischte Schoulbus ze starten.</p>
   </section>
-  <section class="shop" aria-labelledby="lines-title"><div class="section-head"><h2 id="lines-title">Your lines</h2><span>Every line runs automatically</span></div><div id="lines"></div></section>
-  <section class="shop" aria-labelledby="upgrades-title"><div class="section-head"><h2 id="upgrades-title">Make every journey better</h2></div><div id="upgrades"></div></section>
-  <footer>🧍 Passengers are your only currency. Invest them in lines and upgrades; your lifetime total always stays on the leaderboard. Public transport is free — no tickets to sell!</footer>
+  <section class="shop" aria-labelledby="lines-title"><div class="section-head"><h2 id="lines-title" data-en="Your lines">Deng Linnen</h2><span data-en="Every line runs automatically">All Linn fiert vum selwen</span></div><div id="lines"></div></section>
+  <section class="shop" aria-labelledby="upgrades-title"><div class="section-head"><h2 id="upgrades-title" data-en="Make every journey better">Maach all Rees besser</h2></div><div id="upgrades"></div></section>
+  <footer data-en="🧍 Passengers are your only currency. Invest them in lines and upgrades; your lifetime total always stays on the leaderboard. Public transport is free — no tickets to sell!">🧍 Passagéier sinn deng eenzeg Währung. Investéier se a Linnen a Verbesserungen; deng Gesamtzuel bleift ëmmer an der Ranglëscht. Den ëffentlechen Transport ass gratis, et gëtt keng Tickete ze verkafen!</footer>
 </main>
 </body>
 </html>

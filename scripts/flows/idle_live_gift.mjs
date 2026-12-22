@@ -65,7 +65,7 @@ async function tick(h) {
 }
 
 export const flow = {
-  name: "idle-live-gift",
+  name: "idle-live-gift", locale: "en-US",
   fullChromium: true,          // the park needs WebGL
   backend: {
     tables: {

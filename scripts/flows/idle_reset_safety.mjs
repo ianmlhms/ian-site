@@ -53,7 +53,7 @@ async function failedPresses(h, game, selector) {
 }
 
 export const flow = {
-  name: "idle-reset-safety", touch: false,
+  name: "idle-reset-safety", locale: "en-US", touch: false,
   backend: {
     tables: { game_saves: ({ method }) => method === "GET" ? [] : [] },
     rpc: { touch_streak: () => ({ streak: 5, best: 5, is_new_day: false }) },

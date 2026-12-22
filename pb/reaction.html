@@ -94,7 +94,7 @@ function hit(){
   Arcade.gameOver(ms);
   $('avg').textContent=avg+' ms';$('bst').textContent=best+' ms';
   setPad('',ms+' ms','');
-  showResult(L('Deng Zäit','Your time'),ms+' ms',L('Duerchschnëtt ','Average ')+avg+' ms · '+L('Rekord ','Best ')+best+' ms · '+L('lescht Versich: ','tries: ')+times.length);
+  showResult(L('Deng Zäit','Your time'),ms+' ms',L('Duerchschnëtt ','Average ')+avg+' ms · '+L('Rekord ','Best ')+best+' ms · '+L('déi lescht '+times.length+' Versich','last '+times.length+' tries'));
 }
 function tap(){
   if(state==='waiting')tooEarly();

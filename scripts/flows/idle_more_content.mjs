@@ -34,7 +34,7 @@ function legacyCookieSave(overrides = {}) {
 }
 
 export const flow = {
-  name: "idle-more-content", touch: false,
+  name: "idle-more-content", locale: "en-US", touch: false,
   async run(h) {
     const { page } = h;
     const consoleProblems = [];

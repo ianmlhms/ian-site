@@ -77,7 +77,7 @@ const GAMES = [
   { name: "towerdefense", url: "/pb/towerdefense.html", lb: "Schluechtfelder", en: "Battlefields", wait: 2500, full: true },
   { name: "cookie-clicker", url: "/pb/cookie-clicker.html", lb: "Cookie", en: "Cookie", wait: 2000 },
   { name: "idle-empire", url: "/pb/idle-empire.html", lb: "Business", en: "Business", wait: 2000 },
-  { name: "bus-tycoon", url: "/pb/bus-tycoon.html", lb: "Schoulbus", en: "School bus", wait: 2000 },
+  { name: "bus-tycoon", url: "/pb/bus-tycoon.html", lb: "Engem Bus wénken", en: "Wave a bus", wait: 2000, full: true },
   { name: "mordsfall", url: "/mordsfall.html", lb: "Wien wor et?", en: "Who did it?", wait: 2500,
     after: async (page, h) => { await page.evaluate(() => window.__mordsfall.openCase("ve1")); await page.waitForTimeout(600); const t = await visibleText(page); await page.screenshot({ path: `${process.env.SMALL_SHOTS || "/tmp"}/small-mordsfall-case.png` }); return t; },
     extra: async (page, h) => {

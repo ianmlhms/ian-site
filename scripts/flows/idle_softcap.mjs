@@ -49,7 +49,7 @@ const noticeState = (game) => game.evaluate(() => {
 });
 
 export const flow = {
-  name: "idle-softcap", touch: false,
+  name: "idle-softcap", locale: "en-US", touch: false,
   async run(h) {
     const { page } = h;
     const consoleProblems = [];

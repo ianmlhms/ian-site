@@ -18,7 +18,7 @@ async function noOverflow(h, game, label) {
 }
 
 export const flow = {
-  name: "idle-rebirth-halloween", touch: true,
+  name: "idle-rebirth-halloween", locale: "en-US", touch: true,
   backend: { rpc: {
     touch_streak: () => ({ streak: 5, best: 9, is_new_day: false }),
     event_status: () => status(caught),

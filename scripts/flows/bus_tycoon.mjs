@@ -21,7 +21,7 @@ async function noOverflow(h, game, label) {
   h.expect(await game.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.offsetWidth).every(b => b.getBoundingClientRect().width >= 44 && b.getBoundingClientRect().height >= 44)), label + ': touch targets at least 44px');
 }
 export const flow = {
-  name: 'bus-tycoon', touch: true,
+  name: 'bus-tycoon', locale: 'en-US', touch: true,
   backend: {
     tables: { game_saves: ({ method }) => method === 'GET' && cloudSave ? [{ data: cloudSave }] : [] },
     rpc: {

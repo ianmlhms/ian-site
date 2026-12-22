@@ -55,22 +55,24 @@
     const hours=minutes/60;
     if(hours<48)return trim(hours<10?hours.toFixed(1):Math.round(hours))+' h';
     const days=hours/24;
-    return trim(days<10?days.toFixed(1):Math.round(days))+' days';
+    return trim(days<10?days.toFixed(1):Math.round(days))+' '+tr('Deeg','days');
   }
   /** Is a reset worth it? before/after = total profit bonus now and after the claim. roundMs = how long this round has
    * run (0 = unknown). small = true when the claim is a small step for the player (needs the hold either way). */
+  /* Luxembourgish / English; a page without lang-dom keeps English */
+  const tr=(lb,en)=>window.L?window.L(lb,en):en;
   function advise({before,after,roundMs=0,small=false,format=String}){
     const ratio=before>0&&Number.isFinite(after/before)?after/before:1;
     const level=ratio<WEAK_GAIN?'bad':ratio<WORTH_GAIN||small?'low':'ok';
     const times=value=>value<1000?String(Math.round(value*100)/100):format(value);   // the games' own formats drop the decimals of small numbers
-    const lines=[`Profit bonus ×${times(before)} → ×${times(after)} (${ratio>=10?'×'+times(ratio):'+'+Math.round((ratio-1)*100)+'%'}).`];
+    const lines=[`${tr('Gewënnbonus','Profit bonus')} ×${times(before)} → ×${times(after)} (${ratio>=10?'×'+times(ratio):'+'+Math.round((ratio-1)*100)+'%'}).`];
     if(roundMs>=60000){
       lines.push(ratio>1.0001
-        ?`This round took about ${duration(roundMs)}. Starting over pays for itself after about ${duration(roundMs/(ratio-1))} of play.`
-        :`This round took about ${duration(roundMs)} and the reset would not make you faster at all.`);
+        ?`${tr('Dës Ronn huet ongeféier sou laang gedauert:','This round took about')} ${duration(roundMs)}. ${tr('Nei ufänke lount sech no ongeféier','Starting over pays for itself after about')} ${duration(roundMs/(ratio-1))} ${tr('Spillzäit','of play')}.`
+        :`${tr('Dës Ronn huet ongeféier sou laang gedauert:','This round took about')} ${duration(roundMs)}${tr('. De Reset géif dech guer net méi séier maachen.',' and the reset would not make you faster at all.')}`);
     }
-    if(level==='bad')lines.push('Not worth it yet: you would give up this whole round for a tiny bonus. Keep playing.');
-    else if(level==='low')lines.push('Small gain. Most players wait until the bonus at least doubles (×2).');
+    if(level==='bad')lines.push(tr('Nach net derwäert: du géifs déi ganz Ronn fir e klenge Bonus opginn. Spill weider.','Not worth it yet: you would give up this whole round for a tiny bonus. Keep playing.'));
+    else if(level==='low')lines.push(tr('Klenge Gewënn. Déi meescht waarden, bis de Bonus sech op d\'mannst verduebelt (×2).','Small gain. Most players wait until the bonus at least doubles (×2).'));
     return{ratio,level,needsHold:level!=='ok',lines};
   }
   /** Confirm button guard: locked for OPEN_LOCK_MS after arm(), then either a plain click or (needsHold) a press-and-hold of
@@ -123,10 +125,10 @@
     return Object.freeze({
       arm(options){
         disarm();
-        cfg={holdLabel:'',holdingLabel:'Keep holding…',...options};
+        cfg={holdLabel:'',holdingLabel:tr('Hal weider …','Keep holding…'),...options};
         button.textContent=options.needsHold?cfg.holdLabel:options.plainLabel;
         button.classList.toggle('idle-hold',Boolean(options.needsHold));
-        button.setAttribute('aria-label',options.needsHold?`${cfg.holdLabel}. Press and hold for ${HOLD_MS/1000} seconds to confirm.`:options.plainLabel);
+        button.setAttribute('aria-label',options.needsHold?tr(`${cfg.holdLabel}. Fir ze bestätegen ${HOLD_MS/1000} Sekonne gedréckt halen.`,`${cfg.holdLabel}. Press and hold for ${HOLD_MS/1000} seconds to confirm.`):options.plainLabel);
         unlockTimer=setTimeout(()=>{button.disabled=false},OPEN_LOCK_MS);
       },
       disarm
@@ -152,10 +154,10 @@
     const toast=document.createElement('div');toast.className='idle-undo';toast.setAttribute('role','status');
     const text=document.createElement('span');text.textContent=label;
     const button=document.createElement('button');button.type='button';
-    const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='idle-undo-x';dismiss.textContent='×';dismiss.setAttribute('aria-label','Dismiss');
+    const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='idle-undo-x';dismiss.textContent='×';dismiss.setAttribute('aria-label',tr('Zoumaachen','Dismiss'));
     toast.append(text,button,dismiss);document.body.append(toast);
     let finished=false;
-    const refreshLabel=()=>{button.textContent=`Undo (${Math.max(0,Math.ceil((until-Date.now())/1000))})`};
+    const refreshLabel=()=>{button.textContent=`${tr('Zréck','Undo')} (${Math.max(0,Math.ceil((until-Date.now())/1000))})`};
     const finish=action=>{
       if(finished)return;finished=true;clearInterval(timer);toast.remove();action();
     };
@@ -233,11 +235,11 @@
   }
   function mount(options){
     const box=document.createElement('div');box.className='idle-rewards';
-    box.innerHTML=(TEST_MODE?'<span class="idle-test" style="font-weight:800;font-size:12px">🧪 TEST</span>':'')+'<span class="idle-stars"></span><button type="button" class="idle-rebirth">⭐ Rebirth</button><span class="idle-progress"></span><button type="button" class="idle-gift" hidden></button><p class="idle-away" role="status" hidden></p><p class="idle-sleep" role="status" hidden></p>';
+    box.innerHTML=(TEST_MODE?'<span class="idle-test" style="font-weight:800;font-size:12px">🧪 TEST</span>':'')+'<span class="idle-stars"></span><button type="button" class="idle-rebirth">⭐ '+tr('Neistart','Rebirth')+'</button><span class="idle-progress"></span><button type="button" class="idle-gift" hidden></button><p class="idle-away" role="status" hidden></p><p class="idle-sleep" role="status" hidden></p>';
     options.host.prepend(box);
     const dialog=document.createElement('dialog');dialog.className='idle-dialog';
-    dialog.setAttribute('aria-label','Confirm rebirth');
-    dialog.innerHTML='<h2>⭐ Rebirth?</h2><p class="idle-reset"></p><p class="idle-keep"></p><p class="idle-preview"></p><ul class="idle-advice"></ul><div><button type="button" class="idle-cancel">Cancel</button><button type="button" class="idle-confirm" disabled>Confirm rebirth</button></div>';
+    dialog.setAttribute('aria-label',tr('Neistart bestätegen','Confirm rebirth'));
+    dialog.innerHTML='<h2>⭐ '+tr('Neistart?','Rebirth?')+'</h2><p class="idle-reset"></p><p class="idle-keep"></p><p class="idle-preview"></p><ul class="idle-advice"></ul><div><button type="button" class="idle-cancel">'+tr('Ofbriechen','Cancel')+'</button><button type="button" class="idle-confirm" disabled>'+tr('Neistart bestätegen','Confirm rebirth')+'</button></div>';
     document.body.append(dialog);
     const guard=makeGuard(dialog.querySelector('.idle-confirm'));
     const undoKey=options.undoKey||'game';
@@ -258,34 +260,34 @@
       const save=options.read(),earned=Math.floor(Math.sqrt(save.rb/options.threshold));
       const sleep=find('.idle-sleep'),rate=activityRate(save.st);
       sleep.hidden=rate===1;
-      if(rate<1)sleep.textContent=rate===0?'💤 Inactive too long · production paused · tap to play':`💤 Inactive · ${Math.round(rate*100)}% production · tap to play`;
+      if(rate<1)sleep.textContent=rate===0?tr('💤 Ze laang näischt gemaach · Produktioun steet · tipp fir ze spillen','💤 Inactive too long · production paused · tap to play'):`💤 ${tr('Näischt lass','Inactive')} · ${Math.round(rate*100)}% ${tr('Produktioun','production')} · ${tr('tipp fir ze spillen','tap to play')}`;
       find('.idle-stars').textContent=options.starsText?options.starsText(save):`⭐ ${options.format(save.st)} · +${options.format(save.st*10)}%`;
       find('.idle-rebirth').disabled=earned<1;
-      find('.idle-progress').textContent=earned<1?`${options.format(save.rb)} / ${options.format(options.threshold)} this round`:`+${options.format(earned)} stars ready`;
+      find('.idle-progress').textContent=earned<1?`${options.format(save.rb)} / ${options.format(options.threshold)} ${tr('an dëser Ronn','this round')}`:`+${options.format(earned)} ${tr('Stäre prett','stars ready')}`;
       const gift=find('.idle-gift'),known=TEST_MODE||(Number.isFinite(streak?.streak)&&streak.streak>=1);
       const days=giftDays();
       gift.hidden=!known||(!TEST_MODE&&save.gd===day());
-      if(known)gift.textContent=`🎁 Daily gift · ${Math.min(2,1+0.1*(days-1)).toFixed(1)}× · 🔥 ${days}`;
+      if(known)gift.textContent=`🎁 ${tr('Dagescadeau','Daily gift')} · ${Math.min(2,1+0.1*(days-1)).toFixed(1)}× · 🔥 ${days}`;
     }
     function earnedStars(){return Math.floor(Math.sqrt(options.read().rb/options.threshold))}
     find('.idle-rebirth').addEventListener('click',()=>{
       const save=options.read(),earned=earnedStars();
       if(earned<1)return;
-      dialog.querySelector('.idle-reset').textContent='⚠ This resets your whole round: '+options.resets;
-      dialog.querySelector('.idle-keep').textContent='You keep: stars, lifetime total (leaderboard score), rebirth count, daily gift day'+(options.keeps?', '+options.keeps:'.');
-      dialog.querySelector('.idle-preview').textContent=options.rebirthPreview?options.rebirthPreview(earned):`You get ${options.format(earned)} stars (+${options.format(earned*10)}% production).`;
+      dialog.querySelector('.idle-reset').textContent=tr('⚠ Dat setzt deng ganz Ronn zréck: ','⚠ This resets your whole round: ')+options.resets;
+      dialog.querySelector('.idle-keep').textContent=tr('Du behäls: Stären, Gesamtzuel (Punkte an der Ranglëscht), Zuel vun den Neistarten, Dag vum Dagescadeau','You keep: stars, lifetime total (leaderboard score), rebirth count, daily gift day')+(options.keeps?', '+options.keeps:'.');
+      dialog.querySelector('.idle-preview').textContent=options.rebirthPreview?options.rebirthPreview(earned):`${tr('Du kriss','You get')} ${options.format(earned)} ${tr('Stären','stars')} (+${options.format(earned*10)}% ${tr('Produktioun','production')}).`;
       const bonus=options.bonus||multiplier;
       const advice=advise({before:bonus(save.st),after:bonus(save.st+earned),roundMs:options.roundStart&&options.roundStart()?Date.now()-options.roundStart():0,
         small:earned<SMALL_SHARE*(save.st+1),format:options.format});
       const list=dialog.querySelector('.idle-advice');list.replaceChildren();
       list.className='idle-advice idle-'+advice.level;
       advice.lines.forEach(line=>{const item=document.createElement('li');item.textContent=line;list.append(item)});
-      guard.arm({needsHold:advice.needsHold,plainLabel:'Confirm rebirth',holdLabel:'Hold to rebirth',
+      guard.arm({needsHold:advice.needsHold,plainLabel:tr('Neistart bestätegen','Confirm rebirth'),holdLabel:tr('Gedréckt halen fir nei ze starten','Hold to rebirth'),
         onConfirm:()=>{
           if(earnedStars()<1)return;
           const snap=options.snapshot&&options.snapshot();
           options.rebirth();dialog.close();options.save();refresh();
-          offerUndo('Rebirth done.',snap);
+          offerUndo(tr('Neistart gemaach.','Rebirth done.'),snap);
         }});
       dialog.showModal();
       dialog.querySelector('.idle-cancel').focus();
@@ -306,12 +308,12 @@
       if(noticeShown||result.seconds<5)return;
       noticeShown=true;
       find('.idle-away').hidden=false;
-      find('.idle-away').textContent=`While you were away: +${options.format(result.credited)} ${options.currency} (${result.capHours} h max)`;
+      find('.idle-away').textContent=tr(`Wärend s du fort waars: +${options.format(result.credited)} ${options.currency} (héchstens ${result.capHours} h)`,`While you were away: +${options.format(result.credited)} ${options.currency} (${result.capHours} h max)`);
     }
     function spawnPumpkin(){
       if(!halloween())return;
       const pumpkin=document.createElement('button');pumpkin.type='button';pumpkin.className='idle-pumpkin';
-      pumpkin.textContent='🎃';pumpkin.setAttribute('aria-label','Catch pumpkin');
+      pumpkin.textContent='🎃';pumpkin.setAttribute('aria-label',tr('Kürbis fänken','Catch pumpkin'));
       pumpkin.style.left=(12+Math.random()*Math.max(0,innerWidth-84))+'px';
       pumpkin.style.top=(12+Math.random()*Math.max(0,innerHeight-120))+'px';
       document.body.append(pumpkin);

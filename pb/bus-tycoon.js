@@ -7,25 +7,26 @@
   // Arcade test mode: everything affordable, rebirth ready, nothing stored in the normal save slot.
   const TEST_MODE = window.__pbTestMode === true, TEST_PASSENGERS = 4e15;
   const MILESTONES = Object.freeze([10, 25, 50, 100, 200]);
+  const tr = (lb, en) => window.L ? window.L(lb, en) : en;
   const LINES = Object.freeze([
-    { id: 'school', get name() { return window.SiteLang?.get?.() === 'en' ? 'School bus' : 'Schoulbus'; }, icon: '🚌', cost: 15, rate: .5 },
-    { id: 'city', get name() { return window.SiteLang?.get?.() === 'en' ? 'City bus Luxembourg' : 'City Bus Lëtzebuerg'; }, icon: '🏘️', cost: 180, rate: 2 },
-    { id: 'gare', name: 'Line to Gare', icon: '🚉', cost: 2160, rate: 6 },
-    { id: 'kirchberg', name: 'Kirchberg line', icon: '🏢', cost: 25920, rate: 15 },
-    { id: 'belval', name: 'Belval line', icon: '🏭', cost: 311040, rate: 40 },
-    { id: 'night', name: 'Night bus', icon: '🌙', cost: 3732480, rate: 100 },
-    { id: 'electric', name: 'Electric fleet', icon: '🔋', cost: 44789760, rate: 250 },
-    { id: 'tram', name: 'Tram line', icon: '🚋', cost: 537477120, rate: 600 },
-    { id: 'border', name: 'Trier · Metz · Arlon coach', icon: '🌍', cost: 6449725440, rate: 1500 },
-    { id: 'findel', name: 'Airport express Findel', icon: '✈️', cost: 77396705280, rate: 4000 },
-    { id: 'hyperloop', name: 'Hyperloop (one day…)', icon: '🚀', cost: 928760463360, rate: 10000 },
+    { id: 'school', get name() { return tr('Schoulbus','School bus'); }, icon: '🚌', cost: 15, rate: .5 },
+    { id: 'city', get name() { return tr('City Bus Lëtzebuerg','City bus Luxembourg'); }, icon: '🏘️', cost: 180, rate: 2 },
+    { id: 'gare', get name() { return tr('Linn op d\'Gare','Line to Gare'); }, icon: '🚉', cost: 2160, rate: 6 },
+    { id: 'kirchberg', get name() { return tr('Linn op de Kierchbierg','Kirchberg line'); }, icon: '🏢', cost: 25920, rate: 15 },
+    { id: 'belval', get name() { return tr('Linn op Belval','Belval line'); }, icon: '🏭', cost: 311040, rate: 40 },
+    { id: 'night', get name() { return tr('Nuetsbus','Night bus'); }, icon: '🌙', cost: 3732480, rate: 100 },
+    { id: 'electric', get name() { return tr('Elektresch Flott','Electric fleet'); }, icon: '🔋', cost: 44789760, rate: 250 },
+    { id: 'tram', get name() { return tr('Tramslinn','Tram line'); }, icon: '🚋', cost: 537477120, rate: 600 },
+    { id: 'border', get name() { return tr('Reesbus Tréier · Metz · Arel','Trier · Metz · Arlon coach'); }, icon: '🌍', cost: 6449725440, rate: 1500 },
+    { id: 'findel', get name() { return tr('Fluchhafen-Express Findel','Airport express Findel'); }, icon: '✈️', cost: 77396705280, rate: 4000 },
+    { id: 'hyperloop', get name() { return tr('Hyperloop (enges Daags …)','Hyperloop (one day…)'); }, icon: '🚀', cost: 928760463360, rate: 10000 },
   ].map(Object.freeze));
   const UPGRADES = Object.freeze([
-    { id: 'lanes', name: 'Dedicated bus lanes', desc: 'Skip the traffic. Double all line production.', cost: 500 },
-    { id: 'free', name: 'Free public transport boost', desc: 'No fares, more riders! Double all line production.', cost: 50000 },
-    { id: 'dispatch', name: 'Smart dispatch', desc: 'Perfect connections. Double all line production.', cost: 5e6 },
-    { id: 'charging', name: 'Green charging depots', desc: 'Keep the fleet moving. Double all line production.', cost: 5e8 },
-    { id: 'network', name: 'One connected country', desc: 'Every village on the map. Double all line production.', cost: 5e10 },
+    { id: 'lanes', get name() { return tr('Busspueren','Dedicated bus lanes'); }, get desc() { return tr('Laanscht de Stau. All Linne bréngen duebel.','Skip the traffic. Double all line production.'); }, cost: 500 },
+    { id: 'free', get name() { return tr('Schwong duerch de gratis Transport','Free public transport boost'); }, get desc() { return tr('Keng Ticketen, méi Leit! All Linne bréngen duebel.','No fares, more riders! Double all line production.'); }, cost: 50000 },
+    { id: 'dispatch', get name() { return tr('Clever Leitstell','Smart dispatch'); }, get desc() { return tr('Perfekt Uschlëss. All Linne bréngen duebel.','Perfect connections. Double all line production.'); }, cost: 5e6 },
+    { id: 'charging', get name() { return tr('Gréng Luedstatiounen','Green charging depots'); }, get desc() { return tr('D\'Flott bleift ënnerwee. All Linne bréngen duebel.','Keep the fleet moving. Double all line production.'); }, cost: 5e8 },
+    { id: 'network', get name() { return tr('E verbonnent Land','One connected country'); }, get desc() { return tr('All Duerf op der Kaart. All Linne bréngen duebel.','Every village on the map. Double all line production.'); }, cost: 5e10 },
   ].map(Object.freeze));
   const formatter = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
   const format = value => formatter.format(value);
@@ -121,7 +122,7 @@
     const price = cost(line), count = state.owned[line.id];
     if (state.p < price || count >= MAX_OWNED) return;
     state = { ...state, p: state.p - price, owned: { ...state.owned, [line.id]: count + 1 } };
-    $('welcome').textContent = 'Next stop: ' + line.name + '!';
+    $('welcome').textContent = tr('Nächst Arrêt: ','Next stop: ') + line.name + '!';
     refresh(); pushSave();
   }
   function buyUpgrade(up) {
@@ -167,7 +168,7 @@
       upgradeRefs.set(up.id, button); $('upgrades').append(card);
     }
     const driver = document.createElement('article'); driver.className = 'upgrade';
-    driver.innerHTML = '<h3>🧑‍✈️ Hire drivers</h3><p>A friendly wave goes further. Improve passengers per tap.</p><button id="drivers" type="button"></button>';
+    driver.innerHTML = '<h3>🧑‍✈️ ' + tr('Chauffeuren astellen','Hire drivers') + '</h3><p>' + tr('E frëndleche Wénk geet méi wäit. Méi Passagéier pro Tipp.','A friendly wave goes further. Improve passengers per tap.') + '</p><button id="drivers" type="button"></button>';
     $('upgrades').prepend(driver); $('drivers').addEventListener('click', buyDriver);
   }
   function refreshBuses() {
@@ -180,19 +181,19 @@
   }
   function refresh() {
     $('passengers').textContent = format(state.p) + ' 🧍'; $('income').textContent = format(production()); $('lifetime').textContent = format(state.tb);
-    $('tap-power').textContent = '+' + format(tapPower()) + (tapPower() === 1 ? ' passenger' : ' passengers');
+    $('tap-power').textContent = '+' + format(tapPower()) + (tapPower() === 1 ? tr(' Passagéier', ' passenger') : tr(' Passagéier ', ' passengers'));
     for (const line of LINES) {
       const refs = lineRefs.get(line.id), count = state.owned[line.id], next = MILESTONES.find(n => n > count);
-      refs.owned.textContent = '×' + count; refs.rate.textContent = format(lineRate(line)) + ' passengers / sec';
-      refs.buy.textContent = 'Open line · ' + format(cost(line)) + ' 🧍'; refs.buy.disabled = state.p < cost(line) || count >= MAX_OWNED;
+      refs.owned.textContent = '×' + count; refs.rate.textContent = format(lineRate(line)) + ' ' + tr('Passagéier / s','passengers / sec');
+      refs.buy.textContent = tr('Linn opmaachen','Open line') + ' · ' + format(cost(line)) + ' 🧍'; refs.buy.disabled = state.p < cost(line) || count >= MAX_OWNED;
       refs.buy.setAttribute('aria-label', refs.buy.textContent + ': ' + line.name);
-      refs.milestone.textContent = next ? `At ${next} lines: double this route's production` : 'All milestones reached · 32× route production';
+      refs.milestone.textContent = next ? `${tr('Bei','At')} ${next} ${tr('Linnen: dës Streck bréngt duebel','lines: double this route\'s production')}` : tr('All Etappen erreecht · Streck bréngt 32×','All milestones reached · 32× route production');
     }
     for (const up of UPGRADES) {
       const button = upgradeRefs.get(up.id), bought = state.upgrades.includes(up.id);
-      button.textContent = bought ? '✓ Upgraded' : 'Upgrade · ' + format(up.cost) + ' 🧍'; button.disabled = bought || state.p < up.cost;
+      button.textContent = bought ? tr('✓ Verbessert','✓ Upgraded') : tr('Verbesseren','Upgrade') + ' · ' + format(up.cost) + ' 🧍'; button.disabled = bought || state.p < up.cost;
     }
-    $('drivers').textContent = state.drivers >= DRIVER_LIMIT ? '✓ All drivers hired' : `Hire · ${format(driverCost())} 🧍 · tap +${format((1 + 2 * (state.drivers + 1) ** 2) * IdleExtras.multiplier(state.st))}`;
+    $('drivers').textContent = state.drivers >= DRIVER_LIMIT ? tr('✓ All Chauffeuren agestallt','✓ All drivers hired') : `${tr('Astellen','Hire')} · ${format(driverCost())} 🧍 · ${tr('Tipp','tap')} +${format((1 + 2 * (state.drivers + 1) ** 2) * IdleExtras.multiplier(state.st))}`;
     $('drivers').disabled = state.drivers >= DRIVER_LIMIT || state.p < driverCost();
     refreshBuses(); rewards?.refresh();
   }
