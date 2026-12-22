@@ -2938,3 +2938,18 @@ In the woods Héich costs a little: Arlberg on the iPad profile 46.7 -> 45.5 fps
 - **Still weak**: right under a fir (camera < 2 m) the boughs are visibly folded sheets; trees change model at 45-55 m, visible if you look for it; Niddreg has no frond trees and no real shadows; a real school iPad was not measured (the iPad numbers are a throttled Mac). Older data slips, not from this round: a double «Coqs (2)» label in Les 3 Vallées, a start banner across 34-vecchiax34 in Via Lattea, `ski-npc`'s 1 ms limit fails when the Mini is busy. The long label of a daily challenge covers the start of the progress bar at 1080 px width (Sölden; HUD, also in the old version).
 
 ALL DONE
+
+## Look round 2: villages and stations (22 Dec 2026; pictures ~/Library/Caches/skilook-work/after-villages/)
+
+- **What the skis stand on** (`underSkis`, main.js): 'floor' (a station deck: no spray, no tracks, a dry scrape), 'street' (packed: no powder) or
+  'snow'. Checked in the flow ski-spawn.
+- **Houses** (village.js): rolled snow, icicles, dormers, rail snow and the window light on the snow are the FINE layer (160 m cells, only near the
+  camera, `FINE.budget` ms a frame and only what a house cell under way leaves over). Walls, windows, shutters and stone are in the wall shader.
+- **One light for all snow**: roofs (village.js), station snow (station-mesh.js) and streets use `snowLight` from snow-shader.js. Do not tune the
+  snow of one of them alone, or roofs turn slate grey in the shade again.
+- **Stations**: material codes in `aGlow` (`MATERIAL`, station-mesh.js), trodden snow round each end in station-apron.js, roofs right in front of the
+  chase camera thin out (`NEAR_FADE`, `CAMERA.roofFade`). The start view also looks round a cabin docked beside him (`inDockedCabin`).
+- **Trees** dissolve from the bough model into the plain one over `CLOSE_BAND` m (scatter-view.js); both are drawn in that band.
+- **Frame cost**: things that never move go through `still()` (gpu-mem.js); the snow shader reads rock, lake and canopy textures only where they show.
+  Steep rock takes its grain from the side (biplanar), not from above. Arlberg on Heich, iPad profile: 58 to 60 fps after the first 10 s; the
+  first 10 s stay near 33 fps while lifts and streets are built.
