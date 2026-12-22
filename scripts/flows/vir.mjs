@@ -18,7 +18,7 @@ export const flow = {
   touch: true,
   backend: {
     tables: {
-      front_seat_people: () => (member ? [{ user_id: ME, seat: "a", name: "Anna" }, { user_id: OTHER, seat: "b", name: "Ben" }] : []),
+      front_seat_people: () => (member ? [{ user_id: ME, seat: "a", name: "Anna", home: { name: "Test home, Teststad", lat: 49.62, lon: 6.15 } }, { user_id: OTHER, seat: "b", name: "Ben" }] : []),
       front_seat_log: () => (member ? log : []),
       front_seat_trips: ({ url, method, body }) => {
         if (method === "POST") {
@@ -72,6 +72,12 @@ export const flow = {
     h.step("no stops: one brother takes it");
     await h.goto("/vir.html");
     await page.waitForSelector('[data-place="0"]');
+    await page.fill('[data-place="0"]', "zzz");
+    await page.waitForFunction(() => /Näischt fonnt/.test(document.querySelector('[data-sugg="0"]').textContent));
+    await page.fill('[data-place="0"]', "");
+    await h.goto("/vir.html");
+    await page.click('[data-home="1"]');
+    h.eq(await page.inputValue('[data-place="1"]'), "Test home, Teststad", "home button fills the field");
     await pick(0, "alpha");
     await pick(1, "bravo");
     await page.waitForFunction(() => document.querySelector("[data-min]")?.value === "20");

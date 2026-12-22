@@ -24,6 +24,8 @@ const TXT = {
   start: { lb: "Start", en: "Start" },
   stop: { lb: "Arrêt {n}", en: "Stop {n}" },
   dest: { lb: "Zil", en: "Destination" },
+  home: { lb: "Doheem", en: "Home" },
+  notFound: { lb: "Näischt fonnt. Probéier d'Strooss, oder looss den Numm stoen an tipp d'Minutten an.", en: "Nothing found. Try the street, or keep the name and type the minutes." },
   addStop: { lb: "+ Arrêt", en: "+ Stop" },
   remove: { lb: "Ewechhuelen", en: "Remove" },
   recent: { lb: "Viru kuerzem", en: "Recent" },
@@ -78,6 +80,7 @@ function emptyLeg() { return { min: "", a: true, b: true, adult: false, typed: f
 function emptyDraft() { return { id: null, places: [{ name: "" }, { name: "" }], legs: [emptyLeg()], fronts: [null] }; }
 
 const nameOf = (seat) => people.find((p) => p.seat === seat)?.name ?? tr("nobody");
+const homePlace = () => people.find((p) => p.home)?.home;
 const nameByUser = (id) => people.find((p) => p.user_id === id)?.name ?? "?";
 const live = () => trips.filter((t) => !t.deleted_at);
 /* The trip being edited must not count towards the balance it is compared with. */
@@ -87,7 +90,7 @@ const others = () => live().filter((t) => t.id !== draft.id);
 
 async function load() {
   const [p, t, l] = await Promise.all([
-    sb.from("front_seat_people").select("user_id,seat,name"),
+    sb.from("front_seat_people").select("user_id,seat,name,home"),
     sb.from("front_seat_trips").select("*").order("created_at"),
     sb.from("front_seat_log").select("trip_id,action,by_user,at,legs").order("id", { ascending: false }).limit(100),
   ]);
@@ -116,17 +119,32 @@ async function boot() {
 
 /* ---------- places and routes ---------- */
 
-async function searchPlaces(query, near, signal) {
-  const url = `${PHOTON}?limit=5&q=${encodeURIComponent(query)}&lat=${near.lat}&lon=${near.lon}`;
-  const response = await fetch(url, { signal });
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+async function photon(params, signal) {
+  const response = await fetch(`${PHOTON}?limit=5&${params}`, { signal });
   if (!response.ok) throw new Error(`photon ${response.status}`);
   const { features = [] } = await response.json();
   return features.map(({ properties: p, geometry }) => {
     const street = [p.street, p.housenumber].filter(Boolean).join(" ");
     const name = [p.name || street, p.name && street, p.city || p.county, p.countrycode !== "LU" && p.country]
       .filter(Boolean).join(", ");
-    return { name: name.slice(0, 200), lat: geometry.coordinates[1], lon: geometry.coordinates[0] };
+    return { name: name.slice(0, 200), lat: geometry.coordinates[1], lon: geometry.coordinates[0], words: plain(Object.values(p).join(" ")) };
   }).filter((place) => place.name);
+}
+
+/* Places containing every typed word come first, nearby before far: Photon otherwise fills the list with
+ * loose matches. Only when none has them all, its nearby guesses are shown (typos). */
+async function searchPlaces(query, near, signal) {
+  const q = `q=${encodeURIComponent(query)}&lat=${near.lat}&lon=${near.lon}`;
+  const bbox = `${near.lon - 1.5},${near.lat - 1},${near.lon + 1.5},${near.lat + 1}`;
+  const words = plain(query).split(/\s+/);
+  const complete = (places) => places.filter((place) => words.every((word) => place.words.includes(word)));
+  const close = await photon(`${q}&bbox=${bbox}`, signal);
+  let full = complete(close);
+  if (!full.length) full = complete(await photon(q, signal));   // second request only when nearby has no real hit
+  const unique = new Map((full.length ? full : close).map((place) => [place.name, place]));
+  return [...unique.values()].slice(0, 5).map(({ words: _, ...place }) => place);
 }
 
 async function driveMinutes(from, to) {
@@ -273,6 +291,7 @@ function renderForm() {
       <div class="place">
         <div class="row">
           <input class="gt-input" data-place="${i}" value="${esc(place.name)}" placeholder="${esc(label(i))}" aria-label="${esc(label(i))}" maxlength="200" autocomplete="off">
+          ${homePlace() && !place.name ? `<button type="button" class="chip" data-home="${i}">⌂ ${esc(tr("home"))}</button>` : ""}
           ${n > 2 ? `<button type="button" class="icon" data-remove="${i}" aria-label="${esc(tr("remove"))}: ${esc(label(i))}">×</button>` : ""}
         </div>
         <div class="sugg" data-sugg="${i}"></div>
@@ -299,6 +318,9 @@ function renderForm() {
       if (i > 0 && i < draft.places.length) setPlace(i, draft.places[i]);   // two legs became one
       renderForm();
     };
+  });
+  $("form").querySelectorAll("[data-home]").forEach((button) => {
+    button.onclick = () => { setPlace(Number(button.dataset.home), { ...homePlace() }); renderForm(); };
   });
   $("form").querySelectorAll("[data-place]").forEach(wirePlace);
   renderLegs();
@@ -336,8 +358,16 @@ function wirePlace(input) {
     timer = setTimeout(async () => {
       abort = new AbortController();
       const near = draft.places.find((p) => p.lat != null) || recentPlaces().find((p) => p.lat != null) || LUXEMBOURG;
-      try { offer(await searchPlaces(query, near, abort.signal)); }
-      catch (error) { if (error.name !== "AbortError") console.warn("[vir] search", error); }
+      try {
+        const places = await searchPlaces(query, near, abort.signal);
+        offer(places);
+        if (!places.length) box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
+      }
+      catch (error) {
+        if (error.name === "AbortError") return;
+        console.warn("[vir] search", error);
+        box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
+      }
     }, 350);
   };
 }

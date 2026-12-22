@@ -9,6 +9,9 @@ create table if not exists public.front_seat_people (
   name text not null
 );
 
+-- The "home" button: a place {name, lat, lon}. The address is data, set by hand, never in this repo.
+alter table public.front_seat_people add column if not exists home jsonb;
+
 create or replace function public.front_seat_member() returns boolean
 language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.front_seat_people where user_id = auth.uid()) $$;
