@@ -373,7 +373,8 @@ function* assemble({ scene, resort, height, ground = height, env = null }) {
       nearCells.push({ mesh: m, x0: i * NEAR_DETAIL.cell, z0: j * NEAR_DETAIL.cell });
     }
   }
-  const trackMat = new THREE.MeshLambertMaterial({ color: 0xd3d9e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const trackMat = new THREE.MeshBasicMaterial({ color: 0xe3eaf4, blending: THREE.MultiplyBlending, transparent: true,      // (a tint of the snow below it: right in every light)
+     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   disposables.push(trackMat);
   // R8d (Niddreg budget: all of 3 Vallées' drag tracks were one 17k mesh drawn everywhere): one track mesh per CHUNK cell (by the
   // ribbon's middle), shown when the camera is within TRACK_R m of its box

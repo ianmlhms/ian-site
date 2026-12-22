@@ -6,6 +6,8 @@
  *                                          the evening: windows, lamps; -1 snow: kept a soft grey-blue in the evening shade)
  *   stationMaterial(env)                   the painted Lambert of the stations with the warm window / lamp glow of the village (env uGlow)
  * All station parts of a resort stay in the same merged chunks as before: no extra draw call for the glow or the shapes. */
+import { SNOW_LIGHT_GLSL } from './snow-shader.js';
+
 const THREE = window.THREE;
 
 /** Flat-shaded triangles (non-indexed): each face gets its own normal. */
@@ -238,9 +240,9 @@ export function mergeLit(parts) {
  *  env's evening glow (env.u.uGlow, as the village windows), snow keeps the soft shade of the village roofs under a low sun. */
 export function stationMaterial(env) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = env && env.u ? env.u : { uGlow: { value: 0 }, uSunColor: { value: new THREE.Vector3(1, 1, 1) }, uOvercast: { value: 0 }, uAmbSky: { value: new THREE.Vector3(1, 1, 1) }, uNoise: { value: null }, uDetail: { value: null } };
+  const u = env && env.u ? env.u : { uGlow: { value: 0 }, uOvercast: { value: 0 }, uAmbSky: { value: new THREE.Vector3(1, 1, 1) }, uAmbGround: { value: new THREE.Vector3(1, 1, 1) }, uAir: { value: new THREE.Vector4(0, 0, 1, 1) }, uNoise: { value: null }, uDetail: { value: null } };
   mat.onBeforeCompile = (sh) => {
-    for (const k of ['uGlow', 'uSunColor', 'uOvercast', 'uAmbSky', 'uNoise', 'uDetail']) sh.uniforms[k] = u[k];
+    for (const k of ['uGlow', 'uOvercast', 'uAmbSky', 'uAmbGround', 'uAir', 'uNoise', 'uDetail']) sh.uniforms[k] = u[k];
     sh.uniforms.uNearFade = NEAR_FADE;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying vec3 vWp;\nvarying vec3 vWn;')
@@ -248,7 +250,9 @@ export function stationMaterial(env) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         varying float vGlow; varying vec3 vWp; varying vec3 vWn;
-        uniform float uGlow, uOvercast, uNearFade; uniform vec3 uSunColor, uAmbSky; uniform sampler2D uNoise, uDetail;
+        uniform float uGlow, uOvercast, uNearFade; uniform vec3 uAmbSky; uniform sampler2D uNoise, uDetail;
+        uniform vec3 uAmbGround; uniform vec4 uAir;
+        ${SNOW_LIGHT_GLSL}
         float plankTone(float r){ return fract(sin(r * 91.7 + 4.1) * 4375.5); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 stN = normalize(vWn), stV = cameraPosition - vWp;
@@ -295,11 +299,13 @@ export function stationMaterial(env) {
         if (vGlow > 0.0) totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * (vGlow * uGlow);`)
       .replace('#include <opaque_fragment>', `
         if (vGlow < -0.5 && vGlow > -1.5) {
-          float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
-          // (the village roofs' evening shade, village.js: the light soft grey-blue of the snow, never the saturated slate of the sky)
-          float L = dot(outgoingLight, vec3(0.3, 0.59, 0.11));
-          vec3 lift = vec3(min(L * 1.55, 0.86)) * vec3(0.95, 0.98, 1.04);
-          outgoingLight = mix(outgoingLight, max(outgoingLight, lift), evK);
+          // the light of the snow on the ground (snow-shader.js), with the sun three has worked out here (its angle and its shadow)
+          vec3 shade, shadeC, litC; float sun = 0.0;
+          #if NUM_DIR_LIGHTS > 0
+          sun = dot(reflectedLight.directDiffuse, vec3(1.0)) * PI / max(dot(diffuseColor.rgb * directionalLights[0].color, vec3(1.0)), 1e-3);
+          #endif
+          snowLight(max(stN.y, 0.2), 0.0, shade, shadeC, litC);
+          outgoingLight = diffuseColor.rgb * 1.06 * mix(shadeC, litC, smoothstep(0.0, 0.6, sun));
         }
         if (vGlow > 0.4 && vGlow < 0.95) {
           // panes: the sky and the snow field in them, stronger at a flat angle, a soft slanting streak

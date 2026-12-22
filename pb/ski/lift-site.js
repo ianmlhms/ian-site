@@ -128,7 +128,7 @@ export function createLiftSite(path) {
         det(aF, aE, s0, s1, roof, roof + H, L.body, { shape: 'shell', form: { round: 1, segs: 5, chamfer: ch, nose }, shell: true });
         det(aF - 0.04, aE + 0.04, s0 - 0.04, s1 + 0.04, roof + 0.1, roof + 0.42, L.band, { shape: 'shell', form: { round: 1, segs: 5, open: true } });
         det(aF + 0.12, aE - 0.12, s0 + 0.12, s1 - 0.12, roof - 0.07, roof, 0x3a3f47, { shape: 'shell', form: { round: 1, segs: 5, chamfer: 0 }, glow: 0.28 });
-        det(aF + ch + nose - 0.05, aE - ch + 0.05, s0 + ch - 0.05, s1 - ch + 0.05, roof + H, roof + H + 0.3, COL.snow, { shape: 'shell', form: { round: 1, segs: 5, chamfer: 0.24, top: true } });
+        det(aF + ch * 0.5 + nose, aE - ch * 0.5, s0 + ch * 0.5, s1 - ch * 0.5, roof + H - ch * 0.5, roof + H + 0.4, COL.snow, { shape: 'shell', form: { round: 1, segs: 5, chamfer: 0.38, top: true } });        // a thick rounded load, over the shell's shoulders
         const hz = (s1 - s0) / 2, flat = Math.max(1.5, aE - hz - aF - 0.4);
         nameSign(aF + 0.2 + flat / 2, s1 + 0.07, roof + 0.8, Math.min(5.2, flat * 0.82), 0.5, 1);
         det(-0.32, 0.32, C - 0.32, C + 0.32, wheel + 0.2, roof, COL.housingDark);            // the wheel's shaft up into the shell
