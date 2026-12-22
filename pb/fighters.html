@@ -262,7 +262,7 @@ function updatePlayer(p,inp,other,m){
 
   p.onGround=false;
   for(let pl of PLATS){
-    if(p.x+p.w>pl.x&&p.x<pl.x+pl.w&&p.y+p.h>pl.y&&p.y+p.h<pl.y+Math.max(18,p.vy*m+1)&&p.vy>=0   // a long frame falls further than 18 px){
+    if(p.x+p.w>pl.x&&p.x<pl.x+pl.w&&p.y+p.h>pl.y&&p.y+p.h<pl.y+Math.max(18,p.vy*m+1)&&p.vy>=0){   // a long frame falls further than 18 px
       p.y=pl.y-p.h;p.vy=0;p.onGround=true;
     }
   }
