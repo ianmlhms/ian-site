@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Fruit Slicer - Arcade</title>
+<title data-en="Fruit Slicer - Arcade">Fruit Slicer - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -17,15 +17,15 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 canvas{cursor:crosshair}
 .lives b{color:var(--danger);letter-spacing:.12em}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="fruit-slash" data-arcade-title="Fruit Slicer"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="fruit-slash" data-arcade-title="Fruit Slicer"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Fruit Slicer arcade game"></canvas>
+  <canvas id="c" role="img" aria-label="Fruit-Slicer-Spill" data-en-aria="Fruit Slicer arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
-    <span class="arcade-pill lives">Lives <b id="lives" role="img" aria-label="3 lives">♥♥♥</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
+    <span class="arcade-pill lives"><span data-en="Lives">Liewen</span> <b id="lives" role="img" aria-label="3 lives">♥♥♥</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -35,8 +35,8 @@ canvas{cursor:crosshair}
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -70,7 +70,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -148,12 +148,12 @@ function startGame(){Arcade.startRun();hidePanel();resetWorld();state='playing'}
 function endGame(){
   state='over';mouseTrail=[];Arcade.gameOver(score);
   const isBest=recordBest(score);updateHud();
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';mouseTrail=[];
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 function loseLife(){
   if(state!=='playing')return;
@@ -240,7 +240,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key=
 Arcade.onRestart(startGame);
 fitCanvas();
 updateHud();
-showPanel({title:'Fruit Slicer',body:'Swipe across the fruit with your finger or mouse to slice it. Dodge the bombs and don\'t let fruit drop.',label:'Play',action:startGame});
+showPanel({title:'Fruit Slicer',body:L('Wësch mam Fanger oder der Maus iwwer d\'Uebst, fir et ze schneiden. Wäich de Bommen aus a looss keen Uebst erof falen.','Swipe across the fruit with your finger or mouse to slice it. Dodge the bombs and don\'t let fruit drop.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
