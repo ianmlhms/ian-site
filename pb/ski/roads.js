@@ -19,7 +19,7 @@ import { diagonalIsMain } from './surface.js';
 import { gpuOnly, still } from './gpu-mem.js';
 import { BANK, PATH_MAX, SEGS, STRIDE, buildStreets, packSegments, pickSegments } from './street-net.js';
 
-export { MAX_GRADE, decodeRoads, gentleRoads, housesOnStreets, roundRoads } from './street-net.js';
+export { MAX_GRADE, decodeRoads, gentleRoads, housesOnPistes, housesOnStreets, roundRoads } from './street-net.js';
 
 const THREE = window.THREE;
 const CELL = 640;                      // round 7 (A): smaller merge cells: the far streets drop out (triangles)

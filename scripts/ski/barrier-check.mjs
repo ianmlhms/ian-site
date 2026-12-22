@@ -8,6 +8,9 @@
  *   line       no barrier segment crosses the course line or comes within MIN_GAP m of it (start gate -> ZIL): the line itself is a
  *              way to the finish that never passes a net
  *   corridor   across the line (every 2 m), the nearest barrier left + the nearest right >= MIN_CORRIDOR m apart (or left open)
+ *   signs      every signpost (pole-place.js placeSigns) stands SIGN_CLEAR m outside every piste
+ *   solid      no house, pylon or tree within SOLID_CORE m of the line; past everything (stations too: they stand where
+ *              they really are) a lane of FREE_LANE m stays open (all that stands on the width: --list)
  * Exit code 1 on a failed check. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,8 +31,11 @@ const { createObstacles, courseGate, courseFinish } = await imp('modes/clear.js'
 const { courseLayout } = await imp('modes/course.js');
 const { worldcupNets, worldcupHouseClear } = await imp('landmarks.js');
 const { unpackResort } = await imp('linepack.js');
-const { housesOnStreets, decodeRoads } = await imp('roads.js');
+const { housesOnStreets, housesOnPistes, decodeRoads } = await imp('roads.js');
+const { placeSigns, SIGN_CLEAR } = await imp('pole-place.js');
+const { COURSE } = await imp('config.js');
 
+const SOLID_CORE = 2, FREE_LANE = 6;
 const MIN_GAP = 2, MIN_CORRIDOR = 6, RAY = 60, CELL = 20;
 const args = process.argv.slice(2);
 const LIST = args.includes('--list');
@@ -94,7 +100,9 @@ for (const rid of rids.length ? rids : ALL) {
   const buildingRows = JSON.parse(fs.readFileSync(path.join(dir, 'buildings.json'), 'utf8'));
   const liftWorld = lifts.setBuildings(buildingRows);
   const onStreet = housesOnStreets(buildingRows, decodeRoads(JSON.parse(fs.readFileSync(path.join(dir, 'roads.json'), 'utf8'))));
-  obs.setBuildings(buildingRows.filter((_, i) => liftWorld.keepBuilding(i) && !onStreet.has(i)));
+  const onPiste = housesOnPistes(buildingRows, pistes.list);
+  console.log(`  houses left out: ${onStreet.size} on streets, ${onPiste.size} on pistes of ${buildingRows.length}`);
+  obs.setBuildings(buildingRows.filter((_, i) => liftWorld.keepBuilding(i) && !onStreet.has(i) && !onPiste.has(i)));
 
   // the permanent race nets (resort landmarks), like landmarks.js builds them
   const raceSegs = [];
@@ -109,6 +117,10 @@ for (const rid of rids.length ? rids : ALL) {
     check(!drawn || !through.length, `race piste ${lm.piste}: start hut ${drawn ? 'drawn' : 'left out'}${through.length ? ` (other pistes through its spot: ${through.join(', ')})` : ''}`);
   }
 
+  const all = createLineIndex(pistes.list), solidAt = (x, z) => obs.inBuilding(x, z, 1.2) || lifts.world.inStation(x, z, 1) || lifts.world.nearPylon(x, z, 1) || !!scatter.hit(x, z, 0.6, -1e9, 1), signs = placeSigns(pistes.list, all, solidAt);
+  const inside = signs.filter((q) => all.clearance(q.x, q.z, 60) < SIGN_CLEAR || solidAt(q.x, q.z));
+  check(!inside.length, `signs: ${signs.length} posts for ${pistes.list.length} pistes, all beside the snow that is skied, none in a house, lift or tree${inside.length ? `; inside: ${inside.map((q) => pistes.list[q.i].id).join(', ')}` : ''}`);
+  const solidCore = [], solidWide = [], solidShut = [];
   let total = 0, bad = 0, badOwn = 0, badRace = 0, narrow = 0, worstGap = Infinity, worstCorr = Infinity;
   const badList = [], narrowList = [];
   for (const p of pistes.list) {
@@ -139,6 +151,24 @@ for (const rid of rids.length ? rids : ALL) {
       const pr = p.project(gapAt[0], gapAt[1], null, 0, {});
       badList.push(`${p.id} (${gapKind} net ${gap.toFixed(1)} m from the line at s ${Math.round(pr.s)})`);
     }
+    // solid things on the way: what the skier would hit (main.js world.hit); the first COURSE.runIn m are courseGate's own check (its
+    // gate may stand beside the line)
+    let core = '', wide = '', shut = '';
+    for (let s = g.s + COURSE.runIn, q = {}; s < lay.finishS; s += 2) {
+      p.at(s, q);
+      const W = Math.floor(p.halfWidth - 1);
+      let free = 0, best = 0;
+      for (let k = -W; k <= W; k++) {
+        const x = q.x - q.dz * k, z = q.z + q.dx * k, y = height(x, z);
+        const what = obs.inBuilding(x, z, 0.4) ? 'house' : lifts.world.hit(x, z, 0.4, y, height) ? (lifts.world.nearPylon(x, z, 0.4) ? 'pylon' : 'station') : scatter.hit(x, z, 0.4, y, 1) ? 'tree' : '';
+        free = what ? 0 : free + 1; best = Math.max(best, free);
+        if (!what) continue;
+        const note = `${p.id} (${what} ${k} m beside the line at s ${Math.round(s)})`;
+        if (Math.abs(k) <= SOLID_CORE && what !== 'station') core = core || note; else wide = wide || note;
+      }
+      if (best < FREE_LANE) shut = shut || `${p.id} (${best} m free at s ${Math.round(s)})`;
+    }
+    if (core) solidCore.push(core); if (wide) solidWide.push(wide); if (shut) solidShut.push(shut);
     // corridor: across the line every 2 m
     const grid = segGrid([...segs, ...raceSegs]);
     const a = {};
@@ -154,6 +184,10 @@ for (const rid of rids.length ? rids : ALL) {
   }
   check(bad === 0, `line: ${total - bad}/${total} courses with no barrier crossing or within ${MIN_GAP} m of the line start -> ZIL (${badOwn} by their own nets, ${badRace} by a race piste's nets; nearest ${Number.isFinite(worstGap) ? worstGap.toFixed(1) : "> 10"} m)${badList.length ? `; bad: ${badList.slice(0, LIST ? 1e9 : 8).join(', ')}` : ''}`);
   check(narrow === 0, `corridor: ${total - narrow}/${total} courses >= ${MIN_CORRIDOR} m between the barriers everywhere (narrowest ${worstCorr.toFixed(1)} m)${narrowList.length ? `; narrow: ${narrowList.slice(0, LIST ? 1e9 : 8).join(', ')}` : ''}`);
+  const some = (l) => (l.length ? `: ${l.slice(0, LIST ? 1e9 : 8).join(', ')}` : '');
+  check(!solidCore.length, `solid: ${total - solidCore.length}/${total} courses with no house, pylon or tree within ${SOLID_CORE} m of the line${some(solidCore)}`);
+  check(!solidShut.length, `way: ${total - solidShut.length}/${total} courses with a lane of >= ${FREE_LANE} m past everything solid (${solidWide.length} have something on their width)${some(solidShut)}`);
+  if (LIST) for (const t of solidWide) console.log('       wide:', t);
   report.push({ rid, total, bad, badOwn, badRace, narrow, race: raceSegs.length });
   console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }

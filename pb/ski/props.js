@@ -3,7 +3,8 @@
  * the top of every piste, and the run objects: start gate, finish arch, slalom gates (flag pairs, red and blue alternating).
  * Plain Lambert materials (scene lights, shadows + fog). */
 import { DIFF, LATTICE } from './config.js';
-import { placePoles, netFilter } from './pole-place.js';
+import { placePoles, netFilter, placeSigns } from './pole-place.js';
+import { createLineIndex } from './pistes.js';
 import { t as tr } from './i18n.js';
 
 const THREE = window.THREE;
@@ -195,47 +196,45 @@ export function assignSlots(prev, wanted, capacity) {
   return { slots, paint };
 }
 
-export function createSigns({ scene, resort, height }) {
+export function createSigns({ scene, resort, pistes, height, busy }) {
   const list = resort.pistes;
   const { BW, BH, cols, rows } = SIGN, capacity = cols * rows;
   const c = document.createElement('canvas');
   c.width = BW * cols; c.height = BH * rows;
   const g = c.getContext('2d');
-  function paint(p, slot) {
+  function paint({ p, side }, slot) {
     const x = (slot % cols) * BW, y = Math.floor(slot / cols) * BH;
     g.clearRect(x, y, BW, BH);
     g.fillStyle = (DIFF[p.diff] || DIFF.blue).css; g.fillRect(x, y, BW, BH);
     g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(x + 3, y + 3, BW - 6, 3); g.fillRect(x + 3, y + BH - 6, BW - 6, 3);
     g.fillStyle = '#ffffff'; g.font = '700 26px system-ui, -apple-system, sans-serif'; g.textBaseline = 'middle';
     const name = p.name.length > 15 ? p.name.slice(0, 14) + '…' : p.name;
-    g.fillText(name, x + 44, y + BH / 2 + 1, BW - 56);
-    g.beginPath(); g.moveTo(x + 32, y + 12); g.lineTo(x + 12, y + BH / 2); g.lineTo(x + 32, y + BH - 12); g.closePath(); g.fill();   // arrow: towards the piste
+    g.fillText(name, x + (side > 0 ? 44 : 24), y + BH / 2 + 1, BW - 68);
+    const tip = side > 0 ? x + 12 : x + BW - 12, back = side > 0 ? x + 32 : x + BW - 32;
+    g.beginPath(); g.moveTo(back, y + 12); g.lineTo(tip, y + BH / 2); g.lineTo(back, y + BH - 12); g.closePath(); g.fill();   // arrow: towards the piste
   }
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
   // every board's two quads (12 vertices) once; the merged mesh copies the boards in range with their slot's uv
   const boardsOf = [];
   const post = [];
-  list.forEach((p, i) => {
-    const l = p.line;
-    if (l.length < 4) return;
-    const dx = l[2] - l[0], dz = l[3] - l[1], L = Math.hypot(dx, dz) || 1;
-    const ux = dx / L, uz = dz / L;
-    const side = (p.hw || 15) + 3;
-    const x = l[0] + -uz * side + ux * 6, z = l[1] + ux * side + uz * 6;
+  for (const { i, x, z, ux, uz, side } of placeSigns(pistes.list, createLineIndex(pistes.list), busy)) {
+    const p = list[i];
     const y = height(x, z);
     post.push(x, y, z);
     // the board: across the piste (its face looks up the piste), 2.1 .. 2.5 m above the snow
     const w = 1.9, y0 = y + 2.0, y1 = y + 2.42;
-    const ax = x - uz * 0.1, az = z + ux * 0.1;
-    const ex = ax + uz * w, ez = az - ux * w;           // the board reaches in towards the piste
+    const px = uz * side, pz = -ux * side;              // towards the piste: the board reaches in that way
+    const sx = x - px * 0.1, sz = z - pz * 0.1, tx = sx + px * w, tz = sz + pz * w;
+    // (ex = its end on the left, seen coming down: the lettering reads from there)
+    const [ex, ez, ax, az] = side > 0 ? [tx, tz, sx, sz] : [sx, sz, tx, tz];
     const A = [ex, y0, ez], B = [ax, y0, az], C = [ax, y1, az], D = [ex, y1, ez];
     const pos = [], nrm = [], corner = [];
     const quad = (a, b, cc, d, n) => { for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...[a, b, cc, d][k]); nrm.push(...n); corner.push(k); } };
     quad(A, B, C, D, [-ux, 0, -uz]);                    // seen from uphill
     quad(B, A, D, C, [ux, 0, uz]);                      // seen from below
-    boardsOf.push({ id: i, p, x, z, pos, nrm, corner });
-  });
+    boardsOf.push({ id: i, p, side, x, z, pos, nrm, corner });
+  }
   const max = Math.min(capacity, boardsOf.length);
   const geo = new THREE.BufferGeometry();
   const P = new Float32Array(max * 12 * 3), N = new Float32Array(max * 12 * 3), U = new Float32Array(max * 12 * 2);
@@ -264,7 +263,7 @@ export function createSigns({ scene, resort, height }) {
     const byId = new Map(near.map((o) => [o.b.id, o.b]));
     const r = assignSlots(slots, near.map((o) => o.b.id), capacity);
     slots = r.slots;
-    for (const [id, slot] of r.paint) paint(byId.get(id).p, slot);
+    for (const [id, slot] of r.paint) paint(byId.get(id), slot);
     if (r.paint.length) { tex.needsUpdate = true; stats.painted += r.paint.length; }
     let n = 0;
     for (const o of near) {
@@ -281,7 +280,8 @@ export function createSigns({ scene, resort, height }) {
     boards.visible = n > 0;
     stats.shown = n; stats.rebuilds++;
   }
-  return { boards, posts, count: post.length / 3, update, stats, slotsOf: () => slots, atlas: { width: c.width, height: c.height } };
+  function dispose() { scene.remove(boards, posts); for (const o of [boards, posts]) { o.geometry.dispose(); o.material.dispose(); } posts.dispose(); tex.dispose(); }
+  return { boards, posts, dispose, count: post.length / 3, update, stats, slotsOf: () => slots, atlas: { width: c.width, height: c.height } };
 }
 
 /** The objects of one run: start gate at the top, finish arch at the bottom, slalom gates. dispose() removes them. */

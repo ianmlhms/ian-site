@@ -28,7 +28,7 @@ import { createRuins, loadRuins } from './ruins.js';
 import { createLiftPath } from './lift-path.js';       // R7-B: the tree aisles along the lifts
 import { liftTreeGuard } from './lift-site.js';
 import { seatRows, createVillage } from './village.js';
-import { createRoads, decodeRoads, housesOnStreets } from './roads.js';
+import { createRoads, decodeRoads, housesOnPistes, housesOnStreets } from './roads.js';
 import { createLandmarks } from './landmarks.js';
 import { createPisteSet } from './pistes.js';
 import { createSkierState, stepSkier, launchState, rollOn } from './skier.js';
@@ -445,14 +445,20 @@ async function boot() {
       extrasBuilt = true;
       if (!lifts && game.screen === 'ski' && game.phase === 'running') pendingLifts = liftBuilder(liftOptions);
       else buildLifts();
-      signs = createSigns({ scene, resort, height: (x, z) => field.height(x, z) });          // R7-D: atlas slots on demand (update below)
-      signs.update(camera.position.x, camera.position.z, true);
+      placeSignposts();
       landmarks = createLandmarks({ scene, resort, height: (x, z) => surface.height(x, z), pistes });
       if (modes) modes.ensureParkView();
       tryRoads();
       tryRuins();
     }
   });
+  /** The signposts at the pistes' tops (R7-D: atlas slots on demand, update in the frame), beside the snow, clear of what stands there. */
+  function placeSignposts() {
+    if (signs) signs.dispose();
+    const busy = (x, z) => !!(modes.lifts.world.inStation(x, z, 1) || modes.lifts.world.nearPylon(x, z, 1) || (boxIndex && boxIndex.hit(x, z, 1.2)) || scatter.hit(x, z, 0.6, -1e9, quality.treeDensity));
+    signs = createSigns({ scene, resort, pistes, height: (x, z) => field.height(x, z), busy });
+    signs.update(camera.position.x, camera.position.z, true);
+  }
   // round 7 (A): the buildings / streets download starts once the skier is on the snow (or after 6 s on a menu): they are not part of
   // the first play's bytes (the boarding spot is the lift station's own zone, R7-B, so nothing has to be re-placed when they arrive)
   let extrasStarted = false, extrasGo = null;
@@ -464,9 +470,9 @@ async function boot() {
     // R7-B: the lift stations replace the OSM station buildings (and nothing stands in a lift lane); the exits keep clear of the rest
     const liftWorld = modes.lifts.setBuildings(buildings);
     roadRows = decodeRoads(streets);
-    // R8d: an OSM house a street runs through is left out (Brides: a roof lying across the street)
+    // R8d: an OSM house a street (or a piste) runs through is left out (Brides: a roof lying across the street)
     let onStreet = new Set();
-    try { onStreet = housesOnStreets(buildings, roadRows); } catch (error) { console.warn('[ski] street / house check failed', error); }
+    try { onStreet = new Set([...housesOnStreets(buildings, roadRows), ...housesOnPistes(buildings, pistes.list)]); } catch (error) { console.warn('[ski] street / house check failed', error); }
     let drawn = buildings.filter((_, i) => liftWorld.keepBuilding(i) && !onStreet.has(i));
     try { drawn = seatRows(drawn, (x, z) => field.baseHeight(x, z)); } catch (error) { console.warn('[ski] seating the big houses failed', error); }   // R8d: big blocks not half buried
     // the houses that are drawn (R7-B leaves out the ones in stations / lift paths): camera guard + skier collision (R8)
@@ -474,6 +480,7 @@ async function boot() {
     if (crowd) { crowd.setBlocked(npcBlocked); crowd.setRoads(roadRows); }        // the other skiers keep out of the houses, walk the streets
     village = createVillage({ scene, rows: drawn, env, height: (x, z) => field.baseHeight(x, z), level, resort: rid, upload: (o) => uploadNow(renderer, o, camera) }); mark('village');      // R8c: Alpine villages; R8f: built per cell near the camera, straight to the GPU
     // R7-C: gates / teleport spots clear of the drawn houses (B's stations replace the dropped OSM station buildings)
+    if (signs) placeSignposts();                                  // clear of the houses too
     if (explore) { explore.setBuildings(drawn); gateS.clear(); finishS.clear(); if (markers) markers.regate(gateAt); }
     tryRoads();
   }).catch((error) => console.warn('[ski] buildings failed', error.message));

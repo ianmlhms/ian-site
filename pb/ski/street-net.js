@@ -344,6 +344,12 @@ export function pickSegments(net, cands, x0, z0, lat) {
   return list;
 }
 
+/** The same for the pistes: the OSM houses a piste's line runs through or passes closer than PISTE_KEEP m (nobody skis through a house). */
+const PISTE_KEEP = 4;
+export function housesOnPistes(rows, pistes) {
+  return housesOnStreets(rows, pistes.map((p) => ({ pts: Array.from({ length: p.n }, (_, i) => [p.x[i], p.z[i]]), hw: 2 * (PISTE_KEEP + 0.5) })));
+}
+
 /** R8d (QA: a house roof lying across the Brides street at (8388, 926)): the OSM houses a street runs through. A house is left out when
  *  a street's middle half (its centreline grown by half its half-width, less 0.5 m) crosses its footprint for more than 2 m.
  *  rows = buildings.json rows ([x, z, w, d, angle, ...]), roads = decodeRoads(roads.json). Returns a Set of row indices. */

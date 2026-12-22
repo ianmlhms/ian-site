@@ -9,6 +9,8 @@
 import { liftClass, LIFT_SPEC, createLiftPath } from '../lift-path.js';
 import { createLiftWorld } from '../lift-site.js';
 import { freeWay } from '../lift-queue.js';
+import { createLineIndex } from '../pistes.js';
+import { slidePylons } from '../pole-place.js';
 import { t as tr } from '../i18n.js';
 
 export const DAY = Object.freeze({ start: 9, end: 16.5, hoursPerSecond: 1 / 240 });     // one game hour = 4 real minutes
@@ -29,13 +31,22 @@ const EDGE = 150;              // m inside the box edge: beyond it the skier is 
 const fmt2 = (n) => String(n).padStart(2, '0');
 export const formatHour = (h) => { const m = Math.floor(h * 60 + 1e-6); return `${Math.floor(m / 60)}:${fmt2(m % 60)}`; };
 
+const OTHER_LIFT = 10;         // m: a pylon that has to move keeps this far from another lift's line (its carriers, its station)
+/** The lift rows with no pylon in the middle of a piste (pole-place.js slidePylons), where the rope leaves room for it. */
+function pylonsBeside(lifts, pistes) {
+  const line = (l) => { const x = [], z = [], s = []; for (let k = 0; k < l.pts.length; k += 2) { x.push(l.pts[k]); z.push(l.pts[k + 1]); s.push(k); } return { lift: l, n: x.length, x, z, s, length: Infinity, halfWidth: 0 }; };
+  const index = createLineIndex(pistes.list), others = createLineIndex(lifts.filter((l) => l.pts && l.pts.length >= 4).map(line));
+  return lifts.map((l) => slidePylons(l, index, (x, z) => { let hit = false; others.near(x, z, OTHER_LIFT, (q) => { if (q.p.lift !== l) hit = true; }); return hit; }));
+}
+
 /** Lifts with bottom / top / ride time and a start spot at the top. heightAt(x, z) = any height function (the far grid is enough).
  *  Round 7-B: `world` = lift-site.js createLiftWorld over every drawn lift (stations, boarding zones, exits, colliders); setBuildings(rows)
  *  once buildings.json is in (the exits keep clear of them, the village leaves out those standing in a station or a lift lane). */
 export function createLiftNet(resort, heightAt, pistes = null) {
   const list = [];
   const paths = new Map();
-  for (const [i, l] of resort.lifts.entries()) { const p = createLiftPath(l, heightAt); if (p) paths.set(i, p); }
+  const rows = pistes ? pylonsBeside(resort.lifts, pistes) : resort.lifts;
+  for (const [i, l] of rows.entries()) { const p = createLiftPath(l, heightAt); if (p) paths.set(i, p); }
   let world = createLiftWorld(paths);
   for (const [i, l] of resort.lifts.entries()) {
     const cls = liftClass(l.kind) || liftClass(l.type);        // round 6: every kind of the data (rail kinds too); 7-B: carpets too

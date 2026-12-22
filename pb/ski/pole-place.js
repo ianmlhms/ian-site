@@ -163,3 +163,60 @@ export function netFilter(resort) {
   (resort.network || []).forEach((line, li) => ok.set(li, owns(line)));
   return (li, x, z) => ok.get(li) === true && !idx.inside(x, z, li, 0.3);
 }
+
+/** The signposts at the pistes' tops, always beside the snow that is skied: [{ i, x, z, ux, uz, side } ...], (ux, uz) = down the piste,
+ *  side +1 right / -1 left. index = createLineIndex(all pistes), busy(x, z) = a house,
+ *  lift or tree there. The first spot SIGN_CLEAR m outside EVERY piste (its own too), the
+ *  usual one (right, 6 m down) first; a piste whose top lies in the middle of others for SIGN_DOWN m gets no post (the map names it). */
+export const SIGN_CLEAR = 2.2;            // m: the board reaches 1.9 m in towards its piste
+const SIGN_DOWN = [6, 12, 2, 20, 30, 42, 56, 72], SIGN_SIDE = [3, 6, 10];
+export function placeSigns(pistes, index, busy = () => false) {
+  const out = [], a = {};
+  pistes.forEach((p, i) => {
+    if (p.n < 2) return;
+    for (const s of SIGN_DOWN) for (const extra of SIGN_SIDE) for (const side of [1, -1]) {
+      if (s > p.length * 0.6) continue;
+      p.at(s, a);
+      const x = a.x - a.dz * side * (p.halfWidth + extra), z = a.z + a.dx * side * (p.halfWidth + extra);
+      if (index.clearance(x, z, 60) < SIGN_CLEAR || busy(x, z)) continue;
+      out.push({ i, x, z, ux: a.dx, uz: a.dz, side });
+      return;
+    }
+  });
+  return out;
+}
+
+/** A lift's pylons off the pistes' middles: a mapped or guessed one less than PYLON_CLEAR m from a piste's line slides along its rope
+ *  to the nearest free spot (at most PYLON_SLIDE m, never closer than PYLON_KEEP m to the next one or an end); where nothing is
+ *  free it takes the farthest one,
+ *  and one still in the very middle is left out where the span allows (PYLON_SPAN m). lift = a row of resort.json lifts (never changed), index = createLineIndex(all pistes), busy(x, z) = another lift's lane.
+ *  Returns the row to build. */
+export const PYLON_CLEAR = 5;
+const PYLON_SLIDE = 40, PYLON_KEEP = 14, PYLON_STEP = 2, PYLON_CORE = 3, PYLON_SPAN = 450;
+export function slidePylons(lift, index, busy = () => false) {
+  if (!lift.pylons || !lift.pylons.length || !lift.pts || lift.pts.length < 4) return lift;
+  const p = lift.pts, arc = [0];
+  for (let k = 2; k < p.length; k += 2) arc.push(arc[arc.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]));
+  const len = arc[arc.length - 1];
+  const at = (s) => {
+    let i = 0;
+    while (i < arc.length - 2 && arc[i + 1] < s) i++;
+    const t = (s - arc[i]) / (arc[i + 1] - arc[i] || 1);
+    return [p[2 * i] + (p[2 * i + 2] - p[2 * i]) * t, p[2 * i + 1] + (p[2 * i + 3] - p[2 * i + 1]) * t];
+  };
+  const gap = (s) => index.distance(...at(s), PYLON_CLEAR + 1), inWay = (s) => gap(s) < PYLON_CLEAR;
+  const out = [...lift.pylons];
+  out.forEach((s0, i) => {
+    if (!inWay(s0)) return;
+    const lo = (i ? out[i - 1] : 0) + PYLON_KEEP, hi = (i + 1 < out.length ? out[i + 1] : len) - PYLON_KEEP;
+    let best = gap(s0) + 1;                      // (nowhere quite free: the spot farthest from the line, if that is a metre better)
+    for (let d = PYLON_STEP; d <= PYLON_SLIDE; d += PYLON_STEP) for (const s of [s0 - d, s0 + d]) {
+      if (s < lo || s > hi || gap(s) <= best || busy(...at(s))) continue;
+      out[i] = s; best = gap(s);
+      if (!inWay(s)) return;
+    }
+  });
+  // still in the very middle: it goes, if the rope reaches over
+  const pylons = out.filter((s, i) => !(gap(s) < PYLON_CORE && (i + 1 < out.length ? out[i + 1] : len) - (i ? out[i - 1] : 0) < PYLON_SPAN));
+  return { ...lift, pylons };
+}
