@@ -36,7 +36,8 @@ Flow: `node scripts/flows/run_all.mjs =surf` and `FLOW_BROWSER=webkit node scrip
   the wave count too. `judgeOf()` maps points to a 0-10 "Wäertung".
 - `surfer-model.js` a skinned body (`body.js`, `head.js`, `surfer-paint.js`) on joints from a small pose system (two-bone IK): lying + paddle strokes, pop-up blend, stance with the
   arms out, carve lean, crouch with a hand in the barrel face, grab, tumble; the board comes loose in a wipeout.
-- `bots.js` two scripted surfers (not simulated): line-up, paddle for every 2nd wave, ride ahead of the break with turns and the odd air.
+- `bots.js` the other surfers: each one is a createSurfer + createAutopilot, the same physics as the player. They take turns, pull back when
+  the player wants the wave, kick out when he is deeper or near, fall, duck, and go back to the line-up unseen only.
 - `effects.js` spray particles (carves, lip spray blown back, the lip's explosion, landings, wipeouts), bubbles, the wake strip, rain,
   light shafts under water. `camera.js` chase camera along the motion relative to the wave; never inside the water except the barrel's air
   pocket and on purpose under water (duck dive, wipeout). `post.js` "Héich" only: HDR target, depth of field around the surfer, a little
@@ -54,7 +55,6 @@ URL: `?debug=1&q=low|medium|high&time=<id>&weather=<id>&seed=<n>&autostart=heat|
 
 ## Not done / ideas
 - No real playtest on an iPad / iPhone yet (only Playwright WebKit and Chromium at those sizes). Grid sizes per level in `QUALITY`.
-- Bots are scripted; they never wipe out and do not react to the player (no collisions, no drop-in rules).
 - No ghost / replay, no online mode, no daily challenge. Sound is synthesised (no recorded surf).
 
 ## Visuals round 2 (2 Dec 2026): barrel, spray, surfer
@@ -457,3 +457,28 @@ Still painted 3D: no photo textures, no data files, everything is built at load.
   Loading on the Mini takes about 0.35 s (low), 0.45 s (medium), 0.7 s (high) longer: the body's mesh and the first sky.
   Measure under load (many frames, one readback at the end): with a readback per frame the GPU clocks down and cheap scenes look dear.
 - **Not tested**: a real iPad or iPhone.
+
+## How the riding feels (22 Dec 2026, evening)
+Played as a person (keys, touch) situation by situation; every rule below has a check in `scripts/surf/crest-probe.mjs --check` or a flow.
+Mean points of four probe riders against the build before (13f4565c): plain -0.5 %, mix +6.7 %, trick -1.6 %, tube +8.5 %. Keep it within 10 %.
+- **Other surfers** jumped 4-27 m at the take-off, flickered, never fell, rode through a paddling player. Now real physics (above). A drop-in shows
+  "Drop-in! Déi Well hat schonn een." and the other one leaves the wave.
+- **Stalling**: crouching did nothing outside the barrel. `stallTrim` / `stallDrag` outside, `stallTube` / `stallDragTube` inside; the curl
+  reaches him after ~4 s. `tubePerSec` 380 -> 335 pays for the tubes that are now easier to get.
+- **Speed without cause**: on nearly flat water in front of the broken wave the current's direction came from a slope of ~0, so it pushed him
+  about at up to 20 m/s per 0.5 s. It now runs straight out to sea there (`onFace` in stepRide); riding straight to the beach, the broken water
+  catches him. `turnLoss` 0.11 -> 0.18: a hard turn at 11 m/s costs speed.
+- **Falls** (`stepWipe`, `floatBoard`): the water rolls him, the board drags on its leash (2.1 m at most), he swims up and climbs back on. The wave
+  card waits until he is up and never covers him; the fall message leaves when the card comes.
+- **Duck dive** is safe only once he is under (`duckUnder`); at the last moment he gets rolled.
+- **Waiting** he sits up on the board (`sitAfter`), pose only.
+- **Camera** while paddling comes closer as it lifts over the wave; caught under the lip it looks down the tube at him.
+- **Water**: two waves close together drew their flat outer rows over each other (up to 8 m); they now share that water half and half (`rowsEnd`).
+  Under water the pale horizontal line is gone (haze on the coast).
+
+### Not done / not checked
+- Never played on a real iPad or iPhone, only touch emulation. Frame cost of the other surfers' physics is not measured against 917385d0.
+- 40 m out on the shoulder he can trim at 10-12 m/s until the wave ends (the face there is still 24 degrees; it earns ~45 points a second).
+- Phone lying down in small sizes (667 x 375): the fall message touches the surfer.
+- After a fall in the guide, a hard straight edge in the foam was seen on iPad upright; the folded rows are the likely cause, not proven by a
+  before / after picture of the same spot.

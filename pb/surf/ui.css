@@ -173,7 +173,7 @@ kbd.cap{display:inline-grid;place-items:center;min-width:38px;height:38px;paddin
 kbd.cap.wide{min-width:auto;font-size:14px}
 #touchControls .hint{animation:tuthint 1s ease-in-out infinite;border-color:#ffe9a8}
 @keyframes tuthint{50%{box-shadow:0 0 0 4px #ffe9a8aa;background:#ffe9a855}}
-body.tut .shud .pop{top:46%} body.tut .shud .banner{top:56%}
+body.tut .shud .pop{top:46%} body.tut .shud .banner{top:56%} body.tut .shud .banner.bad{top:30%}
 @media (max-height:460px){
   .stut{top:calc(74px + env(safe-area-inset-top));width:min(430px,44vw);padding:6px 10px 8px}
   .tut-text{font-size:16px;margin:3px 0 5px} .tut-text.sub{font-size:14px}

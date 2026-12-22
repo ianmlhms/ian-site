@@ -422,7 +422,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     const zTop = Math.min(camZ + 340, WAVE.spawnZ + 35), zBot = Math.max(camZ - 300, WAVE.beachZ - 75);
     const bands = [], lumps = [];
     for (const w of ocean.waves) {
-      const top = w.zc + 10 * w.L, bot = w.zc - 10 * w.L;
+      const { hi: top, lo: bot } = rowsEnd(w);
       if (bot > zTop || top < zBot) continue;
       if (Math.abs(w.zc - camZ) < 215 || w.id === heroId) bands.push({ w, top, bot, hero: false });
       else lumps.push(w);
@@ -466,8 +466,17 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
    *  rows are at z (two close waves overlap there). */
   function waveBefore(z, next = null) {
     let best = null, dist = 70;
-    for (const w of ocean.waves) { const back = z - (w.zc + 10 * w.L); if ((next ? w.zc < next.zc : back >= -2) && back < dist) { best = w; dist = back; } }
+    for (const w of ocean.waves) { const back = z - (w.zc + 10 * w.L); if ((next ? w.zc < next.zc : back >= -5) && back < dist) { best = w; dist = back; } }
     return best;
+  }
+  /** Where the rows of wave w end { lo, hi }: two waves close together share the flat water between them half and half (their rows ran on over each
+   *  other, two sheets with different foam: hard straight cuts in it). */
+  function rowsEnd(w) {
+    let lo = w.zc - 10 * w.L, hi = w.zc + 10 * w.L;
+    for (const o of ocean.waves) {
+      if (o.zc > w.zc) hi = Math.min(hi, Math.max(w.zc, (hi + o.zc - 10 * o.L) / 2)); else if (o.zc < w.zc) lo = Math.max(lo, Math.min(w.zc, (lo + o.zc + 10 * o.L) / 2));
+    }
+    return { lo, hi };
   }
   /** How much of it is left at z: laceAt(w, z) for the row, times oldFoam[row.k + j] for its column j. */
   const laceAt = (w, z) => ({ k: ocean.waves.indexOf(w) * C, fall: Math.exp(-Math.max(0, z - w.zc - 10 * w.L) / 30) });
@@ -490,6 +499,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
       let r1 = r;
       while (r1 < nRows && rowKind[r1] === 1 && rowW[r1] === wi) r1++;
       const w = waves[wi], before = waveBefore(w.zc - 10 * w.L, w), lace = before && laceAt(before, w.zc - 10 * w.L);      // (as at its last row, where the open sea's foam goes on)
+      const end = rowsEnd(w);
       for (let j = 0; j < C; j++) {
         const x = colX[j];
         ocean.controlPoints(w, x, cp, stOut);
@@ -498,7 +508,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
         for (let rr = r; rr < r1; rr++) {
           evalCR(cp, knots, rowS[rr], rowU[rr], tmp, 0);
           const vi = rr * C + j;
-          pos[vi * 3] = x; pos[vi * 3 + 1] = tmp[1] * f; pos[vi * 3 + 2] = w.zc - tmp[0];
+          pos[vi * 3] = x; pos[vi * 3 + 1] = tmp[1] * f; pos[vi * 3 + 2] = Math.min(end.hi, Math.max(end.lo, w.zc - tmp[0]));
           const si = rowS[rr] + rowU[rr];
           wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = lace && si > 15 ? Math.max(foamOf(b, si, e), lace.fall * oldFoam[lace.k + j] * sstep(15, NSEG, si)) : foamOf(b, si, e); wav[vi * 4 + 3] = thinOf(b, si);
         }

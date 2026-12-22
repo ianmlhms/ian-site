@@ -241,6 +241,7 @@ export function createUI({ root, onAction }) {
         <button type="button" class="primary" data-act="peak">${T.back} <kbd>R</kbd></button>`;
       waveCard.querySelector('[data-act="peak"]').addEventListener('click', (e) => { e.stopPropagation(); onAction('peak'); });
       waveCard.hidden = false; pop.classList.remove('show');       // the last move's pop-up gives way to the card and the banner
+      if (banner.classList.contains('bad')) banner.classList.remove('show');       // he is up again: the card says what the fall cost
       if (!again) cardTimer = setTimeout(() => { waveCard.hidden = true; lastCard = null; }, 6500);
     },
     hideWaveCard() { clearTimeout(cardTimer); waveCard.hidden = true; lastCard = null; },

@@ -51,7 +51,8 @@ export function createChaseCam(camera, ocean) {
     if (!best) return false;
     const y = best.y + Math.min(best.gap * 0.45, 1.6);
     tubePos.set(cx, y, best.z);
-    tubeLook.set(t.x + axis * 9, y + 0.15, best.z * 0.75 + t.z * 0.25 - 0.4);           // along the tube's axis at the mouth, the surfer below it
+    const isLying = t.mode === 'paddle';      // (caught inside: the look goes down to him)
+    tubeLook.set(t.x + axis * (isLying ? 5 : 9), y + (isLying ? -0.9 : 0.15), best.z * 0.75 + t.z * 0.25 - 0.4);           // along the tube's axis at the mouth, the surfer below it
     return true;
   }
 

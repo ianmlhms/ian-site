@@ -80,6 +80,16 @@ export const flow = {
     h.expect(r1.speed > 5 && r1.pts > 0, `with speed (${r1.speed.toFixed(1)} m/s) and points (${r1.pts})`);
     await h.shot("ride");
 
+    h.step("the water: two waves close together never fold the sheet over itself (hard straight cuts in the foam)");
+    const fold = await page.evaluate(async () => {
+      const G = window.__surf, w = G.water(), z = (r, C) => w.mesh.geometry.attributes.position.array[(r * C + C - 1) * 3 + 2];
+      let C = 1; while (w.mesh.geometry.attributes.position.array[C * 3 + 2] === z(0, 1) && C < 4000) C++;      // columns: the first row lies at one z
+      let back = 0;
+      for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 200)); for (let r = 1; r < w.info.rows; r++) back = Math.max(back, z(r, C) - z(r - 1, C)); }
+      return { C, back };
+    });
+    h.expect(fold.C < 4000 && fold.back < 0.01, `the rows only run towards the beach (${JSON.stringify(fold)})`);
+
     h.step("a trick: an air off the top of the face with a grab");
     await page.evaluate(() => { window.__surf.ap.trick = true; window.__surf.ap.nextAir = 0; });
     await until(page, () => window.__surf.stats.moves.some((m) => /^Air/.test(m)) || window.__surf.stats.wipes > 0 || window.__surf.player.s.mode === "paddle", 30000).catch(() => {});
