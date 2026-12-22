@@ -22,6 +22,8 @@ const NARROW = 2.9, // m from the middle to the edge
 // shortcut: it disappears in view, let it reverse once cars can drive backwards.
 const STANDOFF = 10,
   BONNET = 6; // m between the middles of the two cars
+const GRIP = 4.5, // m/s2 sideways in a bend
+  BEND = 10; // m: a kink between shorter pieces counts as spread over this length
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 
 const laneOffsets = new WeakMap();
@@ -216,6 +218,8 @@ export function traffic(scene, world, transport) {
       const limit = Math.min(
         (next.e.limit / 3.6) * c.ability,
         next.e.round ? 6.6 : turn > 1.08 ? 4.7 : turn > 0.48 ? 8.6 : Infinity,
+        // A bend of the map is many short pieces with a small turn each.
+        Math.sqrt((GRIP * Math.max(BEND, (q.e.len + next.e.len) / 2)) / Math.max(turn, 0.01)),
       );
       target = Math.min(target, Math.sqrt(limit * limit + Math.max(0, d - 2) * 6));
       d += next.e.len;

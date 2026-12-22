@@ -201,6 +201,26 @@ const { chromium } = require('playwright');
         ai.move(blocker, 1 / 30, i / 30);
         gone = i / 30;
       }
+      // A hairpin made of short pieces, 24 degrees each, after a straight.
+      ai.reset();
+      under = null;
+      let last = node(400, 0),
+        from = node(300, 0);
+      const straight = edge(from, last, 3);
+      straight.limit = 90;
+      for (let i = 1; i <= 7; i++) {
+        const h = i * 0.42,
+          to = node(last.x + 6 * Math.cos(h), last.z + 6 * Math.sin(h));
+        edge(last, to, 3).limit = 90;
+        last = to;
+      }
+      edge(last, node(last.x - 100, last.z), 3).limit = 90;
+      const bending = car(0, straight, 20, 20);
+      let inBend = 0;
+      for (let i = 0; i < 400 && bending.e; i++) {
+        ai.move({ ...player, x: 400, z: 80 }, 1 / 30, i / 30);
+        if (bending.e && bending.e !== straight && bending.e.len < 10) inBend = Math.max(inBend, bending.v);
+      }
       // The same across the bonnet, but a car queueing behind the player stays.
       const stays = (x, z, heading) => {
         ai.reset();
@@ -230,6 +250,7 @@ const { chromium } = require('playwright');
         nearSide,
         room,
         gone,
+        inBend,
         across,
         queued,
         contact: !!hit,
@@ -247,6 +268,7 @@ const { chromium } = require('playwright');
     assert(result.paired && result.waits && result.goes);
     assert(result.lets && result.room > 16, 'cars give way to the player');
     assert(result.gone > 9 && result.gone < 15, 'a stand-off ends');
+    assert(result.inBend > 5 && result.inBend < 13, 'traffic slows down for a hairpin');
     assert(!result.across && result.queued, 'only a car across the bonnet leaves, not one in the queue');
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);
