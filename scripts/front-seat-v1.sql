@@ -11,6 +11,8 @@ create table if not exists public.front_seat_people (
 
 -- The "home" button: a place {name, lat, lon}. The address is data, set by hand, never in this repo.
 alter table public.front_seat_people add column if not exists home jsonb;
+-- Places the map search does not know: [{name, lat, lon}], set by hand like home.
+alter table public.front_seat_people add column if not exists places jsonb;
 
 create or replace function public.front_seat_member() returns boolean
 language sql stable security definer set search_path = public as

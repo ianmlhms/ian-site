@@ -18,7 +18,7 @@ export const flow = {
   touch: true,
   backend: {
     tables: {
-      front_seat_people: () => (member ? [{ user_id: ME, seat: "a", name: "Anna", home: { name: "Test home, Teststad", lat: 49.62, lon: 6.15 } }, { user_id: OTHER, seat: "b", name: "Ben" }] : []),
+      front_seat_people: () => (member ? [{ user_id: ME, seat: "a", name: "Anna", home: { name: "Test home, Teststad", lat: 49.62, lon: 6.15 }, places: [{ name: "Test garage, Suburb", lat: 49.6, lon: 6.14 }] }, { user_id: OTHER, seat: "b", name: "Ben" }] : []),
       front_seat_log: () => (member ? log : []),
       front_seat_trips: ({ url, method, body }) => {
         if (method === "POST") {
@@ -78,6 +78,10 @@ export const flow = {
     await h.goto("/vir.html");
     await page.click('[data-home="1"]');
     h.eq(await page.inputValue('[data-place="1"]'), "Test home, Teststad", "home button fills the field");
+    await page.fill('[data-place="0"]', "garage suburb");
+    await page.click('[data-sugg="0"] [data-k="0"]');
+    h.eq(await page.inputValue('[data-place="0"]'), "Test garage, Suburb", "a place only we know is found");
+    await h.goto("/vir.html");
     await pick(0, "alpha");
     await pick(1, "bravo");
     await page.waitForFunction(() => document.querySelector("[data-min]")?.value === "20");

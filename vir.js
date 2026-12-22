@@ -90,7 +90,7 @@ const others = () => live().filter((t) => t.id !== draft.id);
 
 async function load() {
   const [p, t, l] = await Promise.all([
-    sb.from("front_seat_people").select("user_id,seat,name,home"),
+    sb.from("front_seat_people").select("user_id,seat,name,home,places"),
     sb.from("front_seat_trips").select("*").order("created_at"),
     sb.from("front_seat_log").select("trip_id,action,by_user,at,legs").order("id", { ascending: false }).limit(100),
   ]);
@@ -186,6 +186,14 @@ function recentPlaces() {
     for (const leg of t.legs) for (const place of [leg.from, leg.to]) if (!seen.has(place.name)) seen.set(place.name, place);
   }
   return [...seen.values()].slice(0, 6);
+}
+
+/* Places the map search does not know (people.places) and recent ones, matched by every typed word. */
+function knownPlaces(query) {
+  const words = plain(query).split(/\s+/);
+  const all = [...people.flatMap((p) => p.places ?? []), ...recentPlaces()];
+  const hits = all.filter((place) => words.every((word) => plain(place.name).includes(word)));
+  return [...new Map(hits.map((place) => [place.name, place])).values()].slice(0, 3);
 }
 
 /* ---------- draft ---------- */
@@ -355,18 +363,21 @@ function wirePlace(input) {
     abort?.abort();
     const query = input.value.trim();
     if (query.length < 3) { box.textContent = ""; showRecent(); return; }
+    const known = knownPlaces(query);
+    offer(known);
     timer = setTimeout(async () => {
       abort = new AbortController();
       const near = draft.places.find((p) => p.lat != null) || recentPlaces().find((p) => p.lat != null) || LUXEMBOURG;
       try {
-        const places = await searchPlaces(query, near, abort.signal);
+        const found = await searchPlaces(query, near, abort.signal);
+        const places = [...known, ...found.filter((f) => !known.some((k) => k.name === f.name))];
         offer(places);
         if (!places.length) box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
       }
       catch (error) {
         if (error.name === "AbortError") return;
         console.warn("[vir] search", error);
-        box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
+        if (!known.length) box.innerHTML = `<span class="small" role="status">${esc(tr("notFound"))}</span>`;
       }
     }, 350);
   };
