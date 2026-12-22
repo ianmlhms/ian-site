@@ -164,12 +164,12 @@ function tick(){
   let s=Math.floor((Date.now()-startTime)/1000);
   $('timer').textContent=s;
   let mins=(Date.now()-startTime)/MS_PER_MIN;
-  if(mins>0)$('wpm').textContent=Math.round((pos/5)/mins);
+  const words=text.slice(0,pos).split(' ').length-(pos<text.length?1:0);if(mins>0)$('wpm').textContent=Math.round(words/mins);
 }
 function finish(acc){
   done=true;clearInterval(timerInt);state='over';
   let secs=(Date.now()-startTime)/1000;
-  let wpm=Math.round((text.split(' ').length)/(secs/60));
+  let wpm=Math.round((text.split(' ').length)/(secs/60));$('wpm').textContent=wpm;
   window.score=Math.max(window.score||0,wpm);Arcade.gameOver(wpm);
   if(wpm>best){best=wpm;storageSet(BEST_KEY,String(best))}
   $('bestHud').textContent=best;
