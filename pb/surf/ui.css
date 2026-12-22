@@ -113,7 +113,7 @@ body.touch #touchControls{display:block}
 body.menuopen #touchControls{display:none}
 #touchControls .pad{position:absolute;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:150px;height:76px;border:1.5px solid #fffb;background:#0b2a3640;pointer-events:auto;touch-action:none;display:grid;place-items:center}
 #touchControls .pad .knob{width:56px;height:56px;border:1.5px solid #fff;background:#ffffff38}
-#touchControls .pad .lbl{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font:500 10px var(--mono);color:#fff;text-shadow:var(--halo);letter-spacing:.1em}
+#touchControls .pad .lbl{position:absolute;inset:0 10px;display:grid;align-items:center;text-align-last:justify;font:500 12px var(--mono);color:#fff;text-shadow:var(--halo);pointer-events:none}      /* one arrow at each end of the pad (under it they were cut off by the screen's edge) */
 #touchControls .btns{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:62px 62px 84px;grid-template-rows:62px 84px;gap:8px;pointer-events:none}
 #touchControls .tbtn{pointer-events:auto;touch-action:none;border:1.5px solid #fffb;background:#0b2a3640;color:#fff;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;text-shadow:var(--halo)}
 #touchControls .tbtn .ic{font-size:20px;line-height:1}

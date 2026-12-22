@@ -10,7 +10,7 @@ export const TIMES = {
   mettes: { label: 'Mëttes', sun: [0.28, 0.83, 0.48], sunColor: [1.0, 0.97, 0.92], sunPower: 3.1, zenith: [0.07, 0.24, 0.62], horizon: [0.42, 0.6, 0.8], ambient: 1.0 },
   nomettes: { label: 'Nomëttes', sun: [0.5, 0.52, 0.69], sunColor: [1.0, 0.93, 0.83], sunPower: 3.0, zenith: [0.11, 0.31, 0.68], horizon: [0.52, 0.66, 0.8], ambient: 0.95 },
   owes: { label: 'Owes', sun: [0.36, 0.1, 0.93], sunColor: [1.0, 0.58, 0.3], sunPower: 2.6, zenith: [0.13, 0.22, 0.5], horizon: [0.98, 0.6, 0.4], ambient: 0.7 },
-  nuecht: { label: 'Nuecht', sun: [-0.3, 0.55, 0.78], sunColor: [0.62, 0.72, 1.0], sunPower: 0.5, zenith: [0.012, 0.022, 0.06], horizon: [0.05, 0.08, 0.15], ambient: 0.22, night: 1 },
+  nuecht: { label: 'Nuecht', sun: [-0.3, 0.55, 0.78], sunColor: [0.62, 0.74, 1.0], sunPower: 1.0, zenith: [0.022, 0.04, 0.105], horizon: [0.085, 0.14, 0.25], ambient: 0.45, night: 1 },
 };
 export const WEATHERS = {
   klor: { label: 'Klor', cover: 0.16, fog: 0.00055, wind: 0.55, swell: 0.9, dim: 1, gray: 0 },
@@ -104,7 +104,7 @@ export function createEnv({ time = 'random', weather = 'random', random = Math.r
       sunLight.color.copy(sc).multiplyScalar(0.9);
       sunLight.intensity = 1;
       hemi.color.copy(z).lerp(h, 0.35).multiplyScalar(1.6 * cur.ambient + 0.1);
-      hemi.color.r += 0.14 * cur.night; hemi.color.g += 0.2 * cur.night; hemi.color.b += 0.34 * cur.night;       // moonlight on the surfers
+      hemi.color.r += 0.24 * cur.night; hemi.color.g += 0.34 * cur.night; hemi.color.b += 0.55 * cur.night;       // moonlight on the surfers
       hemi.groundColor.setRGB(0.05, 0.28, 0.32).multiplyScalar(0.9 * cur.ambient + 0.1);
       if (scene.fog) { scene.fog.color.copy(uniforms.uFogColor.value); scene.fog.density = cur.fogDensity; }
     },
