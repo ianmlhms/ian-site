@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Road Crossing - Arcade</title>
+<title data-en="Road Crossing - Arcade">Road Crossing - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -28,14 +28,14 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 /* sideways phone: two rows of levels, so Play is on screen */
 @media(max-height:420px){.arcade-overlay{padding:6px}.arcade-panel{width:min(520px,100%);padding:10px 12px}.arcade-panel h1,.arcade-panel h2{font-size:22px;margin:0 0 4px}.arcade-panel p{font-size:12px;line-height:1.3;margin:4px 0}.levels{grid-template-columns:repeat(10,1fr);gap:4px}.levels button{min-height:40px}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="crossy-road" data-arcade-title="Road Crossing"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="crossy-road" data-arcade-title="Road Crossing"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Road Crossing arcade game"></canvas>
+  <canvas id="c" role="img" aria-label="Strooss iwwerquéieren" data-en-aria="Road Crossing arcade game"></canvas>
   <div class="arcade-hud">
     <span class="arcade-pill" id="hudMain"></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -45,8 +45,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -79,7 +79,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -212,7 +212,7 @@ const getLane=y=>lanes.find(l=>l.y===y);
 
 /* ---------- HUD + panels ---------- */
 function updateHud(){
-  $('hudMain').innerHTML=mode==='endless'?'Score <b>'+rows+'</b>':'Level '+level+' <b>'+Math.min(rows,levelLen)+'/'+levelLen+'</b>';
+  $('hudMain').innerHTML=mode==='endless'?L('Punkten <b>','Score <b>')+rows+'</b>':'Level '+level+' <b>'+Math.min(rows,levelLen)+'/'+levelLen+'</b>';
   $('bestHud').textContent=prog.eb;
 }
 function startEndless(){hidePanel();begin('endless')}
@@ -232,7 +232,7 @@ function buildLevelGrid(){
     const unlocked=TEST_MODE||n<=prog.lvl;
     b.textContent=unlocked?String(n):'🔒';
     b.disabled=!unlocked;
-    b.setAttribute('aria-label',unlocked?'Level '+n:'Level '+n+' locked');
+    b.setAttribute('aria-label',unlocked?'Level '+n:'Level '+n+L(' gespaart',' locked'));
     if(unlocked)b.className=n<prog.lvl?'cleared':'next';
     if(unlocked)b.addEventListener('click',()=>{if(panelReady())startLevel(n)});
     grid.appendChild(b);
@@ -241,9 +241,9 @@ function buildLevelGrid(){
   return wrap;
 }
 function showMenu(){
-  showPanel({title:'Road Crossing',
-    body:'Hop with ← ↑ ↓ → (or WASD) or the on-screen pad. Dodge cars and trains, ride the logs.'+(prog.eb>0?' Best: '+prog.eb+'.':''),
-    extra:buildLevelGrid(),label:'Play endless',action:startEndless});
+  showPanel({title:L('Strooss iwwerquéieren','Road Crossing'),
+    body:L('Spréng mat ← ↑ ↓ → (oder WASD) oder mat de Knäppercher um Ecran. Wäich Autoen an Zich aus a spréng op d\'Bamstämm.','Hop with ← ↑ ↓ → (or WASD) or the on-screen pad. Dodge cars and trains, ride the logs.')+(prog.eb>0?' Best: '+prog.eb+'.':''),
+    extra:buildLevelGrid(),label:L('Endlos spillen','Play endless'),action:startEndless});
 }
 function die(){
   state='dead';flash=REDUCED?0:1;
@@ -251,21 +251,21 @@ function die(){
     if(rows>prog.eb){prog.eb=rows;pushProg()}
     Arcade.gameOver(rows);
     updateHud();
-    showPanel({title:'Splat!',big:rows,bestLine:'Best '+prog.eb,label:'Try again',action:retry,label2:'Menu',action2:toMenu});
+    showPanel({title:L('Platsch!','Splat!'),big:rows,bestLine:L('Rekord ','Best ')+prog.eb,label:L('Nach eng Kéier','Try again'),action:retry,label2:L('Menü','Menu'),action2:toMenu});
   }else{
-    showPanel({title:'Splat!',body:'Level '+level+' - '+Math.min(rows,levelLen)+' of '+levelLen+' rows.',label:'Try again',action:retry,label2:'Menu',action2:toMenu});
+    showPanel({title:L('Platsch!','Splat!'),body:'Level '+level+' - '+Math.min(rows,levelLen)+L(' vun ',' of ')+levelLen+L(' Reien.',' rows.'),label:L('Nach eng Kéier','Try again'),action:retry,label2:L('Menü','Menu'),action2:toMenu});
   }
 }
 function winLevel(){
   state='win';
   if(level>=prog.lvl&&prog.lvl<=N_LEVELS){prog.lvl=level+1;pushProg()}
-  if(level<N_LEVELS)showPanel({title:'Level '+level+' clear',body:'Level '+(level+1)+' unlocked.',label:'Next level',action:nextLevel,label2:'Menu',action2:toMenu});
-  else showPanel({title:'Level '+level+' clear',body:'You beat every level!',label:'Menu',action:toMenu});
+  if(level<N_LEVELS)showPanel({title:'Level '+level+L(' gepackt',' clear'),body:'Level '+(level+1)+L(' ass fräi.',' unlocked.'),label:L('Nächste Level','Next level'),action:nextLevel,label2:L('Menü','Menu'),action2:toMenu});
+  else showPanel({title:'Level '+level+L(' gepackt',' clear'),body:L('Du hues all Level gepackt!','You beat every level!'),label:L('Menü','Menu'),action:toMenu});
 }
 function pauseGame(){
   if(state!=='play')return;
   state='paused';
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='play'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='play'}});
 }
 
 /* ---------- main loop ---------- */
@@ -282,7 +282,7 @@ function draw(ts){
     X.fillRect(0,ly,W,SZ);
     if(l.type==='finish'){
       X.fillStyle='#1a1204';X.font='800 18px '+FONT;X.textAlign='center';
-      X.fillText('🏁 FINISH 🏁',W/2,ly+26);
+      X.fillText(L('🏁 ZIL 🏁','🏁 FINISH 🏁'),W/2,ly+26);
     }
     if(l.type==='road'){
       X.strokeStyle='rgba(232,232,240,0.12)';X.lineWidth=1;X.setLineDash([10,10]);
