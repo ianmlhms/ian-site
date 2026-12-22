@@ -251,7 +251,7 @@ void main() {
   if (uBoard.w > 0.0 && dot(bd, bd) < 2.5) {
     float al = dot(bd, uBoardDir), el = length(vec2(al, sqrt(max(0.0, dot(bd, bd) - al * al)) * 3.0));
     col *= 1.0 - 0.45 * (1.0 - smoothstep(0.7, 1.25, el));
-    foam = max(foam, uBoard.w * smoothstep(0.7, 0.92, el) * (1.0 - smoothstep(1.0, 1.35, el)) * smoothstep(0.4, 0.62, texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
+    foam = max(foam, uBoard.w * smoothstep(0.7, 0.92, el) * (1.0 - smoothstep(1.0, 1.35, el)) * smoothstep(0.38, 0.8, texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
   }
   vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
   float fd = max(dot(fN, L), 0.0);

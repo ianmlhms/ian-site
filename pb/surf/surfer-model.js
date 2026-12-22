@@ -472,9 +472,11 @@ export function createSurferModel({ scene, suit = 0x35404b, panel = 0x3aa6bf, sk
       if (lying) side.set(0, 0, 1);
       J.lHip.copy(J.pelvis).addScaledVector(side, 0.1); J.rHip.copy(J.pelvis).addScaledVector(side, -0.1);
       if (!lying && !wiping) side.set(Math.cos(P.twist), 0, -Math.sin(P.twist));
+      // square to the spine like the torso mesh (level shoulders on a leaning back left a gap between the chest and the arm)
+      tmpB.subVectors(J.chest, J.pelvis).normalize();
+      if (!lying) side.addScaledVector(tmpB, -side.dot(tmpB)).normalize();
       J.lSh.copy(J.chest).addScaledVector(side, 0.17); J.rSh.copy(J.chest).addScaledVector(side, -0.17);
       if (lying) { J.lSh.z = J.chest.z + 0.19; J.rSh.z = J.chest.z - 0.19; J.lHip.z = 0.07; J.rHip.z = -0.07; }
-      tmpB.subVectors(J.chest, J.pelvis).normalize();
       J.neck.copy(J.chest).addScaledVector(tmpB, 0.075);
       J.head.copy(J.neck).addScaledVector(tmpC.subVectors(L.headAt, J.neck).normalize(), 0.1);
       J.lFoot.copy(L.lFoot); J.rFoot.copy(L.rFoot); J.lHand.copy(L.lHand); J.rHand.copy(L.rHand);

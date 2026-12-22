@@ -7,6 +7,8 @@ import { mulberry32, sstep } from './noise.js';
 
 const THREE = window.THREE;
 
+const MIST_ALONG = WAVE.speed * 0.75;      // m/s towards the beach: spray off the board goes with the wave (left standing, the face rolls over it)
+
 const PARTICLE_VS = /* glsl */`
 attribute vec4 aData;            // size (m), alpha, kind (0 droplet, 1 bubble, 2 mist), seed
 attribute vec3 aVel;             // m/s: droplets are drawn as fine streaks along their motion on screen
@@ -16,25 +18,30 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
   gl_Position = projectionMatrix * mv;
-  float size = aData.x * uScale / max(0.5, -mv.z);
+  float grain = fract(aData.w * 7.31);                   // most droplets are fine dust, a few are big drops (all alike they look like tacks)
+  float size = aData.x * (aData.z < 0.5 ? 0.4 + 1.3 * grain * grain * grain : 1.0) * uScale / max(0.5, -mv.z);
   vec2 dir = vec2(1.0, 0.0);
   float full = size;
   vShape = vec2(1.0, 1.0);
   if (aData.z < 0.5) {
     // a droplet: a thin streak (its width a third of its size, at least a pixel) as long as its motion in a short exposure
     float len = 0.0;
-    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.021, 1.0));
+    vec4 p2 = projectionMatrix * (modelViewMatrix * vec4(position + aVel * 0.024 * (0.4 + grain), 1.0));
     if (p2.w > 0.05 && gl_Position.w > 0.05) {
       vec2 d = (p2.xy / p2.w - gl_Position.xy / gl_Position.w) * uRes * 0.5;
       len = min(length(d), 90.0);
       if (len > 0.5) dir = d / length(d);
     }
-    float thick = clamp(size * 0.3, 1.3, max(1.6, uRes.y / 340.0));      // hair-fine even close to the camera
+    float thick = clamp(size * 0.36, 1.1, max(1.6, uRes.y / 300.0));      // hair-fine even close to the camera
     float along = max(len + size * 0.6, thick * 1.5);
     full = min(along + thick, 200.0);
     vShape = vec2(along / full, thick / full);       // half-length and half-width as fractions of the sprite
   }
-  if (aData.z > 1.5) vShape.x = smoothstep(0.3, 1.6, aData.x);        // a small puff is only a breath of mist
+  if (aData.z > 1.5) {
+    vShape.x = smoothstep(0.3, 1.6, aData.x);           // a small puff is only a breath of mist
+    vec4 near = projectionMatrix * vec4(mv.xy, min(mv.z + aData.x * 0.4, -0.3), 1.0);     // it is a ball, not a card: the wave behind it does not cut it
+    gl_Position.z = near.z / near.w * gl_Position.w;
+  }
   vDir = dir;
   gl_PointSize = max(full, 1.0);
   vAlpha = aData.y * (aData.z < 0.5 ? clamp(size * 0.6, 0.35, 1.0) : 1.0); vKind = aData.z; vSeed = aData.w;
@@ -76,8 +83,8 @@ void main() {
     // a droplet: one fine streak, round and bright at the head, thinning out along the tail
     float t = dot(c, vDir) / vShape.x;                  // -1 tail .. +1 head
     float w = dot(c, vec2(-vDir.y, vDir.x)) / vShape.y;  // across, in streak widths
-    float slim = mix(0.35, 1.3, smoothstep(-1.0, 0.75, t));
-    float strand = exp(-w * w * 1.4 / (slim * slim)) * smoothstep(-1.0, 0.6, t) * (1.0 - smoothstep(0.8, 1.0, t));
+    float slim = mix(0.5, 1.1, smoothstep(-1.0, 0.2, t)) * mix(1.0, 0.7, smoothstep(0.4, 1.0, t));
+    float strand = exp(-w * w * 1.4 / (slim * slim)) * smoothstep(-1.0, 0.1, t) * (1.0 - smoothstep(0.45, 1.0, t));
     if (strand < 0.02) discard;
     float shade = 0.75 + 0.25 * dot(normalize(vec2(L.x, L.y) + 1e-4), vDir);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.55 * shade + ambL * 0.85) + sunL * fwd * 0.9;
@@ -90,9 +97,9 @@ void main() {
   } else {                      // mist: a soft sunlit puff with a wispy edge
     float r = dot(c, c);
     if (r > 1.0) discard;
-    float n = 1.5 * smoothstep(0.3, 0.8, texture2D(uCloudTex, c * 0.16 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.25);
+    float n = 1.8 * smoothstep(0.38, 0.8, texture2D(uCloudTex, c * 0.22 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.12);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
-    a *= exp(-r * 3.2) * 0.32 * n * vShape.x;
+    a *= exp(-r * 3.0) * (1.0 - r) * 0.2 * n * vShape.x;
   }
   col = applyFog(col, d, -V);
   gl_FragColor = vec4(col, a);
@@ -365,6 +372,8 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
         const out = 2 + rnd() * 3 + speed * 0.25 * k;
         emit(x - dx * 0.6 + r(0.2), y + 0.05, z - dz * 0.6 + r(0.2), -dz * side * out + dx * speed * 0.35 + r(0.6), 1.6 + k * (2 + rnd() * 3.5), dx * side * out + dz * speed * 0.35 + r(0.6), 0.018 + rnd() * 0.028 + k * 0.02, 0.45 + rnd() * 0.45, 0, 1.2);
       }
+      // the drops fly out of a low sheet of white water
+      if (rnd() < k) emit(x - dx * 0.7, y + 0.15, z - dz * 0.7, -dz * side * 2.5 + dx * speed * 0.3, 1.2 + k, dx * side * 2.5 - MIST_ALONG, 0.7 + rnd() * 0.5, 0.3 + rnd() * 0.2, 2, 1.1);
     },
     /** A big fan of spray thrown off the rail in a hard turn (a snap off the top, a cutback): streaky droplets high into the air
      * plus soft sunlit mist. (dx, dz) board direction, side = which way the spray goes (+1 right of the board), k 0..1. */
@@ -381,7 +390,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       }
       // mist: a few puffs (a hard carve fires this every 45 ms: more puffs piled up into a white cloud that hid the rider)
       const nm = Math.round((0.5 + 1.3 * k) * scale);
-      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 + dz * speed * 0.15 + r(0.8), 0.9 + rnd() * 1.3 * k, 0.8 + rnd() * 0.7, 2, 1.1);
+      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 - MIST_ALONG + r(0.8), 0.9 + rnd() * 1.3 * k, 0.8 + rnd() * 0.7, 2, 1.1);
     },
     /** A fan of spray (a snap, a landing, a wipeout). */
     burst(x, y, z, n, power = 1) {
