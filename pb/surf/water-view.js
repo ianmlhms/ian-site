@@ -77,10 +77,10 @@ void main() {
     dn = d1.xy + d2.xy * 0.65;
     #ifndef LOW
     // fine wind chop close by: it breaks the sun's reflection up into small glints
-    dn += (texture2D(uNormTex, vWorld.xz * 0.41 + vec2(uTime * 0.05, -uTime * 0.03)).xy * 2.0 - 1.0) * 0.6 * (1.0 - smoothstep(12.0, 70.0, dist));
+    if (dist < 70.0) dn += (texture2D(uNormTex, vWorld.xz * 0.41 + vec2(uTime * 0.05, -uTime * 0.03)).xy * 2.0 - 1.0) * 0.6 * (1.0 - smoothstep(12.0, 70.0, dist));
     #endif
     dn *= (0.13 + 0.22 * uWind) * uRipple * (1.0 - lod * 0.75);
-    if (onWave > 0.5) {
+    if (b > 0.25 && onWave > 0.5) {
       vec3 d3 = texture2D(uNormTex, vec2(vWorld.x * 0.05, s * 6.0 - uTime * 0.11)).xyz * 2.0 - 1.0;
       dn += d3.xy * (0.24 + 0.2 * thin) * smoothstep(0.25, 0.9, b) * uRipple * waveK;
     }
@@ -133,7 +133,7 @@ void main() {
   #ifdef LOW
   float caus = 0.0;
   #else
-  float caus = caustic(hitXZ) * smoothstep(10.0, 1.0, depth) * sunVis;
+  float caus = depth < 10.0 ? caustic(hitXZ) * smoothstep(10.0, 1.0, depth) * sunVis : 0.0;
   #endif
   vec3 floorCol = sb2.rgb * sb2.rgb * vec3(0.5, 0.82, 0.78) * (sunL * sunUp * (0.32 + 1.25 * caus) + ambL * 0.24);
   vec3 absorb = vec3(0.75, 0.2, 0.16);
@@ -227,14 +227,14 @@ void main() {
   // the pattern's own gradients: where it changes over, the pixel next door has another uv and the automatic mip level draws a dotted line
   vec2 bx = dFdx(boreUv), by = dFdy(boreUv), sx = dFdx(vec2(vWorld.x, s)), sy = dFdy(vec2(vWorld.x, s));
   if (fb > 0.001 || floorK > 0.01 || atBoard) {
-    bool onIt = waveK > 0.1 + 0.8 * textureGrad(uNoiseTex, vWorld.xz * 0.05, bx * 0.05, by * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
+    bool onIt = waveK > 0.1 + 0.8 * texture2D(uNoiseTex, vWorld.xz * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
     bool bore = b > 1.66 && onIt;                                         // its foam tumbles along with the wave
     bool face = b <= 1.66 && onIt;
     vec2 fp = bore ? boreUv : face ? vec2(vWorld.x, s) : vWorld.xz;
     vec2 fx = face ? sx : bx, fy = face ? sy : by;
     vec2 fk = bore ? vec2(0.06) : face ? vec2(0.055, 4.2) : vec2(0.045);
     float n1 = textureGrad(uNoiseTex, fp * fk + vec2(0.0, bore ? 0.0 : face ? -uTime * 0.085 : uTime * 0.004), fx * fk, fy * fk).g;
-    float n2 = textureGrad(uNoiseTex, vWorld.xz * 0.17 + vec2(uTime * 0.012, 0.0), bx * 0.17, by * 0.17).g;
+    float n2 = texture2D(uNoiseTex, vWorld.xz * 0.17 + vec2(uTime * 0.012, 0.0)).g;
     float nn = n1 * 0.62 + n2 * 0.38;
     float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) * smoothstep(0.12, 0.28, fb) : 0.0;      // (hardly any foam: no lone white crumbs on the glassy face)
   #ifndef LOW
@@ -251,19 +251,21 @@ void main() {
       foam = max(foam * (1.0 - floorK * 0.6), smoothstep(0.42, 0.7, fs * 0.65 + fs2 * 0.45) * floorK * (0.6 + 0.4 * smoothstep(1.2, 1.5, b)));
     }
   #endif
-    // thick foam is lumpy: lit from the sun's side, blue shade in the hollows
-    vec2 nk = bore ? vec2(0.1) : face ? vec2(0.09, 5.0) : vec2(0.11);
-    vec2 fb2 = textureGrad(uNormTex, fp * nk - vec2(0.0, face ? uTime * 0.06 : 0.0), fx * nk, fy * nk).xy * 2.0 - 1.0;
     // where the board sits in the water: a dark patch under it and a broken white line along its rails
     if (atBoard) {
       float al = dot(bd, uBoardDir), el = length(vec2(al, sqrt(max(0.0, dot(bd, bd) - al * al)) * 3.0));
       col *= 1.0 - 0.45 * (1.0 - smoothstep(0.7, 1.25, el));
       foam = max(foam, uBoard.w * smoothstep(0.7, 0.92, el) * (1.0 - smoothstep(1.0, 1.35, el)) * smoothstep(0.38, 0.8, texture2D(uNoiseTex, vWorld.xz * 0.9 - uBoardDir.xz * uTime).g));
     }
-    vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
-    float fd = max(dot(fN, L), 0.0);
-    vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + ambL * 0.72);
-    col = mix(col, foamCol, foam * 0.96);
+    if (foam > 0.004) {
+      // thick foam is lumpy: lit from the sun's side, blue shade in the hollows
+      vec2 nk = bore ? vec2(0.1) : face ? vec2(0.09, 5.0) : vec2(0.11);
+      vec2 fb2 = textureGrad(uNormTex, fp * nk - vec2(0.0, face ? uTime * 0.06 : 0.0), fx * nk, fy * nk).xy * 2.0 - 1.0;
+      vec3 fN = normalize(N + vec3(fb2.x, 0.25, fb2.y) * 1.5);
+      float fd = max(dot(fN, L), 0.0);
+      vec3 foamCol = mix(vec3(0.42, 0.66, 0.76), vec3(0.93, 0.97, 1.0), smoothstep(0.2, 0.75, nn * 0.75 + fd * 0.45)) * (mix(sunL, uSunColor * 0.75, lowSun) * (0.12 + 0.88 * fd) * 0.36 + ambL * 0.72);
+      col = mix(col, foamCol, foam * 0.96);
+    }
   }
   col = applyFog(col, dist, -V);
   gl_FragColor = vec4(col, 1.0);
@@ -412,7 +414,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     return lumps;
   }
 
-  const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C), eTab = new Float64Array(16 * C);
+  const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C), oldFoam = new Float64Array(16 * C);
   /** The wave that left its foam on the water at z: the nearest one in front of it (towards the beach), or null. next = the wave whose front
    *  rows are at z (two close waves overlap there). */
   function waveBefore(z, next = null) {
@@ -420,11 +422,8 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     for (const w of ocean.waves) { const back = z - (w.zc + 10 * w.L); if ((next ? w.zc < next.zc : back >= -2) && back < dist) { best = w; dist = back; } }
     return best;
   }
-  /** How much of it is left at z, column j. */
-  function laceAt(w, z, j) {
-    const k = ocean.waves.indexOf(w) * C + j, on = k < bTab.length ? sstep(1.48, 1.78, bTab[k]) : 0;
-    return on && on * LACE * (1 - 0.6 * eTab[k]) * Math.exp(-Math.max(0, z - w.zc - 10 * w.L) / 30);
-  }
+  /** How much of it is left at z: laceAt(w, z) for the row, times oldFoam[row.k + j] for its column j. */
+  const laceAt = (w, z) => ({ k: ocean.waves.indexOf(w) * C, fall: Math.exp(-Math.max(0, z - w.zc - 10 * w.L) / 30) });
   function update(camX, camZ, heroId, t) {
     const t0 = performance.now();
     const cx = Math.round(camX / centreSpacing) * centreSpacing;
@@ -433,7 +432,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     const waves = ocean.waves;
     // per wave and column: break state and height (lace behind broken waves, lumps far away)
     const nw = Math.min(16, waves.length);
-    for (let wi = 0; wi < nw; wi++) for (let j = 0; j < C; j++) { ocean.stateAt(waves[wi], colX[j], stOut); bTab[wi * C + j] = stOut.b; hTab[wi * C + j] = stOut.h; eTab[wi * C + j] = stOut.e; }
+    for (let wi = 0; wi < nw; wi++) for (let j = 0; j < C; j++) { ocean.stateAt(waves[wi], colX[j], stOut); bTab[wi * C + j] = stOut.b; hTab[wi * C + j] = stOut.h; oldFoam[wi * C + j] = LACE * sstep(1.48, 1.78, stOut.b) * (1 - 0.6 * stOut.e); }
     const fadeX = new Float64Array(C);
     for (let j = 0; j < C; j++) fadeX[j] = 1 - sstep(250, 325, Math.abs(colX[j] - camX));
     // band rows: wave by wave, column by column
@@ -443,7 +442,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
       const wi = rowW[r];
       let r1 = r;
       while (r1 < nRows && rowKind[r1] === 1 && rowW[r1] === wi) r1++;
-      const w = waves[wi], before = waveBefore(w.zc - 10 * w.L, w);
+      const w = waves[wi], before = waveBefore(w.zc - 10 * w.L, w), lace = before && laceAt(before, w.zc - 10 * w.L);      // (as at its last row, where the open sea's foam goes on)
       for (let j = 0; j < C; j++) {
         const x = colX[j];
         ocean.controlPoints(w, x, cp, stOut);
@@ -454,7 +453,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
           const vi = rr * C + j;
           pos[vi * 3] = x; pos[vi * 3 + 1] = tmp[1] * f; pos[vi * 3 + 2] = w.zc - tmp[0];
           const si = rowS[rr] + rowU[rr];
-          wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = before && si > 15 ? Math.max(foamOf(b, si, e), laceAt(before, w.zc - tmp[0], j) * sstep(15, NSEG, si)) : foamOf(b, si, e); wav[vi * 4 + 3] = thinOf(b, si);
+          wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = lace && si > 15 ? Math.max(foamOf(b, si, e), lace.fall * oldFoam[lace.k + j] * sstep(15, NSEG, si)) : foamOf(b, si, e); wav[vi * 4 + 3] = thinOf(b, si);
         }
       }
       r = r1;
@@ -462,14 +461,14 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     // sparse rows: open sea with the far waves as soft lumps, foam lace behind broken waves
     for (let rr = 0; rr < nRows; rr++) {
       if (rowKind[rr] !== 0) continue;
-      const z = rowZ[rr], fz = 1 - sstep(250, 330, Math.abs(z - camZ)), before = waveBefore(z);
+      const z = rowZ[rr], fz = 1 - sstep(250, 330, Math.abs(z - camZ)), before = waveBefore(z), lace = before && laceAt(before, z);
       for (let j = 0; j < C; j++) {
         const x = colX[j];
         let y = 0;
         for (const w of lumps) { const p = (w.zc - z) / w.L / 4; if (p > -2.6 && p < 2.6) y += hTab[waves.indexOf(w) * C + j] * Math.exp(-p * p); }
         const vi = rr * C + j;
         pos[vi * 3] = x; pos[vi * 3 + 1] = y * fadeX[j] * fz; pos[vi * 3 + 2] = z;
-        wav[vi * 4] = 0; wav[vi * 4 + 1] = -1; wav[vi * 4 + 2] = before ? laceAt(before, z, j) : 0; wav[vi * 4 + 3] = 0;
+        wav[vi * 4] = 0; wav[vi * 4 + 1] = -1; wav[vi * 4 + 2] = lace ? lace.fall * oldFoam[lace.k + j] : 0; wav[vi * 4 + 3] = 0;
       }
     }
     // unused rows: copies of the last one (degenerate triangles)
