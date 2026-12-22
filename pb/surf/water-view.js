@@ -260,9 +260,10 @@ void main() {
   // the pattern's own gradients: where it changes over, the pixel next door has another uv and the automatic mip level draws a dotted line
   vec2 bx = dFdx(boreUv), by = dFdy(boreUv), sx = dFdx(vec2(vWorld.x + vWorld.y * 0.55, w.y)), sy = dFdy(vec2(vWorld.x + vWorld.y * 0.55, w.y));
   if (fb > 0.001 || floorK > 0.01 || atBoard || trail.r > 0.02) {
-    bool onIt = waveK > 0.1 + 0.8 * texture2D(uNoiseTex, vWorld.xz * 0.05).g;             // a wave's foam meets the still foam round it in a ragged line
-    bool bore = b > 1.66 && onIt;                                         // its foam tumbles along with the wave
-    bool face = b <= 1.66 && onIt;
+    float ragged = texture2D(uNoiseTex, vWorld.xz * 0.05).g;             // where one foam pattern meets the next: never in a straight line
+    bool onIt = waveK > 0.1 + 0.8 * ragged;
+    bool bore = b > 1.5 + 0.32 * ragged && onIt;                                         // its foam tumbles along with the wave
+    bool face = onIt && !bore;
     // on the face it lies still on the water (w), so it slides up the wave as the wave comes through, pulled long on the way
     vec2 fp = bore ? boreUv : face ? vec2(vWorld.x + vWorld.y * 0.55, w.y) : w;
     vec2 fx = face ? sx : bx, fy = face ? sy : by;
@@ -319,8 +320,10 @@ void main() {
 /* Foam and see-through amounts of a grid vertex on a wave: profile index si (0..17, see KEYS in ocean.js: 5 top, 6-7 outside of the lip,
  * 8 its tip, 9-10 inside of the lip, 11 roof, 12-13 back wall, 14-15 floor of the tube), break state b, decay e. */
 const LACE = 0.36;      // foam right behind a broken wave
+const EDGE = 6;         // m: it thins out this far to both sides of where the wave broke (it ended in a straight line, cut with a knife)
 const bump = (x, c, w) => Math.exp(-((x - c) * (x - c)) / (w * w));
-function foamOf(b, si, e) {
+/* soft = how broken the wave is here on average some metres to both sides: the foam it leaves behind it thins out sideways. */
+function foamOf(b, si, e, soft) {
   let f = 0;
   // a little white feathering on the crest as it steepens
   if (b > 0.55 && b < 1.05) f = Math.max(f, 0.22 * bump(si, 5.6, 0.9) * sstep(0.6, 0.95, b));
@@ -337,7 +340,7 @@ function foamOf(b, si, e) {
   if (b > 1.02 && b < 2) f = Math.max(f, (0.58 + 0.4 * sstep(1.3, 1.6, b)) * sstep(13.4, 14.2, si) * (1 - sstep(15.8, 16.4, si)) * sstep(1.02, 1.18, b));
   if (b > 1.35 && b < 2) f = Math.max(f, 0.7 * sstep(9.5, 10.2, si) * (1 - sstep(13.2, 14, si)) * sstep(1.4, 1.62, b));
   // the outside of the lip whitens as it lands and turns into the whitewater pile
-  const wh = sstep(1.48, 1.78, b);
+  const sharp = sstep(1.48, 1.78, b), wh = soft + (sharp - soft) * sstep(3.8, 5, si);
   if (wh > 0) f = Math.max(f, wh * (si > 4 ? 0.9 : LACE + 0.13 * si) * (1 - 0.6 * e) * (1 - sstep(14, 15.6, si)));
   return Math.min(1, f);
 }
@@ -461,7 +464,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     return lumps;
   }
 
-  const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C), oldFoam = new Float64Array(16 * C);
+  const bTab = new Float64Array(16 * C), hTab = new Float64Array(16 * C), oldFoam = new Float64Array(16 * C), softTab = new Float64Array(16 * C);
   /** The wave that left its foam on the water at z: the nearest one in front of it (towards the beach), or null. next = the wave whose front
    *  rows are at z (two close waves overlap there). */
   function waveBefore(z, next = null) {
@@ -488,7 +491,13 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
     const waves = ocean.waves;
     // per wave and column: break state and height (lace behind broken waves, lumps far away)
     const nw = Math.min(16, waves.length);
-    for (let wi = 0; wi < nw; wi++) for (let j = 0; j < C; j++) { ocean.stateAt(waves[wi], colX[j], stOut); bTab[wi * C + j] = stOut.b; hTab[wi * C + j] = stOut.h; oldFoam[wi * C + j] = LACE * sstep(1.48, 1.78, stOut.b) * (1 - 0.6 * stOut.e); }
+    for (let wi = 0; wi < nw; wi++) for (let j = 0; j < C; j++) { ocean.stateAt(waves[wi], colX[j], stOut); bTab[wi * C + j] = stOut.b; hTab[wi * C + j] = stOut.h; oldFoam[wi * C + j] = 1 - 0.6 * stOut.e; }
+    for (let wi = 0; wi < nw; wi++) for (let j = 0, lo = 0, hi = 0, sum = 0; j < C; j++) {      // (a running average over the columns within EDGE)
+      while (hi < C && colX[hi] <= colX[j] + EDGE) sum += sstep(1.48, 1.78, bTab[wi * C + hi++]);
+      while (colX[lo] < colX[j] - EDGE) sum -= sstep(1.48, 1.78, bTab[wi * C + lo++]);
+      softTab[wi * C + j] = Math.max(0, sum) / (hi - lo);
+      oldFoam[wi * C + j] *= LACE * softTab[wi * C + j];
+    }
     const fadeX = new Float64Array(C);
     for (let j = 0; j < C; j++) fadeX[j] = 1 - sstep(250, 325, Math.abs(colX[j] - camX));
     // band rows: wave by wave, column by column
@@ -510,7 +519,7 @@ export function createWaterView({ scene, ocean, env, quality, textures }) {
           const vi = rr * C + j;
           pos[vi * 3] = x; pos[vi * 3 + 1] = tmp[1] * f; pos[vi * 3 + 2] = Math.min(end.hi, Math.max(end.lo, w.zc - tmp[0]));
           const si = rowS[rr] + rowU[rr];
-          wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = lace && si > 15 ? Math.max(foamOf(b, si, e), lace.fall * oldFoam[lace.k + j] * sstep(15, NSEG, si)) : foamOf(b, si, e); wav[vi * 4 + 3] = thinOf(b, si);
+          wav[vi * 4] = b; wav[vi * 4 + 1] = si / NSEG; wav[vi * 4 + 2] = lace && si > 15 ? Math.max(foamOf(b, si, e, softTab[wi * C + j]), lace.fall * oldFoam[lace.k + j] * sstep(15, NSEG, si)) : foamOf(b, si, e, softTab[wi * C + j]); wav[vi * 4 + 3] = thinOf(b, si);
         }
       }
       r = r1;

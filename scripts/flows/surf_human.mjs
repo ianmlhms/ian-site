@@ -191,6 +191,29 @@ export const flow = {
     await page.setViewportSize({ width: 1180, height: 820 });
     h.expect(late.fell && late.up < 1 && !late.card, `rolled, and up again next to his board (${JSON.stringify(late)})`);
 
+    h.step("diving under a wave: he is never lost behind the water, and the lens never sits in its surface");
+    const dive = await S(async () => {
+      const G = window.__surf, D = { looks: 0, dives: 0, hidden: 0, longest: 0, lens: 0 };
+      G.lineup.cancel(); G.player.place(20, -4, Math.PI / 2); G.ocean.scheduleNext(3, true);
+      const w = G.ocean.nextArrival().wave, t0 = G.ocean.time; let since = 0, was = "";
+      while (G.ocean.time < t0 + 7) {
+        await new Promise((r) => requestAnimationFrame(r));
+        const s = G.player.s, c = G.camera.position, at = (x, y, z) => G.ocean.sample(x, z, y, {}).y;
+        G.setInput({ up: true, down: w.zc - s.z < 9 && w.zc > s.z, downPressed: s.mode === "paddle" && w.zc - s.z < 9 && w.zc > s.z });
+        if (s.mode === "duck" && was !== "duck") D.dives++;
+        was = s.mode; D.looks++;
+        const top = at(c.x, c.y, c.z);
+        if (Math.abs(c.y - top) < 0.1) D.lens++;
+        let hid = c.y < top && s.y - 0.3 > at(s.x, s.y, s.z);
+        for (let u = 0.05; u < 0.9 && c.y >= top && !hid; u += 0.085) { const y = c.y + (s.y + 0.45 - c.y) * u; hid = at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u) > y + 0.1; }
+        since = hid ? since || G.ocean.time : 0;
+        if (hid) { D.hidden++; D.longest = Math.max(D.longest, +(G.ocean.time - since).toFixed(2)); }
+      }
+      G.setInput(null);
+      return D;
+    });
+    h.expect(dive.dives > 0 && dive.longest < 0.3 && dive.lens <= 2, `(${JSON.stringify(dive)})`);
+
     h.step("touch: the thumb steers anywhere on the left of the picture");
     await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});
     const turn = await S(async () => {

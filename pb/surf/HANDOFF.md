@@ -487,5 +487,10 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 - **Take-off camera** (`round` in camera.js): when the wave is about to come between the camera and him, it goes round to his side (0.8 s ahead,
   as fast as the wave gains on him); under the lip it moves into the tube at once. Hidden at most 0.07 s (before 1.1 s) over 18 kinds of
   take-off with 8 waves each; =surf-human looks 150 times.
-- A hard straight edge in the foam (iPad upright, after a fall): the folded rows are the likely cause. It did not come back in a second session,
-  but that one had other weather and other waves.
+- **Hard straight lines in the water** had two causes. (1) The guide called the next wave in so early that it ran into the one before it
+  (`scheduleNext` now keeps them apart; `true` = even then, for tests); the physics also read the wrong wave there and he sank (`waveAt` takes
+  the nearest). (2) Left of the peak the break is only a metre wide, so the old foam ended there as if cut: `softTab` in water-view.js.
+- **Under the water / behind a wave**: a dive or a fall hid him up to 1.4 s. If he is under, so is the camera; the lens never stays within 16 cm of
+  the surface (`SKIN`); when he comes up behind a wave the view cuts straight to the open side. =surf-human checks a dive.
+- **Upright screens**: lying down, nose and tail both stay in the picture (`EDGE_K`).
+- **Guide card**: on a phone held sideways it stands on the left between the points and the pad; during a fall its place belongs to the message.
