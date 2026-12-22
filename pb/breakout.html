@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Brick Breaker - Arcade</title>
+<title data-en="Brick Breaker - Arcade">Brick Breaker - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -15,17 +15,18 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 .lives b{color:var(--danger);letter-spacing:.12em}
+@media(max-width:420px){.arcade-hud{gap:3px;padding-inline:3px}.arcade-hud .arcade-pill{padding-inline:6px;letter-spacing:0;white-space:nowrap}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="breakout" data-arcade-title="Brick Breaker"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="breakout" data-arcade-title="Brick Breaker"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" aria-label="Brick Breaker arcade game"></canvas>
+  <canvas id="c" aria-label="Brick-Breaker-Spill" data-en-aria="Brick Breaker arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Level <b id="level">1</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
-    <span class="arcade-pill lives">Lives <b id="lives">♥♥♥</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Level">Level</span> <b id="level">1</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
+    <span class="arcade-pill lives"><span data-en="Lives">Liewen</span> <b id="lives">♥♥♥</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -35,8 +36,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -70,7 +71,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -168,12 +169,12 @@ function startGame(){Arcade.startRun();hidePanel();resetWorld();state='playing'}
 function endGame(){
   state='over';Arcade.gameOver(score);
   const isBest=recordBest(score);updateHud();
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),body:'You reached level '+level+'.',label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('Level erreecht: ','You reached level ')+level+'.',label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';keys={};
-  showPanel({title:'Paused',body:'The ball is waiting.',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),body:L('De Ball waart.','The ball is waiting.'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 
 function update(){
@@ -249,7 +250,7 @@ window.addEventListener('blur',()=>{keys={}});
 Arcade.onRestart(startGame);
 resetWorld();
 fitCanvas();
-showPanel({title:'Brick Breaker',body:'Drag or move the mouse to steer the paddle (or use ← → / A D). Clear every brick and don\'t drop the ball.',label:'Play',action:startGame});
+showPanel({title:'Brick Breaker',body:L('Zéi mam Fanger oder beweeg d\'Maus fir de Schläger ze lenken (oder ← → / A D). Maach all Steng ewech a looss de Ball net falen.','Drag or move the mouse to steer the paddle (or use ← → / A D). Clear every brick and don\'t drop the ball.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
