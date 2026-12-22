@@ -201,6 +201,15 @@ const { chromium } = require('playwright');
         ai.move(blocker, 1 / 30, i / 30);
         gone = i / 30;
       }
+      // The same across the bonnet, but a car queueing behind the player stays.
+      const stays = (x, z, heading) => {
+        ai.reset();
+        const c = car(0, lane, 50);
+        for (let i = 0; i < 600 && c.e; i++) ai.move({ ...player, x, z, heading }, 1 / 30, i / 30);
+        return !!c.e;
+      };
+      const across = stays(141, 196, Math.PI / 2),
+        queued = stays(140, 200, lane.h);
       under = null;
       ai.reset();
       const e = edge(node(-100, 0), node(100, 0));
@@ -221,6 +230,8 @@ const { chromium } = require('playwright');
         nearSide,
         room,
         gone,
+        across,
+        queued,
         contact: !!hit,
         above: !!above,
       };
@@ -236,6 +247,7 @@ const { chromium } = require('playwright');
     assert(result.paired && result.waits && result.goes);
     assert(result.lets && result.room > 16, 'cars give way to the player');
     assert(result.gone > 9 && result.gone < 15, 'a stand-off ends');
+    assert(!result.across && result.queued, 'only a car across the bonnet leaves, not one in the queue');
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);
       assert.deepEqual(q.crossed, [1, 0]);

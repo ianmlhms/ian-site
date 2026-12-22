@@ -173,7 +173,7 @@ ALL DONE
 
 ## Round 3
 
-Played in more than 90 keyboard drives from Weiswampach to Rumelange and in one 15 minute touch drive, then fixed at the cause.
+Played in about 170 keyboard drives from Weiswampach to Rumelange and in one 15 minute touch drive, then fixed at the cause.
 
 ### Roads, rails and tunnels
 

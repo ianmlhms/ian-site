@@ -18,9 +18,10 @@ const NARROW = 2.9, // m from the middle to the edge
   MEETING = 60, // m
   VERGE = 0.45,
   MEETING_SPEED = 7;
-// Nose to nose with the player for this long (s), a car leaves the road.
+// Nose to nose with the player, or across the player's bonnet, for this long (s), a car leaves the road.
 // shortcut: it disappears in view, let it reverse once cars can drive backwards.
-const STANDOFF = 10;
+const STANDOFF = 10,
+  BONNET = 6; // m between the middles of the two cars
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 
 const laneOffsets = new WeakMap();
@@ -417,6 +418,11 @@ export function traffic(scene, world, transport) {
       );
     });
   }
+  function blocks(c, player) {
+    const same = Math.cos(c.h - player.heading),
+      ahead = (c.x - player.x) * Math.cos(player.heading) + (c.z - player.z) * Math.sin(player.heading);
+    return same < -0.3 || (same < 0.5 && ahead > 0 && distance(c, player) < BONNET);
+  }
   let now = 0;
   function move(player, dt, t) {
     now = t;
@@ -593,7 +599,7 @@ export function traffic(scene, world, transport) {
       if (free <= 0.03) c.v = 0;
       c.wait = c.v < 0.1 ? c.wait + dt : 0;
       c.reason = reason;
-      if (c.behind === 'player' && c.wait > STANDOFF && Math.cos(c.h - player.heading) < -0.3) {
+      if (c.behind === 'player' && c.wait > STANDOFF && blocks(c, player)) {
         c.e = null;
         continue;
       }
