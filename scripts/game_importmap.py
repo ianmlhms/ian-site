@@ -50,6 +50,7 @@ PAGES = {
 # which goes through the map. A hash covers the hashes of the modules below it, so one changed module is a new URL all the way up.
 WORKERS = {
     "pb/mtb.html": ("pb/mtb/world-map-worker.js",),
+    "pb/ski.html": ("pb/ski/tile-worker.js",),
 }
 SKIP_DIRS = {"data", "img"}
 NODE_ONLY = re.compile(r"^harness.*\.m?js$")      # Node test tools next to the modules, never loaded by a page

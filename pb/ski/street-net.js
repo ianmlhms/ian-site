@@ -275,9 +275,20 @@ export function houseApproaches(streets, boxes, height, boxIndex) {
 }
 
 /** The whole net of a resort: streets (joined, rounded, gentle, ends finished) + the house approaches. */
-export function buildStreets(roads, height, { boxes = null, boxIndex = null } = {}) {
-  const streets = finishEnds(gentleRoads(roundRoads(joinRoads(roads)), height), height);
-  return boxes ? [...streets, ...houseApproaches(streets, boxes, height, boxIndex)] : streets;
+export function buildStreets(roads, height, opts = {}) {
+  const steps = streetSteps(roads, height, opts);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+/** The same in steps (yield between the slow parts), for a build spread over frames. */
+export function* streetSteps(roads, height, { boxes = null, boxIndex = null } = {}) {
+  const round = roundRoads(joinRoads(roads));
+  yield;
+  const gentle = gentleRoads(round, height);
+  yield;
+  const streets = finishEnds(gentle, height);
+  if (!boxes) return streets;
+  yield;
+  return [...streets, ...houseApproaches(streets, boxes, height, boxIndex)];
 }
 
 /** Seen from afar (the coarse lattice: 10 m cells know SEGS segments too): the streets without the paths and without the fine bends. */

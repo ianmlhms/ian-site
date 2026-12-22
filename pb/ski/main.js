@@ -28,7 +28,7 @@ import { createRuins, loadRuins } from './ruins.js';
 import { createLiftPath } from './lift-path.js';       // R7-B: the tree aisles along the lifts
 import { liftTreeGuard } from './lift-site.js';
 import { seatRows, createVillage } from './village.js';
-import { createRoads, decodeRoads, housesOnPistes, housesOnStreets } from './roads.js';
+import { decodeRoads, housesOnPistes, housesOnStreets, roadSteps } from './roads.js';
 import { createLandmarks } from './landmarks.js';
 import { createPisteSet } from './pistes.js';
 import { createSkierState, stepSkier, launchState, rollOn } from './skier.js';
@@ -389,6 +389,11 @@ async function boot() {
   /** Round 6: the lift view (lifts.js). Built once every tile is in; a ride before that builds it early on the heights there are, and it
    *  is built again (between rides) once all tiles are in. */
   let pendingLifts = null;
+  /** The one-off builds of the first seconds (streets, landmarks, houses ...): while he skis one a frame, before that all at once. */
+  const stages = [], GATES_A_TURN = 30;
+  let extrasIn = false;                                                       // the houses are known (or will never be)
+  const runStage = (fn) => { try { fn(); } catch (error) { console.warn('[ski] scenery failed', error); } };
+  const inTurn = (fns) => { if (stages.length || (game.screen === 'ski' && game.phase === 'running')) stages.push(...fns); else fns.forEach(runStage); };
   const liftOptions = { scene, resort, height: (x, z) => field.height(x, z), ground: (x, z) => surface.height(x, z), env };
   function buildLifts(budget = Infinity) {
     if (lifts && !liftsEarly) return lifts;
@@ -414,9 +419,15 @@ async function boot() {
     if (ruins || !ruinRows || !streamer.done()) return;
     try { ruins = createRuins({ scene, rows: ruinRows, env, height: (x, z) => field.height(x, z) }); mark('ruins'); } catch (error) { console.warn('[ski] ruins failed', error); ruinRows = null; }
   };
+  let roadJob = null;
   const tryRoads = () => {
     if (roads || !roadRows || !streamer.done()) return;
-    try { roads = createRoads({ scene, roads: roadRows, env, level, boxes: streetBoxes, boxIndex, height: (x, z) => surface.height(x, z), ground: (x, z) => field.baseHeight(x, z), upload: (o) => uploadNow(renderer, o, camera) }); mark('roads'); } catch (error) { console.warn('[ski] streets failed', error); roads = { update() {} }; }
+    try {
+      if (!roadJob) roadJob = roadSteps({ scene, roads: roadRows, env, level, boxes: streetBoxes, boxIndex, height: (x, z) => surface.height(x, z), ground: (x, z) => field.baseHeight(x, z), upload: (o) => uploadNow(renderer, o, camera) });
+      const step = roadJob.next();
+      if (!step.done) { stages.unshift(tryRoads); return; }                     // one step a frame
+      roads = step.value; mark('roads');
+    } catch (error) { console.warn('[ski] streets failed', error); roads = { update() {} }; }
   };
 
   // streamed height tiles change the heights under them: drop every cache that read them
@@ -445,11 +456,12 @@ async function boot() {
       extrasBuilt = true;
       if (!lifts && game.screen === 'ski' && game.phase === 'running') pendingLifts = liftBuilder(liftOptions);
       else buildLifts();
-      placeSignposts();
-      landmarks = createLandmarks({ scene, resort, height: (x, z) => surface.height(x, z), pistes });
-      if (modes) modes.ensureParkView();
-      tryRoads();
-      tryRuins();
+      inTurn([
+        () => { if (extrasIn) placeSignposts(); },
+        () => { landmarks = createLandmarks({ scene, resort, height: (x, z) => surface.height(x, z), pistes }); },
+        () => { if (modes) modes.ensureParkView(); },
+        tryRoads, tryRuins,
+      ]);
     }
   });
   /** The signposts at the pistes' tops (R7-D: atlas slots on demand, update in the frame), beside the snow, clear of what stands there. */
@@ -467,23 +479,31 @@ async function boot() {
   setTimeout(startExtras, 6000);
   extrasGate.then(() => loadRuins(core.root)).then((rows) => { ruinRows = rows; tryRuins(); }).catch(() => {});
   extrasGate.then(() => loadExtras(core.root)).then(({ buildings, roads: streets }) => {
-    // R7-B: the lift stations replace the OSM station buildings (and nothing stands in a lift lane); the exits keep clear of the rest
-    const liftWorld = modes.lifts.setBuildings(buildings);
-    roadRows = decodeRoads(streets);
-    // R8d: an OSM house a street (or a piste) runs through is left out (Brides: a roof lying across the street)
-    let onStreet = new Set();
-    try { onStreet = new Set([...housesOnStreets(buildings, roadRows), ...housesOnPistes(buildings, pistes.list)]); } catch (error) { console.warn('[ski] street / house check failed', error); }
-    let drawn = buildings.filter((_, i) => liftWorld.keepBuilding(i) && !onStreet.has(i));
-    try { drawn = seatRows(drawn, (x, z) => field.baseHeight(x, z)); } catch (error) { console.warn('[ski] seating the big houses failed', error); }   // R8d: big blocks not half buried
-    // the houses that are drawn (R7-B leaves out the ones in stations / lift paths): camera guard + skier collision (R8)
-    try { streetBoxes = buildingBoxes(drawn); boxIndex = createBoxIndex(streetBoxes); } catch (error) { console.warn('[ski] building index failed', error); }
-    if (crowd) { crowd.setBlocked(npcBlocked); crowd.setRoads(roadRows); }        // the other skiers keep out of the houses, walk the streets
-    village = createVillage({ scene, rows: drawn, env, height: (x, z) => field.baseHeight(x, z), level, resort: rid, upload: (o) => uploadNow(renderer, o, camera) }); mark('village');      // R8c: Alpine villages; R8f: built per cell near the camera, straight to the GPU
-    // R7-C: gates / teleport spots clear of the drawn houses (B's stations replace the dropped OSM station buildings)
-    if (signs) placeSignposts();                                  // clear of the houses too
-    if (explore) { explore.setBuildings(drawn); gateS.clear(); finishS.clear(); if (markers) markers.regate(gateAt); }
-    tryRoads();
-  }).catch((error) => console.warn('[ski] buildings failed', error.message));
+    let liftWorld = null, drawn = [];
+    inTurn([
+      // R7-B: the lift stations replace the OSM station buildings (and nothing stands in a lift lane); the exits keep clear of the rest
+      () => { liftWorld = modes.lifts.setBuildings(buildings); },
+      () => {
+        // R8d: an OSM house a street (or a piste) runs through is left out (Brides: a roof lying across the street)
+        const rows = decodeRoads(streets);
+        let onStreet = new Set();
+        try { onStreet = new Set([...housesOnStreets(buildings, rows), ...housesOnPistes(buildings, pistes.list)]); } catch (error) { console.warn('[ski] street / house check failed', error); }
+        drawn = buildings.filter((_, i) => liftWorld.keepBuilding(i) && !onStreet.has(i));
+        try { drawn = seatRows(drawn, (x, z) => field.baseHeight(x, z)); } catch (error) { console.warn('[ski] seating the big houses failed', error); }   // R8d: big blocks not half buried
+        // the houses that are drawn (R7-B leaves out the ones in stations / lift paths): camera guard + skier collision (R8)
+        try { streetBoxes = buildingBoxes(drawn); boxIndex = createBoxIndex(streetBoxes); } catch (error) { console.warn('[ski] building index failed', error); }
+        extrasIn = true; roadRows = rows;
+        if (crowd) { crowd.setBlocked(npcBlocked); crowd.setRoads(roadRows); }        // the other skiers keep out of the houses, walk the streets
+      },
+      () => { village = createVillage({ scene, rows: drawn, env, height: (x, z) => field.baseHeight(x, z), level, resort: rid, upload: (o) => uploadNow(renderer, o, camera) }); mark('village'); },      // R8c: Alpine villages; R8f: built per cell near the camera, straight to the GPU
+      () => { if (streamer.done()) placeSignposts(); },
+      // R7-C: gates / teleport spots clear of the drawn houses (B's stations replace the dropped OSM station buildings)
+      () => { if (explore) { explore.setBuildings(drawn); gateS.clear(); finishS.clear(); } },
+      ...Array.from({ length: Math.ceil(pistes.list.length / GATES_A_TURN) }, (_, k) => () => pistes.list.slice(k * GATES_A_TURN, (k + 1) * GATES_A_TURN).forEach(gateAt)),
+      () => { if (explore && markers) markers.regate(gateAt); },
+      tryRoads,
+    ]);
+  }).catch((error) => { console.warn('[ski] buildings failed', error.message); extrasIn = true; if (streamer.done()) placeSignposts(); });
 
   let spawn = null;                                                          // round 6: the free ride's village lift
   let explore = null, avalanches = null, course = null, courseView = null, courseAbort = null;      // R7-C
@@ -1836,7 +1856,8 @@ async function boot() {
     if (document.hidden || glLost) { last = now; return; }                  // R8b: nothing drawn while the WebGL context is lost
     const rawDt = (now - last) / 1000;
     const frameStart = performance.now();
-    if (pendingLifts) buildLifts(game.hold ? 18 : 6);
+    if (stages.length) runStage(stages.shift());
+    else if (pendingLifts) buildLifts(game.hold ? 18 : 6);
     frameTimes.push(rawDt * 1000); if (frameTimes.length > 240) frameTimes.shift();
     last = now;
     const dt = frameSeconds(rawDt);

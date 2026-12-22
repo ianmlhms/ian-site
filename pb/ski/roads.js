@@ -17,7 +17,7 @@ import { FOG_GLSL, SNOW_LIGHT_GLSL } from './snow-shader.js';
 import { SHADOW_GLSL } from './shadows.js';
 import { diagonalIsMain } from './surface.js';
 import { gpuOnly, still } from './gpu-mem.js';
-import { BANK, PATH_MAX, SEGS, STRIDE, buildStreets, packSegments, pickSegments } from './street-net.js';
+import { BANK, PATH_MAX, SEGS, STRIDE, packSegments, pickSegments, streetSteps } from './street-net.js';
 
 export { MAX_GRADE, decodeRoads, gentleRoads, housesOnPistes, housesOnStreets, roundRoads } from './street-net.js';
 
@@ -177,16 +177,17 @@ const LAT = 2.5;
  * the triangles; the vertex shader's pull towards the camera keeps it on top of the far, coarser terrain tiles). */
 const LAT_FAR = 10;
 const FINE_KEEP = 300;                 // R8d: m beyond the fine radius before a cell's fine lattice is dropped (no rebuild back and forth)
-const FINE_BUILDS = 1;                 // fine cells built per update at most
 export const FINE_RADIUS = Object.freeze({ low: 90, medium: 200, high: 480 });          // R8d: main.js passes the level; streets round: 150 / 360 / 650 -> 90 / 200 / 480 (the wider banks' triangles)
 
 /** One render cell's lattice (lat m): { pos, nrm, seg } of the lattice cells its streets touch. segs = the segment numbers near it;
- *  ground = true: the ground's own triangle split. */
-function buildLattice(net, segs, x0, z0, lat, height, ground) {
+ *  ground = true: the ground's own triangle split. In steps (yield), so a frame builds only as much as it has time for. */
+function* buildLattice(net, segs, x0, z0, lat, height, ground) {
+  let steps = 0;
   const cands = new Map();                    // lattice cell key -> segment numbers
   const n = Math.round(CELL / lat), I0 = Math.round(x0 / lat), J0 = Math.round(z0 / lat), D = net.data;
   for (const s of segs) {
     const o = s * STRIDE, ax = D[o], az = D[o + 1], bx = D[o + 2], bz = D[o + 3], hw = D[o + 6];
+    if (++steps % BUILD_STEP === 0) yield;
     if (ground !== s < net.far) continue;                                      // the fine net near, its coarse copy (no paths) far
     const reach = hw + BANK + lat * 0.71, L2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1e-9;
     const i0 = Math.max(I0, Math.floor((Math.min(ax, bx) - reach) / lat)), i1 = Math.min(I0 + n - 1, Math.floor((Math.max(ax, bx) + reach) / lat));
@@ -202,6 +203,7 @@ function buildLattice(net, segs, x0, z0, lat, height, ground) {
   const hAt = (i, j) => { const key = (i - I0 + 4) * 8192 + (j - J0 + 4); let h = hCache.get(key); if (h === undefined) { h = height(i * lat, j * lat) + LIFT; hCache.set(key, h); } return h; };
   const pos = [], nrm = [], seg = [];
   for (const [key, list] of cands) {
+    if (++steps % BUILD_STEP === 0) yield;
     const i = I0 + Math.floor(key / n), j = J0 + (key % n);
     const four = pickSegments(net, list, i * lat, j * lat, lat);
     if (!four) continue;
@@ -222,13 +224,16 @@ function buildLattice(net, segs, x0, z0, lat, height, ground) {
  *  ground(x, z) = the same ground without the small drifts, cheap anywhere (the net asks for it all over the resort: through `height` that
  *  would build a physics block per house: 2.6 s in Kronplatz); boxes / boxIndex = the drawn houses (look.js): the trodden paths to their doors. */
 /** R8f (memory: Zermatt's streets cost ~75 MB of the page and ~55 MB of GPU when the whole resort's coarse lattice was built at the
- *  start): the coarse 10 m lattice is built per render cell too, when the camera comes within the street radius (COARSE_BUILDS a frame,
+ *  start): the coarse 10 m lattice is built per render cell too, when the camera comes within the street radius (in BUILD_MS slices,
  *  nearest first), and dropped beyond the radius + COARSE_KEEP m. upload(object) puts a new mesh on the GPU at once (gpu-mem.js). */
 const COARSE_KEEP = 800;
-const COARSE_BUILDS = 2;
-export function createRoads({ scene, roads, env, height, ground = height, level = 'medium', upload = null, boxes = null, boxIndex = null }) {
+const BUILD_MS = 3, BUILD_STEP = 24;   // ms of lattice building per update; lattice cells between two looks at the clock
+export function createRoads(options) { const steps = roadSteps(options); for (;;) { const r = steps.next(); if (r.done) return r.value; } }
+/** createRoads in steps: next() until done, its value = the streets. */
+export function* roadSteps({ scene, roads, env, height, ground = height, level = 'medium', upload = null, boxes = null, boxIndex = null }) {
   const t0 = performance.now();
-  const streets = buildStreets(roads, ground, { boxes, boxIndex });
+  const streets = yield* streetSteps(roads, ground, { boxes, boxIndex });
+  yield;
   const net = packSegments(streets);
   // the render cells a street passes (bounding boxes of its segments + its reach) and the segments of each
   const keys = new Map();
@@ -267,9 +272,18 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
   const tris = (m) => (m ? m.geometry.attributes.position.count / 3 : 0);
   const stats = { cells: list.length, fineBuilt: 0, coarseBuilt: 0, triangles: 0, netMs: Math.round(performance.now() - t0) };
   /** One render cell's lattice (lat m): its mesh, or false when no street cell of it is drawn. */
-  function buildCell(c, lat, ground) {
-    const f = buildLattice(net, c.segs, c.x0, c.z0, lat, height, ground);
-    return f.pos.length ? mesh(f) : false;
+  function finish(c, fine, f) {
+    const m = f.pos.length ? mesh(f) : false;
+    if (fine) { c.fine = m; if (m) stats.fineBuilt++; } else { c.coarse = m; if (m) stats.coarseBuilt++; }
+  }
+  let job = null;                                                        // the cell under way: { c, fine, steps }
+  /** Works on the cell under way until `until` (performance.now()); true when it is done. */
+  function step(until) {
+    for (;;) {
+      const r = job.steps.next();
+      if (r.done) { finish(job.c, job.fine, r.value); job = null; return true; }
+      if (performance.now() > until) return false;
+    }
   }
   function dropMesh(m) { group.remove(m); m.geometry.dispose(); }
   function dropFine(c) { if (c.fine) { dropMesh(c.fine); stats.fineBuilt--; } c.fine = null; }
@@ -277,15 +291,23 @@ export function createRoads({ scene, roads, env, height, ground = height, level 
   const dist = (c, px, pz) => { const dx = Math.max(c.x0 - px, 0, px - c.x0 - CELL), dz = Math.max(c.z0 - pz, 0, pz - c.z0 - CELL); return Math.hypot(dx, dz); };
   return {
     group, count: roads.length, cells: list.length, stats, paths: streets.filter((s) => s.hw < PATH_MAX).map((s) => s.pts),
-    update(px, pz, radius) {
-      let t = 0, built = 0, coarseBuilt = 0;
+    update(px, pz, radius, budget = BUILD_MS) {
+      let t = 0;
       // the nearest cells first (a jump: the street under the skier before the far ones)
       const order = list.map((c) => [dist(c, px, pz), c]).sort((a, b) => a[0] - b[0]);
+      const until = performance.now() + budget;
+      while (performance.now() < until) {
+        if (!job) {
+          const o = order.find(([d, c]) => (d < fineR && c.fine === null) || (d < radius && c.coarse === null));
+          if (!o) break;
+          const [d, c] = o, fine = d < fineR && c.fine === null;
+          job = { c, fine, steps: buildLattice(net, c.segs, c.x0, c.z0, fine ? LAT : LAT_FAR, height, fine) };
+        }
+        step(until);
+      }
       for (const [d, c] of order) {
-        if (d < fineR && c.fine === null && built < FINE_BUILDS) { c.fine = buildCell(c, LAT, true); built++; if (c.fine) stats.fineBuilt++; }
-        else if (d > fineR + FINE_KEEP && c.fine !== null) dropFine(c);
-        if (d < radius && c.coarse === null && !built && coarseBuilt < COARSE_BUILDS) { c.coarse = buildCell(c, LAT_FAR, false); coarseBuilt++; if (c.coarse) stats.coarseBuilt++; }
-        else if (d > radius + COARSE_KEEP && c.coarse !== null) dropCoarse(c);
+        if (d > fineR + FINE_KEEP && c.fine !== null) dropFine(c);
+        if (d > radius + COARSE_KEEP && c.coarse !== null) dropCoarse(c);
         const nearCell = d < fineR && !!c.fine;
         if (c.fine) c.fine.visible = nearCell;
         if (c.coarse) c.coarse.visible = !nearCell && d < radius;

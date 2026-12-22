@@ -44,6 +44,26 @@ async function inflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** decode(bytes) -> a height tile's grid, worked out in tile-worker.js; on this thread without
+ *  workers, when it breaks, and until it has loaded (the first tiles never wait for it). */
+function tileDecoder() {
+  const jobs = new Map();
+  let worker = null, ready = false, next = 0;
+  const here = (bytes) => decodeGrid(bytes, 0, true);
+  const stop = () => { if (worker) worker.terminate(); worker = null; };
+  try {
+    worker = new Worker(import.meta.resolve('./tile-worker.js'), { type: 'module' });
+    worker.onmessage = ({ data }) => { if (data.ready) { ready = true; return; } const job = jobs.get(data.id); jobs.delete(data.id); if (data.error) job.reject(new Error(data.error)); else job.resolve(data.grid); };
+    worker.onerror = (event) => {
+      console.warn('[ski] tile worker unusable, decoding on the page', event.message);
+      stop();
+      for (const [id, job] of jobs) { jobs.delete(id); try { job.resolve(here(job.bytes)); } catch (error) { job.reject(error); } }
+    };
+  } catch (error) { console.warn('[ski] no tile worker, decoding on the page', error.message); }
+  const decode = (bytes) => (worker && ready ? new Promise((resolve, reject) => { jobs.set(next, { bytes, resolve, reject }); worker.postMessage({ id: next++, bytes }); }) : Promise.resolve(here(bytes)));
+  return { decode, stop };
+}
+
 /** { resort, far, classes } (decoded) for one resort. */
 export async function loadResortCore(rid, onProgress = () => {}) {
   const root = base(rid);
@@ -93,6 +113,7 @@ export function createTileStreamer({ resort, field, root }) {
     const dx = Math.max(t.tx * size - fx, 0, fx - (t.tx + 1) * size), dz = Math.max(t.tz * size - fz, 0, fz - (t.tz + 1) * size);
     return Math.hypot(dx, dz);
   };
+  const decoder = tileDecoder();
   function pump() {
     while (!stopped && active < DATA.fetchConcurrency) {
       let best = null, bd = Infinity;
@@ -104,13 +125,15 @@ export function createTileStreamer({ resort, field, root }) {
       if (!best) return;
       best.state = 'load';
       active++;
-      fetchBytes(`${root}t/${best.tx}_${best.tz}.bin`).then((bytes) => {
+      fetchBytes(`${root}t/${best.tx}_${best.tz}.bin`).then(async (bytes) => {
         if (stopped) return;
-        const grid = decodeGrid(bytes, 0, true);                         // R8f: 16-bit heights (half the memory, same numbers)
+        const grid = await decoder.decode(bytes);                        // R8f: 16-bit heights (half the memory, same numbers)
+        if (stopped) return;
         if (grid.nx !== DATA.tileCells + 1 || grid.nz !== DATA.tileCells + 1) throw new Error(`tile ${best.tx}_${best.tz}: ${grid.nx}x${grid.nz}`);
         const rect = field.addTile(best.tx, best.tz, grid);
         best.state = 'done';
         stats.loaded++; stats.bytes += bytes.length;
+        if (list.every((t) => t.state === 'done' || t.state === 'dead')) decoder.stop();
         for (const fn of listeners) { try { fn(rect); } catch (error) { console.error('[ski] tile listener failed', error); } }
       }).catch((error) => {
         if (stopped) return;
@@ -135,7 +158,7 @@ export function createTileStreamer({ resort, field, root }) {
     focus(x, z) { fx = x; fz = z; pump(); },
     /** R8f: the page goes away (a resort switch): no new tile load starts and the ones in flight are ignored (an AbortController made
      *  WebKit log even more "access control checks" errors for the loads the navigation cuts, so they are left to the browser). */
-    stop() { stopped = true; },
+    stop() { stopped = true; decoder.stop(); },
     hold(r) { reach = r; },
     want(x, z, r) { if (!wanted || wanted.x !== x || wanted.z !== z || wanted.r !== r) { wanted = { x, z, r }; pump(); } },
     release() { if (reach !== Infinity) { reach = Infinity; pump(); } },
