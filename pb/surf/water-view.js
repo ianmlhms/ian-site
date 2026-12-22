@@ -228,7 +228,7 @@ void main() {
   float nn = n1 * 0.62 + n2 * 0.38;
   float shore = smoothstep(0.9, 0.12, depth);
   float fb = clamp(foamBase + shore * 0.6, 0.0, 1.0);
-  float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) : 0.0;
+  float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) * smoothstep(0.12, 0.28, fb) : 0.0;      // (hardly any foam: no lone white crumbs on the glassy face)
   #ifndef LOW
   if (fb > 0.001) {
     // old foam thins out into a net of white threads round dark holes

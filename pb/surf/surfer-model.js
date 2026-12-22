@@ -5,7 +5,7 @@
  * the tail. Board frame: x = nose, y = up, z = the rider's toe side (he faces +z, regular stance: left foot forward). */
 const THREE = window.THREE;
 
-const UPRIGHT = 0.55;          // share of the board's tilt the rider's body does not follow
+const UPRIGHT = 0.45;          // share of the board's tilt the rider's body does not follow
 const UPPER_BODY = ['pelvis', 'chest', 'headAt', 'lHand', 'rHand'];
 const BONES = { thigh: 0.43, shin: 0.43, upper: 0.29, fore: 0.27 };
 

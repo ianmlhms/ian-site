@@ -76,6 +76,7 @@ export function createChaseCam(camera, ocean) {
       fx += (dx - fx) * k; fz += (dz - fz) * k;
       const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
       const under = t.mode === 'wipe' || t.mode === 'fall' || t.mode === 'duck';
+      let lift = 0;
       let dist = riding ? CAMERA.dist + clamp(t.speed - 8, 0, 6) * 0.12 : CAMERA.paddleDist;
       let height = riding ? CAMERA.height : CAMERA.paddleHeight;
       if (mode === 'far') { dist *= 2.2; height *= 2.2; }
@@ -110,6 +111,8 @@ export function createChaseCam(camera, ocean) {
       } else {
         swing = 0;
         want.set(t.x - fx * dist, t.y + height, t.z - fz * dist);
+        // the wave he paddles for rises between him and the camera: up over its crest (he was hidden for the last half second before the take-off)
+        while (!under && lift < 4 && !clearView(want.x, want.y, want.z, t, 0.35, false)) { lift += 0.5; want.y += 0.5; }
       }
       if (under) { want.set(t.x - fx * 3.2, t.y + 0.35, t.z - fz * 3.2); }
       else {
@@ -122,14 +125,14 @@ export function createChaseCam(camera, ocean) {
           if (!inPocket) want.y = top + 0.55;
         }
       }
-      const ahead = (riding ? CAMERA.lookAhead : 5) * (1 - 0.6 * swing / 1.3);       // swung round: look more at him
+      const ahead = (riding ? CAMERA.lookAhead : 5 - lift) * (1 - 0.6 * swing / 1.3);       // swung round: look more at him
       wantLook.set(t.x + fx * ahead, t.y + (riding ? 0.95 : 0.55), t.z + fz * ahead);
       if (under) wantLook.set(t.x + fx * 2, t.y, t.z + fz * 2);
       // in the barrel: blend over to the tube camera (and back out when the tube closes or he leaves it)
       const tubeOk = riding && t.mode === 'ride' && t.inTube && tubeTarget(t);
       tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * 2.2 : -dt * 1.6), 0, 1);
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
-      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5));
+      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2));
       const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
       // the spring works on the offset from the rider, not on the world position: a world-space spring trails metres behind a
       // rider at 10 m/s (up the face, into the lip and the foam he just left)

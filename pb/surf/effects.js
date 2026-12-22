@@ -7,7 +7,7 @@ import { mulberry32, sstep } from './noise.js';
 
 const THREE = window.THREE;
 
-const MIST_ALONG = WAVE.speed * 0.75;      // m/s towards the beach: spray off the board goes with the wave (left standing, the face rolls over it)
+const MIST_ALONG = WAVE.speed * 0.35;      // m/s towards the beach: spray off the board goes with the wave (left standing, the face rolls over it)
 
 const PARTICLE_VS = /* glsl */`
 attribute vec4 aData;            // size (m), alpha, kind (0 droplet, 1 bubble, 2 mist), seed
@@ -39,7 +39,7 @@ void main() {
   }
   if (aData.z > 1.5) {
     vShape.x = smoothstep(0.3, 1.6, aData.x);           // a small puff is only a breath of mist
-    vec4 near = projectionMatrix * vec4(mv.xy, min(mv.z + aData.x * 0.4, -0.3), 1.0);     // it is a ball, not a card: the wave behind it does not cut it
+    vec4 near = projectionMatrix * vec4(mv.xy, min(mv.z + aData.x * 0.8, -0.3), 1.0);     // it is a ball, not a card: the wave behind it does not cut it
     gl_Position.z = near.z / near.w * gl_Position.w;
   }
   vDir = dir;
@@ -99,7 +99,7 @@ void main() {
     if (r > 1.0) discard;
     float n = 1.8 * smoothstep(0.38, 0.8, texture2D(uCloudTex, c * 0.22 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.12);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
-    a *= exp(-r * 3.0) * (1.0 - r) * 0.2 * n * vShape.x;
+    a *= exp(-r * 3.0) * (1.0 - r) * 0.11 * n * vShape.x;
   }
   col = applyFog(col, d, -V);
   gl_FragColor = vec4(col, a);
@@ -390,7 +390,7 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
       }
       // mist: a few puffs (a hard carve fires this every 45 ms: more puffs piled up into a white cloud that hid the rider)
       const nm = Math.round((0.5 + 1.3 * k) * scale);
-      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 - MIST_ALONG + r(0.8), 0.9 + rnd() * 1.3 * k, 0.8 + rnd() * 0.7, 2, 1.1);
+      for (let i = 0; i < nm; i++) emit(x + ox * (0.5 + rnd()), y + 0.3 + rnd() * 0.8 * k, z + oz * (0.5 + rnd()), ox * 2.5 + dx * speed * 0.15 + r(0.8), 1 + rnd() * 3 * k, oz * 2.5 - MIST_ALONG + r(0.8), 0.9 + rnd() * 1.3 * k, 0.6 + rnd() * 0.5, 2, 1.1);
     },
     /** A fan of spray (a snap, a landing, a wipeout). */
     burst(x, y, z, n, power = 1) {

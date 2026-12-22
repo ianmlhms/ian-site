@@ -415,7 +415,7 @@ async function boot() {
     audio.update({ speed: s.speed || 0, riding: s.mode === 'ride', air: s.mode === 'air', breakNear, underwater: under > 0.5, whitewater: smp.b > 1.6 ? 1 : 0 });
     // draw
     const t0 = performance.now();
-    const motion = s.mode === 'ride' || s.mode === 'air' ? clamp((s.speed - 9) / 40, 0, 0.07) : 0;     // a hint of speed, not a smear
+    const motion = s.mode === 'ride' || s.mode === 'air' ? clamp((s.speed - 9) / 50, 0, 0.05) : 0;     // a hint of speed, not a smear
     if (post) post.render(scene, camera, { focus, motion, under }); else renderer.render(scene, camera);
     perf.frames++; perf.ms = perf.ms * 0.95 + raw * 0.05; perf.worst = Math.max(perf.worst * 0.995, raw);
     if (playing && !ui.isMenuOpen()) qualityFrame(raw); else qctl.idleFrame(raw);
