@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Whack-a-Mole - Arcade</title>
+<title data-en="Whack-a-Mole - Arcade">Whack-a-Mole - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 :root{--hole:clamp(84px,min(27vw,24vh),190px)}
@@ -24,33 +24,33 @@ body{display:flex;flex-direction:column}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 @media (prefers-reduced-motion:reduce){.mole{transition:none}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="whack-a-mole" data-arcade-title="Whack-a-Mole"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="whack-a-mole" data-arcade-title="Whack-a-Mole"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div class="arcade-hud" role="group" aria-label="Score, time and combo">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Time <b><span id="timer">30</span> s</b></span>
+  <div class="arcade-hud" role="group" aria-label="Punkten, Zäit a Combo" data-en-aria="Score, time and combo">
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Time">Zäit</span> <b><span id="timer">30</span> s</b></span>
     <span class="arcade-pill">Combo <b><span id="combo">0</span>x</b></span>
   </div>
-  <div id="board" role="group" aria-label="Mole holes. Tap or click a mole to whack it."></div>
+  <div id="board" role="group" aria-label="Lächer. Tipp oder klick op en Déierchen." data-en-aria="Mole holes. Tap or click a mole to whack it."></div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
     <h2 id="startOvT">Whack-a-Mole</h2>
-    <p>Tap or click the moles as they pop up (or use the number keys like a keypad). Stars are worth 5, and a streak multiplies your points. You have 30 seconds.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <p data-en="Tap or click the moles as they pop up (or use the number keys like a keypad). Stars are worth 5, and a streak multiplies your points. You have 30 seconds.">Tipp oder klick op d'Déiercher, wann se eraus kucken (oder huel d'Zuelentasten wéi en Tasteblock). Stäre bréngen 5 Punkten, an eng Serie multiplizéiert deng Punkten. Du hues 30 Sekonnen.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT">Paused</h2><p>The moles are holding still.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="The moles are holding still.">D'Déiercher halen an.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT">Time's up</h2>
+    <h2 id="overOvT" data-en="Time's up">D'Zäit ass ofgelaf</h2>
     <span class="arcade-big" id="overBig">0</span>
-    <p>Best <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong></p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
