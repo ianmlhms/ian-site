@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Maze Escape - Arcade</title>
+<title data-en="Maze Escape - Arcade">Maze Escape - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -15,14 +15,14 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="maze" data-arcade-title="Maze Escape" data-arcade-lower-is-better></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="maze" data-arcade-title="Maze Escape" data-arcade-lower-is-better></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Maze Escape arcade game"></canvas>
+  <canvas id="c" role="img" aria-label="Labyrinth-Spill" data-en-aria="Maze Escape arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Level <b id="lv">1</b></span>
-    <span class="arcade-pill">Time <b id="tm">0</b>s</span>
+    <span class="arcade-pill"><span data-en="Level">Level</span> <b id="lv">1</b></span>
+    <span class="arcade-pill"><span data-en="Time">Zäit</span> <b id="tm">0</b>s</span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -32,8 +32,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -150,12 +150,12 @@ function startGame(){Arcade.startRun();startLevel(1)}
 function nextLevel(){startLevel(level+1)}
 function winLevel(){
   state='won';stopTimer();Arcade.gameOver(seconds);
-  showPanel({title:'Level '+level+' complete',big:seconds+'s',body:'Ready for a bigger maze?',label:'Next level',action:nextLevel});
+  showPanel({title:'Level '+level+L(' gepackt',' complete'),big:seconds+'s',body:L('Prett fir e méi grousse Labyrinth?','Ready for a bigger maze?'),label:L('Nächste Level','Next level'),action:nextLevel});
 }
 function pauseGame(){
   if(state!=='playing')return;
   stopRepeat();state='paused';
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 function move(dx,dy){
   if(state!=='playing')return;
@@ -225,7 +225,7 @@ C.addEventListener('pointerup',endDrag);
 C.addEventListener('pointercancel',endDrag);
 Arcade.onRestart(startGame);
 buildMaze(1);
-showPanel({title:'Maze Escape',body:'Reach the gold dot. Use the arrow keys (or WASD), or drag across the maze with your finger. Each level is bigger.',label:'Play',action:startGame});
+showPanel({title:L('Labyrinth','Maze Escape'),body:L('Komm op de gëllene Punkt. Huel d\'Pfeiltasten (oder WASD) oder zéi mam Fanger duerch de Labyrinth. All Level gëtt méi grouss.','Reach the gold dot. Use the arrow keys (or WASD), or drag across the maze with your finger. Each level is bigger.'),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
 </html>
