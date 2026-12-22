@@ -35,7 +35,14 @@ export function lbLeftovers(lines) {
   return lines.filter((line) => { const t = line.replace(ALLOWED, ""); return LB_WORDS.test(t) || LB_LETTERS.test(t); });
 }
 
+/* words a Luxembourgish page must not show (games that are translated in full: `full: true`) */
+const EN_WORDS = /\b(Play|Paused|Resume|Score|Best|Lives|Wave|Lines|Next|Undo|Game over|again|the|your|you|Tap|Swipe|Moves|Pairs|Height|Continue)\b/;
+
 const GAMES = [
+  { name: "tetris", url: "/pb/tetris.html", lb: "Spillen", en: "Play", full: true },
+  { name: "space-invaders", url: "/pb/space-invaders.html", lb: "Spillen", en: "Play", full: true },
+  { name: "asteroids", url: "/pb/asteroids.html", lb: "Spillen", en: "Play", full: true },
+  { name: "2048", url: "/pb/2048.html", lb: "Spillen", en: "Play", full: true },
   { name: "burger", url: "/pb/burger.html", lb: "ufänken", en: "Start day", steps: [["#shopButton"]] },
   { name: "paket-express", url: "/pb/paket-express.html", lb: "Fräi fueren", en: "Free drive", wait: 5000 },
   { name: "typing", url: "/pb/typing.html", lb: "Typing Speed", en: "Typing Speed",
@@ -90,6 +97,10 @@ export const flow = {
       if (game.before) await game.before(page, h);
       const lb = await visibleText(page);
       h.expect(lb.some((l) => l.includes(game.lb)), `${game.name}: lb shows "${game.lb}"`);
+      if (game.full) {
+        const english = lb.filter((l) => EN_WORDS.test(l));
+        h.expect(english.length === 0, `${game.name}: no English left in lb (${english.slice(0, 8).join(" | ")})`);
+      }
     }
     h.expect(problems.length === 0, `no page errors (${problems.slice(0, 3).join(" | ")})`);
   },
