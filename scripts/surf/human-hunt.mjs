@@ -147,7 +147,7 @@ await page.evaluate(() => {
       // is he hidden behind water (or is only one of the two under it)?
       const camIn = cam.position.y < S.ocean.sample(cam.position.x, cam.position.z, cam.position.y, smp).y;
       let hid = false;
-      if (camIn) hid = s.y - 0.3 > S.ocean.sample(s.x, s.z, s.y, smp).y;
+      if (camIn) for (let u = 0.05; u <= 1 && !hid; u += 0.0791) { const y = cam.position.y + (s.y + 0.45 - cam.position.y) * u; hid = y - 0.3 > S.ocean.sample(cam.position.x + (s.x - cam.position.x) * u, cam.position.z + (s.z - cam.position.z) * u, y, smp).y; }      // (air, or a wave's wall, between them)
       else for (let u = 0.05; u < 0.9 && !hid; u += 0.085) { const y = cam.position.y + (s.y + (["wipe", "fall"].includes(s.mode) && s.rise > 0.8 ? 1.3 : 0.45) - cam.position.y) * u; hid = S.ocean.sample(cam.position.x + (s.x - cam.position.x) * u, cam.position.z + (s.z - cam.position.z) * u, y, smp).y > y + 0.1; }
       if (!hid || !M.hidSince) M.hidSince = hid ? S.ocean.time : 0;      // (the game's clock: a screenshot stops the page for a while)
       else if (S.ocean.time - M.hidSince > 0.4) { flag("rider-hidden", `in ${s.mode}, cam ${camIn ? "under" : "above"} water`); M.hidSince = S.ocean.time + 2; }

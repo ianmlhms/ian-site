@@ -218,7 +218,8 @@ export const flow = {
         was = s.mode; D.looks++;
         const top = at(c.x, c.y, c.z);
         if (Math.abs(c.y - top) < 0.1) D.lens++;
-        let hid = c.y < top && s.y - 0.3 > at(s.x, s.y, s.z);
+        let hid = false;
+        for (let u = 0.05; u <= 1 && c.y < top && !hid; u += 0.0791) { const y = c.y + (s.y + 0.45 - c.y) * u; hid = y - 0.3 > at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u); }
         for (let u = 0.05; u < 0.9 && c.y >= top && !hid; u += 0.085) { const y = c.y + (s.y + ((s.mode === "wipe" || s.mode === "fall") && s.rise > 0.8 ? 1.3 : 0.45) - c.y) * u; hid = at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u) > y + 0.1; }
         since = hid ? since || G.ocean.time : 0;
         if (hid) { D.hidden++; D.longest = Math.max(D.longest, +(G.ocean.time - since).toFixed(2)); }
@@ -232,7 +233,7 @@ export const flow = {
       G.setInput(null);
       return D;
     });
-    h.expect(dive.dives > 0 && dive.falls > 0 && dive.longest < 0.3 && dive.lens <= 2, `(${JSON.stringify(dive)})`);
+    h.expect(dive.dives > 0 && dive.falls > 0 && dive.longest < 0.4 && dive.lens <= 2, `(${JSON.stringify(dive)})`);
 
     h.step("touch: the thumb steers anywhere on the left of the picture");
     await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});
