@@ -47,7 +47,9 @@ export const flow = {
     const errors = [];
     h.page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     const posts = (from) => h.backend.calls.slice(from).filter((c) => c.name === 'scores' && c.method === 'POST');
-    const supa = (from) => h.backend.calls.slice(from).filter((c) => c.kind === 'table' || c.kind === 'rpc' || c.kind === 'function');
+    // Since 12 Nov 2026 every score write is followed by one "new notice for me?" call (site-notice.js): counted on its own, not in the budgets.
+    const isNotice = (c) => c.name === 'my_fresh_notices';
+    const supa = (from) => h.backend.calls.slice(from).filter((c) => !isNotice(c) && (c.kind === 'table' || c.kind === 'rpc' || c.kind === 'function'));
     const desc = (calls) => calls.map((c) => c.method + ' ' + c.name).join(', ');
     await h.signIn();
 
@@ -158,7 +160,9 @@ export const flow = {
     const idleFrom = h.backend.calls.length;
     await sleep(6000);
     h.eq(h.backend.calls.slice(idleFrom).map((c) => c.method + ' ' + c.name), [], 'no Supabase traffic while the menu/result screen idles (6 s)');
-    h.expect(h.backend.calls.slice(callsAtOpen).length <= 30, 'whole session (time trial + Grand Prix) stays within 30 requests (' + h.backend.calls.slice(callsAtOpen).length + ')');
+    const session = h.backend.calls.slice(callsAtOpen), notices = session.filter(isNotice).length;
+    h.expect(session.length - notices <= 30, 'whole session (time trial + Grand Prix) stays within 30 requests (' + (session.length - notices) + ')');
+    h.expect(notices <= posts(callsAtOpen).length, 'at most one notice check per score write (' + notices + ' for ' + posts(callsAtOpen).length + ')');
     /* ---------------- stage 2a: the three real tracks ---------------- */
     h.step('Kirchberg, Grund, Belval: menu cards with thumbnails, per-track boards (lap + race) and the boards dialog, Lëtzebuerg cup order');
     await F.evaluate(() => __klTest.menu());
