@@ -35,7 +35,7 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
     vertexShader: `attribute float aLife, aSize, aKind; attribute vec3 aFloor; uniform float uScale, uMaxPoint; uniform vec4 uAir;
       uniform vec3 uSunDir; uniform sampler2D uShadow; uniform vec4 uShadowRect; uniform float uShadowOn;
       uniform vec3 uRider;
-      varying float vA, vK, vGlow, vAge; varying vec3 vTint, vFloor, vRider;
+      varying float vA, vK, vGlow, vAge; varying vec3 vTint, vShade, vFloor, vRider;
       void main(){
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         if (aLife <= 0.0 || mv.z > -0.75) {
@@ -61,11 +61,12 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
           direct *= mix(1.0, texture2D(uShadow, (position.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #endif
         vGlow = direct * pow(max(dot(toP, uSunDir), 0.0), 4.0);
-        vec3 tint = mix(vec3(0.73, 0.824, 0.97), vec3(0.99, 0.99, 1.0), direct * 0.36);
+        vec3 tint = mix(vec3(0.73, 0.824, 0.97), vec3(0.985, 0.99, 1.0), direct * 0.82);
+        vShade = mix(vec3(0.58, 0.705, 0.88), vec3(0.83, 0.885, 0.96), direct);          // in the sun the hollows of the cloud stay bright, or it reads as blue smoke
         vTint = mix(tint, vec3(1.0, 0.957, 0.87), vGlow * (0.32 + 0.34 * uAir.y));
         vA = aLife * smoothstep(0.8, 2.65, -mv.z);
       }`,
-    fragmentShader: `varying float vA, vK, vGlow, vAge; varying vec3 vTint, vFloor, vRider;
+    fragmentShader: `varying float vA, vK, vGlow, vAge; varying vec3 vTint, vShade, vFloor, vRider;
       uniform sampler2D uCloudTex;
       void main(){
         vec2 c = gl_PointCoord * 2.0 - 1.0;
@@ -95,7 +96,7 @@ export function createSnowSpray({ scene, env, level = 'medium', height, nearBoug
           body *= body;
         #endif
         float rim = smoothstep(-0.26, 0.58, light + r * 0.34);
-        vec3 col = mix(vec3(0.58, 0.705, 0.88), vTint, rim);
+        vec3 col = mix(vShade, vTint, rim);
         col += vec3(0.24, 0.145, 0.05) * vGlow * rim;
         gl_FragColor = vec4(col, body * vA * (0.47 + 0.22 * vGlow));
       }`,

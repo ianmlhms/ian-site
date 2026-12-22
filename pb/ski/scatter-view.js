@@ -3,9 +3,10 @@
 import { BLOCK } from './scatter.js';
 import { SHADOW_GLSL, instancedDepthMaterial } from './shadows.js';
 import { FOG_GLSL } from './snow-shader.js';
+import { firClose, FROND_GLSL } from './fir-close.js';
 
 const THREE = window.THREE;
-const REBUILD = 30;
+const REBUILD = 30, CLOSE_STEP = 7;          // m travelled before the lists / the split into close and near firs are made again
 
 /* ---------------- geometry (pure arrays) ---------------- */
 function pushCone(pos, nrm, col, cx, y0, y1, r, sides, colour, snow, rot = 0) {
@@ -158,8 +159,14 @@ const larchFar = () => build((p, n, c) => {
   pushTier(p, n, c, 4.19, 8.0, 1.12, 4, LARCH, 0.63, 0.86);
   pushTier(p, n, c, 6.62, 10.7, 0.75, 4, LARCH_TWIG, 1.18, 0.87);
 });
+function spruceClose() {
+  const { pos, nrm, col, frond } = firClose({ seeded, spruce: SPRUCE, dark: SPRUCE_DARK, bark: BARK });
+  const g = build((p, n, c) => { for (const [to, from] of [[p, pos], [n, nrm], [c, col]]) for (const v of from) to.push(v); });
+  g.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
+  return g;
+}
 /** R7-D: the tree geometries (the look checks count their triangles). */
-export const TREE_GEOMETRY = Object.freeze({ spruceNear, spruceFar, larchNear, larchFar });
+export const TREE_GEOMETRY = Object.freeze({ spruceClose, spruceNear, spruceFar, larchNear, larchFar });
 
 function rockGeometry() {
   const g = new THREE.IcosahedronGeometry(1, 1);
@@ -183,12 +190,18 @@ function rockGeometry() {
 
 /* ---------------- material ---------------- */
 const SCATTER_VERTEX = `
+      #ifdef FROND
+      attribute vec2 aFrond; varying vec2 vFrond;
+      #endif
       attribute vec4 color; attribute vec4 aInst; attribute float aSeed;
       varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
       void main(){
         float a = aSeed * 6.2831;
         float c = cos(a), s = sin(a);
         vec3 p = position * aInst.w;
+        #ifdef FROND
+        vFrond = aFrond;
+        #endif
         // A little wind lean on the leaders. The depth material uses this same vertex shader.
         p.xz *= 1.0 + smoothstep(0.9, 2.2, position.y) * (fract(aSeed * 8.13) - 0.4) * 0.32;
         p.x += max(position.y - 2.5, 0.0) * (aSeed - 0.5) * 0.13 * aInst.w;
@@ -198,10 +211,11 @@ const SCATTER_VERTEX = `
         vCol = color; vN = n; vSeed = aSeed; vH = position.y; vW = w.xyz;
         gl_Position = projectionMatrix * (viewMatrix * w);
       }`;
-function scatterMaterial(env, cheap) {
+function scatterMaterial(env, cheap, close = false) {
   return new THREE.ShaderMaterial({
     uniforms: env.u,
-    defines: cheap ? { CHEAP: 1 } : {},
+    defines: { ...(cheap && { CHEAP: 1 }), ...(close && { FROND: 1 }) },
+    side: close ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: close,
     vertexShader: SCATTER_VERTEX,
     fragmentShader: `
       #include <packing>
@@ -210,8 +224,23 @@ function scatterMaterial(env, cheap) {
       uniform sampler2D uNoise;
       ${FOG_GLSL}
       varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
+      #ifdef FROND
+      ${FROND_GLSL}
+      #endif
       void main(){
         vec3 N = normalize(vN);
+        #ifndef CHEAP
+        vec4 tufts = texture2D(uNoise, (vW.xz + vW.y * vec2(-0.49, 0.76)) * 0.154) - 0.5;
+        #endif
+        float cover = 1.0;
+        #ifdef FROND
+        vec2 leaf = frond(tufts);
+        cover = leaf.x;
+        if (cover < 0.04) discard;
+        bool below = !gl_FrontFacing && vFrond.y >= 0.0;
+        if (below) N = -N;
+        else if (vFrond.y >= 0.0) N = normalize(N + vec3(tufts.r + tufts.b, 0.0, tufts.g - tufts.a) * 1.5);          // pillows of snow, not a flat sheet
+        #endif
         float nl = dot(N, uSunDir);
         float vis = mix(1.0, texture2D(uShadow, (vW.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #ifndef CHEAP
@@ -224,12 +253,20 @@ function scatterMaterial(env, cheap) {
         // A continuous depth of snow from shoulder to tip. Break the edge into small tufts in world space.
         float load = vCol.a + (fract(vSeed * 7.49) - 0.5) * 0.36;
         #ifndef CHEAP
-          vec4 tufts = texture2D(uNoise, (vW.xz + vW.y * vec2(-0.49, 0.76)) * 0.154) - 0.5;
           load += dot(tufts, vec4(0.20, 0.34, 0.48, 0.32)) * (0.18 + uAir.w * 0.39);
           base *= 1.0 + 0.27 * tufts.a;
         #endif
         float snow = smoothstep(0.38, 0.57, load) * smoothstep(0.0, 0.24, vCol.a);
+        #ifdef FROND
+        // lumps of snow lie on the twigs, green shows between them and along the rim; from below only needles
+        float green = smoothstep(0.5, 0.95, abs(vFrond.x) + tufts.b * 0.8) * step(0.0, vFrond.y);
+        snow = below ? 0.0 : snow * (1.0 - green * (1.0 - 0.45 * leaf.y));
+        if (vFrond.y >= 0.0) base *= (below ? 0.7 : 1.15) * (0.62 + 0.76 * leaf.y);
+        #endif
         vec3 col = base * (amb * 0.76 + uSunColor * lit * 0.75) + vec3(0.028, 0.046, 0.074);
+        #ifdef FROND
+        col += base * amb * 0.28;          // light that comes through the thin fronds
+        #endif
         vec3 fill = mix(vec3(0.55, 0.655, 0.815), vec3(0.78, 0.835, 0.92), uMilk);
         vec3 sun = mix(vec3(1.0, 0.99, 0.965), vec3(1.0, 0.856, 0.681), uAir.y);
         float mound = 0.71 + 0.15 * clamp(N.y, 0.0, 1.0) + 0.14 * smoothstep(0.46, 1.04, load);
@@ -237,7 +274,7 @@ function scatterMaterial(env, cheap) {
           mound += dot(tufts.gba, vec3(0.08, 0.09, 0.04)) * (0.25 + 0.4 * uAir.w);
         #endif
         col = mix(col, mix(fill, sun, lit * uAir.z) * mound, snow);
-        gl_FragColor = vec4(applyFog(col, vW, 0.0), 1.0);
+        gl_FragColor = vec4(applyFog(col, vW, 0.0), cover);
       }`,
   });
 }
@@ -295,14 +332,16 @@ function instanced(geometry, material, capacity) {
 
 export function createScatterView({ scene, scatter, env, quality, normalAt }) {
   let material = scatterMaterial(env, quality.cheapSnow);
+  const closeMaterial = scatterMaterial(env, false, true);
   const depthMaterial = instancedDepthMaterial(SCATTER_VERTEX);
   const cap = 26000;
   const sets = {
     spruceNear: instanced(spruceNear(!quality.cheapSnow), material, 6000), spruceFar: instanced(spruceFar(), material, cap),
+    spruceClose: instanced(spruceClose(), closeMaterial, 400),
     larchNear: instanced(larchNear(), material, 4000), larchFar: instanced(larchFar(), material, cap),
     rocks: instanced(rockGeometry(), material, 4000),
   };
-  for (const k of ['spruceNear', 'larchNear', 'rocks', 'spruceFar', 'larchFar']) { sets[k].mesh.castShadow = true; sets[k].mesh.customDepthMaterial = depthMaterial; }
+  for (const k of ['spruceClose', 'spruceNear', 'larchNear', 'rocks', 'spruceFar', 'larchFar']) { sets[k].mesh.castShadow = true; sets[k].mesh.customDepthMaterial = depthMaterial; }
   for (const [k, st] of Object.entries(sets)) st.mesh.name = `ski-${k}`;          // R7-D: named (the look checks find each kind)
   // blob shadows (Niddreg only)
   const blobGeo = blobGeometry();
@@ -319,7 +358,8 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
   group.add(blobs);
   scene.add(group);
   const nrm = { x: 0, y: 1, z: 0 };
-  let last = { x: 1e9, z: 1e9 };
+  let last = { x: 1e9, z: 1e9 }, lastSplit = last;
+  const nearFirs = [];          // x, y, z, scale, seed of every fir within treeNear: splitClose deals them out
   let q = quality;
   const stats = { trees: 0, near: 0, rocks: 0 };
 
@@ -336,6 +376,19 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     a.needsUpdate = true; b.needsUpdate = true;
   }
 
+  /** The firs within treeClose get the frond model, the other near ones the plain model (Niddreg: treeClose 0). */
+  function splitClose(px, pz) {
+    const { spruceClose: close, spruceNear: near } = sets, c2 = q.treeClose * q.treeClose;
+    close.count = near.count = 0;
+    for (let i = 0; i < nearFirs.length; i += 5) {
+      const dx = nearFirs[i] - px, dz = nearFirs[i + 2] - pz;
+      put(dx * dx + dz * dz < c2 && close.count < close.capacity ? close : near, nearFirs[i], nearFirs[i + 1], nearFirs[i + 2], nearFirs[i + 3], nearFirs[i + 4]);
+    }
+    commit(close); commit(near);
+    close.mesh.visible = close.count > 0;
+    lastSplit = { x: px, z: pz };
+  }
+
   const pending = [];
   const pendingKeys = new Set();
   let dirty = false, sinceRebuild = 0;
@@ -349,6 +402,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
 
   function rebuild(px, pz) {
     for (const s of Object.values(sets)) s.count = 0;
+    nearFirs.length = 0;
     pending.length = 0; pendingKeys.clear();
     const R = q.treeRadius, near2 = q.treeNear * q.treeNear, R2 = R * R;
     const b0x = Math.floor((px - R) / BLOCK), b1x = Math.floor((px + R) / BLOCK);
@@ -364,7 +418,8 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
           const dx = t[i] - px, dz = t[i + 2] - pz, d2 = dx * dx + dz * dz;
           if (d2 > R2) continue;
           const larch = t[i + 4] > 0.5;
-          put(d2 < near2 ? (larch ? sets.larchNear : sets.spruceNear) : (larch ? sets.larchFar : sets.spruceFar), t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
+          if (d2 < near2 && !larch) nearFirs.push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
+          else put(d2 < near2 ? sets.larchNear : larch ? sets.larchFar : sets.spruceFar, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
         }
       }
     }
@@ -380,6 +435,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
       }
     }
     for (const s of Object.values(sets)) commit(s);
+    splitClose(px, pz);
     // blobs under the near trees and rocks (Niddreg: there is no shadow map)
     let nb = 0;
     if (q.cheapSnow && normalAt) {
@@ -399,15 +455,15 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     blobGeo.instanceCount = nb;
     blobGeo.getAttribute('aInst').needsUpdate = true; blobGeo.getAttribute('aNrm').needsUpdate = true;
     blobs.visible = nb > 0;
-    stats.trees = sets.spruceNear.count + sets.spruceFar.count + sets.larchNear.count + sets.larchFar.count;
-    stats.near = sets.spruceNear.count + sets.larchNear.count;
+    stats.near = nearFirs.length / 5 + sets.larchNear.count;
+    stats.trees = stats.near + sets.spruceFar.count + sets.larchFar.count;
     stats.rocks = sets.rocks.count;
     last = { x: px, z: pz };
   }
 
   // Reuse the visible near instances. Only the most heavily laden firs shed, and only on a close pass.
   function nearBough(x, y, z) {
-    const { count, inst, seed } = sets.spruceNear;
+    const { count, inst, seed } = sets.spruceClose;          // Héich only (spray.js), where every fir this near is a close one
     for (let i = 0; i < count; i++) {
       const j = i * 4, dx = x - inst[j], dz = z - inst[j + 2], scale = inst[j + 3];
       const d2 = dx * dx + dz * dz;
@@ -426,6 +482,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     update(px, pz, force = false, budgetMs = 2.5, dt = 0.016) {
       sinceRebuild += dt;
       if (force || Math.hypot(px - last.x, pz - last.z) > REBUILD) rebuild(px, pz);
+      else if (q.treeClose && Math.hypot(px - lastSplit.x, pz - lastSplit.z) > CLOSE_STEP) splitClose(px, pz);
       if (!pending.length) return;
       const t0 = performance.now();
       // nearest first
@@ -437,7 +494,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     setQuality(next) {
       if (next.cheapSnow !== q.cheapSnow) {
         material.dispose(); material = scatterMaterial(env, next.cheapSnow);
-        for (const st of Object.values(sets)) st.mesh.material = material;
+        for (const st of Object.values(sets)) if (st !== sets.spruceClose) st.mesh.material = material;
         const mesh = sets.spruceNear.mesh, old = mesh.geometry;
         mesh.geometry = spruceNear(!next.cheapSnow);
         mesh.geometry.setAttribute('aInst', old.getAttribute('aInst'));

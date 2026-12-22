@@ -42,9 +42,9 @@ export const QUALITY = Object.freeze({
   // res (round 5, post.js): the INTERNAL pixel ratio against CSS pixels: where it starts, the floor and ceiling of the dynamic resolution,
   // MSAA samples, how much the final pass sharpens; supersample = the ceiling on a 1x screen. The canvas is always the screen's own resolution.
   // Atmosphere 0 uses analytic haze, 1 adds sun bloom, 2 adds wisps in the valleys and shafts through the scene.
-  low: { atmosphere: 0, res: { start: 1.25, min: 1.0, max: 1.5, samples: 2, sharpen: 0.55 }, lodScale: 0.55, protect: 160, far: 17000, treeRadius: 240, treeDensity: 0.55, treeNear: 70, rockRadius: 160, markerRadius: 260, liftRadius: 1800, buildingRadius: 2600, snowflakes: 500, spray: 40, cheapSnow: true },
-  medium: { atmosphere: 1, res: { start: 1.5, min: 1.1, max: 2, samples: 4, sharpen: 0.45, supersample: 1.25 }, lodScale: 0.66, far: 23000, treeRadius: 380, treeDensity: 0.8, treeNear: 95, rockRadius: 240, markerRadius: 380, liftRadius: 2600, buildingRadius: 4000, snowflakes: 1100, spray: 70, cheapSnow: false },
-  high: { atmosphere: 2, res: { start: 2, min: 1.5, max: 2, samples: 4, sharpen: 0.3, supersample: 1.5 }, lodScale: 1, far: 30000, treeRadius: 560, treeDensity: 1, treeNear: 130, rockRadius: 320, markerRadius: 520, liftRadius: 3600, buildingRadius: 6000, snowflakes: 2000, spray: 110, cheapSnow: false },
+  low: { atmosphere: 0, res: { start: 1.25, min: 1.0, max: 1.5, samples: 2, sharpen: 0.55 }, lodScale: 0.55, protect: 160, far: 17000, treeRadius: 240, treeDensity: 0.55, treeNear: 70, treeClose: 0, rockRadius: 160, markerRadius: 260, liftRadius: 1800, buildingRadius: 2600, snowflakes: 500, spray: 40, cheapSnow: true },
+  medium: { atmosphere: 1, res: { start: 1.5, min: 1.1, max: 2, samples: 4, sharpen: 0.45, supersample: 1.25 }, lodScale: 0.66, far: 23000, treeRadius: 380, treeDensity: 0.8, treeNear: 95, treeClose: 34, rockRadius: 240, markerRadius: 380, liftRadius: 2600, buildingRadius: 4000, snowflakes: 1100, spray: 70, cheapSnow: false },
+  high: { atmosphere: 2, res: { start: 2, min: 1.5, max: 2, samples: 4, sharpen: 0.3, supersample: 1.5 }, lodScale: 1, far: 30000, treeRadius: 560, treeDensity: 1, treeNear: 130, treeClose: 55, rockRadius: 320, markerRadius: 520, liftRadius: 3600, buildingRadius: 6000, snowflakes: 2000, spray: 110, cheapSnow: false },
 });
 // R8c (QA: 590-910k triangles in the villages): Mëttel lodScale 0.75 -> 0.66 (the far terrain a step coarser; the far normal map
 // carries its shape), with village.js / roads.js / forest-far.js / markers.js budgets.
