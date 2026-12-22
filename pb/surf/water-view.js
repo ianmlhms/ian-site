@@ -178,7 +178,7 @@ void main() {
   float swellK = onWave * (1.0 - smoothstep(0.45, 0.75, b)) * smoothstep(4.4, 5.6, si) * (1.0 - smoothstep(12.5, 15.0, si)) * smoothstep(12.0, 45.0, dist);
   body *= 1.0 - 0.38 * swellK;
   // the surfer's shadow (a soft blob projected along the sun)
-  float sh = 1.0 - smoothstep(uShadow.z * 0.35, uShadow.z, length(vWorld.xz - uShadow.xy));
+  float sh = 1.0 - smoothstep(uShadow.z * 0.35, uShadow.z, length(vec3(vWorld.xz - uShadow.xy, vWorld.y - uBoard.y)));
   body *= 1.0 - uShadow.w * sh * sunVis;
   vec3 col = mix(body, refl, F * (1.0 - 0.6 * min(1.0, insideK)) * (1.0 - 0.45 * swellK)) + specCol * (1.0 - sh * uShadow.w) * (1.0 - 0.7 * min(1.0, insideK));
   // flow lines on the lip and the roof of the barrel (water streaming over the curl)

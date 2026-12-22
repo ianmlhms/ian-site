@@ -489,13 +489,15 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
     keepInBounds(px, pz);
-    const f = Math.sin(clamp(s.t / dur, 0, 1) * Math.PI);
-    s.sink = f * (s.mode === 'fall' ? 1.0 : 2.4);
+    // down at once and under until he is back on the board: he is as tall as he is deep, so less would leave him standing in the air
+    const f = clamp(Math.min(s.t / 0.35, 0.45 + (dur - s.t) / 0.6), 0, 1);
+    s.sink = f * (s.mode === 'fall' ? 1.7 : 2.4);
     s.y = sm.y - s.sink;
     s.tumble += dt * (s.mode === 'fall' ? 5 : 8) * (1 - s.t / dur);
     s.b = sm.b; s.p = sm.p; s.waveId = sm.w ? sm.w.id : 0;
     if (s.t >= dur) {
-      s.sink = 0; s.tumble = 0; s.pushT = 0;
+      s.sink = 0; s.tumble = 0;
+      s.pushT = 1.4;                                    // the wave that took him passes over, it does not roll him a second time
       s.vx = 0; s.vz = 0; s.phi = Math.PI / 2;           // facing out to sea again
       setMode('paddle');
       onEvent('surface', {});

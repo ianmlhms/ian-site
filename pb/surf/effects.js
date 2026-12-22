@@ -47,14 +47,15 @@ void main() {
   vec4 fp = projectionMatrix * fv;
   vec4 fh = projectionMatrix * (viewMatrix * vec4(uFocusPos + vec3(0.0, 0.85, 0.0), 1.0));
   vec4 ff = projectionMatrix * (viewMatrix * vec4(uFocusPos - vec3(0.0, 1.0, 0.0), 1.0));
-  if (fp.w > 0.1 && fh.w > 0.1 && ff.w > 0.1 && dz < -fv.z + 0.35) {
+  float reach = aData.z > 1.5 ? 1.0 : 0.35;             // a puff of mist is wide: it covers him from beside too
+  if (fp.w > 0.1 && fh.w > 0.1 && ff.w > 0.1 && dz < -fv.z + reach) {
     vec2 asp = vec2(uRes.x / uRes.y, 1.0);
     vec2 pp = gl_Position.xy / gl_Position.w * asp, a0 = ff.xy / ff.w * asp, a1 = fh.xy / fh.w * asp;
     vec2 ab = a1 - a0; float u = clamp(dot(pp - a0, ab) / max(1e-5, dot(ab, ab)), 0.0, 1.0);
     float dseg = length(pp - (a0 + ab * u));
     float body = length(ab) * 0.28 + 0.02;             // about the rider's half-width on screen
-    float inFront = smoothstep(-fv.z + 0.35, -fv.z - 0.2, dz);    // 1 in front of him, 0 behind him
-    float keep = aData.z > 1.5 ? mix(0.12, 1.0, smoothstep(body, body * 3.0 + 0.1, dseg)) : mix(0.15, 1.0, smoothstep(body * 0.7, body * 2.2 + 0.05, dseg));
+    float inFront = smoothstep(-fv.z + reach, -fv.z - 0.2, dz);    // 1 in front of him, 0 behind him
+    float keep = aData.z > 1.5 ? mix(0.04, 1.0, smoothstep(body, body * 3.0 + 0.16, dseg)) : mix(0.15, 1.0, smoothstep(body * 0.7, body * 2.2 + 0.05, dseg));
     vAlpha *= mix(1.0, keep, inFront);
   }
 }`;
@@ -273,7 +274,9 @@ export function createEffects({ scene, env, ocean, quality, textures }) {
         // instead, which drew the old lace there: the light flat sheet behind the board for the first second after the take-off.
         const steep = Math.hypot(smp.gx, smp.gz);
         const shown = 1 - Math.min(1, Math.max(0, (steep - 0.55) / 0.35));
-        wAttr[vi * 4] = side; wAttr[vi * 4 + 1] = Math.min(1, age); wAttr[vi * 4 + 2] = p.seed; wAttr[vi * 4 + 3] = shown * shown;
+        // its first points and what is left between two vanished ones taper off (a cut end is a white card lying on the water)
+        const end = o.dead || q.dead ? 0 : Math.min(1, j / 4);
+        wAttr[vi * 4] = side; wAttr[vi * 4 + 1] = Math.min(1, age); wAttr[vi * 4 + 2] = p.seed; wAttr[vi * 4 + 3] = shown * shown * end;
       }
       // a side that ends up far above or below the other one (across a lip, over the crest) would make a standing wall: hidden
       if (p.dead || Math.abs(p.ys[0] - p.ys[1]) > Math.max(0.5, w * 1.2)) { wAttr[i * 8 + 3] = 0; wAttr[i * 8 + 7] = 0; p.dead = true; }

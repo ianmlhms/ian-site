@@ -42,7 +42,9 @@ export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
           b.z -= 1.9 * dt;
           const w = b.wave;
           if (w && (player.mode === 'ride' || player.caught) && player.waveId === w.id && w.zc - b.z < 6) { b.state = 'wait'; b.t = 0; }     // the player is up: he pulls back
-          else if (w && w.zc - b.z < 3) { b.state = 'ride'; b.rideT = 0; b.rideMax = 14 + rnd() * 14; b.airT = -1; s.stand = 0; }
+          else if (w && w.zc - b.z < 1.6 * w.L) {      // up while the face is still a slope (later he hung head first on a wall)
+            b.state = 'ride'; b.rideT = 0; b.rideMax = 14 + rnd() * 14; b.airT = -1; s.stand = 0;
+          }
         } else {
           s.paddling = 0;
           b.phi += wrapAngle(Math.PI / 2 - b.phi) * Math.min(1, dt * 1.5);

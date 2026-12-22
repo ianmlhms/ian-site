@@ -405,7 +405,7 @@ async function boot() {
     effects.update(dt, ocean.time, camera, { lip: q.particles > 600 ? 1.6 : 0.8, viewH: renderer.domElement.height, viewW: renderer.domElement.width, focus: game.phase === 'play' && (s.mode === 'ride' || s.mode === 'air') ? focusPos : null });
     const sunL = env.sunDir;
     water.setShadow(s.x - sunL.x / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.z - sunL.z / Math.max(0.3, sunL.y) * (s.y - smp.y + 0.9), s.mode === 'paddle' ? 1.2 : 1.0, game.phase === 'play' && s.mode !== 'wipe' ? 0.38 : 0);
-    water.setBoard(s.x, s.y, s.z, Math.cos(s.phi), -(s.nx * Math.cos(s.phi) + s.nz * Math.sin(s.phi)) / Math.max(0.2, s.ny), Math.sin(s.phi), game.phase !== 'play' ? 0 : s.mode === 'ride' ? clamp(s.speed / 9, 0.3, 1) : s.mode === 'paddle' ? 0.3 : 0);
+    water.setBoard(s.x, s.mode === 'air' ? smp.y : s.y, s.z, Math.cos(s.phi), -(s.nx * Math.cos(s.phi) + s.nz * Math.sin(s.phi)) / Math.max(0.2, s.ny), Math.sin(s.phi), game.phase !== 'play' ? 0 : s.mode === 'ride' ? clamp(s.speed / 9, 0.3, 1) : s.mode === 'paddle' ? 0.3 : 0);
     const heroId = s.waveId || (ocean.nextArrival() ? ocean.nextArrival().wave.id : 0);
     water.update(camera.position.x, camera.position.z, heroId, ocean.time);
     sky.update(camera);
