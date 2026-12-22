@@ -36,6 +36,7 @@ void main() {
     // the lip's edge is torn: fingers of water hang and fly ahead of it
     float tip = smoothstep(0.86, 1.0, aWave.x) * (1.0 - smoothstep(1.35, 1.6, aWave.x)) * exp(-pow((aWave.y * ${NSEG.toFixed(1)} - 8.0) / 0.85, 2.0));
     if (tip > 0.02) { float q = textureLod(uNoiseTex, vec2(p.x * 0.05, uTime * 0.03), 3.0).g + 0.7 * textureLod(uNoiseTex, vec2(p.x * 0.13, uTime * 0.05 + 0.5), 3.5).g - 0.85; p += vec3(0.0, -0.75, -0.5) * q * tip * 0.95; }
+    p.y = max(p.y, min(position.y, 0.08));      // both only down to the water, not through it: from below they were splinters and wedges
     float fade = 1.0 - smoothstep(250.0, 325.0, max(abs(p.x - uCam.x), abs(p.z - uCam.y)));
     float a = uSwellAmp * fade;
     p.y += swellH(p.xz, uTime) * a;
