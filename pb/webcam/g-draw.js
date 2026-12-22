@@ -91,7 +91,7 @@ const strokeLength = (s) => { let l = 0; for (let i = 1; i < s.length; i += 1) l
 
 export default {
   id: "draw", get name() { return pick("Loftmolerei", "Air Drawing"); }, emoji: "🖌️", needs: "hands",
-  desc: "Draw shapes in the air by pinching",
+  get desc() { return pick("Mol Formen an d'Loft: dréck zwee Fanger zesummen", "Draw shapes in the air by pinching"); },
   get howto() { return pick(["Halt eng Hand an d'Kamera. Dréck Daum a Weisfanger zesummen fir ze molen, looss lass fir ze stoppen.", "Formen: d'Spill freet no enger Form (Krees, Stär, Haus …). Zeechne se, dann kriss de Punkten.", "Fräi: einfach molen a nom Zeechnen als PNG späicheren."], ["Hold one hand up to the camera. Pinch thumb and index finger together to draw, let go to stop.", "Shapes: the game asks for a shape (circle, star, house …). Draw it and you get points.", "Free: just draw, and save your picture as a PNG afterwards."]); },
   options: [{ key: "mode", get label() { return pick("Modus", "Mode"); }, values: ["Formen", "Fräi"], names: { "Formen": ["Formen", "Shapes"], "Fräi": ["Fräi", "Free"] }, def: "Formen" }],
   board: (opts) => (opts.mode === "Formen" ? { id: "webcam-draw", name: pick("Loftmolerei", "Air Drawing") } : null),

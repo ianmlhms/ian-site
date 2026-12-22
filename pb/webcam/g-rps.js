@@ -38,7 +38,7 @@ function drawSign(c, kind, cx, cy, size, color, alpha = 1) {
 
 export default {
   id: "rps", get name() { return pick("Steen, Pabeier, Schéier", "Rock, Paper, Scissors"); }, emoji: "✊", needs: "hands",
-  desc: "Rock, paper, scissors against the computer",
+  get desc() { return pick("Steen, Pabeier, Schéier géint de Computer", "Rock, paper, scissors against the computer"); },
   get howto() { return pick(["Halt eng Hand an d'Kamera.", "Nom Countdown (Steen … Pabeier … Schéier … LOS!) weis Steen (Fauscht), Pabeier (oppen Hand) oder Schéier (zwee Fanger).", "Wien als éischt déi meeschte Ronne gewënnt, gewënnt de Match."], ["Hold one hand up to the camera.", "After the countdown (Rock … Paper … Scissors … GO!) show rock (fist), paper (open hand) or scissors (two fingers).", "Whoever wins the most rounds first wins the match."]); },
   options: [{ key: "bestOf", get label() { return "Best of"; }, values: [3, 5], def: 3 }],
   board: (opts) => ({ id: "webcam-rps-" + opts.bestOf, name: pick(`Steen Pabeier Schéier (best of ${opts.bestOf})`, `Rock Paper Scissors (best of ${opts.bestOf})`) }),

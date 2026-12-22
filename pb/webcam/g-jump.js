@@ -15,7 +15,7 @@ const BLOCK_H_MIN = 60, BLOCK_H_MAX = 88;
 
 export default {
   id: "jump", get name() { return pick("Sprangen", "Jumping"); }, emoji: "🦘", needs: "pose",
-  desc: "Jump and duck to run as far as you can",
+  get desc() { return pick("Spréng a duck dech, fir sou wäit wéi méiglech ze lafen", "Jump and duck to run as far as you can"); },
   get howto() { return pick(["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi roueg fir ze kalibréieren.", "Spréng wierklech, fir iwwer d'Këschten ze kommen. Hock dech, fir ënner de Balken duerchzekommen.", "Eng Kollisioun a fäerdeg. D'Meter zielen."], ["Step back so your whole body is in the picture, and stand still to calibrate.", "Really jump to get over the crates. Crouch to get under the bars.", "One crash and it is over. Metres count."]); },
   board: () => ({ id: "webcam-jump", name: pick("Sprangen", "Jumping") }),
   create(env) {

@@ -1,11 +1,11 @@
 /* Kamera-Arcade: the menu, the camera flow and the game runner. Games live in g-*.js and only read frames from the Input (core.js). */
 import { Input, CamError, sfx, drawHand, drawPose, text, pill, Synth, HINT_TEXT, DOWNLOAD_MB, MEDIAPIPE_VERSION, pick, lang, onLang } from "./core.js?v=3";
-import balloons from "./g-balloons.js?v=2";
-import rps from "./g-rps.js?v=2";
-import wall from "./g-wall.js?v=2";
-import jump from "./g-jump.js?v=2";
-import pong from "./g-pong.js?v=2";
-import draw from "./g-draw.js?v=2";
+import balloons from "./g-balloons.js?v=3";
+import rps from "./g-rps.js?v=3";
+import wall from "./g-wall.js?v=3";
+import jump from "./g-jump.js?v=3";
+import pong from "./g-pong.js?v=3";
+import draw from "./g-draw.js?v=3";
 
 const GAMES = [balloons, rps, wall, jump, pong, draw];
 const BASE_H = 720;

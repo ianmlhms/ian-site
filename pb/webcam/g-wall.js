@@ -55,7 +55,7 @@ function figure(c, cx, floorY, u, spec, scale = 1) {
 
 export default {
   id: "wall", get name() { return pick("D'Mauer", "The Wall"); }, emoji: "🧱", needs: "pose",
-  desc: "Strike the pose to fit through the wall",
+  get desc() { return pick("Maach d'Pose, fir duerch d'Mauer ze passen", "Strike the pose to fit through the wall"); },
   get howto() { return pick(["Stell dech sou wäit zréck, dass däi ganze Kierper am Bild ass, a stéi 1–2 Sekonnen roueg fir ze kalibréieren.", "Eng Mauer mat engem Lach (Silhouette) kënnt op dech zou. Maach déi selwecht Pose, sou dass däi Kierper duerch d'Lach passt.", "3 Liewen. D'Mauere ginn ëmmer méi séier."], ["Step back so your whole body is in the picture, and stand still for 1–2 seconds to calibrate.", "A wall with a hole (a silhouette) comes toward you. Strike the same pose so your body fits through the hole.", "3 lives. The walls get faster and faster."]); },
   board: () => ({ id: "webcam-wall", name: pick("D'Mauer", "The Wall") }),
   create(env) {

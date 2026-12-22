@@ -15,7 +15,7 @@ const AI_SPEED = 0.55;          // heights per second
 
 export default {
   id: "pong", get name() { return pick("Hand-Pong", "Hand Pong"); }, emoji: "🏓", needs: "hands", noScore: true,
-  desc: "Two players, two hands, one camera",
+  get desc() { return pick("Zwee Spiller, zwou Hänn, eng Kamera", "Two players, two hands, one camera"); },
   get howto() { return pick(["Zwee Spiller niewentenee: déi lénks Hand steiert déi lénks Rakett, déi riets Hand déi riets.", "Oder ee Spiller mat béiden Hänn. Beweeg d'Hand erop an erof.", "Wien als éischt 7 Punkten huet, gewënnt."], ["Two players side by side: the left hand steers the left paddle, the right hand the right one.", "Or one player with both hands. Move your hand up and down.", "Whoever gets 7 points first wins."]); },
   options: [{ key: "mode", get label() { return pick("Modus", "Mode"); }, values: ["2 Spiller", "Géint Computer"], names: { "2 Spiller": ["2 Spiller", "2 players"], "Géint Computer": ["Géint Computer", "Against the computer"] }, def: "2 Spiller" }],
   board: () => null,

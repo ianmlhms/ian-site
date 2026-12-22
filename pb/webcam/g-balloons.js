@@ -11,7 +11,7 @@ const BOMB_TIME_S = 3;
 
 export default {
   id: "balloons", get name() { return pick("Ballonen", "Balloons"); }, emoji: "🎈", needs: "hands",
-  desc: "Pop the balloons with your fingertips",
+  get desc() { return pick("Looss d'Ballone mat denge Fangerspëtze platzen", "Pop the balloons with your fingertips"); },
   get howto() { return pick(["Halt eng oder zwou Hänn an d'Kamera.", "Beréier d'Ballonen mat de Fangerspëtzen, dat gëtt Punkten. Gëlle Ballonen zielen 5, séier Pops baue eng Kombo op.", "Pass op déi schwaarz Bomben op!"], ["Hold one or two hands up to the camera.", "Touch the balloons with your fingertips to score. Gold balloons count 5, quick pops build a combo.", "Watch out for the black bombs!"]); },
   board: () => ({ id: "webcam-balloons", name: pick("Ballonen", "Balloons") }),
   create(env) {
