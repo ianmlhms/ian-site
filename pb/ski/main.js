@@ -360,7 +360,8 @@ async function boot() {
     },
   };
   let snowfall = createSnowfall({ scene, env, count: quality.snowflakes });
-  let spray = createSnowSpray({ scene, env, level, height: (x, z) => surface.height(x, z) });          // R7-C: spray.js
+  const buildSpray = () => createSnowSpray({ scene, env, level, height: (x, z) => surface.height(x, z), nearBough: scatterView.nearBough });
+  let spray = buildSpray();
   let signs = null, busStops = null;                                                          // R7-D
   let ruins = null, ruinRows = null;                                          // lift ruins (ruins.js): closed lifts, solid scenery only
   let lifts = null, village = null, landmarks = null, roads = null, roadRows = null, extrasBuilt = false, liftsEarly = false, markers = null;
@@ -399,7 +400,7 @@ async function boot() {
     { const st = game.state; if (st && !st.ride && st.crash === 0 && st.x >= rect[0] - 5 && st.x <= rect[2] + 5 && st.z >= rect[1] - 5 && st.z <= rect[3] + 5) { const h = surface.height(st.x, st.z); if (st.y < h - 0.02 || (st.grounded && st.speed < 1.5 && Math.abs(st.y - h) > 0.02)) game.state = { ...st, y: h, vy: 0, grounded: true }; } }
     terrain.invalidate(...rect);
     scatter.invalidate(...rect);
-    scatterView.invalidate();
+    scatterView.invalidate(rect);
     farForest.invalidate(...rect);
     poles.reset();
     if (runProps) runProps.reseat(rect);
@@ -1643,7 +1644,7 @@ async function boot() {
     if (npcView) npcView.setLevel(level);
     if (crowd) crowd.setBlocked(npcBlocked);                             // (the trees of this level)
     poles.reset();
-    spray.dispose(); spray = createSnowSpray({ scene, env, level, height: (x, z) => surface.height(x, z) });     // R7-C: the spray budget
+    spray.dispose(); spray = buildSpray();
     mark(`quality ${level}`);
   }
   GFX().onChange(() => {

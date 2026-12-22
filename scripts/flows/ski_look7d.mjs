@@ -47,7 +47,7 @@ export const flow = {
         await page.evaluate(() => { const s = window.__ski; s.game.bot = null; s.setInput({ steer: 0, tuck: 0, brake: 1, push: 0, jump: false }); });
 
         // ---- trees: next to a forest, the near kinds are drawn, one instanced call each, within budget
-        const trees = await page.evaluate(async (budget) => {
+        const trees = await page.evaluate(async (level) => {
           const S = window.__ski, { createScatter, BLOCK } = await import("/pb/ski/scatter.js"), { TREE_GEOMETRY } = await import("/pb/ski/scatter-view.js");
           const sc = createScatter(S.field);
           let spot = null;
@@ -70,7 +70,8 @@ export const flow = {
           const kinds = {};
           for (const m of meshes) {
             const k = m.name.replace(/^ski-/, ""), tris = m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3;
-            const same = TREE_GEOMETRY[k] ? TREE_GEOMETRY[k]().attributes.position.count / 3 === tris : true;
+            // Only Mëttel and Héich use the rounded lip on each near spruce bough.
+            const same = TREE_GEOMETRY[k] ? TREE_GEOMETRY[k](level !== "low").attributes.position.count / 3 === tris : true;
             kinds[k] = (kinds[k] || []).concat([{ tris, same, n: m.geometry.instanceCount, cast: m.castShadow, depth: !!m.customDepthMaterial }]);
           }
           // draw calls of the scatter set alone (moved into a scene of its own for one render)
@@ -83,8 +84,9 @@ export const flow = {
           const calls = info.render.calls, drawn = meshes.filter((m) => m.visible && m.geometry.instanceCount > 0).length;
           info.reset(); info.autoReset = keep; rt.dispose();
           parent.add(g);
-          return { kinds, calls, drawn, near: S.scatterView.stats.near, budget };
-        }, BUDGET);
+          return { kinds, calls, drawn, near: S.scatterView.stats.near, level: S.level };
+        }, q);
+        h.eq(trees.level, q, `${rid} ${q}: the requested graphics level stays active`);
         const kindOk = ["spruceNear", "larchNear", "spruceFar", "larchFar"].every((k) => trees.kinds[k] && trees.kinds[k].length === 1 && trees.kinds[k][0].tris <= BUDGET[k] && trees.kinds[k][0].same && trees.kinds[k][0].cast && trees.kinds[k][0].depth);
         h.expect(kindOk, `${rid} ${q}: one instanced mesh per tree kind within budget, casting shadows (${Object.entries(trees.kinds).map(([k, v]) => `${k} ${v.map((x) => `${x.tris} tris x ${x.n}`).join("+")}`).join(", ")})`);
         h.expect(trees.near > 0 && trees.calls <= trees.drawn && trees.calls >= 2, `${rid} ${q}: ${trees.near} near trees drawn; the scatter set alone = ${trees.calls} draw calls for ${trees.drawn} non-empty meshes`);

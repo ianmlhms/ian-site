@@ -531,7 +531,7 @@ export function createCrowd({ resort, pistes, liftNet, height, standY = height, 
   }
 
   /* ---------- walkers in the villages (along the streets, skis on the shoulder) ---------- */
-  function walkerList() {
+  function walkCandidates() {
     if (walkers) return walkers;
     walkers = [];
     const places = (resort.places || []).filter((p) => p.kind === 'village' || p.kind === 'town' || p.kind === 'hamlet');
@@ -548,15 +548,24 @@ export function createCrowd({ resort, pistes, liftNet, height, standY = height, 
         const rr = (k) => rand01(seed, 9001, ri, i, k);
         const side = (rr(1) < 0.5 ? -1 : 1) * Math.max(0.8, Math.min(r.hw * 0.55, r.hw - 0.9));
         const wk = { id: 3e6 + ri * 8 + i, road: r, cum, L, side, v: lerp(1.05, 1.45, rr(2)), t0: rr(3) * 1000, outfit: Math.floor(rr(4) * OUTFIT_COUNT) % OUTFIT_COUNT, share: rr(5), scale: lerp(0.9, 1.06, rr(6)), board: isBoarder(rr(7)), x: mid[0], z: mid[1] };
-        // the whole lane must be clear (a house at a street corner: that walker stays home)
-        let clear = true;
-        const o = {};
-        for (let s = 0; s <= L && clear; s += 1) { walkAt(wk, s, o); if (solid(o.x, o.z, NPC.bodyR + 0.2)) clear = false; }
-        if (clear) walkers.push(wk);
+        walkers.push(wk);
       }
     });
     return walkers;
   }
+  // Testing one lane builds the tree and rock cells along its whole length. Only do that
+  // when a walker is in range and has a place in the crowd. Cache until roads or obstacles change.
+  function laneClear(w) {
+    if (w.clear !== undefined) return w.clear;
+    const o = {};
+    for (let s = 0; s <= w.L; s++) {
+      walkAt(w, s, o);
+      if (solid(o.x, o.z, NPC.bodyR + 0.2)) { w.clear = false; return false; }
+    }
+    w.clear = true;
+    return true;
+  }
+  function walkerList() { return walkCandidates().filter(laneClear); }
   function walkAt(wk, s, o) {
     const { road: r, cum } = wk;
     let i = 1;
@@ -706,12 +715,17 @@ export function createCrowd({ resort, pistes, liftNet, height, standY = height, 
       selMazes.push(m.index); room -= est;
     }
     const ws = [];
-    for (const w of walkerList()) {
+    for (const w of walkCandidates()) {
       if (w.share >= share) continue;
       const d = Math.hypot(w.x - fx, w.z - fz);
       if (d < Math.min(R, cfg.walkRadius) + w.L) ws.push({ key: w.id, kind: 'walk', w, d: rank(w.x, w.z, d) });
     }
     ws.sort((a, b) => a.d - b.d);
+    const nearby = [];
+    for (const c of ws) {
+      if (nearby.length >= cfg.walkers) break;
+      if (laneClear(c.w)) nearby.push(c);
+    }
     // the magic carpets: their beginners, the carpets nearest first (the walkers' radius: they are slow and small)
     const cs = [];
     for (const l of liftNet.list) {
@@ -722,7 +736,7 @@ export function createCrowd({ resort, pistes, liftNet, height, standY = height, 
       if (folk) for (const c of folk) if (c.share < share) cs.push({ key: c.id, kind: 'carpet', c, d: rank(l.bottom.x, l.bottom.z, d0) });
     }
     cs.sort((a, b) => a.d - b.d);
-    selected = [...skiers, ...qs.slice(0, cfg.queue), ...ws.slice(0, cfg.walkers), ...cs.slice(0, cfg.carpets ?? 6)];
+    selected = [...skiers, ...qs.slice(0, cfg.queue), ...nearby, ...cs.slice(0, cfg.carpets ?? 6)];
     stats.candidates = cand.length;
     const keep = new Set(selected.map((c) => c.key));
     for (const id of [...state.keys()]) if (!keep.has(id)) state.delete(id);

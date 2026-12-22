@@ -124,7 +124,7 @@ export function createScatter(field, opts = {}) {
   }
 
   function invalidate(x0, z0, x1, z1) {
-    for (const m of [trees, rocks]) for (const [k, v] of [...m]) {
+    for (const m of [trees, rocks]) for (const [k, v] of m) {
       const wx = v.bx * BLOCK, wz = v.bz * BLOCK;
       if (wx <= x1 && wx + BLOCK >= x0 && wz <= z1 && wz + BLOCK >= z0) m.delete(k);
     }

@@ -23,24 +23,18 @@ function pushCone(pos, nrm, col, cx, y0, y1, r, sides, colour, snow, rot = 0) {
     }
   }
 }
-/* a spruce tier: a cone whose rim zig-zags (branch tips out, gaps in), the tips drooping a little: reads as a fir, not a party hat */
-function pushTier(pos, nrm, col, y0, y1, r, tips, colour, snow, rot = 0, under = true) {
-  const n = tips * 2;
+/* Distant tier. A ragged skirt, white shoulder and notched lower edge, using one triangle per side. */
+function pushTier(pos, nrm, col, y0, y1, r, n, colour, rot, load = 1.19) {
+  const tip = [0, y1, 0];
+  const rim = i => {
+    const a = rot + i / n * Math.PI * 2;
+    const k = i % 2 ? 0.83 : 1.08;
+    return [Math.cos(a) * r * k, y0 + (i % 2 ? 0.34 : -0.22) + Math.sin(3 * a) * 0.15, Math.sin(a) * r * k];
+  };
   for (let i = 0; i < n; i++) {
-    const a0 = rot + i / n * Math.PI * 2, a1 = rot + (i + 1) / n * Math.PI * 2;
-    const r0 = i % 2 ? r * 0.62 : r, r1 = (i + 1) % 2 ? r * 0.62 : r;
-    const d0 = i % 2 ? 0.12 : -0.18, d1 = (i + 1) % 2 ? 0.12 : -0.18;
-    const p0 = [Math.cos(a0) * r0, y0 + d0, Math.sin(a0) * r0], p1 = [Math.cos(a1) * r1, y0 + d1, Math.sin(a1) * r1], tip = [0, y1, 0];
-    const am = (a0 + a1) / 2, slope = r / (y1 - y0);
-    const nn = [Math.cos(am), slope, Math.sin(am)];
-    const l = Math.hypot(...nn);
-    for (const p of [p0, tip, p1]) {
-      pos.push(p[0], p[1], p[2]);
-      nrm.push(nn[0] / l, nn[1] / l, nn[2] / l);
-      col.push(colour[0], colour[1], colour[2], p === tip ? snow * 0.5 : snow);
-    }
-    // underside (dark, no snow): closes the tier seen from below on steep slopes
-    if (under) for (const p of [p0, p1, [0, y0 + 0.35, 0]]) { pos.push(p[0], p[1], p[2]); nrm.push(0, -1, 0); col.push(colour[0] * 0.6, colour[1] * 0.6, colour[2] * 0.6, 0); }
+    const p = rim(i), q = rim((i + 1) % n);
+    pushTri(pos, nrm, col, p, tip, q, [0, 1, 0], [0, 0.28, 0],
+      shadeOf(colour, 0.8, 0.11), shadeOf(colour, 1, load), shadeOf(colour, 0.8, 0.11));
   }
 }
 function pushPrism(pos, nrm, col, y0, y1, r, sides, colour, rTop = r) {          // R7-D: rTop tapers it (a trunk)
@@ -63,7 +57,7 @@ function build(fn) {
   return g;
 }
 const SPRUCE = [0.13, 0.27, 0.22], SPRUCE_DARK = [0.09, 0.2, 0.17], BARK = [0.3, 0.22, 0.17], LARCH = [0.4, 0.36, 0.33], LARCH_TWIG = [0.33, 0.29, 0.27];          // R7-D: a little greyer (bare twigs)
-/* ---- R7-D: near trees with branches (still one instanced draw call per kind; spruce ~230, larch ~330 triangles) ---- */
+/* Near trees with branches, one instanced draw per kind. Spruce 232 or 304 triangles, larch 319. */
 /** One triangle whose normal faces `ref` (outwards / up / down), the vertex normal softened towards `soft`; colours rgba (a = snow). */
 function pushTri(pos, nrm, col, a, b, c, ref, soft, ca, cb = ca, cc = ca) {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -78,76 +72,92 @@ function pushTri(pos, nrm, col, a, b, c, ref, soft, ca, cb = ca, cc = ca) {
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const shadeOf = (c, k, snow) => [c[0] * k, c[1] * k, c[2] * k, snow];
 /* A spruce / fir tier with real branches: every tip its own length and droop (a few long jagged ones), a shoulder between the trunk and
- * the tips (the branches go out, then hang), gaps tucked in between the tips, a dark underside. 5 triangles per tip. */
-function pushSpruceTier(pos, nrm, col, rnd, { y0, y1, r, tips, colour, snow, rot, jag = 0.18 }) {
+ * the tips. Snow piles up on the shoulder and thins down to the needles. The underside follows the notches.
+ * The rounded lip of a loaded bough adds two triangles per tip on Mëttel and Héich. */
+function pushSpruceTier(pos, nrm, col, rnd, { y0, y1, r, tips, colour, snow, rot, rounded, jag = 0.18 }) {
   const A = [0, y1, 0], T = [], M = [];
   for (let i = 0; i < tips; i++) {
-    const a = rot + (i + (rnd() - 0.5) * 0.35) / tips * Math.PI * 2;
+    const a = rot + (i + (rnd() - 0.5) * 0.43) / tips * Math.PI * 2;
     const long = rnd() < jag ? 1.22 : 1;
-    const ri = r * (0.84 + 0.3 * rnd()) * long, droop = 0.16 + 0.34 * rnd() + (long > 1 ? 0.2 : 0);
+    const ri = r * (0.73 + 0.48 * rnd()) * long, droop = -0.1 + 0.55 * rnd() + (long > 1 ? 0.12 : 0);
     T.push([Math.cos(a) * ri, y0 - droop, Math.sin(a) * ri, a, ri]);
-    const ym = y0 - droop + (y1 - y0 + droop) * 0.5 + (y1 - y0) * 0.16;          // above the straight line apex -> tip: the shoulder
-    M.push([Math.cos(a) * ri * 0.5, ym, Math.sin(a) * ri * 0.5]);
+    const ym = y0 + (y1 - y0) * (0.31 + rnd() * 0.14) - droop * 0.62;
+    M.push([Math.cos(a) * ri * 0.81, ym, Math.sin(a) * ri * 0.81]);
   }
-  const cTip = () => shadeOf(colour, 1.05 + 0.14 * rnd(), snow * (0.5 + 0.4 * rnd()));
-  const cA = shadeOf(colour, 0.82, snow * 0.6), cM = shadeOf(colour, 0.96, snow), cG = shadeOf(colour, 0.78, snow * 0.7), cU = shadeOf(colour, 0.55, 0);
-  const C = [0, y0 + 0.45, 0];
+  const tipsC = T.map(() => shadeOf(colour, 0.88 + 0.24 * rnd(), rnd() * 0.18));
+  const lips = rounded && T.map(([x, y, z], i) => [x * 1.01, y * 0.36 + M[i][1] * 0.64 + r * 0.035, z * 1.01]);
+  const lipC = shadeOf(colour, 1, snow * 0.83);
+  const cA = shadeOf(colour, 0.82, snow * 0.68), cM = shadeOf(colour, 0.96, snow), cG = shadeOf(colour, 0.8, snow * 0.29), cU = shadeOf(colour, 0.67, 0);
+  const C = [0, y0 + 0.28, 0];
   for (let i = 0; i < tips; i++) {
     const j = (i + 1) % tips, t0 = T[i], t1 = T[j], m0 = M[i], m1 = M[j];
-    const ga = (t0[3] + t1[3]) / 2 + (j === 0 ? Math.PI : 0), gr = 0.56 * (t0[4] + t1[4]) / 2;
-    const G = [Math.cos(ga) * gr, y0 + 0.22 + (y1 - y0) * 0.1, Math.sin(ga) * gr];
+    const ga = (t0[3] + t1[3]) / 2 + (j === 0 ? Math.PI : 0), gr = 0.52 * (t0[4] + t1[4]) / 2;
+    const G = [Math.cos(ga) * gr, y0 + 0.23 + 0.44 * rnd(), Math.sin(ga) * gr];
     const out0 = [Math.cos(t0[3]), 0.6, Math.sin(t0[3])], outG = [Math.cos(ga), 0.6, Math.sin(ga)];
     const soft0 = [Math.cos(t0[3]) * 0.45, 0.25, Math.sin(t0[3]) * 0.45], softG = [Math.cos(ga) * 0.45, 0.25, Math.sin(ga) * 0.45];
-    pushTri(pos, nrm, col, A, m0, m1, [0, 1, 0], [0, 0.3, 0], cA, cM, cM);
-    pushTri(pos, nrm, col, m0, t0, G, out0, soft0, cM, cTip(), cG);
-    pushTri(pos, nrm, col, m0, G, m1, outG, softG, cM, cG, cM);
-    pushTri(pos, nrm, col, m1, G, t1, outG, softG, cM, cG, cTip());
-    pushTri(pos, nrm, col, C, t0, t1, [0, -1, 0], [0, -0.3, 0], cU);           // underside: closes the tier seen from below on steep slopes
+    // Fold down into the shaded notch G between two loaded branches.
+    pushTri(pos, nrm, col, A, m0, G, [0, 1, 0], [0, 0.3, 0], cA, cM, cG);
+    pushTri(pos, nrm, col, A, G, m1, [0, 1, 0], [0, 0.3, 0], cA, cG, cM);
+    if (rounded) {
+      pushTri(pos, nrm, col, m0, lips[i], G, out0, soft0, cM, lipC, cG);
+      pushTri(pos, nrm, col, lips[i], t0, G, out0, soft0, lipC, tipsC[i], cG);
+      pushTri(pos, nrm, col, m1, G, lips[j], outG, softG, cM, cG, lipC);
+      pushTri(pos, nrm, col, lips[j], G, t1, outG, softG, lipC, cG, tipsC[j]);
+    } else {
+      pushTri(pos, nrm, col, m0, t0, G, out0, soft0, cM, tipsC[i], cG);
+      pushTri(pos, nrm, col, m1, G, t1, outG, softG, cM, cG, tipsC[j]);
+    }
+    pushTri(pos, nrm, col, C, t0, G, [0, -1, 0], [0, -0.3, 0], cU);
+    pushTri(pos, nrm, col, C, G, t1, [0, -1, 0], [0, -0.3, 0], cU);
   }
 }
-/* One bare larch branch: a slim stem arching out and down, two curtains of drooping twigs hanging from it (airy: the snow behind
- * shows through everywhere), both faces lit like thin twigs (no black undersides). 8 triangles. */
+/* Three small hanging forks along a tapered winter larch bough. Both sides share the same soft twig light. */
 function pushLarchBranch(pos, nrm, col, rnd, y, a, L, colour, snow) {
   const ca = Math.cos(a), sa = Math.sin(a), px = -sa, pz = ca;
-  const droop = 0.35 + 0.35 * rnd(), w = 0.07 + 0.04 * rnd();
+  const droop = 0.12 + 0.34 * rnd(), w = 0.085 + 0.04 * rnd();
   const P = (d, h, s) => [ca * d + px * s, y + h, sa * d + pz * s];
-  const arc = (f) => droop * f * f;                                              // the stem rises a touch, then hangs
-  const B = P(0.1, 0, 0), T = P(L, -arc(1), 0);
-  const ML = P(L * 0.55, 0.08 - arc(0.55), -w), MR = P(L * 0.55, 0.08 - arc(0.55), w);
+  const B = P(0, w, 0), T = P(L, -droop, 0), D = P(0, -w * 0.5, w), E = P(0, -w * 0.5, -w);
   const stem = shadeOf(colour, 0.9 + 0.12 * rnd(), snow), tip = shadeOf(colour, 1.15, snow * 0.3), twig = shadeOf(colour, 1.08, 0);
   const lit = [ca * 0.8, 0.9, sa * 0.8];                                         // thin twigs: lit from every side
-  for (const f of [1, -1]) {
-    pushTri(pos, nrm, col, B, ML, MR, [0, f, 0], lit, stem);
-    pushTri(pos, nrm, col, ML, T, MR, [0, f, 0], lit, stem, tip, stem);
-  }
-  // two hanging curtains of twigs below the stem, a little to either side
-  for (const [f0, f1, hang, side] of [[0.3, 0.62, 0.5 + 0.25 * rnd(), -1], [0.6, 1.0, 0.4 + 0.2 * rnd(), 1]]) {
-    const A = P(L * f0, 0.08 - arc(f0), 0), C = P(L * f1, 0.04 - arc(f1), 0);
-    const D = P(L * (f0 + f1) / 2 + 0.05, -arc((f0 + f1) / 2) - hang, side * 0.12);
-    for (const f of [1, -1]) pushTri(pos, nrm, col, A, C, D, [px * f * side, 0, pz * f * side], lit, stem, stem, twig);
+  pushTri(pos, nrm, col, B, D, T, [px, 1, pz], lit, stem, tip, stem);
+  pushTri(pos, nrm, col, B, E, T, [-px, 1, -pz], lit, stem, tip, stem);
+  pushTri(pos, nrm, col, D, E, T, [0, -1, 0], lit, twig);
+  for (let k = 0; k < 3; k++) {
+    const t = 0.17 + k * 0.28 + rnd() * 0.08, side = k === 1 ? 1 : -1;
+    const edge = (f) => P(L * f, -droop * f - w * 0.5 * (1 - f), side * w * (1 - f));
+    const A = edge(t), C = edge(t + 0.18);
+    const tipDown = P(L * (t + 0.28), -droop * t - 0.18 - 0.32 * rnd(), side * (0.18 + rnd() * 0.22));
+    for (const f of [1, -1]) pushTri(pos, nrm, col, A, C, tipDown, [px * f, 0, pz * f], lit, stem, tip, twig);
   }
 }
-const spruceNear = () => build((p, n, c) => {
+const spruceNear = (rounded = true) => build((p, n, c) => {
   const rnd = seeded(7);
   pushPrism(p, n, c, -0.3, 2.2, 0.21, 5, BARK, 0.15);                               // the trunk shows under the lowest skirt
-  const tiers = [[1.15, 3.3, 2.35, 9, 0.3], [2.3, 4.6, 2.05, 9, 0.22], [3.5, 5.8, 1.72, 8, 0.18], [4.7, 7.0, 1.36, 7, 0.12], [5.9, 8.25, 1.0, 6, 0.1], [7.05, 9.35, 0.64, 5, 0]];
-  tiers.forEach(([y0, y1, r, tips, jag], k) => pushSpruceTier(p, n, c, rnd, { y0, y1, r, tips, jag, colour: k % 2 ? SPRUCE : SPRUCE_DARK, snow: 0.7 + k * 0.05, rot: k * 0.9 + rnd() }));
-  pushCone(p, n, c, 0, 9.0, 10.1, 0.18, 3, SPRUCE, 0.5);                            // the leader
+  const tiers = [[1.3, 3.12, 2.42, 7, 0.28], [2.46, 4.34, 2.24, 7, 0.21], [3.65, 5.6, 1.91, 6, 0.16], [4.95, 6.81, 1.54, 6, 0.11], [6.05, 8.06, 1.26, 5, 0.1], [7.22, 9.09, 0.91, 5, 0.1]];
+  tiers.forEach(([y0, y1, r, tips, jag], k) => pushSpruceTier(p, n, c, rnd, { y0, y1, r, tips, jag, rounded, colour: k % 2 ? SPRUCE : SPRUCE_DARK, snow: 0.73 + k * 0.032, rot: k * 0.9 + rnd() }));
+  pushTier(p, n, c, 8.28, 10.1, 0.63, 6, SPRUCE, 0.31);
 });
-/* far trees (round 5): two stacked cones each, so a far spruce still has a skirt and a top and a far larch stays slim (a single cone read
- * as a party hat); R7-D: the far skirt zig-zags too (no underside), so the near / far switch keeps the silhouette */
-const spruceFar = () => build((p, n, c) => { pushTier(p, n, c, 0.7, 6.4, 2.2, 5, SPRUCE_DARK, 0.62, 0, false); pushTier(p, n, c, 3.9, 9.6, 1.3, 4, SPRUCE, 0.8, 0.6, false); });
+const spruceFar = () => build((p, n, c) => {
+  pushTier(p, n, c, 0.92, 5.38, 2.43, 7, SPRUCE_DARK, 0);
+  pushTier(p, n, c, 3.32, 7.65, 1.97, 6, SPRUCE, 0.63);
+  pushTier(p, n, c, 5.98, 10.1, 1.28, 5, SPRUCE, 1.91);
+});
 /* a larch in winter: a straight tapering trunk to the top and whorls of bare drooping branches, airy: the snow behind shows through */
 const larchNear = () => build((p, n, c) => {
   const rnd = seeded(11);
   pushPrism(p, n, c, -0.3, 10.6, 0.2, 5, BARK, 0.05);
   for (let k = 0; k < 8; k++) {
-    const y = 1.8 + k * 1.05, L = 1.6 * (1 - k / 9) + 0.32, n5 = k < 6 ? 5 : 4;
-    for (let b = 0; b < n5; b++) pushLarchBranch(p, n, c, rnd, y + (rnd() - 0.5) * 0.3, k * 2.4 + (b + (rnd() - 0.5) * 0.5) / n5 * Math.PI * 2, L * (0.85 + 0.3 * rnd()), b % 2 ? LARCH_TWIG : LARCH, 0.22);
+    const y = 1.8 + k * 1.05, L = 1.6 * (1 - k / 9) + 0.32, n5 = k < 4 ? 5 : k < 6 ? 4 : 3;
+    for (let b = 0; b < n5; b++) pushLarchBranch(p, n, c, rnd, y + (rnd() - 0.5) * 0.55, k * 2.4 + (b + (rnd() - 0.5) * 0.5) / n5 * Math.PI * 2, L * (0.85 + 0.3 * rnd()), b % 2 ? LARCH_TWIG : LARCH, 0.72);
   }
-  pushCone(p, n, c, 0, 9.9, 11.0, 0.22, 3, LARCH_TWIG, 0.2);
+  pushCone(p, n, c, 0, 9.58, 11.0, 0.19, 3, LARCH_TWIG, 0.68);
 });
-const larchFar = () => build((p, n, c) => { pushPrism(p, n, c, -0.3, 3.0, 0.16, 4, BARK); pushCone(p, n, c, 0, 1.6, 7.0, 1.25, 5, LARCH_TWIG, 0.25); pushCone(p, n, c, 0, 4.6, 10.0, 0.75, 5, LARCH, 0.3, 0.6); });
+const larchFar = () => build((p, n, c) => {
+  pushPrism(p, n, c, -0.3, 4.0, 0.16, 3, BARK);
+  pushTier(p, n, c, 1.7, 5.86, 1.42, 4, LARCH_TWIG, 0, 0.87);
+  pushTier(p, n, c, 4.19, 8.0, 1.12, 4, LARCH, 0.63, 0.86);
+  pushTier(p, n, c, 6.62, 10.7, 0.75, 4, LARCH_TWIG, 1.18, 0.87);
+});
 /** R7-D: the tree geometries (the look checks count their triangles). */
 export const TREE_GEOMETRY = Object.freeze({ spruceNear, spruceFar, larchNear, larchFar });
 
@@ -179,6 +189,9 @@ const SCATTER_VERTEX = `
         float a = aSeed * 6.2831;
         float c = cos(a), s = sin(a);
         vec3 p = position * aInst.w;
+        // A little wind lean on the leaders. The depth material uses this same vertex shader.
+        p.xz *= 1.0 + smoothstep(0.9, 2.2, position.y) * (fract(aSeed * 8.13) - 0.4) * 0.32;
+        p.x += max(position.y - 2.5, 0.0) * (aSeed - 0.5) * 0.13 * aInst.w;
         p.xz = mat2(c, -s, s, c) * p.xz;
         vec3 n = normal; n.xz = mat2(c, -s, s, c) * n.xz;
         vec4 w = vec4(p + aInst.xyz, 1.0);
@@ -194,6 +207,7 @@ function scatterMaterial(env, cheap) {
       #include <packing>
       ${SHADOW_GLSL}
       uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uShadowOn; uniform sampler2D uShadow; uniform vec4 uShadowRect;
+      uniform sampler2D uNoise;
       ${FOG_GLSL}
       varying vec4 vCol; varying vec3 vN; varying float vSeed; varying float vH; varying vec3 vW;
       void main(){
@@ -207,10 +221,22 @@ function scatterMaterial(env, cheap) {
         lit = mix(lit, floor(lit * 3.0 + 0.5) / 3.0, 0.3);
         vec3 amb = mix(uAmbGround, uAmbSky, 0.5 + 0.5 * N.y) * (0.72 + 0.28 * smoothstep(0.0, 8.0, vH));     // darker deep inside / low in the crown
         vec3 base = vCol.rgb * (0.86 + 0.28 * vSeed);
-        // snow resting on the upward faces
-        float snow = vCol.a * smoothstep(0.15, 0.55, N.y + (fract(vSeed * 37.0 + vH * 0.7) - 0.5) * 0.35);
-        base = mix(base, vec3(0.93, 0.95, 1.0), snow);
-        vec3 col = base * (amb * 0.62 + uSunColor * lit * 0.85);
+        // A continuous depth of snow from shoulder to tip. Break the edge into small tufts in world space.
+        float load = vCol.a + (fract(vSeed * 7.49) - 0.5) * 0.36;
+        #ifndef CHEAP
+          vec4 tufts = texture2D(uNoise, (vW.xz + vW.y * vec2(-0.49, 0.76)) * 0.154) - 0.5;
+          load += dot(tufts, vec4(0.20, 0.34, 0.48, 0.32)) * (0.18 + uAir.w * 0.39);
+          base *= 1.0 + 0.27 * tufts.a;
+        #endif
+        float snow = smoothstep(0.38, 0.57, load) * smoothstep(0.0, 0.24, vCol.a);
+        vec3 col = base * (amb * 0.76 + uSunColor * lit * 0.75) + vec3(0.028, 0.046, 0.074);
+        vec3 fill = mix(vec3(0.55, 0.655, 0.815), vec3(0.78, 0.835, 0.92), uMilk);
+        vec3 sun = mix(vec3(1.0, 0.99, 0.965), vec3(1.0, 0.856, 0.681), uAir.y);
+        float mound = 0.71 + 0.15 * clamp(N.y, 0.0, 1.0) + 0.14 * smoothstep(0.46, 1.04, load);
+        #ifndef CHEAP
+          mound += dot(tufts.gba, vec3(0.08, 0.09, 0.04)) * (0.25 + 0.4 * uAir.w);
+        #endif
+        col = mix(col, mix(fill, sun, lit * uAir.z) * mound, snow);
         gl_FragColor = vec4(applyFog(col, vW, 0.0), 1.0);
       }`,
   });
@@ -272,7 +298,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
   const depthMaterial = instancedDepthMaterial(SCATTER_VERTEX);
   const cap = 26000;
   const sets = {
-    spruceNear: instanced(spruceNear(), material, 6000), spruceFar: instanced(spruceFar(), material, cap),
+    spruceNear: instanced(spruceNear(!quality.cheapSnow), material, 6000), spruceFar: instanced(spruceFar(), material, cap),
     larchNear: instanced(larchNear(), material, 4000), larchFar: instanced(larchFar(), material, cap),
     rocks: instanced(rockGeometry(), material, 4000),
   };
@@ -379,8 +405,23 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     last = { x: px, z: pz };
   }
 
+  // Reuse the visible near instances. Only the most heavily laden firs shed, and only on a close pass.
+  function nearBough(x, y, z) {
+    const { count, inst, seed } = sets.spruceNear;
+    for (let i = 0; i < count; i++) {
+      const j = i * 4, dx = x - inst[j], dz = z - inst[j + 2], scale = inst[j + 3];
+      const d2 = dx * dx + dz * dz;
+      if (d2 > 8 * scale * scale || d2 < 0.5 || seed[i] * 7.49 % 1 < 0.71) continue;
+      const h = inst[j + 1] + 1.84 * scale;
+      if (h < y + 0.8 || h > y + 3.7) continue;
+      const f = scale * 1.85 / Math.sqrt(d2);
+      return { x: inst[j] + dx * f, y: h, z: inst[j + 2] + dz * f };
+    }
+    return null;
+  }
+
   return {
-    group, stats,
+    group, stats, nearBough,
     /** budgetMs: wall-clock time for generating missing blocks this frame (Infinity on the loading screen). */
     update(px, pz, force = false, budgetMs = 2.5, dt = 0.016) {
       sinceRebuild += dt;
@@ -394,9 +435,24 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     },
     pending: () => pending.length,
     setQuality(next) {
-      if (next.cheapSnow !== q.cheapSnow) { material.dispose(); material = scatterMaterial(env, next.cheapSnow); for (const st of Object.values(sets)) st.mesh.material = material; }
+      if (next.cheapSnow !== q.cheapSnow) {
+        material.dispose(); material = scatterMaterial(env, next.cheapSnow);
+        for (const st of Object.values(sets)) st.mesh.material = material;
+        const mesh = sets.spruceNear.mesh, old = mesh.geometry;
+        mesh.geometry = spruceNear(!next.cheapSnow);
+        mesh.geometry.setAttribute('aInst', old.getAttribute('aInst'));
+        mesh.geometry.setAttribute('aSeed', old.getAttribute('aSeed'));
+        mesh.geometry.instanceCount = old.instanceCount;
+        old.dispose();
+      }
       q = next; last = { x: 1e9, z: 1e9 };
     },
-    invalidate() { last = { x: 1e9, z: 1e9 }; },
+    invalidate(rect) {
+      // Distant height tiles cannot change any tree or rock in this instance buffer.
+      // Include the whole outer block since the generator evicts it as a unit.
+      const r = Math.max(q.treeRadius, q.rockRadius) + BLOCK;
+      if (rect && (last.x + r < rect[0] || last.z + r < rect[1] || last.x - r > rect[2] || last.z - r > rect[3])) return;
+      last = { x: 1e9, z: 1e9 };
+    },
   };
 }

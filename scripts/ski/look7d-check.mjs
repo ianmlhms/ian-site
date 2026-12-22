@@ -39,6 +39,26 @@ for (const [k, f] of Object.entries(TREE_GEOMETRY)) {
   check(finite && tris <= OLD_TRIS[k] * 2, `${k}: ${tris} triangles (round 5: ${OLD_TRIS[k]}, budget ${OLD_TRIS[k] * 2}), finite`);
 }
 
+// A flipped lip disappears from the skier's side. Shared edges must run in opposite
+// directions. Only the two pentagonal trunk ends and the six-sided leader are open.
+for (const rounded of [false, true]) {
+  const { position: p } = TREE_GEOMETRY.spruceNear(rounded);
+  const edges = new Map();
+  const key = (i) => Array.from(p.array.slice(i * 3, i * 3 + 3), (x) => Math.round(x * 1e5)).join(',');
+  for (let i = 0; i < p.count; i += 3) {
+    const points = [key(i), key(i + 1), key(i + 2)];
+    for (let j = 0; j < 3; j++) {
+      const a = points[j], b = points[(j + 1) % 3], k = a < b ? a + '|' + b : b + '|' + a;
+      if (!edges.has(k)) edges.set(k, []);
+      edges.get(k).push(a < b);
+    }
+  }
+  const sides = [...edges.values()], open = sides.filter((e) => e.length === 1).length;
+  const bad = sides.filter((e) => e.length > 2 || e[0] === e[1]).length;
+  check(open === 16 && !bad && p.count / 3 <= OLD_TRIS.spruceNear * 2,
+    `spruceNear ${rounded ? 'rounded' : 'simple'}: ${p.count / 3} triangles, ${open} rim edges, ${bad} mismatched seams`);
+}
+
 /** 2D triangle lookup of a mesh: highest surface y at (x, z) over the triangles whose 3 vertices are not sunk (NaN = no mesh there). */
 function meshLookup(g, sinkY) {
   const tris = [];

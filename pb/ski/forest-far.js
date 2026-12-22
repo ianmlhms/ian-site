@@ -1,7 +1,7 @@
 /* Distant forests: painted tree cards (billboards that turn round their trunk) from the edge of the instanced 3D trees out to a few km,
  * placed from the land-cover raster (forest = spruce / pine, open stands = larch), so a forest reads as a forest from the far side of the
  * valley instead of a dark stain on the snow. One instanced draw call; the cards are painted on a canvas at load (our own drawing: a snowy
- * spruce, a darker spruce, a bare larch), shaded from the sun's side, sunk a little into the ground (the far terrain is coarser).
+ * spruce, a darker spruce, a bare larch and a stone pine), shaded from the sun's side, sunk a little into the ground (the far terrain is coarser).
  * Instances are generated per 320 m block (cached, time-sliced) and re-collected when the camera has moved REBUILD m. */
 import { hash2 } from './noise.js';
 import { FOG_GLSL } from './snow-shader.js';
@@ -31,66 +31,53 @@ function paintAtlas() {
   g.clearRect(0, 0, W, H);
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  // 1, 2: spruces (snowy / dark): tiers of drooping branches, snow on their tops
-  const spruce = (ox, dark) => {
-    const cx = ox + 64, base = 250, top = 8;
-    g.fillStyle = '#4a3a2e'; g.fillRect(cx - 4, base - 26, 8, 26);
-    const tiers = 9;
+  // Snow caps and overhanging boughs are large enough to hold together in the smaller mip levels.
+  // Three profiles in the same four slots: Alpine fir, darker spruce, and a broader stone pine below the tree line.
+  const evergreen = (ox, tiers, dark, pine) => {
+    const cx = ox + 64, base = pine ? 196 : 229, top = pine ? 21 : 8;
+    g.fillStyle = '#473b34'; g.fillRect(cx - 4, top + 18, 8, 236 - top);
     for (let k = 0; k < tiers; k++) {
-      const t = k / (tiers - 1);
-      const y0 = base - 18 - t * (base - 40 - top);
-      const half = 56 * (1 - t) + 7;
-      const yTop = y0 - 46 * (1 - t * 0.35);
-      g.fillStyle = dark ? (k % 2 ? '#183026' : '#1d382d') : (k % 2 ? '#20402f' : '#264a37');
-      g.beginPath();
-      g.moveTo(cx - half, y0 + 6);
-      for (let s = -half; s <= half; s += 9) g.lineTo(cx + s, y0 + 4 + rnd() * 7);      // ragged branch tips
-      g.lineTo(cx + half, y0 + 6);
-      g.lineTo(cx, yTop);
-      g.closePath(); g.fill();
-      // snow lying on the tier (upper side), lumpy
-      g.fillStyle = dark ? 'rgba(236,242,250,0.72)' : 'rgba(244,248,255,0.95)';
-      g.beginPath();
-      g.moveTo(cx - half * 0.9, y0 - 1);
-      for (let s = -half * 0.9; s <= half * 0.9; s += 7) g.lineTo(cx + s, y0 - 3 - rnd() * 5 - (1 - Math.abs(s) / half) * 8);
-      g.lineTo(cx + half * 0.55, y0 - 10 - 12 * (1 - t));
-      g.lineTo(cx, yTop + 6);
-      g.lineTo(cx - half * 0.6, y0 - 8 - 10 * (1 - t));
-      g.closePath(); g.fill();
-    }
-    g.fillStyle = dark ? '#1a3329' : '#2a4d3a';
-    g.beginPath(); g.moveTo(cx - 5, 30); g.lineTo(cx, top); g.lineTo(cx + 5, 30); g.closePath(); g.fill();
-  };
-  // 3: larch in winter: straight trunk, thin layered twigs, copper-grey haze, a little snow
-  const larch = (ox) => {
-    const cx = ox + 64, base = 250, top = 12;
-    g.strokeStyle = '#4b3b31'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx, base); g.lineTo(cx, top); g.stroke();
-    for (let k = 0; k < 34; k++) {
-      const t = k / 33;
-      const y = base - 30 - t * (base - 50 - top);
-      const half = 46 * (1 - t) + 6;
-      g.strokeStyle = k % 3 ? 'rgba(112,98,88,0.9)' : 'rgba(136,120,104,0.85)';
-      g.lineWidth = 2.2;
-      for (const sgn of [-1, 1]) {
-        g.beginPath(); g.moveTo(cx, y); g.quadraticCurveTo(cx + sgn * half * 0.6, y - 2, cx + sgn * half * (0.75 + rnd() * 0.3), y + 5 + rnd() * 4); g.stroke();
+      const t = k / (tiers - 1), y = base - t * (base - top - 25);
+      const h = Math.min(y - top, 46 - t * 9);
+      const half = 8 + 50 * (pine ? Math.sqrt(1 - t) : 1 - t);
+      const x = cx + (rnd() - 0.5) * 7;
+      for (const sign of [-1, 1]) {
+        const w = half * (0.78 + rnd() * 0.24), dy = (rnd() - 0.5) * 10;
+        g.fillStyle = k % 2 ? '#203739' : '#1c3135';
+        g.beginPath(); g.moveTo(x, y - h);
+        g.quadraticCurveTo(x + sign * w * 0.48, y - 14, x + sign * w, y + dy);
+        for (let j = 5; j >= 0; j--) {
+          const s = j / 5;
+          g.lineTo(x + sign * w * s, y + dy * s + 5 + rnd() * 6);
+          g.lineTo(x + sign * w * (s - 0.08), y + dy * s - 5);
+        }
+        g.lineTo(x - sign * 5, y - h * 0.7);
+        g.closePath(); g.fill();
+        g.fillStyle = dark ? '#93a7b5' : k % 2 ? '#e5eef7' : '#c1d3e6';
+        g.beginPath(); g.moveTo(x, y - h);
+        g.quadraticCurveTo(x + sign * w * 0.42, y - 22, x + sign * w, y + dy - 1);
+        for (let j = 3; j > 0; j--) {
+          const s = j / 3;
+          g.quadraticCurveTo(x + sign * w * (s - 0.16), y + dy * s + rnd() * 6 - 1,
+            x + sign * w * (s - 0.36), y + dy * s - 9 - rnd() * 6);
+        }
+        g.closePath(); g.fill();
       }
     }
-    g.fillStyle = 'rgba(128,114,102,0.22)';
-    g.beginPath(); g.moveTo(cx - 50, base - 30); g.lineTo(cx, top + 10); g.lineTo(cx + 50, base - 30); g.closePath(); g.fill();
   };
-  spruce(0, false); spruce(128, true); larch(256);
-  // 4: a pine-ish rounded crown (lower slopes)
-  {
-    const cx = 384 + 64;
-    g.fillStyle = '#4a3a2e'; g.fillRect(cx - 4, 170, 8, 80);
-    for (let k = 0; k < 26; k++) {
-      const a = rnd() * Math.PI * 2, r = rnd() * 36;
-      const x = cx + Math.cos(a) * r * 1.1, y = 110 + Math.sin(a) * r * 1.5 - 10;
-      g.fillStyle = k % 2 ? '#22412f' : '#1b3628';
-      g.beginPath(); g.ellipse(x, y, 22, 14, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(244,248,255,0.85)';
-      g.beginPath(); g.ellipse(x, y - 8, 15, 5, 0, 0, Math.PI * 2); g.fill();
-    }
+  evergreen(0, 9, false, false);
+  evergreen(128, 11, true, false);
+  evergreen(384, 7, false, true);
+  // Fine, irregular branches off a continuous larch trunk.
+  const cx = 320;
+  g.fillStyle = '#554940'; g.fillRect(cx - 3, 10, 6, 244);
+  for (let k = 0; k < 48; k++) {
+    const t = k / 48, y = 218 - 201 * t, w = (k % 2 ? -1 : 1) * (8 + 46 * (1 - t)) * (0.66 + 0.42 * rnd());
+    const drop = 8 + rnd() * 13;
+    g.strokeStyle = '#645959'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(cx, y); g.quadraticCurveTo(cx + w * 0.7, y, cx + w, y + drop); g.stroke();
+    g.strokeStyle = '#bdc8d1'; g.lineWidth = 2.8;
+    g.beginPath(); g.moveTo(cx, y - 2); g.quadraticCurveTo(cx + w * 0.52, y - 2, cx + w * 0.83, y + drop * 0.52); g.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.generateMipmaps = true;
@@ -115,12 +102,15 @@ function material(env, atlas) {
         vec3 fwd = normalize(toCam + vec3(1e-4, 0.0, 0.0));
         vec3 right = vec3(fwd.z, 0.0, -fwd.x);
         float s = aInst.w;
-        float w = s * (aKind.x > 1.5 ? 6.2 : 5.4), h = s * 12.0;
-        vec3 p = base + right * (position.x * w) + vec3(0.0, position.y * h, 0.0);
+        // The density filter selects small seeds. Scramble them again so sparse stands get the whole palette.
+        float seed = fract(aKind.y * 37.61);
+        float w = s * (aKind.x > 2.5 ? 7.0 : 6.16) * (0.86 + seed * 0.32), h = s * 12.0;
+        float lean = (fract(9.43 * seed) - 0.5) * position.y * 0.16;
+        vec3 p = base + right * ((position.x + lean) * w) + vec3(0.0, position.y * h, 0.0);
         vUv = vec2(0.25 * (aKind.x + position.x + 0.5), position.y);
         // which side of the card faces the sun (screen right or left), and how much the sun is behind the tree
         vSide = dot(right, normalize(vec3(uSunDir.x, 0.0, uSunDir.z))) * (1.0 - 0.6 * uSunDir.y);
-        vSeed = aKind.y; vWorld = p;
+        vSeed = seed; vWorld = p;
         vec4 mv = viewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
       }`,
@@ -135,11 +125,12 @@ function material(env, atlas) {
         float a = (t.a - 0.45) / max(fwidth(t.a), 1e-4) + 0.5;
         if (a < 0.03) discard;                            // round 5: the edge goes out as coverage (MSAA + alpha to coverage): smooth silhouettes
         float u = fract(vUv.x * 4.0) * 2.0 - 1.0;
-        float snow = smoothstep(0.75, 0.9, max(t.r, max(t.g, t.b)));
+        float snow = smoothstep(0.29, 0.82, t.b);
         float vis = mix(1.0, texture2D(uShadow, (vWorld.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
-        float lit = clamp(0.45 + 0.55 * u * vSide, 0.0, 1.0) * vis;
+        float lit = clamp(0.21 + 0.53 * u * vSide + 0.4 * vUv.y, 0.0, 1.0) * vis;
         vec3 amb = mix(uAmbGround, uAmbSky, 0.6 + 0.4 * snow);
-        vec3 col = t.rgb * (0.88 + 0.24 * vSeed) * (amb * 0.66 + uSunColor * lit * 0.62);
+        vec3 col = t.rgb * (0.87 + 0.26 * vSeed) * (amb * 0.73 + uSunColor * lit * 0.61);
+        col += vec3(0.034, 0.05, 0.072) + snow * vec3(0.044, 0.064, 0.07) * (0.5 + 0.25 * uAir.w);
         gl_FragColor = vec4(applyFog(col, vWorld, 0.0), clamp(a, 0.0, 1.0));
       }`,
   });

@@ -16,7 +16,7 @@ export const SPRAY_BUDGET = Object.freeze({
 const TRACK_STEP = 0.7;            // m between track segments
 const TRACK_LIFE = 60;             // s
 
-export function createSnowSpray({ scene, env, level = 'medium', height }) {
+export function createSnowSpray({ scene, env, level = 'medium', height, nearBough = null }) {
   const budget = SPRAY_BUDGET[level] || SPRAY_BUDGET.medium;
   const N = budget.grains;
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N), size = new Float32Array(N), kind = new Float32Array(N), decay = new Float32Array(N);
@@ -129,6 +129,7 @@ export function createSnowSpray({ scene, env, level = 'medium', height }) {
   let wasOnSnow = false, prevX = 0, prevZ = 0, prevY = 0, prevVy = 0;
   let last = null;                                    // last track point { x, z, hx, hz }
   const stats = { emitted: 0, powder: 0, tracks: 0 };
+  let branchCheck = 0;
   function emit(x, y, z, vx, vy, vz, sz, k = 0, dec = 1.7) {
     const i = next; next = (next + 1) % N;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
@@ -189,6 +190,17 @@ export function createSnowSpray({ scene, env, level = 'medium', height }) {
         else if (s.landed > wasLanded && s.landed > 0.14 && speed > 3) {
           burst(s, clamp(0.66 + ((s.vy || 0) - prevVy) * 0.08, 0.65, 1.45), fresh, false);
         } else if (wasOnSnow && !s.grounded && speed > 4) burst(s, 0.85, fresh, true);
+        // A little snowfall from an overhanging fir. Use the same pool, gated to ten proximity checks/s on Héich.
+        if (level === 'high' && nearBough && grounded && speed > 5 && time >= branchCheck) {
+          const b = nearBough(s.x, s.y, s.z);
+          branchCheck = time + (b ? 1.7 : 0.1);
+          if (b) for (let i = 0; i < 24; i++) {
+            const puff = i % 3 === 0;
+            emit(b.x + Math.random() - 0.5, b.y + Math.random() * 0.42, b.z + Math.random() - 0.5,
+              Math.random() * 2.4 - 1.2, -2.6 - Math.random() * 2.2, Math.random() * 2.4 - 1.2,
+              puff ? 1.18 : 0.066 + Math.random() * 0.095, puff ? 1 + Math.random() : 0, puff ? 0.89 : 1.58);
+          }
+        }
       }
       wasLanded = s.landed || 0; wasCrash = s.crash || 0; wasOnSnow = grounded;
       prevX = s.x; prevZ = s.z; prevY = s.y; prevVy = s.vy || 0;
