@@ -13,6 +13,8 @@ const BOARD_ENDS = [-1.1, 1], MIDDLE = [0];      // m from his middle
 const SOON = 0.8;              // s ahead: it moves before the wave hides him
 const SKIN = 0.16;             // m: how near to the surface the lens may come
 const LYING = 0.5;             // m: his back above the water when he lies on the board (a wave cut him in half)
+const RISEN = 0.8;             // how far he has swum up after a fall (0..1) when the camera leaves the water ...
+const HEAD = 1.2;              // m: ... unless a wave is just going over his head
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function createChaseCam(camera, ocean) {
@@ -73,7 +75,7 @@ export function createChaseCam(camera, ocean) {
     clearView: (x, y, z, t, room = true) => clearView(x, y, z, t, 0.35, room),
     setMode(m) { mode = m; },
     snap(t) { this.update(1, t, true); },
-    /** t = { x, y, z, vx, vz, phi, mode, speed, sink, inTube } */
+    /** t = { x, y, z, vx, vz, phi, mode, speed, rise, inTube } */
     update(dt, t, instant = false) {
       const riding = t.mode === 'ride' || t.mode === 'air';
       // forward: on a wave the motion relative to the wave, else the board's heading
@@ -87,7 +89,9 @@ export function createChaseCam(camera, ocean) {
       const k = instant ? 1 : 1 - Math.exp(-dt * (riding ? 3.2 : 2.2));
       fx += (dx - fx) * k; fz += (dz - fz) * k;
       const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
-      const under = t.mode === 'wipe' || t.mode === 'fall' || t.mode === 'duck';
+      // (after a fall, as soon as his head comes out: from above the water again, like at a paddler; low down a swell stood between them)
+      const isFallen = t.mode === 'wipe' || t.mode === 'fall', isHeadOut = isFallen && t.rise > RISEN && ocean.sample(t.x, t.z, t.y, smp).y - t.y < HEAD;
+      const under = t.mode === 'duck' || (isFallen && !isHeadOut);
       let lift = 0, cut = instant;
       let dist = riding ? CAMERA.dist + clamp(t.speed - 8, 0, 6) * 0.12 : CAMERA.paddleDist;
       let height = riding ? CAMERA.height : CAMERA.paddleHeight;

@@ -206,7 +206,7 @@ export const flow = {
         const top = at(c.x, c.y, c.z);
         if (Math.abs(c.y - top) < 0.1) D.lens++;
         let hid = c.y < top && s.y - 0.3 > at(s.x, s.y, s.z);
-        for (let u = 0.05; u < 0.9 && c.y >= top && !hid; u += 0.085) { const y = c.y + (s.y + 0.45 - c.y) * u; hid = at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u) > y + 0.1; }
+        for (let u = 0.05; u < 0.9 && c.y >= top && !hid; u += 0.085) { const y = c.y + (s.y + ((s.mode === "wipe" || s.mode === "fall") && s.rise > 0.8 ? 1.3 : 0.45) - c.y) * u; hid = at(c.x + (s.x - c.x) * u, y, c.z + (s.z - c.z) * u) > y + 0.1; }
         since = hid ? since || G.ocean.time : 0;
         if (hid) { D.hidden++; D.longest = Math.max(D.longest, +(G.ocean.time - since).toFixed(2)); }
        }

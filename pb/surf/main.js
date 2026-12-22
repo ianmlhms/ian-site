@@ -277,7 +277,7 @@ async function boot() {
 
   function camTarget() {
     const s = player.s;
-    return { x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, phi: s.phi, mode: s.mode, speed: s.speed || 0, inTube: s.inTube || (s.mode === 'paddle' && s.gap < 4.4 && s.b > 0.85) };      // (also lying under the lip)
+    return { x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, phi: s.phi, mode: s.mode, speed: s.speed || 0, rise: s.rise, inTube: s.inTube || (s.mode === 'paddle' && s.gap < 4.4 && s.b > 0.85) };      // (also lying under the lip)
   }
 
   // ---- graphics level

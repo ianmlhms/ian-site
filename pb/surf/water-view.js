@@ -105,17 +105,9 @@ void main() {
   }
   #endif
   if (uUnder > 0.5) {
-    // seen from under the water: Snell's window to the sky, total reflection of the deep blue outside it
-    vec3 Nw = -N;
-    Nw = normalize(Nw + vec3(dn.x, 0.0, dn.y) * 2.2);
+    // seen from under the water: its own haze; through the steep wall of a wave the daylight comes in (it was a black slab with splinters of sky)
     vec3 D = -V;
-    vec3 t = refract(D, -Nw, 1.33);
-    vec3 deepC = waterHaze(D) * 0.9;
-    vec3 col = deepC;
-    if (dot(t, t) > 0.0) {
-      float w = smoothstep(0.0, 0.25, t.y);
-      col = mix(deepC, skyColor(normalize(vec3(t.x, max(t.y, 0.02), t.z))) * vec3(0.45, 0.9, 0.85) + vec3(0.0, 0.06, 0.05), w * 0.85);
-    }
+    vec3 col = waterHaze(vec3(D.x, D.y + 0.4 * (1.0 - N.y), D.z)) * 0.9;
     float fb = foamBase;
     // the light dances in the ripples overhead; foam floats there like clouds
     col += vec3(0.25, 0.75, 0.65) * uSunColor.g * 0.5 * caustic(vWorld.xz * 2.6) * smoothstep(0.0, 0.5, D.y) * (1.0 - uCloudCover * 0.6);

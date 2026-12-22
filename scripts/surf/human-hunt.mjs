@@ -148,9 +148,9 @@ await page.evaluate(() => {
       const camIn = cam.position.y < S.ocean.sample(cam.position.x, cam.position.z, cam.position.y, smp).y;
       let hid = false;
       if (camIn) hid = s.y - 0.3 > S.ocean.sample(s.x, s.z, s.y, smp).y;
-      else for (let u = 0.05; u < 0.9 && !hid; u += 0.085) { const y = cam.position.y + (s.y + 0.45 - cam.position.y) * u; hid = S.ocean.sample(cam.position.x + (s.x - cam.position.x) * u, cam.position.z + (s.z - cam.position.z) * u, y, smp).y > y + 0.1; }
-      if (!hid) M.hidSince = 0; else if (!M.hidSince) M.hidSince = performance.now();
-      else if (performance.now() - M.hidSince > 400) { flag("rider-hidden", `in ${s.mode}, cam ${camIn ? "under" : "above"} water`); M.hidSince = performance.now() + 2000; }
+      else for (let u = 0.05; u < 0.9 && !hid; u += 0.085) { const y = cam.position.y + (s.y + (["wipe", "fall"].includes(s.mode) && s.rise > 0.8 ? 1.3 : 0.45) - cam.position.y) * u; hid = S.ocean.sample(cam.position.x + (s.x - cam.position.x) * u, cam.position.z + (s.z - cam.position.z) * u, y, smp).y > y + 0.1; }
+      if (!hid || !M.hidSince) M.hidSince = hid ? S.ocean.time : 0;      // (the game's clock: a screenshot stops the page for a while)
+      else if (S.ocean.time - M.hidSince > 0.4) { flag("rider-hidden", `in ${s.mode}, cam ${camIn ? "under" : "above"} water`); M.hidSince = S.ocean.time + 2; }
       // the rider on screen
       if (!["wipe", "fall", "duck"].includes(s.mode) && !g.freeze) {
         M.v.set(s.x, s.y + 0.7, s.z).project(cam);
