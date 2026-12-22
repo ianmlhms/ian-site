@@ -22,7 +22,7 @@ import { createShadows } from './shadows.js';
 import { createPost } from './post.js';
 import { createQualityControl, LEVEL_ORDER } from '/pb/gfx-ctl/quality-ctl.js';      // 28 Nov 2026: a manual Grafik pick is final; Automatesch steps one level at a time
 import { createPoles, createRunProps, createSigns } from './props.js';
-import { createLifts } from './lifts.js';
+import { createLifts, liftBuilder } from './lifts.js';
 import { createRuins, loadRuins } from './ruins.js';
 import { createLiftPath } from './lift-path.js';       // R7-B: the tree aisles along the lifts
 import { liftTreeGuard } from './lift-site.js';
@@ -279,7 +279,16 @@ async function boot() {
     t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; textureGpuOnly(t);   // R8f
     return { texture: t, width: nx * resort.classes.step, depth: nz * resort.classes.step };
   })();
-  let snowMat = createSnowMaterial(env, { cheap: quality.cheapSnow, treeRadius: quality.treeRadius, forest: forestTex, lodScale: quality.lodScale });
+  // The park and all terrain rings share the current snow. Reuse each variant when
+  // Automatesch changes level so three does not retain another program reference per switch.
+  const snowByLevel = new Map();
+  function snowFor(q) {
+    if (!snowByLevel.has(q)) snowByLevel.set(q, createSnowMaterial(env, {
+      cheap: q.cheapSnow, treeRadius: q.treeRadius, forest: forestTex, lodScale: q.lodScale,
+    }));
+    return snowByLevel.get(q);
+  }
+  let snowMat = snowFor(quality);
   const terrain = createTerrainView({ scene, surface, field, material: snowMat, quality });
   const scatterView = createScatterView({ scene, scatter, env, quality, normalAt: (x, z, o) => surface.normal(x, z, o, 2.5) });
   const farForest = createFarForest({ scene, env, classes: core.classes, resort, field, quality });
@@ -370,15 +379,21 @@ async function boot() {
   let crowd = null, npcView = null, npcOn = readNpcPref(param('npcs')), npcCorridor = null, npcCorridorOf = null, queueView = null;
   /** Round 6: the lift view (lifts.js). Built once every tile is in; a ride before that builds it early on the heights there are, and it
    *  is built again (between rides) once all tiles are in. */
-  function buildLifts() {
+  let pendingLifts = null;
+  const liftOptions = { scene, resort, height: (x, z) => field.height(x, z), env };
+  function buildLifts(budget = Infinity) {
     if (lifts && !liftsEarly) return lifts;
     if (lifts && ride) { liftsEarly = true; return lifts; }                 // riding: rebuilt when the ride ends
+    const next = pendingLifts ? pendingLifts(budget) : createLifts(liftOptions);
+    if (!next) return null;
+    pendingLifts = null;
     if (lifts) lifts.dispose();
-    lifts = createLifts({ scene, resort, height: (x, z) => field.height(x, z), env });      // station look: env = the evening glow
+    lifts = next;
     if (npcView) lifts.setRiderSink(npcView.addCarrier);                 // the other skiers ride the carriers
     uploadNow(renderer, lifts.group, camera);                            // R8f: the merged stations / pylons on the GPU, JS copies gone
     if (game.freeLift && modes.liftAt === game.freeLift && !modes.liftDown && game.phase !== 'lift') lifts.dockShuttle(game.freeLift.index);      // R8e: the spawn
     liftsEarly = !streamer.done();
+    if (!liftsEarly) mark('lifts');
     try { stationGrid = stationCells(lifts); } catch (error) { console.warn('[ski] station grid failed', error); }
     // R8b: the decks exist now: a skier standing in a station (the spawn) stands on its deck, not in it
     if (game.state && game.phase !== 'lift' && game.state.grounded && game.state.speed < 1.5) game.state = { ...game.state, y: standHeight(game.state.x, game.state.z) };
@@ -419,12 +434,12 @@ async function boot() {
     if (avalanches) avalanches.reseat();
     if (streamer.done() && !extrasBuilt) {
       extrasBuilt = true;
-      buildLifts();
+      if (!lifts && game.screen === 'ski' && game.phase === 'running') pendingLifts = liftBuilder(liftOptions);
+      else buildLifts();
       signs = createSigns({ scene, resort, height: (x, z) => field.height(x, z) });          // R7-D: atlas slots on demand (update below)
       signs.update(camera.position.x, camera.position.z, true);
       landmarks = createLandmarks({ scene, resort, height: (x, z) => surface.height(x, z), pistes });
       if (modes) modes.ensureParkView();
-      mark('lifts');
       tryRoads();
       tryRuins();
     }
@@ -1635,8 +1650,8 @@ async function boot() {
     post.setSpec(quality.res); resize();
     camera.far = quality.far * 1.3; camera.updateProjectionMatrix();
     env.setQuality(quality);
-    snowMat = createSnowMaterial(env, { cheap: quality.cheapSnow, treeRadius: quality.treeRadius, forest: forestTex, lodScale: quality.lodScale });
-    terrain.setMaterial(snowMat);
+    snowMat = snowFor(quality);
+    terrain.setMaterial(snowMat, quality);
     scatterView.setQuality(quality);
     farForest.setQuality(quality);
     shadows.setLevel(level);
@@ -1795,6 +1810,7 @@ async function boot() {
     if (document.hidden || glLost) { last = now; return; }                  // R8b: nothing drawn while the WebGL context is lost
     const rawDt = (now - last) / 1000;
     const frameStart = performance.now();
+    if (pendingLifts) buildLifts(game.hold ? 18 : 10);
     frameTimes.push(rawDt * 1000); if (frameTimes.length > 240) frameTimes.shift();
     last = now;
     const dt = frameSeconds(rawDt);

@@ -222,62 +222,62 @@ export function createSnowMaterial(env, { cheap = false, treeRadius = 400, fores
           lake = mix(lake, lake * vec3(0.8, 0.86, 0.92), crack * 0.35 * aa + shore * 0.5);
           snow = mix(snow, lake, smoothstep(0.05, 0.3, waterSoft));
         }
-        // ---- bare rock: the baked winter rock (aInfo.z, from the 5 m terrain: steepness, ridges, aspect, height, strata; right at every
-        //      distance) and, near by or outside the baked box, whatever is too steep for snow by the normal (far away the normal map's
-        //      40 m faces are smoother than the real ones: their threshold is lower). Flat bits inside the rock (ledges) keep their snow.
+        // ---- Crags. Two fixed, oblique cuts through the hillside. Across the strata the rock breaks into
+        // short shelves. The second sample crosses the first, so gullies never turn into parallel stripes.
+        // These replace the old pair of fall-line streak textures, including on Niddreg.
         float slope = 1.0 - N.y;
-        float farK = smoothstep(250.0, 3000.0, vDist);
-        float crag = d2.a * (1.0 - farK) + d3.a * farK;                         // craggy breakup at the scale the distance can show
-        float s0 = mix(0.30, mix(0.2, 0.26, farMix), farK) - relief * 0.04;    // the normal map shows the real 40 m faces: no lowered threshold there
-        // R8c (QA: soft diagonal grey bands on far peaks): far away the 40 m facets' slopes step from face to face; a wider ramp there
-        float rockSteep = smoothstep(s0, s0 + 0.1 + 0.16 * farK, slope + (nA.g - 0.5) * 0.1 + (crag - 0.5) * 0.07);
-        float ledge = mix(0.09, mix(0.015, 0.04, farMix), farK);
-        // the baked share of rock in this spot, painted as crisp patches of that share (thresholded by the crags), not as a grey blend
-        float rockBaked = smoothstep(-0.1, 0.1, rockCls - (0.22 + 0.56 * crag)) * smoothstep(ledge, ledge + 0.08, slope + (nB.b - 0.5) * 0.06);
-        float rockAmt = max(rockSteep, rockBaked) * (1.0 - piste) * (1.0 - water);
-        // round 7 (A): far away a winter mountain reads white: only the steepest faces stay rock, and what remains is lighter (snow
-        // dusted); this was a grey-white striping at 5-15 km
-        float farRock = smoothstep(2500.0, 9000.0, vDist);
-        rockAmt *= mix(1.0, smoothstep(0.42, 0.6, slope), farRock);
-        // strata: grey layers of ~8 m (light and dark), snow in broken lines on some layers' ledges; less snow the steeper
-        // R8c (QA: white "circuit board" lines on Face de Bellevarde): the height is planar inside each 2.5 m triangle, so the layer lines
-        //      were straight segments with kinks at the triangle edges; a smooth wobble from the 17.5 m and 14 m noise bends them
-        float sPhase = vWorld.y * 0.12 + nA.r * 2.0 + nB.g * 1.2 + nL.g * 2.0 + ((d2.b - 0.5) * 1.4 + (nB.r - 0.5) * 0.7) * (1.0 - farK);
-        // R7-D: faded by the layers' own pixel footprint (as the corduroy): bands only while one layer spans >= ~6 px, the thin snow
-        //       lines on the ledges only while it spans >= ~16 px, so far faces show an even tone instead of lines crawling in motion
-        float sFw = fwidth(sPhase);
-        float sAA = 1.0 - smoothstep(0.06, 0.17, sFw);
-        float sLineAA = 1.0 - smoothstep(0.025, 0.06, sFw);
-        float sLayer = fract(sPhase);
-        float steepK = smoothstep(mix(0.22, 0.1, farK), mix(0.42, 0.25, farK), slope);                                 // layers only on real faces: gentle rock is blotchy
-        float strata = 0.5 + 0.5 * sin(sPhase * 6.2832) * sAA * steepK;
-        // rock colour: cool grey to warm grey-brown by layer and patch, darker in the cracks between the crags, lighter on their edges
-        vec3 rockCol = mix(vec3(0.3, 0.305, 0.33), vec3(0.58, 0.55, 0.52), strata * 0.35 + nB.r * 0.4 + crag * 0.25);
-        rockCol = mix(rockCol, rockCol * vec3(1.06, 0.99, 0.9), smoothstep(0.5, 0.8, nL.b));        // warmer faces here and there
-        rockCol *= (0.9 + 0.2 * nL.b) * (0.84 + 0.3 * smoothstep(0.25, 0.8, crag));
-        // rock is lit by its own rougher normal: the crags catch the sun and throw small shadows
-        vec3 Nr = normalize(N + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * (0.5 + 0.4 * farK) + vec3(d2.r - 0.5, 0.0, d2.g - 0.5) * 0.7 * midK);
-        float rockLit = snowBand(smoothstep(-0.2, 0.75, dot(Nr, uSunDir)) * sunVis);
-        rockCol = rockCol * (shade * vec3(0.74, 0.8, 0.9) * (1.0 - 0.25 * max(ao, 0.0)) + uSunColor * rockLit * 0.95);
-        // R8c: the line's edges anti-aliased by the layer's own pixel footprint (sFw), and only on real cliffs (>= ~50 deg): on the
-        //      moderate rocky slopes the lines read as contour lines
-        float lw = max(sFw * 1.2, 0.015);
-        float sLine = smoothstep(0.8 - lw, 0.86 + lw, sLayer) * (1.0 - smoothstep(0.9 - lw, 0.96 + lw, sLayer));
-        float snowLine = mix(0.09, sLine, sLineAA) * smoothstep(0.45, 0.65, nB.a) * steepK * smoothstep(0.3, 0.44, slope) * (1.0 - smoothstep(0.5, 0.75, slope));   // R7-D: their average share once too thin to draw
-        float snowPatch = smoothstep(0.5, 0.78, nB.g * 0.6 + nA.b * 0.4) * (1.0 - smoothstep(0.22, 0.5, slope));     // snow patches in the hollows
-        float snowLedge = (1.0 - smoothstep(0.34, 0.52, crag)) * (1.0 - smoothstep(0.3, 0.62, slope)) * 0.45;                 // snow lying in the cracks and on the ledges between crags
-        // snow streaks down the gullies, long along the fall line (they read at every distance, unlike the thin strata lines)
-        // R8c (QA: white "circuit board" lines on Face de Bellevarde): the streaks were read in a frame turned to the fall line around
-        //      the WORLD origin, so a tiny turn of the normal from one triangle to the next moved them by tens of metres (|wp| x angle):
-        //      concentric zigzag bands. Now two world-fixed samples, stretched along x and along z, blended by the fall direction.
-        float streakX = texture2D(uNoise, vec2(wp.x * 0.0032, wp.y * 0.021) + 0.55).g, streakZ = texture2D(uNoise, vec2(wp.x * 0.021, wp.y * 0.0032) + 0.55).g;
-        float streakN = mix(streakZ, streakX, fall.x * fall.x) * 0.75 + nL.r * 0.25;
-        float streak = smoothstep(0.56, 0.7, streakN - relief * 0.12) * steepK * (1.0 - smoothstep(0.4, 0.8, slope));
-        rockAmt *= 1.0 - clamp(snowLine * 0.85 + snowPatch * 0.8 + streak * 0.85 + snowLedge, 0.0, 1.0);
-        // a crisp painted edge between snow and rock, no grey mush; R8c: never sharper than a pixel (fwidth: the edge of a thin snow
-        // line or a crag patch no longer flickers into stair-stepped white lines)
-        float rw = max(0.24, fwidth(rockAmt) * 1.5);
-        rockAmt = smoothstep(0.46 - rw, 0.46 + rw, rockAmt);
+        float farK = smoothstep(220.0, 2800.0, vDist);
+        float crag = mix(d2.a, d3.a, farK);
+        float bed = vWorld.y + dot(wp, vec2(0.13, -0.084)) + 19.0 * nL.r + 4.0 * nA.g;
+        vec2 axes = mat2(0.81, -0.586, 0.586, 0.81) * wp;
+        vec4 strata = texture2D(uNoise, vec2(axes.x + nL.b * 42.0, bed) * vec2(0.00116, 0.0039));
+        vec4 seams = texture2D(uNoise, vec2(axes.y - vWorld.y * 0.21, axes.x + vWorld.y + 32.0 * nL.g) * vec2(0.00287, 0.00093));
+        float block = dot(seams.rgb - 0.5, vec3(0.49, 0.36, 0.15));
+        float cuts = dot(strata.rgb - 0.5, vec3(0.44, 0.39, 0.17));
+        float grit = crag - 0.5;
+        #ifndef CHEAP
+          // Medium picks out the smaller shelves. On high, taper in a second scale of broken stone.
+          vec2 crossCut = vec2(axes.y + nA.g * 6.0, bed - wp.x * 0.245);
+          vec4 ledges = texture2D(uNoise, crossCut * vec2(0.0043, 0.016));
+          cuts += (ledges.r - 0.5) * 0.29 + (ledges.g - 0.5) * 0.19;
+          if (uAir.w > 1.5) {
+            grit += (texture2D(uDetail, vec2(axes.x, bed) * vec2(0.0027, 0.0049)).a - 0.5) * 0.68;
+          }
+        #endif
+        // The 40 m normal grid rounds off real cliffs. Keep rock on those faces at a distance and let
+        // snow collect along the crests and on the more level benches. Leave the pistes and lakes clear.
+        float ridge = max(relief, 0.0);
+        float exposure = slope + block * 0.23 + cuts * 0.095 + grit * 0.083 - ridge * 0.035;
+        float threshold = mix(0.302, 0.225, farK);
+        float face = smoothstep(threshold - 0.052, threshold + 0.075, exposure);
+        float baked = smoothstep(-0.15, 0.15, rockCls - 0.52 + grit * 0.38 + block * 0.53)
+          * smoothstep(0.059, 0.17, exposure);
+        float rockAmt = max(face, baked) * (1.0 - piste) * (1.0 - water);
+        // A broken cap follows the upper side of each bed. The displaced rim catches sky light, the seam
+        // immediately below it stays blue. Filter the edge by its actual footprint in the picture.
+        float layer = cuts + grit * 0.23 - block * 0.25;
+        float fw = clamp(fwidth(layer), 0.036, 0.3);
+        float line = mix(0.07, 0.31, smoothstep(0.24, 0.61, slope));
+        float cap = smoothstep(line - fw, line + fw, layer);
+        float runnel = smoothstep(0.14, 0.31, -block - relief * 0.17 + (nL.a - 0.5) * 0.19);
+        float cover = clamp(cap + 0.82 * runnel, 0.0, 1.0);
+        rockAmt *= 1.0 - cover;
+        float rw = max(0.21, fwidth(rockAmt) * 1.18);
+        rockAmt = smoothstep(0.45 - rw, 0.45 + rw, rockAmt);
+        // Broad planes of slate and warm gneiss with small lit facets. Retain the form even in the shade.
+        float plane = block + 0.31 * grit;
+        vec3 Nr = normalize(N + vec3(plane, -cuts, -plane * 0.65) * 0.64 + vec3(d3.r - 0.5, 0.0, d3.g - 0.5) * 0.22);
+        float rockLit = snowBand(smoothstep(-0.1, 0.71, dot(Nr, uSunDir)) * sunVis) * uAir.z;
+        float chisel = smoothstep(-0.24, 0.24, block * 0.69 + grit * 0.62 - cuts * 0.52);
+        float seam = 1.0 - smoothstep(fw, fw + 0.071, abs(layer - line + 0.083));
+        vec3 slate = mix(vec3(0.161, 0.205, 0.286), vec3(0.347, 0.384, 0.465), chisel);
+        vec3 ochre = mix(vec3(0.404, 0.386, 0.402), vec3(0.757, 0.689, 0.611), chisel);
+        vec3 rockCol = mix(slate * (1.0 + uOvercast * 0.31), ochre * mix(vec3(1.0), uSunColor, 0.48), rockLit);
+        rockCol *= (1.0 + 0.15 * relief - 0.18 * max(ao, 0.0)) * (1.0 - seam * 0.22 * (1.0 - fw * 3.0));
+        float shoulder = smoothstep(0.11, 0.34, slope) * off;
+        vec3 cornice = mix(shadeC, litC, (0.32 + lit * 0.68) * sunVis);
+        snow = mix(snow, cornice, cap * shoulder * 0.78);
+        snow *= 1.0 + shoulder * (0.1 * ridge + 0.17 * plane - 0.09 * cuts) * (0.68 + uAir.w * 0.16);
         vec3 col = mix(snow, rockCol, rockAmt);
         // ---- forests beyond the instanced trees: a dark underlay where the far tree cards stand (forest-far.js draws the trees)
         // (beyond the box the raster's clamped edge texels were smeared outward: dark stripes down the mountains beside the resort;

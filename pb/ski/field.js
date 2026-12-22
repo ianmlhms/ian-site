@@ -160,9 +160,11 @@ export function createField({ resort, far, classes, net, kickers = createKickers
 
   const farHeight = (x, z) => sampleBicubic(far, (x + margin) / farStep, (z + margin) / farStep);
 
-  function refreshNeighbours() {
-    for (const [k, t] of tiles) {
-      const tx = Math.floor(k / 1000), tz = k % 1000;
+  // Only the new grid and its eight immediate neighbours can gain a shared edge or corner.
+  function refreshNeighbours(x, z) {
+    for (let tz = z - 1; tz <= z + 1; tz++) for (let tx = x - 1; tx <= x + 1; tx++) {
+      const t = tiles.get(tx * 1000 + tz);
+      if (!t) continue;
       const rects = [];
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dz) continue;
@@ -223,49 +225,62 @@ export function createField({ resort, far, classes, net, kickers = createKickers
   }
 
   function baseHeight(x, z) {
-    const hf = farHeight(x, z);
     const tx = Math.floor(x / tileSize), tz = Math.floor(z / tileSize);
     const t = tiles.get(tx * 1000 + tz);
-    if (!t) return hf;
+    if (!t) return farHeight(x, z);
     const w = weight(t, x, z);
-    if (w <= 0) return hf;
+    if (w <= 0) return farHeight(x, z);
     const hn = nearHeight(t, tx, tz, x, z);
-    return w >= 1 ? hn : hf + (hn - hf) * w;
+    if (w >= 1) return hn;
+    const hf = farHeight(x, z);
+    return hf + (hn - hf) * w;
   }
 
-  function classBit(i, j, bit) {
+  function classByte(i, j) {
     if (i < 0 || j < 0 || i >= classes.nx || j >= classes.nz) return 0;
-    return (classes.data[j * classes.nx + i] & bit) ? 1 : 0;
+    return classes.data[j * classes.nx + i];
   }
-  /** Bilinear share of a class bit at (x, z). */
-  function classShare(x, z, bit) {
+  // All eight land-cover bits at a point use the same four samples and bilinear weights.
+  const centre = {}, neighbour = {};
+  function readClasses(x, z, q) {
     const gx = x / DATA.classStep - 0.5, gz = z / DATA.classStep - 0.5;
-    const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
-    return (classBit(i, j, bit) * (1 - fx) + classBit(i + 1, j, bit) * fx) * (1 - fz) + (classBit(i, j + 1, bit) * (1 - fx) + classBit(i + 1, j + 1, bit) * fx) * fz;
+    const i = Math.floor(gx), j = Math.floor(gz);
+    q.fx = gx - i; q.fz = gz - j;
+    q.a = classByte(i, j); q.b = classByte(i + 1, j);
+    q.c = classByte(i, j + 1); q.d = classByte(i + 1, j + 1);
+    return q;
+  }
+  function share(q, bit) {
+    const x0 = 1 - q.fx;
+    return ((q.a & bit ? x0 : 0) + (q.b & bit ? q.fx : 0)) * (1 - q.fz)
+         + ((q.c & bit ? x0 : 0) + (q.d & bit ? q.fx : 0)) * q.fz;
   }
 
   /** Winter rock share: a coarse tile's vertex stands for lod x lod metres, so it averages a 3 x 3 spread of the 10 m raster (thin
    *  rock bands would flicker in and out of single samples). */
   function rockShare(x, z, lod) {
-    if (lod <= DATA.classStep * 1.5) return classShare(x, z, bits.rock);
+    if (lod <= DATA.classStep * 1.5) return share(centre, bits.rock);
     const d = lod / 3;
     let sum = 0;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) sum += classShare(x + i * d, z + j * d, bits.rock);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      sum += share(i || j ? readClasses(x + i * d, z + j * d, neighbour) : centre, bits.rock);
+    }
     return sum / 9;
   }
 
   /** Ground attributes at (x, z) into out = { piste, diff, forest, rock, built, water }; `lod` = node spacing of the caller (softer piste edge). */
   function attrs(x, z, out, lod = LATTICE) {
     net.query(x, z, pq, Math.max(5, lod));
-    const area = classShare(x, z, bits.piste);
+    readClasses(x, z, centre);
+    const area = share(centre, bits.piste);
     out.piste = Math.max(pq.mask, area);
     out.diff = pq.diff;
     out.dist = area > 0.05 ? -1 : pq.dist;
-    out.forest = Math.min(1, classShare(x, z, bits.forest) + 0.55 * classShare(x, z, bits.scrub));
-    out.rock = Math.min(1, rockShare(x, z, lod) + 0.35 * classShare(x, z, bits.scree));
-    out.built = classShare(x, z, bits.built);
-    out.water = classShare(x, z, bits.water);
-    out.glacier = classShare(x, z, bits.glacier);
+    out.forest = Math.min(1, share(centre, bits.forest) + 0.55 * share(centre, bits.scrub));
+    out.rock = Math.min(1, rockShare(x, z, lod) + 0.35 * share(centre, bits.scree));
+    out.built = share(centre, bits.built);
+    out.water = share(centre, bits.water);
+    out.glacier = share(centre, bits.glacier);
     out.park = park ? park.mask(x, z) : 0;
     if (out.park > 0) { out.piste = Math.max(out.piste, out.park); out.dist = -1; }
     return out;
@@ -296,7 +311,7 @@ export function createField({ resort, far, classes, net, kickers = createKickers
   function addTile(tx, tz, grid) {
     // R8f: a quantised grid (codec.js decodeGrid(.., true)) keeps 16-bit steps: height = fround(h0 + (u + qmin) * qs)
     tiles.set(tx * 1000 + tz, grid.u ? { data: null, u: grid.u, h0: grid.h0, qmin: grid.qmin, qs: grid.step, near: [] } : { data: grid.data, near: [] });
-    refreshNeighbours();
+    refreshNeighbours(tx, tz);
     const pad = feather + 2 * DATA.nearStep;
     return [tx * tileSize - pad, tz * tileSize - pad, (tx + 1) * tileSize + pad, (tz + 1) * tileSize + pad];
   }

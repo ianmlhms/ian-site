@@ -19,7 +19,19 @@ export function createObstacles({ resort, field, scatter = null, density = 1, li
   const attrs = {};
   const buckets = new Map();             // building boxes per 100 m cell
   const stations = [];                   // { x, z, r, lift }
-  const lines = [];                      // lift line segments [ax, az, bx, bz, half width]
+  // Rechecking the start banners after the last buildings arrive must not scan the
+  // whole lift network for each of the run-in samples. Keep the original bounds and order.
+  const halls = new Map(), lines = new Map(), empty = [];
+  const key = (x, z) => Math.floor(x / BUCKET) * 4096 + Math.floor(z / BUCKET);
+  function add(grid, item, x0, z0, x1, z1) {
+    for (let z = Math.floor(z0 / BUCKET); z <= Math.floor(z1 / BUCKET); z++) {
+      for (let x = Math.floor(x0 / BUCKET); x <= Math.floor(x1 / BUCKET); x++) {
+        const k = x * 4096 + z;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(item);
+      }
+    }
+  }
   for (const [i, l] of resort.lifts.entries()) {
     const cls = liftClass(l.kind);
     if (!cls || l.pts.length < 4) continue;
@@ -31,25 +43,24 @@ export function createObstacles({ resort, field, scatter = null, density = 1, li
       // the hall is centred a little behind the wheel (lifts.js: -0.15 d along the line, away from the line's inside)
       stations.push({ x: p[2 * end] - (ux / ul) * d * 0.15, z: p[2 * end + 1] - (uz / ul) * d * 0.15, r: Math.hypot(w, d) / 2 + 0.8, lift: i });
     }
-    for (let k = 1; k < n; k++) lines.push([p[2 * k - 2], p[2 * k - 1], p[2 * k], p[2 * k + 1], cls === 'drag' ? 2.2 : 1.4]);
+    for (let k = 1; k < n; k++) {
+      const ax = p[2 * k - 2], az = p[2 * k - 1], bx = p[2 * k], bz = p[2 * k + 1];
+      add(lines, [ax, az, bx, bz, cls === 'drag' ? 2.2 : 1.4],
+        Math.min(ax, bx) - 30, Math.min(az, bz) - 30, Math.max(ax, bx) + 30, Math.max(az, bz) + 30);
+    }
   }
+  for (const s of stations) add(halls, s, s.x - 40, s.z - 40, s.x + 40, s.z + 40);
   function setBuildings(rows) {
     buckets.clear();
     for (const r of rows || []) {
       const [cx, cz, L, W, ang] = r;
       const box = { cx, cz, hl: L / 2, hw: W / 2, c: Math.cos(ang), s: Math.sin(ang) };
       const rad = Math.hypot(box.hl, box.hw);
-      for (let bz = Math.floor((cz - rad) / BUCKET); bz <= Math.floor((cz + rad) / BUCKET); bz++) {
-        for (let bx = Math.floor((cx - rad) / BUCKET); bx <= Math.floor((cx + rad) / BUCKET); bx++) {
-          const k = bx * 4096 + bz;
-          if (!buckets.has(k)) buckets.set(k, []);
-          buckets.get(k).push(box);
-        }
-      }
+      add(buckets, box, cx - rad, cz - rad, cx + rad, cz + rad);
     }
   }
   function inBuilding(x, z, r) {
-    const list = buckets.get(Math.floor(x / BUCKET) * 4096 + Math.floor(z / BUCKET));
+    const list = buckets.get(key(x, z));
     if (!list) return false;
     for (const b of list) {
       const dx = x - b.cx, dz = z - b.cz;
@@ -60,11 +71,11 @@ export function createObstacles({ resort, field, scatter = null, density = 1, li
     return false;
   }
   function nearStation(x, z, r) {
-    for (const s of stations) { const dx = x - s.x, dz = z - s.z; if (Math.abs(dx) < 40 && Math.abs(dz) < 40 && Math.hypot(dx, dz) < s.r + r) return s; }
+    for (const s of halls.get(key(x, z)) || empty) { const dx = x - s.x, dz = z - s.z; if (Math.abs(dx) < 40 && Math.abs(dz) < 40 && Math.hypot(dx, dz) < s.r + r) return s; }
     return null;
   }
   function nearLine(x, z, r) {
-    for (const [ax, az, bx, bz, hw] of lines) {
+    for (const [ax, az, bx, bz, hw] of lines.get(key(x, z)) || empty) {
       if (x < Math.min(ax, bx) - 30 || x > Math.max(ax, bx) + 30 || z < Math.min(az, bz) - 30 || z > Math.max(az, bz) + 30) continue;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));

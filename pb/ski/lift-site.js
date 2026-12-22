@@ -593,7 +593,7 @@ export function createLiftWorld(paths, opts = {}) {
   });
   // a big building round a station (a summit complex) whose box holds any of the station's own points goes too (the station is it)
   const keyPts = [];
-  for (const [, site] of sites) {
+  if (rows.length) for (const [, site] of sites) {
     for (const f of [site.bottom, site.top]) {
       const r = f.rect;
       for (const [a, b] of [[(r.a0 + r.a1) / 2, (r.b0 + r.b1) / 2], [r.a0, r.b0], [r.a1, r.b0], [r.a0, r.b1], [r.a1, r.b1], [0, 0], [r.a0, 0], [0, r.b1]]) keyPts.push(f.toWorld(a, b, {}));
@@ -615,8 +615,9 @@ export function createLiftWorld(paths, opts = {}) {
     }
   });
   // R8 (early QA: cabins through hotels / OSM station buildings, up to 17 m): a building whose roof reaches into a carrier's path (its
-  // lowest point every 5 m round the loop, 1 m margin) goes too: the lift was there first in the data
-  {
+  // lowest point every 2 m round the loop, 1 m margin) goes too. Only the village pass supplies
+  // buildings. The first play and the final height update can skip the whole carrier sweep.
+  if (rows.length) {
     const bx = new Map();
     rows.forEach((row, i) => {
       if (!keep[i]) return;

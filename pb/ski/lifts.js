@@ -44,11 +44,30 @@ const SHUTTLE_FACTOR = 4;
  * one shared canvas atlas, one merged mesh = one draw call; re-chosen every SIGN.every s as the skier moves. */
 const SIGN = Object.freeze({ slots: 12, radius: 320, every: 1.2, slotW: 512, slotH: 64, cols: 2 });      // (a small atlas: WebKit uploads it whole)
 
-export function createLifts({ scene, resort, height, env = null }) {
+// Assemble stations and towers off scene after the last height tile comes in. A run can
+// spend a few milliseconds per frame on this. Boarding finishes the same job immediately.
+export function liftBuilder(options) {
+  const steps = assemble(options);
+  return function advance(ms = Infinity) {
+    const until = performance.now() + ms;
+    do {
+      const step = steps.next();
+      if (step.done) return step.value;
+    } while (ms === Infinity || performance.now() < until);
+    return null;
+  };
+}
+export function createLifts(options) { return liftBuilder(options)(); }
+
+function* assemble({ scene, resort, height, env = null }) {
   const lifts = [];
   const byIndex = new Map();
   const paths = new Map();
-  resort.lifts.forEach((src, index) => { const path = createLiftPath(src, height); if (path) paths.set(index, path); });
+  for (const [index, src] of resort.lifts.entries()) {
+    const path = createLiftPath(src, height);
+    if (path) paths.set(index, path);
+    yield;
+  }
   const world = createLiftWorld(paths);              // the stations (with the parts that stand in a neighbour's lane left out)
   for (const [index, path] of paths) {
     const l = { ...path, path, site: world.sites.get(index), index, offset: (index * 7.31) % 50, rideU: null };
@@ -57,7 +76,6 @@ export function createLifts({ scene, resort, height, env = null }) {
 
   const group = new THREE.Group();
   group.name = 'ski-lifts';
-  scene.add(group);
   const disposables = [];
   const vmat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const smat = stationMaterial(env);                    // station look: the stations' chunks (lit windows / lamps, evening snow)
@@ -140,6 +158,7 @@ export function createLifts({ scene, resort, height, env = null }) {
   const tunnelLamps = [];               // and their lamps
   const q = {}, q2 = {};
   for (const l of lifts) {
+    yield;
     const { spec, kind } = l;
     // pylons: a column on the line, the crossbar over both lanes (drag lifts: the arm over the track and the return rope), the
     // sheave trains above the ropes (the grips pass under them)
@@ -294,6 +313,7 @@ export function createLifts({ scene, resort, height, env = null }) {
       byCell.get(k).push(part);
     }
     for (const [k, list] of byCell) {
+      yield;
       const [i, j] = k.split(',').map(Number);
       const geo = gpuOnly(mergeLit(list));                           // R8f: drawn only (ground-check: keep=1)
       const st = new THREE.Mesh(geo, smat);
@@ -313,6 +333,7 @@ export function createLifts({ scene, resort, height, env = null }) {
       byCell.get(k).push(part);
     }
     for (const [k, list] of byCell) {
+      yield;
       const [i, j] = k.split(',').map(Number);
       const geo = gpuOnly(mergeLit(list));                           // R8f: drawn only (ground-check: keep=1)
       const m = new THREE.Mesh(geo, smat);
@@ -332,6 +353,7 @@ export function createLifts({ scene, resort, height, env = null }) {
       byCell.get(k).push(part);
     }
     for (const [k, list] of byCell) {
+      yield;
       const [i, j] = k.split(',').map(Number);
       const geo = gpuOnly(mergeLit(list));
       const m = new THREE.Mesh(geo, smat);
@@ -355,6 +377,7 @@ export function createLifts({ scene, resort, height, env = null }) {
       byCell.get(k).push(r);
     }
     for (const [k, list] of byCell) {
+      yield;
       const m = meshFromRibbons(list, trackMat);
       m.name = trackCells.length ? 'ski-lift-tracks-' + k : 'ski-lift-tracks'; m.renderOrder = 1;
       m.geometry.computeBoundingBox();
@@ -439,6 +462,7 @@ export function createLifts({ scene, resort, height, env = null }) {
     need.set(variantOf(l), (need.get(variantOf(l)) || 0) + n);
   }
   for (const [key, n] of need) {
+    yield;
     const [kind, v, grip] = key.split(':');
     const opts = { seats: kind === 'chair' ? Number(v) : 4, sub: kind === 'drag' || v === 'funitel' ? v : '', barUp: true, fixed: grip === 'f' };
     const cap = Math.min(n, 2400);
@@ -781,6 +805,7 @@ export function createLifts({ scene, resort, height, env = null }) {
     scene.remove(group);
     for (const d of disposables) { try { d.dispose(); } catch (error) { /* already gone */ } }
   }
+  scene.add(group);
   return {
     group, update, nearest, nearestStation, setRide, setGate, nextCarrier, shuttleBoard, holdShuttle, dockShuttle, dispose, count: lifts.length,
     /** The other skiers: sink(l, matrix, carrier id, distance to the camera, loop point) for each carrier on its way up (null = off). */

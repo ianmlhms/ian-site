@@ -3,6 +3,7 @@
 import { selectTiles } from './quadtree.js';
 import { QUADTREE } from './config.js';
 import { computeTileNodes, buildTileMesh, stitchSignature } from './tile-mesh.js';
+import { refineRidges, ridgeTile } from './ridge-mesh.js';
 
 const THREE = window.THREE;
 const RESELECT_DISTANCE = QUADTREE.reselectDistance;   // m the skier moves before the tile set is re-evaluated
@@ -14,8 +15,10 @@ export function createTerrainView({ scene, surface, field, material: initialMate
   const group = new THREE.Group();
   group.name = 'ski-terrain';
   scene.add(group);
-  const nodeCache = new Map();              // tile key -> { nodes, lastUsed }
+  const nodeCache = new Map();              // tile key -> { leaf, nodes, lastUsed }
   const tiles = new Map();                  // tile key -> { mesh, signature, leaf }
+  const retiring = [];                       // keep the previous surface until its replacements are ready
+  let missingCount = 0;
   let split = null;
   let queue = [];                           // leaves waiting for a (re)build, missing tiles first
   const sigCache = new Map();               // leaf key -> stitch signature, valid for the current split set (only leaves next to a changed node are recomputed: the full scan cost 45-75 ms every ~4 m of riding)
@@ -52,7 +55,7 @@ export function createTerrainView({ scene, surface, field, material: initialMate
 
   function nodesFor(leaf) {
     let n = nodeCache.get(leaf.key);
-    if (!n) { n = { nodes: computeTileNodes(leaf, surface, field), lastUsed: frame }; nodeCache.set(leaf.key, n); }
+    if (!n) { n = { leaf, nodes: computeTileNodes(leaf, surface, field), lastUsed: frame }; nodeCache.set(leaf.key, n); }
     n.lastUsed = frame;
     return n.nodes;
   }
@@ -60,23 +63,32 @@ export function createTerrainView({ scene, surface, field, material: initialMate
   /** Builds (or rebuilds) one queued leaf into its mesh. */
   function buildLeaf(leaf, have) {
     const data = buildTileMesh(leaf, nodesFor(leaf), split, field);
-    const geometry = makeGeometry(data);
+    const geometry = makeGeometry(quality.ridges ? refineRidges(data, field) : data);
     if (have) { have.mesh.geometry.dispose(); have.mesh.geometry = geometry; have.signature = data.signature; stats.rebuilt++; return; }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(leaf.x0, 0, leaf.z0);
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     mesh.castShadow = true;                 // ridges and banks shade the snow next to them (the shadow map near the skier)
     mesh.name = `tile ${leaf.key}`;
+    mesh.visible = !retiring.length;
     group.add(mesh);
     tiles.set(leaf.key, { mesh, signature: data.signature, leaf });
     stats.built++;
+  }
+
+  function remove(mesh) { group.remove(mesh); mesh.geometry.dispose(); }
+  function reveal() {
+    for (const mesh of retiring) remove(mesh);
+    retiring.length = 0;
+    for (const t of tiles.values()) t.mesh.visible = true;
   }
 
   /** Re-selects the tiles when the skier has moved RESELECT_DISTANCE and queues what is missing (nearest first) or stitched wrong (a sub-pixel seam behind the skirts, so after the missing ones);
    *  every call then builds from the queue for at most `budgetMs` of wall-clock time (always at least one tile), so a tile build never stacks into one long frame. */
   function update(px, pz, budgetMs = TILE_BUDGET_MS) {
     frame += 1;
-    if (Math.hypot(px - last.x, pz - last.z) > RESELECT_DISTANCE || lastScale !== quality.lodScale) {
+    const move = Math.hypot(px - last.x, pz - last.z);
+    if (move > RESELECT_DISTANCE || lastScale !== quality.lodScale) {
       lastScale = quality.lodScale;
       const sel = selectTiles(px, pz, { previous: split, scale: quality.lodScale, protect: quality.protect || undefined, maxDistance: quality.far * 1.45 });
       const dirty = changedBoxes(split, sel.split);
@@ -86,7 +98,14 @@ export function createTerrainView({ scene, surface, field, material: initialMate
       sel.leaves.sort((a, b) => centre(a) - centre(b));
       const wanted = new Set(sel.leaves.map((l) => l.key));
       for (const key of sigCache.keys()) if (!wanted.has(key)) sigCache.delete(key);
-      for (const [key, t] of tiles) if (!wanted.has(key)) { group.remove(t.mesh); t.mesh.geometry.dispose(); tiles.delete(key); }
+      // Changing graphics level or crossing an LOD boundary rebuilds whole rings over several frames.
+      // Swap them together to avoid holes or coplanar overlap. On a teleport load the new location nearest-first.
+      const jump = move > QUADTREE.minSize;
+      if (jump && retiring.length) reveal();
+      for (const [key, t] of tiles) if (!wanted.has(key)) {
+        if (!jump && t.mesh.visible) retiring.push(t.mesh); else remove(t.mesh);
+        tiles.delete(key);
+      }
       const missing = [], stale = [];
       for (const leaf of sel.leaves) {
         const have = tiles.get(leaf.key);
@@ -95,6 +114,7 @@ export function createTerrainView({ scene, surface, field, material: initialMate
         if (!have) missing.push(leaf); else if (have.signature !== sig) stale.push(leaf);
       }
       queue = missing.concat(stale);
+      missingCount = missing.length;
       stats.leaves = sel.leaves.length;
       if (nodeCache.size > CACHE_LIMIT) for (const [k, v] of nodeCache) if (frame - v.lastUsed > 300) nodeCache.delete(k);
     }
@@ -105,6 +125,8 @@ export function createTerrainView({ scene, surface, field, material: initialMate
       buildLeaf(leaf, tiles.get(leaf.key));
     }
     if (qi) queue = queue.slice(qi);
+    missingCount = Math.max(0, missingCount - qi);
+    if (!missingCount && retiring.length) reveal();
     stats.pending = queue.length;
     return stats;
   }
@@ -120,21 +142,26 @@ export function createTerrainView({ scene, surface, field, material: initialMate
 
   /** A height tile arrived (or the resort changed): drop the cached node data and rebuild every tile that overlaps the rectangle. */
   function invalidate(x0, z0, x1, z1) {
-    for (const [k] of nodeCache) {
-      const [size, tx, tz] = k.split(':').map(Number);
-      if (tx <= x1 && tx + size >= x0 && tz <= z1 && tz + size >= z0) nodeCache.delete(k);
-    }
-    const again = [];
+    const overlaps = (l) => l.x0 <= x1 && l.x0 + l.size >= x0 && l.z0 <= z1 && l.z0 + l.size >= z0;
+    for (const [k, n] of nodeCache) if (overlaps(n.leaf)) nodeCache.delete(k);
     for (const t of tiles.values()) {
-      const l = t.leaf;
-      if (l.x0 <= x1 && l.x0 + l.size >= x0 && l.z0 <= z1 && l.z0 + l.size >= z0) { t.signature = '#stale'; again.push(l); }
+      if (overlaps(t.leaf)) {
+        t.signature = '#stale';
+        if (!queue.some((l) => l.key === t.leaf.key)) queue.push(t.leaf);
+      }
     }
-    const queued = new Set(queue.map((l) => l.key));
-    queue = queue.concat(again.filter((l) => !queued.has(l.key)));
   }
 
   /** Swaps the ground shader of every tile (the cheaper one for the `low` quality level). */
-  function setMaterial(next) { material = next; for (const t of tiles.values()) t.mesh.material = next; }
+  function setMaterial(next, nextQuality = quality) {
+    material = next;
+    for (const mesh of retiring) mesh.material = next;
+    for (const t of tiles.values()) {
+      t.mesh.material = next;
+      if (quality.ridges !== nextQuality.ridges && ridgeTile(t.leaf.step)) t.signature = '#stale';
+    }
+    quality = nextQuality;
+  }
 
-  return { group, update, buildAll, setMaterial, invalidate, tiles, stats, dispose() { for (const t of tiles.values()) t.mesh.geometry.dispose(); } };
+  return { group, update, buildAll, setMaterial, invalidate, tiles, stats, dispose() { reveal(); for (const t of tiles.values()) t.mesh.geometry.dispose(); } };
 }
