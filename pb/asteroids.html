@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Asteroids - Arcade</title>
+<title data-en="Asteroids - Arcade">Asteroids - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -16,15 +16,15 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 #panelExtra:not(:empty){margin:14px 0 2px}
 .lives b{color:var(--danger);letter-spacing:.12em}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="asteroids" data-arcade-title="Asteroids"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=2"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="asteroids" data-arcade-title="Asteroids"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" aria-label="Asteroids arcade game"></canvas>
+  <canvas id="c" aria-label="Asteroids-Spill" data-en-aria="Asteroids arcade game"></canvas>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Best <b id="bestHud">0</b></span>
-    <span class="arcade-pill lives">Lives <b id="lives">♥♥♥</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
+    <span class="arcade-pill lives"><span data-en="Lives">Liewen</span> <b id="lives">♥♥♥</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -34,8 +34,8 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -69,7 +69,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -165,12 +165,12 @@ function startGame(){Arcade.startRun();
 function endGame(){
   state='over';Arcade.gameOver(score);
   const isBest=recordBest(score);updateHud();
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';keys={};
-  showPanel({title:'Paused',body:'Your ship is waiting.',label:'Resume',action:()=>{state='playing'}});
+  showPanel({title:L('Paus','Paused'),body:L('Däi Schëff waart.','Your ship is waiting.'),label:L('Weider','Resume'),action:()=>{state='playing'}});
 }
 
 function updateShip(){
@@ -260,7 +260,7 @@ window.addEventListener('blur',()=>{keys={}});
 Arcade.onRestart(startGame);
 resetWorld();
 fitCanvas();
-showPanel({title:'Asteroids',body:'Turn with ← → (or A D), thrust with ↑, fire with Space. On touch, use the on-screen pad: A fires.',label:'Play',action:startGame});
+showPanel({title:'Asteroids',body:L('Dréi mat ← → (oder A D), gëff Gas mat ↑, schéiss mat Space. Um Touchscreen huel d\'Knäppercher um Ecran: A schéisst.','Turn with ← → (or A D), thrust with ↑, fire with Space. On touch, use the on-screen pad: A fires.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
