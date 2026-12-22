@@ -32,7 +32,7 @@ select{background:var(--g-white);color:var(--g-ink);border:1px solid var(--g-ink
 .best{color:var(--g-muted)}
 .cell.cursor{box-shadow:inset 0 0 0 3px var(--g-green)}
 select:focus-visible,.tool:focus-visible,.card button:focus-visible,.cell:focus-visible{outline:2px solid var(--g-green);box-shadow:none}
-.stats i{font-style:normal}@media(max-width:560px){.tools .more{display:none}}.tools span{max-width:min(46ch,60vw);line-height:1.25}.tools .tool span{color:inherit!important}
+.stats i{font-style:normal}@media(max-width:560px){.tools .more{display:none}}.tools span{max-width:min(46ch,60vw);line-height:1.25}.tools .tool span{color:inherit!important;font-size:inherit!important;line-height:inherit}
 /* the grid row must not grow with the board, or it keeps the upright size after the iPad is turned back */
 body{grid-template-rows:minmax(0,100%)}/* the light numbers are too dim on a dark tile */
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]) .n1{color:#6fb1ff}html:not([data-theme="light"]) .n4{color:#c3a0ff}html:not([data-theme="light"]) .n5{color:#ffb347}html:not([data-theme="light"]) .n6{color:#4fd0e0}}

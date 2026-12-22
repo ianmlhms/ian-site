@@ -145,8 +145,9 @@ const SCORE_FORMATS = {
   // Geometry Dash: below 1000 a plain best %, from 1000 up a finished run (1000 + 999 - attempts).
   gd(score) {
     if (score < 1000) return score + " %";
-    const attempts = 1999 - score;
-    return score === 1000 ? "100 % · 999+ attempts" : "100 % · " + attempts + (attempts === 1 ? " attempt" : " attempts");
+    const attempts = 1999 - score, en = window.SiteLang?.get?.() === "en";
+    const word = attempts === 1 && score !== 1000 ? (en ? "attempt" : "Versuch") : (en ? "attempts" : "Versich");
+    return "100 % · " + (score === 1000 ? "999+" : attempts) + " " + word;
   },
 };
 function formatScore(g, score) {
