@@ -32,3 +32,4 @@ body[class*='open-'] #touchControls { display: none; }
 #touchControls .tbtn[data-btn='brake'] { position: absolute; right: 8.9rem; bottom: 0; }
 #touchControls .tbtn[data-btn='throttle'] { position: absolute; right: 0; bottom: 0; }
 #touchControls .tbtn[data-btn='handbrake'] { position: absolute; right: 9.7rem; bottom: 6.4rem; margin: 0; width: 4.4rem; height: 4.4rem; }
+#touchControls .tbtn[data-btn='handbrake'] small { font-size: 0.6rem; letter-spacing: 0; }

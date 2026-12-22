@@ -20,6 +20,25 @@ export function roadWidth(e, t) {
   if (!p) return e.w;
   return e.w + p.start * clamp(1 - (t * e.len) / p.length) + p.end * clamp(1 - ((1 - t) * e.len) / p.length);
 }
+// Half the width where two road pieces meet. A wider road narrows over a few
+// car lengths, also when the map changes the width within two metres.
+const TAPER = 0.12;
+export function joinWidths(nodes, edges) {
+  const flexible = (n) => n.degree === 2 && !n.tubes;
+  for (const n of nodes) if (n.degree === 2) n.join = (n.first.w + n.second.w) / 2;
+  for (let round = 0, moved = true; moved && round < 40; round++) {
+    moved = false;
+    for (const e of edges) {
+      const wa = e.a.join || e.w,
+        wb = e.b.join || e.w,
+        most = Math.min(wa, wb) + TAPER * e.len,
+        n = wa > wb ? e.a : e.b;
+      if (Math.max(wa, wb) <= most + 0.01 || !flexible(n)) continue;
+      n.join = most;
+      moved = true;
+    }
+  }
+}
 export function resolveRoads(edges, bins) {
   // The ramps and the motorway may share a strip for 50 m after
   // a fork. Fit a common gradient along that strip to prevent a step

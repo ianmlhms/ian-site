@@ -158,11 +158,17 @@ export function buildRound(seed = 1) {
   const rng = rngOf(seed * 6151 + 3);
   const m = createTreeMesh();
   addTrunk(m, 0.5, 0.034, 0.024, 0.016, 0.01, 0.01, rng, 5);
+  // Limbs push the crown out here and there, so that no two sides look the same.
+  const limbs = Array.from({ length: 6 }, (_, i) => {
+    const a = i * 2.4 + rng(), y = -0.45 + i * 0.24, r = Math.sqrt(1 - y * y);
+    return [Math.cos(a) * r, y, Math.sin(a) * r];
+  });
   const points = new Map();
   const at = (p) => {
     const l = Math.hypot(...p), key = p.map((v) => (v / l).toFixed(3)).join();
     if (!points.has(key)) {
-      const k = 1 + 0.36 * (rng() - 0.5), y = p[1] / l;
+      const reach = Math.max(...limbs.map((q) => (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / l));
+      const k = 0.62 + 0.46 * reach ** 2 + 0.16 * rng(), y = p[1] / l;
       // egg shaped: narrow at the top, a flat underside
       const r = (0.36 - 0.05 * y) * k;
       points.set(key, [(p[0] / l) * r, 0.63 + y * (y < 0 ? 0.31 : 0.37) * k, (p[2] / l) * r]);

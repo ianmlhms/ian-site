@@ -548,7 +548,9 @@ let last = performance.now(),
   frames = 0,
   stamp = last,
   fps = 0;
+const STALL = 80; // ms, a longer frame is loading and says nothing about the drawing speed
 function frame(now) {
+  if (now - last > STALL) stamp += now - last - STALL;
   const dt = Math.max(0.001, Math.min(0.1, (now - last) / 1000));
   last = now;
   if (!manual && playing) {

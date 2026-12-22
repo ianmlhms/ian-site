@@ -65,7 +65,7 @@ export function shrubs(points) {
         .scale(scale.set(l, a, b))
         .setPosition(x, y, z),
     );
-    mesh.setColorAt(i, tint.setRGB(0.42, 0.52 + 0.11 * Math.cos(x + z), 0.38));
+    mesh.setColorAt(i, tint.setRGB(1.05, 1.2 + 0.2 * Math.cos(x + z), 0.95));
   });
   mesh.computeBoundingSphere();
   return mesh;

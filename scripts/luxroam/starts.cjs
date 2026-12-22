@@ -46,6 +46,16 @@ async function setup() {
     ['Lycée Aline Mayrisch', 72508, 9, false],
     ['Echternach', 80013, 6, true],
   ];
+  // A lane into a dead end would start the trip with a U-turn.
+  function deadEnd(from, to) {
+    const seen = new Set([to]);
+    for (const n of seen) {
+      for (const e of n.out) if (n !== to || other(e, n) !== from) seen.add(other(e, n));
+      if (seen.has(from)) return false;
+      if (seen.size > 400) return false;
+    }
+    return true;
+  }
   // A junction is a poor location for spawning. Look for an uncrowded
   // through road and leave enough straight pavement to pull away.
   function candidates(name) {
@@ -82,6 +92,7 @@ async function setup() {
           (e.limit > 70 ? 14 : 0) +
           (e.name ? 0 : 8) +
           (e.one ? 3 : 0) +
+          (deadEnd(from, to) ? 150 : 0) +
           (Math.abs(to.y - from.y) / e.len) * 50;
         choices.push({ e, r, d, cost });
       }

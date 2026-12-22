@@ -1,4 +1,4 @@
-import { roadHeight, roadWidth, resolveRoads } from './profiles.js';
+import { roadHeight, roadWidth, resolveRoads, joinWidths } from './profiles.js';
 import { pairSignals } from './markings.js';
 import { verges } from './verges.js';
 import { decodeStreets } from './streets.js';
@@ -168,6 +168,7 @@ export async function load() {
       },
     );
   }
+  joinWidths(nodes, edges);
   const streets = decodeStreets(streetData, size, byId, nodes);
   pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);

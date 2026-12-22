@@ -89,7 +89,7 @@ function joinNormal(e, n, c, s) {
       // switchbacks to keep the opposite side from folding back across traffic.
       // Share a single cross-section at the portal. The tunnel floor
       // used to meet a mitred approach with a square end, leaving a gap.
-      const k = (e.w + q.w) / (2 * e.w * (1 + dot));
+      const k = n.join / (e.w * (1 + dot));
       return [-(s + S) * k, (c + C) * k, true];
     }
   }
@@ -128,18 +128,14 @@ export function frame(e, curved = true) {
   if (end) for (let i = end.parts; i > 0; i--) cuts.push(len - (end.d * i) / end.parts);
   return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin, start, end, cuts };
 }
-// Width of the ribbon at a node relative to the segment, without the mitre.
-function spread(e, n) {
-  const q = n.first === e ? n.second : n.first;
-  return (e.w + q.w) / (2 * e.w);
-}
 // A point on the drawn road, u along and v across.
 export function roadPoint(e, f, u, v) {
   const { a, b, len } = e,
     t = u / len;
   const near = f.start && u < f.start.d ? f.start : f.end && len - u < f.end.d ? f.end : null;
-  const ka = f.start ? spread(e, a) : 1,
-    kb = f.end ? spread(e, b) : 1;
+  // Width of the ribbon at a node relative to the segment, without the mitre.
+  const ka = f.start ? a.join / e.w : 1,
+    kb = f.end ? b.join / e.w : 1;
   const width = v * mix(ka, kb, t);
   if (near) {
     const first = near === f.start,

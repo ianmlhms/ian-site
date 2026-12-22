@@ -7,17 +7,17 @@ import { createPartMaterial } from './part-material.js';
 import { mix } from './world.js';
 const THREE = window.THREE;
 const spacing = [40, 30, 26, 26, 28, 32, 30, 26, 30, 0];
-const POLE = [0.24, 0.28, 0.27],
+const POLE = [0.46, 0.49, 0.49],
   HEAD = [1.0, 0.93, 0.68],
   HOUSING = [0.3, 0.31, 0.31];
 
 function lampGeometry() {
   const b = new PartBuilder();
-  b.box(-0.16, 0.16, -0.05, 0.25, -0.16, 0.16, [0.36, 0.38, 0.37]); // the foot
-  b.box(-0.055, 0.055, 0.2, 6.15, -0.055, 0.055, POLE); // the pole
-  b.box(-0.04, 0.04, 6.05, 6.2, 0.0, 1.55, POLE); // the arm
-  b.box(-0.22, 0.22, 5.86, 6.0, 0.95, 1.95, HEAD, 1); // the lit head (it keeps its colour at night)
-  b.box(-0.26, 0.26, 6.0, 6.12, 0.9, 2.0, HOUSING); // its cap
+  b.box(-0.09, 0.09, -0.05, 0.9, -0.09, 0.09, POLE); // the foot
+  b.box(-0.045, 0.045, 0.9, 6.15, -0.045, 0.045, POLE); // the pole
+  b.box(-0.03, 0.03, 6.08, 6.15, 0.0, 1.3, POLE); // the arm
+  b.box(-0.13, 0.13, 5.96, 6.04, 0.95, 1.65, HEAD, 1); // the lit head (it keeps its colour at night)
+  b.box(-0.16, 0.16, 6.04, 6.13, 0.9, 1.7, HOUSING); // its cap
   return b.build(THREE);
 }
 const WOOD = [0.52, 0.37, 0.22],
@@ -307,7 +307,8 @@ export function fittings(scene, world, day, transport) {
       for (let u = (gap + gap * 0.33 - (e.along % gap)) % gap; u < e.len; u += gap) {
         if ((e.a.degree > 2 && u < 7) || (e.b.degree > 2 && e.len - u < 7)) continue;
         const t = u / e.len;
-        const sides = e.kind < 4 && e.w > 3.1 ? [-1, 1] : [Math.floor((u + e.along) / gap) % 2 ? -1 : 1];
+        // One row, in turn left and right. Only a wide road has two.
+        const sides = e.kind < 4 && e.w > 4.6 ? [-1, 1] : [Math.floor((u + e.along) / gap) % 2 ? -1 : 1];
         for (const side of sides) {
           const [x, z] = vergePoint(e, f, t, side, 1.05);
           if (Math.hypot(x - s.x, z - s.z) > 232 || transport.keepClear(x, z)) continue;
