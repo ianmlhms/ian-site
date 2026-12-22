@@ -180,7 +180,7 @@ function genPlatform(y){
 function generatePlatforms(){
   platforms=[];
   for(let i=0;i<20;i++)platforms.push(genPlatform(600-i*PLATFORM_GAP));
-  platforms.push({x:165,y:545,w:PLATFORM_W,type:'normal',mx:0,broken:false,springUsed:false});  // guaranteed landing under the spawn
+  platforms.push({x:0,y:545,w:W,type:'normal',mx:0,broken:false,springUsed:false});  // a floor under the start: nobody falls while learning to steer
 }
 function startGame(){Arcade.startRun();
   hidePanel();
