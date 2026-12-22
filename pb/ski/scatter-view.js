@@ -35,7 +35,7 @@ function pushTier(pos, nrm, col, y0, y1, r, n, colour, rot, load = 1.19) {
   for (let i = 0; i < n; i++) {
     const p = rim(i), q = rim((i + 1) % n);
     pushTri(pos, nrm, col, p, tip, q, [0, 1, 0], [0, 0.28, 0],
-      shadeOf(colour, 0.8, 0.11), shadeOf(colour, 1, load), shadeOf(colour, 0.8, 0.11));
+      shadeOf(colour, 0.8, 0.27), shadeOf(colour, 1, load), shadeOf(colour, 0.8, 0.27));
   }
 }
 function pushPrism(pos, nrm, col, y0, y1, r, sides, colour, rTop = r) {          // R7-D: rTop tapers it (a trunk)
@@ -85,10 +85,10 @@ function pushSpruceTier(pos, nrm, col, rnd, { y0, y1, r, tips, colour, snow, rot
     const ym = y0 + (y1 - y0) * (0.31 + rnd() * 0.14) - droop * 0.62;
     M.push([Math.cos(a) * ri * 0.81, ym, Math.sin(a) * ri * 0.81]);
   }
-  const tipsC = T.map(() => shadeOf(colour, 0.88 + 0.24 * rnd(), rnd() * 0.18));
+  const tipsC = T.map(() => shadeOf(colour, 0.88 + 0.24 * rnd(), 0.12 + rnd() * 0.28));
   const lips = rounded && T.map(([x, y, z], i) => [x * 1.01, y * 0.36 + M[i][1] * 0.64 + r * 0.035, z * 1.01]);
   const lipC = shadeOf(colour, 1, snow * 0.83);
-  const cA = shadeOf(colour, 0.82, snow * 0.68), cM = shadeOf(colour, 0.96, snow), cG = shadeOf(colour, 0.8, snow * 0.29), cU = shadeOf(colour, 0.67, 0);
+  const cA = shadeOf(colour, 0.82, snow * 0.68), cM = shadeOf(colour, 0.96, snow), cG = shadeOf(colour, 0.8, snow * 0.46), cU = shadeOf(colour, 0.67, 0);
   const C = [0, y0 + 0.28, 0];
   for (let i = 0; i < tips; i++) {
     const j = (i + 1) % tips, t0 = T[i], t1 = T[j], m0 = M[i], m1 = M[j];
@@ -135,7 +135,7 @@ const spruceNear = (rounded = true) => build((p, n, c) => {
   const rnd = seeded(7);
   pushPrism(p, n, c, -0.3, 2.2, 0.21, 5, BARK, 0.15);                               // the trunk shows under the lowest skirt
   const tiers = [[1.3, 3.12, 2.42, 7, 0.28], [2.46, 4.34, 2.24, 7, 0.21], [3.65, 5.6, 1.91, 6, 0.16], [4.95, 6.81, 1.54, 6, 0.11], [6.05, 8.06, 1.26, 5, 0.1], [7.22, 9.09, 0.91, 5, 0.1]];
-  tiers.forEach(([y0, y1, r, tips, jag], k) => pushSpruceTier(p, n, c, rnd, { y0, y1, r, tips, jag, rounded, colour: k % 2 ? SPRUCE : SPRUCE_DARK, snow: 0.73 + k * 0.032, rot: k * 0.9 + rnd() }));
+  tiers.forEach(([y0, y1, r, tips, jag], k) => pushSpruceTier(p, n, c, rnd, { y0, y1, r, tips, jag, rounded, colour: k % 2 ? SPRUCE : SPRUCE_DARK, snow: 0.86 + k * 0.03, rot: k * 0.9 + rnd() }));
   pushTier(p, n, c, 8.28, 10.1, 0.63, 6, SPRUCE, 0.31);
 });
 const spruceFar = () => build((p, n, c) => {
