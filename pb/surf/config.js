@@ -80,6 +80,7 @@ export const SURF = Object.freeze({
   foamGrace: 0.35, foamDeep: 1.2,   // s the foam ball touches him before it takes him / m past him it takes him at once
   foamWarnT: 1.6, foamWarnD: 3.2,   // the HUD warns ("Méi séier!") this many s before the foam reaches him, or when it is this close (m)
   whitewaterB: 1.74,       // the broken part of the wave takes you
+  sitAfter: 1.2,           // s without a stroke until he sits up on his board
   duckUnder: 1.2,          // m under the surface he is safe from the broken water (0.23 s after the press)
   duckTime: 1.25,          // s under the board at least while ↓ is held
   duckMax: 3.2,            // s at most: as long as broken water / a pitching lip is over you, you stay under

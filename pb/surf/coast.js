@@ -122,6 +122,7 @@ void main() {
   vec4 cloud = textureLod(uSkyMap, dir.xz / (1.0 + dir.y) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5, 5.0);
   vec3 behind = skyBase(dir) * (1.0 - cloud.a) + cloud.rgb * cloud.rgb * 4.0;
   col = mix(col, mix(uFogColor, behind, 0.8), 1.0 - exp(-dist * (0.6 + dist * 0.0007) * uFogDensity));
+  if (uUnder > 0.5) col = mix(col, waterHaze(-V), 1.0 - exp(-dist * 0.07));       // (from under the water it was a white line)
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

@@ -4,6 +4,7 @@ import { CAMERA, WAVE } from './config.js';
 import { clamp } from './noise.js';
 
 const THREE = window.THREE;
+const LIFT_CLOSER = 0.17;      // share of the distance the paddling camera gives up per metre it has to rise over a wave
 
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
@@ -112,7 +113,8 @@ export function createChaseCam(camera, ocean) {
         swing = 0; lineSign = 1;                                         // a new ride starts down the line
         want.set(t.x - fx * dist, t.y + height, t.z - fz * dist);
         // the wave he paddles for rises between him and the camera: up over its crest (he was hidden for the last half second before the take-off)
-        while (!under && lift < 4 && !clearView(want.x, want.y, want.z, t, 0.35, false)) { lift += 0.5; want.y += 0.5; }
+        // (and closer over him: low in front of a steep wall the face itself is in the way)
+        while (!under && lift < 4 && !clearView(want.x, want.y, want.z, t, 0.35, false)) { lift += 0.5; const d = dist * (1 - LIFT_CLOSER * lift); want.set(t.x - fx * d, t.y + height + lift, t.z - fz * d); }
       }
       if (under) { want.set(t.x - fx * 3.2, t.y + 0.35, t.z - fz * 3.2); }
       else {
@@ -129,7 +131,7 @@ export function createChaseCam(camera, ocean) {
       wantLook.set(t.x + fx * ahead, t.y + (riding ? 0.95 : 0.55), t.z + fz * ahead);
       if (under) wantLook.set(t.x + fx * 2, t.y, t.z + fz * 2);
       // in the barrel: blend over to the tube camera (and back out when the tube closes or he leaves it)
-      const tubeOk = riding && t.mode === 'ride' && t.inTube && tubeTarget(t);
+      const tubeOk = (t.mode === 'ride' || t.mode === 'paddle') && t.inTube && tubeTarget(t);
       tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * 2.2 : -dt * 1.6), 0, 1);
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
       const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2));
@@ -140,7 +142,7 @@ export function createChaseCam(camera, ocean) {
       off.lerp(wantOff, kp);
       // swinging from one side of him to the other, the straight blend would pass through him (a top turn filled the screen with
       // his head): keep a minimum distance, so it goes round him
-      const hl = Math.hypot(off.x, off.z), minH = under ? 1.5 : riding ? 2.6 : 2.2;
+      const hl = Math.hypot(off.x, off.z), minH = under ? 1.5 : riding ? 2.6 : lift > 0 ? 1.2 : 2.2;
       if (!instant && hl < minH && tubeK < 0.5) {
         if (hl > 1e-3) { off.x *= minH / hl; off.z *= minH / hl; } else { off.x = wantOff.x; off.z = wantOff.z; }
       }

@@ -7,6 +7,8 @@
  *   - the guide far from the peak says "back to the peak", not "turn to the beach" (a beginner paddled to the beach for minutes)
  *   - paddling at the beach stops on the sand line (he paddled up the beach, under the sand)
  *   - iPad portrait: the wave card leaves the touch buttons free, the status line clears the top-right buttons
+ *   - nor does the card cover the surfer; paddling for a wave without ever standing up: he stays in view until the lip comes down;
+ *     a fall: he comes up next to his board, and the card waits until then
  *   - a language switch while the wave card shows: it still hides
  *   - touch: steering with the thumb anywhere on the left of the picture
  *   - 60 s of human-like free surf with keys (reaction delays, mistakes): no errors, no mode that never ends, the rider on screen
@@ -126,9 +128,12 @@ export const flow = {
     const cover = await S(() => {
       const card = document.querySelector("#waveCard").getBoundingClientRect();
       const hits = [...document.querySelectorAll("#touchControls .tbtn, #touchControls .pad")].map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { btn: b.dataset.btn || "pad", free: !!e && (e === b || b.contains(e)) }; });
-      return { cardShown: !document.querySelector("#waveCard").hidden, card: [Math.round(card.left), Math.round(card.top), Math.round(card.width)], hits };
+      const G = window.__surf, s = G.player.s, v = new window.THREE.Vector3(s.x, s.y + 0.3, s.z).project(G.camera), c = document.querySelector("#surfCanvas").getBoundingClientRect();
+      const x = c.left + (v.x + 1) / 2 * c.width, y = c.top + (1 - v.y) / 2 * c.height;
+      return { onHim: x > card.left && x < card.right && y > card.top && y < card.bottom, cardShown: !document.querySelector("#waveCard").hidden, card: [Math.round(card.left), Math.round(card.top), Math.round(card.width)], hits };
     });
     h.expect(cover.cardShown, "the wave card shows after the ride");
+    h.expect(!cover.onHim, "and does not cover the surfer");
     h.expect(cover.hits.every((x) => x.free), `every touch button is free to press with the card open (${JSON.stringify(cover)})`);
     await S(() => { const st = document.querySelector("#hudStatus"); st.textContent = "Dréi dech Richtung Strand a paddel!"; st.className = "status go"; });
     const clear = await S(() => {
@@ -147,6 +152,27 @@ export const flow = {
     h.expect(hid, "and hid within 9 s (it stayed for ever)");
     await S(() => window.SiteLang && window.SiteLang.set("lb"));
     await page.setViewportSize({ width: 1180, height: 820 });
+
+    h.step("paddling for a wave and never standing up: he stays in view; the lip rolls him, he comes up at his board");
+    await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});
+    await S(() => {
+      const G = window.__surf, L = window.__late = { n: 0, seen: 0, up: null, card: false };
+      G.lineup.cancel(); G.setupTakeoff(4);
+      G.setInput({ up: true });
+      window.__lateTimer = setInterval(() => {
+        const s = G.player.s, c = G.camera.position;
+        if (s.mode === "wipe") { L.fell = true; L.card = L.card || !document.querySelector("#waveCard").hidden; L.up = Math.hypot(s.x - s.board.x, s.z - s.board.z); }
+        if (s.mode !== "paddle" || L.fell || s.b > 0.95 || s.b < 0.3) return;
+        L.n++;
+        let clear = true;
+        for (let u = 0.05; u < 0.85; u += 0.1) { const y = c.y + (s.y + 0.45 - c.y) * u; if (G.ocean.sample(c.x + (s.x - c.x) * u, c.z + (s.z - c.z) * u, y + 0.1, {}).y > y) clear = false; }
+        if (clear) L.seen++;
+      }, 50);
+    });
+    await until(page, () => window.__late.fell && window.__surf.player.s.mode === "paddle", 25000).catch(() => {});
+    const late = await S(() => { clearInterval(window.__lateTimer); window.__surf.setInput(null); return window.__late; });
+    h.expect(late.n > 20 && late.seen >= late.n * 0.8, `in view in ${late.seen} of ${late.n} looks`);
+    h.expect(late.fell && late.up < 1 && !late.card, `rolled, and up again next to his board (${JSON.stringify(late)})`);
 
     h.step("touch: the thumb steers anywhere on the left of the picture");
     await until(page, () => window.__surf.player.s.mode === "paddle", 15000).catch(() => {});

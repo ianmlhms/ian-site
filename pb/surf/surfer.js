@@ -68,7 +68,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     over: 0, through: false, stallT: 0, lipT: 0, reentry: false, slopeM: 0, climbDebt: 0, tubeT: 0, tubeOut: 0, pocket: 0, foamD: 99, foamTouch: 0, foamClose: 0, airLeft: 0,
   };
   // a fall: his body is a point (its middle) with the state here, the board (its middle, d = where its nose points) floats on the leash
-  Object.assign(s, { churn: 0, rise: 0, climb: 0, offX: 0, offZ: 0, board: { x: 0, y: 0, z: 0, vx: 0, vz: 0, dx: 1, dy: 0, dz: 0, roll: 0 } });
+  Object.assign(s, { sit: 0, sitT: 0, churn: 0, rise: 0, climb: 0, offX: 0, offZ: 0, board: { x: 0, y: 0, z: 0, vx: 0, vz: 0, dx: 1, dy: 0, dz: 0, roll: 0 } });
   const smp = { y: 0, gx: 0, gz: 0, gap: Infinity, b: 0, w: null, p: 0, s: -1, crestY: 0, h: 0, e: 0 };
   const dTmp = { b: 0, hf: 1, h: 0, e: 0 };
 
@@ -84,7 +84,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (cx !== s.x) { s.x = cx; s.vx = 0; }
     if (cz !== s.z) { s.z = cz; s.vz = Math.min(0, s.vz); }
   }
-  function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; s.over = 0; s.stallT = 0; s.lipT = 0; s.reentry = false; s.slopeM = 0; s.climbDebt = 0; if (m !== 'air') s.through = false; onEvent('mode', { from: prev, to: m, ...data }); }
+  function setMode(m, data) { const prev = s.mode; s.mode = m; s.t = 0; s.sitT = 0; if (m !== 'paddle') s.sit = 0; s.over = 0; s.stallT = 0; s.lipT = 0; s.reentry = false; s.slopeM = 0; s.climbDebt = 0; if (m !== 'air') s.through = false; onEvent('mode', { from: prev, to: m, ...data }); }
 
   function normalFrom(sm) {
     const l = Math.hypot(sm.gx, 1, sm.gz);
@@ -135,6 +135,10 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       if (along < SURF.paddleMax) { ax += dx * SURF.paddleAccel * pulse; az += dz * SURF.paddleAccel * pulse; }
       s.strokes = (s.strokes || 0) + dt;
     } else s.paddling = Math.max(0, s.paddling - dt * 3);
+    // waiting for a set on quiet water he sits up on his board; a stroke, a turn or a wave under him and he lies down again
+    const isWaiting = !inp.up && Math.abs(inp.steer) < 0.2 && s.climb === 0 && s.t > 1 && sm.gz < 0.25 && !isBroken(sm);
+    s.sitT = isWaiting ? s.sitT + dt : 0;
+    s.sit = clamp(s.sit + (s.sitT > SURF.sitAfter ? dt * 1.4 : -dt * 2.5), 0, 1);
     // the slope pulls the lying surfer down the face; paddling into it the board starts to plane (catch assist). With the nose to the
     // sea he rises over the wave instead: it hardly takes him along
     const towardsBeach = -dz, pull = G * (0.2 + 0.6 * clamp(towardsBeach + 0.3, 0, 1));
@@ -579,7 +583,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.fakie = false; s.fakieT = 0; s.wantRevert = 0; s.sink = 0; s.tumble = 0; s.stand = 0; s.grab = 0; s.grabT = 0; s.airT = 0;
       // every transient: R / a new game during a duck dive used to leave duckCool at 99 s (no duck dive for the next 99 s)
       s.inTube = false; s.tubeT = 0; s.tubeOut = 0; s.foamD = 99; s.foamTouch = 0; s.foamClose = 0; s.caught = false; s.crouch = 0; s.lean = 0; s.pump = 0; s.paddling = 0;
-      s.duckCool = 0; s.pushT = 0; s.climb = 0; s.rolledBy = 0; s.slowT = 0; s.wipeReason = '';
+      s.duckCool = 0; s.pushT = 0; s.climb = 0; s.sit = 0; s.rolledBy = 0; s.slowT = 0; s.wipeReason = '';
       const sm = sample(x, z, 5); s.y = sm.y;
       setMode('paddle');
     },

@@ -276,7 +276,7 @@ async function boot() {
 
   function camTarget() {
     const s = player.s;
-    return { x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, phi: s.phi, mode: s.mode, speed: s.speed || 0, inTube: s.inTube };
+    return { x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, phi: s.phi, mode: s.mode, speed: s.speed || 0, inTube: s.inTube || (s.mode === 'paddle' && s.gap < 4.4 && s.b > 0.95) };      // (also lying under the lip)
   }
 
   // ---- graphics level
@@ -461,7 +461,7 @@ async function boot() {
       // whitewater / a pitching lip about to reach him: duck dive now (a press up to ~1.4 s early works: the duck lasts while it passes)
       const danger = s.mode === 'paddle' && dangerAhead(ocean, s.x, s.z, 8, tmpState);
       const back = lineup.left;
-      if (s.caught) ui.setStatus(T.popup, 'go');
+      if (s.caught && !(danger && s.b > 0.95)) ui.setStatus(T.popup, 'go');      // (under the lip it is too late for that)
       else if (danger) ui.setStatus(T.duckNow, 'warn');
       else if (back >= 0 && d > lineupDist()) ui.setStatus(`${T.back} · ${Math.ceil(back)} s`, 'info');
       else if (nxt && nxt.in < 3.4 && nxt.in > -2 && d < 30) ui.setStatus(Math.sin(s.phi) > -0.6 ? T.turn : T.paddle, 'go');
