@@ -7,7 +7,9 @@ import { createOcean } from './ocean.js';
 import { createEnv } from './env.js';
 import { makeNoiseTexture, makeNormalTexture, makeSeabedTexture } from './textures.js';
 import { createWaterView, createSeabed } from './water-view.js';
-import { createSky, createCoast } from './sky.js';
+import { createSky } from './sky.js';
+import { createCoast } from './coast.js';
+import { createClouds } from './clouds.js';
 import { createSurfer, dangerAhead } from './surfer.js';
 import { createAutopilot } from './autopilot.js';
 import { createLineupReturn, peakSpot, PEAK, LINEUP } from './lineup.js';
@@ -80,8 +82,9 @@ async function boot() {
   const textures = { noise, normal, seabed: sea.tex };
   let water = createWaterView({ scene, ocean, env, quality: q, textures });
   createSeabed({ scene, env, quality: q, textures });
+  const clouds = createClouds({ renderer, env, size: q.skyMap, steps: q.skySteps, strips: q.skyStrips });
   const sky = createSky({ scene, env });
-  createCoast({ scene, quality: q });
+  createCoast({ scene, env, quality: q });
   const sunLight = new THREE.DirectionalLight(0xffffff, 1); scene.add(sunLight); scene.add(sunLight.target);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x226666, 1); scene.add(hemi);
   const effects = createEffects({ scene, env, ocean, quality: q, textures });
@@ -89,8 +92,8 @@ async function boot() {
   // ---- the player, the others
   const events = [];
   const player = createSurfer({ ocean, onEvent: (type, data) => events.push({ type, data }) });
-  const model = createSurferModel({ scene });
-  const bots = createBots({ scene, ocean, effects, count: 2 });
+  const model = createSurferModel({ scene, coarse: q.coarse });
+  const bots = createBots({ scene, ocean, effects, count: 2, coarse: q.coarse * 1.5 });
   const chase = createChaseCam(camera, ocean);
   let post = q.post ? createPost(renderer) : null;
   const audio = createAudio();
@@ -409,7 +412,7 @@ async function boot() {
     water.setBoard(s.x, s.mode === 'air' ? smp.y : s.y, s.z, Math.cos(s.phi), -(s.nx * Math.cos(s.phi) + s.nz * Math.sin(s.phi)) / Math.max(0.2, s.ny), Math.sin(s.phi), game.phase !== 'play' ? 0 : s.mode === 'ride' ? clamp(s.speed / 9, 0.3, 1) : s.mode === 'paddle' ? 0.3 : 0);
     const heroId = s.waveId || (ocean.nextArrival() ? ocean.nextArrival().wave.id : 0);
     water.update(camera.position.x, camera.position.z, heroId, ocean.time);
-    sky.update(camera);
+    sky.update(camera); clouds.update(dt);
     // audio
     let breakNear = 0;
     for (const w of ocean.waves) { if (w.P <= 0) continue; const d = Math.hypot(ocean.peelX(w) - camera.position.x, w.zc - camera.position.z); breakNear = Math.max(breakNear, clamp(1 - d / 90, 0, 1)); }
@@ -516,7 +519,7 @@ async function boot() {
      * GPU: a full render minus a render with the water and the particles hidden (each render is waited for with a 1 px readback). */
     bench(n = 40) {
       const gl = renderer.getContext(), px = new Uint8Array(4);
-      const draw = () => { if (post) post.render(scene, camera, { focus: 6 }); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+      const draw = () => { clouds.update(1 / 60); if (post) post.render(scene, camera, { focus: 6 }); else renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
       const heroId = player.s.waveId || 0;
       let t0 = performance.now();
       for (let i = 0; i < n; i++) water.update(camera.position.x, camera.position.z, heroId, ocean.time);
@@ -548,6 +551,8 @@ async function boot() {
   window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, { capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && game.phase === 'play' && !game.paused) openMenu(); });
 
+  loader.set(0.8, pick('Himmel gëtt gemoolt …', 'Painting the sky …'));
+  await clouds.paintAll(() => new Promise((r) => setTimeout(r, 0)));
   loader.set(0.95, pick('Lass …', 'Go …'));
   // first frames behind the loading screen (compiles the shaders)
   water.update(0, 40, 0, 0);

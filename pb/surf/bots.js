@@ -12,12 +12,12 @@ const LOOKS = [
 const BOT_ROOM = 16;         // m: a bot riding this close to the player on the same wave kicks out
 const SPOTS = [[-8, 10], [30, 12]];
 
-export function createBots({ scene, ocean, effects, count = 2, seed = 11 }) {
+export function createBots({ scene, ocean, effects, count = 2, seed = 11, coarse = 1.5 }) {
   const rnd = mulberry32(seed);
   const smp = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   const bots = [], face = { p: 0, y: 0 };
   for (let i = 0; i < count; i++) {
-    const model = createSurferModel({ scene, ...LOOKS[i % LOOKS.length] });
+    const model = createSurferModel({ scene, coarse, ...LOOKS[i % LOOKS.length] });
     const s = { mode: 'paddle', paddlePhase: rnd() * 6, paddling: 0, stand: 0, crouch: 0, lean: 0, pump: 0, inTube: false, grab: 0, tumble: 0, spin: 0 };
     bots.push({ i, model, s, state: 'wait', x: SPOTS[i][0], z: SPOTS[i][1], y: 0, phi: Math.PI / 2, wave: null, t: 0, off: 14, rideT: 0, rideMax: 20, airT: -1, airY0: 0, vx: 0, vz: 0, px: 0, pz: 0, skip: i, nx: 0, ny: 1, nz: 0 });
   }

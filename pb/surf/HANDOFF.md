@@ -24,8 +24,8 @@ Flow: `node scripts/flows/run_all.mjs =surf` and `FLOW_BROWSER=webkit node scrip
   light through the thin lip (SSS + a little transmission), flow lines inside the barrel, foam (lip line, face streaks, whitewater, lace,
   shore), the surfer's blob shadow, the underside (Snell's window) for under water. `LOW` define = cheaper path for "Niddreg".
 - `env.js` time of day (Moien, Mëttes, Nomëttes, Owes, Nuecht) x weather (Klor, Wollekeg, Bedeckt, Reen, Niwwel), random by default,
-  chosen in the menu, T / G in game; shared uniforms + `SKY_GLSL` (skyColor, fog). `sky.js` the dome (clouds from the noise atlas) and the
-  coast (merged hills + palms, 3 draw calls). `textures.js` noise atlas, ripple normals, seabed texture (generated at load).
+  chosen in the menu, T / G in game; shared uniforms + `SKY_GLSL` (skyColor, fog). `sky.js` the dome,
+  `clouds.js` the clouds, `coast.js` the island (see "Look round 2"). `textures.js` noise atlas, ripple normals, seabed texture (generated at load).
 - `surfer.js` (pure) the player's physics: paddle (catch assist when paddling down a face), duck dive, pop-up (early / caught / late =
   over the falls), ride (gravity on the face + a trim push towards a speed that grows with the steepness, fins align the velocity through
   the water with the board, pump, crouch stalls), lip launch (fast up and over the top) or ollie (Space), air (spins finish themselves to
@@ -34,7 +34,7 @@ Flow: `node scripts/flows/run_all.mjs =surf` and `FLOW_BROWSER=webkit node scrip
 - `scoring.js` moves (Bottom Turn, Top Turn, Snap, Carve, Cutback, Roundhouse, Air [180/360/...] [Grab], Tube n s, Late Drop) go into a
   chain; the multiplier grows with different moves; a chain is banked after 2.4 s or at a clean ride end, lost in a wipeout; metres along
   the wave count too. `judgeOf()` maps points to a 0-10 "Wäertung".
-- `surfer-model.js` capsules between joints from a small pose system (two-bone IK): lying + paddle strokes, pop-up blend, stance with the
+- `surfer-model.js` a skinned body (`body.js`, `head.js`, `surfer-paint.js`) on joints from a small pose system (two-bone IK): lying + paddle strokes, pop-up blend, stance with the
   arms out, carve lean, crouch with a hand in the barrel face, grab, tumble; the board comes loose in a wipeout.
 - `bots.js` two scripted surfers (not simulated): line-up, paddle for every 2nd wave, ride ahead of the break with turns and the odd air.
 - `effects.js` spray particles (carves, lip spray blown back, the lip's explosion, landings, wipeouts), bubbles, the wake strip, rain,
@@ -416,3 +416,21 @@ painted 3D, no photo textures, nothing new to download.
   24,100), button masher 1,950 -> 1,870, an ollie on every turn best 33,800 -> 29,600. Floors and board untouched.
 - **Still weak**: mist puffs can read as soft balls close to the camera; the autopilot (test rider only) rides stiffly.
 - **Not tested**: a real iPad or iPhone (only the profiles on the Mini, Chromium and WebKit), a real gamepad.
+
+## Look round 2 (22 Dec 2026): one skin, a painted sky, an island
+Before / after pairs (same pose, live build 917385d0 left, new right): `~/Library/Caches/surflook-work/after2/`, sheet `after2/overview.jpg`.
+Still painted 3D: no photo textures, no data files, everything is built at load. Physics, scoring and floors untouched.
+
+- **Surfer** (`body.js`, `head.js`, `surfer-paint.js`): one continuous body. A signed distance field (cones and ellipsoids blended smoothly) is
+  turned into a mesh once at load and skinned to 20 bones; `pose(J, O)` in body.js gets the joints from `surfer-model.js` as before. Wetsuit yoke,
+  seams, folds, cuffs, knee pads, face, hair strands and the board's artwork are painted in the fragment shader from the rest position, so they stay
+  crisp at any mesh size. `coarse` (config.js) = mesh step: 1 for the player, 1.5 x that for the others.
+- **Sky** (`clouds.js`, `env.js`): cumulus with flat bases (ray-marched, lit and shaded by the sun) and high streaks / ripples, painted into ONE round
+  map of the whole sky (`uSkyMap`); the dome and the water's reflections read it with a single fetch. A few rows are repainted every frame
+  (`skyStrips`), eight times as many while the light changes (T / G). The first picture is painted in 12 slices while loading. Each
+  time of day has its own cloud mix (`TIMES.clouds`), a glow under the sun (`uGlow`) and a cool side opposite (`uAnti`). In the evening the sun
+  stands ahead right of a rider who goes right.
+- **Coast** (`coast.js`, replaces the hills in sky.js): one height function `landAt(x, z)` = beach, jungle hills, a headland with cliffs that runs
+  into the sea ahead of the rider, mountains in the haze behind it; palms, shrubs and four huts (instanced).
+- **Cost** of these three (iPad profile 1180x820 @2, measured under load so the GPU keeps its clock, CPU water + spray + GPU): low 2.77 -> 2.95 ms
+  (+6 %), medium 6.31 -> 6.89 (+9 %), high 11.63 -> 13.28 (+14 %).

@@ -565,7 +565,7 @@ export function createSeabed({ scene, env, textures, quality }) {
   const uniforms = { ...env.uniforms, uSeabed: { value: textures.seabed }, uSeaRect: { value: new THREE.Vector4(SEA_RECT.x, SEA_RECT.z, SEA_RECT.w, SEA_RECT.d) }, uNoiseTex: { value: textures.noise } };
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: SEABED_VS, fragmentShader: SEABED_FS, fog: false });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = -1;
+  mesh.renderOrder = 2;                  // after the water that covers nearly all of it
   scene.add(mesh);
   return { mesh };
 }

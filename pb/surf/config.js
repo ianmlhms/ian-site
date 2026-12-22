@@ -121,9 +121,9 @@ export const SCORE = Object.freeze({
 
 /* Graphics levels (pb/gfx-quality.js decides which one): the water grid, the pixel ratio, particles, post pass */
 export const QUALITY = Object.freeze({
-  low: { cols: 91, core: 0.85, coreW: 10, heroRows: 44, bandRows: 18, maxRows: 140, ratio: 1, particles: 520, post: false, ripples: 1, seabed: 96, clouds: 2, wakeN: 50, shafts: 4, antialias: false },
-  medium: { cols: 141, core: 0.5, coreW: 12, heroRows: 64, bandRows: 22, maxRows: 196, ratio: 1.5, particles: 1200, post: false, ripples: 2, seabed: 128, clouds: 3, wakeN: 76, shafts: 7, antialias: false },
-  high: { cols: 191, core: 0.3, coreW: 14, heroRows: 96, bandRows: 28, maxRows: 276, ratio: 2, particles: 2600, post: true, ripples: 2, seabed: 160, clouds: 4, wakeN: 104, shafts: 10, antialias: false },
+  low: { cols: 91, core: 0.85, coreW: 10, heroRows: 44, bandRows: 18, maxRows: 140, ratio: 1, particles: 520, post: false, ripples: 1, seabed: 72, skyMap: 512, skySteps: 32, skyStrips: 128, coarse: 1.5, wakeN: 50, shafts: 4, antialias: false },
+  medium: { cols: 141, core: 0.5, coreW: 12, heroRows: 64, bandRows: 22, maxRows: 196, ratio: 1.5, particles: 1200, post: false, ripples: 2, seabed: 128, skyMap: 768, skySteps: 48, skyStrips: 64, coarse: 1, wakeN: 76, shafts: 7, antialias: false },
+  high: { cols: 191, core: 0.3, coreW: 14, heroRows: 96, bandRows: 28, maxRows: 276, ratio: 2, particles: 2600, post: true, ripples: 2, seabed: 160, skyMap: 1024, skySteps: 60, skyStrips: 48, coarse: 1, wakeN: 104, shafts: 10, antialias: false },
 });
 
 export const CAMERA = Object.freeze({ fov: 60, dist: 4.4, height: 1.45, lookAhead: 3.0, paddleDist: 3.9, paddleHeight: 1.25 });
