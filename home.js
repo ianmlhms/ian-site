@@ -158,11 +158,14 @@ async function readGates(sb, current) {
   });
 }
 
+/* Same two accounts as montecarlo.js and the table's RLS. */
+const MONTECARLO_PLAYERS = ["a40ba59a-3460-4ef2-a8e8-3db0c91eac66", "5761a2c5-d0fe-48b2-8f75-04bebcff641e"];
 function allowed(gate, gates) {
   if (gate === "class") return gates.cls === TESTER_CLASS;
   if (gate === "studio") return gates.studio;
   if (gate === "ian") return gates.admin;
   if (gate === "kart") return gates.admin || gates.kart;
+  if (gate === "montecarlo") return MONTECARLO_PLAYERS.includes(gates.uid);
   return true;
 }
 
