@@ -331,7 +331,7 @@ export function tunnels(day) {
         floor: [e.a.y + 0.07, e.b.y + 0.07],
       };
       // Two tubes meet: no wall of the one stands on the lanes of the other.
-      const open = (target) => ({
+      const open = (target, low) => ({
         quad(a, b, c, d, color) {
           const at = (u, v) =>
             a.map((p, i) => (p * (1 - u) + b[i] * u) * (1 - v) + (d[i] * (1 - u) + c[i] * u) * v);
@@ -340,7 +340,7 @@ export function tunnels(day) {
           const free = [];
           for (let i = 0; i < nu; i++)
             for (let j = 0; j < nv; j++)
-              if (!world.inBore(...at((i + 0.5) / nu, (j + 0.5) / nv), e)) free.push([i, j]);
+              if (!world.inBore(...at((i + 0.5) / nu, (j + 0.5) / nv), e, low)) free.push([i, j]);
           if (free.length === nu * nv) target.quad(a, b, c, d, color);
           else
             for (const [i, j] of free)
@@ -353,8 +353,8 @@ export function tunnels(day) {
               );
         },
       });
-      buildInside(tube, shared ? open(inside) : inside, world.bed);
-      buildOutside(tube, shared ? open(outside) : outside, world.bed);
+      buildInside(tube, shared ? open(inside, 0.2) : inside, world.bed);
+      buildOutside(tube, shared ? open(outside, -0.4) : outside, world.bed);
     }
     function meshes() {
       if (!inside.count) return [];

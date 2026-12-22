@@ -303,7 +303,8 @@ export async function load() {
     return r && r.dist < 3.4 ? Math.min(floor, r.y - 0.15) : floor;
   }
   // Is a point inside the driving space of a tunnel (other than `except`)?
-  function inBore(x, y, z, except) {
+  // The walls of a second tube may start a little above its floor, the ground not.
+  function inBore(x, y, z, except, low = 0.2, high = 0.55) {
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
       if (!e.tube || e === except) continue;
       const { a, b, len } = e,
@@ -312,7 +313,7 @@ export async function load() {
       const u = (x - a.x) * dx + (z - a.z) * dz;
       if (u < 0 || u > len || Math.abs((z - a.z) * dx - (x - a.x) * dz) > e.w + 0.45) continue;
       const h = y - roadHeight(e, u / len);
-      if (h > 0.2 && h < tubeTop(e) - 0.55) return true;
+      if (h > low && h < tubeTop(e) - high) return true;
     }
     return false;
   }
@@ -423,6 +424,8 @@ function turnBans(flat, nodes) {
   }
   return bans;
 }
+// Yards and car parks only lead to a door, they are no shortcut.
+const YARD = 5;
 // `from` is the node the car comes from, for the bans at the first junction.
 export function route(world, start, end, avoidFirst, from = avoidFirst, bans = world.bans) {
   const size = world.nodes.length,
@@ -470,7 +473,7 @@ export function route(world, start, end, avoidFirst, from = avoidFirst, bans = w
       const b = other(e, n);
       if ((n === start && b === avoidFirst) || b === prev?.n) continue;
       if (closed?.has(before.i * size + b.i)) continue;
-      push(b, g + e.len / e.limit, item);
+      push(b, g + (e.len / e.limit) * (e.kind === 9 ? YARD : 1), item);
     }
   }
   // A few places can only be left against a ban.

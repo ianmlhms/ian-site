@@ -170,3 +170,32 @@ The public menu showed all 721 choices and the 16.4 km default trip. It was read
 The live views in `shots-r2/live-menu/` use the prefixes `lb-chromium-` and `en-webkit-` with menu, Belval, Lycée, Echternach and country. The regional readback is in `live-regions.json` in the work cache.
 
 ALL DONE
+
+## Round 3
+
+Played in more than 90 keyboard drives from Weiswampach to Rumelange and in one 15 minute touch drive, then fixed at the cause.
+
+### Roads, rails and tunnels
+
+- Railway heights are solved together with the roads (`rails.mjs`). `railcheck.mjs` measures 1,218 crossings, none out of tolerance.
+- The ground was dug down to the carriageway above every tunnel, so hills, walls and houses hung into the tubes. The hill now stays, the tubes keep their driving space where two of them meet, and houses stand on the roof. `tunnels.cjs` sends 39,435 rays up from the lanes: 176 were blocked before, 9 slivers under the ceiling are left.
+- Straight roads without a node in the map data (about 540 over 250 m, the longest 1.5 km) appeared only from their middle on. They are split when loading.
+- A road that changes its width does so over a few car lengths (230 abrupt places before, 16 now, all at tunnel mouths).
+- Lakes and wide rivers are level. The banks of the Alzette in the old town follow the shore.
+
+### Traffic and guidance
+
+- Turn bans of the map count for the guidance. Yards and car parks are no shortcut any more (12 of 59 sample trips before, 6 now, only at the ends).
+- Cars pull aside on narrow roads, give up a turn they cannot use, and wait where their nose is clear of the main road at a sharp fork.
+- One fine per crash and only for the driver who caused it.
+- 44 starting places moved so that a trip does not begin towards a dead end.
+- The search knows the Luxembourgish names. Villages with a namesake carry the nearest town.
+
+### Look
+
+- Forests have a closed roof with a soft rim, spruces in the north, rounder crowns and hedges. Fields end in soft lines instead of squares.
+- Clean plaster with a plinth, slimmer street lamps in one row, lighter bushes.
+
+### Tablet
+
+WebKit with iPad emulation, both orientations: 55 to 60 fps over 15 minutes (14 km from Clervaux to the south), memory 190 to 320 MB without growth. Measured on a Mac, not on a real iPad.

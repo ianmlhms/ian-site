@@ -81,7 +81,7 @@ const between = (ring, u, v) => {
   };
 };
 function pierces(world, ring) {
-  return PROBES.some((u) => PROBES.some((v) => world.inBore(...between(ring, u, v).p)));
+  return PROBES.some((u) => PROBES.some((v) => world.inBore(...between(ring, u, v).p, null, 0, -0.1)));
 }
 function quarter(ring, n) {
   const parts = [];
@@ -173,8 +173,10 @@ export function landscape(scene, world, day) {
           Z = z + j * step,
           c = classAt(X - step / 2, Z - step / 2);
         const square = detail && pavedAt(site, X - step / 2, Z - step / 2);
-        const paved = square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2);
         const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]];
+        // At a river the ground follows the bank, not the squares of the paving.
+        const paved =
+          square || (innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet));
         lay(ring, paved ? (r) => batch.quad(...r.map((v) => v.p), PAVING) : (r) => paintCell(batch, r));
         if (!detail || paved) continue;
         // Vineyard rows follow the slope of individual OSM parcels.
