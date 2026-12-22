@@ -7,7 +7,7 @@
  * "On top" = standing more than 0.4 m behind the edge where the face ends (the flat top, the back, the top of a thrown lip).
  * Prints per rider: onTop = share of the time on top, backIns = times per ride he was on top and got back onto the face standing,
  * atEdge = share of the time within 0.3 m of the edge or on top, longest = s on top in one go, overToEnd = s from there to the end of the ride (median).
- * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers.
+ * And the feel of the rest (22 Dec 2026), see "feel" below: the other surfers, stalling.
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -144,6 +144,32 @@ function lineUp(player) {
 const line = Object.fromEntries(["away", "lying", "dropin"].map((k) => [k, lineUp(k)]));
 console.log(JSON.stringify({ line }));
 
+/** A player who trims along the wave 13 m ahead of the curl and then holds the crouch: s until he is in the barrel (99 = never), and his speed 2 s in. */
+function stall() {
+  const waits = [], speeds = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + 13, face = {}, smp = {};
+    ocean.faceAt(w, x, 0.45, face);
+    let end = false, steer = 0, wait = 99;
+    const p = createSurfer({ ocean, onEvent: (t) => { if (t === "wipe" || t === "rideEnd") end = true; } }), s = p.s;
+    p.place(x, w.zc - face.p, -0.3); p.forceRide(-0.3, 8);
+    for (let i = 0; i < 14 / STEP && !end && wait === 99; i++) {
+      ocean.step(STEP);
+      const t = i * STEP;
+      if (i % 24 === 0) steer = toward(s, s.y / Math.max(1.5, ocean.sample(s.x, s.z, s.y + 0.3, smp).h || 3) > 0.5 ? -0.5 : -0.1);
+      p.step(STEP, { steer, up: false, down: t > 1.5, jump: false, jumpPressed: false, downPressed: false });
+      if (i === Math.round(3.5 / STEP)) speeds.push(s.speed);
+      if (s.inTube) wait = t - 1.5;
+    }
+    waits.push(wait);
+  }
+  const mid = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  return { wait: mid(waits), speed: mid(speeds) };
+}
+const stalled = stall();
+
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
 for (const r of Object.values(res)) console.log(JSON.stringify(r));
 if (args.includes("--check")) {
@@ -161,6 +187,7 @@ if (args.includes("--check")) {
   ok(away.rides >= 40 && away.falls >= 3 && away.falls < away.rides * 0.4, `they ride, and fall now and then (${away.rides} rides, ${away.falls} falls)`);
   ok(three.every((r) => r.inside === 0), `they never ride through the player (${three.map((r) => r.inside)})`);
   ok(dropin.dropIns >= dropin.met * 0.6 && dropin.together < 4, `a drop-in is noticed and the other one leaves the wave (${dropin.dropIns} of ${dropin.met}, at most ${dropin.together.toFixed(1)} s together)`);
+  ok(stalled.wait < 7 && stalled.speed < 8.2, `crouching stalls: the curl catches him (after ${stalled.wait.toFixed(1)} s, ${stalled.speed.toFixed(1)} m/s after 2 s)`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }

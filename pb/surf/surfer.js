@@ -289,7 +289,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     if (drive > 0) {
       // crouching stalls (unless he pumps at the same time: low and compressed, under a lip, keeps the speed)
       const stall = inp.down && !inp.up;
-      const vt = SURF.trimBase * clamp(trimSlope / SURF.trimFull, 0, 1) + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? 3 : 0) + (inp.up && inBarrel ? SURF.pocketPump : 0);
+      const vt = SURF.trimBase * clamp(trimSlope / SURF.trimFull, 0, 1) + SURF.trimSlope * Math.min(trimSlope, 1.2) - (stall ? (inBarrel ? SURF.stallTube : SURF.stallTrim) : 0) + (inp.up && inBarrel ? SURF.pocketPump : 0);
       let a = clamp((vt - (s.vx * dx + s.vz * dz)) * SURF.trimK, -2.5, 6) * drive;
       if (a > 0) a *= clamp(1 - SURF.climbPush * (dx * ux + dz * uz), 0, 1);
       U += dx * a * dt; V += dz * a * dt;
@@ -308,7 +308,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
         const na = va + turn, loss = 1 - SURF.turnLoss * Math.abs(turn);
         rx = Math.cos(na) * rs * loss; rz = Math.sin(na) * rs * loss;
       }
-      const kd = 1 - (SURF.rideDrag + SURF.rideDrag2 * rs + (front ? SURF.troughDrag : SURF.flatDrag) * (1 - drive) + (s.over ? SURF.overDrag : 0) + (inp.down && !inp.up ? SURF.stallDrag * 0.35 : 0)) * dt;
+      const kd = 1 - (SURF.rideDrag + SURF.rideDrag2 * rs + (front ? SURF.troughDrag : SURF.flatDrag) * (1 - drive) + (s.over ? SURF.overDrag : 0) + (inp.down && !inp.up ? (inBarrel ? SURF.stallDragTube : SURF.stallDrag) : 0)) * dt;
       U = wx + rx * kd; V = wz + rz * kd;
     }
     s.slopeM = m;

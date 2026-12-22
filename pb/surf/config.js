@@ -47,7 +47,8 @@ export const SURF = Object.freeze({
   turnRate: 2.9,           // rad/s at full steer
   turnRateLow: 1.8,        // at low speed
   pumpAccel: 2.2,          // m/s^2 while pumping on the face
-  stallDrag: 0.9,          // extra 1/s while crouching / stalling
+  stallTrim: 8, stallDrag: 1.2,        // crouching stalls (the hand in the face, weight on the tail): m/s less trim speed / extra 1/s,
+  stallTube: 3, stallDragTube: 0.32,     // so the curl catches up; in the barrel gentler (he holds the pocket with it)
   maxSpeed: 17,
   jumpVy: 3.4, jumpVyMax: 6,   // m/s ollie off the face / at most with the speed of the climb
   launchVyMax: 5.2,        // m/s at most upwards when the lip throws you
@@ -110,7 +111,7 @@ export const SCORE = Object.freeze({
   perMetre: 4,             // along the wave
   chainBank: 2.4,          // s without a new move: the chain is banked
   chainMax: 6,             // moves: a chain this long is banked at once
-  tubePerSec: 380, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
+  tubePerSec: 345, tubePow: 1.35,   // a tube of t s is worth tubePerSec x t^tubePow (long tubes are rare: worth more per second)
   tubeMerge: 1,            // s: out of the barrel for less than this and back in = the same tube (not two)
   tubeBank: 2,             // s: inside the tube the points so far are banked every tubeBank s (a wipeout loses only the open part)
   airBase: 220, airPerSec: 260, spin: { 1: 320, 2: 760, 3: 1300, 4: 2000 }, grab: 240, flip: { 1: 1150, 2: 2700 }, cork: 1.2,
