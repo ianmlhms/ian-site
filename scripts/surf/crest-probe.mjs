@@ -254,6 +254,20 @@ const ducks = { early: duck(0.7), late: duck(0.05) };
 console.log(JSON.stringify({ ducks }));
 console.log(JSON.stringify({ fell }));
 
+// the guide calls the next wave in early: it never runs into the one before it (hard cuts in the water, the surfer sank into the wrong wave)
+const near = { least: Infinity, later: 0 };
+for (let seed = 1; seed <= 12; seed++) {
+  const ocean = createOcean({ seed }); ocean.prime(6);
+  for (let i = 0; i < 40; i++) {
+    for (let k = 0; k < 120; k++) ocean.step(1 / 120);
+    if (ocean.nextArrival().in > 6) ocean.scheduleNext(6);
+    const [a, b] = ocean.waves.slice().sort((p, q) => Math.abs(p.zc - 10) - Math.abs(q.zc - 10));
+    if (b) near.least = Math.min(near.least, Math.abs(a.zc - b.zc) - Math.min(66, 10 * (a.L + b.L)));      // (66 m: the closest two waves come by themselves)
+  }
+  ocean.scheduleNext(60); near.later = Math.max(near.later, Math.abs(ocean.nextArrival().in - 60));
+}
+console.log(JSON.stringify({ near }));
+
 const res = Object.fromEntries(Object.keys(RIDERS).map((n) => [n, run(n)]));
 for (const r of Object.values(res)) console.log(JSON.stringify(r));
 if (args.includes("--check")) {
@@ -278,6 +292,7 @@ if (args.includes("--check")) {
   ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
   ok(ducks.early <= 1 && ducks.late >= 9, `a duck dive in time is safe, one at the last moment is not (rolled ${ducks.early} and ${ducks.late} of 12)`);
+  ok(near.least > -0.5 && near.later < 0.1, `a wave called in early keeps its distance (${near.least.toFixed(1)} m to spare), a late one comes late`);
   console.log(fails ? `${fails} FAILED` : "all ok");
   process.exit(fails ? 1 : 0);
 }

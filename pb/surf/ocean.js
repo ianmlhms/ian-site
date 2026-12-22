@@ -261,8 +261,9 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
   }
 
   function waveAt(z) {
-    for (const w of waves) if (z <= w.zc + 10 * w.L && z >= w.zc - 10 * w.L) return w;
-    return null;
+    let best = null, dist = Infinity;      // (the nearest: of two close waves the one that is drawn there)
+    for (const w of waves) { const d = Math.abs(z - w.zc); if (d <= 10 * w.L && d < dist) { best = w; dist = d; } }
+    return best;
   }
 
   /**
@@ -350,12 +351,15 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     peelX(w) { return WAVE.peakX + Math.max(0, w.P); },
     /** How fast the curl of wave w runs along the beach now (m/s, 0 before it breaks). */
     peelSpeed(w) { const tau = st.time - w.T; return tau <= 0 || w.P >= w.Pmax ? 0 : sectionAt(WAVE.peakX + w.P)[1] * w.vm * wobble(w, tau); },
-    /** Test hook: make the next unbroken wave arrive at the break in `sec` seconds (shifts every later wave too). */
-    scheduleNext(sec) {
+    /** The next unbroken wave arrives at the break in `sec` seconds (shifts every later wave too), but not so soon that it runs into the wave
+     * before it (hard cuts in the water, the surfer sank into it). close = even then (test hook). */
+    scheduleNext(sec, close = false) {
       const nxt = this.nextArrival();
       if (!nxt) return;
-      const shift = (st.time + sec) - nxt.wave.T;
-      for (const w of waves) if (w.T >= nxt.wave.T) { w.T += shift; w.zc = WAVE.breakZ + WAVE.speed * (w.T - st.time); advanceP(w, 0); }
+      const from = nxt.wave.T;
+      const soonest = close ? 0 : Math.max(0, ...waves.filter((w) => w.T < from).map((w) => w.T + 10 * (w.L + nxt.wave.L) / WAVE.speed));
+      const shift = Math.max(st.time + sec, Math.min(from, soonest)) - from;
+      for (const w of waves) if (w.T >= from) { w.T += shift; w.zc = WAVE.breakZ + WAVE.speed * (w.T - st.time); advanceP(w, 0); }
       st.nextT += shift;
       cache.clear();
     },

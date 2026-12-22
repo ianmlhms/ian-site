@@ -492,7 +492,7 @@ async function boot() {
     start: (mode) => startGame(mode),
     openMenu, toPeak,
     /** put the player at the take-off spot with a wave arriving in `sec` seconds */
-    setupTakeoff(sec = 3) { player.place(PEAK.x, PEAK.z - 2, -Math.PI / 2); ocean.scheduleNext(sec); chase.snap(camTarget()); },
+    setupTakeoff(sec = 3) { player.place(PEAK.x, PEAK.z - 2, -Math.PI / 2); ocean.scheduleNext(sec, true); chase.snap(camTarget()); },
     gfx: () => ({ level: qualityId, ...qctl.stats() }),
     /** Screenshot helper: put the player on the breaking wave (off = metres ahead of the peel point, frac = height on the face) and freeze time. */
     pose({ p = null, off = 8, frac = 0.5, phi = -0.35, speed = 10, mode = 'ride', crouch = 0, lean = 0, air = 0, spin = 0, grab = 0, steer = 0, minP = 40, freeze = true } = {}) {

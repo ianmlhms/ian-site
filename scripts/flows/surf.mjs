@@ -70,7 +70,7 @@ export const flow = {
     await h.shot("paddle");
 
     h.step("catch a wave: paddle with it, pop up when it says so (the autopilot times it)");
-    await page.evaluate(() => { window.__surf.ocean.scheduleNext(9); window.__surf.ap.on = true; });
+    await page.evaluate(() => { window.__surf.ocean.scheduleNext(9, true); window.__surf.ap.on = true; });
     await until(page, () => window.__surf.stats.takeoffs > 0, 60000).catch(() => {});
     const t1 = await page.evaluate(() => ({ takeoffs: window.__surf.stats.takeoffs, mode: window.__surf.player.s.mode, log: window.__surf.stats.log.slice(-3) }));
     h.expect(t1.takeoffs === 1, `took off on a wave (${JSON.stringify(t1)})`);

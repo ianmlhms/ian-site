@@ -118,7 +118,7 @@ export const flow = {
     await h.pause(500);
     // a finished wave: a short scored ride that ends
     // a wave that is peeling now (wait for one if none is)
-    await S(() => window.__surf.ocean.scheduleNext(3));
+    await S(() => window.__surf.ocean.scheduleNext(3, true));
     await until(page, () => window.__surf.ocean.waves.some((w) => w.P > 12 && w.P < 180), 25000).catch(() => {});
     const posed = await S(() => window.__surf.pose({ off: 12, frac: 0.45, phi: -0.3, speed: 10, freeze: false, minP: 10 }));
     h.expect(typeof posed === "object", `on a peeling wave (${JSON.stringify(posed)})`);
@@ -215,7 +215,7 @@ export const flow = {
     const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
     const held = new Set();
     const key = async (k, on) => { if (on === held.has(k)) return; if (on) { held.add(k); await page.keyboard.down(k); } else { held.delete(k); await page.keyboard.up(k); } };
-    await S(() => window.__surf.ocean.scheduleNext(8));
+    await S(() => window.__surf.ocean.scheduleNext(8, true));
     const end = Date.now() + 60000;
     let nextTurn = 0, dir = 1;
     while (Date.now() < end) {
