@@ -492,7 +492,7 @@ async function arcadePart(h) {
     h.eq(await frame.evaluate(() => window.__fouerGame.game.state.gi), [7], "gift id remembered in the save (gi)");
     h.expect((await frame.evaluate(() => window.__fouerGame.game.state.tb)) - tbBefore < 5, "lifetime value (tb) untouched by the gift: main balance only");
     const toastText = await frame.evaluate(() => document.querySelector(".idle-gift-toast")?.textContent || "");
-    h.expect(/Geschenk: \+€2,500/.test(toastText), `toast: ${toastText}`);
+    h.expect(/Kaddo: \+€2,500/.test(toastText), `toast: ${toastText}`);
     h.eq((await page.evaluate(() => window.__fromGame.filter((m) => m.__pbGiftApplied === 1).map((m) => m.id))), [7], "the game answered __pbGiftApplied for id 7");
     await page.evaluate(() => document.getElementById("gf").contentWindow.postMessage({ __pbGift: 1, id: 7, amount: 2500 }, location.origin));
     await h.pause(700);
