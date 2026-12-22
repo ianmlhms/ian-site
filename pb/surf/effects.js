@@ -94,7 +94,8 @@ void main() {
     float r = dot(c, c);
     if (r > 1.0) discard;
     col = vec3(0.75, 0.95, 1.0) * (ambL * 0.9 + 0.15);
-    a *= smoothstep(0.35, 0.85, r) * (1.0 - smoothstep(0.85, 1.0, r)) + 0.15 * (1.0 - r);
+    float dot1 = smoothstep(0.32, 0.08, length(c - vec2(-0.3, 0.35)));       // a rim and a spark: a ball of air
+    a *= max(smoothstep(0.2, 0.8, r) * (1.0 - smoothstep(0.85, 1.0, r)) * 0.8 + 0.2 * (1.0 - r), dot1);
   } else {                      // mist: a soft sunlit puff with a wispy edge
     float r = dot(c, c);
     if (r > 1.0) discard;
@@ -200,10 +201,16 @@ export function createEffects({ renderer, scene, env, ocean, quality }) {
       if (Math.abs(peel - camX) > 140) continue;
       const n = steps * [3, 6, 10][rich];
       for (let k = 0; k < n; k++) {
-        const x = peel + rnd() * 36 - 25;               // from the shoulder that is about to pitch back to the closing tube
+        const x = rnd() < 0.7 ? peel + rnd() * 36 - 25 : Math.min(peel - 20, camX + r(45));               // from the shoulder that is about to pitch back to the closing tube; and the whitewater near the camera
         if (x < WAVE.peakX - 4) continue;
         ocean.controlPoints(w, x, cp, st);
         const b = st.b;
+        if (b > 1.8 && st.e < 0.6) {
+          // the rolling pile throws up drops and a veil of mist along its top
+          const mist = rnd() < 0.3;
+          emit(x, cp[11] + rnd() * 0.3, w.zc - cp[10] + r(0.5), r(1.2), 1.4 + rnd() * 3.6, -WAVE.speed - rnd() * 1.5, mist ? 1 + rnd() * 1.2 : 0.04 + rnd() * 0.07, 0.6 + rnd() * 0.6, mist ? 2 : 0, 0.5);
+          continue;
+        }
         if (b < 0.72 || b > 1.85) continue;
         if (b < 1.2) {
           // the lip feathers and pitches: spray torn off its top, blown back out to sea by the offshore breeze

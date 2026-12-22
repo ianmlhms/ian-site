@@ -156,7 +156,12 @@ vec3 skyColor(vec3 dir) {
 // under water: brighter and bluer towards the surface and the sun, dark towards the deep
 vec3 waterHaze(vec3 dir) {
   float up = smoothstep(-0.35, 0.6, dir.y), sd = max(dot(dir, normalize(uSunDir + vec3(0.0, 0.7, 0.0))), 0.0);
-  return mix(vec3(0.004, 0.09, 0.1), vec3(0.03, 0.34, 0.32), up + 0.5 * pow(sd, 4.0)) * (uSunColor.g * 0.22 + 0.06);
+  // rays of light that stand round the sun and wander slowly
+  vec3 S = normalize(uSunDir + vec3(0.0, 0.7, 0.0)), A = normalize(cross(S, vec3(1.0, 0.0, 0.0))), B = cross(S, A);
+  float turn = atan(dot(dir, B), dot(dir, A)) / 6.28318;
+  float rays = textureLod(uCloudTex, vec2(turn * 2.0, uTime * 0.013), 1.0).g * textureLod(uCloudTex, vec2(turn * 5.0 + 0.3, 0.5 - uTime * 0.021), 1.0).g;
+  float shine = smoothstep(0.2, 0.42, rays) * smoothstep(0.1, 0.8, sd) * (1.0 - smoothstep(0.93, 1.0, sd));
+  return (mix(vec3(0.003, 0.055, 0.09), vec3(0.03, 0.34, 0.36), up + 0.6 * pow(sd, 4.0)) + vec3(0.1, 0.42, 0.38) * shine) * (uSunColor.g * 0.22 + 0.06);
 }
 vec3 applyFog(vec3 col, float dist, vec3 dir) {
   float f = 1.0 - exp(-dist * uFogDensity);
