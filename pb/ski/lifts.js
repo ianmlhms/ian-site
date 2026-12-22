@@ -50,6 +50,22 @@ const DWELL = 8;                       // s a jig-back cabin / train waits at a 
 const SHUTTLE_FACTOR = 4;
 /* R8: the lift-name signs on the stations (lift-site.js `sign` parts): the nearest SIGN.slots signs within SIGN.radius get their name in
  * one shared canvas atlas, one merged mesh = one draw call; re-chosen every SIGN.every s as the skier moves. */
+const SIGN_PX = Object.freeze({ one: 38, wrap: 22, two: 24, min: 8 });      // font sizes: one line, below this two lines, two lines, smallest
+/** A lift name on a board `width` px wide: one line, or two when one would be tiny; never cropped («Zermatt–Sunnegga funicular» read
+ *  "–Sunnegga f"). measure(line, px) = its width. Returns { lines, size }. */
+export function fitSign(text, width, measure) {
+  const sizeOf = (lines, from) => { let px = from; while (px > SIGN_PX.min && lines.some((l) => measure(l, px) > width)) px--; return px; };
+  const one = { lines: [text], size: sizeOf([text], SIGN_PX.one) };
+  if (one.size >= SIGN_PX.wrap) return one;
+  let best = one;
+  for (const m of text.matchAll(/[\s–-]+/g)) {
+    const lines = [text.slice(0, m.index + m[0].length).trim(), text.slice(m.index + m[0].length).trim()];
+    if (!lines[0] || !lines[1]) continue;
+    const size = sizeOf(lines, SIGN_PX.two);
+    if (size > best.size) best = { lines, size };
+  }
+  return best;
+}
 const SIGN = Object.freeze({ slots: 12, radius: 320, every: 1.2, slotW: 512, slotH: 64, cols: 2 });      // (a small atlas: WebKit uploads it whole)
 
 // Assemble stations and towers off scene after the last height tile comes in. A run can
@@ -580,10 +596,10 @@ function* assemble({ scene, resort, height, ground = height, env = null }) {
       ctx.fillStyle = '#23272e'; ctx.fillRect(x0, y0, w, SIGN.slotH);
       ctx.fillStyle = '#c8332a'; ctx.fillRect(x0 + 6, y0 + SIGN.slotH - 9, w - 12, 3);
       ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      let size = 38;
-      ctx.font = `700 ${size}px system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif`;
-      while (size > 16 && ctx.measureText(text).width > w - 24) { size -= 2; ctx.font = `700 ${size}px system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif`; }
-      ctx.fillText(text, x0 + w / 2, y0 + SIGN.slotH / 2 - 3);
+      const font = (size) => `700 ${size}px system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif`;
+      const { lines, size } = fitSign(text, w - 24, (line, px) => { ctx.font = font(px); return ctx.measureText(line).width; });
+      ctx.font = font(size);
+      lines.forEach((line, i) => ctx.fillText(line, x0 + w / 2, y0 + SIGN.slotH / 2 - 3 + (i - (lines.length - 1) / 2) * size * 1.05));
       return w / SIGN.slotW;
     }
     function place(slot, sp, uMax) {

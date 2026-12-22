@@ -1029,13 +1029,14 @@ function pruneCrossings(sites) {
   }
 }
 
+const EDGE_BOARD = 1.3;               // m: a fascia or name board this low hangs on the roof's edge and goes up with it (stretched it was a blank 5 m wall)
 /** Raise a roof by dy with everything on and under its edge (snow, drive housing, fascia, name sign, lights); the posts and walls
  *  that carry it grow with it. Each change is kept in `shift` ([dy0, dy1]) so the other worlds repeat it. */
 function raiseRoof(f, roof, dy) {
   const y = roof.y0;
   for (const q of f.parts) {
     if (q.deck || q.cut) continue;
-    if (q === roof || q.y0 >= y - 0.4) shiftPart(q, dy, dy);
+    if (q === roof || q.y0 >= y - 0.4 || (q.y1 > y - 0.05 && q.y1 - q.y0 < EDGE_BOARD)) shiftPart(q, dy, dy);
     else if (Math.abs(q.y1 - y) < 0.05) shiftPart(q, 0, dy);
   }
 }
