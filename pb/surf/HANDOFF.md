@@ -376,3 +376,24 @@ gone; where the lip pitches = over the falls. Nobody stands on the crest or come
 **Points**: the same simple scripted human scores more than before when he turns well (medium zigzag mean 8,300 -> 10,100, wide turns
 12,100 -> 14,300, single best 15,100 -> 24,100 in 24 rides; a random masher is equal: 1,950 -> 1,930), because a turn at the top now is one clean
 move and the ride goes on. With ollies in every turn the best is lower (33,800 -> 26,000). The scoring table and the server are untouched.
+
+## The look (22 Dec 2026): water, light, surfer
+Before / after pairs (same pose, old left, new right): `~/Library/Caches/surflook-work/after/`, one sheet `after/overview.jpg`. Style unchanged:
+painted 3D, no photo textures, nothing new to download.
+
+- **Whitewater** (`ocean.js` last KEYS, `water-view.js`): the broken wave was a long flat white ramp; it is a steep rolling front with lumps
+  now (pushed out in the vertex shader by the noise atlas, moving along with the bore), foam with dark hollows, and old foam thins out into a
+  net of white threads.
+- **Water**: fine wind ripples near the camera; the sun's glitter gets softer and wider with distance; the thin lip and the upper face
+  glow golden green against a low sun (`lowSun`); a dark patch and a broken white line where the board sits in the water (`setBoard`).
+- **Light**: a warm band along the horizon at a low sun, a smaller sun disc (it was a white hole), under water it is brighter and bluer
+  towards the surface (`waterHaze` in env.js), a little moonlight on the surfers.
+- **Spray** (`effects.js`): droplets were all alike (tacks, "white brush strokes"): now mostly fine dust and a few big drops, drawn as thin
+  streaks, out of drifting mist that goes along with the wave and is not cut off by the face behind it. The roof of the barrel is a
+  curtain with thick and thin places. The wake tapers off at its ends.
+- **Surfer** (`surfer-model.js`): lower stance on bent knees, sinks into turns, the shoulders open towards the nose and lead the turn,
+  the head looks down the line; wet sheen (`wet()`), a teal yoke that reads from the chase camera, hair with locks, real feet.
+- **Bugs found on the way**: dark or bright patches where the water grid folds over (the normal followed the triangle's side, not the
+  camera's); a dashed dark line on the sea beside the wave; cracks in the hills; a wipeout stood in the air above the foam and the same
+  wave rolled him twice; the other surfers paddled head first down a vertical wall; motion blur drew spray five times over (barcode);
+  a gap between chest and arm in hard turns; the points pop-up covered the rider.
