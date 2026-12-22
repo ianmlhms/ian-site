@@ -106,6 +106,8 @@ button.chipbtn.on{color:#ffd36a;background:rgba(255,196,58,.22);box-shadow:inset
 #hud[hidden]~.msgstack .camhint{display:none}
 .msgstack.tight{gap:4px}.msgstack.tight .camhint{display:none}.msgstack.tight .toast{padding:5px 12px;font-size:12.5px}.msgstack.tight #banner{padding:7px 14px;font-size:17px}.msgstack.tight #banner small{font-size:12px;margin-top:2px}
 .msgstack.tighter{gap:3px}.msgstack.tighter .toast{padding:3px 10px;font-size:12px;border-radius:9px}.msgstack.tighter #banner{padding:4px 12px;font-size:15px;border-radius:12px}.msgstack.tighter #banner small{font-size:11px;margin-top:0}
+/* no room even then: the banner keeps its headline only */
+.msgstack.tightest #banner small{display:none}
 #toasts{display:flex;flex-direction:column;gap:6px;align-items:center;width:100%}
 .toast{padding:9px 16px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--line);font-size:14px;font-weight:600;animation:toast .25s ease-out;text-align:center}
 .toast.bad{border-color:rgba(255,90,77,.6);color:#ffb3ab}.toast.good{border-color:rgba(61,220,132,.55);color:#a7f0c6}.toast.info{color:var(--ink)}
@@ -250,6 +252,11 @@ body.touch .tbtns{display:grid}
 .tbtn.on{background:rgba(255,196,58,.26);box-shadow:inset 0 0 0 2px rgba(255,196,58,.7)}
 .tbtn.tb-eb.on{background:var(--red)}
 .tbtn.down{background:rgba(255,255,255,.28);transform:scale(.97)}
+/* a very short iPad view (mini, landscape, Safari bar and the sign-in hint): smaller keys, still 44 px, so the bottom row stays on screen */
+@media(max-height:520px) and (min-aspect-ratio:5/4){
+  .tbtns{gap:6px}.tbtn,.tbtn.tb-main{min-height:48px;padding:2px 4px}.tbtn.tb-eb{min-height:44px}.tbtn .ic,.tbtn.tb-eb .ic{font-size:16px}.tbtn .lb{font-size:10px}
+  .tl-rail{height:96px}
+}
 /* the cab info strip keeps the HUD buttons of the touch screen: only the quality switch hides in the cab view */
 body.touch[data-cam="cab"] .hud-util>#btnQuality{display:none}
 

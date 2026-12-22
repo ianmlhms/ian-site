@@ -30,10 +30,10 @@
 .ts-menu__langs button{min-width:46px;min-height:44px;padding:0 12px;border:1px solid var(--ink);background:transparent;font-weight:600;font-size:13px}
 .ts-menu__langs button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .ts-menu__hero{display:grid;grid-template-columns:1.35fr 1fr;gap:0;align-items:stretch;border-top:1px solid var(--line);border-left:1px solid var(--line)}
-.ts-menu__titlebox{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:26px 28px 20px;background:var(--card);overflow:hidden;min-height:300px;display:flex;flex-direction:column;justify-content:space-between}
+.ts-menu__titlebox{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:26px 28px 20px;background:var(--card);overflow:hidden;min-height:300px;display:flex;flex-direction:column;justify-content:space-between;container-type:inline-size}
 .ts-menu__eyebrow{font:500 12px/1.5 var(--mono);letter-spacing:.08em;color:var(--green);text-transform:uppercase}
 .ts-menu__title span{display:block}.ts-menu__title2{font-size:.46em;line-height:1.2;letter-spacing:-.01em;margin-top:.08em;font-weight:600;color:var(--soft)}
-.ts-menu__title{font-size:clamp(34px,5.6vw,68px);line-height:.98;font-weight:800;letter-spacing:-.04em;margin-top:6px;padding-bottom:.08em;color:var(--ink)}
+.ts-menu__title{font-size:min(clamp(34px,5.6vw,68px),11cqi);line-height:.98;font-weight:800;letter-spacing:-.04em;margin-top:6px;padding-bottom:.08em;color:var(--ink)}
 .ts-menu__tag{color:var(--soft);font-size:15px;margin-top:8px;max-width:30ch}
 .ts-menu__title+.ts-menu__tag{margin-top:14px}
 .ts-menu__heroTrain{position:absolute;right:14px;bottom:6px;width:min(72%,580px);pointer-events:none}
