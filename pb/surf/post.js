@@ -16,9 +16,11 @@ void main() {
   if (radius > 0.6) {
     vec3 acc = col; float wsum = 1.0;
     const float GA = 2.39996;
+    float taps = radius < 3.2 ? 8.0 : 18.0;      // (a blur of 2-3 dots, the whole distance, needs no 17 looks at the picture)
     for (int i = 1; i < 18; i++) {
       float fi = float(i);
-      float r = sqrt(fi / 18.0) * radius;
+      if (fi >= taps) break;
+      float r = sqrt(fi / taps) * radius;
       vec2 o = vec2(cos(fi * GA), sin(fi * GA)) * r / uRes;
       float cs = coc(texture2D(tDepth, vUv + o).r);
       float w = smoothstep(0.0, 0.25, cs * 9.0 - r * 0.6 + 0.6);

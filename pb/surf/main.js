@@ -25,7 +25,7 @@ import { dec, num, pick } from './lang.js';
 import { createScoring } from './scoring.js';
 import { createTutorial, tutorialDone } from './tutorial.js';
 import { loadInitialProgress, createPersistence, createReporter } from './save.js';
-import { createQualityControl, LEVEL_ORDER } from '/pb/gfx-ctl/quality-ctl.js';
+import { createQualityControl, LEVEL_ORDER, QCTL } from '/pb/gfx-ctl/quality-ctl.js';
 import { clamp, wrapAngle, mulberry32 } from './noise.js';
 
 const THREE = window.THREE;
@@ -37,6 +37,7 @@ function param(name) {
   try { if (window.parent !== window) return new URLSearchParams(window.parent.location.search).get(name); } catch (error) { /* cross-origin */ }
   return null;
 }
+const BEAT_FRAMES = QCTL.BEAT_PROOF + 6;
 const GFX = () => window.ArcadeGfx || null;
 const manualPick = () => !param('q') && !!GFX() && GFX().choice() !== 'auto';
 function pickQuality() {
@@ -582,7 +583,15 @@ async function boot() {
   document.documentElement.dataset.surfQuality = qualityId;
   if (param('autostart')) startGame(param('autostart'));
   else openMenu();
+  await learnBeat();
   requestAnimationFrame((t) => { last = t; frame(t); });
+
+  /** The display's own beat, from frames in which nothing is drawn, while the loading screen fades out. Without it a tablet that needs 33 ms for
+   *  every frame from the first one on looks like a 30 fps display, and "Automatesch" leaves it on a level that is too slow. */
+  async function learnBeat() {
+    const next = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0, was = await next(); i < BEAT_FRAMES; i++) { const t = await next(); qctl.idleFrame(t - was); was = t; }
+  }
 }
 
 boot().catch((error) => {

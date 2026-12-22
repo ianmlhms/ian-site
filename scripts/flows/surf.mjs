@@ -235,6 +235,21 @@ export const flow = {
     h.eq(badCards, [], `the HUD during each wave never showed more than its wave card says (${JSON.stringify(pl.cards.map((c) => [c.hudMax, c.score, /verluer|lost/.test(c.card)]))})`);
     await h.shot("real-play");
 
+    h.step("a slow tablet (every picture takes 34 ms on a 60 Hz display, from the first one on): Automatesch goes a level down by itself");
+    await page.addInitScript(() => {
+      if (!/slowtablet=1/.test(location.search)) return;
+      let isDrawn = false;
+      window.requestAnimationFrame = (cb) => setTimeout(() => { isDrawn = false; cb(performance.now()); }, 16);
+      const draw = WebGL2RenderingContext.prototype.drawElements;
+      WebGL2RenderingContext.prototype.drawElements = function slowDraw(...args) { draw.apply(this, args); if (!isDrawn) { isDrawn = true; const t = performance.now(); while (performance.now() - t < 34); } };
+      localStorage.setItem("pb_surf_gfx_auto", "medium");
+    });
+    await h.goto("/pb/surf.html?debug=1&time=mettes&weather=klor&seed=7&tut=0&autostart=free&slowtablet=1");
+    await ready(page);
+    h.eq(await page.evaluate(() => document.documentElement.dataset.surfQuality), "medium", "it starts on Mëttel");
+    const isLower = await page.waitForFunction(() => document.documentElement.dataset.surfQuality === "low", null, { timeout: 40000, polling: 250 }).then(() => true).catch(() => false);
+    h.expect(isLower, `and drops to Niddreg (${JSON.stringify(await page.evaluate(() => window.__surf.gfx()))})`);
+
     h.step("the hub: the tile, the game in the arcade frame, a wave saved to the board");
     await h.signIn();
     await page.setViewportSize({ width: 1180, height: 820 });
