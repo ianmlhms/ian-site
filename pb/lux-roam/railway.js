@@ -182,10 +182,11 @@ function platform(B, group, world, [name, ring], level) {
         const q = world.near(x, z),
           open = q && !q.e.tube && q.dist < q.e.w + 2 && y - q.h > 4,
           low = open ? y - SLAB : Math.min(y - 2.1, world.bed(x, z) - 0.2);
-        return { open, y: Math.min(y, Math.max(low, world.tunnelRoof(x, z))) };
+        const roof = world.tunnelRoof(x, z);
+        return { open: open || roof > -Infinity, y: Math.min(y, Math.max(low, roof)) };
       },
       at = (t) => a.map((p, k) => p + (b[k] - p) * t),
-      n = Math.ceil(Math.hypot(dx, dz) / 2) || 1;
+      n = Math.ceil(Math.hypot(dx, dz)) || 1; // 1 m: less than the margin beside a road or tube
     for (let k = 0; k < n; k++) {
       const p = at(k / n),
         q = at((k + 1) / n),

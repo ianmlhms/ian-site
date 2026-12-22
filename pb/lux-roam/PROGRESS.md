@@ -196,6 +196,10 @@ Played in more than 90 keyboard drives from Weiswampach to Rumelange and in one 
 - Forests have a closed roof with a soft rim, spruces in the north, rounder crowns and hedges. Fields end in soft lines instead of squares.
 - Clean plaster with a plinth, slimmer street lamps in one row, lighter bushes.
 
+### Walls in the road
+
+A check with rays along the lanes found eleven walls inside nine tunnels: feet of houses above the tube, tested only every 6 m. They are tested every 1.2 m now. Station platforms took their height from the ground and dipped into five underpasses. They follow the track now. `tunnels.cjs` and `underpasses.cjs` cover both.
+
 ### Tablet
 
 WebKit with iPad emulation, both orientations: 55 to 60 fps over two drives of 15 minutes, no growth of memory. Measured on a Mac, not on a real iPad.

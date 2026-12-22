@@ -29,6 +29,7 @@ export const CELL = 256;            // m, the cell of the building mesh (one dra
  *  The points are taken every EDGE_STEP metres and only kept where the ground leaves the line between the
  *  corners by more than EDGE_TOL, so a house on flat ground keeps its four corners and a house on a slope
  *  gets the points it needs and no more. */
+const FOOT_STEP = 1.2;      // m, the same over a tunnel, where the wall must keep out of the tube
 const EDGE_STEP = 6.0;      // m, the spacing of the points along one edge of the footprint
 const EDGE_TOL = 0.15;      // m, how far the ground may leave the line between two corners before a point is kept
 const MIN_WALL = 0.3;       // m, the shortest wall a house may keep where the ground climbs over its eaves
@@ -142,7 +143,7 @@ function wallBottom(ax, az, bx, bz, ay, by, eaveY, heightAt) {
 
 /**
  * The foot of one wall: its bottom points dropped by `drop`, never under floorAt (a new list of [x, y, z]).  Over a tunnel the bottom is sampled every
- * EDGE_STEP m, so an edge that crosses the tube between two corners is lifted where it crosses.
+ * FOOT_STEP m, and a point next to the tube is lifted too, so the edge never slants into it from outside.
  */
 function footOf(bottom, drop, floorAt) {
   if (!floorAt) return bottom.map((p) => [p[0], p[1] - drop, p[2]]);
@@ -151,12 +152,12 @@ function footOf(bottom, drop, floorAt) {
     const p0 = bottom[k];
     out.push([p0[0], Math.max(p0[1] - drop, floorAt(p0[0], p0[2])), p0[2]]);
     if (k + 1 === bottom.length) break;
-    const p1 = bottom[k + 1], len = Math.hypot(p1[0] - p0[0], p1[2] - p0[2]), steps = Math.floor(len / EDGE_STEP);
+    const p1 = bottom[k + 1], steps = Math.ceil(Math.hypot(p1[0] - p0[0], p1[2] - p0[2]) / FOOT_STEP);
+    const at = (t) => p0.map((v, i) => v + (p1[i] - v) * t);
+    const limits = Array.from({ length: steps + 1 }, (_, j) => { const [x, , z] = at(j / steps); return floorAt(x, z); });
     for (let j = 1; j < steps; j++) {
-      const t = j / steps, x = p0[0] + (p1[0] - p0[0]) * t, z = p0[2] + (p1[2] - p0[2]) * t;
-      const lim = floorAt(x, z);
-      if (lim === -Infinity) continue;
-      out.push([x, Math.max(p0[1] + (p1[1] - p0[1]) * t - drop, lim), z]);
+      const [x, y, z] = at(j / steps), lim = Math.max(limits[j - 1], limits[j], limits[j + 1]);
+      if (lim > -Infinity) out.push([x, Math.max(y - drop, lim), z]);
     }
   }
   return out;
