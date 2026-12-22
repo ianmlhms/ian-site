@@ -3,7 +3,7 @@
 import { BLOCK } from './scatter.js';
 import { SHADOW_GLSL, instancedDepthMaterial } from './shadows.js';
 import { FOG_GLSL } from './snow-shader.js';
-import { firClose, FROND_GLSL } from './fir-close.js';
+import { closeTree, FROND_GLSL } from './tree-close.js';
 
 const THREE = window.THREE;
 const REBUILD = 30, CLOSE_STEP = 7;          // m travelled before the lists / the split into close and near firs are made again
@@ -159,14 +159,15 @@ const larchFar = () => build((p, n, c) => {
   pushTier(p, n, c, 4.19, 8.0, 1.12, 4, LARCH, 0.63, 0.86);
   pushTier(p, n, c, 6.62, 10.7, 0.75, 4, LARCH_TWIG, 1.18, 0.87);
 });
-function spruceClose() {
-  const { pos, nrm, col, frond } = firClose({ seeded, spruce: SPRUCE, dark: SPRUCE_DARK, bark: BARK });
+function treeClose(kind, tints) {
+  const { pos, nrm, col, frond } = closeTree(kind, { seeded, tints, bark: BARK });
   const g = build((p, n, c) => { for (const [to, from] of [[p, pos], [n, nrm], [c, col]]) for (const v of from) to.push(v); });
   g.setAttribute('aFrond', new THREE.Float32BufferAttribute(frond, 2));
   return g;
 }
+const spruceClose = () => treeClose('fir', [SPRUCE_DARK, SPRUCE]), larchClose = () => treeClose('larch', [LARCH, LARCH_TWIG]);
 /** R7-D: the tree geometries (the look checks count their triangles). */
-export const TREE_GEOMETRY = Object.freeze({ spruceClose, spruceNear, spruceFar, larchNear, larchFar });
+export const TREE_GEOMETRY = Object.freeze({ spruceClose, larchClose, spruceNear, spruceFar, larchNear, larchFar });
 
 function rockGeometry() {
   const g = new THREE.IcosahedronGeometry(1, 1);
@@ -211,11 +212,12 @@ const SCATTER_VERTEX = `
         vCol = color; vN = n; vSeed = aSeed; vH = position.y; vW = w.xyz;
         gl_Position = projectionMatrix * (viewMatrix * w);
       }`;
-function scatterMaterial(env, cheap, close = false) {
+/** frond: 0 = plain geometry, 1 = fir boughs, 2 = bare larch boughs (tree-close.js). */
+function scatterMaterial(env, cheap, frond = 0) {
   return new THREE.ShaderMaterial({
     uniforms: env.u,
-    defines: { ...(cheap && { CHEAP: 1 }), ...(close && { FROND: 1 }) },
-    side: close ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: close,
+    defines: { ...(cheap && { CHEAP: 1 }), ...(frond && { FROND: frond }) },
+    side: frond ? THREE.DoubleSide : THREE.FrontSide, alphaToCoverage: frond > 0,
     vertexShader: SCATTER_VERTEX,
     fragmentShader: `
       #include <packing>
@@ -332,16 +334,15 @@ function instanced(geometry, material, capacity) {
 
 export function createScatterView({ scene, scatter, env, quality, normalAt }) {
   let material = scatterMaterial(env, quality.cheapSnow);
-  const closeMaterial = scatterMaterial(env, false, true);
   const depthMaterial = instancedDepthMaterial(SCATTER_VERTEX);
   const cap = 26000;
   const sets = {
     spruceNear: instanced(spruceNear(!quality.cheapSnow), material, 6000), spruceFar: instanced(spruceFar(), material, cap),
-    spruceClose: instanced(spruceClose(), closeMaterial, 400),
+    spruceClose: instanced(spruceClose(), scatterMaterial(env, false, 1), 400), larchClose: instanced(larchClose(), scatterMaterial(env, false, 2), 400),
     larchNear: instanced(larchNear(), material, 4000), larchFar: instanced(larchFar(), material, cap),
     rocks: instanced(rockGeometry(), material, 4000),
   };
-  for (const k of ['spruceClose', 'spruceNear', 'larchNear', 'rocks', 'spruceFar', 'larchFar']) { sets[k].mesh.castShadow = true; sets[k].mesh.customDepthMaterial = depthMaterial; }
+  for (const k of ['spruceClose', 'larchClose', 'spruceNear', 'larchNear', 'rocks', 'spruceFar', 'larchFar']) { sets[k].mesh.castShadow = true; sets[k].mesh.customDepthMaterial = depthMaterial; }
   for (const [k, st] of Object.entries(sets)) st.mesh.name = `ski-${k}`;          // R7-D: named (the look checks find each kind)
   // blob shadows (Niddreg only)
   const blobGeo = blobGeometry();
@@ -359,7 +360,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
   scene.add(group);
   const nrm = { x: 0, y: 1, z: 0 };
   let last = { x: 1e9, z: 1e9 }, lastSplit = last;
-  const nearFirs = [];          // x, y, z, scale, seed of every fir within treeNear: splitClose deals them out
+  const nearTrees = { spruce: [], larch: [] };          // x, y, z, scale, seed of every tree within treeNear: splitClose deals them out
   let q = quality;
   const stats = { trees: 0, near: 0, rocks: 0 };
 
@@ -376,16 +377,19 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     a.needsUpdate = true; b.needsUpdate = true;
   }
 
-  /** The firs within treeClose get the frond model, the other near ones the plain model (Niddreg: treeClose 0). */
+  /** The trees within treeClose get the frond models, the other near ones the plain models (Niddreg: treeClose 0). */
   function splitClose(px, pz) {
-    const { spruceClose: close, spruceNear: near } = sets, c2 = q.treeClose * q.treeClose;
-    close.count = near.count = 0;
-    for (let i = 0; i < nearFirs.length; i += 5) {
-      const dx = nearFirs[i] - px, dz = nearFirs[i + 2] - pz;
-      put(dx * dx + dz * dz < c2 && close.count < close.capacity ? close : near, nearFirs[i], nearFirs[i + 1], nearFirs[i + 2], nearFirs[i + 3], nearFirs[i + 4]);
+    const c2 = q.treeClose * q.treeClose;
+    for (const [kind, list] of Object.entries(nearTrees)) {
+      const close = sets[kind + 'Close'], near = sets[kind + 'Near'];
+      close.count = near.count = 0;
+      for (let i = 0; i < list.length; i += 5) {
+        const dx = list[i] - px, dz = list[i + 2] - pz;
+        put(dx * dx + dz * dz < c2 && close.count < close.capacity ? close : near, list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4]);
+      }
+      commit(close); commit(near);
+      close.mesh.visible = close.count > 0;
     }
-    commit(close); commit(near);
-    close.mesh.visible = close.count > 0;
     lastSplit = { x: px, z: pz };
   }
 
@@ -402,7 +406,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
 
   function rebuild(px, pz) {
     for (const s of Object.values(sets)) s.count = 0;
-    nearFirs.length = 0;
+    nearTrees.spruce.length = nearTrees.larch.length = 0;
     pending.length = 0; pendingKeys.clear();
     const R = q.treeRadius, near2 = q.treeNear * q.treeNear, R2 = R * R;
     const b0x = Math.floor((px - R) / BLOCK), b1x = Math.floor((px + R) / BLOCK);
@@ -418,8 +422,8 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
           const dx = t[i] - px, dz = t[i + 2] - pz, d2 = dx * dx + dz * dz;
           if (d2 > R2) continue;
           const larch = t[i + 4] > 0.5;
-          if (d2 < near2 && !larch) nearFirs.push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
-          else put(d2 < near2 ? sets.larchNear : larch ? sets.larchFar : sets.spruceFar, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
+          if (d2 < near2) nearTrees[larch ? 'larch' : 'spruce'].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
+          else put(larch ? sets.larchFar : sets.spruceFar, t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 5]);
         }
       }
     }
@@ -455,7 +459,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     blobGeo.instanceCount = nb;
     blobGeo.getAttribute('aInst').needsUpdate = true; blobGeo.getAttribute('aNrm').needsUpdate = true;
     blobs.visible = nb > 0;
-    stats.near = nearFirs.length / 5 + sets.larchNear.count;
+    stats.near = (nearTrees.spruce.length + nearTrees.larch.length) / 5;
     stats.trees = stats.near + sets.spruceFar.count + sets.larchFar.count;
     stats.rocks = sets.rocks.count;
     last = { x: px, z: pz };
@@ -494,7 +498,7 @@ export function createScatterView({ scene, scatter, env, quality, normalAt }) {
     setQuality(next) {
       if (next.cheapSnow !== q.cheapSnow) {
         material.dispose(); material = scatterMaterial(env, next.cheapSnow);
-        for (const st of Object.values(sets)) if (st !== sets.spruceClose) st.mesh.material = material;
+        for (const st of Object.values(sets)) if (!st.mesh.material.defines.FROND) st.mesh.material = material;
         const mesh = sets.spruceNear.mesh, old = mesh.geometry;
         mesh.geometry = spruceNear(!next.cheapSnow);
         mesh.geometry.setAttribute('aInst', old.getAttribute('aInst'));
