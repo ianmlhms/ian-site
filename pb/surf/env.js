@@ -66,7 +66,7 @@ export function createEnv({ time = 'random', weather = 'random', random = Math.r
     tgt.sun = T.sun.slice(); tgt.sunColor = T.sunColor.map((c) => c * T.sunPower * W.dim);
     tgt.zenith = zen.map((c) => c * (night ? 1 : 1 - 0.25 * gray)); tgt.horizon = hor.map((c) => c * (night ? 1 : 1 - 0.18 * gray));
     tgt.fog = fogCol.map((c) => c * (night ? 1 : 1 - 0.2 * gray)); tgt.fogDensity = W.fog * (W.fog > 0.003 ? 1 : T.haze) * (night ? 1.4 : 1);
-    tgt.cover = W.cover; tgt.night = night; tgt.wind = W.wind; tgt.ambient = T.ambient * (0.75 + 0.25 * W.dim);
+    tgt.cover = W.cover; tgt.night = night; tgt.wind = W.wind; tgt.ambient = T.ambient * (0.75 + 0.25 * W.dim) * (night ? 1 + 0.6 * gray : 1);
     tgt.swell = W.swell; tgt.rain = W.rain ? 1 : 0;
   }
   compose();

@@ -313,7 +313,7 @@ async function boot() {
   /** The board's track and the sheet of water off its rail: the rail in the wave always peels up a little, in a turn the outer one throws a fan. */
   function feedWater(x, y, z, phi, steerRate, speed, t) {
     const dx = Math.cos(phi), dz = Math.sin(phi), k = Math.abs(steerRate) * speed / 22, isTurning = k > 0.3;
-    effects.track.add(x - dx * 0.6, z - dz * 0.6, t, Math.min(1, k));
+    effects.track.add(x, z + y, t, Math.min(1, k));
     effects.fan.feed(x, y, z, dx, dz, isTurning ? Math.sign(steerRate) : Math.sign(dx) || 1, isTurning ? Math.min(1, 0.25 + 0.7 * k) : clamp(speed / 40, 0.1, 0.3), speed, t);
     return k;
   }

@@ -20,9 +20,9 @@ const TRACK_FS = /* glsl */`
 varying vec4 vWake;              // across (-1..1), age (0..1), shown (0..1), how hard the board turned (0..1)
 void main() {
   float across = abs(vWake.x), age = vWake.y;
-  float railAt = 0.42 + 0.2 * age, rail = 1.0 - smoothstep(0.05, 0.22 + 0.32 * age, abs(across - railAt));
+  float railAt = 0.42 + 0.2 * age, rail = 1.0 - smoothstep(0.05, 0.22 + 0.32 * age + 1.2 * fwidth(vWake.x), abs(across - railAt));      // (never thinner than the map's dots, or the line falls apart into crumbs)
   float churn = (1.0 - smoothstep(0.35, 0.95, across)) * (0.3 + 0.4 * vWake.w) * smoothstep(0.0, 0.12, age);
-  float foam = max(rail * (0.72 + 0.28 * vWake.w), churn) * pow(1.0 - age, 0.8) * smoothstep(1.0, 0.8, across);
+  float foam = max(rail * (0.72 + 0.28 * vWake.w), churn) * pow(1.0 - age, 0.8) * smoothstep(1.0, 0.8, across) * smoothstep(0.006, 0.03, age);     // (it starts behind the back foot)
   float cut = (1.0 - smoothstep(0.05, 0.24, across)) * (1.0 - smoothstep(0.05, 0.6, age));
   gl_FragColor = vec4(foam, cut, 0.0, 1.0) * vWake.z;
 }`;
@@ -45,7 +45,7 @@ export function createTrack({ renderer, env, quality }) {
   const clearWas = new THREE.Color();
   let points = [], frame = 0;
   return {
-    /** The board is on the water at (x, z) at time t; turning = 0..1. */
+    /** The board is on the water at (x, z) at time t; turning = 0..1. z is height + z, as the water shader's w: by z alone one dot of the map would cover the whole height of a steep face. */
     add(x, z, t, turning) {
       const last = points[points.length - 1], moved = last ? Math.hypot(x - last.x, z - last.z) : 0;
       if (last && moved < 0.28) return;
@@ -66,7 +66,7 @@ export function createTrack({ renderer, env, quality }) {
       for (let i = 0; i < n; i++) {
         const p = points[Math.min(i, m - 1)], q = points[Math.min(m - 1, i + 1)], o = points[Math.max(0, Math.min(i, m - 1) - 1)];
         const l = Math.hypot(q.x - o.x, q.z - o.z) || 1, tx = (q.x - o.x) / l, tz = (q.z - o.z) / l;
-        const age = (t - p.t) / TRACK_LIFE, w = (0.34 + 0.3 * p.turning) * (1 + age * 1.5);
+        const age = (t - p.t) / TRACK_LIFE, w = (0.4 + 0.26 * p.turning) * (1 + age * 1.5);
         for (let k = 0; k < 2; k++) {
           const side = k * 2 - 1, v = i * 2 + k;
           pos[v * 3] = p.x - tz * w * side; pos[v * 3 + 2] = p.z + tx * w * side;
@@ -95,11 +95,12 @@ void main() {
   float u = vFan.x, age = vFan.y, k = vFan.z;
   if (k < 0.01) discard;
   // threads of water that fly outwards: they are drawn long, then break up
-  float n1 = texture2D(uCloudTex, vec2(vFan.w * 0.21, u * 0.16 - age * 0.22)).g, n2 = texture2D(uCloudTex, vec2(vFan.w * 0.83 + u * 0.06, u * 0.42 - age * 0.5)).a;
+  float n1 = texture2D(uCloudTex, vec2(vFan.w * 0.21 + u * 0.14, u * (0.16 + 0.4 * age) - age * 0.22)).g, n2 = texture2D(uCloudTex, vec2(vFan.w * 0.4 + u * 0.3, u * 0.5 - age * 0.5)).a;
   float cover = (0.34 + 0.5 * min(1.0, k * 1.2)) * (1.0 - 0.55 * age) * (1.0 - 0.5 * u);
   float body = n1 * 0.62 + n2 * 0.5;
   float a = smoothstep(1.0 - cover, 1.42 - cover, body) * min(1.0, 0.35 + k * 1.4);
-  a = max(a, 0.3 * k * (1.0 - u) * (1.0 - age));              // the clear film between the threads
+  a = max(a, 0.3 * k * (1.0 - u) * max(0.0, 1.0 - age * 2.5));     // the clear film between the threads
+  a *= smoothstep(0.0, 0.05 + 0.9 * age, u + (n2 - 0.35) * 0.5 * smoothstep(0.0, 0.2, age));      // it lets go of the water from below, torn (cut straight it hangs there like a lace curtain)
   a *= smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.55, 1.0, age)) * (1.0 - smoothstep(0.72, 1.0, u));
   vec3 V = cameraPosition - vWorld; float d = length(V); V /= d;
   a *= smoothstep(1.3, 3.2, d);                          // not a white wall right at the lens

@@ -449,8 +449,11 @@ Still painted 3D: no photo textures, no data files, everything is built at load.
 - **Lying down his left is -z** (`surfer-model.js`): it was +z, so the body lay on its back under a head that looked forward, legs twisted.
 - **Mist** close to the camera fades by its size on screen (`PARTICLE_VS`): a puff wider than a third of the screen is only a pale ball.
 - **Low sun**: behind a cloud it is one wide glow (`skyColor`); on a clear day no small clouds stand in front of it (`sunGap` in clouds.js).
+- **The track's map is laid out by z + y** (`feedWater` in main.js, `w` in the water shader): by z alone one dot of the map covers the whole height of a steep face and the
+  foam smears up it as a pale sheet. Its lines are never thinner than a dot of the map (`fwidth`), or they fall apart into crumbs.
 - **Level knobs** (`config.js` QUALITY): skyMap, skySteps, skyStrips, coarse, plants, trackEvery, trackMap, fanN.
-- **Cost against 917385d0, everything together** (as above): low 2.66 -> 2.70 ms (+2 %, after 87 instead of 91 columns), medium 5.97 -> 6.69 (+12 %), high 10.80 -> 12.90 (+19 %).
+- **Cost against 917385d0, everything together** (as above): low 2.71 -> 2.92 ms (+8 %), medium 6.48 -> 7.35 (+13 %), high 11.68 -> 14.18 (+21 %). Paid for on low and medium
+  with a few columns of the water mesh (91 -> 87, 141 -> 133).
   Loading on the Mini takes 0.4 s (low) to 0.65 s (medium, high) longer: the body's mesh and the first sky.
   Measure under load (many frames, one readback at the end): with a readback per frame the GPU clocks down and cheap scenes look dear.
 - **Not tested**: a real iPad or iPhone.
