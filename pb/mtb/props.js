@@ -8,6 +8,7 @@ import { Builder, V3, M, tube } from './geo-builder.js';
 import { createSolidMaterial } from './solid-material.js';
 import { rootCentres } from './trail-features.js';
 import { DECK, deckAt } from './decks.js';
+import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 
 const THREE = window.THREE;
 const GRADE = { green: [0.25, 0.75, 0.35], blue: [0.24, 0.55, 1.0], red: [0.9, 0.28, 0.25], black: [0.12, 0.12, 0.14] };
@@ -50,11 +51,42 @@ function beam(b, a, c, w, h, color, up = V3(0, 1, 0)) {
 }
 const box = (b, cx, cy, cz, sx, sy, sz, yaw, color) => b.add(new THREE.BoxGeometry(1, 1, 1), M(cx, cy, cz, sx, sy, sz, -yaw), () => color);
 
-function strip(b, left, right, color) {              // a ribbon from two polylines of equal length (V3), flat shaded up
-  const pos = [], nor = [], idx = [];
-  for (let i = 0; i < left.length; i++) { pos.push(left[i].x, left[i].y, left[i].z, right[i].x, right[i].y, right[i].z); nor.push(0, 1, 0, 0, 1, 0); }
+/* Bare sandstone and mud on the trail: ribbons with a ragged edge (the noise eats into them), painted like the ground around them. uv.x = across (0 .. 1), uv.y = 1 for mud. */
+const PATCH_VERTEX = `
+  varying vec3 vWorld; varying vec2 vUv; varying float vDist;
+  void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; vUv = uv; vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }
+`;
+const PATCH_FRAGMENT = `
+  precision highp float; varying vec3 vWorld; varying vec2 vUv; varying float vDist;
+  uniform sampler2D uRock, uDirt, uNoise;
+  ${PAINT_LIGHT_GLSL}
+  void main(){
+    vec2 P = vWorld.xz;
+    vec4 n1 = texture2D(uNoise, P * 0.09), n2 = texture2D(uNoise, P * 0.33 + 0.4);
+    float inside = 1.0 - abs(vUv.x * 2.0 - 1.0) + (n1.b - 0.5) * 0.7 + (n2.g - 0.5) * 0.45;
+    if (inside < 0.32) discard;
+    float edge = smoothstep(0.32, 0.5, inside);
+    vec3 rock = texture2D(uRock, vec2(P.x * 0.8 - P.y * 0.6, P.x * 0.6 + P.y * 0.8) * 0.36).rgb;
+    float l = dot(rock, vec3(0.3, 0.59, 0.11));
+    rock = mix(vec3(l), rock, 0.35) * vec3(0.96, 0.95, 0.92) * (0.72 + 0.5 * n1.g);
+    rock *= 1.0 - 0.5 * (1.0 - smoothstep(0.012, 0.03, abs(n1.r - 0.5)));                    // cracks
+    vec3 dirt = texture2D(uDirt, P * 0.5).rgb;
+    vec3 mud = mix(vec3(dot(dirt, vec3(0.3, 0.59, 0.11))), dirt, 0.5) * vec3(0.52, 0.46, 0.42) * (0.75 + 0.5 * n2.g);
+    vec3 albedo = mix(rock, mud, vUv.y) * (0.62 + 0.38 * edge) * (1.0 - 0.25 * uWet);
+    vec3 N = normalize(vec3((n2.g - 0.5) * 0.5, 1.0, (n2.b - 0.5) * 0.5));
+    vec3 col = paintLightW(albedo, N, mix(1.0, 0.8, uCloud * 0.6), 1.0, vWorld);
+    vec3 V = normalize(cameraPosition - vWorld);
+    float wet = vUv.y * smoothstep(0.5, 0.62, n1.g * 0.6 + n2.r * 0.4) * edge;              // standing water in the mud
+    col = mix(col, uAirColor * 0.8, wet * (0.2 + 0.6 * pow(1.0 - clamp(V.y, 0.0, 1.0), 3.0)));
+    gl_FragColor = vec4(applyFogW(pow(col, vec3(0.97)), vDist, vWorld.y), 1.0);
+  }
+`;
+
+function strip(b, left, right, mud) {              // a ribbon from two polylines of equal length (V3)
+  const pos = [], nor = [], idx = [], uvs = [];
+  for (let i = 0; i < left.length; i++) { uvs.push(0, mud, 1, mud); pos.push(left[i].x, left[i].y, left[i].z, right[i].x, right[i].y, right[i].z); nor.push(0, 1, 0, 0, 1, 0); }
   for (let i = 0; i < left.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  b.addArrays(pos, nor, idx, (v, n, k) => mul(color, 0.93 + 0.07 * ((k >> 1) % 2)));
+  b.addArrays(pos, nor, idx, () => STONE, uvs);
 }
 
 /** A merged static mesh that only draws the pieces near the camera. The world-wide props (signposts, junction tape, bridges, roots) are one mesh each so the draw-call count
@@ -95,9 +127,9 @@ function rangedParts(builder, radius) {
   };
 }
 
-export function createProps({ scene, env, surface, trails, decks, junctions = [] }) {
+export function createProps({ scene, env, textures, surface, trails, decks, junctions = [] }) {
   const mat = createSolidMaterial(env);
-  const decalMat = createSolidMaterial(env);
+  const decalMat = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, uRock: { value: textures.sandstone }, uDirt: { value: textures.dirt } }, vertexShader: PATCH_VERTEX, fragmentShader: PATCH_FRAGMENT, side: THREE.DoubleSide });
   decalMat.polygonOffset = true; decalMat.polygonOffsetFactor = -3; decalMat.polygonOffsetUnits = -3;
   const meshes = [];
   const addMesh = (builder, material = mat, name = '') => { const m = new THREE.Mesh(builder.build(), material); m.frustumCulled = false; m.name = name; scene.add(m); meshes.push(m); return m; };
@@ -220,15 +252,14 @@ export function createProps({ scene, env, surface, trails, decks, junctions = []
         for (const s of [-1, 1]) for (let i = i0; i < i1 - 2; i += 4) { const a = frame(i), c = frame(Math.min(i1, i + 4)); const sa = s * 1.05; beam(walks, V3(a.x + a.rx * sa, groundY(a.x + a.rx * sa, a.z + a.rz * sa) + 0.02, a.z + a.rz * sa), V3(c.x + c.rx * sa, groundY(c.x + c.rx * sa, c.z + c.rz * sa) + 0.02, c.z + c.rz * sa), 0.1, 0.1, WOOD_DARK); }
       } else if (f.k === 'mud' || f.k === 'slab') {
         const left = [], right = [];
-        const col = f.k === 'mud' ? [0.27, 0.19, 0.12] : [0.62, 0.56, 0.47];
-        const width = f.k === 'mud' ? 1.05 : 1.15;
+        const width = f.k === 'mud' ? 1.35 : 1.5;                             // (the ragged edge eats about a third)
         for (let i = i0; i <= i1; i += Math.max(1, Math.round(RIBBON_STEP))) {
           const fr = frame(i);
           const wob = 0.85 + 0.3 * Math.sin(i * 0.9 + f.x);
           const lx = fr.x - fr.rx * width * wob, lz = fr.z - fr.rz * width * wob, rx2 = fr.x + fr.rx * width * (2 - wob), rz2 = fr.z + fr.rz * width * (2 - wob);
           left.push(V3(lx, groundY(lx, lz) + RIBBON_LIFT, lz)); right.push(V3(rx2, groundY(rx2, rz2) + RIBBON_LIFT, rz2));
         }
-        if (left.length > 1) strip(decals, left, right, col);
+        if (left.length > 1) strip(decals, left, right, f.k === 'mud' ? 1 : 0);
       }
     }
   }

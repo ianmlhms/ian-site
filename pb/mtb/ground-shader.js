@@ -4,7 +4,7 @@
  *   - the land-cover maps (meadow, rock, built-up, water; canopy cover, wetness; field ids with their crop patterns and hedges),
  *   - the slope (steep = sandstone with horizontal strata read from the world height, moss on the ledges),
  *   - the carve coverage of the way network (trail bed, with a ragged leaf-littered edge) and of the stream channels (gravel bed, mossy banks),
- * then lit with soft banded "gouache" shading, drifting cloud shadows and dappled forest light, wet puddles in the rain, the rider's lamp at night, and fogged. */
+ * then lit with soft banded "gouache" shading, drifting cloud shadows, wet puddles in the rain, the rider's lamp at night, and fogged. */
 import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 
 export { PAINT_LIGHT_GLSL };
@@ -23,7 +23,7 @@ export const GROUND_VERTEX = `
 
 export const GROUND_FRAGMENT = `
   precision highp float;
-  uniform sampler2D uLitter, uMoss, uDirt, uRock, uNoise, uMapCover, uMapCanopy, uMapField;
+  uniform sampler2D uGrassTex, uLitter, uMoss, uDirt, uRock, uNoise, uMapCover, uMapCanopy, uMapField;
   uniform float uTreeRadius;
   uniform vec2 uWorldSize, uWind;
   varying vec3 vWorld; varying vec3 vNormal; varying float vCover; varying float vStream; varying float vDist;
@@ -56,11 +56,11 @@ export const GROUND_FRAGMENT = `
     vec3 N = normalize(vNormal);
     vec2 P = vWorld.xz;
     vec2 mapUv = clamp(P / uWorldSize, 0.0, 1.0);
-    vec4 mc = texture2D(uMapCover, mapUv);          // grass, built, water, rock
     vec4 mk = texture2D(uMapCanopy, mapUv);         // canopy cover, canopy height, wetness, farmland
     vec4 nLo = texture2D(uNoise, P * 0.0063);
     vec4 nMid = texture2D(uNoise, P * 0.031 + 0.37);
     vec4 nHi = texture2D(uNoise, P * 0.17 + 0.71);
+    vec4 mc = texture2D(uMapCover, clamp((P + (nHi.rg - 0.5) * 2.6) / uWorldSize, 0.0, 1.0));          // grass, built, water, rock (the lookup is warped: roads and meadows end in a ragged verge, not in map cells)
     float near = 1.0 - smoothstep(180.0, 700.0, vDist);           // detail fades with distance (the fog takes over)
     float rowNear = (1.0 - smoothstep(25.0, 140.0, vDist)) * 0.45;      // crop rows are a hint, not a corduroy carpet
     #ifdef LOW
@@ -77,45 +77,70 @@ export const GROUND_FRAGMENT = `
     #endif
 
     // ---- materials
-    float sideK = smoothstep(0.55, 0.9, 1.0 - N.y);
+    // steep ground is painted from the side it faces (from above the picture would run down it in long streaks)
+    float sideK = smoothstep(0.24, 0.44, 1.0 - N.y);
     #ifdef LOW
       sideK = 0.0;
     #endif
-    vec2 Qs = vec2((vWorld.x + vWorld.z) * 0.7071, vWorld.y) + warp * 0.3;
-    vec3 litter = texture2D(uLitter, Q * 0.31).rgb;
+    vec3 sideN = abs(vNormal);
+    vec2 sideU = vec2(sideN.x > sideN.z ? vWorld.z : vWorld.x, vWorld.y) + warp * 0.3;
+    // leaf litter in the size of real beech leaves, two layers turned against each other (no visible repeat), greyer and pinker than the paint
+    vec3 litter = texture2D(uLitter, Q * 0.78).rgb;
     #ifndef LOW
-      litter = mix(litter, texture2D(uLitter, Qs * 0.31).rgb, sideK);
+      litter = mix(litter, texture2D(uLitter, vec2(Q.x * 0.8 - Q.y * 0.6, Q.x * 0.6 + Q.y * 0.8) * 0.61).rgb, smoothstep(0.42, 0.58, nHi.g));
+      litter = mix(litter, texture2D(uLitter, sideU * 0.7).rgb, sideK);
     #endif
-    litter = mix(vec3(dot(litter, vec3(0.3, 0.59, 0.11))), litter, 0.74) * vec3(0.98, 0.96, 0.92);        // the painted litter is rich: calmer, browner
-    litter *= (0.62 + 0.78 * texture2D(uLitter, Q * 0.047).r);
-    litter = mix(litter, litter * vec3(0.95, 0.82, 0.68) + vec3(0.03, 0.0, -0.02), mk.r * 0.55);                     // dense canopy: a little cooler (not darker: the light comes through)
-    litter = mix(litter, litter * vec3(1.18, 1.02, 0.78), nLo.b * 0.5 * (1.0 - mk.r));  // open ground: warmer
+    litter = mix(vec3(dot(litter, vec3(0.3, 0.59, 0.11))), litter, 0.6) * vec3(1.06, 1.0, 0.98);
+    litter *= 0.72 + 0.62 * texture2D(uLitter, Q * 0.047).r;
+    litter = mix(litter, litter * vec3(1.12, 1.02, 0.84), nLo.b * 0.5 * (1.0 - mk.r));  // open ground: warmer
     litter = mix(litter, litter * vec3(1.45, 0.86, 0.46) + vec3(0.07, 0.0, -0.03), uSeason * 0.75 * (0.55 + 0.45 * nMid.g)); // autumn: the floor turns copper
-    vec3 mossC = texture2D(uMoss, Q * 0.37).rgb;
+    vec3 mossC = texture2D(uMoss, Q * 0.55).rgb;
     #ifndef LOW
-      mossC = mix(mossC, texture2D(uMoss, Qs * 0.37).rgb, sideK);
+      mossC = mix(mossC, texture2D(uMoss, sideU * 0.55).rgb, sideK);
     #endif
-    mossC *= (0.7 + 0.6 * texture2D(uMoss, Q * 0.06).g);
-    vec3 dirtC = texture2D(uDirt, Q * 0.62).rgb * (0.82 + 0.4 * nMid.g);
+    mossC = mix(vec3(dot(mossC, vec3(0.3, 0.59, 0.11))), mossC, 0.72) * vec3(1.0, 0.94, 0.94) * (0.72 + 0.56 * texture2D(uMoss, Q * 0.06).g);
+    // the trail: packed forest earth, damp brown and not sand; the wheels keep the middle bare and dark, leaves and small stones lie towards its edges
+    vec3 gritT = texture2D(uDirt, Q * 0.62).rgb, dirtC = gritT;
+    dirtC = mix(vec3(dot(dirtC, vec3(0.3, 0.59, 0.11))), dirtC, 0.52) * vec3(1.0, 0.93, 0.87) * (0.76 + 0.48 * nMid.g);
+    #ifndef LOW
+      vec4 nFine = texture2D(uNoise, P * 0.71 + 0.13);
+      float fineK = 1.0 - smoothstep(14.0, 45.0, vDist);
+      float worn = smoothstep(0.8, 1.0, vCover);
+      dirtC *= 1.0 - 0.1 * worn;
+      dirtC = mix(dirtC, litter * 0.95, smoothstep(0.52, 0.66, nHi.b * 0.6 + nMid.a * 0.4 + 0.12 * (1.0 - worn)) * (0.8 - 0.62 * worn));
+      float stoneK = smoothstep(0.66, 0.74, nFine.g) * fineK * (0.35 + 0.65 * smoothstep(0.4, 0.65, nHi.r));
+      dirtC = mix(dirtC, vec3(0.6, 0.56, 0.5) * (0.7 + 0.6 * nFine.b), stoneK * 0.75);
+      // roots across the trail: thin dark ridges with a lit back
+      float rootN = nHi.r * 0.75 + nHi.g * 0.25, rootK = (1.0 - smoothstep(0.012, 0.03, abs(rootN - 0.5))) * smoothstep(0.5, 0.62, nMid.b) * mk.r * fineK;
+      dirtC = mix(dirtC, vec3(0.3, 0.235, 0.18) * (0.8 + 0.6 * nFine.b), rootK * 0.8);
+    #endif
     // meadows: calm large-scale colour (no camouflage), the fields carry their own crop pattern
-    vec4 mf = texture2D(uMapField, clamp((P + (nMid.rg - 0.5) * 9.0) / uWorldSize, 0.0, 1.0));      // field id / 255, leaf type, hedge, cliff hint (the lookup is warped a few metres: no stair-stepped field borders)
+    vec4 mf = texture2D(uMapField, clamp((P + (nMid.rg - 0.5) * 7.0 + (nHi.gb - 0.5) * 2.4) / uWorldSize, 0.0, 1.0));      // field id / 255, leaf type, hedge, cliff hint (the lookup is warped a few metres, ragged close up: no stair-stepped field borders)
     float fid = floor(mf.r * 255.0 + 0.5);
     vec3 grassC = mix(vec3(0.43, 0.54, 0.25), vec3(0.5, 0.58, 0.27), smoothstep(0.35, 0.7, nLo.g)) * (0.9 + 0.2 * texture2D(uMoss, Q * 0.5).g * near + 0.0);
     if (fid > 0.5) {
       vec3 fc = fieldColor(fid, P, nLo, nMid, rowNear);
       grassC = mix(grassC, fc, 0.92);
     }
-    grassC = mix(grassC, vec3(0.7, 0.62, 0.32), uSeason * 0.25);
-    // sandstone: horizontal strata from the world height, vertical weathering streaks
-    vec2 ruv = vec2((vWorld.x + vWorld.z) * 0.23, vWorld.y * 0.34);
-    vec3 rockC = texture2D(uRock, ruv).rgb;
-    float strata = sin(vWorld.y * 5.8 + nLo.r * 9.0) * 0.5 + 0.5;
-    rockC *= mix(0.74, 1.12, strata) * (0.94 + 0.12 * sin(vWorld.y * 21.0 + nMid.r * 6.0));
-    #ifndef LOW
-      float streak = texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.9, vWorld.y * 0.03)).g;
-      rockC *= 1.0 - 0.34 * smoothstep(0.55, 0.9, streak);
+    // blades and clumps: the painted grass gives the meadow its nap; dry straw and darker lush patches in the large
+    #ifdef LOW
+      float blades = 0.43;
+    #else
+      float blades = dot(texture2D(uGrassTex, Q * 0.34).rgb, vec3(0.3, 0.59, 0.11));
     #endif
-    rockC = mix(rockC, rockC * vec3(0.94, 0.9, 0.82) + vec3(0.04, 0.0, -0.03), nLo.g * 0.6);
+    grassC *= mix(1.0, 0.42 + 1.35 * blades, 1.0 - 0.75 * smoothstep(90.0, 400.0, vDist));
+    grassC = mix(grassC, grassC * vec3(1.18, 1.04, 0.78), smoothstep(0.45, 0.7, nMid.b));
+    grassC *= vec3(1.0, 0.93, 0.86);
+    grassC = mix(grassC, vec3(0.7, 0.62, 0.32), uSeason * 0.25);
+    // bare sandstone: the beds of the cliffs (rock-view.js) run on through the slope: grey to ochre, open joints between them, dark water streaks
+    vec2 ruv = vec2((sideN.x > sideN.z ? vWorld.z : vWorld.x) * 0.23, vWorld.y * 0.3);
+    vec3 rockC = texture2D(uRock, ruv).rgb;
+    float bedY = vWorld.y * 0.72 + (nLo.r - 0.5) * 1.6 + (nMid.g - 0.5) * 0.5, bedF = fract(bedY);
+    rockC = mix(vec3(dot(rockC, vec3(0.3, 0.59, 0.11))), rockC, 0.38) * mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.83, 0.84), hash1(floor(bedY) + 3.0)) * (0.8 + 0.3 * nMid.g);
+    rockC *= 1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.14, min(bedF, 1.0 - bedF))) * smoothstep(0.35, 0.6, nHi.g);
+    #ifndef LOW
+      rockC *= 1.0 - 0.34 * smoothstep(0.55, 0.9, texture2D(uNoise, vec2((vWorld.x + vWorld.z) * 0.4, vWorld.y * 0.03)).g);
+    #endif
 
     // ---- weights
     float steep = smoothstep(0.86, 0.60, N.y);                                      // 0 flat .. 1 cliff
@@ -141,9 +166,16 @@ export const GROUND_FRAGMENT = `
     canopyC = mix(canopyC, vec3(0.36, 0.34, 0.14), smoothstep(0.78, 0.92, nLo.g) * 0.55);
     canopyC = mix(canopyC, mix(vec3(0.82, 0.55, 0.14), vec3(0.62, 0.26, 0.08), nMid.b), uSeason * smoothstep(0.25, 0.6, nLo.b + nHi.g * 0.3) * 0.85);
     albedo = mix(albedo, canopyC * (0.8 + 0.4 * texture2D(uMoss, Q * 0.2).g), farK);
+    // villages, yards and roads: gardens and lawns between patches of rolled grit, leaves blown over it and lying thick along the verge
+    float builtW = smoothstep(0.4, 0.6, mc.g + (nHi.b - 0.5) * 0.5), grit = dot(gritT, vec3(0.3, 0.59, 0.11));
+    vec3 roadC = mix(vec3(grit), gritT, 0.2) * vec3(0.8, 0.79, 0.79) * (0.62 + 0.62 * nMid.g) * (0.8 + 0.4 * nHi.a);
+    float verge = 1.0 - smoothstep(0.6, 1.0, mc.g);
+    roadC = mix(roadC, litter * 0.92, mk.r * smoothstep(0.54, 0.66, nHi.b * 0.45 + nHi.g * 0.45 + 0.05 + 0.3 * verge) * 0.85);
+    roadC = mix(roadC, grassC, smoothstep(0.4, 0.52, nMid.g * 0.5 + nLo.b * 0.5) * (1.0 - mk.r));
+    albedo = mix(albedo, roadC, builtW);
     trailW *= 1.0 - smoothstep(110.0, 260.0, vDist);
+    albedo *= 1.0 - 0.3 * smoothstep(0.05, 0.4, vCover) * (1.0 - trailW);                 // the banks beside the tread lie in its shade: the line of the trail reads from afar
     albedo = mix(albedo, dirtC * (1.0 - 0.32 * uWet), trailW);
-    albedo = mix(albedo, vec3(0.6, 0.58, 0.54) * (0.8 + 0.4 * nHi.g), smoothstep(0.4, 0.8, mc.g));
     albedo = mix(albedo, mossC * vec3(0.55, 0.7, 0.55), smoothstep(0.4, 0.8, mc.b));        // mapped ponds: dark wet mud and moss (no blue paint on the slopes)
     // stream channel: dark wet gravel and stones on the bed, mossy banks
     vec3 bedC = mix(dirtC * vec3(0.55, 0.55, 0.5), rockC * 0.62, smoothstep(0.35, 0.7, nHi.g));
@@ -158,29 +190,20 @@ export const GROUND_FRAGMENT = `
     float puddle = 0.0;
     #ifndef LOW
       float pn = texture2D(uNoise, P * 0.21).g * 0.6 + texture2D(uNoise, P * 0.63 + 0.2).b * 0.4;
-      puddle = uWet * smoothstep(0.5, 0.66, pn + trailW * 0.1) * smoothstep(0.93, 0.99, N.y) * (0.45 + 0.55 * trailW) * (1.0 - streamW) * (1.0 - rockW) * (1.0 - grassW * 0.7) * near;
+      puddle = uWet * smoothstep(0.5, 0.66, pn + trailW * 0.1) * smoothstep(0.93, 0.99, N.y) * (0.45 + 0.55 * trailW) * (1.0 - streamW) * (1.0 - rockW) * (1.0 - grassW * 0.93) * near;
       albedo = mix(albedo, albedo * 0.45, puddle);
       N = normalize(mix(N, vec3(0.0, 1.0, 0.0), puddle));
     #endif
 
-    // ---- light: cloud shadows drift over the land, forest light is dappled
+    // ---- light: cloud shadows drift over the land, the forest light is in light-glsl.js
     vec2 cw = P * 0.0019 + uWind * uTime * 0.0012;
     float cloudShadow = mix(1.0, smoothstep(0.38, 0.7, texture2D(uNoise, cw).b) * 0.55 + 0.45, uCloud * 0.8);
-    float forest = mk.r * (1.0 - trailW * 0.8);
-    float dapple = 0.0;
     #ifdef LOW
-      dapple = smoothstep(0.46, 0.62, texture2D(uNoise, P * 0.21 + uWind * uTime * 0.004).g);
+      float sunMul = 1.0;
     #else
-      dapple = smoothstep(0.46, 0.62, texture2D(uNoise, P * 0.21 + uWind * uTime * 0.004).g * 0.6 + texture2D(uNoise, P * 0.55 - uWind * uTime * 0.006).b * 0.4);
+      float sunMul = cloudShadow;
     #endif
-    float sunY = clamp(uSunDir.y, 0.0, 1.0);
-    float openSun = mix(1.0, dapple * (0.45 + 0.75 * sunY), forest);
-    #ifdef LOW
-      float sunMul = openSun;
-    #else
-      float sunMul = cloudShadow * openSun;
-    #endif
-    float shade = mix(1.0, 0.95, forest) * (0.8 + 0.2 * smoothstep(0.1, 0.9, N.y));
+    float shade = 0.8 + 0.2 * smoothstep(0.1, 0.9, N.y);               // (the shade of the leaves and the sun flecks: paintLightW)
     vec3 col = paintLightW(albedo, N, sunMul, shade, vWorld);
     // puddle sheen: the sky and the sun in the water
     if (puddle > 0.01) {
@@ -197,7 +220,7 @@ export const GROUND_FRAGMENT = `
 export function createGroundMaterial(THREE, env, textures, worldMaps, worldSize, cheap = false) {
   const uniforms = {
     ...env.uniforms,
-    uLitter: { value: textures.litter }, uMoss: { value: textures.moss }, uDirt: { value: textures.dirt }, uRock: { value: textures.sandstone },
+    uGrassTex: { value: textures.grass }, uLitter: { value: textures.litter }, uMoss: { value: textures.moss }, uDirt: { value: textures.dirt }, uRock: { value: textures.sandstone },
     uTreeRadius: { value: 150 }, uMapCover: { value: worldMaps.cover }, uMapCanopy: { value: worldMaps.canopy }, uMapField: { value: worldMaps.field },
     uWorldSize: { value: new THREE.Vector2(worldSize.width, worldSize.depth) },
   };

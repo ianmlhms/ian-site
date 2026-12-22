@@ -25,7 +25,7 @@ function capsule(b, len, r0, r1, color, sx = 1, sz = 1) {
   for (let i = 0; i < t.pos.length; i += 3) { t.pos[i] *= sx; t.pos[i + 2] *= sz; }
   b.addArrays(t.pos, t.nor, t.idx, () => color);
 }
-const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+const rgb = (hex) => { const c = new THREE.Color().setHex(parseInt(hex.slice(1), 16), THREE.LinearSRGBColorSpace); return [c.r, c.g, c.b]; };
 
 export function createHikers({ scene, env, surface, paths }) {
   const material = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });

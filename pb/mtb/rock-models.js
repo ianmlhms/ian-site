@@ -88,7 +88,8 @@ function slabGeometry(variant, seed, near) {
     const h = BAND_LAYERS[i] / total * (0.85 + 0.3 * rng());
     const y1 = i === BAND_LAYERS.length - 1 ? 1 : Math.min(1, y0 + h);
     const hard = rng() < 0.5;
-    let depth = hard ? -0.012 - 0.025 * rng() : -0.10 - 0.07 * rng();
+    let depth = hard ? -0.012 - 0.03 * rng() : -0.1 - 0.09 * rng();
+    const inL = 0.075 * rng(), inR = 0.075 * rng();                    // every bed ends somewhere else: a stepped outline instead of the side of a box
     if (overhang && y0 < 0.45) depth -= 0.36 * (1 - y0 / 0.45);
     const period = 3 + Math.floor(rng() * 2), phase = Math.floor(rng() * period);
     const cols = [];
@@ -96,7 +97,7 @@ function slabGeometry(variant, seed, near) {
       const groove = near ? (c - phase) % period === 0 && c > 0 && c < C - 1 : false;
       const block = Math.floor((c - phase + period * 4) / period);
       const x = -0.5 + c / (C - 1) + (c > 0 && c < C - 1 ? (valueNoise(c * 1.7, i * 3.3, 6) - 0.5) * 0.35 / (C - 1) : 0);
-      cols.push({ x: c === 0 ? -0.5 + (hard ? 0 : 0.03) : c === C - 1 ? 0.5 - (hard ? 0 : 0.03) : x, groove, bz: (hash2(block, i, Math.floor(seed * 97)) - 0.5) * 0.055 });
+      cols.push({ x: c === 0 ? -0.5 + inL : c === C - 1 ? 0.5 - inR : x * (1 - 0.6 * (x < 0 ? inL : inR)), groove, bz: (hash2(block, i, Math.floor(seed * 97)) - 0.5) * 0.055 });
     }
     bands.push({ y0, y1, depth, cols });
     y0 = y1;
@@ -104,9 +105,10 @@ function slabGeometry(variant, seed, near) {
   const rowZ = near ? [-0.032, 0.0, -0.02] : [-0.02, -0.02];
   const rowAO = near ? [0.62, 1.0, 0.85] : [0.7, 0.9];
   const frontRow = (band, r) => {
-    const y = band.y0 + (band.y1 - band.y0) * (rows === 1 ? 0 : r / (rows - 1));
+    const yRow = band.y0 + (band.y1 - band.y0) * (rows === 1 ? 0 : r / (rows - 1));
     const rowPoly = band.cols.map((col, c) => {
-      const edge = c === 0 || c === C - 1 ? -0.035 : 0;
+      const y = yRow > 0.55 ? yRow - (yRow - 0.55) * (0.42 * valueNoise(col.x * 2.2 + seed * 31, 3.1, 7) + 0.25 * Math.pow(Math.abs(col.x) * 2, 4)) : yRow;       // an uneven top line
+      const edge = -0.3 * Math.pow(Math.abs(col.x) * 2, 7);                // the ends curve back into the hill
       const z = band.depth + col.bz + rowZ[r] + (col.groove ? -0.03 : 0.0) + edge + noise(col.x, y) * 0.03;
       const ao = rowAO[r] * (col.groove ? 0.55 : 1) * (0.9 + 0.2 * valueNoise(col.x * 7 + seed, y * 9, 8));
       return V(col.x, y, Math.min(0, z), ao);
@@ -136,11 +138,13 @@ function slabGeometry(variant, seed, near) {
   }
   // top: the front polyline of the top band, the middle (slightly domed and rolled off at the sides) and the back edge
   const topFront = faces[bands.length - 1][rows - 1];
-  const mid = topFront.map((v) => V(v[0], 1 + 0.03 - 0.05 * Math.pow(Math.abs(v[0]) * 2, 3) + noise(v[0] * 2, 5) * 0.04, v[2] * 0.4 - 0.32, 0.95));
-  const rear = topFront.map((v) => V(v[0] * 0.98, 1 - 0.03 * Math.pow(Math.abs(v[0]) * 2, 3), -1, 0.8));
+  const mid = topFront.map((v) => V(v[0], v[1] + 0.05 + noise(v[0] * 2, 5) * 0.04, v[2] * 0.4 - 0.32, 0.95));
+  const rear = topFront.map((v) => V(v[0] * 0.98, v[1], -1, 0.8));
   strip(topFront, mid, [0, 1, 0]); strip(mid, rear, [0, 1, 0]);
   // back: one big quad per band chain (hidden in the hill, closes the solid)
-  for (const band of bands) { const q = [back(-0.5, band.y0), back(0.5, band.y0), back(0.5, band.y1), back(-0.5, band.y1)]; push(q[0], q[1], q[2], [0, 0, -1]); push(q[0], q[2], q[3], [0, 0, -1]); }
+  const lastY = bands[bands.length - 1].y0, foot = rear.map((v) => back(v[0], lastY));
+  strip(rear, foot, [0, 0, -1]);                                     // (the top band follows the uneven top line)
+  for (const band of bands.slice(0, -1)) { const q = [back(-0.5, band.y0), back(0.5, band.y0), back(0.5, band.y1), back(-0.5, band.y1)]; push(q[0], q[1], q[2], [0, 0, -1]); push(q[0], q[2], q[3], [0, 0, -1]); }
   const pos = new Float32Array(tri.length * 3), skirt = new Float32Array(tri.length), ao = new Float32Array(tri.length);
   tri.forEach((v, i) => { pos[i * 3] = v[0]; pos[i * 3 + 1] = v[1]; pos[i * 3 + 2] = v[2]; skirt[i] = v[3]; ao[i] = v[4]; });
   const geo = new THREE.BufferGeometry();

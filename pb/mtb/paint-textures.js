@@ -169,12 +169,43 @@ function loadImage(name, size = 0) {
 
 const PAINTED_TILES = Object.freeze([0, 1, 2, 3, 8, 9, 10, 11, 12, 13, 14, 15]);   // the canvas tiles 4..7 (grass, bramble, spruce, herbs) stay
 
-/** Copies the painted tiles (RGBA, picture rows top-down) over the canvas atlas in place (its rows run bottom-up). */
-function overlayLeafAtlas(atlas, img) {
+/* The painted sprigs hold about ten leaves; on a card of two metres each leaf was as big as a head. Every beech and oak tile is therefore painted anew from small copies of the
+ * four sprigs of its species: a whole branch end, shaded towards the inside. */
+const SPRAYS = Object.freeze([[0, 8, 9, 10], [1, 11, 12, 13]]);
+const SPRAY_COPIES = 17, SPRAY_SCALE = 0.36;
+function sprayAtlas(img) {
   const cv = document.createElement('canvas');
   cv.width = img.width; cv.height = img.height;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  const ctx = cv.getContext('2d', { willReadFrequently: true }), tile = ATLAS.tile, size = tile * SPRAY_SCALE;
   ctx.drawImage(img, 0, 0);
+  const at = (id) => [(id % ATLAS.cols) * tile, Math.floor(id / ATLAS.cols) * tile];
+  for (const ids of SPRAYS) {
+    ids.forEach((id, variant) => {
+      const rng = createRng(4100 + id * 37), [x0, y0] = at(id);
+      ctx.clearRect(x0, y0, tile, tile);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 2, y0 + 2, tile - 4, tile - 4); ctx.clip();
+      ctx.strokeStyle = 'rgb(74,60,44)'; ctx.lineCap = 'round';
+      const spots = Array.from({ length: SPRAY_COPIES }, (_, i) => {                 // a loose fan of twigs from the foot of the tile, the inner ones first and in the shade of the outer
+        const a = -Math.PI / 2 + ((i % 5) / 4 - 0.5) * 2.3 + (rng() - 0.5) * 0.3, r = tile * (0.24 + 0.2 * Math.floor(i / 5) + rng() * 0.08);
+        return { x: x0 + tile / 2 + Math.cos(a) * r * 0.62, y: y0 + tile * 0.93 + Math.sin(a) * r, a };
+      });
+      for (const s of spots) { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x0 + tile / 2, y0 + tile - 4); ctx.quadraticCurveTo(x0 + tile / 2, y0 + tile * 0.7, s.x, s.y); ctx.stroke(); }
+      spots.forEach((s, i) => {
+        const [sx, sy] = at(ids[(variant + i) % ids.length]);
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a + Math.PI / 2 + (rng() - 0.5) * 1.2);
+        ctx.drawImage(img, sx, sy, tile, tile, -size / 2, -size / 2, size, size);
+        ctx.restore();
+        if (i % 5 === 4) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(22,40,14,0.2)'; ctx.fillRect(x0, y0, tile, tile); ctx.globalCompositeOperation = 'source-over'; }
+      });
+      ctx.restore();
+    });
+  }
+  return ctx;
+}
+
+/** Copies the painted tiles (RGBA, picture rows top-down) over the canvas atlas in place (its rows run bottom-up). */
+function overlayLeafAtlas(atlas, img) {
+  const ctx = sprayAtlas(img), cv = ctx.canvas;
   const painted = ctx.getImageData(0, 0, cv.width, cv.height).data;
   if (cv.width !== atlas.width || cv.height !== atlas.height) throw new Error('painted leaf atlas has the wrong size');
   const tile = ATLAS.tile;
@@ -184,7 +215,9 @@ function overlayLeafAtlas(atlas, img) {
       for (let tx = 0; tx < tile; tx++) {
         const i = ((row * tile + ty) * cv.width + col * tile + tx) * 4;
         const o = ((cv.height - 1 - (row * tile + ty)) * cv.width + col * tile + tx) * 4;
-        atlas.data[o] = painted[i]; atlas.data[o + 1] = painted[i + 1]; atlas.data[o + 2] = painted[i + 2]; atlas.data[o + 3] = painted[i + 3];
+        atlas.data[o + 3] = painted[i + 3];
+        if (painted[i + 3] < 8) { atlas.data[o] = 88; atlas.data[o + 1] = 122; atlas.data[o + 2] = 44; continue; }      // clear pixels carry leaf green: the small mip levels grow no dark fringe
+        atlas.data[o] = painted[i]; atlas.data[o + 1] = painted[i + 1]; atlas.data[o + 2] = painted[i + 2];
       }
     }
   }

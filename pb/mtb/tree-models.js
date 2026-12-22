@@ -36,9 +36,11 @@ function barkColor(species, rng) {
   };
 }
 
+/** The painted sprays come in four pictures per species (paint-textures.js): beech 0, 8-10, oak 1, 11-13. */
+const variantTile = (tile, rng) => { const k = Math.floor(rng() * 4); return k === 0 || tile > TILE_ID.oak ? tile : (tile === TILE_ID.beech ? 7 : 10) + k; };
+
 /** Adds one leaf cluster: `cards` cards in a ball of radius `size` around `c`. `crown` = { cx, cy, cz, rad } shades by depth in the crown. */
 function addCluster(b, rng, c, size, cards, crown, style, shadeBoost = 1) {
-  const rect = tileRect(style.tile);
   const out = V3(c.x - crown.cx, c.y - crown.cy, c.z - crown.cz);
   const depth = clamp01(out.length() / crown.rad);
   const outN = out.clone().normalize();
@@ -53,7 +55,7 @@ function addCluster(b, rng, c, size, cards, crown, style, shadeBoost = 1) {
     const right = V3(-up.z * 0.4 + (rng() - 0.5), (rng() - 0.5) * 0.4, up.x * 0.4 + (rng() - 0.5)).cross(up).normalize();
     const half = size * (0.8 + rng() * 0.3);
     const ln = V3(dir.x * 0.5 + outN.x, dir.y * 0.5 + outN.y + 0.2, dir.z * 0.5 + outN.z).normalize();
-    const q = card(centre, right, up, half, half, ln, rect);
+    const q = card(centre, right, up, half, half, ln, tileRect(variantTile(style.tile, rng)));
     // the sprig grows from the bottom edge of its tile: shift the card up so the pivot sits at its centre of mass
     b.addArrays(q.pos, q.nor, q.idx, () => tint, q.uvs, style.tile + hash * 0.49);
   }

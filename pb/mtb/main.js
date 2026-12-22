@@ -13,7 +13,7 @@ import { createEnv, TIME_PRESETS, WEATHER_IDS, SEASON_IDS } from './env.js';
 import { createGroundMaterial } from './ground-shader.js';
 import { buildPlayWorld, stateAt } from './play-world.js';
 import { mapInput } from './world-build.js';
-import { buildWorldMap } from './world-map.js';
+import { buildWorldMap, sampleWorldMap } from './world-map.js';
 import { createRockView } from './rock-view.js';
 import { createWaterView } from './water-view.js';
 import { createRain, createLeaves, createShafts, createBirds, createInsects } from './effects.js';
@@ -203,7 +203,7 @@ async function boot() {
   const worldMaps = { cover: mapTexture(maps.cover), canopy: mapTexture(maps.canopy), field: mapTexture(maps.field, THREE.NearestFilter) };
   const saved0 = settingsOf(progress);
   const envParams = { time: param('time') || (readKey('pb_mtb_time') ? null : saved0.time !== 'random' ? saved0.time : null), weather: param('weather') || (readKey('pb_mtb_weather') ? null : saved0.weather !== 'random' ? saved0.weather : null), season: param('season') };
-  const env = createEnv({ noiseTexture: textures.noise, params: envParams });
+  const env = createEnv({ noiseTexture: textures.noise, canopyTexture: worldMaps.canopy, world: WORLD, params: envParams });
   env.uniforms.uSkyPaint.value = textures.sky;                      // the painted cloud tile
   if (holeMode) env.sky.visible = false;
   scene.add(env.sky);
@@ -237,7 +237,7 @@ async function boot() {
   let town = null;                                                       // the villages and castles: built behind the start card (ensureTown), they probe the ground under every wall
   mark('water+town');
   const junctions = findAllJunctions(field.network);
-  const props = createProps({ scene, env, surface, trails, decks, junctions });
+  const props = createProps({ scene, env, textures, surface, trails, decks, junctions });
   const riderLook = () => { const s = settingsOf(progress); void s; return { bike: progress.bk || 'hardtail', frame: COLOUR_HEX[progress.col] || COLOUR_HEX.red, helmet: HELMET_HEX[progress.hm] || HELMET_HEX.plain }; };
   let rider = createRider(env, riderLook());
   scene.add(rider.root);
@@ -655,6 +655,9 @@ async function boot() {
   let perfT = 0, perfFrames = 0;
   const wheelbase = rider.wheelbase;
   const extra = { dt: 0.016, pitch: 0, standing: false, spin: 0, brake: 0 };
+  let forestK = 1;
+  const forestAt = { x: 1e9, z: 1e9 };
+  const forestScratch = { grass: 0, built: 0, water: 0, rock: 0, cover: 0, height: 0, wet: 0 };
   const lampPos = new THREE.Vector3(), lampDir = new THREE.Vector3();
   let foamTimer = 0, safeT = 0, runTopKmh = 0;
   const frozen = () => game.mode === 'card' || game.mode === 'countdown';
@@ -719,6 +722,7 @@ async function boot() {
     rider.apply(bike, extra);
     rider.lamp(lampPos, lampDir);
     env.setLamp(lampPos, lampDir);
+    env.setRider(bike.x, bike.y, bike.z, bike.heading, bike.lean * 0.9, extra.pitch, rider.root.visible && !bike.crashed);
     if (replay) poseGhost(replay.ghost, replay.t, replay.trail);
     else if (game.mode === 'run' && ghostData && current.trail) { ghostRider.root.visible = true; poseGhost(ghostData, game.timeMs, current.trail); }
     else if (!replay) ghostRider.root.visible = false;
@@ -744,6 +748,10 @@ async function boot() {
 
     env.update(dt, camera, elapsed);
     env.setFogBase(surface.height(c.x, c.z));
+    const cover = Math.min(1, sampleWorldMap(maps, c.x, c.z, forestScratch).cover * 1.5), jumped = Math.hypot(c.x - forestAt.x, c.z - forestAt.z) > 20;
+    forestK = jumped ? cover : forestK + (cover - forestK) * Math.min(1, dt * 0.8);
+    forestAt.x = c.x; forestAt.z = c.z;
+    env.setForest(forestK); env.setFine(quality.id !== 'low');
     terrain.update(frozenCamera ? c.x : bike.x, frozenCamera ? c.z : bike.z);
     forest.update(c.x, c.z, bike.vx, bike.vz, elapsed);
     rockView.update(c.x, c.z);

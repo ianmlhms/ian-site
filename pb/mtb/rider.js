@@ -22,7 +22,7 @@ const DROPPER_BASE = 0.14, DROPPER_TRAVEL = 0.13;
 const THIGH = 0.43, SHIN = 0.43, UPPER_ARM = 0.3, FOREARM = 0.29, TORSO = 0.52;
 const CRANK_R = 0.17;
 const BAR_HALF = 0.37;
-const col = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+const col = (hex) => { const c = new THREE.Color().setHex(parseInt(hex.slice(1), 16), THREE.LinearSRGBColorSpace); return [c.r, c.g, c.b]; };      // the numbers as they are: the game shades in display space
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 const VERTEX = `
@@ -43,6 +43,7 @@ const FRAGMENT = `
     vec3 N = normalize(vN);
     if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vWorld);
+    ownShadow = 0.0;
     vec3 c = paintLightW(vC, N, mix(1.0, 0.8, uCloud * 0.6), 1.0, vWorld);
     c += uAmbSky * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0) * 0.12 * vC;              // a faint rim keeps the dark parts readable against the forest
     c *= 1.0 - 0.2 * uWet;

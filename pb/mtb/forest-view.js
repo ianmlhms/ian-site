@@ -54,7 +54,7 @@ const VERTEX = `
 `;
 const FRAGMENT = `
   precision highp float;
-  uniform sampler2D uNoise, uAtlas, uBarkBeech, uBarkOak;
+  uniform float uCrown; uniform sampler2D uNoise, uAtlas, uBarkBeech, uBarkOak;
   varying vec3 vColor; varying vec3 vNormal; varying float vDist; varying vec3 vWorld; varying float vHeight; varying vec2 vUv; varying float vLeaf; varying float vSeed;
   ${PAINT_LIGHT_GLSL}
   void main(){
@@ -68,10 +68,11 @@ const FRAGMENT = `
     float bump = 0.0;
     if (tile >= 0.0) {
       vec4 tex = texture2D(uAtlas, vUv);
-      if (tex.a < 0.5) discard;
+      if (tex.a < mix(0.5, 0.28, smoothstep(12.0, 70.0, vDist))) discard;                       // (the small mip levels thin the leaves out: a lower cut keeps far crowns full)
       float oak = step(0.5, tile) * step(tile, 1.5) + step(10.5, tile) * step(tile, 13.5);
       albedo = vColor * tex.rgb * mix(vec3(0.8, 0.97, 0.74) * mix(vec3(1.0), vec3(0.82, 0.96, 0.78), oak), vec3(1.04, 1.0, 0.96), uSeason);                // summer: fresh green (the painted sprigs are lime), autumn keeps the paint
       albedo.r = mix(albedo.r, min(albedo.r, albedo.g * 0.7), 1.0 - uSeason);               // summer leaves stay green: no lime-yellow crowns (autumn is the season option)
+      albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.8 + 0.2 * uSeason) * mix(vec3(0.96, 0.94, 1.0), vec3(1.0), uSeason);      // real beech green, not neon
       isLeaf = 1.0;
       // autumn: every tree turns at its own time, every cluster has its own colour (holly and spruce stay green)
       float evergreen = step(2.5, tile) * step(tile, 3.5) + step(5.5, tile) * step(tile, 6.5);
@@ -101,6 +102,8 @@ const FRAGMENT = `
       albedo *= mix(1.0, 0.42 + 0.46 * smoothstep(0.2, 0.95, vHeight), farCrown);
       albedo *= (0.62 + 0.76 * lf) * (0.86 + 0.28 * lf2);
       albedo = mix(albedo, albedo * vec3(1.35, 1.2, 0.5), farCrown * smoothstep(0.62, 0.8, lf) * 0.55 * smoothstep(0.35, 0.8, vHeight));      // sunlit yellow-green clumps near the tops
+      float farTurn = farCrown * smoothstep(vSeed - 0.25, vSeed + 0.1, uSeason * 1.25) * step(albedo.b * 1.6, albedo.g);                    // autumn reaches the far stand too (the bluish spruces stay)
+      albedo = mix(albedo, mix(vec3(0.95, 0.62, 0.14), vec3(0.78, 0.34, 0.1), fract(vSeed * 7.0)) * dot(albedo, vec3(0.3, 0.59, 0.11)) * 1.9, farTurn * 0.85);
       albedo *= 0.88 + 0.24 * k;
       N = normalize(mix(N, vec3(0.0, 1.0, 0.0), farCrown * 0.5));
     }
@@ -113,10 +116,14 @@ const FRAGMENT = `
     if (isLeaf > 0.5) {
       float wrap = dot(N, L) * 0.5 + 0.5;
       vec3 Nl = normalize(mix(N, L, 0.25));
-      col = paintLightW(albedo, Nl, sunMul, shade, vWorld);
+      lightUnder = uCrown > 0.5 ? 1.0 - smoothstep(0.5, 0.95, vHeight) : 1.0;            // the crowns stand in the sun, ferns and shrubs below them do not
+      float fleck;
+      col = paintLightLeaf(albedo, Nl, sunMul, shade, vWorld, fleck);
+      sunMul *= fleck * 0.8 + 0.2;
       float trans = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 4.0) * (1.0 - wrap * 0.4);
-      col += albedo * vec3(0.9, 1.0, 0.35) * uSunColor * trans * 0.55 * sunMul;
+      col += albedo * vec3(0.86, 1.0, 0.42) * uSunColor * trans * 0.6 * sunMul;
     } else {
+      lightUnder = farCrown > 0.5 ? 1.0 - smoothstep(0.3, 0.8, vHeight) : 1.0;
       if (tile < -1.5) { float dist = length(cameraPosition - vWorld); N = bumpNormal(N, vWorld, bump, 0.05 * (1.0 - smoothstep(10.0, 40.0, dist))); }
       col = paintLightW(albedo * (tile < -1.5 ? 1.12 : 1.3), N, sunMul, 1.1, vWorld);                // bark: lifted out of the shade, stems read as stems, not as poles
     }
@@ -133,11 +140,11 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
   const group = new THREE.Group();
   group.name = 'mtb-forest';
   scene.add(group);
-  const make = (bend, flutter) => new THREE.ShaderMaterial({
-    uniforms: { ...env.uniforms, uAtlas: { value: textures.leafAtlas }, uBarkBeech: { value: textures.barkBeech }, uBarkOak: { value: textures.barkOak }, uBend: { value: bend }, uFlutter: { value: flutter } },
+  const make = (bend, flutter, crown = 0) => new THREE.ShaderMaterial({
+    uniforms: { ...env.uniforms, uAtlas: { value: textures.leafAtlas }, uBarkBeech: { value: textures.barkBeech }, uBarkOak: { value: textures.barkOak }, uBend: { value: bend }, uFlutter: { value: flutter }, uCrown: { value: crown } },
     vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
   });
-  const treeMat = make(0.035, 0.05), lowMat = make(0.012, 0.03), deadMat = make(0.0, 0.0), grassMat = make(0.16, 0.02);
+  const treeMat = make(0.035, 0.05, 1), lowMat = make(0.012, 0.03), deadMat = make(0.0, 0.0), grassMat = make(0.16, 0.02);
 
   // name, geometry, material, capacity, stride of its source list
   const defs = {

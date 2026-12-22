@@ -1,5 +1,5 @@
-/* Draws the sandstone: one instanced mesh per model and level of detail, painted in the fragment shader (strata from the world height, honeycomb weathering,
- * dark water streaks, moss on the ledges and the damp foot), lit like the rest of the world. Rocks come from rocks.js per 32 m block. */
+/* Draws the sandstone: one instanced mesh per model and level of detail, painted in the fragment shader (beds from the world height that run on from rock to rock,
+ * open joints, dark water streaks, moss on the ledges and the damp foot), lit like the rest of the world. Rocks come from rocks.js per 32 m block. */
 import { BLOCK, R_STRIDE, KIND } from './rocks.js';
 import { buildRockModels } from './rock-models.js';
 import { PAINT_LIGHT_GLSL } from './light-glsl.js';
@@ -7,6 +7,7 @@ import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const THREE = window.THREE;
 const REFILL_DISTANCE = 6;
 const CAPACITY = { slabA: 260, slabB: 260, overhang: 120, boulderA: 260, boulderB: 260, stone: 500 };
+const CRAG = 0.45;                      // some walls are drawn this much taller than they collide (the camera and the bike are kept off them at every height)
 const NAMES = ['slabA', 'slabB', 'overhang', 'boulderA', 'boulderB', 'stone'];
 
 const VERTEX = `
@@ -23,6 +24,8 @@ const VERTEX = `
     p = vec3(cy * p.x + sy * p.z, p.y, -sy * p.x + cy * p.z);
     n = vec3(cy * n.x + sy * n.z, n.y, -sy * n.x + cy * n.z);
     vec3 world = p + iPos;
+    // no two rocks alike: the face swells and falls back over a few metres (never at the buried foot)
+    world.xz += n.xz * (1.0 - aSkirt) * 0.13 * (sin(world.x * 0.9 + world.y * 1.3 + iRot.w * 6.0) + sin(world.z * 1.1 - world.y * 0.8 + iRot.w * 9.0));
     world.y -= sink * aSkirt;
     vWorld = world; vNormal = n; vColor = color; vLocalY = position.y * iScale.y; vSeed = iRot.w; vTop = position.y; vMP = position * iScale;
     vec4 mv = viewMatrix * vec4(world, 1.0);
@@ -38,20 +41,7 @@ const FRAGMENT = `
   ${PAINT_LIGHT_GLSL}
   const float SCALE = 0.21;                                           // 1 / metres per texture repeat
   float lum(vec3 c){ return dot(c, vec3(0.3, 0.59, 0.11)); }
-  float hashPit(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  // honeycomb weathering (Wabenverwitterung): small round pits typical of Mullerthal sandstone, found with a 3x3 jittered-cell search (cheap Worley noise)
-  float pits(vec2 uv){
-    vec2 g = floor(uv), f = fract(uv);
-    float d = 2.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        vec2 o = vec2(float(i), float(j));
-        vec2 r = o + vec2(hashPit(g + o), hashPit(g + o + vec2(3.3, 1.7))) - f;
-        d = min(d, dot(r, r));
-      }
-    }
-    return sqrt(d);
-  }
+  float hash1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   // the painted material, projected from the three world axes (faces are painted from the side they face)
   vec3 tri(sampler2D t, vec3 P, vec3 w, float s){
     vec3 c = vec3(0.0);
@@ -68,35 +58,38 @@ const FRAGMENT = `
     float nA = texture2D(uNoise, P.xz * 0.05 + P.y * 0.03).r;
     float nB = texture2D(uNoise, P.xz * 0.13 + P.y * 0.11).g;
     float nC = texture2D(uNoise, P.xz * 0.45 + P.y * 0.4).b;
-    // sandstone: the painted wall, a little greyer and cooler than the paint (the real rock is grey-ochre, not orange), large-scale tone changes per layer
+    // Luxembourg sandstone: thick beds that run on from rock to rock (they are read from the world height, not from the model), rounded edges with dark open joints between them,
+    // grey and ochre by the bed, a black weathering crust running down from the edges, green where it stays damp
+    float along = abs(N.x) > abs(N.z) ? P.z : P.x;
+    float yw = P.y + (nA - 0.5) * 1.5 + (nB - 0.5) * 0.5;
+    float bed = yw * 0.72 + 0.34 * sin(yw * 1.3), id = floor(bed), f = fract(bed);
+    float rim = min(f, 1.0 - f);
+    float open = smoothstep(0.28, 0.6, texture2D(uNoise, vec2(along * 0.05, id * 0.17 + 0.05)).g);        // how far a joint is weathered open along its length
+    float joint = (1.0 - smoothstep(0.015, 0.05 + 0.09 * open, rim)) * (0.35 + 0.65 * open);
+    float vj = along * (0.24 + 0.14 * hash1(id)) + hash1(id + 7.0) * 9.0 + (nC - 0.5) * 0.09;                 // upright cracks: every bed breaks at its own places
+    float crack = (1.0 - smoothstep(0.006, 0.03, abs(fract(vj) - 0.5))) * step(0.45, hash1(floor(vj) + id * 3.1));
+    float belly = pow(clamp(rim * 2.0, 0.0, 1.0), 0.4);                                  // the rounded face of a bed
+    float face = 1.0 - w.y;
     vec3 sand = tri(uRock, P, w, SCALE);
-    float tone = texture2D(uNoise, vec2(floor(P.y * 1.3 + nA * 3.0) * 0.37 + 0.11, vSeed * 0.5)).g;
-    sand = mix(vec3(lum(sand)), sand, 0.52) * mix(vec3(0.97, 0.95, 0.87), vec3(0.87, 0.88, 0.85), tone);
-    sand *= 0.84 + 0.3 * nB;
     float sandL = lum(sand);
-    // moss cover: thick on the up-facing parts and the damp foot, patchy on the faces (north faces and shade carry more), thicker when wet
-    float damp = 1.0 - smoothstep(0.1, 2.2, vLocalY);
-    // ivy / moss curtains hang from the top edges down the faces in vertical strips
-    float curtain = smoothstep(0.5, 0.78, texture2D(uNoise, vec2((P.x + P.z) * 0.9, P.y * 0.05 + vSeed)).g) * smoothstep(0.25, 0.9, vTop) * (1.0 - w.y);
-    float mossAmt = smoothstep(0.4, 0.95, N.y) * 0.85 + damp * 0.7 + (1.0 - w.y) * 0.3 + curtain * 0.7;
-    mossAmt = mossAmt * smoothstep(0.2, 0.75, nA * 0.5 + nB * 0.5 + 0.12 + uWet * 0.2 + (1.0 - clamp(dot(N, normalize(uSunDir)), 0.0, 1.0)) * 0.18);
-    mossAmt = clamp(mossAmt, 0.0, 0.92);
-    vec3 mossT = uDetail > 0.5 ? tri(uRockMoss, P, w, SCALE * 0.9) : vec3(0.36, 0.5, 0.2);
-    mossT = mix(mossT, mossT * vec3(0.78, 0.98, 0.64), 0.18);
-    vec3 albedo = mix(sand, mossT, mossAmt) * mix(vec3(1.0), vColor, 0.55) * 1.04;
-    // pits and cracks darken (the painting has them; this adds fine grain from the noise)
-    albedo *= 0.9 + 0.2 * nC;
-    // dark water streaks running down the faces
-    float streak = texture2D(uNoise, vec2((P.x + P.z) * 0.8, P.y * 0.03)).g;
-    albedo *= 1.0 - 0.38 * smoothstep(0.55, 0.88, streak) * (1.0 - w.y) * (1.0 - mossAmt * 0.6);
-    float bumpL = mix(sandL, lum(mossT), mossAmt);
-    if (uDetail > 0.5) {                                // honeycomb pits: sheltered, drier faces only (exposed tops and mossy patches wash them out)
-      vec2 hc = (abs(N.x) > abs(N.z) ? P.yz : P.xy) * 2.2 + vSeed * 17.0;
-      float pit = smoothstep(0.3, 0.05, pits(hc));
-      float pitMask = pit * (1.0 - smoothstep(0.5, 0.88, N.y)) * (1.0 - mossAmt * 0.85);
-      albedo *= 1.0 - 0.3 * pitMask;
-      bumpL -= pitMask * 0.6;
-    }
+    sand = mix(vec3(sandL), sand, 0.42) * mix(vec3(1.0, 0.95, 0.86), vec3(0.8, 0.83, 0.84), hash1(id + 3.0));
+    sand = mix(sand, vec3(lum(sand)) * vec3(1.02, 0.98, 0.9), 0.35);
+    sand *= (0.78 + 0.36 * nB) * (0.96 + 0.05 * sin(yw * 23.0 + nA * 9.0));
+    float streak = texture2D(uNoise, vec2((P.x + P.z) * 0.33, P.y * 0.045 + 0.2)).g;
+    sand *= 1.0 - 0.5 * smoothstep(0.5, 0.78, streak + 0.12 * (1.0 - f)) * face;
+    // moss: cushions on every ledge and on top, a green skin on the damp foot and on the shaded sides, more when it is wet
+    float damp = 1.0 - smoothstep(0.1, 2.4, vLocalY);
+    float ledge = (1.0 - smoothstep(0.03, 0.2, f)) * open;
+    float shadeSide = 1.0 - clamp(dot(N, normalize(uSunDir)), 0.0, 1.0);
+    float mossAmt = smoothstep(0.35, 0.8, N.y) * 0.95 + damp * 0.45 + ledge * 0.6 * face + face * shadeSide * 0.22 + uWet * 0.1;
+    mossAmt = clamp(mossAmt * smoothstep(0.3, 0.68, nA * 0.45 + nB * 0.4 + nC * 0.25 + 0.06 + smoothstep(0.4, 0.8, N.y) * 0.25), 0.0, 0.94);
+    float curtain = smoothstep(0.5, 0.78, texture2D(uNoise, vec2((P.x + P.z) * 0.9, P.y * 0.05 + vSeed)).g) * smoothstep(0.25, 0.9, vTop) * face;     // ivy hanging over the edge
+    vec3 mossT = uDetail > 0.5 ? tri(uMoss, P, w, 0.5) : vec3(0.36, 0.5, 0.2);
+    mossT = mix(vec3(lum(mossT)), mossT, 0.66) * vec3(0.98, 0.92, 0.9) * (0.62 + 0.6 * nC);
+    float dark = (1.0 - 0.72 * joint * face) * (1.0 - 0.55 * crack * face);
+    vec3 albedo = mix(sand * dark, mossT * mix(dark, 1.0, 0.5), mossAmt) * mix(vec3(1.0), vColor, 0.5) * 1.06;
+    albedo *= 0.88 + 0.24 * nC;
+    float bumpL = 0.13 * belly * face * (1.0 - 0.6 * mossAmt) - 0.05 * crack * face + 0.05 * nC + 0.05 * mix(sandL, lum(mossT), mossAmt);       // metres
     if (abs(vSeed - 2.0) < 0.01) {                       // old rough masonry (the footbridge): irregular courses of dark wet stone, moss and ivy
       float across = abs(N.z) > 0.5 ? vMP.x : vMP.z;
       float row = floor(vMP.y / 0.32 + 0.35 * sin(across * 0.9));
@@ -108,16 +101,16 @@ const FRAGMENT = `
       float ivy = smoothstep(0.35, 0.65, texture2D(uNoise, vMP.xy * 0.35 + 0.2).b + 0.25 * (1.0 - smoothstep(0.0, 2.2, vMP.y + 2.2)));
       albedo = mix(stone, mossT * vec3(0.68, 0.84, 0.58), clamp(0.28 + ivy * 0.5 + mossAmt * 0.4, 0.0, 0.85));
       albedo *= 1.0 - 0.55 * joint;
-      bumpL = lum(albedo) + (1.0 - joint) * 0.2;
+      bumpL = 0.03 * lum(albedo) + (1.0 - joint) * 0.02;
     }
     if (vSeed > 2.5) {                                    // stones in and by the water: dark, wet, mossy, with a lit rim
       vec3 wet = tri(uRockWet, P, w, 0.45);
       albedo = mix(wet, mossT * vec3(0.56, 0.68, 0.46), 0.35 + 0.3 * nB) * 1.08;
       // ferns and ivy hang from the top edge down the wet face (the Schiessentuempel ledge, the bank boulders)
       albedo = mix(albedo, mossT * vec3(0.52, 0.78, 0.4), curtain * 0.6);
-      bumpL = lum(wet);
+      bumpL = 0.05 * lum(wet) + 0.05 * nC;
     }
-    if (uDetail > 0.5) N = bumpNormal(N, P, bumpL, 0.035 * (1.0 - smoothstep(20.0, 70.0, vDist)));
+    if (uDetail > 0.5) N = bumpNormal(N, P, bumpL, 1.0 - smoothstep(25.0, 80.0, vDist));
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
     vec3 col = paintLightW(albedo, N, sunMul, 1.35, P);
     col *= 1.0 - 0.25 * uWet;
@@ -180,7 +173,7 @@ export function createRockView({ scene, rocks, env, quality, textures }) {
           const o = s.n++;
           s.pos.array[o * 3] = x; s.pos.array[o * 3 + 1] = t[i + 1]; s.pos.array[o * 3 + 2] = z;
           s.rot.array[o * 4] = t[i + 3]; s.rot.array[o * 4 + 1] = t[i + 4]; s.rot.array[o * 4 + 2] = t[i + 8]; s.rot.array[o * 4 + 3] = t[i + 10];
-          s.scl.array[o * 3] = t[i + 5]; s.scl.array[o * 3 + 1] = t[i + 6]; s.scl.array[o * 3 + 2] = t[i + 7];
+          s.scl.array[o * 3] = t[i + 5]; s.scl.array[o * 3 + 1] = t[i + 6] * (kind <= KIND.overhang ? 1 + CRAG * t[i + 10] * t[i + 10] : 1); s.scl.array[o * 3 + 2] = t[i + 7];
           if (lod === 'near') nNear++; else nFar++;
         }
       }

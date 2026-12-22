@@ -37,6 +37,10 @@ const WEATHER = Object.freeze({
   rain: { cloud: 1, sun: 0.12, fog: 4.2, grey: 0.82, dim: 0.6, wet: 1, rain: 1, amb: 1.45, hd: 0.0012, milk: 0.1 },
 });
 
+/* the forest's own light: ambient tint under the canopy (clear / grey sky), colour of the lit air, its density per metre (noon, added at a low sun, added when wet) */
+const UNDER_CLEAR = [0.8, 0.92, 0.72], UNDER_GREY = [0.8, 0.88, 0.78], AIR_GREEN = [0.72, 0.84, 0.56];
+const AIR_NOON = 0.0075, AIR_LOW = 0.008, AIR_WET = 0.005;
+
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -63,7 +67,7 @@ function writeChoice(key, value) {
   try { localStorage.setItem(key, value); } catch (error) { console.warn('[mtb] could not store the choice', error); }
 }
 
-export function createEnv({ noiseTexture, params = {} }) {
+export function createEnv({ noiseTexture, canopyTexture, world, params = {} }) {
   const timeIds = Object.keys(TIME_PRESETS);
   const choose = (param, ids, key, fallback) => (param && (param === 'random' || ids.includes(param)) ? param : readChoice(key, ids, fallback));
   let timeMode = choose(params.time, timeIds, STORE.time, 'random');
@@ -83,11 +87,15 @@ export function createEnv({ noiseTexture, params = {} }) {
     uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 },
     uSeason: { value: 0 }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
     uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
+    uCanopyTex: { value: canopyTexture }, uFleckTex: { value: noiseTexture }, uWorldInv: { value: new THREE.Vector2(1 / world.width, 1 / world.depth) },
+    uUnderTint: { value: V() }, uAirColor: { value: V() }, uAirSun: { value: V() }, uAir: { value: 0 }, uFine: { value: 1 },
+    uRider: { value: new THREE.Vector4() }, uRiderF: { value: new THREE.Vector4(1, 0, 0, 0) },
   };
   const cur = { cloud: 0.3, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0, season: seasonId === 'autumn' ? 1 : 0 };
   let target = WEATHER[weatherId];
   let seasonTarget = seasonId === 'autumn' ? 1 : 0;
   const state = { hour, timeId, weatherId, seasonId, rain: 0, night: 0, lamp: 0 };
+  let inForest = 1;                                                                    // 0 open land .. 1 under the trees (setForest)
   const sunTmp = new THREE.Vector3(), moonTmp = new THREE.Vector3();
 
   function apply(dt, snap) {
@@ -119,6 +127,13 @@ export function createEnv({ noiseTexture, params = {} }) {
     u.uFogHD.value = cur.hd * (night > 0.5 ? 0.6 : 1); u.uFogHF.value = 0.05;
     u.uCloud.value = cur.cloud; u.uWet.value = cur.wet; u.uRain.value = cur.rain; u.uStars.value = kf.stars * (1 - cur.cloud * 0.9);
     u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey; u.uSeason.value = cur.season;
+    // under the trees: dim green light (flatter when the sky is grey), and the lit air between the trunks: thicker in the cool hours and in the wet
+    const day = smooth(-8, 14, kf.el), low = 1 - smooth(8, 40, kf.el);
+    u.uUnderTint.value.set(...lerp3(UNDER_CLEAR, UNDER_GREY, cur.grey));
+    const airBase = lerp3(fog, AIR_GREEN.map((v) => v * (0.12 + 0.88 * day) * dim), 0.62 * (1 - cur.milk));
+    u.uAirColor.value.set(...airBase.map((v) => v * (0.72 + 0.16 * cur.grey)));
+    u.uAirSun.value.copy(u.uSunColor.value).multiplyScalar(0.55);
+    u.uAir.value = (AIR_NOON + AIR_LOW * low + AIR_WET * cur.wet) * (0.06 + 0.94 * inForest);
     // the bike lamp: on from dusk, at night, and a little in thick fog or heavy rain
     const lamp = Math.max(smooth(0.45, -1, kf.el) * 0.9 + night * 0.1, (cur.fog > 6 || cur.rain > 0.5) ? 0.3 * (1 - smooth(10, 40, kf.el) * 0.7) : 0);
     u.uLampOn.value = Math.min(1, lamp);
@@ -208,6 +223,15 @@ export function createEnv({ noiseTexture, params = {} }) {
       seasonId = id === 'random' ? pick(RANDOM_SEASON) : id; seasonTarget = seasonId === 'autumn' ? 1 : 0; state.seasonId = seasonId;
     },
     setHour(h) { hour = h; state.hour = h; },
+    /** How deep in the trees the camera stands (0 .. 1), eased by the caller: the lit air belongs to the forest, the open valley stays clear. */
+    setForest(k) { inForest = k; },
+    /** The finer sun flecks and the shade of the forest edge: not on the low graphics level. */
+    setFine(on) { u.uFine.value = on ? 1 : 0; },
+    /** Where the bike stands, for its shadow: contact point, heading, lean and pitch (rad); on = false: no shadow (a crash, the camera on tour). */
+    setRider(x, y, z, heading, lean, pitch, on) {
+      u.uRider.value.set(x, y, z, on ? 1 : 0);
+      u.uRiderF.value.set(Math.cos(heading) * Math.cos(pitch), Math.sin(heading) * Math.cos(pitch), -Math.sin(lean), Math.sin(pitch));
+    },
     /** The height fog pools below this level (set every frame to the ground under the camera): valleys are misty, the rim stays clear. */
     setFogBase(y) { u.uFogBase.value = y - 3; },
     /** The bike lamp: world position and direction (from the rider model). */
