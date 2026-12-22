@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Colour Word Match - Arcade</title>
+<title data-en="Colour Word Match - Arcade">Colour Word Match - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -34,22 +34,22 @@ body{user-select:none;-webkit-user-select:none}
 /* sideways phone: all four answers in one row, a timed game can not be scrolled */
 @media(max-height:420px){.arcade-stage{padding-top:44px}.clash{gap:6px}#word{font-size:44px}#buttons{grid-template-columns:repeat(4,1fr);gap:6px}.opt{min-height:48px;font-size:14px}}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="color-clash" data-arcade-title="Colour Word Match"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="color-clash" data-arcade-title="Colour Word Match"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
   <div class="clash">
     <div class="timer" aria-hidden="true"><div id="timerFill"></div></div>
-    <p class="prompt">What colour is the text?</p>
+    <p class="prompt" data-en="What colour is the text?">Wéi eng Faarf huet d'Schrëft?</p>
     <div id="word" aria-live="polite">RED</div>
     <div id="buttons"></div>
     <p id="feedback" role="status"></p>
   </div>
   <div class="arcade-hud">
-    <span class="arcade-pill">Score <b id="score">0</b></span>
-    <span class="arcade-pill">Streak <b id="streak">0</b></span>
-    <span class="arcade-pill">Level <b id="level">1</b></span>
-    <span class="arcade-pill">Lives <b id="lives">3</b></span>
+    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
+    <span class="arcade-pill"><span data-en="Streak">Serie</span> <b id="streak">0</b></span>
+    <span class="arcade-pill"><span data-en="Level">Level</span> <b id="level">1</b></span>
+    <span class="arcade-pill"><span data-en="Lives">Liewen</span> <b id="lives">3</b></span>
   </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -59,8 +59,8 @@ body{user-select:none;-webkit-user-select:none}
       <p id="panelBody" hidden></p>
       <div id="panelExtra"></div>
       <div class="arcade-actions">
-        <button class="arcade-btn" id="primary" type="button">Play</button>
-        <button class="arcade-btn secondary" id="secondary" type="button" hidden>Menu</button>
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
       </div>
     </div>
   </div>
@@ -94,7 +94,7 @@ const bestText=()=>best===null?'-':String(best);
 const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
   panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
 let panelAction=null,panelAction2=null,overlayAt=0;
-function showPanel({title,body='',big=null,bestLine='',extra=null,label='Play',action=null,label2='',action2=null}){
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
   panelTitle.textContent=title;
   panelBody.textContent=body;panelBody.hidden=!body;
   panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
@@ -129,6 +129,7 @@ const COLORS=[
   {name:'YELLOW',hex:COLOR.amber},{name:'PURPLE',hex:COLOR.violet},{name:'ORANGE',hex:'#ff9a5c'},
   {name:'PINK',hex:'#ff7ac6'},{name:'CYAN',hex:COLOR.cyan}
 ];
+const shown=name=>L({RED:'ROUT',BLUE:'BLO',GREEN:'GRÉNG',YELLOW:'GIEL',PURPLE:'MOF',ORANGE:'ORANGE',PINK:'ROSA',CYAN:'TIERKIS'}[name],name);
 const START_LIVES=3,TICK_MS=100,ROUND_PAUSE_MS=400,SLOW_PAUSE_MS=300,LOW_TIME=30,FULL_TIME=100;
 let score=0,streak=0,level=1,lives=START_LIVES,timeLeft=FULL_TIME,correct='',locked=false,state='ready',roundTimer=0,tickTimer=0;
 
@@ -148,7 +149,7 @@ function loseLife(){
   state='over';locked=true;clearTimeout(roundTimer);roundTimer=0;
   Arcade.gameOver(score);
   const isBest=recordBest(score);
-  showPanel({title:'Game over',big:score,bestLine:isBest?'New best!':'Best '+bestText(),body:'You ran out of lives.',label:'Play again',action:startGame});
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('Keng Liewe méi.','You ran out of lives.'),label:L('Nach eng Kéier','Play again'),action:startGame});
   return true;
 }
 function setFeedback(kind,text){const f=$('feedback');f.className=kind;f.textContent=text}
@@ -156,7 +157,7 @@ function newRound(){
   const textColor=COLORS[Math.floor(Math.random()*COLORS.length)];
   const wordColor=COLORS[Math.floor(Math.random()*COLORS.length)];
   correct=textColor.name;
-  $('word').textContent=wordColor.name;
+  $('word').textContent=shown(wordColor.name);
   $('word').style.color=textColor.hex;
   const opts=[textColor];
   while(opts.length<Math.min(4+Math.floor(level/3),6)){
@@ -166,7 +167,7 @@ function newRound(){
   opts.sort(()=>Math.random()-0.5);
   $('buttons').replaceChildren(...opts.map(o=>{
     const b=document.createElement('button');
-    b.type='button';b.className='opt';b.textContent=o.name;b.style.background=o.hex;b.style.color=inkOn(o.hex);
+    b.type='button';b.className='opt';b.textContent=shown(o.name);b.style.background=o.hex;b.style.color=inkOn(o.hex);
     b.addEventListener('click',()=>answer(o.name));
     return b;
   }));
@@ -182,10 +183,10 @@ function answer(name){
   if(name===correct){
     score+=10+streak*2;Arcade.score(score);streak++;
     level=Math.floor(streak/5)+1;
-    setFeedback('good','Correct!');
+    setFeedback('good',L('Richteg!','Correct!'));
   }else{
     streak=0;score=Math.max(0,score-5);Arcade.score(score);
-    setFeedback('bad','It was '+correct.toLowerCase());
+    setFeedback('bad',L('Et war ','It was ')+shown(correct).toLowerCase());
     if(loseLife()){updateHud();return}
   }
   updateHud();
@@ -196,7 +197,7 @@ function tick(){
   timeLeft-=1.5+level*0.3;
   if(timeLeft<=0){
     streak=0;score=Math.max(0,score-3);Arcade.score(score);
-    setFeedback('slow','Too slow!');
+    setFeedback('slow',L('Ze lues!','Too slow!'));
     timeLeft=0;
     if(loseLife()){updateHud();$('timerFill').style.width='0%';return}
     updateHud();nextRoundSoon(SLOW_PAUSE_MS);
@@ -215,7 +216,7 @@ function startGame(){
 function pauseGame(){
   if(state!=='playing')return;
   state='paused';
-  showPanel({title:'Paused',label:'Resume',action:()=>{state='playing';if(roundTimer===-1){roundTimer=0;newRound()}}});
+  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing';if(roundTimer===-1){roundTimer=0;newRound()}}});
 }
 /* keyboard: 1-6 picks the matching button */
 document.addEventListener('keydown',e=>{
@@ -226,7 +227,7 @@ document.addEventListener('keydown',e=>{
 });
 Arcade.onRestart(startGame);
 newRound();updateHud();
-showPanel({title:'Colour Word Match',body:'Tap the button that matches the colour of the word - not what it says. Keys 1-6 work too. A wrong or slow answer costs a life, you have three.',label:'Play',action:startGame});
+showPanel({title:'Colour Word Match',body:L('Tipp op de Knäppchen mat der Faarf vun der Schrëft, net op dat, wat do steet. D\'Tasten 1–6 ginn och. Eng falsch oder ze lues Äntwert kascht e Liewen, du hues der dräi.','Tap the button that matches the colour of the word - not what it says. Keys 1-6 work too. A wrong or slow answer costs a life, you have three.'),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
 </html>
