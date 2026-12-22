@@ -191,16 +191,33 @@ const { chromium } = require('playwright');
         ai.move(guest, 1 / 30, i / 30);
         if (guest.x > -30) room = Math.min(room, Math.hypot(fast.x - guest.x, fast.z - guest.z));
       }
-      // Nobody stands nose to nose with the player for good.
-      ai.reset();
-      const lane = edge(node(200, 200), node(100, 200));
-      const facing = car(0, lane, 50);
-      const blocker = { ...player, x: 140, z: 200 };
-      let gone = 0;
-      for (let i = 0; i < 600 && facing.e; i++) {
-        ai.move(blocker, 1 / 30, i / 30);
-        gone = i / 30;
-      }
+      // Nose to nose with a player who stands still. On a narrow road the car
+      // backs off, on a wide one it drives around. It never vanishes in view.
+      const lane = edge(node(200, 200), node(100, 200)),
+        street = edge(node(200, 300), node(100, 300));
+      Object.assign(street, { w: 3.6, one: false });
+      const standoff = (road, x, z, heading, seconds = 24) => {
+        ai.reset();
+        const c = car(0, road, 50),
+          blocker = { ...player, x, z, heading };
+        let near = Infinity,
+          vanished = false,
+          waited = 0;
+        for (let i = 0; i < seconds * 30; i++) {
+          ai.move(blocker, 1 / 30, i / 30);
+          if (!c.e) {
+            const ahead = (c.x - x) * Math.cos(heading) + (c.z - z) * Math.sin(heading);
+            vanished = c.x > 101 && ahead > Math.hypot(c.x - x, c.z - z) / 2;
+            break;
+          }
+          if (c.v === 0 && !waited) waited = i / 30;
+          for (const k of [-1, 0, 1])
+            near = Math.min(near, Math.hypot(c.x + (k * Math.cos(c.h) * 2.4) / 2 - x, c.z + (k * Math.sin(c.h) * 2.4) / 2 - z));
+        }
+        return { x: c.x, near, vanished };
+      };
+      const narrow = standoff(lane, 140, 200, 0),
+        wide = standoff(street, 140, 298.6, 0);
       // A hairpin made of short pieces, 24 degrees each, after a straight.
       ai.reset();
       under = null;
@@ -222,14 +239,8 @@ const { chromium } = require('playwright');
         if (bending.e && bending.e !== straight && bending.e.len < 10) inBend = Math.max(inBend, bending.v);
       }
       // The same across the bonnet, but a car queueing behind the player stays.
-      const stays = (x, z, heading) => {
-        ai.reset();
-        const c = car(0, lane, 50);
-        for (let i = 0; i < 600 && c.e; i++) ai.move({ ...player, x, z, heading }, 1 / 30, i / 30);
-        return !!c.e;
-      };
-      const across = stays(141, 196, Math.PI / 2),
-        queued = stays(140, 200, lane.h);
+      const across = standoff(lane, 141, 198.6, Math.PI / 2),
+        queued = standoff(lane, 140, 200, lane.h);
       under = null;
       ai.reset();
       const e = edge(node(-100, 0), node(100, 0));
@@ -249,7 +260,8 @@ const { chromium } = require('playwright');
         lets,
         nearSide,
         room,
-        gone,
+        narrow,
+        wide,
         inBend,
         across,
         queued,
@@ -267,9 +279,11 @@ const { chromium } = require('playwright');
     assert(turn.cleared && turn.z < -4 && turn.speed === 0 && turn.reason === 'junction');
     assert(result.paired && result.waits && result.goes);
     assert(result.lets && result.room > 16, 'cars give way to the player');
-    assert(result.gone > 9 && result.gone < 15, 'a stand-off ends');
+    for (const q of [result.narrow, result.wide, result.across, result.queued]) assert(!q.vanished);
+    assert(result.narrow.x > 151, 'a car backs off on a narrow road');
+    assert(result.wide.x < 135 && result.wide.near > 1.9, 'a car drives around the player on a wide road');
     assert(result.inBend > 5 && result.inBend < 13, 'traffic slows down for a hairpin');
-    assert(!result.across && result.queued, 'only a car across the bonnet leaves, not one in the queue');
+    assert(result.across.x > 151 && result.queued.x < 148, 'only a car across the bonnet backs off');
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);
       assert.deepEqual(q.crossed, [1, 0]);
