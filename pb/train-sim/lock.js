@@ -19,4 +19,6 @@
   const raw = readRaw();
   TS.careerLock = CAREER_IDS.includes(raw) ? raw : null;
   if (TS.careerLock === 'tram') document.title = TRAM_TAB_TITLE;   // read by arcade-kit.js as the standalone bar title
+  window.__barName = TS.careerLock === 'tram' ? { lb: 'Tramsimulator Lëtzebuerg 🚊', en: 'Tram Simulator Luxembourg 🚊' }
+    : { lb: 'Zuchsimulator Lëtzebuerg 🚆', en: 'Train Simulator Luxembourg 🚆' };
 })();
