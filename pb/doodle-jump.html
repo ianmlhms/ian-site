@@ -228,7 +228,9 @@ function update(){
   let topP=platforms.length?Math.min(...platforms.map(p=>p.y)):camY+H;
   while(topP>camY-60){
     topP-=PLATFORM_GAP+Math.min(MAX_EXTRA_GAP,score/GAP_GROWTH_DIV)+Math.random()*25;   // platforms drift further apart as you climb
-    platforms.unshift(genPlatform(topP));
+    const next=genPlatform(topP);
+    if(next.type==='breaking'&&platforms[0]?.type==='breaking')next.type='normal';   // two in a row can be wider than a jump
+    platforms.unshift(next);
   }
   if(player.y-camY>H+60)endGame();
 }
