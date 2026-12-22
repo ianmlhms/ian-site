@@ -198,7 +198,7 @@ Played in about 170 keyboard drives from Weiswampach to Rumelange and in one 15 
 
 ### Walls in the road
 
-A check with rays along the lanes found eleven walls inside nine tunnels: feet of houses above the tube, tested only every 6 m. They are tested every 1.2 m now. Station platforms took their height from the ground and dipped into five underpasses. They follow the track now. `tunnels.cjs` and `underpasses.cjs` cover both.
+A check with rays along the lanes found eleven walls inside nine tunnels: feet of houses above the tube, tested only every 6 m. They are tested every 1.2 m now. Station platforms took their height from the ground and dipped into five underpasses. They follow the track now. `tunnels.cjs` and `underpasses.cjs` cover both. Garden walls and trees of the map stood inside some tunnel mouths, one wall blocked the A7 near the Stafelter. `tunnels.cjs` now also asks the collision grid along every lane.
 
 ### Tablet
 

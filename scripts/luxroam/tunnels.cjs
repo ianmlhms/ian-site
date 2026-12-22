@@ -22,6 +22,7 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
         done = new Set(),
         found = [],
         across = [],
+        solid = [], // what the car would drive into
         ray = new THREE.Raycaster();
       const up = new THREE.Vector3(0, 1, 0);
       let rays = 0;
@@ -45,10 +46,14 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
           done.add(q);
           const dx = (q.b.x - q.a.x) / q.len,
             dz = (q.b.z - q.a.z) / q.len;
+          roam.collider.update({ x: (q.a.x + q.b.x) / 2, z: (q.a.z + q.b.z) / 2 });
           for (let u = 1; u < q.len; u += 2.5)
             for (const v of [0.7 - q.w, 0, q.w - 0.7]) {
               rays++;
               const at = [q.a.x + dx * u - dz * v, q.a.z + dz * u + dx * v];
+              const block = roam.collider.solid(at[0], at[1], 0.5, roadHeight(q, u / q.len) + 0.42);
+              // Where a tube gets narrower, its own wall is close to the edge line.
+              if (block && !(block.type === 'tunnel' && Math.abs(v) > 1.5)) solid.push([q.name, block.type, Math.round(at[0]), Math.round(at[1]), v.toFixed(1)]);
               // Forward: a wall across the lanes. The slope is far below the height of the ray.
               ray.far = Math.min(2.5, q.len - u);
               ray.set(new THREE.Vector3(at[0], roadHeight(q, u / q.len) + 1.3, at[1]), new THREE.Vector3(dx, 0, dz));
@@ -65,10 +70,10 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
             }
         }
       }
-      return { tubes: tubes.length, rays, found, across };
+      return { tubes: tubes.length, rays, found, across, solid };
     });
     console.log(JSON.stringify(out));
-    if (out.rays < 30000 || out.found.length > ALLOWED || out.across.length) throw Error('Something hangs into a tunnel');
+    if (out.rays < 30000 || out.found.length > ALLOWED || out.across.length || out.solid.length) throw Error('Something hangs into a tunnel');
   } finally {
     await b.close();
   }

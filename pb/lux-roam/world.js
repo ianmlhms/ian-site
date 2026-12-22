@@ -313,6 +313,8 @@ export async function load() {
     }
     return false;
   }
+  // Whatever stands on the ground here would stand in a tunnel, just inside its mouth.
+  const inTube = (x, z) => inBore(x, bed(x, z), z, null, -1.5);
   // Clearance for wall feet over road tunnels, in the same profile as
   // tunnels.js. A parallel or crossing surface road must not hide a bore.
   function tunnelRoof(x, z) {
@@ -383,6 +385,7 @@ export async function load() {
     occupied,
     tunnelRoof,
     inBore,
+    inTube,
     overheadAt,
     bed,
     elevation,

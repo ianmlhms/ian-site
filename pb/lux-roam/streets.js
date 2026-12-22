@@ -361,6 +361,8 @@ export function street(batch, tube, world, e, detail) {
       const l = at(from, side * (w + 0.56)),
         r = at(from + len / pieces, side * (w + 0.56));
       if (shared && world.inBore((l[0] + r[0]) / 2, l[1] + 1.5, (l[2] + r[2]) / 2, e)) continue;
+      // Under a second, higher tube the wall ends below that road.
+      const high = shared && world.inBore((l[0] + r[0]) / 2, l[1] + 4.2, (l[2] + r[2]) / 2, e) ? 1.9 : 4.6;
       batch.walls.push([
         l[0],
         l[2],
@@ -368,7 +370,7 @@ export function street(batch, tube, world, e, detail) {
         r[2],
         0.1,
         Math.min(l[1], r[1]) - 0.4,
-        Math.max(l[1], r[1]) + 4.6,
+        Math.max(l[1], r[1]) + high,
         'tunnel',
       ]);
     }

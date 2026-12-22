@@ -231,7 +231,7 @@ export function city(scene, world, day, hidden) {
     const data = readCellData(buf, x, z, places);
     for (const c of data.cells.values()) {
       c.items = c.items.filter((b) => !hidden(b.cx, b.cz, b));
-      c.trees = c.trees.filter(([x, z]) => !hidden(x, z));
+      c.trees = c.trees.filter(([x, z]) => !hidden(x, z) && !world.inTube(x, z));
       c.planes = data.planes;
       all.add(c);
     }

@@ -165,7 +165,8 @@ export function landscape(scene, world, day) {
         (!q || q.dist > q.e.w + road) &&
         !houses.some((b) => b.clear(X, Z) < house) &&
         !transport.keepClear(X, Z) &&
-        !places.hidden(X, Z)
+        !places.hidden(X, Z) &&
+        !world.inTube(X, Z)
       );
     };
     const rows = [];

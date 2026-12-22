@@ -65,7 +65,7 @@ function wall(batch, x, z, X, Z, world, walls) {
     const u = x + ((X - x) * i) / n,
       v = z + ((Z - z) * i) / n;
     const q = world.near(u, v);
-    if (q && q.dist < q.e.w + 0.85) return;
+    if ((q && q.dist < q.e.w + 0.85) || world.inTube(u, v)) return;
     const base = world.bed(u, v);
     const a = world.bed(u + nx, v + nz),
       b = world.bed(u - nx, v - nz);
@@ -108,7 +108,7 @@ export function frontage(batch, k, world, transport, walls, bushes) {
       const u = x + ((X - x) * (i + 0.5)) / n,
         v = z + ((Z - z) * (i + 0.5)) / n;
       const q = world.near(u, v);
-      if (q && q.dist < q.e.w + 1.15) continue;
+      if ((q && q.dist < q.e.w + 1.15) || world.inTube(u, v)) continue;
       bushes.push([
         u,
         world.bed(u, v) - 0.11,
