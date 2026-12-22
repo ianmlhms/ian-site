@@ -27,25 +27,25 @@ body{display:flex;flex-direction:column}
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div class="pad" id="pad" role="button" tabindex="0" aria-live="polite" aria-label="Reaction pad">
+  <div class="pad" id="pad" role="button" tabindex="0" aria-live="polite" aria-label="Reaktiounsfeld" data-en-aria="Reaction pad">
     <div><h2 id="padTitle">Reaktiounszäit</h2><p id="padSub"></p></div>
   </div>
   <div class="arcade-hud">
-    <span class="arcade-pill">Average <b id="avg">–</b></span>
-    <span class="arcade-pill">Best <b id="bst">–</b></span>
+    <span class="arcade-pill"><span data-en="Average">Duerchschnëtt</span> <b id="avg">–</b></span>
+    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bst">–</b></span>
   </div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
     <h2 id="startTitle" data-en="Reaction Time">Reaktiounszäit</h2>
-    <p>The screen starts red. The moment it turns green, tap it, click it or press Space as fast as you can. Tapping too early costs the round.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <p data-en="The screen starts red. The moment it turns green, tap it, click it or press Space as fast as you can. Tapping too early costs the round.">Den Ecran ass fir d'éischt rout. Soubal e gréng gëtt, tipp drop, klick oder dréck Space, sou séier wéi s du kanns. Ze fréi tippen kascht d'Ronn.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="resultOv" role="dialog" aria-modal="true" aria-labelledby="resTitle"><div class="arcade-panel">
-    <h2 id="resTitle">Your time</h2>
+    <h2 id="resTitle" data-en="Your time">Deng Zäit</h2>
     <span class="arcade-big" id="resBig">0 ms</span>
     <p id="resNote"></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
@@ -66,10 +66,10 @@ function beginRound(){Arcade.startRun();
   clearTimeout(timeout);
   hideOverlays();
   state='waiting';
-  setPad('waiting','Wait for green','Don\'t tap yet');
+  setPad('waiting',L('Waart op gréng','Wait for green'),L('Nach net tippen','Don\'t tap yet'));
   timeout=setTimeout(()=>{
     state='ready';
-    setPad('ready','Tap now!','');
+    setPad('ready',L('Elo tippen!','Tap now!'),'');
     startTime=performance.now();
     requestAnimationFrame(()=>{if(state==='ready')startTime=performance.now()});   // time from the first painted green frame, not from the DOM change
   },MIN_WAIT_MS+Math.random()*WAIT_SPREAD_MS);
@@ -82,8 +82,8 @@ function showResult(title,big,note){
 }
 function tooEarly(){
   clearTimeout(timeout);
-  setPad('','Too early','');
-  showResult('Too early','–','You tapped before the screen turned green.');
+  setPad('',L('Ze fréi','Too early'),'');
+  showResult(L('Ze fréi','Too early'),'–',L('Du hues getippt, ier den Ecran gréng war.','You tapped before the screen turned green.'));
 }
 function hit(){
   const ms=Math.round(performance.now()-startTime);
@@ -94,7 +94,7 @@ function hit(){
   Arcade.gameOver(ms);
   $('avg').textContent=avg+' ms';$('bst').textContent=best+' ms';
   setPad('',ms+' ms','');
-  showResult('Your time',ms+' ms','Average '+avg+' ms · Best '+best+' ms · last '+times.length+' tries');
+  showResult(L('Deng Zäit','Your time'),ms+' ms',L('Duerchschnëtt ','Average ')+avg+' ms · '+L('Rekord ','Best ')+best+' ms · '+L('lescht Versich: ','tries: ')+times.length);
 }
 function tap(){
   if(state==='waiting')tooEarly();
