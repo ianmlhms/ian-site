@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tower Stacking - Arcade</title>
+<title data-en="Tower Stacking - Arcade">Tower Stacking - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 :root{--hud-h:54px;--pad:10px;--pad-b:36px}
@@ -16,30 +16,30 @@ body{display:flex;flex-direction:column}
 .arcade-btn:focus-visible{outline-offset:3px}
 .arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="tower-stack" data-arcade-title="Tower Stacking"></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="tower-stack" data-arcade-title="Tower Stacking"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Tower stacking game. Tap or press Space to drop the moving block."></canvas>
-  <div class="arcade-hud"><span class="arcade-pill" role="status">Height <b id="hgt">0</b></span><span class="arcade-pill">Best <b id="bestHud">0</b></span></div>
-  <div class="arcade-hint" id="hint">Tap or press Space to stack</div>
+  <canvas id="c" role="img" aria-label="Tuerm stapelen. Tipp oder dréck Space, da fält de Block." data-en-aria="Tower stacking game. Tap or press Space to drop the moving block."></canvas>
+  <div class="arcade-hud"><span class="arcade-pill" role="status"><span data-en="Height">Héicht</span> <b id="hgt">0</b></span><span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span></div>
+  <div class="arcade-hint" id="hint" data-en="Tap or press Space to stack">Tipp oder dréck Space fir ze stapelen</div>
 
   <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
-    <h2 id="startOvT">Tower Stacking</h2>
-    <p>Drop each sliding block onto the tower. Whatever hangs over is cut off, so time it well. Tap the board or press Space; on touch the D-pad's A button works too.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button">Play</button></div>
+    <h2 id="startOvT" data-en="Tower Stacking">Tuerm stapelen</h2>
+    <p data-en="Drop each sliding block onto the tower. Whatever hangs over is cut off, so time it well. Tap the board or press Space; on touch the D-pad's A button works too.">Looss all Block op den Tuerm falen. Wat iwwersteet, gëtt ofgeschnidden, also pass de gudde Moment of. Tipp op d'Spillfeld oder dréck Space; um Touchscreen geet och den A-Knäppchen.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT">Paused</h2><p>Your tower is waiting.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button">Resume</button></div>
+    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="Your tower is waiting.">Däin Tuerm waart.</p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
   </div></div>
 
   <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT">Tower collapsed</h2>
+    <h2 id="overOvT" data-en="Tower collapsed">Den Tuerm ass ëmgefall</h2>
     <span class="arcade-big" id="overBig">0</span>
-    <p>blocks high · Best <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button">Play again</button></div>
+    <p><span data-en="blocks high · Best">Bléck héich · Rekord</span> <strong id="overBest">0</strong></p>
+    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
   </div></div>
 </main>
 <script>
@@ -52,7 +52,7 @@ const ROOT=getComputedStyle(document.documentElement),tok=n=>ROOT.getPropertyVal
 const PAL={bgTop:tok('--bg'),bgBottom:tok('--card'),text:tok('--text')};
 const COLORS=[tok('--cyan'),tok('--accent'),tok('--violet'),tok('--amber'),tok('--good'),tok('--danger')];
 const REDUCED_MOTION=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const RESTART_LOCK_MS=600,PERFECT_PX=4,CAMERA_EASE=0.15,PERFECT_NOTE_MS=700,HINT_TEXT='Tap or press Space to stack';
+const RESTART_LOCK_MS=600,PERFECT_PX=4,CAMERA_EASE=0.15,PERFECT_NOTE_MS=700,HINT_TEXT=L('Tipp oder dréck Space fir ze stapelen','Tap or press Space to stack');
 let blocks,current,score,gameOver,speed,cameraY,camOff=0,overAt=0,perfectTimer=0;
 let state='idle',paused=false,best=loadBest();
 
@@ -89,7 +89,7 @@ function place(){
   let nx=Math.max(cx,top.x);
   if(Math.abs(cx-top.x)<=PERFECT_PX&&Math.abs(cw-top.w)<=PERFECT_PX){   // a near-perfect drop snaps on and keeps the full width
     nx=top.x;overlap=top.w;
-    $('hint').hidden=false;$('hint').textContent='Perfect!';clearTimeout(perfectTimer);
+    $('hint').hidden=false;$('hint').textContent=L('Perfekt!','Perfect!');clearTimeout(perfectTimer);
     perfectTimer=setTimeout(()=>{$('hint').textContent=HINT_TEXT},PERFECT_NOTE_MS);
   }
   blocks.push({x:nx,y:top.y-BLOCK_H,w:overlap});
