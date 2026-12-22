@@ -478,11 +478,14 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 
 ### Not done / not checked
 - Never played on a real iPad or iPhone, only touch emulation.
-- Frame cost against 917385d0 (drawing, two rounds): Niddreg +8 %, Mëttel +10 %, Héich +30 % = exactly at the limit, nothing more may be added there.
+- Frame cost against 917385d0 (drawing, four rounds): Niddreg +5 %, Mëttel +10 %, Héich +2 % (was +30 %): the blur of the distance takes 8 looks at
+  the picture instead of 17 (`post.js`), Héich draws 1.85 dots per dot instead of 2. Side by side at full zoom there is no difference to see.
+  The numbers swing by 1-2 ms between runs: compare variants inside one page when it is about less than that.
   The other surfers' physics: 0.02 ms a frame.
-- A late take-off (standing up when the wave is 5 m away or less): the wave still hides him for 0.5 s on average, 1 s at worst (2.1 s before);
-  not standing up at all: 1.3 s. Seen on iPad upright, the same on every screen shape.
-- 40 m out on the shoulder he can trim at 10-12 m/s until the wave ends (the face there is still 24 degrees; it earns ~45 points a second).
-- Phone lying down in small sizes (667 x 375): the fall message touches the surfer.
+- **Automatic level**: a tablet that needs 33 ms for every picture from the first one on looked like a 30 fps display, so "Automatesch" never went
+  down. `learnBeat` (main.js) now watches the empty frames of 0.4 s while the loading screen fades. A level the player picks himself is never changed.
+- **Take-off camera** (`round` in camera.js): when the wave is about to come between the camera and him, it goes round to his side (0.8 s ahead,
+  as fast as the wave gains on him); under the lip it moves into the tube at once. Hidden at most 0.07 s (before 1.1 s) over 18 kinds of
+  take-off with 8 waves each; =surf-human looks 150 times.
 - A hard straight edge in the foam (iPad upright, after a fall): the folded rows are the likely cause. It did not come back in a second session,
   but that one had other weather and other waves.

@@ -37,7 +37,7 @@ function param(name) {
   try { if (window.parent !== window) return new URLSearchParams(window.parent.location.search).get(name); } catch (error) { /* cross-origin */ }
   return null;
 }
-const BEAT_FRAMES = QCTL.BEAT_PROOF + 6;
+const BEAT_MS = (QCTL.BEAT_PROOF + 1) * 1000 / 60;      // just long enough to prove a 60 Hz display
 const GFX = () => window.ArcadeGfx || null;
 const manualPick = () => !param('q') && !!GFX() && GFX().choice() !== 'auto';
 function pickQuality() {
@@ -578,19 +578,20 @@ async function boot() {
   // first frames behind the loading screen (compiles the shaders)
   water.update(0, 40, 0, 0);
   renderer.compile(scene, camera);
+  if (!param('autostart')) openMenu();
   loader.done();
+  await learnBeat();
   document.documentElement.dataset.surfReady = '1';
   document.documentElement.dataset.surfQuality = qualityId;
   if (param('autostart')) startGame(param('autostart'));
-  else openMenu();
-  await learnBeat();
   requestAnimationFrame((t) => { last = t; frame(t); });
 
   /** The display's own beat, from frames in which nothing is drawn, while the loading screen fades out. Without it a tablet that needs 33 ms for
    *  every frame from the first one on looks like a 30 fps display, and "Automatesch" leaves it on a level that is too slow. */
   async function learnBeat() {
     const next = () => new Promise((r) => requestAnimationFrame(r));
-    for (let i = 0, was = await next(); i < BEAT_FRAMES; i++) { const t = await next(); qctl.idleFrame(t - was); was = t; }
+    let was = await next();
+    for (const start = was; was - start < BEAT_MS;) { const t = await next(); qctl.idleFrame(t - was); was = t; }
   }
 }
 
