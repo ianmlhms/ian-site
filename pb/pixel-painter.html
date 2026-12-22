@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="lb">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Pixel Art Painter - Arcade</title>
+<title data-en="Pixel Art Painter - Arcade">Pixel Art Painter - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
 body{display:flex;flex-direction:column}
@@ -49,23 +49,23 @@ canvas{cursor:crosshair;image-rendering:pixelated}
 .swatch[aria-pressed="true"]{transform:none;outline:2px solid var(--g-ink);outline-offset:1px}
 .tool:focus-visible,.swatch:focus-visible,#sz:focus-visible{outline-color:var(--g-green)}
 </style>
-<script src="/pb/arcade-kit.js?v=59" data-arcade-id="pixel-painter" data-arcade-title="Pixel Art Painter" data-arcade-no-score></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=59" data-arcade-id="pixel-painter" data-arcade-title="Pixel Art Painter" data-arcade-no-score></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
   <div class="paint">
-    <div id="fitArea"><canvas id="c" role="img" aria-label="Pixel art canvas"></canvas></div>
+    <div id="fitArea"><canvas id="c" role="img" aria-label="Pixel-Bild" data-en-aria="Pixel art canvas"></canvas></div>
     <div id="tools">
-      <div class="tool-row" role="group" aria-label="Tools">
-        <button class="tool" type="button" data-tool="draw" title="Draw" aria-label="Draw" aria-pressed="true">✏️</button>
-        <button class="tool" type="button" data-tool="erase" title="Eraser" aria-label="Eraser" aria-pressed="false">🧹</button>
-        <button class="tool" type="button" data-tool="fill" title="Fill" aria-label="Fill" aria-pressed="false">🪣</button>
-        <button class="tool" type="button" id="undo" title="Undo" aria-label="Undo">↩︎</button>
-        <button class="tool" type="button" id="clear" title="Clear" aria-label="Clear canvas">🗑️</button>
+      <div class="tool-row" role="group" aria-label="Geschier" data-en-aria="Tools">
+        <button class="tool" type="button" data-tool="draw" title="Molen" data-en-title="Draw" aria-label="Molen" data-en-aria="Draw" aria-pressed="true">✏️</button>
+        <button class="tool" type="button" data-tool="erase" title="Gummi" data-en-title="Eraser" aria-label="Gummi" data-en-aria="Eraser" aria-pressed="false">🧹</button>
+        <button class="tool" type="button" data-tool="fill" title="Fëllen" data-en-title="Fill" aria-label="Fëllen" data-en-aria="Fill" aria-pressed="false">🪣</button>
+        <button class="tool" type="button" id="undo" title="Zréck" data-en-title="Undo" aria-label="Zréck" data-en-aria="Undo">↩︎</button>
+        <button class="tool" type="button" id="clear" title="Läschen" data-en-title="Clear" aria-label="Bild läschen" data-en-aria="Clear canvas">🗑️</button>
       </div>
-      <label class="size">Brush size <span id="szVal">1</span>
+      <label class="size"><span data-en="Brush size">Pinsel</span> <span id="szVal">1</span>
         <input type="range" id="sz" min="1" max="5" value="1"></label>
-      <div id="colors" role="group" aria-label="Colours"></div>
+      <div id="colors" role="group" aria-label="Faarwen" data-en-aria="Colours"></div>
     </div>
   </div>
 </main>
@@ -106,7 +106,7 @@ const undoStack=[];
 const colorsEl=$('colors');
 PALETTE.forEach((c,i)=>{
   const b=document.createElement('button');
-  b.type='button';b.className='swatch';b.style.background=c;b.setAttribute('aria-label','Colour '+c);
+  b.type='button';b.className='swatch';b.style.background=c;b.setAttribute('aria-label',L('Faarf ','Colour ')+c);
   b.setAttribute('aria-pressed',String(i===DEFAULT_COLOR_IDX));
   b.addEventListener('click',()=>setColor(c,b));
   colorsEl.appendChild(b);
