@@ -99,7 +99,7 @@ body{background:var(--g-paper)}
 <button id="mm" class="hidden" type="button" title="Menü" aria-label="Menü" data-en-title="Menu" data-en-aria="Menu">☰</button>
 <div id="ov" role="dialog" aria-modal="true" aria-labelledby="ovh">
 <h1 id="ovh">🛣️ 3D Cruiser</h1>
-<div class="sub" id="ovp">Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Knapp Iwwerhuele ginn Stilpunkten. ↑↓ Tempo · ←→ lenken</div>
+<div class="sub" id="ovp">Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Knapp Iwwerhuele ginn Stilpunkten. Feiler: ↑↓ Tempo · ←→ lenken</div>
 <div id="modes">
 <button id="mTraffic" class="mode on" type="button" aria-pressed="true"><span aria-hidden="true">🚗</span> <span data-en="TRAFFIC">VERKÉIER</span></button>
 <button id="mZen" class="mode" type="button" aria-pressed="false"><span aria-hidden="true">🧘</span> <span data-en="ZEN — no traffic">ZEN — ouni Verkéier</span></button>
@@ -604,7 +604,7 @@ function menu(){
   state='menu';
   paintZen();
   overlay('🛣️ 3D Cruiser',
-    T('Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Wiel deng Endlos-Welt · knapp Iwwerhuele ginn Stil · ↑↓ Tempo · ←→ lenken','Cruise, overtake, keep going — 5 crashes end your drive.<br>Pick your endless world · close overtakes earn style · ↑↓ speed · ←→ steer'),
+    T('Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Wiel deng Endlos-Welt · knapp Iwwerhuele ginn Stil · Feiler: ↑↓ Tempo · ←→ lenken','Cruise, overtake, keep going — 5 crashes end your drive.<br>Pick your endless world · close overtakes earn style · Arrows: ↑↓ speed · ←→ steer'),
     null,true);
   $('lvlt').style.display='';$('lvls').style.display='';
   const u=unlocked(), box=$('lvls');
