@@ -39,6 +39,7 @@ export function lbLeftovers(lines) {
 const EN_WORDS = /\b(Play|Paused|Resume|Score|Best|Lives|Wave|Lines|Next|Undo|Game over|again|the|your|you|Tap|Swipe|Moves|Pairs|Height|Continue)\b/;
 
 const GAMES = [
+  { name: "geometrydash", url: "/geometrydash.html", lb: "Trainingsmodus", en: "Practice mode", full: true },
   { name: "color-clash", url: "/pb/color-clash.html", lb: "Spillen", en: "Play", full: true },
   { name: "crossy-road", url: "/pb/crossy-road.html", lb: "Endlos spillen", en: "Play endless", full: true },
   { name: "doodle-jump", url: "/pb/doodle-jump.html", lb: "Spillen", en: "Play", full: true },

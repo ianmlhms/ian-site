@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-no-season>
+<html lang="lb" data-no-season>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,7 +11,7 @@
 <script src="theme.js?v=36"></script>
 <script src="pixelbreak-config.js"></script>
 <script defer src="/count.js?v=4"></script>
-<script src="pb/arcade-kit.js?v=59" data-arcade-id="geometrydash" data-arcade-title="Geometry Dash" data-arcade-replace=".bar" data-arcade-restart></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="pb/arcade-kit.js?v=59" data-arcade-id="geometrydash" data-arcade-title="Geometry Dash" data-arcade-replace=".bar" data-arcade-restart></script>
 <style>
   :root{--bg:#0d0d1a;--card:#161625;--border:#2a2a4a;--text:#e8e8f0;--muted:#8888aa;--accent:#6ea8fe;--cyan:#4de8ff;--amber:#f5b942;--lv:#6ea8fe;--lv-bg0:#0d0d1a;--lv-bg1:#111126}
   *{box-sizing:border-box}
@@ -133,46 +133,46 @@
   <a class="home" href="pixelbreak.html">‹ Arcade</a>
   <h1><span aria-hidden="true">◼</span> Geometry Dash</h1>
   <div class="spacer"></div>
-  <button class="mute" id="mute" type="button" aria-label="Mute music">🔊</button>
+  <button class="mute" id="mute" type="button" aria-label="Musek aus" data-en-aria="Mute music">🔊</button>
 </header>
 <main class="game" id="game">
-  <canvas id="canvas" role="img" aria-label="Geometry Dash-style arcade game. Press Space, Arrow Up or tap to jump."></canvas>
+  <canvas id="canvas" role="img" aria-label="Geometry-Dash-Spill. Dréck Space, Feil erop oder tipp fir ze sprangen." data-en-aria="Geometry Dash-style arcade game. Press Space, Arrow Up or tap to jump."></canvas>
   <div class="hud" id="hud" hidden>
     <div class="stats">
-      <span class="stats__left"><button class="chip" id="menuBtn" type="button" aria-label="Level select (Esc)">☰ Levels</button><span class="stats__name" id="levelName"></span><span id="attempts">Attempt 1</span></span>
-      <span id="progress">0% · Best 0%</span>
+      <span class="stats__left"><button class="chip" id="menuBtn" type="button" aria-label="Level wielen (Esc)" data-en-aria="Level select (Esc)" data-en="☰ Levels">☰ Level</button><span class="stats__name" id="levelName"></span><span id="attempts" data-en="Attempt 1">Versuch 1</span></span>
+      <span id="progress" data-en="0% · Best 0%">0% · Rekord 0%</span>
     </div>
     <div class="track"><div class="fill" id="fill"></div></div>
   </div>
   <div class="practice-bar" id="practiceBar" hidden>
-    <button class="chip" id="cpAdd" type="button">◆ Checkpoint (C)</button>
-    <button class="chip" id="cpRemove" type="button">✕ Remove (X)</button>
+    <button class="chip" id="cpAdd" type="button" data-en="◆ Checkpoint (C)">◆ Kontrollpunkt (C)</button>
+    <button class="chip" id="cpRemove" type="button" data-en="✕ Remove (X)">✕ Ewech (X)</button>
   </div>
-  <div class="hint" id="hint" hidden>Space / tap to jump</div>
+  <div class="hint" id="hint" hidden data-en="Space / tap to jump">Space / Tipp fir ze sprangen</div>
 
-  <section class="select" id="select" aria-label="Level select">
+  <section class="select" id="select" aria-label="Level wielen" data-en-aria="Level select">
     <div class="select__stage" id="stage"><div id="cards"></div></div>
-    <button class="arrow arrow--prev" id="prev" type="button" aria-label="Previous level">‹</button>
-    <button class="arrow arrow--next" id="next" type="button" aria-label="Next level">›</button>
+    <button class="arrow arrow--prev" id="prev" type="button" aria-label="Level virdrun" data-en-aria="Previous level">‹</button>
+    <button class="arrow arrow--next" id="next" type="button" aria-label="Nächste Level" data-en-aria="Next level">›</button>
     <div class="select__foot">
       <div class="dots" id="dots" aria-hidden="true"></div>
       <div class="select__actions">
-        <button class="btn btn--primary" id="play" type="button">Play</button>
-        <button class="btn" id="practice" type="button" aria-pressed="false">Practice mode</button>
+        <button class="btn btn--primary" id="play" type="button" data-en="Play">Spillen</button>
+        <button class="btn" id="practice" type="button" aria-pressed="false" data-en="Practice mode">Trainingsmodus</button>
       </div>
-      <p class="select__keys">← → choose · Enter / Space play · P practice · Esc levels</p>
+      <p class="select__keys" data-en="← → choose · Enter / Space play · P practice · Esc levels">← → wielen · Enter / Space spillen · P Training · Esc Level</p>
     </div>
     <div class="sr" id="live" aria-live="polite"></div>
   </section>
 
   <div class="overlay" id="complete"><div class="panel" role="dialog" aria-labelledby="completeTitle">
-    <h2 id="completeTitle">Level Complete!</h2>
-    <p id="completeText">Finished in <strong>1 attempt</strong></p>
+    <h2 id="completeTitle" data-en="Level Complete!">Level gepackt!</h2>
+    <p id="completeText" data-en="Finished in 1 attempt">Fäerdeg no <strong>1 Versuch</strong></p>
     <p id="completeResult"></p>
     <div class="panel__actions">
-      <button class="btn btn--primary" id="nextBtn" type="button">Next level</button>
-      <button class="btn" id="replayBtn" type="button">Replay</button>
-      <button class="btn" id="levelsBtn" type="button">Levels</button>
+      <button class="btn btn--primary" id="nextBtn" type="button" data-en="Next level">Nächste Level</button>
+      <button class="btn" id="replayBtn" type="button" data-en="Replay">Nach eng Kéier</button>
+      <button class="btn" id="levelsBtn" type="button" data-en="Levels">Level</button>
     </div>
   </div></div>
 </main>
@@ -801,7 +801,7 @@ if(!ctx){
     sim=newRun();phase="playing";
     if(!practice)patchEntry(level,{attempts:entryOf(level).attempts+1});
     ui.levelName.textContent=`${levelNumber(index)} · ${level.name}`;
-    ui.hint.textContent=level.tip;hintTimer=HINT_SECONDS;ui.hint.style.opacity="1";
+    ui.hint.textContent=tipText(level.tip);hintTimer=HINT_SECONDS;ui.hint.style.opacity="1";
     ui.complete.classList.remove("show");
     showView("play");resetMusic();updateHud();
   }
@@ -834,14 +834,14 @@ if(!ctx){
     phase="complete";completeLock=COMPLETE_INPUT_LOCK;held=false;playComplete();
     const hasNext=selected<LEVELS.length-1;
     ui.nextBtn.hidden=!hasNext||practice;
-    ui.completeTitle.textContent=practice?"Practice complete":"Level Complete!";
-    ui.completeText.innerHTML=practice?"Practice runs are not saved.":`Finished in <strong>${attempt} attempt${attempt===1?"":"s"}</strong>`;
+    ui.completeTitle.textContent=practice?L('Training fäerdeg','Practice complete'):L('Level gepackt!','Level Complete!');
+    ui.completeText.innerHTML=practice?L('Trainingsleef ginn net gespäichert.','Practice runs are not saved.'):`${L('Fäerdeg no','Finished in')} <strong>${attemptsText(attempt)}</strong>`;
     if(!practice){
       const entry=entryOf(level);
       const improved=entry.bestRun===null||attempt<entry.bestRun;
       patchEntry(level,{best:100,done:true,bestRun:improved?attempt:entry.bestRun});
       Arcade.gameOver(scoreFor(100,true,attempt));
-      ui.completeResult.textContent=(improved?"New best run · ":"")+formatScore(scoreFor(100,true,attempt))+(hasNext?" · next level unlocked":"");
+      ui.completeResult.textContent=(improved?L('Neie beschte Laf · ','New best run · '):'')+formatScore(scoreFor(100,true,attempt))+(hasNext?L(' · nächste Level fräi',' · next level unlocked'):'');
     }else ui.completeResult.textContent="";
     updateHud();ui.complete.classList.add("show");
     (hasNext&&!practice?ui.nextBtn:ui.replayBtn).focus?.();
@@ -849,13 +849,13 @@ if(!ctx){
   function formatScore(score){
     if(score<COMPLETION_SCORE_BASE)return `${score} %`;
     const attempts=COMPLETION_SCORE_BASE+COMPLETION_SCORE_CAP-score;
-    return `100 % · ${score===COMPLETION_SCORE_BASE?COMPLETION_SCORE_CAP+"+":attempts} attempt${attempts===1?"":"s"}`;
+    return `100 % · ${score===COMPLETION_SCORE_BASE?COMPLETION_SCORE_CAP+"+":attempts} ${L(attempts===1?'Versuch':'Versich',attempts===1?'attempt':'attempts')}`;
   }
   function updateHud(){
     const pct=phase==="complete"?100:percentOf(sim), floorPct=Math.floor(pct);
     const best=practice?0:Math.max(Math.floor(entryOf(level).best),floorPct);
-    ui.attempts.innerHTML=practice?'<span class="badge">Practice</span>':`Attempt ${attempt}`;
-    ui.progress.textContent=practice?`${floorPct}%`:`${floorPct}% · Best ${best}%`;
+    ui.attempts.innerHTML=practice?`<span class="badge">${L('Training','Practice')}</span>`:`${L('Versuch','Attempt')} ${attempt}`;
+    ui.progress.textContent=practice?`${floorPct}%`:`${floorPct}% · ${L('Rekord','Best')} ${best}%`;
     ui.fill.style.width=`${pct}%`;
     if(!practice&&floorPct>=1&&phase==="playing")Arcade.score(scoreFor(pct,false,attempt));
   }
@@ -1122,7 +1122,7 @@ if(!ctx){
     for(const p of particles){ctx.globalAlpha=clamp(p.life/.7,0,1);ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);}
     ctx.globalAlpha=1;
   }
-  function drawPaused(){ctx.fillStyle="rgba(8,8,18,.55)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#e8e8f0";ctx.font="800 20px system-ui";ctx.textAlign="center";ctx.fillText("Paused",W/2,H/2);}
+  function drawPaused(){ctx.fillStyle="rgba(8,8,18,.55)";ctx.fillRect(0,0,W,H);ctx.fillStyle="#e8e8f0";ctx.font="800 20px system-ui";ctx.textAlign="center";ctx.fillText(L('Paus','Paused'),W/2,H/2);}
 
   /* ---- Level select: cards, spring carousel, swipe ---- */
   const carousel={pos:0,vel:0,target:0,dragging:false,raf:0,lastTs:0,spacing:320,damping:1};
@@ -1141,22 +1141,27 @@ if(!ctx){
       else if(o.type==="pad"||o.type==="orb")rects.push(`<circle cx="${fx(o.x)}" cy="${o.type==="pad"?h-3:h-14}" r="2" fill="${COLORS.pad}"/>`);
       else if(o.type==="speed"||o.type==="grav"||o.type==="mode")rects.push(`<rect x="${fx(o.x)}" y="2" width="1.6" height="${h-4}" fill="${(GATE_STYLE[gateKey(o)]||{color:"#fff"}).color}"/>`);
     }
-    return `<svg class="card__map" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Course outline">${rects.join("")}</svg>`;
+    return `<svg class="card__map" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${L('Strecken-Iwwersiicht','Course outline')}">${rects.join("")}</svg>`;
   }
+  const TIPS_LB=new Map([["Jump the spikes and gaps to the beat.","Spréng am Takt iwwer d'Spëtzten an d'Lächer."],["New: yellow pads launch you. Just run into them.","Nei: giel Felder katapultéieren dech. Fuer einfach driwwer."],["New: tap in mid-air on a yellow orb to jump again.","Nei: tipp an der Loft op eng giel Kugel, fir nach eng Kéier ze sprangen."],["New: gravity portals flip you onto the ceiling.","Nei: Schwéierkraaft-Paarten dréinen dech un den Daach."],["New: speed portals. Slow, normal and fast.","Nei: Tempo-Paarten. Lues, normal a séier."],["New: ship portals. Hold to fly up, release to sink.","Nei: Schëff-Paarten. Hal fir eropzefléien, looss lass fir erofzegoen."],["New: platforms that rise and fall. Time your landings.","Nei: Plattformen, déi eropginn a erofginn. Pass gutt op, wéini s du landes."],["Flips, ships and orbs, all in one storm.","Ëmdréinen, Schëffer a Kugelen, alles an engem Stuerm."],["Fast, dense and unforgiving.","Séier, enk an ouni Gnod."],["Everything, at full speed. The demon trials begin.","Alles, mat vollem Tempo. Elo geet d'Dämonen-Prouf un."],["A faster demon rhythm. Save a tap for the last orb.","E méi séieren Dämonen-Takt. Hal dir en Tipp fir déi lescht Kugel op."],["The ceiling has one more surprise. Read every flip.","Den Daach huet nach eng Iwwerraschung. Pass bei all Dréi op."],["Charged pads, tall towers and a final orb crossing.","Gelueden Felder, héich Tierm an nach eng lescht Kugel."],["A second ship gauntlet. Feather the thrust between pillars.","Eng zweet Schëff-Prouf. Gi Gas mat Gefill tëscht de Piliere."],["The hardest demon: tight flights, flips and one last sprint.","Deen haardsten Dämon: enk Flich, Dréien an e leschte Sprint."]]);
+  const tipText=(tip)=>L(TIPS_LB.get(tip)||tip,tip);
+  const DIFF_LB={Easy:'Einfach',Normal:'Normal',Hard:'Schwéier',Harder:'Méi schwéier',Insane:'Verréckt',Demon:'Dämon'};
+  const diffText=(d)=>L(DIFF_LB[d]||d,d);
+  const attemptsText=(n)=>`${n} ${L(n===1?'Versuch':'Versich',n===1?'attempt':'attempts')}`;
   const clock=(seconds)=>`${Math.floor(seconds/60)}:${String(Math.round(seconds%60)).padStart(2,"0")}`;
   function cardHtml(lvl,index){
     const entry=entryOf(lvl), locked=!isUnlocked(index), pct=Math.floor(entry.best);
-    const done=entry.done?`<span class="card__done">✓ Complete</span>`:"";
-    const runs=entry.done&&entry.bestRun?` · best run ${entry.bestRun}`:"";
+    const done=entry.done?`<span class="card__done">✓ ${L('Gepackt','Complete')}</span>`:"";
+    const runs=entry.done&&entry.bestRun?` · ${L('beschte Laf','best run')} ${entry.bestRun}`:"";
     return `<div class="card__top"><span class="card__num">Level ${levelNumber(index)}</span>${done}</div>
       <h2 class="card__name">${lvl.name}</h2>
-      <div class="card__diff">${faceSvg(lvl.difficulty)}<span>${lvl.difficulty}</span></div>
-      <p class="card__tip">${lvl.tip}</p>
+      <div class="card__diff">${faceSvg(lvl.difficulty)}<span>${diffText(lvl.difficulty)}</span></div>
+      <p class="card__tip">${tipText(lvl.tip)}</p>
       ${miniMap(lvl)}
       <div class="card__meta"><span>${lvl.bpm} BPM</span><span>${clock(levelSeconds(lvl))}</span></div>
-      <div class="card__best"><div class="card__bestrow"><span>Best</span><b>${pct}%</b></div><div class="card__bar"><i style="width:${pct}%"></i></div>
-      <div class="card__bestrow"><span>Attempts ${entry.attempts}${runs}</span></div></div>
-      ${locked?`<div class="card__lock"><span aria-hidden="true">🔒</span>Complete “${LEVELS[index-1].name}” to unlock</div>`:""}`;
+      <div class="card__best"><div class="card__bestrow"><span>${L('Rekord','Best')}</span><b>${pct}%</b></div><div class="card__bar"><i style="width:${pct}%"></i></div>
+      <div class="card__bestrow"><span>${L('Versich','Attempts')} ${entry.attempts}${runs}</span></div></div>
+      ${locked?`<div class="card__lock"><span aria-hidden="true">🔒</span>${L('Pack fir d’éischt','Complete')} “${LEVELS[index-1].name}”${L('',' to unlock')}</div>`:""}`;
   }
   function renderCards(){
     if(!ui.cards.children.length){
@@ -1171,7 +1176,7 @@ if(!ctx){
     LEVELS.forEach((lvl,index)=>{
       const card=ui.cards.children[index];
       card.innerHTML=cardHtml(lvl,index);
-      card.setAttribute("aria-label",`Level ${levelNumber(index)}, ${lvl.name}, ${lvl.difficulty}${isUnlocked(index)?"":", locked"}`);
+      card.setAttribute("aria-label",`Level ${levelNumber(index)}, ${lvl.name}, ${diffText(lvl.difficulty)}${isUnlocked(index)?'':L(', gespaart',', locked')}`);
     });
     LEVELS.forEach((_,index)=>ui.dots.children[index].classList.toggle("locked",!isUnlocked(index)));
   }
@@ -1219,11 +1224,12 @@ if(!ctx){
     const lvl=LEVELS[selected], locked=!isUnlocked(selected);
     applyTheme(lvl);
     ui.prev.disabled=selected===0;ui.next.disabled=selected===LEVELS.length-1;
-    ui.play.disabled=locked;ui.play.textContent=locked?"Locked":practice?"Practice":"Play";
+    ui.play.disabled=locked;ui.play.textContent=locked?L('Gespaart','Locked'):practice?L('Trainéieren','Practice'):L('Spillen','Play');
     ui.practice.setAttribute("aria-pressed",String(practice));
     Array.from(ui.dots.children).forEach((dot,index)=>dot.classList.toggle("on",index===selected));
-    ui.live.textContent=`Level ${levelNumber(selected)}, ${lvl.name}, ${lvl.difficulty}${locked?", locked":""}`;
+    ui.live.textContent=`Level ${levelNumber(selected)}, ${lvl.name}, ${diffText(lvl.difficulty)}${locked?L(', gespaart',', locked'):''}`;
   }
+  window.addEventListener('langdom',()=>{renderCards();paintCarousel();refreshSelection()});
   function selectLevel(index,velocity=0,damping=1){
     const next=clamp(index,0,LEVELS.length-1);
     if(next!==selected){selected=next;writeStore(LAST_KEY,String(next));announceBoard(next);}
