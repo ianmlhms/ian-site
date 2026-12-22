@@ -11,12 +11,13 @@ const NARROW_K = 0.45;         // how far sideways he may be, as a part of half 
 const EDGE_K = 0.85;           // how far out the ends of his board may be when he lies on it
 const BOARD_ENDS = [-1.1, 1], MIDDLE = [0];      // m from his middle
 const SOON = 0.8;              // s ahead: it moves before the wave hides him
+const SKIN = 0.16;             // m: how near to the surface the lens may come
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function createChaseCam(camera, ocean) {
   const pos = new THREE.Vector3(0, 3, 30), look = new THREE.Vector3(0, 0, 0);
   const want = new THREE.Vector3(), wantLook = new THREE.Vector3();
-  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, round = 0, lineSign = 1, blocked = false;
+  let fx = 0, fz = -1, mode = 'chase', tubeK = 0, swing = 0, round = 0, lineSign = 1, blocked = false, wasUnder = false;
   const los = { y: 0, gx: 0, gz: 0, gap: 0, b: 0, w: null, p: 0, s: 0, crestY: 0, h: 0, e: 0 };
   /** Is the view from (cx, cy, cz) to the rider's chest clear? Water (the back of the wave, the crest, the lip) closer than `margin`
    * to the line anywhere between them = blocked; so is a camera low over broken water (it would sit in the foam and the spray).
@@ -86,7 +87,7 @@ export function createChaseCam(camera, ocean) {
       fx += (dx - fx) * k; fz += (dz - fz) * k;
       const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
       const under = t.mode === 'wipe' || t.mode === 'fall' || t.mode === 'duck';
-      let lift = 0;
+      let lift = 0, cut = instant;
       let dist = riding ? CAMERA.dist + clamp(t.speed - 8, 0, 6) * 0.12 : CAMERA.paddleDist;
       let height = riding ? CAMERA.height : CAMERA.paddleHeight;
       if (mode === 'far') { dist *= 2.2; height *= 2.2; }
@@ -135,7 +136,10 @@ export function createChaseCam(camera, ocean) {
         };
         if (instant || under) round = 0;
         if (round > 0 && behind(Math.max(0, round - 0.3), tmpW)) round = Math.max(0, round - dt * 0.7);
-        if (!behind(round, want)) round = Math.min(ROUND_MAX, round + dt * 6);
+        // he comes up and a wave stands between them: the picture changes here anyway, so it cuts straight to the side with a clear view
+        cut = wasUnder && !under && !behind(0, want);
+        if (cut) while (round < ROUND_MAX && !behind(round, want)) round = Math.min(ROUND_MAX, round + 0.25);
+        else if (!behind(round, want)) round = Math.min(ROUND_MAX, round + dt * 6);
       }
       if (under) { want.set(t.x - fx * 3.2, t.y + 0.35, t.z - fz * 3.2); }
       else {
@@ -158,8 +162,8 @@ export function createChaseCam(camera, ocean) {
       tubeK = instant ? (tubeOk ? 1 : 0) : clamp(tubeK + (tubeOk ? dt * (lyingIn ? 5 : 2.2) : lyingIn ? 0 : -dt * 1.6), 0, 1);
       if (lyingIn && !tubeOk && tubeK > 0) { tubePos.set(t.x, t.y, t.z).add(off); tubeLook.set(t.x, t.y, t.z).add(lookOff); }
       if (tubeK > 0) { const e = tubeK * tubeK * (3 - 2 * tubeK); want.lerp(tubePos, e); wantLook.lerp(tubeLook, e); }
-      const kp = instant ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2 + round * 3));
-      const kl = instant ? 1 : 1 - Math.exp(-dt * 8);
+      const kp = cut ? 1 : 1 - Math.exp(-dt * (under ? 3 : riding ? 5.5 + tubeK * 4 + (blocked ? 5 : 0) : 3.5 + lift * 2 + round * 3));
+      const kl = cut ? 1 : 1 - Math.exp(-dt * 8);
       // the spring works on the offset from the rider, not on the world position: a world-space spring trails metres behind a
       // rider at 10 m/s (up the face, into the lip and the foam he just left)
       wantOff.copy(want).sub(tgt.set(t.x, t.y, t.z));
@@ -182,6 +186,13 @@ export function createChaseCam(camera, ocean) {
           const inPocket = Number.isFinite(smp.gap) && pos.y > smp.y + 0.3 && pos.y < smp.y + smp.gap - 0.25;
           if (!inPocket) pos.y = top + 0.4;
         }
+      }
+      wasUnder = under;
+      if (under) {
+        // he is well under: so is the camera (beside a swell it hung outside, looking at the water he was in); and it never stays right in the
+        // surface, where the lens cuts it open
+        const deep = ocean.sample(t.x, t.z, t.y + 60, smp).y - t.y > 0.6, top = ocean.sample(pos.x, pos.z, pos.y, smp).y;
+        if (deep) pos.y = Math.min(pos.y, top - SKIN); else if (Math.abs(pos.y - top) < SKIN) pos.y = top + (pos.y < top ? -SKIN : SKIN);
       }
       camera.position.copy(pos);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;

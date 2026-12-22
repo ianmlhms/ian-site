@@ -144,6 +144,13 @@ await page.evaluate(() => {
       if (camUnder && !["duck", "wipe", "fall"].includes(s.mode)) flag("cam-under", `cam ${cam.position.y.toFixed(2)} < water ${smp.y.toFixed(2)} mode ${s.mode} inTube ${s.inTube}`);
       const d = Math.hypot(cam.position.x - s.x, cam.position.y - s.y, cam.position.z - s.z);
       if (!["wipe", "fall"].includes(s.mode) && (d > 14 || d < 1.2)) flag("cam-dist", `${d.toFixed(1)} m in ${s.mode}`);
+      // is he hidden behind water (or is only one of the two under it)?
+      const camIn = cam.position.y < S.ocean.sample(cam.position.x, cam.position.z, cam.position.y, smp).y;
+      let hid = false;
+      if (camIn) hid = s.y - 0.3 > S.ocean.sample(s.x, s.z, s.y, smp).y;
+      else for (let u = 0.05; u < 0.9 && !hid; u += 0.085) { const y = cam.position.y + (s.y + 0.45 - cam.position.y) * u; hid = S.ocean.sample(cam.position.x + (s.x - cam.position.x) * u, cam.position.z + (s.z - cam.position.z) * u, y, smp).y > y + 0.1; }
+      if (!hid) M.hidSince = 0; else if (!M.hidSince) M.hidSince = performance.now();
+      else if (performance.now() - M.hidSince > 400) { flag("rider-hidden", `in ${s.mode}, cam ${camIn ? "under" : "above"} water`); M.hidSince = performance.now() + 2000; }
       // the rider on screen
       if (!["wipe", "fall", "duck"].includes(s.mode) && !g.freeze) {
         M.v.set(s.x, s.y + 0.7, s.z).project(cam);

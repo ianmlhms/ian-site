@@ -157,7 +157,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.x += s.vx * dt; s.z += s.vz * dt;
     keepInBounds(px, pz);
     const sm2 = sample(s.x, s.z, s.y + 0.3);
-    s.y += (sm2.y - s.y) * Math.min(1, dt * 14);
+    s.y += (sm2.y - s.y) * Math.min(1, dt * (sm2.y > s.y ? 40 : 14));      // (a steep wave lifts him at once: he sank into it up to his neck)
     s.vy = 0;
     normalFrom(sm2);
     s.b = sm2.b; s.p = sm2.p; s.prof = sm2.s; s.gap = sm2.gap; s.waveId = sm2.w ? sm2.w.id : 0;
