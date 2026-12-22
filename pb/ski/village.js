@@ -29,12 +29,16 @@ const CELL = 1280;
 const FLOOR = 2.9;
 const SINK = 1.6;                    // walls go this far below the lowest ground point (the uphill side is buried in the slope anyway)
 /* parts (aInfo.w) */
-const WALL = 0, SNOW = 1, WOOD = 2, RAIL = 3, STONE = 4, TERRACE = 5;
+const WALL = 0, SNOW = 1, WOOD = 2, RAIL = 3, STONE = 4, TERRACE = 5, WINDOW = 6, ICE = 7;
 /* styles (aInfo.x) */
 const CHALET = 0, PLASTER = 1, SAVOY = 2, CONCRETE = 3, CHAPEL = 4, HUT = 5, MODERN = 6, TOWER = 7, HOTEL = 8;
 /** R8c: the detail layer's radius (m from the camera to the detail cell) per quality level */
 export const DETAIL_RADIUS = Object.freeze({ low: 150, medium: 380, high: 800 });
 const DCELL = 320;                   // m: the detail layer's merge cell
+const SNOW_T = 0.5;                  // m of snow on a roof
+/** The dressing seen from the street: rolled snow edges, icicles, purlin ends, snow on the balcony rails, the light of the windows on the
+ *  snow. Built per CELL m cell when the camera comes within RADIUS m, dropped again beyond it: it costs nothing from the pistes. */
+export const FINE = Object.freeze({ cell: 160, radius: Object.freeze({ low: 45, medium: 110, high: 190 }), keep: 160, budget: 3 });
 /** R8c: resorts whose villages are Alpine (no 1960s-70s purpose-built blocks like Tignes / Val Claret / Les Menuires / Val Thorens) */
 export const ALPINE_RESORTS = Object.freeze(new Set(['zermatt', 'arlberg', 'kronplatz', 'vialattea', 'obertauern', 'livigno', 'davos', 'laax', 'soelden']));
 /** R8c: storeys under the eaves at most: Alpine houses (small / big), anywhere else (the tallest real Tignes blocks have ~10) */
@@ -75,8 +79,8 @@ function writer() {
     set(st, ev, sd) { style = st; eave = ev; seed = sd; },
     /** quad a b c d (counter-clockwise from the front), normal n, uvs [[u, v] x 4], part */
     quad(a, b, c, d, nv, uvs, part) {
-      const q = [a, b, c, d];
-      for (const k of QUAD_ORDER) put(q[k], nv, uvs[k], part);
+      const q = [a, b, c, d], each = Array.isArray(nv[0]);                 // (four normals: a rounded face)
+      for (const k of QUAD_ORDER) put(q[k], each ? nv[k] : nv, uvs[k], part);
     },
     tri(a, b, c, nv, uvs, part) {
       const q = [a, b, c];
@@ -129,14 +133,15 @@ function gableRoof(w, P, hl, hw, e, pitch, over, gableOver, ground) {
   const r = e + rise;
   const ol = hl + gableOver, ow = hw + over;
   const eo = e - over * pitch;                 // eave line, lower by the overhang
-  const snowT = 0.38;
+  const snowT = SNOW_T;
   for (const side of [1, -1]) {
     const a = P(-ol, side * ow, eo), b = P(ol, side * ow, eo), c = P(ol, 0, r), d = P(-ol, 0, r);
     const up = (q) => [q[0], q[1] + snowT, q[2]];
     const n = side > 0 ? faceN(up(a), up(b), up(c)) : faceN(up(b), up(a), up(d));
     const nn = n[1] < 0 ? [-n[0], -n[1], -n[2]] : n;
     const slope = Math.hypot(ow, r - eo);
-    w.quad(up(a), up(b), up(c), up(d), nn, [[0, 0], [2 * ol, 0], [2 * ol, slope], [0, slope]], SNOW);
+    const top = norm([nn[0] * 0.35, nn[1], nn[2] * 0.35]), out = norm([nn[0] * 1.5, nn[1], nn[2] * 1.5]);
+    w.quad(up(a), up(b), up(c), up(d), [out, out, top, top], [[0, 0], [2 * ol, 0], [2 * ol, slope], [0, slope]], SNOW);
     w.quad(a, b, c, d, [-nn[0], -nn[1], -nn[2]], [[0, 0], [2 * ol, 0], [2 * ol, slope], [0, slope]], WOOD);     // soffit
     // the thick snow edge along the eave
     const ne = norm(sub(P(0, side, 0), P(0, 0, 0)));
@@ -154,6 +159,13 @@ function gableRoof(w, P, hl, hw, e, pitch, over, gableOver, ground) {
     w.tri(P(end * hl, -end * hw, e), P(end * hl, end * hw, e), P(end * hl, 0, r), n, [[0, e - ground], [2 * hw, e - ground], [hw, r - ground]], WALL);
   }
   return r;
+}
+
+/** A gabled house's roof numbers (chalet() and its dressing share them). */
+function roofOf(row, seed, style) {
+  const pitch = style === CHAPEL ? 0.95 : style === HUT ? 0.5 : style === HOTEL ? 0.49 + 0.11 * h1(seed * 3.1) : 0.36 + 0.14 * h1(seed * 3.1);
+  const over = style === CHAPEL ? 0.5 : style === HOTEL ? 1.35 + 0.35 * h1(seed * 5.3) : 1.1 + 0.5 * h1(seed * 5.3);
+  return { pitch, over, gableOver: style === CHAPEL ? 0.4 : over * 0.9, hl: row[2] / 2, hw: row[3] / 2, e: row[7] + row[5] };
 }
 
 function chalet(w, row, seed, wd, style) {
@@ -177,13 +189,12 @@ function chalet(w, row, seed, wd, style) {
     u += Math.hypot(b[0] - a[0], b[2] - a[2]);
   }
   // Savoy chalets: low, wide roofs; R8c Alpine hotels: 26-31 deg with a deep overhang
-  const pitch = style === CHAPEL ? 0.95 : style === HUT ? 0.5 : style === HOTEL ? 0.49 + 0.11 * h1(seed * 3.1) : 0.36 + 0.14 * h1(seed * 3.1);
-  const over = style === CHAPEL ? 0.5 : style === HOTEL ? 1.35 + 0.35 * h1(seed * 5.3) : 1.1 + 0.5 * h1(seed * 5.3);
-  const r = gableRoof(w, P, hl, hw, e, pitch, over, style === CHAPEL ? 0.4 : over * 0.9, ground);
+  const { pitch, over, gableOver } = roofOf(row, seed, style);
+  const r = gableRoof(w, P, hl, hw, e, pitch, over, gableOver, ground);
   if (style === CHAPEL) chapelTower(w, P, hl, hw, r, ground);           // the bell tower is part of the silhouette: base layer
   if (!wd) return;
   w = wd;                                                                // R8c: from here on the detail layer
-  if (style === HOTEL) { hotelBalconies(w, P, hl, hw, eave, ground, seed); }
+  if (style === HOTEL) { hotelBalconies(w, P, hl, hw, eave, ground, seed); dormers(w, P, hl, hw, e, pitch, seed); }
   else if ((style === CHALET || style === SAVOY) && eave > 4) {
     // balconies on the gable ends (and on one long side for the bigger ones), one per upper floor: slab, rail, two posts
     const floors = Math.max(1, Math.floor((eave - 0.5) / FLOOR));
@@ -253,6 +264,154 @@ function hotelBalconies(w, P, hl, hw, eave, ground, seed) {
   }
 }
 
+/** Dormers on a hotel's long roof sides: a small gabled front with a window, its own snow; they break the plain roof up. */
+function dormers(w, P, hl, hw, e, pitch, seed) {
+  if (hw < 5.4) return;
+  const n = Math.min(4, Math.floor((2 * hl - 4) / 7)), half = 1.15, vf = hw - 0.7, y0 = e + (hw - vf) * pitch, yE = y0 + 1.45, yR = yE + 0.75;
+  const back = (y) => hw - (y - e) / pitch;                                 // where a level line from the front meets the roof
+  if (n < 1 || back(yR) < 0.3) return;
+  for (const side of [-1, 1]) {
+    if (h1(seed * 41.3 + side) < 0.25) continue;
+    for (let k = 0; k < n; k++) {
+      const u0 = -hl + 2 * hl * (k + 0.5) / n, Q = (u, v, y) => P(u0 + u, side * v, y);
+      const out = norm(sub(P(0, side, 0), P(0, 0, 0)));
+      w.quad(Q(-half, vf, y0), Q(half, vf, y0), Q(half, vf, yE), Q(-half, vf, yE), out, [[0, 0], [1, 0], [1, 1], [0, 1]], WINDOW);
+      w.tri(Q(-half, vf, yE), Q(half, vf, yE), Q(0, vf, yR), out, [[0, 0], [2 * half, 0], [half, 0.75]], WOOD);
+      for (const a of [-1, 1]) {
+        const nx = norm(sub(P(a, 0, 0), P(0, 0, 0))), o = half + 0.35, yo = yE - 0.35 * 0.75 / half, f = vf + 0.4, S = 0.32;
+        w.tri(Q(a * half, vf, y0), Q(a * half, vf, yE), Q(a * half, back(yE), yE), nx, [[0, 0], [0, 1.4], [1.4, 1.4]], WOOD);
+        const A = Q(a * o, f, yo), B = Q(a * o, back(yo), yo), C = Q(0, back(yR), yR), D = Q(0, f, yR), up = (q) => [q[0], q[1] + S, q[2]];
+        const m = faceN(A, B, C), nn = m[1] < 0 ? m.map((v) => -v) : m;
+        w.quad(up(A), up(B), up(C), up(D), nn, [[0, 0], [3, 0], [3, 1.6], [0, 1.6]], SNOW);
+        w.quad(A, B, C, D, nn.map((v) => -v), [[0, 0], [3, 0], [3, 1.6], [0, 1.6]], WOOD);
+        w.quad(A, D, up(D), up(A), out, [[0, 0], [1.6, 0], [1.6, S], [0, S]], SNOW);
+        w.quad(A, B, up(B), up(A), nx, [[0, 0], [3, 0], [3, S], [0, S]], SNOW);
+      }
+    }
+  }
+}
+
+/* ---------------- the dressing near the camera ---------------- */
+/** The snow's rolled edge along a roof line: from a to b (the edge's lower line), `out` = the way it hangs over, `back` = the way up the
+ *  roof. An uneven roll: every ~2 m it bulges and hangs a little differently; it covers the straight cut edge of the base roof. */
+const ROLL = [[-0.02, -0.07], [0.2, 0.1], [0.19, 0.36], [-0.02, 0.56]];       // [out, up] m
+const ROLL_N = [[0.55, -0.8], [1, -0.1], [0.75, 0.65], [0.15, 1]];
+function snowRoll(w, a, b, out, back, seed) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / 2.1));
+  const rows = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, r = h1(seed * 71.7 + k * 1.37), g = k === 0 || k === n ? 0.75 : 0.7 + 0.75 * r, sag = k === 0 || k === n ? 0 : 0.14 * h1(seed * 13.1 + k * 2.71);
+    const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const line = ROLL.map(([o, y], j) => [p[0] + out[0] * o * g, p[1] + y - (j < 2 ? sag : 0), p[2] + out[2] * o * g]);
+    line.push([p[0] + back[0] * 0.5, p[1] + SNOW_T + back[1] * 0.5 + 0.015, p[2] + back[2] * 0.5]);
+    rows.push(line);
+  }
+  const nrm = ROLL_N.map(([o, y]) => norm([out[0] * o, y, out[2] * o]));
+  nrm.push(norm([out[0] * 0.12, 1, out[2] * 0.12]));
+  for (let k = 0; k < n; k++) for (let j = 0; j < 4; j++) {
+    w.quad(rows[k][j], rows[k + 1][j], rows[k + 1][j + 1], rows[k][j + 1], [nrm[j], nrm[j], nrm[j + 1], nrm[j + 1]], [[k, j * 0.2], [k + 1, j * 0.2], [k + 1, j * 0.2 + 0.2], [k, j * 0.2 + 0.2]], SNOW);
+  }
+}
+/** Icicles in clusters under a line a-b. */
+function icicles(w, a, b, seed) {
+  const L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.floor(L / 0.24), dir = [(b[0] - a[0]) / L, (b[2] - a[2]) / L];
+  for (let k = 1; k < n; k++) {
+    if (h1(seed * 5.9 + Math.floor(k / 7) * 3.3) < 0.5) continue;                  // clusters of seven, half of them there
+    const r = h1(seed * 3.7 + k * 1.9);
+    if (r < 0.2) continue;
+    const t = (k + 0.5 * r) / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t + 0.02, z = a[2] + (b[2] - a[2]) * t, len = 0.12 + 0.62 * r * r, q = 0.018 + 0.022 * r;
+    const c = [[x - dir[0] * q, y, z - dir[1] * q], [x + dir[0] * q, y, z + dir[1] * q]], tip = [x, y - len, z], o = [dir[1] * q * 1.4, -dir[0] * q * 1.4];
+    for (const s of [-1, 1]) {
+      const m = [x + o[0] * s, y, z + o[1] * s], nn = norm([o[0] * s, 0.004, o[1] * s]);
+      w.tri(c[0], m, tip, nn, [[0, 0], [1, 0], [0.5, 1]], ICE); w.tri(m, c[1], tip, nn, [[0, 0], [1, 0], [0.5, 1]], ICE);
+    }
+  }
+}
+/** A soft ridge of snow on a handrail from a to b (their y = the rail's top). */
+function railSnow(w, a, b, seed) {
+  const L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / L, nz = -(b[0] - a[0]) / L, H = 0.1 + 0.07 * h1(seed), W = 0.09;
+  const at = (p, o, y) => [p[0] + nx * o, p[1] + y, p[2] + nz * o], uv = [[0, 0], [L, 0], [L, 0.2], [0, 0.2]];
+  for (const s of [-1, 1]) w.quad(at(a, s * W, -0.03), at(b, s * W, -0.03), at(b, 0, H), at(a, 0, H), [norm([nx * s, 0.3, nz * s]), norm([nx * s, 0.3, nz * s]), [0, 1, 0], [0, 1, 0]], uv, SNOW);
+}
+/** One gabled house's dressing: rolled snow on the eaves and verges, icicles, the purlins' ends, snow on the balcony rails. */
+function dressHouse(w, row, seed, style) {
+  const { pitch, over, gableOver, hl, hw, e } = roofOf(row, seed, style);
+  const P = frameOf(row), ol = hl + gableOver, ow = hw + over, eo = e - over * pitch, r = e + hw * pitch, ground = row[7], eave = row[5];
+  const along = norm(sub(P(1, 0, 0), P(0, 0, 0))), across = norm(sub(P(0, 1, 0), P(0, 0, 0))), scale = (v, k) => v.map((x) => x * k);
+  const steep = Math.hypot(1, pitch);
+  for (const side of [-1, 1]) {
+    const out = scale(across, side), up = [-out[0] / steep, pitch / steep, -out[2] / steep];
+    const a = P(-ol, side * ow, eo), b = P(ol, side * ow, eo);
+    snowRoll(w, a, b, out, up, seed + side);
+    if (style !== CHAPEL) icicles(w, P(-ol + 0.2, side * (ow - 0.02), eo - 0.04), P(ol - 0.2, side * (ow - 0.02), eo - 0.04), seed * 7.7 + side);
+    for (const end of [-1, 1]) snowRoll(w, P(end * ol, side * ow, eo), P(end * ol, 0, r), scale(along, end), scale(along, -end), seed * 1.7 + side + end * 2);
+  }
+  if (style === CHAPEL) return;
+  // the purlins: three beams reaching out under the gable overhang, their ends cut
+  for (const end of [-1, 1]) for (const v of [-hw * 0.93, 0, hw * 0.93]) {
+    const y = e + (hw - Math.abs(v)) * pitch - 0.06, Pe = (a, b, yy) => P(end * (hl + a), v + b, yy);
+    box(w, Pe, 0, gableOver * 0.86, -0.12, 0.12, y - 0.3, y - (v ? 0.02 : 0.1), WOOD, ground);
+  }
+  // snow on the handrails (the same balconies as chalet() / hotelBalconies())
+  const floors = Math.max(1, Math.floor((eave - 0.5) / FLOOR));
+  if (style === HOTEL) {
+    const depth = 1.35, inset = Math.min(1.2, hl * 0.15);
+    for (let f = 1; f < floors; f++) {
+      const y = ground + f * FLOOR - 0.2 + h1(seed * 31.7) * 0.04;
+      if (y > e - 1.6) break;
+      for (const side of [-1, 1]) railSnow(w, P(-hl + inset, side * (hw + depth), y + 1.05), P(hl - inset, side * (hw + depth), y + 1.05), seed + f);
+    }
+  } else if ((style === CHALET || style === SAVOY) && eave > 4) {
+    for (let f = 1; f < floors + 1; f++) {
+      const y = ground + f * FLOOR - 0.2 + h1(seed * 31.7) * 0.04, b = hw - 0.3;
+      if (y > e - 1.6) break;
+      for (const end of [-1, 1]) {
+        railSnow(w, P(end * (hl + 1.3), -b, y + 1), P(end * (hl + 1.3), b, y + 1), seed + f);
+        for (const s of [-b, b]) railSnow(w, P(end * hl, s, y + 1), P(end * (hl + 1.3), s, y + 1), seed + f * 2);
+      }
+    }
+  }
+}
+/** Which window columns are lit: the same sum as in the wall shader (small numbers: the GPU's floats agree). */
+const isLit = (column, floorIx, seed) => { const x = column * 0.7548777 + floorIx * 0.5698403 + seed * 13; return x - Math.floor(x) > 0.5; };
+/** The light of the lit ground-floor windows on the snow in front of the house: [pos, uv] quads on the ground, added in the evening. */
+const SPILL = Object.freeze({ reach: 4.6, half: 0.62, flare: 0.95 });
+function lightSpill(out, row, seed, style, ground) {
+  if (style > 4.5 && style !== HOTEL) return;
+  const P = frameOf(row), hl = row[2] / 2, hw = row[3] / 2, wu = style === CHALET ? 2.5 : 2.7;
+  const cs = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]];
+  let u0 = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = cs[i], b = cs[(i + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [t[1], -t[0]];
+    for (let c = Math.ceil(u0 / wu - 0.27); (c + 0.73) * wu < u0 + L; c++) {
+      if (!isLit(c, 0, seed)) continue;
+      const m = (c + 0.5) * wu - u0;
+      const at = (s, d) => { const h = SPILL.half + SPILL.flare * d / SPILL.reach, q = P(a[0] + t[0] * (m + s * h) + n[0] * d, a[1] + t[1] * (m + s * h) + n[1] * d, 0); return [q[0], ground(q[0], q[2]) + 0.12, q[2]]; };
+      if (Math.abs(at(0, 1)[1] - row[7]) > 1.4) continue;                       // the window is buried or high over the slope
+      const D = [0.12, 2.3, SPILL.reach];
+      for (let k = 0; k < 2; k++) {
+        const q = [at(-1, D[k]), at(1, D[k]), at(1, D[k + 1]), at(-1, D[k + 1])], v = [D[k] / SPILL.reach, D[k + 1] / SPILL.reach], uv = [[-1, v[0]], [1, v[0]], [1, v[1]], [-1, v[1]]];
+        for (const j of QUAD_ORDER) { out.pos.push(...q[j]); out.uv.push(...uv[j]); }
+      }
+    }
+    u0 += L;
+  }
+}
+function spillMaterial(env) {
+  return new THREE.ShaderMaterial({
+    uniforms: env.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -40,
+    vertexShader: 'attribute vec2 aUv; varying vec2 vUv; varying float vDist; void main(){ vUv = aUv; vec4 mv = viewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `
+      uniform float uGlow, uFogDensity; varying vec2 vUv; varying float vDist;
+      void main(){
+        float a = (1.0 - smoothstep(0.35, 1.0, abs(vUv.x))) * (1.0 - vUv.y) * (1.0 - vUv.y) * smoothstep(0.0, 0.06, vUv.y);
+        a *= 1.0 - 0.35 * (1.0 - smoothstep(0.02, 0.07, abs(vUv.x))) * (1.0 - vUv.y);            // the shadow of the window's cross
+        gl_FragColor = vec4(vec3(1.0, 0.6, 0.24) * 0.6 * uGlow * a * exp(-uFogDensity * vDist * 2.0), 1.0);
+      }`,
+  });
+}
+
 /** Polygon helpers (x, z lists). */
 function signedArea(poly) { let a = 0; for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
 
@@ -276,6 +435,13 @@ function cap(w, poly, y, part) {
   }
 }
 
+/** Is this row drawn as a flat-roofed block (block()), not as a gabled house (chalet())? */
+function isFlat(row, style) {
+  if (row[8] !== 1 && row[8] !== 4) return false;
+  const roof = row[10], big = row[2] * row[3] > 1300 && row[3] >= 16;
+  return style === MODERN || !(roof === 0 || roof === 2 || roof === 3 || (roof === -1 && !big));
+}
+
 /** The big blocks: footprint walls, terraces stepping back up the slope, a flat snowed-in roof with a parapet (or a gable). */
 function block(w, row, seed, wd, style, slopeDir) {
   const downhill = slopeDir || [1, 0];
@@ -287,9 +453,7 @@ function block(w, row, seed, wd, style, slopeDir) {
   const levels = levelsRow || Math.max(2, Math.round((eave - 0.6) / FLOOR));
   // Alpine default: a gable roof. Flat roofs (and the terraces) only where OSM says so, or for the very big purpose-built blocks of the
   // 1960s-70s resorts (Tignes, Val Claret, La Daille), recognised by their size
-  const big = L * W > 1300 && W >= 16;
-  const gable = style !== MODERN && (roof === 0 || roof === 2 || roof === 3 || (roof === -1 && !big));
-  if (gable) { chalet(w, row, seed, wd, style === CONCRETE ? SAVOY : style); return; }
+  if (!isFlat(row, style)) { chalet(w, row, seed, wd, style === CONCRETE ? SAVOY : style); return; }
   const g0 = ground - SINK;
   // R8d: a block seated higher on its slope (seatRows) stands on a stone plinth down to the ground on its low side, like chalet()
   if (HEIGHT) {
@@ -423,42 +587,75 @@ function material(env, cheap) {
     fragmentShader: `
       #include <packing>
       ${cheap ? '' : SHADOW_GLSL}
-      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uGlow, uOvercast, uShadowOn; uniform sampler2D uShadow; uniform vec4 uShadowRect;
+      uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor; uniform float uFogDensity, uGlow, uOvercast, uShadowOn; uniform sampler2D uShadow, uNoise, uDetail; uniform vec4 uShadowRect;
       ${FOG_GLSL}
       varying vec2 vUv; varying vec4 vInfo; varying vec3 vN; varying float vDist; varying vec3 vW;
       float h1(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+      // a soft-edged box: 1 inside a..b, anti-aliased over w
+      float inBox(float x, float a, float b, float w){ return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
       void main(){
         vec3 N = normalize(vN);
         float style = vInfo.x, eaveH = vInfo.y, seed = vInfo.z, part = vInfo.w;
-        vec3 wood = mix(vec3(0.5, 0.33, 0.2), vec3(0.66, 0.45, 0.27), h1(seed * 91.0));
+        // three kinds of timber: dark sun-burnt, honey larch, weathered silver
+        float kindW = h1(seed * 91.0);
+        vec3 wood = kindW < 0.36 ? mix(vec3(0.40, 0.25, 0.155), vec3(0.5, 0.33, 0.2), kindW * 2.7) : kindW < 0.8 ? mix(vec3(0.6, 0.4, 0.235), vec3(0.72, 0.51, 0.31), (kindW - 0.36) * 2.2) : vec3(0.53, 0.47, 0.41);
+        // the surface: the painted grain of this face (metres along the wall / up), and big soft patches
+        vec4 gr = texture2D(uDetail, vUv * 0.36), bl = texture2D(uNoise, vUv * 0.05 + seed);
+        float nearK = 1.0 - smoothstep(35.0, 130.0, vDist);
         vec3 stone = mix(vec3(0.53, 0.51, 0.48), vec3(0.66, 0.62, 0.56), h1(seed * 17.0));
         vec3 plaster = mix(vec3(0.8, 0.74, 0.64), vec3(0.9, 0.85, 0.76), h1(seed * 53.0));
         vec3 concrete = mix(vec3(0.56, 0.55, 0.52), vec3(0.68, 0.65, 0.6), h1(seed * 29.0));
         vec3 shutter = h1(seed * 71.0) < 0.6 ? wood * 0.75 : (h1(seed * 73.0) < 0.5 ? vec3(0.32, 0.42, 0.33) : vec3(0.55, 0.22, 0.17));
         float fadeFar = 1.0 - smoothstep(160.0, 420.0, vDist);         // detail patterns would shimmer far away: their average tone instead
         vec3 col; float glow = 0.0; float snowy = 0.0;
-        if (part > 0.5 && part < 1.5 || part > 4.5) {                                 // snow on roofs and terraces
-          col = vec3(0.95, 0.965, 0.99); snowy = 1.0;
+        float warm = 0.0;
+        if (part > 0.5 && part < 1.5 || part > 4.5 && part < 5.5) {                   // snow on roofs and terraces: wind-packed, a little uneven
+          vec4 sn = texture2D(uDetail, vW.xz * 0.21), sb = texture2D(uNoise, vW.xz * 0.027);
+          col = vec3(0.95, 0.965, 0.99) * (0.975 + 0.07 * (sb.r - 0.5) + 0.06 * (sn.b - 0.5) * nearK); snowy = 1.0;
+          N = normalize(N + vec3(sn.r - 0.5, 0.0, sn.g - 0.5) * 0.28 * nearK + vec3(sb.r - 0.5, 0.0, sb.b - 0.5) * 0.3);
+        } else if (part > 6.5) {                                                        // icicles
+          col = mix(vec3(0.8, 0.88, 0.96), vec3(0.96, 0.98, 1.0), vUv.y); snowy = 0.7;
+        } else if (part > 5.5) {                                                        // a dormer's front: boards round one window
+          float w = fwidth(vUv.x) + 0.004;
+          float pane = inBox(vUv.x, 0.24, 0.76, w) * inBox(vUv.y, 0.2, 0.84, w), rim = inBox(vUv.x, 0.17, 0.83, w) * inBox(vUv.y, 0.12, 0.9, w) - pane;
+          float cross = 1.0 - (1.0 - inBox(vUv.x, 0.485, 0.515, w)) * (1.0 - inBox(vUv.y, 0.6, 0.64, w));
+          col = mix(wood * (0.85 + 0.3 * gr.b), vec3(0.86, 0.84, 0.79), max(rim, pane * cross));
+          col = mix(col, vec3(0.2, 0.25, 0.32), pane * (1.0 - cross));
+          col = mix(col, vec3(0.93, 0.95, 0.99), inBox(vUv.x, 0.15, 0.85, w) * inBox(vUv.y, 0.02, 0.13, w));
+          glow = pane * (1.0 - 0.7 * cross) * step(0.45, h1(seed * 37.0)) * uGlow;
         } else if (part > 1.5 && part < 2.5) {                                          // soffit, balcony slab: wood
-          col = wood * 0.85;
+          col = wood * 0.85 * (0.78 + 0.44 * texture2D(uDetail, vUv * vec2(0.09, 1.3)).b);
         } else if (part > 2.5 && part < 3.5) {                                          // balcony rail: vertical boards, dark gaps
           // R8c (QA: railing moire at 30-50 m): the boards anti-aliased by their own pixel footprint, their average once sub-pixel
           float bx = vUv.x / 0.16, bw = fwidth(bx);
           float board = mix(smoothstep(0.35 - bw, 0.35 + bw, fract(bx)), 0.65, smoothstep(0.3, 0.6, bw));
           col = mix(wood * 0.45, wood * 1.05, mix(0.8, board, fadeFar));
-          col = mix(col, vec3(0.93, 0.95, 1.0), step(0.86, vUv.y) * 0.85);              // snow on the handrail
+          col *= 0.86 + 0.28 * mix(0.5, texture2D(uDetail, vec2(floor(bx) * 0.37, vUv.y * 0.35)).b, nearK);
+          col = mix(col, vec3(0.93, 0.95, 1.0), smoothstep(0.84, 0.9, vUv.y + 0.08 * (bl.r - 0.5)) * 0.85);              // snow on the handrail
         } else if (part > 3.5 && part < 4.5) {                                          // chimney, parapet: stone / concrete
           col = style > 2.5 && style < 3.5 ? concrete : style > 5.5 && style < 6.5 ? vec3(0.2, 0.21, 0.23) : stone;
           float cy = vUv.y / 0.45, cw = fwidth(cy);                                     // anti-aliased (a tall wall moired)
           float course = mix(smoothstep(0.88 - cw, 0.88 + cw, fract(cy)), 0.12, smoothstep(0.3, 0.6, cw)) * fadeFar;
           col *= 1.0 - 0.12 * course;
+          float sx = floor(vUv.x / 0.62 + 0.5 * mod(floor(cy), 2.0));                   // each stone its own tone
+          col *= mix(1.0, 0.82 + 0.34 * h1(sx * 3.1 + floor(cy) * 7.7), fadeFar) * (0.86 + 0.28 * gr.b);
+          col = mix(col, vec3(0.92, 0.94, 0.98), smoothstep(0.62, 0.8, gr.a * 0.5 + bl.g * 0.5) * 0.35);      // snow blown into the joints
         } else {
           // walls by style
           float y = vUv.y;
-          float plank = fadeFar * smoothstep(0.78, 0.9, fract(y / 0.26)) * (1.0 - smoothstep(0.9, 1.0, fract(y / 0.26)));   // horizontal larch boards
-          float courses = fadeFar * (step(0.9, fract(y / 0.42)) + step(0.92, fract((vUv.x + floor(y / 0.42) * 0.37) / 0.9)) * 0.6);
-          vec3 woodWall = wood * (1.0 - 0.3 * plank) * (0.9 + 0.16 * h1(floor(y / 0.26) + seed) * fadeFar);
-          vec3 stoneWall = stone * (1.0 - 0.16 * min(courses, 1.0));
+          // larch boards: every board its own tone and grain, a dark joint under it, sun-darkened towards the eaves
+          float row = y / 0.26, rw = clamp(fwidth(row), 0.001, 1.0);
+          float plank = fadeFar * smoothstep(0.80 - rw, 0.86, fract(row)) * (1.0 - smoothstep(0.92, 1.0, fract(row)));
+          float grain = texture2D(uDetail, vec2(vUv.x * 0.08 + floor(row) * 0.31, y * 1.45)).b;
+          vec3 woodWall = wood * (1.0 - 0.42 * plank) * mix(1.0, (0.84 + 0.3 * h1(floor(row) + seed)) * (0.74 + 0.52 * grain), fadeFar) * (1.08 - 0.2 * clamp(y / 11.0, 0.0, 1.0)) * (0.9 + 0.2 * bl.g);
+          // rubble stone: uneven courses, every stone its own tone, light joints
+          float cr = (y + 0.07 * sin(vUv.x * 1.7 + seed * 40.0)) / 0.36, ci = floor(cr), sl = 0.55 + 0.35 * h1(ci + seed * 9.0), sq = vUv.x / sl + h1(ci * 5.1);
+          float jw = 0.05 + fwidth(cr);
+          float joint = 1.0 - inBox(fract(cr), 0.06, 0.94, jw) * inBox(fract(sq), 0.05, 0.95, jw * 0.7);
+          vec3 stoneWall = stone * mix(1.0, (0.76 + 0.44 * h1(floor(sq) * 2.3 + ci * 7.1)) * (0.8 + 0.4 * gr.b), fadeFar) * mix(vec3(1.0), vec3(1.22, 1.2, 1.17), joint * 0.45 * nearK);
+          // lime plaster: trowel marks, pale patches, faint runs of melt water
+          plaster *= (0.95 + 0.13 * (bl.r - 0.5) + 0.12 * (gr.b - 0.5) * nearK) * (1.0 - 0.1 * smoothstep(0.5, 0.75, texture2D(uNoise, vec2(vUv.x * 0.23, y * 0.018)).b));
+          concrete *= (0.95 + 0.22 * (bl.r - 0.5) + 0.12 * (gr.b - 0.5) * nearK) * (1.0 - 0.18 * smoothstep(0.5, 0.75, texture2D(uNoise, vec2(vUv.x * 0.23, y * 0.018)).b));
           if (style < 0.5) col = y < 2.8 ? stoneWall : woodWall;                                      // chalet
           else if (style < 1.5) col = plaster;                                                          // plaster block
           else if (style < 2.5) col = y < 3.0 ? stoneWall : (y < 6.0 && h1(seed * 3.3) < 0.5 ? plaster : woodWall);   // Savoy: stone base, wood above
@@ -466,7 +663,7 @@ function material(env, cheap) {
           else if (style < 4.5) col = vec3(0.94, 0.93, 0.89);                                           // chapel
           else if (style < 5.5) col = woodWall * 0.78;                                                   // hut
           else if (style > 7.5) {                                                                        // R8c Alpine hotel: plaster below, larch above
-            float plasterUp = step(0.55, h1(seed * 3.3)) * 2.9;                                          // some keep the plaster one floor higher
+            float plasterUp = floor(h1(seed * 3.3) * 2.6) * 2.9;                                          // most keep the plaster one or two floors higher
             col = y < 0.7 ? stoneWall : y < 3.3 + plasterUp ? plaster * 1.04 : woodWall * 0.92;
             col = mix(col, wood * 0.55, step(3.3 + plasterUp, y) * step(y, 3.48 + plasterUp));         // the dark beam where the wood starts
           }
@@ -489,17 +686,39 @@ function material(env, cheap) {
           float floorIx = floor((y - 0.6) / 2.9);
           float isHotel = step(7.5, style);
           float inRange = step(0.9, y) * step(y, eaveH - 0.6) * max(step(style, 4.5), isHotel);
-          // round 7 (A): windows ~1.1 x 1.35 m on a 2.9 m storey, shutters ~0.5 m beside them
-          float win = fadeFar * step(0.27, fu) * step(fu, 0.73) * step(0.32, fv) * step(fv, 0.79) * inRange;
-          float frame = fadeFar * step(0.25, fu) * step(fu, 0.75) * step(0.29, fv) * step(fv, 0.82) * inRange - win;
-          float shut = style < 0.5 || style > 4.5 ? fadeFar * (step(0.05, fu) * step(fu, 0.24) + step(0.76, fu) * step(fu, 0.95)) * step(0.32, fv) * step(fv, 0.79) * inRange : 0.0;
+          // round 7 (A): windows ~1.1 x 1.35 m on a 2.9 m storey, shutters ~0.5 m beside them; set into the wall: a white or wooden
+          // frame, a cross, a sill with its cushion of snow, the wall's shadow on the pane
+          float au = fwidth(vUv.x / wu) * 0.75 + 0.001, av = fwidth((y - 0.6) / 2.9) * 0.75 + 0.001;
+          float here = fadeFar * inRange;
+          float win = here * inBox(fu, 0.28, 0.72, au) * inBox(fv, 0.32, 0.79, av);
+          float outer = here * inBox(fu, 0.245, 0.755, au) * inBox(fv, 0.285, 0.825, av), frame = max(outer - win, 0.0);
+          float cross = win * max(inBox(fu, 0.488, 0.512, au), inBox(fv, 0.62, 0.645, av)) * nearK;
+          float sill = here * inBox(fu, 0.225, 0.775, au) * inBox(fv, 0.245, 0.29, av);
+          float cushion = here * inBox(fu, 0.24, 0.76, au) * inBox(fv, 0.285, 0.315 + 0.022 * sin(fu * 9.0 + floorIx), av);
+          float shut = style < 0.5 || style > 4.5 ? here * (inBox(fu, 0.05, 0.235, au) + inBox(fu, 0.765, 0.95, au)) * inBox(fv, 0.31, 0.8, av) : 0.0;
           col = mix(col, col * 0.8, (1.0 - fadeFar) * step(0.9, y) * max(step(style, 4.5), isHotel) * 0.55);
-          col = mix(col, shutter, shut);
-          col = mix(col, vec3(0.93, 0.92, 0.88) * 0.8, frame * step(0.5, style) * step(style, 3.5));
-          col = mix(col, wood * 0.5, frame * (1.0 - step(0.5, style) * step(style, 3.5)));
-          float on = step(0.5, h1(floor(vUv.x / wu) * 7.3 + floorIx * 3.1 + seed * 13.0));
-          col = mix(col, vec3(0.17, 0.21, 0.27) + vec3(0.05, 0.07, 0.1) * step(0.5, fract(fv * 2.0 + fu)), win);
-          glow = win * on * uGlow;
+          // slats on the shutters, their rim; the trim: white on plaster and stone, timber on the chalets
+          float slat = 1.0 - 0.3 * smoothstep(0.55, 0.8, fract(fv * 26.0)) * nearK;
+          col = mix(col, shutter * slat * (0.85 + 0.3 * gr.b), clamp(shut, 0.0, 1.0));
+          col *= 1.0 - 0.32 * here * inBox(fu, 0.235, 0.775, au * 3.0) * inBox(fv, 0.2, 0.25, av * 3.0) * nearK;       // the sill's shadow
+          vec3 trim = style > 0.5 && style < 3.5 || style > 7.5 && h1(seed * 47.0) < 0.6 ? vec3(0.86, 0.85, 0.80) : wood * 0.55;
+          float on = step(0.5, fract(floor(vUv.x / wu) * 0.7548777 + floorIx * 0.5698403 + seed * 13.0));               // (isLit: the light on the snow)
+          // the pane: the cold sky in it by day, a warm room with curtains in the evening
+          vec3 eye = normalize(vW - cameraPosition), mir = reflect(eye, N);
+          vec3 pane = mix(vec3(0.13, 0.165, 0.22), mix(vec3(0.5, 0.56, 0.64), uAmbSky * 0.85, smoothstep(-0.1, 0.35, mir.y)), 0.2 + 0.5 * pow(1.0 - abs(dot(eye, N)), 2.0));
+          pane *= 1.0 - 0.45 * smoothstep(0.72, 0.79, fv) - 0.25 * (1.0 - smoothstep(0.28, 0.32, fu));
+          float cu = abs(fu - 0.5) / 0.22, curtain = smoothstep(0.55, 0.75, cu + 0.12 * sin(fv * 14.0));
+          col = mix(col, pane + vec3(0.09, 0.08, 0.07) * curtain, win * (1.0 - cross));
+          col = mix(col, trim, max(frame, cross));
+          col = mix(col, trim * 0.9, sill);
+          col = mix(col, vec3(0.93, 0.95, 0.99), cushion);
+          glow = win * (1.0 - cross * 0.8) * on * uGlow * (0.8 + 0.35 * fv - 0.3 * curtain);
+          // the lit window warms its frame, the shutters and the wall round it
+          vec2 dw = vec2(max(abs(fu - 0.5) - 0.22, 0.0) * wu, max(abs(fv - 0.555) - 0.235, 0.0) * 2.9);
+          warm = here * on * uGlow * exp(-dot(dw, dw) * 5.5) * (1.0 - win);
+          // the roof's and the balconies' shade on the wall: nothing meets without a soft dark line
+          col *= 1.0 - 0.34 * smoothstep(eaveH - 1.5, eaveH + 0.1, y) * step(y, eaveH + 0.05);
+          if (style < 0.5 || isHotel > 0.5) { float sb = fract((y + 0.35) / 2.9); col *= 1.0 - 0.2 * smoothstep(0.72, 0.98, sb) * step(3.2, y) * step(y, eaveH - 0.8) * nearK; }
           // modern: wide glass ribbons on every floor above the plinth, thin dark mullions; the sky in the glass
           if (style > 5.5 && style < 6.5) {
             float gu = fract(vUv.x / 3.6), gv = fract((y - 3.2) / 3.1);
@@ -509,7 +728,9 @@ function material(env, cheap) {
             glow = max(glow, ribbon * uGlow * 0.6);
           }
           // snow pushed against the wall at the foot, a dark damp line above it
-          col = mix(col, vec3(0.92, 0.94, 0.98), (1.0 - smoothstep(0.0, 0.45, y + 0.2)) * 0.9);
+          float foot = y + 0.2 - 0.55 * (bl.b - 0.35) - 0.2 * (gr.a - 0.5);
+          col *= 1.0 - 0.25 * (1.0 - smoothstep(0.35, 1.0, foot));
+          col = mix(col, vec3(0.92, 0.94, 0.98), (1.0 - smoothstep(0.0, 0.32, foot)) * 0.92);
         }
         float vis = mix(1.0, texture2D(uShadow, (vW.xz - uShadowRect.xy) / uShadowRect.zw).r, uShadowOn);
         #ifndef CHEAP
@@ -524,7 +745,11 @@ function material(env, cheap) {
         // R8f: under the low evening sun a snowy roof in the shade is the light soft blue-grey of the ground's shade (snow-shader evK)
         float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
         amb = mix(amb, dot(amb, vec3(0.3, 0.59, 0.11)) * vec3(0.93, 0.985, 1.06) * 1.32, evK * snowy);
-        vec3 c = col * (amb * mix(0.62, 0.9, evK * snowy) + uSunColor * lit * 0.82) + glow * vec3(1.0, 0.72, 0.36) * 0.9;
+        // the snow field in front of a wall throws light back at it: shaded timber stays timber, not black
+        float bounce = (1.0 - snowy) * (1.0 - abs(N.y));
+        amb = mix(amb, dot(amb, vec3(0.3, 0.59, 0.11)) * vec3(1.04, 1.0, 0.98), 0.45 * bounce);
+        vec3 c = col * (amb * (mix(0.62, 0.9, evK * snowy) + 0.42 * bounce) + uSunColor * lit * 0.82) + glow * vec3(1.0, 0.72, 0.36) * 0.9 + warm * vec3(1.0, 0.6, 0.27) * (0.12 + 0.55 * col);
+        if (snowy > 0.5) c += vec3(1.0, 0.62, 0.3) * uGlow * 0.05 * max(-N.y + 0.35, 0.0);              // the rolled edges catch the light from below
         gl_FragColor = vec4(applyFog(c, vW, 0.0), 1.0);
       }`,
   });
@@ -618,6 +843,49 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
   const tris = (m) => m.geometry.attributes.position.count / 3;
   const stats = { cells: cells.length, details: 0, triangles: 0, built: 0, builds: 0, drops: 0 };
   let active = null;                                                          // the cell being built (its job runs over frames)
+  // the dressing (FINE): its own small cells, only round the camera
+  const spillMat = spillMaterial(env), fineCells = new Map();
+  let fineR = FINE.radius[level] || FINE.radius.medium;
+  for (const c of cells) for (const [row, i] of c.items) {
+    const x = Math.floor(row[0] / FINE.cell), z = Math.floor(row[1] / FINE.cell), k = x + ',' + z;
+    if (!fineCells.has(k)) fineCells.set(k, { x0: x * FINE.cell, z0: z * FINE.cell, items: [], n: 0, w: null, spill: null, meshes: null });
+    fineCells.get(k).items.push([row, i]);
+  }
+  const fineDist = (c, px, pz) => Math.hypot(Math.max(c.x0 - px, 0, px - c.x0 - FINE.cell), Math.max(c.z0 - pz, 0, pz - c.z0 - FINE.cell));
+  function stepFine(c, t0, budget) {
+    if (!c.w) { c.w = writer(); c.spill = { pos: [], uv: [] }; c.n = 0; }
+    while (c.n < c.items.length) {
+      const [row, i] = c.items[c.n++], seed = (i * 0.618034) % 1, style = styleOf(row, seed, alpine, piedmont), flat = isFlat(row, style);
+      c.w.set(style, row[5], seed);
+      if (row[8] !== 5 && !flat) { dressHouse(c.w, row, seed, style === CONCRETE ? SAVOY : style); if (height) lightSpill(c.spill, row, seed, style === CONCRETE ? SAVOY : style, height); }
+      if (performance.now() - t0 > budget) return;
+    }
+    c.meshes = [];
+    if (c.w.count) { const m = toMesh(c.w, mat); m.castShadow = false; m.name = 'ski-village-fine'; c.meshes.push(m); }
+    if (c.spill.pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(c.spill.pos, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(c.spill.uv, 2));
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(gpuOnly(g), spillMat);
+      m.name = 'ski-village-spill'; m.renderOrder = 2;
+      c.meshes.push(m);
+    }
+    c.w = c.spill = null;
+    if (c.meshes.length) group.add(...c.meshes);
+  }
+  function updateFine(px, pz, budget = FINE.budget) {
+    let next = null, nd = fineR, t = 0;
+    const lit = env.u.uGlow.value > 0.02;
+    for (const c of fineCells.values()) {
+      const d = fineDist(c, px, pz);
+      if (c.meshes) {
+        if (d > fineR + FINE.keep) { for (const m of c.meshes) { group.remove(m); m.geometry.dispose(); } c.meshes = null; continue; }
+        for (const m of c.meshes) { m.visible = d < fineR && (m.material !== spillMat || lit); if (m.visible) t += tris(m); }
+      } else if (d < nd) { nd = d; next = c; }
+    }
+    if (next) stepFine(next, performance.now(), budget);
+    return t;
+  }
 
   function buildRow(J, row, i) {
     const di = Math.floor(row[0] / DCELL), dj = Math.floor(row[1] / DCELL), dk = di + ',' + dj;
@@ -697,18 +965,20 @@ export function createVillage({ scene, rows, env, height, level = 'medium', reso
           if (d.m.visible) t += tris(d.m);
         }
       }
-      stats.triangles = t;
+      stats.triangles = t + updateFine(px, pz);
     },
     /** Builds every cell within `radius` of (px, pz) now (flows / checks that look at the houses right after a jump). */
     buildNear(px, pz, radius) {
       for (const c of cells) if (!c.built && reach(c, px, pz) < radius) { while (!stepBuild(c, performance.now(), Infinity)) { /* runs to the end */ } if (active === c) active = null; }
+      for (const c of fineCells.values()) if (!c.meshes && fineDist(c, px, pz) < fineR) stepFine(c, performance.now(), Infinity);
       api.update(px, pz, radius);
     },
     pending: (px, pz, radius) => cells.filter((c) => !c.built && reach(c, px, pz) < radius).length,
     setLevel(next) {
-      detailR = DETAIL_RADIUS[next] || DETAIL_RADIUS.medium;
+      detailR = DETAIL_RADIUS[next] || DETAIL_RADIUS.medium; fineR = FINE.radius[next] || FINE.radius.medium;
       const m = material(env, next === 'low');
       for (const c of cells) { if (c.base) c.base.material = m; for (const d of c.dets) d.m.material = m; }
+      for (const c of fineCells.values()) for (const o of c.meshes || []) if (o.material === mat) o.material = m;
       mat.dispose(); mat = m;
     },
   };

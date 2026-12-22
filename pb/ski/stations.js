@@ -15,6 +15,9 @@ const NEAR = Object.freeze({ near: true });
 const FRAME = 0.07;                            // m: window frames / mullions
 const DOOR = 0x4a2f1e, TRIM = 0xe9e6df, STONE = 0x8a8178;
 
+/** The dressing's own colours that are wood or stone (lifts.js: the grain painted on them); 0x7a5536 = FENCE. */
+export const DRESS_MATERIAL = Object.freeze({ [DOOR]: 'wood', [STONE]: 'stone', 0x7a5536: 'wood' });
+
 /** A box standing out of one face of `box` ('+a' | '-a' | '+b' | '-b'): d0..d1 m out of the face, u0..u1 along it, y0..y1. */
 function onFace(c, box, face, d0, d1, u0, u1, y0, y1, col, extra = {}) {
   if (face === '+b') c.det(u0, u1, box.b1 + d0, box.b1 + d1, y0, y1, col, extra);

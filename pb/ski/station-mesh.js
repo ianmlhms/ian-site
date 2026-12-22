@@ -151,6 +151,8 @@ export function shapeGeometry(shape, w, h, d, inset = 0.4, form = null) {
     const tris = gableX(hz, hy, hx).map((t) => t.map(([x, y, z]) => [z, y, -x]));
     return facets(tris);
   }
+  if (shape === 'deck') return deckGeometry(hx, hy, hz);
+  if (shape === 'icicles') return facets(icicles(hx, hy, hz));
   if (shape === 'bevel') return facets(bevel(hx, hy, hz, inset));
   if (shape === 'shell') return facets(shell(hx, hy, hz, form || {}));
   if (shape === 'rim') return facets(rimRing(hx, hy, form && form.t, form && form.segs));
@@ -168,6 +170,39 @@ export function shapeGeometry(shape, w, h, d, inset = 0.4, form = null) {
   return new THREE.BoxGeometry(w, h, d);
 }
 
+/** What a part is made of, in the glow channel (> 0 = lit): the station shader paints its grain, planks, slabs and trodden snow. */
+export const MATERIAL = Object.freeze({ snow: -1, deck: -2, stone: -3, wood: -4, plain: 0 });
+/** m: chase camera only, the roofs and posts right in front of it thin out (0 = off); shared by every station material. */
+export const NEAR_FADE = { value: 0 };
+
+/** A deck: a box whose top knows how near its edge is (aEdge 0 in the middle .. 1 at the edge: the trodden snow lies there). */
+function deckGeometry(hx, hy, hz) {
+  const k = Math.min(1.3, hx * 0.45, hz * 0.45);
+  const b = [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]];
+  const t = [[-hx, hy, -hz], [hx, hy, -hz], [hx, hy, hz], [-hx, hy, hz]];
+  const m = [[-hx + k, hy, -hz + k], [hx - k, hy, -hz + k], [hx - k, hy, hz - k], [-hx + k, hy, hz - k]];
+  const g = facets([
+    ...quad(m[0], m[3], m[2], m[1]), ...[0, 1, 2, 3].flatMap((i) => { const j = (i + 1) % 4; return quad(t[i], m[i], m[j], t[j]); }),
+    ...quad(b[0], b[1], b[2], b[3]), ...[0, 1, 2, 3].flatMap((i) => { const j = (i + 1) % 4; return quad(b[i], t[i], t[j], b[j]); }),
+  ]);
+  const p = g.attributes.position.array;
+  g.setAttribute('aEdge', new THREE.BufferAttribute(Float32Array.from({ length: p.length / 3 }, (_, i) => (Math.abs(p[i * 3]) > hx - k + 1e-4 || Math.abs(p[i * 3 + 2]) > hz - k + 1e-4 ? 1 : 0)), 1));
+  return g;
+}
+
+/** Icicles hanging from the top edge of the box (w long, up to h): four-sided spikes of uneven length and spacing. */
+function icicles(hx, hy, hz) {
+  const tris = [], n = Math.max(2, Math.round(hx * 2 / 0.34));
+  for (let i = 0; i < n; i++) {
+    const r1 = Math.abs(Math.sin((i + 1) * 12.9898 + hx * 7.1) * 43758.5453) % 1, r2 = (r1 * 57.31) % 1;
+    if (r2 < 0.28) continue;
+    const x = -hx + 0.05 + (i + 0.2 + 0.6 * r2) * (2 * hx - 0.1) / n, len = 2 * hy * (0.22 + 0.78 * r1 * r1), r = 0.018 + 0.03 * r1;
+    const q = [[x - r, hy, 0], [x, hy, -r], [x + r, hy, 0], [x, hy, r]], tip = [x, hy - len, 0];
+    for (let k = 0; k < 4; k++) tris.push([q[k], tip, q[(k + 1) % 4]]);
+  }
+  return tris.length ? tris : [[[0, hy, 0], [0, hy - 0.1, 0], [0.03, hy, 0]]];
+}
+
 /** Merge [geometry, colour, matrix, glow] parts into one geometry (position, normal, colour, aGlow).
  *  Read the source parts directly. No temporary non-indexed mesh per part and no edits to shared boxes. */
 export function mergeLit(parts) {
@@ -177,7 +212,7 @@ export function mergeLit(parts) {
   const p = new THREE.Vector3(), normal = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
   let o = 0;
   for (const [g, colour, matrix, glow] of parts) {
-    const { position, normal: normals } = g.attributes;
+    const { position, normal: normals, aEdge: edge } = g.attributes;
     const index = g.index && g.index.array, n = index ? index.length : position.count;
     if (matrix) nm.getNormalMatrix(matrix);
     c.set(colour);
@@ -187,7 +222,7 @@ export function mergeLit(parts) {
       normal.fromBufferAttribute(normals, j);
       if (matrix) { p.applyMatrix4(matrix); normal.applyNormalMatrix(nm); }
       p.toArray(pos, o * 3); normal.toArray(nrm, o * 3);
-      col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b; glw[o] = glow || 0;
+      col[o * 3] = c.r; col[o * 3 + 1] = c.g; col[o * 3 + 2] = c.b; glw[o] = (glow || 0) - (edge ? 0.49 * edge.array[j] : 0);
     }
   }
   const out = new THREE.BufferGeometry();
@@ -203,24 +238,76 @@ export function mergeLit(parts) {
  *  env's evening glow (env.u.uGlow, as the village windows), snow keeps the soft shade of the village roofs under a low sun. */
 export function stationMaterial(env) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const u = env && env.u ? env.u : { uGlow: { value: 0 }, uSunColor: { value: new THREE.Vector3(1, 1, 1) }, uOvercast: { value: 0 } };
+  const u = env && env.u ? env.u : { uGlow: { value: 0 }, uSunColor: { value: new THREE.Vector3(1, 1, 1) }, uOvercast: { value: 0 }, uAmbSky: { value: new THREE.Vector3(1, 1, 1) }, uNoise: { value: null }, uDetail: { value: null } };
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uGlow = u.uGlow; sh.uniforms.uSunColor = u.uSunColor; sh.uniforms.uOvercast = u.uOvercast;
+    for (const k of ['uGlow', 'uSunColor', 'uOvercast', 'uAmbSky', 'uNoise', 'uDetail']) sh.uniforms[k] = u[k];
+    sh.uniforms.uNearFade = NEAR_FADE;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;\nvarying vec3 vWp;\nvarying vec3 vWn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow; vWp = (modelMatrix * vec4(position, 1.0)).xyz; vWn = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uGlow, uOvercast;\nuniform vec3 uSunColor;')
+      .replace('#include <common>', `#include <common>
+        varying float vGlow; varying vec3 vWp; varying vec3 vWn;
+        uniform float uGlow, uOvercast, uNearFade; uniform vec3 uSunColor, uAmbSky; uniform sampler2D uNoise, uDetail;
+        float plankTone(float r){ return fract(sin(r * 91.7 + 4.1) * 4375.5); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 stN = normalize(vWn), stV = cameraPosition - vWp;
+        float stD = length(stV); stV /= stD;
+        // a roof or a post right in front of the chase camera thins out (a fine dither), the floor never
+        if (stD < uNearFade && vWp.y > cameraPosition.y - 2.2) {
+          float k = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          if (k > smoothstep(0.42, 0.95, stD / uNearFade)) discard;
+        }
+        {
+          float flatK = step(0.6, abs(stN.y)), nearK = 1.0 - smoothstep(22.0, 80.0, stD);
+          vec2 q = mix(vec2(dot(vWp.xz, normalize(vec2(-stN.z, stN.x) + 1e-5)), vWp.y), vWp.xz, flatK);
+          vec4 dt = texture2D(uDetail, q * 0.37), ns = texture2D(uNoise, q * 0.047);
+          vec3 c = diffuseColor.rgb;
+          if (vGlow > 0.01) { }
+          else if (vGlow > -0.5) c *= 0.97 + 0.16 * (ns.r - 0.5) + 0.1 * (dt.b - 0.5) * nearK;                       // painted metal
+          else if (vGlow > -1.5) c *= 0.985 + 0.07 * (ns.g - 0.5) + 0.06 * (dt.b - 0.5) * nearK;                     // snow
+          else if (vGlow > -2.55) {                                                                                  // a floor: worn concrete
+            float edge = clamp((-vGlow - 2.0) / 0.49, 0.0, 1.0), wet = smoothstep(0.42, 0.66, ns.r * 0.6 + dt.a * 0.4);
+            c *= (1.42 + 0.5 * (ns.b - 0.5) + 0.42 * (dt.b - 0.5) * nearK) * (0.86 + 0.14 * edge);
+            c = mix(c, c * vec3(0.72, 0.76, 0.82), wet * 0.55);
+            if (stN.y > 0.6) {
+              // carried in on the skis: trodden snow along the edges, crumbs further in, a dark melted seam round it
+              float s = edge * 0.95 + (ns.g - 0.5) * 1.1 + (dt.a - 0.5) * 0.5 * nearK;
+              c *= 1.0 - 0.3 * smoothstep(0.22, 0.42, s) * (1.0 - smoothstep(0.5, 0.62, s));
+              c = mix(c, vec3(0.80, 0.84, 0.90) * (0.84 + 0.22 * dt.b + 0.12 * dt.r), smoothstep(0.46, 0.66, s));
+            }
+          }
+          else if (vGlow > -3.5) {                                                                                   // stone and cast concrete
+            float run = texture2D(uNoise, vec2(q.x * 0.21, q.y * 0.021)).b;
+            float seam = (1.0 - smoothstep(0.0, 0.035, abs(fract(q.y / 1.25) - 0.5) * 1.25)) * (1.0 - flatK) * nearK;
+            c *= (0.95 + 0.42 * (ns.r - 0.5) + 0.26 * (dt.b - 0.5) * nearK) * (1.0 - 0.24 * smoothstep(0.52, 0.7, run) * (1.0 - flatK)) * (1.0 - 0.22 * seam);
+            c *= mix(vec3(1.0), vec3(1.05, 1.0, 0.93), dt.r * 0.7);
+          }
+          else {                                                                                                     // timber: planks and their grain
+            float row = q.y / 0.19, f = fract(row), aa = clamp(fwidth(row) * 1.5, 0.02, 1.0);
+            float gap = 1.0 - (1.0 - smoothstep(0.03, 0.05 + aa, f) * (1.0 - smoothstep(0.97 - aa, 0.99, f))) * (1.0 - smoothstep(0.35, 0.9, aa));
+            float grain = texture2D(uDetail, vec2(q.x * 0.11, q.y * 1.9) + plankTone(floor(row))).b;
+            c *= mix(1.0, (0.8 + 0.42 * plankTone(floor(row) + 3.0)) * (0.5 + 0.5 * gap) * (0.82 + 0.36 * grain), 0.25 + 0.75 * nearK) * (0.92 + 0.3 * (ns.g - 0.35));
+          }
+          diffuseColor.rgb = c;
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if (vGlow > 0.0) totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * (vGlow * uGlow);`)
       .replace('#include <opaque_fragment>', `
-        if (vGlow < -0.5) {
+        if (vGlow < -0.5 && vGlow > -1.5) {
           float evK = smoothstep(0.72, 0.5, uSunColor.b / max(uSunColor.r, 1e-3)) * (1.0 - uOvercast);
           // (the village roofs' evening shade, village.js: the light soft grey-blue of the snow, never the saturated slate of the sky)
           float L = dot(outgoingLight, vec3(0.3, 0.59, 0.11));
           vec3 lift = vec3(min(L * 1.55, 0.86)) * vec3(0.95, 0.98, 1.04);
           outgoingLight = mix(outgoingLight, max(outgoingLight, lift), evK);
         }
+        if (vGlow > 0.4 && vGlow < 0.95) {
+          // panes: the sky and the snow field in them, stronger at a flat angle, a soft slanting streak
+          vec3 r = reflect(-stV, stN);
+          float fr = 0.16 + 0.62 * pow(1.0 - abs(dot(stN, stV)), 3.0), st = smoothstep(0.35, 0.5, fract((dot(vWp.xz, vec2(0.31, 0.27)) + vWp.y * 0.45)));
+          vec3 seen = mix(vec3(0.62, 0.68, 0.76), uAmbSky, smoothstep(-0.12, 0.3, r.y));
+          outgoingLight = mix(outgoingLight, seen, fr * (0.75 + 0.35 * st) * (1.0 - 0.65 * uGlow));
+        } else if (vGlow > -0.5 && vGlow < 0.01) outgoingLight += uAmbSky * 0.13 * pow(1.0 - abs(dot(stN, stV)), 3.0);      // a cold sheen on the steel
         #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => 'ski-station-lit';

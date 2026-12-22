@@ -16,7 +16,9 @@ import { carrierGeometry, bubbleGeometry, BUBBLE, GLASS } from './modes/carriers
 import { mergeParts } from './modes/views.js';
 import { gpuOnly } from './gpu-mem.js';
 import { carrierId } from './npc.js';
-import { shapeGeometry, mergeLit, stationMaterial } from './station-mesh.js';
+import { createStationAprons } from './station-apron.js';
+import { DRESS_MATERIAL } from './stations.js';
+import { MATERIAL, shapeGeometry, mergeLit, stationMaterial } from './station-mesh.js';
 const DOWN_RIDERS = 1e6, DOWN_SHARE = 0.3;       // ride down: rider ids of the down lane, and how full it is against the up lane
 /* Station look: gondola cabins slow down in the halls (detached from the rope, as real ones) and catch up on the line: the pool draws
  * the cabin of loop parameter u at hallWarp(u) (a monotone map of the loop onto itself: `speed` x line speed inside a hall (+ the bull-
@@ -32,7 +34,13 @@ const FINE = Object.freeze({ size: 2.1, cell: 1250, share: 0.25, max: 700 });   
 // m cell, drawn while the camera is within NEAR_DETAIL.radius m of the cell (the main volumes, roofs and snow stay in the chunks)
 const NEAR_DETAIL = Object.freeze({ cell: 640, radius: 250 });
 /** How a station part glows in the evening (station-mesh.js aGlow): its own `glow`, else lamps and windows by colour; snow = -1. */
-const glowOf = (p) => (p.glow !== undefined ? p.glow : p.col === SITE_COLOURS.light ? 1.1 : p.col === SITE_COLOURS.glass ? 0.45 : p.col === SITE_COLOURS.snow ? -1 : 0);
+const MATERIAL_OF = new Map([
+  [SITE_COLOURS.light, 1.1], [SITE_COLOURS.glass, 0.45], [SITE_COLOURS.snow, MATERIAL.snow],
+  ...['concrete', 'stone', 'plinth'].map((k) => [SITE_COLOURS[k], MATERIAL.stone]), ...['timber', 'batten', 'roofWood', 'larch'].map((k) => [SITE_COLOURS[k], MATERIAL.wood]),
+  ...Object.entries(DRESS_MATERIAL).map(([col, k]) => [Number(col), MATERIAL[k]]),
+]);
+const isFloor = (p) => !!p.deck && !p.shape && !p.belt && (p.col === SITE_COLOURS.deck || p.col === SITE_COLOURS.concrete);
+const glowOf = (p) => (p.glow !== undefined ? p.glow : isFloor(p) ? MATERIAL.deck : MATERIAL_OF.get(p.col) || 0);
 const TRACK_R = 900;                   // R8d: m to a drag track cell's box within which its worn tracks are drawn (a 1.25 m strip)
 const NEAR_R = 130;                    // m: carriers closer than this get the full model, the rest the far one
 const FAR_R = { chair: 750, drag: 320, gondola: 1300, cable: 3000, train: 3000 };      // m: beyond this a carrier is ~2 px (R8c: chairs 1100 -> 750, gondolas 1600 -> 1300: Courchevel drew 159k triangles of carriers; R8d: drag bars 450 -> 320, 14k at Courchevel)
@@ -59,7 +67,7 @@ export function liftBuilder(options) {
 }
 export function createLifts(options) { return liftBuilder(options)(); }
 
-function* assemble({ scene, resort, height, env = null }) {
+function* assemble({ scene, resort, height, ground = height, env = null }) {
   const lifts = [];
   const byIndex = new Map();
   const paths = new Map();
@@ -131,7 +139,7 @@ function* assemble({ scene, resort, height, env = null }) {
       if (h <= 0.005) continue;
       const glow = glowOf(p);
       if (p.post && Math.abs(p.a1 - p.a0 - (p.b1 - p.b0)) < 1e-3) cylAt((p.a1 - p.a0) / 2, (p.a1 - p.a0) / 2, h, tmpW.x, y0 + h / 2, tmpW.z, p.col, 8, glow, !!p.near);
-      else boxAt(p.a1 - p.a0, h, p.b1 - p.b0, tmpW.x, y0 + h / 2, tmpW.z, f.fx, f.fz, p.col, glow, !!p.near, p.shape || null, p.inset, p.form || null);
+      else boxAt(p.a1 - p.a0, h, p.b1 - p.b0, tmpW.x, y0 + h / 2, tmpW.z, f.fx, f.fz, p.col, glow, !!p.near, p.shape || (isFloor(p) ? 'deck' : null), p.inset, p.form || null);
     }
   }
   /** Station look: a deck standing above the snow (a summit on a slope) sits on a dressed stone foundation down to the lowest ground under
@@ -140,9 +148,9 @@ function* assemble({ scene, resort, height, env = null }) {
     const top = g0 + p.y0, w = p.a1 - p.a0, d = p.b1 - p.b0;
     const c = f.toWorld((p.a0 + p.a1) / 2, (p.b0 + p.b1) / 2, {});
     const foot = Math.min(0.7, (top - low) * 0.3);
-    boxAt(w, top - low + 0.3, d, c.x, (top + low - 0.3) / 2, c.z, f.fx, f.fz, 0x7d746b);
-    boxAt(w + 0.16, foot + 0.3, d + 0.16, c.x, low - 0.3 + (foot + 0.3) / 2, c.z, f.fx, f.fz, 0x5f5953);
-    boxAt(w + 0.1, 0.32, d + 0.1, c.x, top - 0.16 + 0.02, c.z, f.fx, f.fz, 0xa9a59d);
+    boxAt(w, top - low + 0.3, d, c.x, (top + low - 0.3) / 2, c.z, f.fx, f.fz, 0x7d746b, MATERIAL.stone);
+    boxAt(w + 0.16, foot + 0.3, d + 0.16, c.x, low - 0.3 + (foot + 0.3) / 2, c.z, f.fx, f.fz, 0x5f5953, MATERIAL.stone);
+    boxAt(w + 0.1, 0.32, d + 0.1, c.x, top - 0.16 + 0.02, c.z, f.fx, f.fz, 0xa9a59d, MATERIAL.stone);
   }
   const leaves = [];                    // after launch: the chair stations' gate leaves { l, f, p, g0 }
   /** A chair's loading belt: a flat quad on the deck in the frame (a0..a1 x b0..b1) at its top, the cleats running towards -a. */
@@ -323,6 +331,8 @@ function* assemble({ scene, resort, height, env = null }) {
       chunks.push({ mesh: st, cx: (i + 0.5) * CHUNK, cz: (j + 0.5) * CHUNK });
     }
   }
+  const aprons = createStationAprons({ group, env, sites: lifts.map((l) => l.site), height: ground });
+  disposables.push(aprons);
   // R8d: the fine parts per FINE.cell m cell, shown within FINE.share x the lift radius
   const fineCells = [];
   if (fine.length) {
@@ -677,6 +687,7 @@ function* assemble({ scene, resort, height, env = null }) {
       const b = c.box, dx = Math.max(b.min.x - camX, 0, camX - b.max.x), dz = Math.max(b.min.z - camZ, 0, camZ - b.max.z);
       c.mesh.visible = Math.hypot(dx, dz) < Math.min(TRACK_R, radius);
     }
+    aprons.update(camX, camZ);
     const fineR = Math.min(FINE.max, radius * FINE.share);
     for (const c of fineCells) {
       const dx = Math.max(c.x0 - camX, 0, camX - c.x0 - FINE.cell), dz = Math.max(c.z0 - camZ, 0, camZ - c.z0 - FINE.cell);

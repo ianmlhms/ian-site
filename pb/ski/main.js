@@ -23,6 +23,7 @@ import { createPost } from './post.js';
 import { createQualityControl, LEVEL_ORDER } from '/pb/gfx-ctl/quality-ctl.js';      // 28 Nov 2026: a manual Grafik pick is final; Automatesch steps one level at a time
 import { createPoles, createRunProps, createSigns } from './props.js';
 import { createLifts, liftBuilder } from './lifts.js';
+import { NEAR_FADE } from './station-mesh.js';
 import { createRuins, loadRuins } from './ruins.js';
 import { createLiftPath } from './lift-path.js';       // R7-B: the tree aisles along the lifts
 import { liftTreeGuard } from './lift-site.js';
@@ -344,6 +345,13 @@ async function boot() {
   }
   const camGuard = createCameraGuard({ ground: (x, z) => surface.height(x, z), blocked: camBlocked });
   let lookDt = 1 / 60;
+  /** The camera was pulled in over him: the view tilts down until he sits no lower than CAMERA.skierLow of the half height (between the
+   *  houses of Zermatt he slipped out of the picture at the bottom). pivot = his chest. */
+  function keepInView(cam, pivot) {
+    const down = Math.atan2(cam.y - (pivot.y - 0.5), Math.hypot(pivot.x - cam.x, pivot.z - cam.z));
+    const reach = Math.hypot(cam.tx - cam.x, cam.tz - cam.z), tilt = Math.max(0, down - CAMERA.skierLow * (cam.fov || CAMERA.fov) * Math.PI / 360);
+    cam.ty = Math.min(cam.ty, cam.y - Math.tan(tilt) * reach);
+  }
   /** R8: the look offset + the camera guard for a camera round a pivot (head = turn round the eye: cabin window / tunnel). */
   function lookCam(cam, pivot, head) {
     applyLook(cam, pivot, look, head ? 'head' : 'orbit');
@@ -359,6 +367,7 @@ async function boot() {
       // R8e (3V QA: after a crash next to a trunk the guard's 1.1 m minimum still sat in the branches): out of a crown upwards (the
       // crown narrows with height), at most to its top
       for (let i = 0, c = scatter.inCrown(cam.x, cam.y, cam.z, quality.treeDensity, 0.35); c && i < 24; i++, c = scatter.inCrown(cam.x, cam.y, cam.z, quality.treeDensity, 0.35)) cam.y = Math.min(cam.y + 0.5, c.top + 0.6);
+      if (near < full) keepInView(cam, pivot);
     }
     return cam;
   }
@@ -380,7 +389,7 @@ async function boot() {
   /** Round 6: the lift view (lifts.js). Built once every tile is in; a ride before that builds it early on the heights there are, and it
    *  is built again (between rides) once all tiles are in. */
   let pendingLifts = null;
-  const liftOptions = { scene, resort, height: (x, z) => field.height(x, z), env };
+  const liftOptions = { scene, resort, height: (x, z) => field.height(x, z), ground: (x, z) => surface.height(x, z), env };
   function buildLifts(budget = Infinity) {
     if (lifts && !liftsEarly) return lifts;
     if (lifts && ride) { liftsEarly = true; return lifts; }                 // riding: rebuilt when the ride ends
@@ -526,7 +535,7 @@ async function boot() {
     return hit / n;
   }
   let frameAt = null, frameK = 0, frameMiss = null;
-  const FRAME_REFRESH = 1;
+  const FRAME_REFRESH = 1, FRAME_AHEAD = 9;                                  // s; m up the line the view aims at (nearer = he stands further in)
   function stationFrame(cam, view, dt) {
     const still = view.speed < 0.4 && view.grounded && !view.ride && view.crash === 0 && game.phase === 'running' && !!modes.lifts.world.inStation(view.x, view.z, 0.5);
     // cleanup round (memory): the search (16 spots x 28 rays x ~50 steps) ran EVERY frame while he stood in a station: it compared the
@@ -537,7 +546,7 @@ async function boot() {
     if (!still) frameMiss = null;
     if (still && !searched(frameAt) && !searched(frameMiss)) {
       const fx = Math.cos(view.heading), fz = Math.sin(view.heading), rx = -fz, rz = fx, y0 = view.y;
-      const tx = view.x + fx * 14, tz = view.z + fz * 14, ty = Math.max(y0 + 2.4, surface.height(tx, tz) + 1.8);       // him + the line up
+      const tx = view.x + fx * FRAME_AHEAD, tz = view.z + fz * FRAME_AHEAD, ty = Math.max(y0 + 2.2, surface.height(tx, tz) + 1.6);       // him + the line up
       let best = null;
       for (const [back, lat, up] of [[5.2, 0, 2.3], [4.2, 0, 1.5], [5.2, 3, 2.0], [5.2, -3, 2.0], [4.5, 5.5, 1.8], [4.5, -5.5, 1.8], [3.5, 7.5, 2.4], [3.5, -7.5, 2.4], [6.5, 9, 3.2], [6.5, -9, 3.2], [2.5, 10, 1.8], [2.5, -10, 1.8], [0, 9, 2.6], [0, -9, 2.6], [1.5, 12.5, 3.2], [1.5, -12.5, 3.2]]) {
         const cx = view.x - fx * back + rx * lat, cz = view.z - fz * back + rz * lat, cy = Math.max(y0 + up, surface.height(cx, cz) + 0.6);
@@ -549,7 +558,7 @@ async function boot() {
         // he must stay well inside the picture (not cut at its edge): the angle between the view axis and him, horizontally
         const aAxis = Math.atan2(tz - cz, tx - cx), aHim = Math.atan2(view.z - cz, view.x - cx);
         const off = Math.abs(Math.atan2(Math.sin(aHim - aAxis), Math.cos(aHim - aAxis))), halfH = Math.atan(Math.tan(CAMERA.fov * Math.PI / 360) * (canvas.clientWidth || 4) / (canvas.clientHeight || 3));
-        const score = share + Math.hypot(back - 5.2, lat, up - 2.3) * 0.01 + (off > halfH * 0.78 ? 1 : 0);
+        const score = share + Math.hypot(back - 5.2, lat, up - 2.3) * 0.01 + (off > halfH * 0.78 ? 1 : Math.max(0, off / halfH - 0.4) * 0.6);      // he belongs near the middle third
         if (!best || score < best.score) best = { x: cx, y: cy, z: cz, tx, ty, tz, share, score };
         if (share === 0 && back === 5.2 && lat === 0) break;
       }
@@ -1889,6 +1898,7 @@ async function boot() {
       }
       const view = (mp && mp.viewState()) || st;                     // online race: watching another skier after my finish
       const riding = !!(ride && game.phase === 'lift');
+      NEAR_FADE.value = game.screen === 'ski' && !game.camPose && !photo.active && (riding ? rideView === 'chase' : !fpNow) ? CAMERA.roofFade : 0;
       lookDt = dt;
       if (photo.active) game.camPose = photo.camera();
       if (!game.camPose && game.screen === 'ski' && !rpOn) look.step(dt, st.speed || 0);
