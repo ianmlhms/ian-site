@@ -77,7 +77,7 @@ export const flow = {
     h.eq(mine(), 3e20, "the table holds 3e20 exactly");
     h.eq(await page.evaluate(() => Number(localStorage.getItem("pb_best_cookie-clicker"))), 3e20, "local best is 3e20");
     const best1 = await page.evaluate(() => document.getElementById("arcadeBest")?.textContent || "");
-    h.expect(/Best:\s*300Qi/.test(best1), `Best: shows 300Qi (${best1})`);
+    h.expect(/(Best|Rekord):\s*300Qi/.test(best1), `Best: shows 300Qi (${best1})`);
 
     h.step("1.5e45: a new personal best beats 3e20 and replaces it");
     await game.evaluate(() => { totalBaked = 1.5e45; reportScore(); });
@@ -89,7 +89,7 @@ export const flow = {
     h.eq(mine(), 1.5e45, "the table now holds 1.5e45");
     h.eq(await page.evaluate(() => Number(localStorage.getItem("pb_best_cookie-clicker"))), 1.5e45, "local best is 1.5e45");
     const best2 = await page.evaluate(() => document.getElementById("arcadeBest")?.textContent || "");
-    h.expect(/Best:\s*1\.5e45/.test(best2), `Best: shows 1.5e45 (${best2})`);
+    h.expect(/(Best|Rekord):\s*1\.5e45/.test(best2), `Best: shows 1.5e45 (${best2})`);
 
     h.step("a lower score afterwards is neither a best nor sent");
     await game.evaluate(() => { totalBaked = 2e30; reportScore(); });

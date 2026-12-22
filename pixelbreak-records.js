@@ -1153,7 +1153,7 @@ function renderGameBar() {
   const stored = localBest(shown.id);
   const sessionBest = sessionBests.has(shown.id) ? sessionBests.get(shown.id) : null;
   const value = sessionBest !== null && isBetter(shown, sessionBest, stored) ? sessionBest : stored;
-  best.innerHTML = value === null ? "" : "Best: " + (SCORE_FORMATS[shown.format] ? esc(formatScore(shown, value)) : scoreHtml(value));
+  best.innerHTML = value === null ? "" : (window.SiteLang?.get?.() === "en" ? "Best: " : "Rekord: ") + (SCORE_FORMATS[shown.format] ? esc(formatScore(shown, value)) : scoreHtml(value));
 }
 
 /* Halloween preview affects the visuals; the server decides whether catches count. */
