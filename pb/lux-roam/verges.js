@@ -60,7 +60,7 @@ function wall(batch, x, z, X, Z, world, walls) {
     nx = (Z - z) / l,
     nz = (x - X) / l;
   const pts = [];
-  const n = Math.ceil(l / 4);
+  const n = Math.ceil(l / 2);
   for (let i = 0; i <= n; i++) {
     const u = x + ((X - x) * i) / n,
       v = z + ((Z - z) * i) / n;

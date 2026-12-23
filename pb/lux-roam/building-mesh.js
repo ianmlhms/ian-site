@@ -13,7 +13,7 @@
 
 import {
   STYLE, STYLE_SHOP, PALETTE, WALLS, BLOCKS, CITY_WALLS, SANDSTONE_WALLS, VILLAGE_WALLS, SLATE, DARK_SLATE, TILE, DARK_TILE,
-  OFFICE, MODERN, INDUSTRIAL, LIMESTONE, TAR,
+  OFFICE, MODERN, INDUSTRIAL, CHURCHES, TAR,
 } from './building-style.js';
 import { TRAIT, bays, before } from './fronts.js';
 
@@ -50,9 +50,9 @@ function wallBase(style, seed, palette) {
   if (style === STYLE.office) return OFFICE;
   if (style === STYLE.modern) return MODERN;
   if (style === STYLE.industrial) return INDUSTRIAL;
-  if (style === STYLE.stone) return LIMESTONE;
   let list;
-  if (palette === PALETTE.sandstone) list = SANDSTONE_WALLS;
+  if (style === STYLE.stone) list = CHURCHES;
+  else if (palette === PALETTE.sandstone) list = SANDSTONE_WALLS;
   else if (palette === PALETTE.city) list = CITY_WALLS;
   else if (palette === PALETTE.village) list = VILLAGE_WALLS;
   else list = style === STYLE.apartment ? BLOCKS : WALLS;
@@ -65,6 +65,9 @@ function wallColour(style, seed, palette) {
   const k = 0.92 + 0.16 * hash01(Math.floor(seed * 1000) + 7);
   return [base[0] * k, base[1] * k, base[2] * k];
 }
+
+/** The colour of a building, for the parts built beside its mesh. */
+export const colourOf = (b) => wallColour(b.style & 7, hash01(b.id), b.palette);
 
 /** The colour of the roof of a building: slate, tile or tar.  The stone city has dark slate (mansards), a village mostly tile. */
 function roofColour(style, roof, seed, palette) {

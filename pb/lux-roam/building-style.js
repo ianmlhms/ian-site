@@ -44,4 +44,8 @@ export const OFFICE = [0.72, 0.76, 0.80];        // the glass towers of Kirchber
 export const MODERN = [0.80, 0.82, 0.84];        // the pale stone of a modern façade
 export const INDUSTRIAL = [0.70, 0.70, 0.68];    // the sheds of the industrial belt
 export const LIMESTONE = [0.84, 0.79, 0.68];     // the dressed stone of the churches
+/** Village churches: most are rendered white or cream round their sandstone, the others are bare stone. */
+export const CHURCHES = [
+  [0.95, 0.93, 0.86], [0.93, 0.87, 0.72], LIMESTONE, [0.94, 0.94, 0.92], [0.80, 0.68, 0.48], [0.92, 0.80, 0.68],
+];
 export const TAR = [0.22, 0.22, 0.24];           // the flat roof

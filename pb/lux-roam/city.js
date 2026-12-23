@@ -4,7 +4,7 @@ import { createSolidMaterial } from './solid-material.js';
 // Adapted from Lux Drive's building-view. Keep only offsets into the tile
 // while distant. Decode detailed ACT roof polygons within the near ring.
 import { createBuildingMaterial } from './building-material.js';
-import { addBuilding, createBuildingMesh, STYLE } from './building-mesh.js';
+import { addBuilding, colourOf, createBuildingMesh, STYLE } from './building-mesh.js';
 import { placeAt, resolvePlaces, styleFor } from './quarters.js';
 import { buildBush, buildRound, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
@@ -96,7 +96,8 @@ export function shrubs(points) {
         .scale(scale.set(l, a, b))
         .setPosition(x, y, z),
     );
-    mesh.setColorAt(i, tint.setRGB(1.02, 1.05 + 0.1 * Math.cos(x + z), 0.95));
+    const k = 0.66 + 0.36 * Math.abs(Math.sin(x * 12.9 + z * 78.2));
+    mesh.setColorAt(i, tint.setRGB(k * (1 + 0.12 * Math.cos(z * 3)), k * 1.05, k * 0.95));
   });
   mesh.computeBoundingSphere();
   return mesh;
@@ -304,7 +305,7 @@ export function city(scene, world, day, hidden) {
     const tunnel = world.area(c.x, c.z, 110).some((e) => e.tube);
     const bottom = tunnel ? (x, z) => Math.max(world.height(x, z), world.tunnelRoof(x, z)) : world.height;
     for (const b of c.items) {
-      if (b.flags & 32 && b.ridge < 17 && b.eave > 4) steeple(spires, world.height, b);
+      if (b.flags & 32 && b.ridge < 17 && b.eave > 2.4) steeple(spires, world.height, b, frontOf(b, world).front?.road, colourOf(b));
       const detail = level === 2;
       if (!detail && b.ridge < 3) continue;
       const base = bottom(b.cx, b.cz) + (tunnel ? lift(b, bottom(b.cx, b.cz)) : 0);

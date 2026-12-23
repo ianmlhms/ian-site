@@ -32,7 +32,7 @@ export function decodeStreets(data, n, mapped, nodes) {
   const geo = new Map();
   function cell(x, z) {
     const key = Math.floor(x / 250) * 4096 + Math.floor(z / 250);
-    if (!geo.has(key)) geo.set(key, { signs: [], benches: [], paved: [], islands: [] });
+    if (!geo.has(key)) geo.set(key, { signs: [], benches: [], paved: [], islands: [], things: [] });
     return geo.get(key);
   }
   for (const [id, b] of details.cross) {
@@ -62,8 +62,10 @@ export function decodeStreets(data, n, mapped, nodes) {
     const t = e.b === n ? 1 : 0;
     cell(n.x, n.z).signs.push({ x: n.x, z: n.z, e, t, dir: t ? 1 : -1, kind: 4 });
   }
+  for (const [kind, list] of Object.entries(details.things)) for (const [x, z] of list) cell(x, z).things.push({ kind, x, z });
+  const parks = new Set(details.parks);
   for (const p of PAVED_SQUARES) details.paved.push(p.pts.map(([x, z]) => [x + 32192, z + 66032]));
-  for (const poly of details.paved) {
+  for (const [n, poly] of details.paved.entries()) {
     const xs = poly.map((p) => p[0]),
       zs = poly.map((p) => p[1]),
       x0 = Math.min(...xs),
@@ -72,7 +74,7 @@ export function decodeStreets(data, n, mapped, nodes) {
       z1 = Math.max(...zs);
     for (let i = Math.floor(x0 / 250); i <= x1 / 250; i++)
       for (let j = Math.floor(z0 / 250); j <= z1 / 250; j++) {
-        cell(i * 250, j * 250).paved.push({ poly, x0, z0, x1, z1 });
+        cell(i * 250, j * 250).paved.push({ poly, x0, z0, x1, z1, park: parks.has(n) });
       }
   }
   return geo;

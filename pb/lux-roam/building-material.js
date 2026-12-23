@@ -57,6 +57,7 @@ const FRAGMENT = `
     float traits = floor(vFront.x / 256.0 + 0.0005);
     bool front = mod(traits, 2.0) > 0.5, old = mod(floor(traits / 2.0), 2.0) > 0.5, barn = mod(floor(traits / 4.0), 2.0) > 0.5;
     bool gable = mod(floor(traits / 16.0), 2.0) > 0.5, upper = traits > 31.5;
+    bool slant = upper && vFront.w > 1060.0;                        // half a gable: no corner stones up its middle
     if (kind < 0.5) {                                              // the wall
       float len = max(vGeo.x, 0.5), eave = vGeo.y, v = vInfo.y;
       if (isOffice || isModern) {
@@ -88,14 +89,49 @@ const FRAGMENT = `
         albedo = mix(albedo, vec3(0.32, 0.40, 0.45), strip * 0.75);
         albedo = mix(albedo, albedo * vec3(0.8, 0.78, 0.76), 1.0 - smoothstep(0.0, 1.2, v));
       } else if (isStone) {
-        // A church: dressed stone with tall narrow windows between the buttresses.
-        albedo *= 0.94 + 0.12 * grain;
-        float bay = 3.2;
-        float dx = abs(fract(vInfo.x / bay) - 0.5) * bay;
-        float head = 4.4 - dx * dx * 1.6;                          // the round head of the window
-        float win = step(dx, 0.42) * step(1.6, v) * step(v, min(head, eave - 0.8));
-        albedo = mix(albedo, vec3(0.10, 0.13, 0.16), win * 0.85);
-        albedo = mix(albedo, albedo * 0.84, step(dx, 0.24) * 0.6);  // the buttress between the bays
+        // A church: corner stones, tall windows with round heads, a portal on the street side; louvres and a clock high on a tower.
+        float k1 = h1(seed * 43.0);
+        vec3 trim = k1 < 0.4 ? vec3(0.62, 0.46, 0.34) : k1 < 0.8 ? vec3(0.80, 0.68, 0.46) : vec3(0.70, 0.66, 0.58);
+        albedo *= 0.95 + 0.09 * grain;
+        albedo *= 1.0 - 0.10 * smoothstep(0.5, 0.9, grain2) * (1.0 - smoothstep(0.0, 6.0, v));
+        float bays = max(1.0, floor(len / 3.7)), cw = len / bays, cu = vInfo.x / cw;
+        float dx = abs(fract(cu) - 0.5) * cw, mid = vInfo.x - len * 0.5;
+        float corner = slant ? len - vInfo.x : min(vInfo.x, len - vInfo.x);
+        float stones = step(1.6, len) * step(corner, 0.36 + 0.16 * step(0.5, fract(v / 0.9)));
+        stones = max(stones, float(!upper) * step(9.0, len) * step(cw * 0.5 - dx, 0.17) * step(v, eave - 0.5) * step(h1(seed * 13.0), 0.5));
+        float up = (vFront.z - 1000.0) / 100.0;                     // over the roof of the nave
+        float cornice = float(!gable) * step(eave - 0.42, v) * step(v, eave);
+        albedo = mix(albedo, trim * (0.92 + 0.12 * h1(floor(v / 0.45) + seed)), max(max(stones, cornice), float(!upper) * step(v, 0.9)));
+        if (vDist < 260.0) {
+          float ww = min(0.62, cw * 0.5 - 0.62), low = min(2.3, eave * 0.32), top = eave - 1.15 - ww;
+          float arch = top + sqrt(max(0.0, ww * ww - dx * dx));
+          float outer = top + sqrt(max(0.0, (ww + 0.2) * (ww + 0.2) - dx * dx));
+          float on = float(!upper) * step(0.3, ww) * step(low + 0.8, top) * (1.0 - float(front) * step(abs(mid), 1.7 + ww));
+          albedo = mix(albedo, trim, on * step(dx, ww + 0.2) * step(low - 0.2, v) * step(v, outer));
+          vec2 lead = vec2(vInfo.x, v) * 2.6;
+          vec3 pane = mix(vec3(0.13, 0.16, 0.21), vec3(0.26, 0.30, 0.38), h2(floor(lead) + seed)) * (1.0 - 0.5 * max(step(fract(lead.x), 0.1), step(fract(lead.y), 0.1)));
+          albedo = mix(albedo, pane, on * step(dx, ww) * step(low, v) * step(v, arch));
+          // the portal
+          float dv = v - max(0.0, up), am = abs(mid), portal = float(front) * step(4.0, len) * step(-0.05, dv);
+          float head = 2.3 + sqrt(max(0.0, 0.81 - am * am)), hood = 2.3 + sqrt(max(0.0, 1.44 - am * am));
+          albedo = mix(albedo, trim, portal * step(am, 1.2) * step(dv, hood));
+          vec3 oak = vec3(0.33, 0.20, 0.13) * (0.85 + 0.25 * h1(floor(mid / 0.18))) * (1.0 - 0.5 * step(am, 0.03));
+          albedo = mix(albedo, oak, portal * step(am, 0.9) * step(dv, head));
+          // the tower: a wall that rises over the nave
+          if (upper && !slant && len > 2.4 && len < 9.0 && eave - up > 5.0) {
+            float r = min(0.5, len * 0.12), spring = eave - 1.5;
+            float a2 = min(abs(mid - len * 0.17), abs(mid + len * 0.17));
+            float hole = step(a2, r) * step(eave - 3.0, v) * step(v, spring + sqrt(max(0.0, r * r - a2 * a2)));
+            float rim = step(a2, r + 0.16) * step(eave - 3.15, v) * step(v, spring + sqrt(max(0.0, (r + 0.16) * (r + 0.16) - a2 * a2)));
+            albedo = mix(albedo, trim, rim);
+            albedo = mix(albedo, vec3(0.24, 0.21, 0.19) * (0.7 + 0.6 * step(0.5, fract(v * 4.0))), hole);
+            vec2 q = vec2(mid, v - (eave - 4.6));
+            float d = length(q), clock = step(1.4, eave - 4.6 - up);
+            albedo = mix(albedo, vec3(0.16, 0.17, 0.2), clock * step(d, 0.98));
+            float hand = max(step(abs(q.x), 0.05) * step(0.0, q.y) * step(q.y, 0.68), step(abs(q.y), 0.05) * step(0.0, q.x) * step(q.x, 0.46));
+            albedo = mix(albedo, mix(vec3(0.94, 0.92, 0.84), vec3(0.12), hand), clock * step(d, 0.86));
+          }
+        }
       } else if (isTown) {
         // The stone façade of the 19th / early 20th century: a rusticated ground floor (or a shopfront), tall windows with stone
         // frames, a lintel and a sill, a string course between the floors, a wrought-iron rail on the first floor, a cornice.
@@ -164,14 +200,14 @@ const FRAGMENT = `
         albedo *= 1.0 - 0.06 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // a little weather low on the wall
         albedo = mix(albedo, base * (0.95 + 0.1 * grain), step(v, 0.5));
         albedo *= 1.0 - 0.3 * step(0.5, v) * (1.0 - smoothstep(0.5, 0.56, v)) * rich;                    // the shadow line over the plinth
-        float corner = min(vInfo.x, len - vInfo.x);
+        float corner = slant ? len - vInfo.x : min(vInfo.x, len - vInfo.x);
         float stones = float(old && isHouse) * step(k2, 0.6) * step(3.0, len) * step(0.5, v) * step(corner, mix(0.24, 0.42, step(0.5, fract(v / 0.62))));
         albedo = mix(albedo, trim * (0.93 + 0.1 * h1(floor(v / 0.31) + seed)), stones);
         albedo *= 1.0 - 0.26 * smoothstep(eave - 0.55, eave - 0.05, v) * step(v, eave) * float(!gable);                 // the shade under the eaves
         if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
           float cells = max(1.0, floor(mod(vFront.x, 256.0) + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
-          float rowH = clamp(eave / levels,2.52,3.8), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
+          float rowH = max(2.52, eave / max(levels, ceil(eave / 3.8))), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
           float ground0 = step(row, 0.5);
           float hasRow = step(0.0, row) * step(row, rows - 0.999) * step(0.5, vFront.x);
           float shopFloor = shop * step(v, 3.4) * step(0.25, v);

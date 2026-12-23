@@ -16,6 +16,7 @@ import osmium
 import shapely as sh
 from shapely.ops import polygonize
 from scipy.spatial import cKDTree
+from furniture import things
 from landuse import C, point
 
 D = Path(__file__).resolve().parents[2] / "pb/lux-roam/data"
@@ -363,6 +364,7 @@ def bake():
         islands=islands,
         paved=paved,
     )
+    info |= things(paved, border)
     raw = (
         roadFlags + json.dumps(info, ensure_ascii=False, separators=(",", ":")).encode()
     )

@@ -192,7 +192,7 @@ export function groundPaint(day, world) {
     for (const b of blocks.values()) {
       if (!b.detail || Math.abs(b.x + 125 - s.x) > 258 || Math.abs(b.z + 125 - s.z) > 258) continue;
       g.fillStyle = '#00f400';
-      for (const ring of b.paving || []) {
+      for (const ring of b.life?.paving || []) {
         g.beginPath();
         for (const p of ring) g.lineTo(...p);
         g.fill();

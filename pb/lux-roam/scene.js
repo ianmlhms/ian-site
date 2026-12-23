@@ -1,7 +1,8 @@
 import { frontage } from './verges.js';
 import { groundPaint } from './ground.js';
 import { trafficModels } from './motor-pool.js';
-import { parking, yards } from './yards.js';
+import { streetLife } from './things.js';
+import { yards } from './yards.js';
 import { fittings } from './fittings.js';
 import { grass } from './grass.js';
 import { street, island, pavedAt, pavedDepth } from './streets.js';
@@ -140,7 +141,7 @@ export function landscape(scene, world, day) {
     tiles = new Map(),
     classAt = landClass(tiles),
     tufts = grass(scene, world, day, classAt, tiles, bare, material.uniforms),
-    parked = parking(trafficModels(scene, 48), blocks),
+    life = streetLife(scene, day, blocks, trafficModels(scene, 72)),
     pending = new Map(); // tile -> when it was asked for
   let queue = [],
     last = '',
@@ -276,12 +277,12 @@ export function landscape(scene, world, day) {
       }
     }
     const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
-    const plots = detail && !innerCity ? yards(batch, world, x, z, houses, blocked, { walls, bushes, points, spruces }) : {};
+    const trunks = [...town.all].filter((c) => Math.abs(c.x - x - 125) < 190 && Math.abs(c.z - z - 125) < 190).flatMap((c) => c.trees);
+    const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces }) : null;
     const mesh = batch.mesh(material);
     scene.add(mesh);
     const result = [mesh];
-    result.parked = plots.cars;
-    result.paving = plots.paving;
+    result.life = life;
     result.grove = [...points, ...spruces];
     result.walls = walls;
     if (bushes.length) {
@@ -380,11 +381,10 @@ export function landscape(scene, world, day) {
       b.meshes = ground(b.x, b.z, b.detail, b.mask);
       b.grove = b.meshes.grove;
       b.walls = b.meshes.walls;
-      b.parked = b.meshes.parked;
-      b.paving = b.meshes.paving;
+      b.life = b.meshes.life;
       blocks.set(b.k, b);
     }
-    parked.update(car);
+    life.update(car);
     shade(car, town, furniture, blocks, places.active.get('campus-ground'));
   }
   return {
@@ -395,7 +395,7 @@ export function landscape(scene, world, day) {
     places,
     transport,
     furniture,
-    parked,
+    life,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

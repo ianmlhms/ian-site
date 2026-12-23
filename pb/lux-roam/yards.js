@@ -3,13 +3,17 @@
 // Everything is worked out from the real house and the real road.
 import { before, frontOf } from './fronts.js';
 import { STYLE } from './building-style.js';
-import { SPEC, mulberry, pickType } from './motor-pool.js';
+import { insidePoly } from './landmark-util.js';
+import { SPEC, mulberry } from './motor-pool.js';
+import { SIZE } from './things.js';
 const STEP = 1.6, // m between two points of a hedge
   REACH = 24, // m: a house further back has no front garden
   FORECOURT = 2.5, // m: a shallower yard is paved
   DOOR_GAP = 0.75,
   DRIVE_GAP = 1.55,
+  BAY = 2.55, // m of a car park for one car
   SUN = [0.884, 0.468];
+const CARS = ['hatch', 'hatch', 'sedan', 'estate', 'suv', 'suv', 'van'];
 const HEDGES = [0x4f7a41, 0x5b8447, 0x456f43, 0x6b8a48],
   STONES = [0xc3ae84, 0xb5a78e, 0xa79a85, 0xcbb995],
   RENDERS = [0xd9d5ca, 0xcbc7bd, 0xb4b2ab],
@@ -90,8 +94,10 @@ function depthAt(world, f, u) {
   return v;
 }
 
-export function yards(batch, world, x, z, houses, blocked, { walls, bushes, points, spruces }) {
-  const cars = [],
+export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bushes, points, spruces }) {
+  const older = walls.length,
+    cars = [],
+    things = [],
     paving = [],
     paths = [],
     fences = [];
@@ -101,6 +107,15 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
         if (Math.max(x - line[0], line[0] - x - 250, z - line[1], line[1] - z - 250) < 40)
           (kind < 6 ? paths : fences).push(line);
       });
+  const site = world.streets.get((x / 250) * 4096 + z / 250);
+  const blocked = (px, pz) => things.some((t) => Math.hypot(t.x - px, t.z - pz) < SIZE[t.kind]) || keepClear(px, pz);
+  for (const t of site?.things || []) if (t.kind !== 'hall') stand(t);
+  const halls = new Set();
+  for (const { x: px, z: pz } of site?.things.filter((t) => t.kind === 'hall') || []) {
+    const home = houses.find((h) => !h.clear(px, pz));
+    if (home) halls.add(home.b);
+  }
+  halls.forEach(hall);
   for (const house of houses) {
     const { b } = house;
     if ((b.style & 7) > STYLE.apartment || b.style & 8 || b.eave < 2.3) continue;
@@ -109,10 +124,115 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
     const [mx, mz] = before(f, f.len / 2, 0);
     if (mx < x || mx >= x + 250 || mz < z || mz >= z + 250) continue;
     const depth = depthAt(world, f, f.len / 2);
-    if (depth < 0.9 || depth > REACH) continue;
-    plot(b, f, old, depth, houses.filter((h) => h !== house && h.clear(mx, mz, 26) < 26));
+    if (depth > REACH) continue;
+    if (depth < 0.9) {
+      paving.push([before(f, 0, -0.4), before(f, f.len, -0.4), before(f, f.len, 1.8), before(f, 0, 1.8)]);
+      continue;
+    }
+    plot(house, f, old, depth, houses.filter((h) => h !== house && h.clear(mx, mz, 26) < 26));
   }
-  function plot(b, f, old, depth, others) {
+  for (const lot of site?.paved || []) if (lot.park) fill(lot);
+
+  // Put a thing beside the road it belongs to. The map often has it on the line.
+  function stand({ kind, x: px, z: pz }) {
+    const q = world.near(px, pz),
+      seat = kind === 'shelter' ? 0.95 : 0.35;
+    let yaw = 0;
+    if (q) {
+      const { a, b: end } = q.e,
+        cx = a.x + (end.x - a.x) * q.t,
+        cz = a.z + (end.z - a.z) * q.t,
+        least = q.e.w + (kind === 'shelter' ? footway(q.e) + seat : q.e.flags & 3 ? 1.35 : 0.9),
+        side = q.dist > 0.2 ? Math.atan2(pz - cz, px - cx) : q.e.h + Math.PI / 2;
+      yaw = Math.PI * 1.5 - side;
+      if (q.dist < least || (kind === 'shelter' && q.dist < least + 3)) {
+        px = cx + Math.cos(side) * least;
+        pz = cz + Math.sin(side) * least;
+      }
+    }
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw),
+      half = kind === 'shelter' ? 1.9 : 0;
+    for (const u of [-half, half]) {
+      const [X, Z] = [px + c * u, pz - s * u],
+        road = world.near(X, Z);
+      if ((road && road.dist < road.e.w + 0.5 + half / 2) || houses.some((h) => h.clear(X, Z) < seat) || blocked(X, Z)) return;
+    }
+    const curb = q && world.near(px, pz),
+      onWalk = curb && curb.e.flags & 3 && curb.dist < curb.e.w + 1.8,
+      y = onWalk ? curb.h + 0.14 : world.bed(px, pz) - (kind === 'shelter' ? -0.06 : 0.095);
+    things.push({ kind, x: px, y, z: pz, yaw });
+    const r = { shelter: 0.1, cross: 0.4, fountain: 1 }[kind];
+    if (r) walls.push([px - c * half - s * 0.6 * (half > 0), pz + s * half - c * 0.6 * (half > 0), px + c * half - s * 0.6 * (half > 0), pz - s * half - c * 0.6 * (half > 0), r, y - 0.5, y + 2.3]);
+  }
+  // A town hall: its name over the door and two flags.
+  function hall(b) {
+    const { front: f } = frontOf(b, world);
+    if (!f) return;
+    const door = ((f.door + 0.5) * f.len) / f.cells,
+      [px, pz] = before(f, door, 0.06),
+      y = world.height(b.cx, b.cz) + Math.min(3.1, b.eave - 0.5);
+    things.push({ kind: 'hall', x: px, y, z: pz, yaw: Math.atan2(f.nx, f.nz) });
+    const flags = [[0xd8232f, 0xf2f0ea, 0x3aa0dd], [0x1f4694, 0x1f4694, 0x1f4694]];
+    flags.forEach((stripes, i) => {
+      const [qx, qz] = before(f, door + (i ? 2.6 : -2.6), 1.3),
+        q = world.near(qx, qz);
+      if ((q && q.dist < q.e.w + 0.4) || blocked(qx, qz)) return;
+      const p = { x: qx, y: world.bed(qx, qz) - 0.095, z: qz };
+      post(batch, p, 0.045, -0.2, 7, 0xd5d8d8);
+      stripes.forEach((tint, k) => {
+        const rgb = channels(tint),
+          at = (t, h) => [qx + f.dx * t, p.y + h, qz + f.dz * t];
+        for (const [t0, t1, l] of [[0.05, 0.6, 0.96], [0.6, 1.2, 0.8], [1.2, 1.8, 1]])
+          panel(batch, [at(t0, 6.45 - k * 0.42 - t0 * 0.08), at(t1, 6.45 - k * 0.42 - t1 * 0.08), at(t1, 6.87 - k * 0.42 - t1 * 0.08), at(t0, 6.87 - k * 0.42 - t0 * 0.08)], shade(rgb, l), shade(rgb, l), KIND.plain);
+      });
+    });
+  }
+  // Cars stand nose in along the edges of a car park, in half of its bays.
+  function fill({ poly, x0, z0 }) {
+    const rng = mulberry(Math.round(x0 * 7 + z0));
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i],
+        b = poly[(i + 1) % poly.length],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 6) continue;
+      const dx = (b[0] - a[0]) / l,
+        dz = (b[1] - a[1]) / l;
+      for (let u = 1.6; u < l - 1.4; u += BAY) {
+        const here = rng() < 0.55,
+          kind = CARS[Math.floor(rng() * CARS.length)],
+          nose = rng() < 0.7;
+        for (const side of here ? [-1, 1] : []) {
+          const [nx, nz] = [-dz * side, dx * side],
+            cx = a[0] + dx * u + nx * 2.7,
+            cz = a[1] + dz * u + nz * 2.7;
+          if (cx < x || cx >= x + 250 || cz < z || cz >= z + 250 || !insidePoly(poly, cx, cz) || !insidePoly(poly, cx + nx * 2.2, cz + nz * 2.2)) continue;
+          put(kind, cx, cz, Math.atan2(nz, nx) + (nose ? Math.PI : 0), Math.round(cx * 31 + cz), houses);
+        }
+      }
+    }
+  }
+  // A parked car, if there is room for it off the road.
+  function put(type, cx, cz, h, seed, others) {
+    const { L, W } = SPEC[type],
+      [c, s] = [Math.cos(h), Math.sin(h)];
+    const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([i, j]) => [cx + (c * i * L - s * j * W) / 2, cz + (s * i * L + c * j * W) / 2]);
+    const inWay = ([px, pz]) => {
+      const q = world.near(px, pz);
+      return (q && q.dist < q.e.w + 0.9) || blocked(px, pz) || others.some((o) => o.clear(px, pz) < 0.3);
+    };
+    if (trunks.some(([X, Z]) => Math.hypot(X - cx, Z - cz) < 2.6) || cars.some((o) => Math.hypot(o.x - cx, o.z - cz) < 2.4) || corners.some(inWay)) return false;
+    const nose = world.bed(cx + c * L * 0.3, cz + s * L * 0.3),
+      tail = world.bed(cx - c * L * 0.3, cz - s * L * 0.3),
+      y = (nose + tail) / 2 - 0.095,
+      k = (L - W) / 2;
+    if (Math.abs(nose - tail) > 0.75) return false;
+    cars.push({ e: true, type, seed, x: cx, y: y - 0.06, z: cz, h, pitch: Math.atan2(nose - tail, L * 0.6), width: W, length: L });
+    walls.push([cx - c * k, cz - s * k, cx + c * k, cz + s * k, W / 2, y - 0.3, y + 1.5]);
+    return true;
+  }
+  function plot(house, f, old, depth, others) {
+    const { b } = house;
     const rng = mulberry(b.id),
       free = (px, pz, gap) => !others.some((h) => h.clear(px, pz) < gap) && !blocked(px, pz),
       choose = (list) => list[Math.floor(rng() * list.length)];
@@ -146,7 +266,7 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
       }),
     );
     const roll = rng(),
-      type = mapped || depth < 1.4 ? 'open'
+      type = mapped || depth < 1.4 || halls.has(b) ? 'open'
         : old ? (roll < 0.38 ? 'wall' : roll < 0.67 ? 'hedge' : roll < 0.86 ? 'picket' : 'open')
         : roll < 0.42 ? 'hedge' : roll < 0.74 ? 'railing' : roll < 0.86 ? 'wall' : 'open';
     if (type !== 'open' && !(paved && type === 'hedge')) {
@@ -175,6 +295,10 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
       }
       fence(row, look);
     }
+    function offRoad(px, pz) {
+      const q = world.near(px, pz);
+      return !q || q.dist > q.e.w + footway(q.e) - 0.25;
+    }
     // Draw the pieces that cross nothing.
     function fence(row, look) {
       let run = [];
@@ -184,8 +308,10 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
       };
       row.forEach((p, i) => {
         const last = row[i - 1],
-          ok = p && free(...p, 0.45);
-        if (run.length && ok && paths.some((s) => crosses(...last, ...p, s))) flush();
+          ok = p && free(...p, 0.45) && offRoad(...p),
+          joined = run.length && ok && offRoad((p[0] + last[0]) / 2, (p[1] + last[1]) / 2);
+        if (run.length && ok && !joined) flush();
+        else if (joined && paths.some((s) => crosses(...last, ...p, s))) flush();
         if (!ok) flush();
         else run.push({ x: p[0], y: world.bed(...p) - 0.095, z: p[1] });
       });
@@ -198,7 +324,10 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
           walls.push([p.x, p.z, q.x, q.z, r, Math.min(p.y, q.y) - 0.3, Math.max(p.y, q.y) + top]);
         }
       };
-      if (type === 'hedge') return band(batch, path, 0.34, -0.3, high, tint, KIND.leaves);
+      if (type === 'hedge') {
+        band(batch, path, 0.34, -0.3, high, tint, KIND.leaves);
+        return solid(0.3, high);
+      }
       if (type === 'picket') {
         picket(batch, path, tint);
         return solid(0.06, 0.95);
@@ -212,30 +341,20 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
     }
     function park() {
       if (rng() > 0.72) return;
-      let car = pickType(rng, 9);
-      if (!SPEC[car].L || SPEC[car].L > 5.5 || car === 'taxi') car = 'hatch';
-      const { L, W } = SPEC[car],
+      const car = CARS[Math.floor(rng() * CARS.length)],
+        { L, W } = SPEC[car],
         out = Math.atan2(f.nz, f.nx);
       let u, v, h;
       if (drive !== null && depth > L + 1) {
         [u, v, h] = [drive, beside && rng() < 0.4 ? L / 2 - 2.5 : 0.7 + L / 2, rng() < 0.6 ? out : out + Math.PI];
-      } else if (depth > W + 0.5 && depth < 5) {
+      } else if (depth > W + 0.7 && depth < 5) {
         u = door > f.len / 2 ? door - DOOR_GAP - L / 2 - 0.2 : door + DOOR_GAP + L / 2 + 0.2;
         if (u - L / 2 < -left || u + L / 2 > f.len + right) return;
         [v, h] = [depth - W / 2 - 0.35, out + (rng() < 0.5 ? 1 : -1) * (Math.PI / 2)];
-        if (!paved) pave(u - L / 2 - 0.4, u + L / 2 + 0.4, 0, depth + 0.9);
       } else return;
-      const [cx, cz] = before(f, u, v),
-        [c, s] = [Math.cos(h), Math.sin(h)];
-      const corners = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 0]].map(([i, j]) => [cx + (c * i * L - s * j * W) / 2, cz + (s * i * L + c * j * W) / 2]);
-      if (!corners.every(([px, pz]) => free(px, pz, 0.3))) return;
-      if (corners.some(([px, pz]) => { const q = world.near(px, pz); return q && q.dist < q.e.w + 1; })) return;
-      const nose = world.bed(cx + c * L * 0.3, cz + s * L * 0.3),
-        tail = world.bed(cx - c * L * 0.3, cz - s * L * 0.3);
-      if (Math.abs(nose - tail) > 0.75) return;
-      const y = (nose + tail) / 2 - 0.095;
-      cars.push({ e: true, type: car, seed: b.id, x: cx, y: y - 0.06, z: cz, h, pitch: Math.atan2(nose - tail, L * 0.6), width: W, length: L });
-      walls.push([cx - (c * (L - W)) / 2, cz - (s * (L - W)) / 2, cx + (c * (L - W)) / 2, cz + (s * (L - W)) / 2, W / 2, y - 0.3, y + 1.5]);
+      const [cx, cz] = before(f, u, v);
+      if (put(car, cx, cz, h, b.id, [...others, house]) && !paved && h !== out && h !== out + Math.PI)
+        pave(u - L / 2 - 0.4, u + L / 2 + 0.4, 0, depth + 0.9);
     }
     function plant() {
       const open = (u, gap) => Math.abs(u - door) > DOOR_GAP + gap && (drive === null || Math.abs(u - drive) > DRIVE_GAP + gap) && u > 0.2 && u < f.len - 0.2;
@@ -282,32 +401,5 @@ export function yards(batch, world, x, z, houses, blocked, { walls, bushes, poin
       }
     }
   }
-  return { cars, paving };
-}
-
-// The parked cars near the player, in one draw per kind.
-const SEEN = 150; // m
-export function parking(pool, blocks) {
-  let origin = { x: -1e4, z: -1e4 },
-    size = 0,
-    shown = [];
-  function update(s) {
-    const all = [...blocks.values()].flatMap((b) => b.parked || []);
-    if (all.length === size && Math.hypot(s.x - origin.x, s.z - origin.z) < 20) return;
-    origin = { x: s.x, z: s.z };
-    size = all.length;
-    shown = all
-      .map((c) => ({ c, d: Math.hypot(c.x - s.x, c.z - s.z) }))
-      .filter(({ d }) => d < SEEN)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, pool.capacity)
-      .map(({ c }) => ({ ...c, paint: pool.paint(c.type, mulberry(c.seed)) }));
-    pool.draw(shown);
-  }
-  return {
-    update,
-    get shown() {
-      return shown;
-    },
-  };
+  return { cars, things, paving, walls: walls.slice(older) };
 }
