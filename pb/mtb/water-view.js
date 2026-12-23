@@ -106,14 +106,14 @@ const FOAM_FRAGMENT = `
 
 const FALL_VERTEX = `
   attribute vec4 iPos; attribute vec4 iDir; attribute vec3 iFlow;     // x, bottom y, z, width ;  across.x, across.z, height, seed ; flow.x, flow.z, metres it runs forward while it drops
-  varying vec2 vUv; varying vec3 vWorld; varying float vDist; varying float vSeed; varying float vH;
+  varying vec2 vUv; varying vec3 vWorld; varying float vDist; varying float vSeed; varying float vH; varying float vSlide;
   void main(){
     vec3 across = vec3(iDir.x, 0.0, iDir.y);
     float v = position.y + 0.5;
     float spread = 1.0 + 0.22 * (1.0 - v) * (1.0 - v);                 // the curtain fans out as it falls
     float slide = smoothstep(0.7, 1.3, iFlow.z / max(iDir.z, 0.1));      // 1 = no free fall: the brook runs down a steep slope
-    float s = 1.0 - v, drop = mix(pow(s, 1.7), s, slide);                              // the water bends over the lip, then plunges
-    vec3 world = vec3(iPos.x, iPos.y + (1.0 - drop) * iDir.z, iPos.z) + across * position.x * iPos.w * spread;
+    vSlide = slide; float s = 1.0 - v, drop = mix(pow(s, 1.7), s, slide);                              // the water bends over the lip, then plunges
+    vec3 world = vec3(iPos.x, iPos.y + (1.0 - drop) * iDir.z, iPos.z) + across * position.x * iPos.w * mix(spread, 0.62, slide);
     // the water leaves the lip with some speed and arcs out over the pool: the sheet leans out as it falls
     world += vec3(iFlow.x, 0.0, iFlow.y) * mix((0.75 * pow(s, 0.8) - 0.3) * min(iDir.z, 2.0) * 0.6, (s - 0.5) * iFlow.z * 1.08, slide) + vec3(0.0, 0.08 * slide, 0.0);
     vUv = vec2(position.x + 0.5, v); vWorld = world; vSeed = iDir.w; vH = iDir.z;
@@ -125,7 +125,7 @@ const FALL_VERTEX = `
 const FALL_FRAGMENT = `
   precision highp float;
   uniform sampler2D uNoise, uFoam;
-  varying vec2 vUv; varying vec3 vWorld; varying float vDist; varying float vSeed; varying float vH;
+  varying vec2 vUv; varying vec3 vWorld; varying float vDist; varying float vSeed; varying float vH; varying float vSlide;
   #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
   void main(){
@@ -143,10 +143,15 @@ const FALL_FRAGMENT = `
     float rag = (f3 - 0.5) * 0.28 + (f2 - 0.5) * 0.16;
     float edge = smoothstep(0.01, 0.17, w + rag * (0.5 + 0.7 * (1.0 - vUv.y)));
     float veil = 0.55 + 0.45 * smoothstep(0.0, 0.3, w + rag * 0.3);
+    foot *= 1.0 - vSlide; lip *= 1.0 - vSlide;
     float a = clamp((0.4 + body * 0.75 + foot * 0.35 + lip * 0.1) * veil * 1.15, 0.0, 0.97) * edge * (1.0 - smoothstep(0.93, 1.0, vUv.y));
     vec3 white = vec3(0.93, 0.96, 0.96) * (0.56 + 0.3 * uSunColor.g + 0.4 * uAmbSky.g);
     vec3 shade = vec3(0.42, 0.52, 0.5) * (0.42 + 0.5 * uAmbSky.g);
     vec3 col = mix(shade, white, smoothstep(0.2, 0.66, body * 0.95 + foot * 0.3));
+    // a brook running down a slope is clear water with white threads over the stones, not a curtain of foam
+    float thread = smoothstep(0.5, 0.78, f1 * 0.6 + f2 * 0.4 + (f3 - 0.5) * 0.5);
+    col = mix(col, mix(vec3(0.2, 0.25, 0.2) * (0.35 + 0.6 * uAmbSky.g), white * 0.86, thread), vSlide);
+    a = mix(a, (0.42 + 0.45 * thread) * edge, vSlide);
     gl_FragColor = vec4(applyFogW(col, vDist, vWorld.y), a);
   }
 `;
