@@ -19,6 +19,12 @@ const DIR_AHEAD = 16, FORK_AHEAD = 9;     // m: how far ahead a sign looks to sa
 const RIBBON_LIFT = 0.03, PATCH_ALONG = 2, PATCH_ACROSS = 6, PATCH_FRAY = 4, PLANKS = 4;      // pieces of a mud or slab patch per metre along and across the trail, planks per metre of a plank path: fine enough for the steps of a rock slab (coarser, the ground came through in straight-edged patches)
 const TAPE_RED = [0.78, 0.1, 0.08], TAPE_WHITE = [0.92, 0.9, 0.84], TAPE_H = 0.72, TAPE_SEGMENTS = 8, TAPE_SAG = 0.07;
 
+const START_CLEAR = 12;          // m
+/** Nobody turns off behind the start line, and the camera of the start card stands there: no barrier in its picture. */
+function behindStart(trail, x, z) {
+  const [ax, az] = trail.centre[0], [bx, bz] = trail.centre[4], dx = x - ax, dz = z - az;
+  return Math.hypot(dx, dz) < START_CLEAR && dx * (bx - ax) + dz * (bz - az) < 0;
+}
 /** The barrier across a wrong branch: two posts and a sagging red-white striped tape between them (never on the trail: `a`/`b` already stand a little way
  *  into the wrong branch, see junctions.js). */
 function barrierTape(b, a, bb, groundY) {
@@ -194,7 +200,11 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
     const rx = -Math.sin(yaw), rz = Math.cos(yaw);                         // the arrow board stands to the right of the trail, like every other signpost
     const sp = { k: 'dir', x: j.approach.x + rx * 2.1, z: j.approach.z + rz * 2.1, yaw, n: 0, turn: trail ? turnAhead(trail, j.approach, Math.hypot(j.x - j.approach.x, j.z - j.approach.z) + FORK_AHEAD) : 0 };
     postParts.add(sp.x, sp.z, (b) => sign(b, sp, grade));
-    for (const br of j.branches) { barrierParts.add((br.postA.x + br.postB.x) / 2, (br.postA.z + br.postB.z) / 2, (b) => barrierTape(b, br.postA, br.postB, groundY)); junctionBranches++; }
+    for (const br of j.branches) {
+      const mx = (br.postA.x + br.postB.x) / 2, mz = (br.postA.z + br.postB.z) / 2;
+      if (trail && behindStart(trail, mx, mz)) continue;
+      barrierParts.add(mx, mz, (b) => barrierTape(b, br.postA, br.postB, groundY)); junctionBranches++;
+    }
   }
   postParts.finish(mat, 'signposts', scene, meshes);
   barrierParts.finish(mat, 'junction barriers', scene, meshes);
