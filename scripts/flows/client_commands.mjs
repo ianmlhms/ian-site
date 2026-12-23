@@ -100,7 +100,7 @@ export const flow = {
     await ready(h);
     await page.waitForFunction(() => window.PB?.current?.id === "snake" && document.getElementById("gf")?.contentDocument?.body?.children.length);
     await page.evaluate(() => {
-      document.getElementById("gf").contentWindow.eval("parent.postMessage({__pbSave:1,data:{remoteTest:42}},'*');parent.postMessage({__pb:1,score:321},'*')");
+      document.getElementById("gf").contentWindow.eval("parent.postMessage({__pbSave:1,data:{remoteTest:42}},'*');parent.postMessage({__pb:1,score:321,game:'snake'},'*')");
     });
     await page.waitForFunction(() => localStorage.getItem("pb_save_snake")?.includes("remoteTest"));
     arcadeCommands.add("close_game", "solitaire");
