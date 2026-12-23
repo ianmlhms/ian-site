@@ -4,7 +4,9 @@ import { SKY_GLSL } from './env.js';
 const THREE = window.THREE;
 
 const SKY_VS = /* glsl */`varying vec3 vDir; void main() { vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }`;
-const SKY_FS = /* glsl */`varying vec3 vDir; ${SKY_GLSL}
+const SKY_FS = /* glsl */`varying vec3 vDir;
+#define SMOOTH_SKY
+${SKY_GLSL}
 void main() { vec3 d = normalize(vDir); vec3 c = skyColor(d); c = mix(c, uFogColor, clamp(uFogDensity * 140.0 - 0.1, 0.0, 0.85) * smoothstep(1.2, 0.0, d.y));
   if (uUnder > 0.5) c = waterHaze(d);
   gl_FragColor = vec4(c, 1.0);

@@ -101,7 +101,7 @@ void main() {
   float t0 = shell(dir.y, 1.0), t1 = shell(dir.y, 1.0 + uKind.y);
   float sunGap = 1.0 - low * smoothstep(0.96, 0.985, sd) * smoothstep(0.62, 0.45, uKind.x);     // on a clear day no crumbs of cloud in front of a low sun
   const int STEPS = STEP_COUNT;
-  float dt = min(t1 - t0, 7.0) / float(STEPS), j = 0.35 + 0.3 * hash12(gl_FragCoord.xy), tHit = 0.0, wHit = 0.0;
+  float dt = min(t1 - t0, 7.0) / float(STEPS), j = 0.5, tHit = 0.0, wHit = 0.0;
   // light scatters forwards (a silver edge against the sun) and a little back
   float g1 = 0.62, g2 = -0.25;
   float phase = mix((1.0 - g2 * g2) / pow(1.0 + g2 * g2 - 2.0 * g2 * sd, 1.5), (1.0 - g1 * g1) / pow(1.0 + g1 * g1 - 2.0 * g1 * sd, 1.5), 0.42);

@@ -141,9 +141,20 @@ vec3 skyBase(vec3 dir) {
   col += uSunColor * (pow(sd, 6.0) * 0.05 + pow(sd, 48.0) * 0.16) * (1.0 - uNight * 0.6);
   return col;
 }
+#ifdef SMOOTH_SKY
+// a texel of the map covers several pixels of the picture: read plainly the clouds had saw teeth (B-spline out of four reads)
+vec4 skyMap(vec2 uv) {
+  vec2 n = vec2(textureSize(uSkyMap, 0)), p = uv * n - 0.5, f = fract(p), g = 1.0 - f, i = p - f;
+  vec2 w0 = g * g * g / 6.0, w3 = f * f * f / 6.0, w1 = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), a = w0 + w1, b = 1.0 - a;
+  vec2 lo = (i - 0.5 + w1 / a) / n, hi = (i + 1.5 + w3 / b) / n;
+  return mix(mix(textureLod(uSkyMap, hi, 0.0), textureLod(uSkyMap, vec2(lo.x, hi.y), 0.0), a.x), mix(textureLod(uSkyMap, vec2(hi.x, lo.y), 0.0), textureLod(uSkyMap, lo, 0.0), a.x), a.y);
+}
+#else
+vec4 skyMap(vec2 uv) { return texture2D(uSkyMap, uv); }
+#endif
 vec3 skyColor(vec3 dir) {
   vec3 col = skyBase(dir);
-  vec4 c = texture2D(uSkyMap, dir.xz / (1.0 + max(dir.y, 0.0)) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5);
+  vec4 c = skyMap(dir.xz / (1.0 + max(dir.y, 0.0)) * ${SKY_MAP_SCALE.toFixed(3)} + 0.5);
   float clear = 1.0 - c.a, sd = max(dot(dir, uSunDir), 0.0);
   col = col * clear + c.rgb * c.rgb * 4.0;
   if (uNight > 0.0) {

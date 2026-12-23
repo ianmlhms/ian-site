@@ -514,3 +514,5 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 - **Under water** the beach gets the blue haze too (it was a bright strip), and the blur of Héich is weak there (it made snowflakes of the bubbles).
 - **Spray**: a puff of mist has a torn outline (round it was a ball of smoke), and the speed blur of Héich is at most 0.022 long: at 0.05 its five samples
   tore every drop into a hatched box. Play sessions with `human-hunt.mjs --q high` too: without `--q` it plays on Mëttel.
+- **Cloud edges**: the sky dome reads the painted map smoothly (`SMOOTH_SKY`: four reads, no measurable cost) and the march takes even samples; plain reading and
+  a random start per texel gave the clouds saw teeth. The water's reflections still read it plainly.
