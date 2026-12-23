@@ -478,7 +478,7 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 
 ### Not done / not checked
 - Never played on a real iPad or iPhone, only touch emulation.
-- Frame cost against 917385d0 (drawing, four rounds): Niddreg +5 %, Mëttel +10 %, Héich +2 % (was +30 %): the blur of the distance takes 8 looks at
+- Frame cost against 917385d0 (drawing, 23 Dec 2026, eight rounds for Niddreg, four for the others): Niddreg +6 %, Mëttel +14 %, Héich +1 % (was +30 %): the blur of the distance takes 8 looks at
   the picture instead of 17 (`post.js`), Héich draws 1.85 dots per dot instead of 2. Side by side at full zoom there is no difference to see.
   The numbers swing by 1-2 ms between runs: compare variants inside one page when it is about less than that.
   The other surfers' physics: 0.02 ms a frame.
@@ -502,3 +502,8 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
   its wall (`uUnder` in water-view.js), and that costs less than before.
 - **Upright screens**: lying down, nose and tail both stay in the picture (`EDGE_K`).
 - **Guide card**: on a phone held sideways it stands on the left between the points and the pad; during a fall its place belongs to the message.
+- **Pushed out by the water shader** (lumps of the whitewater, fingers of the lip) nothing goes below the still water (`WATER_VS`): from below it hung
+  into the picture as splinters and wedges. Air bubbles are drawn only while the camera is under water.
+- **The falling lip from close by** (`close` in water-view.js, 4 to 14 m) gets finer foam and less of the low sun's green; from further off nothing changed.
+- **Diving when the wave has got him**: it no longer carries him down there (`stepDuck`), so it rolls over him in about 2 s; it took him along under it for up
+  to 5 s, with "Opstoen!" on the screen. crest-probe checks it.
