@@ -215,7 +215,7 @@ export function buildHedge() {
   const rng = createRng(6500);
   const b = new Builder();
   const crown = { cx: 0, cy: -0.25, cz: 0, rad: 1 };       // (the middle lies below the ground: leaves whose light came from under the earth were black)
-  const style = { tile: TILE_ID.shrub, tint: [1.95, 1.75, 0.95] };
+  const style = { tile: TILE_ID.shrub, tint: [1.5, 1.42, 0.86] };
   // the dense inside: without it a hedge is a row of loose leaves
   for (const x of [-0.85, 0, 0.85]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.3, 0, 1.25, 1.0, 0.46, 0), (v) => { const k = 0.95 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; }, EVERGREEN);
   const CLUSTERS = 18;                                              // three rows: left foot, right foot, top

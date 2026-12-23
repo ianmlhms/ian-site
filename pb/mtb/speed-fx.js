@@ -128,9 +128,10 @@ export function createDust({ scene, env, quality }) {
   }
 
   /** A landing or a hard touch-down throws a ring of dust. */
-  function burst(bike, impact, kind) {
-    if (impact < SPEED_FEEL.burstImpact || (DUST[kind] || DUST.dirt).rate === 0) return;
-    const n = Math.min(Math.round(6 + impact * 1.4), capacity >> 1);
+  function burst(bike, impact, kind, wet = 0) {
+    const p = DUST[kind] || DUST.dirt;
+    if (impact < SPEED_FEEL.burstImpact || p.rate === 0) return;
+    const n = Math.min(Math.round((6 + impact * 1.4) * (1 - wet * p.wet)), capacity >> 1);                  // (wet earth raises no dust)
     const fx = Math.cos(bike.heading), fz = Math.sin(bike.heading);
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2 + rng();

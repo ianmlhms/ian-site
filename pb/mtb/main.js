@@ -728,7 +728,7 @@ async function boot() {
     if (bike.landSeq !== lastLand) {
       lastLand = bike.landSeq;
       audio.event('land', { impact: bike.landImpact, quality: bike.landQuality });
-      if (!replay) dust.burst(bike, bike.landImpact, bike.groundKind);
+      if (!replay) dust.burst(bike, bike.landImpact, bike.groundKind, wetNow());
       if (bike.landImpact > 3 && !bike.crashed && game.mode === 'run') ui.banner(bike.landQuality > 0.85 ? tr('hud.perfect') : bike.landQuality > 0.45 ? tr('hud.good') : tr('hud.rough'), bike.landQuality > 0.45 ? '' : 'bad', 900);
     }
     if (bike.popped && !lastPopped) audio.event('jump');

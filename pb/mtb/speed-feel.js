@@ -25,15 +25,15 @@ export const gaugeFill = (kmh) => clamp(kmh / SPEED_FEEL.gaugeMaxKmh, 0, 1);
 /* What each ground kicks up behind the rear wheel. rate = particles per second at dustFullSpeed on dry ground; colour = rgb 0..1; size = start radius (m);
  * life = seconds; lift = initial upward speed (m/s); wet = how much rain takes the dust away (1 = none left in full rain; mud and water do not care). */
 export const DUST = Object.freeze({
-  dirt: { rate: 26, color: [0.56, 0.47, 0.35], size: 0.43, life: 0.95, lift: 0.9, wet: 0.85 },
-  track: { rate: 34, color: [0.72, 0.67, 0.58], size: 0.52, life: 1.1, lift: 1.0, wet: 0.85 },
-  road: { rate: 12, color: [0.66, 0.65, 0.62], size: 0.38, life: 0.7, lift: 0.7, wet: 0.9 },
-  rock: { rate: 14, color: [0.74, 0.72, 0.68], size: 0.35, life: 0.7, lift: 0.8, wet: 0.9 },
-  roots: { rate: 12, color: [0.42, 0.33, 0.23], size: 0.35, life: 0.7, lift: 1.2, wet: 0.7 },
+  dirt: { rate: 26, color: [0.56, 0.47, 0.35], size: 0.43, life: 0.95, lift: 0.9, wet: 1 },
+  track: { rate: 34, color: [0.72, 0.67, 0.58], size: 0.52, life: 1.1, lift: 1.0, wet: 1 },
+  road: { rate: 12, color: [0.66, 0.65, 0.62], size: 0.38, life: 0.7, lift: 0.7, wet: 1 },
+  rock: { rate: 14, color: [0.74, 0.72, 0.68], size: 0.35, life: 0.7, lift: 0.8, wet: 1 },
+  roots: { rate: 12, color: [0.42, 0.33, 0.23], size: 0.35, life: 0.7, lift: 1.2, wet: 1 },
   mud: { rate: 10, color: [0.27, 0.2, 0.14], size: 0.29, life: 0.8, lift: 2.0, wet: 0 },
-  leaves: { rate: 10, color: [0.5, 0.39, 0.27], size: 0.29, life: 0.9, lift: 1.2, wet: 0.9 },
-  grass: { rate: 7, color: [0.46, 0.55, 0.3], size: 0.29, life: 0.7, lift: 0.9, wet: 0.3 },
-  forest: { rate: 12, color: [0.4, 0.33, 0.23], size: 0.35, life: 0.8, lift: 1.0, wet: 0.9 },
+  leaves: { rate: 10, color: [0.5, 0.39, 0.27], size: 0.29, life: 0.9, lift: 1.2, wet: 1 },
+  grass: { rate: 7, color: [0.46, 0.55, 0.3], size: 0.29, life: 0.7, lift: 0.9, wet: 1 },
+  forest: { rate: 12, color: [0.4, 0.33, 0.23], size: 0.35, life: 0.8, lift: 1.0, wet: 1 },
   water: { rate: 40, color: [0.86, 0.93, 0.96], size: 0.38, life: 0.8, lift: 2.6, wet: 0 },
   wood: { rate: 0, color: [0.5, 0.4, 0.3], size: 0.29, life: 0.5, lift: 0.5, wet: 0 },
 });
