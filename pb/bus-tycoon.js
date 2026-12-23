@@ -88,7 +88,7 @@
       try { localStorage.setItem('pb_save_bus-tycoon', JSON.stringify(save)); }
       catch (error) { warn('Could not store local progress', error); }
     }
-    post({ __pbSave: 1, data: save });
+    if (window.__pbSaveNow) window.__pbSaveNow(save); else post({ __pbSave: 1, data: save });
   }
   function normalize(raw) {
     if (!raw || raw.v !== SAVE_VERSION || !raw.owned || typeof raw.owned !== 'object' || Array.isArray(raw.owned)) return null;

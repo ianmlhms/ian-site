@@ -310,7 +310,7 @@ function applySave(sv){
   updateUI();
   pushSave();
 }
-function pushSave(){try{parent.postMessage({__pbSave:1,data:snapshot()},'*')}catch(error){console.warn('[Cookie Clicker] Save failed',error)}}
+function pushSave(){try{if(window.__pbSaveNow)__pbSaveNow(snapshot());else parent.postMessage({__pbSave:1,data:snapshot()},'*')}catch(error){console.warn('[Cookie Clicker] Save failed',error)}}
 window.addEventListener('message',(e)=>{const d=e.data;if(e.source===parent&&d&&d.__pbLoadSave===1)applySave(d.data)});
 
 // Game loop: production follows the clock, not the number of ticks, so a throttled or hidden tab (iPad Safari, background

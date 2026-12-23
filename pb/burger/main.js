@@ -3,7 +3,7 @@
  * (a finger that scrolls the shop must not buy anything), the keyboard through shortcuts and Enter/Space on focused buttons. */
 import {ITEMS, TIMING} from "/pb/burger/data.js?v=3";
 import * as sim from "/pb/burger/sim.js?v=3";
-import {bootProgress, createPersistence} from "/pb/burger/save.js?v=5";
+import {bootProgress, createPersistence} from "/pb/burger/save.js?v=6";
 import {createView} from "/pb/burger/view.js?v=2";
 import {createShop} from "/pb/burger/shop.js?v=3";
 import {createAudio} from "/pb/burger/audio.js?v=1";

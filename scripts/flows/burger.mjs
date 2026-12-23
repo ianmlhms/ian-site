@@ -18,7 +18,7 @@ let cloud = null;
 const writes = [];
 
 /* the bot: what a sensible player taps next (selectors of real buttons) */
-function nextTap(state) {
+export function nextTap(state) {
   const session = state.session;
   if (!session) return null;
   const left = (customer) => Math.max(0, customer.arrivedAt + customer.patienceMs - session.t) / customer.patienceMs;

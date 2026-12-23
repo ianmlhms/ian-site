@@ -102,7 +102,8 @@ export function createPersistence({getProgress, onBetter, isTestMode = false}) {
     lastSent = progress;
     const data = snapshot(progress);
     try {
-      if (isFramed) window.parent.postMessage({__pbSave:1, data}, "*");
+      if (window.__pbSaveNow) window.__pbSaveNow(data);
+      else if (isFramed) window.parent.postMessage({__pbSave:1, data}, "*");
       else window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));   // opened as its own page: no hub to keep it
     } catch (error) {
       console.warn("[Burger] could not save", error);

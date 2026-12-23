@@ -210,6 +210,19 @@ const SOUND = `<script>(function(){
   window.addEventListener('message',function(e){var d=e.data;if(d&&d.__pbSndMute!==undefined)muted=!!d.__pbSndMute;});
 })();<\/script>`;
 
+/* A save posted while the frame unloads (reload, closing the tab) is never delivered, so games hand theirs over through this: the hub's
+ * message handler runs at once. Only while this frame's game is still the open one (the frame is reused for the next game), and not on the
+ * way out if the stored save was changed by someone else meanwhile (a second tab that played further). */
+const SAVE_NOW = `<script>(function(){
+  var last=parent.localStorage.getItem(__PB_KEY__),leaving=false;
+  addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
+  window.__pbSaveNow=function(data){
+    if(!parent.PB||!parent.PB.current||parent.PB.current.id!==__PB_GAME__||(leaving&&parent.localStorage.getItem(__PB_KEY__)!==last))return;
+    parent.dispatchEvent(new parent.MessageEvent('message',{data:parent.JSON.parse(JSON.stringify({__pbSave:1,data:data})),origin:parent.location.origin,source:window}));
+    last=parent.localStorage.getItem(__PB_KEY__);
+  };
+})();<\/script>`;
+
 const isMuted = () => localStorage.getItem("pb_muted") === "1";
 
 PB.instrument = (html) => {
@@ -226,6 +239,7 @@ PB.instrument = (html) => {
   const g = PB.current;
   if (g) {
     inject += `<script>window.__pbHalloween=${halloweenVisible()};<\/script>`;
+    inject += SAVE_NOW.replace("__PB_GAME__", JSON.stringify(String(g.id))).replace(/__PB_KEY__/g, JSON.stringify((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id));
     if (window.__pbStreak && !testMode) inject += `<script>window.__pbStreak=${JSON.stringify(window.__pbStreak)};<\/script>`;
     const sv = localStorage.getItem((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id);
     if (sv) inject += `<script>window.__pbSave=${sv.replace(/</g, "\\u003c")};<\/script>`;
