@@ -93,7 +93,8 @@ class Batch {
     return mesh;
   }
 }
-const PIECES = 8,
+const APRON = 2.5, // m in front of a tunnel without any hill over the road
+  PIECES = 8,
   PROBES = [0, 0.25, 0.5, 0.75, 1];
 const between = (ring, u, v) => {
   const k = [(1 - u) * (1 - v), (1 - u) * v, u * v, u * (1 - v)];
@@ -111,7 +112,7 @@ function pierces(world, ring) {
     for (const v of PROBES) {
       const on = (k) =>
         (1 - u) * (1 - v) * a.p[k] + (1 - u) * v * b.p[k] + u * v * c.p[k] + u * (1 - v) * d.p[k];
-      if (world.inBore(on(0), on(1), on(2), null, 0, -0.1)) return true;
+      if (world.inBore(on(0), on(1), on(2), null, 0, -0.1, APRON)) return true;
     }
   return false;
 }
@@ -261,7 +262,8 @@ export function landscape(scene, world, day) {
       for (let i = 1; i <= n; i++) {
         const a = line[i - 1],
           b = line[i];
-        batch.quad(a, b, foot(b, a), foot(a, b), 0x91ac73);
+        const skirt = [a, b, foot(b, a), foot(a, b)];
+        if (!bored || !pierces(world, skirt.map((p) => ({ p })))) batch.quad(...skirt, 0x91ac73);
       }
     }
     batch.walls = walls;

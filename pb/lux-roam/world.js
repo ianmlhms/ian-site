@@ -303,15 +303,16 @@ export async function load() {
   }
   // Is a point inside the driving space of a tunnel (other than `except`)?
   // The walls of a second tube may start a little above its floor, the ground not.
-  function inBore(x, y, z, except, low = 0.2, high = 0.55) {
+  // `apron`: for the hill, also behind the walls and that many metres in front of a portal.
+  function inBore(x, y, z, except, low = 0.2, high = 0.55, apron = 0) {
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
       if (!e.tube || e === except) continue;
       const { a, b, len } = e,
         dx = (b.x - a.x) / len,
         dz = (b.z - a.z) / len;
       const u = (x - a.x) * dx + (z - a.z) * dz;
-      if (u < 0 || u > len || Math.abs((z - a.z) * dx - (x - a.x) * dz) > e.w + 0.45) continue;
-      const h = y - roadHeight(e, u / len);
+      if (u < (a.tubes === 1 ? -apron : 0) || u > len + (b.tubes === 1 ? apron : 0) || Math.abs((z - a.z) * dx - (x - a.x) * dz) > e.w + (apron ? 0.8 : 0.45)) continue;
+      const h = y - roadHeight(e, clamp(u / len));
       if (h > low && h < tubeTop(e) - high) return true;
     }
     return false;

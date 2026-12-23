@@ -340,7 +340,7 @@ export function tunnels(day) {
           const free = [];
           for (let i = 0; i < nu; i++)
             for (let j = 0; j < nv; j++)
-              if (!world.inBore(...at((i + 0.5) / nu, (j + 0.5) / nv), e, low)) free.push([i, j]);
+              if (!world.inBore(...at((i + 0.5) / nu, (j + 0.5) / nv), e, low, 0.4)) free.push([i, j]);
           if (free.length === nu * nv) target.quad(a, b, c, d, color);
           else
             for (const [i, j] of free)

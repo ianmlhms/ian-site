@@ -1,11 +1,11 @@
-// How high is the step between lanes that overlap at a roundabout? Fails above 0.5 m.
+// How high is the step between lanes that overlap at a roundabout? Fails above 0.4 m.
 import fs from 'node:fs';
 globalThis.fetch = async (url) => new Response(fs.readFileSync(new URL(url)));
 const { load } = await import('../../pb/lux-roam/world.js');
 const { roadHeight, roadWidth } = await import('../../pb/lux-roam/profiles.js');
 const { roundabouts } = await import('../../pb/lux-roam/roundabouts.js');
 const world = await load(),
-  MOST = 0.5, // m
+  MOST = 0.4, // m
   BRIDGE = 3;
 const found = [];
 for (const { x, z, radius, ring } of roundabouts(world.edges)) {
@@ -24,6 +24,9 @@ for (const { x, z, radius, ring } of roundabouts(world.edges)) {
             dz = q.b.z - q.a.z,
             k = Math.max(0, Math.min(1, ((px - q.a.x) * dx + (pz - q.a.z) * dz) / (q.len * q.len)));
           if (Math.hypot(px - q.a.x - k * dx, pz - q.a.z - k * dz) > q.w * 0.98) continue;
+          // Past its end a road has no surface: there the next piece carries on.
+          const end = k === 0 ? q.a : k === 1 ? q.b : null;
+          if (end && (end === e.a || end === e.b)) continue;
           const d = Math.abs(roadHeight(q, k) - roadHeight(e, t));
           if (d < BRIDGE) step = Math.max(step, d);
         }

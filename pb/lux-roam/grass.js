@@ -85,7 +85,7 @@ export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre 
       const q = world.near(x, z);
       // Next to a road the verge or the footway comes first.
       const clear = !q || q.dist > q.e.w + (q.e.flags & 3 ? 3.4 : 1);
-      if (clear && !bare(x, z)) size = (0.65 + ((seed >>> 16) & 255) / 320) * (classAt(x, z) === LAWN ? 0.42 : 1);
+      if (clear && !bare(x, z) && !world.inTube(x, z)) size = (0.65 + ((seed >>> 16) & 255) / 320) * (classAt(x, z) === LAWN ? 0.42 : 1);
     }
     place.setXYZW(slot, x, size ? world.bed(x, z) - 0.1 : 0, z, size);
     if (!size) return;

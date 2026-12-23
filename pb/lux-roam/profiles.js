@@ -23,7 +23,9 @@ export function roadWidth(e, t) {
 }
 // Half the width where two road pieces meet. A wider road narrows over a few
 // car lengths, also when the map changes the width within two metres.
-const TAPER = 0.12;
+const TAPER = 0.12,
+  MOST_SHARED = 16,
+  FORK_SHARED = 6;
 export function joinWidths(nodes, edges) {
   const flexible = (n) => n.degree === 2 && !n.tubes;
   for (const n of nodes) if (n.degree === 2) n.join = (n.first.w + n.second.w) / 2;
@@ -90,15 +92,33 @@ export function resolveRoads(edges, bins) {
   // each approach level across the junction and put the slope outside
   // it. Very short links share the nearly horizontal junction grade.
   const rings = roundabouts(edges),
-    inRing = new Set(rings.flatMap((r) => r.nodes));
+    inRing = new Set(rings.flatMap((r) => r.nodes)),
+    nearRing = new Set(rings.flatMap((r) => [...r.nodes, ...r.arms.flatMap((e) => [e.a, e.b])]));
+  // Metres from a junction on which a road lies over its neighbours. A lane
+  // that leaves at a narrow angle needs more than its width. shortcut: only near
+  // roundabouts, widen to all junctions if steps show up at other forks.
+  const shared = (e, n) => {
+    const least = n.w * 1.1 + 0.6;
+    if (!nearRing.has(n)) return least;
+    const h = n === e.a ? e.h : e.h + Math.PI;
+    return Math.max(
+      least,
+      ...atNode(n)
+        .filter((q) => q !== e && !q.tube && (q.a === n || q.b === n))
+        .map((q) => {
+          const turn = Math.cos(h - (q.a === n ? q.h : q.h + Math.PI));
+          return turn < 0.3 ? 0 : Math.min(inRing.has(n) ? MOST_SHARED : FORK_SHARED, (e.w + q.w) / Math.sqrt(1.0001 - turn * turn));
+        }),
+    );
+  };
   const allowed = new Float32Array(edges.reduce((most, e) => Math.max(most, e.id), 0) + 1);
   for (const e of edges) {
     const { a, b, len } = e;
     allowed[e.id] = len * 0.135;
     if (e.tube || e.bridge || e.round || (a.degree <= 2 && b.degree <= 2)) continue;
     if (e.kind < 2 && !inRing.has(a) && !inRing.has(b)) continue;
-    const from = a.degree > 2 ? a.w * 1.1 + 0.6 : 0;
-    const to = len - (b.degree > 2 ? b.w * 1.1 + 0.6 : 0);
+    const from = a.degree > 2 ? shared(e, a) : 0;
+    const to = len - (b.degree > 2 ? shared(e, b) : 0);
     if (to - from < 3) {
       allowed[e.id] = len * 0.009;
     } else {
