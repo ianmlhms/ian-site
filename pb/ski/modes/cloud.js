@@ -311,7 +311,11 @@ export function createCloudSave({ win = window, onIncoming }) {
     const json = JSON.stringify(rec);
     if (json === lastJson) return;
     if (json.length > LIMIT) { console.warn('[ski] cloud save too large, not sent', json.length); return; }
-    try { parent.postMessage({ __pbSave: 1, data: rec }, target); lastJson = json; } catch (error) { console.warn('[ski] could not send the cloud save', error); }
+    try {
+      if (win.__pbSaveNow) win.__pbSaveNow(rec);             // the arcade's way out: also arrives while the page closes
+      else parent.postMessage({ __pbSave: 1, data: rec }, target);
+      lastJson = json;
+    } catch (error) { console.warn('[ski] could not send the cloud save', error); }
   }
   const onMessage = (event) => {
     if (standalone || event.source !== parent || (target !== '*' && event.origin !== origin) || !isRecord(event.data) || event.data.__pbLoadSave !== 1 || testMode()) return;
@@ -321,6 +325,8 @@ export function createCloudSave({ win = window, onIncoming }) {
   win.addEventListener('message', onMessage);
   const flush = () => { if (pending) { clearTimeout(timer); send(); } };
   win.addEventListener('pagehide', flush);
+  const onHidden = () => { if (win.document.visibilityState === 'hidden') flush(); };   // an iPad may throw a hidden app away
+  win.document?.addEventListener('visibilitychange', onHidden);
   return {
     /** The save the arcade injected at open (its local copy of the last record), and the cloud copy asked for. */
     start() {
@@ -331,6 +337,6 @@ export function createCloudSave({ win = window, onIncoming }) {
     },
     push(progress) { pending = progress; clearTimeout(timer); timer = setTimeout(send, SAVE_DELAY_MS); },
     flush,
-    destroy() { win.removeEventListener('message', onMessage); win.removeEventListener('pagehide', flush); clearTimeout(timer); },
+    destroy() { win.removeEventListener('message', onMessage); win.removeEventListener('pagehide', flush); win.document?.removeEventListener('visibilitychange', onHidden); clearTimeout(timer); },
   };
 }

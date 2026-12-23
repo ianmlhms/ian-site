@@ -27,6 +27,12 @@ const GAMES = [
     hook: hook(/\/pb\/mtb\/main\.js/, "  const save = (next) => {", "progress = { ...progress, vp: (parseInt(progress.vp, 36) + 77).toString(36) };") },
   { id: "surf", old: 500, make: (n) => ({ v: 1, wave: n, waves: 3, tut: 1 }), read: (s) => s.wave,
     hook: hook(/\/pb\/surf\/save\.js/, "  window.addEventListener('pagehide', push);", "onState({ ...getState(), wave: getState().wave + 77 });") },
+  // Ski loads its last resort (3D) before it saves anything; the park points stand for the progress
+  { id: "ski", old: 500, make: (n) => ({ v: 1, tb: 0, s: {}, p: { killy: n }, b: {}, x: { o: 0, t: 0, k: "allmountain" } }), read: (s) => s.p?.killy,
+    ready: () => document.getElementById("gf")?.contentDocument?.documentElement?.dataset.skiReady === "1",
+    own: () => JSON.parse(localStorage.getItem("pb_ski_save") || "null")?.park?.killy,
+    hook: hook(/\/pb\/ski\/modes\/host\.js/, "  const saveCloud = () => cloud.push(store.get());\n",
+      "const p = store.get(); store.set({ ...p, park: { ...p.park, killy: (p.park?.killy || 0) + 77 } }); cloud.push(store.get());") },
   { id: "burger", old: 40, make: (n) => ({ v: 1, day: 1, coins: 40, lifetimeCoins: n, stars: 0, kit: {}, int: {}, prem: {} }), read: (s) => s.lifetimeCoins },
 ];
 
@@ -40,7 +46,7 @@ export const flow = {
       game_saves: ({ method, body }) => {
         if (method === "GET") return cloud ? [{ data: cloud }] : [];
         const row = [].concat(body)[0];
-        if (row?.data) cloudWrites.push(row.data);
+        if (row?.data) cloudWrites.push(row.data);   // keepalive uploads are not seen here: read from the page below
         return [];
       },
     },
@@ -65,6 +71,7 @@ export const flow = {
       await h.goto("/about.html");
       await page.evaluate(([key, value]) => { localStorage.clear(); if (value !== null) localStorage.setItem(key, value); }, [keyOf(g), typeof save === "string" || save === null ? save : JSON.stringify(save)]);
       await h.goto(`/pixelbreak.html?g=${g.id}${query}`);
+      if (g.ready) await page.waitForFunction(g.ready, null, { timeout: 90_000 });
       await page.waitForFunction((dirty) => { const w = document.getElementById("gf")?.contentWindow; return !!w?.document.querySelector("button, canvas") && (!dirty || !!w.__dirty); }, !!g.hook);
       await h.pause(1500);
     };
@@ -120,9 +127,12 @@ export const flow = {
       await open(g, g.make(g.old), g.id === "burger" ? "&burgerTest=1" : "");
       await h.pause(1000);
       await page.reload();
-      const took = await local(g);
-      h.expect(took && g.read(took) >= big, `the local save took over the cloud progress (${took && g.read(took)} >= ${big})`);
+      const saved = await local(g);
+      const took = g.own ? await page.evaluate(g.own) : saved && g.read(saved);
+      h.expect(took >= big, `the local save took over the cloud progress (${took} >= ${big})`);
       await h.pause(4000);
+      const lastUploads = await page.evaluate(() => JSON.parse(localStorage.getItem("pbTestKeepalive") || "[]"));
+      cloudWrites.push(...lastUploads.filter((r) => r.url.includes("/game_saves?")).map((r) => JSON.parse(r.body).data));
       h.expect(cloudWrites.every((row) => g.read(row) >= big), `no older save went to the cloud (${cloudWrites.map(g.read).join(",") || "no writes"})`);
       cloud = null;
 
