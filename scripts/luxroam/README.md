@@ -59,6 +59,8 @@ python3 -B scripts/luxroam/hashes.py
 - `roundabouts.mjs` measures the height steps between overlapping lanes at every roundabout (roundabouts.js puts each one on a plane). After a change there run rails.mjs again as well.
 - `water.py` levels lakes and wide rivers in the terrain, one water body at a time.
 - `rails.mjs` solves the height of every track together with the roads it crosses and writes transit.bin. Run it again after any change to the terrain or the graph. The level crossings, bridges and tunnels come from the map. `railcheck.mjs` measures the headroom again on the shipped bytes and exits with 1 if a crossing is wrong.
+- `furniture.py` reads bus shelters, crosses, bins, post boxes, fountains, town halls and car parks from the map. `streets.py` calls it.
+- `villages.cjs` walks through 14 places and fails if a wall, a plant or a parked car stands on a road, or a car in a house. Run it after changes to gardens or streets.
 - `tunnels.cjs` sends rays up from the lanes of every tunnel and fails if a hill, a wall or a house hangs into it. Run it after changes to the ground, the tubes or the street edges.
 - `node scripts/luxroam/landcover.mjs` checks the painted land cover (borders, forest roof, vines, hedges).
 

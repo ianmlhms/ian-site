@@ -218,3 +218,17 @@ The page took about 800 MB, enough for a tablet to close it. The road network of
 - Two-way lanes under 4.7 m wide are quiet, so no jams between two farms.
 - Memory on the low level after 3 minutes of driving, live in WebKit: 447 to 507 MB in three runs (before round 4: 531 to 585 MB). Speed is the same: 59 to 60 fps in Chromium and WebKit.
 - Meeting a car on a lane for one car: it pulled out onto the grass but swung back at every joint between two road pieces. In 400 staged meetings the cars touched 30 times, now never.
+
+## Round 5
+
+- Villages: houses that stand back from the street have a front garden with a hedge, a stone wall, a picket fence or a railing, a path to the door, a drive, often a parked car, shrubs, flower beds and bins. All of it is worked out in the browser from the real house and road (`yards.js`), only where nothing is mapped already. Everything is solid, nothing stands on a road.
+- From the map: 2,062 bus shelters, 822 wayside crosses, 3,777 bins, 803 post boxes, 213 fountains, 115 town halls with their name and flags, and half-full car parks (4,805 of 5,651) (`furniture.py`, `things.js`).
+- House fronts: about two thirds of the houses in the old village style with shutters and stone frames, the rest newer. Window frames, sills, blinds, flower boxes, doors with steps, garages, barn arches, plinths, corner stones, gutters and chimneys. Windows keep clear of corners and doors on every wall (`fronts.js`, `building-material.js`).
+- Churches have a tower at the street end with louvres, clock, spire and cross, round-headed windows and a portal.
+- Pavements run on across junctions. Before, they dipped at every joint and left a strip of grass at the outside of a bend.
+- Roundabouts with a step of more than 0.3 m: 5 of 337 (16 before), the largest 0.36 m (0.48 before). `roundabouts.mjs` no longer measures past the end of a road, which made 8 of the old 16.
+- Micheville tunnel: nothing hangs down any more. The strip of hill over the road in front of many portals is gone too.
+- Traffic stays out of dead ends shorter than 60 m, where one parked car could block a main road.
+- People on the pavement: left out. Standing figures look lifeless, walking ones need animation and a place in the traffic rules.
+- Memory: houses and gardens are built without throwaway arrays, fewer old ground blocks are kept.
+- `villages.cjs` checks 14 places for walls, plants and cars on a road, in a house or in one another.

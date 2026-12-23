@@ -45,6 +45,7 @@ const { chromium } = require('playwright');
         a.out.push(e);
         a.degree++;
         b.degree++;
+        for (const n of [a, b]) n[n.first ? 'second' : 'first'] ??= e;
         return e;
       }
       function car(id, e, gap, v = 7) {
