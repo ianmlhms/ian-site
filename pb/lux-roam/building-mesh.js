@@ -36,6 +36,8 @@ const EDGE_TOL = 0.15;      // m, how far the ground may leave the line between 
 const MIN_WALL = 0.3;       // m, the shortest wall a house may keep where the ground climbs over its eaves
 const LEVEL_OVER_LOW = 1.4; // m: the storeys of a house on a slope start at most this far above the lowest point of its foot (look11, the level façade bands)
 
+const TALL = 1.9;          // m of wall above the eaves with its own rows of windows
+const ATTIC = 2.3;         // m, a lower gable has no window under its point
 const NEAR_CORNER = 0.6;   // m
 const LEVEL = 1000;         // cm: the zero of the heights in the front attribute
 
@@ -409,6 +411,20 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
       else edges.set(key,[p,q]);
     }
   }
+  // The window under the point of a gable needs both halves of it, in one plane and without rows of their own.
+  const halves=new Map(),away=([p,q])=>{const l=Math.hypot(q[0]-p[0],q[2]-p[2])||1;return [(q[0]-p[0])/l,(q[2]-p[2])/l];};
+  const falling=([a,b])=>a[1]>b[1]?[a,b]:[b,a];
+  const rise=([p,q])=>p[1]-Math.max(q[1],frame.eaveY),rows=q=>q[1]-frame.ref-frame.facadeH>TALL;
+  for(const edge of edges.values()){
+    const half=falling(edge),key=half[0]+'';
+    if(halves.has(key))halves.get(key).push(half);else halves.set(key,[half]);
+  }
+  const hasAttic=(half)=>{
+    const pair=halves.get(half[0]+'');
+    if(pair.length!==2||pair.some(h=>rows(h[1])||rise(h)<ATTIC))return false;
+    const [s,t]=pair.map(away);
+    return s[0]*t[0]+s[1]*t[1]<-0.98;
+  };
   for(const [a,b] of edges.values()){
     const width=Math.hypot(a[0]-b[0],a[2]-b[2]);
     if(width<.05)continue;
@@ -422,11 +438,12 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
       continue;
     }
     // A gable has a window under its point, a wall over a lower part of the house its own rows.
-    const eave=Math.max(frame.facadeH,Math.min(v(p),v(q))),tall=eave-frame.facadeH>1.9;
+    const eave=Math.max(frame.facadeH,Math.min(v(p),v(q))),tall=eave-frame.facadeH>TALL,
+      high=Math.max(0,p[1]-Math.max(q[1],frame.eaveY));
     face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,eave,
       tall?[sty[0],Math.max(sty[1],Math.round(eave/3))]:sty,
       [256*(old|TRAIT.gable|TRAIT.upper)+(tall?bays(width):0),0,LEVEL+Math.round(100*frame.facadeH),
-        LEVEL+Math.round(100*Math.max(0,p[1]-Math.max(q[1],frame.eaveY)))]);
+        LEVEL+Math.round(100*(hasAttic([p,q])?high:Math.min(high,ATTIC-0.1)))]);
   }
 }
 

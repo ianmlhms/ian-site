@@ -283,7 +283,7 @@ const FRAGMENT = `
           // the attic window under the point of a gable
           float rise = (vFront.w - 1000.0) / 100.0;
           float attic = float(upper) * (1.0 - step(0.5, mod(vFront.x, 256.0))) * step(2.3, rise);
-          float ax = vInfo.x, ay = v - eave - 0.85;
+          float ax = vInfo.x, ay = v - (vFront.z - 1000.0) / 100.0 - 0.85;
           albedo = mix(albedo, trim, attic * step(ax, 0.42 + band) * step(abs(ay), 0.5 + band));
           albedo = mix(albedo, mix(vec3(0.12, 0.16, 0.21), vec3(0.93, 0.93, 0.9), max(step(ax, 0.03), step(0.37, ax))) * (1.0 - 0.45 * step(0.41, ay)), attic * step(ax, 0.42) * step(abs(ay), 0.5));
           if (shopFloor > 0.5) {

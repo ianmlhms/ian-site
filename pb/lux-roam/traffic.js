@@ -155,6 +155,17 @@ function signals(scene) {
   };
 }
 
+// A road that ends within a few car lengths: whoever drives in stands there
+// and holds up the next one on the main road.
+const STUB = 60; // m
+function isStub(e, n) {
+  let metres = e.len;
+  for (; n.degree === 2 && metres < STUB; metres += e.len) {
+    e = n.first === e ? n.second : n.first;
+    n = other(e, n);
+  }
+  return n.degree === 1 && metres < STUB;
+}
 export function traffic(scene, world, transport) {
   const pool = trafficModels(scene, COUNT),
     drawLights = signals(scene);
@@ -191,7 +202,7 @@ export function traffic(scene, world, transport) {
       const cos = Math.cos(angle(b, n) - angle(a, b));
       if (cos < -0.77 && !e.round) continue;
       const weight =
-        (0.25 + Math.max(0, cos) * 1.5 + (edge.kind <= e.kind ? 0.3 : 0)) * (edge.kind === 9 ? 0.15 : 1) * (n.degree === 1 || (edge.w < LANE && !edge.one) ? 0.05 : 1);
+        (0.25 + Math.max(0, cos) * 1.5 + (edge.kind <= e.kind ? 0.3 : 0)) * (edge.kind === 9 ? 0.15 : 1) * (isStub(edge, n) ? 0 : n.degree === 1 || (edge.w < LANE && !edge.one) ? 0.05 : 1);
       total += weight;
       choices.push({ e: edge, a: b, b: n, weight });
     }
