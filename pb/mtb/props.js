@@ -16,7 +16,7 @@ const GRADE = { green: [0.25, 0.75, 0.35], blue: [0.24, 0.55, 1.0], red: [0.9, 0
 const WOOD = [0.5, 0.36, 0.22], WOOD_DARK = [0.34, 0.24, 0.15], WOOD_LIGHT = [0.62, 0.47, 0.3], PAINT_WHITE = [0.94, 0.92, 0.84], STONE = [0.5, 0.48, 0.44];
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const DIR_AHEAD = 16, FORK_AHEAD = 9;     // m: how far ahead a sign looks to say left or right (a fork: this far behind it)
-const RIBBON_LIFT = 0.03, PATCH_ALONG = 2, PATCH_ACROSS = 6, PLANKS = 4;      // pieces of a mud or slab patch per metre along and across the trail, planks per metre of a plank path: fine enough for the steps of a rock slab (coarser, the ground came through in straight-edged patches)
+const RIBBON_LIFT = 0.03, PATCH_ALONG = 2, PATCH_ACROSS = 6, PATCH_FRAY = 4, PLANKS = 4;      // pieces of a mud or slab patch per metre along and across the trail, planks per metre of a plank path: fine enough for the steps of a rock slab (coarser, the ground came through in straight-edged patches)
 const TAPE_RED = [0.78, 0.1, 0.08], TAPE_WHITE = [0.92, 0.9, 0.84], TAPE_H = 0.72, TAPE_SEGMENTS = 8, TAPE_SAG = 0.07;
 
 /** The barrier across a wrong branch: two posts and a sagging red-white striped tape between them (never on the trail: `a`/`b` already stand a little way
@@ -87,7 +87,8 @@ const PATCH_FRAGMENT = `
 /** A patch on the trail: `rows` of points from its left to its right edge (V3, all rows equally long). */
 function sheet(b, rows, mud) {
   const pos = [], nor = [], idx = [], uvs = [], n = rows[0].length;
-  for (const row of rows) row.forEach((p, k) => { uvs.push(k / (n - 1), mud); pos.push(p.x, p.y, p.z); nor.push(0, 1, 0); });
+  rows.forEach((row, i) => row.forEach((p, k) => { uvs.push(Math.min(k, n - 1 - k) / (n - 1) * Math.min(1, i / PATCH_FRAY, (rows.length - 1 - i) / PATCH_FRAY), mud);      // 0 = the edge, 0.5 = the middle: it frays out at its ends as at its sides
+    pos.push(p.x, p.y, p.z); nor.push(0, 1, 0); }));
   for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, c = a + n; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   b.addArrays(pos, nor, idx, () => STONE, uvs);
 }

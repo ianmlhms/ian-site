@@ -39,8 +39,8 @@ export const GROUND_FRAGMENT = `
     vec3 c; float rows = 0.0, rowAmp = 0.0, spacing = 1.0;
     if (h1 < 0.30) { c = vec3(0.42, 0.54, 0.24); rowAmp = 0.05; spacing = 6.0; }                       // pasture, mown stripes
     else if (h1 < 0.46) { c = vec3(0.50, 0.58, 0.27); rowAmp = 0.045; spacing = 2.3; }                 // meadow: rough grass, not a mown lawn
-    else if (h1 < 0.60) { c = vec3(0.76, 0.64, 0.32); rowAmp = 0.10; spacing = 0.8; }                  // ripe wheat
-    else if (h1 < 0.70) { c = vec3(0.66, 0.64, 0.30); rowAmp = 0.09; spacing = 0.75; }                 // barley
+    else if (h1 < 0.60) { c = vec3(0.71, 0.61, 0.38); rowAmp = 0.10; spacing = 0.8; }                  // ripe wheat
+    else if (h1 < 0.70) { c = vec3(0.62, 0.60, 0.35); rowAmp = 0.09; spacing = 0.75; }                 // barley
     else if (h1 < 0.80) { c = vec3(0.47, 0.36, 0.25); rowAmp = 0.17; spacing = 1.1; }                  // ploughed
     else if (h1 < 0.90) { c = vec3(0.33, 0.50, 0.2); rowAmp = 0.12; spacing = 0.75; }                  // maize / green crop
     else { c = vec3(0.34, 0.5, 0.26); rowAmp = 0.05; spacing = 4.0; }                                  // clover
@@ -127,7 +127,7 @@ export const GROUND_FRAGMENT = `
     vec3 grassC = mix(vec3(0.43, 0.54, 0.25), vec3(0.5, 0.58, 0.27), smoothstep(0.35, 0.7, nLo.g)) * (0.9 + 0.2 * TONE(uMoss, Q * 0.5, nHi).g * near + 0.0);
     if (fid > 0.5) {
       vec3 fc = fieldColor(fid, P, nLo, nMid, rowNear);
-      grassC = mix(grassC, fc, 0.92);
+      grassC = mix(grassC, mix(fc, vec3(dot(fc, vec3(0.3, 0.59, 0.11))) * vec3(1.02, 1.0, 0.92), 0.2 * uWet), 0.92);      // wet corn is dull
     }
     // blades and clumps: the painted grass gives the meadow its nap; dry straw and darker lush patches in the large
     #ifdef LOW

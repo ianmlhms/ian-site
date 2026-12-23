@@ -16,6 +16,7 @@ const VERTEX = `
   void main(){
     float yaw = iRot.x, alpha = iRot.y, sink = iRot.z;
     vec3 p = position * iScale;
+    p.xz += aSkirt * clamp(vec2(position.x, position.z + 0.5) * iScale.xz * 0.5, vec2(-0.6), vec2(0.6));      // the buried foot spreads: a block grows out of the ground instead of hanging over it
     // tilt about x (the face leans back with the slope), then turn about y
     float ca = cos(alpha), sa = sin(alpha);
     p = vec3(p.x, ca * p.y + sa * p.z, -sa * p.y + ca * p.z);
