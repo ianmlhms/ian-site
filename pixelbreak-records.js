@@ -167,7 +167,7 @@ const REPORTER = `<script>(function(){
     }catch(e){}
     return null;
   }
-  function rep(){var s=read();if(s!=null&&s!==last){last=s;try{parent.postMessage({__pb:1,score:s,game:__PB_GAME__},'*');}catch(e){}}}
+  function rep(){var s=read();if(s!=null&&s!==last){last=s;try{(window.__pbSend||function(m){parent.postMessage(m,'*')})({__pb:1,score:s,game:__PB_GAME__});}catch(e){}}}
   setInterval(rep,800);
   window.addEventListener('pagehide',rep);
   document.addEventListener('visibilitychange',rep);
@@ -210,18 +210,22 @@ const SOUND = `<script>(function(){
   window.addEventListener('message',function(e){var d=e.data;if(d&&d.__pbSndMute!==undefined)muted=!!d.__pbSndMute;});
 })();<\/script>`;
 
-/* A save posted while the frame unloads (reload, closing the tab) is never delivered, and WebKit has by then removed the hub's event
- * listeners too, so games hand theirs over through this: a message as usual, a plain call into the hub on the way out. Not then if the
- * stored save is neither the hub's last write nor the one the game started from (a second tab that played further). */
+/* A message posted while the frame unloads (reload, closing the tab) is never delivered, and WebKit has by then removed the hub's event
+ * listeners too, so games send what may happen then through this: a message as usual, a plain call into the hub on the way out. A save is
+ * not handed over then if the stored one is neither the hub's last write nor the one the game started from (a second tab that played further). */
 const SAVE_NOW = `<script>(function(){
   var first=parent.localStorage.getItem(__PB_KEY__),leaving=false;
   addEventListener('beforeunload',function(){leaving=true});addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
+  window.__pbSend=function(message){
+    if(!leaving){parent.postMessage(message,'*');return}
+    try{parent.PB.lastMessage(__PB_GAME__,parent.structuredClone(message))}catch(error){console.warn('[PB] direct message failed',error)}
+  };
   window.__pbSaveNow=function(data){
-    if(!leaving){parent.postMessage({__pbSave:1,data:data},'*');return}
-    try{
-      var mine=parent.PB.savedText();
-      if(parent.localStorage.getItem(__PB_KEY__)===(mine===null?first:mine))parent.PB.storeSave(__PB_GAME__,parent.structuredClone(data));
-    }catch(error){console.warn('[PB] direct save failed',error)}
+    if(leaving){
+      try{var mine=parent.PB.savedText();if(parent.localStorage.getItem(__PB_KEY__)!==(mine===null?first:mine))return}
+      catch(error){console.warn('[PB] direct save failed',error);return}
+    }
+    window.__pbSend({__pbSave:1,data:data});
   };
 })();<\/script>`;
 
@@ -241,7 +245,7 @@ PB.instrument = (html) => {
     if(event.source===parent&&event.data&&event.data.__pbStreak){
       window.__pbStreak=event.data.__pbStreak;
     }
-  });<\/script>` + automaticFeedback;
+  });<\/script>`;
   // hand the game its locally saved state (page must call onOpenGame BEFORE instrument)
   const g = PB.current;
   if (g) {
@@ -251,6 +255,7 @@ PB.instrument = (html) => {
     const sv = localStorage.getItem((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id);
     if (sv && isJson(sv)) inject += `<script>window.__pbSave=${sv.replace(/</g, "\\u003c")};<\/script>`;
   }
+  inject += automaticFeedback;   // after __pbSend, so the reporter's last score has its way out
   return html.includes("<head>") ? html.replace("<head>", "<head>" + inject) : inject + html;
 };
 
@@ -270,8 +275,9 @@ PB.onOpenGame = (g, options = {}) => {
   setTestMode(options.testMode === true);
   PB.current = g; savedText = null; gameOpenedAt = performance.now(); weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
 };
-PB.storeSave = (id, data) => { if (PB.current?.id === id) storeSave(PB.current, data); };
 PB.savedText = () => savedText;
+/* a game's message handed over by a plain call while its frame unloads (SAVE_NOW above) */
+PB.lastMessage = (id, d) => { if (PB.current?.id === id && isObject(d)) whileClosing(() => { onGameMessage(d); onScoreMessage(d); }); };
 PB.onCloseGame = () => {
   dismissModeDialog(null);
   flushScores(); flushSave(); flushResume(); flushEvent(); netClose();
@@ -292,8 +298,26 @@ PB.registerStandalone = (g) => {
 // Saves reach the cloud on a 3 s debounce; leaving the page inside that window
 // (closing the tab, swiping the PWA away) would otherwise drop them from the
 // cloud copy. Best effort -- the local copy is always written synchronously.
-window.addEventListener("pagehide", () => { flushScores(); if (pendingSave) flushSave(); flushResume(); });
-document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "hidden") return; flushScores(); if (pendingSave) flushSave(); flushResume(); });
+let isClosing = false;   // true only inside whileClosing: uploads then go out directly, as keepalive requests
+function whileClosing(run) {
+  const was = isClosing;
+  isClosing = true;
+  try { run(); } finally { isClosing = was; }
+}
+/* supabase-js waits for the session before it fetches, which a closing page never gets to: write the row ourselves. `failed` puts
+ * it back in the queue for a page that was only hidden. shortcut: browsers cap keepalive bodies at 64 KB in flight; a larger save
+ * fails here and reaches the cloud with the next normal save. */
+function sendKeepalive(path, row, failed, method = "POST") {
+  if (testMode || !session) return;
+  const headers = { apikey: cfg.anonKey, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json",
+    Prefer: "resolution=merge-duplicates,return=minimal" };
+  fetch(`${cfg.url.replace(/\/$/, "")}/rest/v1/${path}`, { method, keepalive: true, headers, ...(row ? { body: JSON.stringify(row) } : {}) })
+    .then((response) => { if (!response.ok) throw new Error(`HTTP ${response.status}`); })
+    .catch((error) => { failed(); console.warn("[PB] last upload failed", { path, error }); });
+}
+const flushOnHide = () => whileClosing(() => { flushScores(); if (pendingSave) flushSave(); flushResume(); });
+window.addEventListener("pagehide", flushOnHide);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushOnHide(); });
 
 /* ---------------- game-state saves (progress, not just score) ----------------
  * Games post {__pbSave:1,data:{...}} → stored in localStorage always, and
@@ -352,11 +376,10 @@ function storeSave(g, data) {
   lastPush = data;
   savingGameId = g.id;
   updateSaveHint();
-  if (sb && session && !saveTimer) saveTimer = setTimeout(flushSave, 3000);
+  if (isClosing) flushSave();
+  else if (sb && session && !saveTimer) saveTimer = setTimeout(flushSave, 3000);
 }
-window.addEventListener("message", (e) => {
-  if (!isGameMessage(e)) return;
-  const d = e.data;
+function onGameMessage(d) {
   const g = PB.current; if (!g) return;
   if (d.__pbSave === 1 && Object.keys(d).length === 2) storeSave(g, d.data);
   if (d && d.__pbWantSave === 1 && !testMode && cloudSave !== undefined) sendCloudSave();
@@ -383,7 +406,8 @@ window.addEventListener("message", (e) => {
     else if (n.op === "send") netSend(n.d);
     else if (n.op === "close") netClose();
   }
-});
+}
+window.addEventListener("message", (e) => { if (isGameMessage(e)) onGameMessage(e.data); });
 
 /* ---------------- database bridge (PB.rpc) ----------------
  * A game iframe cannot reach Supabase: the client and the auth session live out
@@ -496,10 +520,10 @@ async function flushSave() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   const p = pendingSave; pendingSave = null;
   if (!p || !sb || !session) return;
+  const row = { user_id: session.user.id, game_id: p.g.id, data: p.data, updated_at: new Date().toISOString() };
+  if (isClosing) { sendKeepalive("game_saves?on_conflict=user_id,game_id", row, () => { if (!pendingSave && PB.current === p.g) pendingSave = p; }); return; }
   try {
-    const { error } = await sb.from("game_saves").upsert(
-      { user_id: session.user.id, game_id: p.g.id, data: p.data, updated_at: new Date().toISOString() },
-      { onConflict: "user_id,game_id" });
+    const { error } = await sb.from("game_saves").upsert(row, { onConflict: "user_id,game_id" });
     if (error) throw error;
   } catch (err) {
     if (!pendingSave && PB.current === p.g) pendingSave = p;
@@ -614,7 +638,7 @@ function queueResume(op) {
   resumePending.set(op.slot, op);
   if (resumeRows) resumeRows = applyResumeOp(resumeRows, op);   // a frame that reloads and asks again must not get the row back that we just removed
   if (op.data === null) flushResume(true, op.slot);             // a delete does not wait
-  else flushResume(false);                                      // an upload goes at once if its minute is over, else the timer takes it
+  else flushResume(isClosing);                                  // an upload goes at once if its minute is over (or now or never), else the timer takes it
 }
 /* sends what is pending: force = everything (or just `only`), otherwise only the slots whose minute is over; re-arms the timer for the rest */
 function flushResume(force = true, only = null) {
@@ -635,6 +659,7 @@ function flushResume(force = true, only = null) {
 /* one request after the other, so a delete can never be overtaken by the upload before it */
 function sendResume(op) {
   resumeSentAt.set(op.slot, Date.now());
+  if (isClosing) { sendResumeKeepalive(op); return; }
   resumeChain = resumeChain.then(async () => {
     if (!sb || !session || session.user.id !== op.userId) return;   // signed out or switched account meanwhile: the next open reconciles
     try {
@@ -654,6 +679,18 @@ function sendResume(op) {
       console.warn("[PB] resume sync failed", { slot: op.slot, delete: op.data === null, error });
     }
   });
+}
+
+function sendResumeKeepalive(op) {
+  if (session?.user?.id !== op.userId) return;
+  const retry = () => { if (!resumePending.has(op.slot)) resumePending.set(op.slot, op); };
+  if (op.data !== null) {
+    sendKeepalive("game_resume?on_conflict=user_id,slot",
+      { user_id: op.userId, slot: op.slot, data: op.data, snap_at: new Date(op.at).toISOString(), updated_at: new Date().toISOString() }, retry);
+    return;
+  }
+  const upTo = op.upTo === null ? "" : `&snap_at=lte.${new Date(op.upTo).toISOString()}`;
+  sendKeepalive(`game_resume?user_id=eq.${op.userId}&slot=eq.${op.slot}${upTo}`, null, retry, "DELETE");
 }
 
 /* rows from the database -> [{slot, data, at}], dropping everything that is not a usable snapshot */
@@ -807,14 +844,13 @@ function receiveScore(detail) {
   renderGameBar();
   if (sb && session) queueCloudScore(g, score, detail.final === true);
 }
-window.addEventListener("message", (e) => {
-  if (!isGameMessage(e)) return;
-  const d = e.data;
+function onScoreMessage(d) {
   if ((d.__pbBoard === 1 || d.__pb === 1) && !fromCurrentGame(d)) { console.warn("[Arcade] ignored a message from a game that is no longer open", d.game); return; }
   if (d.__pbBoard === 1) { setActiveBoard(d.board); return; }
   if (d.__pb !== 1 || !Object.keys(d).every((key) => GAME_MESSAGE_KEYS.has(key))) return;
   receiveScore(d);
-});
+}
+window.addEventListener("message", (e) => { if (isGameMessage(e)) onScoreMessage(e.data); });
 window.addEventListener("arcade:score", (event) => receiveScore(event.detail));
 window.addEventListener("arcade:board", (event) => setActiveBoard(event.detail?.board ?? null));
 
@@ -864,7 +900,7 @@ function queueCloudScore(g, s, isFinal) {
   if (testMode) return;
   pendingScores.set(g.id, { g, s });
   const isFirst = !cloudBests.has(`${session.user.id}:${g.id}`);
-  if (isFinal || isFirst) { flushScores(); return; }
+  if (isFinal || isFirst || isClosing) { flushScores(); return; }
   if (!scoreTimer) scoreTimer = setTimeout(flushScores, SCORE_SYNC_MS);
 }
 function flushScores() {
@@ -879,6 +915,14 @@ async function saveCloud(g, s) {
   try {
     const uid = session.user.id;
     const key = `${uid}:${g.id}`;
+    const row = () => ({ user_id: uid, username, game_id: g.id, game_name: g.name, score: s, updated_at: new Date().toISOString() });
+    if (isClosing) {   // no time to read first: the server keeps the better score (scripts/scores-keep-best.sql)
+      const known = cloudBests.get(key);
+      if (known !== undefined && known !== null && !isBetter(g, s, known)) return;
+      cloudBests.set(key, s);
+      sendKeepalive("scores?on_conflict=user_id,game_id", row(), () => { cloudBests.delete(key); pendingScores.set(g.id, { g, s }); });
+      return;
+    }
     if (!cloudBests.has(key)) {
       const { data: ex, error: readError } = await sb.from("scores")
         .select("score").eq("user_id", uid).eq("game_id", g.id).maybeSingle();
@@ -888,9 +932,7 @@ async function saveCloud(g, s) {
     const known = cloudBests.get(key);
     if (known !== null && !isBetter(g, s, known)) return;
     cloudBests.set(key, s);   // the server keeps the better score if another device got further
-    const { error } = await sb.from("scores").upsert(
-      { user_id: uid, username, game_id: g.id, game_name: g.name, score: s, updated_at: new Date().toISOString() },
-      { onConflict: "user_id,game_id" });
+    const { error } = await sb.from("scores").upsert(row(), { onConflict: "user_id,game_id" });
     if (error) { cloudBests.delete(key); throw error; }
     // A caught cheat gets its notice now, not on the next page load.
     import("./site-notice.js?v=5").then((m) => m.showFreshNotice(sb)).catch((e) => console.warn("[PB] notice check", e));

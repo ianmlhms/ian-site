@@ -105,7 +105,7 @@
     const board = boardId || "";
     const detail = Object.freeze({ score: value, final: Boolean(final), ...(board ? { board } : {}), ...(final ? { run: runNumber } : {}) });
     if (!options.standalone) {
-      try { window.parent.postMessage({ __pb: 1, score: value, ...(options.id ? { game: options.id } : {}), ...(final ? { final: true, run: runNumber } : {}), ...(board ? { board } : {}) }, "*"); }
+      try { const send = window.__pbSend || ((message) => window.parent.postMessage(message, "*")); send({ __pb: 1, score: value, ...(options.id ? { game: options.id } : {}), ...(final ? { final: true, run: runNumber } : {}), ...(board ? { board } : {}) }); }
       catch (error) { warn("Could not report the score to Arcade.", error); }
       return;
     }

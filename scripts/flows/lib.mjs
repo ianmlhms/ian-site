@@ -374,6 +374,17 @@ export function createClientCommandsMock({ repeat = false } = {}) {
 }
 
 export async function mockSupabase(context, backend) {
+  // keepalive requests made by a closing page can escape request interception (and would reach the real project): record them, send nothing
+  await context.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = String(input?.url ?? input);
+      if (!init?.keepalive || !/\.supabase\.co\//.test(url)) return realFetch(input, init);
+      const kept = JSON.parse(localStorage.getItem("pbTestKeepalive") || "[]");
+      localStorage.setItem("pbTestKeepalive", JSON.stringify([...kept, { url, body: init.body }]));
+      return Promise.resolve(new Response(null, { status: 204 }));
+    };
+  });
   await context.route(/\.supabase\.co\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());

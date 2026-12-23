@@ -256,7 +256,7 @@
   /* ------------------------------------------------------------ persistence */
   function postToHost(message) {
     if (parent === window) return;
-    safe('post to arcade', () => parent.postMessage(message, HOST_ORIGIN));
+    safe('post to arcade', () => (window.__pbSend ? window.__pbSend(message) : parent.postMessage(message, HOST_ORIGIN)));
   }
   let lastPersisted = '';
   function persist() {
