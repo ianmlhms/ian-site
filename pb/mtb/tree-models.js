@@ -221,6 +221,14 @@ export function buildHedge() {
   return b.build();
 }
 
+/** The sawn face of a log lying along x: pale wood, darker in the heart and under the bark (without it one looks into a black pipe). */
+function sawnEnd(b, at, radius, dir) {
+  const sides = 8, pos = [at.x + dir * 0.002, at.y, at.z], nor = [dir, 0, 0], idx = [];
+  for (let k = 0; k < sides; k++) { const g = (k / sides) * Math.PI * 2; pos.push(at.x, at.y + Math.cos(g) * radius, at.z + Math.sin(g) * radius); nor.push(dir, 0, 0); }
+  for (let k = 0; k < sides; k++) { const p = 1 + k, q = 1 + ((k + 1) % sides); if (dir > 0) idx.push(0, p, q); else idx.push(0, q, p); }
+  b.addArrays(pos, nor, idx, (v, n, i) => (i === 0 ? [0.62, 0.45, 0.28] : [0.74, 0.6, 0.4]));
+}
+
 export function buildLog() {
   const rng = createRng(6600);
   const b = new Builder();
@@ -229,6 +237,7 @@ export function buildLog() {
   const t = tube(pts, radii, 8, true);
   const bark = barkColor('oak', rng);
   b.addArrays(t.pos, t.nor, t.idx, (v, n, i) => { const c = bark(new THREE.Vector3(v.z * 3, v.x * 4 + 2, v.y * 3), n, i); const moss = Math.max(0, n.y) * (0.5 + 0.5 * valueNoise(v.x * 9, 3, 4)); return [c[0] * 0.8 * (1 - moss * 0.3), c[1] * 0.85 * (1 + moss * 0.25), c[2] * 0.75 * (1 - moss * 0.35)]; }, null, BARK_DARK);
+  for (const end of [0, pts.length - 1]) sawnEnd(b, pts[end], radii[end], end ? 1 : -1);
   return b.build();
 }
 
