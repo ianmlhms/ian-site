@@ -22,7 +22,8 @@ const surfaces = new Map([
   [HEDGE_TOP, 7],
   [HEDGE_SIDE, 7],
 ]);
-const pool = [];
+const pool = [],
+  SPARE = 10; // blocks kept for reuse, up to 2 MB each
 const PAVING = 0xbbb4a7;
 // Unindexed flat triangles, recycled in buckets of 2^k and 1.5 * 2^k corners. One block is
 // built at a time, so all of them are collected in the same two arrays.
@@ -151,7 +152,7 @@ export function landscape(scene, world, day) {
   function remove(mesh) {
     scene.remove(mesh);
     if (mesh.isInstancedMesh) mesh.dispose();
-    else if (mesh.material === material && pool.length < 24) pool.push(mesh.geometry);
+    else if (mesh.material === material && pool.length < SPARE) pool.push(mesh.geometry);
     else mesh.geometry.dispose();
   }
   // The 250 m squares of the old town and the station quarter are paved.
