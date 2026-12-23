@@ -232,3 +232,13 @@ The page took about 800 MB, enough for a tablet to close it. The road network of
 - People on the pavement: left out. Standing figures look lifeless, walking ones need animation and a place in the traffic rules.
 - Memory: WebKit's heap grows with every burst of small objects and practically never shrinks again, and it frees the numbers of old meshes only minutes later. So a long drive climbed over 600 MB (Iechternach to Rammerech, 6 min). What holds it at about 440 MB now: a near ground block makes 9 MB of throwaway objects instead of 24, the road heights and the route search use fixed lists, `discard.js` gives the arrays of a passed place back at once, and loading takes short breaks between its steps. A forced clean-up, an idle pause or large empty buffers do not help. To see it: run WebKit with `JSC_logGC=1` and compare the allocated MB (`ca`) per step.
 - `villages.cjs` checks 14 places for walls, plants and cars on a road, in a house or in one another.
+- Last check on ian.lu: 15 minutes from Iechternach to Rammerech at the low level in WebKit, 436 MB at most, 430 at the end, 60 fps. Twenty new trips of 4 km without a contact or an error.
+
+Open, paused on 23 December 2026:
+
+- Not tried on a real iPad. Safari before 17.4 has no `ArrayBuffer.transfer`, so it frees old arrays later and needs more memory.
+- The water of the Upper Sûre looks tilted from the N 27.
+- Tight hairpin near Marscherwald (48824, 57851): the test driver brushes the bridge rail at walking pace. The same in round 4.
+- Ehnen, passage at 55795, 75911: a 20 cm lip in the road. Kaesfurt, 33205, 21312: hairpin close to a house.
+- Small gaps or jags in the kerb where a side street or a wider road begins (for example 46346, 70348).
+- People on the pavement.
