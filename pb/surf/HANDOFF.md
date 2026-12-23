@@ -478,7 +478,7 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 
 ### Not done / not checked
 - Never played on a real iPad or iPhone, only touch emulation.
-- Frame cost against 917385d0 (drawing, 23 Dec 2026, eight rounds for Niddreg, four for the others): Niddreg +6 %, Mëttel +14 %, Héich +1 % (was +30 %): the blur of the distance takes 8 looks at
+- Frame cost against 917385d0 (drawing, 23 Dec 2026, several runs of 3 to 8 rounds): Niddreg +6 to +13 % (0.3 ms), Mëttel +13 to +15 %, Héich +1 to +15 %, last +7 % (was +30 %): the blur of the distance takes 8 looks at
   the picture instead of 17 (`post.js`), Héich draws 1.85 dots per dot instead of 2. Side by side at full zoom there is no difference to see.
   The numbers swing by 1-2 ms between runs: compare variants inside one page when it is about less than that.
   The other surfers' physics: 0.02 ms a frame.
