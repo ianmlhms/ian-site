@@ -1,3 +1,4 @@
+import { release } from './discard.js';
 // The first request doubles as a range probe. A simple local HTTP server often
 // replies with the whole file. In that case share the response across the ring.
 export function tileReader({ bundles, tiles }) {
@@ -49,8 +50,8 @@ export function tileReader({ bundles, tiles }) {
   return async (key) => {
     const [file, start, length] = tiles[key];
     const bytes = await part(bundles[file], start, length);
-    return new Response(
-      new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-    ).arrayBuffer();
+    const packed = new Blob([bytes]);
+    release(bytes);
+    return new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   };
 }

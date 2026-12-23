@@ -148,14 +148,15 @@ function buildRoads(raw, streetData, names) {
   function add(e) {
     const { a, b } = e;
     edges.push(e);
-    for (const n of [a, b]) {
-      n.w = Math.max(n.w, e.w);
-      if (!n.first) n.first = e;
-      else if (!n.second) n.second = e;
-      if (e.tube) n.tubes++;
-    }
-    a.degree++;
-    b.degree++;
+    touch(a, e);
+    touch(b, e);
+  }
+  function touch(n, e) {
+    n.w = Math.max(n.w, e.w);
+    if (!n.first) n.first = e;
+    else if (!n.second) n.second = e;
+    if (e.tube) n.tubes++;
+    n.degree++;
   }
   store.link(edges);
   return { nodes, edges, mapped, size };
@@ -207,7 +208,7 @@ export async function load() {
   const streets = decodeStreets(streetData, size, mapped, nodes);
   pairSignals(nodes);
   const detailed = cityHeights(valley, capital, nodes, edges);
-  resolveRoads(edges, bins);
+  resolveRoads(nodes, edges, bins);
   // A moment for WebKit to clear away what the steps above left behind. Without
   // it a tablet carries 150 MB of waste for the whole game.
   await new Promise((done) => setTimeout(done, 150));
@@ -269,32 +270,36 @@ export async function load() {
     }
     return hit && { e: hit, t: along, dist: away, h: level };
   }
+  // The height of a road beside a point, and the metres from there to its strip.
+  let deck = 0,
+    beyond = 0;
+  function across(e, x, z) {
+    const { a, b, len } = e,
+      dx = b.x - a.x,
+      dz = b.z - a.z;
+    const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
+    deck = roadHeight(e, t);
+    beyond = Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - e.w - 5;
+  }
   // Lower the terrain lattice in every overlapping corridor, including under decks.
   // One cell of margin keeps coarse triangles from cutting across the carriageway.
   function bed(x, z) {
     const around = bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || [];
-    const across = (e) => {
-      const { a, b, len } = e,
-        dx = b.x - a.x,
-        dz = b.z - a.z;
-      const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
-      return { h: roadHeight(e, t), out: Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - e.w - 5 };
-    };
     // The hill stays on a tunnel. Where the height model has no hill left,
     // a bank covers the roof.
     let base = elevation(x, z);
     for (const e of around) {
       if (!e.tube) continue;
-      const { h, out } = across(e),
-        top = h + tubeTop(e) + 0.25;
-      if (top > base) base = mix(top, base, clamp(out / 8));
+      across(e, x, z);
+      const top = deck + tubeTop(e) + 0.25;
+      if (top > base) base = mix(top, base, clamp(beyond / 8));
     }
     let floor = Infinity;
     for (const e of around) {
       if (e.tube) continue;
-      const { h, out } = across(e);
-      const target = e.bridge ? Math.min(base, h - 0.4) : h;
-      floor = Math.min(floor, mix(target, base, clamp(out / 10)));
+      across(e, x, z);
+      const target = e.bridge ? Math.min(base, deck - 0.4) : deck;
+      floor = Math.min(floor, mix(target, base, clamp(beyond / 10)));
     }
     if (floor === Infinity) return base;
     // An embankment beside the line must not bury the track.
@@ -431,54 +436,87 @@ function turnBans(flat, nodes) {
 }
 // Yards and car parks only lead to a door, they are no shortcut.
 const YARD = 5;
+// The steps of a search: node, step before it, seconds and the guess for the
+// whole way. In lists that stay: as objects one search left 40 MB of waste.
+let steps = 0,
+  room = 0,
+  place,
+  before,
+  spent,
+  guess,
+  heap,
+  cost = new Float64Array(0);
+function enlarge() {
+  room = Math.max(1 << 14, 2 * room);
+  const wider = (list, Type) => {
+    const more = new Type(room);
+    if (list) more.set(list);
+    return more;
+  };
+  place = wider(place, Uint32Array);
+  before = wider(before, Int32Array);
+  spent = wider(spent, Float64Array);
+  guess = wider(guess, Float64Array);
+  heap = wider(heap, Uint32Array);
+}
 // `from` is the node the car comes from, for the bans at the first junction.
 export function route(world, start, end, avoidFirst, from = avoidFirst, bans = world.bans) {
-  const size = world.nodes.length,
-    cost = new Float64Array(size).fill(Infinity),
-    arrivals = new Map(), // a junction with bans counts once per road into it
-    heap = [];
+  const { nodes } = world,
+    size = nodes.length,
+    arrivals = new Map(); // a junction with bans counts once per road into it
+  let waiting = 0;
+  if (cost.length !== size) cost = new Float64Array(size);
+  cost.fill(Infinity);
+  steps = 0;
+  const arrival = (n, prev) => (prev >= 0 && bans.has(n.i) ? place[prev] * size + n.i : -1);
   function push(n, g, prev) {
-    const key = bans.has(n.i) && prev ? prev.n.i * size + n.i : -1;
+    const key = arrival(n, prev);
     if (!(g < (key < 0 ? cost[n.i] : (arrivals.get(key) ?? Infinity)))) return;
     if (key < 0) cost[n.i] = g;
     else arrivals.set(key, g);
-    let i = heap.length;
-    const item = { n, g, key, prev, f: g + distance(n, end) / 150 };
-    while (i && heap[(i - 1) >> 1].f > item.f) {
+    if (steps === room) enlarge();
+    const f = g + distance(n, end) / 150;
+    place[steps] = n.i;
+    before[steps] = prev;
+    spent[steps] = g;
+    guess[steps] = f;
+    let i = waiting++;
+    while (i && guess[heap[(i - 1) >> 1]] > f) {
       heap[i] = heap[(i - 1) >> 1];
       i = (i - 1) >> 1;
     }
-    heap[i] = item;
+    heap[i] = steps++;
   }
-  push(start, 0, null);
-  while (heap.length) {
-    const item = heap[0],
-      { n, g, key, prev } = item,
-      last = heap.pop();
-    if (heap.length) {
-      let i = 0;
-      while (2 * i + 1 < heap.length) {
-        let j = 2 * i + 1;
-        if (heap[j + 1]?.f < heap[j].f) j++;
-        if (heap[j].f >= last.f) break;
-        heap[i] = heap[j];
-        i = j;
-      }
-      heap[i] = last;
+  push(start, 0, -1);
+  while (waiting) {
+    const step = heap[0],
+      n = nodes[place[step]],
+      g = spent[step],
+      prev = before[step],
+      last = heap[--waiting];
+    let i = 0;
+    while (2 * i + 1 < waiting) {
+      let j = 2 * i + 1;
+      if (j + 1 < waiting && guess[heap[j + 1]] < guess[heap[j]]) j++;
+      if (guess[heap[j]] >= guess[last]) break;
+      heap[i] = heap[j];
+      i = j;
     }
+    heap[i] = last;
     if (n === end) {
       const path = [];
-      for (let q = item; q; q = q.prev) path.push(q.n);
+      for (let q = step; q >= 0; q = before[q]) path.push(nodes[place[q]]);
       return path.reverse();
     }
+    const key = arrival(n, prev);
     if (g > (key < 0 ? cost[n.i] : arrivals.get(key))) continue;
-    const before = prev ? prev.n : from,
-      closed = before && bans.get(n.i);
+    const back = prev < 0 ? from : nodes[place[prev]],
+      closed = back && bans.get(n.i);
     for (const e of n.out) {
       const b = other(e, n);
-      if ((n === start && b === avoidFirst) || b === prev?.n) continue;
-      if (closed?.has(before.i * size + b.i)) continue;
-      push(b, g + (e.len / e.limit) * (e.kind === 9 ? YARD : 1), item);
+      if ((n === start && b === avoidFirst) || (prev >= 0 && b === back)) continue;
+      if (closed?.has(back.i * size + b.i)) continue;
+      push(b, g + (e.len / e.limit) * (e.kind === 9 ? YARD : 1), step);
     }
   }
   // A few places can only be left against a ban.

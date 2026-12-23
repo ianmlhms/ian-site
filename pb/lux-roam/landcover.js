@@ -52,7 +52,12 @@ export function corner(classAt, x, z) {
 // Split a convex ring where one of its values passes a level: the share of water
 // at the shore, the distance to the edge of a paved area.
 export function clip(ring, key, level, above) {
+  // Most rings lie on one side. A tile has 2,500 of them: no new objects for those.
+  let inside = 0;
+  for (let i = 0; i < ring.length; i++) if (ring[i][key] >= level === above) inside++;
+  if (inside === ring.length) return ring;
   const out = [];
+  if (!inside) return out;
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length],
       ina = a[key] >= level === above,
@@ -75,11 +80,11 @@ export function paintCell(batch, ring) {
   for (const wantWet of [false, true]) {
     const part = clip(ring, 'wet', SHORE, wantWet);
     for (let i = 2; i < part.length; i++)
-      batch.blend(
-        [part[0].p, part[i - 1].p, part[i].p],
-        wantWet ? [WET, WET, WET] : [part[0].tint, part[i - 1].tint, part[i].tint],
-        wantWet ? 5 : 4,
-      );
+      for (let k = 0; k < 3; k++) {
+        const { p, tint } = part[k && i - 2 + k],
+          c = wantWet ? WET : tint;
+        batch.corner(p, c[0], c[1], c[2], wantWet ? 5 : 4);
+      }
   }
 }
 // Hills facing the morning sun are lighter. Sampled every 25 m.
@@ -129,7 +134,13 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
   };
   const inner = (i, j) => [-1, 0].every((a) => [-1, 0].every((b) => closed(i + a, j + b)));
   // The roof slopes down to young growth along its rim.
+  const tops = new Map();
   const top = (i, j) => {
+    const k = i * 64 + j;
+    if (!tops.has(k)) tops.set(k, lump(i, j));
+    return tops.get(k);
+  };
+  const lump = (i, j) => {
     const X = x + i * CANOPY,
       Z = z + j * CANOPY,
       seed = scatter(Math.round(X * 2), Math.round(Z * 2)),

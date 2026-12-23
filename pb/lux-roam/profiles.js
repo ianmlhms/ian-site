@@ -42,7 +42,7 @@ export function joinWidths(nodes, edges) {
     }
   }
 }
-export function resolveRoads(edges, bins) {
+export function resolveRoads(nodes, edges, bins) {
   // The ramps and the motorway may share a strip for 50 m after
   // a fork. Fit a common gradient along that strip to prevent a step
   // when changing lanes. Keep surveyed landmark decks and tunnel mouths fixed.
@@ -128,40 +128,55 @@ export function resolveRoads(edges, bins) {
   }
   // Compute both grade-limited envelopes before taking their mean.
   // This distributes small DEM errors between the hilltop and the valley.
-  const floor = new Map(),
-    changed = new Set(),
+  const floor = new Float64Array(nodes.length).fill(NaN), // the height before the first change
+    // Nodes to look at again, in a ring, each of them once. As a Set it left 60 MB of waste.
+    changed = new Uint32Array(nodes.length),
+    listed = new Uint8Array(nodes.length),
     pinned = new Set();
+  let first = 0,
+    many = 0;
+  const change = ({ i }) => {
+    if (listed[i]) return;
+    listed[i] = 1;
+    changed[(first + many++) % nodes.length] = i;
+  };
   function limit(direction) {
     const relax = (a, b, step) => {
       if (pinned.has(b)) return;
       const cap = a.y + direction * step;
       if ((b.y - cap) * direction > 0.00001) {
-        if (!floor.has(b)) floor.set(b, b.y);
+        if (Number.isNaN(floor[b.i])) floor[b.i] = b.y;
         b.y = cap;
-        changed.add(b);
+        change(b);
       }
     };
     for (const { a, b, id } of edges) {
       if ((a.y - b.y) * direction < 0) relax(a, b, allowed[id]);
       else relax(b, a, allowed[id]);
     }
-    for (const n of changed) {
-      changed.delete(n);
-      for (const e of bins.get(Math.floor(n.x / 50) * 4096 + Math.floor(n.z / 50)) || []) {
-        if (e.a === n) relax(n, e.b, allowed[e.id]);
-        if (e.b === n) relax(n, e.a, allowed[e.id]);
-      }
+    let n;
+    const pass = (e) => {
+      if (e.a === n) relax(n, e.b, allowed[e.id]);
+      if (e.b === n) relax(n, e.a, allowed[e.id]);
+    };
+    while (many) {
+      n = nodes[changed[first]];
+      first = (first + 1) % nodes.length;
+      many--;
+      listed[n.i] = 0;
+      bins.each(Math.floor(n.x / 50) * 4096 + Math.floor(n.z / 50), pass);
     }
   }
   limit(1);
   // Restore the original survey while retaining each lowered value.
-  for (const [n, y] of floor) {
-    floor.set(n, n.y);
+  for (const n of nodes) {
+    const y = floor[n.i];
+    if (Number.isNaN(y)) continue;
+    floor[n.i] = n.y;
     n.y = y;
   }
   limit(-1);
-  for (const [n, y] of floor) n.y = (n.y + y) / 2;
-  floor.clear();
+  for (const n of nodes) if (!Number.isNaN(floor[n.i])) n.y = (n.y + floor[n.i]) / 2;
   // The arms take up what a level roundabout moves.
   for (const ring of rings) {
     flatten(ring);
@@ -170,11 +185,9 @@ export function resolveRoads(edges, bins) {
   }
   limit(1);
   limit(-1);
-  floor.clear();
   for (const ring of rings) alongside(ring, pinned, allowed, roadHeight);
   limit(1);
   limit(-1);
-  floor.clear();
 
   // The city survey updates surface roads after the DEM grade pass.
   // Leave room under each entire crossing, including its outer lanes.
@@ -222,7 +235,7 @@ export function resolveRoads(edges, bins) {
       for (const q of adjacent.get(n)) crossings.add(q);
       if (n.y > ceilings.get(e)) {
         n.y = ceilings.get(e);
-        changed.add(n);
+        change(n);
       }
     }
   }

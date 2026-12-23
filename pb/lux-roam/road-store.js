@@ -200,6 +200,11 @@ export function roadGrid(edges, visit) {
   for (i = edges.length - 1; i >= 0; i--) visit(edges[i], place);
   const recent = new Map();
   return {
+    // Every road of a cell, without a list for it.
+    each(k, fn) {
+      const s = slot(k);
+      if (k >= 0 && s <= last) for (let i = start[s]; i < start[s + 1]; i++) fn(edges[list[i]]);
+    },
     get(k) {
       let found = recent.get(k);
       const s = slot(k);

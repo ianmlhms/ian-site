@@ -94,11 +94,11 @@ function railing(batch, path, low, tint) {
   for (const p of path) post(batch, p, 0.035, low - 0.05, low + 0.68, tint);
 }
 
+const sideOf = (px, pz, qx, qz, x, z) => (qx - px) * (z - pz) - (qz - pz) * (x - px);
 function crosses(ax, az, bx, bz, [cx, cz, dx, dz]) {
-  const side = (px, pz, qx, qz, x, z) => (qx - px) * (z - pz) - (qz - pz) * (x - px);
   return (
-    side(ax, az, bx, bz, cx, cz) * side(ax, az, bx, bz, dx, dz) < 0 &&
-    side(cx, cz, dx, dz, ax, az) * side(cx, cz, dx, dz, bx, bz) < 0
+    sideOf(ax, az, bx, bz, cx, cz) * sideOf(ax, az, bx, bz, dx, dz) < 0 &&
+    sideOf(cx, cz, dx, dz, ax, az) * sideOf(cx, cz, dx, dz, bx, bz) < 0
   );
 }
 // From the front of the house to the line behind the footway.
@@ -123,9 +123,8 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
     fences = [];
   for (let i = -1; i <= 1; i++)
     for (let j = -1; j <= 1; j++)
-      world.verges.each((x / 250 + i) * 4096 + z / 250 + j, (kind, ...line) => {
-        if (Math.max(x - line[0], line[0] - x - 250, z - line[1], line[1] - z - 250) < 40)
-          (kind < 6 ? paths : fences).push(line);
+      world.verges.each((x / 250 + i) * 4096 + z / 250 + j, (kind, ax, az, bx, bz) => {
+        if (Math.max(x - ax, ax - x - 250, z - az, az - z - 250) < 40) (kind < 6 ? paths : fences).push([ax, az, bx, bz]);
       });
   const site = world.streets.get((x / 250) * 4096 + z / 250);
   const blocked = (px, pz) => things.some((t) => Math.hypot(t.x - px, t.z - pz) < SIZE[t.kind]) || keepClear(px, pz);
@@ -331,7 +330,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
           ok = p && free(...p, 0.45) && offRoad(...p),
           joined = run.length && ok && offRoad((p[0] + last[0]) / 2, (p[1] + last[1]) / 2);
         if (run.length && ok && !joined) flush();
-        else if (joined && paths.some((s) => crosses(...last, ...p, s))) flush();
+        else if (joined && paths.some((s) => crosses(last[0], last[1], p[0], p[1], s))) flush();
         if (!ok) flush();
         else run.push({ x: p[0], y: world.bed(...p) - 0.095, z: p[1] });
       });

@@ -1,3 +1,4 @@
+import { discard, release } from './discard.js';
 import { frontage } from './verges.js';
 import { groundPaint } from './ground.js';
 import { trafficModels } from './motor-pool.js';
@@ -96,6 +97,7 @@ class Batch {
   }
 }
 const APRON = 2.5, // m in front of a tunnel without any hill over the road
+  FAR_OFF = 12, // m from a tunnel: more than a cell and the apron
   PIECES = 8,
   PROBES = [0, 0.25, 0.5, 0.75, 1];
 const between = (ring, u, v) => {
@@ -112,12 +114,19 @@ function pierces(world, ring) {
   const [a, b, c, d] = ring;
   for (const u of PROBES)
     for (const v of PROBES) {
-      const on = (k) =>
-        (1 - u) * (1 - v) * a.p[k] + (1 - u) * v * b.p[k] + u * v * c.p[k] + u * (1 - v) * d.p[k];
-      if (world.inBore(on(0), on(1), on(2), null, 0, -0.1, APRON)) return true;
+      const p = (1 - u) * (1 - v),
+        q = (1 - u) * v,
+        r = u * v,
+        s = u * (1 - v);
+      const X = p * a.p[0] + q * b.p[0] + r * c.p[0] + s * d.p[0],
+        Y = p * a.p[1] + q * b.p[1] + r * c.p[1] + s * d.p[1],
+        Z = p * a.p[2] + q * b.p[2] + r * c.p[2] + s * d.p[2];
+      if (world.inBore(X, Y, Z, null, 0, -0.1, APRON)) return true;
     }
   return false;
 }
+// Trees and bushes: one on so many of the cells of a kind of land.
+const EVERY = { 0: 145, 1: 4, 4: 24, 8: 40, 9: 7 };
 function quarter(ring, n) {
   const parts = [];
   for (let i = 0; i < n; i++)
@@ -151,9 +160,8 @@ export function landscape(scene, world, day) {
     wanted = new Set();
   function remove(mesh) {
     scene.remove(mesh);
-    if (mesh.isInstancedMesh) mesh.dispose();
-    else if (mesh.material === material && pool.length < SPARE) pool.push(mesh.geometry);
-    else mesh.geometry.dispose();
+    if (mesh.material === material && pool.length < SPARE) pool.push(mesh.geometry);
+    else discard(mesh);
   }
   // The 250 m squares of the old town and the station quarter are paved.
   const isInnerCity = (x, z) =>
@@ -210,9 +218,20 @@ export function landscape(scene, world, day) {
       }
     }
     // The slope at a tunnel mouth passes the driving space. Leave a hole there.
-    const bored = detail && around.some((e) => e.tube);
+    const tubes = detail ? around.filter((e) => e.tube) : [],
+      bored = tubes.length > 0;
+    // Most of a tile is nowhere near its tunnel.
+    const nearTube = ([{ p }]) => {
+      for (const { a, b, len, w } of tubes) {
+        const dx = (b.x - a.x) / len,
+          dz = (b.z - a.z) / len,
+          u = (p[0] - a.x) * dx + (p[2] - a.z) * dz;
+        if (u > -FAR_OFF && u < len + FAR_OFF && Math.abs((p[2] - a.z) * dx - (p[0] - a.x) * dz) < w + FAR_OFF) return true;
+      }
+      return false;
+    };
     function lay(ring, put) {
-      if (!bored || !pierces(world, ring)) put(ring);
+      if (!bored || !nearTube(ring) || !pierces(world, ring)) put(ring);
       else quarter(ring, PIECES).forEach((part) => pierces(world, part) || put(part));
     }
     // The skirts of the tiles are 50 m deep, or down to the roof of a tunnel.
@@ -242,7 +261,7 @@ export function landscape(scene, world, day) {
           continue;
         }
         const seed = scatter(X, Z);
-        const every = { 0: 145, 1: 4, 4: 24, 8: 40, 9: 7 }[c];
+        const every = EVERY[c];
         if (!every || seed % every) continue;
         const tx = X - 0.25 - ((seed >>> 8) & 255) / 57,
           tz = Z - 0.25 - ((seed >>> 16) & 255) / 57;
@@ -315,7 +334,7 @@ export function landscape(scene, world, day) {
     }, PLAIN_AFTER + 50);
     try {
       const buf = await world.tile(k);
-      if (!wanted.has(k)) return;
+      if (!wanted.has(k)) return release(buf);
       const buildings = town.load(buf, Math.floor(k / 100) * 1000, (k % 100) * 1000);
       tiles.set(k, { mask: new Uint8Array(buf, 0, 10000), buildings });
       last = '';
@@ -347,6 +366,7 @@ export function landscape(scene, world, day) {
       for (const [k, t] of tiles)
         if (!wanted.has(k)) {
           t.buildings.dispose();
+          release(t.mask);
           tiles.delete(k);
         }
       for (const [, k] of list.sort((a, b) => a[0] - b[0])) request(k);

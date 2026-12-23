@@ -1,3 +1,4 @@
+import { discard } from './discard.js';
 import { Soup } from './landmark-soup.js';
 import { steeple } from './steeple.js';
 import { createSolidMaterial } from './solid-material.js';
@@ -237,17 +238,17 @@ export function city(scene, world, day, hidden) {
   function drop(c) {
     if (c.mesh) {
       scene.remove(c.mesh);
-      c.mesh.geometry.dispose();
+      discard(c.mesh);
       c.mesh = null;
     }
     if (c.spire) {
       scene.remove(c.spire);
-      c.spire.geometry.dispose();
+      discard(c.spire);
       c.spire = null;
     }
     if (c.grove) {
       scene.remove(c.grove);
-      c.grove.dispose();
+      discard(c.grove);
       c.grove = null;
     }
     c.level = 0;

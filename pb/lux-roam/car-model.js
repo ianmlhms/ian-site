@@ -121,6 +121,7 @@ function shapeOf(design) {
   }
   // The same ring in two arrays that are used again and again: placing the lamps asks for about a million rings.
   const ringY = new Float64Array(RING), ringZ = new Float64Array(RING);
+  const put = (k, y, z) => { ringY[k] = y; ringZ[k] = z; };
   function fillRing(x) {
     let i = 0;
     while (i + 2 < st.length && x < st[i + 1][0]) i++;
@@ -129,7 +130,6 @@ function shapeOf(design) {
     const yb = lerp(a[1], b[1], t), ym = lerp(a[2], b[2], t), ys = lerp(a[3], b[3], t), yr = lerp(a[4], b[4], t);
     const wb = lerp(a[5], b[5], t), ww = lerp(a[6], b[6], t), ws = lerp(a[7], b[7], t), wr = lerp(a[8], b[8], t);
     const crown = lerp(a[9], b[9], t);
-    const put = (k, y, z) => { ringY[k] = y; ringZ[k] = z; };
     put(0, yb, 0); put(1, yb, wb); put(2, yb + SKIRT_RISE, lerp(wb, ww, SKIRT_OUT)); put(3, ym, ww); put(4, ys, ws); put(5, yr, wr);
     put(6, yr + crown * 0.35, Math.max(0, wr - RAIL)); put(7, yr + crown * 0.85, wr * 0.5); put(8, yr + crown, 0);
     for (let k = 9; k < RING; k++) put(k, ringY[16 - k], -ringZ[16 - k]);

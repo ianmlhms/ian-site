@@ -58,12 +58,18 @@ function resize() {
 }
 resize();
 const OWN_FAULT = 2.6; // m/s towards the obstacle, a scrape at walking pace is free
+// A break between the steps of loading lets WebKit clear up on the way. In one go
+// its heap grows by 150 MB, which it never gives back.
+const rest = () => new Promise((done) => setTimeout(done));
 const world = await load().catch((e) => {
   $('result').textContent = t.fail;
   throw e;
 });
+await rest();
 const day = paintedDay(scene, renderer);
+await rest();
 const land = landscape(scene, world, day);
+await rest();
 const ai = traffic(scene, world, land.transport);
 const collider = solids(world, land, ai);
 const nav = navigation(world);
@@ -127,6 +133,7 @@ const chase = createChaseCamera(
   ground,
   (x, z, r, y) => collider.solid(x, z, r, y) || ai.collide(x, z, r, y, true),
 );
+await rest();
 garage(renderer, day, model, (id) => {
   model.setDesign(id, false);
   car.setDesign(id);
@@ -574,9 +581,11 @@ window.addEventListener('resize', () => {
   resize();
   if (!playing) paint(0);
 });
+await rest();
 preview();
 const initial = chosen();
 spawn(initial[0], initial[1], initial.spawn);
+await rest();
 render(0);
 previewReady = true;
 $('drive').textContent = t.go;

@@ -154,7 +154,8 @@ export function frame(e, curved = true) {
   return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin, start, end, cuts };
 }
 // A point on the drawn road, u along and v across.
-export function roadPoint(e, f, u, v) {
+const SPOT = [0, 0];
+export function roadPoint(e, f, u, v, into = [0, 0]) {
   const { a, b, len } = e,
     t = u / len;
   const near = f.start && u < f.start.d ? f.start : f.end && len - u < f.end.d ? f.end : null;
@@ -172,14 +173,18 @@ export function roadPoint(e, f, u, v) {
     const tx = out[0] * k - away[0] * (1 - k),
       tz = out[1] * k - away[1] * (1 - k),
       l = (first ? 1 : -1) / Math.hypot(tx, tz);
-    return [n.x + away[0] * far + out[0] * own - tz * l * width, n.z + away[1] * far + out[1] * own + tx * l * width];
+    into[0] = n.x + away[0] * far + out[0] * own - tz * l * width;
+    into[1] = n.z + away[1] * far + out[1] * own + tx * l * width;
+    return into;
   }
   const from = f.start ? f.start.d : 0,
     to = len - (f.end ? f.end.d : 0),
     k = (u - from) / (to - from);
   const nx = mix(f.start ? -f.s : f.rx, f.end ? -f.s : f.bx, k),
     nz = mix(f.start ? f.c : f.rz, f.end ? f.c : f.bz, k);
-  return [mix(a.x, b.x, t) + nx * width, mix(a.z, b.z, t) + nz * width];
+  into[0] = mix(a.x, b.x, t) + nx * width;
+  into[1] = mix(a.z, b.z, t) + nz * width;
+  return into;
 }
 // Use the edge of the rendered ribbon. The nominal OSM width
 // alone can put a post in a lane that narrows over the next segment.
@@ -347,15 +352,18 @@ export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
   const f = frame(e, detail);
   function at(u, v, y = 0) {
-    const t = u / len,
-      [x, z] = roadPoint(e, f, u, e.shoulder ? (v * roadWidth(e, t)) / w : v);
-    return [x, roadHeight(e, t) + 0.07 + y, z];
+    const t = u / len;
+    roadPoint(e, f, u, e.shoulder ? (v * roadWidth(e, t)) / w : v, SPOT);
+    return [SPOT[0], roadHeight(e, t) + 0.07 + y, SPOT[1]];
   }
   const cuts = [...f.cuts];
   if (e.shoulder) cuts.push(e.shoulder.length, len - e.shoulder.length);
   if (e.rise) cuts.push(e.rise.from, e.rise.to);
   cuts.sort((p, q) => p - q);
-  const split = (start, end) => cuts.find((u) => u > start + 0.03 && u < end - 0.03) || 0;
+  const split = (start, end) => {
+    for (let i = 0; i < cuts.length; i++) if (cuts[i] > start + 0.03 && cuts[i] < end - 0.03) return cuts[i];
+    return 0;
+  };
   // A quad between two edges [v, height at the start, height at the end].
   function loft(l, r, tint, start, end) {
     if (end - start <= 0.025) return;

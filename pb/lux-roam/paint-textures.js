@@ -164,12 +164,12 @@ function noiseData(size, seed) {
   const lattice = (n) => { const a = new Float32Array(n * n); for (let i = 0; i < a.length; i++) a[i] = rng(); return a; };
   const layers = [lattice(8), lattice(16), lattice(32), lattice(64)];
   const sizes = [8, 16, 32, 64];
+  const at = (L, n, a, b) => L[((b % n + n) % n) * n + ((a % n + n) % n)];
   const sample = (k, u, v) => {
     const n = sizes[k], L = layers[k];
     const x = u * n, y = v * n, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
     const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const g = (a, b) => L[((b % n + n) % n) * n + ((a % n + n) % n)];
-    return (g(ix, iy) * (1 - sx) + g(ix + 1, iy) * sx) * (1 - sy) + (g(ix, iy + 1) * (1 - sx) + g(ix + 1, iy + 1) * sx) * sy;
+    return (at(L, n, ix, iy) * (1 - sx) + at(L, n, ix + 1, iy) * sx) * (1 - sy) + (at(L, n, ix, iy + 1) * (1 - sx) + at(L, n, ix + 1, iy + 1) * sx) * sy;
   };
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
