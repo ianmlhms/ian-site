@@ -218,10 +218,17 @@ const SAVE_NOW = `<script>(function(){
   addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
   window.__pbSaveNow=function(data){
     if(!parent.PB||!parent.PB.current||parent.PB.current.id!==__PB_GAME__||(leaving&&parent.localStorage.getItem(__PB_KEY__)!==last))return;
-    parent.dispatchEvent(new parent.MessageEvent('message',{data:parent.JSON.parse(JSON.stringify({__pbSave:1,data:data})),origin:parent.location.origin,source:window}));
-    last=parent.localStorage.getItem(__PB_KEY__);
+    try{
+      parent.dispatchEvent(new parent.MessageEvent('message',{data:parent.structuredClone({__pbSave:1,data:data}),origin:parent.location.origin,source:window}));
+      last=parent.localStorage.getItem(__PB_KEY__);
+    }catch(error){console.warn('[PB] direct save failed',error);parent.postMessage({__pbSave:1,data:data},'*')}
   };
 })();<\/script>`;
+
+/* A broken stored save must not become a syntax error inside the game. */
+function isJson(text) {
+  try { JSON.parse(text); return true; } catch (error) { console.warn("[PB] unreadable local save ignored", error); return false; }
+}
 
 const isMuted = () => localStorage.getItem("pb_muted") === "1";
 
@@ -242,7 +249,7 @@ PB.instrument = (html) => {
     inject += SAVE_NOW.replace("__PB_GAME__", JSON.stringify(String(g.id))).replace(/__PB_KEY__/g, JSON.stringify((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id));
     if (window.__pbStreak && !testMode) inject += `<script>window.__pbStreak=${JSON.stringify(window.__pbStreak)};<\/script>`;
     const sv = localStorage.getItem((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id);
-    if (sv) inject += `<script>window.__pbSave=${sv.replace(/</g, "\\u003c")};<\/script>`;
+    if (sv && isJson(sv)) inject += `<script>window.__pbSave=${sv.replace(/</g, "\\u003c")};<\/script>`;
   }
   return html.includes("<head>") ? html.replace("<head>", "<head>" + inject) : inject + html;
 };
