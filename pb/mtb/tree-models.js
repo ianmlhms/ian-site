@@ -271,6 +271,7 @@ export function buildRoot() {
 function tint3(base, rng, amount) { return [base[0] * (1 + (rng() - 0.5) * amount), base[1] * (1 + (rng() - 0.5) * amount), base[2] * (1 + (rng() - 0.5) * amount)]; }
 
 /** Spruce: drooping tiers of twig cards around a straight trunk (detail 0 = far: stacked cones; 1 = mid: 5 tiers of 6 cards; 2 = near: 9 tiers of 8 cards). Only used where OSM says needle forest. */
+const CROWN_FOOT = 0.2, CROWN_SAG = 0.16;          // share of the crown that is its ragged foot, and how far that reaches down (of the tree height)
 export function buildSpruce(detail) {
   const rng = createRng(202 + detail);
   const b = new Builder();
@@ -286,9 +287,10 @@ export function buildSpruce(detail) {
     for (let k = 0; k < per; k++) {
       const az = a0 + (k / per) * 6.28 + (rng() - 0.5) * 0.3;
       const droop = 0.5 + rng() * 0.25 - 0.25 * f;                                   // branches hang, the top ones point up
-      const y = tierY + (rng() - 0.5) * (1 - f) * 0.9 * 0.62 / (tiers - 1);              // the branches stand at every height, not in storeys like an umbrella
+      const sag = f < CROWN_FOOT ? rng() : 0;                                          // the crown starts ragged: its lowest branches hang at any height below it, shorter the lower
+      const y = tierY - sag * CROWN_SAG + (rng() - 0.5) * (1 - f) * 0.9 * 0.62 / (tiers - 1);              // the branches stand at every height, not in storeys like an umbrella
       const dir = V3(Math.cos(az) * Math.cos(droop), -Math.sin(droop) + 0.15, Math.sin(az) * Math.cos(droop)).normalize();
-      const len = reach * (0.85 + rng() * 0.3);
+      const len = reach * (0.85 + rng() * 0.3) * (1 - 0.6 * sag);
       const centre = V3(dir.x * len * 0.5, y + dir.y * len * 0.5, dir.z * len * 0.5);
       const right = V3(-dir.z, 0, dir.x).normalize();
       const ln = V3(dir.x * 0.4, 0.8, dir.z * 0.4).normalize();
