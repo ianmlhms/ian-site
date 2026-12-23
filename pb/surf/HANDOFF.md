@@ -496,6 +496,8 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
   Under water it goes round him too when a wave's wall (with air behind it) stands between them (`DIVES`), and he is kept inside the picture like when he rides (an upright screen is narrow).
   "Is the camera under water?" is `ocean.inWater` (`sample` also takes a lip up to 0.7 m above it: the picture went green in the air).
   Into the tube and out of it the camera never glides through the lip: with water in between it cuts to the other side (`isSeen`).
+  Thrown off inside the tube he is in the air first, so the camera is too (`isInAir`): it looked at him out of the wave's wall for up to 0.42 s, now 0.17 s.
+  crest-probe checks it (`lostInFalls`).
 - **Turning late for a wave** the camera went behind him straight through the wave (up to 0.85 s hidden). `find` in camera.js now takes the open
   side at once: this side, then the other; clear for the next 0.8 s, else clear now. 192 kinds of late turn: hidden 1.0 % -> 0.15 %.
 - **A wave seen from under the water** was a black slab with splinters of blue sky (the refraction had the wrong sign). Now daylight comes through
@@ -507,3 +509,6 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 - **The falling lip from close by** (`close` in water-view.js, 4 to 14 m) gets finer foam and less of the low sun's green; from further off nothing changed.
 - **Diving when the wave has got him**: it no longer carries him down there (`stepDuck`), so it rolls over him in about 2 s; it took him along under it for up
   to 5 s, with "Opstoen!" on the screen. crest-probe checks it.
+- **The sky while the weather changes** is painted into a second map and shown when it is complete (`spare` in clouds.js): strip by strip in the picture it
+  had a hard edge between old and new weather.
+- **Under water** the beach gets the blue haze too (it was a bright strip), and the blur of Héich is weak there (it made snowflakes of the bubbles).

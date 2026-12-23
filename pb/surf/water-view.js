@@ -614,13 +614,10 @@ void main() {
     float b = texture2D(uNoiseTex, p * 0.057 - vec2(uTime * 0.015, -uTime * 0.019)).b;
     float caus = pow(min(a, b), 5.0) * 2.2 * smoothstep(12.0, 1.0, depth);
     col = alb * vec3(0.7, 0.9, 0.85) * (sunL * nd * (0.3 + 1.6 * caus) * exp(-depth * vec3(0.4, 0.1, 0.09)) + ambL * 0.22);
-    // seen from under water: the blue-green haze
-    if (uUnder > 0.5) col = mix(col, waterHaze(-V), 1.0 - exp(-dist * 0.07));
-    else col = applyFog(col, dist, -V);
-  } else {
-    col = alb * (sunL * nd * 0.6 + ambL * 0.55);
-    col = applyFog(col, dist, -V);
-  }
+  } else col = alb * (sunL * nd * 0.6 + ambL * 0.55);
+  // seen from under water: the blue-green haze (the beach too: it was a bright strip there)
+  if (uUnder > 0.5) col = mix(col, waterHaze(-V), 1.0 - exp(-dist * 0.07));
+  else col = applyFog(col, dist, -V);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

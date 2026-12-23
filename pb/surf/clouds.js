@@ -133,7 +133,9 @@ void main() {
 
 /** size = texels across the map, steps = samples along a ray, strips = frames it takes to paint the map again. Call paintAll() (in slices: one long draw stalls a slow tablet) before the first frame. */
 export function createClouds({ renderer, env, size, steps, strips }) {
-  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+  const makeMap = () => new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
+  // shown = the map in the picture, spare = where a changing sky is painted: strip by strip in the picture it had a hard edge between old and new weather
+  let shown = makeMap(), spare = makeMap(), isChanging = false;
   const uniforms = { ...env.uniforms, uSkyMap: { value: null }, uBlock: { value: noiseBlock() } };       // (it paints the map: it must not read it)
   const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false, blending: THREE.NoBlending, defines: { STEP_COUNT: steps } });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
@@ -141,7 +143,7 @@ export function createClouds({ renderer, env, size, steps, strips }) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   let strip = 0, hurry = 0;
   /** paint rows y0..y1; mips = also the smaller copies (the water's reflections of far clouds read those) */
-  function paint(y0, y1, mips) {
+  function paint(rt, y0, y1, mips) {
     rt.scissorTest = true; rt.scissor.set(0, y0, size, y1 - y0);
     rt.texture.generateMipmaps = mips;
     const before = renderer.getRenderTarget(), auto = renderer.autoClear;
@@ -150,16 +152,21 @@ export function createClouds({ renderer, env, size, steps, strips }) {
     renderer.autoClear = auto;
   }
   env.onChange(() => { hurry = HURRY_S; });
-  env.uniforms.uSkyMap.value = rt.texture;
+  env.uniforms.uSkyMap.value = shown.texture;
   return {
-    async paintAll(pause) { for (let k = 0; k < 12; k++) { paint(Math.floor(k * size / 12), Math.floor((k + 1) * size / 12), k === 11); await pause(); } },
+    async paintAll(pause) { for (let k = 0; k < 12; k++) { paint(shown, Math.floor(k * size / 12), Math.floor((k + 1) * size / 12), k === 11); await pause(); } },
     /** once a frame, before the picture is drawn */
     update(dt) {
-      const n = hurry > 0 ? HURRY : 1;
+      if (hurry > 0 && !isChanging) { isChanging = true; strip = 0; }
+      const n = isChanging ? HURRY : 1;
       hurry = Math.max(0, hurry - dt);
       const y0 = Math.floor(strip * size / strips), end = Math.min(strips, strip + n);
-      paint(y0, Math.floor(end * size / strips), end === strips);
+      paint(isChanging ? spare : shown, y0, Math.floor(end * size / strips), end === strips);
       strip = end % strips;
+      if (strip || !isChanging) return;
+      [shown, spare] = [spare, shown];
+      env.uniforms.uSkyMap.value = shown.texture;
+      isChanging = hurry > 0;
     },
   };
 }

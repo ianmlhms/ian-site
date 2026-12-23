@@ -12,7 +12,7 @@ float coc(float d) { float z = viewZ(d); return clamp(abs(1.0 / uFocus - 1.0 / z
 void main() {
   float c0 = coc(texture2D(tDepth, vUv).r);
   vec3 col = texture2D(tColor, vUv).rgb;
-  float radius = c0 * 9.0 + uUnder * 2.0;
+  float radius = c0 * mix(9.0, 1.6, uUnder) + uUnder * 0.6;      // (under water the haze hides the distance, and a strong blur made snowflakes of the bubbles)
   if (radius > 0.6) {
     vec3 acc = col; float wsum = 1.0;
     const float GA = 2.39996;
