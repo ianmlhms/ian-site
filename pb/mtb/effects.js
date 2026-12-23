@@ -63,7 +63,7 @@ export function createLeaves({ scene, env, quality }) {
     uniforms: { ...env.uniforms, uBox: { value: new THREE.Vector3(46, 16, 46) }, uShare: { value: 0.3 } },
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-      attribute vec4 iSeed; uniform vec3 uBox; uniform float uShare, uTime; varying vec2 vUv; varying vec4 vSeed; varying float vDist;
+      attribute vec4 iSeed; uniform vec3 uBox; uniform float uShare, uTime; uniform sampler2D uCanopyTex; uniform vec2 uWorldInv; varying vec2 vUv; varying vec4 vSeed; varying float vDist;
       void main(){
         float on = step(iSeed.w, uShare);
         vec3 base = iSeed.xyz * uBox;
@@ -73,6 +73,7 @@ export function createLeaves({ scene, env, quality }) {
         base.z += cos(uTime * 0.6 + iSeed.z * 17.0) * 1.2;
         vec3 rel = mod(base - cameraPosition, uBox) - uBox * 0.5;
         vec3 centre = cameraPosition + rel + vec3(0.0, 3.0, 0.0);
+        on *= smoothstep(0.1, 0.4, texture2D(uCanopyTex, centre.xz * uWorldInv).r);          // only where there are trees: over an open field in the mist they were dark specks in the sky
         float spin = uTime * (1.0 + iSeed.z * 2.0) + iSeed.y * 6.0;
         vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), normalize(cameraPosition - centre)));
         vec3 up = vec3(0.0, 1.0, 0.0);

@@ -4,7 +4,22 @@
  * Pure, no THREE: shared by the renderer (barrier tape + an arrow sign before the fork) and the harness (every fork found here must be marked). */
 
 const cellKey = (gx, gz) => gx * 262144 + gz;                // integer grid cell -> map key (exact for any coordinate inside a 130 km box)
+const MIN_CLEAR = 2.4;
 const RIDDEN_OTHER = Object.freeze(['path', 'track', 'road']);     // kinds that are a real alternative for a bike (not a river/stream/ditch)
+
+/** The samples of EVERY trail by cell ("is any trail closer than minClear" without a scan of all of them): all six stand in one forest, so a barrier of one must not bar another. */
+function gridOfTrails(network, cell) {
+  const S = network.samples, grid = new Map();
+  for (const way of network.ways) {
+    if (way.kind !== 'trail') continue;
+    for (let k = way.first; k < way.first + way.count; k++) {
+      const key = cellKey(Math.floor(S.px[k] / cell), Math.floor(S.pz[k] / cell));
+      const list = grid.get(key);
+      if (list) list.push(k); else grid.set(key, [k]);
+    }
+  }
+  return grid;
+}
 
 /** Junctions of one trail: [{ x, z, approach: { x, z, yaw }, branches: [{ wayId, postA: {x,z}, postB: {x,z}, yaw }] }].
  *  `yaw` of a branch points AWAY from the trail, into the wrong way (the barrier faces the rider who turns off). */
@@ -12,7 +27,7 @@ export function findTrailJunctions(network, trailWay, opt = {}) {
   const tolerance = opt.tolerance ?? 3.0;          // m: how close another way's endpoint must land on the trail line to count as the same fork
   const clusterGap = opt.clusterGap ?? 10;          // trail samples: detections this close together are the same physical fork
   const approachDist = opt.approachDist ?? 7;       // m before the fork where the arrow sign stands
-  const minClear = opt.minClear ?? 2.4;             // m: the barrier must stand at least this far from every trail sample (checked against the WHOLE trail: it may loop back nearby)
+  const minClear = opt.minClear ?? MIN_CLEAR;             // m: the barrier must stand at least this far from every trail sample (checked against the WHOLE of every trail: it may loop back nearby)
   const tapeSpan = opt.tapeSpan ?? 2.6;             // m: how wide the barrier is (it must reach past the branch's edges)
   const S = network.samples;
   const others = network.ways.filter((w) => RIDDEN_OTHER.includes(w.kind));
@@ -49,12 +64,7 @@ export function findTrailJunctions(network, trailWay, opt = {}) {
     if (hits[k].i - last[last.length - 1].i <= clusterGap) last.push(hits[k]); else clusters.push([hits[k]]);
   }
   const CLEAR_CELL = Math.max(minClear, 1);
-  const trailGrid = new Map();                      // the trail's own samples by cell: "is anything of the whole trail closer than minClear" without a scan of all of it
-  for (let k = trailWay.first; k < trailWay.first + trailWay.count; k++) {
-    const key = cellKey(Math.floor(S.px[k] / CLEAR_CELL), Math.floor(S.pz[k] / CLEAR_CELL));
-    const list = trailGrid.get(key);
-    if (list) list.push(k); else trailGrid.set(key, [k]);
-  }
+  const trailGrid = opt.trailGrid ?? gridOfTrails(network, CLEAR_CELL);
   const out = [];
   for (const cl of clusters) {
     const byWay = new Map();
@@ -66,7 +76,7 @@ export function findTrailJunctions(network, trailWay, opt = {}) {
     const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
     let ai = atI, acc = 0;
     while (ai > trailWay.first && acc < approachDist) { acc += Math.hypot(S.px[ai] - S.px[ai - 1], S.pz[ai] - S.pz[ai - 1]); ai--; }
-    // the whole trail, not just the samples near this fork: a trail can loop back close to itself elsewhere (hairpins, the marathon's long route)
+    // the whole of every trail, not just the samples near this fork: a trail can loop back close to itself elsewhere (hairpins, the marathon's long route)
     const isClear = (x, z) => {
       const cx = Math.floor(x / CLEAR_CELL), cz = Math.floor(z / CLEAR_CELL), r2 = minClear * minClear;
       for (let gx = cx - 1; gx <= cx + 1; gx++) for (let gz = cz - 1; gz <= cz + 1; gz++) {
@@ -113,11 +123,11 @@ export function findTrailJunctions(network, trailWay, opt = {}) {
 
 /** Every trail's junctions in one list: [{ trailId, x, z, approach, branches }]. */
 export function findAllJunctions(network, opt = {}) {
-  const out = [];
+  const out = [], trailGrid = gridOfTrails(network, Math.max(opt.minClear ?? MIN_CLEAR, 1));
   for (const way of network.ways) {
     if (way.kind !== 'trail') continue;
     const trailId = way.id.slice(6);
-    for (const j of findTrailJunctions(network, way, opt)) out.push({ trailId, ...j });
+    for (const j of findTrailJunctions(network, way, { ...opt, trailGrid })) out.push({ trailId, ...j });
   }
   return out;
 }
