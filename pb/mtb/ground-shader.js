@@ -28,6 +28,12 @@ export const GROUND_FRAGMENT = `
   uniform vec2 uWorldSize, uWind;
   varying vec3 vWorld; varying vec3 vNormal; varying float vCover; varying float vStream; varying float vDist;
   ${PAINT_LIGHT_GLSL}
+  #define TRAIL_LIFT 0.36
+  #ifdef LOW
+    #define TRAIL_WET 0.34          // (no puddles on the low level: the whole trail is darker instead)
+  #else
+    #define TRAIL_WET 0.2
+  #endif
   float hash1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
 
   // crop / pasture colour of a field, with its row pattern (the rows fade out with distance: they cannot be drawn by far tiles)
@@ -117,7 +123,7 @@ export const GROUND_FRAGMENT = `
       float fineK = 1.0 - smoothstep(14.0, 45.0, vDist);
       float worn = smoothstep(0.8, 1.0, vCover);
       dirtC *= 1.0 - 0.1 * worn;
-      dirtC = mix(dirtC, litter * 0.95, smoothstep(0.52, 0.66, nHi.b * 0.6 + nMid.a * 0.4 + 0.12 * (1.0 - worn)) * (0.8 - 0.62 * worn));
+      dirtC = mix(dirtC, litter * 0.95, smoothstep(0.52, 0.66, nHi.b * 0.6 + nMid.a * 0.4 + 0.12 * (1.0 - worn)) * (0.62 - 0.52 * worn));
       float stoneK = smoothstep(0.66, 0.74, nFine.g) * fineK * (0.35 + 0.65 * smoothstep(0.4, 0.65, nHi.r));
       dirtC = mix(dirtC, vec3(0.6, 0.56, 0.5) * (0.7 + 0.6 * nFine.b), stoneK * 0.75);
       // roots across the trail: thin dark ridges with a lit back
@@ -189,8 +195,11 @@ export const GROUND_FRAGMENT = `
     roadC = mix(roadC, grassC, max(smoothstep(0.31, 0.43, nMid.g * 0.5 + nLo.b * 0.5), smoothstep(0.985, 0.94, N.y)) * (1.0 - mk.r));      // (banks and slopes are lawn, never grit)
     albedo = mix(albedo, roadC, builtW);
     trailW *= 1.0 - smoothstep(110.0, 260.0, vDist);
-    albedo *= 1.0 - 0.3 * smoothstep(0.05, 0.4, vCover) * (1.0 - trailW);                 // the banks beside the tread lie in its shade: the line of the trail reads from afar
-    albedo = mix(albedo, dirtC * (1.0 - 0.32 * uWet), trailW);
+    // the line must read two bends ahead at 30 km/h, in the shade of the trees, at dusk and in the rain: trodden earth is paler and greyer than the leaves beside it
+    float shadeK = smoothstep(0.2, 0.7, mk.r);
+    dirtC = mix(dirtC, vec3(dot(dirtC, vec3(0.3, 0.59, 0.11))) * vec3(1.17, 1.0, 0.8), 0.35 * shadeK);
+    albedo *= 1.0 - 0.36 * smoothstep(0.05, 0.4, vCover) * (1.0 - trailW);                 // the banks beside the tread lie in its shade: the line of the trail reads from afar
+    albedo = mix(albedo, dirtC * (1.0 - TRAIL_WET * uWet), trailW);
     albedo = mix(albedo, mossC * vec3(0.55, 0.7, 0.55), smoothstep(0.4, 0.8, mc.b));        // mapped ponds: dark wet mud and moss (no blue paint on the slopes)
     // stream channel: dark wet gravel and stones on the bed, mossy banks
     vec3 bedC = mix(dirtC * vec3(0.55, 0.55, 0.5), rockC * 0.62, smoothstep(0.35, 0.7, nHi.g));
@@ -227,6 +236,7 @@ export const GROUND_FRAGMENT = `
       float sunMul = cloudShadow;
     #endif
     float shade = 0.8 + 0.2 * smoothstep(0.1, 0.9, N.y);               // (the shade of the leaves and the sun flecks: paintLightW)
+    shade *= 1.0 + trailW * TRAIL_LIFT * (0.25 + 0.75 * shadeK);          // (only the light of the shade: where the sun falls on it the trail stays the brown it is)
     vec3 col = paintLightW(albedo, N, sunMul, shade, vWorld);
     // puddle sheen: the sky and the sun in the water
     if (puddle > 0.01) {

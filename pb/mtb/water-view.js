@@ -44,14 +44,15 @@ const FRAGMENT = `
     // colour: deep peaty brown-green water over a pale sandy bed at the edges; it mirrors the dark canopy at grazing angles and the sky only where it looks up
     float centre = 1.0 - abs(lat);
     float day = clamp(dot(uAmbSky, vec3(0.34)) * 1.2 + uSunColor.g * 0.35, 0.12, 1.2);
-    vec3 deep = vec3(0.075, 0.085, 0.045) * (0.55 + 0.6 * day), shallow = vec3(0.21, 0.19, 0.11) * (0.5 + 0.6 * day);
+    vec3 deep = vec3(0.055, 0.1, 0.066) * (0.55 + 0.6 * day), shallow = vec3(0.17, 0.2, 0.13) * (0.5 + 0.6 * day);
     vec3 body = mix(shallow, deep, smoothstep(0.0, 0.75, centre) * (1.0 - slope * 0.8));
     vec3 R = reflect(-V, N);
-    float dapple = texture2D(uNoise, vWorld.xz * 0.33 + vec2(t * 0.012, 0.0)).g;
+    // what the ripples mirror: the leaf roof some way up and the bright gaps in it, broken into moving patches (without them a pool in the shade was a black or brown floor)
+    float dapple = texture2D(uNoise, (vWorld.xz + R.xz / max(R.y, 0.22) * 4.0) * 0.06).g;
     vec3 canopy = mix(vec3(0.07, 0.11, 0.05), vec3(0.3, 0.38, 0.15), smoothstep(0.5, 0.85, dapple)) * (0.45 + 0.7 * day);
-    vec3 skyC = mix(uSkyHorizon, uSkyTop, 0.5) * (0.75 + 0.45 * uSunColor.g);
-    vec3 refl = mix(canopy, skyC, smoothstep(0.35, 0.95, R.y) * (1.0 - uOvercast * 0.3));
-    float mirror = clamp(0.05 + fres * 0.85, 0.0, 0.88);
+    vec3 skyC = mix(uSkyHorizon, uSkyTop, 0.3) * (0.75 + 0.45 * uSunColor.g);
+    vec3 refl = mix(canopy, skyC, max(smoothstep(0.35, 0.95, R.y) * (1.0 - uOvercast * 0.3), 0.85 * smoothstep(0.46, 0.62, dapple)));
+    float mirror = clamp(0.16 + fres * 0.8, 0.0, 0.88);
     vec3 col = mix(paintLightW(body * 1.5, vec3(0.0, 1.0, 0.0), 1.0, 1.0, vWorld), refl, mirror);      // (the sun flecks of the wood lie on the water too)
     // sun glint on the ripples, where the sun comes through the leaves (everywhere, a brook in the wood was white with dark speckles)
     float glint = pow(max(dot(R, normalize(uSunDir)), 0.0), 90.0) * (1.0 - uCloud * 0.7);
@@ -68,7 +69,7 @@ const FRAGMENT = `
     col = mix(col, vec3(0.88, 0.94, 0.94) * (0.6 + 0.4 * uSunColor.g + 0.2 * uAmbSky.g), foam);
     // around the falls and on steep stretches the sheet shrinks to the white core: its flat edges never cut across the boulders and the banks
     float core = 1.0 - smoothstep(0.25, 0.7, abs(lat)) * clamp(churn * 2.5 + slope * 2.0, 0.0, 1.0);
-    float alpha = clamp((0.4 + 0.3 * centre + 0.5 * mirror + foam * 0.6 + churn * 0.3) * fade * (1.0 - smoothstep(0.55, 1.0, abs(lat)) * 0.92) * core, 0.0, 0.97) * smoothstep(0.0, 0.04, V.y);      // (a sheet above the eye shows no edge)
+    float alpha = clamp((0.52 + 0.3 * centre + 0.5 * mirror + foam * 0.6 + churn * 0.3) * fade * (1.0 - smoothstep(0.55, 1.0, abs(lat)) * 0.92) * core, 0.0, 0.97) * smoothstep(0.0, 0.04, V.y);      // (a sheet above the eye shows no edge)
     gl_FragColor = vec4(applyFogW(col, vDist, vWorld.y), alpha);
   }
 `;

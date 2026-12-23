@@ -12,7 +12,8 @@ import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const THREE = window.THREE;
 const REFILL_DISTANCE = 5;
 const ALWAYS_DRAWN = 45;                // trees closer than this are drawn at every quality (the bike collides with them)
-const FADE_SECONDS = 0.9;               // a newly built instance dissolves in over this long (hides the rebuild, never an instant pop)
+const THIN_FROM = 55, THIN_SPREAD = 16;  // m: the trees the thinning leaves out come in one by one over this stretch, not all on one ring, and are there before ALWAYS_DRAWN
+const FADE_SECONDS = 1.1;               // a newly built instance dissolves in over this long (hides the rebuild, never an instant pop)
 const JUMP = 60;                        // m the camera moves at once: rebuild everything now instead of dissolving a forest in around the rider
 const FADE_STEPS = 32;                  // iParams.w = the sway phase (0 .. 1) + the dissolve step (0 .. FADE_STEPS)
 const SCAN_BUDGET_MS = 1.2;             // time-sliced block scan: a rebuild pays at most this many ms of CPU per frame, never one big hitch
@@ -160,7 +161,7 @@ const FRAGMENT = `
     col = mix(col, uFogColor * vec3(0.8, 0.88, 0.8), farCrown * 0.38 * smoothstep(50.0, 220.0, vDist));          // air between you and the far stand: the distance recedes instead of standing as a flat green strip
     col = col * (1.0 - 0.22 * uWet);
     col = pow(col, vec3(0.97));
-    gl_FragColor = vec4(applyFogW(col, vDist, vWorld.y), 1.0);
+    gl_FragColor = vec4(applyFogW(col, vDist + (1.0 - vFade) * 90.0, vWorld.y), 1.0);          // (a tree that is just coming in is as pale as one far off: it steps out of the haze)
   }
 `;
 
@@ -286,7 +287,8 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
         if (dAhead > s.R) continue;
         farOnly = true;
       }
-      if (dTrue > ALWAYS_DRAWN && ((seed * 7.31) % 1) > Q.treeDensity) continue;      // thinning for the quality level (never near the rider)
+      const thin = (seed * 7.31) % 1;                          // thinning for the quality level (never near the rider)
+      if (thin > Q.treeDensity && dTrue > THIN_FROM + THIN_SPREAD * (1 - thin) / (1 - Q.treeDensity)) continue;
       const yaw = seed * 6.283;
       if (!farOnly && d < s.nearR * jitter) {
         if (putStage(`near${model}`, x, y, z, h, yaw, seed, 1, 0, girth, s.spawnNext, s.now)) { s.near++; continue; }

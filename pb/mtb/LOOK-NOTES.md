@@ -14,9 +14,12 @@ What the picture is made of now, and what to keep when changing it. No speed, gr
 - **See-through** (`forest-view.js`): plants and trunks between the camera and the rider thin out in a cone around the rider.
 - **Barriers** (`junctions.js`): they keep clear of all six trails, not only their own (they all stand in one forest). `harness.js` checks it.
 - **Saves**: `save.js` hands the state over through `window.__pbSaveNow` when the arcade offers it, also when the page is only hidden (flow `saves_reload`, game `mtb`).
+- **Trail line** (`ground-shader.js` `TRAIL_LIFT`): in the shade the trail gets more of the shade light than the ground, sunlit trail keeps its colour. Check with pictures 400 px wide: two bends ahead must be readable.
+- **Water** (`water-view.js`): the ripples mirror bright gaps of the leaf roof; without them a pool in the shade is a black floor.
+- **Thinned trees** (`forest-view.js` `THIN_FROM`): they come in between 55 and 71 m, out of the haze, and are finished before 43 m.
 
 ## Still open (small)
-- Low level: the dissolve pattern of trees shows at speed. Field meadows are smooth there.
+- Low level: field meadows are smooth.
 - Rain is hard to see against dark forest. Sunlit cliffs at noon are a little too green.
 - Some free-standing rocks look blocky; one stands in a village garden (Maratoun, about 1.5 km). Rock places belong to the riding, so they were left.
 - Hedges show their dark core at the ends and where the rider stands inside one. The litter has a small swirl in a few places.
