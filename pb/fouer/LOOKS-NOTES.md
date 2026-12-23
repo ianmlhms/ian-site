@@ -59,3 +59,8 @@ Limits (DESIGN 5, iPad medium): builder 140 / 300k, walk 220 / 300k. Walk draws 
 - **materials.js**: the chair swing shader now raises the chairs (`+= aDepth * (1 - cos)`); the Rides ride camera already computed its rise with the same formula; the kette preview at swing 0.7 shows the chairs out and up with taut chains.
 - **plots.js**: the crane edit had swallowed its `const bx` declarations in a comment (`bx is not defined`); fixed. The Lukas deck wheels stay inside the footprint.
 - **Budget** (medium, `fillFair(3, 5)`, night): builder 108 draws / 286k, walk 189 / 290k (limit 300k); stalls deeper than 7 m from an alley that the greedy fill places are now drawn in the cheap form (`corridorDist > 7`).
+
+## Look round, stopped before it began (23 Dec 2026)
+Nothing in the look was changed and nothing was measured yet: only the code, the reference photos and a few menu screenshots (low level) were looked at.
+Weakest at first sight: no shadows at all (flat light), nearly black ground by day, dark grey roofs and stalls where the real fair is white and colourful, trees as plain round blobs, a very red evening sky.
+First idea: one sun shadow map that is only redrawn when the sun or the fair changes. Untested tools for fixed pictures, frame cost and start time: `~/Library/Caches/fouerlook-work/tools/` (`poses.mjs`, `cost.mjs`, `start.mjs`).
