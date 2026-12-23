@@ -11,3 +11,14 @@ What the picture is made of now, and what to keep when changing it. No speed, gr
 - **Signs** (`props.js`, `junctions.js` `turnAhead`): the arrow shows the way the trail really goes.
 - **Free ride**: a fallen rider goes back to dry, level ground more than a second before the fall (`isSafeSpot`), and one who pedals on the spot is taken out, like in a run.
 - **Rider** (`rider.js`): one body, hands and feet are computed from the bike, both wheels spring, mud builds up over about 900 m of wet ground.
+- **See-through** (`forest-view.js`): plants and trunks between the camera and the rider thin out in a cone around the rider.
+- **Barriers** (`junctions.js`): they keep clear of all six trails, not only their own (they all stand in one forest). `harness.js` checks it.
+- **Saves**: `save.js` hands the state over through `window.__pbSaveNow` when the arcade offers it, also when the page is only hidden (flow `saves_reload`, game `mtb`).
+
+## Still open (small)
+- Low level: the dissolve pattern of trees shows at speed. Field meadows are smooth there.
+- Rain is hard to see against dark forest. Sunlit cliffs at noon are a little too green.
+- Some free-standing rocks look blocky; one stands in a village garden (Maratoun, about 1.5 km). Rock places belong to the riding, so they were left.
+- Hedges show their dark core at the ends and where the rider stands inside one. The litter has a small swirl in a few places.
+- Free ride has no end: past the finish one just rides on.
+- Start time is close to the limit on medium and high (at most +0.5 s in single readings).
