@@ -52,7 +52,7 @@ export const flowSurf = {
     await h.pause(400);
     const hud = await page.evaluate(() => ({ nav: document.querySelector("#hudNavLbl").textContent, pts: document.querySelector(".hud-tl .pts small").textContent, tut: document.querySelector(".stut") && !document.querySelector(".stut").hidden ? document.querySelector(".stut").innerText : "" }));
     h.expect(hud.nav === "To the peak" && hud.pts === "Points", `HUD in English (${JSON.stringify(hud)})`);
-    h.expect(/Step 1 of 9/i.test(hud.tut) && /Paddle to the peak/i.test(hud.tut) && /paddle/i.test(hud.tut) && !LB_WORDS.test(hud.tut), `the guide is English (${hud.tut.replace(/\n+/g, " | ")})`);
+    h.expect(/Step 1 of 9/i.test(hud.tut) && /steer towards the arrow at the top/i.test(hud.tut) && /paddle/i.test(hud.tut) && !LB_WORDS.test(hud.tut), `the guide is English (${hud.tut.replace(/\n+/g, " | ")})`);
     await page.screenshot({ path: path.join(SHOTS, "surf-tutorial.png") });
     await page.evaluate(() => window.SiteLang.set("lb", { remember: false }));
     await h.pause(300);

@@ -13,7 +13,7 @@ const TXT = {
   free: 'Fräi surfen', freeInfo: 'Keng Auer. Deng beschte Well kënnt op d\'Ranglëscht.',
   go: 'Lass', resume: 'Weider', tutorial: 'Wéi spillen?', menu: 'Menü', help: 'Hëllef', close: 'Zou', again: 'Nach eng Kéier', toMenu: 'Menü',
   time: 'Dageszäit', weather: 'Wieder', random: 'Zoufälleg', gfx: 'Grafik', sound: 'Toun', on: 'Un', off: 'Aus',
-  peak: 'Op de Peak', wait: 'Waart op d\'Well', coming: 'D\'Well kënnt', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
+  peak: 'Op de Peak', beach: 'Strand', along: 'Laanscht d\'Well', wait: 'Waart op d\'Well', coming: 'D\'Well kënnt', next: 'Nächst Well: {s} s', paddle: 'Paddel!', turn: 'Dréi dech Richtung Strand a paddel!', popup: 'Opstoen!', rideIt: 'Fuer!',
   early: 'Ze fréi!', late: 'Ze spéit: iwwer d\'Lëps!', lip: 'D\'Lëps huet dech erwëscht!', whitewater: 'D\'wäisst Waasser huet dech!', landCrash: 'Schlecht gelant!', pushed: 'Ënnerdauchen (↓)!', foam: 'D\'Tube ass zougaangen!',
   tubeSafe: 'geséchert', faster: 'Méi séier!',
   duckNow: 'Wäisst Waasser: ënnerdauchen (↓)!', tube: 'Tube!', kickout: 'Kick-out', dropIn: 'Drop-in! Déi Well hat schonn een.', over: 'Well eriwwer', slow: 'Ze lues', shallow: 'Ze flaach',
@@ -52,7 +52,7 @@ const TXT = {
   free: 'Free surf', freeInfo: 'No clock. Your best wave goes on the leaderboard.',
   go: 'Go', resume: 'Resume', tutorial: 'How to play?', menu: 'Menu', help: 'Help', close: 'Close', again: 'Again', toMenu: 'Menu',
   time: 'Time of day', weather: 'Weather', random: 'Random', gfx: 'Graphics', sound: 'Sound', on: 'On', off: 'Off',
-  peak: 'To the peak', wait: 'Wait for the wave', coming: 'Wave coming', next: 'Next wave: {s} s', paddle: 'Paddle!', turn: 'Turn to the beach and paddle!', popup: 'Pop up!', rideIt: 'Ride!',
+  peak: 'To the peak', beach: 'Beach', along: 'Along the wave', wait: 'Wait for the wave', coming: 'Wave coming', next: 'Next wave: {s} s', paddle: 'Paddle!', turn: 'Turn to the beach and paddle!', popup: 'Pop up!', rideIt: 'Ride!',
   early: 'Too early!', late: 'Too late: over the falls!', lip: 'The lip got you!', whitewater: 'The whitewater got you!', landCrash: 'Bad landing!', pushed: 'Duck dive (↓)!', foam: 'The tube closed!',
   tubeSafe: 'safe', faster: 'Faster!',
   duckNow: 'Whitewater: duck dive (↓)!', tube: 'Tube!', kickout: 'Kick-out', dropIn: 'Drop-in! That wave was taken.', over: 'Wave over', slow: 'Too slow', shallow: 'Too shallow',
@@ -219,13 +219,13 @@ export function createUI({ root, onAction }) {
     },
     setHeat(text) { heatLine.textContent = text; },
     setClock(sec) { if (sec === null) { clock.textContent = ''; return; } const s = Math.max(0, Math.ceil(sec)); clock.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; clock.classList.toggle('low', s <= 20); },
-    /** the way to the peak: angle (rad, 0 = straight ahead), metres; null hides it */
+    /** an arrow: angle (rad, 0 = straight ahead; null hides it), metres (null: only the label) */
     setNav(angle, metres, label) {
       if (angle === null) { nav.hidden = true; return; }
       nav.hidden = false;
       arrow.style.transform = `rotate(${angle.toFixed(3)}rad)`;
-      dist.textContent = `${Math.round(metres)} m`;
-      if (navLbl.textContent !== label) navLbl.textContent = label;
+      dist.textContent = metres === null ? label : `${Math.round(metres)} m`;
+      navLbl.textContent = metres === null ? '' : label;
     },
     setStatus(text, cls = '') { if (status.textContent !== text) status.textContent = text; status.className = 'status' + (cls ? ' ' + cls : ''); },
     popMove(name, points) { clearTimeout(popTimer); pop.innerHTML = `<b>${esc(name)}</b><span>+${fmt(points)}</span>`; popTimer = show(pop, 1300); },

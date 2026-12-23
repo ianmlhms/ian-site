@@ -245,7 +245,7 @@ async function humanStep(v) {
     rideStyle = { line: 0, nextTurn: Date.now() + 800 + rnd() * 1200, turnDir: 1, nextJump: Date.now() + 2500 + rnd() * 4000 };
     if (/ënnerdauchen|duck dive|Dauch/i.test(v.status + tutStatus) && rnd() < 0.85) { await react(); await tap("down", 120); return; }
     if (/Opstoen|Pop up/i.test(v.status) || v.caught) { await react(); if (rnd() < 0.9 - P.clumsy * 0.4) await tap("jump", 100); return; }
-    if (/Strand|beach/i.test(v.status + tutStatus) || (/Paddel!|Paddle!/.test(v.status))) {
+    if (/Strand|beach/i.test(v.status + tutStatus) || /Paddel!|Paddle!/.test(v.status) || (v.nav === null && /^Elo!|^Now!/.test(v.tutText))) {
       // turn to the beach (phi -pi/2) and paddle
       const err = Math.atan2(Math.sin(-Math.PI / 2 - v.phi), Math.cos(-Math.PI / 2 - v.phi));
       await press("up", true);

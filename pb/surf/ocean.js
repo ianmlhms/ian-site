@@ -126,7 +126,7 @@ export const edgeIndex = (b) => 5 + 3 * sstep(0.2, 0.6, b);
 export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
   const rnd = mulberry32(seed);
   const travel = (WAVE.spawnZ - WAVE.breakZ) / WAVE.speed;     // s from birth to the break
-  const st = { time: 0, nextT: 0, pattern: 0, ids: 0, swellAmp, frame: 0 };
+  const st = { time: 0, nextT: 0, pattern: 0, ids: 0, swellAmp, frame: 0, holdZ: Infinity };
   const waves = [];
 
   function newWave(arrival) {
@@ -148,6 +148,7 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
     const v0 = sectionAt(WAVE.peakX)[1] * w.vm;
     if (tau <= 0) { w.P = v0 * tau; return; }
     if (w.P < 0) w.P = 0;
+    if (w.P === 0 && w.zc > st.holdZ) return;
     let left = dt;
     while (left > 1e-6) {           // sub-steps so a long frame (or the pre-roll) integrates the sections properly
       const h = Math.min(left, 0.1);
@@ -350,6 +351,8 @@ export function createOcean({ seed = 7, swellAmp = 1 } = {}) {
       for (const w of waves) if (w.T >= st.time - 0.5 && (!best || w.T < best.T)) best = w;
       return best ? { wave: best, in: best.T - st.time } : null;
     },
+    /** The guide's first waves: a wave that has not broken yet does not break as long as its crest is outside z (Infinity: every wave breaks). */
+    holdBreak(z) { st.holdZ = z; },
     /** The point on the face of wave w at x where the water is `frac` of the wave's height (under a lip: on the wall, not on the lip):
      * out.p = metres in front of the crest, out.y. */
     faceAt(w, x, frac, out) {

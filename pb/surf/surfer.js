@@ -61,7 +61,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
   const s = {
     mode: 'paddle', t: 0, x: WAVE.peakX + 10, z: 18, y: 0, vx: 0, vz: 0, vy: 0, phi: Math.PI / 2,
     spin: 0, spinVel: 0, spinHeld: false, spun: 0, flip: 0, flipTarget: 0, flipRate: 0, airT: 0, grabT: 0, grab: 0, fakie: false, fakieT: 0,
-    lean: 0, crouch: 0, pump: 0, paddlePhase: 0, paddling: 0, stand: 0, caught: false, share: 0, onFace: false,
+    lean: 0, crouch: 0, pump: 0, paddlePhase: 0, paddling: 0, strokeT: 99, popT: 0, stand: 0, caught: false, share: 0, onFace: false,
     gap: Infinity, inTube: false, b: 0, p: 0, prof: -1, waveId: 0, speed: 0, steer: 0, steerRate: 0,
     duckCool: 0, slowT: 0, wipeReason: '', pushT: 0, rolledBy: 0, sink: 0, tumble: 0, nx: 0, ny: 1, nz: 0, airDir: 0,
     lastJump: false, lastDown: false, lateTakeoff: false, wantRevert: 0,
@@ -134,7 +134,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       const along = s.vx * dx + s.vz * dz;
       if (along < SURF.paddleMax) { ax += dx * SURF.paddleAccel * pulse; az += dz * SURF.paddleAccel * pulse; }
       s.strokes = (s.strokes || 0) + dt;
-    } else s.paddling = Math.max(0, s.paddling - dt * 3);
+      s.strokeT = 0;
+    } else { s.paddling = Math.max(0, s.paddling - dt * 3); s.strokeT += dt; }
     // waiting for a set on quiet water he sits up on his board; a stroke, a turn or a wave under him and he lies down again
     const isWaiting = !inp.up && Math.abs(inp.steer) < 0.2 && s.climb === 0 && s.t > 1 && sm.gz < 0.25 && !isBroken(sm);
     s.sitT = isWaiting ? s.sitT + dt : 0;
@@ -144,7 +145,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const towardsBeach = -dz, pull = G * (0.2 + 0.6 * clamp(towardsBeach + 0.3, 0, 1));
     ax += -pull * sm.gx / (1 + sm.gx * sm.gx); az += -pull * sm.gz / (1 + sm.gz * sm.gz);
     const faceNow = !!sm.w && sm.gz > 0.06 && sm.p > -0.5 && sm.b < 1.5;
-    if (faceNow && inp.up && towardsBeach > 0.3) { const a = SURF.catchAssist * (s.assist ? 1.4 : 1) * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
+    if (faceNow && (inp.up || (s.assist && s.strokeT < SURF.assistStroke)) && towardsBeach > 0.3) { const a = SURF.catchAssist * (s.assist ? 1.4 : 1) * Math.min(sm.gz, 0.9) * towardsBeach; ax += dx * a; az += dz * a; }
     s.vx += ax * dt; s.vz += az * dt;
     const wz = waterVel(sm);
     const k = (faceNow ? SURF.paddleDrag * 0.45 : SURF.paddleDrag) * dt;
@@ -166,8 +167,9 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.share = -s.vz / c;
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55 && !hasFaded(sm2);
     s.caught = s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
-    if (inp.jumpPressed) pop(sm2);
-    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; s.isUnder = false; s.caught = false; onEvent('duck', {}); }
+    s.popT = Math.max(0, s.popT - dt);
+    if (inp.jumpPressed || (s.popT > 0 && s.caught)) pop(sm2);
+    else if (inp.downPressed && s.duckCool <= 0 && !(s.assist && s.caught)) { setMode('duck'); s.duckCool = 99; s.sink = 0; s.isUnder = false; s.caught = false; onEvent('duck', {}); }      // (the guide: the wrong button does not cost a beginner the wave)
     // too late: lying on the face where the lip pitches = over the falls
     const zone = s.mode === 'paddle' && sm2.w ? dangerZone(sm2.b, sm2.p, sm2.h) : null;
     if (zone === 'lip' && !s.assist && sm2.y > sm2.h * 0.45) wipe('late');
@@ -191,11 +193,11 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
       s.phi = wrapAngle(s.phi);
       setMode('ride', { late: s.lateTakeoff, early: !wasCaught });
       s.vx = Math.cos(s.phi) * v; s.vz = Math.sin(s.phi) * v;
-      s.stand = 0; s.caught = false; s.slowT = 0;
+      s.stand = 0; s.caught = false; s.slowT = 0; s.popT = 0;
       onEvent('takeoff', { late: s.lateTakeoff, early: !wasCaught, b: sm.b });
       return;
     }
-    if (s.assist) return;            // the guide: a too early pop-up does nothing
+    if (s.assist) { s.popT = SURF.assistPop; return; }            // the guide: pressed too early, he stands up as soon as the wave has him
     // only on a wave's face is standing up too early a fall; on flat water / the back of a wave nothing happens (a first-timer
     // pressing Space while waiting used to fall off his board: "Ze fréi!")
     if (!s.onFace) return;

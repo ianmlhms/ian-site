@@ -18,6 +18,9 @@ const DRIVER = () => {
     const id = S.tutorial.stepId, s = S.player.s, riding = s.mode === "ride" || s.mode === "air";
     k++;
     S.ap.trick = false; S.ap.flip = false;
+    // the guide's card is the only instruction: the status line only ever shows the time in the tube
+    const line = document.querySelector("#hudStatus").textContent;
+    if (id && id !== "done" && line && !/^Tube! [\d.,]+ s( · \d+ s (geséchert|safe))?$/.test(line)) (window.__twoLines ||= []).push(`${id}: ${line}`);
     if (id === "pump" && s.mode === "ride") { S.ap.on = false; S.setInput({ up: true, steer: -0.35 }); return; }
     if (id === "turn" && s.mode === "ride") { S.ap.on = false; S.setInput({ steer: Math.floor(k / 7) % 2 ? 1 : -1, up: true }); return; }
     if (id === "duck" && s.mode === "paddle") { S.ap.on = false; S.setInput(k % 6 < 2 ? { down: true } : {}); return; }
@@ -50,7 +53,7 @@ export const flow = {
     await until(page, () => window.__surf.game.phase === "play");
     await page.keyboard.down("KeyW"); await h.pause(500); await page.keyboard.up("KeyW");
     let c = await card();
-    h.expect(c.shown && c.step === "peak" && /[Pp]eak/.test(c.text), `the guide shows step 1 (${JSON.stringify(c)})`);
+    h.expect(c.shown && c.step === "peak" && /Paddelen|Paddle/.test(c.text), `the guide shows step 1 (${JSON.stringify(c)})`);
     h.expect(c.caps.includes("W") && c.caps.includes("A"), `with the keyboard keys as caps (${c.caps})`);
     await save("desktop-1");
 
@@ -64,6 +67,7 @@ export const flow = {
     const order = ["peak", "wave", "stand", "steer", "pump", "turn", "air", "tube", "duck", "done"];
     const ok = seen.every((id, i) => i === 0 || order.indexOf(id) === order.indexOf(seen[i - 1]) + 1 || (id === "wave" && seen[i - 1] === "stand"));
     h.expect(ok && seen[seen.length - 1] === "done" && order.every((id) => seen.includes(id)), `every step came, in order, each only after it was done (${seen.join(" > ")})`);
+    h.eq(await page.evaluate(() => window.__twoLines || []), [], "never a second instruction in the status line");
     const fin = await page.evaluate(() => ({ active: window.__surf.tutorial.active, ls: localStorage.getItem("pb_surf_tut"), tut: window.__surf.progress().tut }));
     h.eq([fin.active, fin.ls, fin.tut], [false, "1", 1], "finished: remembered in local storage and in the save");
     await page.evaluate(() => { clearInterval(window.__tutDriver); window.__surf.ap.on = false; window.__surf.setInput(null); });
@@ -89,7 +93,7 @@ export const flow = {
     let lay = await layout();
     h.expect(lay.hit === 0 && lay.isHeadOk && lay.inside && lay.right < 0.4, `the guide card overlaps no control nor the points, and leaves the middle to the surfer (${JSON.stringify(lay)})`);
     await page.setViewportSize({ width: 667, height: 375 });
-    await page.evaluate(() => { document.querySelector("#tutText").textContent = "Stay close to the lip and crouch: that is how you get into the tube."; });
+    await page.evaluate(() => { document.querySelector("#tutText").textContent = "Stay close to the foam and crouch: the wave rolls over you, that is the tube."; });
     lay = await layout();
     h.expect(lay.hit === 0 && lay.isHeadOk && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
     const toast = await page.evaluate(() => {
@@ -111,7 +115,7 @@ export const flow = {
     await page.setViewportSize({ width: 1180, height: 820 });
     const fall = await page.evaluate(() => {
       const el = document.querySelector("#hudBanner"), was = [el.textContent, el.className];
-      el.textContent = "Wipeout! D'Lëps huet dech erwëscht! Kette verluer (−1.498)"; el.className = "banner bad show";
+      el.textContent = window.__surf.tutorial.failText("over"); el.className = "banner bad show";
       const view = document.querySelector("#surfCanvas").getBoundingClientRect(), bottom = +((el.getBoundingClientRect().bottom - view.top) / view.height).toFixed(2);
       const card = getComputedStyle(document.querySelector(".stut")).visibility;
       [el.textContent, el.className] = was;
@@ -123,6 +127,10 @@ export const flow = {
     await page.evaluate(() => { window.__surf.player.place(16, 0, -Math.PI / 2); });
     await until(page, () => window.__surf.tutorial.stepId === "wave", 8000).catch(() => {});
     await save("phone-2");
+    h.step("a missed wave (he only lies there): one sentence says what to do differently");
+    await until(page, () => /fort|gone/.test(document.querySelector("#hudBanner.bad.show")?.textContent || ""), 25000).catch(() => {});
+    const missed = await page.evaluate(() => [document.querySelector("#hudBanner").textContent, window.__surf.tutorial.failText("stand")]);
+    h.eq(missed[0], missed[1], "the wave had him: press \"stand up\" sooner");
     await page.click("#tutSkip");
     await h.pause(300);
     h.eq(await page.evaluate(() => [window.__surf.tutorial.active, document.querySelector(".stut").hidden]), [false, true], "skip closes the guide");

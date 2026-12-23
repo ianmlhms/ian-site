@@ -108,8 +108,8 @@ export const flow = {
     h.step("the guide far from the peak: 'back to the peak', never 'turn to the beach'");
     await S(() => { const G = window.__surf; G.tutorial.start(); G.tutorial.st.i = 1; G.lineup.cancel(); G.player.place(30, -120, Math.PI / 2); });
     await h.pause(800);
-    const far = await S(() => document.querySelector("#tutText").textContent);
-    h.expect(/zréck bei de Peak/i.test(far) && !/Strand/.test(far), `120 m inside, the guide says: "${far}"`);
+    const far = await S(() => ({ text: document.querySelector("#tutText").textContent, arrow: document.querySelector("#hudNav").hidden ? "" : document.querySelector("#hudNav").textContent.trim() }));
+    h.expect(/dem Feil uewen no/.test(far.text) && !/Strand/.test(far.text + far.arrow) && /Op de Peak/.test(far.arrow), `120 m inside, the guide says: "${far.text}", the arrow "${far.arrow}"`);
     await S(() => window.__surf.tutorial.stop());
 
     h.step("iPad portrait: the wave card leaves the touch buttons free, the status line clears the top buttons");

@@ -38,6 +38,9 @@ function param(name) {
   return null;
 }
 const BEAT_MS = (QCTL.BEAT_PROOF + 1) * 1000 / 60;      // just long enough to prove a 60 Hz display
+const FAIL_MS = 3600;            // the guide's sentence after a fall or a missed wave: time to read it
+const ALONG_WAVE = -0.15;        // rad: the way along the wave (it peels towards +x), a little down the face
+const GUIDE = { startIn: 13, firstWave: 40 };      // m inside the peak he starts with the guide / s until a wave comes on its own (the guide sends it sooner)
 const GFX = () => window.ArcadeGfx || null;
 const manualPick = () => !param('q') && !!GFX() && GFX().choice() !== 'auto';
 function pickQuality() {
@@ -127,7 +130,7 @@ async function boot() {
     if (a === 'resume') { if (game.phase === 'play') resume(); return; }
     if (a === 'start') { startGame(data); return; }
     if (a === 'help') { if (ui.isHelpOpen()) { closeHelp(); return; } openHelp(); return; }
-    if (a === 'tutorial') { startGame('free'); tutorial.start(); return; }
+    if (a === 'tutorial') { tutorial.start(); startGame('free'); return; }
     if (a === 'helpClose') { closeHelp(); return; }
     if (a === 'time') { const id = env.cycleTime(); ui.toast(`${T.time}: ${env.uniforms && labelOf('time', id)}`); saveSettings(); return; }
     if (a === 'weather') { const id = env.cycleWeather(); ui.toast(`${T.weather}: ${labelOf('weather', id)}`); saveSettings(); return; }
@@ -172,8 +175,9 @@ async function boot() {
     ui.closeMenu(); ui.hideResult(); hideCard(); ui.closeHelp(); helpPaused = false;
     input.setEnabled(true); document.body.classList.remove('menuopen');
     lineup.cancel(); events.length = 0; game.lostChain = 0; game.freeze = false;
-    ocean.prime(13);                       // a calm start: no broken wave passes the start in the first seconds
-    player.place(PEAK.x - 6 + rnd() * 4, PEAK.z - 22, Math.PI / 2);
+    if (!tutorial.active && param('tut') !== '0' && !tutorialDone(progress)) tutorial.start();
+    ocean.prime(tutorial.active ? GUIDE.firstWave : 13);                       // a calm start: no broken wave passes the start in the first seconds
+    player.place(PEAK.x - 6 + rnd() * 4, PEAK.z - (tutorial.active ? GUIDE.startIn : 22), Math.PI / 2);
     effects.clearWake();
     if (game.mode === 'heat') reporter.heatStart(); else reporter.freeStart();
     chase.snap(camTarget());
@@ -181,14 +185,14 @@ async function boot() {
     canvas.focus({ preventScroll: true });
     audio.start();
     ui.setMode(game.mode);
-    if (!tutorial.active && param('tut') !== '0' && !tutorialDone(progress)) tutorial.start();
   }
   function toPeak() {
     const s = player.s;
     if (s.mode === 'ride' || s.mode === 'air') return;
     if (game.riding) finishWave(false);
     game.fade = 1;
-    player.place(...peakSpot(ocean, PEAK, rnd));
+    const [x, z, phi] = peakSpot(ocean, PEAK, rnd);
+    player.place(x, z, tutorial.facesBeach ? -phi : phi);
     lineup.cancel();
     effects.clearWake();
     chase.snap(camTarget());
@@ -241,7 +245,7 @@ async function boot() {
         game.riding = true; stats.takeoffs++; game.rideStartX = s.x;
         scoring.start(s.waveId, { late: data.late });
         hideCard();
-        ui.bannerShow(data.early ? T.early.replace('!', '') + '…' : T.rideIt, false, 900);
+        if (!tutorial.active) ui.bannerShow(data.early ? T.early.replace('!', '') + '…' : T.rideIt, false, 900);      // (the guide's card says it)
         audio.splash(0.8); effects.burst(s.x, s.y, s.z, 10, 0.6);
       } else if (type === 'wipe') {
         stats.wipes++;
@@ -250,12 +254,16 @@ async function boot() {
         if (game.riding) finishWave(false); else { lineup.rideEnded(); game.lostChain = 0; }      // (lying down there is no chain: the last ride's loss came up again)
         // a wipeout loses the open chain: say so (the wave card shows the points that were lost)
         const lostTxt = game.lostChain > 0 ? ` ${T.chainLost} (−${num(game.lostChain)})` : '';
-        ui.bannerShow(data.reason === 'pushed' ? T.pushed : `${T.wipeout} ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
+        const fail = tutorial.active && tutorial.failText(data.reason);
+        if (fail) ui.bannerShow(fail, true, FAIL_MS);
+        else ui.bannerShow(data.reason === 'pushed' ? T.pushed : `${T.wipeout} ${txt}${lostTxt}`, true, lostTxt ? 2600 : 1900);
       } else if (type === 'pushed' && data.soft) {
         lineup.rideEnded();
-        ui.bannerShow(T.pushed, true, 1400); audio.splash(0.6); effects.splash(s.x, s.y, s.z, 6);
+        ui.bannerShow((tutorial.active && tutorial.failText('pushed')) || T.pushed, true, tutorial.active ? FAIL_MS : 1400); audio.splash(0.6); effects.splash(s.x, s.y, s.z, 6);
       } else if (type === 'rideEnd') {
-        ui.bannerShow({ over: T.kickout, slow: T.slow, shallow: T.shallow }[data.reason] || T.over, false, 1200);
+        const fail = tutorial.active && tutorial.failText(data.reason);
+        if (fail) ui.bannerShow(fail, true, FAIL_MS);
+        else ui.bannerShow({ over: T.kickout, slow: T.slow, shallow: T.shallow }[data.reason] || T.over, false, 1200);
         finishWave(true);
       } else if (type === 'land') {
         stats.lands++;
@@ -350,12 +358,20 @@ async function boot() {
         }
         if (n >= 8) acc = 0;
         if (tutorial.active) {
-          const s0 = player.s, nxt0 = ocean.nextArrival();
+          const s0 = player.s, peakDist = Math.hypot(PEAK.x - s0.x, PEAK.z - s0.z);
+          // the next wave to reach him: its crest is not past him yet
+          const near = ocean.waves.reduce((best, w) => (w.zc > s0.z - 3 && (!best || w.zc < best.zc) ? w : best), null);
           let nearCurl = false;
           if (s0.waveId) { const w0 = ocean.waves.find((x) => x.id === s0.waveId); nearCurl = !!w0 && Math.abs(ocean.peelX(w0) - s0.x) < 12; }
-          const r = tutorial.frame(dt, { s: s0, inp, peakDist: Math.hypot(PEAK.x - s0.x, PEAK.z - s0.z), nextIn: nxt0 ? nxt0.in : 99, tubeT: scoring.st.tubeT, nearCurl });
-          if (r && r.wantWave && nxt0 && nxt0.in > r.wantWave) ocean.scheduleNext(r.wantWave);
-        }
+          const r = tutorial.frame(dt, {
+            s: s0, inp, peakDist, tubeT: scoring.st.tubeT, nearCurl, waveId: near ? near.id : 0, waveIn: near ? (near.zc - s0.z) / WAVE.speed : 99,
+            danger: s0.mode === 'paddle' && !!dangerAhead(ocean, s0.x, s0.z, 8, tmpState), liftIn: peakDist > lineupDist() ? lineup.left : -1,
+          });
+          if (r) ocean.holdBreak(r.holdZ);
+          if (r && r.wantWave) ocean.scheduleNext(r.wantWave + s0.z / WAVE.speed);
+          if (r && r.lift) toPeak();
+          if (r && r.miss) ui.bannerShow(tutorial.failText(r.miss), true, FAIL_MS);
+        } else ocean.holdBreak(Infinity);
         if (lineup.frame(dt, { s: player.s, riding: game.riding, peakDist: Math.hypot(PEAK.x - player.s.x, PEAK.z - player.s.z), autoDist: lineupDist() }) === 'go') toPeak();
         if (game.mode === 'heat') {
           if (!tutorial.active) game.heatLeft -= dt;
@@ -457,6 +473,7 @@ async function boot() {
       const dx = PEAK.x - s.x, dz = PEAK.z - s.z, d = Math.hypot(dx, dz);
       const camYaw = Math.atan2(camera.getWorldDirection(tmpV).z, tmpV.x);
       const ang = wrapAngle(Math.atan2(dz, dx) - camYaw);
+      if (tutorial.active) { showGuideNav(camYaw, ang, d); ui.setStatus(''); return; }      // (one instruction at a time: the guide's card has it)
       ui.setNav(d > 6 ? ang : null, d, T.peak);
       // whitewater / a pitching lip about to reach him: duck dive now (a press up to ~1.4 s early works: the duck lasts while it passes)
       const danger = s.mode === 'paddle' && dangerAhead(ocean, s.x, s.z, 8, tmpState);
@@ -469,15 +486,24 @@ async function boot() {
       else if (d <= 14 && nxt) ui.setStatus(`${T.wait} · ${T.next.replace('{s}', Math.max(0, Math.ceil(nxt.in)))}`);
       else ui.setStatus('');
     } else {
-      ui.setNav(null);
+      if (tutorial.active) showGuideNav(s.phi); else ui.setNav(null);
       // in the tube: the time, what is already banked (safe from a wipeout), a warning when the foam ball is close behind him
       const ti = scoring.tubeInfo(), sec = (v) => dec(v);
       // the foam ball: warned early enough for a human (time to contact at the current closing speed, or close in metres)
       const foamGap = s.foamD - s.pocket;
       const foamNear = s.inTube && s.foamD < 50 && (foamGap < SURF.foamWarnD || (s.foamClose > 0.3 && foamGap / s.foamClose < SURF.foamWarnT));
-      const extra = (ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '') + (foamNear ? ` · ${T.faster}` : '');
+      const extra = (ti.bankT > 0 ? ` · ${Math.round(ti.bankT)} s ${T.tubeSafe}` : '') + (foamNear && !tutorial.active ? ` · ${T.faster}` : '');
       ui.setStatus(s.inTube ? `${T.tube} ${sec(ti.t)} s${extra}` : '', s.inTube ? (foamNear ? 'tube warn' : 'tube') : '');
     }
+  }
+  /** The arrow of the guide points where its card says: the peak (with the metres), the beach, along the wave, or nowhere. ahead = what
+   * is straight up on the arrow: the way the camera looks; riding, the nose of the board (arrow to the right = steer to the right). */
+  function showGuideNav(ahead, peakAngle = 0, metres = 0) {
+    const { nav } = tutorial;
+    if (nav === 'peak') ui.setNav(peakAngle, metres, T.peak);
+    else if (nav === 'beach') ui.setNav(wrapAngle(-Math.PI / 2 - ahead), null, T.beach);
+    else if (nav === 'along') ui.setNav(wrapAngle(ALONG_WAVE - ahead), null, T.along);
+    else ui.setNav(null);
   }
   const focusPos = new THREE.Vector3();
   const tmpV = new THREE.Vector3(), tmpState = { b: 0, hf: 1, h: 0, e: 0 };

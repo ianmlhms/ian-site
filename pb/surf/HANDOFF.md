@@ -519,3 +519,23 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
 - **Camera at a fall and a duck dive**: a wave's wall between them = it cuts at once, in the air or in the water (at most 0.15 s hidden in 174 falls, `lostInFalls`), and at a
   duck dive it crosses the surface together with him.
 - **Save**: goes out through the arcade's `window.__pbSaveNow` (also arrives while the page closes) and when the app is put away; flow `=saves-reload` (`SAVE_GAMES=surf`).
+
+## The beginner (23 Dec 2026)
+- **Measured with a clumsy newcomer** (`scripts/surf/newcomer.mjs`: empty save, reads only the screen, 0.6-1.5 s late, turns the wrong way
+  first, taps instead of holding, hits wrong buttons, dreams; virtual clock without drawing, ~3 s per run; `--check` for a pass / fail,
+  `--calm`, `--all`, `--never stand`, `--live <dir>` for real time with pictures). Before: 17 of 20 stood within two minutes (half after
+  43-60 s) but only 6-7 of 20 rode for 4 s, and 22-23 % of the time two different instructions were on the screen. After: 20 of 20 on
+  iPad, phone and desktop, half after 17-20 s, all ride for 4 s, never two instructions.
+- **One instruction at a time**: while the guide runs its card is the only one. `updateHud` leaves the status line empty (only the time in
+  the tube), the arrow points where the card says (`tutorial.nav`: peak / beach / along the wave), the wave card has no button.
+- **The wave waits for him** (guide only): `ocean.holdBreak(z)` = an unbroken wave does not break while its crest is outside z, so
+  nothing rolls over him and he can lie on it until he finds the button (9 s, then back to the peak); it breaks 5 s after he first
+  stood up (1.5 s on later rides). The next wave is sent 6.5 s after he has turned to the beach, before that it stays far out.
+- **Forgiving take-off** (`s.assist`): a stroke in the last 2.5 s is enough (`assistStroke`), "stand up" pressed up to 1.5 s early is
+  remembered (`assistPop`), "duck" pressed on the wave does nothing. He starts 13 m from the peak instead of 22.
+- **Every failure has one sentence** (`failText`, lb + en): fall reasons, the ways a ride ends, a missed wave (not turned / not paddled /
+  not stood up), 3.6 s in the place of the card.
+- Outside the guide nothing changed: 12 of 12 simulator runs (scripts/surf/sim.mjs with a seeded Math.random) are byte-identical to 5e00c77d.
+- **Open** (paused 23 Dec 2026 at Ian's request, nothing half done): no real iPad / iPhone and no real beginner has tried the new guide;
+  gamepad not tried; somebody who never turns to the beach only keeps seeing the same card (the wave waits, no extra help after a
+  while); the long real-time bug hunt (`human-hunt.mjs`, scenarios first + clumsy) has not been repeated on this version.
