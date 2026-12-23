@@ -16,7 +16,7 @@ import { TILE_ID, tileRect } from './leaf-textures.js';
 const THREE = window.THREE;
 const BEECH_BARK = [0.56, 0.58, 0.52];
 const OAK_BARK = [0.44, 0.38, 0.31];
-const BARK_BEECH = -3, BARK_DARK = -2;      // aLeaf: >= 0 a leaf atlas tile, -1 plain vertex colours, -2 painted dark furrowed bark (oak, dead wood), -3 painted smooth grey beech bark
+const EVERGREEN = -0.75, BARK_BEECH = -3, BARK_DARK = -2;      // aLeaf: >= 0 a leaf atlas tile, -1 plain vertex colours (far crowns: they turn in autumn), -0.75 the same but always green, -2 painted dark furrowed bark (oak, dead wood), -3 painted smooth grey beech bark
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const SPECIES_STYLE = Object.freeze({
   beech: { bark: BEECH_BARK, fork: 0.5, crownR: 0.27, trunkR: 0.0148, limbs: 5, tile: TILE_ID.beech, tint: [1.0, 1.0, 0.94], clusterSize: 0.1, lean: 0.03 },
@@ -216,7 +216,7 @@ export function buildHedge() {
   const crown = { cx: 0, cy: 0.5, cz: 0, rad: 0.7 };
   const style = { tile: TILE_ID.shrub, tint: [2.3, 2.2, 1.7] };
   // the dense dark inside: without it a hedge is a row of loose leaves
-  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 0.8 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; });
+  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 0.8 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; }, null, EVERGREEN);
   for (let i = 0; i < 9; i++) addCluster(b, rng, V3((i / 8 - 0.5) * 1.1, i % 3 === 2 ? 0.6 : 0.2 + 0.2 * rng(), i % 3 === 2 ? 0 : (i % 3 - 0.5) * 0.42), 0.27, 4, crown, style, 1.25);
   return b.build();
 }
