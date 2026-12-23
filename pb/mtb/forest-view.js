@@ -64,7 +64,14 @@ const FRAGMENT = `
   #define NO_RIDER_SHADE
   ${PAINT_LIGHT_GLSL}
   void main(){
-    if (vFade < 0.99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > vFade) discard;
+    // a hedge or a trunk between the camera and the rider lets one see through, in a cone just wide enough for the rider and the bike
+    float seen = vFade;
+    if (uRider.w > 0.5 && vDist < 9.0) {
+      vec3 toRider = uRider.xyz + vec3(0.0, 0.9, 0.0) - cameraPosition, here = vWorld - cameraPosition;
+      float along = dot(here, toRider) / dot(toRider, toRider);
+      if (along > 0.0 && along < 0.94) seen = min(seen, mix(0.12, 1.0, smoothstep(0.9, 1.7, length(here - toRider * along) / along)));
+    }
+    if (seen < 0.99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > seen) discard;
     float tile = floor(vLeaf + 0.001);
     float rnd = fract(vLeaf) * 2.0;
     vec3 N = normalize(vNormal);
