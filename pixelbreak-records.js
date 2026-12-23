@@ -326,6 +326,26 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
  * delivered via {__pbLoadSave:1,data} — games keep whichever has more progress. */
 const SAVE_PREFIX = "pb_save_";
 let saveTimer = null, pendingSave = null, cloudSave;   // undefined = fetching, null = none
+/* A save goes to the cloud only once this game's cloud row has been read (or there is none): until then an old copy on this device
+ * cannot be told from a newer one, and it would replace it. "user:game" -> read; -> the content the cloud is known to hold. */
+const cloudRead = new Set(), cloudHolds = new Map();
+const SYNCED_PREFIX = "pb_synced_";   // updated_at of the last row this device sent: a cloud row no newer than that has nothing this device lacks
+const saveKey = (gameId) => `${session.user.id}:${gameId}`;
+/* the progress of a save, without the time it was written: an unchanged game pushes again on every hide */
+function saveContent(data) {
+  const { savedAt, ts, ...content } = data || {};
+  return JSON.stringify(content);
+}
+function markSynced(gameId, updatedAt) {
+  try { localStorage.setItem(SYNCED_PREFIX + saveKey(gameId), String(Date.parse(updatedAt))); }
+  catch (error) { console.warn("[PB] sync mark not stored", error); }
+}
+function localSave(gameId) {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_PREFIX + gameId) || "null");
+    return data && isSaveData(data) ? data : null;
+  } catch (error) { console.warn("[PB] local save unreadable", error); return null; }
+}
 let lastPush = null;      // the newest save this game session pushed; delivered after the cloud copy (the game keeps whichever has more progress)
 
 const MAX_MESSAGE_SIZE = 256 * 1024, MAX_SAVE_DEPTH = 32;
@@ -518,15 +538,26 @@ function sendCloudSave() {
 
 async function flushSave() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-  const p = pendingSave; pendingSave = null;
+  const p = pendingSave;
   if (!p || !sb || !session) return;
+  const key = saveKey(p.g.id);
+  if (!cloudRead.has(key)) return;   // stays pending (and in localStorage)
+  pendingSave = null;
+  const content = saveContent(p.data), held = cloudHolds.get(key);
+  if (content === held) return;
+  cloudHolds.set(key, content);
   const row = { user_id: session.user.id, game_id: p.g.id, data: p.data, updated_at: new Date().toISOString() };
-  if (isClosing) { sendKeepalive("game_saves?on_conflict=user_id,game_id", row, () => { if (!pendingSave && PB.current === p.g) pendingSave = p; }); return; }
+  const failed = () => {
+    cloudHolds.set(key, held);
+    if (!pendingSave && PB.current === p.g) pendingSave = p;
+  };
+  if (isClosing) { markSynced(p.g.id, row.updated_at); sendKeepalive("game_saves?on_conflict=user_id,game_id", row, failed); return; }
   try {
     const { error } = await sb.from("game_saves").upsert(row, { onConflict: "user_id,game_id" });
     if (error) throw error;
+    markSynced(p.g.id, row.updated_at);
   } catch (err) {
-    if (!pendingSave && PB.current === p.g) pendingSave = p;
+    failed();
     console.warn("[PB] save state failed", err);
   }
 }
@@ -561,24 +592,48 @@ async function loadCloudSave(g) {
   lastPush = null;
   giftCloudSettled = false;
   if (testMode || !sb || !session) { cloudSave = null; return; }
+  const key = saveKey(g.id);
+  cloudRead.delete(key); cloudHolds.delete(key);
+  let row;
   try {
     const { data, error } = await sb.from("game_saves")
-      .select("data").eq("user_id", session.user.id).eq("game_id", g.id).maybeSingle();
+      .select("data,updated_at").eq("user_id", session.user.id).eq("game_id", g.id).maybeSingle();
     if (error) throw error;
     // A slow response for a game the player has already left must not land in
     // cloudSave: the next game's {__pbWantSave} would be answered with it and
     // could adopt another game's progress as its own.
     if (PB.current !== g || seq !== cloudLoadSeq) return;
     cloudSave = (data && data.data) || null;
+    row = data;
   } catch (error) {
     // Not "settled": without knowing the cloud save, no gift may be applied (see deliverGifts).
     console.warn("[PB] cloud save load failed", { game: g.id, error });
     if (PB.current === g && seq === cloudLoadSeq) cloudSave = null;
     return;
   }
+  settleSave(g, key, row);
   sendCloudSave();
   giftCloudSettled = true;   // the cloud save is now posted to the frame (or the account has none): gifts may follow
   void deliverGifts();
+}
+
+/* more progress by the server trigger's own measure (game_saves_keep_progress): rebirth round, then total baked */
+function isAhead(mine, row) {
+  if (!Number.isFinite(mine?.tb) || !Number.isFinite(row.tb)) return false;
+  const rounds = (mine.rbc || 0) - (row.rbc || 0);
+  return rounds > 0 || (rounds === 0 && mine.tb > row.tb);
+}
+/* The cloud row is known now. This device's copy may go up if it is ahead, if nobody wrote the row since this device last did, or if
+ * there is no row; otherwise whatever the game pushed before it saw the row is dropped, and only what it pushes after merging goes up. */
+function settleSave(g, key, row) {
+  cloudRead.add(key);
+  const synced = Number(localStorage.getItem(SYNCED_PREFIX + key));
+  const stored = localSave(g.id);
+  const mine = !row?.data || Date.parse(row.updated_at) <= synced || isAhead(stored, row.data);
+  if (row?.data) cloudHolds.set(key, saveContent(row.data));
+  if (pendingSave?.g === g && !mine) pendingSave = null;
+  if (row?.data && mine && stored) pendingSave = { g, data: stored };   // no row: the game's own push is enough
+  if (pendingSave && !saveTimer) saveTimer = setTimeout(flushSave, 3000);   // time for the game to merge and push first
 }
 
 /* ---------------- running-service resume (Zuch & Tram Sim "Weiderfueren") ----------------

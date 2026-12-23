@@ -7,7 +7,7 @@ import { runIfMain } from "./lib.mjs";
 
 const GAMES = {
   "cookie-clicker": { read: (s) => s.tb, make: (p) => ({ v: 1, c: 0, tb: p, tc: 0, rb: p, st: 0, rbc: 0, gd: "", rs: 0, savedAt: Date.now(), u: [], cu: [], giftIds: [] }) },
-  "idle-empire": { read: (s) => s.lifetime, make: (p) => ({ v: 1, cash: 10, lifetime: p, rb: p, st: 0, rbc: 0, gd: "", sc: 0, rs: 0, owned: {}, managers: {}, investors: 0, giftIds: [], ts: Date.now(), savedAt: Date.now() }) },
+  "idle-empire": { read: (s) => s.lifetime, make: (p) => ({ v: 1, cash: 10, lifetime: p, tb: p, rb: p, st: 0, rbc: 0, gd: "", sc: 0, rs: 0, owned: {}, managers: {}, investors: 0, giftIds: [], ts: Date.now(), savedAt: Date.now() }) },
   "bus-tycoon": { read: (s) => s.tb, make: (p) => ({ v: 1, p: 0, tb: p, rb: p, st: 0, rbc: 0, gd: "", rs: 0, savedAt: Date.now(), owned: {}, upgrades: [], drivers: 0, giftIds: [] }) },
 };
 let cloud = null, writes = [], currentGame = "";
