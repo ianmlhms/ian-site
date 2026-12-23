@@ -10,6 +10,11 @@ const GOAL = {   // put the ball one step before the winning goal and let the ga
 };
 const OVER = { pong: "#overOv", "air-hockey": "#overlay" };
 
+const WAIT = { timeout: 20_000 };
+async function until(test, what) {
+  for (const t = Date.now(); !test();) { if (Date.now() - t > WAIT.timeout) throw new Error("timed out: " + what); await sleep(100); }
+}
+
 async function pair(h, run) {
   const world = createWorld({ hub: createHub() }), players = [];
   try {
@@ -30,22 +35,32 @@ export const flow = {
         const frames = [];
         for (const [p, role] of [[host, "host"], [guest, "guest"]]) {
           await p.page.goto(`${h.origin}/pixelbreak.html?g=${id}`);
-          await sleep(2500);
+          await until(() => p.page.frames().some((f) => f.parentFrame()), `${role}: game frame`);
           const frame = p.page.frames().find((f) => f.parentFrame());
+          await frame.waitForFunction(() => typeof NET !== "undefined" && typeof p1 !== "undefined");
           await frame.evaluate((r) => { mode = r; NET.open("abcd", r); }, role);
           frames.push(frame);
         }
-        await sleep(2000);
         const see = (f) => f.evaluate((sel) => ({ score: [p1.score, p2.score], over: document.querySelector(sel).classList.contains("show") }), OVER[id]);
+        for (const frame of frames) await frame.waitForFunction(() => running, null, WAIT);   // both sides connected
         for (let match = 1; match <= 3; match++) {   // three, so the winning goal falls on different frames
-          await sleep(600 + match * 37);
+          await frames[0].waitForFunction(() => running, null, WAIT);
+          await sleep(match * 37);
           await frames[0].evaluate(GOAL[id]);
-          await sleep(2000);
+          for (const [n, frame] of frames.entries()) {
+            await frame.waitForFunction((sel) => document.querySelector(sel).classList.contains("show"), OVER[id], WAIT)
+              .catch(() => { throw new Error(`match ${match}: no end screen on the ${n ? "guest" : "host"}`); });
+          }
           const [a, b] = [await see(frames[0]), await see(frames[1])];
           h.eq(b, a, `match ${match}: same end on both sides (${a.score.join(":")})`);
-          await frames[0].evaluate(() => document.querySelector("#rematchBtn, #overlay button").click());
-          await sleep(1500);
-          h.eq((await see(frames[1])).over, false, `match ${match}: the rematch reached the guest`);
+          // the panel ignores input for a moment after it appears: press until it is gone on the host
+          await frames[0].waitForFunction((sel) => {
+            const panel = document.querySelector(sel);
+            if (panel.classList.contains("show")) document.querySelector("#rematchBtn, #overlay button").click();
+            return !panel.classList.contains("show");
+          }, OVER[id], { ...WAIT, polling: 200 });
+          await frames[1].waitForFunction((sel) => !document.querySelector(sel).classList.contains("show"), OVER[id], WAIT)
+            .then(() => h.expect(true, `match ${match}: the rematch reached the guest`), () => h.expect(false, `match ${match}: the rematch reached the guest`));
         }
       });
     }
@@ -57,19 +72,22 @@ export const flow = {
           const response = await route.fetch();
           await route.fulfill({ response, body: (await response.text()).replace("var phase = 'lobby';", "var phase = 'lobby'; window.__setPhase = function (v) { phase = v; };") });
         });
-        for (const [p, role] of [[host, "host"], [guest, "guest"]]) { await p.page.goto(`${h.origin}/${id}.html?room=abcd&role=${role}`); await sleep(1500); }
-        await sleep(1500);
-        if (id === "meme") await host.page.click("#startBtn:not([disabled])");
-        else await guest.page.evaluate(() => window.__setPhase("play"));
-        await sleep(1500);
+        for (const [p, role] of [[host, "host"], [guest, "guest"]]) await p.page.goto(`${h.origin}/${id}.html?room=abcd&role=${role}`);
+        if (id === "meme") {
+          await host.page.click("#startBtn:not([disabled])");   // enabled once the guest is in
+          await guest.page.waitForSelector("#capT", WAIT);
+        } else {
+          await sleep(1500);   // shortcut: the staged screen shows nothing to wait for while both join
+          await guest.page.evaluate(() => window.__setPhase("play"));
+        }
         const note = () => guest.page.evaluate(() => { const e = document.getElementById("hostGone"); return !!e && !e.hidden; });
         h.eq(await note(), false, "no notice while the host is there");
         await host.page.context().close();
-        await sleep(3000);
+        await guest.page.waitForFunction(() => { const e = document.getElementById("hostGone"); return !!e && !e.hidden; }, null, WAIT).catch(() => {});
         h.eq(await note(), true, "notice after the host dropped");
       });
     }
   },
 };
 
-runIfMain(flow, import.meta.url);
+runIfMain(import.meta.url, flow);

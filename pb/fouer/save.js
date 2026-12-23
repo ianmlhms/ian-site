@@ -251,7 +251,8 @@ export function createPersistence({ getState, onState, onError, env = browserEnv
       const record = JSON.parse(json);
       const key = JSON.stringify({ ...record, t: 0 });
       if (key === lastKey) return true;
-      if (parent && parent !== win) parent.postMessage({ __pbSave: 1, data: record }, "*");
+      if (win.__pbSaveNow) win.__pbSaveNow(record); // also arrives while the page closes
+      else if (parent && parent !== win) parent.postMessage({ __pbSave: 1, data: record }, "*");
       writeBackup(json);
       lastKey = key; lastError = null;
       return true;

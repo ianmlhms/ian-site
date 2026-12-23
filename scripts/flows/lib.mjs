@@ -657,6 +657,8 @@ export function summaryLines(r) {
 
 /* Lets each flow file run standalone: `node scripts/flows/<file>.mjs` (a power-mode failure is re-run like in run_all). */
 export function runIfMain(importMetaUrl, flow) {
+  // swapped or missing arguments would run nothing and exit 0, which reads as a pass
+  if (typeof importMetaUrl !== "string" || typeof flow?.run !== "function") throw new TypeError("runIfMain(import.meta.url, flow)");
   if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === importMetaUrl) {
     (async () => {
       const first = await runFlow(flow);

@@ -45,7 +45,8 @@ function snapshot() {
 function pushSave() {
   if (TEST_MODE) return;
   try {
-    parent.postMessage({ __pbSave: 1, data: snapshot() }, "*");
+    if (window.__pbSaveNow) window.__pbSaveNow(snapshot()); // also arrives while the page closes
+    else parent.postMessage({ __pbSave: 1, data: snapshot() }, "*");
   } catch (error) {
     console.warn("Tower Defense save failed", error);
   }

@@ -114,8 +114,8 @@ export function createPersistence({getProgress, onBetter, isTestMode = false}) {
     if (event.source !== window.parent || !isRecord(event.data) || event.data.__pbLoadSave !== 1) return;
     const incoming = migrate(event.data.data);
     if (!incoming || !isBetter(incoming, getProgress())) return;
-    lastSent = incoming;            // it came from the hub: no need to send it back
     onBetter(incoming);
+    send();                         // so the hub's local copy follows the cloud
   };
 
   const onHidden = () => { if (document.visibilityState === "hidden") send(); };

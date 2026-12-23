@@ -72,4 +72,4 @@ export const flow = {
     h.expect(errors.length === 0, "no page errors " + errors.join("|"));
   },
 };
-runIfMain(flow);
+runIfMain(import.meta.url, flow);

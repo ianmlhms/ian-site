@@ -96,7 +96,8 @@
     if (parent === window) {
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); }
       catch (error) { warn('Progress save failed', error); notify(text('saveError')); }
-    } else post({ __pbSave: 1, data: { ...progress } });
+    } else if (window.__pbSaveNow) window.__pbSaveNow({ ...progress });   // also arrives while the page closes
+    else post({ __pbSave: 1, data: { ...progress } });
   }
   function mergeSave(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return;

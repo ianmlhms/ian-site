@@ -210,16 +210,16 @@ const SOUND = `<script>(function(){
   window.addEventListener('message',function(e){var d=e.data;if(d&&d.__pbSndMute!==undefined)muted=!!d.__pbSndMute;});
 })();<\/script>`;
 
-/* A save posted while the frame unloads (reload, closing the tab) is never delivered, so games hand theirs over through this: the hub's
- * message handler runs at once. Only while this frame's game is still the open one (the frame is reused for the next game), and not on the
+/* A save posted while the frame unloads (reload, closing the tab) is never delivered, and WebKit has by then removed the hub's event
+ * listeners too, so games hand theirs over through this: a plain call into the hub. Only while this frame's game is still the open one (the frame is reused for the next game), and not on the
  * way out if the stored save was changed by someone else meanwhile (a second tab that played further). */
 const SAVE_NOW = `<script>(function(){
   var last=parent.localStorage.getItem(__PB_KEY__),leaving=false;
-  addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
+  addEventListener('beforeunload',function(){leaving=true});addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
   window.__pbSaveNow=function(data){
     if(!parent.PB||!parent.PB.current||parent.PB.current.id!==__PB_GAME__||(leaving&&parent.localStorage.getItem(__PB_KEY__)!==last))return;
     try{
-      parent.dispatchEvent(new parent.MessageEvent('message',{data:parent.structuredClone({__pbSave:1,data:data}),origin:parent.location.origin,source:window}));
+      parent.PB.storeSave(__PB_GAME__,parent.structuredClone(data));
       last=parent.localStorage.getItem(__PB_KEY__);
     }catch(error){console.warn('[PB] direct save failed',error);parent.postMessage({__pbSave:1,data:data},'*')}
   };
@@ -246,7 +246,7 @@ PB.instrument = (html) => {
   const g = PB.current;
   if (g) {
     inject += `<script>window.__pbHalloween=${halloweenVisible()};<\/script>`;
-    inject += SAVE_NOW.replace("__PB_GAME__", JSON.stringify(String(g.id))).replace(/__PB_KEY__/g, JSON.stringify((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id));
+    inject += SAVE_NOW.replace(/__PB_GAME__/g, JSON.stringify(String(g.id))).replace(/__PB_KEY__/g, JSON.stringify((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id));
     if (window.__pbStreak && !testMode) inject += `<script>window.__pbStreak=${JSON.stringify(window.__pbStreak)};<\/script>`;
     const sv = localStorage.getItem((testMode ? TEST_SAVE_PREFIX : SAVE_PREFIX) + g.id);
     if (sv && isJson(sv)) inject += `<script>window.__pbSave=${sv.replace(/</g, "\\u003c")};<\/script>`;
@@ -270,6 +270,7 @@ PB.onOpenGame = (g, options = {}) => {
   setTestMode(options.testMode === true);
   PB.current = g; gameOpenedAt = performance.now(); weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
 };
+PB.storeSave = (id, data) => { if (PB.current?.id === id) storeSave(PB.current, data); };
 PB.onCloseGame = () => {
   dismissModeDialog(null);
   flushScores(); flushSave(); flushResume(); flushEvent(); netClose();
@@ -329,32 +330,33 @@ function isSaveData(data) {
   return isObject(data) && check(data, 0);
 }
 
+function storeSave(g, data) {
+  if (!isSaveData(data)) return;
+  const json = JSON.stringify(data);
+  if (json.length > MAX_MESSAGE_SIZE) return;
+  if (testMode) {   // test saves stay on this device under their own key: no pb_save_*, no game_saves
+    try { localStorage.setItem(TEST_SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] test save failed", e); }
+    return;
+  }
+  try { localStorage.setItem(SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] local save failed", e); }
+  pendingSave = { g, data: data };
+  // Keep the cached cloud copy current: a game that reloads inside the frame asks again ({__pbWantSave})
+  // and must get its latest progress, not the copy fetched when it was opened (its saves would then be
+  // older than the server's and silently rejected by the keep-progress trigger).
+  // The cached cloud copy stays as fetched. The game's own pushes are remembered next to it and handed back AFTER it: a game that boots with
+  // its local save pushes it before it asks, and replacing the cloud copy with that push hid better cloud progress; handing back only
+  // the cloud copy would on the other hand give a reloaded game something older than what this session already pushed. The games
+  // keep the one with more progress, whatever the order.
+  lastPush = data;
+  savingGameId = g.id;
+  updateSaveHint();
+  if (sb && session && !saveTimer) saveTimer = setTimeout(flushSave, 3000);
+}
 window.addEventListener("message", (e) => {
   if (!isGameMessage(e)) return;
   const d = e.data;
   const g = PB.current; if (!g) return;
-  if (d.__pbSave === 1) {
-    if (Object.keys(d).length !== 2 || !isSaveData(d.data)) return;
-    const json = JSON.stringify(d.data);
-    if (json.length > MAX_MESSAGE_SIZE) return;
-    if (testMode) {   // test saves stay on this device under their own key: no pb_save_*, no game_saves
-      try { localStorage.setItem(TEST_SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] test save failed", e); }
-      return;
-    }
-    try { localStorage.setItem(SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] local save failed", e); }
-    pendingSave = { g, data: d.data };
-    // Keep the cached cloud copy current: a game that reloads inside the frame asks again ({__pbWantSave})
-    // and must get its latest progress, not the copy fetched when it was opened (its saves would then be
-    // older than the server's and silently rejected by the keep-progress trigger).
-    // The cached cloud copy stays as fetched. The game's own pushes are remembered next to it and handed back AFTER it: a game that boots with
-    // its local save pushes it before it asks, and replacing the cloud copy with that push hid better cloud progress; handing back only
-    // the cloud copy would on the other hand give a reloaded game something older than what this session already pushed. The games
-    // keep the one with more progress, whatever the order.
-    lastPush = d.data;
-    savingGameId = g.id;
-    updateSaveHint();
-    if (sb && session && !saveTimer) saveTimer = setTimeout(flushSave, 3000);
-  }
+  if (d.__pbSave === 1 && Object.keys(d).length === 2) storeSave(g, d.data);
   if (d && d.__pbWantSave === 1 && !testMode && cloudSave !== undefined) sendCloudSave();
   if (d.__pbResume === 1) onResumeMessage(g, d);
   if (d.__pbWantResume === 1 && !testMode && g.id === RESUME_GAME && resumeRows) sendCloudResume();

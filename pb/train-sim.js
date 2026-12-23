@@ -269,6 +269,7 @@
     const clean = safe('save clean', () => JSON.parse(JSON.stringify(save)), null);
     if (!clean) return;
     if (parent === window) writeStore(SAVE_KEY, JSON.stringify(clean));
+    else if (window.__pbSaveNow) safe('save to arcade', () => window.__pbSaveNow(clean));   // also arrives while the page closes
     else postToHost({ __pbSave: 1, data: clean });
   }
   function mergeIncoming(data) {
