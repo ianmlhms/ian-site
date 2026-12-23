@@ -224,6 +224,28 @@ function duck(early) {
   }
   return rolled;
 }
+/** Lying down the wave has got him, and he dives instead of standing up: it must roll over him, not take him along under it. */
+function letGo() {
+  const r = { dives: 0, rolled: 0, longest: 0, carried: 0, stillCaught: 0 };
+  for (let seed = 1; seed <= 12; seed++) for (const off of [-4, 4, 12]) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + off;
+    let hit = false, at = -1, z0 = 0;
+    const p = createSurfer({ ocean, onEvent: (t) => { if (t === "wipe") hit = true; } }), s = p.s;
+    p.place(x, w.zc - 12, -Math.PI / 2);
+    for (let i = 0; i < 9 / STEP && !hit; i++) {
+      ocean.step(STEP);
+      const dive = at < 0 && s.caught;
+      p.step(STEP, { steer: 0, up: at < 0, down: false, jump: false, jumpPressed: false, downPressed: dive });
+      if (dive) { at = i; z0 = s.z; r.dives++; }
+      if (at >= 0 && s.mode === "duck") { r.longest = Math.max(r.longest, (i - at) * STEP); r.carried = Math.max(r.carried, z0 - s.z); if (s.caught) r.stillCaught++; }
+      if (at >= 0 && s.mode === "paddle") break;
+    }
+    if (hit && at >= 0) r.rolled++;
+  }
+  return r;
+}
 /** Speed needs a cause. "beach": straight to the beach and on in front of the wave; "cutback": one hard turn at 11 m/s.
  *  gain = the most energy (as m/s) he wins in 0.5 s that no drop explains; left = the speed after the turn; caught = how often the broken water gets him. */
 function speed(kind) {
@@ -251,7 +273,8 @@ const beach = speed("beach"), cut = speed("cutback");
 console.log(JSON.stringify({ beach, cut }));
 
 const ducks = { early: duck(0.7), late: duck(0.05) };
-console.log(JSON.stringify({ ducks }));
+const free = letGo();
+console.log(JSON.stringify({ ducks, free }));
 console.log(JSON.stringify({ fell }));
 
 // the guide calls the next wave in early: it never runs into the one before it (hard cuts in the water, the surfer sank into the wrong wave)
@@ -309,6 +332,7 @@ if (args.includes("--check")) {
   ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
   ok(ducks.early <= 1 && ducks.late >= 9, `a duck dive in time is safe, one at the last moment is not (rolled ${ducks.early} and ${ducks.late} of 12)`);
+  ok(free.dives >= 10 && free.rolled <= 1 && !free.stillCaught && free.longest < 2.4 && free.carried < 4, `diving when the wave has got him lets it roll over (at most ${free.longest.toFixed(1)} s down, ${free.carried.toFixed(1)} m along, ${free.dives} dives)`);
   ok(near.least > -0.5 && near.later < 0.1, `a wave called in early keeps its distance (${near.least.toFixed(1)} m to spare), a late one comes late`);
   ok(wet.barrels > 100 && wet.wrong === 0 && wet.shut < wet.barrels / 100, `under water or in the air under the lip is told apart (${wet.wrong} wrong, ${wet.barrels} points in barrels)`);
   console.log(fails ? `${fails} FAILED` : "all ok");

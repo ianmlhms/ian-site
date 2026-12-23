@@ -167,7 +167,7 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     s.onFace = !!sm2.w && sm2.gz > 0.07 && sm2.p > -0.6 && sm2.b < 1.55 && !hasFaded(sm2);
     s.caught = s.onFace && Math.sin(s.phi) < SURF.catchHeading && s.share >= (s.assist ? 0.52 : SURF.catchShare);      // the guide (tutorial.js) is forgiving
     if (inp.jumpPressed) pop(sm2);
-    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; s.isUnder = false; onEvent('duck', {}); }
+    else if (inp.downPressed && s.duckCool <= 0) { setMode('duck'); s.duckCool = 99; s.sink = 0; s.isUnder = false; s.caught = false; onEvent('duck', {}); }
     // too late: lying on the face where the lip pitches = over the falls
     const zone = s.mode === 'paddle' && sm2.w ? dangerZone(sm2.b, sm2.p, sm2.h) : null;
     if (zone === 'lip' && !s.assist && sm2.y > sm2.h * 0.45) wipe('late');
@@ -205,7 +205,8 @@ export function createSurfer({ ocean, onEvent = () => {} }) {
     const sm = sample(s.x, s.z, s.y + 0.3);
     s.phi += inp.steer * SURF.paddleTurn * 0.5 * dt;
     const dx = Math.cos(s.phi), dz = Math.sin(s.phi);
-    const u = Math.max(1.2, Math.hypot(s.vx, s.vz));
+    // (the wave does not carry him down there: he kept its speed and went along under it until his air was gone)
+    const v = Math.hypot(s.vx, s.vz), u = Math.max(1.2, v - Math.max(0, v - (s.vz < 0 ? 1.2 : SURF.paddleMax)) * Math.min(1, dt * 5));
     s.vx = dx * u; s.vz = dz * u;
     const px = s.x, pz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
