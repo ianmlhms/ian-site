@@ -11,7 +11,7 @@
  *   node scripts/surf/crest-probe.mjs [--root <a pb/surf folder>] [--check]     (--check: the regression test, exit 1 on a failure) */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { registerHooks } from "node:module";
+import { createRequire, registerHooks } from "node:module";
 
 // bots.js draws its surfers with three.js: headless they are nobody
 registerHooks({ load: (url, ctx, next) => (url.endsWith("/surfer-model.js") ? { format: "module", shortCircuit: true, source: "export const createSurferModel = () => ({ update() {}, setVisible() {} }); export const placeModel = () => {};" } : next(url, ctx)) });
@@ -203,6 +203,39 @@ function falls() {
 }
 const fell = falls();
 
+/** Falls in the tube and in the lip with the chase camera: how long the wave stands between it and him (s, the worst of all falls). */
+async function lostInFalls() {
+  globalThis.window = globalThis;
+  globalThis.THREE = createRequire(import.meta.url)("../../assets/vendor/three/three-0.160.0.min.js");
+  const { createChaseCam } = await mod("camera.js");
+  const r = { n: 0, worst: 0 };
+  const LINES = [() => 0, (t) => 0.5 * Math.sin(t * 2), () => -0.35, (t) => 0.35 * Math.sin(t * 1.1 + 1), (t) => -0.6 * Math.sin(t * 1.5)];
+  for (let seed = 1; seed <= 60; seed++) {
+    const ocean = createOcean({ seed }); ocean.prime(6);
+    for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
+    const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + 4 + (seed % 7) * 2, face = {};
+    const p = createSurfer({ ocean, onEvent() {} }), s = p.s, cam = new THREE.PerspectiveCamera(60, 1.6), chase = createChaseCam(cam, ocean);
+    ocean.faceAt(w, x, 0.3 + (seed % 4) * 0.15, face);
+    p.place(x, w.zc - face.p, -0.3); p.forceRide(-0.3, 8 + (seed % 4));
+    chase.snap({ ...s });
+    let t = 0, lost = 0;
+    for (let i = 0; i < 14 / STEP && t < 1.2 && (!t || s.mode === "wipe"); i++) {
+      ocean.step(STEP);
+      p.step(STEP, { steer: LINES[seed % LINES.length](i * STEP), up: seed % 5 === 1, down: seed % 5 === 2 || seed % 5 === 3, jump: false, jumpPressed: false, downPressed: false });
+      if (i % 2) continue;
+      chase.update(2 * STEP, { ...s });
+      if (s.mode !== "wipe") continue;
+      t += 2 * STEP;
+      const c = cam.position, isWet = (u) => ocean.inWater(c.x + (s.x - c.x) * u, c.y + (s.y + 0.45 - c.y) * u, c.z + (s.z - c.z) * u);
+      const wet = Array.from({ length: 17 }, (_, k) => isWet(0.05 + k * 0.05)).filter(Boolean).length;
+      if (isWet(0) ? wet < 17 : wet > (isWet(1) ? 4 : 0)) lost += 2 * STEP;      // (from the air a little way into the water he is still seen)
+    }
+    if (t) { r.n++; r.worst = Math.max(r.worst, lost); }
+  }
+  return r;
+}
+const lost = await lostInFalls();
+
 /** Paddling out into the whitewater and ducking `early` s before it is there: how many of 12 get rolled. */
 function duck(early) {
   let rolled = 0;
@@ -331,6 +364,7 @@ if (args.includes("--check")) {
   ok(fell.n >= 16 && fell.step < 16 && fell.leash < 2.2, `a fall is one path through the water, the board on its leash (${fell.n} falls, at most ${fell.step.toFixed(0)} m/s, ${fell.leash.toFixed(1)} m of leash)`);
   ok(fell.dry < 0.5 && fell.buried === 0 && fell.rolled > 6 && fell.long < 2.6, `he is rolled under water, not in the air or the reef (${fell.dry.toFixed(1)} s dry, ${fell.buried} s in the reef)`);
   ok(fell.worstHead < 0.35, `and comes up with his head out (off by ${fell.worstHead.toFixed(2)} m)`);
+  ok(lost.n >= 30 && lost.worst < 0.3, `the camera keeps him in view when he falls in the tube (at most ${lost.worst.toFixed(2)} s hidden, ${lost.n} falls)`);
   ok(ducks.early <= 1 && ducks.late >= 9, `a duck dive in time is safe, one at the last moment is not (rolled ${ducks.early} and ${ducks.late} of 12)`);
   ok(free.dives >= 10 && free.rolled <= 1 && !free.stillCaught && free.longest < 2.4 && free.carried < 4, `diving when the wave has got him lets it roll over (at most ${free.longest.toFixed(1)} s down, ${free.carried.toFixed(1)} m along, ${free.dives} dives)`);
   ok(near.least > -0.5 && near.later < 0.1, `a wave called in early keeps its distance (${near.least.toFixed(1)} m to spare), a late one comes late`);

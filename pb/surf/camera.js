@@ -57,9 +57,9 @@ export function createChaseCam(camera, ocean) {
   /** In the air pocket under a lip, with room below and above. */
   const isAir = (p, below, above) => [-below, 0, above].every((d) => !ocean.inWater(p.x, p.y + d, p.z));
   /** Does the camera, where it hangs now, see him? (No water, no lip in between.) */
-  function isSeen(t) {
+  function isSeen(t, o = off) {
     for (let u = 0.03; u < 0.93; u += 0.06) {
-      if (ocean.inWater(t.x + off.x * (1 - u), t.y + 0.9 * u + off.y * (1 - u), t.z + off.z * (1 - u))) return false;
+      if (ocean.inWater(t.x + o.x * (1 - u), t.y + 0.9 * u + o.y * (1 - u), t.z + o.z * (1 - u))) return false;
     }
     return true;
   }
@@ -178,10 +178,13 @@ export function createChaseCam(camera, ocean) {
       let ux = fx, uz = fz, isWalled = false;                    // under water: where it looks; a wave's wall stands between them
       if (under) {
         const place = (a) => { ux = fx * Math.cos(a) - fz * Math.sin(a); uz = fx * Math.sin(a) + fz * Math.cos(a); want.set(t.x - ux * 3.2, t.y + 0.35, t.z - uz * 3.2); };
-        const isOpen = (a) => { place(a); return allWater(want.x, want.y, want.z, t); };
-        if (ocean.sample(t.x, t.z, t.y, smp).y - t.y > DEEP) {
-          isWalled = !allWater(pos.x, pos.y, pos.z, t);
+        // thrown off inside the tube he is in the air first: so is the camera, or it would look at him out of the wave's wall
+        const isInAir = isFallen && !ocean.inWater(t.x, t.y + 0.4, t.z);
+        const isOpen = (a) => { place(a); return isInAir ? isSeen(t, tmpW.copy(want).sub(tgt.set(t.x, t.y, t.z))) : allWater(want.x, want.y, want.z, t); };
+        if (isInAir || ocean.sample(t.x, t.z, t.y, smp).y - t.y > DEEP) {
+          isWalled = !(isInAir ? isSeen(t) : allWater(pos.x, pos.y, pos.z, t));
           if (!isOpen(dive)) dive = DIVES.find(isOpen) ?? dive;
+          cut = cut || (isInAir && isWalled && isOpen(dive));
         }
         place(dive);
       }
