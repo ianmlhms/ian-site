@@ -287,6 +287,7 @@ export function landscape(scene, world, day) {
     scene.add(mesh);
     const result = [mesh];
     result.life = life;
+    result.bushes = bushes;
     result.grove = [...points, ...spruces];
     result.walls = walls;
     if (bushes.length) {

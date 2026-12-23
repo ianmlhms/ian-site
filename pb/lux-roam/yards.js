@@ -315,9 +315,9 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
       }
       fence(row, look);
     }
-    function offRoad(px, pz) {
+    function offRoad(px, pz, gap = -0.25) {
       const q = world.near(px, pz);
-      return !q || q.dist > q.e.w + footway(q.e) - 0.25;
+      return !q || q.dist > q.e.w + footway(q.e) + gap;
     }
     // Draw the pieces that cross nothing.
     function fence(row, look) {
@@ -382,7 +382,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
         const [px, pz] = before(f, u, v);
         return { x: px, y: world.bed(px, pz) - 0.095, z: pz };
       };
-      const clear = (p) => free(p.x, p.z, 1) && !cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 3.3);
+      const clear = (p, room = 0) => free(p.x, p.z, 1) && offRoad(p.x, p.z, room) && !cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 3.3);
       if (depth > 1.3 && depth < 5 && rng() < 0.45)
         for (const side of [-1, 1]) {
           const p = place(door + side * 1.15, 0.42);
@@ -414,7 +414,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
         const u = rng() * f.len,
           p = place(u, 1.4 + rng() * (depth - 2.6)),
           size = rng();
-        if (!open(u, 0.9) || !clear(p)) continue;
+        if (!open(u, 0.9) || !clear(p, 0.7)) continue;
         if (depth > 6 && size > 0.86) points.push([p.x, p.y, p.z, 4 + rng() * 2.5]);
         else if (depth > 5 && size > 0.68) spruces.push([p.x, p.y, p.z, 2.6 + rng() * 3]);
         else bushes.push([p.x, p.y, p.z, rng() * 6, 1.3 + size, 1.2 + rng() * 0.9, 1.2 + rng() * 0.7]);

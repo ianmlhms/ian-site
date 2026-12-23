@@ -2,7 +2,7 @@
 // wall has whole windows. Walks through the blocks of a dozen places.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const PLACES = ['Niederanven', 'Remerschen', 'Hosingen', 'Bech', 'Beaufort', 'Ehnen', 'Kehlen', 'Useldange', 'Wahl', 'Clervaux', 'Dippach', 'Wincrange'];
+const PLACES = ['Niederanven', 'Remerschen', 'Hosingen', 'Bech', 'Beaufort', 'Ehnen', 'Kehlen', 'Useldange', 'Wahl', 'Clervaux', 'Dippach', 'Wincrange', 'Niederdonven', 'Schoenfels'];
 (async () => {
   const b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu'] });
   try {
@@ -15,7 +15,7 @@ const PLACES = ['Niederanven', 'Remerschen', 'Hosingen', 'Bech', 'Beaufort', 'Eh
       const { bays } = await import(new URL('lux-roam/fronts.js', location.href).href);
       const { world, land } = roam,
         faults = [],
-        total = { walls: 0, cars: 0, things: 0 };
+        total = { walls: 0, cars: 0, things: 0, plants: 0 };
       for (let len = 1.7; len < 60; len += 0.1) if (len / bays(len) < 1.7) faults.push(['narrow bay', len]);
       roam.setManual(true);
       roam.start([world.places[names[0]]]);
@@ -38,6 +38,11 @@ const PLACES = ['Niederanven', 'Remerschen', 'Hosingen', 'Bech', 'Beaufort', 'Eh
               total.walls++;
               if (q && q.dist < q.e.w + 0.3) faults.push([name, 'wall on the road', X | 0, Z | 0, +(q.dist - q.e.w).toFixed(2)]);
             }
+          for (const [X, , Z] of [...block.meshes.bushes, ...block.meshes.grove]) {
+            const q = world.near(X, Z);
+            total.plants++;
+            if (q && q.dist < q.e.w + 0.3) faults.push([name, 'plant on the road', X | 0, Z | 0, +(q.dist - q.e.w).toFixed(2)]);
+          }
           for (const c of block.life.cars) {
             total.cars++;
             const near = block.life.cars.filter((o) => o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 2);
