@@ -92,6 +92,12 @@ export const flow = {
     await page.evaluate(() => { document.querySelector("#tutText").textContent = "Stay close to the lip and crouch: that is how you get into the tube."; });
     lay = await layout();
     h.expect(lay.hit === 0 && lay.isHeadOk && lay.inside && lay.right < 0.4, `nor on a small phone with the longest line (${JSON.stringify(lay)})`);
+    const toast = await page.evaluate(() => {
+      const e = document.querySelector("#hudToast"), was = e.textContent; e.textContent = "+15.317 (×3,3)";
+      const t = e.getBoundingClientRect(), p = document.querySelector("#touchControls .pad").getBoundingClientRect(), c = document.querySelector(".stut").getBoundingClientRect(); e.textContent = was;
+      return { pad: Math.round(t.left - p.right), card: Math.round(t.top - c.bottom), middle: Math.round(innerWidth / 2 - t.right) };
+    });
+    h.expect(toast.pad >= 4 && toast.card >= 4 && toast.middle >= 30, `the points of a chain stand between the pad and the surfer (${JSON.stringify(toast)})`);
     await save("phone-small");
     await page.setViewportSize({ width: 820, height: 1180 });
     const gap = await page.evaluate(() => {

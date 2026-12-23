@@ -9,7 +9,7 @@ const LIFT_MAX = 2;            // m: the most it rises; a wave higher than that 
 const ROUND_MAX = 1.75;        // rad: how far round (1.57 = beside him; further and left and right would be swapped)
 const NARROW_K = 0.45;         // how far sideways he may be, as a part of half the picture's width
 const EDGE_K = 0.85;           // how far out the ends of his board may be when he lies on it
-const BOARD_ENDS = [-1.1, 1], MIDDLE = [0];      // m from his middle
+const BOARD_ENDS = [-1.4, 1], MIDDLE = [0];      // m from his middle (behind: his feet stick out over the tail)
 const DIVES = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.5, -2.5, Math.PI];      // rad: where it may look at him from under water
 const STEP = 0.25;             // rad
 const ACROSS = 0.5;            // more than this along the coast (1 = exactly): the side his turn comes from counts
