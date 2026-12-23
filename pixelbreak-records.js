@@ -211,17 +211,17 @@ const SOUND = `<script>(function(){
 })();<\/script>`;
 
 /* A save posted while the frame unloads (reload, closing the tab) is never delivered, and WebKit has by then removed the hub's event
- * listeners too, so games hand theirs over through this: a plain call into the hub. Only while this frame's game is still the open one (the frame is reused for the next game), and not on the
- * way out if the stored save was changed by someone else meanwhile (a second tab that played further). */
+ * listeners too, so games hand theirs over through this: a message as usual, a plain call into the hub on the way out. Not then if the
+ * stored save is neither the hub's last write nor the one the game started from (a second tab that played further). */
 const SAVE_NOW = `<script>(function(){
-  var last=parent.localStorage.getItem(__PB_KEY__),leaving=false;
+  var first=parent.localStorage.getItem(__PB_KEY__),leaving=false;
   addEventListener('beforeunload',function(){leaving=true});addEventListener('pagehide',function(){leaving=true});addEventListener('pageshow',function(){leaving=false});
   window.__pbSaveNow=function(data){
-    if(!parent.PB||!parent.PB.current||parent.PB.current.id!==__PB_GAME__||(leaving&&parent.localStorage.getItem(__PB_KEY__)!==last))return;
+    if(!leaving){parent.postMessage({__pbSave:1,data:data},'*');return}
     try{
-      parent.PB.storeSave(__PB_GAME__,parent.structuredClone(data));
-      last=parent.localStorage.getItem(__PB_KEY__);
-    }catch(error){console.warn('[PB] direct save failed',error);parent.postMessage({__pbSave:1,data:data},'*')}
+      var mine=parent.PB.savedText();
+      if(parent.localStorage.getItem(__PB_KEY__)===(mine===null?first:mine))parent.PB.storeSave(__PB_GAME__,parent.structuredClone(data));
+    }catch(error){console.warn('[PB] direct save failed',error)}
   };
 })();<\/script>`;
 
@@ -268,9 +268,10 @@ PB.onOpenGame = (g, options = {}) => {
   flushScores();                          // the previous game's scores go out before the mode flips
   dismissModeDialog(null);
   setTestMode(options.testMode === true);
-  PB.current = g; gameOpenedAt = performance.now(); weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
+  PB.current = g; savedText = null; gameOpenedAt = performance.now(); weeklyFinals = new Set(); touchStreak(); sessionBests = new Map(); activeBoard = null; renderGameBar(); resetGifts(); loadCloudSave(g); loadCloudResume(g); loadEventStatus();
 };
 PB.storeSave = (id, data) => { if (PB.current?.id === id) storeSave(PB.current, data); };
+PB.savedText = () => savedText;
 PB.onCloseGame = () => {
   dismissModeDialog(null);
   flushScores(); flushSave(); flushResume(); flushEvent(); netClose();
@@ -330,15 +331,16 @@ function isSaveData(data) {
   return isObject(data) && check(data, 0);
 }
 
+let savedText = null;   // what the hub last wrote for the open game
 function storeSave(g, data) {
   if (!isSaveData(data)) return;
   const json = JSON.stringify(data);
   if (json.length > MAX_MESSAGE_SIZE) return;
   if (testMode) {   // test saves stay on this device under their own key: no pb_save_*, no game_saves
-    try { localStorage.setItem(TEST_SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] test save failed", e); }
+    try { localStorage.setItem(TEST_SAVE_PREFIX + g.id, json); savedText = json; } catch (e) { console.warn("[PB] test save failed", e); }
     return;
   }
-  try { localStorage.setItem(SAVE_PREFIX + g.id, json); } catch (e) { console.warn("[PB] local save failed", e); }
+  try { localStorage.setItem(SAVE_PREFIX + g.id, json); savedText = json; } catch (e) { console.warn("[PB] local save failed", e); }
   pendingSave = { g, data: data };
   // Keep the cached cloud copy current: a game that reloads inside the frame asks again ({__pbWantSave})
   // and must get its latest progress, not the copy fetched when it was opened (its saves would then be
