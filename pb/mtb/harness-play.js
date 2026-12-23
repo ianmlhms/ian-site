@@ -13,7 +13,7 @@ import { createBikeState, stepBike, advanceBike } from './bike.js';
 import { BIKES, BIKE_IDS, PLAY, SURFACES, BIKE } from './config.js';
 import { rideTrail } from './bot.js';
 import { createGround } from './decks.js';
-import { createGame, medalFor, poseOnTrail, minRunMs, GAME } from './game.js';
+import { createGame, isSafeSpot, medalFor, poseOnTrail, minRunMs, GAME } from './game.js';
 import { createBot } from './bot.js';
 import { encodeGhost, decodeGhost, ghostAt } from './ghost.js';
 import { createProgress, recordRun, medalOf, bestMs, ghostFor, TRAIL_IDS } from './progress.js';
@@ -329,6 +329,8 @@ async function rideChecks(play) {
 
 /* ---------------------------------------------------------------- G: the game loop with the reference rider */
 function gameChecks(play) {
+  const rolling = { grounded: true, crashed: null, groundKind: 'dirt', vx: 3, vz: 0 };
+  check('free ride: a fallen rider is put back on dry ground, never into the water', isSafeSpot(rolling) && !isSafeSpot({ ...rolling, groundKind: 'water' }) && !isSafeSpot({ ...rolling, crashed: 'fall' }) && !isSafeSpot({ ...rolling, grounded: false }) && !isSafeSpot({ ...rolling, vy: -4 }));
   section('G game loop (card, countdown, checkpoints, finish, medals, ghost, crash, rescue, free ride, save)');
   const { ground, groundAt, trails } = play;
   const hit = { nx: 0, nz: 0, pen: 0 };
@@ -425,6 +427,8 @@ function gameChecks(play) {
   let lost = null; for (let i = 0; i < 60 * 6 && !lost; i++) lost = g5.update(1 / 60, s5, {}).find((e) => e.type === 'rescue');
   check('being lost 38 m from the trail for 4 s puts the rider back too', !!lost);
 
+  const gf = createGame(); gf.startFree(t, []); let freed = null; for (let i = 0; i < 60 * 6 && !freed; i++) freed = gf.update(1 / 60, s4, { throttle: 1 }).find((e) => e.type === 'rescue');
+  check('free ride: pedalling on the spot (in a pool, between rocks) gets the rider out too', !!freed);
   // free ride: viewpoints
   const g6 = createGame(); const vps = [{ index: 0, x: t.centre[300][0], z: t.centre[300][1], name: 'A' }, { index: 1, x: t.centre[900][0], z: t.centre[900][1], name: 'B' }];
   g6.startFree(t, vps);

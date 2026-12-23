@@ -137,6 +137,7 @@ const FRAGMENT = `
       sunMul *= fleck * 0.8 + 0.2;
       float trans = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 4.0) * (1.0 - wrap * 0.4);
       col += albedo * vec3(0.86, 1.0, 0.42) * uSunColor * trans * 0.6 * sunMul;
+      col += albedo * vec3(0.62, 0.95, 0.26) * uSunColor * clamp(0.25 - N.y, 0.0, 1.0) * uCrown * 0.42 * sunMul;      // the roof of leaves glows from below: the sun comes through
     } else {
       lightUnder = farCrown > 0.5 ? 1.0 - smoothstep(0.3, 0.8, vHeight) : 1.0;
       #ifndef LOW

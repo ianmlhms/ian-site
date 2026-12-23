@@ -32,7 +32,7 @@ import { createRider, COLOUR_HEX, HELMET_HEX } from './rider.js';
 import { createInput } from './input.js';
 import { createProps } from './props.js';
 import { findAllJunctions } from './junctions.js';
-import { createGame, poseOnTrail, minRunMs, MEDAL_NAME } from './game.js';
+import { createGame, isSafeSpot, poseOnTrail, minRunMs, MEDAL_NAME } from './game.js';
 import { createUi } from './ui.js';
 import { createMapBackdrop } from './map-paint.js';
 import { createAudio } from './audio.js';
@@ -320,7 +320,7 @@ async function boot() {
 
   let current = { trail: null, kind: 'trail', dailyInfo: null };
   let ghostData = null, replay = null, hintLeft = 0, rides = 0;
-  let lastSafe = { x: 0, z: 0, heading: 0, t: 0 };
+  let lastSafe = { x: 0, z: 0, heading: 0 }, newSafe = lastSafe;      // free ride: where a fallen rider is put back, a good second before the fall (the newest spot is often the edge he fell from)
   let scriptedInput = null, frozenCamera = null;
 
   const handlers = {
@@ -489,6 +489,7 @@ async function boot() {
     current = { trail: t, kind: 'free', dailyInfo: null };
     game.startFree(t, viewpoints, foundSet());
     bike = stateAt(t, 0, ground);
+    lastSafe = newSafe = { x: bike.x, z: bike.z, heading: bike.heading };
     chase.snap(bike);
     props.setActiveTrail(null); props.setFlags(null, 0); props.setViewpoints(viewpoints, foundSet());
     ui.toast(tr('vp.hint'));
@@ -533,7 +534,7 @@ async function boot() {
   function respawnAt(index, reason) {
     qctl.settle(3000);                                                     // a jump to another place: the ground, trees and shaders there settle first
     const t = current.trail;
-    if (game.mode === 'free') { bike = Object.freeze({ ...createBikeState(lastSafe.x, lastSafe.z, lastSafe.heading, ground), shield: PLAY.respawnShield }); }
+    if (game.mode === 'free') { newSafe = lastSafe; bike = Object.freeze({ ...createBikeState(lastSafe.x, lastSafe.z, lastSafe.heading, ground), shield: PLAY.respawnShield }); }
     else bike = stateAt(t, index, ground, reason === 'reset' ? 0 : 2);
     physicsEnv.shield = PLAY.respawnShield;
     chase.snap(bike);
@@ -702,7 +703,7 @@ async function boot() {
       const lo2 = WORLD.playInset, hiX = WORLD.width - WORLD.playInset, hiZ = WORLD.depth - WORLD.playInset;
       if (bike.x < lo2 || bike.x > hiX || bike.z < lo2 || bike.z > hiZ) bike = Object.freeze({ ...bike, x: Math.min(hiX, Math.max(lo2, bike.x)), z: Math.min(hiZ, Math.max(lo2, bike.z)), vx: bike.vx * 0.3, vz: bike.vz * 0.3 });
       applyEvents(game.update(dt, bike, inp));
-      if (mode === 'free') { safeT += dt; if (safeT > 0.8 && bike.grounded && !bike.crashed && Math.hypot(bike.vx, bike.vz) > 1) { safeT = 0; lastSafe = { x: bike.x, z: bike.z, heading: bike.heading }; } }
+      if (mode === 'free') { safeT += dt; if (safeT > 0.8 && isSafeSpot(bike)) { safeT = 0; lastSafe = newSafe; newSafe = { x: bike.x, z: bike.z, heading: bike.heading }; } }
     } else if (frozen()) {
       applyEvents(game.update(dt, bike, inp));
     }

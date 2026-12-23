@@ -30,6 +30,10 @@ export const MEDAL_NAME = Object.freeze(['none', 'bronze', 'silver', 'gold']);
 /** The shortest time (ms) a real ride of this trail can take: its length at PLAY.maxRunSpeed. A faster finish is not a ride. */
 export const minRunMs = (trail) => Math.ceil((trail.length / PLAY.maxRunSpeed) * 1000);
 
+/** Free ride: may a fallen rider be put back here? Rolling on dry ground that is no ledge (a rider put back into the pool below the falls could not get out again). */
+const SAFE_DROP = 2;                  // m/s up or down: faster than that he is sliding off a ledge
+export const isSafeSpot = (bike) => bike.grounded && !bike.crashed && bike.groundKind !== 'water' && Math.abs(bike.vy || 0) < SAFE_DROP && Math.hypot(bike.vx, bike.vz) > 1;
+
 /** Medal (0..3) for a time in ms against a medals table { gold, silver, bronze } in seconds. */
 export function medalFor(ms, table) {
   if (!table || !Number.isFinite(ms)) return 0;
@@ -113,6 +117,9 @@ export function createGame() {
         if (bike.crashed) {
           g.crashT += dt;
           if (g.crashT >= PLAY.respawnTime) { g.crashT = 0; g.shield = PLAY.respawnShield; emit({ type: 'respawn', index: g.progress, reason: 'crash' }); }
+        } else {
+          g.stuckT = (input.throttle || 0) > 0.3 && hypot(bike.vx, bike.vz) < 0.3 && bike.grounded ? g.stuckT + dt : 0;      // pedalling on the spot (in the pool, between rocks): out of there, like in a run
+          if (g.stuckT > GAME.stuckSeconds) { g.stuckT = 0; g.shield = PLAY.respawnShield; emit({ type: 'rescue', index: g.progress }); }
         }
         return events;
       }

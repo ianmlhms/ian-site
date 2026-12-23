@@ -9,4 +9,5 @@ What the picture is made of now, and what to keep when changing it. No speed, gr
 - **Rocks** (`rock-models.js`, `rock-view.js`): beds, joints and streaks are read from the world height, so they run on from rock to rock. Strewn stream stones: part of them bare.
 - **Water** (`water.js`, `water-view.js`): `findFalls(network)` is the list rocks, spray and sound use (do not change it, the rocks stand by it); `findFalls(network, FALL_STEP)` is what is drawn: a steep brook in steps along the slope.
 - **Signs** (`props.js`, `junctions.js` `turnAhead`): the arrow shows the way the trail really goes.
+- **Free ride**: a fallen rider goes back to dry, level ground more than a second before the fall (`isSafeSpot`), and one who pedals on the spot is taken out, like in a run.
 - **Rider** (`rider.js`): one body, hands and feet are computed from the bike, both wheels spring, mud builds up over about 900 m of wet ground.
