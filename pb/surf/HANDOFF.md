@@ -516,3 +516,6 @@ Mean points of four probe riders against the build before (13f4565c): plain -0.5
   tore every drop into a hatched box. Play sessions with `human-hunt.mjs --q high` too: without `--q` it plays on Mëttel.
 - **Cloud edges**: the sky dome reads the painted map smoothly (`SMOOTH_SKY`: four reads, no measurable cost) and the march takes even samples; plain reading and
   a random start per texel gave the clouds saw teeth. The water's reflections still read it plainly.
+- **Camera at a fall and a duck dive**: a wave's wall between them = it cuts at once, in the air or in the water (at most 0.15 s hidden in 174 falls, `lostInFalls`), and at a
+  duck dive it crosses the surface together with him.
+- **Save**: goes out through the arcade's `window.__pbSaveNow` (also arrives while the page closes) and when the app is put away; flow `=saves-reload` (`SAVE_GAMES=surf`).

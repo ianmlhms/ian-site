@@ -210,7 +210,7 @@ async function lostInFalls() {
   const { createChaseCam } = await mod("camera.js");
   const r = { n: 0, worst: 0 };
   const LINES = [() => 0, (t) => 0.5 * Math.sin(t * 2), () => -0.35, (t) => 0.35 * Math.sin(t * 1.1 + 1), (t) => -0.6 * Math.sin(t * 1.5)];
-  for (let seed = 1; seed <= 60; seed++) {
+  for (let seed = 1; seed <= 200; seed++) {
     const ocean = createOcean({ seed }); ocean.prime(6);
     for (let i = 0; i < 9 / STEP; i++) ocean.step(STEP);
     const w = ocean.waves.filter((v) => v.P > 5).sort((a, b) => a.P - b.P)[0], x = ocean.peelX(w) + 4 + (seed % 7) * 2, face = {};
@@ -223,6 +223,7 @@ async function lostInFalls() {
       ocean.step(STEP);
       p.step(STEP, { steer: LINES[seed % LINES.length](i * STEP), up: seed % 5 === 1, down: seed % 5 === 2 || seed % 5 === 3, jump: false, jumpPressed: false, downPressed: false });
       if (i % 2) continue;
+      if (seed % 2 && s.mode === "ride" && i * STEP > 0.6 + (seed % 9) * 0.35) p.bail();      // half of them go down out on the face
       chase.update(2 * STEP, { ...s });
       if (s.mode !== "wipe") continue;
       t += 2 * STEP;

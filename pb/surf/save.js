@@ -53,7 +53,8 @@ export function createPersistence({ getState, onState }) {
     lastJson = key;
     if (testMode()) return;
     try { localStorage.setItem(LOCAL_KEY, json); } catch (error) { console.warn('[surf] could not write the save', error); }
-    if (!standalone) { try { parent.postMessage({ __pbSave: 1, data: record }, '*'); } catch (error) { console.warn('[surf] could not send the save', error); } }
+    // (the arcade's own way in also arrives while the page closes)
+    if (!standalone) { try { if (window.__pbSaveNow) window.__pbSaveNow(record); else parent.postMessage({ __pbSave: 1, data: record }, '*'); } catch (error) { console.warn('[surf] could not send the save', error); } }
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(push, SAVE_DELAY_MS); }
   window.addEventListener('message', (event) => {
@@ -64,6 +65,7 @@ export function createPersistence({ getState, onState }) {
     if (JSON.stringify({ ...merged, t: 0 }) !== JSON.stringify({ ...getState(), t: 0 })) { onState(merged); schedule(); }
   });
   window.addEventListener('pagehide', push);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) push(); });      // (an app put away on an iPad may never come back)
   try { if (!standalone && !testMode()) parent.postMessage({ __pbWantSave: 1 }, '*'); } catch (error) { console.warn('[surf] could not ask for the cloud save', error); }
   return { schedule, push };
 }

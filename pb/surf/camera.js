@@ -184,7 +184,7 @@ export function createChaseCam(camera, ocean) {
         if (isInAir || ocean.sample(t.x, t.z, t.y, smp).y - t.y > DEEP) {
           isWalled = !(isInAir ? isSeen(t) : allWater(pos.x, pos.y, pos.z, t));
           if (!isOpen(dive)) dive = DIVES.find(isOpen) ?? dive;
-          cut = cut || (isInAir && isWalled && isOpen(dive));
+          cut = cut || (isFallen && isWalled && isOpen(dive));
         }
         place(dive);
       }
@@ -236,7 +236,7 @@ export function createChaseCam(camera, ocean) {
         // he is well under: so is the camera (beside a swell it hung outside, looking at the water he was in); and it never stays right in the
         // surface, where the lens cuts it open
         const deep = ocean.sample(t.x, t.z, t.y, smp).y - t.y > DEEP, top = ocean.sample(pos.x, pos.z, pos.y, smp).y;
-        if (deep) pos.y = Math.min(pos.y, top - SKIN); else if (Math.abs(pos.y - top) < SKIN) pos.y = top + (pos.y < top ? -SKIN : SKIN);
+        if (deep) pos.y = Math.min(pos.y, top - SKIN); else if (t.mode === 'duck') pos.y = Math.max(pos.y, top + SKIN); else if (Math.abs(pos.y - top) < SKIN) pos.y = top + (pos.y < top ? -SKIN : SKIN);
       }
       camera.position.copy(pos);
       const fov = CAMERA.fov + clamp(t.speed - 6, 0, 10) * 0.9 + tubeK * 8;
