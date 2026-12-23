@@ -310,6 +310,39 @@ function tubesMeet(world, e) {
     }
   return false;
 }
+// Metres of footway beside each carriageway edge.
+const footway = (e, side) => (e.flags & (side < 0 ? 1 : 2) ? (e.kind <= 4 ? 1.85 : 1.43) : 0);
+// The road whose footway carries on from this side of `e` at its end `n`: the
+// next one around the node, if it leaves more or less straight ahead.
+const TURN = 2 * Math.PI,
+  STRAIGHT_ON = [2.5, 4.3];
+function nextFootway(world, e, n, side, detail) {
+  const heading = (q) => Math.atan2(q.b.z - q.a.z, q.b.x - q.a.x) + (q.a === n ? 0 : Math.PI);
+  const turn = (e.a === n ? 1 : -1) * side;
+  let next = null,
+    angle = Infinity;
+  for (const q of world.area(n.x, n.z, 1)) {
+    if (q === e || (q.a !== n && q.b !== n)) continue;
+    const d = (((heading(q) - heading(e)) * turn) % TURN + TURN) % TURN;
+    if (d < angle) [next, angle] = [q, d];
+  }
+  if (!next || angle < STRAIGHT_ON[0] || angle > STRAIGHT_ON[1]) return null;
+  if (next.bridge || next.tube || next.landmark) return null;
+  const sideward = (next.a === n) === (e.a === n) ? -side : side,
+    wide = footway(next, sideward);
+  if (!wide) return null;
+  const f = frame(next, detail),
+    first = next.a === n;
+  const at = (u, v, y = 0) => {
+    const t = u / next.len,
+      [x, z] = roadPoint(next, f, u, sideward * (next.shoulder ? (v * roadWidth(next, t)) / next.w : v));
+    return [x, roadHeight(next, t) + 0.07 + y, z];
+  };
+  const step = next.len / Math.max(1, Math.ceil(next.len / 3)) / 2,
+    u = first ? step : next.len - step;
+  if (!clear(world, ...at(u, next.w + wide), next) || !clear(world, ...at(u, next.w + 0.36), next, -0.06)) return null;
+  return { e: next, wide, end: (v, y) => at(first ? 0 : next.len, next.w + v, y) };
+}
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
   const f = frame(e, detail);
@@ -464,7 +497,7 @@ export function street(batch, tube, world, e, detail) {
   // Keep the whole embankment connected to the ribbon, even on steep slopes.
   for (const side of [-1, 1]) {
     const v = side * w,
-      hw = e.flags & (side < 0 ? 1 : 2) ? (e.kind <= 4 ? 1.85 : 1.43) : 0;
+      hw = footway(e, side);
     up(v, e.bridge ? -0.86 : -1.25, 0, e.bridge ? 0x777e81 : 0x837f70);
     support(v, -1.25, 0x766f64);
     const guard = e.bridge || (e.kind === 0 && !e.round);
@@ -474,7 +507,19 @@ export function street(batch, tube, world, e, detail) {
       hi = guard ? len - Math.max(rightCut, open ? mouth(b, e) : 0) : len;
     if (hi - lo < 0.15) continue;
     const segments = Math.max(1, Math.ceil((hi - lo) / (guard ? 5 : 3)));
+    const [before, after] = hw && !guard ? [a, b].map((n) => nextFootway(world, e, n, side, detail)) : [];
     let start = null;
+    // The outside of a bend at a junction: close the gap between two footways.
+    function wedge(next, u, top) {
+      if (e.id > next.e.id) return;
+      const [inner, outer] = [at(u, v, top), at(u, v + side * hw, top)],
+        [inner2, outer2] = [next.end(0, top), next.end(next.wide, top)];
+      if (Math.hypot(outer[0] - outer2[0], outer[2] - outer2[2]) < 0.05) return;
+      batch.quad(at(u, v, -0.55), inner, inner2, next.end(0, -0.55), 0x8e8f8b);
+      batch.quad(inner, outer, outer2, inner2, SLAB);
+      batch.quad(at(u, v, top + 0.009), at(u, v + side * 0.19, top + 0.009), next.end(0.19, top + 0.009), next.end(0, top + 0.009), KERB);
+      batch.quad(outer, at(u, v + side * (hw + VERGE), -0.3), next.end(next.wide + VERGE, -0.3), outer2, batch.verge || GRASS);
+    }
     function section(left, right, from = left, to = right) {
       const bend =
         split(left, right) ||
@@ -494,8 +539,8 @@ export function street(batch, tube, world, e, detail) {
         const lower = (a.cross && left < 2) || (b.cross && right > len - 2);
         const top = lower ? KERB_LOW : KERB_TOP,
           // Slope the ends of a footway down to the ground at a junction.
-          y0 = left === from ? 0.02 : top,
-          y1 = right === to ? 0.02 : top,
+          y0 = left === from && !(before && left === 0) ? 0.02 : top,
+          y1 = right === to && !(after && right === len) ? 0.02 : top,
           outer = v + side * hw;
         loft([v, -0.55, -0.55], [v, y0, y1], 0x8e8f8b, left, right);
         strip(v - side * 0.19, v, 0x3e474e, 0.014, left, right);
@@ -503,6 +548,8 @@ export function street(batch, tube, world, e, detail) {
         loft([v + side * 0.19, y0, y1], [outer, y0, y1], SLAB, left, right);
         if (e.bridge) up(outer, -1, top, 0x949087, left, right);
         else {
+          if (before && left === 0) wedge(before, 0, top);
+          if (after && right === len) wedge(after, len, top);
           loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
           support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
         }
