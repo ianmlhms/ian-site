@@ -329,15 +329,24 @@ let saveTimer = null, pendingSave = null, cloudSave;   // undefined = fetching, 
 /* A save goes to the cloud only once this game's cloud row has been read (or there is none): until then an old copy on this device
  * cannot be told from a newer one, and it would replace it. "user:game" -> read; -> the content the cloud is known to hold. */
 const cloudRead = new Set(), cloudHolds = new Map();
-const SYNCED_PREFIX = "pb_synced_";   // updated_at of the last row this device sent: a cloud row no newer than that has nothing this device lacks
+/* The updated_at values this device sent (the last few: a closing upload may never arrive). A row carrying one of them is this device's
+ * own write; clocks of different devices are never compared. */
+const SYNCED_PREFIX = "pb_synced_", SYNCED_KEPT = 10;
 const saveKey = (gameId) => `${session.user.id}:${gameId}`;
 /* the progress of a save, without the time it was written: an unchanged game pushes again on every hide */
 function saveContent(data) {
   const { savedAt, ts, ...content } = data || {};
   return JSON.stringify(content);
 }
+function sentTimes(key) {
+  try {
+    const times = JSON.parse(localStorage.getItem(SYNCED_PREFIX + key) || "[]");
+    return Array.isArray(times) ? times : [];
+  } catch (error) { console.warn("[PB] sync marks unreadable", error); return []; }
+}
 function markSynced(gameId, updatedAt) {
-  try { localStorage.setItem(SYNCED_PREFIX + saveKey(gameId), String(Date.parse(updatedAt))); }
+  const key = saveKey(gameId);
+  try { localStorage.setItem(SYNCED_PREFIX + key, JSON.stringify([...sentTimes(key), Date.parse(updatedAt)].slice(-SYNCED_KEPT))); }
   catch (error) { console.warn("[PB] sync mark not stored", error); }
 }
 function localSave(gameId) {
@@ -414,7 +423,7 @@ function onGameMessage(d) {
   if (d.__pbEvent && !testMode && eventGame(g) && halloweenVisible() && fullAccount()) {
     const event = d.__pbEvent;
     if (event.event === HALLOWEEN_EVENT && Number.isSafeInteger(event.count) && event.count > 0 && event.count <= 5) {
-      eventQueued += event.count;
+      queueEvents(event.count);
       scheduleEventFlush();
     }
   }
@@ -551,11 +560,11 @@ async function flushSave() {
     cloudHolds.set(key, held);
     if (!pendingSave && PB.current === p.g) pendingSave = p;
   };
-  if (isClosing) { markSynced(p.g.id, row.updated_at); sendKeepalive("game_saves?on_conflict=user_id,game_id", row, failed); return; }
+  markSynced(p.g.id, row.updated_at);
+  if (isClosing) { sendKeepalive("game_saves?on_conflict=user_id,game_id", row, failed); return; }
   try {
     const { error } = await sb.from("game_saves").upsert(row, { onConflict: "user_id,game_id" });
     if (error) throw error;
-    markSynced(p.g.id, row.updated_at);
   } catch (err) {
     failed();
     console.warn("[PB] save state failed", err);
@@ -586,10 +595,20 @@ window.__pbFlushSave = async () => {
   ]);
 };
 
-async function loadCloudSave(g) {
+/* A failed load would keep the whole session's progress on this device: try again while the game stays open. */
+const RETRY_WAITS_MS = [5_000, 15_000, 60_000, 180_000];
+let cloudFailed = false, cloudRetryTimer = null, cloudRetries = 0;
+function retryCloudSave() {
+  if (cloudFailed && PB.current) loadCloudSave(PB.current, true);
+}
+window.addEventListener("online", retryCloudSave);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") retryCloudSave(); });
+async function loadCloudSave(g, isRetry = false) {
   const seq = ++cloudLoadSeq;
+  clearTimeout(cloudRetryTimer);
+  cloudFailed = false;
   cloudSave = undefined;
-  lastPush = null;
+  if (!isRetry) { lastPush = null; cloudRetries = 0; }   // a retry hands the game the cloud copy, then its own newest push, as at the start
   giftCloudSettled = false;
   if (testMode || !sb || !session) { cloudSave = null; return; }
   const key = saveKey(g.id);
@@ -608,7 +627,11 @@ async function loadCloudSave(g) {
   } catch (error) {
     // Not "settled": without knowing the cloud save, no gift may be applied (see deliverGifts).
     console.warn("[PB] cloud save load failed", { game: g.id, error });
-    if (PB.current === g && seq === cloudLoadSeq) cloudSave = null;
+    if (PB.current === g && seq === cloudLoadSeq) {
+      cloudSave = null;
+      cloudFailed = true;
+      cloudRetryTimer = setTimeout(retryCloudSave, RETRY_WAITS_MS[Math.min(cloudRetries++, RETRY_WAITS_MS.length - 1)]);
+    }
     return;
   }
   settleSave(g, key, row);
@@ -623,13 +646,12 @@ function isAhead(mine, row) {
   const rounds = (mine.rbc || 0) - (row.rbc || 0);
   return rounds > 0 || (rounds === 0 && mine.tb > row.tb);
 }
-/* The cloud row is known now. This device's copy may go up if it is ahead, if nobody wrote the row since this device last did, or if
+/* The cloud row is known now. This device's copy may go up if it is ahead, if this device wrote the row itself, or if
  * there is no row; otherwise whatever the game pushed before it saw the row is dropped, and only what it pushes after merging goes up. */
 function settleSave(g, key, row) {
   cloudRead.add(key);
-  const synced = Number(localStorage.getItem(SYNCED_PREFIX + key));
   const stored = localSave(g.id);
-  const mine = !row?.data || Date.parse(row.updated_at) <= synced || isAhead(stored, row.data);
+  const mine = !row?.data || sentTimes(key).includes(Date.parse(row.updated_at)) || isAhead(stored, row.data);
   if (row?.data) cloudHolds.set(key, saveContent(row.data));
   if (pendingSave?.g === g && !mine) pendingSave = null;
   if (row?.data && mine && stored) pendingSave = { g, data: stored };   // no row: the game's own push is enough
@@ -942,7 +964,7 @@ function applySession(s) {
     delete window.__pbStreak;
     try { document.getElementById("gf")?.contentWindow?.postMessage({ __pbStreak: null }, location.origin); }
     catch (error) { console.warn("[Arcade] streak clear failed", error); }
-    eventQueued = 0; eventStatus = null;
+    eventStatus = null;
     if (eventTimer) clearTimeout(eventTimer);
     eventTimer = null;
     loadEventStatus();
@@ -1281,7 +1303,18 @@ function renderGameBar() {
 
 /* Halloween preview affects the visuals; the server decides whether catches count. */
 const HALLOWEEN_EVENT = "halloween-2026", EVENT_FLUSH_MS = 6000, EVENT_BATCH_MAX = 5;
-let eventStatus = null, eventQueued = 0, eventTimer = null, eventBusy = false, eventLastCall = 0;
+let eventStatus = null, eventTimer = null, eventBusy = false, eventLastCall = 0;
+/* Pumpkins not yet sent, per account. They wait on the device (the server takes one call every 5 s, so a closing page cannot send
+ * them) and leave the queue before their call: counted at most once. */
+const eventQueueKey = () => `pb_event_queue_${HALLOWEEN_EVENT}_${session?.user?.id}`;
+function eventQueued() {
+  try { return Math.max(0, Math.floor(Number(localStorage.getItem(eventQueueKey()))) || 0); }
+  catch (error) { console.warn("[Arcade] event queue unreadable", error); return 0; }
+}
+function queueEvents(change) {
+  try { localStorage.setItem(eventQueueKey(), String(Math.max(0, eventQueued() + change))); }
+  catch (error) { console.warn("[Arcade] event queue not stored", error); }
+}
 function halloweenVisible() {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Luxembourg", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
   const date = Object.fromEntries(parts.map((part) => [part.type, part.value]));
@@ -1309,19 +1342,20 @@ async function loadEventStatus() {
     if (error) throw error;
     if (session?.user?.id !== userId) return;
     eventStatus = data; renderEventChip();
+    if (eventQueued()) { eventLastCall = Date.now(); scheduleEventFlush(); }   // left from last time: after the server's 5 s
   } catch (error) { console.warn("[Arcade] event status unavailable", error); }
 }
 function scheduleEventFlush() {
-  if (eventTimer || eventBusy || !eventQueued) return;
+  if (eventTimer || eventBusy || !eventQueued()) return;
   eventTimer = setTimeout(() => { eventTimer = null; flushEvent(); }, Math.max(0, EVENT_FLUSH_MS - (Date.now() - eventLastCall)));
 }
 async function flushEvent() {
-  if (!eventQueued || eventBusy || !sb || !fullAccount()) return;
+  if (!eventQueued() || eventBusy || !sb || !fullAccount()) return;
   if (Date.now() - eventLastCall < EVENT_FLUSH_MS) { scheduleEventFlush(); return; }
   if (eventTimer) clearTimeout(eventTimer);
   eventTimer = null;
-  const count = Math.min(EVENT_BATCH_MAX, eventQueued), userId = session.user.id;
-  eventQueued -= count; eventBusy = true; eventLastCall = Date.now();
+  const count = Math.min(EVENT_BATCH_MAX, eventQueued()), userId = session.user.id;
+  queueEvents(-count); eventBusy = true; eventLastCall = Date.now();
   try {
     const { data, error } = await sb.rpc("add_event_progress", { p_event: HALLOWEEN_EVENT, p_count: count });
     if (error) throw error;
@@ -1329,7 +1363,8 @@ async function flushEvent() {
     if (data?.badge && !eventStatus?.badge) showStreakToast(arcadeText("arc.halloweenEarned"));
     eventStatus = data; renderEventChip();
   } catch (error) {
-    if (session?.user?.id === userId) eventQueued += count;
+    // only a refusal goes back: after a lost connection the server may have counted it
+    if (session?.user?.id === userId && error?.code) queueEvents(count);
     console.warn("[Arcade] event progress failed", error);
   } finally { eventBusy = false; scheduleEventFlush(); }
 }
@@ -1339,7 +1374,6 @@ document.addEventListener("i18n:change", () => {
   const title = document.querySelector("#gh .arcade-bar__title");
   if (title && PB.current?.name) title.textContent = PB.current.name;
 });
-window.addEventListener("pagehide", flushEvent);
 document.addEventListener("DOMContentLoaded", renderEventChip);
 
 async function openBoard() {

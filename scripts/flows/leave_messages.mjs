@@ -1,4 +1,5 @@
-/* Flow: what a game sends while the page closes still arrives: the last score (arcade reporter) and the train's resume snapshot,
+/* Flow: what a game sends while the page closes still arrives: the last score (arcade reporter), the train's resume snapshot and
+ * the Halloween pumpkins caught in the last seconds,
  * each uploaded exactly once, and nothing at all in test mode. Keepalive uploads are recorded by mockSupabase (lib.mjs), never
  * sent. Runs in WebKit too (FLOW_BROWSER=webkit). */
 import { runIfMain, fakeJwt, ME } from "./lib.mjs";
@@ -9,7 +10,10 @@ const owner = () => ({ access_token: fakeJwt(), refresh_token: "refresh-mock", t
 
 export const flow = {
   name: "leave-messages",
-  backend: { tables: { scores: () => [], game_saves: () => [], game_resume: () => [] } },
+  backend: {
+    tables: { scores: () => [], game_saves: () => [], game_resume: () => [] },
+    rpc: { event_status: () => ({ active: true, count: 0, goal: 50 }), add_event_progress: () => ({ active: true, count: 1, goal: 50 }) },
+  },
   async run(h) {
     const { page } = h;
     const frame = async () => (await page.$("#gf")).contentFrame();
@@ -53,6 +57,24 @@ export const flow = {
     await page.reload();
     await h.pause(2000);
     h.eq((await uploads("game_resume")).filter((r) => r.data === SNAPSHOT).length, 1, "uploaded exactly once");
+
+    h.step("pumpkins caught just before a reload are counted, once");
+    const counted = () => h.backend.calls.filter((c) => c.name === "add_event_progress").reduce((sum, c) => sum + c.body.p_count, 0);
+    const pumpkin = async () => (await frame()).evaluate(() => parent.postMessage({ __pbEvent: { event: "halloween-2026", count: 1 } }, "*"));   // idle-extras.js
+    await h.goto("/about.html"); await reset();
+    await h.goto("/pixelbreak.html?halloween=1&g=cookie-clicker");
+    await page.waitForFunction(() => window.PB?.current && document.getElementById("gf")?.contentDocument?.readyState === "complete");
+    await h.pause(2000);
+    await pumpkin();
+    await h.pause(500);
+    await pumpkin(); await pumpkin();   // inside the 6 s the hub waits between two calls
+    await h.pause(100);
+    await page.reload();
+    await h.pause(9000);
+    h.eq(counted(), 3, "all three counted");
+    await page.reload();
+    await h.pause(8000);
+    h.eq(counted(), 3, "and not again at the next opening");
 
     h.step("test mode (owner): nothing is sent or kept");
     await page.context().addInitScript((session) => { localStorage.setItem("sb-lvksqmgfwkfbblfsozfk-auth-token", JSON.stringify(session)); }, owner());
