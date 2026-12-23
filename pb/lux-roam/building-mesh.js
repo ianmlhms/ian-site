@@ -15,6 +15,7 @@ import {
   STYLE, STYLE_SHOP, PALETTE, WALLS, BLOCKS, CITY_WALLS, SANDSTONE_WALLS, VILLAGE_WALLS, SLATE, DARK_SLATE, TILE, DARK_TILE,
   OFFICE, MODERN, INDUSTRIAL, LIMESTONE, TAR,
 } from './building-style.js';
+import { TRAIT, bays, before } from './fronts.js';
 
 /** The kinds of surface, the same numbers as the MTB town material. */
 export const KIND = Object.freeze({ wall: 0, roof: 1, stone: 2, flat: 3 });
@@ -34,6 +35,8 @@ const EDGE_STEP = 6.0;      // m, the spacing of the points along one edge of th
 const EDGE_TOL = 0.15;      // m, how far the ground may leave the line between two corners before a point is kept
 const MIN_WALL = 0.3;       // m, the shortest wall a house may keep where the ground climbs over its eaves
 const LEVEL_OVER_LOW = 1.4; // m: the storeys of a house on a slope start at most this far above the lowest point of its foot (look11, the level façade bands)
+
+const LEVEL = 1000;         // cm: the zero of the heights in the front attribute
 
 /** A stable number out of the id of a building: the same building always looks the same. */
 function hash01(n) {
@@ -73,16 +76,18 @@ function roofColour(style, roof, seed, palette) {
   return seed > 0.62 ? TILE : SLATE;
 }
 
+const PLAIN = [0, 0, LEVEL, 0]; // no bays, no door
+
 /** The mesh of the buildings: the arrays the view turns into a buffer geometry. */
 export function createBuildingMesh() {
-  return { pos: [], nor: [], col: [], info: [], geo: [], sty: [], idx: [] };
+  return { pos: [], nor: [], col: [], info: [], geo: [], sty: [], front: [], idx: [] };
 }
 
 /**
  * One face: the points, the normal from the winding, the colour and the painted surface info.
  * The uv of every point is [u along the surface, v up it].
  */
-function face(m, points, colour, kind, seed, uvs, wallLen, eave, sty) {
+function face(m, points, colour, kind, seed, uvs, wallLen, eave, sty, front = PLAIN) {
   const [a, b, c] = points;
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
   const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -97,6 +102,7 @@ function face(m, points, colour, kind, seed, uvs, wallLen, eave, sty) {
     m.info.push(uvs[i][0], uvs[i][1], kind, seed);
     m.geo.push(wallLen, eave);
     m.sty.push(sty[0], sty[1]);
+    m.front.push(...front);
   }
   m.idx.push(base, base + 1, base + 2);
   if (points.length === 4) m.idx.push(base, base + 2, base + 3);
@@ -214,7 +220,7 @@ export function facadeFrame(b, heightAt, landAt) {
  * floorAt(x, z) (optional): the lowest a wall may reach there (-Infinity: no limit) - the roof of a tunnel under the house (tunnels16: the walls dropped into the
  *   René Konen tunnel and showed as a beige slab under its ceiling).
  */
-export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floorAt = null) {
+export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floorAt = null, look = null) {
   const frame = facadeFrame(b, heightAt, landAt);
   if (!frame) return;
   const { cx, cz, eaveY, ref, facadeH, edges } = frame;
@@ -226,15 +232,29 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
   const wall = paint && paint.wall ? paint.wall : wallColour(style, seed, b.palette);
   const roof = paint && paint.roof ? paint.roof : roofColour(style, b.roof, seed, b.palette);
 
-  let along = 0;
-  for (const e of edges) {
+  const front = look?.front,
+    old = look?.old ? TRAIT.old : 0;
+  const gables = gableWalls(b, frame);
+  for (const [i, e] of edges.entries()) {
     if (e.skip) continue;
     const { ax, az, bx, bz, len, bottom } = e;
     // the wall is seen from outside: the normal of the edge (ex, ez) is (-ez, ex) when the edge turns to the left
     const ex = (bx - ax) / len, ez = (bz - az) / len;
     const mx = (ax + bx) / 2 - cx, mz = (az + bz) / 2 - cz;
     const outward = (ex * mz - ez * mx) > 0;
-    let u = along;
+    // The bays of a wall start at its own corner, so no window is cut in two.
+    let u = 0;
+    const code = [bays(len) + 256 * (old | (gables.has(i) ? TRAIT.gable : 0)), 0, LEVEL, LEVEL];
+    if (front && i === front.i) {
+      const cm = (bay) => {
+        const [x, z] = before(front, ((bay + 0.5) * len) / front.cells, 0.4);
+        return LEVEL + Math.round(100 * Math.max(-3, Math.min(3, heightAt(x, z) - ref)));
+      };
+      code[0] += 256 * (TRAIT.front | (front.barn ? TRAIT.barn : 0) | (front.garage ? TRAIT.garage : 0));
+      code[1] = front.door + 1 + 256 * (front.gate + 1);
+      code[2] = cm(front.door);
+      code[3] = cm(Math.max(0, front.gate));
+    }
     const foot = footOf(bottom, drop, floorAt);
     for (let k = 0; k + 1 < foot.length; k++) {
       const a = foot[k], b2 = foot[k + 1];
@@ -243,16 +263,16 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
       const c = [b2[0], eaveY, b2[2]], d = [a[0], eaveY, a[2]];
       const uvs = outward
         ? [[u, a[1] - ref], [u + segLen, b2[1] - ref], [u + segLen, facadeH], [u, facadeH]]
-        : [[u + segLen, facadeH], [u, facadeH], [u, b2[1] - ref], [u + segLen, a[1] - ref]];
+        : [[u, facadeH], [u + segLen, facadeH], [u + segLen, b2[1] - ref], [u, a[1] - ref]];
       const pts4 = outward ? [a, b2, c, d] : [d, c, b2, a];
-      face(m, pts4, wall, KIND.wall, seed, uvs, segLen, facadeH, sty);
+      face(m, pts4, wall, KIND.wall, seed, uvs, len, facadeH, sty, code);
       u += segLen;
     }
-    along += len;
   }
+  if (look?.front !== undefined) trimmings(m, b, frame, look, heightAt, seed, sty, gables);
 
   if (b.planes) {
-    addSurveyRoof(m, b, frame, wall, roof, seed, sty);
+    addSurveyRoof(m, b, frame, wall, roof, seed, sty, old);
     return;
   }
   for (const f of roofFaces(b, frame)) faceUp(m, f.points, roof, f.kind, seed, f.uvs, f.len, f.up, sty);
@@ -333,7 +353,7 @@ export function roofFaces(b, frame) {
 // ACT rings are in national metres relative to the building's base.
 // Triangulate concave roof planes, then close exposed gables and step walls.
 // Only edges without a neighbour can form an exposed side.
-function addSurveyRoof(m,b,frame,wall,roof,seed,sty) {
+function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old) {
   const edges=new Map();
   for(const ring of b.planes){
     const points=ring.map(([x,z,h])=>[x,frame.groundY+h,z]);
@@ -355,6 +375,103 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty) {
     const low=frame.eaveY-.06, bottom=p=>[p[0],low,p[2]];
     const [p,q]=a[1]>b[1]?[a,b]:[b,a];
     const v=p=>p[1]-frame.ref;
-    face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,Math.max(frame.facadeH,Math.min(v(p),v(q))),sty);
+    // A gable has a window under its point, a wall over a lower part of the house its own rows.
+    const eave=Math.max(frame.facadeH,Math.min(v(p),v(q))),tall=eave-frame.facadeH>2.2;
+    face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,eave,
+      tall?[sty[0],Math.max(sty[1],Math.round(eave/3))]:sty,
+      [256*(old|TRAIT.gable|TRAIT.upper)+(tall?bays(width):0),0,LEVEL+Math.round(100*frame.facadeH),
+        LEVEL+Math.round(100*Math.max(0,p[1]-Math.max(q[1],frame.eaveY)))]);
   }
+}
+
+const ZINC = [0.5, 0.53, 0.55],
+  STEP = [0.66, 0.64, 0.59],
+  BRICK = [0.5, 0.3, 0.24],
+  GUTTER = 0.13;
+// A box on a frame (corner, along, out) with heights: the bottom is never seen.
+function box(m, [x, z], [dx, dz], len, [nx, nz], depth, low, high, colour, seed, sty) {
+  const at = (u, v, y) => [x + dx * u + nx * v, y, z + dz * u + nz * v];
+  const ring = [at(0, 0, low), at(len, 0, low), at(len, depth, low), at(0, depth, low)],
+    top = ring.map((p) => [p[0], high, p[2]]),
+    uv = [[0, 0], [len, 0], [len, 1], [0, 1]];
+  faceUp(m, top, colour, KIND.flat, seed, uv, len, 0, sty);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    face(m, [ring[j], ring[i], top[i], top[j]], colour, KIND.flat, seed, uv, len, 0, sty);
+  }
+}
+// Gutters and a downpipe, chimneys on the ridge and the steps to the door.
+function trimmings(m, b, frame, { front }, heightAt, seed, sty, gables) {
+  const { edges, eaveY, ref, groundY } = frame;
+  if (frame.facadeH < 2) return;
+  let area = 0;
+  for (const e of edges) if (!e.skip) area += e.ax * e.bz - e.bx * e.az;
+  const turn = area > 0 ? 1 : -1;
+  if (b.roof)
+    for (const [i, e] of edges.entries()) {
+      if (e.skip || e.len < 1.2 || gables.has(i)) continue;
+      const d = [(e.bx - e.ax) / e.len, (e.bz - e.az) / e.len],
+        out = [turn * d[1], -turn * d[0]];
+      const strip = (low, high, reach) => [
+        [e.ax, low, e.az],
+        [e.bx, low, e.bz],
+        [e.bx + out[0] * reach, high, e.bz + out[1] * reach],
+        [e.ax + out[0] * reach, high, e.az + out[1] * reach],
+      ];
+      const uv = [[0, 0], [e.len, 0], [e.len, 1], [0, 1]];
+      faceUp(m, strip(eaveY + 0.02, eaveY + 0.01, GUTTER), ZINC, KIND.flat, seed, uv, e.len, 0, sty);
+      face(m, strip(eaveY - 0.14, eaveY + 0.01, GUTTER), ZINC, KIND.flat, seed, uv, e.len, 0, sty);
+    }
+  const ridge = b.roof && ridgeOf(b, groundY);
+  if (ridge && (b.style & 7) < 2) {
+    const [p, q] = ridge,
+      len = Math.hypot(q[0] - p[0], q[2] - p[2]),
+      d = [(q[0] - p[0]) / len, (q[2] - p[2]) / len];
+    for (const t of seed < 0.3 ? [0.14, 0.86] : [seed < 0.65 ? 0.2 : 0.8]) {
+      const u = len * t - 0.32;
+      box(m, [p[0] + d[0] * u + d[1] * 0.24, p[2] + d[1] * u - d[0] * 0.24], d, 0.64, [-d[1], d[0]], 0.48, p[1] - 0.7, p[1] + 0.85,
+        seed * 7 % 1 < 0.5 ? BRICK : wallBase(0, seed, b.palette), seed, sty);
+    }
+  }
+  if (!front || (b.style & 7) > 1) return;
+  const u = ((front.door + 0.5) * front.len) / front.cells,
+    [x, z] = before(front, u, 0.9),
+    rise = ref - heightAt(x, z),
+    steps = Math.min(7, Math.max(1, Math.ceil(rise / 0.17)));
+  if (rise > 1.4 || rise < -0.2) return;
+  for (let i = 0; i < steps; i++)
+    box(m, before(front, u - 0.75, 0), [front.dx, front.dz], 1.5, [front.nx, front.nz], 0.55 + 0.28 * (steps - 1 - i), ref - rise - 0.4,
+      ref - rise + ((i + 1) * Math.max(0.12, rise)) / steps, STEP, seed, sty);
+}
+// The walls with a measured roof that climbs over them: no gutter there.
+function gableWalls(b, { edges, eaveY, groundY }) {
+  const found = new Set();
+  if (!b.planes) return found;
+  const high = b.planes.flat().filter((p) => groundY + p[2] > eaveY + 0.7);
+  for (const [i, e] of edges.entries()) {
+    if (e.skip) continue;
+    const dx = (e.bx - e.ax) / e.len,
+      dz = (e.bz - e.az) / e.len;
+    const over = ([x, z]) => {
+      const u = (x - e.ax) * dx + (z - e.az) * dz;
+      return u > -0.3 && u < e.len + 0.3 && Math.abs((x - e.ax) * dz - (z - e.az) * dx) < 0.45;
+    };
+    if (high.some(over)) found.add(i);
+  }
+  return found;
+}
+// The two ends of the longest edge at the top of a measured roof.
+function ridgeOf(b, groundY) {
+  let best = null,
+    longest = 1.6;
+  for (const ring of b.planes || [])
+    for (let i = 0; i < ring.length; i++) {
+      const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
+      if (Math.min(p[2], q[2]) < b.ridge - 0.35) continue;
+      const len = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      if (len <= longest) continue;
+      longest = len;
+      best = [p, q].map(([x, z, h]) => [x, groundY + h, z]);
+    }
+  return best;
 }

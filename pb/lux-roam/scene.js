@@ -1,5 +1,7 @@
 import { frontage } from './verges.js';
 import { groundPaint } from './ground.js';
+import { trafficModels } from './motor-pool.js';
+import { parking, yards } from './yards.js';
 import { fittings } from './fittings.js';
 import { grass } from './grass.js';
 import { street, island, pavedAt, pavedDepth } from './streets.js';
@@ -7,7 +9,7 @@ import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { HEDGE_SIDE, HEDGE_TOP, canopy, clip, corner, hedges, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
+import { HEDGE_SIDE, HEDGE_TOP, canopy, clip, corner, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
@@ -138,6 +140,7 @@ export function landscape(scene, world, day) {
     tiles = new Map(),
     classAt = landClass(tiles),
     tufts = grass(scene, world, day, classAt, tiles, bare, material.uniforms),
+    parked = parking(trafficModels(scene, 48), blocks),
     pending = new Map(); // tile -> when it was asked for
   let queue = [],
     last = '',
@@ -270,13 +273,15 @@ export function landscape(scene, world, day) {
       if (X >= x && X < x + 250 && Z >= z && Z < z + 250 && (detail || e.kind <= 2))
       {
         street(batch, tube, world, e, detail);
-        if (detail && !innerCity)
-          hedges(batch, e, world, (X, Z) => classAt(X, Z) === 4 && free(X, Z, 1.2, 1.4));
       }
     }
+    const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
+    const plots = detail && !innerCity ? yards(batch, world, x, z, houses, blocked, { walls, bushes, points, spruces }) : {};
     const mesh = batch.mesh(material);
     scene.add(mesh);
     const result = [mesh];
+    result.parked = plots.cars;
+    result.paving = plots.paving;
     result.grove = [...points, ...spruces];
     result.walls = walls;
     if (bushes.length) {
@@ -375,8 +380,11 @@ export function landscape(scene, world, day) {
       b.meshes = ground(b.x, b.z, b.detail, b.mask);
       b.grove = b.meshes.grove;
       b.walls = b.meshes.walls;
+      b.parked = b.meshes.parked;
+      b.paving = b.meshes.paving;
       blocks.set(b.k, b);
     }
+    parked.update(car);
     shade(car, town, furniture, blocks, places.active.get('campus-ground'));
   }
   return {
@@ -387,6 +395,7 @@ export function landscape(scene, world, day) {
     places,
     transport,
     furniture,
+    parked,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

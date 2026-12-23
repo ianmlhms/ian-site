@@ -14,10 +14,11 @@ const THREE = window.THREE;
 const LITE_DETAIL = 0.5;            // uDetail at low quality: see the `rich` switch of the fragment shader
 
 const VERTEX = `
-  attribute vec3 color; attribute vec4 aInfo; attribute vec2 aGeo; attribute vec2 aStyle;
+  attribute vec3 color; attribute vec4 aInfo; attribute vec2 aGeo; attribute vec2 aStyle; attribute vec4 aFront;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
-  varying vec2 vStyle;
+  varying vec2 vStyle; varying vec4 vFront;
   void main(){
+    vFront = aFront;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vN = normalize(mat3(modelMatrix) * normal); vC = color; vWorld = wp.xyz; vInfo = aInfo; vGeo = aGeo; vStyle = aStyle;
     vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
@@ -29,7 +30,7 @@ const FRAGMENT = `
   uniform float uDetail;                                           // 1 = everything, 0.5 = LITE (low quality): windows and doors, no shutters / sills / lintels / bars / rails
   uniform sampler2D uNoise;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
-  varying vec2 vStyle;
+  varying vec2 vStyle; varying vec4 vFront;                        // bays + 256 traits, door + 256 gate, their heights (fronts.js)
   ${PAINT_LIGHT_GLSL}
   float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -53,6 +54,9 @@ const FRAGMENT = `
     bool isShed = style > 2.5 && style < 3.5;                       // a shed: a corrugated metal wall
     bool isStone = style > 4.5 && style < 5.5;                      // a church: dressed stone
     bool isTown = style > 5.5;                                      // the 19th-century stone façade of the old town and the stone city
+    float traits = floor(vFront.x / 256.0 + 0.0005);
+    bool front = mod(traits, 2.0) > 0.5, old = mod(floor(traits / 2.0), 2.0) > 0.5, barn = mod(floor(traits / 4.0), 2.0) > 0.5;
+    bool gable = mod(floor(traits / 16.0), 2.0) > 0.5, upper = traits > 31.5;
     if (kind < 0.5) {                                              // the wall
       float len = max(vGeo.x, 0.5), eave = vGeo.y, v = vInfo.y;
       if (isOffice || isModern) {
@@ -134,8 +138,7 @@ const FRAGMENT = `
           // the ground floor: grooves of the rustication, a door, or the shopfront
           float groove = groundRow * step(abs(fract(v / 0.55) - 0.5), 0.02) * (1.0 - shopFloor);
           albedo *= 1.0 - 0.1 * groove;
-          float doorCell = floor(mod(seed * 97.0, cells));
-          float isDoor = groundRow * step(abs(fi - doorCell), 0.5) * (1.0 - shopFloor);
+          float isDoor = float(front) * groundRow * step(abs(fi - floor(cells * 0.5)), 0.5) * (1.0 - shopFloor);
           float door = isDoor * step(fx, 0.6) * step(0.0, v) * step(v, 2.5);
           albedo = mix(albedo, mix(vec3(0.25, 0.16, 0.1), vec3(0.14, 0.22, 0.2), step(0.5, h1(seed * 53.0))), door * 0.95);
           albedo = mix(albedo, stoneCol, isDoor * step(fx, 0.75) * step(fx, 0.75) * step(2.5, v) * step(v, 2.75));
@@ -152,39 +155,99 @@ const FRAGMENT = `
           }
         }
       } else {
-        // The house: a plinth, the windows, the shutters, the door.
+        // The house: plinth, corner stones, windows with frame and sill, shutters or blinds, flowers, door, garage or barn door.
+        float k1 = h1(seed * 43.0), k2 = h1(seed * 13.0), k3 = h1(seed * 31.0);
+        vec3 trim = old ? (k1 < 0.45 ? vec3(0.83, 0.69, 0.44) : k1 < 0.7 ? vec3(0.80, 0.76, 0.68) : vec3(0.95, 0.93, 0.87))
+                        : (k1 < 0.6 ? vec3(0.95, 0.95, 0.93) : vec3(0.29, 0.30, 0.32));
+        vec3 base = old ? trim * 0.86 : albedo * vec3(0.62, 0.62, 0.64);
         albedo *= 0.97 + 0.07 * grain;
-        albedo = mix(albedo, albedo * vec3(0.74, 0.72, 0.7), 1.0 - smoothstep(0.44, 0.5, v));          // a painted plinth with a clean edge
         albedo *= 1.0 - 0.06 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // a little weather low on the wall
+        albedo = mix(albedo, base * (0.95 + 0.1 * grain), step(v, 0.5));
+        albedo *= 1.0 - 0.3 * step(0.5, v) * (1.0 - smoothstep(0.5, 0.56, v)) * rich;                    // the shadow line over the plinth
+        float corner = min(vInfo.x, len - vInfo.x);
+        float stones = float(old && isHouse) * step(k2, 0.6) * step(3.0, len) * step(0.5, v) * step(corner, mix(0.24, 0.42, step(0.5, fract(v / 0.62))));
+        albedo = mix(albedo, trim * (0.93 + 0.1 * h1(floor(v / 0.31) + seed)), stones);
+        albedo *= 1.0 - 0.26 * smoothstep(eave - 0.55, eave - 0.05, v) * step(v, eave) * float(!gable);                 // the shade under the eaves
         if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
-          float cells = max(1.0, floor(len / (2.4 + seed * 0.9))), cw = len / cells;
+          float cells = max(1.0, floor(mod(vFront.x, 256.0) + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
           float rowH = clamp(eave / levels,2.52,3.8), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
-          float vc = (row + 0.5) * rowH + 0.35;
-          float hasRow = step(0.0, row) * step(row, rows - 0.999);
-          float present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), 0.9);
-          // The ground floor of a building with a business in it is a shop: no windows of the house, but a
-          // shopfront with its window and its sign board.
+          float ground0 = step(row, 0.5);
+          float hasRow = step(0.0, row) * step(row, rows - 0.999) * step(0.5, vFront.x);
           float shopFloor = shop * step(v, 3.4) * step(0.25, v);
-          float doorCell = floor(mod(seed * 97.0, cells));
-          float isDoor = step(row, 0.5) * step(abs(fi - doorCell), 0.5) * hasRow * (isHouse ? 1.0 : 0.0) * (1.0 - shopFloor);
-          float fx = abs(dx), fy = abs(v - vc);
-          float ww = 0.38 + seed * 0.17, wh = 0.58 + (1.0-seed)*0.22;
-          float inner = step(fx, ww) * step(fy, wh), frame = step(fx, ww+0.09) * step(fy, wh+0.09) * (1.0 - inner);
-          float shut = step(0.55, h2(vec2(fi * 3.0 + row, seed * 5.0))) * step(0.52, fx) * step(fx, 0.82) * step(fy, 0.72)
-                     * (isHouse ? 1.0 : 0.0) * (1.0 - shopFloor) * rich;
-          float on = hasRow * present * (1.0 - isDoor) * (1.0 - shopFloor);
-          vec3 glass = mix(vec3(0.07, 0.1, 0.14), vec3(0.34, 0.44, 0.54), smoothstep(-0.6, 0.6, v - vc));
-          vec3 shutterCol = mix(vec3(0.2, 0.36, 0.24), mix(vec3(0.42, 0.2, 0.16), vec3(0.3, 0.34, 0.4), step(0.5, h1(seed * 31.0))), step(0.45, h1(seed * 13.0)));
-          float bars = (step(fx, 0.025) + step(fy, 0.025)) * rich;
-          albedo = mix(albedo, mix(vec3(0.95, 0.94, 0.9), vec3(0.8, 0.69, 0.52), step(0.6, h1(seed * 43.0))), frame * on);   // white render or sandstone
-          albedo = mix(albedo, shutterCol, shut * on);
-          albedo = mix(albedo, mix(glass, vec3(0.9, 0.9, 0.86), clamp(bars, 0.0, 1.0)), inner * on);
+          // the door and the gate of the street side, on the height of their own piece of ground
+          float doorBay = mod(vFront.y, 256.0) - 1.0, gateBay = floor(vFront.y / 256.0) - 1.0;
+          float isDoor = step(abs(fi - doorBay), 0.5) * (1.0 - shopFloor);
+          float isGate = step(abs(fi - gateBay), 0.5) * (1.0 - shopFloor);
+          float dv = v - max(0.0, (vFront.z - 1000.0) / 100.0), gv = v - (vFront.w - 1000.0) / 100.0;
+          float fx = abs(dx), present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
+          float ww = min(old ? 0.47 : 0.5 + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : 0.62;
+          float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), wy = v - vc, fy = abs(wy);
+          float on = hasRow * present * (1.0 - shopFloor) * (1.0 - ground0 * max(isDoor, isGate)) * step(0.3, ww);
+          if (upper) on *= step((vFront.z - 1000.0) / 100.0 + 0.2, vc - wh - 0.3);
+          float inner = step(fx, ww) * step(fy, wh);
+          float band = old ? 0.15 : 0.08;
+          float frame = step(fx, ww + band) * step(fy, wh + band) * (1.0 - inner);
+          float sill = step(fx, ww + band + 0.07) * step(abs(wy + wh + 0.07), 0.055);
+          float under = step(fx, ww + band + 0.07) * step(abs(wy + wh + 0.17), 0.05) * rich;
+          vec3 glass = mix(vec3(0.10, 0.13, 0.17), vec3(0.40, 0.50, 0.58), smoothstep(-0.7, 0.7, wy + dx * 0.4));
+          float who = h2(vec2(fi * 3.0 + row, seed * 5.0));
+          float curtain = step(0.45, who) * step(ww * (0.35 + 0.4 * who), fx) * rich;
+          glass = mix(glass, vec3(0.80, 0.78, 0.72), curtain * 0.8);
+          float blind = float(!old) * step(who, 0.42) * step(wh - 2.0 * wh * (0.25 + 1.4 * who), wy);
+          glass = mix(glass, vec3(0.80, 0.80, 0.78) * (0.9 + 0.1 * step(0.3, fract(v * 9.0))), blind);
+          float bars = max(step(ww - 0.05, fx), step(wh - 0.05, fy));                                      // the casement
+          bars = max(bars, rich * step(fx, old || ww > 0.6 ? 0.035 : 0.0));
+          bars = max(bars, rich * float(old) * step(abs(wy - wh * 0.3), 0.025)) * (1.0 - blind);
+          vec3 pane = mix(glass, k3 < 0.7 ? vec3(0.93, 0.93, 0.9) : vec3(0.34, 0.24, 0.17), bars);
+          pane *= 1.0 - 0.45 * max(step(wh - 0.09, wy), step(dx, 0.07 - ww));                              // the window lies in the wall
+          albedo = mix(albedo, trim, max(frame, sill) * on);
+          albedo *= 1.0 - 0.28 * under * on;
+          albedo = mix(albedo, pane, inner * on);
+          if (old && isHouse && k2 > 0.18) {
+            float sw = ww * 0.92, s0 = ww + band + 0.03;
+            float leaf = step(s0, fx) * step(fx, s0 + sw) * step(fy, wh + 0.05) * step(s0 + sw + 0.06, cw * 0.5);
+            vec3 wood = k3 < 0.4 ? vec3(0.36, 0.23, 0.16) : k3 < 0.6 ? vec3(0.21, 0.34, 0.25) : k3 < 0.75 ? vec3(0.45, 0.17, 0.15) : k3 < 0.9 ? vec3(0.36, 0.42, 0.48) : vec3(0.88, 0.87, 0.82);
+            wood *= 1.0 - 0.22 * rich * step(0.55, fract(v * 8.0)) * step(0.07, min(fx - s0, s0 + sw - fx));
+            wood *= 1.0 - 0.3 * rich * step(abs(fy - wh * 0.02), 0.03);
+            albedo = mix(albedo, wood, leaf * on);
+          }
+          // a box of geraniums on the sill
+          float box = float(front) * step(0.62, k3 * 0.6 + k2 * 0.4 + (old ? 0.12 : 0.0)) * step(fx, ww + 0.04) * on * rich;
+          float fly = wy + wh;
+          float plants = step(-0.02, fly) * step(fly, 0.2 + 0.12 * h1(floor(vInfo.x * 11.0) + row));
+          vec2 dot2 = floor(vec2(vInfo.x, v) * 15.0);
+          vec3 bloom = h2(dot2) > 0.52 ? (k1 < 0.5 ? vec3(0.83, 0.13, 0.17) : k1 < 0.8 ? vec3(0.90, 0.42, 0.58) : vec3(0.95, 0.90, 0.88)) : vec3(0.23, 0.42, 0.17);
+          albedo = mix(albedo, bloom, box * plants);
+          albedo = mix(albedo, vec3(0.42, 0.27, 0.18), box * step(-0.17, fly) * step(fly, -0.02));
           float lit = step(0.55, h2(vec2(fi + row * 3.0, seed * 7.0)));
           glow = inner * on * lit * (1.0 - clamp(bars, 0.0, 1.0));
-          float door = isDoor * step(fx, 0.55) * step(0.0, v) * step(v, 2.15);
-          albedo = mix(albedo, mix(vec3(0.34, 0.2, 0.12), vec3(0.2, 0.3, 0.22), step(0.5, h1(seed * 53.0))), door);
-          albedo = mix(albedo, vec3(0.78, 0.76, 0.7), isDoor * step(fx, 0.62) * step(v, 0.12) * step(0.0, v) * (1.0 - door));          // the door step
+          // the front door: frame, leaf with a pane, light above it
+          float doorway = isDoor * step(-0.05, dv);
+          albedo = mix(albedo, trim, doorway * step(fx, 0.5 + band) * step(dv, 2.45 + band));
+          vec3 leafCol = k2 < 0.3 ? vec3(0.38, 0.23, 0.14) : k2 < 0.5 ? vec3(0.19, 0.31, 0.25) : k2 < 0.7 ? vec3(0.45, 0.14, 0.14) : k2 < 0.85 ? vec3(0.27, 0.32, 0.38) : vec3(0.86, 0.86, 0.83);
+          float panel = rich * step(abs(fx - 0.24), 0.15) * step(abs(fract(dv / 1.0) - 0.5), 0.36) * step(dv, 1.0);
+          leafCol *= 1.0 - 0.2 * panel;
+          leafCol = mix(leafCol, vec3(0.30, 0.38, 0.44), step(fx, 0.3) * step(1.15, dv) * step(dv, 1.95));
+          leafCol = mix(leafCol, vec3(0.42, 0.52, 0.6), step(2.14, dv));
+          leafCol = mix(leafCol, trim * 0.9, step(abs(dv - 2.11), 0.035));
+          leafCol *= 1.0 - 0.4 * max(step(dx, -0.42), step(2.36, dv));
+          albedo = mix(albedo, leafCol, doorway * step(fx, 0.5) * step(dv, 2.45));
+          // a garage door in panels, or the round arch of an old barn
+          float gw = min(1.32, cw * 0.5 - 0.16);
+          float top = barn ? 2.35 + 0.85 * sqrt(max(0.0, 1.0 - fx * fx / (gw * gw))) : 2.25;
+          float gateway = isGate * step(-0.3, gv);
+          albedo = mix(albedo, trim, gateway * step(fx, gw + (barn ? 0.2 : 0.06)) * step(gv, top + (barn ? 0.22 : 0.06)));
+          vec3 gateCol = barn ? (k2 < 0.5 ? vec3(0.37, 0.24, 0.16) : vec3(0.22, 0.34, 0.27)) : k3 < 0.55 ? vec3(0.88, 0.88, 0.86) : k3 < 0.8 ? vec3(0.42, 0.43, 0.45) : vec3(0.42, 0.29, 0.2);
+          gateCol *= barn ? (0.86 + 0.2 * h1(floor(vInfo.x / 0.19))) * (1.0 - 0.45 * step(fx, 0.03)) : 1.0 - 0.2 * step(fract(gv / 0.46), 0.09);
+          gateCol *= 1.0 - 0.4 * step(top - 0.12, gv);
+          albedo = mix(albedo, gateCol, gateway * step(fx, gw) * step(gv, top));
+          // the attic window under the point of a gable
+          float rise = (vFront.w - 1000.0) / 100.0;
+          float attic = float(upper) * (1.0 - step(0.5, mod(vFront.x, 256.0))) * step(2.3, rise);
+          float ax = vInfo.x, ay = v - eave - 0.85;
+          albedo = mix(albedo, trim, attic * step(ax, 0.42 + band) * step(abs(ay), 0.5 + band));
+          albedo = mix(albedo, mix(vec3(0.12, 0.16, 0.21), vec3(0.93, 0.93, 0.9), max(step(ax, 0.03), step(0.37, ax))) * (1.0 - 0.45 * step(0.41, ay)), attic * step(ax, 0.42) * step(abs(ay), 0.5));
           if (shopFloor > 0.5) {
             // The shopfront: a window between the piers, a stall riser and a sign board over it.
             float bay = 2.4;

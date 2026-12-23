@@ -56,6 +56,21 @@ void main(){
    vec2 uv=n.y>=max(n.x,n.z)?P:n.x>n.z?vWorld.zy:vWorld.xy;
    float near=texture2D(uLeaves,uv*.26).r,clump=texture2D(uLeaves,uv*.047).r;
    c *= .42+.6*mix(near,.55,smoothstep(40.,140.,distance(cameraPosition,vWorld)))+.5*clump;
+ } else if(kind==8.||kind==9.) {
+   // A flower bed, or the stones of an old garden wall.
+   vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+   float close=1.-smoothstep(25.,60.,distance(cameraPosition,vWorld));
+   vec2 uv=abs(n.y)>.6?P:vec2(dot(P,normalize(vec2(n.z,-n.x)+1e-4)),vWorld.y);
+   if(kind==8.){
+     float bloom=step(.52,fract(sin(dot(floor(uv*11.),vec2(12.99,78.23)))*43758.5));
+     c=mix(vec3(.27,.43,.18)*(.7+.6*texture2D(uLeaves,uv*.4).r),c,mix(.5,bloom,close));
+   } else {
+     float row=floor(uv.y/.21);
+     vec2 cell=vec2(uv.x/.46+fract(row*.37)*3.,uv.y/.21),f=fract(cell);
+     float tone=fract(sin(dot(floor(cell),vec2(41.3,17.7)))*4758.5);
+     float joint=max(step(f.x,.06),step(f.y,.12));
+     c*=mix(1.,(.84+.3*tone)*(1.-.3*joint),close);
+   }
  }
  if(kind==2.||kind==4.){
    c=mix(c,mask.b>.65?vec3(.62,.35,.30):vec3(.42,.44,.47),w*min(1.,mask.b*1.9));
@@ -176,6 +191,12 @@ export function groundPaint(day, world) {
     }
     for (const b of blocks.values()) {
       if (!b.detail || Math.abs(b.x + 125 - s.x) > 258 || Math.abs(b.z + 125 - s.z) > 258) continue;
+      g.fillStyle = '#00f400';
+      for (const ring of b.paving || []) {
+        g.beginPath();
+        for (const p of ring) g.lineTo(...p);
+        g.fill();
+      }
       for (const [x, y, z, h] of b.grove || []) crown(x, z, h || 8);
     }
     for (const mesh of [furniture.lamps, furniture.seats]) {

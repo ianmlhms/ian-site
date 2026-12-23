@@ -435,5 +435,5 @@ export function trafficModels(scene,capacity){
     iDim.needsUpdate=iSus.needsUpdate=iBody.needsUpdate=true;
   }
  }
- return {draw,paint,types}
+ return {draw,paint,types,capacity}
 }

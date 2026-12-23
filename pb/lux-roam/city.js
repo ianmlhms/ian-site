@@ -10,6 +10,7 @@ import { buildBush, buildRound, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 import { createFoliage } from './foliage.js';
+import { frontOf, isOld } from './fronts.js';
 
 const T = THREE;
 let treeMat; // one material for all trees, made with the light of the day
@@ -49,6 +50,29 @@ function geometry(m) {
   ]) {
     if (values) g.setAttribute(name, new T.Float32BufferAttribute(values, n));
   }
+  g.setIndex(m.idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+// Fourteen instead of seventeen words per corner: the villages carry their trimmings.
+function houseGeometry(m) {
+  const n = m.pos.length / 3,
+    g = new T.BufferGeometry(),
+    colour = new Uint8Array(4 * n),
+    normal = new Int8Array(4 * n);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < 3; k++) {
+      colour[4 * i + k] = Math.min(255, Math.round(255 * m.col[3 * i + k]));
+      normal[4 * i + k] = Math.round(127 * m.nor[3 * i + k]);
+    }
+  g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3));
+  g.setAttribute('normal', new T.BufferAttribute(normal, 4, true));
+  g.setAttribute('color', new T.BufferAttribute(colour, 4, true));
+  g.setAttribute('aInfo', new T.Float32BufferAttribute(m.info, 4));
+  g.setAttribute('aGeo', new T.Float32BufferAttribute(m.geo, 2));
+  g.setAttribute('aStyle', new T.BufferAttribute(Uint16Array.from(m.sty), 2));
+  g.setAttribute('aFront', new T.BufferAttribute(Uint16Array.from(m.front), 4));
   g.setIndex(m.idx);
   g.computeBoundingSphere();
   return g;
@@ -301,6 +325,7 @@ export function city(scene, world, day, hidden) {
         5,
         paint,
         tunnel ? world.tunnelRoof : null,
+        detail ? frontOf(b, world) : { old: isOld(b) },
       );
     }
     if (spires.idx.length) {
@@ -308,7 +333,7 @@ export function city(scene, world, day, hidden) {
       scene.add(c.spire);
     }
     if (m.idx.length) {
-      c.mesh = new T.Mesh(geometry(m), day.material);
+      c.mesh = new T.Mesh(houseGeometry(m), day.material);
       scene.add(c.mesh);
     }
     const pts = [];
@@ -342,7 +367,8 @@ export function city(scene, world, day, hidden) {
     const list = [];
     for (const c of all) {
       if (Math.abs(c.x - x - 125) > 190 || Math.abs(c.z - z - 125) > 190) continue;
-      for (const { pts } of c.items) {
+      for (const b of c.items) {
+        const { pts } = b;
         let x0 = Infinity,
           x1 = -Infinity,
           z0 = Infinity,
@@ -354,7 +380,8 @@ export function city(scene, world, day, hidden) {
           z1 = Math.max(z1, pts[i + 1]);
         }
         list.push({
-          clear: (X, Z) => Math.max(x0 - X, X - x1, z0 - Z, Z - z1) > 5 ? Infinity : wallDistance(pts, X, Z),
+          b,
+          clear: (X, Z, reach = 5) => Math.max(x0 - X, X - x1, z0 - Z, Z - z1) > reach ? Infinity : wallDistance(pts, X, Z),
         });
       }
     }

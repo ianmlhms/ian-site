@@ -8,6 +8,7 @@ const CELL = 1.15, // m
   REACH = (SIDE / 2 - 1) * CELL,
   BLADES = 13,
   BUDGET = 150; // cells per frame, eight times what the fastest car needs
+const LAWN = 4; // the land of the villages is mown
 // Colour of the tips per kind of land. No entry, no grass.
 const TIPS = { 0: 0x9fc265, 1: 0x4f8a45, 3: 0xd0bf70, 4: 0x97bd62, 7: 0x86a84e, 8: 0x8fb863, 9: 0x8fb863 };
 
@@ -84,7 +85,7 @@ export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre 
       const q = world.near(x, z);
       // Next to a road the verge or the footway comes first.
       const clear = !q || q.dist > q.e.w + (q.e.flags & 3 ? 3.4 : 1);
-      if (clear && !bare(x, z)) size = 0.65 + ((seed >>> 16) & 255) / 320;
+      if (clear && !bare(x, z)) size = (0.65 + ((seed >>> 16) & 255) / 320) * (classAt(x, z) === LAWN ? 0.42 : 1);
     }
     place.setXYZW(slot, x, size ? world.bed(x, z) - 0.1 : 0, z, size);
     if (!size) return;

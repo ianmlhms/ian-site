@@ -197,37 +197,3 @@ export function vines(batch, [a, d, c, b]) {
 }
 export const HEDGE_TOP = 0x6d9350,
   HEDGE_SIDE = 0x4c7440;
-const PLOT = 15;
-// Front hedges along village streets, with a gap for the drive of each plot.
-export function hedges(batch, e, world, free) {
-  if (e.kind < 4 || e.kind > 7 || e.bridge || e.tube || e.round || e.len < 9) return;
-  const s = Math.sin(e.h),
-    c = Math.cos(e.h);
-  for (const side of [-1, 1]) {
-    const v = side * (e.w + (e.flags & (side < 0 ? 1 : 2) ? 2.6 : 1.6));
-    for (let u = 5; u + PLOT <= e.len - 4; u += PLOT) {
-      const seed = scatter(Math.round(e.a.x + c * u) * 2 + side, Math.round(e.a.z + s * u));
-      if (seed % 5 > 1) continue;
-      const height = 0.85 + ((seed >>> 8) & 7) / 10,
-        parts = 3,
-        step = (PLOT - 4) / parts;
-      let prev = null;
-      for (let i = 0; i <= parts; i++) {
-        const X = e.a.x + c * (u + i * step) - s * v,
-          Z = e.a.z + s * (u + i * step) + c * v,
-          ok = free(X, Z);
-        const next = ok ? { X, Z, y: world.bed(X, Z) - 0.15 } : null;
-        if (prev && next) {
-          const at = (q, o, y) => [q.X - s * o, q.y + y, q.Z + c * o],
-            w = 0.38;
-          batch.quad(at(prev, -w, height), at(prev, w, height), at(next, w, height), at(next, -w, height), HEDGE_TOP);
-          for (const o of [-w, w])
-            batch.quad(at(prev, o, 0), at(next, o, 0), at(next, o, height), at(prev, o, height), HEDGE_SIDE);
-          for (const q of [prev, next])
-            batch.quad(at(q, -w, 0), at(q, w, 0), at(q, w, height), at(q, -w, height), HEDGE_SIDE);
-        }
-        prev = next;
-      }
-    }
-  }
-}
