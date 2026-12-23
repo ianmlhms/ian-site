@@ -89,7 +89,7 @@ export function laneAt(e, n, passing = false) {
 // How far before the junction a car has to wait. At a sharp fork the roads
 // overlap for many metres, so it stops where its nose is clear of the other one.
 const MAX_WAIT = 20;
-function waitLine(n, from, incoming) {
+export function waitLine(n, from, incoming) {
   let line = Math.max(2.5, n.w + 1.15);
   if (incoming.kind <= 1) return line;
   const back = angle(n, from);

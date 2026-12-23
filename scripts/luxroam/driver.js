@@ -2,7 +2,7 @@
  * and vehicle state. Its sole outputs are keydown / keyup events. There is
  * no substitution of velocity, position or yaw and no resetting en route. */
 window.createDriver = async function (name) {
-  const { lane, laneAt, signal } = await import('/pb/lux-roam/traffic.js');
+  const { lane, laneAt, signal, waitLine } = await import('/pb/lux-roam/traffic.js');
   const { stopLine, controls } = await import('/pb/lux-roam/markings.js');
   const { world, ai, car, path } = roam;
   const s = car.state;
@@ -240,11 +240,11 @@ window.createDriver = async function (name) {
       if (ahead > Math.max(42, (v * v) / 8 + 20)) break;
     }
     // Give way to the ring of a roundabout and on a bigger road.
-    for (let i = at; i < edges.length - 1 && edges[i].end - m < 24 && stopped < 12; i++) {
+    for (let i = at; i < edges.length - 1 && edges[i].end - m < 24 + (v * v) / 8 && stopped < 12; i++) {
       const n = edges[i].b,
         from = edges[i].e,
         to = edges[i + 1].e,
-        gap = edges[i].end - m - n.w - 3;
+        gap = edges[i].end - m - (to.round ? n.w + 3 : waitLine(n, edges[i].a, from) + 2.2);
       if (from.round || gap < -2.5 || !(to.round || (n.degree > 2 && to.kind < from.kind))) continue;
       const comes = ai.cars.some((c) => {
         if (!c.e || c.e === from || (to.round && !c.e.round) || Math.abs(c.y - n.y) > 2.5) return false;
