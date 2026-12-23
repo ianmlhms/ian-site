@@ -213,7 +213,8 @@ async function boot() {
   const groundFull = createGroundMaterial(THREE, env, textures, worldMaps, WORLD, false);
   const groundCheap = createGroundMaterial(THREE, env, textures, worldMaps, WORLD, true);
   const groundFor = (q) => (q.cheapGround ? groundCheap : groundFull);
-  for (const m of [groundFull, groundCheap]) m.uniforms.uTreeRadius.value = quality.treeRadius;
+  const tuneGround = () => { for (const m of [groundFull, groundCheap]) { m.uniforms.uTreeRadius.value = quality.treeRadius; m.uniforms.uFineTone.value = quality.id === 'high'; } };
+  tuneGround();
 
   mark('env+ground');
   // ---- world views
@@ -766,7 +767,7 @@ async function boot() {
     camera.lookAt(c.tx, c.ty, c.tz);
     if (Math.abs(camera.fov - c.fov) > 0.05) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
     camera.far = quality.far;
-    for (const m of [groundFull, groundCheap]) m.uniforms.uTreeRadius.value = quality.treeRadius;
+    tuneGround();
 
     env.update(dt, camera, elapsed);
     env.setFogBase(surface.height(c.x, c.z));

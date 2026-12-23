@@ -24,7 +24,7 @@ export const GROUND_VERTEX = `
 export const GROUND_FRAGMENT = `
   precision highp float;
   uniform sampler2D uGrassTex, uLitter, uMoss, uDirt, uRock, uNoise, uMapCover, uMapCanopy, uMapField;
-  uniform float uTreeRadius;
+  uniform float uTreeRadius; uniform bool uFineTone;
   uniform vec2 uWorldSize, uWind;
   varying vec3 vWorld; varying vec3 vNormal; varying float vCover; varying float vStream; varying float vDist;
   ${PAINT_LIGHT_GLSL}
@@ -52,11 +52,11 @@ export const GROUND_FRAGMENT = `
     return c;
   }
 
-  // large, slow tone changes inside a material: a second look at its texture, on the low level the noise that is there already
+  // large, slow tone changes inside a material: a second look at its texture, on the low and medium levels the noise that is there already
   #ifdef LOW
     #define TONE(tex, uv, low) (low)
   #else
-    #define TONE(tex, uv, low) texture2D(tex, uv)
+    #define TONE(tex, uv, low) (uFineTone ? texture2D(tex, uv) : low)
   #endif
   void main(){
     vec3 N = normalize(vNormal);
@@ -98,7 +98,7 @@ export const GROUND_FRAGMENT = `
     #else
       vec3 litter = texture2D(uLitter, Q * 0.78).rgb;
       litter = mix(litter, texture2D(uLitter, vec2(Q.x * 0.8 - Q.y * 0.6, Q.x * 0.6 + Q.y * 0.8) * 0.61).rgb, smoothstep(0.42, 0.58, nHi.g));
-      litter = mix(litter, texture2D(uLitter, sideU * 0.7).rgb, sideK);
+      if (sideK > 0.0) litter = mix(litter, texture2D(uLitter, sideU * 0.7).rgb, sideK);
     #endif
     litter = mix(vec3(dot(litter, vec3(0.3, 0.59, 0.11))), litter, 0.6) * vec3(1.06, 1.0, 0.98);
     litter *= 0.72 + 0.62 * TONE(uLitter, Q * 0.047, nMid).r;
@@ -106,7 +106,7 @@ export const GROUND_FRAGMENT = `
     litter = mix(litter, litter * vec3(1.45, 0.86, 0.46) + vec3(0.07, 0.0, -0.03), uSeason * 0.75 * (0.55 + 0.45 * nMid.g)); // autumn: the floor turns copper
     vec3 mossC = texture2D(uMoss, Q * 0.55).rgb;
     #ifndef LOW
-      mossC = mix(mossC, texture2D(uMoss, sideU * 0.55).rgb, sideK);
+      if (sideK > 0.0) mossC = mix(mossC, texture2D(uMoss, sideU * 0.55).rgb, sideK);
     #endif
     mossC = mix(vec3(dot(mossC, vec3(0.3, 0.59, 0.11))), mossC, 0.72) * vec3(1.0, 0.94, 0.94) * (0.72 + 0.56 * TONE(uMoss, Q * 0.06, nMid).g);
     // the trail: packed forest earth, damp brown and not sand; the wheels keep the middle bare and dark, leaves and small stones lie towards its edges
@@ -144,10 +144,8 @@ export const GROUND_FRAGMENT = `
     grassC = mix(grassC, vec3(0.7, 0.62, 0.32), uSeason * 0.25);
     // bare sandstone: the beds of the cliffs (rock-view.js) run on through the slope: grey to ochre, open joints between them, dark water streaks
     vec3 rockC = vec3(0.45);
-    #ifdef LOW
-      bool bare = N.y < 0.87 || mc.a > 0.01 || mf.a > 0.01 || vStream > 0.01;           // (most of the ground has none: do not paint what is not there)
-      if (bare)
-    #endif
+    bool bare = N.y < 0.87 || mc.a > 0.01 || mf.a > 0.01 || vStream > 0.01;           // (most of the ground has none: do not paint what is not there)
+    if (bare)
     {
       vec2 ruv = vec2((sideN.x > sideN.z ? vWorld.z : vWorld.x) * 0.23, vWorld.y * 0.3);
       rockC = texture2D(uRock, ruv).rgb;
@@ -197,8 +195,10 @@ export const GROUND_FRAGMENT = `
     // stream channel: dark wet gravel and stones on the bed, mossy banks
     vec3 bedC = mix(dirtC * vec3(0.55, 0.55, 0.5), rockC * 0.62, smoothstep(0.35, 0.7, nHi.g));
     #ifndef LOW
-      float cobble = texture2D(uNoise, P * 0.36 + 0.4).b;                                // rounded stones on the bed: pale ochre and grey, dark gaps between them
-      bedC = mix(bedC * 0.8, mix(vec3(0.4, 0.35, 0.26), vec3(0.3, 0.3, 0.26), nMid.a) * (0.7 + 0.6 * nFine.g), smoothstep(0.42, 0.62, cobble) * 0.8);
+      if (streamW > 0.0) {
+        float cobble = texture2D(uNoise, P * 0.36 + 0.4).b;                              // rounded stones on the bed: pale ochre and grey, dark gaps between them
+        bedC = mix(bedC * 0.8, mix(vec3(0.4, 0.35, 0.26), vec3(0.3, 0.3, 0.26), nMid.a) * (0.7 + 0.6 * nFine.g), smoothstep(0.42, 0.62, cobble) * 0.8);
+      }
     #endif
     albedo = mix(albedo, mossC * vec3(0.85, 1.0, 0.8), bankW * 0.75);
     albedo = mix(albedo, bedC * 0.78, streamW);
@@ -210,10 +210,12 @@ export const GROUND_FRAGMENT = `
     // ---- rain: puddles on the flat ground and the trail (dark, reflecting the sky)
     float puddle = 0.0;
     #ifndef LOW
+    if (uWet > 0.0) {
       float pn = texture2D(uNoise, P * 0.21).g * 0.6 + texture2D(uNoise, P * 0.63 + 0.2).b * 0.4;
       puddle = uWet * smoothstep(0.5, 0.66, pn + trailW * 0.1) * smoothstep(0.93, 0.99, N.y) * (0.45 + 0.55 * trailW) * (1.0 - streamW) * (1.0 - rockW) * (1.0 - grassW * 0.93) * near;
       albedo = mix(albedo, albedo * 0.45, puddle);
       N = normalize(mix(N, vec3(0.0, 1.0, 0.0), puddle));
+    }
     #endif
 
     // ---- light: cloud shadows drift over the land, the forest light is in light-glsl.js
@@ -242,7 +244,7 @@ export function createGroundMaterial(THREE, env, textures, worldMaps, worldSize,
   const uniforms = {
     ...env.uniforms,
     uGrassTex: { value: textures.grass }, uLitter: { value: textures.litter }, uMoss: { value: textures.moss }, uDirt: { value: textures.dirt }, uRock: { value: textures.sandstone },
-    uTreeRadius: { value: 150 }, uMapCover: { value: worldMaps.cover }, uMapCanopy: { value: worldMaps.canopy }, uMapField: { value: worldMaps.field },
+    uFineTone: { value: true }, uTreeRadius: { value: 150 }, uMapCover: { value: worldMaps.cover }, uMapCanopy: { value: worldMaps.canopy }, uMapField: { value: worldMaps.field },
     uWorldSize: { value: new THREE.Vector2(worldSize.width, worldSize.depth) },
   };
   return new THREE.ShaderMaterial({ uniforms, vertexShader: GROUND_VERTEX, fragmentShader: (cheap ? '#define LOW\n' : '') + GROUND_FRAGMENT, side: THREE.FrontSide });
