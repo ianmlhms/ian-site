@@ -84,7 +84,31 @@ const PLAIN = [0, 0, LEVEL, 0]; // no bays, no door
 
 /** The mesh of the buildings: the arrays the view turns into a buffer geometry. */
 export function createBuildingMesh() {
-  return { pos: [], nor: [], col: [], info: [], geo: [], sty: [], front: [], idx: [] };
+  used = corners = 0;
+  return MESH;
+}
+// One set of arrays, already in the form the graphics card takes, for all houses: lists of numbers for every
+// block of houses left tens of megabytes of garbage behind on a tablet.
+const FIELDS = [['pos', Float32Array, 3], ['nor', Int8Array, 4], ['col', Uint8Array, 4], ['info', Float32Array, 4], ['geo', Float32Array, 2],
+  ['sty', Uint16Array, 2], ['front', Uint16Array, 4]];
+const MESH = {
+  idx: new Uint32Array(0),
+  /** [name, copy of the values, numbers per vertex] of what was built, and the index. */
+  fields: () => FIELDS.map(([name, , size]) => [name, MESH[name].slice(0, size * used), size]),
+  index: () => (used > 65535 ? MESH.idx.slice(0, corners) : Uint16Array.from(MESH.idx.subarray(0, corners))),
+  get empty() { return !corners; },
+};
+let used = 0, corners = 0, room = 0;
+function grow() {
+  room = Math.max(8192, room * 2);
+  for (const [name, Type, size] of FIELDS) {
+    const old = MESH[name];
+    MESH[name] = new Type(room * size);
+    if (old) MESH[name].set(old);
+  }
+  const old = MESH.idx;
+  MESH.idx = new Uint32Array(room * 2);
+  MESH.idx.set(old);
 }
 
 /**
@@ -97,19 +121,23 @@ function face(m, points, colour, kind, seed, uvs, wallLen, eave, sty, front = PL
   const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
   const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-  const base = m.pos.length / 3;
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    m.pos.push(p[0], p[1], p[2]);
-    m.nor.push(nx, ny, nz);
-    m.col.push(colour[0], colour[1], colour[2]);
-    m.info.push(uvs[i][0], uvs[i][1], kind, seed);
-    m.geo.push(wallLen, eave);
-    m.sty.push(sty[0], sty[1]);
-    m.front.push(...front);
+  if (used + points.length > room) grow();
+  const base = used;
+  for (let i = 0; i < points.length; i++, used++) {
+    const p = points[i], p3 = 3 * used, p4 = 4 * used, p2 = 2 * used;
+    m.pos[p3] = p[0]; m.pos[p3 + 1] = p[1]; m.pos[p3 + 2] = p[2];
+    m.nor[p4] = Math.round(127 * nx); m.nor[p4 + 1] = Math.round(127 * ny); m.nor[p4 + 2] = Math.round(127 * nz);
+    for (let k = 0; k < 3; k++) m.col[p4 + k] = Math.min(255, Math.round(255 * colour[k]));
+    m.info[p4] = uvs[i][0]; m.info[p4 + 1] = uvs[i][1]; m.info[p4 + 2] = kind; m.info[p4 + 3] = seed;
+    m.geo[p2] = wallLen; m.geo[p2 + 1] = eave;
+    m.sty[p2] = sty[0]; m.sty[p2 + 1] = sty[1];
+    for (let k = 0; k < 4; k++) m.front[p4 + k] = front[k];
   }
-  m.idx.push(base, base + 1, base + 2);
-  if (points.length === 4) m.idx.push(base, base + 2, base + 3);
+  for (let i = 2; i < points.length; i++) {
+    m.idx[corners++] = base;
+    m.idx[corners++] = base + i - 1;
+    m.idx[corners++] = base + i;
+  }
 }
 
 /** A face whose normal must point up: the winding is flipped when it points down. */

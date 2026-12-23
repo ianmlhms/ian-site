@@ -114,14 +114,14 @@ export function alongside({ arms }, pinned, allowed, roadHeight) {
     for (const e of arms) {
       if (e.a === n || e.b === n || far(e, n, e.w + n.w + APART)) continue;
       const { t, dist } = beside(e, n.x, n.z);
-      if (dist < e.w + n.w + APART && Math.abs(roadHeight(e, t) - n.y) < SAME) pairs.push([n, e, t]);
+      if (dist < e.w + n.w + APART && Math.abs(roadHeight(e, t) - n.y) < SAME) pairs.push({ n, e, t });
     }
   }
   const move = (n, d) => {
     if (!pinned.has(n)) n.y += d;
   };
   for (let k = 0; k < 60; k++) {
-    for (const [n, e, t] of pairs) {
+    for (const { n, e, t } of pairs) {
       const d = (roadHeight(e, t) - n.y) / 3;
       n.y += d;
       move(e.a, -d * (1 - t));

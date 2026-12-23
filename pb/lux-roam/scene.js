@@ -24,7 +24,7 @@ const surfaces = new Map([
 ]);
 const pool = [];
 const PAVING = 0xbbb4a7;
-// Unindexed flat triangles, recycled in power-of-two buckets. One block is
+// Unindexed flat triangles, recycled in buckets of 2^k and 1.5 * 2^k corners. One block is
 // built at a time, so all of them are collected in the same two arrays.
 let points3 = new Float32Array(3 * 2 ** 16),
   paints = new Uint8Array(4 * 2 ** 16);
@@ -65,7 +65,8 @@ class Batch {
     this.tri(a, c, d, tint);
   }
   mesh(material) {
-    const n = 2 ** Math.ceil(Math.log2(Math.max(1, this.count))),
+    const whole = 2 ** Math.ceil(Math.log2(Math.max(4, this.count))),
+      n = this.count <= 0.75 * whole ? 0.75 * whole : whole,
       points = points3.subarray(0, 3 * this.count);
     const i = pool.findIndex((g) => g.attributes.position.count === n);
     const g = i < 0 ? new T.BufferGeometry() : pool.splice(i, 1)[0];

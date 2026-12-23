@@ -56,24 +56,12 @@ function geometry(m) {
 }
 
 // Fourteen instead of seventeen words per corner: the villages carry their trimmings.
+const HOUSE = { pos: 'position', nor: 'normal', col: 'color', info: 'aInfo', geo: 'aGeo', sty: 'aStyle', front: 'aFront' };
 function houseGeometry(m) {
-  const n = m.pos.length / 3,
-    g = new T.BufferGeometry(),
-    colour = new Uint8Array(4 * n),
-    normal = new Int8Array(4 * n);
-  for (let i = 0; i < n; i++)
-    for (let k = 0; k < 3; k++) {
-      colour[4 * i + k] = Math.min(255, Math.round(255 * m.col[3 * i + k]));
-      normal[4 * i + k] = Math.round(127 * m.nor[3 * i + k]);
-    }
-  g.setAttribute('position', new T.Float32BufferAttribute(m.pos, 3));
-  g.setAttribute('normal', new T.BufferAttribute(normal, 4, true));
-  g.setAttribute('color', new T.BufferAttribute(colour, 4, true));
-  g.setAttribute('aInfo', new T.Float32BufferAttribute(m.info, 4));
-  g.setAttribute('aGeo', new T.Float32BufferAttribute(m.geo, 2));
-  g.setAttribute('aStyle', new T.BufferAttribute(Uint16Array.from(m.sty), 2));
-  g.setAttribute('aFront', new T.BufferAttribute(Uint16Array.from(m.front), 4));
-  g.setIndex(m.idx);
+  const g = new T.BufferGeometry();
+  for (const [name, values, size] of m.fields())
+    g.setAttribute(HOUSE[name], new T.BufferAttribute(values, size, name === 'nor' || name === 'col'));
+  g.setIndex(new T.BufferAttribute(m.index(), 1));
   g.computeBoundingSphere();
   return g;
 }
@@ -333,7 +321,7 @@ export function city(scene, world, day, hidden) {
       c.spire = new T.Mesh(geometry(spires), day.solid);
       scene.add(c.spire);
     }
-    if (m.idx.length) {
+    if (!m.empty) {
       c.mesh = new T.Mesh(houseGeometry(m), day.material);
       scene.add(c.mesh);
     }

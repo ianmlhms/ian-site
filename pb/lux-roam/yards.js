@@ -23,32 +23,52 @@ const HEDGES = [0x4f7a41, 0x5b8447, 0x456f43, 0x6b8a48],
   LIDS = [0x2c5f9e, 0x3f7a42, 0x7a4f32, 0x2d2f31];
 export const KIND = Object.freeze({ plain: 0, leaves: 7, flowers: 8, masonry: 9 });
 const channels = (tint) => [tint >> 16, (tint >> 8) & 255, tint & 255];
-const shade = (rgb, k) => rgb.map((v) => Math.min(255, v * k));
 const footway = (e) => (e.flags & 3 ? (e.kind <= 4 ? 1.85 : 1.43) + 0.75 : 0.7);
 
-function panel(batch, [a, b, c, d], low, high, kind) {
-  batch.blend([a, b, c], [low, low, high], kind);
-  batch.blend([a, c, d], [low, high, high], kind);
+// Four corners in one colour, darker at the first two. A garden has hundreds of
+// these, so nothing here may leave an object behind.
+function panel(batch, a, b, c, d, rgb, low, high, kind) {
+  const corner = (p, k) => batch.corner(p, Math.min(255, rgb[0] * k), Math.min(255, rgb[1] * k), Math.min(255, rgb[2] * k), kind);
+  corner(a, low);
+  corner(b, low);
+  corner(c, high);
+  corner(a, low);
+  corner(c, high);
+  corner(d, high);
+}
+// The corners of one piece of a band: four at its start, four at its end.
+const BOX = Array.from({ length: 8 }, () => [0, 0, 0]);
+function setEnd(first, p, ox, oz, low, high) {
+  for (let k = 0; k < 4; k++) {
+    const side = k === 1 || k === 2 ? 1 : -1,
+      c = BOX[first + k];
+    c[0] = p.x + ox * side;
+    c[1] = p.y + (k < 2 ? low : high);
+    c[2] = p.z + oz * side;
+  }
 }
 // A band with a flat top along points {x, y, z}: a hedge, a wall or a rail.
 function band(batch, path, half, low, high, tint, kind, topKind = kind) {
-  const rgb = channels(tint);
+  const rgb = channels(tint),
+    foot = kind === KIND.leaves ? 0.74 : 0.92;
+  const wall = (a, b, c, d, nx, nz) => {
+    const k = 0.72 + 0.26 * Math.max(0, nx * SUN[0] + nz * SUN[1]);
+    panel(batch, BOX[a], BOX[b], BOX[c], BOX[d], rgb, k * foot, k, kind);
+  };
   for (let i = 1; i < path.length; i++) {
     const p = path[i - 1],
       q = path[i],
       l = Math.hypot(q.x - p.x, q.z - p.z);
     if (l < 0.02) continue;
     const dx = (q.x - p.x) / l,
-      dz = (q.z - p.z) / l,
-      at = (r, side, y) => [r.x - dz * half * side, r.y + y, r.z + dx * half * side];
-    const wall = (ring, nx, nz) => {
-      const k = 0.72 + 0.26 * Math.max(0, nx * SUN[0] + nz * SUN[1]);
-      panel(batch, ring, shade(rgb, k * (kind === KIND.leaves ? 0.74 : 0.92)), shade(rgb, k), kind);
-    };
-    for (const s of [-1, 1]) wall([at(p, s, low), at(q, s, low), at(q, s, high), at(p, s, high)], -dz * s, dx * s);
-    panel(batch, [at(p, -1, high), at(q, -1, high), at(q, 1, high), at(p, 1, high)], shade(rgb, 1.08), shade(rgb, 1.08), topKind);
-    if (i === 1) wall([at(p, -1, low), at(p, 1, low), at(p, 1, high), at(p, -1, high)], -dx, -dz);
-    if (i === path.length - 1) wall([at(q, -1, low), at(q, 1, low), at(q, 1, high), at(q, -1, high)], dx, dz);
+      dz = (q.z - p.z) / l;
+    setEnd(0, p, -dz * half, dx * half, low, high);
+    setEnd(4, q, -dz * half, dx * half, low, high);
+    wall(0, 4, 7, 3, dz, -dx);
+    wall(1, 5, 6, 2, -dz, dx);
+    panel(batch, BOX[3], BOX[7], BOX[6], BOX[2], rgb, 1.08, 1.08, topKind);
+    if (i === 1) wall(0, 1, 2, 3, -dx, -dz);
+    if (i === path.length - 1) wall(4, 5, 6, 7, dx, dz);
   }
 }
 function post(batch, { x, y, z }, half, low, high, tint, kind = KIND.plain) {
@@ -65,7 +85,7 @@ function picket(batch, path, tint) {
       const at = (t, y) => [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t + y, p.z + (q.z - p.z) * t],
         t = j / n,
         w = 0.55 / n;
-      panel(batch, [at(t, 0.05), at(t + w, 0.05), at(t + w, 0.96), at(t, 0.96)], shade(rgb, 0.82), rgb, KIND.plain);
+      panel(batch, at(t, 0.05), at(t + w, 0.05), at(t + w, 0.96), at(t, 0.96), rgb, 0.82, 1, KIND.plain);
     }
   }
 }
@@ -184,7 +204,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
         const rgb = channels(tint),
           at = (t, h) => [qx + f.dx * t, p.y + h, qz + f.dz * t];
         for (const [t0, t1, l] of [[0.05, 0.6, 0.96], [0.6, 1.2, 0.8], [1.2, 1.8, 1]])
-          panel(batch, [at(t0, 6.45 - k * 0.42 - t0 * 0.08), at(t1, 6.45 - k * 0.42 - t1 * 0.08), at(t1, 6.87 - k * 0.42 - t1 * 0.08), at(t0, 6.87 - k * 0.42 - t0 * 0.08)], shade(rgb, l), shade(rgb, l), KIND.plain);
+          panel(batch, at(t0, 6.45 - k * 0.42 - t0 * 0.08), at(t1, 6.45 - k * 0.42 - t1 * 0.08), at(t1, 6.87 - k * 0.42 - t1 * 0.08), at(t0, 6.87 - k * 0.42 - t0 * 0.08), rgb, l, l, KIND.plain);
       });
     });
   }
