@@ -92,7 +92,7 @@ void main() {
     a *= strand * (0.55 + 0.45 * fract(vSeed * 3.31));
   } else if (vKind < 1.5) {     // bubble: a ring
     float r = dot(c, c);
-    if (r > 1.0) discard;
+    if (r > 1.0 || uUnder < 0.5) discard;                // (air in the water: seen only from in there, they went on rising into the sky)
     col = vec3(0.75, 0.95, 1.0) * (ambL * 0.9 + 0.15);
     float dot1 = smoothstep(0.32, 0.08, length(c - vec2(-0.3, 0.35)));       // a rim and a spark: a ball of air
     a *= max(smoothstep(0.2, 0.8, r) * (1.0 - smoothstep(0.85, 1.0, r)) * 0.8 + 0.2 * (1.0 - r), dot1);

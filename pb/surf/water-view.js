@@ -174,9 +174,10 @@ void main() {
   float back = pow(clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0), 3.0);
   float sss = onWave * (thin * (0.3 + 0.85 * back) + hN * hN * hN * (0.09 + 0.36 * back) * (1.0 - min(1.0, insideK)));
   sss *= 1.0 + drawn * (bands - 0.5) * 2.2;                       // thick and thin water, band by band
+  float close = 1.0 - smoothstep(4.0, 14.0, dist);       // right in front of the falling lip: water and foam, not a lime green sheet with soft grey patches
   // a low sun shines flat through the wave: the light is not weaker there, and it turns the thin water golden green
   float lowSun = (1.0 - smoothstep(0.08, 0.5, L.y)) * sunVis * (1.0 - uNight);
-  vec3 sssCol = mix(vec3(0.03, 0.8, 0.62), vec3(0.2, 0.7, 0.24), lowSun * clamp(0.2 + thin, 0.0, 1.0)) * (mix(sunL, uSunColor * 0.62, lowSun) * 0.26 + ambL * 0.28);
+  vec3 sssCol = mix(vec3(0.03, 0.8, 0.62), vec3(0.2, 0.7, 0.24), lowSun * clamp(0.2 + thin, 0.0, 1.0) * (1.0 - 0.6 * close)) * (mix(sunL, uSunColor * 0.62, lowSun) * 0.26 + ambL * 0.28);
   body += sssCol * sss * (1.0 - min(1.0, insideK));
   body *= mix(1.0, mix(0.36 + 0.5 * uNight + 0.34 * lowSun, 1.0, smoothstep(0.05, 0.8, hN + (bands - 0.5) * 0.35)), max(drawn, waveK * 0.7));
   vec3 deepTeal = vec3(0.012, 0.15, 0.17) * (sunL * 0.32 + ambL * 0.55);
@@ -264,6 +265,9 @@ void main() {
     float n1 = textureGrad(uNoiseTex, fp * fk + vec2(0.0, bore || face ? 0.0 : uTime * 0.004), fx * fk, fy * fk).g;
     float n2 = texture2D(uNoiseTex, w * 0.17 + vec2(uTime * 0.012, 0.0)).g;
     float nn = n1 * 0.62 + n2 * 0.38;
+  #ifndef LOW
+    if (close > 0.0 && fb > 0.12) nn += close * ((textureGrad(uNoiseTex, fp * fk * 5.3, fx * fk * 5.3, fy * fk * 5.3).g - 0.5) * 0.45 + (textureGrad(uNoiseTex, fp * fk * 19.0, fx * fk * 19.0, fy * fk * 19.0).g - 0.5) * 0.25);
+  #endif
     float foam = fb > 0.001 ? smoothstep(1.0 - fb, 1.0 - fb + 0.22, nn + fb * 0.32) * smoothstep(0.12, 0.28, fb) : 0.0;      // (hardly any foam: no lone white crumbs on the glassy face)
   #ifndef LOW
     if (fb > 0.001) {
