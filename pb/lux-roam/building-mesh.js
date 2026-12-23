@@ -36,6 +36,7 @@ const EDGE_TOL = 0.15;      // m, how far the ground may leave the line between 
 const MIN_WALL = 0.3;       // m, the shortest wall a house may keep where the ground climbs over its eaves
 const LEVEL_OVER_LOW = 1.4; // m: the storeys of a house on a slope start at most this far above the lowest point of its foot (look11, the level façade bands)
 
+const NEAR_CORNER = 0.6;   // m
 const LEVEL = 1000;         // cm: the zero of the heights in the front attribute
 
 /** A stable number out of the id of a building: the same building always looks the same. */
@@ -237,7 +238,7 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
 
   const front = look?.front,
     old = look?.old ? TRAIT.old : 0;
-  const gables = gableWalls(b, frame);
+  const { gables, raised } = gableWalls(b, frame);
   for (const [i, e] of edges.entries()) {
     if (e.skip) continue;
     const { ax, az, bx, bz, len, bottom } = e;
@@ -258,6 +259,14 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
       code[2] = cm(front.door);
       code[3] = cm(Math.max(0, front.gate));
     }
+    // The survey has this eave higher: one wall with rows of windows up to there.
+    const top = raised.get(i),
+      eave = top ? top.eave : facadeH,
+      look2 = top ? [sty[0], Math.max(sty[1], Math.round(eave / 3))] : sty;
+    if (top) {
+      code[0] -= 256 * TRAIT.gable;
+      Object.assign(top, { e, code, sty: look2 });
+    }
     const foot = footOf(bottom, drop, floorAt);
     for (let k = 0; k + 1 < foot.length; k++) {
       const a = foot[k], b2 = foot[k + 1];
@@ -268,14 +277,14 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
         ? [[u, a[1] - ref], [u + segLen, b2[1] - ref], [u + segLen, facadeH], [u, facadeH]]
         : [[u, facadeH], [u + segLen, facadeH], [u + segLen, b2[1] - ref], [u, a[1] - ref]];
       const pts4 = outward ? [a, b2, c, d] : [d, c, b2, a];
-      face(m, pts4, wall, KIND.wall, seed, uvs, len, facadeH, sty, code);
+      face(m, pts4, wall, KIND.wall, seed, uvs, len, eave, look2, code);
       u += segLen;
     }
   }
   if (look?.front !== undefined) trimmings(m, b, frame, look, heightAt, seed, sty, gables);
 
   if (b.planes) {
-    addSurveyRoof(m, b, frame, wall, roof, seed, sty, old);
+    addSurveyRoof(m, b, frame, wall, roof, seed, sty, old, [...raised.values()]);
     return;
   }
   for (const f of roofFaces(b, frame)) faceUp(m, f.points, roof, f.kind, seed, f.uvs, f.len, f.up, sty);
@@ -356,7 +365,7 @@ export function roofFaces(b, frame) {
 // ACT rings are in national metres relative to the building's base.
 // Triangulate concave roof planes, then close exposed gables and step walls.
 // Only edges without a neighbour can form an exposed side.
-function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old) {
+function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
   const edges=new Map();
   for(const ring of b.planes){
     const points=ring.map(([x,z,h])=>[x,frame.groundY+h,z]);
@@ -376,10 +385,16 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old) {
     const width=Math.hypot(a[0]-b[0],a[2]-b[2]);
     if(width<.05)continue;
     const low=frame.eaveY-.06, bottom=p=>[p[0],low,p[2]];
-    const [p,q]=a[1]>b[1]?[a,b]:[b,a];
+    const at=(p,x,z)=>Math.hypot(p[0]-x,p[2]-z)<NEAR_CORNER;
+    const whole=raised.find(({e})=>(at(a,e.ax,e.az)&&at(b,e.bx,e.bz))||(at(b,e.ax,e.az)&&at(a,e.bx,e.bz)));
+    const [p,q]=(whole?at(a,whole.e.ax,whole.e.az):a[1]>b[1])?[a,b]:[b,a];
     const v=p=>p[1]-frame.ref;
+    if(whole){
+      face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,whole.eave,whole.sty,whole.code);
+      continue;
+    }
     // A gable has a window under its point, a wall over a lower part of the house its own rows.
-    const eave=Math.max(frame.facadeH,Math.min(v(p),v(q))),tall=eave-frame.facadeH>2.2;
+    const eave=Math.max(frame.facadeH,Math.min(v(p),v(q))),tall=eave-frame.facadeH>1.9;
     face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,eave,
       tall?[sty[0],Math.max(sty[1],Math.round(eave/3))]:sty,
       [256*(old|TRAIT.gable|TRAIT.upper)+(tall?bays(width):0),0,LEVEL+Math.round(100*frame.facadeH),
@@ -447,8 +462,10 @@ function trimmings(m, b, frame, { front }, heightAt, seed, sty, gables) {
       ref - rise + ((i + 1) * Math.max(0.12, rise)) / steps, STEP, seed, sty);
 }
 // The walls with a measured roof that climbs over them: no gutter there.
-function gableWalls(b, { edges, eaveY, groundY }) {
-  const found = new Set();
+function gableWalls(b, { edges, eaveY, groundY, ref }) {
+  const gables = new Set(),
+    raised = new Map(),
+    found = { gables, raised };
   if (!b.planes) return found;
   const high = b.planes.flat().filter((p) => groundY + p[2] > eaveY + 0.7);
   for (const [i, e] of edges.entries()) {
@@ -459,7 +476,11 @@ function gableWalls(b, { edges, eaveY, groundY }) {
       const u = (x - e.ax) * dx + (z - e.az) * dz;
       return u > -0.3 && u < e.len + 0.3 && Math.abs((x - e.ax) * dz - (z - e.az) * dx) < 0.45;
     };
-    if (high.some(over)) found.add(i);
+    if (!high.some(over)) continue;
+    gables.add(i);
+    const [at0, at1] = [[e.ax, e.az], [e.bx, e.bz]].map(([x, z]) =>
+      Math.max(...high.filter((p) => Math.hypot(p[0] - x, p[1] - z) < NEAR_CORNER).map((p) => groundY + p[2] - ref)));
+    if (Math.abs(at0 - at1) < 0.5) raised.set(i, { eave: Math.min(at0, at1) });
   }
   return found;
 }

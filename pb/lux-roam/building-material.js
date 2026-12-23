@@ -218,9 +218,11 @@ const FRAGMENT = `
           float dv = v - max(0.0, (vFront.z - 1000.0) / 100.0), gv = v - (vFront.w - 1000.0) / 100.0;
           float fx = abs(dx), present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
           float ww = min(old ? 0.47 : 0.5 + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : 0.62;
-          float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), wy = v - vc, fy = abs(wy);
+          float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), over = (vFront.z - 1000.0) / 100.0;
+          if (upper) vc = max(vc, over + wh + 0.35);                    // clear of the roof below it
+          float wy = v - vc, fy = abs(wy);
           float on = hasRow * present * (1.0 - shopFloor) * (1.0 - ground0 * max(isDoor, isGate)) * step(0.3, ww);
-          if (upper) on *= step((vFront.z - 1000.0) / 100.0 + 0.2, vc - wh - 0.3);
+          if (upper) on *= step(vc + wh + 0.15, min(eave, (row + 1.0) * rowH + 0.05));
           float inner = step(fx, ww) * step(fy, wh);
           float band = old ? 0.15 : 0.08;
           float frame = step(fx, ww + band) * step(fy, wh + band) * (1.0 - inner);

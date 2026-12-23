@@ -121,8 +121,9 @@ export function groundPaint(day, world) {
     const bounds = material.uniforms.uBounds.value;
     if (campus) bounds.copy(campus.userData.bounds);
     else bounds.set(0, 0, 0, 0);
-    if (total === town.all.size && Math.hypot(s.x - centre.x, s.z - centre.y) < 26) return;
-    total = town.all.size;
+    const known = town.all.size + [...blocks.values()].filter((b) => b.life).length;
+    if (total === known && Math.hypot(s.x - centre.x, s.z - centre.y) < 26) return;
+    total = known;
     centre.set(Math.floor(s.x), Math.floor(s.z));
     const k = mask.width / 224;
     g.setTransform(k, 0, 0, k, k * (112 - centre.x), k * (112 - centre.y));
