@@ -206,7 +206,8 @@ export function createPersistence({ getState, onState, onError = () => {}, env =
       const key = JSON.stringify({ ...record, t: 0 });
       if (key === lastKey) return true;
       writeStorage(LOCAL_KEY, json);
-      if (!isStandalone) parent.postMessage({ __pbSave: 1, data: record }, '*');
+      if (win.__pbSaveNow) win.__pbSaveNow(record);          // the arcade's own way in: also arrives while the page closes
+      else if (!isStandalone) parent.postMessage({ __pbSave: 1, data: record }, '*');
       writeBackup(json);
       lastKey = key; lastError = null;
       return true;
@@ -238,7 +239,8 @@ export function createPersistence({ getState, onState, onError = () => {}, env =
     if (event.data.__pbLoadSave === 1) applyIncoming(event.data.data);
   }
   win.addEventListener('message', receiveSave);
-  win.addEventListener('pagehide', pushSave);
+  const flushOut = () => { if (win.__pbSaveNow) lastKey = null; pushSave(); };          // the message of a save a moment ago may never arrive now: hand it over once more
+  win.addEventListener('pagehide', flushOut);
   try { publishScore(getState()); } catch (error) { report('Could not read the ride state.', error); }
   try { if (!isStandalone && !isTestMode()) parent.postMessage({ __pbWantSave: 1 }, '*'); }
   catch (error) { report('Could not request cloud progress. Your local ride is still open.', error); }
@@ -247,7 +249,7 @@ export function createPersistence({ getState, onState, onError = () => {}, env =
     destroy() {
       clearTimers();
       win.removeEventListener('message', receiveSave);
-      win.removeEventListener('pagehide', pushSave);
+      win.removeEventListener('pagehide', flushOut);
     },
   };
 }

@@ -611,6 +611,19 @@ function fakeEnv({ testMode = false, standalone = false, injected = undefined, s
   check('no errors were reported', errors.length === 0, errors.join('|'));
 }
 {
+  // the arcade's direct way in (window.__pbSaveNow) replaces the message, and the way out hands over once more what may still be under way
+  let state = FRESH;
+  const f = fakeEnv(), direct = [];
+  f.win.__pbSaveNow = (record) => direct.push(record);
+  const p = createPersistence({ getState: () => state, onState: (s) => { state = s; }, env: f.env });
+  state = recordViewpoint(state, 3).progress;
+  const posts = f.posted.length;
+  p.pushSave(); p.pushSave();
+  check('__pbSaveNow gets the record once, no message besides', direct.length === 1 && direct[0].vp === state.vp && f.posted.length === posts);
+  f.emit('pagehide');
+  check('pagehide hands the last record over once more', direct.length === 2 && direct[1].vp === state.vp);
+}
+{
   // the backup is written at most once per minute
   let state = FRESH;
   const f = fakeEnv();

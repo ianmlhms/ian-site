@@ -836,7 +836,7 @@ async function boot() {
   canvas.addEventListener('webglcontextrestored', () => { console.warn('[mtb] WebGL context restored: reloading'); location.reload(); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
   window.addEventListener('pagehide', () => { setAlive(false); persistence.pushSave(); });          // a clean exit: no crash recovery
-  document.addEventListener('visibilitychange', () => setAlive(aliveWanted));         // hidden (another app / tab) clears the flag: iOS may drop a background tab for reasons that have nothing to do with us
+  document.addEventListener('visibilitychange', () => { setAlive(aliveWanted); if (document.visibilityState === 'hidden') persistence.pushSave(); });         // hidden (another app / tab) clears the flag: iOS may drop a background tab for reasons that have nothing to do with us
   window.addEventListener('message', (e) => { if (e.data && e.data.__pbSndMute !== undefined) audio.setMuted(Boolean(e.data.__pbSndMute)); });
 
   beatProbe = false;                                                     // 28 Nov 2026: the load's frames teach the controller the beat

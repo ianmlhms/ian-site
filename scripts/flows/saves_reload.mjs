@@ -23,6 +23,8 @@ const GAMES = [
     hook: hook(/\/pb\/towerdefense\/main\.js/, "applyIncomingSave(window.__pbSave);\n", "progress = { ...progress, kills: progress.kills + 77 };") },
   { id: "park", old: 900, make: (n) => ({ ...FOUER, tb: n, c: 500 }), read: (s) => s.tb,
     hook: hook(/\/pb\/fouer\/game\.js/, '    win.addEventListener?.("pagehide", mirrorStandalone);', "state = { ...state, c: state.c + 77, tb: state.tb + 77 };") },
+  { id: "mtb", old: 64, make: (n) => ({ v: 1, vp: n.toString(36) }), read: (s) => parseInt(s.vp, 36),   // the viewpoints found are bits: copies are joined, never compared
+    hook: hook(/\/pb\/mtb\/main\.js/, "  const save = (next) => {", "progress = { ...progress, vp: (parseInt(progress.vp, 36) + 77).toString(36) };") },
   { id: "burger", old: 40, make: (n) => ({ v: 1, day: 1, coins: 40, lifetimeCoins: n, stars: 0, kit: {}, int: {}, prem: {} }), read: (s) => s.lifetimeCoins },
 ];
 
