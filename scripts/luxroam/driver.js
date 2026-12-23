@@ -187,7 +187,8 @@ window.createDriver = async function (name) {
     return { ...next(4), far: next(9) };
   }
   // On a lane for one car at a time, keep right while somebody comes the other way.
-  let shift = 0;
+  let shift = 0,
+    single = false;
   function aside(p) {
     const { e, dx, dz, lat } = edges[at];
     const meets =
@@ -197,6 +198,7 @@ window.createDriver = async function (name) {
         const ahead = (c.x - s.x) * dx + (c.z - s.z) * dz;
         return c.e && ahead > -5 && ahead < 45 && Math.abs((c.z - s.z) * dx - (c.x - s.x) * dz) < 6 && Math.cos(c.h - s.heading) < -0.4;
       });
+    single = meets && e.w < 1.6;
     shift += ((meets ? Math.max(0, e.w - 0.75 - lat) : 0) - shift) * 0.08;
     return { x: p.x - dz * shift, z: p.z + dx * shift };
   }
@@ -253,6 +255,7 @@ window.createDriver = async function (name) {
       if (comes) cap(Math.sqrt(8 * Math.max(0, gap)), 'give way');
       break;
     }
+    if (single) cap(9, 'single lane');
     if (planned) cap(ai.collide(planned.far.x, planned.far.z, 1.5, s.y) ? 0 : 2.8, 'corner');
     else if (sharpTurn()) cap(3.2, 'corner');
     if (Math.abs(err) > 0.23) cap(Math.max(3.2, 6 / Math.sqrt(Math.abs(err))), 'steer');

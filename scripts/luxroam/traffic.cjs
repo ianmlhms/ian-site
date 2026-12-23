@@ -223,12 +223,14 @@ const { chromium } = require('playwright');
       under = null;
       let last = node(400, 0),
         from = node(300, 0);
-      const straight = edge(from, last, 3);
+      const straight = edge(from, last, 3),
+        bends = [];
       straight.limit = 90;
       for (let i = 1; i <= 7; i++) {
         const h = i * 0.42,
           to = node(last.x + 6 * Math.cos(h), last.z + 6 * Math.sin(h));
-        edge(last, to, 3).limit = 90;
+        bends.push(edge(last, to, 3));
+        bends.at(-1).limit = 90;
         last = to;
       }
       edge(last, node(last.x - 100, last.z), 3).limit = 90;
@@ -237,6 +239,34 @@ const { chromium } = require('playwright');
       for (let i = 0; i < 400 && bending.e; i++) {
         ai.move({ ...player, x: 400, z: 80 }, 1 / 30, i / 30);
         if (bending.e && bending.e !== straight && bending.e.len < 10) inBend = Math.max(inBend, bending.v);
+      }
+      // The player stands round the bend, on the far side of the hairpin and up a hill.
+      const slow = bends[5],
+        middle = { x: (slow.a.x + slow.b.x) / 2, z: (slow.a.z + slow.b.z) / 2, y: 3 };
+      ai.reset();
+      under = { e: slow, t: 0.5 };
+      const behind = car(0, straight, 40, 14);
+      let closest = Infinity;
+      for (let i = 0; i < 400 && behind.e; i++) {
+        ai.move({ ...player, ...middle, heading: slow.h }, 1 / 30, i / 30);
+        closest = Math.min(closest, Math.hypot(behind.x - middle.x, behind.z - middle.z));
+      }
+      // Two cars meet on a lane for one car, made of short pieces.
+      ai.reset();
+      const pieces = [];
+      for (let i = 0; i < 20; i++) {
+        const piece = edge(pieces.at(-1)?.b ?? node(0, 500), node(8 * (i + 1), 500), 5);
+        pieces.push(Object.assign(piece, { w: 1.25, one: false }));
+      }
+      const meeting = car(0, pieces[1], 4, 9),
+        facing = { ...player, x: 155, z: 499.6, heading: Math.PI, speed: 9, vx: -9, vz: 0 };
+      let passing = Infinity;
+      for (let i = 0; i < 480 && facing.x > 5 && meeting.e; i++) {
+        facing.x -= 9 / 30;
+        under = { e: pieces[Math.floor(facing.x / 8)], t: (facing.x % 8) / 8 };
+        ai.move(facing, 1 / 30, i / 30);
+        for (const k of [-1.3, 0, 1.3])
+          for (const j of [-1.3, 0, 1.3]) passing = Math.min(passing, Math.hypot(meeting.x + j - facing.x - k, meeting.z - facing.z));
       }
       // The same across the bonnet, but a car queueing behind the player stays.
       const across = standoff(lane, 141, 198.6, Math.PI / 2),
@@ -263,6 +293,8 @@ const { chromium } = require('playwright');
         narrow,
         wide,
         inBend,
+        closest,
+        passing,
         across,
         queued,
         contact: !!hit,
@@ -276,13 +308,15 @@ const { chromium } = require('playwright');
     assert.deepEqual(amber.phases, ['red', 'green', 'green', 'amber', 'amber', 'red']);
     assert(amber.cleared && amber.v === 0 && Math.abs(amber.x - red.x) < 0.1);
     const turn = result.blockedExit;
-    assert(turn.cleared && turn.z < -4 && turn.speed === 0 && turn.reason === 'junction');
+    assert(turn.cleared && turn.z < -4 && turn.speed === 0 && ['junction', 'queue'].includes(turn.reason));
     assert(result.paired && result.waits && result.goes);
     assert(result.lets && result.room > 16, 'cars give way to the player');
     for (const q of [result.narrow, result.wide, result.across, result.queued]) assert(!q.vanished);
     assert(result.narrow.x > 151, 'a car backs off on a narrow road');
     assert(result.wide.x < 135 && result.wide.near > 1.9, 'a car drives around the player on a wide road');
     assert(result.inBend > 5 && result.inBend < 13, 'traffic slows down for a hairpin');
+    assert(result.closest > 4.4 && result.closest < 9, 'a car stops behind a player round a bend');
+    assert(result.passing > 1.9 && result.passing < 4, 'two cars pass each other on a narrow lane');
     assert(result.across.x > 151 && result.queued.x < 148, 'only a car across the bonnet backs off');
     for (const [name, q] of Object.entries({ junction, roundabout })) {
       assert(q.reasons.includes(name) && !q.conflict);

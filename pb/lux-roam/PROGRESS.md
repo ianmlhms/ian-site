@@ -212,3 +212,9 @@ The page took about 800 MB, enough for a tablet to close it. The road network of
 - Roundabouts on slopes: each ring lies on one plane and its arms climb to it. Of 337 roundabouts, 24 had a step of more than half a metre at a lane edge, none now. The Um Däich ring in Schifflange went from 1.59 m to 0.36 m. `roundabouts.mjs` measures them.
 - Tight village corners: roads and kerbs are wide enough, the test driver took them too fast and too straight. It now searches a way for the whole car.
 - Look: crowns with leaves and a frayed outline, spruces with needles, leaves on hedges and forest roofs, tufts of grass around the car, meadows in more than one green, a clearer sky. Far trees are simpler and the sky is painted last, to pay for it.
+- Rivers and paved areas have clean outlines. They used to follow 5 m and 10 m squares like stairs.
+- Railway tracks: about 5 % hung more than 40 cm above the ground, at 99 places more than 3 m, mostly beside bridges. They now stand on a wall, a bank or a deck. `tunnels.cjs` makes sure that none of it reaches into a tunnel.
+- Traffic follows the car ahead along the road, also round a bend and up a hill. Before, a car behind the player hit them in 37 of 300 bends when they slowed down, now in none.
+- Two-way lanes under 4.7 m wide are quiet, so no jams between two farms.
+- Memory on the low level after 3 minutes of driving, live in WebKit: 447 to 507 MB in three runs (before round 4: 531 to 585 MB). Speed is the same: 59 to 60 fps in Chromium and WebKit.
+- Meeting a car on a lane for one car: it pulled out onto the grass but swung back at every joint between two road pieces. In 400 staged meetings the cars touched 30 times, now never.
