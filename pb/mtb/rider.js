@@ -47,7 +47,7 @@ const FRAGMENT = `
   }
   void main(){
     vec3 N = normalize(vN);
-    if (!gl_FrontFacing) N = -N;
+   
     vec3 V = normalize(cameraPosition - vWorld);
     vec3 base = vC;
     if (uMud > 0.02) base = mix(base, vec3(0.27, 0.2, 0.14), max(max(specks(vP, 0.03), specks(vP + 3.7, 0.055)), 0.55 * uMud * smoothstep(0.75, 0.1, vLow)) * 0.88);

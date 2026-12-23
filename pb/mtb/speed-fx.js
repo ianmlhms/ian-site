@@ -48,6 +48,7 @@ export function createDust({ scene, env, quality }) {
         if (vKind > 0.5 && vKind < 1.5) q.y *= 0.35 + 0.65 * abs(sin(turn * 1.7));        // a leaf tumbles
         vec3 p = iPos.xyz + (right * q.x + up * q.y) * iCol.w;
         vec4 mv = viewMatrix * vec4(p, 1.0); vDist = length(mv.xyz);
+        if (vKind < 0.5) mv.xyz *= max(0.3, 1.0 - iCol.w * 0.8 / vDist);      // same place on the screen, but nearer: the ground does not cut a puff off with a straight edge
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `

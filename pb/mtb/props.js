@@ -16,7 +16,7 @@ const GRADE = { green: [0.25, 0.75, 0.35], blue: [0.24, 0.55, 1.0], red: [0.9, 0
 const WOOD = [0.5, 0.36, 0.22], WOOD_DARK = [0.34, 0.24, 0.15], WOOD_LIGHT = [0.62, 0.47, 0.3], PAINT_WHITE = [0.94, 0.92, 0.84], STONE = [0.5, 0.48, 0.44];
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const DIR_AHEAD = 16, FORK_AHEAD = 9;     // m: how far ahead a sign looks to say left or right (a fork: this far behind it)
-const RIBBON_LIFT = 0.03, RIBBON_STEP = 0.8;
+const RIBBON_LIFT = 0.03, PATCH_ALONG = 2, PATCH_ACROSS = 6, PLANKS = 4;      // pieces of a mud or slab patch per metre along and across the trail, planks per metre of a plank path: fine enough for the steps of a rock slab (coarser, the ground came through in straight-edged patches)
 const TAPE_RED = [0.78, 0.1, 0.08], TAPE_WHITE = [0.92, 0.9, 0.84], TAPE_H = 0.72, TAPE_SEGMENTS = 8, TAPE_SAG = 0.07;
 
 /** The barrier across a wrong branch: two posts and a sagging red-white striped tape between them (never on the trail: `a`/`b` already stand a little way
@@ -48,7 +48,7 @@ function beam(b, a, c, w, h, color, up = V3(0, 1, 0)) {
   const faces = [[0, 1, 5, 4, u], [3, 7, 6, 2, u.clone().negate()], [1, 2, 6, 5, side], [0, 4, 7, 3, side.clone().negate()], [0, 3, 2, 1, along.clone().negate()], [4, 5, 6, 7, along]];
   for (const [i0, i1, i2, i3, n] of faces) {
     const shade = n === u ? 1.0 : 0.82;
-    b.addArrays([P[i0].x, P[i0].y, P[i0].z, P[i1].x, P[i1].y, P[i1].z, P[i2].x, P[i2].y, P[i2].z, P[i3].x, P[i3].y, P[i3].z], [n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z], [0, 1, 2, 0, 2, 3], () => mul(color, shade));
+    b.addArrays([P[i0].x, P[i0].y, P[i0].z, P[i1].x, P[i1].y, P[i1].z, P[i2].x, P[i2].y, P[i2].z, P[i3].x, P[i3].y, P[i3].z], [n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z], [0, 2, 1, 0, 3, 2], () => mul(color, shade));
   }
 }
 const box = (b, cx, cy, cz, sx, sy, sz, yaw, color) => b.add(new THREE.BoxGeometry(1, 1, 1), M(cx, cy, cz, sx, sy, sz, -yaw), () => color);
@@ -84,10 +84,11 @@ const PATCH_FRAGMENT = `
   }
 `;
 
-function strip(b, left, right, mud) {              // a ribbon from two polylines of equal length (V3)
-  const pos = [], nor = [], idx = [], uvs = [];
-  for (let i = 0; i < left.length; i++) { uvs.push(0, mud, 1, mud); pos.push(left[i].x, left[i].y, left[i].z, right[i].x, right[i].y, right[i].z); nor.push(0, 1, 0, 0, 1, 0); }
-  for (let i = 0; i < left.length - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+/** A patch on the trail: `rows` of points from its left to its right edge (V3, all rows equally long). */
+function sheet(b, rows, mud) {
+  const pos = [], nor = [], idx = [], uvs = [], n = rows[0].length;
+  for (const row of rows) row.forEach((p, k) => { uvs.push(k / (n - 1), mud); pos.push(p.x, p.y, p.z); nor.push(0, 1, 0); });
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, c = a + n; idx.push(a, a + 1, c, a + 1, c + 1, c); }
   b.addArrays(pos, nor, idx, () => STONE, uvs);
 }
 
@@ -175,8 +176,8 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
       const n = Math.min(5, p.n); for (let k = 0; k < n; k++) plate(b, p, y0 + 1.55, disc((k - (n - 1) / 2) * 0.07, 0, 0.028, 8), PLATE_OUT + 0.012, gc);
     }
   }
-  const SIGN_RADIUS = 260, TAPE_RADIUS = 200, BRIDGE_RADIUS = 280, ROOT_RADIUS = 200;
-  let postParts = null, barrierParts = null, bridgeParts = null, rootParts = null, junctionBranches = 0;
+  const SIGN_RADIUS = 260, TAPE_RADIUS = 200, BRIDGE_RADIUS = 280, ROOT_RADIUS = 200, PATCH_RADIUS = 130;
+  let postParts = null, barrierParts = null, bridgeParts = null, rootParts = null, patchParts = null, junctionBranches = 0;
   /** The world-wide pieces (signposts, junction tape, bridges, roots, boardwalks, patches of every trail) cost a second on a school iPad: the game builds them behind the start card (buildWorld), not before it. */
   function buildPosts() {
   if (postParts) return;
@@ -236,7 +237,9 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
   if (rootParts) return;
   // ------------------------------------------------------------ roots, boardwalks, mud, slabs
   rootParts = rangedParts(new Builder(), ROOT_RADIUS);
-  const roots = rootParts.builder, walks = new Builder(), decals = new Builder();
+  const roots = rootParts.builder, walks = new Builder();
+  patchParts = rangedParts(new Builder(), PATCH_RADIUS);
+  const decals = patchParts.builder;
   for (const t of trails) {
     for (const f of t.features) {
       const i0 = f.i0, i1 = f.i1;
@@ -261,26 +264,27 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
         }
       } else if (f.k === 'boardwalk') {
         for (let i = i0; i < i1 - 1; i += 1) {
-          if (i % 1 !== 0) continue;
-          const a = frame(i), c = frame(i + 1);
-          const ya = groundY(a.x, a.z) + 0.06, yc = groundY(c.x, c.z) + 0.06;
-          beam(walks, V3(a.x, ya, a.z), V3(c.x, yc, c.z), 2.0, 0.07, mul(WOOD, 0.85 + 0.2 * ((i * 13) % 7) / 7), V3(0, 1, 0));
+          const a = frame(i), c = frame(i + 1), p = V3(a.x, groundY(a.x, a.z) + 0.06, a.z), q = V3(c.x, groundY(c.x, c.z) + 0.06, c.z);
+          for (let k = 0; k < PLANKS; k++) beam(walks, p.clone().lerp(q, (k + 0.04) / PLANKS), p.clone().lerp(q, (k + 0.96) / PLANKS), 2.0, 0.07, mul(WOOD, 0.8 + 0.3 * (((i * PLANKS + k) * 13) % 7) / 7));
         }
         for (const s of [-1, 1]) for (let i = i0; i < i1 - 2; i += 4) { const a = frame(i), c = frame(Math.min(i1, i + 4)); const sa = s * 1.05; beam(walks, V3(a.x + a.rx * sa, groundY(a.x + a.rx * sa, a.z + a.rz * sa) + 0.02, a.z + a.rz * sa), V3(c.x + c.rx * sa, groundY(c.x + c.rx * sa, c.z + c.rz * sa) + 0.02, c.z + c.rz * sa), 0.1, 0.1, WOOD_DARK); }
       } else if (f.k === 'mud' || f.k === 'slab') {
-        const left = [], right = [];
+        const rows = [], cut = decals.idx.length;
         const width = f.k === 'mud' ? 1.35 : 1.5;                             // (the ragged edge eats about a third)
-        for (let i = i0; i <= i1; i += Math.max(1, Math.round(RIBBON_STEP))) {
-          const fr = frame(i);
-          const wob = 0.85 + 0.3 * Math.sin(i * 0.9 + f.x);
-          const lx = fr.x - fr.rx * width * wob, lz = fr.z - fr.rz * width * wob, rx2 = fr.x + fr.rx * width * (2 - wob), rz2 = fr.z + fr.rz * width * (2 - wob);
-          left.push(V3(lx, groundY(lx, lz) + RIBBON_LIFT, lz)); right.push(V3(rx2, groundY(rx2, rz2) + RIBBON_LIFT, rz2));
+        const edge = (i) => { const fr = frame(i), wob = 0.85 + 0.3 * Math.sin(i * 0.9 + f.x); return [fr.x - fr.rx * width * wob, fr.z - fr.rz * width * wob, fr.x + fr.rx * width * (2 - wob), fr.z + fr.rz * width * (2 - wob)]; };
+        for (let i = i0; i < i1; i++) {
+          const a = edge(i), c = edge(i + 1);
+          for (let m = 0; m < PATCH_ALONG + (i === i1 - 1 ? 1 : 0); m++) {
+            const [lx, lz, rx, rz] = a.map((v, k) => v + (c[k] - v) * m / PATCH_ALONG);
+            rows.push(Array.from({ length: PATCH_ACROSS + 1 }, (_, k) => { const x = lx + (rx - lx) * k / PATCH_ACROSS, z = lz + (rz - lz) * k / PATCH_ACROSS; return V3(x, groundY(x, z) + RIBBON_LIFT, z); }));
+          }
         }
-        if (left.length > 1) strip(decals, left, right, f.k === 'mud' ? 1 : 0);
+        if (rows.length > 1) sheet(decals, rows, f.k === 'mud' ? 1 : 0);
+        const mid = frame(Math.round((i0 + i1) / 2)); patchParts.mark(mid.x, mid.z, cut);
       }
     }
   }
-  rootParts.finish(mat, 'roots', scene, meshes); addMesh(walks, mat, 'boardwalks'); addMesh(decals, decalMat, 'trail patches');
+  rootParts.finish(mat, 'roots', scene, meshes); addMesh(walks, mat, 'boardwalks'); patchParts.finish(decalMat, 'trail patches', scene, meshes);
   }
 
   // ------------------------------------------------------------ the active trail: gate, arch, flags
@@ -362,6 +366,6 @@ export function createProps({ scene, env, textures, surface, trails, decks, junc
   /** Called every frame with the camera position: the world-wide props draw only what is near it. */
   const worldSteps = [buildPosts, buildBridges, buildRoots];            // three pieces, so the game can spread them over the start card
   function buildWorld() { for (const step of worldSteps) step(); }
-  function update(x, z) { if (postParts) { postParts.refresh(x, z); barrierParts.refresh(x, z); } if (bridgeParts) bridgeParts.refresh(x, z); if (rootParts) rootParts.refresh(x, z); }
+  function update(x, z) { if (postParts) { postParts.refresh(x, z); barrierParts.refresh(x, z); } if (bridgeParts) bridgeParts.refresh(x, z); if (rootParts) { rootParts.refresh(x, z); patchParts.refresh(x, z); } }
   return { setActiveTrail, setFlags, setViewpoints, update, buildWorld, worldSteps, meshes, material: mat, get junctionBranches() { return junctionBranches; }, dispose() { for (const m of [...meshes]) dispose(m); mat.dispose(); decalMat.dispose(); } };
 }

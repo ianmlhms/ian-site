@@ -76,6 +76,8 @@ const WET_OF = { clear: 0, cloudy: 0.1, fog: 0.25, rain: 1 };
 const AUDIO_SURFACE = { dirt: 'dirt', track: 'dirt', road: 'road', rock: 'rock', roots: 'roots', mud: 'mud', leaves: 'leaves', forest: 'leaves', wood: 'wood', grass: 'grass', water: 'water' };
 const HUD_EVERY = 0.1;
 const WRONGWAY_DIST = 15;      // m off the trail centre line (in a timed run) before the "Falsche Wee!" hint shows
+// after a jump across the map (a restart from the finish) the last picture stays until the ground there is built: strips of far ground hung in the sky for a moment
+const JUMP_METRES = 150, HOLD_FRAMES = 40, HOLD_BUILD_MS = 10;
 const VIEWPOINT_KINDS = ['viewpoint', 'attraction', 'cave_entrance', 'wayside_cross', 'archaeological_site', 'spring'];
 const VIEWPOINT_MIN_GAP = 70;
 const MUD_METRES = 900, MUD_MAX = 0.75;      // m of wet trail until the bike and the rider are fully spattered, and how far it goes
@@ -673,6 +675,7 @@ async function boot() {
   let perfT = 0, perfFrames = 0;
   const wheelbase = rider.wheelbase;
   const extra = { dt: 0.016, pitch: 0, standing: false, spin: 0, brake: 0 };
+  let holdFrames = 0;
   let forestK = 1;
   const forestAt = { x: 1e9, z: 1e9 };
   const forestScratch = { grass: 0, built: 0, water: 0, rock: 0, cover: 0, height: 0, wet: 0 };
@@ -769,9 +772,11 @@ async function boot() {
     env.setFogBase(surface.height(c.x, c.z));
     const cover = Math.min(1, sampleWorldMap(maps, c.x, c.z, forestScratch).cover * 1.5), jumped = Math.hypot(c.x - forestAt.x, c.z - forestAt.z) > 20;
     forestK = jumped ? cover : forestK + (cover - forestK) * Math.min(1, dt * 0.8);
+    if (Math.hypot(c.x - forestAt.x, c.z - forestAt.z) > JUMP_METRES) holdFrames = HOLD_FRAMES;
     forestAt.x = c.x; forestAt.z = c.z;
     env.setForest(forestK); env.setFine(quality.id !== 'low');
-    terrain.update(frozenCamera ? c.x : bike.x, frozenCamera ? c.z : bike.z);
+    terrain.update(frozenCamera ? c.x : bike.x, frozenCamera ? c.z : bike.z, holdFrames > 0 ? HOLD_BUILD_MS : undefined);
+    holdFrames = terrain.stats.pending > 0 ? Math.max(0, holdFrames - 1) : 0;
     forest.update(c.x, c.z, bike.vx, bike.vz, elapsed);
     rockView.update(c.x, c.z);
     if (town) town.update(c.x, c.z);
@@ -788,7 +793,7 @@ async function boot() {
     dust.update(dt);
     speedLines.update(Math.hypot(bike.vx, bike.vz), dt, riding && !bike.crashed);
     hikers.update(dt, bike.x, bike.z);
-    renderer.render(scene, camera);
+    if (holdFrames === 0) renderer.render(scene, camera);
 
     // sound
     const speed = Math.hypot(bike.vx, bike.vz);
