@@ -97,9 +97,11 @@ void main() {
     float dot1 = smoothstep(0.32, 0.08, length(c - vec2(-0.3, 0.35)));       // a rim and a spark: a ball of air
     a *= max(smoothstep(0.2, 0.8, r) * (1.0 - smoothstep(0.85, 1.0, r)) * 0.8 + 0.2 * (1.0 - r), dot1);
   } else {                      // mist: a soft sunlit puff with a wispy edge
-    float r = dot(c, c);
+    vec2 at = vec2(vSeed * 7.0, vSeed * 3.0);
+    float torn = texture2D(uCloudTex, c * 0.35 + at.yx).r;
+    float r = dot(c, c) + max(0.62 - torn, 0.0) * 2.2;       // its outline is torn: round it was a ball of smoke
     if (r > 1.0) discard;
-    float n = 1.8 * smoothstep(0.38, 0.8, texture2D(uCloudTex, c * 0.22 + vec2(vSeed * 7.0, vSeed * 3.0)).r + (1.0 - r) * 0.12);
+    float n = 1.8 * smoothstep(0.38, 0.8, texture2D(uCloudTex, c * 0.22 + at).r + (1.0 - r) * 0.12);
     col = vec3(0.93, 0.97, 1.0) * (sunL * 0.45 + ambL * 0.9) + sunL * fwd * 0.6;
     col = mix(col, vec3(dot(col, vec3(0.3, 0.5, 0.2))) * 1.2, 0.55);     // (all orange it looks like smoke)
     a *= exp(-r * 3.0) * (1.0 - r) * 0.11 * n * vShape.x;
