@@ -90,7 +90,9 @@ export function undergrowthOfBlock(bx, bz, { map, surface, clearance, trees, rid
       const hx = cell.hedge === 1 ? x + jitter : x, hz = cell.hedge === 1 ? z : z + jitter;
       if (clearance(hx, hz) > 0.01 || !clearOf(hx, hz, CLEAR.hedge)) continue;
       const s = 1.1 + rng() * 0.5;
-      lists.hedges.push(hx, surface.height(hx, hz), hz, s, cell.hedge === 1 ? Math.PI / 2 : 0, rng(), (MAP_CELL + 0.4) / s / 1.1, 0);
+      // the piece lies along the slope (turned a quarter, its +x points to -z), so neither end hangs in the air
+      const half = MAP_CELL / 2, ends = cell.hedge === 1 ? [surface.height(hx, hz - half), surface.height(hx, hz + half)] : [surface.height(hx + half, hz), surface.height(hx - half, hz)];
+      lists.hedges.push(hx, (ends[0] + ends[1]) / 2, hz, s, cell.hedge === 1 ? Math.PI / 2 : 0, rng(), (MAP_CELL + 0.4) / s / 1.1, Math.atan2(ends[0] - ends[1], MAP_CELL));
     }
   }
 

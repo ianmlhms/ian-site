@@ -209,16 +209,23 @@ export function buildTuft(tile = TILE_ID.grass) {
   return b.build();
 }
 
-/** Hedge segment: a long dense bush 1 m long (x), scaled by the instance. */
+/** Hedge segment: a long dense bush 1 m long (x). The instance stretches x by about HEDGE_STRETCH, so it is modelled at its real length and squeezed: the leaves keep their shape. */
+const HEDGE_STRETCH = 2.9;
 export function buildHedge() {
   const rng = createRng(6500);
   const b = new Builder();
-  const crown = { cx: 0, cy: 0.5, cz: 0, rad: 0.7 };
-  const style = { tile: TILE_ID.shrub, tint: [2.3, 2.2, 1.7] };
-  // the dense dark inside: without it a hedge is a row of loose leaves
-  for (const x of [-0.25, 0.0, 0.25]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.16, 0, 0.58, 0.96, 0.27, 0), (v) => { const k = 0.8 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; }, null, EVERGREEN);
-  for (let i = 0; i < 9; i++) addCluster(b, rng, V3((i / 8 - 0.5) * 1.1, i % 3 === 2 ? 0.6 : 0.2 + 0.2 * rng(), i % 3 === 2 ? 0 : (i % 3 - 0.5) * 0.42), 0.27, 4, crown, style, 1.25);
-  return b.build();
+  const crown = { cx: 0, cy: -0.25, cz: 0, rad: 1 };       // (the middle lies below the ground: leaves whose light came from under the earth were black)
+  const style = { tile: TILE_ID.shrub, tint: [1.95, 1.75, 0.95] };
+  // the dense inside: without it a hedge is a row of loose leaves
+  for (const x of [-0.85, 0, 0.85]) b.add(new THREE.IcosahedronGeometry(0.5, 0), M(x, 0.3, 0, 1.25, 1.0, 0.46, 0), (v) => { const k = 0.95 + 0.9 * clamp01(v.y); return [0.17 * k, 0.3 * k, 0.14 * k]; }, EVERGREEN);
+  const CLUSTERS = 18;                                              // three rows: left foot, right foot, top
+  for (let i = 0; i < CLUSTERS; i++) {
+    const top = i % 3 === 2, x = ((i + 0.5) / CLUSTERS - 0.5) * HEDGE_STRETCH * 1.05;
+    addCluster(b, rng, V3(x, top ? 0.72 + 0.12 * rng() : 0.16 + 0.2 * rng(), top ? 0 : (i % 3 - 0.5) * 0.6), 0.36, 4, { ...crown, cx: x }, style, 1.25);
+  }
+  const g = b.build(), at = g.attributes.position;
+  for (let i = 0; i < at.count; i++) at.setX(i, at.getX(i) / HEDGE_STRETCH);        // (not g.scale(): that would bend the normals too)
+  return g;
 }
 
 /** The sawn face of a log lying along x: pale wood, darker in the heart and under the bark (without it one looks into a black pipe). */

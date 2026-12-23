@@ -17,6 +17,7 @@ export class Builder {
 
   /** Adds raw arrays. colorFn(position Vector3, normal Vector3, index) -> [r, g, b]. uvs / leaf optional. */
   addArrays(pos, nor, idx, colorFn, uvs = null, leaf = -1) {
+    if (!Number.isFinite(leaf)) throw new TypeError(`leaf tile must be a number, got ${leaf}`);       // null would count as tile 0: a solid shape becomes a beech leaf full of holes
     const base = this.vertexCount;
     const v = new THREE.Vector3(), n = new THREE.Vector3();
     for (let i = 0; i < pos.length / 3; i++) {

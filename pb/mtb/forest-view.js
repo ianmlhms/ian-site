@@ -80,6 +80,11 @@ const FRAGMENT = `
       albedo = vColor * tex.rgb * mix(vec3(0.8, 0.97, 0.74) * mix(vec3(1.0), vec3(0.82, 0.96, 0.78), oak), vec3(1.04, 1.0, 0.96), uSeason);                // summer: fresh green (the painted sprigs are lime), autumn keeps the paint
       albedo.r = mix(albedo.r, min(albedo.r, albedo.g * 0.7), 1.0 - uSeason);               // summer leaves stay green: no lime-yellow crowns (autumn is the season option)
       albedo = mix(vec3(dot(albedo, vec3(0.3, 0.59, 0.11))), albedo, 0.8 + 0.2 * uSeason) * mix(vec3(0.96, 0.94, 1.0), vec3(1.0), uSeason);      // real beech green, not neon
+      // a card seen almost edge-on is a long thin stripe (a palm frond on top of a beech): it thins out before
+      if (uCrown > 0.5 && tile < 1.5) {                                                   // (beech and oak; the flat branches of a spruce are meant to be seen from the side)
+        float facing = abs(dot(normalize(cross(dFdx(vWorld), dFdy(vWorld))), normalize(cameraPosition - vWorld)));
+        if (smoothstep(0.16, 0.36, facing) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+      }
       isLeaf = 1.0;
       // autumn: every tree turns at its own time, every cluster has its own colour (holly and spruce stay green)
       float evergreen = step(2.5, tile) * step(tile, 3.5) + step(5.5, tile) * step(tile, 6.5);

@@ -92,8 +92,11 @@ export const GROUND_FRAGMENT = `
     vec3 sideN = abs(vNormal);
     vec2 sideU = vec2(sideN.x > sideN.z ? vWorld.z : vWorld.x, vWorld.y) + warp * 0.3;
     // leaf litter in the size of real beech leaves, two layers turned against each other (no visible repeat), greyer and pinker than the paint
-    vec3 litter = texture2D(uLitter, Q * 0.78).rgb;
-    #ifndef LOW
+    #ifdef LOW
+      // one layer only: pushed about by the noise that is there already, and softer far off, or its repeat stands in rows
+      vec3 litter = texture2D(uLitter, Q * 0.78 + (nHi.rb - 0.5) * 0.16, 2.2 * smoothstep(6.0, 30.0, vDist)).rgb;
+    #else
+      vec3 litter = texture2D(uLitter, Q * 0.78).rgb;
       litter = mix(litter, texture2D(uLitter, vec2(Q.x * 0.8 - Q.y * 0.6, Q.x * 0.6 + Q.y * 0.8) * 0.61).rgb, smoothstep(0.42, 0.58, nHi.g));
       litter = mix(litter, texture2D(uLitter, sideU * 0.7).rgb, sideK);
     #endif
