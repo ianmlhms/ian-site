@@ -198,6 +198,7 @@ export function createForestView({ scene, trees, undergrowth, env, quality: Q, t
     g.instanceCount = 0;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
     const mesh = new THREE.Mesh(g, material);
+    mesh.renderOrder = -1;          // before the ground: what trees and leaves cover is then not painted twice (8 % of a frame on low)
     mesh.frustumCulled = false; mesh.name = `veg ${name}`;
     group.add(mesh);
     // spawn = the game-clock time each live instance was first built: applyFade() dissolves it in over FADE_SECONDS
