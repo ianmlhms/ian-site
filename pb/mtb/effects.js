@@ -77,7 +77,7 @@ export function createLeaves({ scene, env, quality }) {
         vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), normalize(cameraPosition - centre)));
         vec3 up = vec3(0.0, 1.0, 0.0);
         float c = cos(spin), s = sin(spin);
-        vec3 p = centre + (right * (position.x * c - position.y * s) + up * (position.x * s + position.y * c)) * 0.09 * on;
+        vec3 p = centre + (right * (position.x * c - position.y * s) + up * (position.x * s + position.y * c)) * 0.09 * on * smoothstep(1.0, 4.0, length(centre - cameraPosition));      // (a leaf right in front of the lens was an orange disc)
         vUv = position.xy; vSeed = iSeed;
         vec4 mv = viewMatrix * vec4(p, 1.0); vDist = length(mv.xyz);
         gl_Position = projectionMatrix * mv;
@@ -85,8 +85,8 @@ export function createLeaves({ scene, env, quality }) {
     fragmentShader: `
       precision highp float; uniform vec3 uFogColor; uniform float uSeason; varying vec2 vUv; varying vec4 vSeed; varying float vDist;
       void main(){
-        vec2 q = vUv * vec2(1.0, 1.6);
-        float shape = 1.0 - dot(q, q) * 4.0;
+        vec2 q = vUv * 2.0;
+        float shape = 1.0 - abs(q.x) - pow(abs(q.y) * 1.5, 1.4);      // pointed at both ends
         if (shape < 0.0) discard;
         float k = fract(vSeed.z * 9.1);
         vec3 summer = mix(vec3(0.36, 0.5, 0.16), vec3(0.62, 0.55, 0.2), k);

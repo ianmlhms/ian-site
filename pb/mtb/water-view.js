@@ -53,9 +53,9 @@ const FRAGMENT = `
     vec3 refl = mix(canopy, skyC, smoothstep(0.35, 0.95, R.y) * (1.0 - uOvercast * 0.3));
     float mirror = clamp(0.05 + fres * 0.85, 0.0, 0.88);
     vec3 col = mix(paintLightW(body * 1.5, vec3(0.0, 1.0, 0.0), 1.0, 1.0, vWorld), refl, mirror);      // (the sun flecks of the wood lie on the water too)
-    // sun glint on the ripples
+    // sun glint on the ripples, where the sun comes through the leaves (everywhere, a brook in the wood was white with dark speckles)
     float glint = pow(max(dot(R, normalize(uSunDir)), 0.0), 90.0) * (1.0 - uCloud * 0.7);
-    col += uSunColor * glint * 1.4;
+    col += uSunColor * glint * 0.9 * smoothstep(0.58, 0.82, dapple);
     // the current: painted foam streaks sliding along the flow, brighter where it is fast; foam on the steep stretches, broken threads at the banks
     float streaks = texture2D(uFoam, vec2(lat * 0.55 + n1.r * 0.2, along * 0.28 - t * speed * 0.35)).r;
     float flowMask = smoothstep(0.66, 0.92, streaks) * (0.2 + 0.8 * smoothstep(0.0, 0.5, centre)) * (0.1 + slope * 1.1);
