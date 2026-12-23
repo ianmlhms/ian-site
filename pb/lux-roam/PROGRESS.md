@@ -230,5 +230,5 @@ The page took about 800 MB, enough for a tablet to close it. The road network of
 - Micheville tunnel: nothing hangs down any more. The strip of hill over the road in front of many portals is gone too.
 - Traffic stays out of dead ends shorter than 60 m, where one parked car could block a main road.
 - People on the pavement: left out. Standing figures look lifeless, walking ones need animation and a place in the traffic rules.
-- Memory: houses and gardens are built without throwaway arrays, fewer old ground blocks are kept.
+- Memory: WebKit's heap grows with every burst of small objects and practically never shrinks again, and it frees the numbers of old meshes only minutes later. So a long drive climbed over 600 MB (Iechternach to Rammerech, 6 min). What holds it at about 440 MB now: a near ground block makes 9 MB of throwaway objects instead of 24, the road heights and the route search use fixed lists, `discard.js` gives the arrays of a passed place back at once, and loading takes short breaks between its steps. A forced clean-up, an idle pause or large empty buffers do not help. To see it: run WebKit with `JSC_logGC=1` and compare the allocated MB (`ca`) per step.
 - `villages.cjs` checks 14 places for walls, plants and cars on a road, in a house or in one another.

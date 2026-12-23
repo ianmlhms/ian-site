@@ -5,6 +5,7 @@ import { decodeStreets } from './streets.js';
 import { cityHeights } from './capital.js';
 import { tileReader } from './tiles.js';
 import { roadStore, roadGrid } from './road-store.js';
+import { release } from './discard.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -436,45 +437,35 @@ function turnBans(flat, nodes) {
 }
 // Yards and car parks only lead to a door, they are no shortcut.
 const YARD = 5;
-// The steps of a search: node, step before it, seconds and the guess for the
-// whole way. In lists that stay: as objects one search left 40 MB of waste.
-let steps = 0,
-  room = 0,
-  place,
-  before,
-  spent,
-  guess,
-  heap,
-  cost = new Float64Array(0);
-function enlarge() {
-  room = Math.max(1 << 14, 2 * room);
-  const wider = (list, Type) => {
-    const more = new Type(room);
-    if (list) more.set(list);
+// The steps of a search: node, step before it, seconds, the guess for the whole
+// way, and the heap. As objects one search left 40 MB of waste. Lists that
+// outgrow their room are given back at once, all of them after the search.
+const LISTS = [Uint32Array, Int32Array, Float64Array, Float64Array, Uint32Array];
+function enlarge(lists) {
+  return LISTS.map((Type, k) => {
+    const more = new Type(lists ? 2 * lists[k].length : 1 << 15);
+    if (lists) more.set(lists[k]);
+    release(lists?.[k]);
     return more;
-  };
-  place = wider(place, Uint32Array);
-  before = wider(before, Int32Array);
-  spent = wider(spent, Float64Array);
-  guess = wider(guess, Float64Array);
-  heap = wider(heap, Uint32Array);
+  });
 }
 // `from` is the node the car comes from, for the bans at the first junction.
 export function route(world, start, end, avoidFirst, from = avoidFirst, bans = world.bans) {
   const { nodes } = world,
     size = nodes.length,
+    cost = new Float64Array(size).fill(Infinity),
     arrivals = new Map(); // a junction with bans counts once per road into it
-  let waiting = 0;
-  if (cost.length !== size) cost = new Float64Array(size);
-  cost.fill(Infinity);
-  steps = 0;
+  let steps = 0,
+    waiting = 0,
+    lists = enlarge(),
+    [place, before, spent, guess, heap] = lists;
   const arrival = (n, prev) => (prev >= 0 && bans.has(n.i) ? place[prev] * size + n.i : -1);
   function push(n, g, prev) {
     const key = arrival(n, prev);
     if (!(g < (key < 0 ? cost[n.i] : (arrivals.get(key) ?? Infinity)))) return;
     if (key < 0) cost[n.i] = g;
     else arrivals.set(key, g);
-    if (steps === room) enlarge();
+    if (steps === place.length) [place, before, spent, guess, heap] = lists = enlarge(lists);
     const f = g + distance(n, end) / 150;
     place[steps] = n.i;
     before[steps] = prev;
@@ -506,6 +497,7 @@ export function route(world, start, end, avoidFirst, from = avoidFirst, bans = w
     if (n === end) {
       const path = [];
       for (let q = step; q >= 0; q = before[q]) path.push(nodes[place[q]]);
+      [cost, ...lists].forEach(release);
       return path.reverse();
     }
     const key = arrival(n, prev);
@@ -519,6 +511,7 @@ export function route(world, start, end, avoidFirst, from = avoidFirst, bans = w
       push(b, g + (e.len / e.limit) * (e.kind === 9 ? YARD : 1), step);
     }
   }
+  [cost, ...lists].forEach(release);
   // A few places can only be left against a ban.
   if (bans.size) return route(world, start, end, avoidFirst, from, new Map());
   throw Error('Disconnected route');
