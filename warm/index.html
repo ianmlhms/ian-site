@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="lb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#FFE8D1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1A120D" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <title>Handwiermer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23FFC84D'/%3E%3Cstop offset='55%25' stop-color='%23FF8D22'/%3E%3Cstop offset='100%25' stop-color='%23EB5210'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'%3E%3Cpath d='M22 45c-4-6 4-12 0-18-3-4-1-8 1-10'/%3E%3Cpath d='M32 47c-4-6 4-13 0-20-3-5-1-9 1-12'/%3E%3Cpath d='M42 45c-4-6 4-12 0-18-3-4-1-8 1-10'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="idle">
+  <div class="app">
+    <header class="topbar">
+      <span class="brand">Handwiermer</span>
+      <button type="button" class="info-btn" id="infoBtn" aria-label="Sécherheetshiwäis weisen" title="Hiwäis">?</button>
+    </header>
+
+    <main class="stage">
+      <section class="hero" aria-label="Handwiermer bedéngen">
+        <div class="disc-wrap">
+          <div class="ring ring-3" aria-hidden="true"></div>
+          <div class="ring ring-2" aria-hidden="true"></div>
+          <div class="ring ring-1" aria-hidden="true"></div>
+
+          <button
+            type="button"
+            class="disc"
+            id="discBtn"
+            aria-pressed="false"
+            aria-label="Handwiermer starten"
+          >
+            <svg class="waves" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+              <path class="wave wave-1" d="M 33 72 C 26 62, 40 53, 33 43 C 27 35, 31 29, 34 25" />
+              <path class="wave wave-2" d="M 50 76 C 43 65, 57 54, 50 42 C 44 33, 48 26, 51 21" />
+              <path class="wave wave-3" d="M 67 72 C 60 62, 74 53, 67 43 C 61 35, 65 29, 68 25" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="status-row" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text" id="statusText">Bereet</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Timer an Zäit">
+        <div class="timer-block">
+          <div class="timer-value" id="timerText" aria-label="Reschtzäit">05:00</div>
+          <p class="hint-text" id="hintText">Tipp op de Krees fir ze starten</p>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label" id="durationLabel">Zäit</span>
+          <div class="segmented" role="group" aria-labelledby="durationLabel" id="durationGroup">
+            <button type="button" class="seg-btn" data-minutes="3" aria-pressed="false">3 Min.</button>
+            <button type="button" class="seg-btn" data-minutes="5" aria-pressed="true">5 Min.</button>
+            <button type="button" class="seg-btn" data-minutes="10" aria-pressed="false">10 Min.</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>D'Temperatur gëtt net gemooss.</p>
+    </footer>
+  </div>
+
+  <!-- First-start safety notice -->
+  <div class="modal-backdrop" id="noticeModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+      <h2 id="noticeTitle">Kuerzen Hiwäis</h2>
+      <ul class="notice-list">
+        <li>Däin iPhone gëtt richteg waarm a verbraucht vill Batterie.</li>
+        <li>Huel den Etui of.</li>
+        <li>Benotz et net beim Lueden, an der Sonn oder ënnert engem Këssen.</li>
+        <li>Stopp direkt, wann et onangeneem gëtt.</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="noticeCancelBtn">Ofbriechen</button>
+        <button type="button" class="btn-primary" id="noticeAcceptBtn">Verstanen, starten</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Off-screen WebGL canvas (always on while warming when supported) -->
+  <canvas class="gpu-canvas" id="gpuCanvas" width="512" height="512" aria-hidden="true"></canvas>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
