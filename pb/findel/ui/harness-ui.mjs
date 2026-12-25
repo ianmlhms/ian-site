@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { layoutPins, PIN } from './layout.js';
 import { TEXTS, translate, has } from '../i18n/index.js';
 import { createStore, decode, cleanSettings, validateChallenges, KEY, BACKUP_KEY, LOGBOOK_KEY, CHALLENGES_KEY } from '../save.js';
-import { pickEngines, MAX_ENGINES } from '../audio/mix.js';
+import { pickEngines, engineGain, MAX_ENGINES } from '../audio/mix.js';
+import { noiseBuffer } from '../audio/synth.js';
 import { sfxName, playSfx } from '../audio/sfx.js';
 import { createMusic, LOOP_BARS } from '../audio/music.js';
 import { createAudio } from '../audio/index.js';
@@ -17,6 +18,7 @@ import * as S from './screens.js';
 import { report as renderReport } from './report.js';
 import { ICON_NAMES } from './icons.js';
 import { EVENT_ICON } from './pins.js';
+import { HINT_IDS, HINT_ICON, HINTS_KEY, validateHints, createHintStore } from './hints.js';
 import { GOALS, GOAL_BY_ID, applyGoals } from '../sim/goals.js';
 import { EVENTS } from '../sim/events.js';
 import { CHALLENGES, evaluateChallenge, bestMedals } from '../fly/challenges.js';
@@ -69,6 +71,42 @@ for (const ch of CHALLENGES) {
   assert.ok(has(ch.titleKey) && has(ch.textKey), `missing challenge text for ${ch.id}`);
 }
 for (const sp of SPECIAL_TYPES) assert.ok(has(`type.${sp}`), `missing type text for special ${sp}`);
+
+// gentle intro hints: all 7 features have texts, icons, one-time persistence, and settings toggle
+assert.equal(HINT_IDS.length, 7);
+for (const id of HINT_IDS) {
+  assert.ok(has(`hint.${id}`), `missing hint text for ${id}`);
+  assert.ok(iconSet.has(HINT_ICON[id]), `missing hint icon for ${id}`);
+}
+assert.ok(has('hint.ok') && has('set.hints'));
+{
+  const hMap = new Map();
+  const hWin = { localStorage: { getItem: k => hMap.get(k) ?? null, setItem: (k, v) => hMap.set(k, v) } };
+  const hs = createHintStore(hWin);
+  assert.equal(hs.isEnabled(), true);
+  assert.equal(hs.due('shop'), true);
+  assert.equal(hs.markSeen('shop'), true);
+  assert.equal(hs.due('shop'), false, 'hint is shown one time only');
+  assert.equal(hs.markSeen('shop'), false);
+  // reload from storage preserves seen list
+  const hs2 = createHintStore(hWin);
+  assert.equal(hs2.hasSeen('shop'), true);
+  assert.equal(hs2.due('shop'), false);
+  assert.equal(hs2.due('events'), true);
+  // switching off in settings disables all remaining hints and persists
+  hs2.setEnabled(false);
+  assert.equal(hs2.due('events'), false);
+  const hs3 = createHintStore(hWin);
+  assert.equal(hs3.isEnabled(), false);
+  assert.equal(hs3.due('events'), false);
+  // corrupt storage falls back cleanly
+  hMap.set(HINTS_KEY, '{bad');
+  assert.deepEqual(validateHints(hMap.get(HINTS_KEY)), { on: true, seen: [] });
+  assert.deepEqual(validateHints({ on: false, seen: ['fly', 'bogus', 'fly'] }), { on: false, seen: ['fly'] });
+  // settings screen renders the hints toggle
+  const setHtml = S.settings({ t: (k, v) => translate('lb', k, v), lang: 'lb' }, { hints: true });
+  assert.ok(setHtml.includes('data-k="hints"'), 'settings includes hints toggle');
+}
 
 // save: round trip, tb never falls, broken main slot falls back to the backup, a failed write keeps the old save
 const data = new Map();
@@ -135,11 +173,14 @@ assert.deepEqual(store.loadLogbook().specials, ['heli'], 'special visitors track
 data.set(LOGBOOK_KEY, '{corrupt');
 assert.equal(createStore(win).loadLogbook().v, 1);
 
-// audio: 20 planes give at most six voices, turned down together
+// audio: 20 planes give at most six voices, turned down together, and engines are quiet in the far overview
 const engines = new Map(Array.from({ length: 20 }, (_, i) => [i, { type: 'jet', power: 1, x: i * 10, z: 0 }]));
 const mix = pickEngines(engines, { x: 0, z: 0, y: 50 });
 assert.equal(mix.voices.length, MAX_ENGINES);
 assert.ok(mix.voices.reduce((s, v) => s + v.level, 0) * mix.duck <= 1.2001);
+const closeJet = engineGain({ type: 'jet', power: 0.9, x: 100, z: 0 }, { x: 0, z: 0, y: 65 });
+const farJet = engineGain({ type: 'jet', power: 0.9, x: 600, z: 0 }, { x: 0, z: 0, y: 520 });
+assert.ok(closeJet > 0.3 && farJet < 0.02 && farJet < closeJet * 0.05, `far engines must be quiet (close=${closeJet}, far=${farJet})`);
 
 // audio: mock AudioContext to verify all 6 new landing sounds and the 32-bar day/night music
 function mockAudioContext() {
@@ -147,6 +188,7 @@ function mockAudioContext() {
   const param = (initial = 0) => ({
     value: initial,
     setValueAtTime(v, t) { assert.ok(Number.isFinite(v) && Number.isFinite(t)); this.value = v; },
+    linearRampToValueAtTime(v, t) { assert.ok(Number.isFinite(v) && Number.isFinite(t)); this.value = v; },
     exponentialRampToValueAtTime(v, t) { assert.ok(Number.isFinite(v) && v > 0 && Number.isFinite(t), `bad exp ramp ${v} @ ${t}`); this.value = v; },
     setTargetAtTime(v, t, tc) { assert.ok(Number.isFinite(v) && Number.isFinite(t) && tc > 0); this.value = v; },
   });
@@ -163,7 +205,7 @@ function mockAudioContext() {
     createDelay() { return { delayTime: param(0), connect() {} }; },
     createDynamicsCompressor() { return { threshold: param(-14), ratio: param(8), connect() {} }; },
     createOscillator() { stats.osc++; return { type: 'sine', frequency: param(440), connect() {}, start() {}, stop() {} }; },
-    createBuffer(ch, len) { return { duration: len / 44100, getChannelData: () => new Float32Array(len) }; },
+    createBuffer(ch, len) { const arr = new Float32Array(len); return { duration: len / 44100, getChannelData: () => arr }; },
     createBufferSource() { stats.buf++; return { buffer: null, loop: false, connect() {}, start() {}, stop() {} }; },
     stats,
   };
@@ -171,7 +213,11 @@ function mockAudioContext() {
 }
 {
   const ctx = mockAudioContext();
-  const noise = ctx.createBuffer(1, 88200);
+  const noise = noiseBuffer(ctx, 2);
+  const nd = noise.getChannelData(0);
+  let nPeak = 0;
+  for (let i = 0; i < nd.length; i++) if (Math.abs(nd[i]) > nPeak) nPeak = Math.abs(nd[i]);
+  assert.ok(nPeak <= 0.95 && nPeak > 0.2, `noiseBuffer normalized cleanly (${nPeak})`);
   const out = ctx.createGain();
   for (const [name, opts] of [
     ['gear', undefined], ['gear', null], ['gear', { down: false }], ['flaps', undefined],
@@ -291,10 +337,22 @@ for (const lang of ['lb', 'en']) {
   const earlyShop = buildShop({ career: { ...newCareer(), money: 2000 } }, t);
   assert.equal(earlyShop.nextTier.tier, 2);
   assert.ok(earlyShop.nextTier.highlights.length > 0);
+  assert.ok(earlyShop.nextTier.whatsNew && earlyShop.nextTier.pictures.length === 3, `${lang} tier 2 whatsNew + 3 pictures`);
   assert.equal(earlyShop.contracts.length, 1);
   const earlyHtml = airport(ctx, { shop: earlyShop });
-  assert.ok(earlyHtml.includes('fi-tier-preview') && earlyHtml.includes('fi-contracts-panel'), 'airport overview panels present');
+  assert.ok(earlyHtml.includes('fi-tier-preview') && earlyHtml.includes('fi-tier-new') && earlyHtml.includes('fi-tier-pics') && earlyHtml.includes('fi-contracts-panel'), 'airport overview panels and what-is-new pictures present');
   assert.ok(earlyHtml.includes('data-v="logbook"') && earlyHtml.includes('role="progressbar"') && earlyHtml.includes('id="fi-screen-title"'));
+  // Every next airport level (2..6) has a localized "what is new here" line and 3 valid SVG pictures
+  for (let tier = 1; tier <= 5; tier++) {
+    const s = buildShop({ career: { ...newCareer(), tier, rep: 5, money: 1e6 } }, t);
+    assert.equal(s.nextTier.tier, tier + 1);
+    assert.ok(s.nextTier.whatsNew && !s.nextTier.whatsNew.startsWith('tier.new.'), `${lang} tier ${tier + 1} whatsNew`);
+    assert.equal(s.nextTier.pictures.length, 3, `${lang} tier ${tier + 1} has 3 pictures`);
+    for (const pic of s.nextTier.pictures) {
+      assert.ok(iconSet.has(pic.icon), `${lang} tier ${tier + 1} valid svg icon ${pic.icon}`);
+      assert.ok(pic.label && !pic.label.includes('.'), `${lang} tier ${tier + 1} picture label ${pic.label}`);
+    }
+  }
 
   for (let round = 0; round < 30; round++) {
     for (const item of buildShop({ career }, t).items) {
@@ -325,9 +383,13 @@ for (const lang of ['lb', 'en']) {
   const streakHtml = S.challengeResult(ctx, { challenge: streakCh, evaluation: evaluateChallenge(streakCh, streakLegs), result: streakLegs[2], results: streakLegs });
   assert.ok(streakHtml.includes('fi-ch-legs') && streakHtml.includes('2 / 3'), `${lang} streak result renders leg summary`);
 
-  // report shows newly unlocked goal line; daystart shows star for special visitors
+  // report shows newly unlocked goal line and caps at 5 + "and n more"; daystart shows star for special visitors
   const repHtml = renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });
-  assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')));
+  assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')) && !repHtml.includes('fi-report-more'));
+  const manyIds = GOALS.slice(0, 12).map(g => g.id);
+  const manyRepHtml = renderReport(ctx, { day: 9, report: { stars: 3, money: 9000, points: 5000 }, goals: manyIds });
+  assert.equal((manyRepHtml.match(/<li[ >]/g) ?? []).length, 6, `${lang} report shows 5 goals + 1 "and n more" row`);
+  assert.ok(manyRepHtml.includes('fi-report-more') && manyRepHtml.includes(t('report.goalsMore', { n: 7 })));
   const dsHtml = S.daystart(ctx, { day: 2, flights: [{ flight: 'LX 42', airline: 'gutland', type: 'heli', special: true, from: 'Wien', arr: 420 }] });
   assert.ok(dsHtml.includes('data-special="true"') && dsHtml.includes('fi-sp'));
 

@@ -130,12 +130,12 @@ export function createMusic(ctx, out) {
       const [beat, baseMidi] = phrase[i];
       // Subtle variation on alternate cycles so long sessions never feel stiff
       const note = cycle > 0 && i === phrase.length - 1 && rnd() < 0.25 ? varyMidi(baseMidi, rnd() < 0.5 ? -1 : 1) : baseMidi;
-      const lift = !isNight && cycle % 2 === 1 && section === 1 && i === 0 ? 12 : 0;
+      const lift = !isNight && cycle % 2 === 1 && section === 1 && i === 0 && note <= 74 ? 12 : 0;
       const hz = midiHz(note + lift);
       const tNote = at + beat * BEAT;
-      tone(ctx, soft, { freq: hz, at: tNote, dur: BEAT * (isNight ? 2.1 : 1.65), gain: isNight ? 0.036 : 0.044, wave: 'sine', attack: isNight ? 0.025 : 0.014 });
-      if (!isNight) {
-        tone(ctx, soft, { freq: hz * 3, at: tNote, dur: BEAT * 0.28, gain: 0.0045, wave: 'sine', attack: 0.005 });
+      tone(ctx, soft, { freq: hz, at: tNote, dur: BEAT * (isNight ? 2.1 : 1.65), gain: isNight ? 0.036 : 0.044, wave: 'sine', attack: isNight ? 0.025 : 0.016 });
+      if (!isNight && hz * 3 <= 2400) {
+        tone(ctx, soft, { freq: hz * 3, at: tNote, dur: BEAT * 0.28, gain: 0.004, wave: 'sine', attack: 0.008 });
       }
     }
   }

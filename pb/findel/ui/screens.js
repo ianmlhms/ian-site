@@ -13,8 +13,8 @@ export const TIME_ICON = { random: 'dice', morning: 'sun', noon: 'sun', evening:
 export const PRACTICE = { type: ['prop', 'narrow', 'wide', 'jumbo'], difficulty: ['easy', 'real'], view: ['cockpit', 'chase'] };
 const OSM = 'Map data © OpenStreetMap contributors';
 
-export const button = (action, label, { cls = '', ico, data = '', pressed } = {}) =>
-  `<button type="button" class="fi-b ${cls}" data-a="${action}" ${data}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${ico ? icon(ico) : ''}<span>${esc(label)}</span></button>`;
+export const button = (action, label, { cls = '', ico, icoCls = '', data = '', pressed } = {}) =>
+  `<button type="button" class="fi-b ${cls}" data-a="${action}" ${data}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${ico ? icon(ico, icoCls) : ''}<span>${esc(label)}</span></button>`;
 
 /** A boarding pass: main part, perforation, stub. */
 export const ticket = (main, stub, cls = '', attrs = '') =>
@@ -33,7 +33,7 @@ function ticketButton(action, data, title, sub, ico, cls) {
 export function title({ t }, d = {}) {
   if (d.askNew) {
     return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title">${esc(t('title.newAsk'))}</h2><div class="fi-actions">
-      ${button('newNo', t('title.newNo'), { cls: 'primary', ico: 'arrow' })}${button('newYes', t('title.newYes'), { cls: 'danger' })}</div></div>`;
+      ${button('newNo', t('title.newNo'), { cls: 'primary', ico: 'arrow', icoCls: 'flip' })}${button('newYes', t('title.newYes'), { cls: 'danger' })}</div></div>`;
   }
   const best = d.best > 0 ? t('title.best', { n: numberText(d.best) }) : '';
   return `<div class="fi-title">
@@ -85,7 +85,7 @@ export function pause({ t }) {
   return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title" class="fi-big">${esc(t('pause.title'))}</h2><div class="fi-actions column">
     ${button('resume', t('pause.resume'), { cls: 'primary big', ico: 'play' })}
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
-    ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow' })}
+    ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div></div>`;
 }
 
@@ -99,7 +99,7 @@ const toggle = (t, key, on) => segment(t, key, ['on', 'off'], on ? 'on' : 'off',
 export function settings({ t, lang }, d = {}) {
   return `<div class="fi-sheet">${head(t, t('common.settings'))}
     ${segment(t, 'lang', ['lb', 'en'], lang, v => (v === 'lb' ? 'Lëtzebuergesch' : 'English'))}
-    ${toggle(t, 'sound', d.sound !== false)}${toggle(t, 'music', d.music !== false)}
+    ${toggle(t, 'sound', d.sound !== false)}${toggle(t, 'music', d.music !== false)}${toggle(t, 'hints', d.hints !== false)}
     ${segment(t, 'quality', ['auto', 'low', 'medium', 'high'], d.quality ?? 'auto', v => t(`quality.${v}`))}
     ${segment(t, 'weather', Object.keys(WEATHER_ICON), d.weather ?? 'random', v => t(`weather.${v}`), v => WEATHER_ICON[v])}
     ${segment(t, 'time', Object.keys(TIME_ICON), d.time ?? 'random', v => t(`time.${v}`), v => TIME_ICON[v])}
@@ -172,7 +172,7 @@ export function challengeResult({ t }, d = {}) {
     : `${legs}<div class="fi-facts plain">
         ${fact('landing.vs', `${Math.abs(r.vs ?? 0).toFixed(1)} m/s`)}${fact('landing.offset', `${Math.abs(r.offset ?? 0).toFixed(1)} m`)}
         ${fact('landing.dist', `${Math.round(r.dist ?? 0)} m`)}${fact('landing.bounce', t(r.bounce ? 'landing.yes' : 'landing.no'))}
-      </div>${passed ? '' : `<p class="fi-hint">${esc(t('challenge.failText'))}</p>`}`;
+      </div>`;
   const medalLabel = ev.medals >= 1 && ev.medals <= 3 ? t(`challenge.medal${ev.medals}`) : '';
   return `<div class="fi-sheet fi-narrow fi-result fi-ch-result">
     <header class="fi-head">
@@ -183,10 +183,11 @@ export function challengeResult({ t }, d = {}) {
     ${medalsRow(ev.medals, t, 'big')}
     ${medalLabel ? `<p class="fi-medal-tag" data-tier="${ev.medals}">${icon('medal')}<span>${esc(medalLabel)}</span>${d.newBest ? ` · ${esc(t('challenge.newBest'))}` : ''}</p>` : ''}
     ${ticket(main, icon(passed ? 'medal' : around ? 'takeoff' : 'land'), 'pass')}
+    ${!around && !passed ? `<p class="fi-hint">${esc(t('challenge.failText'))}</p>` : ''}
     <div class="fi-actions">
       ${d.nextChallenge ? button('challenge', t('challenge.next'), { cls: 'primary big', ico: 'takeoff', data: `data-id="${esc(d.nextChallenge.id)}"` }) : ''}
       ${button('challenge', t('challenge.again'), { cls: d.nextChallenge ? '' : 'primary big', ico: 'joystick', data: `data-id="${esc(ch.id)}"` })}
-      ${button('challengeBack', t('challenge.list'), { cls: 'quiet', ico: 'arrow' })}
+      ${button('challengeBack', t('challenge.list'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     </div>
   </div>`;
 }

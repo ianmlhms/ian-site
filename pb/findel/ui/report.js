@@ -7,6 +7,7 @@ import { GOAL_BY_ID } from '../sim/goals.js';
 import { has } from '../i18n/index.js';
 
 const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
+export const MAX_REPORT_GOALS = 5;
 const percent = v => Math.round(Math.max(0, Math.min(100, v <= 1 ? v * 100 : v)));
 
 export function report({ t }, d = {}) {
@@ -21,19 +22,25 @@ export function report({ t }, d = {}) {
     const money = typeof item === 'object' && Number.isFinite(item.money) ? item.money : def?.reward?.money ?? 0;
     return { id, money };
   }).filter(Boolean);
+  const shownGoals = unlocked.slice(0, MAX_REPORT_GOALS);
+  const extraGoals = unlocked.slice(MAX_REPORT_GOALS);
+  const extraMoney = extraGoals.reduce((sum, g) => sum + g.money, 0);
   const n = Math.max(0, Math.min(3, r.stars ?? 1));
   const main = `<div class="fi-facts">
     ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
     ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
     ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
+  const goalsHtml = shownGoals.length
+    ? `<div class="fi-report-goals"><h3>${esc(t('report.goals'))}</h3><ul>${shownGoals.map(g => `<li>${icon(goalIcon(g.id))}<span>${esc(has(`goal.${g.id}.title`) ? t(`goal.${g.id}.title`) : g.id)}</span>${g.money > 0 ? `<b>+${moneyText(g.money)}</b>` : ''}</li>`).join('')}${extraGoals.length ? `<li class="fi-report-more"><span>${esc(t('report.goalsMore', { n: extraGoals.length }))}</span>${extraMoney > 0 ? `<b>+${moneyText(extraMoney)}</b>` : ''}</li>` : ''}</ul></div>`
+    : '';
   return `<div class="fi-sheet fi-narrow fi-result">
     <h2 id="fi-screen-title">${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
-    ${unlocked.length ? `<div class="fi-report-goals"><h3>${esc(t('report.goals'))}</h3><ul>${unlocked.map(g => `<li>${icon(goalIcon(g.id))}<span>${esc(has(`goal.${g.id}.title`) ? t(`goal.${g.id}.title`) : g.id)}</span>${g.money > 0 ? `<b>+${moneyText(g.money)}</b>` : ''}</li>`).join('')}</ul></div>` : ''}
+    ${goalsHtml}
     ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
-    <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
+    <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
 }
 
 const show = (node, value) => {

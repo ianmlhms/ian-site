@@ -60,12 +60,18 @@ function tierPanel(t, lang, nextTier, money, rep, summary) {
   }
   const pills = nextTier.highlights.map(h =>
     `<li${h.airline ? ` data-airline="${esc(h.airline)}"` : ''}>${icon(h.icon)}<span>${esc(h.label)}</span></li>`).join('');
+  const pics = (nextTier.pictures ?? []).map(p =>
+    `<li class="fi-tier-pic"><span class="fi-tier-art">${icon(p.icon)}</span><span>${esc(p.label)}</span></li>`).join('');
+  const whatsNew = nextTier.whatsNew || pics
+    ? `<div class="fi-tier-new"><p class="fi-panel-sub">${esc(t('airport.whatsNew'))}</p>${nextTier.whatsNew ? `<p class="fi-tier-line">${esc(nextTier.whatsNew)}</p>` : ''}${pics ? `<ul class="fi-tier-pics">${pics}</ul>` : ''}</div>`
+    : '';
   return `<section class="fi-panel fi-tier-preview" aria-labelledby="fi-tier-head">
     <div class="fi-panel-head">
       <span class="fi-panel-ico">${icon('star')}</span>
       <div><small>${esc(t('airport.nextTierHead', { n: nextTier.tier }))}</small><h3 id="fi-tier-head">${esc(nextTier.text)}</h3></div>
       ${nextTier.canBuy ? button('buy', t('airport.unlock'), { cls: 'primary', ico: 'star', data: `data-id="${esc(nextTier.id)}"` }) : ''}
     </div>
+    ${whatsNew}
     <div class="fi-reqs">
       <div class="fi-req">
         <div class="fi-req-row"><span>${icon('coin')}${esc(t('airport.price'))}</span><b>${moneyText(Math.min(money, nextTier.price))} / ${moneyText(nextTier.price)}</b></div>
@@ -83,10 +89,15 @@ function tierPanel(t, lang, nextTier, money, rep, summary) {
 function contractsPanel(t, list, unsignedAirlines) {
   if (!list.length && !unsignedAirlines) return '';
   const planeLabel = types => (types ?? []).map(id => t(`type.${id}`)).join(', ');
+  const upgradeLabel = (now, next) => {
+    if (!next?.length) return '';
+    const added = next.filter(id => !(now ?? []).includes(id));
+    return added.length ? ` → <em>+${esc(planeLabel(added))}</em>` : ` → <em>${esc(planeLabel(next))}</em>`;
+  };
   const rows = list.map(c => `<li class="fi-contract" data-airline="${esc(c.id)}">
     <div class="fi-contract-top">
       <b>${esc(c.name)}</b>
-      <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${c.next ? ` → <em>${esc(planeLabel(c.next))}</em>` : ''}</span>
+      <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${upgradeLabel(c.now, c.next)}</span>
     </div>
     <small>${esc(c.wishText)}</small>
     ${c.progress ? meter(c.progress.a, c.progress.b, t('airline.progress', c.progress), `${c.progress.a}/${c.progress.b}`) : `<span class="fi-contract-max">${icon('check')}${esc(t('wish.top'))}</span>`}
