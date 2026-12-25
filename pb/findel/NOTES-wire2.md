@@ -83,3 +83,11 @@
 4. **Hand-flown landing Replay**: fly a landing in Practice, Challenge, and Career, tap `"Nach eng Kéier kucken"` / `"Watch again"` on the landing result card, verify `fly`'s parked plane is cleanly hidden during replay, and confirm closing returns straight to the same result card.
 5. **Human Luxembourgish review + `lod.lu` spellcheck** of all strings listed above and in `NOTES-play2.md` / `NOTES-extra.md`.
 6. Run `python3 scripts/game_importmap.py` on merge so `pb/findel.html` includes `extra/catalog.js`, `render/extra-flow.js`, and `ui/extras.js`.
+
+## Polish round: activities (new or changed Luxembourgish texts, for human review)
+- `takeoff.dial.vr` (new): `Erop bei`
+- `extra.takeoff.intro`: `Gëff Gas, bleif an der Mëtt, dréck „Erop“, wann de Knäppche sou heescht, a fléi duerch d'Rummen.`
+- `takeoff.hint.retryEnd`: `Ze spéit ofgehuewen. Zéi méi fréi erop!`
+- `takeoff.fact.rotate`: `Ofhiewen`
+
+Browser test: `FINDEL_PLAY=1 node scripts/flows/findel_activities.mjs` plays each activity (first preset) with a bot through mouse and keys, then a practice landing and its replay.
