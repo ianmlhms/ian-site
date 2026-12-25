@@ -3,7 +3,7 @@
  * with smooth slow motion and tyre smoke at touchdown.
  * Shared contract: create({ THREE, scene, camera, world, models, input, audio, t, seed, onDone })
  *   -> { update(dt), resize(w, h), pause(on), dispose() } */
-import { KT, clamp } from '../fly/config.js';
+import { clamp } from '../fly/config.js';
 import { createSmoke } from '../fly/effects.js';
 import { createExtraHud, createExtraInput, resolveCamera, resolveHost } from './shared.js';
 import { resolveT } from './i18n/index.js';
@@ -37,7 +37,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     t: tr,
     stick: false,
     dials: [
-      { id: 'spd', value: '0 kt', label: tr('extra.speed') },
+      { id: 'spd', value: '0 km/h', label: tr('extra.speed') },
       { id: 'rate', value: '1.0×', label: tr('extra.time') },
     ],
   });
@@ -189,7 +189,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       audio?.listener?.(cam.position.x, cam.position.z, cam.position.y);
     }
 
-    hud.setDial('spd', `${Math.round(ss.pose.speed / KT)} kt`);
+    hud.setDial('spd', `${Math.round(ss.pose.speed * 3.6)} km/h`);
     hud.setDial('rate', ss.slowMo ? tr('replay.badge.slomo') : `${ss.rate.toFixed(1)}×`, ss.slowMo ? 'warn' : '');
     if (elapsed > 3.0 && !ss.done) {
       if (!ss.playing) hud.setHint(tr('replay.hint.watch'), true);

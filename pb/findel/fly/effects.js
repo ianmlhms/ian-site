@@ -27,8 +27,11 @@ export function createGates(THREE, max = 14) {
         if (g.state === 0) {
           age[i] = 0;
           a = next ? 0.95 : g.bright ? 0.8 : 0.5 * clamp(1 - (ahead - 900) / 3800, 0.25, 1); if (next) size *= 1 + 0.02 * Math.sin(t * 5); next = false;
-        } else { age[i] += dt; a = clamp(1 - age[i] / 0.4, 0, 1) * 0.75; if (g.state === 1) { r = 0.08; gr = 0.9; b = 0.25; } else { a *= 0.35; } }
-        m.compose(p.set(frame.x(g.s), g.y, frame.z(0)), q, k.set(size, size, size)); mesh.setMatrixAt(i, m);
+        } else {      // passed: a big frame would sweep across the whole picture, so a hit leaves only a small green one just ahead of the plane
+          age[i] += dt; a = g.state === 1 ? clamp(1 - age[i] / 0.5, 0, 1) * 0.9 : 0; size = 6 + age[i] * 8; r = 0.08; gr = 0.9; b = 0.25;
+        }
+        const hit = g.state !== 0;
+        m.compose(p.set(frame.x(hit ? body.s + 12 : g.s), hit ? body.y : g.y, frame.z(hit ? body.c : 0)), q, k.set(size, size, size)); mesh.setMatrixAt(i, m);
         glow.setXYZW(i, r, gr, b, a);
       }
       mat.uniforms.uBright.value = 1 - 0.25 * night;

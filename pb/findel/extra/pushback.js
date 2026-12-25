@@ -59,6 +59,15 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   targetGroup.add(targetLine);
   root.add(targetGroup);
 
+  // where to stop, inside a day: a green ring on the ground that breathes
+  const goalGeo = new THREE.RingGeometry(6, 8, 40);
+  goalGeo.rotateX(-Math.PI / 2);
+  const goalMat = new THREE.MeshBasicMaterial({ color: 0x35e07f, transparent: true, opacity: 0.85, depthTest: false, side: THREE.DoubleSide });
+  const goal = new THREE.Mesh(goalGeo, goalMat);
+  goal.renderOrder = 5;
+  goal.visible = job;
+  root.add(goal);
+
   // Real-time helper trajectory line (pre-allocated BufferAttribute, updated in place)
   const predArr = new Float32Array(ss.predCount * 3);
   const predAttr = new THREE.BufferAttribute(predArr, 3);
@@ -102,8 +111,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     pushBtn?.setAttribute('aria-pressed', String(push));
     pullBtn?.setAttribute('aria-pressed', String(pull));
   };
-  const pushBtn = hud.addButton(tr('pushback.btn.push'), { cls: 'sign', onClick: () => setDrive(!holdPush, false) });
-  const pullBtn = hud.addButton(tr('pushback.btn.pull'), { onClick: () => setDrive(false, !holdPull) });
+  // acts on the press, not on the release: a held finger never gives a click on iPad. Inside a day Drécken only starts, the tug lets go by itself.
+  const press = (label, cls, fn) => hud.addButton(label, { cls, onHold: (on) => { if (on) fn(); }, onClick: (e) => { if (!e.detail) fn(); } });   // detail 0 = keyboard
+  const pushBtn = press(tr('pushback.btn.push'), 'sign', () => setDrive(job || !holdPush, false));
+  const pullBtn = press(tr('pushback.btn.pull'), '', () => setDrive(false, !holdPull));
 
   const ctl = createExtraInput(input, { pad: hud.pad, stickEl: hud.stickEl, knobEl: hud.knobEl });
   const inBuf = { x: 0, y: 0, aim: null };
@@ -159,6 +170,9 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     boxMat.color?.setHex?.(ss.inZone ? 0x35e07f : 0xffcb05);
 
     if (job) {
+      const breathe = 1 + Math.sin(elapsed * 3) * 0.12;
+      goal.position.set(ss.target.x, 0.35, ss.target.z);
+      goal.scale.set(breathe, 1, breathe);
       arrow.visible = !ss.done;
       const tail = p.tailLen * 0.8, beat = 1 + Math.sin(elapsed * 4) * 0.06;
       arrow.position.set(p.x - Math.cos(p.h) * tail, 0.5, p.z - Math.sin(p.h) * tail);
@@ -306,7 +320,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     hud.setDial('dist', `${ss.distToTarget.toFixed(1)} m`, ss.distToTarget <= 3 ? 'good' : '');
     hud.setDial('ang', `${Math.round(ss.headErr / DEG)}°`, ss.headErr <= 12 * DEG ? 'good' : '');
     hud.setDial('time', `${Math.round(ss.t)} s`);
-    if (job) { if (!ss.done) hud.setHint(tr(holdPush ? 'pushback.job.follow' : 'pushback.job.start')); }
+    if (job) {
+      const left = Math.max(1, Math.round(ss.remaining));
+      if (!ss.done) hud.setHint(!holdPush ? tr('pushback.job.start') : left <= 25 ? tr('pushback.job.left', { m: left }) : tr('pushback.job.follow'));
+    }
     else if (elapsed > 3.0 && !ss.done) hud.setHint(tr(ss.hint));
   }
 
@@ -329,7 +346,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       if (disposed) return;
       disposed = true;
       unannounce?.();
-      arrowGeo.dispose(); arrowMat.dispose();
+      arrowGeo.dispose(); arrowMat.dispose(); goalGeo.dispose(); goalMat.dispose();
       audio?.engine?.('extra-pushback', null);
       ctl.dispose();
       hud.dispose();

@@ -30,7 +30,7 @@ const FUEL_HIGH = 3.2, LOOK = [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10], FADE = 1
 const lerpAt = (list, z, i) => { let k = 1; while (k < list.length - 1 && list[k][0] < z) k++; const a = list[k - 1], b = list[k], f = Math.min(1, Math.max(0, (z - a[0]) / (b[0] - a[0] || 1))); return a[i] + (b[i] - a[i]) * f; };
 
 /** is the fuel truck at plane-frame (lx, az = |lz|), half extents ex / ez, inside a wing, an engine or a propeller? */
-function inWing(s, lx, az, ex, ez) {
+export function inWing(s, lx, az, ex, ez) {
   for (const e of s.engines) {
     const r = e.prop ?? e.r;
     if (s.heli || e.rear || e.tailMount || az - ez > e.z + r || az + ez < e.z - r) continue;
