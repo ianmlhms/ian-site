@@ -17,15 +17,15 @@ function treeShape(THREE) {
 }
 
 export function buildTrees(THREE, { data, groundY, noise, crown, quality, size }) {
-  const shape = treeShape(THREE), cells = new Map(), list = [];
+  const snow = { value: 0 }, shape = treeShape(THREE), cells = new Map(), list = [];
   for (let i = 0; i < data.trees.n; i++) { const g = (f) => data.trees.get(i, f); list.push([g(0) / 4, g(1) / 4, g(2) / 10, g(3) / 10, g(4)]); }
   list.sort((a, b) => nearAirport(a[0], a[1]) - nearAirport(b[0], b[1])); list.length = Math.min(list.length, TREES[quality] ?? TREES.medium);
   for (const t of list) { const k = `${Math.round(t[0] / size)},${Math.round(t[1] / size)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
-  const material = patch(new THREE.MeshLambertMaterial(), { uNoise: { value: noise }, uCrown: { value: crown } }, {
+  const material = patch(new THREE.MeshLambertMaterial(), { uNoise: { value: noise }, uCrown: { value: crown }, uSnow: snow }, {
     vertexPars: 'attribute float aCrown; varying float vCrown; varying vec3 vL; varying vec3 vAt;', vertex: 'vCrown = aCrown; vL = position; vAt = (instanceMatrix * vec4(position, 1.0)).xyz;',
-    fragmentPars: 'uniform sampler2D uNoise, uCrown; varying float vCrown; varying vec3 vL; varying vec3 vAt; vec4 gLeaf;',
+    fragmentPars: 'uniform sampler2D uNoise, uCrown; uniform float uSnow; varying float vCrown; varying vec3 vL; varying vec3 vAt; vec4 gLeaf;',
     colour: `vec2 q = vAt.xz * 0.045 + vAt.y * vec2(0.043, 0.057); gLeaf = texture2D(uCrown, q); vec4 fine = texture2D(uNoise, q * 5.0);
-      vec3 leaf = diffuseColor.rgb * mix(0.55, 1.30, smoothstep(0.25, 1.0, vL.y)) * mix(0.70, 1.25, gLeaf.b) * (0.85 + 0.35 * fine.b); diffuseColor.rgb = mix(vec3(0.085, 0.062, 0.043), leaf, step(0.5, vCrown));`,
+      vec3 leaf = diffuseColor.rgb * mix(0.55, 1.30, smoothstep(0.25, 1.0, vL.y)) * mix(0.70, 1.25, gLeaf.b) * (0.85 + 0.35 * fine.b); leaf = mix(leaf, vec3(0.80, 0.85, 0.92), uSnow * smoothstep(0.35, 0.75, vL.y + 0.5 * (gLeaf.b - 0.5) + 0.25 * (fine.b - 0.5)) * 0.92); diffuseColor.rgb = mix(vec3(0.085, 0.062, 0.043), leaf, step(0.5, vCrown));`,
     normal: 'normal = normalize(normal + (viewMatrix * vec4((gLeaf.r - 0.5) * 1.4, 0.0, (gLeaf.g - 0.5) * 1.4, 0.0)).xyz * step(0.5, vCrown));',
   }, 'findel-tree');
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), meshes = [];
@@ -39,7 +39,7 @@ export function buildTrees(THREE, { data, groundY, noise, crown, quality, size }
   }
   const full = meshes.map((o) => o.count), built = TREES[quality] ?? TREES.medium;
   /* a slower device drops the trees that are farthest away; a faster one keeps what was built */
-  return { meshes, quality(q) { meshes.forEach((o, i) => { o.count = Math.ceil(full[i] * Math.min(1, (TREES[q] ?? built) / built)); o.castShadow = q !== 'low'; }); }, dispose() { shape.dispose(); material.dispose(); for (const o of meshes) o.dispose(); } };
+  return { meshes, update(dt, env) { snow.value = env.snow; }, quality(q) { meshes.forEach((o, i) => { o.count = Math.ceil(full[i] * Math.min(1, (TREES[q] ?? built) / built)); o.castShadow = q !== 'low'; }); }, dispose() { shape.dispose(); material.dispose(); for (const o of meshes) o.dispose(); } };
 }
 
 export function buildCars(THREE, { slots, flat, groundY, quality, material }) {

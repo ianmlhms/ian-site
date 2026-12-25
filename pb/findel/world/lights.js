@@ -17,7 +17,7 @@ void main() {
   power *= aHow.y > 3.5 ? uOn.z : aHow.y > 2.5 ? uOn.y : uOn.x;
   if (aHow.y == 1.0) power *= 1.8 * step(abs(fract(uTime * 1.6 - aHow.z) - 0.5), 0.035); else if (aHow.y == 2.0) power *= 0.25 + 0.75 * smoothstep(0.1, 0.5, sin(uTime * 2.6 + aHow.z * 6.0));
   power *= exp(-dist * uFog); float px = aLook.z * uPx * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z), least = aHow.w; gl_PointSize = min(max(px, least), 9.0 + sqrt(max(px - 9.0, 0.0)) * 2.2);
-  vTint = vec4(tint, power * clamp(px / least * 1.4, 0.30, 1.0)); if (power < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vTint = vec4(tint, power * clamp(px / least * 1.3, 0.16, 1.0)); if (power < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const FS = `varying vec4 vTint; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float core = smoothstep(0.40, 0.10, d), halo = pow(1.0 - d, 3.0);
   gl_FragColor = vec4((vTint.rgb * halo * 0.75 + (vTint.rgb * 0.62 + 0.38) * core) * vTint.a, 1.0);

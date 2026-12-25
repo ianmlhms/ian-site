@@ -16,7 +16,7 @@ function house(s, x, z, w, d, a, h, y) {
 }
 
 /* drawn by hand in heroes.js, or in the way of it */
-const HERO_SPOTS = [[-1031, 610, 8], [817, -659, 8], [824, -625, 8], [-690, -378, 22]], isHero = (x, z) => HERO_SPOTS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r);
+const HERO_SPOTS = [[-1031, 610, 8], [817, -659, 8], [824, -625, 8], [-690, -378, 22], [-217.5, -345, 9]], isHero = (x, z) => HERO_SPOTS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r);
 
 /** chunks: x, z -> Solid; so the camera only draws the quarter it looks at */
 export function buildTown(chunk, data, groundY, share = 1) {
