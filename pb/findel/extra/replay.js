@@ -13,7 +13,7 @@ export { REPLAY_CAMERAS, createLandingRecorder, createReplaySim, generateDemoLan
 
 const SIDES = Object.freeze([-1, 1]);
 
-export function create({ THREE, scene, camera, world = null, models, input = null, audio = null, t, seed = 1, onDone, recording = null, type = 'narrow', airline = 'gutland', dir = '24', host = null, quality = 'medium', env = null } = {}) {
+export function create({ THREE, scene, camera, world = null, models, input = null, audio = null, t, seed = 1, onDone, recording = null, type = 'narrow', airline = 'gutland', dir = '24', host = null, quality = 'medium', env = null, card = true } = {}) {
   const tr = resolveT(t);
   const { camera: cam } = resolveCamera(THREE, camera);
   const root = new THREE.Group();
@@ -135,7 +135,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     finishedSent = true;
     audio?.engine?.('extra-replay', null);
     const res = ss.result();
-    if (domHost) {
+    if (domHost && card !== false) {
       const f = res.facts;
       hud.showCard({
         stars: res.stars,

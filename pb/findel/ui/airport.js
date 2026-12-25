@@ -1,6 +1,6 @@
 // The shop between two days: next goal, tabs per kind of purchase, next-tier preview, airline contracts.
 // Everything it needs comes in one "shop" object built by shop.js from sim/career.js, so this file knows nothing about the career format.
-import { esc, moneyText } from './dom.js';
+import { esc, moneyText, numberText } from './dom.js';
 import { icon } from './icons.js';
 import { button } from './screens.js';
 
@@ -94,14 +94,28 @@ function contractsPanel(t, list, unsignedAirlines) {
     const added = next.filter(id => !(now ?? []).includes(id));
     return added.length ? ` → <em>+${esc(planeLabel(added))}</em>` : ` → <em>${esc(planeLabel(next))}</em>`;
   };
-  const rows = list.map(c => `<li class="fi-contract" data-airline="${esc(c.id)}">
-    <div class="fi-contract-top">
-      <b>${esc(c.name)}</b>
-      <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${upgradeLabel(c.now, c.next)}</span>
-    </div>
-    <small>${esc(c.wishText)}</small>
-    ${c.progress ? meter(c.progress.a, c.progress.b, t('airline.progress', c.progress), `${c.progress.a}/${c.progress.b}`) : `<span class="fi-contract-max">${icon('check')}${esc(t('wish.top'))}</span>`}
-  </li>`).join('');
+  const rows = list.map(c => {
+    const levelsHtml = (c.wishes ?? []).length
+      ? `<ol class="fi-wish-levels">${c.wishes.map(w => `<li class="fi-wish-lv" data-state="${w.done ? 'done' : w.current ? 'current' : 'next'}">
+          <span>${esc(t('contract.level', { n: w.level }))} · ${esc(w.wishText)}</span>
+          <b>${esc(t('contract.rewardShort', { money: moneyText(w.money), pct: w.pct }))}</b>
+        </li>`).join('')}</ol>`
+      : '';
+    return `<li class="fi-contract" data-airline="${esc(c.id)}">
+      <div class="fi-contract-top">
+        <div class="fi-contract-who">
+          <b>${esc(c.name)}</b>
+          ${c.character ? `<span class="fi-char-tag">${esc(c.character)}</span>` : ''}
+          ${c.mastered ? `<span class="fi-master-tag">${icon('star')}${esc(t('contract.mastered'))}</span>` : ''}
+          ${c.activeBonus > 0 ? `<span class="fi-bonus-tag">${esc(t('contract.bonus', { pct: c.activeBonus }))}</span>` : ''}
+        </div>
+        <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${upgradeLabel(c.now, c.next)}</span>
+      </div>
+      <small>${esc(c.wishText)}</small>
+      ${c.progress ? meter(c.progress.a, c.progress.b, t('airline.progress', c.progress), `${c.progress.a}/${c.progress.b}`) : `<span class="fi-contract-max">${icon('check')}${esc(t('wish.top'))}</span>`}
+      ${levelsHtml}
+    </li>`;
+  }).join('');
   return `<section class="fi-panel fi-contracts-panel" aria-labelledby="fi-contracts-head">
     <div class="fi-panel-head">
       <span class="fi-panel-ico">${icon('contract')}</span>
@@ -112,8 +126,46 @@ function contractsPanel(t, list, unsignedAirlines) {
   </section>`;
 }
 
+function endlessPanel(t, endless, money) {
+  if (!endless) return '';
+  const tgt = endless.target;
+  const targetCard = tgt
+    ? `<div class="fi-endless-target">
+        <span class="fi-panel-ico">${icon('trophy')}</span>
+        <div>
+          <small>${esc(t('endless.title', { level: endless.level }))} · ${esc(t('endless.cleared', { n: endless.cleared }))}</small>
+          <b>${esc(t(`endless.target.${tgt.kind}`, tgt.params))}</b>
+          <small>${esc(t('endless.reward', { money: moneyText(tgt.money), points: numberText(tgt.points) }))}</small>
+        </div>
+      </div>`
+    : '';
+  const projRows = (endless.projects ?? []).map(p => {
+    const state = p.maxed ? 'owned' : money >= p.price ? 'ready' : 'saving';
+    const act = p.maxed
+      ? `<span class="fi-stamp">${icon('check')}${esc(t('endless.maxed'))}</span>`
+      : button('buyProject', moneyText(p.price), { cls: state === 'ready' ? 'primary' : '', ico: 'coin', data: `data-id="${esc(p.id)}" ${state === 'ready' ? '' : 'aria-disabled="true"'}` });
+    return `<li class="fi-card fi-proj-card" data-state="${state}" data-project="${esc(p.id)}">
+      <span class="fi-card-ico">${icon(p.icon)}</span>
+      <div class="fi-card-text">
+        <b>${esc(p.name)}</b>
+        <small>${esc(p.text)} · ${esc(t('endless.rank', { a: p.rank, b: p.maxRank }))}</small>
+        ${meter(p.rank, p.maxRank, `${p.name}: ${p.rank}/${p.maxRank}`, `${p.rank}/${p.maxRank}`)}
+      </div>
+      <div class="fi-card-act">${act}</div>
+    </li>`;
+  }).join('');
+  return `<section class="fi-panel fi-endless-panel" aria-labelledby="fi-endless-head">
+    <div class="fi-panel-head">
+      <span class="fi-panel-ico">${icon('trophy')}</span>
+      <div><small>${esc(t('endless.projectsSub'))}</small><h3 id="fi-endless-head">${esc(t('endless.projects'))}</h3></div>
+    </div>
+    ${targetCard}
+    <ul class="fi-cards fi-projects">${projRows}</ul>
+  </section>`;
+}
+
 export function airport({ t, lang }, d = {}) {
-  const { items = [], money = 0, rep = 0, tier = 1, day = 1, nextTier = null, contracts = [], unsignedAirlines = 0, summary = null } = d.shop ?? {};
+  const { items = [], money = 0, rep = 0, tier = 1, day = 1, nextTier = null, contracts = [], unsignedAirlines = 0, summary = null, endless = null } = d.shop ?? {};
   const tabs = TABS.filter(kind => items.some(i => i.kind === kind));
   const tab = tabs.includes(d.tab) ? d.tab : tabs[0];
   const goal = nextGoal(items, money);
@@ -143,5 +195,6 @@ export function airport({ t, lang }, d = {}) {
     <div class="fi-tabs" role="tablist" aria-label="${esc(t('airport.title'))}">${tabs.map(kind => `<button type="button" role="tab" id="fi-tab-${kind}" aria-controls="fi-shop-panel" data-a="tab" data-v="${kind}" aria-selected="${kind === tab}" tabindex="${kind === tab ? '0' : '-1'}">${icon(TAB_ICON[kind])}<span>${esc(t(`tab.${kind}`))}</span>${items.some(i => i.kind === kind && !i.owned && !i.locked && money >= i.price) ? '<i class="fi-new" aria-hidden="true"></i>' : ''}</button>`).join('')}</div>
     <ul class="fi-cards" id="fi-shop-panel" role="tabpanel"${tab ? ` aria-labelledby="fi-tab-${tab}"` : ''}>${listed.map(i => card(t, i, money)).join('')}</ul>
     ${overview}
+    ${endlessPanel(t, endless, money)}
     <div class="fi-actions sticky">${button('nextDay', t('airport.nextDay'), { cls: 'primary big', ico: 'takeoff', data: `data-day="${day}"` })}</div></div>`;
 }

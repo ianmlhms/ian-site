@@ -280,6 +280,10 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
 
   host.appendChild(root);
   let lastHint = '';
+  const btnOffs = [];
+  const cardOffs = [];
+  const onEl = (bag, el, ev, fn) => { el.addEventListener(ev, fn); bag.push(() => el.removeEventListener(ev, fn)); };
+  const clearOffs = (bag) => { while (bag.length) bag.pop()(); };
 
   return {
     root, pad, stickEl, knobEl, actions, bar,
@@ -307,7 +311,7 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
       btn.type = 'button';
       btn.className = `fx-btn${cls ? ' ' + cls : ''}`;
       btn.textContent = label;
-      if (onClick) btn.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+      if (onClick) onEl(btnOffs, btn, 'click', (e) => { e.stopPropagation(); onClick(); });
       if (onHold) {
         let heldId = null;
         const down = (e) => {
@@ -322,16 +326,17 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
           heldId = null;
           onHold(false);
         };
-        btn.addEventListener('pointerdown', down);
-        btn.addEventListener('pointerup', up);
-        btn.addEventListener('pointercancel', up);
-        btn.addEventListener('lostpointercapture', up);
+        onEl(btnOffs, btn, 'pointerdown', down);
+        onEl(btnOffs, btn, 'pointerup', up);
+        onEl(btnOffs, btn, 'pointercancel', up);
+        onEl(btnOffs, btn, 'lostpointercapture', up);
       }
       if (where === 'bar') bar.insertBefore(btn, dialsWrap);
       else actions.appendChild(btn);
       return btn;
     },
     showCard({ stars = 0, title, tip = '', rows = [], onRetry, onDone }) {
+      clearOffs(cardOffs);
       cardBg.innerHTML = '';
       const card = document.createElement('div');
       card.className = 'fx-card';
@@ -367,21 +372,21 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
       if (onRetry) {
         const b1 = document.createElement('button');
         b1.type = 'button'; b1.className = 'fx-btn'; b1.textContent = tr('extra.retry');
-        b1.addEventListener('click', onRetry);
+        onEl(cardOffs, b1, 'click', onRetry);
         foot.appendChild(b1);
       }
       if (onDone) {
         const b2 = document.createElement('button');
         b2.type = 'button'; b2.className = 'fx-btn sign'; b2.textContent = tr('extra.done');
-        b2.addEventListener('click', onDone);
+        onEl(cardOffs, b2, 'click', onDone);
         foot.appendChild(b2);
       }
       card.append(head, body, foot);
       cardBg.appendChild(card);
       cardBg.hidden = false;
     },
-    hideCard() { cardBg.hidden = true; },
-    dispose() { root.remove(); },
+    hideCard() { clearOffs(cardOffs); cardBg.hidden = true; },
+    dispose() { clearOffs(btnOffs); clearOffs(cardOffs); root.remove(); },
   };
 }
 

@@ -9,6 +9,7 @@ import lb from './i18n/lb.js';
 import en from './i18n/en.js';
 import { makeExtraT } from './i18n/index.js';
 import { ACTIVITIES, ACTIVITY_BY_ID, createActivity } from './index.js';
+import { EXTRA_ACTIVITIES, EXTRA_ACTIVITY_BY_ID } from './catalog.js';
 import { TAKEOFF_CHALLENGES, createTakeoffSim, takeoffBot } from './takeoff-sim.js';
 import { create as createTakeoff } from './takeoff.js';
 import { PUSHBACK_PLANES, createPushbackSim, pushbackBot } from './pushback-sim.js';
@@ -452,8 +453,22 @@ test('replay: custom live recorder + 3D contract lifecycle', () => {
 
 test('catalog: index.js lists all 6 activities with valid keys, unlock tiers, and capped rewards', () => {
   assert.equal(ACTIVITIES.length, 6);
+  assert.equal(EXTRA_ACTIVITIES.length, 6);
   const expectedIds = ['takeoff', 'pushback', 'snow', 'marshaller', 'heli', 'replay'];
   assert.deepEqual(ACTIVITIES.map((a) => a.id), expectedIds);
+  assert.deepEqual(EXTRA_ACTIVITIES.map((a) => a.id), expectedIds);
+  for (const a of ACTIVITIES) {
+    const meta = EXTRA_ACTIVITY_BY_ID[a.id];
+    assert.ok(meta, `catalog.js missing ${a.id}`);
+    assert.equal(meta.titleKey, a.titleKey);
+    assert.equal(meta.introKey, a.introKey);
+    assert.equal(meta.icon, a.icon);
+    assert.equal(meta.unlockTier, a.unlockTier);
+    assert.deepEqual(meta.reward, a.reward);
+    assert.deepEqual(meta.durationSec, a.durationSec);
+    assert.equal(meta.presetParam, a.presetParam);
+    assert.deepEqual(meta.presets.map((p) => p.id), a.presets.map((p) => p.id));
+  }
 
   const THREE = makeMockThree();
   const models = makeMockModels(THREE);

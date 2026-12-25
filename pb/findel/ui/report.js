@@ -1,14 +1,16 @@
 // The evening report card: stars light up one by one, the numbers count up, then the tips.
 import { esc, moneyText, numberText, reducedMotion } from './dom.js';
 import { icon } from './icons.js';
-import { button, stars, ticket } from './screens.js';
+import { button, stars, ticket, formatThemeTitle, formatThemeBonus, AIRLINE_NAMES } from './screens.js';
 import { goalIcon } from './logbook.js';
 import { GOAL_BY_ID } from '../sim/goals.js';
+import { ENDLESS_GOAL_BY_ID } from '../sim/endless.js';
 import { has } from '../i18n/index.js';
 
 const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
 export const MAX_REPORT_GOALS = 5;
 const percent = v => Math.round(Math.max(0, Math.min(100, v <= 1 ? v * 100 : v)));
+const goalTitle = (t, id) => (has(`goal.${id}.title`) ? t(`goal.${id}.title`) : has(`endless.goal.${id}`) ? t(`endless.goal.${id}`) : id);
 
 export function report({ t }, d = {}) {
   const r = d.report ?? {};
@@ -17,7 +19,7 @@ export function report({ t }, d = {}) {
   const tips = (r.tips ?? []).map(k => `tip.${k}`).filter(has).slice(0, 3);
   const unlocked = (d.goals ?? []).map(item => {
     const id = typeof item === 'string' ? item : item?.id;
-    const def = id ? GOAL_BY_ID[id] : null;
+    const def = id ? (GOAL_BY_ID[id] ?? ENDLESS_GOAL_BY_ID[id]) : null;
     if (!id) return null;
     const money = typeof item === 'object' && Number.isFinite(item.money) ? item.money : def?.reward?.money ?? 0;
     return { id, money };
@@ -30,14 +32,38 @@ export function report({ t }, d = {}) {
     ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
     ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
     ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
+  const bonusLines = [];
+  if (r.week?.id) {
+    bonusLines.push(`<li class="fi-rep-line" data-kind="week">${icon('star')}<span>${esc(has(`week.${r.week.id}`) ? t(`week.${r.week.id}`) : r.week.id)} · ${esc(t('week.runway', { dir: r.week.dir }))}</span></li>`);
+  }
+  if (r.theme?.id) {
+    const bonusText = formatThemeBonus(t, { ...r.theme.params, kind: r.theme.kind });
+    const right = r.theme.met
+      ? `<b>+${moneyText(r.theme.money)} · +${numberText(r.theme.points)}</b>`
+      : `<em>${esc(t('theme.missed'))}</em>`;
+    bonusLines.push(`<li class="fi-rep-line" data-kind="theme" data-met="${Boolean(r.theme.met)}">${icon('lights')}<span>${esc(formatThemeTitle(t, r.theme))}: ${esc(bonusText)} (${numberText(r.theme.done ?? 0)}/${numberText(r.theme.target ?? 0)})</span>${right}</li>`);
+  }
+  if (r.endless?.kind) {
+    const targetText = t(`endless.target.${r.endless.kind}`, r.endless.params);
+    const right = r.endless.met
+      ? `<b>+${moneyText(r.endless.money)} · +${numberText(r.endless.points)}</b>`
+      : `<em>${esc(t('endless.targetMissed'))}</em>`;
+    bonusLines.push(`<li class="fi-rep-line" data-kind="endless" data-met="${Boolean(r.endless.met)}">${icon('trophy')}<span>${esc(targetText)} (${numberText(r.endless.done ?? 0)}/${numberText(r.endless.target ?? 0)})</span>${right}</li>`);
+  }
+  for (const cr of d.contractRewards ?? []) {
+    const pct = Math.round((cr.feeBonus ?? 0) * 100);
+    bonusLines.push(`<li class="fi-rep-line" data-kind="contract" data-met="true">${icon('contract')}<span>${esc(AIRLINE_NAMES[cr.id] ?? cr.id)} · ${esc(cr.mastered ? t('contract.mastered') : t('contract.level', { n: cr.level + 1 }))}</span><b>${esc(t('contract.rewardShort', { money: moneyText(cr.money ?? 0), pct }))}</b></li>`);
+  }
+  const bonusesHtml = bonusLines.length ? `<ul class="fi-report-bonuses">${bonusLines.join('')}</ul>` : '';
   const goalsHtml = shownGoals.length
-    ? `<div class="fi-report-goals"><h3>${esc(t('report.goals'))}</h3><ul>${shownGoals.map(g => `<li>${icon(goalIcon(g.id))}<span>${esc(has(`goal.${g.id}.title`) ? t(`goal.${g.id}.title`) : g.id)}</span>${g.money > 0 ? `<b>+${moneyText(g.money)}</b>` : ''}</li>`).join('')}${extraGoals.length ? `<li class="fi-report-more"><span>${esc(t('report.goalsMore', { n: extraGoals.length }))}</span>${extraMoney > 0 ? `<b>+${moneyText(extraMoney)}</b>` : ''}</li>` : ''}</ul></div>`
+    ? `<div class="fi-report-goals"><h3>${esc(t('report.goals'))}</h3><ul>${shownGoals.map(g => `<li>${icon(goalIcon(g.id))}<span>${esc(goalTitle(t, g.id))}</span>${g.money > 0 ? `<b>+${moneyText(g.money)}</b>` : ''}</li>`).join('')}${extraGoals.length ? `<li class="fi-report-more"><span>${esc(t('report.goalsMore', { n: extraGoals.length }))}</span>${extraMoney > 0 ? `<b>+${moneyText(extraMoney)}</b>` : ''}</li>` : ''}</ul></div>`
     : '';
   return `<div class="fi-sheet fi-narrow fi-result">
     <h2 id="fi-screen-title">${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
+    ${bonusesHtml}
     ${goalsHtml}
     ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;

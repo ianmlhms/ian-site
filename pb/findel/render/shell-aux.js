@@ -2,6 +2,7 @@
  * post-dayEnd climb-out drift, and applying adaptive quality profiles to shadow maps / world / actors / fly. */
 
 import { GOAL_BY_ID, applyGoals } from '../sim/goals.js';
+import { ENDLESS_GOALS, ENDLESS_GOAL_BY_ID, applyEndlessGoals } from '../sim/endless.js';
 import { reduceLanding, mergeGoals } from '../ui/logbook-data.js';
 
 /** Apply an adaptive quality profile from render/scaler.js across sun shadows, world, actors and fly. */
@@ -112,7 +113,8 @@ export function createGoalTracker({ ui, goals, testing, getCareer, setCareer, ge
   function clearTimers() { while (timers.length) clearTimeout(timers.pop()); }
   function announce(ids) {
     ids.forEach((id, i) => {
-      const fire = () => ui.toast('goal', { id, amount: GOAL_BY_ID[id]?.reward?.money ?? 0 });
+      const money = GOAL_BY_ID[id]?.reward?.money ?? ENDLESS_GOAL_BY_ID[id]?.reward?.money ?? 0;
+      const fire = () => ui.toast('goal', { id, amount: money });
       if (testing || i === 0) fire(); else timers.push(setTimeout(fire, i * 1400));
     });
   }
@@ -124,13 +126,23 @@ export function createGoalTracker({ ui, goals, testing, getCareer, setCareer, ge
     const bestStar = Math.max(dayReport?.bestLanding || 0, logbook.landings.best?.stars || 0);
     const rView = dayReport ? { ...dayReport, bestLanding: bestStar } : (bestStar > 0 ? { bestLanding: bestStar } : null);
     const res = applyGoals(cView, rView);
-    if (!res.unlocked.length) return [];
-    setCareer({ ...career, money: res.career.money, tb: res.career.tb, goals: res.career.goals });
+    let updated = { ...career, money: res.career.money, tb: res.career.tb, goals: res.career.goals };
+    let unlocked = [...res.unlocked];
+    if (updated.tier >= 6) {
+      const er = applyEndlessGoals(updated, rView);
+      if (er.unlocked.length) {
+        updated = er.career;
+        unlocked.push(...er.unlocked);
+      }
+    }
+    if (!unlocked.length) return [];
+    setCareer(updated);
     saveCareer();
-    const nextLog = mergeGoals(logbook, res.unlocked);
-    setLogbook(nextLog); storeLogbook(nextLog); ui.setLogbook(nextLog, goals);
-    if (quiet) pending.push(...res.unlocked); else announce(res.unlocked);
-    return res.unlocked;
+    const nextLog = mergeGoals(logbook, unlocked);
+    const goalList = updated.tier >= 6 || updated.endless?.goals?.length ? [...goals, ...ENDLESS_GOALS] : goals;
+    setLogbook(nextLog); storeLogbook(nextLog); ui.setLogbook(nextLog, goalList);
+    if (quiet) pending.push(...unlocked); else announce(unlocked);
+    return unlocked;
   }
   function recordLanding(result, type, airline, { quiet = false } = {}) {
     if (!result) return;

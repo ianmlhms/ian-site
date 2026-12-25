@@ -8,6 +8,7 @@ import { createShots } from './render/shots.js';
 import { createActors } from './render/index.js';
 import { createPicker } from './render/pick.js';
 import { createGhostView } from './render/ghost.js';
+import { createExtraFlow } from './render/extra-flow.js';
 import { applyQualityProfile, createPinProjector, createEngineAudio, createGoalTracker, flyOut } from './render/shell-aux.js';
 import { createEnv } from './env/index.js';
 import { weatherAt, hourAt, FIRST_DAY } from './weather.js';
@@ -18,6 +19,7 @@ import { createFlyFlow } from './fly/flow.js';
 import { createSim } from './sim/index.js';
 import * as careers from './sim/career.js';
 import { GOALS } from './sim/goals.js';
+import { ENDLESS_GOALS, buyProject } from './sim/endless.js';
 import { STAND_BY_ID } from './airport.js';
 import { createUI } from './ui/index.js';
 import { reduceDayReport, mergeGoals } from './ui/logbook-data.js';
@@ -44,8 +46,11 @@ async function start() {
   const lang = window.SiteLang || { get: () => 'lb', onChange() {} };
   let career = load() || null, weekDayCareer = null;
   let logbook = loadLogbook();
-  if (career?.goals?.length) logbook = mergeGoals(logbook, career.goals);
+  if (career?.goals?.length || career?.endless?.goals?.length) {
+    logbook = mergeGoals(logbook, [...(career.goals ?? []), ...(career.endless?.goals ?? [])]);
+  }
   let challengeMedals = loadChallenges();
+  const allGoals = () => (career?.tier >= careers.MAX_TIER || career?.endless?.goals?.length ? [...GOALS, ...ENDLESS_GOALS] : GOALS);
 
   const canvas = $('view');
   const stage = createStage(THREE, { canvas, quality: wanted(), qualityChoice: settings.quality, fixedQuality: testing });
@@ -63,7 +68,7 @@ async function start() {
   const pick = createPicker(THREE, { stage, planes: actors.planes, stands: STAND_BY_ID });
   const fly = createFly({ THREE, scene: stage.scene, world, models, env, audio, lang, quality: stage.quality }); $('shell').appendChild(fly.hud); fly.hud.hidden = true;
   const ui = createUI({ root: $('shell'), lang, audio, on: act });
-  ui.setLogbook(logbook, GOALS); ui.setChallenges(challengeMedals);
+  ui.setLogbook(logbook, allGoals()); ui.setChallenges(challengeMedals);
   const pinProj = createPinProjector({ pick, actors, ui }), engAudio = createEngineAudio({ audio, stage });
   boot.set(0.78, 'light'); await later();
 
@@ -96,9 +101,9 @@ async function start() {
   });
   function clearTimers() { goalTracker.clearTimers(); if (tutTimer) { clearTimeout(tutTimer); tutTimer = 0; } }
 
-  // ---- hand-landing, challenge & ghost flow ----
+  // ---- hand-landing, challenge, ghost & replay flow ----
   const flyFlow = createFlyFlow({
-    fly, ghostView, stage, actors, rig, shots, env, audio, ui, fade,
+    THREE, fly, ghostView, stage, actors, rig, shots, env, audio, ui, world, models, host: $('shell'), lang, fade,
     onFreeze(v) { frozen = v; if (!v) lastSky = ''; },
     onRecordLanding: goalTracker.recordLanding,
     onStopEngines: engAudio.stopAll,
@@ -119,6 +124,29 @@ async function start() {
     },
   });
 
+  // ---- extra activities flow ----
+  const extraFlow = createExtraFlow({
+    THREE, stage, world, models, env, audio, ui, host: $('shell'), lang,
+    getCareer: () => career,
+    setCareer: (c) => { career = c; },
+    saveCareer: save,
+    getLastRecording: () => flyFlow.lastLandingRecording,
+    onFreeze(v) { frozen = v; if (!v) lastSky = ''; },
+    onEnter() {
+      clearTimers(); flyFlow.endFly(); shots.cancel(); engAudio.stopAll();
+      mode = 'extra'; sim = null; demo = null; paused = true; chosen = null; asked = null; guide = null; runTicket = null;
+      actors.clear(); world.standMarks.hide(); setBoard(null); rig.enabled = false;
+    },
+    onExit({ screen = 'practice', openTab = 'activities' } = {}) {
+      mode = 'practice'; if (!demo) startDemo();
+      daySeed = FIRST_DAY; world.setStage(career); shots.owned = owned(career); shots.title();
+      rig.enabled = false; stage.view = null; sky(19.3 * 60, true);
+      if (screen === 'practice') {
+        ui.screen('practice', { tab: openTab, tier: career?.tier ?? 1, extras: career?.extras ?? {}, medals: challengeMedals, ghost: settings.ghost === true });
+      }
+    },
+  });
+
   // ---- screens & day lifecycle ----
   function startDemo() {
     world.setStage(career); actors.clear(); engAudio.stopAll();
@@ -126,20 +154,20 @@ async function start() {
     for (let i = 0; i < 10; i++) demo.step(10); demo.events();
   }
   function resetScene(nextMode) {
-    clearTimers(); flyFlow.endFly(); shots.cancel(); engAudio.stopAll();
+    clearTimers(); flyFlow.endFly(); extraFlow.cancel(); shots.cancel(); engAudio.stopAll();
     mode = nextMode; sim = null; paused = false; chosen = null; asked = null; guide = null; runTicket = null;
     ui.tutorial(null); ui.eventSheet(null); world.standMarks.hide(); setBoard(null);
   }
   function title(instant) {
     const show = () => {
       resetScene('title'); startDemo(); daySeed = FIRST_DAY; shots.owned = owned(career); shots.title(); rig.enabled = false; stage.view = null; sky(19.3 * 60, true);
-      ui.screen('title', { hasSave: !!career, day: career ? career.day : 1, best: career ? career.best : 0, logbook, goals: GOALS, medals: challengeMedals });
+      ui.screen('title', { hasSave: !!career, day: career ? career.day : 1, best: career ? career.best : 0, logbook, goals: allGoals(), medals: challengeMedals });
     };
     if (instant) show(); else fade(show, { supersede: true });
   }
-  function openPractice() {
+  function openPractice(tab = 'landings') {
     resetScene('practice'); if (!demo) startDemo(); daySeed = FIRST_DAY; shots.owned = owned(career); shots.title(); rig.enabled = false; stage.view = null; sky(19.3 * 60, true);
-    ui.screen('practice', { medals: challengeMedals, ghost: settings.ghost === true });
+    ui.screen('practice', { tab, tier: career?.tier ?? 1, extras: career?.extras ?? {}, medals: challengeMedals, ghost: settings.ghost === true });
   }
   const setBoard = (board) => window.Arcade && window.Arcade.setBoard && window.Arcade.setBoard(board);
   const week = () => careers.weekSeed(Date.now());
@@ -151,7 +179,12 @@ async function start() {
     sim = kind === 'week' ? createSim({ seed: week(), mode: 'week', weather }) : createSim({ save: c, weather, specials });
     guide = tutorial ? { step: 0, shown: null } : null; demo = null; paused = true; actors.clear(); world.setStage(c); shots.owned = owned(c);
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
-    ui.screen('daystart', { week: kind === 'week', day: kind === 'week' ? week() % 52 + 1 : c.day, flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time }, newAirline: kind === 'week' ? null : signed });
+    ui.screen('daystart', {
+      week: kind === 'week', day: kind === 'week' ? week() % 52 + 1 : c.day,
+      flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time },
+      newAirline: kind === 'week' ? null : signed,
+      theme: sim.state.theme, endless: sim.state.endless, weekInfo: sim.state.week,
+    });
     signed = null;
   }
   function begin() {
@@ -166,17 +199,17 @@ async function start() {
     chosen = null; asked = null; ui.tutorial(null); ui.eventSheet(null); guide = null; world.standMarks.hide();
     if (runTicket && window.Arcade) { window.Arcade.score(Math.round(r.points)); window.Arcade.gameOver(Math.round(r.points)); runTicket = null; }
     const day = kind === 'week' ? week() % 52 + 1 : before.day, record = kind !== 'week' && before.best > 0 && r.points > before.best;
-    let newGoals = [];
+    let newGoals = [], contractRewards = [];
     if (kind !== 'week') {
-      const next = careers.applyReport(before, r); career = next.career;
-      logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes, career, goals: career.goals });
-      newGoals = goalTracker.unlock(r); if (!newGoals.length) { save(); storeLogbook(logbook); ui.setLogbook(logbook, GOALS); }
+      const next = careers.applyReport(before, r); career = next.career; contractRewards = next.contractRewards ?? [];
+      logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes, career, goals: [...(career.goals ?? []), ...(career.endless?.goals ?? [])] });
+      newGoals = goalTracker.unlock(r); if (!newGoals.length) { save(); storeLogbook(logbook); ui.setLogbook(logbook, allGoals()); }
       for (const id of next.unlocks) ui.toast('unlock', { name: careers.AIRLINES[id].name });
-    } else { logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes }); storeLogbook(logbook); ui.setLogbook(logbook, GOALS); }
+    } else { logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes }); storeLogbook(logbook); ui.setLogbook(logbook, allGoals()); }
     report = r; audio.play('dayEnd'); shots.go('overview', 3);
-    ui.screen('report', { report: r, day, record, career, week: kind === 'week', goals: newGoals });
+    ui.screen('report', { report: r, day, record, career, week: kind === 'week', goals: newGoals, contractRewards });
   }
-  function airport() { if (kind === 'week' || !career) return title(); clearTimers(); mode = 'airport'; rig.enabled = false; shots.owned = owned(career); shots.go('overview', 1.6); ui.screen('airport', { career, day: career.day, logbook, goals: GOALS }); }
+  function airport() { if (kind === 'week' || !career) return title(); clearTimers(); mode = 'airport'; rig.enabled = false; shots.owned = owned(career); shots.go('overview', 1.6); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() }); }
 
   // ---- player taps & UI actions ----
   const plane = (id) => sim && sim.state.planes.find((p) => p.id === id);
@@ -222,20 +255,28 @@ async function start() {
       else if (data.mode === 'airport') airport();
     } else if (action === 'week') fade(() => prepare('week'));
     else if (action === 'nextDay') { if (!career) career = careers.newCareer(); fade(() => prepare('career')); }
-    else if (action === 'practice') { if (flyFlow.flying || fading) return; mode = 'practice'; demo = null; flyFlow.startFly({ type: data.type, airline: 'gutland', dir: '24', difficulty: data.difficulty, view: data.view, practice: true }, null); }
-    else if (action === 'challenge') { if (flyFlow.flying || fading) return; flyFlow.startChallenge(data.id, challengeMedals); }
+    else if (action === 'practice') { if (flyFlow.flying || extraFlow.active || fading) return; mode = 'practice'; demo = null; flyFlow.startFly({ type: data.type, airline: 'gutland', dir: '24', difficulty: data.difficulty, view: data.view, practice: true }, null); }
+    else if (action === 'extraPreload') extraFlow.preload();
+    else if (action === 'extraStart') { if (flyFlow.flying || extraFlow.active || fading) return; extraFlow.start(data.id, data.preset); }
+    else if (action === 'extraBack') openPractice('activities');
+    else if (action === 'challenge') { if (flyFlow.flying || extraFlow.active || fading) return; flyFlow.startChallenge(data.id, challengeMedals); }
     else if (action === 'challengeBack') openPractice();
     else if (action === 'ghost') { settings.ghost = Boolean(data); ghostView.setEnabled(settings.ghost); }
-    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.eventSheet(null); ui.screen('pause', {}); } }
+    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying || extraFlow.active) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.eventSheet(null); ui.screen('pause', {}); } }
     else if (action === 'speed') speed = data;
     else if (action === 'tapWant') { if (mode === 'day' && !paused && !flyFlow.flying) wantTap(data.id); }
     else if (action === 'eventChoice') { if (mode === 'day' && !paused && !flyFlow.flying) send({ type: 'fix', event: data.id, choice: data.choice }); }
-    else if (action === 'tapFly') { if (mode !== 'day' || paused || flyFlow.flying || fading) return; const p = plane(data.id); if (p && send({ type: 'flyStart', plane: p.id }).ok) { choose(null); flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'cockpit' }, p.id); } }
+    else if (action === 'tapFly') { if (mode !== 'day' || paused || flyFlow.flying || extraFlow.active || fading) return; const p = plane(data.id); if (p && send({ type: 'flyStart', plane: p.id }).ok) { choose(null); flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'cockpit' }, p.id); } }
     else if (action === 'buy') {
       if (!career) return; const id = careers.CATALOG_BY_ID[data.id] ? data.id : `airline:${data.id}`, next = careers.buy(career, id), effect = careers.CATALOG_BY_ID[id]?.effect;
       if (next === career) { ui.toast('no'); return; } career = next; if (!goalTracker.unlock(null).length) save(); if (effect.airline) signed = effect.airline;
-      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: GOALS });
+      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() });
       const s = STAND_BY_ID[effect.stand]; if (s) rig.flyTo({ x: s.x, z: s.z, dist: 190 }, 1.6);
+    } else if (action === 'buyProject') {
+      if (!career) return; const next = buyProject(career, data.id);
+      if (next === career) { ui.toast('no'); return; }
+      career = next; if (!goalTracker.unlock(null).length) save();
+      world.setStage(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() });
     } else if (action === 'settings') Object.assign(settings, data);
     else if (action === 'weather' || action === 'time') { settings[action] = data; sky(sim ? sim.state.clock : 19.3 * 60); }
     else if (action === 'quality') { settings.quality = data; stage.setQualityChoice(data, autoBase()); }
@@ -251,11 +292,11 @@ async function start() {
   stage.listeners.restored = () => { $('lost').hidden = true; env.prepare(() => null); };
   lang.onChange?.(() => { if (!$('lost').hidden) $('lost').textContent = lostText(); });
   onCloud((c) => {
-    logbook = loadLogbook(); if (c?.goals?.length) logbook = mergeGoals(logbook, c.goals);
-    challengeMedals = loadChallenges(); ui.setLogbook(logbook, GOALS); ui.setChallenges(challengeMedals);
-    if (mode === 'title') { career = c; title(true); } else if (mode === 'practice' && !career && !flyFlow.flying) career = c;
+    logbook = loadLogbook(); if (c?.goals?.length || c?.endless?.goals?.length) logbook = mergeGoals(logbook, [...(c.goals ?? []), ...(c.endless?.goals ?? [])]);
+    challengeMedals = loadChallenges(); ui.setLogbook(logbook, allGoals()); ui.setChallenges(challengeMedals);
+    if (mode === 'title') { career = c; title(true); } else if (mode === 'practice' && !career && !flyFlow.flying && !extraFlow.active) career = c;
   });
-  if (window.Arcade && window.Arcade.onRestart) window.Arcade.onRestart(() => { if (mode === 'day' || mode === 'report') fade(() => { flyFlow.endFly(); prepare(kind); }, { supersede: true }); else title(); });
+  if (window.Arcade && window.Arcade.onRestart) window.Arcade.onRestart(() => { if (mode === 'day' || mode === 'report') fade(() => { flyFlow.endFly(); extraFlow.cancel(); prepare(kind); }, { supersede: true }); else title(); });
 
   // ---- frame loop ----
   function heard(list) {
@@ -271,9 +312,17 @@ async function start() {
     if (sim.state.stats.departed > 0 && guide.step >= 4) { guide.step = TUTORIAL.length; ui.tutorial('done'); if (tutTimer) clearTimeout(tutTimer); tutTimer = setTimeout(() => { tutTimer = 0; if (mode === 'day') ui.tutorial(null); }, 5000); }
   }
   let hudTick = 0;
-  stage.isPlaying = () => !fading && ((mode === 'day' && !paused && !flyFlow.flying) || Boolean(flyFlow.flying && fly.stage === 'fly'));
+  stage.isPlaying = () => !fading && ((mode === 'day' && !paused && !flyFlow.flying && !extraFlow.active) || Boolean(flyFlow.flying && fly.stage === 'fly') || Boolean(extraFlow.active && !extraFlow.state().paused));
   stage.onFrame = (rawReal) => {
-    const real = clamp(Number.isFinite(rawReal) ? rawReal : 0, 0, 0.1), isFlying = Boolean(flyFlow.flying), live = mode === 'day' && !paused && !isFlying, current = sim || demo; let dt = 0;
+    const real = clamp(Number.isFinite(rawReal) ? rawReal : 0, 0, 0.1);
+    if (extraFlow.active) {
+      extraFlow.step(real);
+      env.update(real, stage.view || stage.camera);
+      world.update(real, env, stage.view || stage.camera);
+      pinProj.clear();
+      return;
+    }
+    const isFlying = Boolean(flyFlow.flying), live = mode === 'day' && !paused && !isFlying, current = sim || demo; let dt = 0;
     if (live) {
       dt = real * speed; sim.step(dt); heard(sim.events());
       if (mode === 'day') {
@@ -303,6 +352,12 @@ async function start() {
     /** for the picture tests: one light, one weather, the clock may run on */
     freeze(time, weather) { frozen = true; env.set({ time, weather, instant: true }); for (let i = 0; i < 40; i++) env.update(0.05, stage.camera); },
     rich() { career = { ...career, money: 50000 }; airport(); },
+    extras: {
+      start: (id, preset) => extraFlow.start(id, preset),
+      state: () => extraFlow.state(),
+      finish: () => extraFlow.finish(),
+      leave: () => extraFlow.leave(),
+    },
   };
 }
 

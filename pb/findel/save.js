@@ -2,6 +2,9 @@
 // Record { v:1, tb, t, c:career, l?:logbook }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
 import { newCareer, CATALOG_BY_ID, AIRLINES, MAX_TIER } from './sim/career.js';
 import { GOAL_BY_ID } from './sim/goals.js';
+import { THEME_BY_ID } from './sim/themes.js';
+import { ENDLESS_PROJECT_BY_ID, ENDLESS_GOAL_BY_ID } from './sim/endless.js';
+import { EXTRA_ACTIVITY_BY_ID, validPresetsFor } from './extra/catalog.js';
 import { CHALLENGE_BY_ID } from './fly/challenges.js';
 import { validateLogbook, emptyLogbook, mergeLogbooks, logbookBytes, MAX_LOGBOOK_BYTES } from './ui/logbook-data.js';
 
@@ -46,6 +49,44 @@ export function validCareer(career) {
 
 const whole = (value, fallback, min, max) => (Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback);
 
+/** Validate career.endless ({ level, cleared, projects, goals }); unknown projects/goals or bad values are dropped. */
+export function validateEndless(raw) {
+  if (!isRecord(raw)) return undefined;
+  const projects = {};
+  if (isRecord(raw.projects)) {
+    for (const [id, val] of Object.entries(raw.projects)) {
+      if (!Object.hasOwn(ENDLESS_PROJECT_BY_ID, id)) continue;
+      const rank = whole(val, 0, 0, ENDLESS_PROJECT_BY_ID[id].maxRank);
+      if (rank >= 1) projects[id] = rank;
+    }
+  }
+  const goals = [...new Set(Array.isArray(raw.goals) ? raw.goals : [])].filter(id => Object.hasOwn(ENDLESS_GOAL_BY_ID, id));
+  return {
+    level: whole(raw.level, 1, 1, 1e6),
+    cleared: whole(raw.cleared, 0, 0, 1e6),
+    projects,
+    goals,
+  };
+}
+
+/** Validate career.extras ({ [activityId]: { [preset]: 1..3 } }); unknown ids, presets, or bad values are dropped. */
+export function validateExtras(raw) {
+  if (!isRecord(raw)) return {};
+  const out = {};
+  for (const [id, presetsRaw] of Object.entries(raw)) {
+    if (!Object.hasOwn(EXTRA_ACTIVITY_BY_ID, id) || !isRecord(presetsRaw)) continue;
+    const allowed = new Set(validPresetsFor(id));
+    const cleaned = {};
+    for (const [preset, val] of Object.entries(presetsRaw)) {
+      if (!allowed.has(preset)) continue;
+      const stars = Number.isFinite(val) ? Math.floor(val) : 0;
+      if (stars >= 1) cleaned[preset] = Math.min(3, stars);
+    }
+    if (Object.keys(cleaned).length > 0) out[id] = cleaned;
+  }
+  return out;
+}
+
 /** Every field of sim/career.js brought into range; unknown purchases and airlines are dropped, money is never touched. */
 export function repair(career) {
   const fresh = newCareer();
@@ -53,12 +94,20 @@ export function repair(career) {
   const contracts = Object.fromEntries(Object.entries(isRecord(career.contracts) ? career.contracts : {})
     .filter(([id]) => Object.hasOwn(AIRLINES, id))
     .map(([id, c]) => [id, { level: whole(c?.level, 1, 1, 3), n: whole(c?.n, 0, 0, MONEY_CAP) }]));
-  return { ...fresh, money: career.money, tb: count('tb'), best: count('best'), landings: count('landings'), flights: count('flights'), pax: count('pax'),
+  const out = { ...fresh, money: career.money, tb: count('tb'), best: count('best'), landings: count('landings'), flights: count('flights'), pax: count('pax'),
     seed: whole(career.seed, fresh.seed, 0, MONEY_CAP), day: whole(career.day, 1, 1, 1e6), tier: whole(career.tier, 1, 1, MAX_TIER),
     rep: Number.isFinite(career.rep) ? Math.max(1, Math.min(5, career.rep)) : fresh.rep,
     owned: [...new Set(Array.isArray(career.owned) ? career.owned : [])].filter(id => Object.hasOwn(CATALOG_BY_ID, id)),
     goals: [...new Set(Array.isArray(career.goals) ? career.goals : [])].filter(id => Object.hasOwn(GOAL_BY_ID, id)),
     contracts: { ...fresh.contracts, ...contracts } };
+  if (typeof career.lastTheme === 'string' && Object.hasOwn(THEME_BY_ID, career.lastTheme)) out.lastTheme = career.lastTheme;
+  const endless = validateEndless(career.endless);
+  if (endless) out.endless = endless;
+  if (isRecord(career.extras)) {
+    const extras = validateExtras(career.extras);
+    if (Object.keys(extras).length > 0) out.extras = extras;
+  }
+  return out;
 }
 
 /** Validate saved challenge medals ({ [id]: 1..3 }); unknown ids or bad values are dropped. */

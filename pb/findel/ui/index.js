@@ -9,10 +9,11 @@ import { report, animateReport } from './report.js';
 import { airport } from './airport.js';
 import { buildShop } from './shop.js';
 import { logbook, goalIcon } from './logbook.js';
+import { extraResult } from './extras.js';
 import { createHintStore, HINT_ICON } from './hints.js';
 import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
-const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, report, airport, logbook };
+const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
 const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          // opened from another screen, "back" returns there
 const TOAST_MS = 2600, TOASTS = 2;
 const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
@@ -101,7 +102,7 @@ export function createUI({ root, lang, audio, on }) {
       : current.name === 'logbook'
         ? { ...current.data, logbook: current.data.logbook ?? cachedLogbook ?? loadLogbook(), goals: current.data.goals ?? cachedGoals }
         : current.name === 'practice'
-          ? { ...current.data, medals: current.data.medals ?? cachedChallenges ?? loadChallenges(), ghost: current.data.ghost ?? (loadSettings().ghost === true) }
+          ? { tier: career?.tier ?? 1, extras: career?.extras ?? {}, ...current.data, medals: current.data.medals ?? cachedChallenges ?? loadChallenges(), ghost: current.data.ghost ?? (loadSettings().ghost === true) }
           : current.data;
     screen.dataset.screen = current.name;
     screen.dataset.still = animate ? 'no' : 'yes';
@@ -191,6 +192,7 @@ export function createUI({ root, lang, audio, on }) {
     if (name !== 'hud') renderEventSheet(null);
     if (name === 'report') clearToasts();
     if (name !== current?.name) hideHint();
+    if (data?.career) career = data.career;
     if (name === 'hud' || name === 'report' || name === 'airport') { career = data?.career ?? career; }
     if (!name || name === 'hud' || name === 'none') {
       current = null; render();
@@ -226,7 +228,16 @@ export function createUI({ root, lang, audio, on }) {
     newNo: () => patch({ askNew: false }, '[data-a="newAsk"]'),
     newYes: () => { patch({ askNew: false }); emit('play', { mode: 'new' }); },
     week: () => emit('week', {}),
-    practiceMenu: b => { stack.push({ screen: current, focus: focusSelector(b) }); open('practice', { ...(current.data.practice ?? {}), medals: cachedChallenges ?? loadChallenges(), ghost: loadSettings().ghost === true }); },
+    practiceMenu: b => { stack.push({ screen: current, focus: focusSelector(b) }); open('practice', { ...(current.data.practice ?? {}), tab: 'landings', tier: current.data?.tier ?? career?.tier ?? 1, extras: current.data?.extras ?? career?.extras ?? {}, medals: cachedChallenges ?? loadChallenges(), ghost: loadSettings().ghost === true }); },
+    practiceTab: b => {
+      const nextTab = b.dataset.v === 'activities' ? 'activities' : 'landings';
+      patch({ tab: nextTab }, `[role="tab"][data-v="${nextTab}"]`);
+      if (nextTab === 'activities') emit('extraPreload', {});
+    },
+    extraStart: b => emit('extraStart', { id: b.dataset.id, preset: b.dataset.preset }),
+    extraAgain: b => emit('extraStart', { id: b.dataset.id, preset: b.dataset.preset }),
+    extraNext: b => emit('extraStart', { id: b.dataset.id, preset: b.dataset.preset }),
+    extraBack: () => emit('extraBack', {}),
     practiceGo: () => emit('practice', { type: 'narrow', difficulty: 'easy', view: 'chase', ...current.data }),
     toggleGhost: () => {
       const next = storeSettings({ ghost: !(current.data?.ghost === true) });
@@ -270,6 +281,10 @@ export function createUI({ root, lang, audio, on }) {
     buy: b => {
       if (b.getAttribute('aria-disabled') === 'true') { toast('noMoney'); return; }
       sound('buy'); emit('buy', { id: b.dataset.id });
+    },
+    buyProject: b => {
+      if (b.getAttribute('aria-disabled') === 'true') { toast('noMoney'); return; }
+      sound('buy'); emit('buyProject', { id: b.dataset.id });
     },
     nextDay: b => emit('nextDay', { day: Number(b.dataset.day) }),
   };
@@ -369,6 +384,7 @@ export function createUI({ root, lang, audio, on }) {
     if (activeHint) { sound('back'); hideHint(); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
+    else if (current?.name === 'extraResult') { sound('back'); ACTIONS.extraBack(); }
     else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
@@ -381,7 +397,7 @@ export function createUI({ root, lang, audio, on }) {
     const shown = 'amount' in vars ? { ...vars, amount: moneyText(vars.amount) } : { ...vars };
     let text, ico = TOAST_ICON[key] ?? 'plane';
     if (key === 'goal' && vars.id) {
-      shown.name = has(`goal.${vars.id}.title`) ? t(`goal.${vars.id}.title`) : vars.id;
+      shown.name = has(`goal.${vars.id}.title`) ? t(`goal.${vars.id}.title`) : has(`endless.goal.${vars.id}`) ? t(`endless.goal.${vars.id}`) : vars.id;
       ico = goalIcon(vars.id);
       text = t('toast.goal', shown);
     } else if (key === 'eventStart' && vars.kind && has(`event.${vars.kind}.title`)) {

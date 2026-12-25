@@ -1,0 +1,85 @@
+# Findel wire2 notes (`findel-agy-wire2`)
+
+## What was done
+
+1. **i18n (`i18n/lb.js`, `i18n/en.js`, `ui/harness-ui.mjs`)**:
+   - Added all new sim keys from `NOTES-play2.md` (`wish.*`, `contract.*`, `airline.char.*`, `theme.*`, `theme.bonus.*`, `endless.*`, `week.*`) plus UI keys for day banners, contract levels, Tier 6 projects, Practice Activities tab, extra result card, and landing replay button.
+   - Added a test in `ui/harness-ui.mjs` proving every ID the sim can emit (`WISHES`, `AIRLINES.character`, `THEMES` + all `bonus.kind`, `ENDLESS_TARGET_KINDS`, `ENDLESS_PROJECTS`, `ENDLESS_GOALS`, `WEEKS`) has both `lb` and `en` texts and never renders a raw key.
+
+2. **Save validation (`save.js`, `extra/catalog.js`)**:
+   - Preserved and validated `career.lastTheme` (against `THEME_BY_ID`), `career.endless` (`{ level, cleared, projects, goals }` against `ENDLESS_PROJECT_BY_ID` / `ENDLESS_GOAL_BY_ID`), and `career.extras` (`{ [activityId]: { [preset]: 1..3 } }` against `extra/catalog.js`).
+   - Unknown IDs, presets, or out-of-range values are dropped; old saves without `lastTheme`, `endless`, or `extras` load identically with zero extra fields added.
+
+3. **Day theme, bonus goal, week scenario, contracts & Tier 6+ (`ui/screens.js`, `ui/report.js`, `ui/shop.js`, `ui/airport.js`, `ui/logbook.js`, `ui/index.js`, `render/shell-aux.js`, `main.js`)**:
+   - `daystart`: displays week scenario banner (title + runway), day theme banner + bonus goal + reward, and Tier 6+ endless daily target + reward.
+   - `report`: displays compact lines for week scenario, day theme bonus (met/missed + reward), Tier 6+ daily target (met/missed + reward), contract level-up rewards, and endless goal unlocks.
+   - `airport`: displays airline contract character (`airline.char.*`), active fee bonus / Gold-Partner badge, and all 3 wish & reward levels; from Tier 6 onward, displays the upcoming daily target and all 6 big legacy projects (`buyProject`, rank progress, `aria-disabled` when too expensive, maxed state).
+   - Rewards for `ENDLESS_GOALS` are applied once via `applyEndlessGoals` inside `createGoalTracker` and saved alongside `GOALS`.
+
+4. **Extra activities (`extra/catalog.js`, `ui/extras.js`, `ui/screens.js`, `render/extra-flow.js`, `extra/shared.js`, `extra/*.js`, `main.js`)**:
+   - Added a second tab `"Aktivitéiten"` / `"Activities"` in the Practice screen with a card for each of the 6 activities (icon, title, short sentence, best stars, locked ones greyed out with `"Ab Stuf {n}"` / `"Level {n}"`, presets as small buttons inside the card).
+   - `extra/index.js` and the 6 activity modules are loaded dynamically only when the Activities tab opens or an activity starts.
+   - Starting an activity hides the UI, stops the day/demo simulation, uses a dedicated camera, passes `(THREE, scene, camera, world, models, input, audio, t, seed, onDone)` (plus `quality`, `env`, `card: false`, and preset), handles `pause`/`resize`/`dispose`/leaving at any time, and restores the airport view cleanly.
+   - Result card shows stars, points, `"again"`, `"next"`, `"back"`, and grants differential rewards strictly for improving best stars (`stars > prevStars`), preventing farming.
+   - Added listener tracking in `extra/shared.js` `hud.dispose()` and optional `card = true` flag in `extra/*.js` (`preview.html` and `harness-extra.mjs` unchanged).
+
+5. **Replay (`fly/flow.js`, `main.js`)**:
+   - Records every hand-flown landing (practice, challenge, career) via `createLandingRecorder`.
+   - Adds `"Nach eng Kéier kucken"` / `"Watch again"` to the landing result card (`fly.hud`), dynamically loads `extra/replay.js` to play the 3-camera slow-motion replay, and returns directly to the landing result card when done or closed.
+
+6. **`window.__findel.extras` (`main.js`)**:
+   - Kept all existing test hooks on `window.__findel` and added `extras: { start(id, preset), state(), finish(), leave() }`.
+
+7. **`pb/findel/lock.js`**: untouched; `lock.js` tags intact in `pb/findel.html` and `extra/preview.html`; no arcade entry and no leaderboard added.
+
+## New files (for `scripts/game_importmap.py` on merge)
+- `pb/findel/extra/catalog.js`
+- `pb/findel/render/extra-flow.js`
+- `pb/findel/ui/extras.js`
+- `pb/findel/ui/test-wire2.mjs` (Node test script only)
+
+## New Luxembourgish texts for human review (`i18n/lb.js`)
+(In addition to the `NOTES-play2.md` strings for `wish.*`, `contract.bonus`, `contract.mastered`, `airline.char.*`, `theme.*`, `theme.bonus.*`, `endless.*`, `week.*` and the `NOTES-extra.md` titles/intros/presets):
+- `contract.level`: `Stuf {n} / 3`
+- `contract.rewardShort`: `+{money} · +{pct} %`
+- `contract.levelUp`: `Kontrakt opgestigen!`
+- `theme.label`: `Thema vum Dag`
+- `theme.bonusLabel`: `Bonuszil`
+- `theme.met`: `Bonuszil gepackt!`
+- `theme.missed`: `Bonuszil net gepackt`
+- `week.runway`: `Pist {dir}`
+- `endless.projects`: `Groussprojeten`
+- `endless.projectsSub`: `Ausbau fir ëmmer`
+- `endless.rank`: `Stuf {a} / {b}`
+- `endless.maxed`: `Komplett`
+- `endless.cleared`: `{n} Ziler gepackt`
+- `endless.targetMet`: `Dageszil gepackt!`
+- `endless.targetMissed`: `Dageszil net gepackt`
+- `endless.reward`: `+{money} · +{points} Punkten`
+- `endless.effect.pay`: `+{pct} % Suen`
+- `endless.effect.happy`: `+{pct} % frou`
+- `endless.effect.patience`: `+{pct} % Gedold`
+- `endless.effect.speed`: `+{pct} % Vitess`
+- `endless.effect.drive`: `+{pct} % Fueren`
+- `landing.watchAgain`: `Nach eng Kéier kucken`
+- `practice.tab.landings`: `Landen`
+- `practice.tab.activities`: `Aktivitéiten`
+- `extra.lockedTier`: `Ab Stuf {n}`
+- `extra.bestStars`: `Bescht: {n} / 3`
+- `extra.play`: `Starten`
+- `extra.again`: `Nach eng Kéier`
+- `extra.next`: `Nächst`
+- `extra.back`: `Zréck`
+- `extra.rewardEarned`: `Belounung: +{points} Punkten · +{money}`
+- `extra.alreadyBest`: `Bescht Resultat schonn erreecht`
+- `extra.duration`: `{a}–{b} s`
+- `extra.pointsCount`: `{n} Punkten`
+- `extra.starsCount`: `{n} vun 3 Stären`
+
+## Needs a look on screen (no browser or server was started here)
+1. **Daystart & Day Report banners**: check spacing and contrast of the week banner, day theme banner, Tier 6 daily target banner, and report bonus lines on phone (`390x844`), iPad (`820x1180`, `1180x820`), and desktop in light and dark mode.
+2. **Airport screen**: check the 3-level contract wish ladder + character badge inside `.fi-contracts-panel`, and the Tier 6 daily target + 6 big project cards (buyable vs too-expensive vs maxed).
+3. **Practice -> Activities tab & Extra activities**: open all 6 activities (`takeoff`, `pushback`, `snow`, `marshaller`, `heli`, `replay`) in the real browser, check the `← Zréck` / `← Back` top-bar button alignment, pause/resize/leave mid-run, and the Findel result card (`again`, `next`, `back`).
+4. **Hand-flown landing Replay**: fly a landing in Practice, Challenge, and Career, tap `"Nach eng Kéier kucken"` / `"Watch again"` on the landing result card, verify `fly`'s parked plane is cleanly hidden during replay, and confirm closing returns straight to the same result card.
+5. **Human Luxembourgish review + `lod.lu` spellcheck** of all strings listed above and in `NOTES-play2.md` / `NOTES-extra.md`.
+6. Run `python3 scripts/game_importmap.py` on merge so `pb/findel.html` includes `extra/catalog.js`, `render/extra-flow.js`, and `ui/extras.js`.
