@@ -391,4 +391,5 @@ export default {
   'stars.perfect': 'Dräi Stären: alles huet gepasst!', 'stars.yourWork': 'Fir méi Stäre maach méi selwer, a maach et gutt. Haut: {n} % vun den Aufgaben.',
   'stars.late': 'Méi Stäre kriss du, wann d\'Fligere pünktlech fortfléien.', 'stars.happy': 'Méi Stäre kriss du, wann d\'Passagéier méi zefridde sinn.',
   'event.bird.horn': 'Tuten', 'event.bagCart.helper': 'Hëllef ruffen', 'event.schoolTerrace.tour': 'Ronderëm féieren', 'event.teddyBear.visit': 'Bei d\'Kand bréngen', 'event.bagJam.technician': 'Techniker ruffen',
+  'why.firstJob': 'Deng éischt Aarbecht ass schif gaangen oder leie bliwwen, dofir héchstens zwee Stären.',
 };

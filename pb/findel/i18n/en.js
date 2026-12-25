@@ -391,4 +391,5 @@ export default {
   'stars.perfect': 'Three stars: everything worked!', 'stars.yourWork': 'For more stars, do more jobs yourself and do them well. Today you took {n} %.',
   'stars.late': 'More planes leaving on time gets you more stars.', 'stars.happy': 'Happier passengers get you more stars.',
   'event.bird.horn': 'Sound the horn', 'event.bagCart.helper': 'Call a helper', 'event.schoolTerrace.tour': 'Give them a tour', 'event.teddyBear.visit': 'Take it to its owner', 'event.bagJam.technician': 'Call a technician',
+  'why.firstJob': 'Your first job went wrong or was left alone, so two stars at most.',
 };
