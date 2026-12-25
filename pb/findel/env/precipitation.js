@@ -11,7 +11,7 @@ void main() {
   vec3 dir = normalize(vec3(uWindV.x, -uSize.y * 0.62, uWindV.z)), side = normalize(cross(dir, p - cameraPosition));
   p += dir * position.y * uScale * (0.7 + 0.6 * seed.w) + side * position.x * uScale * 0.0125;
   vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-  vA = step(seed.w * 0.999, uAmount) * smoothstep(0.5, 0.35, length((p - uCenter) / uSize)) * smoothstep(uSize.x * 0.02, uSize.x * 0.08, -mv.z);
+  vA = step(seed.w * 0.999, uAmount) * smoothstep(0.5, 0.35, length((p - uCenter) / uSize)) * smoothstep(uSize.x * 0.1, uSize.x * 0.28, -mv.z);
 }`;
 const RAIN_FS = `uniform vec3 uTint; varying float vA; varying vec2 vQ;
 void main() { float a = vA * (1.0 - abs(vQ.x) * 1.6) * smoothstep(-0.5, 0.5, -vQ.y); if (a < 0.01) discard; gl_FragColor = vec4(uTint, a * 0.42);
@@ -57,7 +57,7 @@ export function createPrecipitation(THREE, { scene, renderer, quality }) {
         u.uCenter.value.copy(camera.position).addScaledVector(forward, size * 0.34);
         u.uWindV.value.copy(wind).multiplyScalar(size * (mesh === rain ? 0.012 : 0.005)); u.uTint.value.copy(light); u.uPx.value = buffer.y;
       }
-      rain.material.uniforms.uScale.value = size * 0.055;
+      rain.material.uniforms.uScale.value = size * 0.042;
       snow.material.uniforms.uScale.value = size * 0.16;
     },
     dispose() { for (const o of [rain, snow]) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } },

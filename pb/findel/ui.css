@@ -168,7 +168,7 @@
 .fi-facts .fi-ic{grid-row:span 2;color:var(--fi-muted);--icon-hole:var(--fi-card)}
 .fi-facts small{font:500 10.5px/1.3 var(--fi-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--fi-muted)}
 .fi-facts.plain>div{display:block}
-.fi-facts b{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
+.fi-facts b{white-space:nowrap;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
 .fi-newair{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:12px;background:var(--al,#333);color:#fff;border-bottom:5px solid var(--al2,#fff)}
 .fi-newair small{display:block;font:500 11px/1.3 var(--fi-mono);letter-spacing:.1em;text-transform:uppercase}
 .fi-newair b{font-size:22px}

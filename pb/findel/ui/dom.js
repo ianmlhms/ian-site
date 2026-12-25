@@ -15,7 +15,7 @@ export const clockText = minutes => {
 };
 const groups = n => String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 export const numberText = n => `${n < 0 ? '−' : ''}${groups(Number(n) || 0)}`;
-export const moneyText = n => `${numberText(n)} €`;
+export const moneyText = n => `${numberText(n)}\u00a0€`;
 export const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 /** Departure-board letters. Only the tiles whose letter changed flip. */

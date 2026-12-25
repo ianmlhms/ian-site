@@ -23,7 +23,7 @@ function terminalA(s) {
   s.quad([X1, 24.9, -658.5], [X0, 24.9, -658.5], [X0, 25.4, -658.5], [X1, 25.4, -658.5], 0x7f9585); s.quad([X0, 24.6, -537.5], [X1, 24.6, -537.5], [X1, 25.3, -537.5], [X0, 25.3, -537.5], 0x7f9585);
   for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) { const x = 714 + k * 8.8, z = [-631, -600, -567][r]; s.box(x, z, 4.6, 4.6, 23.6, 25.1, 0xcfd3d0, PAT.plain, { roof: 0x7f98a0, roofPat: PAT.glass }); s.box(x, z + 9, 5.4, 3, 23.6, 24.9, 0x8c9192, PAT.ribs, { roof: 0x6b7072 }); }
   for (const z of [-650, -640]) for (let k = 0; k < 5; k++) if (z > -645 || k % 4 === 0) s.tube(700.5 + k * 24.6, z + 0.2, 0.75, 0.75, land - 1, z > -645 ? 20.4 : 22.6, 0xb9bdb9, { seg: 8 });
-  s.word('FINDEL', 749, 16.6, -642.3, Math.PI, 3.6, 0xf4f7ee, { depth: 0.35 }); s.word('AEROPORT DE LUXEMBOURG', 734, 18.2, -545, 0, 3.2, 0xf4f7ee, { depth: 0.3 });      // hangs behind the apron glass, pale here so it can be read from above
+  s.word('AEROPORT DE LUXEMBOURG', 764, 18.2, -642.3, Math.PI, 3.2, 0xf4f7ee, { depth: 0.35 }); s.word('AEROPORT DE LUXEMBOURG', 734, 18.2, -545, 0, 3.2, 0xf4f7ee, { depth: 0.3 });      // hangs behind the apron glass, pale here so it can be read from above
   /* gate wing */
   s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.2, TEAL, PAT.hall, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.2, 10.7, 0xc2c3bd, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
   s.prism(rect(674.2, -554, 823.8, -528.6), 3.9, 4.6, 0xdfe2de, 0, { roof: 0xc9ccc8, roofPat: 0 });
@@ -44,7 +44,7 @@ function pier(s) {
     s.seed = 9; const N = 6, X = (k) => 472.4 + (674.6 - 472.4) * k / N, Y = (k) => 2.7 + 1.4 * k / N, z0 = -561.6, z1 = -553.4;
     for (let k = 0; k < N; k++) {
       const a = X(k), b = X(k + 1), ya = Y(k), yb = Y(k + 1);
-      for (const [lo, hi, colour, pat] of [[0, 1.9, RIB, PAT.ribs], [1.9, 3.4, 0x3c4448, PAT.glass], [3.4, 5.1, RIB, PAT.ribs]]) {
+      for (const [lo, hi, colour, pat] of [[0, 1.9, RIB, PAT.ribs], [1.9, 3.4, 0x3c4448, PAT.hall], [3.4, 5.1, RIB, PAT.ribs]]) {
         s.quad([a, ya + lo, z1], [b, yb + lo, z1], [b, yb + hi, z1], [a, ya + hi, z1], colour, pat, { u0: a }); s.quad([b, yb + lo, z0], [a, ya + lo, z0], [a, ya + hi, z0], [b, yb + hi, z0], colour, pat, { u0: -b });
       }
       s.quad([a, ya + 5.1, z1], [b, yb + 5.1, z1], [b, yb + 5.1, z0], [a, ya + 5.1, z0], 0xc2c1b9, PAT.ribs, { u0: a }); s.quad([a, ya, z0], [b, yb, z0], [b, yb, z1], [a, ya, z1], 0x85878a);

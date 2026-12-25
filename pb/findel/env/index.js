@@ -161,7 +161,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
       drops.update(dt, camera, { rain: W.rain, flakes: W.flakes, wind: env.wind, light: dropLight });
     },
     /** paint the whole sky once before the first picture (in slices, `pause` lets the page breathe) */
-    async prepare(pause) { compose(); await clouds.paintAll(pause); },
+    async prepare(pause) { compose(); await clouds.paintAll(pause); sinceBake = 1e9; },
     quality(q) { if (!LEVELS[q]) return; const was = level.shadow; level = { ...LEVELS[q], reflect: level.reflect }; if (was !== level.shadow) shadows(level.shadow); },
     dispose() { sky.dispose(); drops.dispose(); scene.remove(sun, sun.target, hemi); },
   };

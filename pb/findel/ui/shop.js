@@ -11,7 +11,7 @@ function describe(t, entry) {
   const [base, step] = entry.id.split(':');
   if (entry.kind === 'stand') {
     const stand = STAND_BY_ID[step];
-    const type = stand.kind === 'cargo' ? 'cargo' : stand.bridge ? 'gate' : 'pax';
+    const type = stand.kind === 'cargo' ? 'cargo' : /^[AB]\d/.test(stand.id) ? 'gate' : 'pax';
     return { icon: 'stand', name: t(`item.stand.${type}`, { id: step }), text: t(`item.size.${stand.size}`) };
   }
   if (entry.kind === 'tier') return { icon: 'star', name: t('item.tier', { n: step }), text: t(`item.tier.${step}`), tierUp: true };
