@@ -139,7 +139,7 @@ export function blockedBy(career, id) {
   if (!entry || career.owned.includes(id)) return "owned";
   if (entry.tier > career.tier) return "tier";
   if (!entry.requires.every(need => career.owned.includes(need))) return "requires";
-  if (entry.effect.airline && airlineNeedsCargo(entry.effect.airline) && !kitOf(career).stands.some(sid => STAND_BY_ID[sid].kind === "cargo")) return "requires";
+  if (entry.effect.airline && airlineNeedsCargo(entry.effect.airline) && !career.owned.some(oid => CATALOG_BY_ID[oid]?.effect.stand && STAND_BY_ID[CATALOG_BY_ID[oid].effect.stand]?.kind === "cargo")) return "requires";
   if (entry.rep > career.rep + 1e-9) return "rep";
   return career.money < entry.price ? "money" : null;
 }
@@ -163,7 +163,7 @@ export function applyReport(career, report) {
   };
   const unlocks = [], contractRewards = [];
   let bonusMoney = 0;
-  for (const [id, done] of Object.entries(report.airlines)) {
+  for (const [id, done] of Object.entries(report.airlines ?? {})) {
     const contract = career.contracts[id];
     if (!contract || isMastered(id, contract)) continue;
     const wish = WISHES[id]?.[contract.level - 1];
@@ -181,6 +181,7 @@ export function applyReport(career, report) {
     }
   }
   if (bonusMoney > 0) { next.money += bonusMoney; next.tb += bonusMoney; }
+  if (report.theme?.id) next.lastTheme = report.theme.id;
   if (career.tier >= MAX_TIER && report.endless) {
     const es = endlessStateOf(career);
     next.endless = report.endless.met

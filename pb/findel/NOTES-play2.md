@@ -97,10 +97,10 @@ Full 80-day career simulations with `greedy` (0.6 s) and `clumsy` (6–10 s, 12%
 ---
 
 ## Wiring notes for the lead (`main.js`, `save.js`, `ui/`, `i18n/`)
-1. `save.js` `repair()`: preserve optional `career.endless` (`{ level, cleared, projects, goals }`) validated against `ENDLESS_PROJECT_BY_ID` and `ENDLESS_GOAL_BY_ID`.
+1. `save.js` `repair()`: preserve optional `career.endless` (`{ level, cleared, projects, goals }`) validated against `ENDLESS_PROJECT_BY_ID` and `ENDLESS_GOAL_BY_ID`, plus optional `career.lastTheme` validated against `THEME_BY_ID`.
 2. `main.js`:
    - Pass `state.theme`, `state.endless`, `state.week` to `daystart` / `hud`, and `report.theme`, `report.endless`, `report.week`, `contractRewards` to `report`.
-   - Call `applyEndlessGoals(career, r, { wishes: WISHES, catalogLength: CATALOG.length })` alongside `applyGoals` on Tier 6+, and wire `buyProject(career, id)` on the Airport screen at Tier 6.
+   - Call `applyEndlessGoals(career, r)` alongside `applyGoals` on Tier 6+, and wire `buyProject(career, id)` on the Airport screen at Tier 6.
 3. `i18n/lb.js` & `i18n/en.js`: add the new keys below (note: `ui/harness-ui.mjs` currently expects all `wish.*` keys in `i18n/*.js`).
 
 ---

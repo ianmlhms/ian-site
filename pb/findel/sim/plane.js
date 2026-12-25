@@ -20,7 +20,7 @@ export function createPlane(row, id) {
     pub, row, id, type: row.type, size: row.size, phase: "approach", x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, acc: 0, s: 0,
     track: null, mover: null, stand: null, exit: null, cleared: false, attempts: 0, toGo: 0, mood: 1, want: null, wantSince: 0, wantMax: 1,
     expired: false, climbing: false, circling: false, rolling: false, run: false, sinceTouch: 0, gear: 1, flaps: 0, engines: 0,
-    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, job: null, readyAt: 0, event: null, queued: false, forced: false, flown: null, answered: 0,
+    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, blendX: 0, blendZ: 0, blendH: 0, job: null, readyAt: 0, event: null, queued: false, forced: false, flown: null, answered: 0,
   };
 }
 
@@ -63,6 +63,7 @@ export function assignStand(S, c, standId) {
 const tmpPose = { x: 0, z: 0, h: 0 };
 function extendToStand(S, c) {
   const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand);
+  if (c.track === way.track) return;
   // Project current position onto the new track near c.s and smoothly blend any tiny lateral corner-rounding difference.
   let bestS = c.s, bestD = Infinity;
   const lo = Math.max(0, Math.floor((c.s - 15) / STEP)), hi = Math.min(way.track.n - 2, Math.ceil((c.s + 15) / STEP));
@@ -74,7 +75,7 @@ function extendToStand(S, c) {
   }
   c.s = Math.min(way.track.length, bestS);
   sample(way.track, c.s, tmpPose);
-  c.blendX = c.x - tmpPose.x; c.blendZ = c.z - tmpPose.z; c.blendH = wrap(c.h - tmpPose.h);
+  if (bestD < 9) { c.blendX = c.x - tmpPose.x; c.blendZ = c.z - tmpPose.z; c.blendH = wrap(c.h - tmpPose.h); }
   c.track = way.track; c.clearPose = way.clearPose; c.turnS = way.turnS;
   c.mover.track = way.track; c.mover.s = c.s; c.mover.goal = way.track.n - 1;
 }

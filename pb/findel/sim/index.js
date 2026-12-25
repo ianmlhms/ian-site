@@ -53,7 +53,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
       if (S.theme && week.airline && S.theme.id === "anniversary") {
         S.theme = { ...S.theme, bonus: { ...S.theme.bonus, airline: week.airline }, params: { ...S.theme.params, airline: week.airline }, schedule: { ...S.theme.schedule, airlineBoost: { [week.airline]: 3.5 }, guaranteeAirline: week.airline } };
       }
-    } else if (mode === "career" && !earlyDay) S.theme = pickTheme(baseSeed, dayNumber, S.kit);
+    } else if (mode === "career" && !earlyDay) S.theme = pickTheme(baseSeed, dayNumber, S.kit, { prevId: career.lastTheme ?? null });
   }
 
   const weekSchedule = week ? { flights: week.schedule.flights, night: week.schedule.night, ...(week.schedule.nightGap ? { nightGap: week.schedule.nightGap } : null), specials: !!week.specials, theme: { ...(S.theme ?? {}), schedule: { ...(S.theme?.schedule ?? {}), ...week.schedule, extraFlights: 0, extraNight: 0 } } } : null;

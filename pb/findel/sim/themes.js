@@ -45,7 +45,7 @@ export const THEMES = Object.freeze([
     build(kit) {
       const r = reward(kit.tier, 2800, 420), target = kit.tier >= 6 ? 240 : 180;
       return {
-        schedule: { cargoBoost: 4.5, extraFlights: 1 },
+        schedule: { cargoBoost: 4.5, guaranteeCargo: 2, extraFlights: 1 },
         bonus: { kind: "tons", target, ...r },
         params: { target, ...r },
       };
@@ -142,7 +142,7 @@ export const THEMES = Object.freeze([
     build(kit) {
       const r = reward(kit.tier, 3000, 450), target = 3;
       return {
-        schedule: { sizeBoost: { L: 2.8, XL: 3.0 } },
+        schedule: { sizeBoost: { L: 2.8, XL: 3.0 }, guaranteeHeavy: 2 },
         bonus: { kind: "heavyFlights", target, ...r },
         params: { target, ...r },
       };
@@ -225,22 +225,25 @@ export function pickTheme(seed, day, kit, { prevId = null } = {}) {
 export function calibrateTheme(theme, rows) {
   if (!theme) return null;
   const b = theme.bonus, departures = rows.filter(r => r.depAt !== null);
-  let target = b.target;
-  if (b.kind === "onTimeCount" || b.kind === "departures") target = Math.max(1, Math.min(target, departures.length));
-  else if (b.kind === "noGoAround") target = Math.max(1, Math.min(target, departures.length));
-  else if (b.kind === "airlineOnTime") {
+  let kind = b.kind, target = b.target;
+  const fallbackOnTime = () => { kind = "onTimeCount"; target = Math.max(1, Math.min(6, departures.length)); };
+  if (kind === "onTimeCount" || kind === "departures" || kind === "noGoAround") {
+    target = Math.max(1, Math.min(target, Math.max(1, departures.length)));
+  } else if (kind === "airlineOnTime") {
     const avail = departures.filter(r => r.airline === b.airline).length;
-    target = Math.max(1, Math.min(target, avail));
-  } else if (b.kind === "tons") {
+    if (avail <= 0) fallbackOnTime();
+    else target = Math.max(1, Math.min(target, avail));
+  } else if (kind === "tons") {
     const avail = departures.reduce((sum, r) => sum + TYPES[r.type].tons, 0);
-    target = Math.max(1, Math.min(target, Math.max(95, Math.floor(avail * 0.75))));
-    if (avail > 0 && target > avail) target = avail;
-  } else if (b.kind === "heavyFlights") {
+    if (avail <= 0) fallbackOnTime();
+    else target = Math.min(avail, Math.max(95, Math.min(target, Math.floor(avail * 0.75) || avail)));
+  } else if (kind === "heavyFlights") {
     const avail = rows.filter(r => r.size === "L" || r.size === "XL").length;
-    target = Math.max(1, Math.min(target, avail));
+    if (avail <= 0) fallbackOnTime();
+    else target = Math.max(1, Math.min(target, avail));
   }
-  if (target === b.target) return theme;
-  return { ...theme, bonus: { ...b, target }, params: { ...theme.params, target } };
+  if (kind === b.kind && target === b.target) return theme;
+  return { ...theme, bonus: { ...b, kind, target }, params: { ...theme.params, target } };
 }
 
 /** Evaluates whether the day's theme bonus goal was achieved. */

@@ -10,7 +10,7 @@ import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES, WI
 import { EVENTS, EVENT_BY_ID } from "./sim/events.js";
 import { TYPES, SPECIAL_TYPES, isCargo } from "./sim/types.js";
 import { GOALS, GOAL_BY_ID, checkGoals, applyGoals } from "./sim/goals.js";
-import { THEMES, THEME_BY_ID, pickTheme } from "./sim/themes.js";
+import { THEMES, THEME_BY_ID, pickTheme, calibrateTheme } from "./sim/themes.js";
 import { ENDLESS_PROJECTS, ENDLESS_GOALS, buyProject, projectNextPrice, totalProjectRanks, checkEndlessGoals, applyEndlessGoals, pickEndlessTarget } from "./sim/endless.js";
 import { WEEKS, WEEK_BY_ID, weekSpec } from "./sim/weeks.js";
 
@@ -532,6 +532,9 @@ section("themes", () => {
   check(met >= 11, `only ${met}/${THEMES.length} theme bonuses met by greedy`);
   const snowT = playDay({ save: fullCareer, day: 10, seed: 7, theme: "holidayRush", weather: "snow", specials: true }, "greedy", { watch: false }).report;
   check(sunT.points === snowT.points && sunT.money === snowT.money && sunT.theme.met === snowT.theme.met, "theme changed with weather");
+  // Calibrate fallback: cargoDay with 0 cargo departures falls back cleanly to achievable onTimeCount.
+  const emptyCargo = calibrateTheme({ id: "cargoDay", bonus: { kind: "tons", target: 180, money: 2000, points: 300 }, params: { target: 180 } }, [{ type: "prop", size: "S", airline: "gutland", depAt: 200 }]);
+  check(emptyCargo.bonus.kind === "onTimeCount" && emptyCargo.bonus.target === 1, "calibrateTheme did not fall back on 0 cargo");
   console.log(`  ${THEMES.length} day themes verified (tier 2+, <=1/2 days, no repeats, ${met}/${THEMES.length} bonuses met, weather-neutral)`);
 });
 
@@ -637,10 +640,9 @@ section("endless", () => {
   // All 12 prestige-free long goals unlock cleanly, idempotently, and fit inside 8 KB save.
   const masteredContracts = Object.fromEntries(AIRLINE_IDS.map(id => [id, { level: 3, n: WISHES[id][2].n }]));
   const veteran = { ...sink, day: 120, flights: 1200, pax: 60000, owned: CATALOG.map(e => e.id), contracts: masteredContracts, endless: { ...sink.endless, level: 35, cleared: 34, goals: [] } };
-  const ctx = { wishes: WISHES, catalogLength: CATALOG.length };
-  const eg1 = applyEndlessGoals(veteran, null, ctx);
+  const eg1 = applyEndlessGoals(veteran);
   check(eg1.unlocked.length === ENDLESS_GOALS.length && eg1.money > 0, `only ${eg1.unlocked.length}/${ENDLESS_GOALS.length} endless goals met`);
-  const eg2 = applyEndlessGoals(eg1.career, null, ctx);
+  const eg2 = applyEndlessGoals(eg1.career);
   check(eg2.unlocked.length === 0 && eg2.career === eg1.career, "applyEndlessGoals not idempotent");
   check(JSON.stringify(eg1.career).length < 4000, `full endless save too large: ${JSON.stringify(eg1.career).length} B`);
   console.log(`  endless mode verified (${cleared}/6 targets cleared, ${totalProjectRanks(sink)} project ranks = ${(totalSpent / 1e6).toFixed(1)}M EUR sink, ${ENDLESS_GOALS.length} long goals, ${JSON.stringify(eg1.career).length} B save)`);

@@ -73,7 +73,10 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
   const weight = i => (even ? 1 : waveShape[Math.min(waveShape.length - 1, Math.floor(i / flights * waveShape.length))]) * (even ? rng.range(0.95, 1.05) : rng.range(0.9, 1.1));
   const weights = Array.from({ length: flights }, (_, i) => i ? weight(i) : 0), total = weights.reduce((a, b) => a + b, 0) || 1;
   let planned = first, prevArr = -Infinity;
-  const featuredChoices = mod?.guaranteeAirline ? choices.filter(([{ airline }]) => airline === mod.guaranteeAirline) : null;
+  const featuredChoices = mod?.guaranteeAirline ? choices.filter(([{ airline }]) => airline === mod.guaranteeAirline)
+    : mod?.guaranteeCargo ? choices.filter(([{ type }]) => isCargo(type))
+    : mod?.guaranteeHeavy ? choices.filter(([{ type }]) => TYPES[type].size === "L" || TYPES[type].size === "XL") : null;
+  const featuredNeed = mod?.guaranteeAirline ? 3 : (mod?.guaranteeCargo ?? mod?.guaranteeHeavy ?? 0);
   let featuredPlaced = 0;
   for (let i = 0; i < flights; i++) {
     planned += gap ? (i ? gap : 0) : weights[i] / total * (LAST_ARRIVAL - first);
@@ -84,7 +87,7 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
       const arrAt = target + shift;
       if (arrAt < (i ? prevArr + minGap : 20) || arrAt > LAST_ARRIVAL + 20) continue;
       for (let attempt = 0; attempt < 4 && !placed; attempt++) {
-        const pool = featuredChoices?.length && featuredPlaced < 3 && i < flights - 2 && attempt === 0 ? featuredChoices : choices;
+        const pool = featuredChoices?.length && featuredPlaced < featuredNeed && i < flights - 2 && attempt === 0 ? featuredChoices : choices;
         const choice = rng.weighted(pool), slot = [arrAt - COMMIT, arrAt + LANDING[TYPES[choice.type].size]];
         if (!runwayFree(...slot)) continue;
         const push = arrAt + turnTime(choice.type) + SLACK, over = stays && push > LAST_PUSH, until = over ? 1e9 : push + LEAVE + 15;
@@ -94,7 +97,8 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
         const depAt = over ? null : pushTime(choice.type, push);
         busy.push({ stand: stand.id, from: arrAt - EARLY, to: over ? 1e9 : depAt + LEAVE });
         add(choice, arrAt, depAt);
-        if (choice.airline === mod?.guaranteeAirline && !over) featuredPlaced++;
+        const matched = (mod?.guaranteeAirline && choice.airline === mod.guaranteeAirline) || (mod?.guaranteeCargo && isCargo(choice.type)) || (mod?.guaranteeHeavy && (TYPES[choice.type].size === "L" || TYPES[choice.type].size === "XL"));
+        if (matched && !over) featuredPlaced++;
         prevArr = arrAt; placed = true;
       }
     }

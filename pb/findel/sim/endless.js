@@ -3,6 +3,7 @@
 import { STAND_BY_ID, fits } from "../airport.js";
 import { AIRLINES, TYPES, isCargo } from "./types.js";
 import { hashSeed } from "./rng.js";
+import { WISHES, CATALOG } from "./career.js";
 
 const hasCargo = kit => kit.airlines.some(({ id, level }) =>
   AIRLINES[id].ladder[Math.min(level, AIRLINES[id].ladder.length) - 1].some(t =>
@@ -36,7 +37,7 @@ export function endlessStateOf(career) {
 export function projectNextPrice(id, currentRank = 0) {
   const def = ENDLESS_PROJECT_BY_ID[id];
   if (!def || currentRank >= def.maxRank) return null;
-  return round100(def.basePrice * (def.stepMul ** currentRank)) * 10 / 10;
+  return round100(def.basePrice * (def.stepMul ** currentRank));
 }
 
 export function totalProjectRanks(career) {
@@ -151,8 +152,8 @@ export const ENDLESS_GOALS = Object.freeze([
   longGoal("endlessPax50k", 80000, c => (c?.pax ?? 0) >= 50000),
   longGoal("endlessProjects10", 100000, c => totalProjectRanks(c) >= 10),
   longGoal("endlessProjectsAll", 500000, c => totalProjectRanks(c) >= ENDLESS_PROJECTS.reduce((s, p) => s + p.maxRank, 0)),
-  longGoal("endlessContractsAll", 120000, (c, _r, ctx) => allAirlinesMastered(c, ctx?.wishes)),
-  longGoal("endlessCatalogAll", 200000, (c, _r, ctx) => (c?.owned?.length ?? 0) >= (ctx?.catalogLength ?? 91)),
+  longGoal("endlessContractsAll", 120000, (c, _r, ctx) => allAirlinesMastered(c, ctx?.wishes ?? WISHES)),
+  longGoal("endlessCatalogAll", 200000, (c, _r, ctx) => (c?.owned?.length ?? 0) >= (ctx?.catalogLength ?? CATALOG.length)),
 ]);
 
 export const ENDLESS_GOAL_BY_ID = Object.freeze(Object.fromEntries(ENDLESS_GOALS.map(g => [g.id, g])));
