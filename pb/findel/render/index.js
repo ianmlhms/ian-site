@@ -20,6 +20,23 @@ export function createActors(THREE, { stage, env, world, models, quality }) {
       blobs.end((env.sun.castShadow ? 0.34 : 0.52) * (1 - 0.35 * env.night)); glows.end(1 + env.fog * 0.8 + env.rain * 0.3); puffs.update(real); trails.update(real);
     },
     setQuality(q) { mirror.enabled = q !== 'low'; planes.setQuality(q); vehicles.setQuality(q); },
-    clear() { planes.clear(); vehicles.clear(); },
+    setProfile(p) {
+      if (!p) return;
+      mirror.setProfile(p);
+      planes.setProfile(p);
+      vehicles.setProfile(p);
+      trails.setEnabled(p.effects >= 0.45);
+    },
+    clear() { planes.clear(); vehicles.clear(); puffs.clear(); },
+    dispose() {
+      stage.onBeforeRender = null;
+      planes.dispose();
+      vehicles.dispose();
+      mirror.dispose();
+      blobs.dispose();
+      glows.dispose();
+      puffs.dispose();
+      trails.dispose();
+    },
   };
 }

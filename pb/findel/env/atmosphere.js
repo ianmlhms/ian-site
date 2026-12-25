@@ -25,18 +25,45 @@ uniform float fogDensity;
 uniform float fogNear; uniform float fogFar;
 #endif
 ${PARS}
-vec3 atmAir(vec3 dir) { float s = max(dot(dir, atmSun.xyz), 0.0); return mix(atmFog.rgb, atmGlow.rgb, 0.55 * s * s * s + 0.3 * s); }
-float atmAmount(vec3 ray) {
-  float d = length(ray), dy = ray.y, y0 = max(cameraPosition.y, 0.0), y1 = max(y0 + dy, 0.0);
-  float H = atmA.z, layer = abs(dy) < 0.5 ? exp(-y0 / H) * d : H * d / max(abs(dy), 0.5) * abs(exp(-y1 / H) - exp(-y0 / H));
-  return 1.0 - exp(-atmA.x * max(d - 260.0, 0.0) - atmA.y * layer);      // clear air near the camera: the apron keeps its contrast
+vec3 atmAir(vec3 dir, float valleyMix) {
+  float s = max(dot(dir, atmSun.xyz), 1e-4);
+  // Subtle Rayleigh cool shift away from sun, warm Mie forward scatter towards sun
+  vec3 cool = atmFog.rgb * mix(vec3(0.95, 0.98, 1.05), vec3(1.0), s);
+  vec3 farAir = mix(cool, atmGlow.rgb, 0.48 * s * s * s + 0.26 * s + 0.14 * pow(s, 8.0));
+  vec3 lowMist = mix(atmFog.rgb * 1.04, atmGlow.rgb, 0.32 * s * s + 0.16 * s);
+  return mix(farAir, lowMist, clamp(valleyMix, 0.0, 0.85));
 }
-vec3 atmApply(vec3 c) { return mix(c, atmAir(normalize(vAtmRay)), atmAmount(vAtmRay)); }
+vec3 atmAir(vec3 dir) { return atmAir(dir, 0.0); }
+vec2 atmLayers(vec3 ray) {
+  float d = length(ray), dy = ray.y;
+  // Layer 1: weather ground fog anchored at airfield level (y = 0)
+  float y0 = max(cameraPosition.y, 0.0), y1 = max(cameraPosition.y + dy, 0.0);
+  float H = max(atmA.z, 12.0);
+  float lowInt = abs(dy) < 0.5 ? exp(-y0 / H) * d : H * d / max(abs(dy), 0.5) * abs(exp(-y1 / H) - exp(-y0 / H));
+  // Layer 2: gentle valley mist pooling in hollows below the Findel plateau (y < 0), visible from 200-600 m height
+  float vy0 = max(cameraPosition.y + 48.0, 0.0), vy1 = max(cameraPosition.y + dy + 48.0, 0.0), vH = 48.0;
+  float vInt = abs(dy) < 0.5 ? exp(-vy0 / vH) * d : vH * d / max(abs(dy), 0.5) * abs(exp(-vy1 / vH) - exp(-vy0 / vH));
+  float valleyDepth = smoothstep(20.0, -55.0, cameraPosition.y + dy);
+  float valleyTau = (atmA.y * lowInt) + (0.00018 * vInt * smoothstep(600.0, 2400.0, d) * (0.30 + 0.70 * valleyDepth));
+  // Layer 3: aerial distance haze + soft far-horizon blend so terrain at 12-15 km dissolves seamlessly into the sky
+  float farDist = max(d - 260.0, 0.0);
+  float horizonFade = smoothstep(5500.0, 14200.0, d);
+  float farTau = atmA.x * farDist + horizonFade * horizonFade * 2.2;
+  float total = 1.0 - exp(-(farTau + valleyTau));
+  float valleyShare = valleyTau / max(farTau + valleyTau, 1e-4);
+  return vec2(total, valleyShare);
+}
+float atmAmount(vec3 ray) { return atmLayers(ray).x; }
+vec3 atmApply(vec3 c) {
+  vec2 layers = atmLayers(vAtmRay);
+  return mix(c, atmAir(normalize(vAtmRay), layers.y), layers.x);
+}
 float atmCloud() {
   if (atmA.w <= 0.0) return 1.0;
-  vec3 p = cameraPosition + vAtmRay; vec2 q = p.xz - atmSun.xz / max(atmSun.y, 0.25) * p.y + vec2(atmGlow.w * 7.0, atmGlow.w * 3.0);
-  float n = texture2D(atmNoise, q * 0.00042).r * 0.7 + texture2D(atmNoise, q * 0.0013 + 0.3).r * 0.3;
-  return 1.0 - atmA.w * smoothstep(0.46, 0.66, n);
+  vec3 p = cameraPosition + vAtmRay; vec2 q = p.xz - atmSun.xz / max(atmSun.y, 0.25) * p.y + vec2(atmGlow.w * 6.0, atmGlow.w * 2.4);
+  vec2 qr = mat2(0.80, 0.60, -0.60, 0.80) * q;
+  float n = texture2D(atmNoise, q * 0.00038).r * 0.65 + texture2D(atmNoise, qr * 0.00105 + 0.3).r * 0.35;
+  return 1.0 - atmA.w * smoothstep(0.45, 0.68, n);
 }
 #endif`;
 

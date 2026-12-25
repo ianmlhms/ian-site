@@ -105,7 +105,8 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
       return true;
     }
     if (roll < 0.36) {
-      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.phase === "ready" && c.want === "push" && TYPES[c.type].pax > 0);
+      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && TYPES[c.type].pax > 0
+        && ((c.phase === "ready" && c.want === "push") || (c.phase === "parked" && c.job && c.pub.service.pax > 0.65)));
       if (!fits.length) return false;
       const c = fits[Math.floor(pick * fits.length)];
       begin("latePax", c, c.x, c.z);

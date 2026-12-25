@@ -13,7 +13,7 @@ const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../.
 // the cloud container keeps Playwright in /opt/node-tools, the Mac in the global playwright-cli install
 const PW_HOME = fs.existsSync("/opt/node-tools/node_modules/playwright") ? "/opt/node-tools/" : "/opt/homebrew/lib/node_modules/@playwright/cli/";
 const require = createRequire(PW_HOME);
-const { chromium } = require("playwright");
+const { chromium, webkit } = require("playwright");
 const MIME = { html: "text/html", js: "text/javascript", json: "application/json", css: "text/css", webp: "image/webp", png: "image/png", bin: "application/octet-stream" };
 
 const [outDir, poseArg, query = "q=medium&time=noon&weather=clear"] = process.argv.slice(2);
@@ -34,7 +34,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 // SHOT_GL=swiftshader forces software rendering anywhere.
 const USE_METAL = process.platform === "darwin" && process.env.SHOT_GL !== "swiftshader";
 const GL_ARGS = USE_METAL ? ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
-const browser = await chromium.launch({ args: [...GL_ARGS, "--mute-audio"] });
+const browser = await (process.env.SHOT_BROWSER === "webkit" ? webkit.launch({}) : chromium.launch({ args: [...GL_ARGS, "--mute-audio"] }));
 try {
   const page = await browser.newPage({ viewport: { width: 1180, height: 820 } });
   const errors = [];

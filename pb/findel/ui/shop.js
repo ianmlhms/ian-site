@@ -1,11 +1,17 @@
 // The one place that knows sim/career.js: turns a career into the plain list the airport screen draws.
 import { CATALOG, CATALOG_BY_ID, AIRLINES, MAX_TIER, blockedBy, contracts, kitOf } from '../sim/career.js';
+import { ENDLESS_PROJECTS, endlessStateOf, projectNextPrice, pickEndlessTarget } from '../sim/endless.js';
 import { STAND_BY_ID } from '../airport.js';
 
 const TAB_OF = { stand: 'stand', vehicle: 'vehicle', staff: 'staff', tech: 'building', terminal: 'building', tier: 'building', look: 'look', airline: 'airline' };
 const ICONS = { bags: 'bags', fuel: 'fuel', cargoFuel: 'fuel', stairs: 'stairs', bus: 'bus', catering: 'catering', tug: 'vehicle', belt: 'vehicle',
   apron: 'staff', dispatch: 'staff', tower: 'tower', crew: 'person', lights: 'lights', ils: 'runway', snow: 'snow', terminal: 'building', shops: 'building',
   gardens: 'looks', floodlights: 'lights', terrace: 'looks', tower2: 'tower' };
+const PROJECT_ICONS = { solarRoof: 'lights', greenPark: 'looks', museum: 'building', railLink: 'bus', cargoHub: 'bags', academy: 'joystick' };
+
+function formatEffects(t, effect) {
+  return Object.entries(effect).map(([k, v]) => t(`endless.effect.${k}`, { pct: Math.round(v * 1000) / 10 })).join(' · ');
+}
 
 function describe(t, entry) {
   const [base, step] = entry.id.split(':');
@@ -17,11 +23,20 @@ function describe(t, entry) {
   if (entry.kind === 'tier') return { icon: 'star', name: t('item.tier', { n: step }), text: t(`item.tier.${step}`), tierUp: true };
   if (entry.kind === 'airline') {
     const airline = entry.effect.airline;
-    return { icon: 'contract', airline, name: AIRLINES[airline].name, text: AIRLINES[airline].routes.slice(0, 3).join(', ') };
+    const charLabel = AIRLINES[airline].character ? `${t(`airline.char.${AIRLINES[airline].character}`)} · ` : '';
+    return { icon: 'contract', airline, name: AIRLINES[airline].name, text: `${charLabel}${AIRLINES[airline].routes.slice(0, 3).join(', ')}` };
   }
   const text = entry.kind === 'vehicle' ? 'item.vehicle.text' : entry.kind === 'look' ? 'item.look.text' : `item.${base}.text`;
   return { icon: ICONS[base] ?? 'plane', name: `${t(`item.${base}`)}${step ? ` ${step}` : ''}`, text: t(text) };
 }
+
+const TIER_PICTURES = {
+  2: [{ icon: 'pic_jet', labelKey: 'tier.pic.jets' }, { icon: 'staff', labelKey: 'tab.staff' }, { icon: 'pic_special', labelKey: 'log.specials' }],
+  3: [{ icon: 'pic_bridge', labelKey: 'tier.pic.gatesA' }, { icon: 'snow', labelKey: 'item.snow' }, { icon: 'tower', labelKey: 'item.tower' }],
+  4: [{ icon: 'pic_cargo', labelKey: 'type.freighter' }, { icon: 'stand', labelKey: 'tier.pic.cargoStands' }, { icon: 'vehicle', labelKey: 'item.belt' }],
+  5: [{ icon: 'pic_wide', labelKey: 'type.wide' }, { icon: 'pic_bridge', labelKey: 'tier.pic.gatesB' }, { icon: 'tower', labelKey: 'item.tower2' }],
+  6: [{ icon: 'pic_jumbo', labelKey: 'type.jumbo' }, { icon: 'pic_cargo', labelKey: 'tier.pic.bigCargo' }, { icon: 'building', labelKey: 'item.terminal' }],
+};
 
 /** Preview highlights of what unlocking `tier` makes available in the catalog. */
 function buildTierPreview(career, t) {
@@ -50,12 +65,15 @@ function buildTierPreview(career, t) {
     highlights.push({ icon: ICONS[base] ?? 'plane', label: t(`item.${base}`) });
     if (highlights.length >= 6) break;
   }
+  const pictures = (TIER_PICTURES[next] ?? []).map(p => ({ icon: p.icon, label: t(p.labelKey) }));
   const reason = blockedBy(career, entry.id);
   return {
     id: entry.id,
     tier: next,
     name: t('item.tier', { n: next }),
     text: t(`item.tier.${next}`),
+    whatsNew: t(`tier.new.${next}`),
+    pictures,
     price: entry.price,
     rep: entry.rep,
     canBuy: reason === null,
@@ -87,18 +105,32 @@ export function buildShop({ career }, t) {
   const contractList = [];
   for (const contract of contracts(career)) {
     const airline = AIRLINES[contract.id];
-    const wishText = contract.wish ? t(`wish.${contract.wish}`, { n: contract.need }) : t('wish.top');
+    const wishText = contract.wish ? t(`wish.${contract.wish}`, { n: contract.need }) : t('contract.mastered');
     const progress = contract.wish ? { a: contract.done, b: contract.need } : null;
+    const charLabel = contract.character ? t(`airline.char.${contract.character}`) : '';
+    const activePct = Math.round((contract.activeBonus || 0) * 100);
+    const wishes = (contract.wishes ?? []).map(w => ({
+      level: w.level,
+      done: w.done,
+      current: !contract.mastered && contract.level === w.level,
+      wishText: t(`wish.${w.kind}`, { n: w.n }),
+      money: w.reward.money,
+      pct: Math.round(w.reward.feeBonus * 100),
+    }));
     items.push({ id: `airline:${contract.id}`, kind: 'airline', airline: contract.id, icon: 'contract', name: airline.name, price: 0, owned: true, locked: false,
-      text: wishText, progress });
+      text: `${charLabel ? `${charLabel} · ` : ''}${wishText}`, progress });
     contractList.push({
       id: contract.id,
       name: airline.name,
+      character: charLabel,
       level: contract.level,
+      mastered: contract.mastered,
+      activeBonus: activePct,
       now: contract.now,
       next: contract.next,
       wishText,
       progress,
+      wishes,
     });
   }
   const kit = kitOf(career);
@@ -112,6 +144,27 @@ export function buildShop({ career }, t) {
     ownedCount: career.owned.length,
     totalCount: CATALOG.length,
   };
+  let endless = null;
+  if (career.tier >= MAX_TIER) {
+    const es = endlessStateOf(career);
+    const target = pickEndlessTarget(career.seed || 1, career.day || 1, es.level, kit);
+    const projects = ENDLESS_PROJECTS.map(p => {
+      const rank = Math.min(p.maxRank, Math.max(0, Math.floor(es.projects[p.id] ?? 0)));
+      const price = projectNextPrice(p.id, rank);
+      return {
+        id: p.id,
+        icon: PROJECT_ICONS[p.id] ?? 'building',
+        name: t(`endless.project.${p.id}`),
+        text: formatEffects(t, p.effect),
+        rank,
+        maxRank: p.maxRank,
+        price,
+        maxed: price === null,
+        canBuy: price !== null && career.money >= price,
+      };
+    });
+    endless = { level: es.level, cleared: es.cleared, target, projects };
+  }
   return {
     items,
     money: career.money,
@@ -122,5 +175,6 @@ export function buildShop({ career }, t) {
     contracts: contractList,
     unsignedAirlines,
     summary,
+    endless,
   };
 }

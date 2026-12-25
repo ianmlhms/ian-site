@@ -1,8 +1,9 @@
 // Title, day start, pause, settings, credits, practice and landing result. Each returns HTML; buttons carry data-a (handled in index.js).
-import { esc, clockText, flaps, numberText } from './dom.js';
+import { esc, clockText, flaps, numberText, moneyText } from './dom.js';
 import { icon } from './icons.js';
-import { cityName } from '../i18n/index.js';
+import { cityName, has } from '../i18n/index.js';
 import { CHALLENGES, CHALLENGE_BY_ID, isUnlocked } from '../fly/challenges.js';
+import { activitiesPanel } from './extras.js';
 
 export const AIRLINE_NAMES = {
   gutland: 'Gutland Air', eislek: 'Éislek Wings', minett: 'Minett Jet', musel: 'Musel Airways',
@@ -13,8 +14,8 @@ export const TIME_ICON = { random: 'dice', morning: 'sun', noon: 'sun', evening:
 export const PRACTICE = { type: ['prop', 'narrow', 'wide', 'jumbo'], difficulty: ['easy', 'real'], view: ['cockpit', 'chase'] };
 const OSM = 'Map data © OpenStreetMap contributors';
 
-export const button = (action, label, { cls = '', ico, data = '', pressed } = {}) =>
-  `<button type="button" class="fi-b ${cls}" data-a="${action}" ${data}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${ico ? icon(ico) : ''}<span>${esc(label)}</span></button>`;
+export const button = (action, label, { cls = '', ico, icoCls = '', data = '', pressed } = {}) =>
+  `<button type="button" class="fi-b ${cls}" data-a="${action}" ${data}${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${ico ? icon(ico, icoCls) : ''}<span>${esc(label)}</span></button>`;
 
 /** A boarding pass: main part, perforation, stub. */
 export const ticket = (main, stub, cls = '', attrs = '') =>
@@ -33,7 +34,7 @@ function ticketButton(action, data, title, sub, ico, cls) {
 export function title({ t }, d = {}) {
   if (d.askNew) {
     return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title">${esc(t('title.newAsk'))}</h2><div class="fi-actions">
-      ${button('newNo', t('title.newNo'), { cls: 'primary', ico: 'arrow' })}${button('newYes', t('title.newYes'), { cls: 'danger' })}</div></div>`;
+      ${button('newNo', t('title.newNo'), { cls: 'primary', ico: 'arrow', icoCls: 'flip' })}${button('newYes', t('title.newYes'), { cls: 'danger' })}</div></div>`;
   }
   const best = d.best > 0 ? t('title.best', { n: numberText(d.best) }) : '';
   return `<div class="fi-title">
@@ -59,12 +60,34 @@ export function title({ t }, d = {}) {
 const flightRow = (lang, f) => `<li data-airline="${esc(f.airline)}"${f.special ? ' data-special="true"' : ''}><time>${clockText(f.arr ?? f.dep)}</time><b>${f.special ? `<span class="fi-sp">${icon('star')}</span>` : ''}${esc(f.flight)}</b>
   <span>${esc(cityName(lang, f.arr != null ? f.from : f.to))}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
 
+export function formatThemeTitle(t, theme) {
+  if (!theme?.id) return '';
+  const vars = theme.params?.airline ? { ...theme.params, airline: AIRLINE_NAMES[theme.params.airline] ?? theme.params.airline } : theme.params;
+  return has(`theme.${theme.id}`) ? t(`theme.${theme.id}`, vars) : theme.id;
+}
+
+export function formatThemeBonus(t, bonus) {
+  if (!bonus?.kind) return '';
+  const vars = bonus.airline ? { ...bonus, airline: AIRLINE_NAMES[bonus.airline] ?? bonus.airline } : bonus;
+  return has(`theme.bonus.${bonus.kind}`) ? t(`theme.bonus.${bonus.kind}`, vars) : bonus.kind;
+}
+
 export function daystart({ t, lang }, d = {}) {
   const flights = [...(d.flights ?? [])].sort((a, b) => (a.arr ?? a.dep) - (b.arr ?? b.dep));
   const dayName = d.week ? t('title.week') : t('day.head', { n: d.day ?? 1 });
   const arrivals = flights.filter(f => f.arr != null), departures = flights.filter(f => f.dep != null);
   const weather = d.forecast?.weather ?? 'sun', time = TIME_ICON[d.forecast?.time] && d.forecast.time !== 'random' ? d.forecast.time : 'morning';      // every day opens in the morning
   const airline = d.newAirline;
+  const weekInfo = d.week && d.weekInfo ? d.weekInfo : null;
+  const weekBanner = weekInfo
+    ? `<div class="fi-day-banner fi-day-week">${icon('star')}<div><small>${esc(t('title.week'))} · ${esc(t('week.runway', { dir: weekInfo.dir }))}</small><b>${esc(has(`week.${weekInfo.id}`) ? t(`week.${weekInfo.id}`) : weekInfo.id)}</b></div></div>`
+    : '';
+  const themeBanner = d.theme
+    ? `<div class="fi-day-banner fi-day-theme">${icon('lights')}<div><small>${esc(t('theme.label'))}</small><b>${esc(formatThemeTitle(t, d.theme))}</b><span>${esc(t('theme.bonusLabel'))}: ${esc(formatThemeBonus(t, d.theme.bonus))} · +${moneyText(d.theme.bonus?.money ?? 0)} · +${numberText(d.theme.bonus?.points ?? 0)}</span></div></div>`
+    : '';
+  const endlessBanner = d.endless
+    ? `<div class="fi-day-banner fi-day-endless">${icon('trophy')}<div><small>${esc(t('endless.title', { level: d.endless.level }))}</small><b>${esc(t(`endless.target.${d.endless.kind}`, d.endless.params))}</b><span>+${moneyText(d.endless.money ?? 0)} · +${numberText(d.endless.points ?? 0)}</span></div></div>`
+    : '';
   const main = `<div class="fi-pass-head"><span>LUX</span>${icon('plane')}<span>${esc(dayName)}</span></div>
     <div class="fi-facts">
       <div>${icon(WEATHER_ICON[weather] ?? 'sun')}<small>${esc(t('day.weather'))}</small><b>${esc(t(`weather.${weather}`))}</b></div>
@@ -75,6 +98,7 @@ export function daystart({ t, lang }, d = {}) {
   return `<div class="fi-sheet fi-narrow fi-day">
     <h2 id="fi-screen-title" class="fi-sr">${esc(dayName)}</h2>
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
+    ${weekBanner}${themeBanner}${endlessBanner}
     ${airline ? `<div class="fi-newair" data-airline="${esc(airline)}">${icon('contract')}<div><small>${esc(t('day.new'))}</small><b>${esc(AIRLINE_NAMES[airline] ?? airline)}</b></div></div>` : ''}
     ${flights.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol>${flights.slice(0, 5).map(f => flightRow(lang, f)).join('')}</ol></div>` : ''}
     <div class="fi-actions">${button('go', t('day.go'), { cls: 'primary big', ico: 'takeoff' })}</div>
@@ -85,7 +109,7 @@ export function pause({ t }) {
   return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title" class="fi-big">${esc(t('pause.title'))}</h2><div class="fi-actions column">
     ${button('resume', t('pause.resume'), { cls: 'primary big', ico: 'play' })}
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
-    ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow' })}
+    ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div></div>`;
 }
 
@@ -99,7 +123,7 @@ const toggle = (t, key, on) => segment(t, key, ['on', 'off'], on ? 'on' : 'off',
 export function settings({ t, lang }, d = {}) {
   return `<div class="fi-sheet">${head(t, t('common.settings'))}
     ${segment(t, 'lang', ['lb', 'en'], lang, v => (v === 'lb' ? 'Lëtzebuergesch' : 'English'))}
-    ${toggle(t, 'sound', d.sound !== false)}${toggle(t, 'music', d.music !== false)}
+    ${toggle(t, 'sound', d.sound !== false)}${toggle(t, 'music', d.music !== false)}${toggle(t, 'hints', d.hints !== false)}
     ${segment(t, 'quality', ['auto', 'low', 'medium', 'high'], d.quality ?? 'auto', v => t(`quality.${v}`))}
     ${segment(t, 'weather', Object.keys(WEATHER_ICON), d.weather ?? 'random', v => t(`weather.${v}`), v => WEATHER_ICON[v])}
     ${segment(t, 'time', Object.keys(TIME_ICON), d.time ?? 'random', v => t(`time.${v}`), v => TIME_ICON[v])}
@@ -116,6 +140,7 @@ export const medalsRow = (n, t, cls = '') => `<div class="fi-medals${cls ? ` ${c
   `<span class="${i < n ? 'on' : ''}" data-tier="${i + 1}" style="--i:${i}">${icon('medal')}</span>`).join('')}</div>`;
 
 export function practice({ t }, d = {}) {
+  const tab = d.tab === 'activities' ? 'activities' : 'landings';
   const pick = { type: 'narrow', difficulty: 'easy', view: 'chase', ghost: false, ...d };
   const medals = d.medals && typeof d.medals === 'object' ? d.medals : {};
   const totalMedals = CHALLENGES.reduce((sum, ch) => sum + Math.max(0, Math.min(3, Math.floor(Number(medals[ch.id]) || 0))), 0);
@@ -136,9 +161,12 @@ export function practice({ t }, d = {}) {
     return `<li class="fi-ch-item"><button type="button" class="fi-ch-card" data-a="challenge" data-id="${esc(ch.id)}" data-medals="${got}">${body}</button></li>`;
   }).join('');
 
-  return `<div class="fi-sheet fi-wide fi-practice">
-    ${head(t, t('practice.title'))}
-    <section class="fi-panel" aria-labelledby="fi-pr-free">
+  const tabsHtml = `<div class="fi-tabs fi-pr-tabs" role="tablist" aria-label="${esc(t('practice.title'))}">
+    <button type="button" role="tab" data-a="practiceTab" data-v="landings" aria-selected="${tab === 'landings'}" tabindex="${tab === 'landings' ? '0' : '-1'}">${icon('joystick')}<span>${esc(t('practice.tab.landings'))}</span></button>
+    <button type="button" role="tab" data-a="practiceTab" data-v="activities" aria-selected="${tab === 'activities'}" tabindex="${tab === 'activities' ? '0' : '-1'}">${icon('star')}<span>${esc(t('practice.tab.activities'))}</span></button>
+  </div>`;
+
+  const landingsBody = `<section class="fi-panel" aria-labelledby="fi-pr-free">
       <div class="fi-panel-head"><span class="fi-panel-ico">${icon('joystick')}</span><div><h3 id="fi-pr-free">${esc(t('practice.free'))}</h3></div></div>
       ${group('type', 'practice.plane', v => `type.${v}`)}${group('difficulty', 'practice.level', v => `practice.${v}`)}${group('view', 'practice.view', v => `practice.${v}`)}
       <div class="fi-ghost-row">
@@ -153,7 +181,12 @@ export function practice({ t }, d = {}) {
         <div><h3 id="fi-pr-ch">${esc(t('practice.challenges'))}</h3><small>${esc(t('practice.challengesSub', { n: totalMedals, max: CHALLENGES.length * 3 }))}</small></div>
       </div>
       <ol class="fi-challenges">${cards}</ol>
-    </section>
+    </section>`;
+
+  return `<div class="fi-sheet fi-wide fi-practice">
+    ${head(t, t('practice.title'))}
+    ${tabsHtml}
+    ${tab === 'activities' ? activitiesPanel({ t }, d) : landingsBody}
   </div>`;
 }
 
@@ -172,7 +205,7 @@ export function challengeResult({ t }, d = {}) {
     : `${legs}<div class="fi-facts plain">
         ${fact('landing.vs', `${Math.abs(r.vs ?? 0).toFixed(1)} m/s`)}${fact('landing.offset', `${Math.abs(r.offset ?? 0).toFixed(1)} m`)}
         ${fact('landing.dist', `${Math.round(r.dist ?? 0)} m`)}${fact('landing.bounce', t(r.bounce ? 'landing.yes' : 'landing.no'))}
-      </div>${passed ? '' : `<p class="fi-hint">${esc(t('challenge.failText'))}</p>`}`;
+      </div>`;
   const medalLabel = ev.medals >= 1 && ev.medals <= 3 ? t(`challenge.medal${ev.medals}`) : '';
   return `<div class="fi-sheet fi-narrow fi-result fi-ch-result">
     <header class="fi-head">
@@ -183,10 +216,11 @@ export function challengeResult({ t }, d = {}) {
     ${medalsRow(ev.medals, t, 'big')}
     ${medalLabel ? `<p class="fi-medal-tag" data-tier="${ev.medals}">${icon('medal')}<span>${esc(medalLabel)}</span>${d.newBest ? ` · ${esc(t('challenge.newBest'))}` : ''}</p>` : ''}
     ${ticket(main, icon(passed ? 'medal' : around ? 'takeoff' : 'land'), 'pass')}
+    ${!around && !passed ? `<p class="fi-hint">${esc(t('challenge.failText'))}</p>` : ''}
     <div class="fi-actions">
       ${d.nextChallenge ? button('challenge', t('challenge.next'), { cls: 'primary big', ico: 'takeoff', data: `data-id="${esc(d.nextChallenge.id)}"` }) : ''}
       ${button('challenge', t('challenge.again'), { cls: d.nextChallenge ? '' : 'primary big', ico: 'joystick', data: `data-id="${esc(ch.id)}"` })}
-      ${button('challengeBack', t('challenge.list'), { cls: 'quiet', ico: 'arrow' })}
+      ${button('challengeBack', t('challenge.list'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     </div>
   </div>`;
 }

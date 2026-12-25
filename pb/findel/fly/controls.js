@@ -44,7 +44,11 @@ export function createControls({ pad, knob, base, brake, throttle, onKey }) {
 
   const typing = (e) => /^(input|textarea|select)$/i.test(e.target?.tagName || "");
   on(window, "keydown", (e) => {
-    if (!active || typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!active) {
+      if ((e.code === "Escape" || e.code === "Enter") && !e.repeat && onKey(e.code, e.shiftKey)) e.preventDefault();
+      return;
+    }
     const k = KEYS[e.code];
     if (k) { if (k === "brake" && e.target?.tagName === "BUTTON") return; held.add(k); input.touched = true; e.preventDefault(); return; }
     if (!e.repeat && onKey(e.code, e.shiftKey)) e.preventDefault();

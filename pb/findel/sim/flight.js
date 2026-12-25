@@ -26,10 +26,11 @@ const cached = (key, make) => { if (!trackCache.has(key)) trackCache.set(key, ma
 
 /** Metres to touchdown at the place where arrivals come into the picture. */
 export const SPAWN_TO_GO = 5750;
-export function approachTrack(dir, side) {
-  return cached(`in${dir}${side}`, () => airTrack(
+export const GUIDED_TOUCHDOWN = 550; // Day 1 lands smoothly in the mid touchdown zone near exit C so the first plane parks in < 30 s
+export function approachTrack(dir, side, td = TOUCHDOWN) {
+  return cached(`in${dir}${side}${td}`, () => airTrack(
     [[-4750, side * 2100], [-2700, 0], [AIR_END, 0]].map(([u, z]) => ({ x: xOf(dir, u), z })), 1300,
-    (from, toEnd) => glideHeight(toEnd - (AIR_END - TOUCHDOWN))));
+    (from, toEnd) => glideHeight(toEnd - (AIR_END - td))));
 }
 /** Seconds from the spawn point to touchdown for a type, flown once and remembered. */
 export function approachTime(type) {
@@ -143,7 +144,7 @@ export function flyStep(c, dt, slow = 1) {
   setSpeed(c, target, c.climbing ? 4 : 7, 5, dt);
   c.s += c.v * dt;
   sample(c.track, c.s, c);
-  c.toGo = c.climbing ? 0 : c.track.length - c.s - (AIR_END - TOUCHDOWN);
+  c.toGo = c.climbing ? 0 : c.track.length - c.s - (AIR_END - (c.td ?? TOUCHDOWN));
   const slope = Math.atan2(c.y - wasY, c.v * dt), bank = Math.atan(c.v * wrap(c.h - before) / dt / 24);
   const lift = c.climbing ? 5 : 6;
   attitude(c, clamp(slope + lift * DEG, -3 * DEG, 14 * DEG), clamp(bank, -28 * DEG, 28 * DEG), dt, 5);
@@ -152,23 +153,30 @@ export function flyStep(c, dt, slow = 1) {
 /** Rolls after touchdown until the turn-off, then taxis. */
 export function rollStep(c, dt) {
   const end = c.mover.res * STEP, left = end - c.s;
-  let target = Math.sqrt(2 * 2.4 * Math.max(0, left - 0.3));
-  let brake = 4.5, up = 2.2;
+  const brisk = c.guided ? 1.18 : 1;
+  let target = Math.sqrt(2 * (c.guided ? 4.4 : 3.5) * Math.max(0, left - 0.3));
+  let brake = c.guided ? 5.6 : 4.8, up = c.guided ? 4.4 : 3.5;
   if (c.rolling) {
-    const exitSpeed = limitAt(c.track, c.turnS + 15), dist = Math.max(0, c.turnS - c.s);
+    const exitSpeed = limitAt(c.track, c.turnS + 15) * brisk, dist = Math.max(0, c.turnS - c.s);
     const afterTurn = Math.max(0, end - c.turnS - 0.3);
     const capTurn = Math.min(exitSpeed, Math.sqrt(2 * 3.0 * afterTurn));
     const resLimit = end <= c.turnS ? Math.sqrt(2 * 7.5 * Math.max(0, left - 0.3)) : Math.sqrt(capTurn ** 2 + 2 * 7.5 * dist);
     target = Math.min(resLimit, Math.max(exitSpeed, c.v - 0.35 * 0.35), Math.sqrt(exitSpeed ** 2 + 2 * (c.early ? 8.5 : 7.5) * dist));
     brake = 12; up = 0;
     if (dist <= 0) c.rolling = false;
-  } else target = Math.min(target, limitAt(c.track, c.s + c.v * 0.3));
+  } else target = Math.min(target, limitAt(c.track, c.s + c.v * 0.3) * brisk);
   setSpeed(c, target, up, brake, dt);
   if (left < 0.25 && c.v < 1) c.v = 0;
   c.s = Math.min(end, c.s + c.v * dt);
   if (c.s >= end) { c.v = 0; c.acc = 0; }
   c.mover.s = c.s; c.mover.v = c.v;
   sample(c.track, c.s, c);
+  if (c.blendX || c.blendZ || c.blendH) {
+    const decay = Math.max(0, 1 - dt * 3);
+    c.blendX *= decay; c.blendZ *= decay; c.blendH *= decay;
+    if (Math.abs(c.blendX) < 1e-4 && Math.abs(c.blendZ) < 1e-4 && Math.abs(c.blendH) < 1e-4) c.blendX = c.blendZ = c.blendH = 0;
+    c.x += c.blendX; c.z += c.blendZ; c.h += c.blendH;
+  }
   c.y = 0;
   c.sinceTouch += dt;
   attitude(c, c.sinceTouch < 0.7 ? c.pitch : 0, 0, dt, 3.5);

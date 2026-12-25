@@ -49,34 +49,79 @@ function normals(THREE, h, n, step, tone) {
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-const PARS = /* glsl */`uniform sampler2D uLand, uShape, uNoise, uCrown; uniform vec4 uMap; varying vec3 vW; vec4 gShape; vec4 gCrown;`;
+const PARS = /* glsl */`uniform sampler2D uLand, uShape, uNoise, uCrown; uniform vec4 uMap; varying vec3 vW; vec4 gShape; vec4 gCrown; vec3 gDetailN;`;
 const COLOUR = /* glsl */`{
   vec2 p = vW.xz; float dist = distance(cameraPosition, vW);
-  vec4 n1 = texture2D(uNoise, p * 0.0021), n2 = mix(texture2D(uNoise, p * 0.027), texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.0061), 0.35 + 0.65 * smoothstep(250.0, 1100.0, dist));      // the small tile would show as stripes from afar
-  vec2 warp = (n2.gb - 0.5) * 7.0 + (n1.gb - 0.5) * 4.0;
+  // Multi-angle rotated noise avoids any visible grid repetition across wide fields
+  vec2 r1 = mat2(0.80, 0.60, -0.60, 0.80) * p;
+  vec2 r2 = mat2(0.92, -0.39, 0.39, 0.92) * p;
+  vec4 n1 = texture2D(uNoise, p * 0.0017 + vec2(0.11, 0.37));
+  vec4 n2 = mix(texture2D(uNoise, r1 * 0.0145), texture2D(uNoise, r2 * 0.0049 + 0.23), 0.35 + 0.65 * smoothstep(240.0, 1200.0, dist));
+  vec4 n3 = texture2D(uNoise, r2 * 0.037 + 0.61);
+  vec2 warp = (n2.gb - 0.5) * 6.5 + (n1.gb - 0.5) * 4.5;
   vec2 uv = (p + warp * uMap.w) * uMap.x + 0.5;
   vec3 c = texture2D(uLand, uv).rgb;
+
+  // Detect real field boundaries / hedgerows from neighbouring land map samples so fields have 3D edges from 200-600 m
+  float stepUv = (uMap.w > 2.0 ? 28.0 : 12.0) * uMap.x;
+  vec3 cX = texture2D(uLand, uv + vec2(stepUv, 0.0)).rgb;
+  vec3 cZ = texture2D(uLand, uv + vec2(0.0, stepUv)).rgb;
+  float dxC = length(cX - c), dzC = length(cZ - c);
+  float hedge = smoothstep(0.045, 0.16, dxC + dzC) * (1.0 - smoothstep(1400.0, 6500.0, dist));
+
   gShape = texture2D(uShape, (p * uMap.x + 0.5) * uMap.y + uMap.z);
-  float near = 1.0 - smoothstep(300.0, 1500.0, dist);
+  float near = 1.0 - smoothstep(320.0, 1600.0, dist);
+  float midView = 1.0 - smoothstep(900.0, 4800.0, dist);
   float forest = smoothstep(0.10, 0.035, c.b) * smoothstep(0.30, 0.16, c.g);
-  float up = smoothstep(0.12, 0.34, gShape.a); c = mix(c, vec3(0.050, 0.120, 0.028) * (0.8 + 0.4 * n1.r), up * (1.0 - forest)); forest = max(forest, up);
+  float canopyH = gShape.a;
+  float up = smoothstep(0.10, 0.34, canopyH);
+  c = mix(c, vec3(0.048, 0.118, 0.028) * (0.80 + 0.40 * n1.r), up * (1.0 - forest));
+  forest = max(forest, up);
+
+  // Multi-scale forest crowns + shaded tree-line skirt along forest edges so woods read as raised 3D masses
   gCrown = texture2D(uCrown, p * 0.0076 + n1.rg * 0.12);
-  vec4 big = texture2D(uCrown, p * 0.0031 + 0.37);
-  vec4 fine = texture2D(uNoise, p * 0.19);
-  gCrown = mix(gCrown, texture2D(uCrown, p.yx * 0.0137 + n1.gr * 0.1), 0.38);
-  vec3 wood = c * mix(0.70, 1.32, gCrown.b) * mix(0.86, 1.18, big.b) * (1.0 + (fine.b - 0.5) * 0.5 * near) * mix(vec3(0.92, 1.0, 0.95), vec3(1.2, 1.08, 0.82), gCrown.a * gCrown.a);
-  vec3 open = c * (0.86 + 0.28 * n2.r) * (1.0 + (fine.b - 0.5) * 0.34 * near) * mix(vec3(1.0), vec3(1.07, 1.02, 0.86), smoothstep(0.45, 0.8, n1.g) * 0.8);
-  vec3 mixd = mix(open, wood, forest); diffuseColor.rgb = mix(vec3(dot(mixd, vec3(0.3, 0.6, 0.1))), mixd, 0.80) * vec3(1.0, 0.90, 0.98); gCrown.a = forest;
+  vec4 cr2 = texture2D(uCrown, r1 * 0.0137 + n1.gr * 0.10);
+  vec4 big = texture2D(uCrown, r2 * 0.0031 + 0.37);
+  vec4 fine = texture2D(uNoise, r1 * 0.17);
+  gCrown = mix(gCrown, cr2, 0.40);
+  float forestEdge = forest * smoothstep(0.55, 0.08, canopyH) + (1.0 - forest) * smoothstep(0.02, 0.15, canopyH) * 0.75;
+  float edgeAO = 1.0 - 0.36 * clamp(forestEdge, 0.0, 1.0) * (0.55 + 0.45 * (1.0 - gCrown.b));
+  vec3 crownTint = mix(vec3(0.84, 0.96, 0.88), vec3(1.22, 1.08, 0.78), gCrown.a * gCrown.a);
+  vec3 wood = c * mix(0.62, 1.38, gCrown.b) * mix(0.82, 1.22, big.b) * edgeAO * (1.0 + (fine.b - 0.5) * 0.48 * near) * crownTint;
+
+  // Open fields: gentle per-patch crop furrows, hedgerow border shading, and subtle rolling relief (never flat)
+  float fAng = floor(n1.r * 4.0) * 0.7854 + 0.25;
+  vec2 fDir = vec2(cos(fAng), sin(fAng));
+  float fCoord = dot(p, fDir) * 0.42;
+  float fw = fwidth(fCoord);
+  float furrow = sin(fCoord + (n2.g - 0.5) * 1.6) * (1.0 - smoothstep(0.35, 1.4, fw)) * midView;
+  float isArable = smoothstep(0.06, 0.20, c.r + c.g - c.b * 1.4) * (1.0 - forest);
+  vec3 open = c * (0.87 + 0.24 * n2.r + 0.10 * (n3.g - 0.5) * midView) * (1.0 + (fine.b - 0.5) * 0.28 * near);
+  open *= 1.0 + furrow * 0.055 * isArable;
+  open *= mix(vec3(1.0), vec3(1.07, 1.02, 0.86), smoothstep(0.45, 0.80, n1.g) * 0.75);
+  // Darken hedgerows & field borders slightly (like tree-lined lanes and grass banks)
+  vec3 hedgeCol = mix(open * 0.62, vec3(0.055, 0.115, 0.038), 0.45);
+  open = mix(open, hedgeCol, hedge * (1.0 - forest) * 0.62);
+
+  // Per-pixel micro-normal contribution for both fields (hedgerows + furrows + soil) and forest crowns
+  vec2 hGrad = vec2(dxC - dzC * 0.3, dzC + dxC * 0.3);
+  vec2 fieldBump = (fDir * cos(fCoord) * 0.14 * isArable * (1.0 - smoothstep(0.35, 1.4, fw)) + (n2.rg - 0.5) * 0.26 + hGrad * 1.8 * hedge) * midView;
+  vec2 woodBump = (gCrown.rg - 0.5) * 1.55 + (big.rg - 0.5) * 0.65;
+  gDetailN = vec3(mix(fieldBump.x, woodBump.x, forest), 0.0, mix(fieldBump.y, woodBump.y, forest));
+
+  vec3 mixd = mix(open, wood, forest);
+  diffuseColor.rgb = mix(vec3(dot(mixd, vec3(0.3, 0.6, 0.1))), mixd, 0.82) * vec3(1.0, 0.91, 0.98);
+  gCrown.a = forest;
 }`;
 const NORMAL = /* glsl */`{
   vec3 w = normalize(vec3(gShape.r * 2.0 - 1.0, max(gShape.g, 0.05), gShape.b * 2.0 - 1.0));
-  w = normalize(w + vec3((gCrown.r - 0.5) * 1.35, 0.0, (gCrown.g - 0.5) * 1.35) * gCrown.a);
+  w = normalize(w + gDetailN);
   normal = normalize((viewMatrix * vec4(w, 0.0)).xyz);
 }`;
 
 export function createTerrain(THREE, { data, noise, crown, quality, pools }) {
   const { nearN: N, nearStep: S, farN: F, farStep: G } = data.grid, own = [], meshes = [];
-  const loose = { low: 2.2, medium: 1.6, high: 0.85 }[quality] ?? 1.6;
+  const loose = { low: 3.8, medium: 1.65, high: 0.85 }[quality] ?? 1.65;
   const airDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 2100), Math.max(0, Math.abs(z + 150) - 550));
   const skin = new Float32Array(N * N); for (let i = 0; i < skin.length; i++) skin[i] = data.nearH[i] + data.nearC[i];
   const near = rtin(skin, N, (i, j) => 1 / (loose * (0.7 + airDist(i * S - NEAR_HALF, j * S - NEAR_HALF) * 0.0046)));

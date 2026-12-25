@@ -33,8 +33,7 @@ function tramStop(s, groundY) {
   const x0 = 872, x1 = 938, z = -655, y = Math.max(groundY(880, z), groundY(930, z)) + 0.1; s.seed = 1;
   s.box((x0 + x1) / 2, z, x1 - x0, 5, y - 4, y + 0.35, 0xb7b0a3, PAT.stone, { roof: 0xc2bbae, roofPat: PAT.stone }); s.box((x0 + x1) / 2, z, 34, 4.4, y + 3.6, y + 3.85, 0x3a3f42, 0, { bottom: true }); for (const u of [-14, 0, 14]) { s.box(905 + u, z, 0.3, 0.3, y, y + 3.6, 0x3a3f42); s.box(905 + u + 4, z, 6, 0.12, y + 0.4, y + 2.6, 0x9cc0c4, PAT.glass); }
   for (const u of [-28, 0, 28]) { s.tube(905 + u, z + 0.01, 0.16, 0.12, y, y + 7.4, 0x2f3437, { seg: 6 }); s.box(905 + u, z, 0.16, 9.6, y + 6.6, y + 6.75, 0x2f3437); }
-  /* a tram waits: seven light cars, dark windows */
-  for (let k = 0; k < 7; k++) { const x = 884 + k * 6.6; s.box(x, z - 4.6, 6.3, 2.65, y + 0.25, y + 1.25, [0x8f7bb5, 0x7fa0c4, 0x86b9b2, 0xc9b36a, 0xd19a6a, 0xc77a86, 0x9a86b8][k]); s.box(x, z - 4.6, 6.3, 2.62, y + 1.25, y + 2.7, 0x9aa7ab, PAT.glass); s.box(x, z - 4.6, 6.3, 2.65, y + 2.7, y + 3.3, 0xe4e6e4, 0, { roof: 0xb9bdbb }); }
+  // The live articulated tram is built in life.js and stops right alongside this platform
 }
 
 function bought(home, chunk) {

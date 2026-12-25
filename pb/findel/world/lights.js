@@ -14,8 +14,9 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_Position.z -= 0.0005 * gl_Position.w;
   vec3 to = cameraPosition - position; float dist = length(to), face = dot(aLook.xy, to.xz) / max(1.0, length(to.xz)), aimed = step(0.1, length(aLook.xy));
   vec3 tint = mix(aA, mix(aB, aA, step(0.0, face)), aimed); float power = mix(1.0, 0.25 + 0.75 * smoothstep(0.05, 0.7, abs(face)), aimed) * slotOf(aHow.x);
-  power *= aHow.y > 3.5 ? uOn.z : aHow.y > 2.5 ? uOn.y : uOn.x;
-  if (aHow.y == 1.0) power *= 1.8 * step(abs(fract(uTime * 1.6 - aHow.z) - 0.5), 0.035); else if (aHow.y == 2.0) power *= 0.25 + 0.75 * smoothstep(0.1, 0.5, sin(uTime * 2.6 + aHow.z * 6.0));
+  power *= aHow.y > 3.5 ? uOn.z : aHow.y > 2.5 ? uOn.y : aHow.y == 2.0 ? max(uOn.x, 0.48) : uOn.x;
+  if (aHow.y == 1.0) power *= 1.8 * step(abs(fract(uTime * 1.6 - aHow.z) - 0.5), 0.035);
+  else if (aHow.y == 2.0) { float cyc = fract(uTime * 0.68 + aHow.z); float pulse = smoothstep(0.0, 0.06, cyc) * smoothstep(0.42, 0.28, cyc); power *= 0.06 + 1.35 * pulse; }
   power *= exp(-dist * uFog); float px = aLook.z * uPx * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z) * (aHow.y == 3.0 ? 1.0 : 0.35 + 0.65 * uOn.x), least = aHow.w; gl_PointSize = min(max(px, least), 9.0 + sqrt(max(px - 9.0, 0.0)) * 2.2);
   vTint = vec4(tint, power * clamp(px / least * 1.3, 0.16, 1.0)); if (power < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
@@ -72,8 +73,18 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     if (p.kind > 0) walk(p.pts, 46, (x, z, ux, uz) => { if (far(x, z)) return; side = -side; const lx = x - uz * side * (p.w / 2 + 1), lz = z + ux * side * (p.w / 2 + 1), y = groundY(lx, lz); pools.add(x, z, 19, 2, 0.6); lamp(lx, y + 8, lz, AMBER, { size: 6, mode: LAMP, least: 1.7 }); });
   }
   pools.add(750, -664, 80, 2, 0.8);
-  /* red warning lamps on everything tall */
-  for (const [x, y, z] of [[-217.5, 42.4, -345], [-1031, 55.6, 609], [-1190, 41.2, 570], [-1285, 41, 570], [-1093, 41, 570], [696, 26, -656], [802, 26, -656], [-4700, 109, -1900], [-4638, 109, -1934], [-4578, 117, -1966]]) lamp(x, y + (x < -4000 ? groundY(x, z) : 0), z, RED, { size: 9, mode: BLINK, phase: Math.abs(x) % 1, least: 3 });
+  /* blinking red aviation obstacle beacons on every tall structure (tower, radars, hangars, terminal, Skypark, cargo, Kirchberg) */
+  const beacons = [
+    [-217.5, 42.4, -345], [-1031, 55.6, 609], [-1058, 25.4, 574],
+    [-1286, 40.6, 598], [-1092, 40.6, 598], [-1286, 34.8, 505], [-1092, 34.8, 505],
+    [-1417, 20.6, 500], [-1332, 20.6, 556], [-676, 17.6, -372],
+    [696, 25.8, -656], [802, 25.8, -656], [696, 25.8, -539], [802, 25.8, -539],
+    [315, 43.2, -595], [675, 43.2, -635],
+    [-4700, 109, -1900], [-4638, 109, -1934], [-4578, 117, -1966], [-5060, 84, -1720], [-3940, 74, -2130],
+  ];
+  for (const [x, y, z] of beacons) lamp(x, y + (x < -4000 ? groundY(x, z) : 0), z, RED, { size: 10, mode: BLINK, phase: (Math.abs(x * 0.013 + z * 0.007)) % 1, least: 3.2 });
+  within('item:tower2', () => { lamp(262, 60.4, -585, RED, { size: 11, mode: BLINK, phase: 0.35, least: 3.4 }); });
+  within('zone:cargo', () => { for (const [x, y, z] of [[1724, 15.2, -325], [1724, 15.2, -612], [1568, 15.0, -596]]) lamp(x, y, z, RED, { size: 9, mode: BLINK, phase: (Math.abs(x * 0.017)) % 1, least: 3 }); });
   pools.done();
 
   const g = new THREE.BufferGeometry(), put = (name, list, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, n)); put('position', pos, 3); put('aA', A, 3); put('aB', B, 3); put('aLook', look, 4); put('aHow', how, 4);

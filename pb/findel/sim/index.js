@@ -2,7 +2,7 @@
 import { createRng, hashSeed } from "./rng.js";
 import { createTraffic } from "./traffic.js";
 import { makeSchedule, VOLUME, clockAt, DAY_SECONDS } from "./schedule.js";
-import { newCareer, kitOf, weekCareer } from "./career.js";
+import { newCareer, kitOf, weekCareer, MAX_TIER } from "./career.js";
 import * as P from "./plane.js";
 import * as F from "./flight.js";
 import { createScore } from "./score.js";
@@ -10,6 +10,9 @@ import { createStaff } from "./staff.js";
 import { createService } from "./service.js";
 import { createEvents } from "./events.js";
 import { createAutopilot } from "./autopilot.js";
+import { pickTheme, buildTheme, calibrateTheme } from "./themes.js";
+import { endlessStateOf, pickEndlessTarget, calibrateEndlessTarget } from "./endless.js";
+import { weekSpec } from "./weeks.js";
 
 const DT = 1 / 30, MAX_STEPS = 400;
 const LAST_CLIMB = 700;               // metres after the last lift-off until the report card
@@ -18,15 +21,18 @@ const LAST_CLIMB = 700;               // metres after the last lift-off until th
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
  * `weather` only picks event variants (never money/points). `specials`: enable rare visitor types (tier 2+). `autopilot`: true plays by itself (menu background).
  */
-export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun", specials = false } = {}) {
+export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = undefined, weather = "sun", specials = false, theme = undefined } = {}) {
   const career = mode === "week" ? weekCareer() : save ?? newCareer(), dayNumber = mode === "week" ? 1 : day ?? career.day;
   const guided = mode === "tutorial" || (mode === "career" && dayNumber === 1);
+  const baseSeed = seed ?? career.seed;
+  const week = mode === "week" ? weekSpec(baseSeed) : null;
+  const runwayDir = dir ?? week?.dir ?? "24";
   const S = {
-    mode, day: dayNumber, dir, t: 0, step: 0, rng: createRng(hashSeed(`${seed ?? career.seed}|${dayNumber}|${mode}`)), kit: kitOf(career),
-    traffic: createTraffic(), planes: [], nextId: 1, runway: { dir, busyBy: null, blocked: false }, queue: [], out: [],
+    mode, day: dayNumber, dir: runwayDir, t: 0, step: 0, rng: createRng(hashSeed(`${baseSeed}|${dayNumber}|${mode}`)), kit: kitOf(career),
+    traffic: createTraffic(), planes: [], nextId: 1, runway: { dir: runwayDir, busyBy: null, blocked: false }, queue: [], out: [], theme: null, endless: null, week,
   };
   const state = S.state = {
-    t: 0, clock: clockAt(0), money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, focus: null, guided, over: false,
+    t: 0, clock: clockAt(0), money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, theme: null, endless: null, week: week ? { id: week.id, index: week.index, seed: week.seed, dir: runwayDir, params: week.params } : null, focus: null, guided, over: false,
   };
   S.emit = (type, c = null, data = null) => S.out.push({ type, ...(c ? { plane: c.id, x: c.x, z: c.z } : null), ...data });
   S.score = createScore(S, career);
@@ -39,7 +45,28 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   else if (earlyDay) S.kit.patience *= 1.35;
   const pilot = autopilot ? createAutopilot() : null;
 
-  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials && !guided, ...(earlyDay ? { flights: 4 + dayNumber * 2, even: true, minGap: 44 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
+  if (!guided && theme !== false) {
+    if (typeof theme === "string") S.theme = buildTheme(theme, S.kit, createRng(hashSeed(`${baseSeed}|themePick|${dayNumber}|${theme}`)));
+    else if (theme && typeof theme === "object") S.theme = theme;
+    else if (week?.theme) {
+      S.theme = buildTheme(week.theme, S.kit, createRng(hashSeed(`${baseSeed}|weekTheme|${week.id}`)));
+      if (S.theme && week.airline && S.theme.id === "anniversary") {
+        S.theme = { ...S.theme, bonus: { ...S.theme.bonus, airline: week.airline }, params: { ...S.theme.params, airline: week.airline }, schedule: { ...S.theme.schedule, airlineBoost: { [week.airline]: 3.5 }, guaranteeAirline: week.airline } };
+      }
+    } else if (mode === "career" && !earlyDay) S.theme = pickTheme(baseSeed, dayNumber, S.kit, { prevId: career.lastTheme ?? null });
+  }
+
+  const weekSchedule = week ? { flights: week.schedule.flights, night: week.schedule.night, ...(week.schedule.nightGap ? { nightGap: week.schedule.nightGap } : null), specials: !!week.specials, theme: { ...(S.theme ?? {}), schedule: { ...(S.theme?.schedule ?? {}), ...week.schedule, extraFlights: 0, extraNight: 0 } } } : null;
+  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials && !guided, theme: S.theme, ...(weekSchedule ?? null), ...(earlyDay ? { flights: 4 + dayNumber * 2, even: true, minGap: 44 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
+  if (S.theme) {
+    S.theme = calibrateTheme(S.theme, S.rows);
+    state.theme = { id: S.theme.id, params: S.theme.params, bonus: S.theme.bonus };
+  }
+  if (mode === "career" && !guided && S.kit.tier >= MAX_TIER) {
+    const es = endlessStateOf(career);
+    S.endless = calibrateEndlessTarget(pickEndlessTarget(baseSeed, dayNumber, es.level, S.kit), S.rows);
+    state.endless = S.endless ? { level: S.endless.level, kind: S.endless.kind, target: S.endless.target, money: S.endless.money, points: S.endless.points, params: S.endless.params } : null;
+  }
   state.schedule = S.rows;
   for (const row of S.rows) if (row.arrAt === null) { const c = P.spawnParked(S, row); row.plane = c.id; c.parkedAt = 0; S.service.finish(c); }
 

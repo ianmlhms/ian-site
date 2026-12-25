@@ -54,13 +54,14 @@ export function createAudio(win = window) {
     limiter.threshold.value = -14; limiter.ratio.value = 8;
     limiter.connect(ctx.destination);
     master = bus(level.master, limiter);
-    engineBus = bus(0.7, master);
+    engineBus = bus(0.68, master);
     sfxBus = bus(0.9, master);
-    musicBus = bus(0.55, master);
+    musicBus = bus(0.68, master);
     noise = noiseBuffer(ctx);
-    const air = bus(0.5, master);
-    rain = loopNoise(ctx, noise, air, { type: 'highpass', freq: 1400 });
-    wind = loopNoise(ctx, noise, air, { type: 'bandpass', freq: 320, q: 0.9 });
+    const air = bus(0.45, master);
+    // Warm bandpass rain (never raw highpass static hiss) + low wind rumble
+    rain = loopNoise(ctx, noise, air, { type: 'bandpass', freq: 1350, q: 0.65 });
+    wind = loopNoise(ctx, noise, air, { type: 'bandpass', freq: 290, q: 0.9 });
     music = createMusic(ctx, musicBus);
     music.setNight(nightLevel);
     mixTimer = win.setInterval(mix, MIX_MS);

@@ -68,7 +68,8 @@ function resolveGoals(goalList, unlockedSet) {
 function goalCard(t, entry) {
   const titleKey = `goal.${entry.id}.title`;
   const textKey = `goal.${entry.id}.text`;
-  const title = has(titleKey) ? t(titleKey) : humanizeId(entry.id);
+  const endlessKey = `endless.goal.${entry.id}`;
+  const title = has(titleKey) ? t(titleKey) : has(endlessKey) ? t(endlessKey) : humanizeId(entry.id);
   const text = has(textKey) ? t(textKey) : '';
   const hasProgress = !entry.done && entry.progress !== null && entry.target !== null;
   const pct = hasProgress ? Math.max(0, Math.min(1, entry.progress / entry.target)) : 0;
