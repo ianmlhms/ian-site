@@ -26,6 +26,7 @@ import { CHALLENGES, challengeStart } from './challenges.js';
 import { perfectBot } from './bots.js';
 import { createSim } from '../sim/index.js';
 import { newCareer } from '../sim/career.js';
+import { STANDS } from '../airport.js';
 import { createStore } from '../save.js';
 import { SPECIAL_IDS } from '../models/index.js';
 import { paintLivery } from '../models/livery.js';
@@ -210,7 +211,7 @@ export function testFlowAndStateBugs() {
     const ghostView = createGhostView(c.THREE, { scene: stage.scene, models: c.models, groundY: c.world.groundY });
     ghostView.setEnabled(true);
     const rig = { enabled: true, goal: { yaw: 0, dist: 200 } };
-    let frozen = false, medals = {}, logged = [], stopEng = 0;
+    let frozen = false, medals = {}, logged = [], stopEng = 0, chDone = null;
     const shots = { cancel() {} };
     const ui = { screen() {}, tutorial() {}, eventSheet() {}, wantIcons() {}, toast() {} };
     const fly = createFly({ THREE: c.THREE, scene: stage.scene, world: c.world, models: c.models, env: c.env, audio: c.audio, lang: 'en', quality: 'medium' });
@@ -227,6 +228,7 @@ export function testFlowAndStateBugs() {
       onStopEngines() { stopEng++; },
       onChallengeStart() { frozen = true; },
       onSaveMedals(id, m, merge) { medals = merge(medals, id, m); return medals; },
+      onChallengeDone(d) { chDone = d; },
     });
 
     // Double-tap protection & stale fade cancellation on back button
@@ -257,6 +259,18 @@ export function testFlowAndStateBugs() {
     flow.endFly();
     assert.equal(ghostView.mesh.visible, false, 'abort mid-ghost hides ghost');
     assert.equal(frozen, false);
+
+    // Retrying an already-completed challenge and failing (go-around) must still keep nextChallenge unlocked!
+    medals = { calm: 2 }; chDone = null;
+    assert.equal(flow.startChallenge('calm', medals), true); runFade();
+    fly.session.goAround('player');
+    for (let k = 0; k < 250 && fly.stage === 'fly'; k++) flow.step(0.05);
+    assert.equal(fly.stage, 'card');
+    // Press Escape on card -> ok -> finish -> onDone -> fade -> onChallengeDone
+    c.win.dispatch('keydown', { code: 'Escape' });
+    runFade();
+    assert.ok(chDone && chDone.ev.passed === false, 'failed retry reports failed evaluation');
+    assert.equal(chDone.nextChallenge?.id, 'otherEnd', 'nextChallenge stays unlocked after failed retry');
 
     // Mid-day fly with very long frame & NaN dt + flyOut helper
     assert.equal(flow.startFly({ type: 'prop', airline: 'gutland', dir: '24', difficulty: 'easy', view: 'cockpit' }, 42), true); runFade();
@@ -401,6 +415,8 @@ export function testCamera() {
     const hills = (x, z) => (x > 1900 ? 35 : z < -700 ? 22 : 0);
     const clearance = createBuildingClearance(site, hills);
     assert.ok(clearance.count >= HERO_BOXES.length + 10);
+    for (const s of STANDS) assert.equal(clearance.roofAt(s.x, s.z), -Infinity, `stand ${s.id} must not sit inside a building clearance box`);
+    for (const rx of [-1500, 0, 1500]) assert.equal(clearance.roofAt(rx, 0), -Infinity, `runway x=${rx} must be clear of building boxes`);
 
     const cam = new c.THREE.PerspectiveCamera(36, 1.33, 2, 14000);
     let moves = 0;

@@ -21,7 +21,7 @@
    - Fixed state bugs:
      - **Pause during landing**: `act('pause')` ignored while `flyFlow.flying` is active; `tapWant`, `eventChoice`, `camera` also guarded while flying.
      - **Double taps**: guarded `tapFly`, `practice`, `challenge`, `play: new`, `play: day`, `startFly`, `startChallenge` against rapid double-taps; `fade()` supports `supersede: true` for system/back transitions so `fly.onDone` / `title` / `onRestart` are never silently dropped, while cancellation tokens prevent stale `startFly` fades from resurrecting after Back.
-     - **Back in middle of ghost or challenge**: `flyFlow.endFly()` increments token, hides ghost, aborts `fly`, resets `challengeRun = null` and `frozen = false`, and clears cached sky key.
+     - **Back in middle of ghost or challenge**: `flyFlow.endFly()` increments token, hides ghost, aborts `fly`, resets `challengeRun = null` and `frozen = false`, and clears cached sky key; retrying and failing an already-completed challenge preserves unlocked `nextChallenge`; `fly/controls.js` forwards `Escape`/`Enter` to `fly` during replay/card even after flight controls stop.
      - **Week mode after a challenge**: `prepare()` always runs `resetScene` (`endFly`, `clearTimers`, unfreeze sky); HUD receives `activeCareer()` (the week career during week mode, never `null`).
      - **Day end while returning from hand landing**: `onDayFlyDone` guards `!sim || mode !== 'day'` and checks `mode === 'day'` AFTER `heard(sim.events())` so the report camera is never hijacked.
      - **Save during landing**: landing progress & goals save immediately and once, while goal unlock toasts queue quietly until after `fly.hud` closes; `onCloud` never mutates `career` during a landing; `save.js` guards null `storage` and `win?.__pbTestMode`.
@@ -34,7 +34,7 @@
 
 5. **Camera improvements (`render/buildings.js`, `render/camera.js`, `render/shots.js`, `fly/view.js`)**:
    - **Gentler automatic follow**: removed rigid `k = 1` hard-lock; uses smooth bounded exponential easing on x/z/y/dist.
-   - **Never through ground or buildings**: new `render/buildings.js` builds a flat `Float32Array` AABB clearance map from `HERO_BOXES` (Terminal A, Skypark, Pier B, walkway, towers, hangars, radar, Cargo Center, tram stop) + all `site.json` buildings, clamping camera eye and forward near-plane probes above terrain and roofs.
+   - **Never through ground or buildings**: new `render/buildings.js` builds a flat `Float32Array` AABB clearance map from `HERO_BOXES` (Terminal A, Skypark, Pier B, walkway, towers, hangars, radar, L-shaped Cargo Center halls split cleanly to keep Z1–Z4 stands clear, tram stop) + reachable `site.json` buildings, clamping camera eye and forward near-plane probes above terrain and roofs (verified zero overlap with all 38 stands and the runway).
    - **Reduced motion (`prefers-reduced-motion: reduce`)**: disables title/practice turntable orbit, makes `flyTo` / `shots.go` / `shots.opening` jump cleanly without swoops, disables pan inertia glide, frames followed planes once without chasing, and sets `fly/view.js` shake/jolt/nod/FOV-zoom to `0`.
    - **Immediate touch priority**: `pointerdown` cancels `flight`, `speed`, and `shots` timers at once, pauses `follow` while a finger rests on screen, and any drag / two-finger touch / wheel / key cancels `follow` immediately; `visibilitychange` clears stuck pointers/keys on iPad app switch.
 

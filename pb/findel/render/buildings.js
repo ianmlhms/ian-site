@@ -20,7 +20,8 @@ export const HERO_BOXES = Object.freeze([
   [-1419, -1312, 498, 576, 20.5],   // White maintenance hall
   [-1042, -1020, 598, 620, 56.0],   // Primary radar tower & radome
   [-1066, -1050, 566, 582, 26.0],   // Secondary radome
-  [1460, 1798, -680, -298, 15.5],   // Cargo Center halls
+  [1700, 1798, -615, -300, 15.0],   // Cargo Center east hall (L-shape split to keep Z1-Z4 apron clear)
+  [1459, 1798, -701, -594, 15.0],   // Cargo Center north hall
   [-90, 345, -525, -415, 15.0],     // Cargo hangars behind G stands
   [870, 940, -662, -648, 18.0],     // Tram stop canopy & catenary
 ]);
@@ -41,6 +42,8 @@ export function createBuildingClearance(site = null, groundY = () => 0) {
         if (pz < z0) z0 = pz; if (pz > z1) z1 = pz;
       }
       if (!(x1 > x0 && z1 > z0)) continue;
+      if (x1 < -3200 || x0 > 3400 || z1 < -1600 || z0 > 1600) continue;     // outside camera reach
+      if (b.name === 'LuxCargo Handling' && z1 > -720) continue;            // exact L-shape covered in HERO_BOXES
       const base = groundY((x0 + x1) * 0.5, (z0 + z1) * 0.5) || 0;
       const rawH = Number.isFinite(b.h) ? b.h : Number.isFinite(b.levels) ? b.levels * 3.5 : b.name === 'Luxair Hangar' ? 20 : b.name === 'CIS Findel' ? 17 : 12;
       const h = Math.max(6, Math.min(50, rawH));

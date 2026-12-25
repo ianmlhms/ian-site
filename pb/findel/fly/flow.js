@@ -37,6 +37,7 @@ export function createFlyFlow({
     ghostRec = isPractice ? createGhostRecorder({ type: flying.type, dir: flying.dir, challenge: chId }) : null;
     ghostFrame = isPractice ? createFrame(flying.dir) : null;
     lastFlySession = null; ghostSaved = false; landingLogged = false; ghostView.hide();
+    const wasRigEnabled = rig.enabled;
     rig.enabled = false; ui.wantIcons([]);
     const started = fade(() => {
       if (myToken !== token || !flying) return;
@@ -49,6 +50,7 @@ export function createFlyFlow({
     });
     if (started === false) {
       flying = null; ghostRec = null; ghostFrame = null; ghostKey = null;
+      rig.enabled = wasRigEnabled;
       return false;
     }
     return true;
@@ -78,7 +80,7 @@ export function createFlyFlow({
     if (flying || challengeRun) return false;
     const ch = CHALLENGE_BY_ID[id];
     if (!ch || !isUnlocked(ch, medals)) return false;
-    challengeRun = { ch, leg: 0, results: [], prevBest: medals[ch.id] || 0 };
+    challengeRun = { ch, leg: 0, results: [], prevBest: medals[ch.id] || 0, medals: { ...medals } };
     onChallengeStart?.(ch);
     const opts = challengeStart(ch, 0);
     opts.practice = false;
@@ -150,7 +152,7 @@ export function createFlyFlow({
       }
       const ev = evaluateChallenge(ch, ch.runs > 1 ? results : result);
       const nextMedals = ev.passed ? onSaveMedals?.(ch.id, ev.medals, bestMedals) : null;
-      const medalsNow = nextMedals || {};
+      const medalsNow = nextMedals || challengeRun.medals || {};
       const next = CHALLENGES.find((c) => c.order === ch.order + 1);
       const nextChallenge = next && isUnlocked(next, medalsNow) ? next : null;
       const newBest = ev.medals > prevBest;
