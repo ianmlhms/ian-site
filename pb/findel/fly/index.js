@@ -51,7 +51,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     const defaultGust = w.kt === 0 ? 0 : (GUST[env?.weather] ?? 0.2);
     const wind = { ...frame.wind(w.dir ?? 0, w.kt ?? 0), gust: w.gust ?? defaultGust };
     runFrames = typeof opts.frames === "boolean" ? opts.frames : frames;
-    ss = createSession({ type: opts.type, wind, difficulty: opts.difficulty, seed: opts.seed + tries * 101, ground: world?.groundY ? (s, c) => world.groundY(frame.x(s), frame.z(c)) : null, offset: opts.offset || null, idle: Boolean(opts.idle), zone: opts.zone || null, lead: opts.lead ?? null });
+    ss = createSession({ type: opts.type, wind, difficulty: opts.difficulty, seed: opts.seed + tries * 101, ground: world?.groundY ? (s, c) => world.groundY(frame.x(s), frame.z(c)) : null, offset: opts.offset || null, idle: Boolean(opts.idle), zone: opts.zone || null, lead: opts.lead ?? null, stopAt: opts.stopAt });
     view.load(models, ss.type, opts.type, opts.airline, curQuality, frame); view.setMode(opts.view);
     zone.place(frame, ss.zone); smoke.clear(); extras.visible = true; view.show(true);
     recN = recHead = 0; touchAt = 0; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smokeTick = 0; wispT = 0; sprayT = 0;

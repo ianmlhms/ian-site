@@ -4,6 +4,10 @@ export const flow = { name: "findel-controls-" + (phone ? "phone" : "mac"), full
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
   await goto("/pb/findel.html?test=1"); await page.waitForFunction(() => document.documentElement.dataset.findelReady, null, { timeout: 60000 });
   await page.locator("[data-a=start]").first().click(); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await page.locator("[data-a=go]").first().click(); await page.waitForTimeout(1500);
+  // day 1: the camera card waits until the first plane is down, so that it never stands next to the tower lead
+  expect(await page.locator(".fi-camcard").count() === 0, "no card beside the first lesson");
+  await page.evaluate(() => { const s = window.__findel.sim, id = s.state.planes[0].id; s.command({ type: "flyStart", plane: id }); s.command({ type: "flyEnd", plane: id, result: { skipped: true } }); for (let i = 0; i < 900 && !s.state.stats.landed; i++) s.step(0.1); });
+  await page.waitForTimeout(1500);
   expect(await page.locator(".fi-camcard").count() === 1, "the card is there"); await shot("card");
   const cam = () => page.evaluate(() => { const r = window.__findel.rig; return { x: r.cur.x, z: r.cur.z, yaw: r.cur.yaw, dist: r.cur.dist, following: r.following }; });
   if (!phone) {

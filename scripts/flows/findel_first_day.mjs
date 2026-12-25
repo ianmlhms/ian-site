@@ -1,0 +1,122 @@
+/* Findel: the first day of somebody new, in real time and with real input only: the hand button, the controls card, every job by hand once
+ * (one of them left half way), the choices, the report, and a reload in the evening that keeps the lessons.
+ * FINDEL_DEVICE=mac: 1280x800, mouse and keys (default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FLOW_SHOTS_DIR: a picture every 12 s. */
+import { runIfMain } from "./lib.mjs";
+
+const mac = process.env.FINDEL_DEVICE === "mac", DAYS = Number(process.env.FINDEL_DAYS || 1);
+const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
+
+export const flow = {
+  name: "findel_first_day", fullChromium: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : { width: 1180, height: 820 },
+  async run({ page, goto, expect, step, shot }) {
+    const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
+    const game = (fn, arg) => page.evaluate(fn, arg), wait = (ms) => page.waitForTimeout(ms);
+    const t0 = Date.now(), now = () => Math.round((Date.now() - t0) / 1000);
+    let pictures = 0, lastPicture = 0;
+    const picture = async (label) => { lastPicture = Date.now(); await shot(`${String(++pictures).padStart(3, "0")}-${label}`); };
+    const say = (text) => console.log(`  ${String(now()).padStart(4)} s  ${text}`);
+
+    // ---- real fingers (or mouse and keys) ----
+    const cdp = mac ? null : await page.context().newCDPSession(page);
+    const touch = (type, points = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const at = async (selector) => { const b = await page.locator(selector).first().boundingBox().catch(() => null); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const tap = async (selector) => { const p = await at(selector); if (!p) return false; if (mac) await page.mouse.click(p.x, p.y); else await page.touchscreen.tap(p.x, p.y); return true; };
+    let held = null;
+    const release = async () => { if (!held) return; if (held.key) await page.keyboard.up(held.key); else if (mac) await page.mouse.up(); else await touch("touchEnd"); held = null; };
+    const hold = async (what) => {      // what = {key} or {selector} or null
+      const id = what && (what.key || what.selector);
+      if (held?.id === id) return;
+      await release(); if (!what) return;
+      if (what.key) await page.keyboard.down(what.key);
+      else { const p = await at(what.selector); if (!p) return; if (mac) { await page.mouse.move(p.x, p.y); await page.mouse.down(); } else await touch("touchStart", [p]); }
+      held = { id, key: what.key };
+    };
+
+    step("boot"); await goto("/pb/findel.html?test=1");
+    await page.waitForFunction(() => document.documentElement.dataset.findelReady || document.documentElement.dataset.bootError, null, { timeout: 60000 });
+    expect(!(await game(() => document.documentElement.dataset.bootError)), "the game starts");
+    await picture("title"); await tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(2500); await picture("day1-board"); await tap("[data-a=go]");
+    await page.waitForFunction(() => window.__findel.mode === "day");
+
+    const done = new Set(), lessons = new Set(); let leftHalfWay = false;
+    for (let day = 1; day <= DAYS; day++) {
+      step(`day ${day}`); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
+      while (!dayEnded) {
+        if (now() - began >= 420) break;
+        const s = await game(() => {
+          const g = window.__findel, q = (x) => document.querySelector(x), vis = (x) => Boolean(q(x)?.getBoundingClientRect().width), ex = g.extras.state(), ui = q(".fi");
+          return { mode: g.mode, flying: Boolean(g.flying), extra: ex.active ? ex.id : null, howto: vis(".fi-howcard"), flyCard: vis(".ff-card"), skip: vis(".ff-skip"),
+            guide: vis(".fi-guide") ? q(".fi-guide p").textContent : "", hand: q(".fi-pin:not([hidden]) .fi-hand:not([hidden])")?.dataset.job || null,
+            stand: vis(".fi-standword:not([hidden])"), want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), sheet: vis(".fi-ev-actions"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
+        });
+        if (s.lesson) lessons.add(s.lesson);
+        if (s.mode === "report") { dayEnded = true; break; }
+        if (Date.now() - lastPicture > 12000) await picture(`day${day}-t${now() - began}`);
+        if (s.guide !== guideSeen) { guideSeen = s.guide; seenAt = Date.now(); if (s.guide) { say(`tower: ${s.guide}`); await wait(500); await picture(`day${day}-guide`); } }
+        if (s.howto) { await picture(`day${day}-howto`); await wait(3000); if (mac) await page.keyboard.press("Enter"); else await tap(".fi-howcard [data-how=go]"); await wait(600); continue; }
+        if (s.extra) {
+          if (job !== s.extra) { job = s.extra; jobAt = now(); pushing = false; say(`job ${job} starts, ${await game(() => new Promise((r) => { let n = 0; const t = performance.now(), f = () => (performance.now() - t < 1000 ? (n++, requestAnimationFrame(f)) : r(n)); requestAnimationFrame(f); }))} pictures/s`); await wait(1500); await picture(`day${day}-job-${job}`); continue; }
+          if (!leftHalfWay && job === "pushback" && now() - jobAt > 5) { leftHalfWay = true; await release(); done.add(JOB_OF[job]); await tap(".fi-extra-back"); say("left the pushback half way"); await wait(1500); await picture(`day${day}-left`); job = null; continue; }
+          const want = await game(async (id) => {
+            const g = window.__findel, sim = g.extras.sim(); if (!sim || sim.done) return null;
+            if (id === "marshaller") { const m = await import("/pb/findel/extra/marshaller-sim.js"); return m.marshallerBot(sim); }
+            if (id === "pushback") { const m = await import("/pb/findel/extra/pushback-sim.js"); return m.pushbackBot(sim); }
+            return { phase: sim.phase };
+          }, s.extra);
+          if (!want) { await release(); await wait(400); continue; }
+          if (s.extra === "marshaller") {
+            const n = { left: 1, slow: 2, right: 3, stop: 4 }[want.signal];
+            if (mac) await hold(n ? { key: ["ArrowLeft", "ArrowDown", "ArrowRight", "Space"][n - 1] } : null);
+            else if (n === 4) { await release(); await tap(".fx-actions .fx-btn:nth-child(4)"); }
+            else await hold(n ? { selector: `.fx-actions .fx-btn:nth-child(${n})` } : null);
+          } else if (s.extra === "pushback") {
+            const push = want.y > 0.1;
+            if (mac) {
+              if (push !== pushing) { if (push) await page.keyboard.down("ArrowUp"); else await page.keyboard.up("ArrowUp"); pushing = push; }
+              await hold(Math.abs(want.x) > 0.18 ? { key: want.x > 0 ? "ArrowRight" : "ArrowLeft" } : null);
+            } else {
+              if (push !== pushing) { await release(); await tap(".fx-actions .fx-btn:nth-child(1)"); pushing = push; }
+              const x = 260 + Math.max(-1, Math.min(1, want.x)) * 90, y = 560;
+              if (!held) { await touch("touchStart", [{ x: 260, y }]); held = { id: "stick" }; }
+              await touch("touchMove", [{ x, y }]);
+            }
+          } else await hold(mac ? { key: want.phase === "climb" ? "KeyX" : "Space" } : { selector: ".fx-actions .fx-btn" });
+          await wait(120); continue;
+        }
+        if (job) { await release(); if (pushing && mac) await page.keyboard.up("ArrowUp"); pushing = false; done.add(JOB_OF[job]); say(`job ${job} took ${now() - jobAt} s`); job = null; await wait(900); await picture(`day${day}-result`); continue; }
+        if (s.flying) {
+          if (!done.has("fly")) { done.add("fly"); jobAt = now(); say("flying"); await wait(3000); await picture(`day${day}-job-fly`); }
+          if (s.flyCard) { await picture(`day${day}-fly-card`); await wait(2500); await tap(".ff-card [data-f=ok]"); say(`landing over after ${now() - jobAt} s`); await wait(1500); await picture(`day${day}-result`); }
+          await wait(800); continue;
+        }
+        const patient = Date.now() - seenAt > 3000 || !s.guide;      // somebody new reads first
+        if (patient && s.hand) { await wait(1800); say(`taps "${s.hand}"`); await tap(".fi-pin:not([hidden]) .fi-hand:not([hidden])"); await wait(700); continue; }
+        if (patient && s.stand) { await wait(2000); await picture(`day${day}-stands`); await tap(".fi-standword:not([hidden])"); say("picks a stand"); continue; }
+        if (patient && s.want) { await wait(2000); await picture(`day${day}-ask`); await tap(".fi-pin:not([hidden]) .fi-want:not([hidden])"); say("answers"); continue; }
+        if (s.sheet) { await wait(2000); await picture(`day${day}-event`); await tap(".fi-ev-actions button"); continue; }
+        await wait(500);
+      }
+      await release();
+      expect(dayEnded, `day ${day} ends within 7 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
+      const career = await game(() => window.__findel.career); expect(career.day === day + 1 && career.money > 0, `day ${day + 1} comes next, there is money (${career.money})`);
+      await tap("[data-a=toAirport]"); await wait(2500); await picture(`day${day}-airport`);
+      if (day === 1) {
+        step("reload in the evening");
+        const before = career.lessons; await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.findelReady, null, { timeout: 60000 });
+        const after = await game(() => window.__findel.career.lessons);
+        expect(before.length > 2 && JSON.stringify(after) === JSON.stringify(before), `the lessons are kept (${after})`);
+        await tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]");
+        if (DAYS > 1) await page.waitForFunction(() => window.__findel.mode === "day");
+      } else {
+        await tap(".fi-screen [data-a=buy]:not([aria-disabled=true])"); await wait(2500);
+        await tap("[data-a=nextDay]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]");
+        await page.waitForFunction(() => window.__findel.mode === "day");
+      }
+    }
+    for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
+    expect(leftHalfWay, "one job was left half way");
+    say(`lessons: ${[...lessons].join(", ")}`);
+    expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);
+  },
+};
+runIfMain(import.meta.url, flow);

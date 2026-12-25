@@ -1,5 +1,6 @@
-/* Findel: the whole first day, played with taps like a child would: land, stand, service, push, take off, three times; then the report, something from the
- * airport shop, and the start of day 2. Waiting is fast-forwarded through the test hook, every decision is a real tap on the real button. */
+/* Findel: the whole first day on an upright iPad: the airport works by itself, offers four jobs by hand (here always left to it) and asks only when there
+ * is a choice; then the report, something from the airport shop, and the start of day 2. Waiting is fast-forwarded through the test hook.
+ * The jobs themselves are played in findel_first_day.mjs. */
 import { runIfMain } from "./lib.mjs";
 
 export const flow = {
@@ -13,19 +14,26 @@ export const flow = {
     await page.tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await page.tap("[data-a=go]");
     await page.waitForFunction(() => window.__findel.mode === "day");
 
-    step("play day 1"); const answered = new Set(); let tappedStand = false;
-    for (let i = 0; i < 260 && (await game(() => window.__findel.mode)) === "day"; i++) {
-      await game(() => { const g = window.__findel; for (let k = 0; k < 90 && !g.sim.state.over && !g.sim.state.planes.some((p) => p.want); k++) g.sim.step(1 / 10); });
-      await page.waitForTimeout(120); if (i === 60) await shot("day");
-      const want = await game(() => window.__findel.sim.state.focus); if (!want) continue; answered.add(want.want);
-      if (want.want === "stand" && !tappedStand) {      // once by tapping the stand itself on the ground
-        await page.waitForTimeout(1900);
-        const at = await game((id) => { const g = window.__findel, best = g.sim.standOptions(id)[0]; if (!best) return null; const s = g.standById[best], o = g.pick.project(s.x, 0, s.z, {}), b = g.stage.renderer.domElement.getBoundingClientRect(); return { x: o.sx + b.left, y: o.sy + b.top, best }; }, want.plane);
-        if (at) { await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(150); const got = await game((id) => (window.__findel.sim.state.planes.find((p) => p.id === id) || {}).stand, want.plane); expect(got === at.best, `a tap on the stand on the ground takes it (${at.best}, got ${got})`); tappedStand = true; continue; }
+    step("play day 1"); const answered = new Set(), offered = new Set(); let lookedAtCard = false;
+    for (let i = 0; i < 300 && (await game(() => window.__findel.mode)) === "day"; i++) {
+      await game(() => { const g = window.__findel; for (let k = 0; k < 90 && !g.sim.state.over && !g.sim.state.planes.some((p) => p.want || p.hand); k++) g.sim.step(1 / 10); });
+      await page.waitForTimeout(250); if (i === 40) await shot("day");
+      const hand = page.locator(".fi-pin:not([hidden]) .fi-hand:not([hidden])").first();
+      if (await hand.count()) {
+        offered.add(await hand.getAttribute("data-job"));
+        if (!lookedAtCard) {      // once: the button, the card with the controls, and back without doing it
+          await hand.tap({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400);
+          if (await page.locator(".fi-howcard").count()) { await shot("howto"); await page.locator(".fi-howcard [data-how=back]").tap(); lookedAtCard = true; expect(await game(() => !window.__findel.flying && window.__findel.mode === "day"), "back from the card stays in the day"); }
+          continue;
+        }
+        await page.locator(".fi-pin:not([hidden]) .fi-skip:not([hidden])").first().tap({ timeout: 800 }).catch(() => {});
+        await game(() => { const g = window.__findel; for (let k = 0; k < 30; k++) g.sim.step(1 / 10); }); continue;
       }
-      const button = page.locator(`.fi-pin:not([hidden])[data-want="${want.want}"] .fi-want`).first(); await button.tap({ timeout: 1500 }).catch(() => {});
+      const want = page.locator(".fi-pin:not([hidden]) .fi-want:not([hidden])").first();
+      if (await want.count()) { answered.add(await game(() => window.__findel.sim.state.focus?.want)); await want.tap({ timeout: 1500 }).catch(() => {}); }
     }
-    for (const w of ["land", "stand", "service", "push", "takeoff"]) expect(answered.has(w), `the player was asked to: ${w}`);
+    for (const job of ["fly", "marshal", "push", "takeoff"]) expect(offered.has(job), `the day offered by hand: ${job}`);
+    expect(lookedAtCard, "the controls card came with the first job");
 
     step("report"); expect((await game(() => window.__findel.mode)) === "report", "the day ends with the report");
     const career = await game(() => window.__findel.career); expect(career.day === 2 && career.money > 0, `day 2 comes next and there is money (${career.money})`);

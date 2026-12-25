@@ -39,7 +39,8 @@ const FADE_MS = 360, SCENE_S = 1 / 60;
 const HOME_CITY = 'Lëtzebuerg';
 const TICKED = new Set(['landed', 'parked', 'serviceDone', 'departed']);      // the airport did it: a tick at the plane, no message
 const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff' };
-const STAND_WORDS = 4, LEAD_S = 22;                                          // seconds of approach left when the player takes over
+const STAND_WORDS = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
+const CALM_S = 5, CALM_RATE = 3, GUIDED_DAYS = 5, CAMERA_CARD_S = 25;         // nothing to do for a while on the first days: time runs faster
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 async function start() {
@@ -81,7 +82,7 @@ async function start() {
   boot.set(0.78, 'light'); await later();
 
   // ---- state ----
-  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, signed = null, report = null, hand = null, cameraCard = false, daySeed = 1, runTicket = null;
+  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, signed = null, report = null, hand = null, cameraCard = false, cameraLeft = 0, calm = 0, daySeed = 1, runTicket = null;
   const owned = (c) => careers.kitOf(c || careers.newCareer()).stands, activeCareer = () => (kind === 'week' ? weekDayCareer : career);
   const spot = {};
   let lastSky = '', frozen = false, fading = null, welcome = null;
@@ -277,10 +278,10 @@ async function start() {
     if (!send(job === 'fly' ? { type: 'flyStart', plane: id } : { type: 'handStart', plane: id, job }).ok) return;
     hand = { id, job, before, button: null }; ui.day.clear(); ui.controls(false); shots.cancel();
     if (job === 'fly') {
-      if (!flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'chase', lead: LEAD_S }, id)) { send({ type: 'flyEnd', plane: id, result: { skipped: true } }); hand = null; return; }
+      if (!flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'chase', lead: LEAD_S, stopAt: ROLL_OUT }, id)) { send({ type: 'flyEnd', plane: id, result: { skipped: true } }); hand = null; return; }
       const out = hand.button = document.createElement('button'); out.type = 'button'; out.className = 'fi-b fi-job-out'; out.textContent = `← ${translate(lang.get(), 'hand.leave')}`;
       out.addEventListener('click', () => { audio.play('back'); flyFlow.endFly(); backToDay(id, { type: 'flyEnd', plane: id, result: { skipped: true } }, null); });
-      $('shell').appendChild(out); return;
+      ui.node.appendChild(out); return;
     }
     paused = true;
     fade(() => {
@@ -355,7 +356,9 @@ async function start() {
   function guideDay(state) {
     const lesson = ui.day.asking ? null : state.lesson;
     ui.day.guide(lesson?.id ?? null, lesson ? lessonBox(lesson) : null, stage.size.w, stage.size.h);
-    if (cameraCard && !state.lesson && state.stats.landed > 0) { cameraCard = false; ui.controls(true); }
+    if (cameraCard && !state.lesson && state.stats.landed > 0) { cameraCard = false; cameraLeft = CAMERA_CARD_S; ui.controls(true); }
+    else if (cameraLeft > 0 && (cameraLeft -= 0.1) <= 0) ui.controls(false);
+    ui.node.toggleAttribute('data-telling', Boolean(state.lesson) || ui.day.asking);        // never two cards at once
     ui.day.goal(goalText(Math.round(state.money)));
   }
   const follow = (id, dist = Math.min(rig.goal.dist, 190), snap = false) => rig.follow(id, (out) => { const a = actors.planes.get(id); if (!a) return false; out.x = a.x; out.y = a.y; out.z = a.z; return true; }, dist, snap);
@@ -437,9 +440,14 @@ async function start() {
     }
     const isFlying = Boolean(flyFlow.flying), live = mode === 'day' && !paused && !isFlying, current = sim || demo; let dt = 0;
     if (live) {
-      dt = real * speed; sim.step(dt); heard(sim.events());
+      const guided = kind === 'career' && activeCareer().day <= GUIDED_DAYS;
+      const idle = guided && !sim.state.lesson && !sim.state.events.length && !sim.state.planes.some((p) => p.want || p.hand);
+      calm = idle ? calm + real : 0;
+      const hurry = calm > CALM_S && speed === 1; ui.node.toggleAttribute('data-hurry', hurry);
+      dt = real * speed * (hurry ? CALM_RATE : 1); sim.step(dt); heard(sim.events());
       if (mode === 'day' && ui.activeEventId != null && !eventById(ui.activeEventId)) ui.eventSheet(null);
-    } else if (sim && sim.state.over) { for (const p of sim.state.planes) if (p.phase === 'climb') flyOut(p, real); }
+    } else if (isFlying && hand) fly.hud.querySelector('[data-f="skip"]:not([hidden])')?.click();      // no replay inside the day: back to work
+    else if (sim && sim.state.over) { for (const p of sim.state.planes) if (p.phase === 'climb') flyOut(p, real); }
     else if (demo && (mode === 'title' || mode === 'practice')) { dt = real; demo.step(dt); demo.events(); if (demo.state.over) demo = createSim({ save: career, day: 2, seed: 78, mode: 'career', autopilot: true }); }
     if ((mode === 'title' || mode === 'practice') && !rig.reducedMotion) rig.goal.yaw += real * 0.012;
     if (!flyFlow.step(real)) rig.update(real);

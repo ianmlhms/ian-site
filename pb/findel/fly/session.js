@@ -15,7 +15,7 @@ export const LEAD = { easy: 38, real: 68, idle: 82 };
 export const neutralInput = () => ({ x: 0, y: 0, brake: 0, throttle: 0.45, flaps: 1, gear: false, trim: 2 * DEG, rudder: 0, goAround: false });
 
 /** wind: { along (m/s, minus = from ahead), cross (m/s, plus = pushes right), gust 0..1 } */
-export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null, idle = false, zone = null, lead: leadS = null }) {
+export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null, idle = false, zone = null, lead: leadS = null, stopAt = 1.2 }) {
   const type = flyType(typeId), easy = difficulty !== "real", rnd = seeded(seed * 7 + 3), w0 = wind || {};
   const cap = easy ? 7 : 13;
   const along = Number.isFinite(w0.along) ? w0.along : 0, cross = Number.isFinite(w0.cross) ? w0.cross : 0, gust = Number.isFinite(w0.gust) ? w0.gust : 0;
@@ -27,9 +27,10 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
   const b = createBody(type, { s: s0, y: pathY(s0) + high, c: side, speed: type.vref * fast + Math.max(0, -along), psi: 0 });
   b.flaps = idle ? 0 : 0.35;
   if (idle) b.thrust = 0;
+  if (leadS !== null && leadS < LEAD.easy) b.gear = 1;      // joined late: the wheels are down already
   const h = createHelper(), events = [];
   const ss = { body: b, type, easy, idle: Boolean(idle), zone: zone || APPROACH.zone, phase: "fly", t: 0, time: 0, input: neutralInput(), hint: "", touch: null, bounces: 0, warp: 1, wantSpeed: type.vref * fast,
-    gates: gatesFor(type, s0), gatesHit: 0, autoGear: false, reason: null, ctl: h.ctl };
+    gates: gatesFor(type, s0), gatesHit: 0, autoGear: leadS !== null && leadS < LEAD.easy, reason: null, ctl: h.ctl };
   let nextCall = 0, slow = 0, goT = 0, stopped = 0, hintHold = 0, rebound = false;
 
   const emit = (name, data) => events.push(Object.assign({ type: name }, data));
@@ -91,7 +92,7 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
     } else if (ss.phase === "ground") {
       if (Math.abs(b.c) > APPROACH.halfWidth - 5) { b.c = Math.sign(b.c) * (APPROACH.halfWidth - 5); b.uc = 0; b.psi *= 0.9; }
       if (b.s > APPROACH.length - 250) b.us = Math.max(0, b.us - 5 * dt);
-      if (b.us < 1.2) { b.us = 0; stopped += dt; if (stopped > 0.5) { ss.phase = "stopped"; emit("stopped", {}); } }
+      if (b.us < stopAt) { b.us = 0; stopped += dt; if (stopped > 0.5) { ss.phase = "stopped"; emit("stopped", {}); } }
     } else if (b.y < 0) { b.y = 0; b.uy = Math.max(0, b.uy); }
     if (ss.phase === "around" && goT > 6.5) { ss.phase = "gone"; emit("gone", {}); }
   }
