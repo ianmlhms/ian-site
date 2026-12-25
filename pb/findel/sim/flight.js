@@ -1,0 +1,187 @@
+// Builds the tracks of a flight and moves the planes along them: approach, landing, taxi, push-back, take-off, climb.
+import { RUNWAY, NODES, SIZES, STAND_BY_ID, EXITS, EXIT_INFO, ENTRIES, route } from "../airport.js";
+import { TYPES } from "./types.js";
+import { STEP, groundTrack, airTrack, joinTracks, sample, limitAt, wrap } from "./track.js";
+
+const DEG = Math.PI / 180;
+export const TOUCHDOWN = 250;        // metres past the threshold
+export const DECIDE_AT = 560;        // metres to touchdown where a plane commits or goes around
+export const FINAL_AT = 2300;
+const GLIDE = 0.06, FLARE = 260, LINE_START = 100, AIR_END = 1400;
+const STRIP = 45;                    // |z| below this belongs to the runway
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const approachTo = (value, target, step) => value + clamp(target - value, -step, step);
+
+/** u = metres past the threshold in landing direction -> world x. */
+export const signOf = dir => dir === "24" ? -1 : 1;
+export const xOf = (dir, u) => -signOf(dir) * (RUNWAY.x1 - RUNWAY.thresholdOffset) + signOf(dir) * u;
+export const uOf = (dir, x) => (x - xOf(dir, 0)) * signOf(dir);
+
+/** Height over the runway for `d` metres before touchdown: 3.4 degree glide, then a flare. */
+const glideHeight = d => d <= 0 ? 0 : d < FLARE ? GLIDE * d * (0.12 + 0.44 * d / FLARE) : GLIDE * (0.56 * FLARE + d - FLARE);
+
+const trackCache = new Map();
+const cached = (key, make) => { if (!trackCache.has(key)) trackCache.set(key, make()); return trackCache.get(key); };
+
+/** Metres to touchdown at the place where arrivals come into the picture. */
+export const SPAWN_TO_GO = 5750;
+export function approachTrack(dir, side) {
+  return cached(`in${dir}${side}`, () => airTrack(
+    [[-4750, side * 2100], [-2700, 0], [AIR_END, 0]].map(([u, z]) => ({ x: xOf(dir, u), z })), 1300,
+    (from, toEnd) => glideHeight(toEnd - (AIR_END - TOUCHDOWN))));
+}
+/** From the decision point once round the south side and back to final. */
+function goAroundTrack(dir, u, y) {
+  const rough = [[u, 0], [1000, 0], [1000, 1500], [-2500, 1500], [-2500, 0], [AIR_END, 0]].map(([along, z]) => ({ x: xOf(dir, along), z }));
+  return airTrack(rough, 740, (s, toEnd) => {
+    const climb = y + (s < 250 ? -GLIDE * s + (0.17 / 500) * s * s : -GLIDE * 125 + 0.11 * (s - 125));
+    const high = Math.min(climb, 230 + (climb - 230) * 0.03), glide = glideHeight(toEnd - (AIR_END - TOUCHDOWN));
+    const k = 25, h = clamp(0.5 + (glide - high) / (2 * k), 0, 1);          // smooth minimum
+    return glide <= 0 ? 0 : s < 400 ? climb : glide + (high - glide) * h - k * h * (1 - h);
+  });
+}
+function climbTrack(dir, x, slope, turnAngle) {
+  const s = signOf(dir), corner = { x: x + s * 1700, z: 0 };
+  return airTrack([{ x, z: 0 }, corner, { x: corner.x + s * Math.cos(turnAngle) * 6500, z: Math.sin(turnAngle) * 6500 }], 1000,
+    from => from < 420 ? slope * from * from / 840 : slope * (from - 210));
+}
+
+const nodePoints = ids => ids.map(id => NODES[id]);
+const prevOf = nodes => nodes[nodes.length - 2] ?? null;
+
+/** Way of a landed plane: runway, exit, and on to the stand when one is chosen. Null when there is no way. */
+export function arrivalWay(dir, exit, size, standId, cost) {
+  const { hold } = EXIT_INFO[exit], out = route(exit, hold, size);
+  let nodes = null;
+  if (standId) {
+    const rest = route(hold, STAND_BY_ID[standId].entry, size, prevOf(out), cost);
+    if (!rest.length) return null;
+    nodes = [...out, ...rest.slice(1)];
+  } else {
+    const rest = route(hold, STAND_BY_ID.V10.entry, "S", prevOf(out));   // only for the shape of the road behind the hold
+    nodes = [...out, ...rest.slice(1)];
+  }
+  const start = { x: xOf(dir, LINE_START), z: 0 }, stand = standId ? [STAND_BY_ID[standId]] : [];
+  const track = groundTrack([start, ...nodePoints(nodes), ...stand]);
+  const holdPose = nearestPose(track, NODES[hold]) - Math.ceil(SIZES[size].nose / STEP);
+  let turn = 0, clear = 0;
+  while (turn < track.n && Math.abs(track.z[turn]) < 1.5) turn++;
+  while (clear < track.n && Math.abs(track.z[clear]) < STRIP + SIZES[size].tail * 0.75) clear++;
+  return { track, holdPose, turnS: turn * STEP, clearPose: clear };
+}
+function nearestPose(track, point) {
+  let best = 0, bestD = Infinity;
+  for (let i = 0; i < track.n; i++) {
+    const d = (track.x[i] - point.x) ** 2 + (track.z[i] - point.z) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+/** Push-back (or drive out), taxi, hold, line up, run. */
+export function departureWay(dir, standId, size, entry, cost) {
+  const stand = STAND_BY_ID[standId], pushNode = dir === "06" && stand.push06 ? stand.push06 : stand.push;
+  let back = null, nodes, start = [];
+  if (stand.through) {
+    start = [stand];
+    nodes = route(pushNode, entry.hold, size, null, cost);
+  } else {
+    const lane = route(pushNode, stand.entry, size);
+    const rest = route(stand.entry, entry.hold, size, prevOf(lane), cost);
+    if (!rest.length) return null;
+    back = groundTrack([stand, ...nodePoints([...lane].reverse())], { reverse: true });
+    nodes = [...lane, ...rest.slice(1)];
+  }
+  if (!nodes.length) return null;
+  const line = route(entry.hold, entry.line, size, prevOf(nodes));
+  const taxi = groundTrack([...start, ...nodePoints(nodes), ...nodePoints(line.slice(1)), { x: xOf(dir, 3850), z: 0 }]);
+  const track = back ? joinTracks(back, taxi) : taxi;
+  const pushEnd = back ? back.n - 1 : 0;
+  let hold = pushEnd, bestD = Infinity;
+  for (let i = pushEnd; i < track.n; i++) {
+    const d = Math.hypot(track.x[i] - NODES[entry.hold].x, track.z[i] - NODES[entry.hold].z);
+    if (d < bestD) { bestD = d; hold = i; }
+  }
+  return { track, pushEnd, holdPose: hold - Math.ceil(SIZES[size].nose / STEP) };
+}
+
+export { EXITS, ENTRIES };
+
+// ---- movement, one fixed step ----
+const attitude = (c, pitch, roll, dt, rate = 4) => {
+  c.pitch = approachTo(c.pitch, pitch, rate * DEG * dt);
+  c.roll += (roll - c.roll) * Math.min(1, 1.6 * dt);
+};
+const setSpeed = (c, target, up, down, dt) => {
+  const wanted = clamp((target - c.v) / 0.35, -down, up);
+  c.acc = approachTo(c.acc, wanted, 9 * dt);
+  c.v = Math.max(0, c.v + c.acc * dt);
+};
+
+/** Flies along an air track. `slow` 0.6..1 keeps distance to the plane in front. */
+export function flyStep(c, dt, slow = 1) {
+  const type = TYPES[c.type], before = c.h, wasY = c.y;
+  let target;
+  if (c.climbing) target = type.rot * 1.45;
+  else target = type.app * (1 + 0.32 * clamp((c.toGo - 1500) / 2600, 0, 1)) * (c.toGo > 1300 ? slow : 1);
+  if (c.circling && c.toGo > 4300) target = Math.max(target, 185 * slow);
+  setSpeed(c, target, c.climbing ? 4 : 7, 5, dt);
+  c.s += c.v * dt;
+  sample(c.track, c.s, c);
+  c.toGo = c.climbing ? 0 : c.track.length - c.s - (AIR_END - TOUCHDOWN);
+  const slope = Math.atan2(c.y - wasY, c.v * dt), bank = Math.atan(c.v * wrap(c.h - before) / dt / 24);
+  const lift = c.climbing ? 5 : 6;
+  attitude(c, clamp(slope + lift * DEG, -3 * DEG, 14 * DEG), clamp(bank, -28 * DEG, 28 * DEG), dt, 5);
+}
+
+/** Rolls after touchdown until the turn-off, then taxis. */
+export function rollStep(c, dt) {
+  const end = c.mover.res * STEP, left = end - c.s;
+  let target = Math.sqrt(2 * 2.4 * Math.max(0, left - 0.3));
+  let brake = 4.5, up = 2.2;
+  if (c.rolling) {
+    const exitSpeed = limitAt(c.track, c.turnS + 15), dist = Math.max(0, c.turnS - c.s);
+    target = Math.min(target, Math.max(exitSpeed, c.v - 1 * 0.35), Math.sqrt(exitSpeed ** 2 + 2 * 5.8 * dist));
+    brake = 9; up = 0;
+    if (dist <= 0) c.rolling = false;
+  } else target = Math.min(target, limitAt(c.track, c.s + c.v * 0.3));
+  setSpeed(c, target, up, brake, dt);
+  if (left < 0.25 && c.v < 1) c.v = 0;
+  c.s = Math.min(end, c.s + c.v * dt);
+  if (c.s >= end) { c.v = 0; c.acc = 0; }
+  c.mover.s = c.s; c.mover.v = c.v;
+  sample(c.track, c.s, c);
+  c.y = 0;
+  c.sinceTouch += dt;
+  attitude(c, c.sinceTouch < 0.7 ? c.pitch : 0, 0, dt, 3.5);
+}
+
+/** Take-off run. Returns true at the moment the wheels leave the ground. */
+export function runStep(c, dt) {
+  const type = TYPES[c.type], aligned = Math.abs(c.z) < 0.6 && c.s / STEP > c.holdPose + 4 && Math.abs(Math.sin(c.h)) < 0.03;
+  if (aligned) c.run = true;
+  const target = c.run ? type.rot * 1.2 : Math.min(26, 1.45 * limitAt(c.track, c.s + c.v * 0.3));
+  setSpeed(c, target, c.run ? type.acc : 4.5, 5, dt);
+  c.s += c.v * dt;
+  sample(c.track, c.s, c);
+  c.y = 0;
+  attitude(c, c.v > type.rot * 0.96 ? 7 * DEG : 0, 0, dt, 6);
+  return c.v >= type.rot && c.pitch > 5.5 * DEG;
+}
+
+export function startClimb(c, dir, turnAngle) {
+  c.track = climbTrack(dir, c.x, TYPES[c.type].climb, turnAngle);
+  c.s = 0; c.climbing = true;
+}
+export function startGoAround(c, dir) {
+  c.track = goAroundTrack(dir, uOf(dir, c.x), c.y);
+  c.s = 0; c.circling = true;
+  c.toGo = c.track.length - (AIR_END - TOUCHDOWN);
+}
+/** Wheels on the runway: from the air track to the ground way, at the same place. */
+export function touchDown(c, way, dir) {
+  c.track = way.track; c.turnS = way.turnS; c.holdPose = way.holdPose; c.clearPose = way.clearPose;
+  c.s = clamp(uOf(dir, c.x) - LINE_START, 0, way.turnS);
+  c.rolling = true; c.sinceTouch = 0; c.acc = 0; c.circling = false;
+}
