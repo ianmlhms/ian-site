@@ -45,9 +45,9 @@ function paintHeliRescue(c, g, side) {
   /* high-visibility red chevrons along the tail boom */
   c.fillStyle = '#d9261c';
   for (let i = 0; i < 3; i++) { const x = L * (.66 + i * .075); c.beginPath(); c.moveTo(x, m * .04); c.lineTo(x + .42, m * .04); c.lineTo(x + .75, m * .65); c.lineTo(x + .33, m * .65); c.closePath(); c.fill(); }
-  /* white disc with red rescue cross on lower sliding door and universal 112 */
+  /* white disc with a red heart (never a red cross: that emblem is protected by law) and universal 112 */
   c.fillStyle = '#ffffff'; c.beginPath(); c.arc(4.7, -.34, .32, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#d9261c'; c.fillRect(4.61, -.56, .18, .44); c.fillRect(4.48, -.43, .44, .18);
+  c.fillStyle = '#d9261c'; c.beginPath(); c.moveTo(4.7, -.54); c.bezierCurveTo(4.36, -.33, 4.46, -.12, 4.6, -.14); c.quadraticCurveTo(4.67, -.15, 4.7, -.23); c.quadraticCurveTo(4.73, -.15, 4.8, -.14); c.bezierCurveTo(4.94, -.12, 5.04, -.33, 4.7, -.54); c.fill();
   lettering(c, side, '112', { X: 6.15, Y: .12, cap: .52, font: 'heavy', weight: 900, color: '#d9261c', stroke: '#ffffff' });
   lettering(c, side, 'LX-H12', { X: 9.2, Y: .18, cap: .26, font: 'clean', weight: 700, color: '#1b1f26' });
 }

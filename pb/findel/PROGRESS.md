@@ -21,3 +21,7 @@ Still open: 50-80 s quiet stretches in tiers 2-6, full picture often above 260k 
 ## agy (Gemini) builders, from 25 Dec 12:36, until their lists are finished (run.py, then run2.py)
 Four full copies in `~/Library/Caches/findel-agy/{sim,ui,models,fly}`, branches `findel-agy-*`, briefs in `briefs/`, logs `<part>-N.log`. Everything lands there as "not reviewed" commits.
 Lead: review each diff against `findel`, run the harnesses, then merge one by one (sim, models, fly, ui), connect in main.js as their `NOTES-*-2.md` say, look at it on screen.
+
+### 25 Dec 13:02
+All four agy lists finished after about 20 min (harnesses green) and merged into `findel` (a4b127ac + heart instead of the red cross on the helicopter). Models looked at on screen: very good. NOT yet online: the test version is still 461562ad.
+Running: agy builder `wire` (`~/Library/Caches/findel-agy/wire`, brief `briefs/wire.md`): connects logbook, goals, challenges, ghost, events, special visitors. Then lead: merge, import map + data manifest, findel_day in Chromium and WebKit, look at every new screen, spell-check the new Luxembourgish texts (lod.lu), push findel to main (test version only).
