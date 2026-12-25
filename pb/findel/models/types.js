@@ -86,13 +86,13 @@ export const toLocal = (spec, X, Y, z) => [spec.gearX - X, spec.body.cy + Y, z];
 /* Contact points in model space (y = the real sill height, not the ground). Left side of the plane is negative z. */
 export function anchorPoints(spec) {
   const { doors: d, body: b } = spec, half = b.w / 2;
-  const wing = spec.wing, mid = wing.stations[1], fuelZ = Math.max(half + 1.2, wing.stations[2][0] * .55);
+  const wing = spec.wing, mid = wing.stations[1], fuelZ = Math.max(half + 1.2, wing.stations[2][0] * (spec.engines[0].prop ? .64 : .55));
   const holdX = d.hold ?? d.front + 4;
   return {
     stairsFront: toLocal(spec, d.front, d.sill, -half * .97), stairsRear: toLocal(spec, d.rear ?? d.front, d.sill, -half * .97),
-    bridge: toLocal(spec, d.front, d.sill, -half * .97), catering: toLocal(spec, d.rear ? d.front : d.hold, d.sill, half * .97),
+    bridge: toLocal(spec, d.front, d.sill, -half * .97), catering: toLocal(spec, d.front, d.sill, half * .97),
     bags: spec.size === 'S' ? toLocal(spec, holdX, d.sill, half * .85) : toLocal(spec, d.holdRear ?? holdX, -b.h * .33, half * .88),
-    fuel: toLocal(spec, wing.X + mid[1] + (fuelZ - mid[0]) * .5 + mid[2] * .35, wing.y + wing.dihedral * fuelZ - .3, fuelZ),
+    fuel: toLocal(spec, wing.X + mid[1] + (fuelZ - mid[0]) * .5 + mid[2] * .22, wing.y + wing.dihedral * fuelZ - .3, fuelZ),
     cockpit: toLocal(spec, spec.upperDeck ? 6.4 : b.h * (spec.cockpit.x1 + .1), spec.upperDeck ? 3.25 : b.h * .24, -.53),
     tug: [spec.gearX - spec.gear.nose.X, 0, 0],
   };
