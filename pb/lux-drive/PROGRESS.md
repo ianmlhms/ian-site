@@ -3294,6 +3294,7 @@ harness **175 / 175 PASS** (1874 s; D: open pits 0, 11 points in a cut closed by
 * Stafelter 8709 / 17563 (roll 0.73, world-border beds), unchanged.
 * The corridor rule (item 1) frees only fills; a carriageway beside a parallel over way at its level that needs a CUT (12245's inner side) still keeps the over way's land.
 
+
 ## City buses (25 Dec 2026, branch `lux-bus`, Mac mini) - main.js ?v=83
 Ten buses (7 of 12 m, 3 articulated of 18 m on 4 closed lines: 18 Kirchberg - Pont Rouge - Limpertsberg, 2 Gare - centre, 21 Limpertsberg, 14 Belair - Merl) drive on the real streets.
 * `bus-routes.js` is GENERATED: `scripts/luxdrive/bake_bus_routes.mjs` (lines and via points in `bus_lines.mjs`, the way over the streets in `bus_router.mjs`; 2 - 5 min, `--only=18`).
@@ -3304,3 +3305,10 @@ Ten buses (7 of 12 m, 3 articulated of 18 m on 4 closed lines: 18 Kirchberg - Po
 * `car-collide.js`: part 'bus', only in the game (the harness has no buses).
 * Test: `node scripts/flows/luxdrive_bus.mjs [--minutes=240]`; pictures: `scripts/luxdrive/shot-bus.mjs`.
 * Known: the trams do not know the buses.  If the player blocks a bus on the rails, a tram drives through it (tram-sim.js would need the buses as obstacles).
+
+## Night look (25 Dec 2026, v82)
+- `street-light-map.js` (pure, test `harness-lightmap.mjs`): 192x192 map of lamp light around the camera, R = light, G = foot height; `light-glsl.js streetLight()` reads it in every material. It replaced the additive pools.
+- Lamps: other side of the road when one side is blocked, main streets along the valley, pedestrian streets, never beside a bridge lane. Points of light up to 1 km, `farWindow()` for houses beyond 140 m, `FLOODLIT` sights in `landmark-view.js`, tail light glow, mirrored lamps on wet roads (not at low quality).
+- Frame at 2360x1640 on the Mini M1: low 4.7-5.4 ms (before 4.6-5.2), medium 6.8-7.5 ms (before 5.3-6.9). Not measured on a real iPad.
+- `luxdrive_round2` fails on the old version too (draw calls, triangles, step times, squeal, camera in a trunk): open.
+

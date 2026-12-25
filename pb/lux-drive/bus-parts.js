@@ -19,6 +19,7 @@ const Y = Object.freeze({ skirt: 0.34, bumper: 0.55, sill: 1.2, glass: 1.27, hea
 const ARCH = 0.59, SEAT_PITCH = 0.86;
 const RF = 0.42, RR = 0.28;                                // the corners seen from above
 const COL = Object.freeze({
+  orange: [0.93, 0.36, 0.10], sky: [0.16, 0.50, 0.86], navy: [0.10, 0.13, 0.42], yellow: [0.90, 0.66, 0.08], green: [0.18, 0.62, 0.22], pink: [0.88, 0.32, 0.55],
   white: [0.93, 0.93, 0.91], red: [0.80, 0.09, 0.10], black: [0.105, 0.11, 0.125], grey: [0.60, 0.62, 0.65], band: [0.06, 0.065, 0.075], rubber: [0.075, 0.075, 0.08], bumper: [0.20, 0.205, 0.22],
   rim: [0.70, 0.71, 0.73], hub: [0.46, 0.47, 0.49], hole: [0.13, 0.13, 0.14], roof: [0.84, 0.85, 0.85], pod: [0.88, 0.89, 0.89], podDark: [0.33, 0.34, 0.36],
   seat: [0.26, 0.30, 0.42], seatTop: [0.72, 0.14, 0.14], pole: [0.98, 0.72, 0.10], floor: [0.34, 0.35, 0.38], wall: [0.62, 0.63, 0.64], ceiling: [0.82, 0.82, 0.80], tube: [1.0, 0.97, 0.88],
@@ -27,7 +28,7 @@ const COL = Object.freeze({
 });
 const CLOTHES = [[0.20, 0.33, 0.52], [0.62, 0.20, 0.24], [0.30, 0.42, 0.32], [0.75, 0.70, 0.62], [0.24, 0.24, 0.30], [0.80, 0.52, 0.22]];
 // the stripes of the city livery from the front to the back: [m, colour]
-const STRIPES = [[0.5, 'red'], [0.16, 'white'], [0.2, 'black'], [0.95, 'white'], [0.62, 'red'], [0.2, 'white'], [0.14, 'red'], [0.7, 'white'], [0.42, 'black'], [0.16, 'white'], [0.16, 'grey'], [0.8, 'white'], [0.32, 'red'], [0.5, 'white'], [0.14, 'black'], [0.24, 'white'], [0.75, 'grey'], [0.6, 'white']];
+const STRIPES = [[0.55, 'orange'], [0.14, 'white'], [0.2, 'sky'], [0.3, 'white'], [0.62, 'yellow'], [0.16, 'white'], [0.24, 'red'], [0.4, 'white'], [0.95, 'sky'], [0.18, 'white'], [0.5, 'navy'], [0.2, 'white'], [0.16, 'orange'], [0.45, 'pink'], [0.3, 'white'], [0.5, 'green'], [0.14, 'white'], [0.22, 'yellow'], [0.35, 'white'], [0.6, 'red'], [0.2, 'white'], [0.3, 'sky'], [0.4, 'white']];
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -204,12 +205,12 @@ function buildSide(m, skin, side, x0, x1, { arches, doors, windows, stripes }, f
 function buildFront(m, skin, fine) {
   const [a3, a4] = skin.corner, mid = lerp(a3, a4, 0.5), end = skin.end, seg = fine ? 3 : 1;
   for (const side of [1, -1]) {
-    const corner = side > 0 ? COL.red : COL.black, T = (z) => skin.tz(z);
+    const corner = side > 0 ? COL.orange : COL.sky, T = (z) => skin.tz(z);
     patch(m, skin, side, a3, end, Y.skirt, Y.bumper, COL.bumper, { nt: fine ? 6 : 2 });
     patch(m, skin, side, a3, mid, Y.bumper, Y.band, corner, { nt: fine ? 2 : 1, ny: fine ? 3 : 1 });               // the corner post carries the colour up to the roof
     patch(m, skin, side, mid, a4, Y.bumper, Y.sill, corner, { nt: fine ? 2 : 1 });
-    const bands = side > 0 ? [[W - RF, 0.62, 'red'], [0.62, 0.42, 'white'], [0.42, 0.30, 'black'], [0.30, 0, 'white']] : [[W - RF, 0.70, 'black'], [0.70, 0.46, 'white'], [0.46, 0.36, 'red'], [0.36, 0, 'white']];
-    for (const [z0, z1, c] of fine ? bands : [[W - RF, 0.5, side > 0 ? 'red' : 'black'], [0.5, 0, 'white']]) patch(m, skin, side, T(z0), T(z1), Y.bumper, Y.sill, COL[c]);
+    const bands = side > 0 ? [[W - RF, 0.62, 'orange'], [0.62, 0.40, 'yellow'], [0.40, 0.30, 'green'], [0.30, 0, 'white']] : [[W - RF, 0.70, 'sky'], [0.70, 0.52, 'white'], [0.52, 0.38, 'red'], [0.38, 0, 'white']];
+    for (const [z0, z1, c] of fine ? bands : [[W - RF, 0.5, side > 0 ? 'orange' : 'sky'], [0.5, 0, 'white']]) patch(m, skin, side, T(z0), T(z1), Y.bumper, Y.sill, COL[c]);
     patch(m, skin, side, mid, end, Y.sill - (fine ? 0.07 : 0), Y.glass + 0.03, COL.band, { nt: seg + 1, off: 0.004 });
     if (fine) { patch(m, skin, side, mid, lerp(mid, a4, 0.35), Y.glass + 0.03, Y.header, COL.band); patch(m, skin, side, lerp(mid, a4, 0.35), a4, Y.glass + 0.03, Y.header, COL.glass, { kind: KIND.glass, nt: 2, ny: 1 }); patch(m, skin, side, a4, end, Y.glass + 0.03, Y.header, COL.glass, { kind: KIND.glass, nt: 2 }); }
     else patch(m, skin, side, mid, end, Y.glass, Y.header, COL.glass, { kind: KIND.window, nt: 2 });
