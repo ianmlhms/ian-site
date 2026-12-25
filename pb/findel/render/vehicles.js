@@ -2,19 +2,18 @@
  * ramp workers, the marshaller. The sim parks a vehicle somewhere next to the plane; here it
  * slides the last metres to the real door, hold or wing of that model. */
 import { STANDS, STAND_BY_ID } from '../airport.js';
-import { SECOND } from '../sim/roads.js';
+import { dockTarget, clearPose, crewSpots } from '../models/clearance.js';
 import { createPassengers } from './passengers.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const MAX_PEOPLE = 140, FAR = 900;
-const PROP_FUEL_BACK = 4.5, PROP_FUEL_IN = 1.5;
 const BUS_GLASS_FAR = 140, BUS_SHADOW_FAR = 150, CROWD_SHADOWS = 40;
 const SIDES = [1, -1];
 const MAX_SPARE_PER_KIND = 4, MAX_SPARE_TOTAL = 20;
 
 export function createVehicles(THREE, { scene, models, env, mirror, groundY, blobs, glows, planes, world, quality }) {
-  const live = new Map(), spare = new Map(), spareOrder = [], v = new THREE.Vector3(), local = new THREE.Vector3(), docks = new Map();
+  const live = new Map(), spare = new Map(), spareOrder = [], v = new THREE.Vector3(), local = new THREE.Vector3();
   let level = quality, clock = 0, peopleScale = 1, effectsScale = 1;
   const crowd = models.createCrowd(THREE, { max: MAX_PEOPLE, quality }); scene.add(crowd.group);      // not in the puddle picture: with whole planeloads about that costs too many triangles
   const passengers = createPassengers(THREE, { crowd, models, planes, groundY });
@@ -61,18 +60,20 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
   }
   function drop(a) { park(a.o, a.o.userData.poolKind); live.delete(a.id); }
 
-  /** the exact place at the plane, or false while the vehicle still drives. The model side may be the other one than in the sim: then mirrored. */
+  /** the exact place at the plane, or false while the vehicle still drives */
   function dock(a, q) {
     if (!q.busy || Math.abs(q.speed) > 0.3) return false;
     let plane = null, near = 45 * 45;
     for (const p of planes.live.values()) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < near && (q.pax ? p.id === q.pax.plane : true) && (p.plane.phase === 'parked' || p.plane.phase === 'ready')) { near = d; plane = p; } }
-    if (!plane) return false;
-    if (q.kind === 'fuel' && plane.type === 'prop' && Math.abs(Math.cos(plane.h - q.h)) > 0.9) { a.dx = q.x - Math.cos(plane.h) * PROP_FUEL_BACK - Math.sin(plane.h) * PROP_FUEL_IN; a.dz = q.z - Math.sin(plane.h) * PROP_FUEL_BACK + Math.cos(plane.h) * PROP_FUEL_IN; a.dh = q.h; a.up = 0; return true; }      // out of the passengers' way at the foot of the stairs
-    const second = q.pax?.dep ? (q.pax.front ? 'out' : 'ahead') : '', key = plane.type + q.kind + second; if (!docks.has(key)) { const d = models.dockPose(plane.type, q.kind); if (second === 'out') d.z -= SECOND.out; if (second === 'ahead') d.x += SECOND.ahead; docks.set(key, d); }
-    const D = docks.get(key), c = Math.cos(plane.h), n = Math.sin(plane.h), dx = q.x - plane.x, dz = q.z - plane.z, lx = dx * c + dz * n, lz = dz * c - dx * n, side = Math.abs(lz - D.z) <= Math.abs(lz + D.z) ? 1 : -1;
-    const maxDist = plane.type === 'heli' ? 12.5 : 9;
-    if (Math.hypot(lx - D.x, lz - D.z * side) > maxDist || Math.cos(plane.h + D.h * side - q.h) < 0.5) return false;        // waits somewhere near, not at this door
-    a.dx = plane.x + D.x * c - D.z * side * n; a.dz = plane.z + D.x * n + D.z * side * c; a.dh = plane.h + D.h * side; a.up = D.lift; return true;
+    return Boolean(plane) && dockTarget(plane, q, models.dockPose, a);
+  }
+
+  /** the sim's place, kept out of the plane it is closest to */
+  const off = { x: 0, z: 0, h: 0 };
+  function clear(q) {
+    let plane = null, near = 75 * 75;
+    for (const p of planes.live.values()) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < near && p.y < 1) { near = d; plane = p; } }
+    return plane ? clearPose(plane, q.kind, q.x, q.z, q.h, models.dockPose, off) : q;
   }
 
   let people = 0, peopleCap = MAX_PEOPLE, peopleFar = FAR;
@@ -82,8 +83,8 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
     if (peopleCap <= 0 || p.dist > peopleFar || p.y > 1) return;
     const phase = p.plane.phase, spec = p.shown.userData.spec, nose = p.shown.userData.anchors.tug.x;
     if (phase === 'taxiIn' && p.plane.stand) { const s = STAND_BY_ID[p.plane.stand], d = Math.hypot(s.x - p.x, s.z - p.z); if (d > 110 || d < 0.5) return; const c = Math.cos(s.h), n = Math.sin(s.h), x = s.x + c * (nose + 15), z = s.z + n * (nose + 15); if (people < peopleCap) crowd.set(people++, x, groundY(x, z), z, s.h + Math.PI, models.POSE.MARSHAL, models.WORKER); }
-    else if (phase === 'parked' && p.plane.service && p.plane.service.bags > 0 && p.plane.service.bags < 1) { const b = p.shown.userData.anchors.bags; worker(p, b.x + 1.2, b.z + 2.2, -1.6, models.POSE.CARRY); worker(p, b.x - 1.4, b.z + 3, 0.4, (clock * 0.7) % 1); }
-    else if (phase === 'pushback') worker(p, nose + 1, spec.body.w + 3.5, 0, (clock * 0.7) % 1);
+    else if (phase === 'parked' && p.plane.service && p.plane.service.bags > 0 && p.plane.service.bags < 1) { const [a, b] = crewSpots.bags(p.shown.userData.anchors.bags); worker(p, ...a, models.POSE.CARRY); worker(p, ...b, (clock * 0.7) % 1); }
+    else if (phase === 'pushback') worker(p, ...crewSpots.pushback(nose, spec)[0], (clock * 0.7) % 1);
   }
 
   /** the bridge stays at the door until the last passenger is on board */
@@ -118,7 +119,8 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         if (!a) { a = { id: q.id, kind: q.kind, o: build(q.kind, q.pax?.airline), x: q.x, z: q.z, h: q.h, k: 0, dx: 0, dz: 0, dh: 0, up: 0, lift: 0, seen: 0 }; live.set(q.id, a); }
         a.seen = clock; a.q = q; const shines = q.busy && q.kind !== 'bus'; if (mirror && a.shines !== shines) { a.shines = shines; mirror.add(a.o, false, shines); }      // the parked ones save their second picture
         const at = dock(a, q); a.k += ((at ? 1 : 0) - a.k) * ease; if (a.k < 0.002) a.k = 0;
-        a.x = q.x + (a.dx - q.x) * a.k; a.z = q.z + (a.dz - q.z) * a.k; a.h = q.h + wrap(a.dh - q.h) * a.k;
+        const from = clear(q);
+        a.x = from.x + (a.dx - from.x) * a.k; a.z = from.z + (a.dz - from.z) * a.k; a.h = from.h + wrap(a.dh - from.h) * a.k;
         const o = a.o, A = o.userData.anim, y = groundY(a.x, a.z), dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z); o.visible = dist < 2200;
         if (!o.visible) continue;
         o.position.set(a.x, y, a.z); o.rotation.y = -a.h;
