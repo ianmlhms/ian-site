@@ -37,7 +37,7 @@ export function paintLivery(canvas, type, airline, scale) {
   c.setTransform(scale, 0, 0, scale, 0, 0); c.fillStyle = art.base; c.fillRect(0, 0, W, H);
   c.fillStyle = '#fff'; c.fillRect(WHITE[0] - 12, WHITE[1] - 12, 88, 88);
   const fin = spec.fin, y0 = spec.body.h * .3, lead = (Y) => fin.X + fin.sweep * (Y - y0), chordAt = (Y) => fin.chord + (fin.tip - fin.chord) * (Y - y0) / (fin.top - y0);
-  const g = { spec, L: spec.length, h: spec.body.h, top: f.top, bot: f.bottom, main: spec.body.h / 2, cargo: !!spec.cargo || (spec.upperDeck && art.cargo), big: spec.length > 50, fin: { ...fin, y0, lead, chordAt, mid: (Y) => lead(Y) + chordAt(Y) * .52, rise: fin.top - f.half(fin.X + 2).top }, tail: spec.length - f.tailLen, windowY: spec.windows?.y ?? spec.body.h * .1, upper: !!spec.upperDeck };
+  const g = { spec, L: spec.length, h: spec.body.h, top: f.top, bot: f.bottom, main: spec.body.h / 2, cargo: !!(spec.cargo || art.cargo), big: spec.length > 50, fin: { ...fin, y0, lead, chordAt, mid: (Y) => lead(Y) + chordAt(Y) * .52, rise: fin.top - f.half(fin.X + 2).top }, tail: spec.length - f.tailLen, windowY: spec.windows?.y ?? spec.body.h * .1, upper: !!spec.upperDeck };
   for (const side of [-1, 1]) {
     c.save(); c.beginPath();
     if (side < 0) { c.rect(0, 402, W, 240); c.rect(1200, 0, W - 1200, 402); } else c.rect(0, 644, W, 240);

@@ -1,5 +1,5 @@
 /* Wings, tailplanes and fins: a swept, tapered aerofoil with pieces cut out of the trailing edge that move (flaps, ailerons, rudder). */
-import { curve, range, lerp, sub, add, mix, rgb } from './geo.js';
+import { range, lerp, sub, mix, rgb } from './geo.js';
 
 const thick = (c) => 5 * (.2969 * Math.sqrt(c) - .126 * c - .3516 * c * c + .2843 * c ** 3 - .1036 * c ** 4);
 const COVE = rgb(0x4b4f55);
@@ -16,9 +16,9 @@ export function buildFoil(b, frame, { t0, t1, step, chordSteps = 7, cuts = [], u
   for (const cut of [...cuts].sort((x, y) => x.t0 - y.t0)) {
     if (cut.t0 > at + .01) skin(at, cut.t0, 0, 1, part);
     skin(cut.t0, cut.t1, 0, cut.c, part); wall(cut.t0, cut.t1, cut.c, part, -1, COVE);
-    skin(cut.t0, cut.t1, cut.c + .002, 1, cut.part);
+    skin(cut.t0, cut.t1, cut.c, 1, cut.part);
     if (near) {
-      wall(cut.t0, cut.t1, cut.c + .002, cut.part, 1, [.75, .76, .78]);
+      wall(cut.t0, cut.t1, cut.c, cut.part, 1, [.75, .76, .78]);
       for (const [t, d] of [[cut.t0, -1], [cut.t1, 1]]) b.surf((c, v) => P(t, c, v), [cut.c, lerp(cut.c, 1, .4), 1], [-1, 1], { out: sub(P(cut.t1, .8, 0), P(cut.t0, .8, 0)).map((v) => v * d), color: [.7, .71, .73], part: cut.part });
     }
     at = cut.t1;
@@ -64,4 +64,3 @@ export function finFrame(spec) {
   };
   frame.start = y0; frame.end = f.top; return frame;
 }
-export { add };

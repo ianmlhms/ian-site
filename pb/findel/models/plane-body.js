@@ -58,7 +58,7 @@ export function buildFuselage(b, f, uvSide, near, parts) {
   const phis = range(np, -HALF_PI, HALF_PI), shade = (p) => { const y = p[1] - spec.body.cy, k = lerp(.8, 1, smooth(-spec.body.h * .52, -spec.body.h * .2, y)); return [k, k, k]; };
   const centre = (p) => { const s = f.half(clamp(spec.gearX - p[0], .01, L)); return [spec.gearX - p[0] < .5 ? 1 : 0, p[1] - spec.body.cy - s.yc, p[2]]; };
   for (const side of [-1, 1]) {
-    const skin = (list, part) => b.surf((u, v) => f.point(u, v, side), list, phis, { out: centre, uv: uvSide(side), color: shade, part });
+    const skin = (list, part) => b.surf((u, v) => f.point(u, v, side), list, phis, { out: centre, uv: uvSide(side), color: shade, part, tip: list[0] === 0 ? [1, 0, 0] : undefined });
     if (cut) {
       const nose = parts.add('nose', [spec.gearX - 4.3, spec.body.cy + 3.45, 0], [0, 0, 1]);
       skin([...X.filter((x) => x < cut - .05), cut], nose); skin([cut, ...X.filter((x) => x > cut + .05)], 0);

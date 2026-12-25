@@ -46,8 +46,8 @@ export class Builder {
     return this.part.length - 1;
   }
 
-  /* fn(u, v) -> point. out(p) -> rough outward direction (or a constant vector): decides the winding. uv / color may be functions (p, u, v). */
-  surf(fn, us, vs, { out, uv, color, part = 0, glow = 0 } = {}) {
+  /* tip = normal of the first row when it shrinks to a point. fn(u, v) -> point. out(p) -> rough outward direction (or a constant vector): decides the winding. uv / color may be functions (p, u, v). */
+  surf(fn, us, vs, { out, uv, color, part = 0, glow = 0, tip } = {}) {
     const base = this.part.length, nu = us.length, nv = vs.length, u0 = us[0], u1 = us[nu - 1], v0 = vs[0], v1 = vs[nv - 1];
     const eu = (u1 - u0) * 1e-3, ev = (v1 - v0) * 1e-3, inside = (x, a, b) => clamp(x, Math.min(a, b), Math.max(a, b));
     const normal = (u, v) => {
@@ -64,7 +64,7 @@ export class Builder {
       pts.push([p, u, v]); nrm.push(n); if (o) facing += dot(n, norm(o));
     }
     const flip = facing < 0;
-    pts.forEach(([p, u, v], i) => this.vertex(p, flip ? nrm[i].map((c) => -c) : nrm[i], { uv: uv?.(p, u, v), color: typeof color === 'function' ? color(p, u, v) : color, part, glow }));
+    pts.forEach(([p, u, v], i) => this.vertex(p, tip && u === u0 ? tip : flip ? nrm[i].map((c) => -c) : nrm[i], { uv: uv?.(p, u, v), color: typeof color === 'function' ? color(p, u, v) : color, part, glow }));
     for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) {
       const a = base + i * nv + j, b = a + nv, c = b + 1, d = a + 1;
       this.tri(a, flip ? c : b, flip ? b : c); this.tri(a, flip ? d : c, flip ? c : d);
