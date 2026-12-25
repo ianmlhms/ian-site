@@ -10,3 +10,8 @@ Round 2, in this order:
 5. ui/audio: six missing sounds (gear, flaps, gate, flare, spoilers, callout); listen to the audio; empty lower half of the shop on iPad.
 6. fly: freighter and jumbo softer in Real; night landings once the runway lights exist.
 7. lead: play it myself, pictures to Ian, arcade tile + leaderboards `findel` / `findel-week`, Ian reads the ten uncertain Luxembourgish texts (NOTES-ui.md), then live.
+
+## After round 2 (25 Dec, 12:32)
+Done: sim (hang fixed, pacing near target, harness green), models (check.mjs green), world (marks, lights, bridges, hero buildings, trees, cars). Shell still running.
+Lead's look at the pictures: very bright white-blue lamp reflection on the wet apron at night; clouds look like blurred blocks close up; roof letters LUXEMBOURG hard to read; small buildings by the red hall are bare boxes.
+Still open: 50-80 s quiet stretches in tiers 2-6, full picture often above 260k triangles (shadow pass), six missing sounds, real iPad.
