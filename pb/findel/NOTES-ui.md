@@ -26,4 +26,4 @@
 - City names come from the sim in Luxembourgish; English versions are in `i18n/index.js`.
 
 ## Luxembourgish: please read these (spelling checked with lod.lu, wording and grammar are not)
-`item.stand.cargo`, `item.tier.3`, `item.apron`, `item.catering`, `item.bags`, `tip.chain`, `want.push`, `landing.vs`, `landing.aroundText`, `item.ils.text`.
+`item.stand.cargo`, `item.tier.3`, `item.apron`, `item.catering`, `item.bags`, `tip.goArounds`, `want.push`, `landing.vs`, `landing.aroundText`, `item.ils.text`.
