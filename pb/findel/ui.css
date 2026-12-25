@@ -677,3 +677,5 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-trouble{position:absolute;left:-12px;top:-12px;display:grid;place-items:center;width:28px;height:28px;border:2px solid #15171c;border-radius:14px;background:#ff8a3d;color:#15171c}
 .fi-trouble[hidden]{display:none}.fi-trouble .fi-ic{width:16px;height:16px}
 .fi-choice{min-width:0;overflow-wrap:anywhere}
+.fi-again{position:absolute;left:180px;top:11px;width:36px;height:36px;border:2px solid #fff;border-radius:18px;background:#15171ccc;color:#fff;font:800 18px/1 "Geist",system-ui,sans-serif;pointer-events:auto}
+.fi-again[hidden]{display:none}.fi-pin[data-beside="true"] .fi-again{left:244px}

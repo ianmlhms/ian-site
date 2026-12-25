@@ -277,10 +277,10 @@ async function start() {
     return { ...base, order: 1, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
   };
   const handFree = () => mode === 'day' && !paused && !flyFlow.flying && !extraFlow.active && !fading;
-  function startHand(id) {
+  function startHand(id, again = false) {
     if (!handFree()) return; const p = plane(id); if (!p?.hand) return;
     const job = p.hand; audio.play('tap'); choose(null); paused = true;
-    if (!ui.day.howto(job, () => enterHand(id, job))) enterHand(id, job);
+    if (!ui.day.howto(job, () => enterHand(id, job), again)) enterHand(id, job);
   }
   function skipHand(id) {
     if (!handFree()) return; const p = plane(id); if (!p?.hand) return; audio.play('tap');
@@ -322,7 +322,10 @@ async function start() {
   // ---- what the screen says about the day ----
   const otherCity = (p) => cityName(lang.get(), p.from === HOME_CITY ? p.to : p.from);
   /** what one sign over a plane needs beyond the sim's fields */
-  function describe(pin, p, state) { pin.skip = state.lesson?.plane === p.id && state.lesson.id === p.hand && HAND_JOBS.includes(p.hand); }
+  function describe(pin, p, state) {
+    pin.skip = state.lesson?.plane === p.id && state.lesson.id === p.hand && HAND_JOBS.includes(p.hand);
+    pin.again = Boolean(p.hand) && ui.day.knows(p.hand);
+  }
 
   // ---- the camera: the airport, never the fields ----
   const inAirport = (g) => g.x >= AIRPORT.x[0] && g.x <= AIRPORT.x[1] && g.z >= AIRPORT.z[0] && g.z <= AIRPORT.z[1];
@@ -552,6 +555,7 @@ async function start() {
     else if (action === 'tapWant') { if (mode === 'day' && !paused && !flyFlow.flying) wantTap(data.id); }
     else if (action === 'tapHand') startHand(data.id);
     else if (action === 'tapSkip') skipHand(data.id);
+    else if (action === 'tapHow') startHand(data.id, true);
     else if (action === 'tapFlight') { if (mode === 'day' && !paused && !flyFlow.flying) tapFlight(data.flight); }
     else if (action === 'peekBack') endPeek();
     else if (action === 'askPick') { if (mode === 'day' && !paused && !flyFlow.flying) pickAnswer(data.id); }

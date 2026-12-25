@@ -7,7 +7,7 @@ import { planePicture } from './airport.js';
 
 
 export const JOB_ICON = Object.freeze({ fly: 'joystick', marshal: 'staff', push: 'push', takeoff: 'takeoff' });
-const HOWTO_KEY = 'findel_howto_v1', HOWTO_TIMES = 2, RESULT_MS = 2600, TICKS = 6;
+const HOWTO_KEY = 'findel_howto_v1', RESULT_MS = 2600, TICKS = 6;
 
 export const deviceWay = () => (globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches ? 'keys' : 'touch');
 export const jobRows = (t, job, way) => [1, 2, 3].map(n => `<li>${esc(t(`howto.${job}.${way}.${n}`))}</li>`).join('');
@@ -63,9 +63,11 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
 
   return {
     node,
-    /** true while this job still needs its card: go() is called from the card's button */
-    howto(job, go) {
-      if ((read()[job] ?? 0) >= HOWTO_TIMES) return false;
+    /** true once the job has been started from its card */
+    knows: job => (read()[job] ?? 0) > 0,
+    /** true while the card is up: go() is called from its button. A job done once shows it only when asked (again). */
+    howto(job, go, again = false) {
+      if (!again && this.knows(job)) return false;
       howJob = job; howGo = go; drawHowto(); howto.hidden = false;
       howto.querySelector('[data-how="go"]').focus({ preventScroll: true });
       return true;
