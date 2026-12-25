@@ -28,6 +28,7 @@ export function createPins({ host, t, emit, insets }) {
   const once = (parts, key, value, write) => { if (parts.state[key] !== value) { parts.state[key] = value; write(value); } };
 
   function dress(parts, pin) {
+    once(parts, 'none', !pin.want, v => { parts.want.hidden = v; });       // nothing to decide, but it can be flown by hand
     const want = WANTS.includes(pin.want) ? pin.want : 'fix';
     once(parts, 'want', want, v => { parts.node.dataset.want = v; parts.glyph.innerHTML = icon(v); parts.want.setAttribute('aria-label', t(`want.${v}`)); });
     once(parts, 'fly', Boolean(pin.canFly), v => { parts.fly.hidden = !v; parts.fly.setAttribute('aria-label', t('want.fly')); });

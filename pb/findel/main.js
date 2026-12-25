@@ -174,7 +174,7 @@ async function start() {
     for (const p of state.planes) {
       if (!p.want && !p.canFly) continue; const a = actors.planes.get(p.id); if (!a) continue;
       const pin = pinPool[pins.length] || (pinPool[pins.length] = {}); pick.project(a.x, a.y + 7, a.z, spot);
-      pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind; pin.want = p.want || 'land'; pin.patience = p.patience; pin.canFly = p.canFly; pins.push(pin);
+      pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind; pin.want = p.want; pin.patience = p.patience; pin.canFly = p.canFly; pins.push(pin);
     }
     for (const e of state.events) {
       if (e.plane != null || e.solving) continue; const pin = pinPool[pins.length] || (pinPool[pins.length] = {}); pick.project(e.x, 3, e.z, spot);

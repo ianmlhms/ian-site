@@ -107,7 +107,7 @@
 .fi-toast .fi-ic{color:var(--fi-sign)}
 .fi-toast[data-kind="goAround"] .fi-ic,.fi-toast[data-kind="late"] .fi-ic,.fi-toast[data-kind="saveFail"] .fi-ic{color:#ff8b73}
 @keyframes fi-up{from{opacity:0;transform:translateY(12px)}}
-.fi-coach{position:absolute;left:50%;bottom:calc(70px + var(--fi-safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(460px,calc(100% - 20px));padding:14px 16px;border-radius:14px;background:var(--fi-sign);color:var(--fi-sign-ink);border:2px solid var(--fi-sign-ink);font-weight:700;font-size:17px;box-shadow:var(--fi-shadow);z-index:2;animation:fi-up .3s ease-out}
+.fi-coach{position:absolute;left:50%;bottom:calc(112px + var(--fi-safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(460px,calc(100% - 20px));padding:14px 16px;border-radius:14px;background:var(--fi-sign);color:var(--fi-sign-ink);border:2px solid var(--fi-sign-ink);font-weight:700;font-size:17px;box-shadow:var(--fi-shadow);z-index:2;animation:fi-up .3s ease-out}
 .fi-coach .fi-ic{width:40px;height:40px}
 
 /* ---- full screens */

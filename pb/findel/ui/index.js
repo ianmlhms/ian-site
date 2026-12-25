@@ -44,8 +44,8 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const list = hud.node.querySelector('.fi-list').getBoundingClientRect();      // zero size while folded
-    const avoid = list.width ? [{ left: list.left - rect.left, top: list.top - rect.top, right: list.right - rect.left, bottom: list.bottom - rect.top }] : [];
+    const avoid = [hud.node.querySelector('.fi-list'), coach].map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+      .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
   function insets() { if (!box) measure(); return box; }
@@ -161,7 +161,7 @@ export function createUI({ root, lang, audio, on }) {
   function tutorial(step) {
     coachStep = step == null || step === false ? null : String(step);
     const known = coachStep !== null && has(`tut.${coachStep}`);
-    coach.hidden = !known;
+    coach.hidden = !known; box = null;
     if (known) coach.innerHTML = `${icon('staff')}<p>${esc(t(`tut.${coachStep}`))}</p>`;
   }
 
