@@ -51,7 +51,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
   within('item:lights', () => { for (const t of site.aero.taxiway) walk(t.p, 24, (x, z) => { if (Math.abs(z) > 34) lamp(x, 0.2, z, GREEN, { mode: GUIDE, size: 2.6, least: 1.5 }); }); });
   const rings = Object.values(data.paved).flat(), inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
   const paved = (x, z) => rings.some((r) => inRing(r[0], x * 10, z * 10) && !r.slice(1).some((hole) => inRing(hole, x * 10, z * 10)));
-  for (const [zone, list] of Object.entries(data.paved)) within(zone && `zone:${zone}`, () => { for (const part of list) for (const flat of part) { const pts = []; for (let i = 0; i <= flat.length; i += 2) pts.push([flat[i % flat.length] / 10, flat[(i + 1) % flat.length] / 10]); walk(pts, 38, (x, z, ux, uz) => { if (Math.abs(z) > 48 && paved(x - uz * 6, z + ux * 6) !== paved(x + uz * 6, z - ux * 6)) lamp(x, 0.5, z, BLUE, { mode: GUIDE, size: 3.4, least: 1.7 }); }); } });
+  for (const list of Object.values(data.paved)) within('', () => { for (const part of list) for (const flat of part) { const pts = []; for (let i = 0; i <= flat.length; i += 2) pts.push([flat[i % flat.length] / 10, flat[(i + 1) % flat.length] / 10]); walk(pts, 38, (x, z, ux, uz) => { if (Math.abs(z) > 48 && paved(x - uz * 6, z + ux * 6) !== paved(x + uz * 6, z - ux * 6)) lamp(x, 0.5, z, BLUE, { mode: GUIDE, size: 3.4, least: 1.7 }); }); } });
   for (const hold of site.aero.holding_position) { const [x, z] = hold.p[0]; if (Math.abs(z) < 200) for (let k = -3; k <= 3; k++) lamp(x + k * 2.6, 0.3, z, RED, { size: 3, least: 1.6 }); }
 
   /* floodlight masts beside the stands: clear of every taxi line */
@@ -61,7 +61,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     pools.add(s.x, s.z, half * 2.6, cargo ? 1 : 0, 0.34); pools.add(s.x, s.z, half * 7, cargo ? 1 : 0, 0.05);
     for (const side of [1, -1]) {
       const u = front + 1.5, v = side * (half + 0.4), x = s.x + c * u - n * v, z = s.z + n * u + c * v; if (!clear(x, z) || masts.some((m) => Math.hypot(m[0] - x, m[1] - z) < 58)) continue;
-      masts.push([x, z]); const name = zone ? `zone:${zone}` : '', solid = chunk(x, z), h = cargo ? 26 : 21;
+      masts.push([x, z]); const name = '', solid = chunk(x, z), h = cargo ? 26 : 21;
       solid.within(name, () => { solid.seed = 1; solid.tube(x, z, 0.38, 0.2, 0, h, 0xaeb4b6, { seg: 6 }); solid.box(x, z, 3.6, 0.7, h - 0.3, h + 0.5, 0x6f777b, 0, { h: s.h + Math.PI / 2 }); });
       within(name, () => { for (const o of [-1.2, 0, 1.2]) lamp(x - n * o, h - 0.2, z + c * o, FLOOD, { size: 9, mode: LAMP, least: 2.4 }); });
       break;

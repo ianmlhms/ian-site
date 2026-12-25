@@ -3,7 +3,7 @@ import { STANDS, SIZES } from '../airport.js';
 import { KIND } from './paint.js';
 import { hash } from './core.js';
 
-export const C = { grass: 0x839454, meadow: 0x8a9f58, runway: 0x5a5852, asphalt: 0x73716a, apron: 0x7b7870, concrete: 0xb8b2a2, shoulder: 0x84817a, road: 0x66645e, roadEdge: 0x8b8a7e, dirt: 0xa98a62, white: 0xf5f4ec, yellow: 0xf2c11c, red: 0xc8392f, black: 0x1b1c1f, park: 0x716f69, pavers: 0xb9b2a4, gravel: 0xaaa597 };
+export const C = { bare: 0x8d897f, grass: 0x839454, meadow: 0x8a9f58, runway: 0x5a5852, asphalt: 0x73716a, apron: 0x7b7870, concrete: 0xb8b2a2, shoulder: 0x84817a, road: 0x66645e, roadEdge: 0x8b8a7e, dirt: 0xa98a62, white: 0xf5f4ec, yellow: 0xf2c11c, red: 0xc8392f, black: 0x1b1c1f, park: 0x716f69, pavers: 0xb9b2a4, gravel: 0xaaa597 };
 const pairs = (flat, k) => { const o = []; for (let i = 0; i < flat.length; i += 2) o.push([flat[i] * k, flat[i + 1] * k]); return o; };
 const standName = (id) => id.replace(/^([A-Z])0*(\d)$/, '$1$2').replace(/^([A-Z])0(\d)$/, '$1$2');
 
@@ -47,7 +47,9 @@ function taxiLines(p, site) {
 function stand(p, s, data) {
   const c = Math.cos(s.h), n = Math.sin(s.h), at = (a, b) => [s.x + c * a - n * b, s.z + n * a + c * b], [front, back, half] = padOf(s);
   const ring = [at(front, -half), at(front, half), at(-back, half), at(-back, -half)], flat = [ring.flat()];
-  p.within(`grass:${s.id}`, () => p.area(flat, C.meadow, KIND.grass));
+  p.within(`bare:${s.id}`, () => {      // not yet in use: old bare concrete with a pale outline
+    p.area(flat, C.bare, KIND.concrete); p.line([at(front - 1, -half + 1), at(front - 1, half - 1), at(-back + 1, half - 1), at(-back + 1, -half + 1)], 0.25, C.apron, { closed: true });
+  });
   p.within(`site:${s.id}`, () => {
     p.area(flat, C.dirt, KIND.dirt);
     p.slab(...at(front * 0.35 - back * 0.3, half * 0.2), s.h, front + back - 14, half * 1.1, 0x8f7350, KIND.dirt); p.slab(...at(-back * 0.3, -half * 0.62), s.h, back, half * 0.4, C.concrete, KIND.concrete);
@@ -162,9 +164,9 @@ function parks(p, data, groundY) {
 export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {
   for (const rings of data.fence) p.area(rings, C.grass, KIND.grass, { scale: 0.1 });
   const zones = Object.entries(data.paved);
-  const shoulder = (zone, list) => p.within(zone && `zone:${zone}`, () => { for (const rings of list) for (const r of rings) p.line(pairs(r, 0.1), 6, C.shoulder, { kind: KIND.asphalt, closed: true, hold: false }); });
-  shoulder('', zones[0][1]); for (const [z, list] of zones.slice(1)) shoulder(z, list);
-  for (const [zone, list] of zones) p.within(zone && `zone:${zone}`, () => { for (const rings of list) p.area(rings, zone.startsWith('cargo') ? C.concrete : C.asphalt, zone.startsWith('cargo') ? KIND.concrete : KIND.asphalt, { scale: 0.1 }); });
+  /* all the concrete is there from the first day, as at the real airport; a career only adds stands and buildings on it */
+  for (const [, list] of zones) for (const rings of list) for (const r of rings) p.line(pairs(r, 0.1), 6, C.shoulder, { kind: KIND.asphalt, closed: true, hold: false });
+  for (const [zone, list] of zones) for (const rings of list) p.area(rings, zone.startsWith('cargo') ? C.concrete : C.asphalt, zone.startsWith('cargo') ? KIND.concrete : KIND.asphalt, { scale: 0.1 });
   runway(p);
   const { cars, parkSlots } = parks(p, data, groundY), paths = roads(p, data, groundY, quality); tram(p, data, quality);
   taxiLines(p, site);

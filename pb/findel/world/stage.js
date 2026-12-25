@@ -1,7 +1,7 @@
 /* What stands where in which state: reads the career (sim/career.js) and throws the switches in core.js. */
 import { STANDS } from '../airport.js';
 
-/** which part of the airfield a stand needs; the parts are cut in scripts/findel/bake_world.py */
+/** the part of the airfield of a stand (cut in scripts/findel/bake_world.py): the concrete is always there, its buildings come with the first stand in reach */
 export const zoneOf = (id) => (/^Z(9|1\d)$/.test(id) ? 'cargo2' : id[0] === 'Z' ? 'cargo' : id[0] === 'G' ? 'gees' : id[0] === 'B' ? 'pier' : id[0] === 'A' ? 'gates' : '');
 const ZONES = ['cargo', 'cargo2', 'gees', 'pier', 'gates'];
 
@@ -18,7 +18,7 @@ export function applyStage(slots, career, instant) {
   for (const z of ZONES) set(`zone:${z}`, st.zones.has(z));
   for (const s of STANDS) {
     const own = st.owned.has(s.id), next = !own && s.tier <= st.tier;
-    set(`stand:${s.id}`, own); set(`site:${s.id}`, next); set(`grass:${s.id}`, !own && !next && st.zones.has(zoneOf(s.id)));
+    set(`stand:${s.id}`, own); set(`site:${s.id}`, next); set(`bare:${s.id}`, !own && !next);
   }
   for (const name of slots.names()) if (name.startsWith('item:')) set(name, st.all || st.bought.has(name.slice(5)));
   return st;

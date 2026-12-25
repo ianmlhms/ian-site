@@ -330,6 +330,10 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-card-text b{display:block;line-height:1.2}
 .fi-card-text small{display:block;color:var(--fi-muted);font-size:13.5px;line-height:1.3}
 .fi-card-act{flex:none;max-width:42%}
+/* airlines: name and routes first, the long button or stamp below them */
+.fi-card[data-airline]{flex-wrap:wrap}
+.fi-card[data-airline] .fi-card-text{flex:1 1 calc(100% - 64px)}
+.fi-card[data-airline] .fi-card-act{max-width:none;margin-left:64px}
 .fi-card-act .fi-b{font-size:14px;padding:8px 12px;font-variant-numeric:tabular-nums}
 .fi-stamp,.fi-locked{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--fi-muted);text-align:right}
 .fi-stamp{color:var(--fi-go);padding:4px 8px;border:2px solid;border-radius:8px;transform:rotate(-6deg);text-transform:uppercase;letter-spacing:.04em}
