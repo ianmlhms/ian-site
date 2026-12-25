@@ -75,8 +75,10 @@ export function createExtraFlow({
   }
 
   function leave() {
+    const job = active?.job;
     token++;
     cleanup();
+    if (job) { job.done(null); return; }
     lastResult = null;
     onExit?.({ openTab: 'activities' });
   }
@@ -115,7 +117,8 @@ export function createExtraFlow({
   function handleDone(res) {
     if (!active || active.finished) return;
     active.finished = true;
-    const { entry, presetObj } = active;
+    const { entry, presetObj, job } = active;
+    if (job) { cleanup(); job.done(res); return; }
     const stars = clamp(Math.floor(res?.stars ?? 0), 0, 3);
     const points = Math.max(0, Math.round(Number(res?.points) || 0));
     const { career, prevStars, bestStars, earnedPoints, earnedMoney } = applyReward(entry, presetObj.id, stars);
@@ -151,13 +154,14 @@ export function createExtraFlow({
     });
   }
 
-  async function start(id, preset = null) {
+  /** job = { preset, done(result | null) }: a hand job inside a running day. No rewards, no screens; the caller keeps the day. */
+  async function start(id, preset = null, job = null) {
     const entry = EXTRA_ACTIVITY_BY_ID[id];
     if (!entry) return false;
     const myToken = ++token;
     cleanup();
     lastResult = null;
-    onEnter?.();
+    if (!job) onEnter?.();
     ui.screen('none');
     ui.tutorial(null);
     ui.eventSheet(null);
@@ -166,7 +170,7 @@ export function createExtraFlow({
     const [mod, i18nMod] = await preload();
     if (myToken !== token) return false;
 
-    const presetObj = resolvePreset(entry, preset);
+    const presetObj = job ? job.preset : resolvePreset(entry, preset);
     const tFn = (key, vars) => {
       const code = lang?.get?.() === 'en' ? 'en' : 'lb';
       const mainVal = translate(code, key, vars);
@@ -199,7 +203,7 @@ export function createExtraFlow({
       ? (() => { const d = document.createElement('div'); d.className = 'fi-extra-host'; host.appendChild(d); return d; })()
       : null;
 
-    const presetOpt = entry.presetParam ? { [entry.presetParam]: presetObj.id } : {};
+    const presetOpt = entry.presetParam ? { [entry.presetParam]: job ? job.preset : presetObj.id } : {};
     if (id === 'replay') {
       const rec = getLastRecording?.();
       if (rec) presetOpt.recording = rec;
@@ -229,7 +233,7 @@ export function createExtraFlow({
       const leaveBtn = document.createElement('button');
       leaveBtn.type = 'button';
       leaveBtn.className = 'fx-btn fi-extra-back';
-      leaveBtn.textContent = `← ${tFn('extra.back')}`;
+      leaveBtn.textContent = `← ${tFn(job ? 'hand.leave' : 'extra.back')}`;
       const onLeave = (e) => { e.stopPropagation(); audio?.play?.('back'); leave(); };
       leaveBtn.addEventListener('click', onLeave);
       const bar = hostEl.querySelector('.fx-bar');
@@ -261,6 +265,7 @@ export function createExtraFlow({
 
     active = {
       id,
+      job,
       entry,
       presetObj,
       instance,

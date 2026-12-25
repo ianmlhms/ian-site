@@ -19,8 +19,10 @@ const OFFSETS = (() => {
 })();
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const widthOf = pin => PIN + (pin.canFly ? FLY : 0);
-const hits = (a, b) => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + GAP && Math.abs(a.y - b.y) < (PIN + (b.h ?? PIN)) / 2 + GAP;
+const widthOf = pin => pin.w ?? PIN + (pin.canFly ? FLY : 0);
+// y is the middle of the top row; a taller sign (words or a button under it) grows downwards
+const middle = a => a.y + (a.top ? ((a.h ?? PIN) - PIN) / 2 : 0);
+const hits = (a, b) => Math.abs(a.cx - b.cx) < (a.w + b.w) / 2 + GAP && Math.abs(middle(a) - middle(b)) < ((a.h ?? PIN) + (b.h ?? PIN)) / 2 + GAP;
 
 /**
  * list: [{id, sx, sy, patience, canFly, behind?}], box: {left, top, right, bottom} = area the tiles may use,
@@ -32,12 +34,12 @@ export function layoutPins(list, box, memory, avoid = []) {
   const taken = avoid.map(a => ({ cx: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2, w: a.right - a.left, h: a.bottom - a.top }));
   const placed = [];
   for (const pin of order) {
-    const w = widthOf(pin);
+    const w = widthOf(pin), h = pin.h ?? PIN;
     const off = pin.behind === true || pin.sx < box.left || pin.sx > box.right || pin.sy < box.top - PIN || pin.sy > box.bottom + PIN;
     const fit = (dx, dy) => {
       const x = clamp(pin.sx + dx, box.left + PIN / 2, Math.max(box.left + PIN / 2, box.right - w + PIN / 2));
-      const y = clamp(pin.sy - LIFT + dy, box.top + PIN / 2, Math.max(box.top + PIN / 2, box.bottom - PIN / 2));
-      return { id: pin.id, x, y, w, cx: x + (w - PIN) / 2, off, angle: 0 };   // x: tile centre, cx: centre including the joystick
+      const y = clamp(pin.sy - LIFT - (h - PIN) + dy, box.top + PIN / 2, Math.max(box.top + PIN / 2, box.bottom - h + PIN / 2));
+      return { id: pin.id, x, y, w, h, top: true, cx: x + (w - PIN) / 2, off, angle: 0 };   // x: tile centre, cx: centre including the joystick
     };
     const free = spot => !placed.some(other => hits(spot, other)) && !taken.some(other => hits(spot, other));
     let offset = memory.get(pin.id) ?? [0, 0];

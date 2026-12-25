@@ -3,8 +3,10 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { has } from '../i18n/index.js';
 import { layoutPins, PIN } from './layout.js';
+import { JOB_ICON } from './day.js';
 
 const RING_STEPS = 40;
+const HAND = 176, WORDS = 150, ROW = 40;      // the hand button, the words under a choice, one more row
 const WANTS = ['land', 'stand', 'service', 'push', 'takeoff', 'fix'];
 export const EVENT_ICON = Object.freeze({
   latePax: 'ev_latePax', deice: 'ev_deice', bird: 'ev_bird', bagCart: 'ev_bagCart',
@@ -18,14 +20,17 @@ export function createPins({ host, t, emit, insets }) {
   function make() {
     const node = el('div', 'fi-pin', `<span class="fi-lead"></span><span class="fi-dot"></span><div class="fi-tile">
       <button type="button" class="fi-want"><svg class="fi-ring" viewBox="0 0 58 58" aria-hidden="true"><rect x="3" y="3" width="52" height="52" rx="15" pathLength="${RING_STEPS}"/></svg><span class="fi-glyph"></span></button>
-      <button type="button" class="fi-fly">${icon('joystick')}</button><span class="fi-edge">${icon('arrow')}</span></div>`);
+      <button type="button" class="fi-hand"><span></span><b></b><em></em></button><button type="button" class="fi-skip"></button>
+      <button type="button" class="fi-askwords"><b></b><small></small></button><span class="fi-edge">${icon('arrow')}</span></div>`);
     const parts = {
-      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), fly: node.querySelector('.fi-fly'),
+      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), hand: node.querySelector('.fi-hand'), skip: node.querySelector('.fi-skip'), words: node.querySelector('.fi-askwords'),
       ring: node.querySelector('.fi-ring rect'), glyph: node.querySelector('.fi-glyph'), lead: node.querySelector('.fi-lead'),
       dot: node.querySelector('.fi-dot'), edge: node.querySelector('.fi-edge'), state: {}, id: null,
     };
     parts.want.addEventListener('click', () => emit('tapWant', { id: parts.id }));
-    parts.fly.addEventListener('click', () => emit('tapFly', { id: parts.id }));
+    parts.words.addEventListener('click', () => emit('tapWant', { id: parts.id }));
+    parts.hand.addEventListener('click', () => emit('tapHand', { id: parts.id }));
+    parts.skip.addEventListener('click', () => emit('tapSkip', { id: parts.id }));
     host.appendChild(node);
     return parts;
   }
@@ -43,6 +48,7 @@ export function createPins({ host, t, emit, insets }) {
     const evKind = want === 'fix' && pin.eventKind ? pin.eventKind : '';
     const optional = Boolean(want === 'fix' && pin.optional);
     const glyph = evKind && EVENT_ICON[evKind] ? EVENT_ICON[evKind] : want;
+    once(parts, 'id', String(parts.id), v => { parts.node.dataset.id = v; });
     once(parts, 'want', want, v => { parts.node.dataset.want = v; });
     once(parts, 'evKind', evKind, v => { parts.node.dataset.event = v; });
     once(parts, 'optional', optional, v => { parts.node.dataset.optional = String(v); });
@@ -50,7 +56,20 @@ export function createPins({ host, t, emit, insets }) {
     once(parts, 'label', `${want}|${evKind}|${Boolean(parts.state.off)}`, () => {
       parts.want.setAttribute('aria-label', wantLabel(want, evKind, Boolean(parts.state.off)));
     });
-    once(parts, 'fly', Boolean(pin.canFly), v => { parts.fly.hidden = !v; parts.fly.setAttribute('aria-label', t('want.fly')); });
+    once(parts, 'hand', `${pin.hand ?? ''}|${pin.airline ?? ''}|${Boolean(pin.guest)}`, () => {
+      parts.hand.hidden = !pin.hand;
+      if (!pin.hand) return;
+      parts.hand.dataset.job = pin.hand; parts.hand.dataset.airline = pin.airline ?? '';
+      parts.hand.children[0].innerHTML = icon(JOB_ICON[pin.hand]);
+      parts.hand.children[1].textContent = t(`hand.${pin.hand}`);
+      parts.hand.children[2].textContent = pin.guest ? t('hud.guest') : '';
+    });
+    once(parts, 'beside', Boolean(pin.want), v => { parts.node.dataset.beside = String(v); });
+    once(parts, 'skip', Boolean(pin.skip), v => { parts.skip.hidden = !v; parts.skip.textContent = t('hand.skip'); });
+    once(parts, 'words', `${pin.words ?? ''}|${pin.sub ?? ''}`, () => {
+      parts.words.hidden = !pin.words;
+      parts.words.children[0].textContent = pin.words ?? ''; parts.words.children[1].textContent = pin.sub ?? '';
+    });
     const patience = Math.max(0, Math.min(1, pin.patience ?? 1));
     once(parts, 'ring', Math.round(patience * RING_STEPS), v => { parts.ring.style.strokeDashoffset = String(RING_STEPS - v); });
     const mood = optional ? 'calm' : patience > 0.5 ? 'ok' : patience > 0.22 ? 'warn' : 'bad';
@@ -76,6 +95,12 @@ export function createPins({ host, t, emit, insets }) {
 
   function update(list) {
     const box = insets();
+    for (const pin of list) {
+      // how much room the sign takes, for the layout
+      const row = pin.words || pin.skip;
+      pin.w = pin.hand ? HAND + (pin.want ? PIN + 4 : 0) : pin.words ? WORDS : PIN;
+      pin.h = row ? PIN + ROW : PIN;
+    }
     const seen = new Set();
     const byId = new Map(list.map(pin => [pin.id, pin]));
     for (const spot of layoutPins(list, box, memory, box.avoid)) {

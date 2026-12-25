@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { cityName, has } from '../i18n/index.js';
 import { CHALLENGES, CHALLENGE_BY_ID, isUnlocked } from '../fly/challenges.js';
 import { activitiesPanel } from './extras.js';
+import { jobRows, deviceWay, JOB_ICON } from './day.js';
 
 export const AIRLINE_NAMES = {
   gutland: 'Gutland Air', eislek: 'Éislek Wings', minett: 'Minett Jet', musel: 'Musel Airways',
@@ -111,7 +112,8 @@ export function pause({ t }) {
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
     ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div>
-    <p class="fi-hint fi-keys">${esc(t('pause.keys'))}</p><p class="fi-hint fi-fingers">${esc(t('pause.touch'))}</p></div>`;
+    <p class="fi-hint fi-keys">${esc(t('pause.keys'))}</p><p class="fi-hint fi-fingers">${esc(t('pause.touch'))}</p>
+    ${Object.keys(JOB_ICON).map(job => `<details class="fi-how"><summary>${icon(JOB_ICON[job])}<span>${esc(t(`hand.${job}`))}</span></summary><ul>${jobRows(t, job, deviceWay())}</ul></details>`).join('')}</div>`;
 }
 
 /** a row of choices for one setting */

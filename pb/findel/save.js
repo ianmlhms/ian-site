@@ -100,8 +100,9 @@ export function repair(career) {
     rep: Number.isFinite(career.rep) ? Math.max(1, Math.min(5, career.rep)) : fresh.rep,
     owned: [...new Set(Array.isArray(career.owned) ? career.owned : [])].filter(id => Object.hasOwn(CATALOG_BY_ID, id)),
     goals: [...new Set(Array.isArray(career.goals) ? career.goals : [])].filter(id => Object.hasOwn(GOAL_BY_ID, id)),
-    lessons: LESSONS.filter(id => Array.isArray(career.lessons) && career.lessons.includes(id)),
     contracts: { ...fresh.contracts, ...contracts } };
+  const lessons = LESSONS.filter(id => Array.isArray(career.lessons) && career.lessons.includes(id));
+  if (lessons.length) out.lessons = lessons; else delete out.lessons;       // none yet: an older save stays as it was
   if (typeof career.lastTheme === 'string' && Object.hasOwn(THEME_BY_ID, career.lastTheme)) out.lastTheme = career.lastTheme;
   const endless = validateEndless(career.endless);
   if (endless) out.endless = endless;

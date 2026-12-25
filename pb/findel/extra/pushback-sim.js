@@ -163,7 +163,7 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     tug.steerVisual = tug.beta;
 
     // Speed control: pushIn > 0 pushes plane backwards out of stand; pushIn < 0 nudges forward
-    const wantV = pushIn >= 0 ? pushIn * MAX_PUSH_SPEED : pushIn * MAX_PULL_SPEED;
+    const wantV = (pushIn >= 0 ? pushIn * MAX_PUSH_SPEED : pushIn * MAX_PULL_SPEED) * (cfg.boost ?? 1);
     const accel = Math.abs(wantV) > Math.abs(plane.v) ? 3.2 : 5.4;
     plane.v += clamp(wantV - plane.v, -accel * dt, accel * dt);
 

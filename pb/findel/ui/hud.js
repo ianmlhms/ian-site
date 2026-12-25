@@ -84,17 +84,17 @@ export function createHud({ host, t, emit, sound, lang }) {
       const arrived = phase && !['approach', 'final', 'landing', 'rollout', 'taxiIn'].includes(phase);
       if (direction === 'arr' && (arrived || f.status === 'night')) continue;
       if (direction === 'dep' && phase === 'climb') continue;
-      list.push({ time: f[key], flight: f.flight, airline: f.airline, special: Boolean(f.special || plane?.special), place: direction === 'arr' ? f.from : f.to,
+      list.push({ time: f[key], guest: Boolean(f.guest), flight: f.flight, airline: f.airline, special: Boolean(f.special || plane?.special), place: direction === 'arr' ? f.from : f.to,
         status: plane?.late ? 'late' : PHASE_STATUS[phase] ?? 'planned' });
     }
     return list.sort((a, b) => a.time - b.time).slice(0, ROWS);
   }
 
   function renderRows(key, host_, items) {
-    const sign = items.map(i => `${i.flight}${i.special ? '*' : ''}${i.status}${i.time}`).join('|') || '-';
+    const sign = items.map(i => `${i.flight}${i.special ? '*' : ''}${i.guest ? '+' : ''}${i.status}${i.time}`).join('|') || '-';
     once(key, sign, () => {
       host_.innerHTML = items.length ? items.map(i => `<li data-status="${i.status}" data-airline="${esc(i.airline)}"${i.special ? ' data-special="true"' : ''}>
-        <time>${clockText(i.time)}</time><b>${i.special ? `<span class="fi-sp" aria-label="${esc(t('log.special'))}">${icon('star')}</span>` : ''}${esc(i.flight)}</b><span>${esc(cityName(lang(), i.place))}</span><small>${esc(t(`st.${i.status}`))}</small></li>`).join('')
+        <time>${clockText(i.time)}</time><b>${i.special ? `<span class="fi-sp" aria-label="${esc(t('log.special'))}">${icon('star')}</span>` : ''}${esc(i.flight)}</b><span>${esc(cityName(lang(), i.place))}${i.guest ? ` <em class="fi-guest">${esc(t('hud.guest'))}</em>` : ''}</span><small>${esc(t(`st.${i.status}`))}</small></li>`).join('')
         : `<li class="none">${esc(t('hud.none'))}</li>`;
     });
   }

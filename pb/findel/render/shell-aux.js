@@ -27,13 +27,13 @@ export function applyQualityProfile(profile, { stage, env, world, actors, fly })
 }
 
 /** Zero-allocation projector that turns sim wants + world events into screen-space pins for ui.wantIcons(). */
-export function createPinProjector({ pick, actors, ui }) {
+export function createPinProjector({ pick, actors, ui, describe = () => {} }) {
   const pins = [], pinPool = [], spot = {};
   return {
     update(state, eventForPlane) {
       pins.length = 0;
       for (const p of state.planes) {
-        if (!p.want && !p.canFly) continue;
+        if (!p.want && !p.hand) continue;
         const a = actors.planes.get(p.id); if (!a) continue;
         const pin = pinPool[pins.length] || (pinPool[pins.length] = {});
         pick.project(a.x, a.y + 7, a.z, spot);
@@ -41,6 +41,8 @@ export function createPinProjector({ pick, actors, ui }) {
         pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
         pin.want = p.want; pin.patience = p.patience; pin.canFly = p.canFly;
         pin.eventKind = ev ? ev.kind : null; pin.optional = ev ? !!ev.optional : false;
+        pin.hand = p.hand; pin.airline = p.airline; pin.guest = p.guest;
+        describe(pin, p, state);
         pins.push(pin);
       }
       for (const e of state.events) {
@@ -50,6 +52,7 @@ export function createPinProjector({ pick, actors, ui }) {
         pin.id = `event:${e.id}`; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
         pin.want = 'fix'; pin.patience = e.left / e.total; pin.canFly = false;
         pin.eventKind = e.kind; pin.optional = !!e.optional;
+        pin.hand = pin.airline = pin.words = pin.sub = null; pin.guest = pin.skip = false;
         pins.push(pin);
       }
       ui.wantIcons(pins);

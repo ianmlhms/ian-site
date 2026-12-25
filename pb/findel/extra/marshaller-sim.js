@@ -43,9 +43,9 @@ export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
   //   lat = lateral offset from lead-in line as seen by the marshaller facing the incoming plane
   //         (+lat = marshaller's RIGHT, -lat = marshaller's LEFT)
   //   psi = heading error of the plane relative to stand.h (+psi tilts nose toward marshaller's right)
-  const startS = 72 + rnd() * 14;
+  const startS = cfg.start ?? 72 + rnd() * 14;            // start, sway: the hand job inside a day is shorter and gentler
   const sideSign = rnd() < 0.5 ? -1 : 1;
-  const startLat = sideSign * (4.0 + rnd() * 4.5);
+  const startLat = sideSign * (4.0 + rnd() * 4.5) * (cfg.sway ?? 1);
   const startPsi = -sideSign * (0.04 + rnd() * 0.06);
 
   const events = [];

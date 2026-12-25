@@ -12,6 +12,7 @@ import { logbook, goalIcon } from './logbook.js';
 import { extraResult } from './extras.js';
 import { createHintStore, HINT_ICON } from './hints.js';
 import { createControlsCard } from './controls.js';
+import { createDayLayer } from './day.js';
 import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
@@ -50,6 +51,7 @@ export function createUI({ root, lang, audio, on }) {
   const hints = createHintStore(window);
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const controlsCard = createControlsCard({ root: hud.node, t });
+  const day = createDayLayer({ host: node, t, emit: (action, data) => { if (action === 'tap') sound('tap'); else emit(action, data); }, changed: () => { box = null; } });
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
   let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null, activeHint = null;
@@ -63,7 +65,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach, evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-guide'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -192,6 +194,7 @@ export function createUI({ root, lang, audio, on }) {
     if (data?.goals) cachedGoals = data.goals;
     if (data?.medals) cachedChallenges = data.medals;
     if (name !== 'hud') renderEventSheet(null);
+    day.node.hidden = name !== 'hud';
     if (name === 'report') clearToasts();
     if (name !== current?.name) hideHint();
     if (data?.career) career = data.career;
@@ -382,6 +385,7 @@ export function createUI({ root, lang, audio, on }) {
     }
 
     if (event.key !== 'Escape') return;
+    if (day.asking) { sound('back'); day.back(); return; }
     if (activeEvent) { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
     if (activeHint) { sound('back'); hideHint(); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
@@ -432,7 +436,7 @@ export function createUI({ root, lang, audio, on }) {
     if (value === language) return;
     language = value;
     node.lang = value;
-    hud.relabel(); pins.relabel(); controlsCard.relabel(); tutorial(coachStep);
+    hud.relabel(); pins.relabel(); controlsCard.relabel(); day.relabel(); tutorial(coachStep);
     if (activeEvent) renderEventSheet(activeEvent);
     if (activeHint) renderHint();
     if (current) render(false);
@@ -444,8 +448,9 @@ export function createUI({ root, lang, audio, on }) {
     screen: screenApi,
     hud(state, nextCareer) {
       career = nextCareer ?? career;
+      hud.node.toggleAttribute('data-first', career?.day === 1 && !state.week);      // the first day starts with almost nothing on screen
       hud.update(state);
-      if (!current && !coachStep && !activeEvent && !activeHint && hints.due('special') && state?.planes) {
+      if (!current && !coachStep && !activeEvent && !activeHint && !state?.lesson && hints.due('special') && state?.planes) {
         for (let i = 0; i < state.planes.length; i++) {
           if (state.planes[i].special) { maybeHint('special', 'hud'); break; }
         }
@@ -457,19 +462,8 @@ export function createUI({ root, lang, audio, on }) {
     get activeEventId() { return activeEvent?.id ?? null; },
     hint(id, place) { return id ? maybeHint(id, place ?? (current ? 'top' : 'hud')) : (hideHint(), false); },
     toast,
-    wantIcons(list) {
-      pins.update(list);
-      if (current || coachStep || activeEvent || activeHint || !list?.length) return;
-      const wantEv = hints.due('events'), wantFly = hints.due('fly');
-      if (!wantEv && !wantFly) return;
-      let sawFly = false;
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        if (wantEv && p.want === 'fix') { maybeHint('events', 'hud'); return; }
-        if (wantFly && p.canFly) sawFly = true;
-      }
-      if (sawFly) maybeHint('fly', 'hud');
-    },
+    wantIcons(list) { pins.update(list); },
+    day,
     tutorial,
     /** the card with the camera controls (shows only until the player knows them) and what the player just did */
     controls(on) { if (on) controlsCard.show(); else controlsCard.hide(); },
