@@ -1,0 +1,12 @@
+<!doctype html><html lang="lb"><head><meta charset="utf-8">
+<script src="/pb/findel/lock.js"></script><title>Findel: extra preview</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- preview.html?activity=takeoff|pushback|snow|marshaller|heli|replay&preset=0&lang=lb|en&time=10&weather=sun&q=medium&world=stub&seed=5 -->
+<link rel="stylesheet" href="../ui.css"><style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0c0f;overscroll-behavior:none}
+canvas{display:block}#app{position:fixed;inset:0}
+#pick{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:40;display:flex;flex-wrap:wrap;gap:5px;padding:6px;border-radius:12px;background:#15171cd9;backdrop-filter:blur(6px);font:600 12px/1 system-ui,sans-serif;color:#f6f2e2}
+#pick select,#pick button{min-height:32px;padding:0 9px;border:1px solid #ffffff30;border-radius:8px;background:#232731;color:#f6f2e2;font:600 12px/1 system-ui,sans-serif;cursor:pointer}
+#pick button.on{background:#ffcb05;color:#15171c;border-color:#15171c}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script></head>
+<body><div id="app"></div><div id="pick"></div><script type="module" src="preview.js"></script></body></html>
