@@ -138,7 +138,7 @@ async function start() {
   function endFly() { if (!flying) return; if (flying.id != null) actors.planes.hidden.delete(flying.id); flying = null; fly.hud.hidden = true; stage.view = null; }
   fly.onDone((result) => {
     if (!flying) return; const { id, practice } = flying;
-    fade(() => { endFly(); if (practice) { title(true); return; } sim.command({ type: 'flyEnd', plane: id, result }); ui.screen('hud', { career }); rig.enabled = true; const p = plane(id); if (p) rig.jump({ x: p.x, z: p.z, dist: 170, yaw: rig.goal.yaw }); if (result.landed) follow(id); });
+    fade(() => { endFly(); if (practice) { title(true); return; } sim.command({ type: 'flyEnd', plane: id, result }); ui.screen('hud', { career }); rig.enabled = true; sim.step(0.034); heard(sim.events()); actors.update(sim.state, 0, 0); if (plane(id)) { rig.goal.yaw = plane(id).h + 0.6; follow(id, 170, true); } });
   });
 
   // ---- messages from the ui ----

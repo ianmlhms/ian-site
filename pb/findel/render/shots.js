@@ -1,4 +1,4 @@
-/* Where the camera goes: the whole airport as far as it is bought, the runway, the apron, the freight side, and the opening flight. */
+/* Where the camera goes: the passenger side as far as it is bought with its bit of runway, the runway, the apron, the freight side, and the opening flight. */
 import { STAND_BY_ID } from '../airport.js';
 
 const DEG = Math.PI / 180;
@@ -9,7 +9,7 @@ export function createShots({ rig }) {
   const box = (list, pad) => { const xs = list.map((s) => s.x), zs = list.map((s) => s.z), x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, z0 = Math.min(...zs) - pad, z1 = Math.max(...zs) + pad; return [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]; };
   const pax = () => at(owned).filter((s) => s.kind !== 'cargo'), cargo = () => at(owned).filter((s) => s.kind === 'cargo');
   const poses = {
-    overview() { const b = box(at(owned), 45), mid = (b[0].x + b[1].x) / 2; return rig.frame([...b, { x: mid - 130, z: 15 }, { x: mid + 130, z: 15 }]); },
+    overview() { const b = box(pax(), 45), mid = (b[0].x + b[1].x) / 2; return rig.frame([...b, { x: mid - 130, z: 15 }, { x: mid + 130, z: 15 }]); },
     apron() { return rig.frame(box(pax(), 32), { yaws: [-100, -60, -140, -20, -165] }); },
     cargo() { const c = cargo(); return c.length ? rig.frame(box(c, 45), { yaws: [-80, -120, -40, -160] }) : null; },
     runway() { return rig.frame([{ x: 700, z: -40 }, { x: 700, z: 40 }, { x: -620, z: 40 }, { x: -620, z: -40 }], { yaws: [-150, -168, -12, -30], margin: 0.92, tilt: -3 * DEG }); },

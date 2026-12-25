@@ -29,7 +29,7 @@ vec3 atmAir(vec3 dir) { float s = max(dot(dir, atmSun.xyz), 0.0); return mix(atm
 float atmAmount(vec3 ray) {
   float d = length(ray), dy = ray.y, y0 = max(cameraPosition.y, 0.0), y1 = max(y0 + dy, 0.0);
   float H = atmA.z, layer = abs(dy) < 0.5 ? exp(-y0 / H) * d : H * d / max(abs(dy), 0.5) * abs(exp(-y1 / H) - exp(-y0 / H));
-  return 1.0 - exp(-atmA.x * d - atmA.y * layer);
+  return 1.0 - exp(-atmA.x * max(d - 260.0, 0.0) - atmA.y * layer);      // clear air near the camera: the apron keeps its contrast
 }
 vec3 atmApply(vec3 c) { return mix(c, atmAir(normalize(vAtmRay)), atmAmount(vAtmRay)); }
 float atmCloud() {
