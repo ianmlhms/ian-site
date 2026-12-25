@@ -15,7 +15,7 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
     const kept = spare.get(kind); if (kept && kept.length) { const o = kept.pop(); o.visible = true; return o; }
     const o = models.createVehicle(THREE, { kind, quality: level }), box = new THREE.Box3().setFromObject(o), s = box.getSize(new THREE.Vector3()); o.userData.size = { l: s.x, w: s.z, h: s.y };
     o.traverse((n) => { if (n.isMesh) for (const m of [].concat(n.material)) if (!m.defines || !m.defines.ATM_ACTOR) { m.defines = { ...m.defines, ATM_ACTOR: 1 }; m.needsUpdate = true; } });
-    if (mirror) mirror.add(o); scene.add(o); return o;
+    scene.add(o); return o;
   }
   function drop(a) { a.o.visible = false; if (!spare.has(a.kind)) spare.set(a.kind, []); spare.get(a.kind).push(a.o); live.delete(a.id); }
 
@@ -61,7 +61,8 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         let a = live.get(q.id);
         if (a && a.kind !== q.kind) { drop(a); a = null; }
         if (!a) { a = { id: q.id, kind: q.kind, o: build(q.kind), x: q.x, z: q.z, h: q.h, k: 0, dx: 0, dz: 0, dh: 0, up: 0, lift: 0, seen: 0 }; live.set(q.id, a); }
-        a.seen = clock; const at = dock(a, q); a.k += ((at ? 1 : 0) - a.k) * ease; if (a.k < 0.002) a.k = 0;
+        a.seen = clock; if (mirror && a.shines !== q.busy) { a.shines = q.busy; mirror.add(a.o, false, q.busy); }      // the parked ones save their second picture
+        const at = dock(a, q); a.k += ((at ? 1 : 0) - a.k) * ease; if (a.k < 0.002) a.k = 0;
         a.x = q.x + (a.dx - q.x) * a.k; a.z = q.z + (a.dz - q.z) * a.k; a.h = q.h + wrap(a.dh - q.h) * a.k;
         const o = a.o, A = o.userData.anim, y = groundY(a.x, a.z), dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z); o.visible = dist < 2200;
         if (!o.visible) continue;

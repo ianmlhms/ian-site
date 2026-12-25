@@ -9,11 +9,11 @@ export function createMirror(THREE, { renderer, scene, air }) {
   let on = true;
   return {
     set enabled(v) { on = v; },
-    /** everything below `object` that stands up from the ground (it throws a shadow) shows in the puddles */
-    add(object, all = false) { object.traverse((o) => { if (all || o.castShadow || o.isLight) o.layers.enable(MIRRORED); }); },
+    /** everything below `object` that stands up from the ground (it throws a shadow) shows in the puddles; the trees stand far from the paving */
+    add(object, all = false, on = true) { object.traverse((o) => { if (o.name !== 'trees' && (all || o.castShadow || o.isLight)) o.layers[on ? 'enable' : 'disable'](MIRRORED); }); },
     render(view, wet) {
       renderer.getDrawingBufferSize(size);
-      air.atmView.value.x = 1 / size.x; air.atmView.value.y = 1 / size.y; air.atmView.value.z = on && wet > 0.03 ? 1 : 0;
+      air.atmView.value.x = 1 / size.x; air.atmView.value.y = 1 / size.y; air.atmView.value.z = on && wet > 0.4 ? 1 : 0;      // a damp ground (fog) shines too little to pay for a second picture
       if (!air.atmView.value.z) return;
       const w = Math.ceil(size.x / 2), h = Math.ceil(size.y / 2); if (target.width !== w || target.height !== h) target.setSize(w, h);
       view.updateMatrixWorld();

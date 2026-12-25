@@ -5,7 +5,6 @@ import { TYPES, toLocal } from '../models/types.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const AIR = new Set(['approach', 'final', 'landing', 'climb', 'takeoff']), LANDING_LIGHT = new Set(['approach', 'final', 'landing', 'rollout', 'lineup', 'takeoff', 'climb']);
-const FAR_PX = 46;            // smaller than this on the screen: the simple model
 
 /** where the lamps sit, in model space */
 function lampsOf(type) {
@@ -26,12 +25,8 @@ export function createPlanes(THREE, { scene, models, env, mirror, groundY, blobs
   }
   function park(o) { o.visible = false; const key = o.userData.key; if (!spare.has(key)) spare.set(key, []); const list = spare.get(key); if (list.length < 3) list.push(o); else { scene.remove(o); o.userData.anim.dispose(); } }
 
-  function make(p) { return { id: p.id, type: p.type, airline: p.airline, near: null, far: null, shown: null, x: p.x, y: p.y, z: p.z, h: p.h, pitch: p.pitch || 0, roll: p.roll || 0, px: p.x, pz: p.z, ph: p.h, vh: 0, v: 0, gear: p.gear ?? 1, flaps: p.flaps || 0, eng: p.engines || 0, doors: 0, steer: 0, cabin: 0, spin: 0, wasAir: AIR.has(p.phase), px2: 0, plane: p, puff: 0 }; }
-  function swap(a, far) {
-    const want = far ? 'far' : 'near'; if (!a[want]) a[want] = build(a.type, a.airline, far ? 'low' : level);
-    if (a.shown !== a[want]) { if (a.shown) a.shown.visible = false; a.shown = a[want]; a.shown.visible = true; }
-  }
-  function drop(a) { if (a.near) park(a.near); if (a.far) park(a.far); live.delete(a.id); }
+  function make(p) { return { id: p.id, type: p.type, airline: p.airline, shown: null, x: p.x, y: p.y, z: p.z, h: p.h, pitch: p.pitch || 0, roll: p.roll || 0, px: p.x, pz: p.z, ph: p.h, vh: 0, v: 0, gear: p.gear ?? 1, flaps: p.flaps || 0, eng: p.engines || 0, doors: 0, steer: 0, cabin: 0, spin: 0, wasAir: AIR.has(p.phase), px2: 0, plane: p, puff: 0 }; }
+  function drop(a) { if (a.shown) park(a.shown); live.delete(a.id); }
 
   /** rubber on the runway */
   function touch(a) {
@@ -83,7 +78,7 @@ export function createPlanes(THREE, { scene, models, env, mirror, groundY, blobs
         const dist = Math.hypot(a.x - camera.position.x, a.y - camera.position.y, a.z - camera.position.z); a.dist = dist;
         a.face = Math.max(0, ((camera.position.x - a.x) * Math.cos(a.h) + (camera.position.z - a.z) * Math.sin(a.h)) / Math.max(1, dist)) ** 1.5;      // a lamp dazzles only from the front
         a.px2 = s.length * scale / Math.max(1, dist);
-        swap(a, a.px2 < FAR_PX * (a.shown === a.far ? 1.15 : 1));
+        if (!a.shown) a.shown = build(a.type, a.airline, level);
         const o = a.shown, A = o.userData.anim; o.position.set(a.x, a.y + (a.y < 60 ? groundY(a.x, a.z) : 0), a.z); o.rotation.set(a.roll, -a.h, a.pitch, 'YZX'); o.updateMatrixWorld();
         A.gear(a.gear); A.flaps(a.flaps); A.engines(a.eng, real); A.doors(clamp(a.doors, 0, 1)); A.steer(a.steer); A.rudder(clamp(a.vh * 1.5, -0.4, 0.4)); A.elevator(clamp(-(p.pitch || 0) * 0.8, -0.3, 0.3)); A.aileron(clamp((p.roll || 0) - a.roll, -0.4, 0.4));
         if (a.px2 > 5) lights(a, p, o);
@@ -92,7 +87,7 @@ export function createPlanes(THREE, { scene, models, env, mirror, groundY, blobs
       }
       for (const a of live.values()) if (a.seen !== clock) drop(a);
     },
-    setQuality(q) { level = q; for (const a of live.values()) { if (a.near) { if (a.shown === a.near) a.shown = null; scene.remove(a.near); a.near.userData.anim.dispose(); a.near = null; } } for (const list of spare.values()) for (const o of list) { scene.remove(o); o.userData.anim.dispose(); } spare.clear(); },
+    setQuality(q) { level = q; for (const a of live.values()) if (a.shown) { scene.remove(a.shown); a.shown.userData.anim.dispose(); a.shown = null; } for (const list of spare.values()) for (const o of list) { scene.remove(o); o.userData.anim.dispose(); } spare.clear(); },
     clear() { for (const a of [...live.values()]) drop(a); hidden.clear(); },
     /** model point (metres, plane space) -> world */
     toWorld(id, local, out) { const a = live.get(id); if (!a || !a.shown) return null; m.copy(a.shown.matrixWorld); return out.copy(local).applyMatrix4(m); },

@@ -102,6 +102,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
     u.uFogTint.value.set(F.x, F.y, F.z, clamp(0.25 + W.air * 1500 + W.layer * 60, 0, 0.96));
     // the lights
     sun.color.setRGB(...day.sun); sun.intensity = power;
+    sun.shadow.autoUpdate = power * Math.max(...day.sun) > 0.25;      // the moon behind rain clouds throws no shadow worth drawing
     const soft = W.soft * (1 + 0.16 * g * open) + night * 0.1;
     hemi.color.setRGB(day.sky[0] + 0.9 * flash, day.sky[1] + 1.0 * flash, day.sky[2] + 1.4 * flash); hemi.groundColor.setRGB(...day.ground); hemi.intensity = soft * 1.5;
     renderer.toneMappingExposure = day.exp;
