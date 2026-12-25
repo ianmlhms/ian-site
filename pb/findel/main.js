@@ -20,7 +20,7 @@ import { load, store, onCloud, loadSettings } from './save.js';
 const THREE = window.THREE, root = document.documentElement, $ = (id) => document.getElementById(id);
 const boot = window.__findelLoad || { set() {}, done() {}, fail() {} };
 const later = () => new Promise((r) => setTimeout(r, 0));
-const testing = new URLSearchParams(location.search).has('test') || window.__pbTestMode === true;
+const testing = new URLSearchParams(location.search).has('test');
 const TUTORIAL = ['land', 'stand', 'service', 'push', 'takeoff'];
 const FADE_MS = 360, SCENE_S = 1 / 60;
 
@@ -45,13 +45,14 @@ async function start() {
   boot.set(0.78, 'light'); await later();
 
   // ---- the state of the game ----
-  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, asked = null, flying = null, report = null, guide = null, daySeed = 1, runTicket = null;
+  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, asked = null, signed = null, flying = null, report = null, guide = null, daySeed = 1, runTicket = null;
   const owned = (c) => careers.kitOf(c || careers.newCareer()).stands;
   const pins = [], pinPool = [], spot = {};
 
   // ---- weather and light ----
-  let lastSky = '';
+  let lastSky = '', frozen = false;
   function sky(minute, instant = false) {
+    if (frozen) return;
     const weather = weatherAt(settings.weather, daySeed, minute), time = hourAt(settings.time, minute), key = `${weather}|${time.toFixed(2)}`;
     if (key === lastSky && !instant) return; lastSky = key; env.set({ weather, time, instant }); audio.ambience(env);
   }
@@ -68,7 +69,7 @@ async function start() {
   function title(instant) {
     const show = () => {
       endFly(); shots.cancel(); mode = 'title'; sim = null; paused = false; chosen = null; guide = null; ui.tutorial(null); world.standMarks.hide(); setBoard(null);
-      world.setStage(career); actors.clear(); demo = createSim({ save: career, day: (career ? career.day : 1), seed: 77, mode: 'career', autopilot: true }); demo.step(60); demo.events();
+      world.setStage(career); actors.clear(); demo = createSim({ save: career, day: 2, seed: 77, mode: 'career', autopilot: true }); for (let i = 0; i < 10; i++) demo.step(10); demo.events();
       daySeed = FIRST_DAY; shots.owned = owned(career); shots.title(); rig.enabled = false; stage.view = null; sky(19.3 * 60, true);
       ui.screen('title', { hasSave: !!career, day: career ? career.day : 1, best: career ? career.best : 0 });
     };
@@ -77,15 +78,16 @@ async function start() {
 
   // ---- a day ----
   const setBoard = (board) => window.Arcade && window.Arcade.setBoard && window.Arcade.setBoard(board);
-  const weekNumber = () => Math.floor((Date.now() / 864e5 + 3) / 7);      // Monday to Sunday (1 January 1970 was a Thursday)
+  const week = () => careers.weekSeed(Date.now());
   function prepare(next) {
-    kind = next; const c = kind === 'week' ? null : career, tutorial = kind === 'career' && c.day === 1 && !c.days;
-    daySeed = tutorial ? FIRST_DAY : kind === 'week' ? weekNumber() : (c.seed || 1) + c.day;
-    sim = kind === 'week' ? createSim({ day: 1, seed: weekNumber(), mode: 'week' }) : createSim({ save: c, day: c.day, mode: tutorial ? 'tutorial' : 'career' });
+    kind = next; const c = kind === 'week' ? careers.weekCareer() : career, tutorial = kind === 'career' && c.day === 1;
+    daySeed = tutorial ? FIRST_DAY : kind === 'week' ? week() : (c.seed || 1) + c.day;
+    const weather = weatherAt(settings.weather, daySeed, 700);
+    sim = kind === 'week' ? createSim({ seed: week(), mode: 'week', weather }) : createSim({ save: c, weather });
     guide = tutorial ? { step: 0, shown: null } : null;
-    demo = null; mode = 'daystart'; paused = true; actors.clear(); chosen = null; world.setStage(kind === 'week' ? sim.career || c : c); shots.owned = kind === 'week' && sim.kit ? sim.kit.stands : owned(c);
+    demo = null; mode = 'daystart'; paused = true; actors.clear(); chosen = null; world.setStage(c); shots.owned = owned(c);
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
-    ui.screen('daystart', { day: kind === 'week' ? weekNumber() % 53 : c.day, flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time }, newAirline: careers.newAirline ? careers.newAirline(c) : null });
+    ui.screen('daystart', { day: kind === 'week' ? week() % 52 + 1 : c.day, flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time }, newAirline: kind === 'week' ? null : signed }); signed = null;
   }
   function begin() {
     mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
@@ -94,8 +96,8 @@ async function start() {
   function finish() {
     mode = 'report'; shots.cancel(); const r = sim.report(), before = career; chosen = null; ui.tutorial(null); guide = null; world.standMarks.hide();
     if (runTicket && window.Arcade) { window.Arcade.score(Math.round(r.points)); window.Arcade.gameOver(Math.round(r.points)); runTicket = null; }
-    const day = kind === 'week' ? weekNumber() % 53 : before.day, record = kind !== 'week' && r.points > (before.best || 0) && before.days > 0;
-    if (kind !== 'week') { career = careers.endDay ? careers.endDay(before, sim) : { ...before, day: before.day + 1, days: before.days + 1, money: before.money + r.money, earned: (before.earned || 0) + r.money, best: Math.max(before.best || 0, r.points) }; save(); }
+    const day = kind === 'week' ? week() % 52 + 1 : before.day, record = kind !== 'week' && before.best > 0 && r.points > before.best;
+    if (kind !== 'week') { const next = careers.applyReport(before, r); career = next.career; save(); for (const id of next.unlocks) ui.toast('unlock', { name: careers.AIRLINES[id].name }); }
     report = r; audio.play('dayEnd'); shots.go('overview', 3); ui.screen('report', { report: r, day, record, career, week: kind === 'week' });
   }
   function save() { const s = store(career); if (!s.ok) { console.warn('[findel] save failed', s.reason); ui.toast('saveFail'); } }
@@ -113,9 +115,10 @@ async function start() {
   /** a stand was chosen; on the first day the camera then watches this plane until the player takes the camera */
   function parkedOn(id) { choose(null); if (guide && !guide.own) follow(id, 210); }
   function wantTap(id) {
-    const p = plane(id); if (!p || !p.want) return; audio.play('tap');
+    audio.play('tap');
+    if (typeof id === 'string') { send({ type: 'fix', event: Number(id.slice(6)) }); return; }      // something on the runway, without a plane
+    const p = plane(id); if (!p || !p.want) return;
     if (p.want === 'stand') { if (chosen && chosen.id === id) { send({ type: 'want', plane: id }); parkedOn(id); } else choose(id); return; }
-    if (p.want === 'fix') { const e = sim.state.events.find((x) => x.plane === id) || sim.state.events[0]; if (e) send({ type: 'fix', event: e.id }); return; }
     send({ type: 'want', plane: id }); if (chosen && chosen.id === id) choose(null);
     if (p.want === 'land') asked = id;
   }
@@ -153,7 +156,7 @@ async function start() {
     else if (action === 'speed') speed = data;
     else if (action === 'tapWant') { if (mode === 'day' && !paused) wantTap(data.id); }
     else if (action === 'tapFly') { const p = plane(data.id); if (p && mode === 'day' && send({ type: 'flyStart', plane: p.id }).ok) startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'cockpit' }, p.id); }
-    else if (action === 'buy') { const next = careers.buy(career, data.id); if (next === career) { ui.toast('no'); return; } career = next; save(); world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day }); const s = STAND_BY_ID[data.id.replace(/^stand:/, '')]; if (s) rig.flyTo({ x: s.x, z: s.z, dist: 190 }, 1.6); }
+    else if (action === 'buy') { const id = careers.CATALOG_BY_ID[data.id] ? data.id : `airline:${data.id}`, next = careers.buy(career, id), effect = careers.CATALOG_BY_ID[id]?.effect; if (next === career) { ui.toast('no'); return; } career = next; save(); if (effect.airline) signed = effect.airline; world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day }); const s = STAND_BY_ID[effect.stand]; if (s) rig.flyTo({ x: s.x, z: s.z, dist: 190 }, 1.6); }
     else if (action === 'settings') Object.assign(settings, data);
     else if (action === 'weather' || action === 'time') { settings[action] = data; sky(sim ? sim.state.clock : 19.3 * 60); }
     else if (action === 'quality') { settings.quality = data; stage.setQuality(wanted()); }
@@ -173,18 +176,22 @@ async function start() {
       const pin = pinPool[pins.length] || (pinPool[pins.length] = {}); pick.project(a.x, a.y + 7, a.z, spot);
       pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind; pin.want = p.want || 'land'; pin.patience = p.patience; pin.canFly = p.canFly; pins.push(pin);
     }
+    for (const e of state.events) {
+      if (e.plane != null || e.solving) continue; const pin = pinPool[pins.length] || (pinPool[pins.length] = {}); pick.project(e.x, 3, e.z, spot);
+      pin.id = `event:${e.id}`; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind; pin.want = 'fix'; pin.patience = e.left / e.total; pin.canFly = false; pins.push(pin);
+    }
     ui.wantIcons(pins);
   }
   function heard(list) {
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue;
-      const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0 };
-      if (e.type !== 'money' || e.amount) ui.toast(e.type, vars); audio.play(e.type, vars);
+      const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
+      if (e.type !== 'money') ui.toast(e.type, vars); audio.play(e.type, vars);
       if (e.type === 'dayEnd') finish();
     }
   }
   function lesson() {
-    if (!guide || guide.step >= TUTORIAL.length) return; const want = sim.state.planes.find((p) => p.want), idx = want ? TUTORIAL.indexOf(want.want) : -1;
+    if (!guide || guide.step >= TUTORIAL.length) return; const want = sim.state.focus, idx = want ? TUTORIAL.indexOf(want.want) : -1;
     if (idx > guide.step) guide.step = idx; if (idx >= 0 && guide.shown !== want.want) { guide.shown = want.want; ui.tutorial(want.want); } else if (idx < 0 && guide.shown) { guide.shown = null; ui.tutorial(null); }
     if (sim.state.stats.departed > 0 && guide.step >= 4) { guide.step = TUTORIAL.length; ui.tutorial('done'); setTimeout(() => ui.tutorial(null), 5000); }
   }
@@ -192,7 +199,7 @@ async function start() {
   stage.onFrame = (real) => {
     const live = mode === 'day' && !paused && !flying, current = sim || demo; let dt = 0;
     if (live) { dt = real * speed; sim.step(dt); heard(sim.events()); if (mode === 'day') { lesson(); if (chosen) { const p = plane(chosen.id); if (!p || p.want !== 'stand') choose(null); } if (asked != null) { const p = plane(asked); if (!p || p.want === 'stand') { if (p) choose(asked); asked = null; } } } }
-    else if (demo && mode === 'title') { dt = real; demo.step(dt); demo.events(); if (demo.state.over) demo = createSim({ save: career, day: 1, seed: 78, mode: 'career', autopilot: true }); }
+    else if (demo && mode === 'title') { dt = real; demo.step(dt); demo.events(); if (demo.state.over) demo = createSim({ save: career, day: 2, seed: 78, mode: 'career', autopilot: true }); }
     if (mode === 'title') { rig.goal.yaw += real * 0.012; }
     if (flying && fly.stage !== 'off') fly.update(real); else rig.update(real);
     const state = current ? current.state : null; if (state && sim) sky(state.clock);
@@ -209,7 +216,10 @@ async function start() {
   title(true); await env.prepare(later); boot.set(0.92, 'light');
   stage.frame(SCENE_S); await later(); stage.frame(SCENE_S); boot.set(1, 'light'); stage.start();
   root.dataset.findelReady = '1'; boot.done();
-  if (testing) window.__findel = { stage, env, world, rig, ui, actors, fly, pick, shots, get sim() { return sim; }, get career() { return career; }, get mode() { return mode; }, get flying() { return flying; }, settings, sky };
+  if (testing) window.__findel = { stage, env, world, rig, ui, actors, fly, pick, shots, get sim() { return sim; }, get career() { return career; }, get mode() { return mode; }, get flying() { return flying; }, settings, sky, standById: STAND_BY_ID, 
+    /** for the picture tests: one light, one weather, the clock may run on */
+    freeze(time, weather) { frozen = true; env.set({ time, weather, instant: true }); for (let i = 0; i < 40; i++) env.update(0.05, stage.camera); },
+    rich() { career = { ...career, money: 50000 }; airport(); } };
 }
 
 start().catch((error) => { console.error('[findel] start failed', error); root.dataset.bootError = error.message; boot.fail(error.message); });
