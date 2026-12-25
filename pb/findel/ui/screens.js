@@ -61,7 +61,7 @@ export function daystart({ t, lang }, d = {}) {
   const flights = [...(d.flights ?? [])].sort((a, b) => (a.arr ?? a.dep) - (b.arr ?? b.dep));
   const dayName = d.week ? t('title.week') : t('day.head', { n: d.day ?? 1 });
   const arrivals = flights.filter(f => f.arr != null), departures = flights.filter(f => f.dep != null);
-  const weather = d.forecast?.weather ?? 'sun', time = d.forecast?.time ?? 'morning';
+  const weather = d.forecast?.weather ?? 'sun', time = TIME_ICON[d.forecast?.time] && d.forecast.time !== 'random' ? d.forecast.time : 'morning';      // every day opens in the morning
   const airline = d.newAirline;
   const main = `<div class="fi-pass-head"><span>LUX</span>${icon('plane')}<span>${esc(dayName)}</span></div>
     <div class="fi-facts">
