@@ -1,0 +1,62 @@
+/* Findel, fly part: test pilots for harness-fly.mjs. They only see and touch what a player sees and touches (the input object). */
+import { APPROACH, DEG, clamp, pathY, seeded } from "./config.js";
+import { neutralInput } from "./session.js";
+import { thetaFor, bankFor, throttleFor, createHelper } from "./helper.js";
+
+const wanted = (b) => clamp(-b.c * 0.09, -7, 7);
+
+/** Knows what to do and does it without delay. */
+export function perfectBot() {
+  const input = neutralInput(), h = createHelper();
+  return (ss, dt) => {
+    const b = ss.body, type = ss.type;
+    if (ss.phase === "ground") { input.brake = 1; input.x = clamp(-b.c * 0.05 - b.uc * 0.3, -1, 1); input.y = 0; return input; }
+    const phi = bankFor(b, wanted(b));
+    const sinkWant = -b.us * APPROACH.slope + clamp((pathY(b.s) - b.y) * 0.12, -3, 3);
+    if (ss.easy) {
+      input.x = clamp(-b.c * 0.05 - b.uc * 0.08, -1, 1);
+      input.y = b.y < type.flareH ? (b.y < type.flareH * 0.9 && ss.flareSeen < 0.85 ? 1 : 0) : clamp((pathY(b.s) - b.y) * 0.05, -1, 1);
+      ss.flareSeen = b.y < type.flareH ? (ss.flareSeen || 0) + input.y * 1.25 * dt : 0;
+      return input;
+    }
+    input.gear = b.s > -4200; input.flaps = b.s > -3200 ? 3 : 2;
+    const t = clamp(b.y / type.flareH, 0, 1);
+    const climb = b.y < type.flareH ? -(0.8 + (b.us * APPROACH.slope - 0.8) * t) : sinkWant;
+    input.y = clamp((thetaFor(b, type, climb) - input.trim) / (9 * DEG), -1, 1);
+    input.x = clamp(phi / (30 * DEG), -1, 1);
+    input.throttle = b.y < type.flareH * 0.6 ? 0 : throttleFor(h, b, type, type.vref * 1.04, dt);
+    return input;
+  };
+}
+
+/** A clumsy child on the second try: late, all-or-nothing thumbs, sees only big mistakes, now and then pushes the wrong way or
+ *  dreams for some seconds, and flares by feel (one in six forgets it).
+ *  firstTry = the same child before anybody explained anything: slower and wrong twice as often. */
+export function kidBot(seed, firstTry = false) {
+  const rnd = seeded(seed * 31 + 11), input = neutralInput();
+  const fuzzy = firstTry ? 2 : 1;
+  const delay = (0.35 + rnd() * 0.45) * (firstTry ? 1.5 : 1), blind = 14 + rnd() * 22, thumb = 0.6 + rnd() * 0.4;
+  const flareAt = 0.35 + rnd() * 1.15, pullFor = rnd() < 0.17 * fuzzy ? 0 : 0.25 + rnd() * 1.1;
+  let wait = 0, x = 0, y = 0, pulled = 0, want = null, brakeIn = 0.6 + rnd() * 1.5;
+  return (ss, dt) => {
+    const b = ss.body, type = ss.type;
+    if (ss.phase === "ground") { brakeIn -= dt; input.brake = brakeIn < 0 ? 1 : 0; input.y = 0; input.x = Math.abs(b.c) > 8 ? -Math.sign(b.c) * 0.4 : 0; return input; }
+    wait -= dt;
+    if (wait <= 0) {
+      if (want) { x = want.x; y = want.y; }
+      const see = blind * (0.3 + clamp(-b.s / 3500, 0, 1) * 1.6), err = b.y - pathY(b.s);
+      const wrong = rnd() < 0.1 * fuzzy ? -1 : 1, dream = rnd() < 0.05 * fuzzy ? 2.5 : 0;
+      want = { x: Math.abs(b.c) > see ? -Math.sign(b.c) * thumb * wrong : (rnd() - 0.5) * 0.5, y: Math.abs(err) > see * 0.8 ? -Math.sign(err) * thumb * wrong : (rnd() - 0.5) * 0.4 };
+      wait = delay * (0.7 + rnd() * 0.8) + dream;
+    }
+    input.x = x; input.y = y;
+    if (b.y < type.flareH * 1.2) {
+      const pulling = b.y < type.flareH * 1.2 * flareAt && pulled < pullFor;
+      input.y = pulling ? 1 : 0; if (pulling) pulled += dt;
+    }
+    return input;
+  };
+}
+
+/** Never touches anything: must not be a way to win. */
+export function sleepyBot() { const input = neutralInput(); return () => input; }
