@@ -97,7 +97,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     update(dt, env) {
       const dark = Math.min(1, env.night * 1.6), dim = Math.min(1, dark + env.fog * 0.9 + env.rain * 0.45 + env.snow * 0.3); uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
       uniforms.uOn.value.set(Math.max(0.2, dim), Math.min(1, dark + env.fog * 0.5), dim, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
-      const k = this.floodlights ? 1.25 : 0.8; pools.power.set(k, k, 0.9, dark);
+      const k = this.floodlights ? 1.25 : 0.8; pools.power.set(k, k, 0.9, Math.max(dark, env.snow * 0.4, env.fog * 0.3));      // warm light on the ground in bad weather too
     },
     dispose() { g.dispose(); points.material.dispose(); },
   };

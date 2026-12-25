@@ -134,6 +134,11 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         if (env.night > 0.25 && Math.abs(q.speed) > 0.5 && dist < glowFar) { const c = Math.cos(a.h), n = Math.sin(a.h); for (const k of SIDES) glows.add(a.x + c * s.l * 0.5 - n * k * s.w * 0.35, y + 0.8, a.z + n * s.l * 0.5 + c * k * s.w * 0.35, 1, 0.94, 0.78, 2.2, 0.8 * env.night); }
       }
       for (const a of live.values()) if (a.seen !== clock) drop(a);
+      if (env.snow + env.fog > 0.3) for (const p of planes.live.values()) {        // no sun to draw a shadow: a second soft one keeps the plane on the ground
+        const t = p.shown?.userData.spec; if (!t || p.y > 1 || p.dist > FAR) continue;
+        const c = Math.cos(p.h), n = Math.sin(p.h), mid = t.gearX - t.length / 2;
+        blobs.add(p.x + c * mid, groundY(p.x, p.z), p.z + n * mid, t.length * 1.08, t.body.w * 3, p.h); blobs.add(p.x, groundY(p.x, p.z), p.z, t.span * 0.28, t.span * 0.95, p.h);
+      }
       people = passengers.update(state, live, 0, peopleCap, peopleFar, camera); for (const p of planes.live.values()) if (p.shown) { crew(p); gangway(p); }
       crowd.commit(people); crowd.group.visible = people > 0; const [folk] = crowd.group.children; if (folk) folk.castShadow = people <= CROWD_SHADOWS;
     },
