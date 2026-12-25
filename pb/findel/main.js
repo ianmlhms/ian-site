@@ -87,7 +87,7 @@ async function start() {
     guide = tutorial ? { step: 0, shown: null } : null;
     demo = null; mode = 'daystart'; paused = true; actors.clear(); chosen = null; world.setStage(c); shots.owned = owned(c);
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
-    ui.screen('daystart', { day: kind === 'week' ? week() % 52 + 1 : c.day, flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time }, newAirline: kind === 'week' ? null : signed }); signed = null;
+    ui.screen('daystart', { week: kind === 'week', day: kind === 'week' ? week() % 52 + 1 : c.day, flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time }, newAirline: kind === 'week' ? null : signed }); signed = null;
   }
   function begin() {
     mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
@@ -135,7 +135,7 @@ async function start() {
     shots.cancel(); flying = { id, practice: id == null }; rig.enabled = false; choose(null); ui.wantIcons([]);
     fade(() => { ui.screen('none'); ui.tutorial(null); if (id != null) actors.planes.hidden.add(id); fly.hud.hidden = false; fly.start({ wind: { dir: env.windDir, kt: env.windKt }, ...options }); stage.view = fly.camera; });
   }
-  function endFly() { if (!flying) return; if (flying.id != null) actors.planes.hidden.delete(flying.id); flying = null; fly.hud.hidden = true; stage.view = null; }
+  function endFly() { if (!flying) return; if (flying.id != null) actors.planes.hidden.delete(flying.id); flying = null; fly.abort(); fly.hud.hidden = true; stage.view = null; }
   fly.onDone((result) => {
     if (!flying) return; const { id, practice } = flying;
     fade(() => { endFly(); if (practice) { title(true); return; } sim.command({ type: 'flyEnd', plane: id, result }); ui.screen('hud', { career }); rig.enabled = true; sim.step(0.034); heard(sim.events()); actors.update(sim.state, 0, 0); if (plane(id)) { rig.goal.yaw = plane(id).h + 0.6; follow(id, 170, true); } });
