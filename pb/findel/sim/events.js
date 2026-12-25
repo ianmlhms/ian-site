@@ -1,63 +1,185 @@
-// Small surprises, one at a time. Each is solved by one tap; if nobody cares it ends by itself and costs a bit of mood.
+// Small airport events, one at a time: data-driven, seeded, never blocking a day.
+// Weather may decide which variant appears, never its timing or reward (DESIGN 2.4).
 import { xOf } from "./flight.js";
-import { nextDecision } from "./plane.js";
+import { nextDecision, patienceOf } from "./plane.js";
+import { DAY_SECONDS } from "./schedule.js";
+import { TYPES } from "./types.js";
 
-const LIFE = { latePax: 24, bagCart: 24, deice: 26, bird: 22 };
-const WORK = { latePax: 2.5, bagCart: 3, deice: 5, bird: 2.5 };      // seconds until it is really over after the tap
-const EVERY = [0, 170, 130, 110, 95, 85, 75];                        // average seconds between two, by tier
+const EVERY = [0, 155, 115, 100, 90, 80, 72];              // average seconds between regular events, by tier
+const QUIET_MIN = 24, QUIET_MAX = 30;                       // natural pause window before offering a small optional event
+const PLACE_POS = { terrace: [720, -565], terminal: [745, -555], apron: [640, -535] };
 
-export function createEvents(S, { weather, quiet }) {
+/** Data-driven event catalog. Choice 0 is the default for one-tap; weather-swapped pairs share identical limit, work, effect and reward. */
+export const EVENTS = Object.freeze([
+  { id: "latePax", place: "plane", limit: 24, work: 3, optional: false, effect: "holdPush", weathers: ["sun", "clouds", "rain", "fog", "storm"], swap: "deice",
+    choices: [{ id: "wait", points: 30, money: 120, happy: 0.04 }, { id: "depart", work: 1, points: 15, money: 60, happy: -0.02 }] },
+  { id: "deice", place: "plane", limit: 24, work: 3, optional: false, effect: "holdPush", weathers: ["snow"], swap: "latePax",
+    choices: [{ id: "deice", points: 30, money: 120, happy: 0.04 }, { id: "fastDeice", work: 1, points: 15, money: 60, happy: -0.02 }] },
+  { id: "bird", place: "runway", limit: 22, work: 2.5, optional: false, effect: "blockRunway", weathers: null,
+    choices: [{ id: "shoo", points: 35, money: 100, happy: 0.02 }] },
+  { id: "bagCart", place: "plane", limit: 24, work: 3, optional: false, effect: "pauseBags", weathers: null,
+    choices: [{ id: "collect", points: 30, money: 100, happy: 0.02 }] },
+  { id: "vip", place: "plane", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: null,
+    choices: [{ id: "escort", points: 35, money: 160, happy: 0.05 }, { id: "wave", work: 1, points: 20, money: 80, happy: 0.02 }] },
+  { id: "sportsTeam", place: "plane", limit: 26, work: 2.5, optional: true, effect: "fastTurn", weathers: null,
+    choices: [{ id: "greet", points: 30, money: 130, happy: 0.05, speedBoost: 6 }, { id: "fastGate", work: 1, points: 20, money: 70, happy: 0.02, speedBoost: 10 }] },
+  { id: "medPriority", place: "plane", limit: 24, work: 2.5, optional: true, effect: "priority", weathers: null,
+    choices: [{ id: "priority", points: 40, money: 150, happy: 0.06, speedBoost: 8 }, { id: "standard", work: 1, points: 20, money: 75, happy: 0.02 }] },
+  { id: "schoolTerrace", place: "terrace", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: ["sun", "clouds"], swap: "teddyBear",
+    choices: [{ id: "wave", points: 25, money: 80, happy: 0.04 }] },
+  { id: "teddyBear", place: "terminal", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: null,
+    choices: [{ id: "return", points: 25, money: 80, happy: 0.04 }] },
+  { id: "bagJam", place: "apron", limit: 25, work: 2.5, optional: true, effect: "bonus", weathers: null,
+    choices: [{ id: "clear", points: 25, money: 100, happy: 0.02 }] },
+].map(def => Object.freeze({ ...def, reward: Object.freeze({ points: def.choices[0].points, money: def.choices[0].money, happy: def.choices[0].happy }) })));
+
+export const EVENT_BY_ID = Object.freeze(Object.fromEntries(EVENTS.map(def => [def.id, def])));
+
+/** Picks the weather-matching variant of a slot without changing timing, reward or RNG draws. */
+export function resolveWeather(id, weather) {
+  const def = EVENT_BY_ID[id];
+  if (!def || !def.weathers || def.weathers.includes(weather)) return def;
+  return def.swap ? EVENT_BY_ID[def.swap] : def;
+}
+
+const isUrgent = (S, c) => {
+  if (!c.want) return false;
+  if (c.want === "land") return (c.toGo / Math.max(60, c.v)) < 16;
+  return patienceOf(S, c) < 0.4;
+};
+const landUrgent = c => c.want === "land" && (c.toGo / Math.max(60, c.v)) < 14;
+
+export function createEvents(S, { weather = "sun", quiet = false, gentle = false } = {}) {
   const list = S.state.events;
-  let next = quiet ? Infinity : S.rng.range(60, 110), nextId = 1;
+  let next = quiet ? Infinity : S.rng.range(55, 95), nextId = 1, lastActivity = 0, lastQuietFill = -99, quietWait = quiet ? Infinity : S.rng.range(QUIET_MIN, QUIET_MAX);
 
-  function begin(kind, c, x, z) {
-    const event = { id: nextId++, kind, plane: c?.id ?? null, x, z, left: LIFE[kind], total: LIFE[kind], solving: false };
+  function begin(rawId, c, x, z) {
+    const def = resolveWeather(rawId, weather);
+    const choiceIds = def.choices.map(ch => ch.id);
+    const event = {
+      id: nextId++, kind: def.id, place: def.place, plane: c?.id ?? null, x, z,
+      left: def.limit, total: def.limit, solving: false, optional: def.optional,
+      effect: def.effect, choices: choiceIds, reward: def.reward,
+    };
     Object.defineProperty(event, "c", { value: c, enumerable: false });
+    Object.defineProperty(event, "def", { value: def, enumerable: false });
     list.push(event);
-    if (c) { c.event = event; c.wantPause = S.t; } else S.runway.blocked = true;
-    S.emit("eventStart", c, { kind, event: event.id, x, z });
+    lastActivity = S.t;
+    if (c) { c.event = event; c.wantPause = S.t; }
+    else if (def.effect === "blockRunway") S.runway.blocked = true;
+    S.emit("eventStart", c, { kind: def.id, place: def.place, event: event.id, x, z, optional: def.optional, choices: choiceIds });
   }
+
   function end(event, solved) {
-    list.splice(list.indexOf(event), 1);
-    const { c } = event;
-    if (c) { c.event = null; c.wantSince += S.t - c.wantPause; } else S.runway.blocked = false;
-    S.emit("eventEnd", c, { kind: event.kind, event: event.id, solved, x: event.x, z: event.z });
+    const idx = list.indexOf(event);
+    if (idx >= 0) list.splice(idx, 1);
+    const { c, def } = event;
+    if (c) { c.event = null; if (c.want) c.wantSince += S.t - Math.max(c.wantPause, c.wantSince); }
+    else if (def.effect === "blockRunway") S.runway.blocked = false;
+    S.emit("eventEnd", c, { kind: event.kind, place: event.place, event: event.id, solved, choice: event.choiceId ?? null, x: event.x, z: event.z });
   }
-  /** Something that fits right now; the same draw every time, so weather changes only the look. */
-  function tryBegin() {
+
+  function applyEffect(event, ch) {
+    const { c } = event;
+    if (!c || !ch.speedBoost || !c.job) return;
+    if (c.job.people) c.job.moved = Math.min(c.job.people, c.job.moved + ch.speedBoost);
+    for (const task of c.job.tasks) if (task.state === "work" && task.left > 0) task.left = Math.max(0, task.left - ch.speedBoost * 0.5);
+  }
+
+  function findChoice(def, choice) {
+    if (choice === undefined || choice === null) return def.choices[0];
+    if (typeof choice === "number" && Number.isInteger(choice)) return def.choices[choice] ?? null;
+    if (typeof choice === "string") return def.choices.find(ch => ch.id === choice) ?? null;
+    return null;
+  }
+
+  /** Regular event draw: same RNG draws regardless of weather. */
+  function tryRegular() {
     const roll = S.rng.next(), pick = S.rng.next();
-    if (list.length) return false;
-    if (roll < 0.22) {
-      const busy = S.runway.busyBy !== null || nextDecision(S) < 20;
-      if (busy) return false;
+    if (list.length || S.t > DAY_SECONDS - 40) return false;
+    if (gentle && S.planes.some(c => isUrgent(S, c))) return false;
+    if (roll < 0.16) {
+      if (S.runway.busyBy !== null || nextDecision(S) < 24) return false;
       begin("bird", null, xOf(S.dir, 900 + 500 * pick), pick * 20 - 10);
       return true;
     }
-    const kind = roll < 0.6 ? "latePax" : "bagCart";
-    const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && (kind === "bagCart" ? c.job && c.pub.service.bags > 0.1 && c.pub.service.bags < 0.7 : c.phase === "ready" && c.want === "push" && c.pub.pax !== 0));
-    if (!fits.length) return false;
-    const c = fits[Math.floor(pick * fits.length)];
-    begin(kind === "latePax" && weather === "snow" ? "deice" : kind, c, c.x, c.z);
+    if (roll < 0.36) {
+      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.phase === "ready" && c.want === "push" && TYPES[c.type].pax > 0);
+      if (!fits.length) return false;
+      const c = fits[Math.floor(pick * fits.length)];
+      begin("latePax", c, c.x, c.z);
+      return true;
+    }
+    if (roll < 0.52) {
+      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.job && c.pub.service.bags > 0.1 && c.pub.service.bags < 0.7);
+      if (!fits.length) return false;
+      const c = fits[Math.floor(pick * fits.length)];
+      begin("bagCart", c, c.x, c.z);
+      return true;
+    }
+    return tryOptional((roll - 0.52) / 0.48, pick);
+  }
+
+  /** Small optional event (plane-based or standalone at terminal/terrace/apron) that adds life and fills quiet stretches. */
+  function tryOptional(roll = S.rng.next(), pick = S.rng.next()) {
+    if (list.length || !S.planes.some(c => !c.climbing && !c.gone && !c.done)) return false;
+    if (gentle ? S.planes.some(c => isUrgent(S, c)) : S.planes.some(landUrgent)) return false;
+    const parked = S.planes.filter(c => !c.event && !c.want && !c.pushAsked && c.row.depAt !== null && c.phase === "parked" && c.job);
+    const paxParked = parked.filter(c => TYPES[c.type].pax > 0);
+    if (roll < 0.55 && parked.length) {
+      const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && paxParked.length ? "sportsTeam" : "medPriority";
+      const pool = kind === "medPriority" ? parked : paxParked;
+      const c = pool[Math.floor(pick * pool.length)];
+      begin(kind, c, c.x, c.z);
+      return true;
+    }
+    const standalones = ["schoolTerrace", "teddyBear", "bagJam"];
+    const kind = standalones[Math.floor(pick * standalones.length)];
+    const def = resolveWeather(kind, weather);
+    const [bx, bz] = PLACE_POS[def.place];
+    begin(kind, null, bx + (pick - 0.5) * 14, bz + (roll - 0.5) * 8);
     return true;
   }
+
+  function trackWants() {
+    for (let i = 0; i < S.planes.length; i++) {
+      const c = S.planes[i];
+      if (c.want && c._seenWant !== c.want) { c._seenWant = c.want; lastActivity = S.t; }
+    }
+  }
+
   return {
-    fix(id) {
+    fix(id, choice) {
       const event = list.find(e => e.id === id);
       if (!event || event.solving) return false;
-      S.score.solved(event.c, event.left / event.total);
-      event.solving = true; event.left = Math.min(event.left, WORK[event.kind]);
+      const ch = findChoice(event.def, choice);
+      if (!ch) return false;
+      event.choiceId = ch.id;
+      applyEffect(event, ch);
+      S.score.solved(event.c, event.left / event.total, ch);
+      event.solving = true;
+      event.left = Math.min(event.left, ch.work ?? event.def.work);
       return true;
     },
     step(dt) {
+      trackWants();
       for (let i = list.length - 1; i >= 0; i--) {
         const event = list[i];
         event.left -= dt;
         if (event.left > 0) continue;
-        if (!event.solving) S.score.missedEvent(event.c);
+        if (!event.solving) S.score.missedEvent(event.c, event.optional);
         end(event, event.solving);
       }
-      if (S.t < next || S.step % 30) return;
-      if (tryBegin()) next = S.t + EVERY[S.kit.tier] * S.kit.events * S.rng.range(0.7, 1.3);
+      if (quiet || S.step % 30) return;
+      if (S.t >= next && tryRegular()) {
+        next = S.t + EVERY[S.kit.tier] * S.kit.events * S.rng.range(0.75, 1.25);
+        return;
+      }
+      const fillGap = gentle ? quietWait + 4 : quietWait;
+      if (S.t - lastActivity >= fillGap && S.t - lastQuietFill >= fillGap && tryOptional()) {
+        lastQuietFill = S.t;
+        quietWait = S.rng.range(QUIET_MIN, QUIET_MAX);
+      }
     },
   };
 }

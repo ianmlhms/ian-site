@@ -16,9 +16,9 @@ const LAST_CLIMB = 700;               // metres after the last lift-off until th
 
 /**
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
- * `weather` only picks the look of one event. `autopilot`: true plays by itself (menu background).
+ * `weather` only picks event variants (never money/points). `specials`: enable rare visitor types (tier 2+). `autopilot`: true plays by itself (menu background).
  */
-export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun" } = {}) {
+export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun", specials = false } = {}) {
   const career = mode === "week" ? weekCareer() : save ?? newCareer(), dayNumber = mode === "week" ? 1 : day ?? career.day;
   const guided = mode === "tutorial" || (mode === "career" && dayNumber === 1);
   const S = {
@@ -33,11 +33,13 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   S.staff = createStaff(S);
   S.service = createService(S);
 
-  S.events = createEvents(S, { weather, quiet: guided });
+  const earlyDay = mode === "career" && dayNumber < 4 && !guided;
+  S.events = createEvents(S, { weather, quiet: guided, gentle: earlyDay });
   if (guided) S.kit.patience *= 2;
+  else if (earlyDay) S.kit.patience *= 1.35;
   const pilot = autopilot ? createAutopilot() : null;
 
-  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], ...(mode === "career" && dayNumber < 4 ? { flights: 4 + dayNumber * 2 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
+  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials && !guided, ...(earlyDay ? { flights: 4 + dayNumber * 2, even: true, minGap: 44 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
   state.schedule = S.rows;
   for (const row of S.rows) if (row.arrAt === null) { const c = P.spawnParked(S, row); row.plane = c.id; c.parkedAt = 0; S.service.finish(c); }
 
@@ -90,7 +92,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   };
   const commands = {
     want(cmd, c) {
-      if (c.event) return S.events.fix(c.event.id) ? yes : no("solving");
+      if (c.event) return S.events.fix(c.event.id, cmd.choice) ? yes : no("solving");
       if (c.queued) { c.forced = true; return yes; }
       return c.want ? answer[c.want](c) : no("nothing");
     },
@@ -118,7 +120,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     if (!cmd || typeof cmd !== "object") return no("unknown");
     if (state.over && cmd.type !== "endDay") return no("over");
     if (cmd.type === "endDay") { if (!state.over) finish(); return yes; }
-    if (cmd.type === "fix") return S.events.fix(cmd.event) ? yes : no("nothing");
+    if (cmd.type === "fix") return S.events.fix(cmd.event, cmd.choice) ? yes : no("nothing");
     if (!Object.hasOwn(commands, cmd.type)) return no("unknown");
     const c = find(cmd.plane);
     return c ? commands[cmd.type](cmd, c) : no("noPlane");
