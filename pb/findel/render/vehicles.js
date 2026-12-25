@@ -3,6 +3,7 @@
 import { STANDS, STAND_BY_ID } from '../airport.js';
 
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+const QUEUE = { heli: 3, bizjet: 4 };       // people walking at the same time; 14 for every other type
 const OFF_SHARE = 0.42;       // of the people time in the sim: first everybody gets off, then the others get on
 const COATS = [0x2c4a7c, 0xb5452f, 0x3d6b4f, 0xd9a441, 0x59423a, 0x8a8f98, 0xefe9dc, 0x7a3e6b, 0x2a2d33, 0x4f8fb5];
 const MAX_PEOPLE = 140, FAR = 900;
@@ -39,7 +40,7 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
     let bus = null; for (const a of live.values()) if (a.kind === 'bus' && Math.hypot(a.x - p.x, a.z - p.z) < 60) bus = a;
     planes.toWorld(p.id, local.set(at.x, 0, at.z - 9), v); const x0 = v.x, z0 = v.z;
     if (bus) v.set(bus.x, 0, bus.z); else planes.toWorld(p.id, local.set(at.x + 26, 0, at.z - 26), v);
-    const x1 = v.x, z1 = v.z, len = Math.hypot(x1 - x0, z1 - z0), n = Math.min(14, Math.floor(len / 2.2)), boarding = moved > OFF_SHARE, dir = boarding ? -1 : 1, h = Math.atan2(z1 - z0, x1 - x0) + (boarding ? Math.PI : 0);
+    const x1 = v.x, z1 = v.z, len = Math.hypot(x1 - x0, z1 - z0), n = Math.min(QUEUE[p.type] ?? 14, Math.floor(len / 2.2)), boarding = moved > OFF_SHARE, dir = boarding ? -1 : 1, h = Math.atan2(z1 - z0, x1 - x0) + (boarding ? Math.PI : 0);
     for (let i = 0; i < n && people < MAX_PEOPLE; i++) {
       const k = (((i + (clock * 1.3 * dir) / 2.2) % n) + n) % n / n, id = (p.id * 7 + i * 3) % COATS.length, off = Math.sin(i * 5.1 + p.id) * 0.8, x = x0 + (x1 - x0) * k - Math.sin(h) * off, z = z0 + (z1 - z0) * k + Math.cos(h) * off;
       crowd.set(people++, x, groundY(x, z), z, h, (clock * 0.87 + i * 0.37) % 1, COATS[id]);

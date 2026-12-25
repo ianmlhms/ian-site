@@ -60,7 +60,7 @@ export function lampGeometry(THREE, lamps, beams = []) {
 
 export function lampMesh(THREE, geometry) {
   const power = new Float32Array(8);
-  const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uPower: { value: null }, uHeight: { value: 900 } }]), fog: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uPower: { value: null }, uHeight: { value: 900 } }]), fog: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, side: THREE.DoubleSide });
   material.uniforms.uPower.value = power;
   const mesh = new THREE.Mesh(geometry, material); mesh.visible = false; mesh.renderOrder = 5; mesh.raycast = () => {};
   mesh.onBeforeRender = (renderer) => { material.uniforms.uHeight.value = renderer.domElement.height; };

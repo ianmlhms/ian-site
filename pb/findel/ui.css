@@ -405,3 +405,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
   .fi,.fi *,.fi *::before,.fi *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .fi-stars span.on{opacity:1;transform:none}
 }
+.fi-facts.plain > div { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }

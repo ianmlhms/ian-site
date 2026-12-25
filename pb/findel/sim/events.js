@@ -42,6 +42,7 @@ export function resolveWeather(id, weather) {
   return def.swap ? EVENT_BY_ID[def.swap] : def;
 }
 
+const TEAM_SEATS = 30;        // a sports team does not fly in the rescue helicopter
 const isUrgent = (S, c) => {
   if (!c.want) return false;
   if (c.want === "land") return (c.toGo / Math.max(60, c.v)) < 16;
@@ -125,10 +126,10 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     if (list.length || !S.planes.some(c => !c.climbing && !c.gone && !c.done)) return false;
     if (gentle ? S.planes.some(c => isUrgent(S, c)) : S.planes.some(landUrgent)) return false;
     const parked = S.planes.filter(c => !c.event && !c.want && !c.pushAsked && c.row.depAt !== null && c.phase === "parked" && c.job);
-    const paxParked = parked.filter(c => TYPES[c.type].pax > 0);
+    const paxParked = parked.filter(c => TYPES[c.type].pax > 0), teamParked = paxParked.filter(c => TYPES[c.type].pax >= TEAM_SEATS);
     if (roll < 0.55 && parked.length) {
-      const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && paxParked.length ? "sportsTeam" : "medPriority";
-      const pool = kind === "medPriority" ? parked : paxParked;
+      const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && teamParked.length ? "sportsTeam" : "medPriority";
+      const pool = kind === "medPriority" ? parked : kind === "sportsTeam" ? teamParked : paxParked;
       const c = pool[Math.floor(pick * pool.length)];
       begin(kind, c, c.x, c.z);
       return true;

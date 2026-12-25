@@ -9,7 +9,7 @@ export const flow = {
     step("logbook"); await goto("/pb/findel.html?test=1"); await ready();
     await page.tap("[data-v=logbook]"); await page.waitForTimeout(700); await shot("logbook"); await page.tap("[data-a=back]"); await page.waitForTimeout(400);
 
-    step("challenges"); await page.tap("[data-v=practice], [data-a=practice]"); await page.waitForTimeout(700);
+    step("challenges"); await page.tap("[data-a=practiceMenu]"); await page.waitForTimeout(700);
     expect((await page.locator(".fi-ch-item").count()) === 12, "twelve challenges are listed"); expect((await page.locator("button[data-a=challenge]").count()) >= 1, "the first one is open"); await shot("challenges");
     await page.locator("button[data-a=challenge]").first().tap(); await page.waitForTimeout(5000); await shot("challenge-fly");
     expect(await game(() => window.__findel.mode === "challenge"), "the challenge starts in the air");

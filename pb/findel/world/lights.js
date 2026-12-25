@@ -78,7 +78,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
 
   const g = new THREE.BufferGeometry(), put = (name, list, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, n)); put('position', pos, 3); put('aA', A, 3); put('aB', B, 3); put('aLook', look, 4); put('aHow', how, 4);
   const uniforms = { uSlots: slots.uniform, uOn: { value: new THREE.Vector4() }, uTime: { value: 0 }, uPx: { value: 800 }, uFog: { value: 0 } }, size = new THREE.Vector2();
-  const points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, toneMapped: false }));
   points.name = 'lights'; points.frustumCulled = false; points.renderOrder = 11;
   points.onBeforeRender = (r) => { r.getDrawingBufferSize(size); uniforms.uPx.value = size.y; };
   return {

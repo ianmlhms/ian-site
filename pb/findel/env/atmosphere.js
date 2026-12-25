@@ -71,6 +71,7 @@ if (atmMirror > 0.01 && atmView.z > 0.0) {
   vec2 wob = vec2(texture2D(atmNoise, mp.xz * 0.09 + atmGlow.w * 0.03).g, texture2D(atmNoise, mp.xz * 0.07 - atmGlow.w * 0.021).a) - 0.5;
   uv += wob * vec2(0.010, 0.03) * (1.0 + atmView.w);
   vec4 r = texture2D(atmPicture, uv) * 0.5 + texture2D(atmPicture, uv + vec2(0.0, 0.006)) * 0.25 + texture2D(atmPicture, uv - vec2(0.0, 0.006)) * 0.25;
+  r = clamp(r, vec4(0.0), vec4(6.0, 6.0, 6.0, 1.0));      // lamps add up beyond 1: without the limit the light below turns negative (coloured noise)
   float cosV = clamp(-normalize(vAtmRay).y, 0.0, 1.0), fres = 0.24 + 0.74 * pow(1.0 - cosV, 3.0);
   reflectedLight.directSpecular += r.rgb * atmMirror * fres * atmView.z;
   reflectedLight.indirectSpecular *= 1.0 - r.a * atmMirror * 0.9;
