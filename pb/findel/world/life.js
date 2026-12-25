@@ -197,10 +197,15 @@ export function buildTram(THREE, { data, slots, groundY, material }) {
     out.pitch = Math.atan2(route.ys[seg] - route.ys[seg - 1], l);
   }
 
+  /* for world/life: when it stands at the platform, people get in and out */
+  const info = { cycle: 0, stopped: false, since: 0, left: 0 };
+
   return {
-    meshes: [mesh],
+    meshes: [mesh], info,
     update(dt) {
+      if (clock + dt >= CYCLE) info.cycle++;
       clock = (clock + dt) % CYCLE;
+      info.stopped = clock >= 38 && clock < 56; info.since = clock - 38; info.left = 56 - clock;
       let lead;
       if (clock < 38) lead = farS - span * smooth(clock / 38);
       else if (clock < 56) lead = stopS;

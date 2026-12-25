@@ -76,7 +76,7 @@ async function start() {
   let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, asked = null, signed = null, report = null, guide = null, daySeed = 1, runTicket = null;
   const owned = (c) => careers.kitOf(c || careers.newCareer()).stands, activeCareer = () => (kind === 'week' ? weekDayCareer : career);
   const spot = {};
-  let tutTimer = 0, lastSky = '', frozen = false, fading = null;
+  let tutTimer = 0, lastSky = '', frozen = false, fading = null, welcome = null;
 
   function sky(minute, instant = false) {
     if (frozen) return;
@@ -185,7 +185,7 @@ async function start() {
       newAirline: kind === 'week' ? null : signed,
       theme: sim.state.theme, endless: sim.state.endless, weekInfo: sim.state.week,
     });
-    signed = null;
+    welcome = signed; signed = null;
   }
   function begin() {
     mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
@@ -336,6 +336,10 @@ async function start() {
     if ((mode === 'title' || mode === 'practice') && !rig.reducedMotion) rig.goal.yaw += real * 0.012;
     if (!flyFlow.step(real)) rig.update(real);
     const state = current ? current.state : null; if (state && sim) sky(state.clock);
+    if (state) {
+      world.life(state);
+      if (welcome) { const p = state.planes.find((q) => q.airline === welcome && q.phase === 'taxiIn' && q.speed > 4); if (p && world.salute(p)) welcome = null; }      // a new airline's first plane gets the water arch
+    }
     env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env, stage.view || stage.camera);
     if (state && mode === 'day' && !isFlying) { pinProj.update(state, eventForPlane); if ((hudTick += real) > 0.1) { hudTick = 0; ui.hud(state, activeCareer()); } } else pinProj.clear();
     if (!isFlying) engAudio.update(state, sim || demo);
