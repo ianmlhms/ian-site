@@ -1,4 +1,5 @@
-/* Where the camera goes: the passenger side as far as it is bought with its bit of runway, the runway, the apron, the freight side, and the opening flight. */
+/* Where the camera goes: the passenger side as far as it is bought with its bit of runway, the runway, the apron,
+ * the freight side, and the opening flight. Respects reduced motion and never overrides the player's own touch. */
 import { STAND_BY_ID } from '../airport.js';
 
 const DEG = Math.PI / 180;
@@ -16,28 +17,33 @@ export function createShots({ rig }) {
   };
   /** from far away: a cut to the neighbourhood and only the last bit as a flight, nobody wants to see a kilometre of grass */
   function glide(p, seconds) {
-    const dx = rig.cur.x - p.x, dz = rig.cur.z - p.z, d = Math.hypot(dx, dz); if (d > 1500) rig.jump({ ...p, x: p.x + dx / d * 420, z: p.z + dz / d * 420, dist: p.dist * 1.15 });
+    if (rig.reducedMotion) { rig.jump(p); return; }
+    const dx = rig.cur.x - p.x, dz = rig.cur.z - p.z, d = Math.hypot(dx, dz);
+    if (d > 1500) rig.jump({ ...p, x: p.x + dx / d * 420, z: p.z + dz / d * 420, dist: p.dist * 1.15 });
     rig.flyTo(p, seconds);
   }
   return {
     set owned(ids) { if (ids && ids.length) owned = ids; },
     pose: (name) => poses[name](),
-    go(name, seconds = 1.5) { clearTimeout(cut); const p = poses[name](); if (p) glide(p, seconds); return !!p; },
+    go(name, seconds = 1.5) { clearTimeout(cut); cut = 0; const p = poses[name](); if (p) glide(p, seconds); return !!p; },
     /** the camera button: overview, runway, apron, freight side, the plane that wants something */
     next(planeId, follow) {
-      clearTimeout(cut);
+      clearTimeout(cut); cut = 0;
       const list = ['overview', 'runway', 'apron', 'cargo']; if (planeId && follow) list.push('plane');
       for (let i = 0; i < list.length; i++) { turn = (turn + 1) % list.length; const name = list[turn]; if (name === 'plane') { follow(planeId); return name; } if (this.go(name)) return name; }
       return null;
     },
     reset() { turn = 0; },
-    /** beside the first plane while it is still in the air, then (unless `stay`) down to the airport; without a plane along the runway lights */
+    /** beside the first plane while it is still in the air, then (unless `stay`) down to the airport; reduced motion jumps straight to overview */
     opening(follow, stay) {
-      clearTimeout(cut); if (!follow) { rig.jump({ x: 1750, z: 10, yaw: -178 * DEG, dist: 210, tilt: -7 * DEG }); rig.flyTo(poses.overview(), 5); return; }
-      Object.assign(rig.goal, { yaw: 155 * DEG, tilt: -4 * DEG }); follow(105); if (!stay) cut = setTimeout(() => { if (rig.following != null) this.go('overview', 2.6); }, 4200);
+      clearTimeout(cut); cut = 0;
+      if (rig.reducedMotion) { rig.jump(poses.overview()); return; }
+      if (!follow) { rig.jump({ x: 1750, z: 10, yaw: -178 * DEG, dist: 210, tilt: -7 * DEG }); rig.flyTo(poses.overview(), 5); return; }
+      Object.assign(rig.goal, { yaw: 155 * DEG, tilt: -4 * DEG }); follow(105);
+      if (!stay) cut = setTimeout(() => { cut = 0; if (rig.following != null && !rig.busy) this.go('overview', 2.6); }, 4200);
     },
-    /** back out of the opening at once (a pause, a jump, the end of the day) */
-    cancel() { clearTimeout(cut); },
+    /** back out of the opening at once (a pause, a jump, a touch, the end of the day) */
+    cancel() { clearTimeout(cut); cut = 0; },
     title() { const p = poses.overview(); rig.jump({ x: p.x - 40, z: p.z + 20, yaw: p.yaw + 0.5, dist: Math.max(230, p.dist * 0.5), tilt: -6 * DEG }); },
   };
 }

@@ -81,8 +81,10 @@ export function createHud({ text, act }) {
   const $ = (s) => root.querySelector(s), pad = $(".ff-pad"), hint = $(".ff-hint"), call = $(".ff-call"), brake = $(".ff-brake"), lever = $(".ff-lever"), keys = $(".ff-keys"), skip = $(".ff-skip"), host = $(".ff-cardhost"), bar = $(".ff-bar");
   const vNode = $('[data-k="v"]'), hNode = $('[data-k="h"]');
   let easy = true, shown = null, lastV = -1, lastH = -1, lastKeys = "";
-  root.addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (b) { act(b.dataset.f); if (b.dataset.f !== "again" && b.dataset.f !== "ok") b.blur(); } });
-  root.addEventListener("contextmenu", (e) => e.preventDefault());
+  const onClick = (e) => { const b = e.target.closest("[data-f]"); if (b) { act(b.dataset.f); if (b.dataset.f !== "again" && b.dataset.f !== "ok") b.blur(); } };
+  const onMenu = (e) => e.preventDefault();
+  root.addEventListener("click", onClick);
+  root.addEventListener("contextmenu", onMenu);
 
   const once = (node, prop, v) => { if (node[prop] !== v) node[prop] = v; };
   function words() {
@@ -128,7 +130,7 @@ export function createHud({ text, act }) {
       host.hidden = false; host.querySelector(".primary")?.focus({ preventScroll: true });
     },
     closeCard() { host.hidden = true; host.innerHTML = ""; },
-    dispose() { root.remove(); },
+    dispose() { root.removeEventListener("click", onClick); root.removeEventListener("contextmenu", onMenu); root.remove(); },
   };
 }
 

@@ -18,16 +18,21 @@ const REPLAY = { before: 1.7, after: 2.7, speed: 1.05 };       // about 4 second
 const FRAMES_KEY = "findel_fly_frames";
 const FADE_MS = 900;
 const REC = 9, REC_MAX = 1400;
+const SIDES = [-1, 1];
 
 export function createFly({ THREE, scene, world = null, models, env = null, audio = null, lang, quality = "medium" }) {
   const text = makeText(lang);
   const view = createView(THREE, { scene });
+  let curQuality = quality, effectsScale = 1;
   const gates = createGates(THREE), zone = createZone(THREE), papi = createPapi(THREE), smoke = createSmoke(THREE, quality === "low" ? 90 : 160), glass = createWindow(THREE);
   const extras = new THREE.Group(); extras.name = "fly"; extras.add(gates.object, zone.object, papi.object, smoke.object, glass.object); extras.visible = false; scene.add(extras);
   const hud = createHud({ text, act });
   const controls = createControls({ pad: hud.pad, knob: hud.knob, base: hud.base, brake: hud.brake, throttle: hud.lever, onKey });
   let leaving = 0, wispT = 0, ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], starTimers = [], t = 0, frames = true, runFrames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0;
   const rec = new Float32Array(REC * REC_MAX); const dials = {}; let recN = 0, recHead = 0, touchAt = 0, fakeBody = null;
+  const lampState = { nav: 1, beacon: 1, landing: 1, cabin: 0 };
+  const engState = { type: "jet", power: 0, x: 0, z: 0 };
+  const ambState = { weather: "sun", windKt: 0 };
   try { frames = globalThis.window?.localStorage?.getItem(FRAMES_KEY) !== "0"; } catch { /* private mode: on */ }
   const sound = (name, o) => audio?.play?.(name, o);
   const clearStars = () => { for (const id of starTimers) clearTimeout(id); starTimers.length = 0; };
@@ -47,7 +52,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     const wind = { ...frame.wind(w.dir ?? 0, w.kt ?? 0), gust: w.gust ?? defaultGust };
     runFrames = typeof opts.frames === "boolean" ? opts.frames : frames;
     ss = createSession({ type: opts.type, wind, difficulty: opts.difficulty, seed: opts.seed + tries * 101, ground: world?.groundY ? (s, c) => world.groundY(frame.x(s), frame.z(c)) : null, offset: opts.offset || null, idle: Boolean(opts.idle), zone: opts.zone || null });
-    view.load(models, ss.type, opts.type, opts.airline, quality, frame); view.setMode(opts.view);
+    view.load(models, ss.type, opts.type, opts.airline, curQuality, frame); view.setMode(opts.view);
     zone.place(frame, ss.zone); smoke.clear(); extras.visible = true; view.show(true);
     recN = recHead = 0; touchAt = 0; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smokeTick = 0; wispT = 0; sprayT = 0;
     result = null; stage = "fly"; t = 0; tutorial = 0; touchedOnce = false; brakeSound = false; windTick = 0;
@@ -70,7 +75,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   }
 
   function onKey(code, shift) {
-    if (code === "Enter" || code === "Escape") { if (stage === "replay") { act("skip"); return true; } if (code === "Escape" && stage === "fly") { act("around"); return true; } return false; }
+    if (code === "Enter" || code === "Escape") { if (stage === "replay") { act("skip"); return true; } if (code === "Escape" && stage === "fly") { act("around"); return true; } if (code === "Escape" && stage === "card") { act("ok"); return true; } return false; }
     if (code === "KeyV" || code === "KeyC") act("view"); else if (code === "KeyH") act("frames");
     else if (!ss?.easy && code === "KeyG") act("gear");
     else if (!ss?.easy && code === "KeyF") { controls.flaps(shift ? -1 : 1); sound("flaps"); }
@@ -116,21 +121,22 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   let smoking = 0, smokePower = 1, smokeTick = 0;
   function burst(power) { smoking = 0.38; smokePower = power; smokeTick = 0; }
   function smokeOn(b, dt) {
-    if (smoking <= 0) return; smoking -= dt; smokeTick -= dt; if (smokeTick > 0) return; smokeTick = 0.03;
+    if (smoking <= 0) return; smoking -= dt; smokeTick -= dt; if (smokeTick > 0) return; smokeTick = effectsScale < 0.5 ? 0.06 : 0.03;
     const wet = (env?.wet ?? 0) > 0.4 || (env?.snow ?? 0) > 0.4, wide = Math.max(2, ss.type.span * 0.095);
-    for (const side of [-1, 1]) smoke.puff(frame.x(b.s - 1.5 - Math.abs(Math.sin(t * 91)) * 2), 0.6, frame.z(b.c + side * (wide + Math.sin(t * 63) * 0.7)), frame.sign * b.us * 0.16, 1.6 + smoking * 3, side * 1.6, 1.3 + smokePower, 6 * smokePower + 1, 1.3 + smoking * 1.6, (wet ? 0.45 : 0.85) * Math.min(1, smokePower));
+    for (const side of SIDES) smoke.puff(frame.x(b.s - 1.5 - Math.abs(Math.sin(t * 91)) * 2), 0.6, frame.z(b.c + side * (wide + Math.sin(t * 63) * 0.7)), frame.sign * b.us * 0.16, 1.6 + smoking * 3, side * 1.6, 1.3 + smokePower, 6 * smokePower + 1, 1.3 + smoking * 1.6, (wet ? 0.45 : 0.85) * Math.min(1, smokePower));
   }
   /* thin wisps of cloud that rush past while the plane is still high: the only thing up there that shows the speed */
   function wisps(b, dt) {
-    if (b.y < 95) return; wispT -= dt; if (wispT > 0) return;
-    const thick = env?.weather === "sun" || !env ? 0 : 1; wispT = thick ? 0.3 : 0.9;
+    if (b.y < 95 || effectsScale < 0.35) return; wispT -= dt; if (wispT > 0) return;
+    const thick = env?.weather === "sun" || !env ? 0 : 1; wispT = (thick ? 0.3 : 0.9) / Math.max(0.4, effectsScale);
     const n = t * 12.9898, c = Math.sin(n) * 75, up = Math.sin(n * 1.7 + 2) * 26 + 6;
     smoke.puff(frame.x(b.s + 430), b.y - 22 + up, frame.z(b.c + c), 0, 0, 0, 75 + 30 * Math.sin(n * 2.3), 1, 5.5, thick ? 0.16 : 0.08);
   }
   let sprayT = 0;
   function spray(b, dt) {
+    if (effectsScale < 0.3) return;
     const wet = Math.max(env?.wet ?? 0, env?.snow ?? 0); sprayT += dt;
-    const reverse = b.reverse > 0.5 && b.us > 22; if ((wet < 0.3 && !reverse) || b.us < 14 || sprayT < 0.045) return; sprayT = 0;
+    const reverse = b.reverse > 0.5 && b.us > 22; if ((wet < 0.3 && !reverse) || b.us < 14 || sprayT < (effectsScale < 0.6 ? 0.09 : 0.045)) return; sprayT = 0;
     const strong = clamp(b.us / 60, 0.2, 1) * (wet > 0.3 ? 1 : 0.28), side = Math.sin(t * 77) > 0 ? 1 : -1, wide = ss.type.span * (wet > 0.3 ? 0.09 : 0.17);
     smoke.puff(frame.x(b.s - (reverse ? -2 : 3)), 0.7, frame.z(b.c + side * wide), frame.sign * b.us * (reverse ? 0.75 : 0.45), 2.2 * strong, side * 3, 1.6, 7 * strong + 2, 1.1, 0.34 * strong);
   }
@@ -159,8 +165,9 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   }
 
   function animate(b, dt, input) {
-    const a = view.plane?.userData.anim, lamps = { nav: 1, beacon: 1, landing: 1, cabin: env?.night > 0.3 ? 1 : 0 }, power = clamp(b.reverse > 0.3 ? 0.9 : ss.body.thrust, 0, 1);
-    if (a) { a.gear?.(ss.body.gear); a.flaps?.(ss.body.flaps); a.engines?.(0.35 + power * 0.65, dt); a.lights?.(lamps, t); a.aileron?.(clamp(input.x, -1, 1)); a.elevator?.(clamp(input.y, -1, 1)); a.rudder?.(clamp(ss.ctl.rudder, -1, 1)); a.steer?.(0); a.spoilers?.(ss.body.spoilers); }
+    const a = view.plane?.userData.anim, power = clamp(b.reverse > 0.3 ? 0.9 : ss.body.thrust, 0, 1);
+    lampState.cabin = env?.night > 0.3 ? 1 : 0;
+    if (a) { a.gear?.(ss.body.gear); a.flaps?.(ss.body.flaps); a.engines?.(0.35 + power * 0.65, dt); a.lights?.(lampState, t); a.aileron?.(clamp(input.x, -1, 1)); a.elevator?.(clamp(input.y, -1, 1)); a.rudder?.(clamp(ss.ctl.rudder, -1, 1)); a.steer?.(0); a.spoilers?.(ss.body.spoilers); }
     const c = view.cabin?.userData.anim;
     if (c && view.mode === "cockpit") {
       const far = Math.max(60, APPROACH.aim - b.s), down = ss.phase === "ground";
@@ -172,11 +179,13 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   }
 
   function noise(b, dt) {
-    audio?.engine?.("fly", { type: opts.type === "prop" ? "prop" : "jet", power: clamp(b.reverse > 0.3 ? 1 : 0.12 + b.thrust * 0.9, 0, 1), x: view.rig.position.x, z: view.rig.position.z });
+    engState.type = opts.type === "prop" ? "prop" : "jet"; engState.power = clamp(b.reverse > 0.3 ? 1 : 0.12 + b.thrust * 0.9, 0, 1); engState.x = view.rig.position.x; engState.z = view.rig.position.z;
+    audio?.engine?.("fly", engState);
     audio?.listener?.(view.camera.position.x, view.camera.position.z, view.mode === "cockpit" ? 14 : 30);
     windTick -= dt; if (windTick > 0) return; windTick = 0.2;
     // rushing air: the ambience wind follows the airspeed, louder with the wheels out
-    audio?.ambience?.({ weather: env?.weather ?? "sun", windKt: clamp((b.V - 12) / 62, 0, 1.2) * (22 + 7 * b.gear) });
+    ambState.weather = env?.weather ?? "sun"; ambState.windKt = clamp((b.V - 12) / 62, 0, 1.2) * (22 + 7 * b.gear);
+    audio?.ambience?.(ambState);
   }
 
   /** The hint for right now: first how to steer, then the frames, then whatever the session asks for. */
@@ -231,6 +240,8 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
 
   return {
     start, update, abort, camera: view.camera, hud: hud.root,
+    setQuality(q) { if (q) curQuality = q; },
+    setProfile(p) { if (p && Number.isFinite(p.effects)) effectsScale = clamp(p.effects, 0, 1); },
     onDone(fn) { done.push(fn); return () => { done = done.filter((f) => f !== fn); }; },
     get stage() { return stage; }, get session() { return ss; },
     dispose() { abort(); controls.dispose(); hud.dispose(); view.dispose(); scene.remove(extras); for (const o of [gates, zone, papi, smoke, glass]) o.dispose(); done = []; },

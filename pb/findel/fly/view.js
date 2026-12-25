@@ -21,8 +21,8 @@ export function createView(THREE, { scene }) {
   return {
     camera, rig, get plane() { return plane; }, get cabin() { return cabin; }, get mode() { return mode; },
     load(models, spec, typeId, airline, quality, frame) {
-      drop(plane); drop(cabin); type = spec; this.frame = frame; fresh = true; jolt = 0; joltT = 9; t = 0;
-      calm = globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0.2 : 1;
+      drop(plane); drop(cabin); type = spec; this.frame = frame; fresh = true; jolt = 0; joltT = 9; t = 0; nod = 0;
+      calm = globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0 : 1;
       plane = models.createPlane(THREE, { type: typeId, airline, quality }); rig.add(plane);
       cabin = models.createCockpit(THREE, { type: typeId }); seat.add(cabin);
       cabin.traverse((o) => { o.castShadow = false; o.frustumCulled = false; o.renderOrder += CABIN_ORDER; for (const m of [].concat(o.material || [])) m.transparent = true; });
@@ -40,6 +40,7 @@ export function createView(THREE, { scene }) {
 
     /** dt in real seconds, rough 0..1 */
     update(dt, b, frame, rough, onGround) {
+      dt = Number.isFinite(dt) && dt > 0 ? clamp(dt, 0, 0.1) : 0;
       t += dt; joltT += dt;
       const speed = clamp(b.V / 75, 0, 1.2), roll = onGround ? clamp(b.us / 60, 0, 1) : 0;
       const hum = calm * (rough * 0.5 + roll * 0.35 + 0.03), hit = calm * jolt * Math.exp(-joltT * 3.2);
@@ -48,18 +49,18 @@ export function createView(THREE, { scene }) {
       const inside = mode === "cockpit";
       cabinRig.visible = inside; if (plane) plane.visible = !inside;
       const base = portrait ? clamp(2 * Math.atan(Math.tan((inside ? 28 : 27) * DEG) / aspect) / DEG, 50, 80) : clamp(2 * Math.atan(Math.tan((inside ? 34 : 33) * DEG) / aspect) / DEG, 34, 58);
-      const want = base * (1 + 0.05 * roll); fovNow = fresh ? want : fovNow + (want - fovNow) * Math.min(1, dt * 3);
+      const want = base * (1 + 0.05 * roll * calm); fovNow = fresh || calm === 0 ? want : fovNow + (want - fovNow) * Math.min(1, dt * 3);
       if (Math.abs(camera.fov - fovNow) > 0.01 || fresh) { camera.fov = fovNow; } camera.updateProjectionMatrix();
 
       if (inside) {
         cabinRig.position.copy(rig.localToWorld(v.copy(eye))); cabinRig.rotation.copy(rig.rotation);
         // the pilot looks a little towards the runway, less and less the closer it gets
         const dx = APPROACH.aim + 250 - b.s, toRunway = Math.atan2(-b.c, Math.max(80, dx)) - b.psi;
-        const yaw = b.y > 12 ? clamp(toRunway, -0.5, 0.5) * 0.45 * smooth(10, 60, b.y) : 0;
-        lookYaw += (yaw - lookYaw) * (fresh ? 1 : Math.min(1, dt * 1.6));
+        const yaw = calm > 0 && b.y > 12 ? clamp(toRunway, -0.5, 0.5) * 0.45 * smooth(10, 60, b.y) : 0;
+        lookYaw += (yaw - lookYaw) * (fresh || calm === 0 ? 1 : Math.min(1, dt * 1.6));
         const down = fovNow * (portrait ? 0.17 : 0.15) * DEG + (onGround ? 0 : b.theta * 0.45);       // horizon in the upper half, the screens below, also while the nose is up
-        lookDown += (down - lookDown) * (fresh ? 1 : Math.min(1, dt * 3));
-        nod += ((b.g - 1) * 0.02 - nod) * Math.min(1, dt * 5);
+        lookDown += (down - lookDown) * (fresh || calm === 0 ? 1 : Math.min(1, dt * 3));
+        nod += ((b.g - 1) * 0.02 * calm - nod) * Math.min(1, dt * 5);
         camera.position.copy(cabinRig.position); camera.position.y += thump * 0.5 + nod + sy * hum * 0.02;
         eul.set(-lookDown + thump * 0.028 + sy * hum * 0.0035, -Math.PI / 2 - lookYaw, sx * hum * 0.003 + thump * 0.012);
         camera.quaternion.copy(rig.quaternion).multiply(q.setFromEuler(eul));
@@ -72,7 +73,7 @@ export function createView(THREE, { scene }) {
         if (fresh) look.copy(aim); else look.lerp(aim, Math.min(1, dt * 7));
         if (fresh) camera.position.copy(chase); else { camera.position.x = chase.x; camera.position.z += (chase.z - camera.position.z) * Math.min(1, dt * 5); camera.position.y += (chase.y - camera.position.y) * Math.min(1, dt * 6); }
         camera.position.y += thump * 0.8 + sy * hum * 0.12; camera.position.z += sx * hum * 0.08;
-        camera.lookAt(look); camera.rotateZ(-b.phi * 0.18 + thump * 0.01);
+        camera.lookAt(look); camera.rotateZ(-b.phi * 0.18 * calm + thump * 0.01);
       }
       fresh = false; camera.updateMatrixWorld();
     },

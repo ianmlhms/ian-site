@@ -117,14 +117,15 @@ export function createStore(win = globalThis.window) {
     try { return storage?.getItem(key) ?? null; } catch (error) { console.warn('[findel] could not read', key, error.message); return null; }
   };
   const write = (key, text) => {
+    if (!storage) return false;
     try { storage.setItem(key, text); return true; } catch (error) { console.warn('[findel] could not write', key, error.message); return false; }
   };
   const readAll = () => newest([current, decode(read(KEY)), decode(read(BACKUP_KEY)), decode(win?.__pbSave ?? null)]);
 
   function send(record) {
     const content = JSON.stringify({ c: record.c, l: record.l ?? null, m: record.m ?? null });
-    if (content === lastSent || win.__pbTestMode === true) return;
-    if (win.__pbSaveNow) win.__pbSaveNow(record);              // also arrives while the page closes
+    if (content === lastSent || win?.__pbTestMode === true) return;
+    if (win?.__pbSaveNow) win.__pbSaveNow(record);              // also arrives while the page closes
     else if (parent && parent !== win) parent.postMessage({ __pbSave: 1, data: record }, '*');
     lastSent = content;
   }
@@ -140,7 +141,7 @@ export function createStore(win = globalThis.window) {
   }
 
   function onMessage(event) {
-    if (event.source !== parent || event.data?.__pbLoadSave !== 1 || win.__pbTestMode === true) return;
+    if (event.source !== parent || event.data?.__pbLoadSave !== 1 || win?.__pbTestMode === true) return;
     const incoming = decode(event.data.data);
     if (!incoming) { console.warn('[findel] ignored an unreadable cloud save'); return; }
     if (incoming.l) {
@@ -253,6 +254,10 @@ export function createStore(win = globalThis.window) {
       const next = cleanSettings({ ...this.settings(), ...patch });
       write(SETTINGS_KEY, JSON.stringify(next));
       return next;
+    },
+    dispose() {
+      listeners.clear();
+      win?.removeEventListener?.('message', onMessage);
     },
   };
 }
