@@ -1,6 +1,6 @@
 /* Findel, fly part: what lies over the picture: stick, one hint, callouts, small instruments, score card. Look and variables come from ui.css (.fi). */
 import { icon } from "../ui/icons.js";
-import { APPROACH, FT, KT, SCORE, clamp } from "./config.js";
+import { APPROACH, FT, SCORE, clamp } from "./config.js";
 
 const CSS = `
 .ff{touch-action:none;pointer-events:auto;overflow:hidden}
@@ -96,11 +96,11 @@ export function createHud({ text, act }) {
     root, pad, knob: $(".ff-knob"), base: $(".ff-base"), brake, lever,
     start(isEasy, isJob = false) {
       easy = isEasy; job = isJob; hNode.lastElementChild.textContent = job ? "m" : "ft"; words(); shown = null; lastV = lastH = -1; lastKeys = ""; hint.hidden = true; call.className = "ff-call"; host.hidden = true; host.innerHTML = ""; skip.hidden = true; brake.hidden = true; root.classList.remove("ff-bars");
-      bar.hidden = false; pad.hidden = false; lever.hidden = keys.hidden = easy; vNode.lastElementChild.textContent = easy ? "km/h" : "kt";
+      bar.hidden = false; pad.hidden = false; lever.hidden = keys.hidden = easy; vNode.lastElementChild.textContent = "km/h";
     },
     frames(on, locked = false) { const b = $('[data-f="frames"]'); b.setAttribute("aria-pressed", String(on)); b.hidden = locked; b.disabled = locked; },
     dials(b, vref, input, state) {
-      const v = Math.round(easy ? b.V * 3.6 / 5 : b.V / KT) * (easy ? 5 : 1), h = job ? b.y : b.y / FT, hh = h > 200 ? Math.round(h / 20) * 20 : h > 50 ? Math.round(h / 5) * 5 : Math.round(h);
+      const v = Math.round(b.V * 3.6 / 5) * 5, h = job ? b.y : b.y / FT, hh = h > 200 ? Math.round(h / 20) * 20 : h > 50 ? Math.round(h / 5) * 5 : Math.round(h);
       if (v !== lastV) { vNode.firstElementChild.textContent = v; lastV = v; } if (hh !== lastH) { hNode.firstElementChild.textContent = hh; lastH = hh; }
       const bad = !easy && b.y > 5 && (b.V < vref * 0.93 || b.V > vref * 1.35); if (vNode.classList.contains("bad") !== bad) vNode.classList.toggle("bad", bad);
       if (!easy) { const k = `${input.gear}|${input.flaps}|${Math.round(b.gear * 4)}|${state}`; if (k !== lastKeys) { lastKeys = k; const g = $('[data-f="gear"]'), f = $('[data-f="flaps"]'); g.innerHTML = `${text("gearKey")}<b>${b.gear > 0.05 && b.gear < 0.95 ? "···" : b.gear > 0.5 ? "▼" : "—"}</b>`; f.innerHTML = `${text("flapsKey")}<b>${input.flaps}/3</b>`; } }
