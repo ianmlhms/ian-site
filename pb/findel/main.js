@@ -2,7 +2,7 @@
  * Hand-landing / challenge / ghost flow lives in fly/flow.js; adaptive iPad scaling in render/scaler.js;
  * pin projection, engine audio cleanup and profile application in render/shell-aux.js. */
 import { createStage } from './render/stage.js';
-import { createRig } from './render/camera.js';
+import { createRig, AIRPORT } from './render/camera.js';
 import { createBuildingClearance } from './render/buildings.js';
 import { createShots } from './render/shots.js';
 import { createShowcase } from './render/showcase.js';
@@ -23,7 +23,9 @@ import { GOALS } from './sim/goals.js';
 import { ENDLESS_GOALS, buyProject } from './sim/endless.js';
 import { STAND_BY_ID } from './airport.js';
 import { introOf } from './sim/guide.js';
-import { isNear } from './sim/plane.js';
+import { isNear, RUN_TIME } from './sim/plane.js';
+import { DECIDE_AT } from './sim/flight.js';
+import { lookAhead, somethingToDo } from './skip.js';
 import { HAND_JOBS } from './sim/hands.js';
 import { cityName, translate } from './i18n/index.js';
 import { createUI } from './ui/index.js';
@@ -40,8 +42,10 @@ const FADE_MS = 360, SCENE_S = 1 / 60;
 const HOME_CITY = 'Lëtzebuerg';
 const TICKED = new Set(['landed', 'parked', 'serviceDone', 'departed']);      // the airport did it: a tick at the plane, no message
 const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff' };
-const STAND_WORDS = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
-const CALM_S = 5, CALM_RATE = 3, GUIDED_DAYS = 5, CAMERA_CARD_S = 25;         // nothing to do for a while on the first days: time runs faster
+const STAND_CHOICES = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
+const CAMERA_CARD_S = 25;
+const SKIP = { after: 3, before: 2, rate: 8, most: 12, hold: 6, lesson: 5, cut: 6 };     // a wait is skipped: seconds, seconds, times, times, seconds …
+const VEHICLE_ICONS = ['bags', 'fuel', 'stairs', 'bus', 'catering'], LESSON_ON_CARD = ['runwayOrder', 'vehicle', 'standNear'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 async function start() {
@@ -73,7 +77,8 @@ async function start() {
   const ghostView = createGhostView(THREE, { scene: stage.scene, models, groundY: world.groundY }); ghostView.setEnabled(settings.ghost === true);
   let shots = null;
   const clearance = createBuildingClearance(site, world.groundY);
-  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); }, onHome() { shots?.go('overview', 1.4); }, onUse: (kind, amount) => ui.cameraUsed(kind, amount) });
+  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); hold = SKIP.hold; if (auto) { auto = null; view = 'mine'; } }, onHome() { back(); }, onLost() { if (mode === 'day') back(); },
+    onUse: (kind, amount) => { usedCamera = true; view = 'mine'; ui.cameraUsed(kind, amount); } });
   shots = createShots({ rig });
   const pick = createPicker(THREE, { stage, planes: actors.planes, stands: STAND_BY_ID });
   const showcase = createShowcase(THREE, { scene: stage.scene, models, rig, shots, groundY: world.groundY });
@@ -84,9 +89,12 @@ async function start() {
   boot.set(0.78, 'light'); await later();
 
   // ---- state ----
-  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, signed = null, report = null, hand = null, cameraCard = false, cameraLeft = 0, calm = 0, daySeed = 1, runTicket = null;
+  let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, signed = null, report = null, hand = null, cameraCard = false, cameraLeft = 0, daySeed = 1, runTicket = null;
   const owned = (c) => careers.kitOf(c || careers.newCareer()).stands, activeCareer = () => (kind === 'week' ? weekDayCareer : career);
   const spot = {};
+  let makeSim = null, log = [];                                   // how today was started and what the player did: for the look-ahead
+  let mine = null, view = 'overview', auto = null, usedCamera = false, turn = 0;       // the camera: the player's own view, what is on, who steers
+  let calm = 0, hold = 0, ramp = 0, look = null, ahead = null, forced = false, lessonFor = 0, lessonId = null, cutAt = 0, asked = '', hovered = null;
   let lastSky = '', frozen = false, fading = null, welcome = null;
 
   function sky(minute, instant = false) {
@@ -132,6 +140,7 @@ async function start() {
       if (!sim || mode !== 'day') return;
       // a go-around or leaving costs nothing: the airport lands it
       backToDay(id, { type: 'flyEnd', plane: id, result: result.landed ? result : { skipped: true } }, result.landed ? result.stars : null);
+      if (!result.landed) ui.toast('helped');
       goalTracker.flush();
     },
   });
@@ -188,7 +197,11 @@ async function start() {
     const c = activeCareer(), tutorial = kind === 'career' && c.day === 1, specials = kind === 'career' && !tutorial && c.tier >= 2;
     daySeed = tutorial ? FIRST_DAY : kind === 'week' ? week() : careerSeed(c.seed, c.day);
     const weather = weatherAt(settings.weather, daySeed, 700);
-    sim = kind === 'week' ? createSim({ seed: week(), mode: 'week', weather }) : createSim({ save: c, weather, specials });
+    const seed = week();
+    makeSim = kind === 'week' ? () => createSim({ seed, mode: 'week', weather }) : () => createSim({ save: c, weather, specials });
+    sim = makeSim(); log = [];
+    const command = sim.command, steps = sim; sim.command = (cmd) => { log.push([steps.inner.step, cmd]); return command(cmd); };
+    mine = null; view = 'overview'; auto = null; asked = offered = ''; peeking = null; hovered = null; calm = hold = ramp = 0; look = ahead = null; forced = false;
     cameraCard = tutorial; demo = null; paused = true; actors.clear(); world.setStage(c); shots.owned = owned(c);
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
     ui.screen('daystart', {
@@ -203,8 +216,8 @@ async function start() {
     mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
     if (window.Arcade) window.Arcade.startRun(); runTicket = {};
     ui.screen('hud', { career: activeCareer() }); ui.hud(sim.state, activeCareer());
-    rig.enabled = true; shots.reset(); sim.step(0.034); actors.update(sim.state, 0, 0);
-    const first = sim.state.planes.find((p) => p.y > 60); shots.opening(first ? (dist) => follow(first.id, dist, true) : null, cameraCard);
+    rig.enabled = true; sim.step(0.034); actors.update(sim.state, 0, 0);
+    const first = sim.state.planes.find((p) => p.y > 60); shots.opening(first ? (dist) => follow(first.id, dist, true) : null);
     if (!cameraCard) ui.controls(true);                       // on the first day the camera card waits until the first plane is down
     extraFlow.preload().catch((e) => console.warn('[findel] hand jobs did not load', e.message));
   }
@@ -238,8 +251,7 @@ async function start() {
   function choose(id) {
     const p = id == null ? null : plane(id), list = p && p.ask?.kind === 'stand' ? sim.standOptions(id) : [];
     chosen = list.length ? { id, list } : null; if (!chosen) { world.standMarks.hide(); return; }
-    world.standMarks.show(list, list[0]); const s = STAND_BY_ID[list[0]]; pick.project(s.x, 0, s.z, spot);
-    if (spot.behind || spot.sx < 30 || spot.sx > stage.size.w - 30 || spot.sy < 70 || spot.sy > stage.size.h - 40 || stage.camera.position.y > 900) { shots.cancel(); shots.go('overview', 1.5); }
+    world.standMarks.show(list.slice(0, STAND_CHOICES), list[0]);
   }
   function takeStand(stand) { if (chosen && send({ type: 'stand', plane: chosen.id, stand }).ok) { audio.play('success'); choose(null); } }
   function wantTap(id) {
@@ -252,8 +264,9 @@ async function start() {
     if (mode !== 'day' || paused || flyFlow.flying) return;
     const box = canvas.getBoundingClientRect(), x = cx - box.left, y = cy - box.top;
     if (chosen) { const stand = pick.stand(x, y, chosen.list); if (stand) { takeStand(stand); return; } }
-    const id = pick.plane(x, y); if (id == null) { ui.eventSheet(null); return; }
-    const p = plane(id); if (p && p.want) wantTap(id); else { audio.play('tap'); follow(id); }
+    const id = pick.plane(x, y);
+    if (id == null) { const v = busAt(x, y); if (v) { audio.play('tap'); peekBus(v); } else ui.eventSheet(null); return; }
+    const p = plane(id); if (p && p.want) wantTap(id); else if (p) { audio.play('tap'); peekAt(p); }
   }
 
   // ---- jobs by hand: the day stands still while one runs ----
@@ -283,7 +296,7 @@ async function start() {
     if (job === 'fly') {
       if (!flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'chase', lead: LEAD_S, stopAt: ROLL_OUT }, id)) { send({ type: 'flyEnd', plane: id, result: { skipped: true } }); hand = null; return; }
       const out = hand.button = document.createElement('button'); out.type = 'button'; out.className = 'fi-b fi-job-out'; out.textContent = `← ${translate(lang.get(), 'hand.leave')}`;
-      out.addEventListener('click', () => { audio.play('back'); flyFlow.endFly(); backToDay(id, { type: 'flyEnd', plane: id, result: { skipped: true } }, null); });
+      out.addEventListener('click', () => { audio.play('back'); flyFlow.endFly(); backToDay(id, { type: 'flyEnd', plane: id, result: { skipped: true } }, null); ui.toast('helped'); });
       ui.node.appendChild(out); return;
     }
     paused = true;
@@ -292,7 +305,7 @@ async function start() {
       actors.update({ ...sim.state, vehicles: sim.state.vehicles.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) > 70) }, 0, 0);
       extraFlow.start(ACTIVITY[job], null, { preset, done: (res) => {
         const done = Boolean(res), stars = !done ? 0 : res.facts?.retry ? 1 : res.stars;   // out of time: the tower finishes the push, one star for trying
-        fade(() => backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, done ? stars : null), { supersede: true });
+        fade(() => { backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, done ? stars : null); if (!done) ui.toast('helped'); }, { supersede: true });
       } }).catch((e) => { console.warn('[findel] hand job failed', e); ui.toast('jobFail'); backToDay(id, { type: 'handEnd', plane: id, job, result: { stars: 0, done: false } }, null); });
     });
   }
@@ -302,53 +315,168 @@ async function start() {
     paused = false; ui.screen('hud', { career: activeCareer() }); rig.enabled = true; stage.view = null;
     send(command); sim.step(0.034); heard(sim.events()); actors.update(sim.state, 0, 0);
     if (mode !== 'day') return;
-    const p = plane(id); if (p) { rig.goal.yaw = p.h + 0.6; follow(id, 170, true); }
+    back(0.1);
     if (stars != null) ui.day.result(stars, Math.round(sim.state.money - before));
   }
 
   // ---- what the screen says about the day ----
   const otherCity = (p) => cityName(lang.get(), p.from === HOME_CITY ? p.to : p.from);
-  /** fills the words of one sign over a plane */
-  function describe(pin, p, state) {
-    const code = lang.get(), other = p.ask && p.ask.kind !== 'stand' ? state.planes.find((q) => q.id === p.ask.against) : null;
-    pin.words = p.ask?.kind === 'stand' ? translate(code, 'ask.where') : other ? translate(code, 'ask.first', { city: otherCity(p) }) : null;
-    pin.sub = other ? translate(code, 'ask.waits', { city: otherCity(other) }) : null;
-    pin.skip = state.lesson?.plane === p.id && state.lesson.id === p.hand && HAND_JOBS.includes(p.hand);
+  /** what one sign over a plane needs beyond the sim's fields */
+  function describe(pin, p, state) { pin.skip = state.lesson?.plane === p.id && state.lesson.id === p.hand && HAND_JOBS.includes(p.hand); }
+
+  // ---- the camera: the airport, never the fields ----
+  const inAirport = (g) => g.x >= AIRPORT.x[0] && g.x <= AIRPORT.x[1] && g.z >= AIRPORT.z[0] && g.z <= AIRPORT.z[1];
+  /** home: the last view the player chose himself, else the overview */
+  function back(seconds = 1.4) {
+    auto = null; rig.unfollow();
+    if (mine) { view = 'mine'; rig.flyTo(mine, seconds); } else { view = 'overview'; shots.go('overview', seconds); }
   }
+  const viewName = () => (auto ? 'auto' : rig.following != null ? 'plane' : view);
+  /** the button: from anywhere back to the overview; from the overview on to the next view */
+  function cameraButton() {
+    hold = SKIP.hold; shots.cancel();
+    if (viewName() !== 'overview') { mine = null; back(1.2); mine = null; view = 'overview'; shots.go('overview', 1.2); return; }
+    const names = ['runway', 'apron', 'cargo', 'plane'], subject = sim.state.planes.find((p) => p.want || p.hand) ?? moving(sim.state);
+    for (let i = 0; i < names.length; i++) {
+      const name = names[turn++ % names.length];
+      if (name === 'plane') { if (!subject) continue; view = 'plane'; follow(subject.id); return; }
+      if (shots.go(name, 1.2)) { view = name; mine = shots.pose(name); return; }
+    }
+  }
+  function keepView() {
+    if (usedCamera && !rig.busy && !rig.flying && rig.following == null) { usedCamera = false; if (inAirport(rig.goal)) { const { x, z, yaw, dist, tilt } = rig.goal; mine = { x, z, yaw, dist, tilt }; } }
+  }
+  const moving = (state) => state.planes.find((p) => ['taxiIn', 'taxiOut', 'pushback'].includes(p.phase) && p.speed > 1) ?? state.planes.find((p) => ['landing', 'rollout', 'takeoff'].includes(p.phase));
+
+  // ---- the decision card ----
+  const one = {}, badgeList = [];
   const screenOf = (id, out) => { const a = actors.planes.get(id); if (!a) return null; pick.project(a.x, a.y + 5, a.z, out); return out.behind ? null : out; };
-  const one = {}, two = {};
-  /** the question between two planes and the words on the free stands, every frame */
-  let framed = '';
-  const onScreen = (s) => Boolean(s) && !s.behind && s.sx > 90 && s.sx < stage.size.w - 90 && s.sy > 90 && s.sy < stage.size.h - 90;
-  /** a question needs both planes in the picture: look between them, far enough back */
-  function frameBoth(first, second) {
-    const a = actors.planes.get(first), b = actors.planes.get(second); if (!a || !b) return;
-    const dist = Math.min(900, Math.max(220, Math.hypot(a.x - b.x, a.z - b.z) * 2));
-    rig.follow(`ask:${first}:${second}`, (out) => { out.x = (a.x + b.x) / 2; out.y = 0; out.z = (a.z + b.z) / 2; return true; }, dist, false);
+  const secondsToDecide = (id) => { const c = sim.inner.planes.find((q) => q.id === id); return c ? Math.max(0, (c.toGo - DECIDE_AT) / Math.max(60, c.v)) : 0; };
+  /** the question that is open, as the card shows it; null = none */
+  function askModel(state) {
+    const code = lang.get(), say = (key, vars) => translate(code, key, vars);
+    if (chosen) {
+      const p = plane(chosen.id); if (p?.ask?.kind !== 'stand') return null;
+      return {
+        key: `stand:${p.id}:${chosen.list.join()}`, kind: 'stand', planes: [p], question: say('ask.q.stand', { city: otherCity(p) }), time: p.patience,
+        options: chosen.list.slice(0, STAND_CHOICES).map((id) => ({ id, tile: id, icon: 'stand', title: say(isNear(id) ? 'stand.near' : 'stand.far'), line: say(isNear(id) ? 'stand.nearWhy' : 'stand.farWhy') })),
+      };
+    }
+    let first = null, second = null;
+    for (const p of state.planes) if (p.ask && p.ask.kind !== 'stand' && p.ask.against != null) { first = p; break; }
+    if (first) second = plane(first.ask.against);
+    if (!second) return null;
+    if (first.want === 'land') [first, second] = [second, first];                  // the one on the ground stands left
+    const kind = first.ask.kind, vehicle = first.ask.vehicle, name = vehicle ? say(`item.${vehicle}`) : '';
+    const line = (p, other) => {
+      if (kind === 'vehicle') return say('ask.waitsVehicle', { city: otherCity(other), vehicle: name });
+      if (p.want === 'land') return say('ask.waitsAbout', { city: otherCity(other), n: Math.max(10, Math.round((secondsToDecide(p.id) + 12) / 5) * 5) });
+      return say(secondsToDecide(other.id) < RUN_TIME[p.size] + 2 ? 'ask.around' : 'ask.noWait', { city: otherCity(other) });
+    };
+    const option = (p, other) => ({ id: String(p.id), airline: p.airline, type: p.type, title: otherCity(p), icon: kind === 'vehicle' ? (VEHICLE_ICONS.includes(vehicle) ? vehicle : 'vehicle') : p.want === 'land' ? 'land' : 'takeoff', line: line(p, other) });
+    return { key: `${kind}:${first.id}:${second.id}`, kind, planes: [first, second], question: say(`ask.q.${kind}`, { vehicle: name }), time: first.patience, options: [option(first, second), option(second, first)] };
   }
-  function drawChoices(state) {
-    let pair = null;
-    for (const p of state.planes) if (p.ask && p.ask.kind !== 'stand' && p.ask.against != null) { pair = p; break; }
-    const a = pair && screenOf(pair.id, one), b = pair && screenOf(pair.ask.against, two);
-    const key = pair ? `${pair.id}:${pair.ask.against}` : '';
-    if (key !== framed) { framed = key; if (key && !(onScreen(a) && onScreen(b))) frameBoth(pair.id, pair.ask.against); }
-    ui.day.between(a && b ? [a.sx, a.sy, b.sx, b.sy] : null, a && b ? translate(lang.get(), `ask.q.${pair.ask.kind}`) : '');
+  /** look at what the question is about; never at the middle between a plane far out and one on the ground */
+  function lookAt(model) {
+    shots.cancel(); auto = 'ask';
+    const [a, b] = model.planes;
+    if (model.kind === 'runway') follow(a.id, 210);                   // the departure waits at the end of the runway
+    else if (model.kind === 'vehicle') {
+      const pa = actors.planes.get(a.id), pb = actors.planes.get(b.id);
+      if (pa && pb) rig.flyTo(rig.frame([pa, pb], { margin: 0.75, top: 0.6, bottom: 0.1 }), 1.2);
+    } else rig.flyTo(rig.frame(model.options.map((o) => STAND_BY_ID[o.id]), { margin: 0.75, top: 0.6, bottom: 0.05 }), 1.2);
+  }
+  let model = null;
+  function drawChoices(state, slow) {
     const asking = state.planes.find((p) => p.ask?.kind === 'stand')?.id ?? null;
     if (asking !== (chosen?.id ?? null)) choose(asking);
-    const words = [];
-    for (const id of chosen?.list.slice(0, STAND_WORDS) ?? []) {
-      const s = STAND_BY_ID[id]; pick.project(s.x, 2, s.z, one); if (one.behind) continue;
-      const near = isNear(id);
-      words.push({ id, x: one.sx, y: one.sy, title: `${id} · ${translate(lang.get(), near ? 'stand.near' : 'stand.far')}`, sub: translate(lang.get(), near ? 'stand.nearWhy' : 'stand.farWhy') });
-    }
-    ui.day.stands(words);
+    if (slow || !model !== !(chosen || state.planes.some((p) => p.ask))) { model = askModel(state); ui.day.ask(model); }
+    const key = model?.key ?? '';
+    if (key !== asked) { const had = asked; asked = key; hovered = null; if (model) lookAt(model); else if (had && auto === 'ask') back(); }
+    badgeList.length = 0;
+    model?.options.forEach((o, i) => {
+      const at = model.kind === 'stand' ? (pick.project(STAND_BY_ID[o.id].x, 2, STAND_BY_ID[o.id].z, one), one.behind ? null : one) : screenOf(Number(o.id), one);
+      if (at && at.sx > 24 && at.sx < stage.size.w - 24 && at.sy > 70 && at.sy < stage.size.h - 24) badgeList[i] = { id: o.id, x: at.sx, y: at.sy, on: hovered === o.id };
+    });
+    ui.day.badges(badgeList);
   }
+  function hover(id) {
+    hovered = id;
+    if (chosen) world.standMarks.show(chosen.list.slice(0, STAND_CHOICES), id ?? chosen.list[0]);
+  }
+  function pickAnswer(id) { if (chosen) takeStand(id); else wantTap(Number(id)); }
+
+  // ---- nothing to do: time runs, the camera shows the airport ----
+  function endSkip() { ramp = 0; if (auto === 'skip') back(); }
+  function stopSkip() { calm = 0; look = ahead = null; forced = false; endSkip(); ui.day.skip(null); return 1; }
+  /** how much faster than the player's own speed the day runs in this frame */
+  function skipRate(state, real) {
+    hold = Math.max(0, hold - real);
+    if (state.lesson?.id !== lessonId) { lessonId = state.lesson?.id ?? null; lessonFor = 0; } else lessonFor += real;
+    if (somethingToDo(state) || (state.lesson && lessonFor < SKIP.lesson) || ui.day.asking || chosen || rig.busy || hold > 0 || ui.activeEventId != null) return stopSkip();
+    calm += real;
+    if (calm < SKIP.after) return 1;
+    if (!settings.skip && !forced) { ui.day.skip(translate(lang.get(), 'skip.now'), true); return 1; }
+    if (!ahead) {
+      look ??= lookAhead(makeSim, log, sim.inner.step);
+      const r = look.next(); if (!r.done) return 1;
+      look = null; ahead = { ...r.value, total: (r.value.step - sim.inner.step) / 30 };
+    }
+    const left = (ahead.step - sim.inner.step) / 30 - SKIP.before;
+    if (left <= 0) { if (!ahead.found) ahead = null; else { endSkip(); ui.day.skip(null); } return 1; }
+    ramp = Math.min(1, ramp + real / 1.2);
+    const most = clamp(ahead.total / 5, SKIP.rate, SKIP.most), rate = Math.min(1 + (most - 1) * ramp * ramp * (3 - 2 * ramp), 1 + left * 1.5);
+    ui.day.skip(translate(lang.get(), 'skip.on'), false);
+    show(state);
+    return rate;
+  }
+  /** what is worth seeing while the time runs: a bus with people, else a plane on the move */
+  function show(state) {
+    if (peeking || (auto === 'skip' && performance.now() - cutAt < SKIP.cut * 1000)) return;
+    const bus = state.vehicles.find((v) => v.kind === 'bus' && v.pax > 0), p = bus ? null : moving(state);
+    const id = bus ? `bus:${bus.id}` : p?.id;
+    if (id == null || (auto === 'skip' && rig.following === id)) return;
+    shots.cancel(); auto = 'skip'; cutAt = performance.now();
+    if (p) follow(p.id, 230);
+    else followBus(bus.id, 170);
+  }
+
+  // ---- tapping a flight, a plane or a bus: go and see; an offer by hand: the camera goes there ----
+  let peeking = null, offered = '';
+  function peekAt(p) {
+    shots.cancel(); auto = null; view = 'plane'; hold = SKIP.hold;
+    peeking = { id: p.id, who: `${p.flight} · ${otherCity(p)}` }; follow(p.id, 200, false, true);
+  }
+  function peekBus(v) {
+    shots.cancel(); auto = null; view = 'plane'; hold = SKIP.hold;
+    peeking = { id: `bus:${v.id}`, who: translate(lang.get(), 'item.bus') }; followBus(v.id, 150);
+  }
+  function endPeek() { peeking = null; mine = null; back(); }
+  function tapFlight(flight) {
+    const p = sim.state.planes.find((q) => q.flight === flight);
+    if (p) peekAt(p); else ui.toast('notHere', { flight });
+  }
+  /** the bus under the finger, if any */
+  const busAt = (x, y) => sim.state.vehicles.find((v) => { if (v.kind !== 'bus') return false; pick.project(v.x, 2, v.z, spot); return !spot.behind && Math.hypot(spot.sx - x, spot.sy - y) < 40; });
+  function watchOffer(state) {
+    const p = state.planes.find((q) => q.hand), key = p ? `${p.id}:${p.hand}` : '';
+    if (key !== offered) {
+      offered = key;
+      if (p && !model && !rig.busy && hold <= 0 && !peeking) {
+        shots.cancel(); auto = 'offer';
+        if (p.hand === 'fly') shots.go('runway', 1.4); else follow(p.id, 200);      // a plane still far out: watch where it will come down
+      } else if (!p && auto === 'offer') back();
+    }
+    if (peeking && rig.following !== peeking.id) peeking = null;
+    ui.day.peek(peeking?.who ?? null);
+  }
+
   /** what the tower lead talks about, as a box on the screen */
   function lessonBox(lesson) {
     const root = ui.node.getBoundingClientRect(), boxes = [];
     const add = (el) => { const r = el?.getBoundingClientRect(); if (r?.width) boxes.push([r.left - root.left, r.top - root.top, r.right - root.left, r.bottom - root.top]); };
     const pinParts = (id) => { for (const e of ui.node.querySelectorAll(`.fi-pin:not([hidden])[data-id="${id}"] button:not([hidden])`)) add(e); };
-    if (lesson.id === 'standNear') for (const e of ui.node.querySelectorAll('.fi-standword:not([hidden])')) add(e);
+    if (LESSON_ON_CARD.includes(lesson.id)) add(ui.node.querySelector('.fi-ask'));
     else if (lesson.id === 'chain') add(ui.node.querySelector('.fi-chain'));
     else if (lesson.plane != null) pinParts(lesson.plane);
     else pinParts(`event:${sim.state.events[0]?.id}`);
@@ -363,7 +491,7 @@ async function start() {
     const entry = careers.CATALOG_BY_ID[introOf({ ...career, day: career.day + 1 }).buyFirst] ?? careers.CATALOG.filter(open).sort((a, b) => a.price - b.price)[0];
     if (!entry) return null;
     const code = lang.get(), [base, step] = entry.id.split(':');
-    const name = entry.kind === 'stand' ? translate(code, 'item.stand.pax', { id: step }) : entry.kind === 'airline' ? careers.AIRLINES[step].name : entry.kind === 'tier' ? translate(code, 'item.tier', { n: step }) : translate(code, `item.${base}`);
+    const name = entry.kind === 'stand' ? translate(code, 'item.stand.pax', { id: step }) : entry.kind === 'airline' ? translate(code, 'goalLine.contract', { name: careers.AIRLINES[step].name }) : entry.kind === 'tier' ? translate(code, 'item.tier', { n: step }) : translate(code, `item.${base}`);
     return translate(code, money >= entry.price ? 'goalLine.enough' : 'goalLine', { name, money: moneyText(money), price: moneyText(entry.price) });
   }
   function guideDay(state) {
@@ -374,7 +502,8 @@ async function start() {
     ui.node.toggleAttribute('data-telling', Boolean(state.lesson) || ui.day.asking);        // never two cards at once
     ui.day.goal(goalText(Math.round(state.money)));
   }
-  const follow = (id, dist = Math.min(rig.goal.dist, 190), snap = false) => rig.follow(id, (out) => { const a = actors.planes.get(id); if (!a) return false; out.x = a.x; out.y = a.y; out.z = a.z; return true; }, dist, snap);
+  const follow = (id, dist = Math.min(rig.goal.dist, 190), snap = false, keep = snap) => rig.follow(id, (out) => { const a = actors.planes.get(id); if (!a) return false; out.x = a.x; out.y = a.y; out.z = a.z; return true; }, dist, snap, keep);
+  const followBus = (bus, dist) => rig.follow(`bus:${bus}`, (out) => { const v = sim?.state.vehicles.find((q) => q.id === bus); if (!v) return false; out.x = v.x; out.y = 0; out.z = v.z; return true; }, dist, false);
 
   function act(action, data) {
     if (action === 'play') {
@@ -392,12 +521,16 @@ async function start() {
     else if (action === 'challenge') { if (flyFlow.flying || extraFlow.active || fading) return; flyFlow.startChallenge(data.id, challengeMedals); }
     else if (action === 'challengeBack') openPractice();
     else if (action === 'ghost') { settings.ghost = Boolean(data); ghostView.setEnabled(settings.ghost); }
-    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying || extraFlow.active) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.eventSheet(null); ui.screen('pause', {}); } }
+    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying || extraFlow.active) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.eventSheet(null); ui.screen('pause', { skip: settings.skip }); } }
     else if (action === 'speed') speed = data;
     else if (action === 'tapWant') { if (mode === 'day' && !paused && !flyFlow.flying) wantTap(data.id); }
     else if (action === 'tapHand') startHand(data.id);
     else if (action === 'tapSkip') skipHand(data.id);
-    else if (action === 'tapStand') { if (mode === 'day' && !paused) takeStand(data.stand); }
+    else if (action === 'tapFlight') { if (mode === 'day' && !paused && !flyFlow.flying) tapFlight(data.flight); }
+    else if (action === 'peekBack') endPeek();
+    else if (action === 'askPick') { if (mode === 'day' && !paused && !flyFlow.flying) pickAnswer(data.id); }
+    else if (action === 'askHover') { if (mode === 'day') hover(data.id); }
+    else if (action === 'skipNow') { forced = true; calm = SKIP.after; hold = 0; }
     else if (action === 'howtoBack') paused = false;
     else if (action === 'eventChoice') { if (mode === 'day' && !paused && !flyFlow.flying) send({ type: 'fix', event: data.id, choice: data.choice }); }
     else if (action === 'buy') {
@@ -413,7 +546,7 @@ async function start() {
     } else if (action === 'settings') Object.assign(settings, data);
     else if (action === 'weather' || action === 'time') { settings[action] = data; sky(sim ? sim.state.clock : 19.3 * 60); }
     else if (action === 'quality') { settings.quality = data; stage.setQualityChoice(data, autoBase()); }
-    else if (action === 'camera') { if (mode !== 'day' || paused || flyFlow.flying) return; const w = sim && sim.state.planes.find((p) => p.want); shots.next(w && w.id, (id) => follow(id)); }
+    else if (action === 'camera') { if (mode === 'day' && !paused && !flyFlow.flying) cameraButton(); }
   }
 
   // ---- quality profile & external listeners ----
@@ -432,12 +565,16 @@ async function start() {
   if (window.Arcade && window.Arcade.onRestart) window.Arcade.onRestart(() => { if (mode === 'day' || mode === 'report') fade(() => { flyFlow.endFly(); extraFlow.cancel(); prepare(kind); }, { supersede: true }); else title(); });
 
   // ---- frame loop ----
+  let hurrying = false;
   function heard(list) {
+    let paid = 0;
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue; if (e.type === 'eventEnd' && !e.solved) continue;
       const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
       if (TICKED.has(e.type)) { const at = p && mode === 'day' && screenOf(p.id, two); if (at) ui.day.tick(at.sx, at.sy); }
-      else if (e.type !== 'money') ui.toast(e.type, vars); if (!(e.type === 'eventStart' && e.optional)) audio.play(e.type, vars); if (e.type === 'dayEnd') finish();
+      else if (e.type === 'money') paid += e.amount || 0;
+      else if (e.type === 'eventEnd') ui.toast(paid > 0 ? 'eventDone' : 'eventDone0', { title: translate(lang.get(), `event.${e.kind}.title`), amount: paid });
+      else ui.toast(e.type, vars); if (!(e.type === 'eventStart' && e.optional) && !(hurrying && TICKED.has(e.type))) audio.play(e.type, vars); if (e.type === 'dayEnd') finish();
     }
   }
   let hudTick = 0;
@@ -453,11 +590,8 @@ async function start() {
     }
     const isFlying = Boolean(flyFlow.flying), live = mode === 'day' && !paused && !isFlying, current = sim || demo; let dt = 0;
     if (live) {
-      const guided = kind === 'career' && activeCareer().day <= GUIDED_DAYS;
-      const idle = guided && !sim.state.lesson && !sim.state.events.length && !sim.state.planes.some((p) => p.want || p.hand);
-      calm = idle ? calm + real : 0;
-      const hurry = calm > CALM_S && speed === 1; ui.node.toggleAttribute('data-hurry', hurry);
-      dt = real * speed * (hurry ? CALM_RATE : 1); sim.step(dt); heard(sim.events());
+      const rate = skipRate(sim.state, real); hurrying = rate > 2;
+      dt = real * Math.max(speed, rate); sim.step(dt); heard(sim.events());
       if (mode === 'day' && ui.activeEventId != null && !eventById(ui.activeEventId)) ui.eventSheet(null);
     } else if (isFlying && hand) fly.hud.querySelector('[data-f="skip"]:not([hidden])')?.click();      // no replay inside the day: back to work
     else if (sim && sim.state.over) { for (const p of sim.state.planes) if (p.phase === 'climb') flyOut(p, real); }
@@ -472,8 +606,9 @@ async function start() {
     }
     env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env, stage.view || stage.camera);
     if (state && mode === 'day' && !isFlying && !hand) {
-      pinProj.update(state, eventForPlane); drawChoices(state);
-      if ((hudTick += real) > 0.1) { hudTick = 0; ui.hud(state, activeCareer()); guideDay(state); }
+      const slow = (hudTick += real) > 0.1;
+      pinProj.update(state, eventForPlane); drawChoices(state, slow); watchOffer(state); keepView();
+      if (slow) { hudTick = 0; ui.hud(state, activeCareer()); ui.view(translate(lang.get(), `view.${viewName()}`)); guideDay(state); }
     } else pinProj.clear();
     if (!isFlying) engAudio.update(state, sim || demo);
   };

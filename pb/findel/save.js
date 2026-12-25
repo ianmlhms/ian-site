@@ -17,7 +17,7 @@ export const LOGBOOK_KEY = 'findel_logbook_v1';
 export const CHALLENGES_KEY = 'findel_challenges_v1';
 export const MAX_CHARS = 5500;              // the table refuses jsonb over 8192 bytes, and jsonb is bigger than the JSON text
 const MONEY_CAP = 1e12, MAX_DEPTH = 8;
-export const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, quality: 'auto', weather: 'random', time: 'random', ghost: false });
+export const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, quality: 'auto', weather: 'random', time: 'random', ghost: false, skip: true });
 const CHOICES = { quality: ['auto', 'low', 'medium', 'high'], weather: ['random', 'sun', 'clouds', 'rain', 'fog', 'snow', 'storm'],
   time: ['random', 'morning', 'noon', 'evening', 'night'] };
 

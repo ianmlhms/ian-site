@@ -33,15 +33,16 @@ export function createPinProjector({ pick, actors, ui, describe = () => {} }) {
     update(state, eventForPlane) {
       pins.length = 0;
       for (const p of state.planes) {
-        if (!p.want && !p.hand) continue;
+        const want = p.ask ? null : p.want;            // a question is asked on the card, not over the plane
+        if (!want && !p.hand) continue;
         const a = actors.planes.get(p.id); if (!a) continue;
         const pin = pinPool[pins.length] || (pinPool[pins.length] = {});
         pick.project(a.x, a.y + 7, a.z, spot);
         const ev = p.want === 'fix' ? eventForPlane(p.id) : null;
         pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
-        pin.want = p.want; pin.patience = p.patience; pin.canFly = p.canFly;
+        pin.want = want; pin.patience = p.patience; pin.canFly = p.canFly;
         pin.eventKind = ev ? ev.kind : null; pin.optional = ev ? !!ev.optional : false;
-        pin.hand = p.hand; pin.airline = p.airline; pin.guest = p.guest;
+        pin.hand = p.hand; pin.handLeft = p.handLeft ?? 1; pin.airline = p.airline; pin.guest = p.guest;
         describe(pin, p, state);
         pins.push(pin);
       }
@@ -52,7 +53,7 @@ export function createPinProjector({ pick, actors, ui, describe = () => {} }) {
         pin.id = `event:${e.id}`; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
         pin.want = 'fix'; pin.patience = e.left / e.total; pin.canFly = false;
         pin.eventKind = e.kind; pin.optional = !!e.optional;
-        pin.hand = pin.airline = pin.words = pin.sub = null; pin.guest = pin.skip = false;
+        pin.hand = pin.airline = null; pin.guest = pin.skip = false;
         pins.push(pin);
       }
       ui.wantIcons(pins);

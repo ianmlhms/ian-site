@@ -23,7 +23,7 @@ export function createHud({ host, t, emit, sound, lang }) {
       <div class="fi-controls">
         <button type="button" class="fi-btn" data-h="pause">${icon('pause')}</button>
         <button type="button" class="fi-btn fi-speed" data-h="speed"><span data-r="speedIcon">${icon('play')}</span><small data-r="speedText">1x</small></button>
-        <button type="button" class="fi-btn" data-h="camera">${icon('camera')}</button>
+        <button type="button" class="fi-btn fi-cam" data-h="camera">${icon('camera')}<small data-r="view"></small></button>
         <button type="button" class="fi-btn" data-h="list" aria-expanded="false">${icon('plane')}</button>
       </div>
     </div>
@@ -61,6 +61,8 @@ export function createHud({ host, t, emit, sound, lang }) {
   }
   btn.pause.addEventListener('click', () => { sound('tap'); emit('pause', true); });
   btn.camera.addEventListener('click', () => { sound('tap'); emit('camera', {}); });
+  r.list.addEventListener('click', e => { const row = e.target.closest('[data-flight]'); if (row) { sound('tap'); emit('tapFlight', { flight: row.dataset.flight }); } });
+  r.list.addEventListener('keydown', e => { if (e.key === 'Enter') e.target.closest('[data-flight]')?.click(); });
   btn.list.addEventListener('click', () => { sound('flap'); showList(!open); });
   btn.speed.addEventListener('click', () => {
     speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
@@ -93,7 +95,7 @@ export function createHud({ host, t, emit, sound, lang }) {
   function renderRows(key, host_, items) {
     const sign = items.map(i => `${i.flight}${i.special ? '*' : ''}${i.guest ? '+' : ''}${i.status}${i.time}`).join('|') || '-';
     once(key, sign, () => {
-      host_.innerHTML = items.length ? items.map(i => `<li data-status="${i.status}" data-airline="${esc(i.airline)}"${i.special ? ' data-special="true"' : ''}>
+      host_.innerHTML = items.length ? items.map(i => `<li tabindex="0" data-flight="${esc(i.flight)}" data-status="${i.status}" data-airline="${esc(i.airline)}"${i.special ? ' data-special="true"' : ''}>
         <time>${clockText(i.time)}</time><b>${i.special ? `<span class="fi-sp" aria-label="${esc(t('log.special'))}">${icon('star')}</span>` : ''}${esc(i.flight)}</b><span>${esc(cityName(lang(), i.place))}${i.guest ? ` <em class="fi-guest">${esc(t('hud.guest'))}</em>` : ''}</span><small>${esc(t(`st.${i.status}`))}</small></li>`).join('')
         : `<li class="none">${esc(t('hud.none'))}</li>`;
     });
@@ -103,6 +105,7 @@ export function createHud({ host, t, emit, sound, lang }) {
   showList(open);
   return {
     node,
+    view(name) { once('view', name, v => { r.view.textContent = v; btn.camera.setAttribute('aria-label', `${t('hud.camera')}: ${v}`); }); },
     get speed() { return speed; },
     update(state) {
       const minute = Math.floor(state.clock ?? DAY_START);

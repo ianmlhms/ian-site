@@ -2,7 +2,7 @@
 const DT = 1 / 30, CHUNK = 150, LOOK_S = 120;
 
 /** something on the screen waits for the player */
-export const somethingToDo = (state) => Boolean(state.lesson) || state.events.some((e) => !e.solving) || state.planes.some((p) => p.want || p.hand);
+export const somethingToDo = (state) => state.events.some((e) => !e.solving) || state.planes.some((p) => p.want || p.hand);
 
 /**
  * make() builds the day again exactly as it was started; log is [[step, command]] of the running one; from = its step now.
