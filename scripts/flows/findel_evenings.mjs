@@ -6,7 +6,7 @@ import path from "node:path";
 import { runIfMain } from "./lib.mjs";
 
 const WIDTHS = [[390, 844], [744, 1133], [1180, 820], [1440, 900], [844, 390]];
-const GROUPS = ["vehicles", "stands", "staff", "airlines", "buildings"];
+const GROUPS = ["vehicles", "stands", "airlines", "buildings", "staff"];
 
 export const flow = {
   name: "findel_evenings", fullChromium: true, touch: true, viewport: { width: 820, height: 1180 },

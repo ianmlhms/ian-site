@@ -42,7 +42,7 @@ const TIER_PICTURES = {
 
 // ---- what a card says, and what to buy next ----
 /** The five groups of the shop page, in the order the first evenings open them. */
-export const GROUPS = ['vehicles', 'stands', 'staff', 'airlines', 'buildings'];
+export const GROUPS = ['vehicles', 'stands', 'airlines', 'buildings', 'staff'];
 const GROUP_OF = { vehicle: 'vehicles', stand: 'stands', staff: 'staff', airline: 'airlines', tier: 'tier' };
 export const groupOfKind = kind => GROUP_OF[kind] ?? 'buildings';
 const VEHICLE_OF = { cargoFuel: 'fuel' };
@@ -74,7 +74,7 @@ export function doesLine(t, career, id) {
 
 /** The one card marked "good next step": the best gain for its price among what can be bought now, else the cheapest useful goal. */
 function recommend(items, money) {
-  const open = items.filter(i => !i.owned && !i.locked && i.group !== 'tier' && i.group !== 'airlines' && i.does);
+  const open = items.filter(i => !i.owned && !i.locked && i.group !== 'tier' && i.group !== 'airlines' && i.group !== 'staff' && i.does);
   const useful = open.filter(i => i.kind !== 'look');
   const now = (useful.length ? useful : open).filter(i => i.price <= money);
   if (now.length) return now.reduce((best, i) => (i.does.gain / i.price > best.does.gain / best.price ? i : best));
