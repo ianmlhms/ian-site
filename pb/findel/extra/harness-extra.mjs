@@ -258,7 +258,7 @@ test('pushback: deterministic by seed and 3D contract lifecycle', () => {
   });
   act.resize(800, 600);
   for (let i = 0; i < 3600 && !doneRes; i++) {
-    Object.assign(ctl, pushbackBot(act.sim));
+    { const b = pushbackBot(act.sim); Object.assign(ctl, { ...b, x: -b.x }); }
     act.update(1 / 30);
   }
   assert.ok(doneRes && doneRes.stars >= 2, `pushback 3D failed: ${JSON.stringify(doneRes)}`);

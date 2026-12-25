@@ -36,7 +36,7 @@ export function helpEasy(h, b, type, input, dt, wantSpeed) {
   const reach = lerp(5, 15, smooth(10, 170, b.y));
   const pull = clamp(-b.c * 0.055, -5, 5) * lerp(0.1, 0.62, low);
   // close to the ground steering that would leave the runway fades out
-  const drift = b.c + b.uc * 3, out = b.y < 70 && drift * x > 0 ? clamp((Math.abs(drift) - 8) / 14, 0, 1) : 0;
+  const drift = b.c + b.uc * 3, out = !h.job && b.y < 70 && drift * x > 0 ? clamp((Math.abs(drift) - 8) / 14, 0, 1) : 0;
   const hand = x * (1 - out);
   ctl.phi = bankFor(b, type, hand * reach + pull * free(hand), lerp(25, 13, 1 - smooth(5, 60, b.y)) * DEG);
 
@@ -48,10 +48,12 @@ export function helpEasy(h, b, type, input, dt, wantSpeed) {
     const back = clamp(-err * 0.075, -3.2, 3.2) * free(yy) * lerp(0.35, 0.85, low);
     // pulling a bit too early must not balloon the plane away from the runway: low down it only sinks slower
     const most = lerp(-0.5 * sink, 6, smooth(1.4 * type.flareH, 4 * type.flareH, b.y));
-    ctl.theta = thetaFor(b, type, Math.min(most, -sink + back + yy * lerp(3.4, 5.2, smooth(20, 120, b.y))));
+    ctl.theta = thetaFor(b, type, Math.min(most, -sink + back + (h.job && b.y < type.flareH * 2.2 ? Math.min(0, yy) : yy) * lerp(3.4, 5.2, smooth(20, 120, b.y))));
   } else {
     // the flare: pulling builds up "flare", letting go keeps it. Without any pull the helper only avoids the worst.
     h.flare = clamp(h.flare + (yy > 0.12 ? yy * 1.25 : yy < -0.2 ? yy * 0.9 : 0) * dt, 0, 1);
+    // inside a day the helper does half the flare by itself, one pull does the rest
+    if (h.job) h.flare = h.pulled ? Math.min(0.75, h.flare + dt * 1.6) : Math.min(0.36, h.flare + dt);
     const t = clamp(b.y / type.flareH * 1.2 - 0.2, 0, 1);
     const touch = lerp(3.3, 0.7, h.flare);
     ctl.theta = thetaFor(b, type, -lerp(touch, Math.max(touch, sink), t));

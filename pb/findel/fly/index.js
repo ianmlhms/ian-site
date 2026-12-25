@@ -4,8 +4,9 @@
  *   every frame: fly.update(dt); env.update(dt, fly.camera); renderer.render(scene, fly.camera);
  * wind = { dir: radians it blows towards (airport frame, like env.windDir), kt, gust: 0..1 }; left out = the wind of env.
  * practice: true adds "try again" to the card. The fly part shows its own score card; onDone comes after it was closed. */
+import { announce, pickVariety } from "../extra/variety.js";
 import { APPROACH, FT, KT, DEG, clamp, pathY } from "./config.js";
-import { createSession, neutralInput, roughness } from "./session.js";
+import { LEAD, createSession, neutralInput, roughness } from "./session.js";
 import { createFrame } from "./frame.js";
 import { createView } from "./view.js";
 import { createControls } from "./controls.js";
@@ -28,7 +29,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   const extras = new THREE.Group(); extras.name = "fly"; extras.add(gates.object, zone.object, papi.object, smoke.object, glass.object); extras.visible = false; scene.add(extras);
   const hud = createHud({ text, act });
   const controls = createControls({ pad: hud.pad, knob: hud.knob, base: hud.base, brake: hud.brake, throttle: hud.lever, onKey });
-  let leaving = 0, wispT = 0, ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], starTimers = [], t = 0, frames = true, runFrames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0;
+  let leaving = 0, wispT = 0, ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], starTimers = [], t = 0, frames = true, runFrames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0, unannounce = () => {};
   const rec = new Float32Array(REC * REC_MAX); const dials = {}; let recN = 0, recHead = 0, touchAt = 0, fakeBody = null;
   const lampState = { nav: 1, beacon: 1, landing: 1, cabin: 0 };
   const engState = { type: "jet", power: 0, x: 0, z: 0 };
@@ -50,13 +51,19 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     const w = opts.wind || { dir: env?.windDir ?? 0, kt: env?.windKt ?? 6 };
     const defaultGust = w.kt === 0 ? 0 : (GUST[env?.weather] ?? 0.2);
     const wind = { ...frame.wind(w.dir ?? 0, w.kt ?? 0), gust: w.gust ?? defaultGust };
+    // a landing inside a running day: the short approach that lets go after the roll-out
+    const job = opts.difficulty === "easy" && opts.stopAt > 1.2 && opts.lead != null && opts.lead < LEAD.easy;
+    const variety = job ? pickVariety({ job: "fly", type: opts.type, env, seed: opts.seed }) : null;
+    if (variety === "wind") wind.cross = (opts.seed & 1 ? 5 : -5);
+    if (job) runFrames = true;
     runFrames = typeof opts.frames === "boolean" ? opts.frames : frames;
-    ss = createSession({ type: opts.type, wind, difficulty: opts.difficulty, seed: opts.seed + tries * 101, ground: world?.groundY ? (s, c) => world.groundY(frame.x(s), frame.z(c)) : null, offset: opts.offset || null, idle: Boolean(opts.idle), zone: opts.zone || null, lead: opts.lead ?? null, stopAt: opts.stopAt });
+    ss = createSession({ type: opts.type, wind, difficulty: opts.difficulty, seed: opts.seed + tries * 101, ground: world?.groundY ? (s, c) => world.groundY(frame.x(s), frame.z(c)) : null, offset: opts.offset || null, idle: Boolean(opts.idle), zone: opts.zone || null, lead: opts.lead ?? null, stopAt: opts.stopAt, job });
+    unannounce(); unannounce = variety ? announce(hud.root, text(`v_${variety}`)) : () => {};
     view.load(models, ss.type, opts.type, opts.airline, curQuality, frame); view.setMode(opts.view);
     zone.place(frame, ss.zone); smoke.clear(); extras.visible = true; view.show(true);
     recN = recHead = 0; touchAt = 0; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smokeTick = 0; wispT = 0; sprayT = 0;
     result = null; stage = "fly"; t = 0; tutorial = 0; touchedOnce = false; brakeSound = false; windTick = 0;
-    hud.start(ss.easy); if (ss.idle) hud.lever.hidden = true; hud.base.classList.remove("idle"); hud.frames(runFrames, typeof opts.frames === "boolean"); controls.reset(ss.easy); if (ss.idle) { controls.input.flaps = 0; controls.input.throttle = 0; } size(true);
+    hud.start(ss.easy, job); if (ss.idle) hud.lever.hidden = true; hud.base.classList.remove("idle"); hud.frames(runFrames, typeof opts.frames === "boolean"); controls.reset(ss.easy); if (ss.idle) { controls.input.flaps = 0; controls.input.throttle = 0; } size(true);
     view.place(ss.body, frame); view.update(0.001, ss.body, frame, 0, false);
   }
 
@@ -101,7 +108,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
 
   function happened(e) {
     const b = ss.body;
-    if (e.type === "call") { if (e.n < 500) { hud.call(String(e.n)); sound("callout", { value: e.n }); } }
+    if (e.type === "call") { if (e.n < 500 && !ss.job) { hud.call(String(e.n)); sound("callout", { value: e.n }); } }
     else if (e.type === "gate") { if (runFrames && e.hit) sound("gate", { index: e.index }); }
     else if (e.type === "gear") sound("gear");
     else if (e.type === "flare") sound("flare");
@@ -112,7 +119,8 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     } else if (e.type === "spoilers") { sound("spoilers"); controls.input.touched = true; }
     else if (e.type === "goAround") { sound("goAround"); hud.rolling(false); result = null; }
     else if (e.type === "stopped" || e.type === "gone") {
-      result = ss.result(); controls.stop(); audio?.engine?.("fly", null);
+      result = ss.result(); controls.stop();
+      if (ss.job) { const out = globalThis.document?.querySelector(".fi-job-out"); if (out) out.style.display = "none"; }   // down is down: nothing left to leave audio?.engine?.("fly", null);
       if (e.type === "stopped") { stage = "replay"; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smoke.clear(); hud.movie(true); } else toCard();
     }
   }
@@ -192,6 +200,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   function showHint(input) {
     const touch = Boolean(globalThis.matchMedia?.("(pointer:coarse)")?.matches) || (globalThis.navigator?.maxTouchPoints ?? 0) > 0;
     if (input.touched && !touchedOnce) { touchedOnce = true; tutorial = t; hud.base.classList.add("idle"); }
+    if (ss.hint === "flare" && ss.job) return hud.hint("flare", touch ? "flareJobTouch" : "flareJobKeys", "up");
     if (ss.hint === "flare") return hud.hint("flare", ss.easy ? "flareEasy" : "flareReal", ss.easy || !touch ? (ss.easy ? "up" : "down") : "down");
     if (ss.phase !== "fly") return hud.hint(ss.hint);
     if (!touchedOnce && t < 9) return hud.hint("steer", touch ? (ss.easy ? "steerEasy" : "steerReal") : ss.easy ? "steerKeysEasy" : "steerKeysReal");
