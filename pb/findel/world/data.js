@@ -1,5 +1,5 @@
 /* Loads the baked files (scripts/findel/bake_world.py): heights, forest, houses, trees, airfield shapes, painted land. */
-import { inflateRaw } from '../../fouer/world/inflate.js';
+import { inflateRaw } from './inflate.js';
 
 const base = new URL('../data/', import.meta.url);
 async function get(name, how) {

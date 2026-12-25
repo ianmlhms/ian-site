@@ -9,6 +9,7 @@ import { paintAirfield } from './airfield.js';
 import { Solid, solidMaterial } from './solid.js';
 import { buildHeroes } from './heroes.js';
 import { buildKirchberg, buildTown } from './town.js';
+import { createStandMarks } from './marks.js';
 import { applyStage } from './stage.js';
 
 const CHUNK = 2600;      // m; one draw call per square of buildings
@@ -16,7 +17,7 @@ const CHUNK = 2600;      // m; one draw call per square of buildings
 export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
   const group = new THREE.Group(), own = [], live = [], slots = createSlots(THREE), size = new THREE.Vector2();
   group.name = 'world'; let career = stage, built = false, dead = false, terrain = null, paint = null;
-  const keep = (o) => { own.push(o); return o; };
+  const keep = (o) => { own.push(o); return o; }, marks = keep(createStandMarks(THREE)); group.add(marks.mesh); live.push(marks);
 
   async function build() {
     const data = await loadWorldData(THREE); if (dead) return;
@@ -40,7 +41,7 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     setStage(next) { career = next; if (built) applyStage(slots, career, false); },
     update(dt, env, camera) { slots.update(dt); for (const part of live) part.update(dt, env, camera); },
     groundY: (x, z) => (terrain ? terrain.groundY(x, z) : 0),
-    standMarks: { show() {}, hide() {} }, bridge() {}, quality() {},
+    standMarks: { show: marks.show, hide: marks.hide }, bridge() {}, quality() {},
     stats() { let tris = 0, meshes = 0; group.traverse((o) => { if (o.isMesh || o.isPoints) { meshes++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { meshes, tris: Math.round(tris), parts: Object.fromEntries(group.children.map((o) => [o.name || o.type, Math.round((o.geometry?.index?.count ?? o.geometry?.attributes.position.count ?? 0) / 3 * (o.count ?? 1))])) }; },
     dispose() { dead = true; group.removeFromParent(); own.forEach((o) => o.dispose()); },
   };
