@@ -3293,3 +3293,9 @@ harness **175 / 175 PASS** (1874 s; D: open pits 0, 11 points in a cut closed by
   1.5 m to 4504's node; Kéibierg 2505 (roll 1.06, air 0.40), Rampart 3211 (roll 1.02), service 4951 (roll 1.04) unchanged.
 * Stafelter 8709 / 17563 (roll 0.73, world-border beds), unchanged.
 * The corridor rule (item 1) frees only fills; a carriageway beside a parallel over way at its level that needs a CUT (12245's inner side) still keeps the over way's land.
+
+## Night look (25 Dec 2026, v82)
+- `street-light-map.js` (pure, test `harness-lightmap.mjs`): 192x192 map of lamp light around the camera, R = light, G = foot height; `light-glsl.js streetLight()` reads it in every material. It replaced the additive pools.
+- Lamps: other side of the road when one side is blocked, main streets along the valley, pedestrian streets, never beside a bridge lane. Points of light up to 1 km, `farWindow()` for houses beyond 140 m, `FLOODLIT` sights in `landmark-view.js`, tail light glow, mirrored lamps on wet roads (not at low quality).
+- Frame at 2360x1640 on the Mini M1: low 4.7-5.4 ms (before 4.6-5.2), medium 6.8-7.5 ms (before 5.3-6.9). Not measured on a real iPad.
+- `luxdrive_round2` fails on the old version too (draw calls, triangles, step times, squeal, camera in a trunk): open.
