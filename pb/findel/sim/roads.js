@@ -75,11 +75,24 @@ function dock(kind, size, type) {
   }
 }
 
+/** The second bus of a plane (departure) has its own spot: ahead of the first where buses come from behind the tail, further out on the G stands. */
+export const SECOND = { ahead: 15.2, out: 4.3 };
+
+/** Bus stops on the road in front of the terminal (arrivals, departures). `door` = z of the building front, `doorX` = the door,
+ *  beside the bay so the standing bus does not hide the people. */
+export const STOPS = { arr: { x: 692, z: -519.8, door: -529.4, doorX: 681 }, dep: { x: 727, z: -519.8, door: -529.4, doorX: 739 } };
+const STOP_NODES = ["a0", "a1", "a2", "a3"];
+const stopLine = (id, fromX) => {
+  const { x, z } = STOPS[id], side = fromX < x ? -1 : 1;
+  return [{ x: x + side * 20, z: ROAD.a0[1] }, { x: x + side * 10, z }, { x, z }];
+};
+
 /** Points (world) from the service road to the dock, first one on the road. */
-function dockLine(standId, kind, size, type) {
+function dockLine(standId, kind, size, type, second = false) {
   const stand = STAND_BY_ID[standId], access = ACCESS[standId], c = Math.cos(stand.h), s = Math.sin(stand.h);
   const world = (x, w) => ({ x: stand.x + c * x - s * w, z: stand.z + s * x + c * w });
-  const d = access.rear && kind === "fuel" ? { x: size === "S" ? 3.5 : 6.5, side: -1, off: 10 } : dock(kind, size, type);
+  let d = access.rear && kind === "fuel" ? { x: size === "S" ? 3.5 : 6.5, side: -1, off: 10 } : dock(kind, size, type);
+  if (second) d = standId[0] === "G" ? { ...d, off: d.off + SECOND.out } : { ...d, x: d.x + SECOND.ahead };
   if (access.corner) {                                          // A2: only from the left front
     const w = -(kind === "fuel" ? 16 : d.off), x = kind === "bags" ? 13 : kind === "fuel" ? 9.5 : d.x;
     if (d.head) return [{ x: 824, z: -516 }, world(x + 1, -14), world(x, -3), world(x, 0)];
@@ -165,16 +178,17 @@ const nodesNear = point => Object.keys(ROAD).sort((a, b) => Math.hypot(ROAD[a][0
 
 /**
  * Legs to drive, in order. `from`: { x, z } anywhere, plus `home` (its slot) when it is parked, or `stand, kind, size, type` when it stands at a plane (then it backs out first).
- * `to`: { stand, kind, size, type } or { area, slot } (home). A leg with `reverse` is driven backwards.
+ * `to`: { stand, kind, size, type }, { stop } (bus stop) or { area, slot } (home). A leg with `reverse` is driven backwards.
+ * `from.stop` + `from.h`: it pulls out of a bus stop forwards.
  */
 export function drivePlan(from, to) {
-  const target = to.stand ? dockLine(to.stand, to.kind, to.size, to.type) : null;
+  const target = to.stand ? dockLine(to.stand, to.kind, to.size, to.type, to.second) : to.stop ? stopLine(to.stop, from.x) : null;
   const slot = target ? null : slotOf(to.area, to.slot);
-  const goal = target ? target[0] : slot.road, goalNodes = target ? ACCESS[to.stand].nodes : slot.nodes;
+  const goal = target ? target[0] : slot.road, goalNodes = to.stand ? ACCESS[to.stand].nodes : to.stop ? STOP_NODES : slot.nodes;
   const legs = [];
   let start = { x: from.x, z: from.z }, startNodes, lead = [];
   if (from.stand && !from.pushed) {
-    const line = dockLine(from.stand, from.kind, from.size, from.type), onRoad = line[0];
+    const line = dockLine(from.stand, from.kind, from.size, from.type, from.second), onRoad = line[0];
     startNodes = ACCESS[from.stand].nodes;
     const next = roadBetween(onRoad, startNodes, goal, goalNodes)[0] ?? goal, l = Math.hypot(next.x - onRoad.x, next.z - onRoad.z) || 1;
     const away = { x: onRoad.x - (next.x - onRoad.x) / l * 9, z: onRoad.z - (next.z - onRoad.z) / l * 9 };   // back out, nose to where we go next
@@ -184,12 +198,18 @@ export function drivePlan(from, to) {
     const line = dockLine(from.stand, "tug", from.size, from.type), stand = STAND_BY_ID[from.stand];
     lead = [{ x: stand.x, z: stand.z }, line[0]];
     startNodes = ACCESS[from.stand].nodes;
+  } else if (from.stop) {
+    const ahead = Math.cos(from.h) < 0 ? -1 : 1;
+    lead = [{ x: from.x + ahead * 10, z: from.z }, { x: from.x + ahead * 20, z: ROAD.a0[1] }];
+    startNodes = STOP_NODES;
   } else {
     if (from.home) lead = [from.home.road];
     startNodes = from.home ? from.home.nodes : nodesNear(from);
   }
   const road = roadBetween(lead.at(-1) ?? start, startNodes, goal, goalNodes);
   const line = [...lead, ...road, ...(target ? [] : [goal])].filter((p, i, list) => !i || Math.hypot(p.x - list[i - 1].x, p.z - list[i - 1].z) > 1);
-  legs.push(pack([start, ...(line.length > 1 ? keepRight(line) : line), ...(target ?? [slot])], false, target && headingOf(target)));
+  const last = pack([start, ...(line.length > 1 ? keepRight(line) : line), ...(target ?? [slot])], false, target && headingOf(target));
+  if (target) last.dock = target.reduce((sum, p, i) => sum + (i ? Math.hypot(p.x - target[i - 1].x, p.z - target[i - 1].z) : 0), 0);
+  legs.push(last);
   return legs;
 }

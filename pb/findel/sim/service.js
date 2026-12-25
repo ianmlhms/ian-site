@@ -4,9 +4,10 @@ import { TYPES } from "./types.js";
 import { setWant } from "./plane.js";
 import { STEP as POSE, wrap } from "./track.js";
 import { drivePlan, sampleRoad, slotOf, areaOf } from "./roads.js";
+import { createPax, OFF_SHARE } from "./pax.js";
 
 const FAST = 15, CREEP = 3.2, BACK = 3.6, TURN_RATE = 2.6;
-const BRIDGE_TIME = 4, OFF_SHARE = 0.42;      // share of the people time for getting off
+const BRIDGE_TIME = 4, PAX_PACE = 1.3;        // the passenger buses hurry: the terminal is far from some stands
 const LONG_WAIT = 25, OVER_TIME = 5.5;
 
 /** Planes on a remote stand need a bus; people walk to small planes near the pier. */
@@ -25,6 +26,8 @@ export function createService(S) {
     const [kind, area = "pax"] = key.split("@");
     for (let i = 0; i < count; i++) addVehicle(kind, area);
   }
+
+  const pax = createPax(S, (v, to) => send(v, to));
 
   // ---- jobs ----
   function start(c) {
@@ -75,6 +78,7 @@ export function createService(S) {
   function send(v, to, near = null) {
     v.legs = drivePlan({ x: v.x, z: v.z, ...(v.at ?? null) }, to);
     v.s = 0; v.at = null; v.waited = 0; v.stop = 0;
+    if (v.extra) v.goal = to;
     v.near = v.legs[0].reverse ? v.near : near;                 // still touches the plane it leaves
     v.nextNear = near;
   }
@@ -105,13 +109,15 @@ export function createService(S) {
     for (let i = from; i <= last; i++) if (Math.hypot(m.track.x[i] - cross.x, m.track.z[i] - cross.z) < 36) return true;
     return false;
   });
-  const tooClose = v => vehicles.some(o => {
+  /** the fleet looks at the fleet only; passenger buses also look at each other (and give up after a while instead of locking) */
+  const tooClose = v => vehicles.some(o => !(v.extra && o.kind === "bus") && inWay(v, o)) || (!!v.extra && v.waited < LONG_WAIT && pax.buses.some(o => inWay(v, o)));
+  const inWay = (v, o) => {
     if (o === v || o.at || (!o.legs.length && o.state !== "push")) return false;
     const dx = o.x - v.x, dz = o.z - v.z;
     if (dx * dx + dz * dz > 100) return false;
     const c = Math.cos(v.h), s = Math.sin(v.h), ahead = dx * c + dz * s;
     return ahead > 1 && Math.abs(dz * c - dx * s) < 2.2 && Math.cos(o.h - v.h) > 0.5;
-  });
+  };
   const point = { x: 0, z: 0, h: 0 }, later = { x: 0, z: 0, h: 0 };
 
   function drive(v, dt) {
@@ -119,7 +125,7 @@ export function createService(S) {
     if (!leg) { v.v = 0; return; }
     const left = leg.length - v.s, brake = Math.sqrt(2 * 3 * Math.max(0, left));
     sampleRoad(leg, v.s, point); sampleRoad(leg, v.s + 5, later);
-    const bend = Math.abs(later.h - point.h) / 5, last = v.legs.length === 1 && left < 9 ? CREEP : FAST;
+    const bend = Math.abs(later.h - point.h) / 5, last = v.legs.length === 1 && left < 9 ? CREEP : v.extra ? FAST * PAX_PACE : FAST;
     let target = Math.min(leg.reverse ? BACK : last * S.kit.drive, bend > 0.01 ? Math.sqrt(3.4 / bend) : FAST * S.kit.drive, brake + 0.4);
     target *= Math.max(0.15, Math.cos(wrap(point.h - v.h)));     // turns on the spot before it drives off
     const stop = leg.stops[v.stop];
@@ -127,7 +133,8 @@ export function createService(S) {
       if (v.s > stop.s) v.stop++;
       else if (stop.s - v.s < 22 && (laneBusy(stop.cross) && v.waited < LONG_WAIT)) { target = Math.min(target, Math.sqrt(2 * 3.5 * Math.max(0, stop.s - v.s - 1))); if (v.v < 0.2) v.waited += dt; }
     }
-    if (!leg.reverse && tooClose(v)) target = 0;
+    if (!leg.reverse && tooClose(v)) { target = 0; if (v.extra) v.waited += dt; }
+    if (v.stopAt < Infinity && !leg.reverse) target = Math.min(target, Math.sqrt(2 * 2.5 * Math.max(0, v.stopAt - v.s)));
     v.v += Math.max(-7 * dt, Math.min(4 * dt, target - v.v));
     v.s = Math.min(leg.length, v.s + v.v * dt);
     sampleRoad(leg, v.s, point);
@@ -139,6 +146,7 @@ export function createService(S) {
     v.v = 0;
     if (v.state === "out") { v.at = v.goal; v.task.state = "work"; }
     if (v.state === "hook") { v.at = v.goal; v.state = "hooked"; }
+    if (v.state === "pax") v.at = v.goal?.stop ? { stop: v.goal.stop, h: v.h } : v.goal;
     if (v.state === "home") { v.at = { home: slotOf(v.area, v.slot) }; v.near = null; v.pub.busy = false; v.pub.load = 0; }
   }
 
@@ -173,10 +181,12 @@ export function createService(S) {
     finish(c) { c.serviced = true; },
     waiting: () => jobs.reduce((sum, job) => sum + job.tasks.filter(task => task.state === "wait").length, 0),
     step(dt) {
-      for (const v of vehicles) { v.prev.x = v.x; v.prev.z = v.z; v.prev.h = v.h; }
+      for (const list of [vehicles, pax.buses]) for (const v of list) { v.prev.x = v.x; v.prev.z = v.z; v.prev.h = v.h; }
       for (let i = jobs.length - 1; i >= 0; i--) stepJob(jobs[i], dt);
       if (S.step % 6 === 0) for (const v of vehicles) if (!v.pub.busy) nextTask(v);
       for (const v of vehicles) drive(v, dt);
+      pax.step();
+      for (const v of pax.buses) drive(v, dt);
       for (const c of S.planes) {
         if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) { c.phase = "ready"; setWant(S, c, "push"); }
         if (c.phase === "ready") callTug(c);
@@ -184,9 +194,10 @@ export function createService(S) {
       }
     },
     publish(f) {
-      for (const v of vehicles) {
+      for (const list of [vehicles, pax.buses]) for (const v of list) {
         const o = v.pub, p = v.prev;
         o.x = p.x + (v.x - p.x) * f; o.z = p.z + (v.z - p.z) * f; o.h = wrap(p.h + wrap(v.h - p.h) * f); o.speed = v.v;
+        if (v.kind === "bus" && !v.extra) o.hidden = !v.at?.home;
       }
     },
   };

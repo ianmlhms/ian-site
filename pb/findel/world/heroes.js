@@ -1,6 +1,8 @@
 /* The buildings people know: terminal, pier, walkway, tower, hangars, cargo centre, fire station. Sizes from LiDAR and OpenStreetMap, looks from photos. */
 import { skypark } from './skypark.js';
 import { STANDS } from '../airport.js';
+import { STOPS } from '../sim/roads.js';
+import { WALKWAYS, PIER_DOOR_Z } from '../walkways.js';
 import { PAT } from './solid.js';
 
 const WHITE = 0xe9ebe9, CONCRETE = 0xb4ada0, TEAL = 0x6f9a98;
@@ -27,11 +29,20 @@ function terminalA(s) {
   /* gate wing */
   s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.2, TEAL, PAT.hall, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.2, 10.7, 0xc2c3bd, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
   s.prism(rect(674.2, -554, 823.8, -528.6), 3.9, 4.6, 0xdfe2de, 0, { roof: 0xc9ccc8, roofPat: 0 });
+  door(s, STOPS.arr.doorX, STOPS.arr.door, 4, 'ARRIVEE'); door(s, STOPS.dep.doorX, STOPS.dep.door, 4, 'DEPART');
   /* the forecourt is a deck at the level of the avenue, 10 m above the apron: kerb, two lanes, bollards, bus shelters */
   s.seed = 1; s.prism(rect(676, -684, 850, -642), 0, land, 0xa7a196, PAT.stone, { roof: 0xb7b0a3, roofPat: PAT.stone }); const strip = (x0, z0, x1, z1, c, up = 0.06) => s.quad([x0, land + up, z1], [x1, land + up, z1], [x1, land + up, z0], [x0, land + up, z0], c);
   strip(676, -671.5, 850, -663, 0x64625c); for (let x = 680; x < 846; x += 9) strip(x, -667.4, x + 4, -667.1, 0xf2f1ea, 0.1); strip(676, -663.2, 850, -662.9, 0xf2f1ea, 0.1);
   for (let k = 0; k < 24; k++) s.box(696 + k * 4.6, -661.6, 0.3, 0.3, land, land + 1, 0x3a3f42); for (const x of [700, 730, 770]) { s.box(x, -677, 14, 2.6, land + 2.7, land + 2.95, 0x4a5052, 0, { bottom: true }); s.box(x, -678.1, 13.4, 0.1, land, land + 2.7, 0x9cc0c4, PAT.glass); }
   for (const x of [690, 838]) s.box(x, -652, 14, 5, land, land + 0.9, 0x8d4f34, 0, { roof: 0x6f8f45, roofPat: PAT.gravel });
+}
+
+/** a real door people walk through: white frame, dark opening, small roof, on a wall that faces +z (the apron) */
+function door(s, x, z, wide, name = null) {
+  const face = (w, h, d, colour) => s.quad([x - w / 2, 0, z + d], [x + w / 2, 0, z + d], [x + w / 2, h, z + d], [x - w / 2, h, z + d], colour);
+  face(wide + 0.8, 3.3, 0.12, 0xf2f3ee); face(wide, 2.9, 0.16, 0x1d2327);
+  s.box(x, z + 0.8, wide + 1.6, 1.6, 3.3, 3.55, 0x2b9c5c, 0, { bottom: true });
+  if (name) s.word(name, x, 6, z + 0.9, 0, 1.5, 0xfff3c4, { depth: 0.2 });
 }
 
 /** Terminal B: a flat glass pier with a grey roof slab that forms a gate at its south end. Nobody boards by bridge here: at every gate a glass
@@ -50,6 +61,7 @@ function pier(s) {
       s.quad([a, ya + 5.1, z1], [b, yb + 5.1, z1], [b, yb + 5.1, z0], [a, ya + 5.1, z0], 0xc2c1b9, PAT.ribs, { u0: a }); s.quad([a, ya, z0], [b, yb, z0], [b, yb, z1], [a, ya, z1], 0x85878a);
     }
     for (let x = 486; x < 672; x += 16.5) for (const z of [-560.4, -554.6]) s.box(x, z, 0.7, 0.7, 0, 2.7 + 1.4 * (x - 472.4) / 202, STEEL);
+    door(s, 465, PIER_DOOR_Z - 0.1, 3.2);
     [9.4, 8.6, 7.4, 5.8, 4.4].forEach((h, k) => s.box(589 + k * 3.8, -551.4, 2.3, 3.6, 0, h, CONCRETE, PAT.stone));      // staggered concrete fins of the way down
   });
   for (const { id, x, z } of STANDS) {
@@ -59,7 +71,7 @@ function pier(s) {
       s.quad(...(e > 0 ? [[wall, 0, low], [X, 0, low], [X, 2.8, low], [wall, 2.8, low]] : [[X, 0, low], [wall, 0, low], [wall, 2.8, low], [X, 2.8, low]]), 0x22282a);
       s.box(465 + e * 8.1, top - 2.2, 3, 4.6, 2.3, 6.9, 0xb9b8b2, PAT.stone, { bottom: true }); s.word(id[0] + id.slice(1).padStart(2, '0'), X, 3.2, (low + top) / 2, -e * Math.PI / 2, 1.7, 0xf2f5ef, { depth: 0.12 });
     });
-    if (id === 'A12' || id === 'A14') s.within(`stand:${id}`, () => { s.seed = 1; for (const [y, t, c] of [[0, 0.9, 0x4a5256], [1.6, 0.16, RIB]]) s.beam([x - 9, 0.3 + y, -552], [x - 1, 3.4 + y, -552], t, c); });
+    if (id === 'A12' || id === 'A14') s.within(`stand:${id}`, () => { s.seed = 1; for (const [y, t, c] of [[0, 0.9, 0x4a5256], [1.6, 0.16, RIB]]) s.beam([x - 9, 0.3 + y, -552], [x - 1, 3.4 + y, -552], t, c); const at = WALKWAYS[id].at(-1); s.box(at[0], at[1] - 1.6, 4, 3, 0, 4, CONCRETE, PAT.stone); door(s, at[0], at[1] - 0.1, 2.4); });
   }
 }
 

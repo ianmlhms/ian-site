@@ -182,22 +182,22 @@ export function createCrowd(THREE, { max = 100 } = {}) {
   group.add(mesh); mesh.setColorAt(0, c.set(0xffffff));
   return {
     group, stats: { tris: b.tris, calls: 1 },
-    /* h = heading (0 = +x); hats, backpacks, suitcases, children, wheelchair users and crew follow the index deterministically */
-    set(i, x, y, z, h, pose = POSE.STAND, colour = '#4f7fbf') {
+    /* h = heading (0 = +x); hats, backpacks, suitcases, children, wheelchair users and crew follow `id` deterministically (the slot, if none is given) */
+    set(i, x, y, z, h, pose = POSE.STAND, colour = '#4f7fbf', id = i) {
       if (i >= max) return;
       const worker = colour === WORKER || colour === 0xffe100;
       const explicitCrew = colour === CREW || colour === 0x1a2744;
-      const seed = (i * .6180339) % 1, skinSeed = ((i * .381966 + .17) % 1);
-      const crew = !worker && (explicitCrew || (i % 10 === 8 && pose > POSE.WAVE + .5));
-      const chair = !worker && !crew && i % 11 === 5 && pose > POSE.MARSHAL + .5;
-      const child = !worker && !crew && !chair && i % 7 === 3;
+      const seed = (id * .6180339) % 1, skinSeed = ((id * .381966 + .17) % 1);
+      const crew = !worker && (explicitCrew || (id % 10 === 8 && pose > POSE.WAVE + .5));
+      const chair = !worker && !crew && id % 11 === 5 && pose > POSE.MARSHAL + .5;
+      const child = !worker && !crew && !chair && id % 7 === 3;
       const k = child ? .68 + seed * .07 : .94 + seed * .11;
       m.makeRotationY(-h).scale(size.set(child ? k * 1.06 : k, k, child ? k * 1.06 : k)).setPosition(x, y, z);
       mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(colour));
       const role = worker ? 1 : crew ? 2 : 0;
-      const hat = worker ? 3 : crew ? 4 : i % 6 === 1 ? 1 : i % 6 === 4 ? 2 : 0;
+      const hat = worker ? 3 : crew ? 4 : id % 6 === 1 ? 1 : id % 6 === 4 ? 2 : 0;
       const canBag = !worker && !chair && pose > POSE.WAVE + .5;
-      const bagMode = !canBag ? 0 : crew ? 1 : child ? (i % 2 ? 2 : 0) : i % 5 < 2 ? 1 : i % 5 === 2 ? 2 : 0;
+      const bagMode = !canBag ? 0 : crew ? 1 : child ? (id % 2 ? 2 : 0) : id % 5 < 2 ? 1 : id % 5 === 2 ? 2 : 0;
       const wave = pose <= POSE.WAVE + .5 && pose > POSE.CARRY + .5;
       who.setXYZW(i, pose, role, bagMode, wave ? performance.now() / 260 + i : seed);
       extra.setXYZW(i, hat, chair ? 1 : 0, skinSeed, seed);
