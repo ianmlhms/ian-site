@@ -89,7 +89,7 @@ export function createSmoke(THREE, max = 200) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uScale: { value: 1000 }, uLight: { value: new THREE.Color(1, 1, 1) } },
     vertexShader: "attribute vec3 look; varying vec2 vL; uniform float uScale; void main(){ vec4 v = viewMatrix * modelMatrix * vec4(position,1.0); gl_Position = projectionMatrix * v; gl_PointSize = min(900.0, uScale * look.x / max(0.5, -v.z)); vL = vec2(look.y * smoothstep(8.0, 45.0, -v.z), look.z); if (look.y <= 0.0) gl_Position = vec4(2.0); }",
-    fragmentShader: "varying vec2 vL; uniform vec3 uLight; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p) * 2.0; float n = 0.75 + 0.25 * sin(p.x * 17.0 + vL.y * 40.0) * cos(p.y * 15.0 - vL.y * 23.0); float a = smoothstep(1.0, 0.15, d) * n * vL.x; if (a < 0.004) discard; gl_FragColor = vec4(uLight * (0.9 + 0.2 * (0.5 - p.y)), a); }",
+    fragmentShader: "varying vec2 vL; uniform vec3 uLight; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p) * 2.0; p += 0.05 * vec2(sin(p.y * 9.0 + vL.y * 40.0), sin(p.x * 11.0 - vL.y * 23.0)); d = max(d, length(p) * 2.1); float a = smoothstep(1.0, 0.05, d); a *= a * (3.0 - 2.0 * a) * vL.x; if (a < 0.004) discard; gl_FragColor = vec4(uLight * (0.9 + 0.2 * (0.5 - p.y)), a); }",
   });
   const points = new THREE.Points(geo, mat); points.frustumCulled = false; points.renderOrder = 7;
   const P = Array.from({ length: max }, () => ({ life: 0, span: 1, vx: 0, vy: 0, vz: 0, size: 1, grow: 1, a: 0 })); let head = 0, wobble = 0;

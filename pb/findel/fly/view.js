@@ -79,7 +79,7 @@ export function createView(THREE, { scene }) {
     replay(touch, frame, k, dt, card = 0) {
       cabinRig.visible = false; plane.visible = true;
       const side = (type.span * 0.5 + 36);        // from the south-east, the terminal is behind the plane
-      camera.position.set(frame.x(touch.dist + type.len * 1.5), 3.2 + type.len * 0.03, side);
+      camera.position.set(frame.x(touch.dist + type.len * 1.5), 2.2 + type.len * 0.02, side);
       v.copy(rig.position); v.y += type.len * 0.09; v.x += frame.sign * type.len * 0.03;
       if (k === 0) look.copy(v); else look.lerp(v, Math.min(1, dt * 14));
       camera.lookAt(look);

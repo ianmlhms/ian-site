@@ -126,6 +126,7 @@ export function createHud({ text, act }) {
         <footer>${buttons}</footer></div>`;
       host.hidden = false; host.querySelector(".primary")?.focus({ preventScroll: true });
     },
+    closeCard() { host.hidden = true; host.innerHTML = ""; },
     dispose() { root.remove(); },
   };
 }

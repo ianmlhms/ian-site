@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { launchBrowser, startServer } from "../../../scripts/flows/lib.mjs";
 if (process.argv[2]) process.env.FLOW_BROWSER = process.argv[2];
+process.env.FLOW_CHROME ||= "shell";      // the shell with the Metal flags: real GPU
 const server = await startServer(), origin = server.origin || server.url || server, browser = await launchBrowser(), errors = [];
 const open = async (query, w = 390, h = 844) => { const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, locale: "lb-LU" }), p = await c.newPage(); p.on("pageerror", (e) => errors.push(e.message)); await p.goto(`${origin}/pb/findel/fly/preview.html?shoot&world=stub&q=low&${query}`); await p.waitForFunction("window.__ready", null, { timeout: 60000 }); return p; };
 const run = (p, test, max) => p.evaluate(([t, m]) => window.__fly.until(t, 1 / 30, m), [test, max]), state = (p, code) => p.evaluate(new Function("return (() => { const f = window.__fly.fly, ss = f.session, b = ss.body; return " + code + "; })()"));

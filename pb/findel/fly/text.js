@@ -24,11 +24,11 @@ export const TEXT = {
   aroundTitle: { lb: 'Kee Problem!', en: 'No problem!' },
   s3: { lb: 'Perfekt gelant!', en: 'Perfect landing!' }, s2: { lb: 'Flott gelant!', en: 'Nice landing!' }, s1: { lb: 'Gelant!', en: 'You landed it!' },
   s0: { lb: 'Aua, dat war haart!', en: 'Ouch, that was hard!' }, s0b: { lb: 'Um Buedem!', en: 'On the ground!' },
-  soft: { lb: 'Sanft', en: 'Soft' }, centre: { lb: 'An der Mëtt', en: 'In the middle' }, zone: { lb: 'An der gieler Zon', en: 'In the yellow zone' },
+  soft: { lb: 'Mëll opgesat', en: 'Soft' }, centre: { lb: 'An der Mëtt', en: 'In the middle' }, zone: { lb: 'An der gieler Zon', en: 'In the yellow zone' },
   tipSoft: { lb: 'Tipp: zéi kuerz virum Buedem erop.', en: 'Tip: pull up just before the ground.' },
   tipCentre: { lb: 'Tipp: hal déi wäiss Linn an der Mëtt.', en: 'Tip: keep the white line in the middle.' },
   tipShort: { lb: 'Tipp: du waars ze fréi um Buedem.', en: 'Tip: you touched down too early.' },
-  tipLong: { lb: 'Tipp: zéi e bësse manner, da lands de méi fréi.', en: 'Tip: pull a little less to land earlier.' },
+  tipLong: { lb: 'Tipp: zéi e bësse manner a komm méi fréi erof.', en: 'Tip: pull a little less to land earlier.' },
   again: { lb: 'Nach eng Kéier', en: 'Try again' }, ok: { lb: 'Weider', en: 'Continue' },
 };
 /** lang: 'lb' | 'en', or SiteLang ({ get() }), or nothing (the page decides). */

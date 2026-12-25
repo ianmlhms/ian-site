@@ -12,6 +12,7 @@ export const MOMENTS = {
   replay25: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 66",
   replay1: "stage === 'replay'", replay2: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 48", replay3: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 85", card: "stage === 'card' && (window.__cd = (window.__cd || 0) + 1) > 3", around: "ss.phase === 'around' && b.y > 40",
 };
+process.env.FLOW_CHROME ||= "shell";      // the shell with the Metal flags: real GPU
 const server = await startServer(), origin = server.origin || server.url || server, browser = await launchBrowser();
 let bad = 0;
 try {

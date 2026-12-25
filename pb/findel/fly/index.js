@@ -16,6 +16,7 @@ import { makeText } from "./text.js";
 const GUST = { sun: 0.15, clouds: 0.35, fog: 0.05, rain: 0.6, snow: 0.4, storm: 1 };
 const REPLAY = { before: 1.7, after: 2.7, speed: 1.05 };       // about 4 seconds
 const FRAMES_KEY = "findel_fly_frames";
+const FADE_MS = 900;
 const REC = 9, REC_MAX = 1400;
 
 export function createFly({ THREE, scene, world = null, models, env = null, audio = null, lang, quality = "medium" }) {
@@ -25,14 +26,14 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   const extras = new THREE.Group(); extras.name = "fly"; extras.add(gates.object, zone.object, papi.object, smoke.object, glass.object); extras.visible = false; scene.add(extras);
   const hud = createHud({ text, act });
   const controls = createControls({ pad: hud.pad, knob: hud.knob, base: hud.base, brake: hud.brake, throttle: hud.lever, onKey });
-  let ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], t = 0, frames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0;
+  let leaving = 0, wispT = 0, ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], t = 0, frames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0;
   const rec = new Float32Array(REC * REC_MAX); let recN = 0, recHead = 0, touchAt = 0, fakeBody = null;
   try { frames = localStorage.getItem(FRAMES_KEY) !== "0"; } catch { /* private mode: on */ }
   const sound = (name, o) => audio?.play?.(name, o);
 
   function start(options) {
     opts = { type: "narrow", airline: "gutland", dir: "24", difficulty: "easy", view: "cockpit", practice: false, seed: (Date.now() & 0xffff) + 1, ...options };
-    frame = createFrame(opts.dir); tries = 0;
+    frame = createFrame(opts.dir); tries = 0; clearTimeout(leaving);
     begin();
   }
 
@@ -73,7 +74,9 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
 
   function finish() {
     const out = { landed: result.landed, stars: result.stars, vs: result.vs, offset: result.offset, dist: result.dist, bounce: result.bounce };
-    abort(); sound("tap"); done.forEach((f) => f(out));
+    // the last picture stays under the shell's fade, then the plane leaves the scene
+    stage = "off"; controls.stop(); hud.closeCard(); sound("tap"); clearTimeout(leaving); leaving = setTimeout(abort, FADE_MS);
+    done.forEach((f) => f(out));
   }
 
   function toCard() {
@@ -106,6 +109,13 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     if (smoking <= 0) return; smoking -= dt; smokeTick -= dt; if (smokeTick > 0) return; smokeTick = 0.03;
     const wet = (env?.wet ?? 0) > 0.4 || (env?.snow ?? 0) > 0.4, wide = Math.max(2, ss.type.span * 0.095);
     for (const side of [-1, 1]) smoke.puff(frame.x(b.s - 1.5 - Math.abs(Math.sin(t * 91)) * 2), 0.6, frame.z(b.c + side * (wide + Math.sin(t * 63) * 0.7)), frame.sign * b.us * 0.16, 1.6 + smoking * 3, side * 1.6, 1.3 + smokePower, 6 * smokePower + 1, 1.3 + smoking * 1.6, (wet ? 0.45 : 0.85) * Math.min(1, smokePower));
+  }
+  /* thin wisps of cloud that rush past while the plane is still high: the only thing up there that shows the speed */
+  function wisps(b, dt) {
+    if (b.y < 95) return; wispT -= dt; if (wispT > 0) return;
+    const thick = env?.weather === "sun" || !env ? 0 : 1; wispT = thick ? 0.3 : 0.9;
+    const n = t * 12.9898, c = Math.sin(n) * 75, up = Math.sin(n * 1.7 + 2) * 26 + 6;
+    smoke.puff(frame.x(b.s + 430), b.y - 22 + up, frame.z(b.c + c), 0, 0, 0, 75 + 30 * Math.sin(n * 2.3), 1, 5.5, thick ? 0.16 : 0.08);
   }
   let sprayT = 0;
   function spray(b, dt) {
@@ -171,7 +181,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
       if (stage === "fly") {
         view.place(b, frame); view.update(dt, b, frame, roughness(ss), ss.phase === "ground"); animate(b, dt, input); noise(b, dt);
         hud.dials(b, ss.type.vref, input, ss.phase); hud.rolling(ss.phase === "ground"); showHint(input);
-        smokeOn(b, dt);
+        smokeOn(b, dt); if (ss.phase === "fly") wisps(b, dt * ss.warp);
         if (ss.phase === "ground") { spray(b, dt); if (b.reverse > 0.3 && !brakeSound) { brakeSound = true; sound("reverse"); } }
         gates.object.visible = frames && ss.phase === "fly"; if (gates.object.visible) gates.update(ss.gates, b, frame, dt, t, night);
         zone.update(t, frames && ss.phase === "fly" ? clamp((b.s + 5200) / 1500, 0, 1) * (1 - clamp((b.s - 500) / 300, 0, 1)) : 0);
@@ -194,7 +204,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     smoke.update(dt, height * Math.min(2, window.devicePixelRatio || 1), view.camera.fov, night);
   }
 
-  function abort() { stage = "off"; controls.stop(); hud.rolling(false); view.show(false); view.clear(); extras.visible = false; smoke.clear(); audio?.engine?.("fly", null); }
+  function abort() { clearTimeout(leaving); stage = "off"; controls.stop(); hud.rolling(false); view.show(false); view.clear(); extras.visible = false; smoke.clear(); audio?.engine?.("fly", null); }
 
   return {
     start, update, abort, camera: view.camera, hud: hud.root,
