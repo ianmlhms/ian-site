@@ -3,15 +3,17 @@ import { CATALOG_BY_ID, blockedBy, buy, kitOf } from "./career.js";
 import { AIRLINES, isCargo } from "./types.js";
 import { FEE } from "./score.js";
 import { VOLUME } from "./schedule.js";
+import { createSim } from "./index.js";
+import { isNear } from "./plane.js";
 
-const GROUPS = ["vehicles", "stands", "staff", "airlines", "buildings"];
+const GROUPS = ["vehicles", "stands", "airlines", "buildings", "staff"];
 /** Evening by evening: the card group that is new, what to buy first and why. */
 const EVENINGS = [
   { buy: ["fuel:1", "bags:1"], reason: "fasterReady" },
   { buy: ["stand:V27", "stand:V13"], reason: "moreStands" },
-  { buy: ["dispatch:1"], reason: "sendsVehicles" },
   { buy: ["airline:eislek"], reason: "newAirline" },
-  { buy: ["tier:2", "gardens", "floodlights"], reason: "looks" },
+  { buy: ["gardens", "floodlights"], reason: "looks" },
+  { buy: ["tier:2", "stand:V13", "stand:V27"], reason: "moreStands" },
 ];
 
 /** Which shop group a catalog entry belongs to. */
@@ -19,7 +21,11 @@ export const groupOf = id => ({ vehicle: "vehicles", stand: "stands", staff: "st
 
 export function introOf(career) {
   const evening = career.day - 1, step = EVENINGS[evening - 1];
-  if (!step) return { evening: 0, show: evening > 0 ? [...GROUPS] : [], buyFirst: null, reason: null };
+  if (!step) {
+    // Staff takes work away, so it is only advised once a day has more going on than one person can take (the bigger airport).
+    const dispatch = evening > 0 && career.tier >= 2 && [null, "money"].includes(blockedBy(career, "dispatch:1")) ? "dispatch:1" : null;
+    return { evening: 0, show: evening > 0 ? [...GROUPS] : [], buyFirst: dispatch, reason: dispatch && "sendsVehicles" };
+  }
   const buyFirst = step.buy.find(id => [null, "money"].includes(blockedBy(career, id))) ?? null;
   return { evening, show: GROUPS.slice(0, evening), buyFirst, reason: buyFirst?.startsWith("tier:") ? "level" : buyFirst ? step.reason : null };
 }
@@ -27,10 +33,13 @@ export function introOf(career) {
 // ---- what a purchase does ----
 const ASKED_AFTER = 12, STAFF_AFTER = [ASKED_AFTER, 6, 3.5, 2];   // seconds, as in desk.js
 const GUEST_WORTH = 0.7, NIGHT_SHARE = 0.75;                                 // not every flight also leaves the same day
+const NEAR_EXTRA = 0.12;                     // as in score.js: parking next to the terminal pays more
+const ORDINARY = 0.9;                        // a day with a couple of jobs, per euro of fees (harness "worth")
 
 /** Seconds a small jet usually needs from parking to ready: the drive there, then the work and the people. Measured in the harness. */
 const turnSeconds = kit => Math.round(18 / kit.drive + 39 / kit.speed);
-function planesPerDay(kit) { return Math.min(16, VOLUME[kit.tier].flights, 2 * kit.stands.length); }
+/** Flights on the board of the next day, exactly as that day will be built (the first days are written by hand). */
+const planesNextDay = career => createSim({ save: career, specials: career.tier >= 2 }).state.schedule.length;
 /** About what a good day pays: all flights times the mean fee of who comes. */
 function eurosPerDay(kit) {
   let sum = 0, weight = 0;
@@ -42,12 +51,13 @@ function eurosPerDay(kit) {
   }
   const guests = Math.max(0, 5 - kit.airlines.length);
   sum += (FEE.prop + FEE.regio) / 2 * GUEST_WORTH * guests * 0.6; weight += guests * 0.6;
-  const flights = planesPerDay(kit) * NIGHT_SHARE * sum / weight * kit.pay;
-  return Math.round((flights * 1.24 + 200 * kit.tier) / 100) * 100;
+  sum *= 1 + NEAR_EXTRA * kit.stands.filter(isNear).length / kit.stands.length;
+  const flights = Math.min(16, VOLUME[kit.tier].flights, 2 * kit.stands.length) * NIGHT_SHARE * sum / weight * kit.pay;
+  return Math.round((flights * ORDINARY + 200 * kit.tier) / 100) * 100;
 }
 const numbers = career => {
   const kit = kitOf(career), staff = kit.staff.apron + kit.staff.dispatch + kit.staff.tower;
-  return { turnSeconds: turnSeconds(kit), stands: kit.stands.length, planes: planesPerDay(kit), euros: eurosPerDay(kit), answerSeconds: STAFF_AFTER[Math.min(3, staff)] };
+  return { turnSeconds: turnSeconds(kit), stands: kit.stands.length, nearStands: kit.stands.filter(isNear).length, planes: planesNextDay(career), euros: eurosPerDay(kit), answerSeconds: STAFF_AFTER[Math.min(3, staff)] };
 };
 const MAIN = { vehicle: "turnSeconds", stand: "planes", staff: "answerSeconds", tier: "planes" };
 

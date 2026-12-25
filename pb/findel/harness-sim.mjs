@@ -455,7 +455,7 @@ section("hands", () => {
       if (done) {
         const stars = Number(result.stars) || 0;
         if (stars || job === "marshal") check(job === "push" ? ["pushback", "taxiOut"].includes(plane.phase) : plane.phase === after, `${text}: now ${plane.phase}`);
-        check(sim.state.stats.hands === hands + 1 && (stars ? sim.state.stats.handMoney > money : sim.state.stats.handMoney === money), `${text}: paid wrongly or not counted`);
+        check(sim.state.stats.hands === hands + 1 && (stars ? sim.state.stats.handMoney > money : sim.state.stats.handMoney < money), `${text}: paid wrongly or not counted`);
         if (!stars) check(plane.trouble && sim.state.chain === 0 || plane.trouble, `${text}: nothing to see for a botched job`);
       } else check(sim.state.stats.hands === hands, `${text}: left, but counted`);
       check(!sim.command({ type: "handEnd", plane: id, job, result }).ok, `${text}: ended twice`);
