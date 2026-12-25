@@ -3,16 +3,16 @@
  *   env.update(dt, camera)                once a frame, before the picture is drawn
  * Everything visible hangs on these numbers: sky, sun and its shadow, soft light, air, wet, snow, exposure. */
 import { mulberry32, fbmTile, clamp, lerp } from '../../surf/noise.js';
-import { createClouds } from '../../surf/clouds.js';
+import { createCloudPack } from './clouds.js';
 import { installAtmosphere } from './atmosphere.js';
 import { createSky } from './sky.js';
 import { createPrecipitation } from './precipitation.js';
 import { HOURS, WEATHERS, sunAt } from './presets.js';
 
 const LEVELS = {
-  low: { map: 512, steps: 26, strips: 192, shadow: 0, reflect: false },
-  medium: { map: 768, steps: 36, strips: 144, shadow: 2048, reflect: true },
-  high: { map: 1024, steps: 56, strips: 72, shadow: 3072, reflect: true },
+  low: { shadow: 0, reflect: false },
+  medium: { shadow: 2048, reflect: true },
+  high: { shadow: 3072, reflect: true },
 };
 const BAKE_EVERY = 14;            // s between two environment maps
 const KT = 0.5144;
@@ -46,19 +46,17 @@ function gray(c, g) { const l = c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15; c[0] += 
 
 export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9, weather = 'sun' }) {
   let level = LEVELS[quality] || LEVELS.medium;
-  const air = installAtmosphere(THREE), noise = noiseTexture(THREE);
+  const air = installAtmosphere(THREE), noise = noiseTexture(THREE), cloudPack = createCloudPack(THREE);
   air.atmNoise.value = noise;
   scene.fog = new THREE.FogExp2(0xa0b8cc, 0.0001);
   renderer.toneMapping = THREE.CustomToneMapping;
   const V = () => ({ value: new THREE.Vector3() }), C = () => ({ value: new THREE.Color() }), N = (value) => ({ value });
   const uniforms = {
     uTime: N(0), uSunDir: V(), uSunColor: C(), uZenith: C(), uHorizon: C(), uGlow: C(), uAnti: C(), uFogColor: C(), uFogDensity: N(0.0003), uCloudCover: N(0.4), uNight: N(0), uWind: N(0.7),
-    uAmbient: N(1), uUnder: N(0), uCloudTex: N(noise), uKind: { value: new THREE.Vector4() }, uSkyMap: N(null),
+    uAmbient: N(1), uUnder: N(0), uCloudTex: N(noise), uCloudPack: N(cloudPack), uKind: { value: new THREE.Vector4() }, uSkyMap: N(null),
     uGlowDir: V(), uMoonDir: V(), uFlash: N(0), uAir: N(0), uStars: N(0), uFogTint: { value: new THREE.Vector4() },
   };
-  const hurry = new Set(), rush = () => hurry.forEach((f) => f());
-  const clouds = createClouds({ renderer, env: { uniforms, onChange: (f) => hurry.add(f) }, size: level.map, steps: level.steps, strips: level.strips });
-  const sky = createSky(THREE, { scene, renderer, uniforms, reflect: level.reflect });
+  const sky = createSky(THREE, { scene, renderer, uniforms, reflect: level.reflect, quality });
   const drops = createPrecipitation(THREE, { scene, renderer, quality });
 
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -138,13 +136,13 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
     time, weather, night: 0, wet: 0, snow: 0, fog: 0, rain: 0, flakes: 0, flash: 0, windDir: 0, windKt: 6, wind: new THREE.Vector3(), sunDir: new THREE.Vector3(0, 1, 0), sun, hemi, noise, air, onFlash: null, uniforms,
     set({ time: t, weather: w, instant = false } = {}) {
       if (Number.isFinite(t)) { goal = clamp(t, 0, 24); if (instant) env.time = goal; }
-      if (w && WEATHERS[w] && w !== env.weather) { env.weather = w; rush(); }
-      if (instant) { for (const k of Object.keys(W)) { if (k === 'wind') W.wind = WEATHERS[env.weather].wind.slice(); else W[k] = WEATHERS[env.weather][k]; } sinceBake = 1e9; rush(); }
+      if (w && WEATHERS[w] && w !== env.weather) env.weather = w;
+      if (instant) { for (const k of Object.keys(W)) { if (k === 'wind') W.wind = WEATHERS[env.weather].wind.slice(); else W[k] = WEATHERS[env.weather][k]; } sinceBake = 1e9; }
     },
     update(dt, camera) {
       clock += dt; gust = Math.sin(clock * 0.37) * 0.6 + Math.sin(clock * 0.93 + 2) * 0.4;
       const gap = goal - env.time;
-      if (Math.abs(gap) > 0.12) { env.time += gap * (1 - Math.exp(-dt * 1.8)); rush(); } else env.time = goal;
+      if (Math.abs(gap) > 0.12) env.time += gap * (1 - Math.exp(-dt * 1.8)); else env.time = goal;
       const T = WEATHERS[env.weather], ease = 1 - Math.exp(-dt * 0.9);
       for (const k of Object.keys(T)) {
         if (k === 'wind') { W.wind[0] += (T.wind[0] - W.wind[0]) * ease; W.wind[1] += (T.wind[1] - W.wind[1]) * ease; continue; }
@@ -152,7 +150,6 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
         W[k] += (T[k] - W[k]) * e; if (Math.abs(T[k] - W[k]) < 1e-7) W[k] = T[k];
       }
       lightning(dt); compose(); if (camera) { if (level.shadow) fitShadow(camera); else { sun.position.copy(light).multiplyScalar(900); } }
-      clouds.update(dt);
       sinceBake += dt;
       if (sinceBake > BAKE_EVERY || (sinceBake > 1.2 && Math.abs(bakedAt - env.time) > 0.6)) { floor.setRGB(...day.ground).multiplyScalar(0.55).add(dropLight.setRGB(...day.sun).multiplyScalar(0.05 * W.dim)); sky.bake(floor); sinceBake = 0; bakedAt = env.time; }
       if (!camera) return;
@@ -160,10 +157,10 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
       dropLight.setRGB(day.horizon[0] * 0.8 + 0.2, day.horizon[1] * 0.8 + 0.22, day.horizon[2] * 0.8 + 0.27);
       drops.update(dt, camera, { rain: W.rain, flakes: W.flakes, wind: env.wind, light: dropLight });
     },
-    /** paint the whole sky once before the first picture (in slices, `pause` lets the page breathe) */
-    async prepare(pause) { compose(); await clouds.paintAll(pause); sinceBake = 1e9; },
-    quality(q) { if (!LEVELS[q]) return; const was = level.shadow; level = { ...LEVELS[q], reflect: level.reflect }; if (was !== level.shadow) shadows(level.shadow); },
-    dispose() { sky.dispose(); drops.dispose(); scene.remove(sun, sun.target, hemi); },
+    /** clouds are drawn live in the sky shader now; keep the async contract for callers */
+    async prepare(pause) { compose(); sinceBake = 1e9; if (pause) await pause(); },
+    quality(q) { if (!LEVELS[q]) return; const was = level.shadow; level = { ...LEVELS[q], reflect: level.reflect }; if (was !== level.shadow) shadows(level.shadow); sky.quality(q); },
+    dispose() { sky.dispose(); drops.dispose(); cloudPack.dispose(); noise.dispose(); scene.remove(sun, sun.target, hemi); },
   };
   compose();
   return env;
