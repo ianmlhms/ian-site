@@ -4,8 +4,9 @@ import { CATALOG_BY_ID, AIRLINES } from '../sim/career.js';
 import { vehicleKindOf } from '../ui/shop.js';
 
 const ROLL_S = 2.4, ROLL_M = 34;
-/** places of the things the world grows by itself (world/extras.js) and of the buildings the staff sit in */
-const SPOT = { terminal: [780, -580, 230], shops: [750, -652, 130], gardens: [760, -678, 110], terrace: [706, -536, 90], tower2: [262, -585, 220], tower: [-217, -345, 200] };
+/** places of the things the world grows by itself (world/extras.js): x, z, distance, and the way to look (+90° from the forecourt, -90° from the apron) */
+const AIRSIDE = -Math.PI / 2, LANDSIDE = Math.PI / 2;
+const SPOT = { terminal: [780, -580, 230, AIRSIDE], shops: [750, -660, 120, LANDSIDE], gardens: [765, -678, 100, LANDSIDE], terrace: [706, -536, 90, AIRSIDE], tower2: [262, -585, 220, AIRSIDE], tower: [-217, -345, 200, AIRSIDE] };
 
 export function createShowcase(THREE, { scene, models, rig, shots, groundY }) {
   let thing = null, t = 0;
@@ -17,7 +18,7 @@ export function createShowcase(THREE, { scene, models, rig, shots, groundY }) {
     to.set(x, groundY(x, z), z); from.set(x - Math.cos(h) * ROLL_M, to.y, z - Math.sin(h) * ROLL_M);
     object.rotation.y = -h; object.position.copy(rig.reducedMotion ? to : from); scene.add(object);
   }
-  const fly = (x, z, dist) => rig.flyTo({ x, z, dist }, 1.8);
+  const fly = (x, z, dist, yaw) => rig.flyTo(yaw === undefined ? { x, z, dist } : { x, z, dist, yaw, tilt: 0.12 }, 1.8);
   return {
     clear,
     /** `owned` = the stand ids of the airport with the new thing */

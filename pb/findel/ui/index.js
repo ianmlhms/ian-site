@@ -174,15 +174,8 @@ export function createUI({ root, lang, audio, on }) {
     if (fresh && name === 'airport') shopTab = null;       // every evening opens on what is new
     current = { name, data: merged };
     render(fresh);
-    if (name === 'airport') {
-      const { evening } = buildShop(merged, t).intro;
-      if (evening && !guideSkipped()) return;              // the guide does the explaining, no second bubble
-      if (fresh && maybeHint('shop', 'shop')) return;
-      if (!activeHint && hints.due('staff')) {
-        const shop = buildShop(merged, t);
-        if (shop.items.some(i => i.kind === 'staff' && !i.locked && !i.owned)) maybeHint('staff', 'shop');
-      }
-    } else if (fresh && name === 'practice') maybeHint('challenges', 'bottom');
+    if (name === 'airport') return;                  // the page explains itself: no tip bubble over it
+    if (fresh && name === 'practice') maybeHint('challenges', 'bottom');
     else if (fresh && name === 'logbook') maybeHint('logbook', 'bottom');
   }
 
@@ -286,7 +279,6 @@ export function createUI({ root, lang, audio, on }) {
       const fromShortcut = b.getAttribute('role') !== 'tab';
       shopTab = b.dataset.v;
       render(false, `[role="tab"][data-v="${b.dataset.v}"]`);
-      if (shopTab === 'staff' && !screen.querySelector('.fi-guided-shop')) maybeHint('staff', 'shop');
       if (fromShortcut) screen.querySelector('.fi-tabs')?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     },
     buy: b => {
@@ -299,7 +291,7 @@ export function createUI({ root, lang, audio, on }) {
     },
     nextDay: b => emit('nextDay', { day: Number(b.dataset.day) }),
     skipGuide: () => { skipGuide(true); shopTab = null; render(false); screen.scrollTop = 0; },
-    revealClose: () => { patch({ reveal: null }); if (byKeyboard) screen.querySelector('.primary')?.focus({ preventScroll: true }); },
+    revealClose: () => { patch({ reveal: null, bought: true }); if (byKeyboard) screen.querySelector('.primary')?.focus({ preventScroll: true }); },
   };
 
   function renderEventSheet(ev) {

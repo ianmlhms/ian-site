@@ -33,13 +33,14 @@ export function report({ t }, d = {}) {
   const hands = r.hands?.count > 0 ? `<p class="fi-hands">${icon('person')}<span>${esc(t(r.hands.count === 1 ? 'report.hands1' : 'report.hands', { n: r.hands.count, money: moneyText(r.hands.money) }))}</span></p>` : '';
   const toShop = d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' });
   if (!d.week && (d.day ?? 1) <= SIMPLE_EVENINGS) {
+    const extra = [...unlocked, ...(d.contractRewards ?? [])].reduce((sum, g) => sum + (g.money ?? 0), 0);      // what really lands in the bank
     const well = r.goArounds === 0 ? 'noGoAround' : percent(r.onTime ?? 0) >= 80 ? 'onTime' : percent(r.happy ?? 0) >= 80 ? 'happy' : 'done';
     return `<div class="fi-sheet fi-narrow fi-result fi-simple">
       <h2 id="fi-screen-title">${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
       <div class="fi-big3">
         <div>${icon('plane')}${count(r.flights ?? 0, 'n')}<small>${esc(t('report.flights'))}</small></div>
         <div>${icon('smile')}${count(percent(r.happy ?? 0), 'pct')}<small>${esc(t('report.happy'))}</small></div>
-        <div>${icon('coin')}${count(r.money ?? 0, 'money')}<small>${esc(t('report.money'))}</small></div>
+        <div>${icon('coin')}${count((r.money ?? 0) + extra, 'money')}<small>${esc(t('report.money'))}</small></div>
       </div>
       ${hands}
       <p class="fi-well">${icon('check')}<span><b>${esc(t('report.well'))}</b> ${esc(t(`well.${well}`))}</span></p>

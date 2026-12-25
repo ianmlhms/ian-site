@@ -110,12 +110,13 @@ function contractRow(t, c) {
   </li>`;
 }
 
-function tierPanel(t, lang, nextTier, money, rep) {
+function tierPanel(t, lang, nextTier, money, rep, isNext = false) {
   const fmtRep = v => (Math.round(v * 10) / 10).toLocaleString(lang === 'en' ? 'en-GB' : 'de-LU');
   if (!nextTier) return '';
   const pics = (nextTier.pictures ?? []).map(p =>
     `<li class="fi-tier-pic"><span class="fi-tier-art">${icon(p.icon)}</span><span>${esc(p.label)}</span></li>`).join('');
-  return `<section class="fi-panel fi-tier-preview" aria-labelledby="fi-tier-head">
+  return `<section class="fi-panel fi-tier-preview${isNext ? ' fi-next' : ''}" aria-labelledby="fi-tier-head">
+    ${isNext ? `<p class="fi-next-tag">${icon('star')}<b>${esc(t('airport.next'))}</b><span>${esc(t('why.level'))}</span></p>` : ''}
     <div class="fi-panel-head">
       <span class="fi-panel-ico">${icon('star')}</span>
       <div><small>${esc(t('airport.way', { n: nextTier.tier }))}</small><h3 id="fi-tier-head">${esc(nextTier.text)}</h3></div>
@@ -200,7 +201,8 @@ export function airport({ t, lang }, d = {}) {
   let shelf = '';
   if (!guided || intro.evening > 1) {
     const newest = guided ? groups.at(-1) : null;
-    const tab = groups.includes(d.tab) ? d.tab : newest ?? (next?.item.group && groups.includes(next.item.group) ? next.item.group : groups[0]);
+    const offers = group => items.some(i => i.group === group && !i.owned && !i.locked && i.id !== next?.item.id && money >= i.price);
+    const tab = groups.includes(d.tab) ? d.tab : newest ?? (groups.includes(next?.item.group) ? next.item.group : groups.find(offers) ?? groups[0]);
     const tabs = groups.map(group => `<button type="button" role="tab" id="fi-tab-${group}" aria-controls="fi-shop-panel" data-a="tab" data-v="${group}" aria-selected="${group === tab}" tabindex="${group === tab ? '0' : '-1'}">${icon(GROUP_ICON[group])}<span>${esc(t(GROUP_KEY[group]))}</span>${items.some(i => i.group === group && !i.owned && !i.locked && money >= i.price) ? '<i class="fi-new" aria-hidden="true"></i>' : ''}</button>`).join('');
     const signed = tab === 'airlines' && contracts.length ? `<ul class="fi-contract-list">${contracts.map(c => contractRow(t, c)).join('')}</ul>` : '';
     shelf = `<section class="fi-shelf" aria-labelledby="fi-shelf-head"><h3 class="fi-sec" id="fi-shelf-head">${esc(t('airport.rest'))}</h3>
@@ -208,12 +210,13 @@ export function airport({ t, lang }, d = {}) {
       <div id="fi-shop-panel" role="tabpanel" aria-labelledby="fi-tab-${tab}">${signed}<ul class="fi-cards">${groupCards(t, items, tab, money, next?.item.id)}</ul></div></section>`;
   }
   if (guided) {
-    const sentence = !next ? t('guide.done') : next.item.days > 0 ? t('guide.wait', { n: next.item.days }) : t(`guide.${next.why}`, { money: moneyText(money) });
+    // bought something tonight: no second push, only "next day"
+    const sentence = d.bought ? t('guide.bought') : !next ? t('guide.done') : next.item.days > 0 ? t('guide.wait', { n: next.item.days }) : t(`guide.${next.why}`, { money: moneyText(money) });
     return `<div class="fi-sheet fi-wide fi-airport fi-guided-shop" data-evening="${intro.evening}">
       <header class="fi-head fi-airport-head"><div><h2 id="fi-screen-title">${esc(t('airport.title'))}</h2></div></header>
       ${wallet}
       ${guideHTML(t, sentence, { skip: true })}
-      ${nextCard}
+      ${d.bought ? '' : nextCard}
       ${intro.evening >= 5 ? tierPanel(t, lang, nextTier, money, rep) : ''}
       ${shelf}
       ${nextDay}</div>`;
@@ -231,9 +234,9 @@ export function airport({ t, lang }, d = {}) {
     </header>
     ${wallet}
     ${have}
-    ${nextCard}
+    ${next?.item.group === 'tier' ? tierPanel(t, lang, nextTier, money, rep, true) : nextCard}
     ${shelf}
-    ${tierPanel(t, lang, nextTier, money, rep)}
+    ${next?.item.group === 'tier' ? '' : tierPanel(t, lang, nextTier, money, rep)}
     ${endlessPanel(t, endless, money)}
     ${nextDay}</div>`;
 }

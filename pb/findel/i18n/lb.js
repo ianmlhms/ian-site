@@ -237,6 +237,7 @@ export default {
   'goal.specialVisit.title': 'Besonnesche Besuch', 'goal.specialVisit.text': 'E besonnesche Gaascht um Findel empfaangen.',
 
   // ---- the guided evenings: report, shop, guide
+  'guide.bought': 'Gutt gemaach! Elo weider mam nächsten Dag.',
   'guide.name': 'Chef vum Tuerm',
   'guide.skip': 'Iwwersprangen',
   'guide.fasterReady': 'Du hues {money}! Kaf en Tankcamion: da si d\'Fligere méi séier prett.',

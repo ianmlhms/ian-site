@@ -237,6 +237,7 @@ export default {
   'goal.specialVisit.title': 'Special guest', 'goal.specialVisit.text': 'Welcome a special visitor at Findel.',
 
   // ---- the guided evenings: report, shop, guide
+  'guide.bought': 'Well done! Now on to the next day.',
   'guide.name': 'Tower lead',
   'guide.skip': 'Skip',
   'guide.fasterReady': 'You have {money}! Buy a fuel truck: planes are ready faster.',
