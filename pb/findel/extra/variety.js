@@ -1,6 +1,6 @@
 /* The hand jobs inside a day: one small difference per job, taken from the day, named in two or three words. None on day 1. */
 const BIG = new Set(['wide', 'freighter', 'jumbo']);
-export const CAPTAIN_S = Object.freeze({ marshal: 16, push: 26, takeoff: 22 });   // done faster than this: one star more
+export const CAPTAIN_S = Object.freeze({ marshal: 16, push: 26, takeoff: 22, fuel: 18 });   // done faster than this: one star more
 
 export function careerDay() {
   try { return Number(JSON.parse(globalThis.localStorage?.getItem('findel_save_v1') || 'null')?.c?.day) || 1; } catch { return 1; }
@@ -9,7 +9,7 @@ export function careerDay() {
 /** 'wind' | 'wet' | 'dusk' | 'captain' | 'big' | null */
 export function pickVariety({ job, type, env = null, seed = 1, day = careerDay() }) {
   if (day < 2) return null;
-  const list = ['wind'];
+  const list = job === 'fuel' ? [] : ['wind'];
   if ((env?.wet ?? 0) > 0.35) list.push('wet');
   if ((env?.night ?? 0) > 0.3) list.push('dusk');
   if (BIG.has(type)) list.push('big');

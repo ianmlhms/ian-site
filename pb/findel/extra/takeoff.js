@@ -25,7 +25,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   const variety = job ? pickVariety({ job: 'takeoff', type: challenge.type, env, seed }) : null;
   if (variety === 'wind') challenge = { ...challenge, wind: { dir: (seed & 1 ? 80 : -80) * DEG, kt: 9, gust: 0.2 } };
   let ss = createTakeoffSim({ challenge, seed });
-  const speedOf = (v) => Math.round(job ? v * 3.6 : v / KT), heightOf = (y) => Math.round(job ? y : y / FT);
+  const speedOf = (v) => Math.round(v * 3.6), heightOf = (y) => Math.round(job ? y : y / FT);
   let plane = models?.createPlane ? models.createPlane(THREE, { type: ss.challenge.type, airline: ss.challenge.airline, quality }) : null;
   if (plane) rig.add(plane);
 
@@ -74,7 +74,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     t: tr,
     stick: true,
     dials: [
-      { id: 'spd', value: '0', label: job ? 'km/h' : 'KT' },
+      { id: 'spd', value: '0', label: 'km/h' },
       { id: 'vr', value: `${speedOf(ss.vr)}`, label: tr('takeoff.dial.vr') },
       { id: 'alt', value: '0', label: job ? 'm' : 'FT' },
     ],
@@ -82,6 +82,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
 
   let viewMode = 'chase'; // chase | cockpit
   let holdThrust = false, tapped = false; // a tap shorter than one frame still counts
+  let wasDown = false, pulled = false, pulledUp = false;
   let paused = false;
   let disposed = false;
   let finishedSent = false;
@@ -124,7 +125,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   function restart() {
     tries++;
     ss = createTakeoffSim({ challenge, seed: seed + tries * 97 });
-    holdThrust = false;
+    holdThrust = false; pulled = pulledUp = false;
     finishedSent = false;
     hud.hideCard();
     smoke?.clear();
@@ -138,7 +139,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     audio?.engine?.('extra-takeoff', null);
     if (job) {   // every ending says why; no stars = the tower sends her off, nothing is paid
       const res = bonus(ss.result(), 'takeoff', variety, ss.t), n = ss.retryReason ? 0 : res.stars;
-      hud.setHint(tr(`takeoff.end.${ss.retryReason || `good${n}`}`));
+      const f = res.facts, why = !ss.retryReason && n < 3 ? (!f.centreOk ? 'centre' : !f.rotateOk ? 'rotate' : !f.gatesOk ? 'gates' : '') : '';
+      hud.setHint(tr(`takeoff.end.${ss.retryReason || `good${n}`}`) + (why ? ` ${tr(`takeoff.why.${why}`)}` : ''));
       ending = { left: 2.6, res: n ? res : null };
       return;
     }
@@ -151,7 +153,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         tip: f.retry ? tr(ss.hint) : '',
         rows: [
           { label: tr('takeoff.fact.centre'), value: `${f.maxRollOffset.toFixed(1)} m`, ok: f.retry ? false : f.centreOk },
-          { label: tr('takeoff.fact.rotate'), value: `${f.rotateSpeedKt} / ${f.vrKt} kt`, ok: f.retry ? false : f.rotateOk },
+          { label: tr('takeoff.fact.rotate'), value: `${Math.round(f.rotateSpeedKt * 1.852)} / ${Math.round(f.vrKt * 1.852)} km/h`, ok: f.retry ? false : f.rotateOk },
           { label: tr('takeoff.fact.gates'), value: `${f.gatesHit} / ${f.gatesTotal}`, ok: f.retry ? false : f.gatesOk },
         ],
         onRetry: restart,
@@ -215,9 +217,16 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (!ss.done) {
       const inp = ctl.read(stepDt);
       inBuf.x = inp.x;
-      inBuf.y = inp.y;
-      inBuf.action = Math.max(inp.action, holdThrust || tapped ? 1 : 0);
+      const gas = inp.action > 0.5 || holdThrust || tapped;
       tapped = false;
+      if (ss.phase === 'rotate') {
+        // lifting off is a new press of „Erop“ or a push up: a thumb still on „Gas“ does not count
+        if (!wasDown && gas) pulled = true;
+        if (inp.y > 0.15) pulledUp = true;
+      }
+      wasDown = gas;
+      inBuf.y = ss.phase === 'rotate' || ss.phase === 'roll' ? (pulled ? 0.7 : pulledUp ? inp.y : Math.min(0, inp.y)) : inp.y;
+      inBuf.action = ss.phase === 'rotate' ? (pulled ? 1 : 0) : gas ? 1 : 0;
       ss.step(stepDt, inBuf);
 
       const events = ss.drain();
@@ -256,7 +265,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       ca.yoke?.(clamp(inBuf.y, -1, 1), clamp(inBuf.x, -1, 1));
       ca.throttle?.(clamp(b.thrust, 0, 1));
       ca.lights?.(night);
-      dials.speed = b.V / KT;
+      dials.speed = b.V / KT;   // the cockpit instruments are a real plane's
       dials.bug = ss.vr / KT;
       dials.alt = dials.radio = b.y / FT;
       dials.vs = (b.uy / FT) * 60;
@@ -278,7 +287,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       const mesh = gates.object;
       for (let i = 0; i < ss.gates.length; i++) {
         const g = ss.gates[i];
-        if (g.c !== 0) {
+        if (g.c !== 0 && g.state === 0) {
           mesh.getMatrixAt(i, mTmp);
           mTmp.elements[14] = ss.frame.z(g.c);
           mesh.setMatrixAt(i, mTmp);
