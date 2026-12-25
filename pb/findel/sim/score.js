@@ -18,8 +18,8 @@ const JOB_SHARE = 0.185, JOB_TIER = 70;   // a well done job: this much of the d
 const JOBS_FULL = 4, LATER = 1 / 4; // shortcut: later jobs of a day pay a quarter, so doing everything stays in the same economy
 const ONE_STAR = 1 / 3, BOTCH = 1 / 4;   // of the job's value: one star earns it, a botched job costs it
 const round = (value, step) => Math.round(value / step) * step;
-const WELL = 0.45;                 // average quality (stars / 3) needed for three stars: one star per job is not enough
-const SHARE_2 = 0.2, SHARE_3 = 0.5;   // share of the offered jobs and choices taken, for two and three stars
+const SHARE_2 = 0.2;              // share of the offered jobs and choices taken that also earns two stars
+const JOBS_2 = 2, JOBS_3 = 3;     // well done jobs (2 or 3 stars) for two and for three stars
 const CHAIN_CAP = 20;
 const STAR_LINES = [0.55, 0.82];
 
@@ -28,8 +28,7 @@ export function createScore(S, career) {
   const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, heavy: 0, bestChain: 0, flown: 0, bestLanding: 0, hands: 0, handStars: 0, handMoney: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
   const airlines = {};
   const paid = { flights: 0, hands: 0, events: 0 };
-  let chances = 0, taken = 0, quality = 0;
-  const took = q => { taken++; quality += Math.max(0, Math.min(1, q)); };
+  let chances = 0, taken = 0, ignored = 0, botched = 0;
   let moodSum = 0, moodCount = 0;
   const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, superHappy: 0, early: 0, firstTry: 0, cleanDay: 0, flights: 0, departures: 0, goArounds: 0, pax: 0, tons: 0 };
   const airlinePay = c => c.row.guest ? GUEST_PAY : 1 + (kit.airlinePay?.[c.pub.airline] ?? 0);
@@ -59,7 +58,7 @@ export function createScore(S, career) {
   return {
     /** A question was answered by the player. Must be called before it is closed. */
     answered(c, p = patienceOf(S, c)) {
-      took(0.6 + 0.4 * p);
+      taken++;
       points(30 + 30 * p);
       chain(1);
     },
@@ -67,7 +66,7 @@ export function createScore(S, career) {
     chance() { chances++; S.offeredAt = S.t; },
     unchance() { chances--; },
     /** An offer was left to the airport: it waits and grumbles. */
-    neglected(c) { firstDone ??= false; upset(c, 0.05); },
+    neglected(c) { ignored++; firstDone ??= false; upset(c, 0.05); },
     /** Answered by hired staff: modest credit without breaking the player's chain. */
     assisted() { chances--; points(6); },
     /** Nobody answered and the airport chose: no penalty, but the report may suggest staff. */
@@ -78,10 +77,11 @@ export function createScore(S, career) {
       stats.hands++; stats.handStars += stars;
       firstDone ??= stars > 0;
       if (!stars) {                                            // botched: it costs, no points, no chain
+        botched++;
         upset(c, 0.15);
         money(c, -round(jobValue() * BOTCH, 10), "hands");
       } else {
-        took(stars / 3);
+        taken++;
         points((20 + 40 * stars) * SIZE_POINTS[c.size]);
         chain(Math.max(1, stars - 1));
         money(c, stars > 1 ? jobValue() : round(jobValue() * ONE_STAR, 10), "hands");
@@ -93,7 +93,7 @@ export function createScore(S, career) {
     waited(c, dt) { upset(c, 0.006 * dt); },
     solved(c, p, reward = null) {
       stats.eventsSolved++;
-      took(0.6 + 0.4 * p);
+      taken++;
       points(reward ? reward.points * (0.6 + 0.4 * p) : 20 + 20 * p);
       if (reward?.money) money(c, reward.money, "events");
       if (reward?.happy) {
@@ -163,13 +163,15 @@ export function createScore(S, career) {
       const planned = S.rows.filter(row => row.depAt !== null).length;
       const onTime = planned ? stats.onTime / planned : 1, happy = moodCount ? Math.min(1, moodSum / moodCount + kit.happy) : 0;
       const grade = 0.5 * onTime + 0.5 * happy, earned = grade >= STAR_LINES[1] ? 3 : grade >= STAR_LINES[0] ? 2 : 1;
-      const share = chances > 0 ? Math.min(1, taken / chances) : 0, effort = chances > 0 ? Math.min(1, quality / chances) : 0;
-      const allowed = share > SHARE_3 && effort >= WELL ? 3 : share >= SHARE_2 ? 2 : 1;
-      // A botched or ignored first job rules out three stars; on day one somebody who tried never drops below two.
-      const firstBad = firstDone === false, floor = S.day === 1 && stats.hands ? 2 : 1;
-      const stars = Math.max(floor, Math.min(earned, allowed, firstBad ? 2 : 3));
+      const share = chances > 0 ? Math.min(1, taken / chances) : 0;
+      // Three: enough jobs done well (all of them if fewer came up) and most planes on time. A botched or ignored first job rules it out.
+      const firstBad = firstDone === false, enough = well >= Math.max(1, Math.min(JOBS_3, stats.hands + ignored));
+      // Two: two good jobs and nothing botched, always; otherwise a decent day in which the player joined in. Day one: who tried never drops below two.
+      const two = (well >= JOBS_2 && !botched) || (earned >= 2 && share >= SHARE_2) || (S.day === 1 && stats.hands > 0);
+      const stars = enough && !firstBad && onTime > 0.5 ? 3 : two ? 2 : 1;
       // The one thing that was missing for the next star.
-      const why = stars === 3 ? "perfect" : firstBad || allowed <= earned ? "yourWork" : onTime <= happy ? "late" : "happy";
+      const why = stars === 3 ? "perfect" : stars === 2 ? (firstBad || !enough ? "yourWork" : "late")
+        : share < SHARE_2 || botched ? "yourWork" : onTime <= happy ? "late" : "happy";
       const bonusParts = { stars: round((100 + 0.05 * Math.max(0, state.dayMoney)) * (stars - 1) + 200 * kit.tier, 50), topUp: 0 };
       let bonus = bonusParts.stars;
       // The very first purchase is always affordable, also for somebody who only watched.

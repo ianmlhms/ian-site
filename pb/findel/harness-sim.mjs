@@ -81,8 +81,8 @@ const PLAYERS = {
   idle: () => null,
   good: random => both(createAutopilot({ react: 1.5, random }), createHander("good", random)),
   hands: random => both(createAutopilot({ react: 0.6, random }), createHander("hands", random)),
-  one: random => createHander("one", random),
-  two: random => createHander("two", random),
+  one: random => both(createAutopilot({ react: 1.5, random }), createHander("one", random)),
+  two: random => both(createAutopilot({ react: 1.5, random }), createHander("two", random)),
   botch: random => createHander("botch", random),
   leaver: random => both(createAutopilot({ react: 2.5, random }), createHander("leaver", random)),
 };
@@ -687,6 +687,7 @@ section("worth", () => {
       check(report.stars === 1 && !report.tips.includes("perfect"), `${label}: doing nothing gives ${report.stars} stars`);
       check(Object.values(report.airlines).every(a => !a.cleanDay), `${label}: doing nothing makes a clean day`);
     }
+    if (who === "two" && report.hands.count >= 2) check(report.stars >= 2, `${label}: two good jobs give ${report.stars} stars (${report.why})`);
     if (who === "botch") check(report.stars <= 2 && report.parts.hands < 0, `${label}: a botched first job gives ${report.stars} stars, ${report.parts.hands}`);
   };
   // A new career, day 1 to 10, each player buying what the guide says.
