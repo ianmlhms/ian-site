@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fetch the open Luxembourg LiDAR 2024 models (key-free COGs, CC0) as .npy grids in EPSG:2169 for bake_world.py.
 
-Usage: bake_fetch.py <work folder>      needs numpy + rasterio
-  near_dtm / near_dsm: 3 m cells around the airport; far_dtm / far_dsm: 24 m cells to the horizon.
+Usage: bake_fetch.py <lidar folder>      needs numpy, rasterio, pyproj
+  mid_*: 4 m cells, 16.8 km box; far_*: 24 m cells to the horizon. dtm = ground, dsm = with trees and roofs.
 """
 import json, sys
 from pathlib import Path
@@ -16,7 +16,7 @@ WORK = Path(sys.argv[1]); WORK.mkdir(parents=True, exist_ok=True)
 SITE = json.loads((Path(__file__).resolve().parents[2] / "pb/findel/data/site.json").read_text())
 COG = "https://download.data.public.lu/resources/bd-l-lidar2024-releve-3d-du-territoire-luxembourgeois/20241223-093912/"
 e0, n0 = Transformer.from_crs(4326, 2169, always_xy=True).transform(SITE["lon0"], SITE["lat0"])
-for name, half, cell in (("near", 4500, 3), ("far", 15000, 24)):
+for name, half, cell in (("mid", 8400, 4), ("far", 15000, 24)):
     size = 2 * half // cell
     for kind, tif in (("dtm", "MNT_Lidar2024.tif"), ("dsm", "MNS_Lidar2024.tif")):
         with rasterio.open(COG + tif) as ds:
