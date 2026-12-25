@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="lb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Findel UI preview</title><link rel="stylesheet" href="../ui.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif}
+#stage{position:fixed;inset:0;background:#7ea366}
+#stage canvas{width:100%;height:100%;display:block}
+#dev{position:fixed;left:0;bottom:0;z-index:99;display:flex;flex-wrap:wrap;gap:2px;opacity:.85;max-width:100%}
+#dev button{font-size:11px;padding:3px 6px}
+body.shot #dev{display:none}
+</style></head><body>
+<div id="stage"><canvas></canvas></div>
+<div id="dev"></div>
+<script type="module">
+// ?screen=title|daystart|hud|pause|report|airport|settings|credits|practice|landing  &lang=en  &theme=dark  &shot=1
+import { createUI } from './index.js';
+import { createAudio } from '../audio/index.js';
+import { fake } from './preview-data.js';
+
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
+if (q.get('shot')) document.body.classList.add('shot');
+const canvas = document.querySelector('canvas');
+const audio = createAudio();
+window.log = [];
+const ui = createUI({ root: document.getElementById('stage'), lang: q.get('lang') || 'lb', audio, on: (action, data) => {
+  window.log.push([action, data]); console.log('action', action, JSON.stringify(data));
+  if (action === 'pause') show(data ? 'pause' : 'hud');
+  if (action === 'play' && data.mode === 'career') show('daystart');
+  if (action === 'play' && data.mode === 'day') show('hud');
+  if (action === 'play' && data.mode === 'airport') show('airport');
+  if (action === 'play' && data.mode === 'menu') show('title');
+} });
+window.ui = ui; window.audio = audio;
+
+const planes = fake.pins(Number(q.get('pins') ?? 7));
+function paint() {
+  const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#86ad6c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#b9bbb6'; g.fillRect(w * .1, h * .18, w * .8, h * .42);
+  g.fillStyle = '#565a60'; g.fillRect(0, h * .68, w, h * .12);
+  g.fillStyle = '#fff'; for (let x = 10; x < w; x += 60) g.fillRect(x, h * .737, 30, 3);
+  g.fillStyle = '#d9d4c7'; g.fillRect(w * .25, h * .12, w * .5, h * .08);
+  for (const p of planes) { g.save(); g.translate(p.fx * w, p.fy * h); g.fillStyle = '#f7f7f4';
+    g.beginPath(); g.ellipse(0, 0, 26, 6, 0, 0, 7); g.fill(); g.fillRect(-5, -24, 9, 48); g.fillRect(-25, -10, 6, 20); g.restore(); }
+}
+function pins() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ui.wantIcons(planes.map(p => ({ id: p.id, sx: p.fx * w, sy: p.fy * h, want: p.want, patience: p.patience, canFly: p.canFly })));
+}
+function show(name) {
+  ui.tutorial(null);
+  if (name === 'hud') { ui.screen('hud', {}); ui.hud(fake.state, fake.career); pins(); }
+  else ui.screen(name, fake.data(name));
+  if (name === 'pause') ui.hud(fake.state, fake.career);
+}
+for (const name of ['title', 'daystart', 'hud', 'pause', 'report', 'airport', 'settings', 'credits', 'practice', 'landing']) {
+  const b = document.createElement('button'); b.textContent = name; b.onclick = () => show(name); dev.appendChild(b);
+}
+for (const [label, fn] of [['lb/en', () => ui.setLang(ui.node.lang === 'lb' ? 'en' : 'lb')], ['theme', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; }],
+  ['toast', () => ui.toast('goAround', { flight: 'GU 214' })], ['tutorial', () => ui.tutorial('land')],
+  ['sounds', () => { audio.unlock(); audio.music(true); ['gong', 'touchdown', 'coin'].forEach((n, i) => setTimeout(() => audio.play(n), i * 1600)); }]]) {
+  const b = document.createElement('button'); b.textContent = label; b.onclick = fn; dev.appendChild(b);
+}
+paint(); addEventListener('resize', () => { paint(); if (ui.current === null) pins(); });
+show(q.get('screen') || 'title');
+if (q.get('toast')) ui.toast('goAround', { flight: 'GU 214' });
+if (q.get('tut')) ui.tutorial(q.get('tut'));
+window.ready = true;
+</script></body></html>

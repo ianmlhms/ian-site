@@ -1,0 +1,49 @@
+// The evening report card: stars light up one by one, the numbers count up, then the tips.
+import { esc, moneyText, numberText, reducedMotion } from './dom.js';
+import { icon } from './icons.js';
+import { button, stars, ticket } from './screens.js';
+import { has } from '../i18n/index.js';
+
+const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
+const percent = v => Math.round(Math.max(0, Math.min(100, v <= 1 ? v * 100 : v)));
+
+export function report({ t }, d = {}) {
+  const r = d.report ?? {};
+  const count = (value, format) => `<b data-count="${Math.round(value)}" data-format="${format}">${format === 'money' ? moneyText(0) : format === 'pct' ? '0 %' : '0'}</b>`;
+  const stat = (ico, key, value, format = 'n') => `<div>${icon(ico)}<small>${esc(t(key))}</small>${count(value, format)}</div>`;
+  const tips = (r.tips ?? []).map(k => `tip.${k}`).filter(has).slice(0, 3);
+  const n = Math.max(0, Math.min(3, r.stars ?? 1));
+  const main = `<div class="fi-facts">
+    ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
+    ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
+    ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
+  return `<div class="fi-sheet fi-narrow fi-result">
+    <h2>${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
+    ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
+    ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
+    ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
+    ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
+    <div class="fi-actions">${button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
+}
+
+const show = (node, value) => {
+  node.textContent = node.dataset.format === 'money' ? moneyText(value) : node.dataset.format === 'pct' ? `${value} %` : numberText(value);
+};
+
+/** Start the count-up and the star chimes. Returns a function that cancels both. */
+export function animateReport(screen, sound) {
+  const counters = [...screen.querySelectorAll('[data-count]')];
+  const lit = [...screen.querySelectorAll('.fi-stars .on')];
+  if (reducedMotion()) { counters.forEach(c => show(c, Number(c.dataset.count))); return () => {}; }
+  const timers = lit.map((star, index) => setTimeout(() => sound('star', { index }), STAR_FIRST_MS + index * STAR_GAP_MS));
+  let frame = 0, start = 0;
+  const step = now => {
+    start ||= now;
+    const k = Math.min(1, (now - start) / COUNT_MS);
+    const eased = 1 - (1 - k) ** 3;
+    for (const c of counters) show(c, Math.round(Number(c.dataset.count) * eased));
+    if (k < 1) frame = requestAnimationFrame(step);
+  };
+  frame = requestAnimationFrame(step);
+  return () => { cancelAnimationFrame(frame); timers.forEach(clearTimeout); };
+}

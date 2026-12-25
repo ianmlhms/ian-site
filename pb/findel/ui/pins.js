@@ -1,0 +1,77 @@
+// The round "want" signs floating over the planes: pooled elements, moved with transforms only, at most one DOM write per change.
+import { el } from './dom.js';
+import { icon } from './icons.js';
+import { layoutPins, PIN } from './layout.js';
+
+const RING_STEPS = 40;
+const WANTS = ['land', 'stand', 'service', 'push', 'takeoff', 'fix'];
+
+export function createPins({ host, t, emit, insets }) {
+  const live = new Map(), spare = [], memory = new Map();
+
+  function make() {
+    const node = el('div', 'fi-pin', `<span class="fi-lead"></span><span class="fi-dot"></span><div class="fi-tile">
+      <button type="button" class="fi-want"><svg class="fi-ring" viewBox="0 0 58 58" aria-hidden="true"><rect x="3" y="3" width="52" height="52" rx="15" pathLength="${RING_STEPS}"/></svg><span class="fi-glyph"></span></button>
+      <button type="button" class="fi-fly">${icon('joystick')}</button><span class="fi-edge">${icon('arrow')}</span></div>`);
+    const parts = {
+      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), fly: node.querySelector('.fi-fly'),
+      ring: node.querySelector('.fi-ring rect'), glyph: node.querySelector('.fi-glyph'), lead: node.querySelector('.fi-lead'),
+      dot: node.querySelector('.fi-dot'), edge: node.querySelector('.fi-edge'), state: {}, id: null,
+    };
+    parts.want.addEventListener('click', () => emit('tapWant', { id: parts.id }));
+    parts.fly.addEventListener('click', () => emit('tapFly', { id: parts.id }));
+    host.appendChild(node);
+    return parts;
+  }
+
+  /** write only when the value differs from the last write */
+  const once = (parts, key, value, write) => { if (parts.state[key] !== value) { parts.state[key] = value; write(value); } };
+
+  function dress(parts, pin) {
+    const want = WANTS.includes(pin.want) ? pin.want : 'fix';
+    once(parts, 'want', want, v => { parts.node.dataset.want = v; parts.glyph.innerHTML = icon(v); parts.want.setAttribute('aria-label', t(`want.${v}`)); });
+    once(parts, 'fly', Boolean(pin.canFly), v => { parts.fly.hidden = !v; parts.fly.setAttribute('aria-label', t('want.fly')); });
+    const patience = Math.max(0, Math.min(1, pin.patience ?? 1));
+    once(parts, 'ring', Math.round(patience * RING_STEPS), v => { parts.ring.style.strokeDashoffset = String(RING_STEPS - v); });
+    once(parts, 'mood', patience > 0.5 ? 'ok' : patience > 0.22 ? 'warn' : 'bad', v => { parts.node.dataset.mood = v; });
+  }
+
+  function place(parts, spot) {
+    const x = Math.round(spot.x), y = Math.round(spot.y);
+    once(parts, 'pos', `${x},${y}`, () => { parts.tile.style.transform = `translate3d(${x - PIN / 2}px, ${y - PIN / 2}px, 0)`; });
+    once(parts, 'off', spot.off, v => { parts.node.classList.toggle('off', v); });
+    if (spot.off) once(parts, 'angle', Math.round(spot.angle * 20), () => { parts.edge.style.transform = `rotate(${spot.angle}rad) translateX(${PIN / 2 + 8}px)`; });
+    // a thin lead from the tile to the plane, so a pin that was pushed aside still says whose it is
+    const dx = spot.ax - x, dy = spot.ay - y, length = Math.hypot(dx, dy);
+    once(parts, 'lead', spot.off ? 'none' : `${x},${y},${Math.round(spot.ax)},${Math.round(spot.ay)}`, v => {
+      if (v === 'none') return;
+      parts.lead.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${Math.atan2(dy, dx)}rad) scaleX(${length / 100})`;
+      parts.dot.style.transform = `translate3d(${Math.round(spot.ax) - 4}px, ${Math.round(spot.ay) - 4}px, 0)`;
+    });
+  }
+
+  function update(list) {
+    const box = insets();
+    const seen = new Set();
+    const byId = new Map(list.map(pin => [pin.id, pin]));
+    for (const spot of layoutPins(list, box, memory, box.avoid)) {
+      let parts = live.get(spot.id);
+      if (!parts) {
+        parts = spare.pop() ?? make();
+        parts.id = spot.id; parts.state = {};
+        parts.node.hidden = false;
+        live.set(spot.id, parts);
+      }
+      seen.add(spot.id);
+      dress(parts, byId.get(spot.id));
+      place(parts, spot);
+    }
+    for (const [id, parts] of live) if (!seen.has(id)) { parts.node.hidden = true; live.delete(id); spare.push(parts); }
+  }
+
+  return {
+    update,
+    relabel() { for (const parts of [...live.values(), ...spare]) parts.state = {}; },
+    clear() { update([]); },
+  };
+}
