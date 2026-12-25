@@ -292,6 +292,7 @@ export default {
   'lesson.fly': 'Here comes your first plane! Tap "Land it".',
   'lesson.marshal': 'Now wave it onto its stand. Tap "Wave it in".',
   'lesson.runwayOrder': 'Two want the runway. Tap the one that goes first.',
+  'lesson.fuel': 'This plane needs fuel. Tap "Fuel it yourself".',
   'lesson.push': 'It is ready. Tap "Push back".',
   'lesson.takeoff': 'The runway is free. Tap "Take off".',
   'lesson.chain': 'Nobody had to wait: that is a streak, and it gives more points.',

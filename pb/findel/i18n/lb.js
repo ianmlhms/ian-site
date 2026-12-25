@@ -292,6 +292,7 @@ export default {
   'lesson.fly': 'Do kënnt däin éischte Fliger! Tipp op „Selwer landen“.',
   'lesson.marshal': 'Elo wénks du en op seng Plaz. Tipp op „Wénk en eran“.',
   'lesson.runwayOrder': 'Zwee wëllen op d\'Pist. Tipp op deen, deen d\'éischt däerf.',
+  'lesson.fuel': 'De Fliger brauch Sprit. Tipp op „Selwer tanken“.',
   'lesson.push': 'En ass prett. Tipp op „Zréckdrécken“.',
   'lesson.takeoff': 'D\'Pist ass fräi. Tipp op „Selwer starten“.',
   'lesson.chain': 'Keen huet misse waarden: dat ass eng Serie. Et gëtt méi Punkten.',
