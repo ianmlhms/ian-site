@@ -25,13 +25,14 @@ export function resolveMarshallerPreset(preset) {
   return MARSHALLER_PRESETS[1];
 }
 
-export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
+export function createMarshallerSim({ preset = 1, seed = 1, variety = null } = {}) {
   const cfg = resolveMarshallerPreset(preset);
   const stand = STAND_BY_ID[cfg.standId] || STAND_BY_ID.A8;
   const spec = MODEL_TYPES[cfg.type] || MODEL_TYPES.narrow;
   const rnd = seeded((seed | 0) * 37 + cfg.order * 17 + 11);
 
   const wheelbase = Math.max(8, spec.gearX - spec.gear.nose.X);
+  const brake = cfg.brake * (variety === 'wet' ? 0.75 : 1), drift = variety === 'wind' ? (seed & 1 ? 0.12 : -0.12) : 0;
   const cosH = Math.cos(stand.h), sinH = Math.sin(stand.h);
 
   // Painted nose-wheel stop T-mark on the stand
@@ -166,9 +167,9 @@ export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
     ss.steer += clamp(wantSteer - ss.steer, -2.2 * dt, 2.2 * dt);
 
     if (ss.stopping) {
-      ss.speed = Math.max(0, ss.speed - cfg.brake * dt);
+      ss.speed = Math.max(0, ss.speed - brake * dt);
     } else {
-      const rate = wantSpeed < ss.speed ? cfg.brake * 0.75 : 1.35;
+      const rate = wantSpeed < ss.speed ? brake * 0.75 : 1.35;
       ss.speed += clamp(wantSpeed - ss.speed, -rate * dt, rate * dt);
     }
 
@@ -177,7 +178,7 @@ export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
     const dPsi = (ss.speed / wheelbase) * Math.tan(steerRad) * dt;
     ss.psi = clamp(ss.psi + dPsi, -26 * DEG, 26 * DEG);
     ss.s -= ss.speed * Math.cos(ss.psi) * dt;
-    ss.lat = clamp(ss.lat + ss.speed * Math.sin(ss.psi) * dt, -18, 18);
+    ss.lat = clamp(ss.lat + ss.speed * (Math.sin(ss.psi) + (ss.speed > 0.3 ? drift / ss.speed : 0)) * dt, -18, 18);
 
     syncWorld();
 
@@ -224,7 +225,16 @@ export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
+  /** What a ground crew colleague would say now (the job inside a day shows it). */
+  function cue() {
+    if (ss.stopping) return 'braking';
+    if (ss.s <= (ss.speed * ss.speed) / (2 * brake) + 0.9) return 'stop';
+    const err = clamp(-ss.lat * 0.06, -16 * DEG, 16 * DEG) - drift / Math.max(1.5, ss.speed) - ss.psi;
+    if (ss.s > 10 && Math.abs(err) > 3 * DEG) return err > 0 ? 'right' : 'left';
+    return ss.s < 14 ? 'slow' : 'straight';
+  }
+
+  return Object.assign(ss, { cue, step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic marshaller bot for Node tests: aligns laterally, slows down near stop bar, then signals STOP at braking distance. */

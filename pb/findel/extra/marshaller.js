@@ -4,6 +4,7 @@
  *   -> { update(dt), resize(w, h), pause(on), dispose() } */
 import { DEG, clamp, lerp, createExtraHud, createExtraInput, resolveCamera, resolveHost } from './shared.js';
 import { resolveT } from './i18n/index.js';
+import { announce, bonus, pickVariety } from './variety.js';
 import { MARSHALLER_PRESETS, createMarshallerSim } from './marshaller-sim.js';
 
 export { MARSHALLER_PRESETS, createMarshallerSim };
@@ -48,7 +49,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   root.name = 'extra-marshaller';
   scene.add(root);
 
-  let ss = createMarshallerSim({ preset, seed });
+  const job = preset?.id === 'job';   // inside a running day
+  const variety = job ? pickVariety({ job: 'marshal', type: preset.type, env, seed }) : null;
+  let ss = createMarshallerSim({ preset, seed, variety });
+  let stopped = false;   // did the player give the STOP?
   let planeMesh = models?.createPlane ? models.createPlane(THREE, { type: ss.preset.type, airline: ss.preset.airline, quality }) : null;
   if (planeMesh) root.add(planeMesh);
 
@@ -113,6 +117,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   });
 
   const inBuf = { x: 0, y: 0, action: 0, signal: null };
+  const unannounce = variety ? announce(resolveHost(input, host), tr(`variety.${variety}`)) : null;
   const vLook = new THREE.Vector3();
   const lamps = { nav: 1, beacon: 1, landing: 1, cabin: 0 };
   // hand positions in half-screens (x right, y up), wand tilt in radians (+ leans left)
@@ -205,7 +210,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
 
   function restart() {
     tries++;
-    ss = createMarshallerSim({ preset, seed: seed + tries * 47 });
+    ss = createMarshallerSim({ preset, seed: seed + tries * 47, variety });
     stopTriggered = false;
     btnSignal = null;
     finishedSent = false;
@@ -219,7 +224,9 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (finishedSent) return;
     finishedSent = true;
     audio?.engine?.('extra-marshaller', null);
-    const res = ss.result();
+    // the airport had to brake it: not done by hand
+    if (job && (!stopped || ss.overshot)) { onDone?.(null); return; }
+    const res = job ? bonus(ss.result(), 'marshal', variety, ss.t) : ss.result();
     if (domHost && card !== false) {
       const f = res.facts;
       hud.showCard({
@@ -242,7 +249,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   syncMark();
   syncPlane(0.016);
   placeMarshallerView(0.016);
-  hud.setHint(tr('extra.marshaller.intro'));
+  hud.setHint(tr(job ? 'marshaller.job.straight' : 'extra.marshaller.intro'));
 
   function update(dt) {
     if (disposed || paused || !Number.isFinite(dt) || dt <= 0) return;
@@ -255,6 +262,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       inBuf.y = raw.y || 0;
       inBuf.action = stopTriggered ? 1 : (raw.action || 0);
       inBuf.signal = stopTriggered ? 'stop' : (raw.signal || btnSignal || null);
+      if (inBuf.signal === 'stop' || raw.action > 0.5) stopped = true;
       ss.step(stepDt, inBuf);
 
       const events = ss.drain();
@@ -279,7 +287,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
 
     hud.setDial('dist', `${ss.s.toFixed(1)} m`, Math.abs(ss.s) <= 1.2 ? 'good' : ss.s < 0 ? 'bad' : '');
     hud.setDial('off', `${Math.abs(ss.lat).toFixed(1)} m`, Math.abs(ss.lat) <= 1.0 ? 'good' : '');
-    if (elapsed > 3.2 && !ss.done) hud.setHint(tr(ss.hint));
+    if (job) { if (!ss.done) hud.setHint(tr(`marshaller.job.${ss.cue()}`)); }
+    else if (elapsed > 3.2 && !ss.done) hud.setHint(tr(ss.hint));
   }
 
   function resize(w, h) {
@@ -300,6 +309,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       disposed = true;
       audio?.engine?.('extra-marshaller', null);
       ctl.dispose();
+      unannounce?.();
       hud.dispose();
       planeMesh?.userData?.anim?.dispose?.();
       leftWand.dispose();

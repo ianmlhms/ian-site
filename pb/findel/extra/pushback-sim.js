@@ -30,7 +30,7 @@ export function resolvePushbackPreset(preset) {
   return PUSHBACK_PLANES[0];
 }
 
-export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
+export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {}) {
   const cfg = resolvePushbackPreset(preset);
   const stand = STAND_BY_ID[cfg.standId] || STAND_BY_ID.V10;
   const spec = MODEL_TYPES[cfg.type] || MODEL_TYPES.narrow;
@@ -115,11 +115,42 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     return best;
   }
 
+  // Hand job inside a day: the plane stays near the yellow line, the player's direction is followed, arriving lets go by itself
+  const job = cfg.id === 'job';
+  const cum = [0];
+  for (let i = 1; i <= 24; i++) cum.push(cum[i - 1] + Math.hypot(guide[i * 2] - guide[i * 2 - 2], guide[i * 2 + 1] - guide[i * 2 - 1]));
+  const total = cum[24];
+  const jobSpeed = clamp(total / 19, 2.5, 7) * (variety === 'wet' ? 0.92 : 1);
+
+  /** Point and direction of the line, `s` metres along it; past the end it runs straight on. */
+  function guideAt(s) {
+    let i = 1;
+    while (i < 24 && cum[i] < s) i++;
+    const ax = guide[i * 2 - 2], az = guide[i * 2 - 1], len = cum[i] - cum[i - 1] || 1;
+    const tx = (guide[i * 2] - ax) / len, tz = (guide[i * 2 + 1] - az) / len, k = Math.max(0, s - cum[i - 1]);
+    return { x: ax + tx * k, z: az + tz * k, tx, tz };
+  }
+  function project(x, z) {
+    let best = { d: Infinity, s: 0, x: 0, z: 0 };
+    for (let i = 1; i <= 24; i++) {
+      const ax = guide[i * 2 - 2], az = guide[i * 2 - 1], dx = guide[i * 2] - ax, dz = guide[i * 2 + 1] - az;
+      const k = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, i === 24 ? 1.5 : 1);
+      const px = ax + dx * k, pz = az + dz * k, d = Math.hypot(x - px, z - pz);
+      if (d < best.d) best = { d, s: cum[i - 1] + (cum[i] - cum[i - 1]) * k, x: px, z: pz };
+    }
+    return best;
+  }
+  const arrowAt = (s) => { const g = guideAt(s + 12); return Math.atan2(g.tz, g.tx); };
+  let at = project(plane.x, plane.z), good = 0, bad = 0, drove = 0;
+
   syncTug();
   updatePrediction();
 
   const ss = {
     preset: cfg,
+    job,
+    arrowH: arrowAt(0),
+    follow: 0,
     stand,
     entry,
     target: { x: push.x, z: push.z, h: targetH },
@@ -153,8 +184,25 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     ss.t += dt;
     if (ss.bumpCooldown > 0) ss.bumpCooldown = Math.max(0, ss.bumpCooldown - dt);
 
-    const steerIn = clamp(Number(input?.x) || 0, -1, 1);
+    let steerIn = clamp(Number(input?.x) || 0, -1, 1);
     const pushIn = clamp(Number(input?.y) || 0, -1, 1);
+    if (job) {
+      // input.aim: the direction on the ground the player wants the tail to go, or null
+      const backH = plane.h + Math.PI, ahead = guideAt(at.s + 12);
+      const auto = wrapAngle(Math.atan2(ahead.z - plane.z, ahead.x - plane.x) - backH);
+      let want = auto;
+      if (input?.aim) {
+        const aimH = Math.atan2(input.aim.z, input.aim.x);
+        const mine = clamp(wrapAngle(aimH - backH), -Math.PI / 2, Math.PI / 2);
+        want = lerp(lerp(mine, auto, 0.35), auto, clamp((at.d - 3) / 5, 0, 1));   // gentle near the line, strong from 8 m
+        if (plane.v > 0.3) {
+          const off = Math.abs(wrapAngle(aimH - ss.arrowH));
+          if (off < 50 * DEG) good += dt; else if (off > 70 * DEG) bad += dt;
+        }
+      }
+      if (plane.v > 0.3) drove += dt;
+      steerIn = clamp(-want * 2.2, -1, 1);
+    }
 
     // Steering: steerIn > 0 steers the plane's tail to the right (looking in push direction)
     const targetBeta = steerIn * MAX_BETA;
@@ -163,7 +211,8 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     tug.steerVisual = tug.beta;
 
     // Speed control: pushIn > 0 pushes plane backwards out of stand; pushIn < 0 nudges forward
-    const wantV = (pushIn >= 0 ? pushIn * MAX_PUSH_SPEED : pushIn * MAX_PULL_SPEED) * (cfg.boost ?? 1);
+    const wantV = job ? (pushIn > 0 ? pushIn * jobSpeed * clamp((total - at.s) / 9, 0.3, 1) : pushIn * MAX_PULL_SPEED)
+      : (pushIn >= 0 ? pushIn * MAX_PUSH_SPEED : pushIn * MAX_PULL_SPEED) * (cfg.boost ?? 1);
     const accel = Math.abs(wantV) > Math.abs(plane.v) ? 3.2 : 5.4;
     plane.v += clamp(wantV - plane.v, -accel * dt, accel * dt);
 
@@ -174,6 +223,20 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     const dph = (-plane.v / wheelbase) * Math.tan(tug.beta) * dt;
     plane.h = wrapAngle(plane.h + dph);
     tug.wheelDist += plane.v * dt;
+
+    if (job) {
+      if (variety === 'wind' && plane.v > 0.3) { plane.x += 0.5 * dt * Math.sin(stand.h); plane.z -= 0.5 * dt * Math.cos(stand.h); }
+      at = project(plane.x, plane.z);
+      if (at.d > 9) { plane.x = at.x + (plane.x - at.x) * 9 / at.d; plane.z = at.z + (plane.z - at.z) * 9 / at.d; at.d = 9; }
+      ss.arrowH = arrowAt(at.s);
+      ss.follow = drove > 0 ? (good - bad) / drove : 0;
+      syncTug();
+      ss.distToTarget = Math.hypot(plane.x - push.x, plane.z - push.z);
+      ss.headErr = Math.abs(wrapAngle(plane.h - targetH));
+      if (total - at.s < 0.8) return finish(null);
+      if (ss.t >= (cfg.limit ?? TIME_LIMIT)) return finish('timeout');
+      return;
+    }
 
     // Gentle apron boundary: keep plane within corridor and behind stand front wall (never a crash)
     const fwdFromStand = (plane.x - stand.x) * Math.cos(stand.h) + (plane.z - stand.z) * Math.sin(stand.h);
@@ -229,6 +292,10 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
         stars: 0, points: 0,
         facts: { preset: cfg.id, stand: stand.id, retry: true, dist, angleDeg: deg, bumps: ss.bumps, duration: Math.round(ss.t * 10) / 10 },
       };
+    }
+    if (job) {
+      const n = ss.follow >= 0.6 ? 3 : ss.follow >= 0.25 ? 2 : 1;
+      return { stars: n, points: PUSHBACK_REWARD.points[n], facts: { preset: cfg.id, stand: stand.id, retry: false, dist, angleDeg: deg, bumps: 0, follow: ss.follow, duration: Math.round(ss.t * 10) / 10 } };
     }
     let stars = 0;
     if (ss.distToTarget <= 5.5 && ss.headErr <= 22 * DEG) stars = 1;
