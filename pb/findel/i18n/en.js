@@ -279,6 +279,14 @@ export default {
   'takeoff.end.end': 'Out of runway: no stars.',
   'takeoff.end.slow': 'Too slow: no stars.',
   'takeoff.end.idle': 'No thrust: the tower takes over.',
+  // ---- job by hand: fuel (extra/fuel.js) ----
+  'hand.fuel': 'Fuel it yourself',
+  'howto.fuel.touch.1': 'Drag your thumb: the truck drives that way.',
+  'howto.fuel.touch.2': 'Stop on the green spot by the wing.',
+  'howto.fuel.touch.3': 'Hold “Fuel”, let go in the green.',
+  'howto.fuel.keys.1': 'Arrows: the truck drives that way.',
+  'howto.fuel.keys.2': 'Stop on the green spot by the wing.',
+  'howto.fuel.keys.3': 'Hold Space, let go in the green.',
   // ---- the running day: the tower lead, hand jobs, choices ----
   'lang': 'en',
   'lesson.fly': 'Here comes your first plane! Tap "Land it".',

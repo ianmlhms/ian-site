@@ -12,6 +12,8 @@ import { ACTIVITIES, ACTIVITY_BY_ID, createActivity } from './index.js';
 import { EXTRA_ACTIVITIES, EXTRA_ACTIVITY_BY_ID } from './catalog.js';
 import { TAKEOFF_CHALLENGES, createTakeoffSim, takeoffBot } from './takeoff-sim.js';
 import { create as createTakeoff } from './takeoff.js';
+import { FUEL_PLANES, createFuelSim, fuelBot } from './fuel-sim.js';
+import { create as createFuel } from './fuel.js';
 import { PUSHBACK_PLANES, createPushbackSim, pushbackBot } from './pushback-sim.js';
 import { create as createPushback } from './pushback.js';
 import { SNOW_AREAS, createSnowSim, createSnowBot } from './snow-sim.js';
@@ -452,10 +454,49 @@ test('replay: custom live recorder + 3D contract lifecycle', () => {
   assert.equal(scene.children.length, 0);
 });
 
-test('catalog: index.js lists all 6 activities with valid keys, unlock tiers, and capped rewards', () => {
-  assert.equal(ACTIVITIES.length, 6);
-  assert.equal(EXTRA_ACTIVITIES.length, 6);
-  const expectedIds = ['takeoff', 'pushback', 'snow', 'marshaller', 'heli', 'replay'];
+const playFuel = (ss, bot, seconds = 90) => { for (let i = 0; i < seconds * 30 && !ss.done; i++) ss.step(1 / 30, bot(ss)); return ss.result(); };
+
+test('fuel: every plane size is reached without touching it and filled into the green in 12..30 s', () => {
+  for (const p of FUEL_PLANES) for (const seed of [1, 2, 3]) {
+    const ss = createFuelSim({ preset: p.id, seed });
+    assert.equal(ss.blocked(ss.mark.x, ss.mark.z, ss.mark.h), false, `${p.id}: the mark is inside the plane`);
+    assert.ok(Math.hypot(ss.mark.x - ss.service.x, ss.mark.z - ss.service.z) <= 9, `${p.id}: the mark is not next to the wing`);
+    const r = playFuel(ss, fuelBot);
+    assert.equal(r.stars, 3, `${p.id}: ${JSON.stringify(r)}`);
+    assert.ok(r.facts.duration >= 12 && r.facts.duration <= 30, `${p.id}: ${r.facts.duration} s`);
+  }
+});
+
+test('fuel: idle runs out of time, too long overfills, the plane is solid', () => {
+  assert.equal(playFuel(createFuelSim({ preset: 'prop' }), () => ({})).stars, 0);
+  const over = playFuel(createFuelSim({ preset: 'narrow' }), (ss) => (ss.phase === 'fuel' ? { fuel: true } : fuelBot(ss)));
+  assert.equal(over.stars, 1);
+  assert.equal(over.facts.over, true);
+  const ss = createFuelSim({ preset: 'narrow' });
+  playFuel(ss, () => { const dx = ss.plane.x - ss.truck.x, dz = ss.plane.z - ss.truck.z, d = Math.hypot(dx, dz); return { aim: { x: dx / d, z: dz / d } }; }, 30);
+  assert.ok(ss.bumps >= 1 || ss.phase !== 'drive');
+  assert.equal(ss.blocked(ss.truck.x, ss.truck.z, ss.truck.h), false);
+});
+
+test('fuel: 3D contract lifecycle', () => {
+  const THREE = makeMockThree();
+  const ctl = {};
+  let res;
+  const act = createFuel({ THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), models: makeMockModels(THREE), input: ctl, preset: 'prop', seed: 2, onDone: (r) => { res = r; } });
+  act.resize(1180, 760);
+  for (let i = 0; i < 2000 && res === undefined; i++) {
+    const s = act.sim, h = s.plane.h, b = fuelBot(s);
+    Object.assign(ctl, { x: b.aim ? b.aim.x * Math.sin(h) - b.aim.z * Math.cos(h) : 0, y: b.aim ? -b.aim.x * Math.cos(h) - b.aim.z * Math.sin(h) : 0, action: b.fuel ? 1 : 0 });
+    act.update(1 / 30);
+  }
+  act.pause(true); act.dispose();
+  assert.equal(res?.stars, 3, JSON.stringify(res));
+});
+
+test('catalog: index.js lists all 7 activities with valid keys, unlock tiers, and capped rewards', () => {
+  assert.equal(ACTIVITIES.length, 7);
+  assert.equal(EXTRA_ACTIVITIES.length, 7);
+  const expectedIds = ['takeoff', 'pushback', 'snow', 'marshaller', 'heli', 'fuel', 'replay'];
   assert.deepEqual(ACTIVITIES.map((a) => a.id), expectedIds);
   assert.deepEqual(EXTRA_ACTIVITIES.map((a) => a.id), expectedIds);
   for (const a of ACTIVITIES) {

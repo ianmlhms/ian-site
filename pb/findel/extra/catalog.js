@@ -83,6 +83,22 @@ export const EXTRA_ACTIVITIES = Object.freeze([
     ]),
   }),
   Object.freeze({
+    id: 'fuel',
+    titleKey: 'extra.fuel.title',
+    introKey: 'extra.fuel.intro',
+    icon: 'fuel',
+    unlockTier: 1,
+    reward: Object.freeze({ points: Object.freeze([0, 80, 145, 210]), money: Object.freeze([0, 200, 380, 580]) }),
+    durationSec: Object.freeze([20, 40]),
+    presetParam: 'preset',
+    presets: Object.freeze([
+      Object.freeze({ id: 'prop', titleKey: 'pushback.plane.prop', type: 'prop', standId: 'V10' }),
+      Object.freeze({ id: 'narrow', titleKey: 'pushback.plane.narrow', type: 'narrow', standId: 'A8' }),
+      Object.freeze({ id: 'wide', titleKey: 'pushback.plane.wide', type: 'wide', standId: 'G05' }),
+      Object.freeze({ id: 'jumbo', titleKey: 'pushback.plane.jumbo', type: 'jumbo', standId: 'Z4' }),
+    ]),
+  }),
+  Object.freeze({
     id: 'replay',
     titleKey: 'extra.replay.title',
     introKey: 'extra.replay.intro',

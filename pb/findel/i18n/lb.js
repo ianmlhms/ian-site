@@ -279,6 +279,14 @@ export default {
   'takeoff.end.end': 'D’Pist war eriwwer: keng Stären.',
   'takeoff.end.slow': 'Ze lues ginn: keng Stären.',
   'takeoff.end.idle': 'Kee Gas: den Tuerm mécht dat.',
+  // ---- job by hand: fuel (extra/fuel.js) ----
+  'hand.fuel': 'Selwer tanken',
+  'howto.fuel.touch.1': 'Zéi mam Daum: de Camion fiert dohin.',
+  'howto.fuel.touch.2': 'Halt op der grénger Plaz beim Fligel.',
+  'howto.fuel.touch.3': 'Hal „Tanken“, looss am grénge Feld lass.',
+  'howto.fuel.keys.1': 'Feiler: de Camion fiert dohin.',
+  'howto.fuel.keys.2': 'Halt op der grénger Plaz beim Fligel.',
+  'howto.fuel.keys.3': 'Hal d’Espace-Tast, looss am grénge Feld lass.',
   // ---- the running day: the tower lead, hand jobs, choices ----
   'lang': 'lb',
   'lesson.fly': 'Do kënnt däin éischte Fliger! Tipp op „Selwer landen“.',

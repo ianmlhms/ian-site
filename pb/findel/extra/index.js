@@ -12,6 +12,8 @@ import { create as createMarshaller, MARSHALLER_PRESETS } from './marshaller.js'
 import { MARSHALLER_REWARD } from './marshaller-sim.js';
 import { create as createHeli, HELI_MISSIONS } from './heli.js';
 import { HELI_REWARD } from './heli-sim.js';
+import { create as createFuel, FUEL_PLANES } from './fuel.js';
+import { FUEL_REWARD } from './fuel-sim.js';
 import { create as createReplay, createLandingRecorder, generateDemoLanding, REPLAY_CAMERAS } from './replay.js';
 
 /* Rewards are deliberately small (max 240 pts / 700 € for 3 stars) so extra activities
@@ -83,6 +85,19 @@ export const ACTIVITIES = Object.freeze([
     create: createHeli,
   }),
   Object.freeze({
+    id: 'fuel',
+    titleKey: 'extra.fuel.title',
+    introKey: 'extra.fuel.intro',
+    icon: 'fuel',
+    iconIdea: 'Tanker truck beside a wing with a hose',
+    unlockTier: 1,
+    reward: FUEL_REWARD,
+    durationSec: Object.freeze([20, 40]),
+    presetParam: 'preset',
+    presets: FUEL_PLANES,
+    create: createFuel,
+  }),
+  Object.freeze({
     id: 'replay',
     titleKey: 'extra.replay.title',
     introKey: 'extra.replay.intro',
@@ -107,6 +122,6 @@ export function createActivity(id, opts) {
 
 export {
   EXTRA_TEXTS, makeExtraT, resolveT,
-  createTakeoff, createPushback, createSnow, createMarshaller, createHeli, createReplay,
+  createTakeoff, createPushback, createSnow, createMarshaller, createHeli, createFuel, createReplay,
   createLandingRecorder, generateDemoLanding, REPLAY_CAMERAS,
 };
