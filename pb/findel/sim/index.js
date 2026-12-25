@@ -12,6 +12,7 @@ import { createEvents } from "./events.js";
 import { createAutopilot } from "./autopilot.js";
 
 const DT = 1 / 30, MAX_STEPS = 400;
+const LAST_CLIMB = 700;               // metres after the last lift-off until the report card
 
 /**
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
@@ -36,7 +37,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   if (guided) S.kit.patience *= 2;
   const pilot = autopilot ? createAutopilot() : null;
 
-  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], ...(mode === "career" && dayNumber < 4 ? { flights: 4 + dayNumber * 2 } : null), ...(guided ? { flights: 3, night: 0, first: 30, gap: 66, stays: false } : null) });
+  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], ...(mode === "career" && dayNumber < 4 ? { flights: 4 + dayNumber * 2 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
   state.schedule = S.rows;
   for (const row of S.rows) if (row.arrAt === null) { const c = P.spawnParked(S, row); row.plane = c.id; c.parkedAt = 0; S.service.finish(c); }
 
@@ -58,7 +59,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
       S.planes.splice(i, 1); state.planes.splice(i, 1);
     }
     S.score.step(DT);
-    if (!state.over && S.rows.every(row => row.status === "gone" || row.status === "night")) finish();
+    if (!state.over && S.rows.every(row => row.status === "gone" || row.status === "night" || (row.plane && find(row.plane)?.climbing && find(row.plane).s > LAST_CLIMB))) finish();
   }
   /** Planes that are cleared but had to wait go as soon as the runway and the next landing allow it. */
   function departures() {

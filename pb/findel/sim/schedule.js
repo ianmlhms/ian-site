@@ -18,7 +18,7 @@ const WAVES = [0.75, 1.35, 0.9, 1.3, 0.8];                 // gap factors over t
 
 export const turnTime = type => TURN[TYPES[type].size] + (isCargo(type) ? CARGO_TAXI : 0);
 
-export function makeSchedule(rng, kit, { flights, night = 0, first = 34, gap = null, stays = true }) {
+export function makeSchedule(rng, kit, { flights, night = 0, nightAt = 14, first = 34, gap = null, stays = true }) {
   const rows = [], busy = [], runway = [];                 // busy: { stand, from, to }, runway: [from, to]
   const runwayFree = (from, to) => runway.every(([a, b]) => to <= a || from >= b);
   /** Earliest push time from `at` on that finds a free take-off slot. */
@@ -52,7 +52,7 @@ export function makeSchedule(rng, kit, { flights, night = 0, first = 34, gap = n
   for (let i = 0; i < night; i++) {
     const choice = rng.weighted(choices), stand = freeStand(choice.type, 0, 60 + i * 30);
     if (!stand) continue;
-    const depAt = pushTime(choice.type, 14 + i * 22);
+    const depAt = pushTime(choice.type, nightAt + i * 22);
     busy.push({ stand: stand.id, from: 0, to: depAt + 25 });
     add(choice, null, depAt, stand.id);
   }
