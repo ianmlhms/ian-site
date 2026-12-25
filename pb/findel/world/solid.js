@@ -144,7 +144,11 @@ const COLOUR = /* glsl */`{
     if (pat == 11.0) mirrored *= vec3(0.50, 0.68, 0.64);
     vec3 pc = mix(tint * (0.75 + 0.6 * deep), mirrored, clamp(fres * 0.9 + 0.20 + 0.10 * (r - 0.5), 0.0, 0.92));
     c = mix(c, pc, pane); glass = pane;
-    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * (pat == 11.0 ? 0.78 + 0.3 * h21(vec2(floor(g.x / 5.0), floor(vW.y / 5.0))) : mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far)) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05);
+    // at night somebody stands behind some panes: head and shoulders against the light, on the floors of the hall
+    float spot = f.x / 2.4, who = h21(vec2(floor(spot), floor(vW.y / 5.0)) + 41.0); vec2 q = vec2((fract(spot) - 0.3 - 0.4 * fract(who * 7.3)) * 2.4, fract(vW.y / 5.0) * 5.0); float soft = fwidth(f.x) + 0.04;
+    float sil = max(smoothstep(0.24 + soft, 0.24, length(q - vec2(0.0, 1.95))), smoothstep(0.34 + soft, 0.34, abs(q.x)) * step(0.2, q.y) * step(q.y, 1.66)) * step(0.55, who) * (1.0 - smoothstep(0.2, 0.6, soft)) * night * pane;
+    c *= 1.0 - 0.6 * sil;
+    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * (pat == 11.0 ? 0.78 + 0.3 * h21(vec2(floor(g.x / 5.0), floor(vW.y / 5.0))) : mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far)) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05); gGlow *= 1.0 - 0.92 * sil;
   } else if (pat == 4.0) { c *= 0.90 + 0.18 * (0.5 + 0.5 * sin(f.x * 6.2831 / 0.9)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))) + 0.06 * (n.g - 0.5); c *= 1.0 - 0.18 * groove(f.y, 6.0, 0.08) ; c *= 1.0 - 0.18 * smoothstep(0.55, 0.85, n2.g) * smoothstep(5.0, 0.0, f.y); gGloss = 0.55; }
   else if (pat == 5.0) { c *= 0.80 + 0.34 * n.g + 0.12 * (n2.b - 0.5); c *= 1.0 - 0.20 * max(groove(vW.x, 9.0, 0.12), groove(vW.z, 14.0, 0.12)); c *= 1.0 - 0.22 * smoothstep(0.6, 0.85, n.b); gGloss = 0.95; }
   else if (pat == 6.0) { float row = fract(f.y / 0.42); c *= mix(0.94, 0.80 + 0.26 * row, 1.0 - smoothstep(0.12, 0.42, fwidth(f.y))); c *= 0.84 + 0.32 * n2.g; gGloss = 0.8; }

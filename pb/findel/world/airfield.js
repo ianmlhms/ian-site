@@ -122,7 +122,7 @@ function tram(p, data, quality = 'medium') {
 
 /** car parks with their bays; returns where cars stand [x, z, heading, colour seed] and drivable car-park aisles/bays near the terminal */
 function parks(p, data, groundY) {
-  const cars = [], parkSlots = []; p.lift = 0.32;
+  const cars = [], parkSlots = [], bays = []; p.lift = 0.32;
   data.parks.forEach((rings, id) => {
     const pts = pairs(rings[0], 0.1); let best = [0, 1, 0];
     pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best[0]) best = [l, (b[0] - a[0]) / l, (b[1] - a[1]) / l, a]; });
@@ -131,6 +131,7 @@ function parks(p, data, groundY) {
     const inside = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > z) !== (pts[j][1] > z) && x < (pts[j][0] - pts[i][0]) * (z - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
     const us = pts.map((q) => uv(q[0], q[1])), u0 = Math.min(...us.map((q) => q[0])), u1 = Math.max(...us.map((q) => q[0])), v0 = Math.min(...us.map((q) => q[1])), v1 = Math.max(...us.map((q) => q[1]));
     const nearTerm = Math.hypot(o[0] - 680, o[1] + 760) < 420;
+    const living = inside(715, -720);      // the car park across the avenue: its cars come and go (life/landside.js)
     const aisleH = Math.atan2(uz, ux);
     for (let r = Math.floor(v0 / 16.5); r * 16.5 < v1; r++) {
       const aisleW = r * 16.5 + 8.25 - 1650.6;
@@ -146,6 +147,7 @@ function parks(p, data, groundY) {
         const u = k * 2.5 + 1.25, v = r * 16.5 + row;
         const w = v - 1650.6, [x, z] = at(u, w);
         if (![[-1, -2.2], [1, -2.2], [1, 2.2], [-1, 2.2]].every(([a, b]) => inside(...at(u + a, w + b)))) continue;
+        if (living) { const [ax, az] = at(u, aisleW); if (az > -752 && az < -682) bays.push({ x, z, h: aisleH + (row < 8 ? -Math.PI / 2 : Math.PI / 2), ax, az }); continue; }
         if (hash(k + id * 331, r * 2 + (row > 5)) > 0.62) {
           // Empty bay beside a long terminal car-park aisle: reserve for live parking cars
           if (hasAisle && u > aStart + 8 && u < aEnd - 8 && parkSlots.length < 28 && hash(k * 11 + id, r * 7) < 0.18) {
@@ -158,7 +160,9 @@ function parks(p, data, groundY) {
       }
     }
   });
-  p.lift = 0; return { cars, parkSlots };
+  p.lift = 0;
+  const near = (b) => Math.hypot(b.x - 790, b.z + 690);
+  return { cars, parkSlots, bays: bays.sort((a, b) => near(a) - near(b)).slice(0, 96) };
 }
 
 export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {
@@ -168,8 +172,8 @@ export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {
   for (const [, list] of zones) for (const rings of list) for (const r of rings) p.line(pairs(r, 0.1), 6, C.shoulder, { kind: KIND.asphalt, closed: true, hold: false });
   for (const [zone, list] of zones) for (const rings of list) p.area(rings, zone.startsWith('cargo') ? C.concrete : C.asphalt, zone.startsWith('cargo') ? KIND.concrete : KIND.asphalt, { scale: 0.1 });
   runway(p);
-  const { cars, parkSlots } = parks(p, data, groundY), paths = roads(p, data, groundY, quality); tram(p, data, quality);
+  const { cars, parkSlots, bays } = parks(p, data, groundY), paths = roads(p, data, groundY, quality); tram(p, data, quality);
   taxiLines(p, site);
   for (const s of STANDS) stand(p, s, data);
-  return { cars, parkSlots, paths };
+  return { cars, parkSlots, paths, bays };
 }
