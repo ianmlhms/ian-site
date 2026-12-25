@@ -366,7 +366,7 @@ export default {
   'airport.backShop': 'Zréck bei d\'Akafen',
   'sum.flights': 'Flich',
   'sum.hands': 'Selwer gemaach',
-  'sum.firstDay': 'Bonus fir däin éischten Dag',
+  'sum.firstDay': 'Start-Bonus',
   'sum.bonusStars': 'Bonus fir {n} Stären',
   'sum.bonus': 'Bonus fir den Dag',
   'sum.theme': 'Extra-Zil gepackt',
@@ -381,4 +381,8 @@ export default {
   'day.dep': 'Flitt',
   'theme.bonusLine': 'Extra-Zil: {goal}. Packs du et, kriss du {money} an {points} Punkten.',
   'theme.reward': 'Packs du et, kriss du {money} an {points} Punkten.',
+  'sum.events': 'Kleng Aufgaben', 'sum.yourWork': 'Deng Aarbecht', 'sum.topUp': 'Extra fir däi nächste Schrëtt',
+  'stars.perfect': 'Dräi Stären: alles huet gepasst!', 'stars.yourWork': 'Fir méi Stäre maach méi selwer, a maach et gutt. Haut: {n} % vun den Aufgaben.',
+  'stars.late': 'Méi Stäre kriss du, wann d\'Fligere pünktlech fortfléien.', 'stars.happy': 'Méi Stäre kriss du, wann d\'Passagéier méi zefridde sinn.',
+  'event.bird.horn': 'Tuten', 'event.bagCart.helper': 'Hëllef ruffen', 'event.schoolTerrace.tour': 'Ronderëm féieren', 'event.teddyBear.visit': 'Bei d\'Kand bréngen', 'event.bagJam.technician': 'Techniker ruffen',
 };

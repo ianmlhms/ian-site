@@ -660,3 +660,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
 @media (max-width:560px){.fi-board .fi-moves li{grid-template-columns:44px 86px 62px minmax(0,1fr)}.fi-board .fi-moves li small{display:none}}
 /* a phone lying down: a pinned bar would cover the card it belongs to */
 @media (max-height:500px){.fi-actions.sticky,.fi-day .fi-actions{position:static}}
+.fi-why{margin:-4px 0 0;text-align:center;font-size:14px;line-height:1.35}

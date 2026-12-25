@@ -366,7 +366,7 @@ export default {
   'airport.backShop': 'Back to the shop',
   'sum.flights': 'Flights',
   'sum.hands': 'Done by yourself',
-  'sum.firstDay': 'Start bonus for your first day',
+  'sum.firstDay': 'Start bonus',
   'sum.bonusStars': 'Bonus for {n} stars',
   'sum.bonus': 'Bonus for the day',
   'sum.theme': 'Extra goal reached',
@@ -381,4 +381,8 @@ export default {
   'day.dep': 'Leaves',
   'theme.bonusLine': 'Extra goal: {goal}. Reach it and you get {money} and {points} points.',
   'theme.reward': 'Reach it and you get {money} and {points} points.',
+  'sum.events': 'Small tasks', 'sum.yourWork': 'Your work', 'sum.topUp': 'Extra towards your next step',
+  'stars.perfect': 'Three stars: everything worked!', 'stars.yourWork': 'For more stars, do more jobs yourself and do them well. Today you took {n} %.',
+  'stars.late': 'More planes leaving on time gets you more stars.', 'stars.happy': 'Happier passengers get you more stars.',
+  'event.bird.horn': 'Sound the horn', 'event.bagCart.helper': 'Call a helper', 'event.schoolTerrace.tour': 'Give them a tour', 'event.teddyBear.visit': 'Take it to its owner', 'event.bagJam.technician': 'Call a technician',
 };

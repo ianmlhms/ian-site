@@ -16,15 +16,17 @@ export const goalTitle = (t, id) => (has(`goal.${id}.title`) ? t(`goal.${id}.tit
 
 /** What today brought, one line per source; the lines add up to `total`. */
 export function moneyParts(d, goals) {
-  const r = d.report ?? {}, hands = r.hands?.money ?? 0, bonus = r.bonus ?? 0, theme = r.theme?.money ?? 0, endless = r.endless?.money ?? 0;
+  const r = d.report ?? {}, part = r.parts ?? { flights: r.money ?? 0 }, bonus = r.bonusParts ?? {};
   const stars = Math.max(0, Math.min(3, r.stars ?? 1));
-  const bonusKey = !d.week && d.day === 1 ? 'sum.firstDay' : stars > 1 ? 'sum.bonusStars' : 'sum.bonus';
   const parts = [
-    { key: 'sum.flights', money: (r.money ?? 0) - hands - bonus - theme - endless },
-    { key: 'sum.hands', money: hands },
-    { key: bonusKey, vars: { n: stars }, money: bonus },
-    { key: 'sum.theme', money: theme },
-    { key: 'sum.endless', money: endless },
+    { key: 'sum.flights', money: part.flights ?? 0 },
+    { key: 'sum.hands', money: part.hands ?? 0 },
+    { key: 'sum.events', money: part.events ?? 0 },
+    { key: stars > 1 ? 'sum.bonusStars' : 'sum.bonus', vars: { n: stars }, money: bonus.stars ?? 0 },
+    { key: 'sum.yourWork', money: bonus.yourWork ?? 0 },
+    { key: !d.week && d.day === 1 ? 'sum.firstDay' : 'sum.topUp', money: bonus.topUp ?? 0 },
+    { key: 'sum.theme', money: part.theme ?? 0 },
+    { key: 'sum.endless', money: part.endless ?? 0 },
     // many goals, or the full card (it lists them below), get one line together
     ...(goals.length <= 3 && !d.week && (d.day ?? 1) <= SIMPLE_EVENINGS ? goals.map(g => ({ key: 'sum.goal', goal: g.id, money: g.money }))
       : [{ key: 'sum.goals', vars: { n: goals.length }, money: goals.reduce((sum, g) => sum + g.money, 0) }]),
@@ -60,10 +62,13 @@ export function report({ t }, d = {}) {
   const n = Math.max(0, Math.min(3, r.stars ?? 1));
   const money = moneyParts(d, unlocked), sum = moneySum(t, d, money);
   const toShop = d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' });
+  // what was missing for the next star
+  const why = r.why ? `<p class="fi-why">${esc(t(`stars.${r.why}`, { n: percent(r.share ?? 0) }))}</p>` : '';
   if (!d.week && (d.day ?? 1) <= SIMPLE_EVENINGS) {
     const well = r.goArounds === 0 ? 'noGoAround' : percent(r.onTime ?? 0) >= 80 ? 'onTime' : percent(r.happy ?? 0) >= 80 ? 'happy' : 'done';
     return `<div class="fi-sheet fi-narrow fi-result fi-simple">
       <h2 id="fi-screen-title">${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
+      ${stars(n, t)}${why}
       <div class="fi-big3">
         <div>${icon('plane')}${count(Math.max(r.landed ?? 0, r.flights ?? 0), 'n')}<small>${esc(t('report.planes'))}</small></div>
         <div>${icon('smile')}${count(percent(r.happy ?? 0), 'pct')}<small>${esc(t('report.happy'))}</small></div>
@@ -106,7 +111,7 @@ export function report({ t }, d = {}) {
     : '';
   return `<div class="fi-sheet fi-narrow fi-result">
     <h2 id="fi-screen-title">${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
-    ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
+    ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>${why}
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${sum}

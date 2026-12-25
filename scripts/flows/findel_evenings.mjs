@@ -81,6 +81,8 @@ export const flow = {
       expect((await page.locator(".fi-screen .fi-guide").count()) === (evening <= 5 ? 1 : 0), `evening ${evening}: the guide ${evening <= 5 ? "is there" : "is gone"}`);
       const buy = page.locator(".fi-next [data-a=buy]:not([aria-disabled=true])");
       if (evening === 1) expect((await buy.count()) === 1 && (await page.locator("[data-a=buy]").count()) === 1, "evening 1: one card only, and day 1 pays for it");
+      console.log("    offer:", (await page.locator(".fi-screen .fi-guide, .fi-next").allInnerTexts()).join(" | ").replace(/\n+/g, " · "));
+      if (evening <= 5) expect((await page.locator(".fi-next [data-a=buy]:not([aria-disabled=true]), .fi-next [data-a=buyTier]:not([aria-disabled=true]), .fi-screen > * [data-a=buy]:not([aria-disabled=true])").count()) > 0, `evening ${evening}: something affordable is offered`);
       if (await buy.count()) {
         const before = await game(() => window.__findel.career.owned.length); await buy.tap(); await page.waitForSelector(".fi-reveal", { timeout: 5000 });
         await page.waitForTimeout(1200); await picture(`e${evening}-3-new`); await fits(`e${evening}-new`);

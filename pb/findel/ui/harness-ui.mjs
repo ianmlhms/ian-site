@@ -433,12 +433,13 @@ for (const lang of ['lb', 'en']) {
     assert.ok(airport(ctx, { shop: s }).includes('data-a="revealClose"'));
   }
   // the money lines add up to the total, and the till before and after matches it
-  const sumHtml = renderReport(ctx, { day: 1, report: { stars: 3, money: 6000, bonus: 3000, hands: { count: 2, money: 340 }, flights: 3 }, goals: ['firstDay'], career: { money: 6500 } });
+  const sumHtml = renderReport(ctx, { day: 1, report: { stars: 3, why: 'perfect', money: 6000, parts: { flights: 2660, hands: 340, bonus: 3000 }, bonusParts: { stars: 500, yourWork: 700, topUp: 1800 }, flights: 3 }, goals: ['firstDay'], career: { money: 6500 } });
   assert.ok(sumHtml.includes(t('sum.firstDay')) && sumHtml.includes(moneyText(6500)) && sumHtml.includes(`${moneyText(0)} → ${moneyText(6500)}`), `${lang} money adds up`);
+  assert.ok(sumHtml.includes(t('stars.perfect')) && sumHtml.includes('fi-stars'), `${lang} stars and why on evening 1`);
   const dsMoves = S.daystart(ctx, { day: 3, flights: [{ flight: 'GU 1', airline: 'gutland', from: 'Genf', to: 'Genf', arr: 400, dep: 500 }] });
   assert.equal((dsMoves.match(/data-way=/g) ?? []).length, 2, `${lang} one row per landing and take-off`);
   assert.ok(dsMoves.includes('data-a="back"'), `${lang} day card has a way back`);
-  const simple = renderReport(ctx, { day: 2, report: { stars: 2, money: 500, flights: 4, happy: 0.9, hands: { count: 3, money: 420 }, goArounds: 0 } });
+  const simple = renderReport(ctx, { day: 2, report: { stars: 2, money: 500, flights: 4, happy: 0.9, hands: { count: 3, money: 420 }, parts: { flights: 80, hands: 420 }, goArounds: 0 } });
   assert.ok(simple.includes('fi-big3') && !simple.includes('fi-ticket') && simple.includes(t('sum.hands')) && simple.includes('420'), `${lang} simple report`);
   assert.ok(renderReport(ctx, { day: 4, report: { stars: 2 } }).includes('fi-ticket'), `${lang} full report from evening 4`);
 
