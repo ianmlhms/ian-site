@@ -27,7 +27,7 @@ BROWSER_POOL=ski python3 ~/Library/Caches/browser-slot.py node pb/findel/fly/sho
 Play: `pb/findel/fly/preview.html?type=prop&difficulty=real&view=chase&weather=rain&time=21` (`bot=perfect|kid`, `world=stub`, `dir=06`, `lang=en`).
 
 ## Stars
-Soft (<= 1.9 m/s), in the middle (<= 5 m), in the yellow zone (250 to 600 m past the threshold): one star each. Harder than 3.4 m/s: none. Same limits in Easy and Real.
+Soft (<= 1.9 m/s), in the middle (<= 5 m), in the yellow zone (250 to 650 m past the threshold): one star each. Harder than 3.4 m/s: none. Same limits in Easy and Real.
 
 ## Clarifications of contract 4.6
 - `start()` also takes `practice: true` (card gets "try again"), `seed`, and `wind = { dir, kt, gust 0..1 }`; `dir` = radians the wind blows TOWARDS, like `env.windDir`. No wind given: the one of env. Easy caps the crosswind at 7 m/s, Real at 13.

@@ -61,5 +61,26 @@ export function kidBot(seed, firstTry = false) {
 /** Steers well, pulls from `at` x flare height and simply holds the stick up until the wheels touch. */
 export function holdBot(at) { const pilot = perfectBot(); return (ss, dt) => { const input = pilot(ss, dt); if (ss.phase === "fly" && ss.body.y < ss.type.flareH * at) input.y = 1; else if (ss.body.y < ss.type.flareH * 1.5) input.y = 0; return input; }; }
 
+/** A teenager in Real mode who knows the rules: follows the hints, corrects late and in steps, sets the power in notches. */
+export function learnerBot(seed) {
+  const rnd = seeded(seed * 17 + 5), input = neutralInput(), delay = 0.25 + rnd() * 0.25, flareAt = 0.7 + rnd() * 0.5;
+  let wait = 0, next = null, x = 0, y = 0, hold = 0, gas = 1 + rnd();
+  return (ss, dt) => {
+    const b = ss.body, type = ss.type;
+    if (ss.phase === "ground") { input.brake = 1; input.y = 0; input.x = clamp(-b.c * 0.04, -0.5, 0.5); return input; }
+    if (ss.hint === "gear") input.gear = true;
+    if (ss.hint === "flaps") input.flaps = 3;
+    gas -= dt; if (gas <= 0) { gas = 1.4; const err = type.vref * 1.05 - b.V; if (Math.abs(err) > 1.5) input.throttle = clamp(input.throttle + clamp(err * 0.035, -0.12, 0.12), 0, 1); }
+    wait -= dt; if (wait <= 0) {
+      if (next) { x = next.x; y = next.y; } wait = delay;
+      const flare = b.y < type.flareH * flareAt, steps = (v) => Math.round(clamp(v, -1, 1) * 5) / 5 + (rnd() - 0.5) * 0.12, sink = flare ? -1.3 - b.y * 0.12 : -b.us * APPROACH.slope + clamp((pathY(b.s) - b.y) * 0.1, -2.5, 2.5);
+      next = { x: steps(-(b.c * 0.018 + b.uc * 0.12)), y: steps((sink - b.uy) * (flare ? 0.2 : 0.09) + (hold = clamp(hold + (sink - b.uy) * 0.025, -0.7, 0.7))) };
+    }
+    input.x = x; input.y = y;
+    if (b.y < type.flareH * flareAt * 0.7) input.throttle = 0;
+    return input;
+  };
+}
+
 /** Never touches anything: must not be a way to win. */
 export function sleepyBot() { const input = neutralInput(); return () => input; }
