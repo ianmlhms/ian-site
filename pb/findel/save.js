@@ -1,11 +1,13 @@
 // Career save: localStorage `findel_save_v1` (+ a backup slot) and the arcade's cloud save through the hub's postMessage.
-// Record { v:1, tb, t, c:career }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
+// Record { v:1, tb, t, c:career, l?:logbook }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
 import { newCareer, CATALOG_BY_ID, AIRLINES, MAX_TIER } from './sim/career.js';
+import { validateLogbook, emptyLogbook, mergeLogbooks, logbookBytes, MAX_LOGBOOK_BYTES } from './ui/logbook-data.js';
 
 export const SAVE_VERSION = 1;
 export const KEY = 'findel_save_v1';
 export const BACKUP_KEY = 'findel_save_v1_bak';
 export const SETTINGS_KEY = 'findel_settings_v1';
+export const LOGBOOK_KEY = 'findel_logbook_v1';
 export const MAX_CHARS = 5500;              // the table refuses jsonb over 8192 bytes, and jsonb is bigger than the JSON text
 const MONEY_CAP = 1e12, MAX_DEPTH = 8;
 export const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, quality: 'auto', weather: 'random', time: 'random' });
@@ -68,7 +70,9 @@ export function decode(raw) {
   }
   const career = clean(data.c);
   if (!validCareer(career)) return null;
-  return { v: SAVE_VERSION, tb: data.tb, t: Number.isFinite(data.t) ? data.t : 0, c: repair(career) };
+  const out = { v: SAVE_VERSION, tb: data.tb, t: Number.isFinite(data.t) ? data.t : 0, c: repair(career) };
+  if (data.l !== undefined) out.l = validateLogbook(data.l);
+  return out;
 }
 
 /** Further wins (tb), a tie goes to the later save. */
@@ -91,17 +95,26 @@ export function createStore(win = globalThis.window) {
   const readAll = () => newest([current, decode(read(KEY)), decode(read(BACKUP_KEY)), decode(win?.__pbSave ?? null)]);
 
   function send(record) {
-    const content = JSON.stringify(record.c);
+    const content = JSON.stringify({ c: record.c, l: record.l ?? null });
     if (content === lastSent || win.__pbTestMode === true) return;
     if (win.__pbSaveNow) win.__pbSaveNow(record);              // also arrives while the page closes
     else if (parent && parent !== win) parent.postMessage({ __pbSave: 1, data: record }, '*');
     lastSent = content;
   }
 
+  function readLocalLogbook() {
+    const raw = read(LOGBOOK_KEY);
+    return raw ? validateLogbook(raw) : emptyLogbook();
+  }
+
   function onMessage(event) {
     if (event.source !== parent || event.data?.__pbLoadSave !== 1 || win.__pbTestMode === true) return;
     const incoming = decode(event.data.data);
     if (!incoming) { console.warn('[findel] ignored an unreadable cloud save'); return; }
+    if (incoming.l) {
+      const merged = mergeLogbooks(readLocalLogbook(), incoming.l);
+      write(LOGBOOK_KEY, JSON.stringify(merged));
+    }
     const mine = readAll();
     if (newest([mine, incoming]) !== incoming) return;
     current = incoming;
@@ -127,6 +140,11 @@ export function createStore(win = globalThis.window) {
       // career.tb is all money ever earned; the record's tb never falls, also after "start again".
       const fixed = repair(copy);
       const record = { v: SAVE_VERSION, tb: Math.max(before?.tb ?? 0, fixed.tb), t: Math.max(Date.now(), (before?.t ?? 0) + 1), c: fixed };
+      const localLog = read(LOGBOOK_KEY) ? readLocalLogbook() : before?.l ?? null;
+      if (localLog) {
+        const withLog = { ...record, l: validateLogbook(localLog) };
+        if (JSON.stringify(withLog).length <= MAX_CHARS) record.l = withLog.l;
+      }
       const text = JSON.stringify(record);
       if (text.length > MAX_CHARS) return { ok: false, reason: 'tooBig' };
       // the last good save goes to the backup first, so a write cut off half way loses nothing
@@ -138,6 +156,27 @@ export function createStore(win = globalThis.window) {
     },
     /** fn(career) when the cloud has a better save than this device. Returns an unsubscribe function. */
     onCloud(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    loadLogbook() {
+      const local = readLocalLogbook();
+      const cloud = readAll()?.l;
+      return cloud ? mergeLogbooks(local, cloud) : local;
+    },
+    storeLogbook(log) {
+      const valid = validateLogbook(log);
+      if (logbookBytes(valid) > MAX_LOGBOOK_BYTES) return { ok: false, reason: 'tooBig' };
+      const written = write(LOGBOOK_KEY, JSON.stringify(valid));
+      const before = readAll();
+      if (written && before) {
+        const next = { ...before, t: Math.max(Date.now(), (before.t ?? 0) + 1), l: valid };
+        const text = JSON.stringify(next);
+        if (text.length <= MAX_CHARS) {
+          write(KEY, text);
+          current = next;
+          send(next);
+        }
+      }
+      return written ? { ok: true, logbook: valid } : { ok: false, reason: 'storage', logbook: valid };
+    },
     settings() {
       let saved = null;
       try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch (error) { console.warn('[findel] settings unreadable', error.message); }
@@ -165,5 +204,7 @@ const store_ = () => (shared ??= createStore());
 export const load = () => store_().load();
 export const store = career => store_().store(career);
 export const onCloud = fn => store_().onCloud(fn);
+export const loadLogbook = () => store_().loadLogbook();
+export const storeLogbook = log => store_().storeLogbook(log);
 export const loadSettings = () => store_().settings();
 export const storeSettings = patch => store_().storeSettings(patch);

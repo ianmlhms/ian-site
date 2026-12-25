@@ -8,13 +8,25 @@ import * as S from './screens.js';
 import { report, animateReport } from './report.js';
 import { airport } from './airport.js';
 import { buildShop } from './shop.js';
-import { loadSettings, storeSettings } from '../save.js';
+import { logbook } from './logbook.js';
+import { loadSettings, storeSettings, loadLogbook } from '../save.js';
 
-const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, report, airport };
-const SUB = new Set(['settings', 'credits', 'practice']);          // opened from another screen, "back" returns there
+const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, report, airport, logbook };
+const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          // opened from another screen, "back" returns there
 const TOAST_MS = 2400, TOASTS = 2;
 const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix' };
 const TOAST_SOUND = { unlock: 'unlock', saveFail: 'error', noStand: 'error', noVehicle: 'error', busy: 'error', noMoney: 'error', no: 'error' };
+const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/** Build a tiny selector for an action element so focus survives screen re-renders. */
+function focusSelector(target) {
+  if (!target?.dataset?.a) return null;
+  let sel = `[data-a="${target.dataset.a}"]`;
+  if (target.dataset.k) sel += `[data-k="${target.dataset.k}"]`;
+  if (target.dataset.v) sel += `[data-v="${target.dataset.v}"]`;
+  if (target.dataset.id) sel += `[data-id="${target.dataset.id}"]`;
+  return sel;
+}
 
 export function createUI({ root, lang, audio, on }) {
   const site = typeof lang === 'object' && lang ? lang : typeof lang === 'string' ? null : window.SiteLang;
@@ -27,13 +39,14 @@ export function createUI({ root, lang, audio, on }) {
 
   const node = el('div', 'fi');
   node.lang = language;
-  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" hidden></div><div class="fi-screen" hidden></div>';
+  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div>';
   root.appendChild(node);
   const [pinHost, hudHost, toastHost, coach, screen] = node.children;
 
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
+  let cachedLogbook = null, cachedGoals = null;
   const toasts = [];
   let byKeyboard = false;
 
@@ -53,21 +66,55 @@ export function createUI({ root, lang, audio, on }) {
   resized.observe(node);
   resized.observe(hud.node.querySelector('.fi-list'));
 
-  function render(animate) {
+  function focusables() {
+    return [...screen.querySelectorAll(FOCUSABLE)].filter(e => !e.closest('[hidden]') && e.getAttribute('tabindex') !== '-1');
+  }
+
+  function setBackgroundInert(isModal) {
+    for (const host of [pinHost, hudHost]) {
+      if (isModal) { host.setAttribute('aria-hidden', 'true'); if ('inert' in host) host.inert = true; }
+      else { host.removeAttribute('aria-hidden'); if ('inert' in host) host.inert = false; }
+    }
+  }
+
+  function render(animate, restoreSel = null) {
     stopAnimation?.(); stopAnimation = null;
+    const activeSel = !animate && screen.contains(document.activeElement) ? focusSelector(document.activeElement) : null;
     const scroll = screen.scrollTop;
-    screen.hidden = !current;
-    node.classList.toggle('fi-open', Boolean(current));
-    if (!current) { screen.innerHTML = ''; return; }
-    const data = current.name === 'airport' ? { ...current.data, tab: shopTab, shop: buildShop(current.data, t) } : current.data;
+    const isOpen = Boolean(current);
+    screen.hidden = !isOpen;
+    node.classList.toggle('fi-open', isOpen);
+    setBackgroundInert(isOpen);
+    if (!current) {
+      screen.innerHTML = '';
+      screen.removeAttribute('role');
+      screen.removeAttribute('aria-labelledby');
+      return;
+    }
+    const data = current.name === 'airport'
+      ? { ...current.data, tab: shopTab, shop: buildShop(current.data, t) }
+      : current.name === 'logbook'
+        ? { ...current.data, logbook: current.data.logbook ?? cachedLogbook ?? loadLogbook(), goals: current.data.goals ?? cachedGoals }
+        : current.data;
     screen.dataset.screen = current.name;
     screen.dataset.still = animate ? 'no' : 'yes';
+    screen.setAttribute('role', current.name === 'title' && current.data?.askNew ? 'alertdialog' : 'dialog');
     screen.innerHTML = VIEWS[current.name](ctx, data);
+    if (screen.querySelector('#fi-screen-title')) screen.setAttribute('aria-labelledby', 'fi-screen-title');
+    else screen.removeAttribute('aria-labelledby');
     screen.scrollTop = animate ? 0 : scroll;
     if (current.name === 'report') stopAnimation = animateReport(screen, sound);
     if (current.name === 'landing') current.data?.result?.landed !== false && sound('star', { index: (current.data?.result?.stars ?? 1) - 1 });
     if (current.name === 'daystart' && animate) sound('gong');
-    if (animate && byKeyboard) screen.querySelector('.primary, button')?.focus({ preventScroll: true });
+
+    const wantedSel = restoreSel ?? activeSel;
+    if (wantedSel && byKeyboard) {
+      const target = screen.querySelector(wantedSel);
+      if (target) { target.focus({ preventScroll: true }); return; }
+    }
+    if (animate && (byKeyboard || node.contains(document.activeElement))) {
+      (screen.querySelector('.primary, button, a[href]') ?? screen).focus({ preventScroll: true });
+    }
   }
 
   function open(name, data = {}) {
@@ -80,6 +127,8 @@ export function createUI({ root, lang, audio, on }) {
   function screenApi(name, data) {
     if (name && name !== 'hud' && name !== 'none' && !VIEWS[name]) { console.warn('[findel] unknown screen', name); return; }
     stack = [];
+    if (data?.logbook) cachedLogbook = data.logbook;
+    if (data?.goals) cachedGoals = data.goals;
     if (name === 'hud' || name === 'report' || name === 'airport') { career = data?.career ?? career; }
     if (!name || name === 'hud' || name === 'none') {
       current = null; render();
@@ -93,7 +142,7 @@ export function createUI({ root, lang, audio, on }) {
     open(name, data ?? {});
   }
 
-  const patch = changes => { current = { ...current, data: { ...current.data, ...changes } }; render(false); };
+  const patch = (changes, restoreSel = null) => { current = { ...current, data: { ...current.data, ...changes } }; render(false, restoreSel); };
   function set(key, value) {
     if (key === 'lang') { setLanguage(value); site?.set?.(value); emit('lang', value); return; }
     const settings = storeSettings({ [key]: key === 'sound' || key === 'music' ? value === 'on' : value });
@@ -103,22 +152,29 @@ export function createUI({ root, lang, audio, on }) {
 
   const ACTIONS = {
     start: () => emit('play', { mode: 'career' }),
-    newAsk: () => patch({ askNew: true }),
-    newNo: () => patch({ askNew: false }),
+    newAsk: () => { patch({ askNew: true }); if (byKeyboard) screen.querySelector('.primary, button')?.focus({ preventScroll: true }); },
+    newNo: () => patch({ askNew: false }, '[data-a="newAsk"]'),
     newYes: () => { patch({ askNew: false }); emit('play', { mode: 'new' }); },
     week: () => emit('week', {}),
-    practiceMenu: () => { stack.push(current); open('practice', current.data.practice ?? {}); },
+    practiceMenu: b => { stack.push({ screen: current, focus: focusSelector(b) }); open('practice', current.data.practice ?? {}); },
     practiceGo: () => emit('practice', { type: 'narrow', difficulty: 'easy', view: 'chase', ...current.data }),
-    pick: (b) => patch({ [b.dataset.k]: b.dataset.v }),
-    open: (b) => { stack.push(current); open(b.dataset.v); },
-    back: () => { current = stack.pop() ?? null; if (current) render(true); else screenApi('hud'); },
+    pick: b => patch({ [b.dataset.k]: b.dataset.v }),
+    open: b => { stack.push({ screen: current, focus: focusSelector(b) }); open(b.dataset.v); },
+    back: () => {
+      const prev = stack.pop();
+      if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); }
+      else screenApi('hud');
+    },
     set: b => set(b.dataset.k, b.dataset.v),
     go: () => emit('play', { mode: 'day' }),
-    resume: () => { screenApi('hud'); emit('pause', false); },
+    resume: () => {
+      screenApi('hud'); emit('pause', false);
+      if (byKeyboard) hud.node.querySelector('[data-h="pause"]')?.focus({ preventScroll: true });
+    },
     menu: () => emit('play', { mode: 'menu' }),
     landed: () => emit('play', { mode: 'resume' }),
     toAirport: () => emit('play', { mode: 'airport' }),
-    tab: b => { shopTab = b.dataset.v; render(false); },
+    tab: b => { shopTab = b.dataset.v; render(false, `[role="tab"][data-v="${b.dataset.v}"]`); },
     buy: b => {
       if (b.getAttribute('aria-disabled') === 'true') { toast('noMoney'); return; }
       sound('buy'); emit('buy', { id: b.dataset.id });
@@ -134,13 +190,51 @@ export function createUI({ root, lang, audio, on }) {
   });
   const unlock = () => { byKeyboard = false; audio?.unlock(); };
   window.addEventListener('pointerdown', unlock, true);      // iOS: sound may only start from a tap, wherever it lands
-  const onKey = event => {
-    if (event.key === 'Tab' || event.key === 'Enter') byKeyboard = true;
+
+  function onKey(event) {
+    if (event.key === 'Tab' || event.key === 'Enter' || event.key === ' ' || event.key.startsWith('Arrow') || event.key === 'Escape') {
+      byKeyboard = true;
+    }
+
+    // Focus trap inside any open modal dialog/screen
+    if (event.key === 'Tab' && current && !screen.hidden) {
+      const list = focusables();
+      if (!list.length) { event.preventDefault(); screen.focus({ preventScroll: true }); return; }
+      const first = list[0], last = list[list.length - 1], active = document.activeElement;
+      if (!screen.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && (active === first || active === screen)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+
+    // Arrow key navigation for ARIA tablists (airport shop)
+    if (current && document.activeElement?.getAttribute('role') === 'tab' && screen.contains(document.activeElement)) {
+      const tabs = [...screen.querySelectorAll('[role="tab"]')];
+      const idx = tabs.indexOf(document.activeElement);
+      if (idx >= 0 && ['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const nextIdx = event.key === 'ArrowRight' ? (idx + 1) % tabs.length
+          : event.key === 'ArrowLeft' ? (idx - 1 + tabs.length) % tabs.length
+            : event.key === 'Home' ? 0 : tabs.length - 1;
+        sound('tap');
+        ACTIONS.tab(tabs[nextIdx]);
+        return;
+      }
+    }
+
     if (event.key !== 'Escape') return;
-    if (!current && !hud.node.hidden) emit('pause', true);
-    else if (current && (SUB.has(current.name) && stack.length)) ACTIONS.back();
-    else if (current?.name === 'pause') ACTIONS.resume();
-  };
+    if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
+    else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
+    else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
+    else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
+  }
   window.addEventListener('keydown', onKey);
 
   function toast(key, vars = {}) {
@@ -179,6 +273,7 @@ export function createUI({ root, lang, audio, on }) {
     node,
     screen: screenApi,
     hud(state, nextCareer) { career = nextCareer ?? career; hud.update(state); },
+    setLogbook(log, goals) { if (log) cachedLogbook = log; if (goals) cachedGoals = goals; if (current?.name === 'logbook') render(false); },
     toast,
     wantIcons(list) { pins.update(list); },
     tutorial,

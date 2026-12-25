@@ -25,14 +25,17 @@ export function setFlaps(host, text) {
   host.setAttribute('aria-label', text);
   const chars = [...text];
   while (host.children.length > chars.length) host.lastChild.remove();
+  const still = reducedMotion();
   chars.forEach((char, i) => {
     let tile = host.children[i];
     if (!tile) { tile = el('i'); tile.setAttribute('aria-hidden', 'true'); host.appendChild(tile); }
     if (tile.textContent === char) return;
     tile.textContent = char;
     tile.className = char === ' ' ? 'gap' : '';
-    void tile.offsetWidth;                 // restart the flip
-    tile.classList.add('flip');
+    if (!still) {
+      void tile.offsetWidth;                 // restart the flip
+      tile.classList.add('flip');
+    }
   });
   return true;
 }

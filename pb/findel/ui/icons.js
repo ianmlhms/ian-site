@@ -54,6 +54,9 @@ const PATHS = {
   moon: '<path d="M14 2a10 10 0 1 0 8 14A8 8 0 0 1 14 2z"/>',
   camera: '<path fill-rule="evenodd" d="M8 4h8l1.500 3H21v13H3V7h3.500zm4 5.500a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
   sound: `<path d="M4 9h3.500l5-4v14l-5-4H4z"/>${line('M16 9a4.500 4.500 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11')}`,
+  book: '<path fill-rule="evenodd" d="M4 3h13a3 3 0 0 1 3 3v15H7a3 3 0 0 0-3 2V3zm3 3v2h9V6zm0 4v2h9v-2zm0 4v2h6v-2z"/>',
+  trophy: '<path fill-rule="evenodd" d="M6 3h12v3h3v3a4 4 0 0 1-4 4h-.3A5.5 5.5 0 0 1 13 15.8V18h3v3H8v-3h3v-2.2A5.5 5.5 0 0 1 7.3 13H7a4 4 0 0 1-4-4V6h3zm-1 5v1a2 2 0 0 0 2 2V8zm14 0h-2v3a2 2 0 0 0 2-2z"/>',
+  globe: `<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z"/>${line('M4.5 12h15M12 4.2c2.8 2.4 2.8 13.2 0 15.6M12 4.2c-2.8 2.4-2.8 13.2 0 15.6')}`,
 };
 
 export const ICON_NAMES = Object.keys(PATHS);
