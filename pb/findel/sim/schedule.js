@@ -7,8 +7,8 @@ export const DAY_SECONDS = (CLOSE - OPEN) / MIN_PER_S;
 export const clockAt = t => OPEN + t * MIN_PER_S;
 
 /** Seconds between touchdown and a finished turnaround when nobody dawdles. */
-const TURN = { S: 95, M: 108, L: 150, XL: 175 };
-const CARGO_TAXI = 35, SLACK = 32;
+const TURN = { S: 125, M: 140, L: 170, XL: 185 };
+const CARGO_TAXI = 20, SLACK = 30;
 const LAST_ARRIVAL = DAY_SECONDS - 70;
 /** Turnarounds per day by tier, and how many planes stay over night. */
 export const VOLUME = [null, { flights: 6, night: 0 }, { flights: 8, night: 1 }, { flights: 9, night: 2 }, { flights: 10, night: 3 }, { flights: 11, night: 4 }, { flights: 12, night: 5 }];

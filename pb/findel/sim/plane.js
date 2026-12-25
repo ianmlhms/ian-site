@@ -1,5 +1,5 @@
 // The life of one plane: which phase it is in, what it wants, when it may go on.
-import { EXIT_INFO, STAND_BY_ID, fits, SIZES } from "../airport.js";
+import { STAND_BY_ID, fits, SIZES } from "../airport.js";
 import { TYPES, isCargo } from "./types.js";
 import { STEP, wrap } from "./track.js";
 import * as F from "./flight.js";
@@ -31,14 +31,13 @@ export function setWant(S, c, want, max = WANT_TIME[want] ?? 30) {
 export const patienceOf = (S, c) => {
   if (!c.want) return 1;
   if (c.want === "land") return Math.max(0, Math.min(1, (c.toGo - F.DECIDE_AT) / Math.max(1, c.wantFrom - F.DECIDE_AT)));
-  return Math.max(0, Math.min(1, 1 - (S.t - c.wantSince) / c.wantMax));
+  return Math.max(0, Math.min(1, 1 - ((c.event ? c.wantPause : S.t) - c.wantSince) / c.wantMax));
 };
 
 // ---- stands ----
 const reserved = S => new Set(S.planes.filter(c => c.stand).map(c => c.stand));
 export function standOptions(S, c) {
   const taken = reserved(S), kind = isCargo(c.type) ? "cargo" : "pax";
-  const exit = c.exit ?? F.EXITS[S.dir][0];
   return S.kit.stands.map(id => STAND_BY_ID[id])
     .filter(s => s.kind === kind && fits(c.size, s.size) && !taken.has(s.id))
     .map(s => ({ id: s.id, way: wayLength(S, c.exit ? [c.exit] : F.EXITS[S.dir], s.id, c.size), stand: s })).filter(o => o.way < Infinity)
@@ -57,7 +56,7 @@ function wayLength(S, exits, standId, size) {
 }
 export function assignStand(S, c, standId) {
   c.stand = standId; c.want = null;
-  if (c.mover && c.exit) extendToStand(S, c);
+  if (c.mover && c.phase !== "landing") extendToStand(S, c);
 }
 function extendToStand(S, c) {
   const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand, trafficCost(S, c));
@@ -109,26 +108,25 @@ function airStep(S, c, dt) {
   if (c.phase === "approach" && c.toGo < F.FINAL_AT && c.cleared) c.phase = "final";
   if (!c.cleared) {
     if (c.toGo < 5600 && c.want !== "land") { c.wantFrom = c.toGo; setWant(S, c, "land"); }
-    if (c.attempts >= 2 && c.toGo < 1500) clearToLand(S, c, true);
+    if (c.attempts >= 2 && c.toGo < 1500) clearToLand(S, c);     // third try: the tower takes pity
   } else if (!c.stand && c.want !== "stand") setWant(S, c, "stand");
   if (c.toGo > F.DECIDE_AT) return;
-  const reason = !c.cleared ? "notCleared" : S.runway.busyBy !== null ? "runwayBusy" : S.runway.blocked ? "runwayBlocked" : commit(S, c) ? null : "exitsFull";
+  const reason = !c.cleared ? "notCleared" : !freeForLanding(S, c) ? "runwayBusy" : S.runway.blocked ? "runwayBlocked" : commit(S, c) ? null : "exitsFull";
   if (reason) goAround(S, c, reason);
 }
-export function clearToLand(S, c, auto = false) {
+export function clearToLand(S, c) {
   c.cleared = true; c.want = null;
-  S.score.answered(c, auto);
   if (!c.stand) setWant(S, c, "stand");
 }
 export function goAround(S, c, reason) {
   c.attempts++; c.cleared = false; c.want = null; c.phase = "approach";
   F.startGoAround(c, S.dir);
-  S.score.wentAround(c, reason);
+  S.score.wentAround(c);
   S.emit("goAround", c, { reason });
 }
 /** Takes the runway and a free exit. */
 function commit(S, c) {
-  for (const exit of F.EXITS[S.dir].slice().sort((a, b) => exitRank(S, c, a) - exitRank(S, c, b))) {
+  for (const exit of F.EXITS[S.dir]) {
     let way = c.stand ? F.arrivalWay(S.dir, exit, c.size, c.stand, trafficCost(S, c)) : null;
     if (c.stand && !way) continue;
     way ??= F.arrivalWay(S.dir, exit, c.size, null);
@@ -146,27 +144,38 @@ function commit(S, c) {
   }
   return false;
 }
-const exitRank = (S, c, exit) => {
-  const list = F.EXITS[S.dir], index = list.indexOf(exit), heavy = SIZES[c.size].rank >= 2;
-  return heavy && index < 2 ? 1 - index : index;             // big planes roll on to the second exit
-};
 
 function landingStep(S, c, dt) {
   F.flyStep(c, dt);
   c.gear = 1; c.flaps = Math.min(1, c.flaps + dt * 0.3);
   if (c.toGo > 0) return;
+  wheelsDown(S, c);
+}
+/** Result of a landing flown by hand (DESIGN 4.6). True = it is on the runway now. */
+export function flown(S, c, result) {
+  if (!result.landed) { goAround(S, c, "flown"); return false; }
+  S.runway.busyBy = null;
+  if (!commit(S, c)) { goAround(S, c, "exitsFull"); return false; }
+  const u = Math.max(150, Math.min(900, Number(result.dist) || F.TOUCHDOWN)), stars = Math.max(0, Math.min(3, Math.round(Number(result.stars) || 0)));
+  Object.assign(c, { x: F.xOf(S.dir, u), y: 0, z: 0, h: S.dir === "24" ? Math.PI : 0, roll: 0, pitch: 0.06, v: TYPES[c.type].app * 0.92, toGo: 0, gear: 1, flaps: 1 });
+  Object.assign(c.prev, { x: c.x, y: 0, z: 0, h: c.h, pitch: c.pitch, roll: 0 });
+  S.score.flown(c, stars);
+  c.pub.flown = stars;
+  wheelsDown(S, c);
+  return true;
+}
+function wheelsDown(S, c) {
   F.touchDown(c, c.way, S.dir);
   if (c.stand) extendToStand(S, c);
-  c.phase = "rollout"; c.touchV = c.v;
+  c.phase = "rollout";
   S.score.landed(c);
-  S.emit("landed", c, { x: c.x, z: c.z });
+  S.emit("landed", c);
 }
 function rolloutStep(S, c, dt) {
   taxi(S, c, dt);
-  if (S.runway.busyBy === c.id && c.s / STEP >= c.clearPose) {
-    S.runway.busyBy = null;
-    c.phase = "taxiIn";
-  }
+  if (c.s / STEP < c.clearPose) return;
+  if (S.runway.busyBy === c.id) S.runway.busyBy = null;
+  c.phase = "taxiIn";
 }
 function taxi(S, c, dt) {
   c.mover.s = c.s; c.mover.v = c.v;
@@ -178,9 +187,8 @@ function taxiInStep(S, c, dt) {
   if (!c.stand) { if (c.want !== "stand") setWant(S, c, "stand"); return; }
   if (c.s < c.track.length - 0.3 || c.v > 0.05) return;
   c.phase = "parked"; c.v = 0; c.parkedAt = S.t;
-  S.score.parked(c);
   S.emit("parked", c, { stand: c.stand });
-  if (c.row.depAt === null) { c.done = true; c.row.status = "night"; } else setWant(S, c, "service");
+  if (c.row.depAt === null) { c.done = true; c.row.status = "night"; S.score.nightStop(c); } else setWant(S, c, "service");
 }
 
 // ---- departure ----
@@ -199,15 +207,15 @@ function startPush(S, c) {
   S.score.pushed(c);
 }
 function pushbackStep(S, c, dt) {
-  c.mover.s = c.s; c.mover.v = c.v;
-  if (c.s >= c.pushEnd * STEP - 0.6) {
-    c.wait = (c.wait ?? 3.2) - dt; c.v = 0;                  // tug goes off, engines spool up
-    if (c.wait <= 0) { c.phase = "taxiOut"; c.s = c.pushEnd * STEP + 0.01; }
+  const end = c.pushEnd * STEP;
+  if (c.s >= end - 0.01) {
+    c.s = end; c.v = 0; c.acc = 0; c.mover.s = end; c.mover.v = 0;
+    c.wait = (c.wait ?? 3.2) - dt;                           // tug goes off, engines spool up
+    if (c.wait <= 0) c.phase = "taxiOut";
     return;
   }
-  S.traffic.drive(c.mover, S.step);
-  F.rollStep(c, dt);
-  if (c.v < 0.5 && c.mover.res >= c.pushEnd && c.s < c.pushEnd * STEP - 0.6) c.s = Math.min(c.pushEnd * STEP, c.s + 0.5 * dt);
+  taxi(S, c, dt);
+  c.s = Math.min(c.s, end);
 }
 function taxiOutStep(S, c, dt) {
   taxi(S, c, dt);
@@ -220,9 +228,23 @@ export function nextDecision(S) {
   for (const c of S.planes) if (inAir(c)) best = Math.min(best, (c.toGo - F.DECIDE_AT) / Math.max(60, c.v));
   return best;
 }
-export const RUN_TIME = { S: 17, M: 20, L: 25, XL: 27 };
+export const RUN_TIME = { S: 17, M: 19, L: 22, XL: 24 };
 export const gapIsSafe = (S, c) => nextDecision(S) > RUN_TIME[c.size];
-export const canGo = (S, c) => S.runway.busyBy === null && !S.runway.blocked && c.mover.res >= c.holdPose && c.s > c.holdPose * STEP - 25;
+/** Free, or the landed plane is on its way out and will be gone before anybody reaches the runway from the hold. */
+const freeForTakeoff = S => {
+  if (S.runway.busyBy === null) return true;
+  const o = S.planes.find(p => p.id === S.runway.busyBy);
+  return !!o && o.phase === "rollout" && !o.rolling && (o.clearPose * STEP - o.s) / Math.max(5, o.v) < 3.5;
+};
+/** Free, or the plane in front lifts off before this one touches down. */
+const freeForLanding = (S, c) => {
+  if (S.runway.busyBy === null) return true;
+  const o = S.planes.find(p => p.id === S.runway.busyBy);
+  if (!o) return true;
+  const { rot, acc } = TYPES[o.type];
+  return o.phase === "climb" || (o.phase === "takeoff" && Math.max(0, rot - o.v) / acc + 1.6 < c.toGo / c.v - 1);
+};
+export const canGo = (S, c) => freeForTakeoff(S) && !S.runway.blocked && c.mover.res >= c.holdPose && c.s > c.holdPose * STEP - 25;
 
 export function lineUp(S, c) {
   c.want = null; c.queued = false; c.phase = "lineup"; c.run = false;
@@ -263,8 +285,9 @@ export function stepPlane(S, c, dt) {
   c.engines += Math.max(-dt / 3, Math.min(dt / 1.6, power - c.engines));
   if (c.phase === "taxiOut" || c.phase === "lineup") c.flaps = Math.min(0.4, c.flaps + dt / 6);
   if (c.phase === "taxiIn") c.flaps = Math.max(0, c.flaps - dt / 6);
-  if (c.want && patienceOf(S, c) <= 0 && c.want !== "land") {
+  if (c.want && !c.event && c.want !== "land" && patienceOf(S, c) <= 0) {
     if (!c.expired) { c.expired = true; S.score.expired(c); }
+    S.score.waited(c, dt);
     if (S.t - c.wantSince > c.wantMax + AUTO_AFTER) S.staff.autoAnswer(c);
   }
 }
@@ -276,11 +299,10 @@ export function publish(S, c, f) {
   o.x = p.x + (c.x - p.x) * f; o.y = p.y + (c.y - p.y) * f; o.z = p.z + (c.z - p.z) * f;
   o.h = wrap(p.h + wrap(c.h - p.h) * f); o.pitch = p.pitch + (c.pitch - p.pitch) * f; o.roll = p.roll + (c.roll - p.roll) * f;
   o.speed = c.v; o.gear = c.gear; o.flaps = c.flaps; o.engines = c.engines; o.lights = c.phase !== "parked" || c.v > 0;
-  o.stand = c.stand; o.want = c.event ? "fix" : c.want; o.patience = patienceOf(S, c); o.cleared = c.cleared || c.queued;
+  o.stand = c.stand; o.want = c.event ? "fix" : c.want; o.patience = c.event ? c.event.left / c.event.total : patienceOf(S, c); o.cleared = c.cleared || c.queued;
   o.canFly = inAir(c) && c.toGo > 1400 && c.toGo < 5600 && S.runway.busyBy === null && !S.runway.blocked
     && !S.planes.some(q => q !== c && inAir(q) && q.toGo < c.toGo);
   o.risky = o.want === "takeoff" && !(canGo(S, c) && gapIsSafe(S, c));
   o.etaS = inAir(c) || c.phase === "landing" ? Math.max(0, c.toGo / Math.max(60, c.v)) : c.row.depAt !== null && c.parkedAt !== undefined ? c.row.depAt - S.t : 0;
   o.late = c.row.depAt !== null && !c.climbing && c.leftAt === undefined && S.t > c.row.depAt + 9;
 }
-export { EXIT_INFO };

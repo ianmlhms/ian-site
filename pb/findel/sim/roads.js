@@ -10,7 +10,7 @@ const ROAD = {
   e0: [475, -470], e1: [475, -430.3], e2: [475, -388], e3: [475, -347], e4: [475, -305], w0: [454.6, -520], w1: [454.6, -470], w2: [454.6, -430], w3: [454.6, -388.2], w4: [454.6, -347], w5: [454.6, -305],
   x0: [525, -430.3], X1: [555, -430.3], x2: [577, -430.3], i0: [577, -400], i1: [577, -340], i2: [577, -290],
   j0: [743, -450], X3: [743, -424.5], j1: [742, -404], j2: [738, -392], j3: [738, -340], j4: [738, -285],
-  g0: [400, -388.2], X4: [370, -388.2], X5: [346, -388.2], g1: [322, -398], g2: [300, -411], g3: [210, -411], g4: [135, -411], g5: [60, -411], g6: [-15, -411], g7: [-70, -411],
+  g0: [400, -388.2], X4: [370, -388.2], X5: [346, -388.2], g1: [322, -398], g2: [300, -407], g3: [210, -407], g4: [135, -407], g5: [60, -407], g6: [-15, -407], g7: [-70, -407],
   zd: [1560, -590], z0: [1398, -590], z1: [1398, -505], z2: [1398, -425], z3: [1398, -350], z4: [1398, -270], y0: [1680, -590], y1: [1680, -515], y2: [1680, -440], y3: [1680, -365], y4: [1680, -290],
 };
 const LINKS = "dep-n0 dep-n1 n1-n2 n2-a0 a0-a1 a1-a2 a2-a3 a3-a4 n0-e0 e0-e1 e1-e2 e2-e3 e3-e4 w0-w1 w1-w2 w2-w3 w3-w4 w4-w5 e3-w4 e1-x0 x0-X1 X1-x2 x2-i0 i0-i1 i1-i2 a2-j0 j0-X3 X3-j1 j1-j2 j2-j3 j3-j4 w3-g0 g0-X4 X4-X5 X5-g1 g1-g2 g2-g3 g3-g4 g4-g5 g5-g6 g6-g7 zd-z0 z0-z1 z1-z2 z2-z3 z3-z4 zd-y0 y0-y1 y1-y2 y2-y3 y3-y4"
@@ -51,7 +51,7 @@ for (const s of STANDS) {
   if (s.id === "A2") ACCESS[s.id] = { corner: true, nodes: ["a3", "a4"] };
   else if (/^A1[24]$/.test(s.id)) ACCESS[s.id] = FRONT("z", -545, "dep", "n1", "n2");
   else if (s.id[0] === "A") ACCESS[s.id] = FRONT("z", -516, "a0", "a1", "a2", "a3", "a4");
-  else if (s.id[0] === "G") ACCESS[s.id] = FRONT("z", -411, "g2", "g3", "g4", "g5", "g6", "g7");
+  else if (s.id[0] === "G") ACCESS[s.id] = FRONT("z", -407, "g2", "g3", "g4", "g5", "g6", "g7");
   else if (s.id[0] === "Z") ACCESS[s.id] = s.x > 1600 ? FRONT("x", 1680, "y0", "y1", "y2", "y3", "y4") : FRONT("x", 1398, "z0", "z1", "z2", "z3", "z4");
   else if (s.x < 460) ACCESS[s.id] = FRONT("x", 454.6, "w0", "w1", "w2", "w3", "w4", "w5");
   else if (s.x < 520) ACCESS[s.id] = FRONT("x", 475, "n0", "e0", "e1", "e2", "e3", "e4");
@@ -64,9 +64,9 @@ function dock(kind, size, type) {
   const { nose, half, body } = SIZES[size], chord = { S: 2, M: 3, L: 6, XL: 7 }[size];
   switch (kind) {
     case "stairs": return { x: nose - (size === "S" ? 4 : 5), side: -1, off: body + 4 };
-    case "bags": return { x: chord + (nose - chord) * 0.32, side: 1, off: body + 4.2 };
-    case "catering": return { x: nose - 4.5, side: 1, off: body + 4.6 };
-    case "fuel": return { x: chord + 6, side: 1, off: half * 0.7, along: true };
+    case "bags": return { x: size === "S" ? 4.2 : chord + (nose - chord) * 0.32, side: 1, off: body + 4.2 };
+    case "catering": return { x: nose - (size === "S" ? 3 : 4.5), side: 1, off: body + 4.6 };
+    case "fuel": return size === "S" ? { x: 5, side: -1, off: 11, along: true } : { x: chord + 6, side: 1, off: half * 0.7, along: true };
     case "bus": return { x: nose - 3, side: -1, off: body + 13.5, along: true };
     case "belt": return type === "jumbo" ? { x: nose + 6.5, side: 1, off: 0, head: true } : { x: chord + (nose - chord) * 0.5, side: -1, off: body + 5.5 };
     case "deice": return { x: chord + 7, side: -1, off: half * 0.55, along: true };
@@ -78,7 +78,7 @@ function dock(kind, size, type) {
 function dockLine(standId, kind, size, type) {
   const stand = STAND_BY_ID[standId], access = ACCESS[standId], c = Math.cos(stand.h), s = Math.sin(stand.h);
   const world = (x, w) => ({ x: stand.x + c * x - s * w, z: stand.z + s * x + c * w });
-  const d = dock(kind, size, type);
+  const d = access.rear && kind === "fuel" ? { x: size === "S" ? 3.5 : 6.5, side: -1, off: 10 } : dock(kind, size, type);
   if (access.corner) {                                          // A2: only from the left front
     const w = -(kind === "fuel" ? 16 : d.off), x = kind === "bags" ? 13 : kind === "fuel" ? 9.5 : d.x;
     if (d.head) return [{ x: 824, z: -516 }, world(x + 1, -14), world(x, -3), world(x, 0)];
@@ -116,13 +116,18 @@ function roadBetween(from, fromNodes, to, toNodes) {
   return best;
 }
 
-function pack(points, reverse) {
+/** `end` = heading of the last piece when it matters: the vehicle straightens up over the last metres. */
+function pack(points, reverse, end = null) {
   const smooth = roundPath(points, STEP, TURN), n = smooth.length, x = new Float64Array(n), z = new Float64Array(n), h = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const a = smooth[Math.max(0, i - 1)], b = smooth[Math.min(n - 1, i + 1)];
     x[i] = smooth[i].x; z[i] = smooth[i].z;
     const raw = Math.atan2(b.z - a.z, b.x - a.x) + (reverse ? Math.PI : 0);
     h[i] = i ? h[i - 1] + wrap(raw - h[i - 1]) : raw;
+  }
+  if (end !== null) {
+    const pull = i => { const f = Math.max(0, 1 - (reverse ? i : n - 1 - i) / 5); h[i] += wrap(end - h[i]) * f; };
+    for (let i = 0; i < n; i++) pull(i);
   }
   return { x, z, h, n, length: (n - 1) * STEP, reverse, stops: reverse ? [] : crossingStops(x, z, n) };
 }
@@ -144,8 +149,9 @@ export function sampleRoad(path, s, out) {
 
 export const areaOf = standId => standId[0] === "Z" ? "cargo" : "pax";
 export const slotOf = (area, index) => ({ x: DEPOT[area].x + DEPOT[area].dx * (index % DEPOT[area].count), z: DEPOT[area].z });
-const homeNodes = { pax: ["dep", "n1", "n0"], cargo: ["zd"] };
+const homeNodes = { pax: ["dep", "n1", "n2", "n0"], cargo: ["zd"] };
 
+const headingOf = line => Math.atan2(line.at(-1).z - line.at(-2).z, line.at(-1).x - line.at(-2).x);
 const nodesNear = point => Object.keys(ROAD).sort((a, b) => Math.hypot(ROAD[a][0] - point.x, ROAD[a][1] - point.z) - Math.hypot(ROAD[b][0] - point.x, ROAD[b][1] - point.z)).slice(0, 3);
 
 /**
@@ -163,7 +169,7 @@ export function drivePlan(from, to) {
     startNodes = ACCESS[from.stand].nodes;
     const next = roadBetween(onRoad, startNodes, goal, goalNodes)[0] ?? goal, l = Math.hypot(next.x - onRoad.x, next.z - onRoad.z) || 1;
     const away = { x: onRoad.x - (next.x - onRoad.x) / l * 9, z: onRoad.z - (next.z - onRoad.z) / l * 9 };   // back out, nose to where we go next
-    legs.push(pack([...line].reverse().concat(away), true));
+    legs.push(pack([...line].reverse().concat(away), true, headingOf(line)));
     start = away;
   } else if (from.pushed) {                                     // a tug on the lane drives home over the empty stand
     const line = dockLine(from.stand, "tug", from.size, from.type), stand = STAND_BY_ID[from.stand];
@@ -176,6 +182,6 @@ export function drivePlan(from, to) {
   }
   const road = roadBetween(lead.at(-1) ?? start, startNodes, goal, goalNodes);
   const line = [...lead, ...road, ...(target ? [] : [goal])].filter((p, i, list) => !i || Math.hypot(p.x - list[i - 1].x, p.z - list[i - 1].z) > 1);
-  legs.push(pack([start, ...(line.length > 1 ? keepRight(line) : line), ...(target ?? [slot])], false));
+  legs.push(pack([start, ...(line.length > 1 ? keepRight(line) : line), ...(target ?? [slot])], false, target && headingOf(target)));
   return legs;
 }

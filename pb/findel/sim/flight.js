@@ -8,7 +8,7 @@ export const TOUCHDOWN = 250;        // metres past the threshold
 export const DECIDE_AT = 560;        // metres to touchdown where a plane commits or goes around
 export const FINAL_AT = 2300;
 const GLIDE = 0.06, FLARE = 260, LINE_START = 100, AIR_END = 1400;
-const STRIP = 45;                    // |z| below this belongs to the runway
+const STRIP = 33;                    // |z| below this belongs to the runway
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const approachTo = (value, target, step) => value + clamp(target - value, -step, step);
@@ -161,7 +161,7 @@ export function rollStep(c, dt) {
 export function runStep(c, dt) {
   const type = TYPES[c.type], aligned = Math.abs(c.z) < 0.6 && c.s / STEP > c.holdPose + 4 && Math.abs(Math.sin(c.h)) < 0.03;
   if (aligned) c.run = true;
-  const target = c.run ? type.rot * 1.2 : Math.min(26, 1.45 * limitAt(c.track, c.s + c.v * 0.3));
+  const target = c.run ? type.rot * 1.2 : Math.min(24, 1.3 * limitAt(c.track, c.s + c.v * 0.3));
   setSpeed(c, target, c.run ? type.acc : 4.5, 5, dt);
   c.s += c.v * dt;
   sample(c.track, c.s, c);

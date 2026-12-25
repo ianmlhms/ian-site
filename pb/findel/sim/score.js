@@ -1,9 +1,95 @@
 // Money, points, mood, chain and the report card.
+import { TYPES } from "./types.js";
+import { patienceOf } from "./plane.js";
+
+/** Money for one complete turnaround on time; a third comes with the landing. */
+export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500 };
+const SIZE_POINTS = { S: 1, M: 1.4, L: 2, XL: 2.4 };
+const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
+const CHAIN_CAP = 20;
+const STAR_LINES = [0.55, 0.82];
+
 export function createScore(S, career) {
-  const { state } = S;
-  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, bestChain: 0, flown: 0, bestLanding: 0 };
+  const { state, kit } = S;
+  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0 };
+  const airlines = {};
+  let moodSum = 0, moodCount = 0;
+  const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, flights: 0 };
+  const points = amount => { state.points += Math.round(amount); };
+  const upset = (c, amount) => { c.mood = Math.max(0, Math.min(1, c.mood - amount)); };
+  function money(c, amount) {
+    const rounded = Math.round(amount);
+    state.dayMoney += rounded; state.money = career.money + state.dayMoney;
+    S.emit("money", c, { amount: rounded });
+  }
+  function chain(n) {
+    if (n === 0) { state.chain = 0; return; }
+    state.chain += n;
+    stats.bestChain = Math.max(stats.bestChain, state.chain);
+    points(Math.min(state.chain, CHAIN_CAP) * 2);
+    if (state.chain % 5 === 0) S.emit("chain", null, { amount: state.chain });
+  }
+  const seats = c => Math.round(TYPES[c.type].pax * 0.85);
+
   return {
-    answered() {}, wentAround() { stats.goArounds++; }, landed() { stats.landed++; }, parked() {}, pushed() {}, departed() { stats.departed++; stats.flights++; }, expired() {}, step() {},
-    report: () => ({ stars: 1, points: state.points, money: state.dayMoney, onTime: 1, flights: stats.flights, pax: stats.pax, tips: [] }),
+    /** A want was answered by the player (not by staff). Must be called before the want is cleared. */
+    answered(c, p = patienceOf(S, c)) {
+      points(8 + 14 * p);
+      if (p > 0.45) chain(1);
+      else if (p <= 0) chain(0);
+    },
+    expired(c) { stats.expired++; upset(c, 0.2); chain(0); S.emit("late", c); },
+    wentAround(c) { stats.goArounds++; upset(c, kit.calm ? 0.14 : 0.28); chain(0); },
+    waited(c, dt) { upset(c, 0.006 * dt); },
+    solved(c, p) { points(20 + 20 * p); if (p > 0) chain(1); },
+    missedEvent(c) { if (c) upset(c, 0.15); chain(0); },
+    landed(c) {
+      stats.landed++;
+      points(30 * SIZE_POINTS[c.size]);
+      money(c, FEE[c.type] * 0.33 * kit.pay);
+    },
+    flown(c, stars) {
+      stats.flown++; stats.bestLanding = Math.max(stats.bestLanding, stars);
+      points(60 + 70 * stars); upset(c, -0.08 * stars);
+      if (stars > 1) chain(stars - 1);
+      money(c, FEE[c.type] * 0.12 * stars);
+    },
+    /** Off the stand: this is where on time or late is decided. */
+    pushed(c) {
+      c.onTime = S.t <= c.row.depAt + ON_TIME;
+      stats[c.onTime ? "onTime" : "late"]++;
+      if (!c.onTime) { upset(c, 0.12); if (!c.lateSaid) S.emit("late", c); }
+    },
+    departed(c) {
+      stats.departed++; stats.flights++;
+      stats.pax += seats(c); stats.tons += TYPES[c.type].tons;
+      const line = lineOf(c);
+      line.flights++; if (c.onTime) line.onTime++; if (c.mood >= 0.7) line.happy++;
+      moodSum += c.mood; moodCount++;
+      points((c.onTime ? 80 : 30) * SIZE_POINTS[c.size] * (0.6 + 0.4 * c.mood));
+      money(c, FEE[c.type] * 0.67 * kit.pay * (c.onTime ? 1 : 0.65) * (0.55 + 0.45 * c.mood));
+    },
+    /** Stays over night: counts for people and mood, not for departures. */
+    nightStop(c) { stats.pax += seats(c); lineOf(c).flights++; moodSum += c.mood; moodCount++; },
+    step() {
+      if (S.step % 15) return;
+      let sum = moodSum, count = moodCount;
+      for (const c of S.planes) if (!c.climbing && !c.done) { sum += c.mood; count++; }
+      state.happy = count ? Math.min(1, sum / count + kit.happy) : 1;
+    },
+    report() {
+      const planned = S.rows.filter(row => row.depAt !== null).length;
+      const onTime = planned ? stats.onTime / planned : 1, happy = moodCount ? Math.min(1, moodSum / moodCount + kit.happy) : 0;
+      const grade = 0.5 * onTime + 0.5 * happy, stars = grade >= STAR_LINES[1] ? 3 : grade >= STAR_LINES[0] ? 2 : 1;
+      const bonus = Math.round((150 + 0.12 * state.dayMoney) * (stars - 1) + 200 * kit.tier);
+      const tips = [];
+      if (stats.goArounds >= 2) tips.push("goArounds");
+      if (stats.late > planned * 0.3) tips.push(kit.staff.dispatch ? "late" : "service");
+      if (stats.expired >= 4) tips.push(kit.tier >= 2 ? "staff" : "waiting");
+      if (!stats.flown) tips.push("fly");
+      if (stars === 3 && !tips.length) tips.push("perfect");
+      return { stars, points: state.points + (stars - 1) * 100, money: state.dayMoney + bonus, bonus, onTime, happy, flights: stats.flights, landed: stats.landed, pax: stats.pax, tons: stats.tons,
+        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, airlines, tips };
+    },
   };
 }

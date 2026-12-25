@@ -2,9 +2,9 @@
 import { roundPath, SIZES } from "../airport.js";
 
 export const STEP = 5;
-const SIDE_GRIP = 4.2;        // m/s^2 sideways in a taxi turn
+const SIDE_GRIP = 4.8;        // m/s^2 sideways in a taxi turn
 const TAXI_BRAKE = 3.2;
-export const TAXI_SPEED = 28, APRON_SPEED = 15, PUSH_SPEED = 6.5, MIN_TURN_SPEED = 7;
+export const TAXI_SPEED = 32, APRON_SPEED = 17, EXIT_SPEED = 48, PUSH_SPEED = 6.5, MIN_TURN_SPEED = 7;
 const APRON_Z = -292;         // north of this line is apron
 
 const wrap = angle => angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2));
@@ -35,7 +35,7 @@ function speedLimits(points, h, cap, brake) {
   return v;
 }
 
-const taxiCap = point => point.z < APRON_Z ? APRON_SPEED : TAXI_SPEED;
+const taxiCap = point => point.z < APRON_Z ? APRON_SPEED : point.z > -62 ? EXIT_SPEED : TAXI_SPEED;
 
 /** Rough points -> ground track. `reverse`: the plane is pushed tail first along it. */
 export function groundTrack(rough, { reverse = false, cap = reverse ? PUSH_SPEED : taxiCap, turn } = {}) {
@@ -56,7 +56,7 @@ export function joinTracks(a, b) {
   const join = (p, q) => { const out = new Float64Array(a.n + b.n - 1); out.set(p); out.set(q.subarray(1), a.n); return out; };
   const result = { n: a.n + b.n - 1, x: join(a.x, b.x), z: join(a.z, b.z), h: join(a.h, b.h.map(value => value + shift)), v: join(a.v, b.v), y: null, length: 0, boxes: null };
   result.length = (result.n - 1) * STEP;
-  result.v[a.n - 1] = 0.6;
+  result.v[a.n - 1] = 0.4;
   for (let i = a.n - 2; i >= 0; i--) result.v[i] = Math.min(result.v[i], Math.sqrt(result.v[i + 1] ** 2 + 2 * 1.2 * STEP));
   return result;
 }
