@@ -88,30 +88,27 @@ const COLOUR = /* glsl */`{
     c = mix(c, c * vec3(0.68, 0.67, 0.66), plinth * 0.72);
     vec2 g = f / size; vec2 id = floor(g); float win = cellBox(g, halfS, far), r = h21(id), lit = step(pat == 2.0 ? 0.56 : 0.50, h21(id + 17.0)) * step(0.0, f.y);
     // Village house: painted window frames, sills, optional coloured shutters, and a front entrance door on the ground floor
-    float isDoor = 0.0;
+    float doorBay = 0.0;
     if (pat == 1.0) {
       float doorCol = floor(mod(vSeed * 1.37, 4.0));
-      float doorBay = step(abs(mod(id.x, 4.0) - doorCol), 0.1) * gf;
-      if (doorBay > 0.5 && far < 0.85) {
-        vec2 dg = vec2(fract(g.x), f.y / 2.35);
-        float dBox = smoothstep(0.22, 0.19, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.02, 0.96, dg.y);
-        float dFr = smoothstep(0.27, 0.23, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.08, 1.01, dg.y);
-        float sPick = fract(vSeed * 0.37);
-        vec3 dCol = sPick < 0.25 ? vec3(0.16, 0.24, 0.18) : sPick < 0.5 ? vec3(0.32, 0.14, 0.14) : sPick < 0.75 ? vec3(0.15, 0.20, 0.30) : vec3(0.30, 0.21, 0.13);
-        c = mix(c, vec3(0.82, 0.80, 0.76), (dFr - dBox) * 0.85);
-        c = mix(c, dCol, dBox);
-        win *= 1.0 - max(dFr, dBox); isDoor = dBox;
-      }
-      if (far < 0.88) {
-        float fr = cellBox(g, halfS + vec2(0.04, 0.035), far);
-        c = mix(c, vec3(0.84, 0.83, 0.80), max(0.0, fr - win) * 0.85 * (1.0 - far) * (1.0 - isDoor));
-        // Subtle painted shutters on ~55% of houses
-        if (fract(vSeed * 0.61) > 0.45) {
-          float sh = cellBox(g, halfS + vec2(0.13, 0.01), far);
-          float shPick = fract(vSeed * 0.29);
-          vec3 shCol = shPick < 0.33 ? vec3(0.24, 0.33, 0.42) : shPick < 0.66 ? vec3(0.25, 0.34, 0.24) : vec3(0.46, 0.34, 0.26);
-          c = mix(c, shCol, max(0.0, sh - fr) * 0.85 * (1.0 - far) * (1.0 - isDoor));
-        }
+      doorBay = step(abs(mod(id.x, 4.0) - doorCol), 0.1) * gf;
+      vec2 dg = vec2(fract(g.x), f.y / 2.35);
+      float dBox = smoothstep(0.22, 0.19, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.02, 0.96, dg.y) * doorBay * (1.0 - far);
+      float dFr = smoothstep(0.27, 0.23, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.08, 1.01, dg.y) * doorBay * (1.0 - far);
+      float sPick = fract(vSeed * 0.37);
+      vec3 dCol = sPick < 0.25 ? vec3(0.16, 0.24, 0.18) : sPick < 0.5 ? vec3(0.32, 0.14, 0.14) : sPick < 0.75 ? vec3(0.15, 0.20, 0.30) : vec3(0.30, 0.21, 0.13);
+      c = mix(c, vec3(0.82, 0.80, 0.76), max(0.0, dFr - dBox) * 0.85);
+      c = mix(c, dCol, dBox);
+      win *= 1.0 - doorBay;
+      float fTmp;
+      float fr = cellBox(g, halfS + vec2(0.04, 0.035), fTmp);
+      c = mix(c, vec3(0.84, 0.83, 0.80), max(0.0, fr - win) * 0.85 * (1.0 - far) * (1.0 - doorBay));
+      // Subtle painted shutters on ~55% of houses (never on the front door bay)
+      if (fract(vSeed * 0.61) > 0.45) {
+        float sh = cellBox(g, halfS + vec2(0.13, 0.01), fTmp);
+        float shPick = fract(vSeed * 0.29);
+        vec3 shCol = shPick < 0.33 ? vec3(0.24, 0.33, 0.42) : shPick < 0.66 ? vec3(0.25, 0.34, 0.24) : vec3(0.46, 0.34, 0.26);
+        c = mix(c, shCol, max(0.0, sh - fr) * 0.85 * (1.0 - far) * (1.0 - doorBay));
       }
     }
     // Offices: glazed ground-floor lobby/entrance, horizontal spandrel bands, mullions and drawn blinds
@@ -120,19 +117,19 @@ const COLOUR = /* glsl */`{
       c *= 1.0 - 0.22 * spandrel;
       float mullion = groove(f.x, 1.85, 0.05) * (1.0 - far);
       c *= 1.0 - 0.10 * mullion;
-      // Ground-floor lobby glass & entrance canopy shadow
-      if (gf > 0.5) {
-        float lobby = cellBox(vec2(f.x / 3.7, f.y / 3.4), vec2(0.43, 0.42), far);
-        win = max(win, lobby * 0.92);
-        float canopy = smoothstep(0.22, 0.0, abs(f.y - 3.28));
-        c = mix(c, vec3(0.18, 0.20, 0.22), canopy * 0.85);
-        lit = max(lit, 0.72 * lobby);
-      }
+      // Ground-floor lobby glass & entrance canopy shadow (computed unconditionally to keep fwidth derivatives uniform)
+      float fTmp;
+      float lobby = cellBox(vec2(f.x / 3.7, f.y / 3.4), vec2(0.43, 0.42), fTmp) * gf;
+      win = max(win, lobby * 0.92);
+      float canopy = smoothstep(0.22, 0.0, abs(f.y - 3.28)) * gf;
+      c = mix(c, vec3(0.18, 0.20, 0.22), canopy * 0.85);
+      lit = max(lit, 0.72 * lobby);
     }
     // Flats: horizontal slab/balcony ledges and ground entrance
     if (pat == 17.0) {
       c *= 1.0 - 0.16 * groove(f.y, 2.9, 0.12);
-      float fr = cellBox(g, halfS + vec2(0.03, 0.03), far);
+      float fTmp;
+      float fr = cellBox(g, halfS + vec2(0.03, 0.03), fTmp);
       c = mix(c, vec3(0.76, 0.76, 0.74), max(0.0, fr - win) * 0.7 * (1.0 - far));
     }
     float blind = pat == 2.0 ? smoothstep(0.55, 0.92, r) * step(fract(g.y), 0.55) * 0.35 : 0.0;
@@ -179,11 +176,11 @@ const COLOUR = /* glsl */`{
     vec2 wg = vec2(f.x / 2.6, (f.y - 2.75) / 1.45 + 0.5);
     float wBox = cellBox(wg, vec2(0.39, 0.42), g1) * step(1.9, f.y) * step(f.y, 3.6);
     float wFr = cellBox(wg, vec2(0.43, 0.46), g1) * step(1.82, f.y) * step(f.y, 3.68);
-    // Periodic service roller door bay (every 13 m) and pedestrian door (offset 6.5 m)
-    float bayX = mod(f.x + vSeed * 0.3, 13.0);
-    float roller = smoothstep(1.85, 1.75, abs(bayX - 3.2)) * step(0.0, f.y) * smoothstep(3.55, 3.42, f.y);
-    float pDoor = smoothstep(0.65, 0.56, abs(bayX - 9.2)) * step(0.0, f.y) * smoothstep(2.25, 2.15, f.y);
-    float awning = smoothstep(1.0, 0.85, abs(bayX - 9.2)) * smoothstep(0.16, 0.0, abs(f.y - 2.38));
+    // Periodic service roller door bay (every 13 m) and pedestrian door (offset 6.5 m), anti-aliased with fwidth
+    float bayX = mod(f.x + vSeed * 0.3, 13.0), wx = fwidth(f.x) * 0.75 + 0.08, wy = fwidth(f.y) * 0.75 + 0.08;
+    float roller = smoothstep(1.8 + wx, 1.8 - wx, abs(bayX - 3.2)) * step(0.0, f.y) * smoothstep(3.5 + wy, 3.5 - wy, f.y);
+    float pDoor = smoothstep(0.62 + wx, 0.62 - wx, abs(bayX - 9.2)) * step(0.0, f.y) * smoothstep(2.22 + wy, 2.22 - wy, f.y);
+    float awning = smoothstep(0.95 + wx, 0.95 - wx, abs(bayX - 9.2)) * smoothstep(0.16 + wy, 0.0, abs(f.y - 2.38));
     wBox *= 1.0 - max(roller, pDoor); wFr *= 1.0 - max(roller, pDoor);
     c = mix(c, vec3(0.24, 0.27, 0.30), max(0.0, wFr - wBox) * 0.85);
     vec3 wPane = mix(vec3(0.05, 0.08, 0.10), uSky.rgb * 0.58, clamp(fres + 0.18, 0.0, 1.0));

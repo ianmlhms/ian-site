@@ -76,15 +76,12 @@ export function buildCars(THREE, { slots, flat, groundY, quality, material }) {
   const smooth = (u) => u * u * (3 - 2 * u);
   return {
     meshes: [parked, moving],
-    quality(q) { parked.count = Math.min(still.length, PARKED[q] ?? PARKED.medium); },
+    quality(q) {
+      parked.count = Math.min(still.length, PARKED[q] ?? PARKED.medium);
+      moving.count = Math.min(n, parkers.length + (MOVING[q] ?? MOVING.medium));
+    },
     update(dt) {
-      for (let i = 0; i < cars.length; i++) {
-        const o = cars[i], r = o.road; o.s += o.v * dt; if (o.s >= r.long) { o.s %= r.long; o.seg = 1; } const s = o.back ? r.long - o.s : o.s;
-        if (o.back) { if (o.seg === 1 && s > r.at[1]) o.seg = r.at.length - 1; while (o.seg > 1 && r.at[o.seg - 1] > s) o.seg--; } else while (o.seg < r.at.length - 1 && r.at[o.seg] < s) o.seg++;
-        const a = r.pts[o.seg - 1], b = r.pts[o.seg], l = r.at[o.seg] - r.at[o.seg - 1] || 1, f = (s - r.at[o.seg - 1]) / l, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, d = o.back ? -1 : 1, off = r.kind < 2 ? (i % 2 ? 1.9 : -1.9) : r.w / 4 * d;
-        place(moving, i, a[0] + (b[0] - a[0]) * f - uz * off, r.y[o.seg - 1] + (r.y[o.seg] - r.y[o.seg - 1]) * f, a[1] + (b[1] - a[1]) * f + ux * off, Math.atan2(uz * d, ux * d), Math.atan2((r.y[o.seg] - r.y[o.seg - 1]) * d, l));
-      }
-      // Car-park cars: enter aisle -> curve into bay -> dwell parked -> back out -> drive down exit aisle
+      // Car-park cars sit at indices 0..parkers.length-1 so dynamic quality drops only trim distant road cars
       for (let j = 0; j < parkers.length; j++) {
         const pk = parkers[j];
         pk.phase = (pk.phase + dt) % pk.cycle;
@@ -105,7 +102,14 @@ export function buildCars(THREE, { slots, flat, groundY, quality, material }) {
           const f = smooth((u - 0.76) / 0.24);
           x = pk.amx + (pk.ax1 - pk.amx) * f; y = pk.ym + (pk.y1 - pk.ym) * f; z = pk.amz + (pk.az1 - pk.amz) * f; h = pk.aisleH;
         }
-        place(moving, cars.length + j, x, y, z, h, 0);
+        place(moving, j, x, y, z, h, 0);
+      }
+      const roadActive = Math.min(cars.length, Math.max(0, moving.count - parkers.length));
+      for (let i = 0; i < roadActive; i++) {
+        const o = cars[i], r = o.road; o.s += o.v * dt; if (o.s >= r.long) { o.s %= r.long; o.seg = 1; } const s = o.back ? r.long - o.s : o.s;
+        if (o.back) { if (o.seg === 1 && s > r.at[1]) o.seg = r.at.length - 1; while (o.seg > 1 && r.at[o.seg - 1] > s) o.seg--; } else while (o.seg < r.at.length - 1 && r.at[o.seg] < s) o.seg++;
+        const a = r.pts[o.seg - 1], b = r.pts[o.seg], l = r.at[o.seg] - r.at[o.seg - 1] || 1, f = (s - r.at[o.seg - 1]) / l, ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, d = o.back ? -1 : 1, off = r.kind < 2 ? (i % 2 ? 1.9 : -1.9) : r.w / 4 * d;
+        place(moving, parkers.length + i, a[0] + (b[0] - a[0]) * f - uz * off, r.y[o.seg - 1] + (r.y[o.seg] - r.y[o.seg - 1]) * f, a[1] + (b[1] - a[1]) * f + ux * off, Math.atan2(uz * d, ux * d), Math.atan2((r.y[o.seg] - r.y[o.seg - 1]) * d, l));
       }
       moving.instanceMatrix.needsUpdate = true;
     },
@@ -163,6 +167,7 @@ export function buildSocks(THREE, { chunk }) {
       transformed.z += sin(ph) * amp + sin(ph * 2.15 + 1.1) * amp * 0.35;
       transformed.y += cos(ph * 1.35 + 0.6) * amp * 0.55;`,
   }, 'findel-sock');
+  sockMat.defines = { ATM_ACTOR: 1 };
 
   const mesh = new THREE.InstancedMesh(g, sockMat, SOCKS.length);
   mesh.name = 'socks'; mesh.frustumCulled = false; mesh.castShadow = false;

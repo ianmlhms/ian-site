@@ -59,6 +59,7 @@ export function buildBirds(THREE, { quality }) {
     vertexPars: 'attribute float aWing; attribute float aPhase; uniform float uTime;',
     vertex: 'float cyc = sin(uTime * 0.55 + aPhase); float flapOn = smoothstep(-0.15, 0.35, cyc); float flap = sin(uTime * 7.8 + aPhase * 3.1) * 0.42 * flapOn + 0.10 * (1.0 - flapOn); transformed.y += aWing * flap;',
   }, 'findel-birds');
+  material.defines = { ATM_ACTOR: 1 };
 
   const mesh = new THREE.InstancedMesh(g, material, maxN);
   mesh.name = 'birds'; mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = false;
@@ -151,14 +152,14 @@ export function buildTram(THREE, { data, slots, groundY, material }) {
   const route = buildTramRoute(data, groundY);
   const CARS = 7, STEP = 6.65;
   const q = new Solid(THREE, slots); q.seed = 2;
-  // Unit car centred at (0, 0, 0) pointing along +x: colourful lower body (tinted by instanceColor), untinted (seed 254) glass, roof and lights
+  // Unit car centred at (0, 0, 0) pointing along +x: colourful lower body (tinted by instanceColor), untinted (seed 254) glass and roof
   q.box(0, 0, 6.3, 2.65, 0.15, 1.22, 0xffffff, 0, { roof: null });
   q.seed = 254;
   q.box(0, 0, 6.3, 2.62, 1.22, 2.68, 0x8ea2a8, PAT.glass, { roof: null });
   q.box(0, 0, 6.32, 2.66, 2.68, 3.25, 0xe4e6e4, 0, { roof: 0xb6bab8 });
-  // Headlight / taillight strips on ends
-  q.quad([3.17, 0.55, 0.95], [3.17, 0.55, -0.95], [3.17, 0.95, -0.95], [3.17, 0.95, 0.95], 0xfff0cc, PAT.lamp);
-  q.quad([-3.17, 0.55, -0.95], [-3.17, 0.55, 0.95], [-3.17, 0.95, 0.95], [-3.17, 0.95, -0.95], 0xd02018, PAT.lamp);
+  // Dark windscreen / coupler ends so coupled car gaps never glow like headlights at night
+  q.quad([3.16, 0.45, 1.05], [3.16, 0.45, -1.05], [3.16, 2.55, -1.05], [3.16, 2.55, 1.05], 0x262e34);
+  q.quad([-3.16, 0.45, -1.05], [-3.16, 0.45, 1.05], [-3.16, 2.55, 1.05], [-3.16, 2.55, -1.05], 0x262e34);
   const geo = q.build(material).geometry;
 
   const mesh = new THREE.InstancedMesh(geo, material, CARS);
