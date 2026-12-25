@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { planePicture } from './airport.js';
 
 
-export const JOB_ICON = Object.freeze({ fly: 'joystick', marshal: 'staff', push: 'push', takeoff: 'takeoff' });
+export const JOB_ICON = Object.freeze({ fly: 'joystick', marshal: 'staff', push: 'push', takeoff: 'takeoff', fuel: 'fuel' });
 const HOWTO_KEY = 'findel_howto_v1', RESULT_MS = 2600, TICKS = 6;
 
 export const deviceWay = () => (globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches ? 'keys' : 'touch');
@@ -134,7 +134,7 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
     goal(text) { once('goal', text ?? '', v => { goal.hidden = !v; goal.textContent = v; changed(); }); },
     result(stars, money) {
       clearTimeout(resultTimer);
-      result.innerHTML = `<span class="fi-jobstars">${[1, 2, 3].map(n => `<i${n <= stars ? ' class="on"' : ''}>★</i>`).join('')}</span><b>${esc(t(stars === 1 ? 'job.paid1' : 'job.paid', { n: stars, money: moneyText(Math.max(0, money)) }))}</b>`;
+      result.innerHTML = `<span class="fi-jobstars">${[1, 2, 3].map(n => `<i${n <= stars ? ' class="on"' : ''}>★</i>`).join('')}</span><b>${esc(money < 0 ? t('job.botched', { money: moneyText(-money) }) : t(stars === 1 ? 'job.paid1' : 'job.paid', { n: stars, money: moneyText(money) }))}</b>`;
       result.hidden = false; changed();
       resultTimer = setTimeout(() => { result.hidden = true; changed(); }, RESULT_MS);
     },

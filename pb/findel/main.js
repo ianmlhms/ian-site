@@ -42,7 +42,7 @@ const testing = new URLSearchParams(location.search).has('test');
 const FADE_MS = 360, SCENE_S = 1 / 60;
 const HOME_CITY = 'Lëtzebuerg';
 const TICKED = new Set(['landed', 'parked', 'serviceDone', 'departed']);      // the airport did it: a tick at the plane, no message
-const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff' };
+const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff', fuel: 'fuel' };
 const STAND_CHOICES = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
 const CAMERA_CARD_S = 25;
 const CAM = { hold: 6, opening: 4.5, keep: 6, look: 200, bus: 150 };        // the player's own view lasts this long after the last touch
@@ -101,9 +101,11 @@ async function start() {
   let calm = 0, hold = 0, ramp = 0, look = null, ahead = null, forced = false, lessonFor = 0, lessonId = null, cutAt = 0, asked = '', hovered = null;
   let lastSky = '', frozen = false, fading = null, welcome = null;
 
+  /** a weather the player chose wins; on random the day may bring its own (the first snow) */
+  const weatherChoice = () => (settings.weather && settings.weather !== 'random' ? settings.weather : sim?.state.weatherHint ?? 'random');
   function sky(minute, instant = false) {
     if (frozen) return;
-    const weather = weatherAt(settings.weather, daySeed, minute), time = hourAt(settings.time, minute), key = `${weather}|${time.toFixed(2)}`;
+    const weather = weatherAt(weatherChoice(), daySeed, minute), time = hourAt(settings.time, minute), key = `${weather}|${time.toFixed(2)}`;
     if (key === lastSky && !instant) return; lastSky = key; env.set({ weather, time, instant }); audio.ambience(env);
   }
   env.onFlash = () => audio.play('thunder');
@@ -210,7 +212,7 @@ async function start() {
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
     ui.screen('daystart', {
       week: kind === 'week', day: kind === 'week' ? week() % 52 + 1 : c.day,
-      flights: sim.state.schedule, forecast: { weather: weatherAt(settings.weather, daySeed, 360), time: settings.time },
+      flights: sim.state.schedule, forecast: { weather: weatherAt(weatherChoice(), daySeed, 360), time: settings.time },
       newAirline: kind === 'week' ? null : signed,
       theme: sim.state.theme, endless: sim.state.endless, weekInfo: sim.state.week,
     });
@@ -275,6 +277,7 @@ async function start() {
     const base = { id: 'job', order: 2, type: p.type, airline: p.airline };
     if (job === 'marshal') return { ...base, standId: p.stand, start: 42, sway: 0.6, cruise: 4.2, creep: 1.7, brake: p.size === 'S' ? 2.3 : 2 };
     if (job === 'push') return { ...base, standId: p.stand, boost: 1.5, limit: 40 };
+    if (job === 'fuel') return { ...base, standId: p.stand };
     return { ...base, order: 1, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
   };
   /** a job by hand draws its own tug and truck: the airport's vehicles at that plane stay out of the picture */
@@ -311,7 +314,7 @@ async function start() {
       actors.update(handsOff(sim.state), 0, 0);
       extraFlow.start(ACTIVITY[job], null, { preset, done: (res) => {
         const done = Boolean(res), stars = !done || res.facts?.retry ? 0 : res.stars;   // out of time: the airport tries again, nothing earned
-        fade(() => { backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, stars || null); if (!stars) ui.toast('helped'); }, { supersede: true });
+        fade(() => { backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, done ? stars : null); if (!stars) ui.toast('helped'); }, { supersede: true });
       } }).catch((e) => { console.warn('[findel] hand job failed', e); ui.toast('jobFail'); backToDay(id, { type: 'handEnd', plane: id, job, result: { stars: 0, done: false } }, null); });
     });
   }
@@ -322,7 +325,8 @@ async function start() {
     send(command); sim.step(0.034); heard(sim.events(), command.job ? translate(lang.get(), `gain.${command.job}`) : translate(lang.get(), 'gain.fly')); actors.update(sim.state, 0, 0);
     if (mode !== 'day') return;
     back();
-    if (stars != null) ui.day.result(stars, Math.round(sim.state.money - before));
+    const paid = Math.round(sim.state.money - before);
+    if (stars != null && (stars || paid < 0)) ui.day.result(stars, paid);      // botched costs, and says so
   }
 
   // ---- what the screen says about the day ----

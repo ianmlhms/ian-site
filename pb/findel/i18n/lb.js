@@ -317,7 +317,7 @@ export default {
   'choice.time': 'dauert {n} s', 'choice.earn': '+{money}', 'choice.cost': 'kascht {money}', 'choice.free': 'keng Suen', 'choice.happy': 'd\'Leit si frou', 'choice.unhappy': 'd\'Leit sinn net frou',
   'toast.crooked': 'D\'Trap steet schif, dat dauert méi laang.', 'toast.tugAgain': 'Den Trakter muss nach eng Kéier usetzen.', 'toast.abort': 'Start ofgebrach: hie probéiert et nach eng Kéier.',
   'hand.how': 'Wéi geet dat?',
-  'gain.landing': 'Landung', 'gain.departure': 'Depart', 'gain.fly': 'Selwer gelant', 'gain.marshal': 'Eragewénkt', 'gain.push': 'Zréckgedréckt', 'gain.takeoff': 'Selwer gestart',
+  'gain.landing': 'Landung', 'gain.departure': 'Depart', 'job.botched': 'Dat ass schif gaangen: −{money}', 'gain.fuel': 'Getankt', 'gain.fly': 'Selwer gelant', 'gain.marshal': 'Eragewénkt', 'gain.push': 'Zréckgedréckt', 'gain.takeoff': 'Selwer gestart',
   'goalLine': '{name}: {money} vun {price}', 'goalLine.enough': 'Du hues genuch fir: {name} (den Owend)', 'goalLine.contract': 'Kontrakt mat {name}', 'hud.guest': 'Gaascht', 'toast.jobFail': 'Dat huet net geklappt. De Fluchhafe mécht et.',
   'toast.helped': 'De Fluchhafen huet et gemaach.', 'skip.on': '▶▶ bis zum nächste Fliger', 'skip.now': 'Weider ▶▶', 'set.skip': 'Waardezäit iwwersprangen',
   'view.overview': 'Iwwersiicht', 'view.plane': 'Fliger', 'view.mine': 'Deng Usiicht', 'view.auto': 'Auto',
