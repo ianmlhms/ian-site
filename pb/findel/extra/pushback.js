@@ -112,11 +112,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     pullBtn?.setAttribute('aria-pressed', String(pull));
   };
   // acts on the press, not on the release: a held finger never gives a click on iPad. Inside a day Drécken only starts, the tug lets go by itself.
-  const press = (label, cls, fn) => {
-    const btn = hud.addButton(label, { cls, onHold: (on) => { if (on) fn(); } });
-    btn?.addEventListener?.('click', (e) => { if (!e.detail) fn(); });   // keyboard
-    return btn;
-  };
+  const press = (label, cls, fn) => hud.addButton(label, { cls, onHold: (on) => { if (on) fn(); }, onClick: (e) => { if (!e.detail) fn(); } });   // detail 0 = keyboard
   const pushBtn = press(tr('pushback.btn.push'), 'sign', () => setDrive(job || !holdPush, false));
   const pullBtn = press(tr('pushback.btn.pull'), '', () => setDrive(false, !holdPull));
 

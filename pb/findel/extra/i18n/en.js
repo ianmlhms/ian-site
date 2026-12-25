@@ -53,7 +53,7 @@ export default {
   'takeoff.fact.gates': 'Gates',
   'takeoff.dial.vr': 'Up at',
   'takeoff.btn.thrust': 'Thrust',
-  'takeoff.btn.rotate': 'Rotate',
+  'takeoff.btn.rotate': 'Up',
 
   // 2. Pushback
   'pushback.plane.prop': 'Propeller (Stand V10)',
