@@ -340,7 +340,7 @@ export default {
   'sum.wish': 'Wonsch erfëllt: {name}',
   'sum.total': 'Haut verdéngt',
   'sum.week': 'Den Dag vun der Woch zielt fir d\'Ranglëscht, net fir deng Keess.',
-  'airport.paid': '−{money} kaaft',
+  'airport.paid': '−{money} bezuelt',
   'airport.gained': '+{money} Zil: {name}',
   'day.arr': 'Kënnt',
   'day.dep': 'Flitt',
