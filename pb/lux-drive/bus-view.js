@@ -6,6 +6,7 @@ import { createRailGround } from './rail-ground.js';
 
 const THREE = window.THREE;
 const NEAR = { low: 0, medium: 55, high: 80 };           // m: how far the detailed bus is drawn
+const SOFT = 1.2;                                         // m before and behind an axle that count for its height
 const FAR = 1100;                                         // m: beyond it a bus is a dot
 const LED = Object.freeze({ width: 128, height: 24, dot: 4, on: 'rgb(255,168,28)', off: 'rgb(16,13,9)' });
 
@@ -40,7 +41,9 @@ function toGeometry(a, count) {
 }
 
 export function createBusView({ scene, env, sim, surface, deckNetwork, quality }) {
-  const level = createRailGround(surface, deckNetwork);
+  const ground = createRailGround(surface, deckNetwork);
+  /** The road under an axle, over the length of a suspension: the small steps at the ends of the bridges do not jerk the bus. */
+  const level = (x, z, dx, dz) => (ground(x, z, dx, dz) + ground(x + dx * SOFT, z + dz * SOFT, dx, dz) + ground(x - dx * SOFT, z - dz * SOFT, dx, dz)) / 3;
   const rows = [], firstRow = sim.lines.map((line) => { const at = rows.length; for (const [, ...text] of line.route.boards) rows.push({ line: line.route.line, text }); return at; });
   const boards = drawBoards(rows), material = createBusMaterial(env, boards.texture, boards.slots);
   const group = new THREE.Group();

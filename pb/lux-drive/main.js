@@ -538,7 +538,7 @@ async function boot() {
     tramSim.setObstacle(car.state.x, car.state.z);
     trams.update(dt, camera.position.x, camera.position.z);
     busSim.setObstacle(car.state.x, car.state.z, car.state.heading, car.state.vx, car.state.vz);
-    buses.update(dt, camera.position.x, camera.position.z);
+    buses.update(started ? dt : 0, camera.position.x, camera.position.z);      // (the first bus waits in front of the player behind the start screen)
     streetLights.update(camera.position.x, camera.position.z);
     benchView.update(camera.position.x, camera.position.z);
 

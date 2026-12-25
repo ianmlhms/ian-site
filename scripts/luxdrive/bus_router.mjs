@@ -2,7 +2,7 @@
  * edge, so a line never turns on the spot: at its ends it goes round a block or a roundabout.  Used by bake_bus_routes.mjs. */
 import { isCarRoad } from '../../pb/lux-drive/road-index.js';
 
-const KIND_COST = { primary: 1, primary_link: 1.1, secondary: 1, secondary_link: 1.1, tertiary: 1, tertiary_link: 1.1, trunk: 1.4, trunk_link: 1.6, unclassified: 1.15, residential: 1.3, living_street: 4, service: 3, motorway: 50, motorway_link: 50, road: 2 };
+const KIND_COST = { primary: 1, primary_link: 1.1, secondary: 1, secondary_link: 1.1, tertiary: 1, tertiary_link: 1.1, trunk: 1.4, trunk_link: 1.6, unclassified: 1.15, residential: 1.3, living_street: 4, motorway: 50, motorway_link: 50, road: 2 };
 const TURN_FEE = [[0.5, 0], [1.2, 25], [1.9, 50], [2.4, 400]];       // rad -> m; a sharper turn is not allowed
 const TRAM_FEE = 12;                                                 // times the length, where the lane lies on the rails
 const MIN_ONEWAY = 3.1, MIN_TWOWAY = 6;                              // m
@@ -10,6 +10,7 @@ const STOP_REACH = 14;                                               // m from a
 const MAX_TURN = 2.4;
 const REUSE_FEE = 6;                                                 // a line passes a lane once
 
+/** avoid: names of streets no line may use. */
 export function createBusRouter(roads, tracks, avoid = new Set()) {
   const nodes = new Map(), edges = [], out = [];
   const nodeOf = (p) => { const k = `${Math.round(p[0] * 5)},${Math.round(p[1] * 5)}`; let n = nodes.get(k); if (n === undefined) { n = nodes.size; nodes.set(k, n); out.push([]); } return n; };
@@ -17,7 +18,7 @@ export function createBusRouter(roads, tracks, avoid = new Set()) {
   for (const t of tracks) for (let i = 0; i < t.pts.length; i += 2) { const k = `${Math.floor(t.pts[i] / 4)},${Math.floor(t.pts[i + 1] / 4)}`; (rails.get(k) || rails.set(k, []).get(k)).push([t.pts[i], t.pts[i + 1]]); }
   const railGap = (x, z) => { let b = 9; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const p of rails.get(`${Math.floor(x / 4) + a},${Math.floor(z / 4) + c}`) || []) b = Math.min(b, Math.hypot(p[0] - x, p[1] - z)); return b; };
   for (const r of roads) {
-    if (!isCarRoad(r) || r.tunnel || avoid.has(r.id) || r.width < (r.oneway ? MIN_ONEWAY : MIN_TWOWAY)) continue;
+    if (!isCarRoad(r) || r.kind === 'service' || r.tunnel || avoid.has(r.name) || r.width < (r.oneway ? MIN_ONEWAY : MIN_TWOWAY)) continue;
     const add = (a, b, i) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 0.05) return;

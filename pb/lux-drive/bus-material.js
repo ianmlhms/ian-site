@@ -81,8 +81,8 @@ const FRAGMENT = `
     }
     if (${is('glass')}) {
       float edge = pow(1.0 - facing, 3.0);
-      vec3 c = mix(paintLightW(vC, N, 0.7, 1.0, vWorld), mirrored(N, V), 0.30 + 0.55 * edge);
-      float a = gl_FrontFacing ? mix(mix(0.52, 0.94, edge), mix(0.20, 0.7, edge), uNight) : mix(0.30, 0.16, uNight);
+      vec3 c = mix(paintLightW(vC, N, 0.7, 1.0, vWorld), mirrored(N, V), 0.16 + 0.62 * edge);
+      float a = gl_FrontFacing ? mix(mix(0.62, 0.95, edge), mix(0.20, 0.7, edge), uNight) : mix(0.30, 0.16, uNight);
       gl_FragColor = vec4(applyFogW(c, vDist, vWorld.y) * a, a); return;
     }
     vec3 c;
@@ -93,7 +93,7 @@ const FRAGMENT = `
       bool within = ${is('inside')} || ${is('paint')} && !gl_FrontFacing;
       vec3 albedo = ${is('paint')} && !gl_FrontFacing ? vec3(0.50, 0.51, 0.52) : vC;
       c = paintLightW(albedo * (within ? 1.0 : 1.0 - 0.12 * uWet), N, mix(within ? 0.55 : 1.0, 0.8, uCloud * 0.6), within ? 0.95 : 1.15, vWorld);
-      if (within) c = mix(c, albedo * vec3(1.06, 0.98, 0.82) * (0.62 + 0.30 * abs(N.y) + 0.12 * N.x), uNight);
+      if (within) c = mix(c, albedo * vec3(1.06, 0.98, 0.82) * (0.72 + 0.34 * abs(N.y) + 0.12 * N.x), uNight);
       else if (${is('paint')}) c += mirrored(N, V) * 0.10 * pow(1.0 - facing, 2.0) * (1.0 - uNight);
       else if (${is('window')}) { c = mix(c, mirrored(N, V), 0.26 + 0.4 * pow(1.0 - facing, 3.0)); c = mix(c, vec3(0.95, 0.82, 0.55) * 0.62, 0.85 * uNight); }
       else if (${is('head')}) c = mix(max(c, vec3(0.80, 0.82, 0.84)), vec3(1.0, 0.98, 0.90), uNight);

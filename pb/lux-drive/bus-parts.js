@@ -111,7 +111,7 @@ function createSkin(xr, xf) {
     else if (t <= a3) { x = xr + RR + (t - a2); z = W; nx = 0; nz = 1; }
     else if (t <= a4) { const a = (t - a3) / RF; nx = Math.sin(a); nz = Math.cos(a); x = xf - RF + nx * RF; z = W - RF + nz * RF; }
     else { x = xf; z = Math.max(0, end - t); nx = 1; nz = 0; }
-    if (x > xf - RF) { x += 0.10 * (1 - (z / W) ** 2) - 0.10; const k = clamp01((x - (xf - 0.9)) / 0.8); x -= k * k * (y > Y.sill ? (y - Y.sill) * 0.10 : (Y.sill - y) * 0.03); }     // (the front bows and leans back)
+    const k = clamp01((x - xf + RF) / RF) ** 2; x -= k * (0.10 * (z / W) ** 2 + (y > Y.sill ? (y - Y.sill) * 0.10 : (Y.sill - y) * 0.03));     // (the front bows and leans back)
     const i = off - inset(y);
     return [x + nx * i, y, (z + nz * i) * side];
   }
@@ -120,8 +120,7 @@ function createSkin(xr, xf) {
     const e = 0.012, p = raw(side, t, y, off), a = raw(side, Math.max(0, t - e), y, off), b = raw(side, Math.min(end, t + e), y, off), y0 = Math.min(y, Y.roof - 0.012), c = raw(side, t, y0 - e, off), d = raw(side, t, y0 + e, off);
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
     let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const l = Math.hypot(...n) || 1; n = n.map((q) => (q / l) * (side > 0 ? -1 : 1));
-    if (n[1] < -0.2) n = n.map((q) => -q);
+    const l = Math.hypot(...n) || 1; n = n.map((q) => (q / l) * side);
     return { p, n };
   }
   return { at, end, tx: (x) => a2 + (x - xr - RR), tz: (z) => end - z, tzRear: (z) => z, corner: [a3, a4], cornerRear: [a1, a2], x: (t) => raw(1, t, 1, 0)[0] };
@@ -168,7 +167,7 @@ function buildSide(m, skin, side, x0, x1, { arches, doors, windows, stripes }, f
     if (!door) {
       patch(m, skin, side, skin.tx(w[0]), skin.tx(w[1]), Y.sill, Y.glass, COL.band);
       patch(m, skin, side, skin.tx(w[0]), skin.tx(w[1]), Y.glass, Y.header, COL.glass, { kind: fine ? KIND.glass : KIND.window });
-    } else if (!fine) patch(m, skin, side, skin.tx(w[0]), skin.tx(w[1]), Y.skirt, Y.header, COL.band, { kind: KIND.window });
+    } else if (!fine) { patch(m, skin, side, skin.tx(w[0]), skin.tx(w[1]), Y.skirt, 0.8, COL.band); patch(m, skin, side, skin.tx(w[0]), skin.tx(w[1]), 0.8, Y.header, COL.band, { kind: KIND.window }); }
     x = w[1];
   }
   patch(m, skin, side, skin.tx(x0), skin.tx(x1), Y.header, Y.band, COL.band);
@@ -213,7 +212,7 @@ function buildFront(m, skin, fine) {
     // the board: each half shows its half of the picture (the driver's left is the picture's right)
     patch(m, skin, side, T(0.86), T(0), Y.header + 0.02, Y.band - 0.02, COL.black, { kind: KIND.board, nt: 2, off: 0.014, uv: side > 0 ? [0, 0, 0.5, 1] : [1, 0, 0.5, 1] });
     // the head light: a slanted eye round the corner
-    const h0 = T(0.60), h1 = lerp(a3, a4, 0.38), low = (t) => lerp(0.80, 0.74, clamp01((h0 - t) / (h0 - h1))), high = (t) => lerp(0.86, 1.02, clamp01((h0 - t) / (h0 - h1)));
+    const h0 = T(0.60), h1 = lerp(a3, a4, 0.38), low = (t) => lerp(0.80, 0.76, clamp01((h0 - t) / (h0 - h1))), high = (t) => lerp(0.855, 0.985, clamp01((h0 - t) / (h0 - h1)));
     if (fine) patch(m, skin, side, h1 - 0.03, h0 + 0.03, (t) => low(t) - 0.025, (t) => high(t) + 0.025, COL.band, { nt: 5, off: 0.006, kind: KIND.dark });
     patch(m, skin, side, h1, h0, low, high, COL.lamp, { nt: fine ? 5 : 1, off: 0.013, kind: KIND.head });
     if (fine) { patch(m, skin, side, T(0.78), T(0.62), 0.42, 0.50, COL.lamp, { off: 0.01, kind: KIND.head }); patch(m, skin, side, lerp(a3, a4, 0.1), lerp(a3, a4, 0.34), 0.78, 0.98, COL.amber, { off: 0.012, kind: KIND.amber }); }
@@ -228,7 +227,7 @@ function buildFront(m, skin, fine) {
   // the mirrors on their arms
   for (const side of [1, -1]) {
     const y = side > 0 ? 2.62 : 2.42, arm = [[NOSE - 0.42, y, W - 0.05], [NOSE + 0.02, y + 0.03, W + 0.13], [NOSE + 0.15, y - 0.12, W + 0.17], [NOSE + 0.15, y - 0.30, W + 0.17]];
-    for (let i = 0; i + 1 < arm.length; i++) { const [a, b] = [arm[i], arm[i + 1]], w = 0.028; m.quad([a[0], a[1] - w, a[2] * side], [b[0], b[1] - w, b[2] * side], [b[0], b[1] + w, b[2] * side], [a[0], a[1] + w, a[2] * side], [0, 0, side], COL.band, KIND.dark); m.quad([a[0] - w, a[1], (a[2] - w) * side], [b[0] - w, b[1], (b[2] - w) * side], [b[0] + w, b[1], (b[2] + w) * side], [a[0] + w, a[1], (a[2] + w) * side], [0, 1, 0], COL.band, KIND.dark); }
+    for (let i = 0; i + 1 < arm.length; i++) { const [a, b] = [arm[i], arm[i + 1]], w = 0.034; m.quad([a[0], a[1] - w, a[2] * side], [b[0], b[1] - w, b[2] * side], [b[0], b[1] + w, b[2] * side], [a[0], a[1] + w, a[2] * side], [0, 0, side], COL.band, KIND.dark); m.quad([a[0] - w, a[1], (a[2] - w) * side], [b[0] - w, b[1], (b[2] - w) * side], [b[0] + w, b[1], (b[2] + w) * side], [a[0] + w, a[1], (a[2] + w) * side], [0, 1, 0], COL.band, KIND.dark); }
     const c = [NOSE + 0.14, (W + 0.17) * side], r = (dy, rx, rz) => ({ c: [c[0], y - 0.52 + dy, c[1]], r: rx, ry: rz });
     m.tube([r(-0.27, 0.01, 0.01), r(-0.25, 0.05, 0.085), r(-0.18, 0.075, 0.115), r(0.18, 0.075, 0.115), r(0.25, 0.05, 0.085), r(0.27, 0.01, 0.01)], 'y', 8, COL.band, KIND.dark);
     m.quad([c[0] - 0.078, y - 0.72, c[1] - 0.085], [c[0] - 0.078, y - 0.72, c[1] + 0.085], [c[0] - 0.078, y - 0.33, c[1] + 0.085], [c[0] - 0.078, y - 0.33, c[1] - 0.085], [-1, 0, 0], [0.55, 0.62, 0.68], KIND.dark);
@@ -244,8 +243,8 @@ function buildBack(m, skin, xr, fine) {
     patch(m, skin, side, 0, a1, 1.42, Y.band, COL.band);
     patch(m, skin, side, 0, a2, Y.band, Y.roof, COL.white, { nt: fine ? 4 : 2, ny: fine ? 4 : 2 });
     patch(m, skin, side, 0, 0.84, 1.56, 2.30, COL.glass, { kind: KIND.window, off: 0.006 });
-    const lamp = (y0, y1, color, kind) => patch(m, skin, side, lerp(a1, a2, 0.12), lerp(a1, a2, 0.72), y0, y1, color, { kind, nt: fine ? 2 : 1, off: 0.012 });
-    if (fine) { patch(m, skin, side, lerp(a1, a2, 0.02), lerp(a1, a2, 0.82), 0.80, 1.50, COL.band, { nt: 2, off: 0.006 }); lamp(1.32, 1.46, COL.tail, KIND.tail); lamp(1.17, 1.29, COL.amber, KIND.amber); lamp(0.84, 0.95, COL.clear, KIND.paint); }
+    const lamp = (y0, y1, color, kind) => patch(m, skin, side, lerp(a1, a2, 0.12), lerp(a1, a2, 0.72), y0, y1, color, { kind, nt: fine ? 4 : 1, off: 0.02 });
+    if (fine) { patch(m, skin, side, lerp(a1, a2, 0.02), lerp(a1, a2, 0.82), 0.80, 1.50, COL.band, { nt: 6, off: 0.006 }); lamp(1.32, 1.46, COL.tail, KIND.tail); lamp(1.17, 1.29, COL.amber, KIND.amber); lamp(0.84, 0.95, COL.clear, KIND.paint); }
     lamp(fine ? 0.98 : 0.86, fine ? 1.14 : 1.44, COL.tail, KIND.tail);
     if (fine) { patch(m, skin, side, 0.55, 0.85, 0.40, 0.48, COL.tail, { off: 0.01, kind: KIND.tail }); for (let i = 0; i < 4; i++) patch(m, skin, side, 0, 0.62, 0.98 + i * 0.085, 1.03 + i * 0.085, COL.podDark, { off: 0.006 }); patch(m, skin, side, 0, 0.26, 0.66, 0.78, COL.plate, { off: 0.012 }); }
     const halo = 0.42, z = 1.10 * side;
@@ -318,7 +317,7 @@ export function buildBus(fine = true) {
   // ---- the 12 m bus (of the long bus: the front section up to the joint)
   const skin = createSkin(TAIL, NOSE), stripes = stripeEdges(NOSE - RF, TAIL + RR), xa = TAIL + RR, xb = NOSE - RF;
   const doors = [[0.80, 2.05], [-3.75, -2.45], [-8.35, -7.15]];
-  const cabin = [0.80, 2.05], left = [cabin, ...windowsOf(0.72, -5.2, fine ? 4 : 1), ...windowsOf(-5.2, -8.9, fine ? 3 : 1)], right = [...windowsOf(0.72, -2.45, fine ? 2 : 1), ...windowsOf(-3.75, -7.10, fine ? 2 : 1)];
+  const cabin = [0.80, 2.05], left = [cabin, ...windowsOf(0.72, -5.2, fine ? 4 : 2), ...windowsOf(-5.2, -8.9, fine ? 3 : 1)], right = [...windowsOf(0.72, -2.45, fine ? 2 : 1), ...windowsOf(-3.75, -7.10, 2)];
   buildSide(m, skin, 1, xa, xb, { arches: [0, AXLE2], doors, windows: right, stripes }, fine);
   buildSide(m, skin, -1, xa, xb, { arches: [0, AXLE2], doors, windows: left, stripes }, fine);
   buildFront(m, skin, fine);

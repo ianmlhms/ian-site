@@ -15,7 +15,7 @@ const SIDE_AIR = 0.3;                 // m of air beside the body to a thing the
 const STOP_GAP = 2.6;                 // m the bus leaves to what it stops behind
 const FULL_BRAKE = 4.5;               // m/s2 when something is suddenly in the way
 const STOP_MARGIN = 0.25;             // m: "at the stop"
-const ZONE = Object.freeze({ step: 2, bus: 2.95, tram: 3.2, tramBeside: 2.75, apart: 40, cell: 4, before: 2, room: 3, tramHalfLength: 24, safe: 2, gone: 1.5 });
+const ZONE = Object.freeze({ step: 2, bus: 2.95, lane: 1.6, tram: 3.2, tramBeside: 2.75, apart: 40, cell: 4, before: 2, room: 3, tramHalfLength: 24, safe: 2, gone: 1.5 });
 const TRAM_ACCEL = 1.1, TRAM_TOP = 17;      // the fastest a tram can come (config.js TRAM)
 const NOSE = BUS.solo.sections[0].nose;
 
@@ -77,7 +77,7 @@ export function findZones(lines, tracks) {
       if (b.track !== undefined) { if (d < (Math.abs(cos) > 0.94 ? ZONE.tramBeside : ZONE.tram)) trams.push(b); continue; }
       const L = lines[a.line].length, along = a.line === b.line ? Math.min(Math.abs(a.s - b.s), L - Math.abs(a.s - b.s)) : Infinity;
       if (along < ZONE.apart || d > ZONE.bus) continue;
-      if (cos > 0.9 && d < 0.9) continue;                  // the same lane in the same direction: a bus follows the other
+      if (cos > 0.9 && Math.abs((b.x - a.x) * a.dz - (b.z - a.z) * a.dx) < ZONE.lane) continue;                  // the same lane in the same direction: a bus follows the other
       others.push(b);
     }
     if (others.length || trams.length) marks[a.line].push({ s: a.s, others, trams });
@@ -131,7 +131,7 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
       const spec = BUS[type];
       let s = line.wrap(first + (k * line.length) / line.route.buses.length);
       for (let tries = 0; tries < 400 && zones[li].some((z) => inZone(z, line.length, s - spec.length - 3, s + NOSE + 4)); tries++) s = line.wrap(s + 2);
-      buses.push({ id: buses.length, line: li, type, spec, s, v: 0, stop: 0, mode: 'run', timer: 0, doors: 0, brake: 0, spin: 0, waits: '', held: -1,
+      buses.push({ id: buses.length, line: li, type, spec, s, v: 0, stop: 0, mode: 'run', timer: 0, doors: 0, brake: 0, spin: 0, waits: '', held: new Uint8Array(zones[li].length),
         sections: spec.sections.map((q) => ({ fx: 0, fz: 0, rx: 0, rz: 0, dx: 1, dz: 0, cx: 0, cz: 0, half: (q.nose + q.base + q.tail) / 2 })) });
     });
   });
@@ -244,7 +244,11 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
     const brakeWay = (bus.v * bus.v) / (2 * BUS.decel) + 6;
     for (let i = 0; i < list.length; i++) {
       const z = list[i], d = zoneWay(bus, z);
-      if (d < 0 || d > brakeWay || bus.held === z.lock * 4096 + i) continue;
+      if (bus.held[i]) {                                   // (taken: given back when the tail is out of it, zoneWay then counts to the next round)
+        if (d > brakeWay + 40) { bus.held[i] = 0; if (--inside[z.lock] === 0) { owner[z.lock] = -1; ownerZone[z.lock] = -1; } }
+        continue;
+      }
+      if (d < 0 || d > brakeWay) continue;
       const span = z.to - z.from + bus.spec.length;
       let free = owner[z.lock] < 0 || ownerZone[z.lock] === bus.line * 4096 + i;
       if (free) { const room = lookAhead(bus, d + span + ZONE.room); free = room.gap >= d + span + ZONE.room || room.speed > 4; }
@@ -254,7 +258,7 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
         for (const c of z.trams) if (tramComes(c, time + 2)) { free = false; break; }
       }
       if (free) {
-        if (d < 3 || d < brakeWay - 5) { owner[z.lock] = bus.id; ownerZone[z.lock] = bus.line * 4096 + i; inside[z.lock] += 1; bus.held = z.lock * 4096 + i; bus.heldZone = i; }
+        if (d < 3 || d < brakeWay - 5) { owner[z.lock] = bus.id; ownerZone[z.lock] = bus.line * 4096 + i; inside[z.lock] += 1; bus.held[i] = 1; }
         continue;
       }
       const v = Math.sqrt(2 * BUS.decel * Math.max(0, d - 0.6));
@@ -273,10 +277,6 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
     }
     bus.s = line.wrap(bus.s + way); bus.spin += way;
     bus.brake = bus.v < before - 0.2 * dt || (bus.v === 0) ? 1 : 0;
-    if (bus.held >= 0) {
-      const z = list[bus.heldZone];
-      if (zoneWay(bus, z) > 0 && zoneWay(bus, z) > brakeWay + 40) { const lock = z.lock; bus.held = -1; inside[lock] -= 1; if (inside[lock] === 0) { owner[lock] = -1; ownerZone[lock] = -1; } }
-    }
     if (toStop - way <= STOP_MARGIN && bus.v < 0.8) { bus.v = 0; bus.mode = 'dwell'; bus.timer = BUS.dwell; bus.brake = 1; }
     pose(bus, bus.s);
   }
