@@ -133,7 +133,7 @@ function tierPanel(t, lang, nextTier, money, rep, isNext = false) {
       </div>
       <div class="fi-req">
         <div class="fi-req-row"><span>${icon('star')}${esc(t('airport.rep'))}</span><b>${fmtRep(Math.min(rep, nextTier.rep))} / ${fmtRep(nextTier.rep)}</b></div>
-        ${meter(rep * 10, nextTier.rep * 10, `${t('airport.rep')}: ${fmtRep(rep)} / ${fmtRep(nextTier.rep)}`)}
+        ${meter(rep * 10, nextTier.rep * 10, `${t('airport.rep')}: ${fmtRep(rep)} / ${fmtRep(nextTier.rep)}`)}${rep < nextTier.rep - 1e-9 ? `<small class="fi-rep-how">${esc(t('airport.repHow'))}</small>` : ''}
       </div>
     </div>
   </section>`;

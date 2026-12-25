@@ -691,3 +691,8 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-trouble{position:absolute;left:-12px;top:-12px;display:grid;place-items:center;width:28px;height:28px;border:2px solid #15171c;border-radius:14px;background:#ff8a3d;color:#15171c}
 .fi-trouble[hidden]{display:none}.fi-trouble .fi-ic{width:16px;height:16px}
 .fi-choice{min-width:0;overflow-wrap:anywhere}
+.fi-contract-top{justify-content:flex-start}
+.fi-contract summary::after{content:'›';margin-left:8px;font-size:22px;transform:rotate(90deg)}
+.fi-contract details[open] summary::after{transform:rotate(-90deg)}
+.fi-board .fi-moves-more{display:block;padding:6px 14px;font-size:12.5px;color:#d2d4dc;text-align:center}
+.fi-rep-how{font-size:12.5px;color:var(--fi-muted);line-height:1.35}

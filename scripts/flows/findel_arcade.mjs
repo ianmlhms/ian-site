@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { REPO, runIfMain } from "./lib.mjs";
 
-const TILE = '{id:"findel",name:"Findel",emoji:"✈️",group:"drive",thumb:"pb/thumbs/surf.webp",desc:"",cats:["action"],tags:[],src:"pb/findel.html"},\n';
+const TILE = '{id:"findel",name:"Findel",emoji:"✈️",group:"drive",thumb:"pb/thumbs/surf.webp",desc:"",cats:["action"],tags:[],src:"pb/findel.html",format:"findel"},\n';
 
 export const flow = {
   name: "findel_arcade", fullChromium: true, touch: true, viewport: { width: 390, height: 844 },

@@ -216,7 +216,7 @@ async function start() {
     welcome = signed; signed = null;
   }
   function begin() {
-    mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
+    mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel', format: 'findel' } : null);
     if (window.Arcade) window.Arcade.startRun(); runTicket = {};
     ui.screen('hud', { career: activeCareer() }); ui.hud(sim.state, activeCareer());
     rig.enabled = true; sim.step(0.034); actors.update(sim.state, 0, 0);

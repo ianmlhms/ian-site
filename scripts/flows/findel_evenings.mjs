@@ -6,7 +6,7 @@ import path from "node:path";
 import { runIfMain } from "./lib.mjs";
 
 const WIDTHS = [[390, 844], [744, 1133], [1180, 820], [1440, 900], [844, 390]];
-const GROUPS = ["vehicles", "stands", "staff", "airlines", "buildings"];
+const GROUPS = ["vehicles", "stands", "airlines", "buildings", "staff"];
 
 export const flow = {
   name: "findel_evenings", fullChromium: true, touch: true, viewport: { width: 820, height: 1180 },
@@ -88,9 +88,12 @@ export const flow = {
         await page.waitForTimeout(1200); await picture(`e${evening}-3-new`); await fits(`e${evening}-new`);
         expect(await game((n) => window.__findel.career.owned.length === n + 1 && JSON.parse(localStorage.getItem("findel_save_v1")).c.owned.length === n + 1, before), `evening ${evening}: bought and saved`);
         console.log("    bought:", await page.locator(".fi-reveal").innerText().then((s) => s.replace(/\n/g, " · ")));
-        if (evening === 1 || evening > 5) { await page.tap("[data-a=revealClose]"); await page.waitForSelector(".fi-airport"); if (evening === 1) { expect((await page.locator(".fi-gained").count()) === 1, "evening 1: the goal money for the first purchase is named at the till"); await picture("e1-4-after"); await fits("e1-after"); } }
+        if (evening === 1 || evening > 5) { await page.tap("[data-a=revealClose]"); await page.waitForSelector(".fi-airport"); if (evening === 1) { expect((await page.locator(".fi-gained").count()) === 0, "evening 1: nothing is paid silently after shopping"); await picture("e1-4-after"); await fits("e1-after"); } }
       } else console.log("    nothing affordable:", await page.locator(".fi-next").innerText().then((s) => s.replace(/\n/g, " · ")).catch(() => "no card"));
+      const wallet = (await page.locator(".fi-wallet b").count()) ? await page.locator(".fi-wallet b").first().innerText().then(euros) : await game(() => window.__findel.career.money);      // the reveal after a purchase has no till
       await page.locator("[data-a=nextDay]").tap(); await page.waitForSelector("[data-a=go]", { timeout: 8000 });
+      const morning = await game(() => ({ bank: window.__findel.career.money, day: window.__findel.sim.state.money }));
+      expect(morning.bank === wallet && morning.day === wallet, `evening ${evening}: the till (${wallet}) is what the next morning starts with (${morning.bank}, ${morning.day})`);
     }
     step("the other cards"); await goto("/pb/findel.html?test=1"); await page.waitForSelector("[data-a=week]", { timeout: 60000 });
     await page.tap("[data-a=week]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await picture("week"); await fits("week");
