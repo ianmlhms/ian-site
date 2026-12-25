@@ -4,7 +4,7 @@ import { AIRLINES, TYPES, SPECIAL_TYPES, isCargo } from "./types.js";
 
 export const OPEN = 360, CLOSE = 1380, MIN_PER_S = 1.7;   // clock minutes; one play second is 1.7 minutes
 export const DAY_SECONDS = (CLOSE - OPEN) / MIN_PER_S;
-export const clockAt = t => OPEN + t * MIN_PER_S;
+export const clockAt = (t, rate = MIN_PER_S) => OPEN + t * rate;
 
 /** Seconds between touchdown and a finished turnaround when nobody dawdles. */
 const TURN = { S: 122, M: 136, L: 185, XL: 215 };

@@ -1,48 +1,43 @@
 // The life of one plane: which phase it is in, what it wants, when it may go on.
 import { STAND_BY_ID, fits, SIZES } from "../airport.js";
+import { cueArrivals } from "./days.js";
 import { TYPES, isCargo } from "./types.js";
 import { STEP, wrap, sample } from "./track.js";
 import * as F from "./flight.js";
 
-export const WANT_TIME = { stand: 38, service: 42, push: 42, takeoff: 45 };   // seconds until the ring is empty
-const AUTO_AFTER = 18;               // then the airport does it by itself, slowly and with a grumpy captain
-const SPAWN_GAP = 1500;
 const STRIP_FREE_Y = 12;
+const SPAWN_GAP = 1500;
+const RISKY_UNDER = 16;                 // seconds: an arrival this close has to go round if a take-off goes first
 const KEEP_GAP = 3900;               // metres to the plane in front on the approach
 
 export function createPlane(row, id) {
   const pub = {
     id, flight: row.flight, airline: row.airline, type: row.type, size: row.size, from: row.from, to: row.to, phase: "approach",
     x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, speed: 0, gear: 1, flaps: 0, engines: 0, lights: true,
-    stand: null, want: null, patience: 1, canFly: false, risky: false, cleared: false, special: !!row.special, service: {}, etaS: 0, late: false,
+    stand: null, want: null, ask: null, hand: null, patience: 1, canFly: false, risky: false, cleared: false, special: !!row.special, service: {}, etaS: 0, late: false,
   };
   return {
     pub, row, id, type: row.type, size: row.size, phase: "approach", x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, acc: 0, s: 0,
-    track: null, mover: null, stand: null, exit: null, cleared: false, attempts: 0, toGo: 0, mood: 1, want: null, wantSince: 0, wantMax: 1,
-    expired: false, climbing: false, circling: false, rolling: false, run: false, sinceTouch: 0, gear: 1, flaps: 0, engines: 0,
-    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, blendX: 0, blendZ: 0, blendH: 0, job: null, readyAt: 0, event: null, queued: false, forced: false, flown: null, answered: 0,
+    track: null, mover: null, stand: null, exit: null, cleared: false, attempts: 0, toGo: 0, mood: 1, want: null,
+    climbing: false, circling: false, rolling: false, run: false, sinceTouch: 0, gear: 1, flaps: 0, engines: 0,
+    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, blendX: 0, blendZ: 0, blendH: 0, job: null, event: null, flown: null, ask: null, askUntil: 0, askSpan: 1, askedAt: 0, hand: null, passed: {}, holdAt: null, go: false,
   };
 }
 
-// ---- wants ----
-export function setWant(S, c, want, max = WANT_TIME[want] ?? 30) {
-  if (c.want === want) return;
-  c.want = want; c.wantSince = S.t; c.wantMax = max * S.kit.patience; c.expired = false;
-}
-export const patienceOf = (S, c) => {
-  if (!c.want) return 1;
-  if (c.want === "land") return Math.max(0, Math.min(1, (c.toGo - F.DECIDE_AT) / Math.max(1, c.wantFrom - F.DECIDE_AT)));
-  return Math.max(0, Math.min(1, 1 - ((c.event ? c.wantPause : S.t) - c.wantSince) / c.wantMax));
-};
+// ---- questions ----
+/** Share of the time left to answer the question on this plane. */
+export const patienceOf = (S, c) => c.ask ? Math.max(0, Math.min(1, (c.askUntil - S.t) / c.askSpan)) : 1;
 
 // ---- stands ----
 const reserved = S => new Set(S.planes.filter(c => c.stand).map(c => c.stand));
+/** Near the terminal: no bus, better paid. */
+export const isNear = id => !!STAND_BY_ID[id]?.bridge || /^V1/.test(id);
 export function standOptions(S, c) {
   const taken = reserved(S), kind = isCargo(c.type) ? "cargo" : "pax";
   return S.kit.stands.map(id => STAND_BY_ID[id])
     .filter(s => s.kind === kind && fits(c.size, s.size) && !taken.has(s.id))
     .map(s => ({ id: s.id, way: wayLength(S, c.exit ? [c.exit] : F.EXITS[S.dir], s.id, c.size), stand: s })).filter(o => o.way < Infinity)
-    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + (a.way - (a.stand.bridge ? 300 : 0)) - (b.way - (b.stand.bridge ? 300 : 0)))
+    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + (a.way - (isNear(a.id) ? 600 : 0)) - (b.way - (isNear(b.id) ? 600 : 0)))
     .map(o => o.id);
 }
 const wayCache = new Map();
@@ -57,7 +52,7 @@ function wayLength(S, exits, standId, size) {
   return best;
 }
 export function assignStand(S, c, standId) {
-  c.stand = standId; c.want = null;
+  c.stand = standId;
   if (c.mover && c.phase !== "landing") extendToStand(S, c);
 }
 const tmpPose = { x: 0, z: 0, h: 0 };
@@ -126,24 +121,17 @@ function airStep(S, c, dt) {
   let gap = Infinity;
   for (const o of S.planes) if (o !== c && inAir(o) && o.toGo < c.toGo) gap = Math.min(gap, c.toGo - o.toGo);
   const early = S.runway.busyBy !== null && gap === Infinity && c.toGo < 4500 && (c.toGo - F.DECIDE_AT) / c.v < busySeconds(S) + 2;
-  F.flyStep(c, dt, early ? 0.66 : gap < KEEP_GAP ? Math.max(0.66, 1 - (KEEP_GAP - gap) / 2200) : 1);
+  F.flyStep(c, dt, early ? 0.66 : (c.hand === "fly" && S.state.lesson) || (c.cleared && S.hands.cur?.job === "takeoff") ? 0.65 : gap < KEEP_GAP ? Math.max(0.66, 1 - (KEEP_GAP - gap) / 2200) : 1);
   c.gear = c.toGo < 3300 || c.y < 5 ? Math.min(1, c.gear + dt / 3) : Math.max(0, c.gear - dt / 3);
   c.flaps += ((c.toGo < 3800 ? 1 : 0.4) - c.flaps) * dt * 0.5;
   if (c.phase === "approach" && c.toGo < F.FINAL_AT && c.cleared) c.phase = "final";
-  if (!c.cleared) {
-    if (c.toGo < 5600 && c.want !== "land") { c.wantFrom = c.toGo; setWant(S, c, "land"); }
-    if (c.attempts >= 2 && c.toGo < 1500) clearToLand(S, c);     // third try: the tower takes pity
-  } else if (!c.stand && c.want !== "stand") setWant(S, c, "stand");
   if (c.toGo > F.DECIDE_AT) return;
   const reason = !c.cleared ? "notCleared" : !freeForLanding(S, c) ? "runwayBusy" : S.runway.blocked ? "runwayBlocked" : commit(S, c) ? null : "exitsFull";
   if (reason) goAround(S, c, reason);
 }
-export function clearToLand(S, c) {
-  c.cleared = true; c.want = null;
-  if (!c.stand) setWant(S, c, "stand");
-}
+export function clearToLand(S, c) { c.cleared = true; }
 export function goAround(S, c, reason) {
-  c.attempts++; c.cleared = false; c.want = null; c.phase = "approach";
+  c.attempts++; c.cleared = false; c.want = null; c.ask = null; c.phase = "approach";
   F.startGoAround(c, S.dir);
   S.score.wentAround(c);
   S.emit("goAround", c, { reason });
@@ -207,31 +195,46 @@ function rolloutStep(S, c, dt) {
 function taxi(S, c, dt) {
   c.mover.s = c.s; c.mover.v = c.v;
   S.traffic.drive(c.mover, S.step);
-  F.rollStep(c, dt);
+  F.rollStep(c, dt, c.holdAt);
 }
 function taxiInStep(S, c, dt) {
   taxi(S, c, dt);
-  if (!c.stand) { if (c.want !== "stand") setWant(S, c, "stand"); return; }
+  if (!c.stand) return;
   if (c.s < c.track.length - 0.3 || c.v > 0.05) return;
   c.phase = "parked"; c.v = 0; c.parkedAt = S.t;
   S.emit("parked", c, { stand: c.stand });
-  if (c.row.depAt === null) { c.done = true; c.row.status = "night"; S.score.nightStop(c); } else setWant(S, c, "service");
+  if (c.row.depAt === null) { c.done = true; c.row.status = "night"; S.score.nightStop(c); } else S.service.start(c);
 }
 
 // ---- departure ----
 /** The push was allowed; it begins as soon as the tug is hooked on. */
-export function requestPush(S, c) { c.want = null; c.pushAsked = true; }
-function readyStep(S, c) { if (c.pushAsked && S.service.tugReady(c)) startPush(S, c); }
-function startPush(S, c) {
+export function requestPush(c) { c.pushAsked = true; }
+function readyStep(S, c) { if (c.pushAsked && !c.event && S.service.tugReady(c)) startPush(S, c); }
+/** Picks the way to the runway and puts the plane's mover on it. */
+function plan(S, c) {
   const entries = F.ENTRIES[S.dir].map(entry => ({ entry, way: F.departureWay(S.dir, c.stand, c.size, entry) })).filter(o => o.way)
     .map(o => ({ ...o, cost: o.way.track.length - (o.way.track.n - o.way.holdPose) * STEP + 420 * S.planes.filter(p => p !== c && p.entry === o.entry.id && !p.climbing).length }))
     .sort((a, b) => a.cost - b.cost);
   const { entry, way } = entries[0];
-  Object.assign(c, { track: way.track, s: 0, v: 0, acc: 0, pushEnd: way.pushEnd, holdPose: way.holdPose, entry: entry.id, want: null, sinceTouch: 9 });
-  c.mover.track = way.track; c.mover.s = 0; c.mover.v = 0; c.mover.res = 0; c.mover.goal = way.holdPose; c.mover.leaves = true;
+  Object.assign(c.mover, { track: way.track, s: 0, v: 0, res: 0, goal: way.holdPose, leaves: true });
+  return c.way2 = { entry, way };
+}
+/** Takes the whole push-back lane at once, so that it may be done by hand. False = somebody is in the way. */
+export function reservePush(S, c) {
+  if (c.way2) return true;
+  const { track, s, v, res, goal, leaves } = c.mover, { way } = plan(S, c);
+  if (way.pushEnd && S.traffic.extend(c.mover, way.pushEnd, true)) return true;
+  Object.assign(c.mover, { track, s, v, res, goal, leaves });
+  c.way2 = null;
+  return false;
+}
+export function startPush(S, c) {
+  const { entry, way } = c.way2 ?? plan(S, c);
+  Object.assign(c, { track: way.track, s: 0, v: 0, acc: 0, pushEnd: way.pushEnd, holdPose: way.holdPose, entry: entry.id, sinceTouch: 9 });
   c.phase = way.pushEnd ? "pushback" : "taxiOut";
   c.leftAt = S.t;
   S.score.pushed(c);
+  cueArrivals(S, ++S.pushes, way.pushEnd > 0);
 }
 function pushbackStep(S, c, dt) {
   const end = c.pushEnd * STEP;
@@ -244,11 +247,7 @@ function pushbackStep(S, c, dt) {
   taxi(S, c, dt);
   c.s = Math.min(c.s, end);
 }
-function taxiOutStep(S, c, dt) {
-  taxi(S, c, dt);
-  const atHold = c.s > c.holdPose * STEP - 25;
-  if (atHold && !c.queued && c.want !== "takeoff" && !c.event) setWant(S, c, "takeoff");
-}
+function taxiOutStep(S, c, dt) { taxi(S, c, dt); }
 /** Seconds until the next plane in the air has to decide. */
 export function nextDecision(S) {
   let best = Infinity;
@@ -279,7 +278,7 @@ const freeForLanding = (S, c) => {
 export const canGo = (S, c) => freeForTakeoff(S) && !S.runway.blocked && c.mover.res >= c.holdPose && c.s > c.holdPose * STEP - 25;
 
 export function lineUp(S, c) {
-  c.want = null; c.queued = false; c.phase = "lineup"; c.run = false;
+  c.go = false; c.phase = "lineup"; c.run = false;
   S.runway.busyBy = c.id;
   c.mover.res = c.mover.goal = c.holdPose;                   // the rest of the way is runway, which is ours now
 }
@@ -317,12 +316,6 @@ export function stepPlane(S, c, dt) {
   c.engines += Math.max(-dt / 3, Math.min(dt / 1.6, power - c.engines));
   if (c.phase === "taxiOut" || c.phase === "lineup") c.flaps = Math.min(0.4, c.flaps + dt / 6);
   if (c.phase === "taxiIn") c.flaps = Math.max(0, c.flaps - dt / 6);
-  if (c.want === "takeoff" && !c.event && !(canGo(S, c) && gapIsSafe(S, c))) c.wantSince += dt * 0.75; // waiting safely for a landing should not punish the player
-  if (c.want && !c.event && c.want !== "land" && patienceOf(S, c) <= 0) {
-    if (!c.expired) { c.expired = true; S.score.expired(c); }
-    S.score.waited(c, dt);
-    if (S.t - c.wantSince > c.wantMax + AUTO_AFTER) S.staff.autoAnswer(c);
-  }
 }
 
 /** Copies the inner plane to the object the renderer reads; `f` blends the last two fixed steps. */
@@ -332,10 +325,9 @@ export function publish(S, c, f) {
   o.x = p.x + (c.x - p.x) * f; o.y = p.y + (c.y - p.y) * f; o.z = p.z + (c.z - p.z) * f;
   o.h = wrap(p.h + wrap(c.h - p.h) * f); o.pitch = p.pitch + (c.pitch - p.pitch) * f; o.roll = p.roll + (c.roll - p.roll) * f;
   o.speed = c.v; o.gear = c.gear; o.flaps = c.flaps; o.engines = c.engines; o.lights = c.phase !== "parked" || c.v > 0;
-  o.stand = c.stand; o.want = c.event ? (c.event.solving ? null : "fix") : c.want; o.patience = c.event ? c.event.left / c.event.total : patienceOf(S, c); o.cleared = c.cleared || c.queued;
-  o.canFly = inAir(c) && c.toGo > 1400 && c.toGo < 5600 && S.runway.busyBy === null && !S.runway.blocked
-    && !S.planes.some(q => q !== c && inAir(q) && q.toGo < c.toGo);
-  o.risky = o.want === "takeoff" && !(canGo(S, c) && gapIsSafe(S, c));
+  o.stand = c.stand; o.want = c.event ? (c.event.solving ? null : "fix") : c.want; o.patience = c.event ? c.event.left / c.event.total : patienceOf(S, c); o.cleared = c.cleared;
+  o.ask = c.event ? null : c.ask; o.hand = c.hand; o.canFly = c.hand === "fly";
+  o.risky = o.want === "takeoff" && !(canGo(S, c) && nextDecision(S) > RISKY_UNDER);
   o.etaS = inAir(c) || c.phase === "landing" ? Math.max(0, c.toGo / Math.max(60, c.v)) : c.row.depAt !== null && c.parkedAt !== undefined ? c.row.depAt - S.t : 0;
   o.late = c.row.depAt !== null && !c.climbing && c.leftAt === undefined && S.t > c.row.depAt + 9;
 }

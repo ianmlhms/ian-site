@@ -151,8 +151,8 @@ export function flyStep(c, dt, slow = 1) {
 }
 
 /** Rolls after touchdown until the turn-off, then taxis. */
-export function rollStep(c, dt) {
-  const end = c.mover.res * STEP, left = end - c.s;
+export function rollStep(c, dt, limit = null) {
+  const end = Math.min(c.mover.res * STEP, limit ?? Infinity), left = end - c.s;
   const brisk = c.guided ? 1.18 : 1;
   let target = Math.sqrt(2 * (c.guided ? 4.4 : 3.5) * Math.max(0, left - 0.3));
   let brake = c.guided ? 5.6 : 4.8, up = c.guided ? 4.4 : 3.5;

@@ -2,13 +2,14 @@
 import { STANDS, STAND_BY_ID, fits } from "../airport.js";
 import { AIRLINES, TYPES, isCargo } from "./types.js";
 import { applyProjectBonuses, endlessStateOf } from "./endless.js";
+import { knownLessons } from "./hands.js";
 export { AIRLINES, TYPES };
 
 export const MAX_TIER = 6;
 const START_STANDS = STANDS.filter(stand => stand.price === 0).map(stand => stand.id);
 
 export const newCareer = (seed = 2412) => ({
-  v: 1, tb: 0, day: 1, tier: 1, money: 0, rep: 1, owned: [], contracts: { gutland: { level: 1, n: 0 } }, best: 0, landings: 0, flights: 0, pax: 0, seed,
+  v: 1, tb: 0, day: 1, tier: 1, money: 0, rep: 1, owned: [], contracts: { gutland: { level: 1, n: 0 } }, best: 0, landings: 0, flights: 0, pax: 0, seed, lessons: [],
 });
 
 const item = (id, kind, tier, price, effect, { requires = [], rep = 0 } = {}) => ({ id, kind, tier, price, requires, rep, effect });
@@ -24,8 +25,8 @@ const STAND_PRICES = {
 
 export const CATALOG = [
   // The next size of airport. `tier` is where you must be to see it.
-  item("tier:2", "tier", 1, 9000, { tier: 2 }, { rep: 1.3 }),
-  item("tier:3", "tier", 2, 30000, { tier: 3 }, { rep: 1.7 }),
+  item("tier:2", "tier", 1, 9000, { tier: 2 }, { rep: 1.7 }),
+  item("tier:3", "tier", 2, 30000, { tier: 3 }, { rep: 2.0 }),
   item("tier:4", "tier", 3, 60000, { tier: 4 }, { rep: 2.3 }),
   item("tier:5", "tier", 4, 130000, { tier: 5 }, { rep: 3.0 }),
   item("tier:6", "tier", 5, 260000, { tier: 6 }, { rep: 3.7 }),
@@ -181,6 +182,7 @@ export function applyReport(career, report) {
     }
   }
   if (bonusMoney > 0) { next.money += bonusMoney; next.tb += bonusMoney; }
+  next.lessons = [...new Set([...knownLessons(career), ...(report.lessons ?? [])])];
   if (report.theme?.id) next.lastTheme = report.theme.id;
   if (career.tier >= MAX_TIER && report.endless) {
     const es = endlessStateOf(career);

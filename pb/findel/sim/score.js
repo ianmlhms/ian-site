@@ -1,21 +1,22 @@
 // Money, points, mood, chain and the report card.
 import { STAND_BY_ID } from "../airport.js";
 import { TYPES, isSpecial } from "./types.js";
-import { patienceOf } from "./plane.js";
+import { patienceOf, isNear } from "./plane.js";
 import { evaluateThemeBonus } from "./themes.js";
 import { evaluateEndlessTarget } from "./endless.js";
 
 /** Money for one complete turnaround on time; a third comes with the landing. */
 export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500, heli: 1400, bizjet: 2200, oldie: 1800 };
 const SIZE_POINTS = { S: 1, M: 1.45, L: 2.3, XL: 3.0 };
-const BRIDGE_PAY = 1.12, BRIDGE_MOOD = 0.04;
+const NEAR_PAY = 1.12, BRIDGE_MOOD = 0.04;
+const HAND_SHARE = 0.25;           // of the flight's fee, per star of a job done by hand
 const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
 const CHAIN_CAP = 20;
 const STAR_LINES = [0.55, 0.82];
 
 export function createScore(S, career) {
   const { state, kit } = S;
-  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, heavy: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
+  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, heavy: 0, bestChain: 0, flown: 0, bestLanding: 0, hands: 0, handStars: 0, handMoney: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
   const airlines = {};
   let moodSum = 0, moodCount = 0;
   const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, superHappy: 0, early: 0, firstTry: 0, cleanDay: 0, flights: 0, departures: 0, goArounds: 0, pax: 0, tons: 0 };
@@ -37,16 +38,24 @@ export function createScore(S, career) {
   const seats = c => Math.round(TYPES[c.type].pax * 0.85);
 
   return {
-    /** A want was answered by the player (not by staff). Must be called before the want is cleared. */
+    /** A question was answered by the player. Must be called before it is closed. */
     answered(c, p = patienceOf(S, c)) {
-      if (c.want === "land" && c.attempts > 0) return;          // re-clearing after a go-around is recovery, not free points
-      points(8 + 14 * p);
-      if (p > 0.45) chain(1);
-      else if (p <= 0) chain(0);
+      points(30 + 30 * p);
+      chain(1);
     },
-    /** Answered by hired staff: modest credit without breaking the player's chain (tapping yourself still pays more). */
+    /** Answered by hired staff: modest credit without breaking the player's chain. */
     assisted() { points(6); },
-    expired(c) { stats.expired++; upset(c, 0.2); chain(0); S.emit("late", c); },
+    /** Nobody answered and the airport chose: no penalty, but the report may suggest staff. */
+    defaulted() { stats.expired++; },
+    /** A job done by hand (0 to 3 stars): extra pay and points. */
+    hand(c, result) {
+      const stars = Math.max(0, Math.min(3, Math.round(Number(result) || 0))), before = state.dayMoney;
+      stats.hands++; stats.handStars += stars;
+      points((20 + 40 * stars) * SIZE_POINTS[c.size]);
+      if (stars > 1) chain(stars - 1);
+      if (stars) money(c, FEE[c.type] * HAND_SHARE * stars);
+      stats.handMoney += state.dayMoney - before;
+    },
     wentAround(c) { stats.goArounds++; lineOf(c).goArounds++; upset(c, kit.calm ? 0.14 : 0.28); chain(0); },
     waited(c, dt) { upset(c, 0.006 * dt); },
     solved(c, p, reward = null) {
@@ -68,30 +77,30 @@ export function createScore(S, career) {
     landed(c) {
       stats.landed++;
       if (isSpecial(c.type)) stats.specials++;
-      if (c.attempts === 0) lineOf(c).firstTry++;
+      if (c.attempts === 0) { lineOf(c).firstTry++; chain(1); }
       points(30 * SIZE_POINTS[c.size]);
       money(c, FEE[c.type] * 0.33 * kit.pay * airlinePay(c));
     },
     flown(c, stars) {
       stats.flown++; stats.bestLanding = Math.max(stats.bestLanding, stars);
-      points(60 + 70 * stars); upset(c, -0.08 * stars);
-      if (stars > 1) chain(stars - 1);
-      money(c, FEE[c.type] * 0.12 * stars);
+      upset(c, -0.08 * stars);
+      this.hand(c, stars);
     },
     /** Off the stand: this is where on time or late is decided. */
     pushed(c) {
       c.onTime = S.t <= c.row.depAt + ON_TIME;
       c.early = S.t <= c.row.depAt;
       stats[c.onTime ? "onTime" : "late"]++;
-      if (!c.onTime) { upset(c, 0.12); if (!c.lateSaid) S.emit("late", c); }
+      if (c.onTime) chain(1);
+      else { upset(c, 0.12); chain(0); S.emit("late", c); }
     },
     departed(c) {
       stats.departed++; stats.flights++;
       const paxCount = seats(c), tonCount = TYPES[c.type].tons;
       stats.pax += paxCount; stats.tons += tonCount;
       if (c.size === "L" || c.size === "XL") stats.heavy++;
-      const bridge = !!(c.stand && STAND_BY_ID[c.stand]?.bridge);
-      if (bridge) upset(c, -BRIDGE_MOOD);
+      const near = !!c.stand && isNear(c.stand);
+      if (c.stand && STAND_BY_ID[c.stand]?.bridge) upset(c, -BRIDGE_MOOD);
       const line = lineOf(c);
       line.flights++; line.departures++; line.pax += paxCount; line.tons += tonCount;
       if (c.onTime) line.onTime++;
@@ -100,7 +109,7 @@ export function createScore(S, career) {
       if (c.mood >= 0.9) line.superHappy++;
       moodSum += c.mood; moodCount++;
       points((c.onTime ? 80 : 30) * SIZE_POINTS[c.size] * (0.6 + 0.4 * c.mood));
-      money(c, FEE[c.type] * 0.67 * kit.pay * airlinePay(c) * (bridge ? BRIDGE_PAY : 1) * (c.onTime ? 1 : 0.65) * (0.55 + 0.45 * c.mood));
+      money(c, FEE[c.type] * 0.67 * kit.pay * airlinePay(c) * (near ? NEAR_PAY : 1) * (c.onTime ? 1 : 0.65) * (0.55 + 0.45 * c.mood));
     },
     /** Stays over night: counts for people and mood, not for departures. */
     nightStop(c) {
@@ -126,7 +135,7 @@ export function createScore(S, career) {
       if (stats.goArounds >= 2) tips.push("goArounds");
       if (stats.late > planned * 0.3) tips.push(kit.staff.dispatch ? "late" : "service");
       if (stats.expired >= 4) tips.push(kit.tier >= 2 ? "staff" : "waiting");
-      if (!stats.flown) tips.push("fly");
+      if (!stats.hands) tips.push("fly");
       if (stars === 3 && !tips.length) tips.push("perfect");
       for (const line of Object.values(airlines)) {
         line.cleanDay = line.departures >= 1 && line.goArounds === 0 && line.onTime >= Math.ceil(line.departures * 0.85) ? 1 : 0;
@@ -137,7 +146,8 @@ export function createScore(S, career) {
       const themeMoney = themeResult?.money ?? 0, themePoints = themeResult?.points ?? 0;
       const endlessMoney = endlessResult?.money ?? 0, endlessPoints = endlessResult?.points ?? 0;
       return { stars, points: basePoints + themePoints + endlessPoints, money: state.dayMoney + bonus + themeMoney + endlessMoney, bonus, onTime, happy, flights: stats.flights, landed: stats.landed, pax: stats.pax, tons: stats.tons,
-        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, eventsSolved: stats.eventsSolved, eventsMissed: stats.eventsMissed, specials: stats.specials, theme: themeResult, endless: endlessResult, week: S.week ? { id: S.week.id, index: S.week.index, seed: S.week.seed, dir: S.dir } : null, airlines, tips };
+        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, eventsSolved: stats.eventsSolved, eventsMissed: stats.eventsMissed, specials: stats.specials,
+        hands: { count: stats.hands, stars: stats.handStars, money: stats.handMoney }, lessons: [...(S.hands?.given ?? [])], theme: themeResult, endless: endlessResult, week: S.week ? { id: S.week.id, index: S.week.index, seed: S.week.seed, dir: S.dir } : null, airlines, tips };
     },
   };
 }

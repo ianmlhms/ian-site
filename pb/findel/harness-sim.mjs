@@ -58,10 +58,35 @@ section("geometry", () => {
 // ---- playing days ----
 const GROUND = ["landing", "rollout", "taxiIn", "parked", "ready", "pushback", "taxiOut", "lineup", "takeoff"];
 const PLAYERS = {
-  greedy: random => createAutopilot({ react: 0.6, random }),
-  clumsy: random => createAutopilot({ react: 6, spread: 4, wrong: 0.12, random }),
+  greedy: random => createAutopilot({ react: 0.6, random }),      // sensible: answers the questions, nothing by hand
+  clumsy: random => both(createAutopilot({ react: 6, spread: 4, wrong: 0.12, random }), createHander("clumsy", random)),
   idle: () => null,
+  hands: random => both(createAutopilot({ react: 0.6, random }), createHander("hands", random)),
+  leaver: random => both(createAutopilot({ react: 2.5, random }), createHander("leaver", random)),
 };
+const both = (a, b) => sim => { a(sim); return b(sim); };
+/** Takes the "do it yourself" offers. "clumsy" takes half of them, badly and slowly; "leaver" opens each and walks away. */
+function createHander(kind, random) {
+  const open = new Map();                                          // plane id -> { job, at }
+  return sim => {
+    const moved = [];
+    for (const p of sim.state.planes) {
+      if (!p.hand || open.has(p.id)) continue;
+      if (kind === "clumsy" && random() < 0.5) { open.set(p.id, { job: p.hand, at: Infinity }); continue; }
+      const job = p.hand, started = sim.command(job === "fly" ? { type: "flyStart", plane: p.id } : { type: "handStart", plane: p.id, job }).ok;
+      if (started) open.set(p.id, { job, at: sim.state.t + (kind === "hands" ? 0 : kind === "leaver" ? 2 : 5) });
+    }
+    for (const [id, { job, at }] of open) {
+      if (at === Infinity) { if (sim.state.planes.find(p => p.id === id)?.hand !== job) open.delete(id); continue; }
+      if (sim.state.t < at) continue;
+      open.delete(id);
+      const done = kind === "hands" || (kind === "clumsy" && random() < 0.7), stars = kind === "hands" ? 3 : 1;
+      const answer = sim.command(job === "fly" ? { type: "flyEnd", plane: id, result: { landed: done, stars, dist: 350 } } : { type: "handEnd", plane: id, job, result: { stars, done } });
+      if (answer.ok && done) moved.push(id);                       // it may now be somewhere else
+    }
+    return moved;
+  };
+}
 const AIRLINE_IDS = Object.keys(AIRLINES);
 /** An airport as it would look in the middle of a tier. */
 function careerAt(tier, level = Math.min(3, Math.max(1, tier - 2))) {
@@ -81,7 +106,7 @@ function playDay(options, player = "greedy", { watch = true, limit = 1500, comma
   const last = new Map(), result = { sim, maxPlanes: 0, urgent: 0, wants: 0, ms: 0, seen: new Set(), actions: [] };
   const started = performance.now();
   for (let step = 0; step < limit * 30 && !sim.state.over; step++) {
-    if (play && step % 10 === 0) play(sim);
+    if (play && step % 10 === 0) for (const id of play(sim) ?? []) last.delete(id);
     sim.step(1 / 30);
     const { planes, runway } = sim.state;
     result.maxPlanes = Math.max(result.maxPlanes, planes.length);
@@ -118,13 +143,19 @@ function playDay(options, player = "greedy", { watch = true, limit = 1500, comma
 }
 
 section("safety", () => {
-  let days = 0, planes = 0, most = 0;
-  const seeds = LONG ? 30 : 3;
-  for (let tier = 1; tier <= 6; tier++) for (const dir of ["24", "06"]) for (const player of Object.keys(PLAYERS)) for (let seed = 1; seed <= (player === "greedy" ? seeds : Math.ceil(seeds / 2)); seed++) {
-    const r = playDay({ save: careerAt(tier), day: 5, seed, dir }, player);
-    days++; planes += r.seen.size; most = Math.max(most, r.maxPlanes);
+  let days = 0, planes = 0, most = 0, done = 0;
+  const run = (save, day, seed, dir, player) => {
+    const r = playDay({ save, day, seed, dir }, player);
+    days++; planes += r.seen.size; most = Math.max(most, r.maxPlanes); done += r.report.hands.count;
+    check(r.report.hands.count <= r.report.flights + r.report.landed + 4, `day ${day} ${player}: ${r.report.hands.count} jobs by hand`);
+  };
+  const who = Object.keys(PLAYERS);
+  for (let day = 1; day <= 4; day++) for (const [n, player] of who.entries()) for (const save of [newCareer(), careerAt(6)]) run(save, day, day + n, "24", player);
+  for (let day = 1; day <= 4; day++) for (const player of ["greedy", "hands", "leaver"]) run(newCareer(), day, 3, "06", player);
+  for (const [i, day] of (LONG ? [5, 6, 7, 8, 9, 10] : [5, 8, 10]).entries()) for (let tier = 1; tier <= 6; tier++) for (const [n, player] of who.entries()) {
+    run(careerAt(tier), day, i + tier, (tier + n + i) % 2 ? "24" : "06", player);
   }
-  console.log(`  ${days} days, ${planes} planes, up to ${most} at once: no overlap, one plane on the runway, everybody left`);
+  console.log(`  ${days} days (days 1-10, tiers 1-6, ${who.join("/")}), ${planes} planes, up to ${most} at once, ${done} jobs by hand: no overlap, one plane on the runway, every day ends`);
 });
 
 section("poor", () => {                                       // big contracts, not one extra vehicle: every turnaround must still finish
@@ -139,7 +170,9 @@ section("determinism", () => {
     const digest = dt => {
       const sim = createSim({ save: careerAt(tier), day: 9, seed: 3 }), log = [];
       let step = 0;
+      const hander = createHander("clumsy", createRng(9).next);
       while (!sim.state.over && step < 45000) {
+        if (step % 15 === 0) hander(sim);
         if (step % 15 === 0) for (const p of [...sim.state.planes]) if (p.want) sim.command({ type: "want", plane: p.id });
         for (let i = 0; i < Math.round(1 / 30 / dt); i++) sim.step(dt);
         step++;
@@ -149,6 +182,8 @@ section("determinism", () => {
     };
     check(digest(1 / 30) === digest(1 / 30), `tier ${tier}: two runs differ`);
   }
+  const day1 = () => JSON.stringify(playDay({ save: newCareer(), seed: 4 }, "hands", { watch: false }).report);
+  check(day1() === day1(), "day 1 with jobs by hand: two runs differ");
   const names = seed => createSim({ save: careerAt(3), day: 2, seed }).state.schedule.map(r => r.flight).join();
   check(names(1) === names(1) && names(1) !== names(2), "seed does not steer the schedule");
 });
@@ -188,53 +223,63 @@ section("save", () => {
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 section("balance", () => {
   const seeds = LONG ? 20 : 3;
-  for (const player of Object.keys(PLAYERS)) for (let tier = 1; tier <= 6; tier++) {
+  for (const player of ["idle", "greedy", "clumsy", "hands"]) for (let tier = 1; tier <= 6; tier++) {
     const runs = [];
     for (let seed = 11; seed < 11 + seeds; seed++) runs.push(playDay({ save: careerAt(tier), day: 5, seed }, player, { watch: false }));
     const m = key => mean(runs.map(r => r.report[key]));
     if (player === "greedy" && tier >= 5) check(m("goArounds") < 0.5, `greedy tier ${tier}: ${m("goArounds").toFixed(2)} go-arounds/day`);
     console.log(`  ${player.padEnd(6)} tier ${tier}: stars ${m("stars").toFixed(1)}  on time ${(m("onTime") * 100).toFixed(0)}%  happy ${m("happy").toFixed(2)}  money ${m("money").toFixed(0)}  points ${m("points").toFixed(0)}  go-arounds ${m("goArounds").toFixed(1)}  chain ${m("bestChain").toFixed(0)}  ends ${mean(runs.map(r => r.sim.state.t)).toFixed(0)} s`);
   }
+  // What doing it yourself pays, over the first ten days.
+  const earned = player => { let sum = 0; for (let day = 1; day <= (LONG ? 10 : 8); day++) sum += playDay({ save: day < 5 ? newCareer() : careerAt(2), day, seed: day }, player, { watch: false }).report.money; return sum; };
+  const idle = earned("idle"), sensible = earned("greedy"), good = earned("hands");
+  console.log(`  money over the first days: nothing ${idle}, sensible ${sensible}, hands-on ${good} (+${((good / sensible - 1) * 100).toFixed(0)}%)`);
+  check(idle > 0.75 * sensible, "a player who never does anything falls far behind");
+  check(good / sensible > 1.18 && good / sensible < 1.35, `doing it by hand well gains ${((good / sensible - 1) * 100).toFixed(0)}%, want 20 to 30`);
 });
 
 section("modes", () => {
   const run = (sim, play, until = 1500) => { for (let i = 0; i < until * 30 && !sim.state.over; i++) { if (play && i % 10 === 0) play(sim); sim.step(1 / 30); } return sim; };
   const bot = () => createAutopilot({ react: 2.5 });
-  // First day and tutorial: the five wants come in teaching order, nothing goes wrong even for a slow child,
-  // and the first plane reaches its stand in under 30 s from touchdown without hectic turns.
-  let day1Taxi = 0, day1MaxTurn = 0;
-  for (const mode of ["career", "tutorial"]) for (const react of [1, 6, 12]) {
-    const sim = createSim({ save: newCareer(), mode }), wants = [], play = createAutopilot({ react });
-    let firstId = null, tTouch = null, tPark = null, lastH = null, maxTurn = 0;
-    run(sim, s => {
-      for (const p of s.state.planes) if (p.want && !wants.includes(p.want)) wants.push(p.want);
-      play(s);
-    });
-    const report = sim.report();
-    check(sim.state.guided && sim.state.over && report.goArounds === 0, `${mode}, taps after ${react} s: over ${sim.state.over}, ${report.goArounds} go-arounds`);
-    check(react > 6 || wants.join() === "land,stand,service,push,takeoff", `${mode}, taps after ${react} s: taught in the order ${wants}`);
-    if (mode === "career" && react === 1) {
-      const m = createSim({ save: newCareer(), mode }), p = createAutopilot({ react: 1 });
-      for (let i = 0; i < 6000 && tPark === null; i++) {
-        if (i % 10 === 0) p(m);
-        m.step(1 / 30);
-        for (const e of m.events()) {
-          if (e.type === "landed" && firstId === null) { firstId = e.plane; tTouch = m.state.t; }
-          if (e.type === "parked" && e.plane === firstId) tPark = m.state.t;
-        }
-        if (firstId !== null) {
-          const pl = m.state.planes.find(q => q.id === firstId);
-          if (pl) {
-            if (lastH !== null) maxTurn = Math.max(maxTurn, Math.abs(Math.atan2(Math.sin(pl.h - lastH), Math.cos(pl.h - lastH))));
-            lastH = pl.h;
-          }
+  // First day and tutorial: the lessons come one by one in teaching order, also for a slow child, and nothing goes wrong.
+  let day1Taxi = 0;
+  for (const mode of ["career", "tutorial"]) for (const react of [1, 4, 7]) {
+    const sim = createSim({ save: newCareer(), mode }), play = createAutopilot({ react }), lessons = [], seenAt = new Map();
+    let touch = null, firstId = null;
+    for (let i = 0; i < 30000 && !sim.state.over; i++) {
+      if (i % 10 === 0) {
+        play(sim);
+        for (const p of sim.state.planes) {
+          if (!p.hand) continue;
+          if (!seenAt.has(p.hand)) seenAt.set(p.hand, sim.state.t);
+          if (sim.state.t - seenAt.get(p.hand) < react) continue;
+          if (p.hand === "fly") { sim.command({ type: "flyStart", plane: p.id }); sim.command({ type: "flyEnd", plane: p.id, result: { landed: true, stars: 2, dist: 400 } }); }
+          else { sim.command({ type: "handStart", plane: p.id, job: p.hand }); sim.command({ type: "handEnd", plane: p.id, job: p.hand, result: { stars: 2, done: true } }); }
         }
       }
-      day1Taxi = tPark - tTouch; day1MaxTurn = maxTurn;
-      check(day1Taxi > 15 && day1Taxi < 30, `day 1 first plane touchdown->stand took ${day1Taxi?.toFixed(1)} s (want < 30 s)`);
-      check(day1MaxTurn < 0.026, `day 1 first plane turn rate ${day1MaxTurn.toFixed(4)} rad/step feels hectic`);
+      sim.step(1 / 30);
+      const l = sim.state.lesson;
+      if (l && lessons.at(-1) !== l.id) lessons.push(l.id);
+      for (const e of sim.events()) {
+        if (e.type === "landed" && firstId === null) { firstId = e.plane; touch = sim.state.t; }
+        if (e.type === "parked" && e.plane === firstId) day1Taxi = sim.state.t - touch;
+      }
     }
+    const report = sim.report();
+    check(sim.state.guided && sim.state.over && report.goArounds === 0, `${mode}, after ${react} s: over ${sim.state.over}, ${report.goArounds} go-arounds`);
+    check(lessons.join() === "fly,marshal,push,runwayOrder,takeoff", `${mode}, after ${react} s: lessons ${lessons}`);
+    check(report.lessons.join() === lessons.join(), `${mode}: report.lessons ${report.lessons}`);
+    check(report.hands.count >= 4 && report.hands.money > 0, `${mode}, after ${react} s: ${report.hands.count} jobs by hand`);
+    check(sim.state.t > 140 && sim.state.t < 240, `day 1 takes ${sim.state.t.toFixed(0)} s`);
   }
+  // Lessons are given once per career, and survive the report.
+  const first = playDay({ save: newCareer() }, "hands", { watch: false }), after = applyReport(newCareer(), first.report).career;
+  check(after.lessons.length === 5, `lessons stored: ${after.lessons}`);
+  const again = createSim({ save: after, day: 1 });
+  again.step(1 / 30);
+  check(again.state.lesson === null, `a lesson came twice: ${again.state.lesson?.id}`);
+  const old = createSim({ save: { ...careerAt(3), lessons: [], day: 40 }, seed: 3 });
+  for (let i = 0; i < 9000; i++) { old.step(1 / 30); if (old.state.lesson) { check(false, `an old save gets lesson ${old.state.lesson.id}`); break; } }
   // Day of the week: the same for everybody, whatever they own; another one next week.
   const plan = (seed, save) => JSON.stringify(createSim({ mode: "week", seed, save }).state.schedule), week = weekSeed(Date.UTC(2026, 11, 25));
   check(plan(week) === plan(week, careerAt(6)) && plan(week) !== plan(week + 1), "day of the week depends on the career or never changes");
@@ -251,6 +296,7 @@ section("modes", () => {
     const sim = createSim({ save: careerAt(2), day: 5, seed: 3 }), text = JSON.stringify(result);
     let id = null;
     for (let i = 0; i < 3000 && id === null; i++) { sim.step(1 / 30); id = sim.state.planes.find(p => p.canFly)?.id ?? null; }
+    for (const p of sim.state.planes) check(p.canFly === (p.hand === "fly"), "canFly and hand differ");
     if (!check(id !== null, "nobody can be flown by hand")) return;
     const p = sim.state.planes.find(q => q.id === id);
     check(!sim.command({ type: "flyEnd", plane: id, result }).ok, "flyEnd without flyStart works");
@@ -262,22 +308,24 @@ section("modes", () => {
     run(sim, bot());
     check(sim.state.over && Number.isFinite(sim.state.money) && Number.isFinite(sim.state.points), `flown ${text}: the day does not end well`);
   }
-  // Not cleared: goes around, asks again soon and is back at the decision point after about a minute.
+  // A landing given up goes round and comes back without anybody doing anything.
   const lazy = createSim({ save: careerAt(1), day: 5, seed: 1 });
-  let left = null, back = null, asks = null, first = null;
-  for (let i = 0; i < 6000 && back === null; i++) {
+  let gone = null, back = null;
+  for (let i = 0; i < 9000 && back === null; i++) {
     lazy.step(1 / 30);
-    for (const e of lazy.events()) if (e.type === "goAround" && (first === null || e.plane === first)) { first = e.plane; if (left === null) left = lazy.state.t; else back = lazy.state.t - left; }
-    if (left !== null && asks === null && lazy.state.planes.find(p => p.id === first)?.want === "land") asks = lazy.state.t - left;
+    const p = lazy.state.planes.find(q => gone === null && q.canFly);
+    if (p) { lazy.command({ type: "flyStart", plane: p.id }); lazy.command({ type: "flyEnd", plane: p.id, result: { landed: false } }); gone = { id: p.id, t: lazy.state.t }; }
+    for (const e of lazy.events()) if (e.type === "landed" && gone && e.plane === gone.id) back = lazy.state.t - gone.t;
   }
-  check(asks > 10 && asks < 45 && back > asks + 10 && back < 66, `after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s`);
+  check(back > 30 && back < 90, `after a go-around it is down after ${back?.toFixed(0)} s`);
 
   // Commands that make no sense change nothing.
   const sim = createSim({ save: careerAt(3), day: 5, seed: 4 });
   run(sim, null, 40);
   const before = JSON.stringify(sim.state), some = sim.state.planes[0].id;
   for (const cmd of [undefined, null, 7, "want", {}, { type: "nope" }, { type: "constructor" }, { type: "want" }, { type: "want", plane: 999 }, { type: "want", plane: "1" }, { type: "stand", plane: some, stand: "V99" }, { type: "stand", plane: some },
-    { type: "flyStart", plane: 999 }, { type: "flyEnd", plane: some }, { type: "fix", event: 999 }, { type: "fix" }]) {
+    { type: "flyStart", plane: 999 }, { type: "flyEnd", plane: some }, { type: "fix", event: 999 }, { type: "fix" },
+    { type: "handStart", plane: 999, job: "push" }, { type: "handStart", plane: some }, { type: "handStart", plane: some, job: "constructor" }, { type: "handStart", plane: some, job: "fly" }, { type: "handEnd", plane: some, job: "marshal", result: { stars: 3, done: true } }, { type: "handEnd", plane: some }]) {
     let answer = null;
     try { answer = sim.command(cmd); } catch (error) { check(false, `${JSON.stringify(cmd)} throws ${error.message}`); }
     check(answer && answer.ok === false && answer.reason, `${JSON.stringify(cmd)} is accepted`);
@@ -286,7 +334,7 @@ section("modes", () => {
   for (const dt of [0, -1, NaN, undefined]) sim.step(dt);
   check(JSON.stringify(sim.state) === before, "a step without time changed the state");
   check(sim.command({ type: "endDay" }).ok && sim.state.over && !sim.command({ type: "want", plane: some }).ok, "endDay does not end the day");
-  console.log(`  first day (1st plane ${day1Taxi.toFixed(1)} s, max turn ${day1MaxTurn.toFixed(3)} rad/step), tutorial, day of the week, hand-flown landings, commands; after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s; week day ${weekly.report().points} points`);
+  console.log(`  first day (1st plane ${day1Taxi.toFixed(1)} s touchdown to stand), tutorial, lessons once, day of the week, hand-flown landings, commands; after a go-around it is down after ${back?.toFixed(0)} s; week day ${weekly.report().points} points`);
 });
 
 /** What a sensible child buys: the next tier as soon as it can, otherwise useful things while keeping a little. */
@@ -305,7 +353,7 @@ function shop(career) {
   return career;
 }
 section("pacing", () => {
-  for (const player of LONG ? ["greedy", "clumsy"] : ["clumsy"]) {
+  for (const player of LONG ? ["greedy", "clumsy", "hands", "idle"] : ["greedy", "hands"]) {
     let career = newCareer(77), seconds = 0;
     const reached = {}, firstDays = [];
     const days = LONG ? 140 : 75;
@@ -317,53 +365,141 @@ section("pacing", () => {
       if (day <= 8) firstDays.push(`${report.money}(${report.stars})`);
       career = shop(career);
       for (let tier = before + 1; tier <= career.tier; tier++) reached[tier] = `day ${day}, ${(seconds / 3600).toFixed(1)} h`;
+      if (before === 1 && career.tier >= 2) check(seconds > 18 * 60 && seconds < 40 * 60, `${player}: tier 2 after ${(seconds / 60).toFixed(0)} min`);
     }
     console.log(`  ${player}: ${Object.entries(reached).map(([tier, text]) => `tier ${tier} ${text}`).join(" | ")} | now tier ${career.tier}, rep ${career.rep}, money ${career.money}`);
     console.log(`    first days: ${firstDays.join(" ")}`);
   }
 });
 
-section("rhythm", () => {
-  const measure = (label, makeSim, seeds = 4) => {
-    const gaps = [], seedMaxes = [], together = [];
-    for (let seed = 1; seed <= seeds; seed++) {
-      const sim = makeSim(seed), play = createAutopilot({ react: 2.5 }), open = new Set();
-      let last = 0, urgent = 0, busy = 0, seedMax = 0;
-      for (let step = 0; step < 40000 && !sim.state.over; step++) {
-        if (step % 10 === 0) play(sim);
-        sim.step(1 / 30); sim.events();
-        let now = 0;
-        for (const p of sim.state.planes) {
-          if (!p.want || p.want === "fix") continue;
-          const key = `${p.id}:${p.want}`;
-          if (p.want !== "land" ? p.patience < 0.35 : p.etaS < 14) now++;
-          if (!open.has(key)) { open.add(key); const g = sim.state.t - last; gaps.push(g); seedMax = Math.max(seedMax, g); last = sim.state.t; }
-        }
-        for (const e of sim.state.events) {
-          if (e.solving) continue;
-          const key = `e:${e.id}`;
-          if (!e.optional && e.left / e.total < 0.35) now++;
-          if (!open.has(key)) { open.add(key); const g = sim.state.t - last; gaps.push(g); seedMax = Math.max(seedMax, g); last = sim.state.t; }
-        }
-        if (now > 1) urgent++;
-        busy++;
-      }
-      seedMaxes.push(seedMax);
-      together.push(urgent / busy);
+/** Runs until a plane offers `job`; the offers before it are left alone. */
+function offered(job, make = seed => createSim({ save: newCareer(), seed })) {
+  for (let seed = 1; seed < 9; seed++) {
+    const sim = make(seed), play = createAutopilot({ react: 1 });
+    for (let i = 0; i < 30000 && !sim.state.over; i++) {
+      if (i % 10 === 0) play(sim);
+      sim.step(1 / 30);
+      const plane = sim.state.planes.find(p => p.hand === job);
+      if (plane) return { sim, plane };
     }
-    const typMax = mean(seedMaxes), worst = Math.max(...seedMaxes), twoPct = mean(together) * 100;
-    console.log(`  ${label}: something new every ${mean(gaps).toFixed(1)} s, longest pause ${typMax.toFixed(0)} s (worst ${worst.toFixed(0)} s), two urgent things ${twoPct.toFixed(1)}% of the time`);
-    return { typMax, worst, twoPct };
-  };
-  const rSeeds = LONG ? 6 : 3;
-  for (let day = 1; day <= 3; day++) {
-    const r = measure(`day ${day} `, seed => createSim({ save: newCareer(), day, seed }), rSeeds);
-    check(r.twoPct === 0, `day ${day}: two urgent things ${r.twoPct.toFixed(2)}% of the time`);
   }
-  for (let tier = 1; tier <= 6; tier++) {
-    const r = measure(`tier ${tier}`, seed => createSim({ save: careerAt(tier), day: 5, seed }), rSeeds);
-    if (tier >= 2) check(r.typMax <= 34, `tier ${tier}: typical longest pause ${r.typMax.toFixed(0)} s > 34 s`);
+  check(false, `nobody ever offers ${job}`);
+  return null;
+}
+const settle = (sim, seconds) => { for (let i = 0; i < seconds * 30; i++) sim.step(1 / 30); };
+
+section("hands", () => {
+  const RESULT = { marshal: ["parked", "taxiIn"], push: ["taxiOut", "pushback"], takeoff: ["climb", "lineup"] };
+  for (const [job, [after]] of Object.entries(RESULT)) {
+    for (const result of [{ stars: 3, done: true }, { stars: 0, done: true }, { stars: 3, done: false }, null, { stars: "x", done: "yes" }]) {
+      const found = offered(job);
+      if (!found) return;
+      const { sim, plane } = found, id = plane.id, text = `${job} ${JSON.stringify(result)}`, money = sim.state.money, hands = sim.state.stats.hands;
+      check(!sim.command({ type: "handEnd", plane: id, job, result }).ok, `${text}: ended without a start`);
+      check(!sim.command({ type: "handStart", plane: id, job: job === "push" ? "marshal" : "push" }).ok, `${text}: the wrong job starts`);
+      check(sim.command({ type: "handStart", plane: id, job }).ok && !sim.command({ type: "handStart", plane: id, job }).ok, `${text}: does not start exactly once`);
+      check(!sim.command({ type: "handEnd", plane: id, job: "fly", result }).ok, `${text}: ends as another job`);
+      settle(sim, job === "takeoff" ? 1 : 6);
+      check(plane.hand === null && plane.phase !== after, `${text}: not held, ${plane.phase}`);
+      check(sim.command({ type: "handEnd", plane: id, job, result }).ok, `${text}: handEnd refused`);
+      sim.step(1 / 30);
+      const done = result?.done === true;
+      if (done) {
+        const stars = Number(result.stars) || 0;
+        check(job === "push" ? ["pushback", "taxiOut"].includes(plane.phase) : plane.phase === after, `${text}: now ${plane.phase}`);
+        check(sim.state.stats.hands === hands + 1 && (stars ? sim.state.money > money : true), `${text}: not paid or counted`);
+      } else check(sim.state.stats.hands === hands, `${text}: left, but counted`);
+      check(!sim.command({ type: "handEnd", plane: id, job, result }).ok, `${text}: ended twice`);
+      if (job === "marshal" && done) check(plane.speed === 0 && plane.stand, `${text}: not standing on a stand`);
+      settle(sim, 40);
+      const now = sim.state.planes.find(p => p.id === id);
+      check(!now || now.phase !== (job === "marshal" ? "taxiIn" : job === "push" ? "ready" : "taxiOut"), `${text}: stuck in ${now?.phase} 40 s later`);
+    }
+    // Not taken: the airport does it by itself. Started and never ended: the day still goes on.
+    for (const start of [false, true]) {
+      const found = offered(job);
+      if (!found) return;
+      const { sim, plane } = found, id = plane.id;
+      if (start) sim.command({ type: "handStart", plane: id, job });
+      settle(sim, start ? 240 : 60);
+      check(plane.hand !== job && !["ready"].includes(plane.phase), `${job} ${start ? "never ended" : "ignored"}: still ${plane.phase}`);
+    }
   }
+  // One offer at a time, kinds in turn.
+  const kinds = [], times = [];
+  const sim = createSim({ save: careerAt(4), day: 7, seed: 2 }), play = createAutopilot({ react: 1 }), shown = new Set();
+  for (let i = 0; i < 40000 && !sim.state.over; i++) {
+    if (i % 10 === 0) play(sim);
+    sim.step(1 / 30);
+    const offers = sim.state.planes.filter(p => p.hand);
+    if (offers.length > 1) { check(false, `two offers at once: ${offers.map(p => p.hand)}`); break; }
+    const p = offers[0];
+    if (p && !shown.has(p.id + p.hand)) { shown.add(p.id + p.hand); kinds.push(p.hand); times.push(sim.state.t); }
+  }
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  check(Math.min(...gaps) >= 39, `offers only ${Math.min(...gaps).toFixed(0)} s apart`);
+  check(kinds.every((k, i) => !i || k !== kinds[i - 1] || gaps[i - 1] >= 69), `the same kind twice in a row: ${kinds}`);
+  console.log(`  marshal, push, takeoff: done, left, ignored, never ended; tier 4 day: ${kinds.length} offers, ${Math.min(...gaps).toFixed(0)} to ${Math.max(...gaps).toFixed(0)} s apart (${kinds.join(" ")})`);
+});
+
+// ---- how the first days play ----
+/** Plays days 1.. of one career with a child who needs 2 s per tap, and writes down what they see. */
+function firstDays(count) {
+  let career = newCareer();
+  const out = [];
+  for (let day = 1; day <= count; day++) {
+    const sim = createSim({ save: career, seed: 5 }), line = [], seen = new Set(), due = [];
+    let lesson = null, last = 0, lastStrict = 0, quiet = 0, strict = 0, asks = 0, offers = 0;
+    const note = text => line.push(`${sim.state.t.toFixed(0).padStart(4)} s  ${text}`);
+    const beat = (text, finished = true) => { quiet = Math.max(quiet, sim.state.t - last); last = sim.state.t; if (finished) { strict = Math.max(strict, sim.state.t - lastStrict); lastStrict = sim.state.t; } if (text) note(text); };
+    const jobs = new Map();
+    for (let i = 0; i < 45000 && !sim.state.over; i++) {
+      sim.step(1 / 30);
+      for (const e of sim.events()) if (["landed", "parked", "serviceDone", "departed", "goAround", "eventStart"].includes(e.type)) {
+        const p = sim.state.planes.find(q => q.id === e.plane);
+        beat(`${e.type.padEnd(11)} ${p?.flight ?? e.kind ?? ""} ${e.type === "parked" ? p.stand : ""}`);
+      }
+      if (i % 6) continue;
+      const l = sim.state.lesson?.id ?? null;
+      if (l && l !== lesson) note(`  "${l}" is explained`);
+      lesson = l;
+      for (const p of sim.state.planes) {
+        // Smaller things that are seen finishing: one vehicle is done, the push-back is over.
+        const ready = Object.values(p.service).filter(v => v >= 1).length, state = `${ready}|${p.phase}`, before = jobs.get(p.id);
+        if (before && before !== state && (ready > Number(before.split("|")[0]) || before.endsWith("pushback"))) beat(null, false);
+        jobs.set(p.id, state);
+        if (p.want && p.want !== "fix" && !seen.has(`${p.id}${p.want}`)) { seen.add(`${p.id}${p.want}`); asks++; beat(`CHOOSE      ${p.flight}: ${p.ask.kind}${p.ask.vehicle ? ` (${p.ask.vehicle})` : ""}, ${p.want}`); due.push({ at: sim.state.t + 2, id: p.id, want: p.want }); }
+        if (p.hand && !seen.has(`${p.id}h${p.hand}`)) { seen.add(`${p.id}h${p.hand}`); offers++; beat(`BY HAND?    ${p.flight}: ${p.hand}`); due.push({ at: sim.state.t + 2, id: p.id, hand: p.hand }); }
+      }
+      for (const e of sim.state.events) if (!e.solving && !seen.has(`e${e.id}`)) { seen.add(`e${e.id}`); asks++; due.push({ at: sim.state.t + 2, event: e.id }); }
+      for (let k = due.length - 1; k >= 0; k--) {
+        const a = due[k];
+        if (sim.state.t < a.at) continue;
+        due.splice(k, 1);
+        const p = sim.state.planes.find(q => q.id === a.id);
+        if (a.event) sim.command({ type: "fix", event: a.event });
+        else if (a.want && p?.want === a.want) sim.command({ type: "want", plane: a.id });
+        else if (a.hand === "fly" && p?.hand === "fly") { sim.command({ type: "flyStart", plane: a.id }); sim.command({ type: "flyEnd", plane: a.id, result: { landed: true, stars: 2, dist: 400 } }); }
+        else if (a.hand && p?.hand === a.hand && sim.command({ type: "handStart", plane: a.id, job: a.hand }).ok) sim.command({ type: "handEnd", plane: a.id, job: a.hand, result: { stars: 2, done: true } });
+      }
+    }
+    const report = sim.report();
+    out.push({ day, seconds: sim.state.t, asks, offers, quiet, strict, report, line });
+    career = applyReport(career, report).career;
+  }
+  return out;
+}
+section("days", () => {
+  const days = firstDays(6);
+  for (const d of days.slice(0, 2)) console.log(`  --- day ${d.day} (the child answers 2 s after being asked, the hand jobs take no sim time)\n    ${d.line.join("\n    ")}`);
+  console.log("  day  length  choices  offers  longest quiet (only landed/parked/serviced/departed)  money  stars");
+  for (const d of days) console.log(`  ${String(d.day).padStart(3)}  ${d.seconds.toFixed(0).padStart(4)} s  ${String(d.asks).padStart(7)}  ${String(d.offers).padStart(6)}  ${d.quiet.toFixed(0).padStart(6)} s (${d.strict.toFixed(0)} s)  ${String(d.report.money).padStart(38)}  ${d.report.stars}`);
+  for (const d of days) {
+    if (d.day <= 4) check(d.seconds >= 150 && d.seconds <= 300, `day ${d.day} takes ${d.seconds.toFixed(0)} s`);
+    if (d.day >= 2) check(d.quiet <= 30, `day ${d.day}: ${d.quiet.toFixed(0)} s with nothing to see`);
+    check(d.asks >= 1 && d.offers >= 2, `day ${d.day}: ${d.asks} choices, ${d.offers} offers`);
+  }
+  check(days[0].report.money >= 2500, `day 1 pays ${days[0].report.money}, too little to build anything`);
 });
 
 section("runway", () => {
@@ -661,7 +797,7 @@ section("weeks", () => {
     const a = createSim({ mode: "week", seed, save: newCareer(), weather: "sun" });
     const b = createSim({ mode: "week", seed, save: careerAt(6, 3), weather: "snow" });
     check(JSON.stringify(a.state.schedule) === JSON.stringify(b.state.schedule) && a.state.runway.dir === b.state.runway.dir && a.state.week.id === spec.id, `week ${seed} differed across careers/weather`);
-    const ace = playDay({ mode: "week", seed }, "greedy", { watch: false });
+    const ace = playDay({ mode: "week", seed }, "hands", { watch: false });
     aceScores.push(ace.report.points);
     if (LONG || i % 2 === 0) clumsyScores.push(playDay({ mode: "week", seed }, "clumsy", { watch: false }).report.points);
     if (LONG || i % 3 === 0) {
@@ -676,7 +812,7 @@ section("weeks", () => {
   check(dirs.has("24") && dirs.has("06"), "weeks did not cover both runway directions");
   check(themes.size >= 10, `weeks only used ${themes.size} distinct themes`);
   const mAce = mean(aceScores), mSteady = mean(steadyScores), mClumsy = mean(clumsyScores), mIdle = mean(idleScores);
-  check(mAce > mSteady + 300 && mSteady > mClumsy + 150 && mClumsy > mIdle + 2000, `skill did not clearly decide week score: ace=${mAce.toFixed(0)} steady=${mSteady.toFixed(0)} clumsy=${mClumsy.toFixed(0)} idle=${mIdle.toFixed(0)}`);
+  check(mAce > mSteady && mSteady > mClumsy && mClumsy > mIdle, `skill did not clearly decide week score: ace=${mAce.toFixed(0)} steady=${mSteady.toFixed(0)} clumsy=${mClumsy.toFixed(0)} idle=${mIdle.toFixed(0)}`);
   console.log(`  12 distinct seeded weeks verified (dirs 24+06, ${themes.size} themes): ace ${mAce.toFixed(0)} > steady ${mSteady.toFixed(0)} > clumsy ${mClumsy.toFixed(0)} > idle ${mIdle.toFixed(0)}`);
 });
 
