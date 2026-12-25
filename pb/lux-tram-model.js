@@ -234,10 +234,12 @@
   }
 
   /** The rubber frame at the open end of a body, from the shell inwards: the bellows starts behind it and nobody looks into the wall. */
-  function buildEndFrame(m, x, dir) {
+  function buildEndFrame(m, x, dir, rows) {
     const inner = (i) => { const n = sectionNormal(i); return [x, ROWS[i].y - n[1] * 0.14, Math.max(0, ROWS[i].z - n[2] * 0.14)]; };
-    for (let i = 1; i + 1 < ROWS.length; i++) for (const side of [-1, 1]) {
-      quad(m, [[x, ROWS[i].y, ROWS[i].z], inner(i), inner(i + 1), [x, ROWS[i + 1].y, ROWS[i + 1].z]].map((p) => mirrored(p, side)), [dir, 0, 0], COLOURS.rubber);
+    for (let k = 0; k + 1 < rows.length; k++) for (const side of [-1, 1]) {
+      const i = rows[k], j = rows[k + 1];
+      if (i === 0) continue;
+      quad(m, [[x, ROWS[i].y, ROWS[i].z], inner(i), inner(j), [x, ROWS[j].y, ROWS[j].z]].map((p) => mirrored(p, side)), [dir, 0, 0], COLOURS.rubber);
     }
   }
 
@@ -251,12 +253,12 @@
       for (const [a, b] of openings.windows) sidePane(parts.glass, a, b, ROW.windowSill, ROW.head, side, 0, COLOURS.glass);
       for (const [a, b] of openings.doors) {
         if (far) { sidePane(parts.film, a, b, ROW.windowSill, ROW.head, side, 0, colour); continue; }
-        if (leaves) for (const [p, q] of [[a, (a + b) / 2 - 0.004], [(a + b) / 2 + 0.004, b]]) buildLeaf(parts, p, q, side, colour);
+        if (leaves) for (const [p, q] of [[a, (a + b) / 2], [(a + b) / 2, b]]) buildLeaf(parts, p, q, side, colour);
         box(parts.dark, [a - 0.04, b + 0.04], [0.295, 0.335], side > 0 ? [1.2, 1.3] : [-1.3, -1.2], COLOURS.step);
       }
       if (kind === 'C' && !far) buildCamera(parts, side);
     }
-    if (!far) for (const dir of kind === 'C' ? [-1] : [-1, 1]) buildEndFrame(parts.dark, dir * (HALF[kind] - GAP / 2), dir);
+    for (const dir of kind === 'C' ? [-1] : [-1, 1]) buildEndFrame(parts.dark, dir * (HALF[kind] - GAP / 2), dir, rows);
     if (kind === 'C') buildNose(parts, { far });
     buildRoofBoxes(parts, kind, far);
     return parts;
