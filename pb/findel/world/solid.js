@@ -114,7 +114,7 @@ const COLOUR = /* glsl */`{
 export function solidMaterial(THREE, slots, noise, pools) {
   const uniforms = { ...pools.uniforms, uSlots: slots.uniform, uNoise: { value: noise }, uSky: { value: new THREE.Vector4(0.5, 0.68, 0.9, 0) }, uLit: { value: 1 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 1 }), uniforms, {
-    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;`,
+    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;\n#ifdef USE_INSTANCING\nvW = (instanceMatrix * vec4(transformed, 1.0)).xyz; vNormalW = normalize(mat3(instanceMatrix) * normal);\n#endif\n`,
     fragmentPars: `varying vec3 vNormalW; ${POOL_GLSL} ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance = gGlow;',
   }, 'findel-solid');
   m.userData.uniforms = uniforms;
