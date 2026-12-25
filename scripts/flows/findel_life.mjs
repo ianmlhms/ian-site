@@ -29,8 +29,9 @@ export const flow = {
     expect(on.length === 0, `nothing on the runway strip while a plane is on final (${on.length})`);
     step("water arch"); await see(690, -420, 180);
     expect(await page.evaluate(() => window.__findel.world.salute({ x: 690, z: -430, h: Math.PI / 2 })), "the arch starts");
-    await page.waitForTimeout(8000);
-    expect(await page.evaluate(() => window.__findel.world.group.children.find((m) => m.name === "water").visible), "water sprays");
+    // the engines come from the fire station by road first
+    const sprays = await page.waitForFunction(() => window.__findel.world.group.children.find((m) => m.name === "water").visible, null, { timeout: 150000, polling: 500 }).then(() => true, () => false);
+    expect(sprays, "water sprays once the engines are there");
     step("lowest quality"); await page.evaluate(() => window.__findel.world.quality("low")); await page.waitForTimeout(500);
     expect(Object.values(await look()).every((v) => v.n === 0), "nothing on the lowest step");
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);

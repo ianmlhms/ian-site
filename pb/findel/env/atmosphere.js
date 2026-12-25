@@ -8,6 +8,7 @@ uniform vec4 atmSun;    // direction of the light, wet
 uniform vec4 atmFog;    // colour of the air, snow
 uniform vec4 atmGlow;   // colour of the air towards the sun, clock (s)
 uniform vec4 atmView;   // 1 / drawing buffer size, mirror picture on, rain on the ground
+uniform vec4 atmMood;   // night, fog, snow, actor extras (off on the lowest step)
 uniform sampler2D atmNoise;
 varying vec3 vAtmRay;`;
 
@@ -49,6 +50,11 @@ vec2 atmLayers(vec3 ray) {
   float farDist = max(d - 260.0, 0.0);
   float horizonFade = smoothstep(5500.0, 14200.0, d);
   float farTau = atmA.x * farDist + horizonFade * horizonFade * 2.2;
+  // fog and snowfall lie thinner over the airport than behind it, so the planes stay readable
+  vec3 p = cameraPosition + ray;
+  float away = smoothstep(0.0, 1400.0, length(max(abs(p.xz - vec2(0.0, -290.0)) - vec2(2100.0, 420.0), 0.0)));
+  float thin = mix(1.0, mix(0.28, 1.0, away), max(atmMood.y, atmMood.z));
+  valleyTau *= thin; farTau *= thin;
   float total = 1.0 - exp(-(farTau + valleyTau));
   float valleyShare = valleyTau / max(farTau + valleyTau, 1e-4);
   return vec2(total, valleyShare);
@@ -56,6 +62,9 @@ vec2 atmLayers(vec3 ray) {
 float atmAmount(vec3 ray) { return atmLayers(ray).x; }
 vec3 atmApply(vec3 c) {
   vec2 layers = atmLayers(vAtmRay);
+  #ifdef ATM_ACTOR
+  layers.x *= 0.45;      // planes, vehicles and people cut through the haze a little
+  #endif
   return mix(c, atmAir(normalize(vAtmRay), layers.y), layers.x);
 }
 float atmCloud() {
@@ -83,7 +92,10 @@ if (atmSun.w + atmFog.w > 0.001) {
   ${gloss ? 'roughnessFactor = mix(roughnessFactor, mix(0.34, 0.07, pool), wet);' : ''}
   atmMirror = wet * mix(0.45, 1.0, pool);
   float cover = atmFog.w * up * smoothstep(0.0, 0.35, atmFog.w * 1.2 - (1.0 - n) * 0.5 + 0.12);
-  cover *= mix(1.0, 0.1 + 0.42 * smoothstep(0.25, 0.85, n * 0.75 + m * 0.25), hard);      // the paved ground is swept: only a thin veil
+  // the airport's own paving is ploughed: dark and wet-looking between white grass, so runway, taxiways and planes stand out
+  float swept = hard * step(abs(atmP.x), 2250.0) * step(-720.0, atmP.z) * step(atmP.z, 140.0);
+  diffuseColor.rgb *= 1.0 - 0.45 * atmFog.w * swept;
+  cover *= mix(mix(1.0, 0.1 + 0.42 * smoothstep(0.25, 0.85, n * 0.75 + m * 0.25), hard), 0.05 * m, swept);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), cover);
   ${gloss ? 'roughnessFactor = mix(roughnessFactor, 0.82, cover);' : ''}
 }
@@ -121,13 +133,27 @@ const GRADE = `vec3 CustomToneMapping(vec3 color) {
   return clamp(color, 0.0, 1.0);
 }`;
 
+/* planes, vehicles and people: with distance a little more colour and a soft edge light (no outline); at night the light of the apron masts */
+const ACTOR = `#if defined(USE_FOG) && defined(ATM_ACTOR) && defined(STANDARD)
+if (atmMood.w > 0.5) {
+  float atmFar = smoothstep(60.0, 260.0, length(vAtmRay)), murk = max(atmMood.y, atmMood.z);
+  vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = max(mix(vec3(l), c, 1.0 + atmFar * (0.14 + 0.34 * murk)), 0.0);
+  float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0), top = saturate(dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  c += rim * atmFar * (0.12 + 0.2 * murk + 0.2 * atmMood.x) * mix(vec3(1.0, 0.92, 0.78), vec3(0.6, 0.74, 1.0), atmMood.x);
+  c += diffuseColor.rgb * vec3(1.0, 0.8, 0.55) * atmMood.x * (0.16 + 0.34 * top);
+  gl_FragColor.rgb = c;
+}
+#endif
+`;
+
 let installed = null;
 /** Patches the chunks (once per page) and returns the shared uniforms (spread them into an own ShaderMaterial that uses the fog chunks). */
 export function installAtmosphere(THREE) {
   if (installed) return installed;
   const u = {
     atmA: { value: new THREE.Vector4(0, 0, 40, 0) }, atmSun: { value: new THREE.Vector4(0, 1, 0, 0) }, atmFog: { value: new THREE.Vector4(0.6, 0.7, 0.8, 0) },
-    atmGlow: { value: new THREE.Vector4(0.9, 0.8, 0.7, 0) }, atmView: { value: new THREE.Vector4(1, 1, 0, 0) }, atmNoise: { value: null }, atmPicture: { value: null },
+    atmGlow: { value: new THREE.Vector4(0.9, 0.8, 0.7, 0) }, atmView: { value: new THREE.Vector4(1, 1, 0, 0) }, atmMood: { value: new THREE.Vector4() }, atmNoise: { value: null }, atmPicture: { value: null },
   };
   const C = THREE.ShaderChunk;
   C.fog_pars_vertex = FOG_PARS_VERTEX;
@@ -136,6 +162,8 @@ export function installAtmosphere(THREE) {
   // the air belongs into the light, before the tone curve; a shader of its own without the tone chunk still gets it at the end
   C.tonemapping_fragment = `#ifdef USE_FOG
 #define ATM_DONE
+#endif
+${ACTOR}#ifdef USE_FOG
 gl_FragColor.rgb = atmApply(gl_FragColor.rgb);
 #endif
 ${C.tonemapping_fragment}`;
