@@ -309,10 +309,11 @@ export const flow = {
     await page.evaluate(() => window.__lux.env.setTime("noon"));
 
     h.step("the handling: no spinning, no flipping, the brake reverses, no speed limits");
+    // (20 m past the start: the avenue lamp at 5939,7902 stands on the verge the car turns into)
     const hand = await page.evaluate(() => {
       const m = window.__lux, car = m.car;
       const DT = 1 / 60;
-      const at = (kmh) => { car.reset(5924.1, 7901.9, -0.236); car.state.vx = Math.cos(-0.236) * kmh / 3.6; car.state.vz = Math.sin(-0.236) * kmh / 3.6; car.update(DT, {}); };
+      const at = (kmh) => { car.reset(5943.5, 7897.2, -0.236); car.state.vx = Math.cos(-0.236) * kmh / 3.6; car.state.vz = Math.sin(-0.236) * kmh / 3.6; car.update(DT, {}); };
       const out = { turn: {}, tilt: 0 };
       for (const v of [30, 50, 90]) {
         at(v); const h0 = car.state.heading; let maxYaw = 0, prev = h0;
@@ -327,11 +328,11 @@ export const flow = {
       for (let i = 0; i < 90; i++) { car.update(DT, { steer: 0.8, handbrake: i > 10 && i < 60, gripScale: 1 }); slip = Math.max(slip, car.state.slip); }
       out.drift = { deg: (car.state.heading - h1) * 180 / Math.PI, slip, kmh: Math.abs(car.state.speed) * 3.6 };
       // reverse: from a standstill the brake pedal drives the car backwards
-      car.reset(5924.1, 7901.9, -0.236); const x0 = car.state.x, z0 = car.state.z;
+      car.reset(5943.5, 7897.2, -0.236); const x0 = car.state.x, z0 = car.state.z;
       for (let i = 0; i < 180; i++) car.update(DT, { brake: 1, gripScale: 1 });
       out.reverse = { m: Math.hypot(car.state.x - x0, car.state.z - z0), speed: car.state.speed };
       // no speed limits: full throttle on a town street runs far past the old 85 km/h cap
-      car.reset(5924.1, 7901.9, -0.236); let top = 0;
+      car.reset(5943.5, 7897.2, -0.236); let top = 0;
       for (let i = 0; i < 60 * 14; i++) { car.update(DT, { throttle: 1, gripScale: 1 }); top = Math.max(top, car.state.speed * 3.6); if (i > 120 && Math.abs(car.state.speed) < 0.3) break; }
       out.top = top;
       // braking: dry and wet

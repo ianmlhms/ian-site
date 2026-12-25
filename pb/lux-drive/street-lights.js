@@ -17,8 +17,33 @@ export const LIGHT = Object.freeze({
   keepOffBuildings: 0.5,        // m: a lamp never stands closer than this to a house
   roadClear: 0.6,               // m: the foot of a lamp stands at least this far outside EVERY carriageway (its own street puts it ~0.9 m out; another street's carriageway once had a
                                 // lamp 0.13 m beside it, on the paint of the 1 m lattice: QA TR02, the roundabout of Rue Johannes Gutenberg)
+  bridgeClear: 1.8,             // m beside the lanes of a bridge: the car on the deck must not touch a lamp that stands under or next to it
   keepOffWalls: 0.4,            // m: a lamp never stands in (or this close to) the block of a retaining wall (QA W03)
 });
+
+const BRIDGE_CELL = 40;           // m, the cell of the hash of the bridge segments
+
+/** (x, z) -> true when the point lies under or right beside the carriageway of a bridge. */
+function createBridgeCheck(roads) {
+  const cells = new Map(), key = (i, j) => i * 100003 + j;
+  for (const road of roads) {
+    if (!(road.bridge || road.over || road.layer > 0)) continue;
+    const reach = road.width / 2 + LIGHT.bridgeClear;
+    for (let i = 1; i < road.pts.length; i++) {
+      const [ax, az] = road.pts[i - 1], [bx, bz] = road.pts[i], segment = { ax, az, bx, bz, reach };
+      for (let cx = Math.floor((Math.min(ax, bx) - reach) / BRIDGE_CELL); cx <= Math.floor((Math.max(ax, bx) + reach) / BRIDGE_CELL); cx++) {
+        for (let cz = Math.floor((Math.min(az, bz) - reach) / BRIDGE_CELL); cz <= Math.floor((Math.max(az, bz) + reach) / BRIDGE_CELL); cz++) {
+          const list = cells.get(key(cx, cz));
+          if (list) list.push(segment); else cells.set(key(cx, cz), [segment]);
+        }
+      }
+    }
+  }
+  return (x, z) => (cells.get(key(Math.floor(x / BRIDGE_CELL), Math.floor(z / BRIDGE_CELL))) || []).some((s) => {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.min(1, Math.max(0, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.reach;
+  });
+}
 
 /**
  * roads: decoded roads, network: field.network (carve), buildings: the building index, map: buildWorldMap result, walls: the retaining walls (optional).
@@ -26,6 +51,7 @@ export const LIGHT = Object.freeze({
  */
 export function placeStreetLights({ roads, network, buildings, map, walls = [] }) {
   const inWall = createWallFootprint(walls);
+  const nearBridge = createBridgeCheck(roads);
   const xs = [], zs = [], yaws = [], sizes = [];
   const info = { coverage: 0, sdCar: 9, sdPave: 9, band: 0 };
   for (const road of roads) {
@@ -51,6 +77,7 @@ export function placeStreetLights({ roads, network, buildings, map, walls = [] }
           const px = cx - dz * lat * at, pz = cz + dx * lat * at;
           network.carve(px, pz, info);
           if (info.sdCar < LIGHT.roadClear) continue;                 // a carriageway (this street's own side, or another street's)
+          if (nearBridge(px, pz)) continue;
           if (inWall(px, pz, LIGHT.keepOffWalls)) continue;
           if (buildings.collide(px, pz, LIGHT.keepOffBuildings)) continue;
           xs.push(px); zs.push(pz);
