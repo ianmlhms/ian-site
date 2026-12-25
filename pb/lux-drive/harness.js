@@ -1205,9 +1205,24 @@ if (wants('H')) {
   check('the vehicles keep to the line speed', vTop <= TRAM.maxSpeed + 0.01, `${vTop.toFixed(2)} m/s`);
   check('the vehicles move smoothly along the rails (no jump along the track)', maxStep < TRAM.maxSpeed / 20 + 0.01, `${maxStep.toFixed(3)} m in one step`);
   check('the vehicles stop at stops, run, and turn back at the terminus', stopsServed >= 6 && seenModes.has('run') && seenModes.has('dwell'), `${stopsServed} stops served, modes ${[...seenModes].join('/')}`);
+  // the modules hang together (every joint is one point) and the bogies stay under them, also in the tightest curves
+  let openJoint = 0, bogieOff = 0;
+  tramNet.tracks.forEach((track, ti) => {
+    const v = sim.trams[0];
+    for (let s = sim.length; s < track.length; s += 25) {
+      Object.assign(v, { track: ti, s, v: 0, mode: 'dwell', timer: 99, hidden: false });
+      sim.update(0);
+      for (let k = 1; k < v.sections.length; k++) openJoint = Math.max(openJoint, Math.hypot(v.sections[k - 1].rx - v.sections[k].fx, v.sections[k - 1].rz - v.sections[k].fz));
+      [0, 2, 4, 6].forEach((k, i) => {
+        const m = v.sections[k], b = v.bogies[i], l = Math.hypot(m.fx - m.rx, m.fz - m.rz) || 1;
+        bogieOff = Math.max(bogieOff, Math.abs((b.x - m.rx) * (m.fz - m.rz) - (b.z - m.rz) * (m.fx - m.rx)) / l);
+      });
+    }
+  });
+  check('the modules of a tram hang together and stand over their bogies all along the line', openJoint < 0.01 && bogieOff < 0.3, `joint ${openJoint.toFixed(3)} m, bogie ${bogieOff.toFixed(2)} m off the middle`);
   // a car that drives into a vehicle is pushed out
   const t0v = sim.trams.find((t) => !t.hidden);
-  const mid = t0v.sections[2];
+  const mid = t0v.sections[3];
   const hit = sim.collide((mid.fx + mid.rx) / 2, (mid.fz + mid.rz) / 2, 1.35);
   check('the car collides with a tram', !!hit && hit.pen > 0.5, hit ? `${hit.pen.toFixed(2)} m` : 'no hit');
   // a car that stands on the track ahead stops the vehicle (it never drives into it)

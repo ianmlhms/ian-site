@@ -102,9 +102,9 @@ export const SURFACES = Object.freeze({
  * around the car at EVERY quality: a street in front of the car is never a faceted ribbon (the first low quality, 0.2 / 64, gave a 4 m lattice from 26 m
  * on).  The quality only coarsens the bigger, farther nodes. */
 export const QUALITY = Object.freeze({
-  low: { pixelRatio: 1, lodScale: 0.4, protectedSize: 128, railRadius: 300, far: 4200, buildingRadius: 300, buildingFarRadius: 760, treeRadius: 90, treeDensity: 0.4, cheapGround: true, shadows: false },
-  medium: { pixelRatio: 1.25, lodScale: 0.7, protectedSize: 128, railRadius: 500, far: 6000, buildingRadius: 420, buildingFarRadius: 1300, treeRadius: 150, treeDensity: 0.7, cheapGround: false, shadows: false },
-  high: { pixelRatio: 2, lodScale: 1, protectedSize: 128, railRadius: 700, far: 8000, buildingRadius: 700, buildingFarRadius: 2100, treeRadius: 240, treeDensity: 1, cheapGround: false, shadows: true },
+  low: { pixelRatio: 1, lodScale: 0.4, protectedSize: 128, railRadius: 300, tramRadius: 0, far: 4200, buildingRadius: 300, buildingFarRadius: 760, treeRadius: 90, treeDensity: 0.4, cheapGround: true, shadows: false },
+  medium: { pixelRatio: 1.25, lodScale: 0.7, protectedSize: 128, railRadius: 500, tramRadius: 110, far: 6000, buildingRadius: 420, buildingFarRadius: 1300, treeRadius: 150, treeDensity: 0.7, cheapGround: false, shadows: false },
+  high: { pixelRatio: 2, lodScale: 1, protectedSize: 128, railRadius: 700, tramRadius: 190, far: 8000, buildingRadius: 700, buildingFarRadius: 2100, treeRadius: 240, treeDensity: 1, cheapGround: false, shadows: true },
 });
 
 export const CAMERA = Object.freeze({
@@ -241,8 +241,12 @@ export const TRAM = Object.freeze({
   turnback: 16,             // s the tram is out of sight at a terminus (it changes tracks there)
   stopSnap: 2.0,            // m: a tram stop is a node ON the rails of its track (the other track's stop node is 3-4 m away)
   stopMerge: 45,            // m: two platform nodes of one stop closer than this along the track are one stop
-  sections: 5, sectionLength: 8.6, gap: 0.5,          // the 45 m vehicle: five articulated sections
-  width: 2.65, height: 3.55, floor: 0.45,
+  // the 45.4 m vehicle, front to back (pb/lux-tram-model.js): a cab end, then a door module hung between its neighbours, a short module on a bogie ... half = half its pitch, joint to joint
+  modules: ['C', 'S', 'R', 'S', 'R', 'S', 'C'].map((kind) => Object.freeze({ kind, half: { C: 4.1, S: 3.3, R: 2.3 }[kind] })),
+  endGuide: 5.9,            // m from its joint to the point of a cab end that follows the rails (the nose swings out a little beyond it, as the real one does)
+  bogieGuide: 1.8,          // m on each side of the middle of a short module that follow the rails
+  endBogie: 5.6,            // m from the tip of a cab end to its bogie
+  width: 2.65,
   vehicles: 3,
   bodyHalfWidth: 1.35,      // m: the collision capsule of a section
   poleRadius: 0.22,         // m: the collision circle of a catenary pole

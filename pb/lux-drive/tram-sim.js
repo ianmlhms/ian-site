@@ -1,8 +1,9 @@
 /* The Luxtram vehicles of Lux Drive: the simulation.  Pure (no THREE).
  *
- * A vehicle never leaves its track: it is a distance `s` along the centre line of a track (the front of the vehicle), and its
- * five articulated sections are the points of the track at fixed distances behind it.  So a tram is on its rails by
- * construction, in every curve, on every hill (cars are not on rails: the car physics is a different thing).
+ * A vehicle never leaves its track: it is a distance `s` along the centre line of a track (the front of the vehicle).  Its seven
+ * modules hang together like the real ones: the cab ends and the short modules stand on bogies, so points of the track carry them, and
+ * a door module spans from the joint of the one in front to the joint of the one behind.  So a tram is on its rails by construction
+ * and its joints stay closed, in every curve (cars are not on rails: the car physics is a different thing).
  *
  * A vehicle runs the line like the real one: it accelerates to the line speed, slows for the curves, brakes to stop with its
  * middle at the stop, waits (the doors), and goes on.  At a terminus it leaves the track for a few seconds (the real tram
@@ -41,8 +42,10 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
   const tracks = network.tracks;
   const stops = network.stops;
   const limits = tracks.map((t) => curveLimits(t, cfg.maxSpeed));
-  const length = cfg.sections * cfg.sectionLength + (cfg.sections - 1) * cfg.gap;
-  const pitch = cfg.sectionLength + cfg.gap;
+  const modules = cfg.modules, last = modules.length - 1;
+  const length = modules.reduce((sum, m) => sum + 2 * m.half, 0);
+  const middles = modules.map((m, k) => modules.slice(0, k).reduce((sum, o) => sum + 2 * o.half, m.half));       // m from the tip to the middle of each module
+  const bogieAt = modules.flatMap((m, k) => (m.kind === 'C' ? [k === 0 ? cfg.endBogie : length - cfg.endBogie] : m.kind === 'R' ? [middles[k]] : []));
   const trams = [];
   const tmp = { x: 0, z: 0, dx: 0, dz: 0 };
   const obstacle = { active: false, x: 0, z: 0 };       // the player's car: a vehicle brakes for it when it stands on the track ahead
@@ -65,19 +68,40 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     if (idx < 0) { track = 1 - track; idx = stops[track].findIndex((s) => s.name === want); }
     if (idx < 0) { track = 0; idx = Math.min(stops[0].length - 1, 1 + i * 3); }
     const tram = { id: i, track, s: 0, v: 0, stop: 0, mode: 'dwell', timer: 0, hidden: false, sections: [] };
-    for (let k = 0; k < cfg.sections; k++) tram.sections.push({ fx: 0, fz: 0, rx: 0, rz: 0 });
+    for (let k = 0; k <= last; k++) tram.sections.push({ fx: 0, fz: 0, rx: 0, rz: 0 });
+    tram.bogies = bogieAt.map(() => ({ x: 0, z: 0, dx: 0, dz: 0 }));
     place(tram, track, idx, 6 + i * 5);
     trams.push(tram);
   }
 
+  /** A point of the track; past its ends the rails go straight on (a vehicle at the first stop reaches behind the start of the line). */
+  function railPoint(track, s, out) {
+    track.at(s, out);
+    const over = s < 0 ? s : s > track.length ? s - track.length : 0;
+    out.x += out.dx * over; out.z += out.dz * over;
+    return out;
+  }
+  const p0 = { x: 0, z: 0, dx: 0, dz: 0 }, p1 = { x: 0, z: 0, dx: 0, dz: 0 };
+  /** Lays the straight line of a module through two points of the track, `ahead` m and `behind` m from its middle, and sets its front and rear joints. */
+  function layModule(track, sec, middle, half, ahead, behind) {
+    railPoint(track, middle + ahead, p0); railPoint(track, middle - behind, p1);
+    const l = Math.hypot(p0.x - p1.x, p0.z - p1.z) || 1, dx = (p0.x - p1.x) / l, dz = (p0.z - p1.z) / l;
+    const cx = p1.x + dx * behind * l / (ahead + behind), cz = p1.z + dz * behind * l / (ahead + behind);
+    sec.fx = cx + dx * half; sec.fz = cz + dz * half; sec.rx = cx - dx * half; sec.rz = cz - dz * half;
+  }
   function updateSections(tram) {
-    const track = tracks[tram.track];
-    for (let k = 0; k < cfg.sections; k++) {
-      const sec = tram.sections[k];
-      const sf = tram.s - k * pitch, sr = sf - cfg.sectionLength;
-      track.at(sf, tmp); sec.fx = tmp.x; sec.fz = tmp.z;
-      track.at(sr, tmp); sec.rx = tmp.x; sec.rz = tmp.z;
-    }
+    const track = tracks[tram.track], secs = tram.sections, guide = cfg.bogieGuide;
+    modules.forEach((m, k) => {
+      const toTip = cfg.endGuide - m.half;
+      if (m.kind === 'R') layModule(track, secs[k], tram.s - middles[k], m.half, guide, guide);
+      else if (m.kind === 'C') layModule(track, secs[k], tram.s - middles[k], m.half, k === 0 ? toTip : m.half, k === 0 ? m.half : toTip);
+    });
+    modules.forEach((m, k) => {
+      if (m.kind !== 'S') return;
+      const sec = secs[k], front = secs[k - 1], rear = secs[k + 1];
+      sec.fx = front.rx; sec.fz = front.rz; sec.rx = rear.fx; sec.rz = rear.fz;
+    });
+    bogieAt.forEach((d, i) => railPoint(track, tram.s - d, tram.bogies[i]));
   }
 
   /** The free distance in front of a vehicle on the same track (Infinity: nothing there). */
@@ -166,5 +190,5 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
   /** The player's car (null: nothing in the way): the vehicles brake for it when it stands on their track. */
   function setObstacle(x, z) { obstacle.active = x !== null; obstacle.x = x; obstacle.z = z; }
 
-  return { trams, update, collide, setObstacle, length, tracks, stops, pitch };
+  return { trams, update, collide, setObstacle, length, tracks, stops };
 }
