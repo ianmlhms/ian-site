@@ -53,7 +53,9 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   S.service = createService(S);
   S.hands = createHands(S, mode === "week" ? knownLessons(career) : mode === "tutorial" ? [] : knownLessons(career, dayNumber));
   S.startPush = c => P.startPush(S, c);
-  S.events = createEvents(S, { weather, quiet: !!script });
+  // Day three of a career is the first snow: a picture for the screen (and the matching variants of events), no rules.
+  state.weatherHint = mode === "career" && dayNumber === 3 ? "snow" : null;
+  S.events = createEvents(S, { weather: state.weatherHint ?? weather, quiet: !!script && (guided || mode === "tutorial"), gentle: !!script });
   S.desk = createDesk(S);
   const pilot = autopilot ? createAutopilot() : null;
 
@@ -68,8 +70,9 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     } else if (mode === "career") S.theme = pickTheme(baseSeed, dayNumber, S.kit, { prevId: career.lastTheme ?? null });
   }
 
+  const earlyGuest = mode === "career" && dayNumber >= 5 && S.kit.tier === 1;      // a helicopter or a jet drops in before the airport has grown
   const weekSchedule = week ? { flights: week.schedule.flights, night: week.schedule.night, ...(week.schedule.nightGap ? { nightGap: week.schedule.nightGap } : null), specials: !!week.specials, theme: { ...(S.theme ?? {}), schedule: { ...(S.theme?.schedule ?? {}), ...week.schedule, extraFlights: 0, extraNight: 0 } } } : null;
-  S.rows = script?.rows ?? makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials, theme: S.theme, ...(weekSchedule ?? null) });
+  S.rows = script?.rows ?? makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials || earlyGuest, early: earlyGuest, theme: S.theme, ...(weekSchedule ?? null) });
   if (!script) mixDay(createRng(hashSeed(`${baseSeed}|mix|${dayNumber}|${mode}`)), S.kit, S.rows, { guests: mode === "career", theme: S.theme });
   if (S.theme) {
     S.theme = calibrateTheme(S.theme, S.rows);

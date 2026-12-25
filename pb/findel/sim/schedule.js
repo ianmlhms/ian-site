@@ -22,7 +22,7 @@ const WAVES = [0.92, 1.08, 0.96, 1.08, 0.94];              // gap factors over t
 
 export const turnTime = type => TURN[TYPES[type].size] + (isCargo(type) ? CARGO_TAXI : 0);
 
-export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 12, nightGap = 44, first = 28, gap = null, minGap = MIN_GAP, even = false, stays = true, specials = false, theme = null }) {
+export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 75, nightGap = 44, first = 28, gap = null, minGap = MIN_GAP, even = false, stays = true, specials = false, early = false, theme = null }) {
   const mod = theme?.schedule ?? null;
   const maxFlights = Math.min(16, PER_STAND * kit.stands.length);
   const flights = Math.min(wanted + (mod?.extraFlights ?? 0), maxFlights);
@@ -105,7 +105,7 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
       }
     }
   }
-  if (specials && kit.tier >= 2 && stays) {
+  if (specials && (kit.tier >= 2 || early) && stays) {
     const candidates = rows.filter(r => r.arrAt !== null && !isCargo(r.type) && (!mod?.guaranteeAirline || r.airline !== mod.guaranteeAirline));
     const count = candidates.length && (mod?.preferSpecial || rng.next() < 0.55) ? (kit.tier >= 4 && candidates.length > 2 && rng.next() < 0.25 ? 2 : 1) : 0;
     for (let k = 0; k < count; k++) {

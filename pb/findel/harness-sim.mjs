@@ -802,15 +802,15 @@ section("specials", () => {
     const t = TYPES[id];
     check(!!t && t.special && SIZES[t.size] && t.app > 60 && t.rot > 50 && t.needs, `special type ${id} invalid`);
   }
-  // Off by default, and never on tier 1 even when enabled.
+  // Off by default. The small airport gets one visitor now and then from day 5 on, never before.
   for (let tier = 1; tier <= 6; tier++) {
     const def = createSim({ save: careerAt(tier), day: 5, seed: 2 }).state.schedule;
     const off = createSim({ save: careerAt(tier), day: 5, seed: 2, specials: false }).state.schedule;
     check(JSON.stringify(def) === JSON.stringify(off), `tier ${tier}: default differs from specials:false`);
-    check(!def.some(r => SPECIAL_TYPES.includes(r.type)), `tier ${tier}: special appeared with specials off`);
+    check(def.filter(r => SPECIAL_TYPES.includes(r.type)).length <= (tier === 1 ? 1 : 0), `tier ${tier}: special appeared with specials off`);
   }
   for (let seed = 1; seed <= 12; seed++) {
-    check(!createSim({ save: careerAt(1), day: 5, seed, specials: true }).state.schedule.some(r => SPECIAL_TYPES.includes(r.type)), `tier 1 spawned special on seed ${seed}`);
+    check(!createSim({ save: careerAt(1), day: 4, seed, specials: true }).state.schedule.some(r => SPECIAL_TYPES.includes(r.type)), `day 4 spawned special on seed ${seed}`);
   }
   // Find seeds producing each special type on tiers 2..6 and fly full watched days on both dirs.
   const seen = new Set();
