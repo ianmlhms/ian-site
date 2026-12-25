@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Findel models preview</title>
+<style>
+body{margin:0;background:#9fb6c4;font:14px/1.4 system-ui;overflow:hidden}canvas{display:block}
+#ui{position:fixed;left:8px;top:8px;display:grid;gap:4px;background:#fffc;padding:10px;border-radius:10px;max-height:94vh;overflow:auto}
+#ui label{display:grid;grid-template-columns:70px 130px;align-items:center}#info{position:fixed;right:8px;top:8px;background:#fffc;padding:8px;border-radius:10px;white-space:pre}
+</style>
+<div id="ui"></div><div id="info"></div>
+<script src="/assets/vendor/three/three-0.160.0.min.js"></script>
+<script type="module">
+import * as M from './index.js';
+const q = new URLSearchParams(location.search), T = THREE, bare = q.has('bare');
+if (bare) { ui.style.display = info.style.display = 'none'; }
+const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; document.body.append(renderer.domElement);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .5, 4000), hemi = new T.HemisphereLight(0xbfdcf5, 0x8d8a7a, 1.7), sun = new T.DirectionalLight(0xfff1d8, 3.2); scene.add(hemi, sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04;
+const ground = new T.Mesh(new T.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x8f9496, roughness: .95 })); ground.receiveShadow = true; scene.add(ground);
+const TYPES = ['prop', 'regio', 'narrow', 'narrowL', 'wide', 'freighter', 'jumbo'], AIR = ['gutland', 'eislek', 'minett', 'musel', 'kueb', 'nordpol', 'sonn', 'grouss'], KINDS = ['bags', 'fuel', 'stairs', 'bus', 'catering', 'tug', 'belt', 'follow', 'snow', 'deice', 'fire'];
+const s = { show: 'plane', type: 'narrow', airline: 'gutland', kind: 'bags', level: 'near', gear: 1, flaps: 0, engines: 0, doors: 0, steer: 0, rudder: 0, elevator: 0, aileron: 0, night: 0, lift: 0, load: 1, beacon: 0, az: 35, el: 10, dist: 0, spin: 1, tx: 0, ty: 0, tz: 0, fov: 32, ground: 1 };
+for (const k in s) if (q.has(k)) s[k] = typeof s[k] === 'number' ? +q.get(k) : q.get(k); if (bare) s.spin = 0;
+let objs = [], crowd = null, radius = 20, cy = 4;
+function build() {
+  for (const o of objs) { scene.remove(o); o.userData.anim?.dispose?.(); } objs = []; crowd = null;
+  const put = (o, x = 0, z = 0, h = 0) => { o.position.set(x, 0, z); o.rotation.y = -h; scene.add(o); objs.push(o); return o; }, plane = (type, airline) => M.createPlane(T, { type, airline, quality: 'high', level: s.level });
+  if (s.show === 'plane') { const p = put(plane(s.type, s.airline)), sp = p.userData.spec; radius = Math.max(sp.length, sp.span) * .56; cy = sp.height * .42; p.position.x = sp.length / 2 - sp.gearX; }
+  else if (s.show === 'fleet') { AIR.forEach((a, i) => put(plane(s.type, a), (i % 2) * 6, (i - 3.5) * M.PLANE_TYPES[s.type].span * .72)); radius = 110; cy = 2; }
+  else if (s.show === 'types') { let z = -130; TYPES.forEach((t, i) => { const w = M.PLANE_TYPES[t].span; z += w / 2; put(plane(t, AIR[i]), 0, z); z += w / 2 + 4; }); radius = 150; cy = 2; }
+  else if (s.show === 'vehicles') { KINDS.forEach((k, i) => put(M.createVehicle(T, { kind: k, quality: 'high' }), (i % 4) * 16 - 24, Math.floor(i / 4) * 12 - 12)); radius = 34; cy = 1; }
+  else if (s.show === 'vehicle') { put(M.createVehicle(T, { kind: s.kind, airline: s.airline, quality: 'high' })); radius = 8; cy = 1.6; }
+  else if (s.show === 'crowd') { crowd = M.createCrowd(T, { max: 60, quality: 'high' }); put(crowd.group); radius = 7; cy = 1; }
+  else if (s.show === 'cockpit') { const c = put(M.createCockpit(T, { type: s.type })); c.position.y = 30; radius = 1; cy = 30; }
+  if (s.show === 'turn') { const p = put(plane(s.type, s.airline)), a = p.userData.anchors; radius = 26; cy = 3; const v = (kind, at, off, h) => { const o = put(M.createVehicle(T, { kind, airline: s.airline, quality: 'high' }), at.x + off[0], at.z + off[1], h); o.userData.anim.lift(clampLift(o, at.y)); }; v('stairs', a.stairsFront, [0, 0], Math.PI / 2); v('belt', a.bags, [0, 0], -Math.PI / 2); v('catering', a.catering, [0, 0], -Math.PI / 2); v('tug', a.tug, [0, 0], Math.PI); v('fuel', a.fuel, [0, 3], 0); }
+}
+const clampLift = (o, y) => { const [a, b] = o.userData.liftRange || [0, 1]; return Math.min(1, Math.max(0, (y - a) / (b - a))); };
+let last = 0, t = 0;
+function apply(dt) {
+  const n = s.night; hemi.intensity = 1.7 * (1 - n) + .12 * n; hemi.color.set(n > .5 ? 0x3a4a70 : 0xbfdcf5); sun.intensity = 3.2 * (1 - n) + .15 * n; scene.background = new T.Color(0x9cc3df).lerp(new T.Color(0x0b1220), n); ground.visible = !!s.ground;
+  for (const o of objs) { const a = o.userData.anim; if (!a) continue; if (a.gear) { a.gear(s.gear); a.flaps(s.flaps); a.engines(s.engines, dt); a.doors(s.doors); a.steer(s.steer); a.rudder(s.rudder); a.elevator(s.elevator); a.aileron(s.aileron); a.lights({ nav: 1, beacon: s.beacon, landing: n, cabin: n }, t); } else if (a.lift) { a.wheels(t * 2); a.beacon(s.beacon ? t : -1, n); if (s.show !== 'turn') a.lift(s.lift); a.load(s.load); } else if (a.yoke) { a.yoke(s.elevator, s.aileron); a.throttle(s.engines); a.needles({ speed: 142, alt: 1240, vs: -700, pitch: 2.5, roll: s.aileron * 20, heading: 240, loc: .3, gs: -.4, flaps: s.flaps, gear: s.gear, n1: .55, t }, t); a.lights(n); } }
+  if (crowd) { const cols = ['#d8503f', '#3f7fd0', '#e8b53a', '#4fae7a', '#8d5fd0', '#e9e4da', '#2f3a4c']; let i = 0; for (; i < 16; i++) crowd.set(i, -6 + (i * .85 + t * .9) % 13, 0, Math.sin(i * 9) * .3 - 1, 0, (t * .9 + i * .37) % 1, cols[i % 7]); const P = M.POSE || {}; [P.STAND, P.WAVE, P.MARSHAL, P.CARRY].forEach((p, k) => crowd.set(i++, k * 1.6 - 3, 0, 1.6, -Math.PI / 2, p ?? -1, k % 2 ? cols[k] : M.WORKER ?? '#ffe100')); crowd.commit(i); }
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt; if (s.spin) s.az += dt * 14; apply(dt); draw(); requestAnimationFrame(frame);
+  info.textContent = `calls ${renderer.info.render.calls}\ntris ${renderer.info.render.triangles}\n${JSON.stringify(objs[0]?.userData.stats || {})}`;
+}
+function draw() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.fov = s.fov;
+  const tgt = new T.Vector3(s.tx, cy + s.ty, s.tz), d = s.dist || radius / Math.tan(cam.fov * Math.PI / 360) / Math.min(1, cam.aspect) * .82, a = s.az * Math.PI / 180, e = s.el * Math.PI / 180;
+  if (s.show === 'cockpit') { const eye = objs[0].userData.eye; cam.near = .05; cam.position.copy(eye).add(objs[0].position); cam.rotation.set(0, -Math.PI / 2 - s.tx, 0, 'YXZ'); cam.rotateX(-.12 + s.ty); cam.fov = s.fov === 32 ? 62 : s.fov; }
+  else { cam.position.set(tgt.x + Math.cos(a) * Math.cos(e) * d, Math.max(.3, tgt.y + Math.sin(e) * d), tgt.z + Math.sin(a) * Math.cos(e) * d); cam.lookAt(tgt); }
+  cam.updateProjectionMatrix(); sun.position.set(tgt.x + 60, 95, tgt.z - 70); sun.target.position.copy(tgt); const r = Math.min(170, radius * 1.4); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 420 }); sun.shadow.camera.updateProjectionMatrix(); renderer.render(scene, cam);
+}
+/* for screenshots: set state, run half a second, draw */
+window.shot = (state) => { const key = () => [s.show, s.type, s.airline, s.kind, s.level].join(), k = key(); Object.assign(s, { tx: 0, ty: 0, tz: 0, dist: 0, fov: 32 }, state); if (key() !== k || !objs.length) build(); if (state.time) t = state.time; for (let i = 0; i < 40; i++) { t += .012; apply(.03); } draw(); const c = performance.now(); while (performance.now() - c < 160); draw(); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, stats: objs[0]?.userData.stats }; };
+const sel = (k, list) => { const l = document.createElement('label'); l.textContent = k; const e = document.createElement('select'); list.forEach((v) => e.add(new Option(v, v, false, v === s[k]))); e.onchange = () => { s[k] = e.value; build(); }; l.append(e); ui.append(l); }, sld = (k, a = 0, b = 1) => { const l = document.createElement('label'); l.textContent = k; const e = Object.assign(document.createElement('input'), { type: 'range', min: a, max: b, step: .01, value: s[k] }); e.oninput = () => { s[k] = +e.value; }; l.append(e); ui.append(l); };
+sel('show', ['plane', 'types', 'fleet', 'turn', 'vehicle', 'vehicles', 'crowd', 'cockpit']); sel('type', TYPES); sel('airline', AIR); sel('kind', KINDS); sel('level', ['near', 'far', 'auto']);
+for (const k of ['gear', 'flaps', 'engines', 'doors', 'night', 'beacon', 'lift', 'load', 'spin', 'ground']) sld(k); for (const k of ['steer', 'rudder', 'elevator', 'aileron']) sld(k, -1, 1); sld('el', 0, 89); sld('az', -180, 180); sld('dist', 0, 400); sld('fov', 10, 80);
+let down = null; renderer.domElement.onpointerdown = (e) => { down = [e.clientX, e.clientY]; s.spin = 0; }; onpointerup = () => { down = null; }; onpointermove = (e) => { if (!down) return; s.az += (e.clientX - down[0]) * .4; s.el = Math.max(-5, Math.min(89, s.el + (e.clientY - down[1]) * .3)); down = [e.clientX, e.clientY]; };
+build(); if (bare) window.ready = true; else requestAnimationFrame(frame);
+</script></html>
