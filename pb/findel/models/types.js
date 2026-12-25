@@ -71,7 +71,7 @@ export const TYPES = {
   jumbo: {
     size: 'XL', length: 72, span: 68, height: 19.4, gearX: 35.2, body: { h: 6.6, w: 6.5, cy: 5.5, nose: NOSE_JUMBO, tail: TAIL_JET, hump: { top: 4.55, r: 2.62, x0: 1.4, x1: 5.6, x2: 17.5, x3: 25.5 } },
     cockpit: { deck: true }, belly: { len: 21, drop: .5, wide: 1.06 }, upperDeck: true,
-    wing: { y: -1.95, X: 18.6, dihedral: .1, root: 0, t: [.135, .09], stations: [[0, 0, 17.0], [12.4, 10.3, 8.9], [31.8, 25.0, 3.1]], flap: [[3.4, 11.2, .77], [12.8, 20.2, .74]], aileron: [22.9, 30.6, .75] },
+    wing: { y: -1.95, X: 18.6, dihedral: .1, root: 0, t: [.135, .09], stations: [[0, 0, 17.0], [12.4, 10.3, 8.9], [32.6, 25.6, 3.1]], flap: [[3.4, 11.2, .77], [12.8, 20.2, .74]], aileron: [22.9, 31.3, .75] },
     winglet: { h: 2.3, sweep: 1.2, chord: .4 },
     engines: [{ z: 11.8, r: 1.62, len: 6.3, ahead: 4.4, y: -2.6, fan: 22 }, { z: 21.2, r: 1.62, len: 6.3, ahead: 4.2, y: -1.75, fan: 22 }],
     fin: { X: 56.3, chord: 11.4, top: 13.9, tip: 3.9, sweep: .84, dorsal: 3 }, stab: { span: 22.4, X: 61.0, chord: 7.8, tip: 2.6, sweep: .74, dihedral: .11, y: 1.3 },
