@@ -9,25 +9,27 @@ const CALLS = [500, 100, 50, 30, 20, 10];
 const INNER = 1 / 100;
 const SPEED_UP = 1.25;        // far out the world runs faster (up to 1 + this), real time returns below 200 m
 export const GATE_STEP = 420;
+/* seconds of flight from the start to the runway: short, because the last part is the fun; real mode needs time for wheels and flaps, the glide challenge for its height */
+export const LEAD = { easy: 38, real: 68, idle: 82 };
 
 export const neutralInput = () => ({ x: 0, y: 0, brake: 0, throttle: 0.45, flaps: 1, gear: false, trim: 2 * DEG, rudder: 0, goAround: false });
 
 /** wind: { along (m/s, minus = from ahead), cross (m/s, plus = pushes right), gust 0..1 } */
-export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null, idle = false, zone = null }) {
+export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null, idle = false, zone = null, lead: leadS = null }) {
   const type = flyType(typeId), easy = difficulty !== "real", rnd = seeded(seed * 7 + 3), w0 = wind || {};
   const cap = easy ? 7 : 13;
   const along = Number.isFinite(w0.along) ? w0.along : 0, cross = Number.isFinite(w0.cross) ? w0.cross : 0, gust = Number.isFinite(w0.gust) ? w0.gust : 0;
   const windAt = createWind({ along: clamp(along, -14, 5), cross: clamp(cross, -cap, cap), gust: clamp(gust, 0, 1) * (easy ? 0.75 : 1), seed });
-  const s0 = APPROACH.aim - type.vref * 82;
-  const side = offset ? offset.c : (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 70);
-  const high = offset ? offset.y : (rnd() - 0.5) * 50;
+  const lead = leadS ?? (idle ? LEAD.idle : easy ? LEAD.easy : LEAD.real), s0 = APPROACH.aim - type.vref * lead;
+  const near = lead / LEAD.idle, side = offset ? offset.c : (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 70) * near;      // closer in = less to correct
+  const high = offset ? offset.y : (rnd() - 0.5) * 50 * near;
   const fast = idle ? 1.12 : 1.08;
   const b = createBody(type, { s: s0, y: pathY(s0) + high, c: side, speed: type.vref * fast + Math.max(0, -along), psi: 0 });
   b.flaps = idle ? 0 : 0.35;
   if (idle) b.thrust = 0;
   const h = createHelper(), events = [];
   const ss = { body: b, type, easy, idle: Boolean(idle), zone: zone || APPROACH.zone, phase: "fly", t: 0, time: 0, input: neutralInput(), hint: "", touch: null, bounces: 0, warp: 1, wantSpeed: type.vref * fast,
-    gates: gatesFor(type), gatesHit: 0, autoGear: false, reason: null, ctl: h.ctl };
+    gates: gatesFor(type, s0), gatesHit: 0, autoGear: false, reason: null, ctl: h.ctl };
   let nextCall = 0, slow = 0, goT = 0, stopped = 0, hintHold = 0, rebound = false;
 
   const emit = (name, data) => events.push(Object.assign({ type: name }, data));
@@ -134,9 +136,9 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
   return Object.assign(ss, { step, drain: () => events.splice(0), result: () => score(ss), goAround: startGoAround });
 }
 
-function gatesFor(type) {
+function gatesFor(type, s0) {
   const list = [];
-  for (let s = APPROACH.aim - 900, i = 0; s > APPROACH.aim - type.vref * 82 + 500; s -= GATE_STEP, i++) {
+  for (let s = APPROACH.aim - 900, i = 0; s > s0 + 500; s -= GATE_STEP, i++) {
     list.unshift({ s, y: pathY(s), size: Math.max(type.span + 22, 46 + i * 5), state: 0, index: 0 });
   }
   list.forEach((g, i) => { g.index = i; });

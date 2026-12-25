@@ -11,6 +11,7 @@ import { buildShop } from './shop.js';
 import { logbook, goalIcon } from './logbook.js';
 import { extraResult } from './extras.js';
 import { createHintStore, HINT_ICON } from './hints.js';
+import { createControlsCard } from './controls.js';
 import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
@@ -48,6 +49,7 @@ export function createUI({ root, lang, audio, on }) {
 
   const hints = createHintStore(window);
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
+  const controlsCard = createControlsCard({ root: hud.node, t });
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
   let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null, activeHint = null;
@@ -430,7 +432,7 @@ export function createUI({ root, lang, audio, on }) {
     if (value === language) return;
     language = value;
     node.lang = value;
-    hud.relabel(); pins.relabel(); tutorial(coachStep);
+    hud.relabel(); pins.relabel(); controlsCard.relabel(); tutorial(coachStep);
     if (activeEvent) renderEventSheet(activeEvent);
     if (activeHint) renderHint();
     if (current) render(false);
@@ -469,6 +471,9 @@ export function createUI({ root, lang, audio, on }) {
       if (sawFly) maybeHint('fly', 'hud');
     },
     tutorial,
+    /** the card with the camera controls (shows only until the player knows them) and what the player just did */
+    controls(on) { if (on) controlsCard.show(); else controlsCard.hide(); },
+    cameraUsed(kind, amount) { controlsCard.did(kind, amount); },
     setLang: setLanguage,
     get speed() { return hud.speed; },
     get current() { return current?.name ?? null; },

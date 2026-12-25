@@ -18,6 +18,11 @@ export default {
   'want.fly': 'Land it yourself', 'want.offscreen': 'Off screen',
 
   'pause.title': 'Paused', 'pause.resume': 'Continue', 'pause.quit': 'Back to the menu', 'pause.quitHint': 'The day will start over.',
+  'pause.keys': 'Camera: W A S D to move, left and right arrows to turn, + and − to zoom, H to go back to the airport. With the mouse: drag to move, Shift and drag to turn, scroll to zoom.',
+  'pause.touch': 'Camera: one finger to move, two fingers to turn and zoom.',
+  'controls.title': 'The camera', 'controls.close': 'Close', 'controls.move': 'Move:', 'controls.turn': 'Turn:', 'controls.zoom': 'Zoom:',
+  'controls.keys.move': 'drag with the mouse, or W A S D', 'controls.keys.turn': '← and →, or Q and E, or Shift and drag', 'controls.keys.zoom': 'scroll, or + and −. H: back to the airport',
+  'controls.touch.move': 'drag with one finger', 'controls.touch.turn': 'twist two fingers', 'controls.touch.zoom': 'pinch two fingers',
 
   'report.title': 'Day {n} is over', 'report.onTime': 'On time', 'report.happy': 'Happy passengers', 'report.money': 'Earned',
   'report.flights': 'Flights', 'report.pax': 'Passengers', 'report.points': 'Points', 'report.record': 'New record!', 'report.tips': 'Tips for tomorrow', 'report.goals': 'New achievements', 'report.goalsMore': 'and {n} more',
@@ -163,7 +168,7 @@ export default {
   'set.on': 'On', 'set.off': 'Off', 'set.free': 'Weather and time of day never change money or points.',
   'quality.auto': 'Automatic', 'quality.low': 'Low', 'quality.medium': 'Medium', 'quality.high': 'High',
   'weather.random': 'Random', 'weather.sun': 'Sun', 'weather.clouds': 'Clouds', 'weather.rain': 'Rain', 'weather.fog': 'Fog', 'weather.snow': 'Snow', 'weather.storm': 'Storm',
-  'time.random': 'Random', 'time.morning': 'Morning', 'time.noon': 'Noon', 'time.evening': 'Evening', 'time.night': 'Night',
+  'time.random': 'Like the clock', 'time.morning': 'Morning', 'time.noon': 'Noon', 'time.evening': 'Evening', 'time.night': 'Night',
 
   'credits.text': 'A game about Luxembourg Airport. All airlines are invented.',
   'credits.map': 'Map data:', 'credits.sound': 'All sounds are made by the game itself.',

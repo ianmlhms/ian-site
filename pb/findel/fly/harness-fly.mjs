@@ -75,7 +75,7 @@ for (const r of kidRows) assert.ok(share(r.runs, (x) => x.stars >= 1) >= 0.55, `
 assert.ok(share(sleepy, (r) => r.stars >= 2) < 0.15, "doing nothing must not win");
 assert.ok(Math.abs(share(coarse, (r) => r.stars >= 1) - kidOk) < 0.15, "a slow iPad must not change the difficulty");
 const times = perfectEasy.map((r) => r.time);
-assert.ok(Math.min(...times) > 55 && Math.max(...times) < 85, "a landing takes about 60 to 75 seconds");
+assert.ok(Math.min(...times) > 25 && Math.max(...times) < 58, "an easy landing is short: touchdown after about 35 seconds, stopped after about 50");
 testChallenges(verbose);
 testGhost();
 testEdgeCases();

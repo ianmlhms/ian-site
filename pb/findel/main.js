@@ -11,7 +11,7 @@ import { createGhostView } from './render/ghost.js';
 import { createExtraFlow } from './render/extra-flow.js';
 import { applyQualityProfile, createPinProjector, createEngineAudio, createGoalTracker, flyOut } from './render/shell-aux.js';
 import { createEnv } from './env/index.js';
-import { weatherAt, hourAt, FIRST_DAY } from './weather.js';
+import { weatherAt, hourAt, careerSeed, FIRST_DAY } from './weather.js';
 import { createWorld } from './world/index.js';
 import * as models from './models/index.js';
 import { createFly } from './fly/index.js';
@@ -63,7 +63,7 @@ async function start() {
   const ghostView = createGhostView(THREE, { scene: stage.scene, models, groundY: world.groundY }); ghostView.setEnabled(settings.ghost === true);
   let shots = null;
   const clearance = createBuildingClearance(site, world.groundY);
-  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); if (guide) guide.own = true; } });
+  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); if (guide) guide.own = true; }, onHome() { shots?.go('overview', 1.4); }, onUse: (kind, amount) => ui.cameraUsed(kind, amount) });
   shots = createShots({ rig });
   const pick = createPicker(THREE, { stage, planes: actors.planes, stands: STAND_BY_ID });
   const fly = createFly({ THREE, scene: stage.scene, world, models, env, audio, lang, quality: stage.quality }); $('shell').appendChild(fly.hud); fly.hud.hidden = true;
@@ -174,7 +174,7 @@ async function start() {
   function prepare(next) {
     resetScene('daystart'); kind = next; weekDayCareer = kind === 'week' ? careers.weekCareer() : null;
     const c = activeCareer(), tutorial = kind === 'career' && c.day === 1, specials = kind === 'career' && !tutorial && c.tier >= 2;
-    daySeed = tutorial ? FIRST_DAY : kind === 'week' ? week() : (c.seed || 1) + c.day;
+    daySeed = tutorial ? FIRST_DAY : kind === 'week' ? week() : careerSeed(c.seed, c.day);
     const weather = weatherAt(settings.weather, daySeed, 700);
     sim = kind === 'week' ? createSim({ seed: week(), mode: 'week', weather }) : createSim({ save: c, weather, specials });
     guide = tutorial ? { step: 0, shown: null } : null; demo = null; paused = true; actors.clear(); world.setStage(c); shots.owned = owned(c);
@@ -193,6 +193,7 @@ async function start() {
     ui.screen('hud', { career: activeCareer() }); ui.hud(sim.state, activeCareer());
     rig.enabled = true; shots.reset(); sim.step(0.034); actors.update(sim.state, 0, 0);
     const first = sim.state.planes.find((p) => p.y > 60); shots.opening(first ? (dist) => follow(first.id, dist, true) : null, !!guide);
+    ui.controls(true);
   }
   function finish() {
     clearTimers(); mode = 'report'; shots.cancel(); const r = sim.report(), before = career;

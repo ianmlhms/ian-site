@@ -1,5 +1,7 @@
 /* The builder camera: a target on the ground, a distance and two angles. Pan sticks to the finger, pinch zooms and
- * twists, wheel zooms to the cursor, right/Alt drag turns, keys do all of it, a flick glides on. A tap goes to onTap.
+ * twists, wheel zooms to the cursor, right/Shift/Alt drag or a sideways swipe on the trackpad turns, a flick glides on. A tap goes to onTap.
+ * Keys: W A S D move, arrows walk and turn (Q E too), R F tilt, + - zoom, H home. Turning and zooming keep a followed plane in the picture;
+ * whoever is left far outside the airport (the plane flew off, or was let go out there) is brought back by onHome.
  * Features: gentle smoothed follow (never hard-locked), ground + building roof clearance, prefers-reduced-motion
  * support (zero unsolicited/inertia motion), and immediate touch priority over any automatic flight or follow. */
 const DEG = Math.PI / 180;
@@ -8,6 +10,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const turn = (a) => { let d = a % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 const TAP_MOVE = 10, TAP_MS = 450, GLIDE = 4.2;
 const KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', '+', '=', '-', '_', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown']);
+const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown']);
+const HOME_AFTER = 1500;      // ms without a touch out in the fields, then the camera goes home
 
 export const FOV = 36;
 export const LIMITS = { x: [-2500, 2700], z: [-900, 900], dist: [42, 1500] };
@@ -15,7 +19,7 @@ export const LIMITS = { x: [-2500, 2700], z: [-900, 900], dist: [42, 1500] };
 /** far away = steeper (a map), close = low (you stand on the apron and see the sky) */
 export const elevation = (dist, tilt) => clamp(lerp(13, 38, clamp(Math.log(dist / 60) / Math.log(18), 0, 1)) * DEG + tilt, 5 * DEG, 80 * DEG);
 
-export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance = null, reducedMotion = null, onTap = () => {}, onMove = () => {} }) {
+export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance = null, reducedMotion = null, onTap = () => {}, onMove = () => {}, onHome = () => {}, onUse = () => {} }) {
   const goal = { x: 640, z: -330, yaw: -100 * DEG, tilt: 0, dist: 620, y: 0 }, cur = { ...goal };
   const speed = { x: 0, z: 0, yaw: 0 };
   const pointers = new Map(), keys = new Set();
@@ -68,7 +72,16 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
   }
   const stick = () => { Object.assign(cur, { x: goal.x, z: goal.z, yaw: goal.yaw, tilt: goal.tilt, dist: goal.dist }); place(camera, cur); };
   const stop = () => { flight = null; speed.x = speed.z = speed.yaw = 0; };
-  const touched = () => { lastMove = performance.now(); onMove(); };
+  const outside = () => cur.x < LIMITS.x[0] || cur.x > LIMITS.x[1] || cur.z < LIMITS.z[0] || cur.z > LIMITS.z[1];
+  const seen = { x: 0, z: 0, yaw: 0, dist: 1 };
+  const mark = () => { seen.x = goal.x; seen.z = goal.z; seen.yaw = goal.yaw; seen.dist = goal.dist; };
+  /** the player's hand is on the camera; `moved` = it was changed since mark(), so say how */
+  const touched = (moved) => {
+    lastMove = performance.now(); onMove(); if (!moved) return;
+    if (goal.yaw !== seen.yaw) onUse('turn', goal.yaw - seen.yaw);
+    if (goal.dist !== seen.dist) onUse('zoom', Math.log(goal.dist / seen.dist));
+    else if (goal.yaw === seen.yaw) onUse('move', Math.hypot(goal.x - seen.x, goal.z - seen.z));
+  };
 
   function begin() {
     const p = [...pointers.values()];
@@ -78,11 +91,11 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
   const down = (e) => {
     if (!enabled) return;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
-    const isTurn = e.button === 1 || e.button === 2 || e.altKey || e.ctrlKey || e.metaKey;
+    const isTurn = e.button === 1 || e.button === 2 || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, turn: isTurn });
     // Player touch takes immediate priority: cancel any auto-flight, glide, or pending shot timer at once
     stop();
-    if (pointers.size > 1 || isTurn) follow = null;
+    if (pointers.size > 1) follow = null;
     touched();
     tap = pointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), still: true } : null;
     begin();
@@ -92,7 +105,8 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
     p.x = e.clientX; p.y = e.clientY;
     if (tap && tap.still) { if (Math.hypot(p.x - tap.x, p.y - tap.y) <= TAP_MOVE) return; tap.still = false; gesture.x = p.x; gesture.y = p.y; }      // a wobbly finger is still a tap
     // Once the player is actively dragging/pinching/turning, cancel follow immediately
-    follow = null;
+    if (gesture.kind !== 'turn') follow = null;
+    mark();
     const now = performance.now();
     if (gesture.kind === 'pan') {
       const d = drag(gesture.x, gesture.y, p.x, p.y);
@@ -115,7 +129,7 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
       const s = drag(gesture.x, gesture.y, mx, my); if (s) { goal.x += s.x; goal.z += s.z; limit(goal); }
       Object.assign(gesture, { d, a: ang, x: mx, y: my });
     }
-    stick(); touched();
+    stick(); touched(true);
   };
   const up = (e) => {
     if (!pointers.delete(e.pointerId)) return;
@@ -126,31 +140,42 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
   };
   const wheel = (e) => {
     if (!enabled) return;
-    e.preventDefault(); stop(); follow = null;
-    const a = ground(e.clientX, e.clientY), ax = a && a.x, az = a && a.z;
+    e.preventDefault(); stop(); mark();
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.ctrlKey) { goal.yaw += clamp(e.deltaX, -120, 120) * 0.0035; touched(true); return; }
+    const a = follow ? null : ground(e.clientX, e.clientY), ax = a && a.x, az = a && a.z;
     goal.dist *= Math.exp(clamp(e.deltaY, -240, 240) * (e.ctrlKey ? 0.01 : 0.0014)); limit(goal); stick();
     const b = a && ground(e.clientX, e.clientY);
     if (b) { goal.x += clamp(ax - b.x, -400, 400); goal.z += clamp(az - b.z, -400, 400); limit(goal); stick(); }
-    touched();
+    touched(true);
   };
+  /* Safari reports a pinch or a twist on the trackpad as its own gesture; on a touch screen the fingers are already handled above */
+  let pinch = null;
+  const gestureStart = (e) => { e.preventDefault(); if (!enabled || pointers.size) return; stop(); pinch = { scale: 1, rotation: 0 }; };
+  const gestureChange = (e) => {
+    e.preventDefault(); if (!enabled || !pinch || pointers.size || !(e.scale > 0)) return;
+    mark(); goal.dist *= pinch.scale / e.scale; goal.yaw -= (e.rotation - pinch.rotation) * DEG; pinch.scale = e.scale; pinch.rotation = e.rotation; limit(goal); touched(true);
+  };
+  const gestureEnd = (e) => { e.preventDefault(); pinch = null; };
   const typing = (t) => t && /^(input|textarea|select)$/i.test(t.tagName || '');
-  const keydown = (e) => { const k = e.key.toLowerCase(); if (!enabled || typing(e.target) || e.metaKey || e.ctrlKey || !KEYS.has(k)) return; keys.add(k); stop(); follow = null; touched(); if (k.length > 2) e.preventDefault(); };
-  const keyup = (e) => keys.delete(e.key.toLowerCase());
+  const keydown = (e) => { const k = e.key.toLowerCase(); if (!enabled || typing(e.target) || e.metaKey || e.ctrlKey) return; if (k === 'h' || k === 'home') { touched(); onHome(); return; } if (!KEYS.has(k)) return; if (MOVE_KEYS.has(k) && outside()) { touched(); onHome(); return; } keys.add(k); stop(); touched(); if (k.length > 2) e.preventDefault(); };
+  const keyup = (e) => { if (e.key === 'Meta') keys.clear(); else keys.delete(e.key.toLowerCase()); };      // a Mac never reports the other key while Cmd is down
   const clear = () => { keys.clear(); pointers.clear(); gesture = tap = null; speed.x = speed.z = speed.yaw = 0; };
   const onHidden = () => { if (document.hidden) clear(); };
   const noMenu = (e) => e.preventDefault();
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('contextmenu', noMenu);
+  canvas.addEventListener('gesturestart', gestureStart); canvas.addEventListener('gesturechange', gestureChange); canvas.addEventListener('gestureend', gestureEnd);
   addEventListener('keydown', keydown); addEventListener('keyup', keyup); addEventListener('blur', clear);
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHidden);
 
   function keyStep(dt) {
     if (!keys.size) return;
     const on = (...k) => (k.some((x) => keys.has(x)) ? 1 : 0), v = goal.dist * 0.85 * dt, c = Math.cos(goal.yaw), s = Math.sin(goal.yaw);
-    const f = on('w', 'arrowup') - on('s', 'arrowdown'), r = on('d', 'arrowright') - on('a', 'arrowleft');
+    const f = on('w', 'arrowup') - on('s', 'arrowdown'), r = on('d') - on('a');
     if (f || r) follow = null;
-    goal.x += (c * f - s * r) * v; goal.z += (s * f + c * r) * v; goal.yaw += (on('e') - on('q')) * 1.3 * dt; goal.tilt += (on('r') - on('f')) * 0.6 * dt;
-    goal.dist *= Math.exp((on('-', '_', 'pagedown') - on('+', '=', 'pageup')) * 1.3 * dt); limit(goal); touched();
+    mark();
+    goal.x += (c * f - s * r) * v; goal.z += (s * f + c * r) * v; goal.yaw += (on('e', 'arrowright') - on('q', 'arrowleft')) * 1.5 * dt; goal.tilt += (on('r') - on('f')) * 0.6 * dt;
+    goal.dist *= Math.exp((on('-', '_', 'pagedown') - on('+', '=', 'pageup')) * 1.3 * dt); limit(goal); touched(true);
   }
 
   const api = {
@@ -233,12 +258,14 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
           y = follow.out.y || 0;
         }
       }
+      if (enabled && !follow && !flight && outside() && performance.now() - lastMove > HOME_AFTER) { lastMove = performance.now(); onHome(); }
       cur.y += (y - cur.y) * (reduced ? 1 : 1 - Math.exp(-dt * 3.2)); goal.y = cur.y;
       place(camera, cur);
     },
     dispose() {
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('contextmenu', noMenu);
+      canvas.removeEventListener('gesturestart', gestureStart); canvas.removeEventListener('gesturechange', gestureChange); canvas.removeEventListener('gestureend', gestureEnd);
       removeEventListener('keydown', keydown); removeEventListener('keyup', keyup); removeEventListener('blur', clear);
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHidden);
       mq?.removeEventListener?.('change', onMotionChange);

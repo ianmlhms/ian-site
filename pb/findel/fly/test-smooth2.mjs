@@ -419,8 +419,8 @@ export function testCamera() {
     for (const rx of [-1500, 0, 1500]) assert.equal(clearance.roofAt(rx, 0), -Infinity, `runway x=${rx} must be clear of building boxes`);
 
     const cam = new c.THREE.PerspectiveCamera(36, 1.33, 2, 14000);
-    let moves = 0;
-    const rig = createRig(c.THREE, { camera: cam, canvas: c.canvas, groundY: hills, clearance, reducedMotion: false, onMove() { moves++; } });
+    let homes = 0, moves = 0;
+    const rig = createRig(c.THREE, { camera: cam, canvas: c.canvas, groundY: hills, clearance, reducedMotion: false, onMove() { moves++; }, onHome() { homes++; } });
 
     for (const [x0, x1, z0, z1, top] of HERO_BOXES) {
       const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
@@ -462,7 +462,18 @@ export function testCamera() {
 
     rig.follow(9, (out) => { out.x = 200; out.y = 0; out.z = -200; return true; }, 180, false);
     c.canvas.dispatch('wheel', { deltaY: -120, clientX: 500, clientY: 400 });
-    assert.equal(rig.following, null, 'wheel cancels follow');
+    assert.equal(rig.following, 9, 'zooming keeps the plane in the picture');
+    const yaw0 = rig.goal.yaw; c.win.dispatch('keydown', { key: 'ArrowRight' }); rig.update(0.1); c.win.dispatch('keyup', { key: 'ArrowRight' });
+    assert.ok(rig.goal.yaw > yaw0 && rig.following === 9, 'the arrow keys turn round the plane');
+    c.canvas.dispatch('wheel', { deltaX: 100, deltaY: 5, clientX: 500, clientY: 400 }); assert.ok(rig.goal.yaw > yaw0 + 0.3, 'a sideways swipe turns');
+
+    // Left far outside the airport: a key or the plane flying off brings the player home
+    const out = { on: true }; homes = 0;
+    rig.follow(11, (o) => { o.x = 6000; o.y = 300; o.z = 0; return out.on; }, 180, true); rig.update(0.03);
+    c.win.dispatch('keydown', { key: 'w' }); c.win.dispatch('keyup', { key: 'w' }); assert.equal(homes, 1, 'a move key out in the fields goes home');
+    out.on = false; rig.update(0.03); const wait = performance.now() + 1600; while (performance.now() < wait); rig.update(0.03);
+    assert.equal(homes, 2, 'the followed plane is gone: home');
+    rig.jump({ x: 400, z: -200, dist: 250 });
 
     rig.flyTo({ x: 400, z: -200, dist: 250 }, 2.0);
     c.win.dispatch('keydown', { key: 'w' }); assert.equal(rig.flying, false); c.win.dispatch('keyup', { key: 'w' });

@@ -18,6 +18,11 @@ export default {
   'want.fly': 'Selwer landen', 'want.offscreen': 'Baussent dem Bild',
 
   'pause.title': 'Paus', 'pause.resume': 'Weiderspillen', 'pause.quit': 'Zréck an de Menü', 'pause.quitHint': 'Den Dag fänkt dann nei un.',
+  'pause.keys': 'Kamera: W A S D fir ze réckelen, Feiler lénks a riets fir ze dréinen, + an − fir ze zoomen, H fir zréck op de Fluchhafen. Mat der Maus: zéie fir ze réckelen, Shift an zéie fir ze dréinen, scrolle fir ze zoomen.',
+  'pause.touch': 'Kamera: mat engem Fanger réckelen, mat zwee Fanger dréinen an zoomen.',
+  'controls.title': 'D\'Kamera', 'controls.close': 'Zoumaachen', 'controls.move': 'Réckelen:', 'controls.turn': 'Dréinen:', 'controls.zoom': 'Zoomen:',
+  'controls.keys.move': 'mat der Maus zéien oder W A S D', 'controls.keys.turn': '← an →, Q an E oder Shift an zéien', 'controls.keys.zoom': 'scrollen oder + an −. H: zréck op de Fluchhafen',
+  'controls.touch.move': 'mat engem Fanger zéien', 'controls.touch.turn': 'zwee Fanger dréinen', 'controls.touch.zoom': 'zwee Fanger openee oder zesummen',
 
   'report.title': 'Dag {n} ass eriwwer', 'report.onTime': 'Pünktlech', 'report.happy': 'Zefridde Passagéier', 'report.money': 'Verdéngt',
   'report.flights': 'Flich', 'report.pax': 'Passagéier', 'report.points': 'Punkten', 'report.record': 'Neie Rekord!', 'report.tips': 'Tipps fir muer', 'report.goals': 'Nei Ziler erreecht', 'report.goalsMore': 'an nach {n} weider',
@@ -163,7 +168,7 @@ export default {
   'set.on': 'Un', 'set.off': 'Aus', 'set.free': 'Wieder an Dageszäit änneren näischt un de Suen a Punkten.',
   'quality.auto': 'Automatesch', 'quality.low': 'Niddreg', 'quality.medium': 'Mëttel', 'quality.high': 'Héich',
   'weather.random': 'Zoufälleg', 'weather.sun': 'Sonn', 'weather.clouds': 'Wolleken', 'weather.rain': 'Reen', 'weather.fog': 'Niwwel', 'weather.snow': 'Schnéi', 'weather.storm': 'Donnerwieder',
-  'time.random': 'Zoufälleg', 'time.morning': 'Moien', 'time.noon': 'Mëttes', 'time.evening': 'Owes', 'time.night': 'Nuets',
+  'time.random': 'Wéi d\'Auer', 'time.morning': 'Moien', 'time.noon': 'Mëttes', 'time.evening': 'Owes', 'time.night': 'Nuets',
 
   'credits.text': 'E Spill iwwer de Fluchhafe vu Lëtzebuerg. All d\'Fluchgesellschafte sinn erfonnt.',
   'credits.map': 'Kaart:', 'credits.sound': 'All Téin ginn am Spill selwer gemaach.',

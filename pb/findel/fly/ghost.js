@@ -3,7 +3,7 @@
  * and interpolates (s, y, c, psi, theta, phi) into a caller-supplied object (zero per-frame allocations). */
 import { FLY_TYPES, clamp } from "./config.js";
 
-export const GHOST_VERSION = 1;
+export const GHOST_VERSION = 2;
 export const GHOST_MAX_BYTES = 3072;
 
 const STRIDE = 11;              // per step: dt(u8, 0.01s), ds/dy/dc(i16, 0.1m), psi(i16, 0.001rad), theta(i8, 0.004rad), phi(i8, 0.01rad)

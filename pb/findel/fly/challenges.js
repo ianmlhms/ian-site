@@ -169,6 +169,7 @@ export const CHALLENGES = Object.freeze(
       env: Object.freeze({ ...c.env }),
       start: Object.freeze({
         ...c.start,
+        ...(c.start.difficulty === "real" ? { lead: 82 } : {}),      // the medals of the hard ones are tuned on the long approach
         wind: Object.freeze({ ...c.start.wind }),
         ...(c.start.offset ? { offset: Object.freeze({ ...c.start.offset }) } : {}),
         ...(c.start.zone ? { zone: Object.freeze([...c.start.zone]) } : {}),

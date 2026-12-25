@@ -110,7 +110,8 @@ export function pause({ t }) {
     ${button('resume', t('pause.resume'), { cls: 'primary big', ico: 'play' })}
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
     ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
-    <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div></div>`;
+    <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div>
+    <p class="fi-hint fi-keys">${esc(t('pause.keys'))}</p><p class="fi-hint fi-fingers">${esc(t('pause.touch'))}</p></div>`;
 }
 
 /** a row of choices for one setting */

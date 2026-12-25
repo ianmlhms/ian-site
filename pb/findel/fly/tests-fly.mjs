@@ -19,7 +19,7 @@ function runChallenge(ch, makeBot, extraSeed = 0) {
     const o = challengeStart(ch, k);
     const frame = createFrame(o.dir);
     const wind = { ...frame.wind(o.wind.dir, o.wind.kt), gust: o.wind.gust };
-    const ss = createSession({ type: o.type, wind, difficulty: o.difficulty, seed: o.seed + extraSeed, offset: o.offset || null, idle: Boolean(o.idle), zone: o.zone || null });
+    const ss = createSession({ type: o.type, wind, difficulty: o.difficulty, seed: o.seed + extraSeed, offset: o.offset || null, idle: Boolean(o.idle), zone: o.zone || null, lead: o.lead ?? null });
     const bot = makeBot(k + 1 + extraSeed, o.difficulty);
     let guard = 0;
     while (ss.phase !== "stopped" && ss.phase !== "gone") {
