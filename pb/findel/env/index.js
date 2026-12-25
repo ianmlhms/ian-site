@@ -14,7 +14,8 @@ const LEVELS = {
   medium: { shadow: 2048, reflect: true },
   high: { shadow: 3072, reflect: true },
 };
-const BAKE_EVERY = 14;            // s between two environment maps
+const BAKE_EVERY = 14;
+const MELT_S = 150;               // seconds until a full snow cover is gone            // s between two environment maps
 const KT = 0.5144;
 const RUNWAY_FROM_WEST = Math.PI;      // the usual wind blows along the runway towards +x
 
@@ -148,6 +149,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
       for (const k of Object.keys(T)) {
         if (k === 'wind') { W.wind[0] += (T.wind[0] - W.wind[0]) * ease; W.wind[1] += (T.wind[1] - W.wind[1]) * ease; continue; }
         const e = k === 'wet' ? 1 - Math.exp(-dt * (T.wet > W.wet ? 0.35 : 0.07)) : k === 'snow' ? 1 - Math.exp(-dt * 0.16) : ease;
+        if (k === 'snow' && T.snow < W.snow) { W.snow = Math.max(T.snow, W.snow - dt / MELT_S); continue; }      // it melts patch by patch, it does not vanish
         W[k] += (T[k] - W[k]) * e; if (Math.abs(T[k] - W[k]) < 1e-7) W[k] = T[k];
       }
       lightning(dt); compose(); if (camera) { if (level.shadow) fitShadow(camera); else { sun.position.copy(light).multiplyScalar(900); } }

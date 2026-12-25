@@ -7,7 +7,7 @@ import { zoneOf } from './stage.js';
 
 const WHITE = [1, 0.95, 0.84], RED = [1, 0.07, 0.04], GREEN = [0.08, 1, 0.42], BLUE = [0.12, 0.3, 1], AMBER = [1, 0.62, 0.26], FLOOD = [1, 0.9, 0.72], NONE = [0, 0, 0];
 const STEADY = 0, FLASH = 1, BLINK = 2, LAMP = 3, GUIDE = 4;      // LAMP: only at night; GUIDE: night, rain and fog; the others are faintly on all day
-const THRESHOLD = 1938;
+const THRESHOLD = 1938, LAND = 10;      // LAND: level of the forecourt
 
 const VS = /* glsl */`attribute vec3 aA; attribute vec3 aB; attribute vec4 aLook; attribute vec4 aHow; uniform vec4 uOn; uniform float uTime, uPx, uFog; varying vec4 vTint; ${SLOT_GLSL}
 void main() {
@@ -64,6 +64,12 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
       masts.push([x, z]); const name = '', solid = chunk(x, z), h = cargo ? 26 : 21;
       solid.within(name, () => { solid.seed = 1; solid.tube(x, z, 0.38, 0.2, 0, h, 0xaeb4b6, { seg: 6 }); solid.box(x, z, 3.6, 0.7, h - 0.3, h + 0.5, 0x6f777b, 0, { h: s.h + Math.PI / 2 }); });
       within(name, () => { for (const o of [-1.2, 0, 1.2]) lamp(x - n * o, h - 0.2, z + c * o, FLOOD, { size: 9, mode: LAMP, least: 2.4 }); });
+      /* bought flood lights: the mast grows red and white with a wide yellow head (seen by day), and throws far more light (seen by night) */
+      solid.within('item:floodlights', () => {
+        solid.seed = 1; for (let i = 0; i < 4; i++) solid.tube(x, z, 0.5, 0.5, h + 0.5 + i * 2.6, h + 3.1 + i * 2.6, i % 2 ? 0xf4f1e8 : 0xd8432c, { seg: 5 });
+        solid.box(x, z, 7.5, 1.4, h + 10.9, h + 13, 0xf2b81e, 0, { h: s.h + Math.PI / 2 });
+      });
+      within('item:floodlights', () => { for (const o of [-2.8, -1.4, 0, 1.4, 2.8]) lamp(x - n * o, h + 11.6, z + c * o, FLOOD, { size: 12, mode: LAMP, least: 3.2 }); });
       break;
     }
   }
@@ -73,6 +79,13 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     if (p.kind > 0) walk(p.pts, 46, (x, z, ux, uz) => { if (far(x, z)) return; side = -side; const lx = x - uz * side * (p.w / 2 + 1), lz = z + ux * side * (p.w / 2 + 1), y = groundY(lx, lz); pools.add(x, z, 19, 2, 0.6); lamp(lx, y + 8, lz, AMBER, { size: 6, mode: LAMP, least: 1.7 }); });
   }
   pools.add(750, -664, 80, 2, 0.8);
+  /* what was bought shows at night too */
+  within('item:gardens', () => { for (let k = 0; k < 11; k++) lamp(690 + k * 14.4, LAND + 1.4, -677.6, AMBER, { size: 7, mode: LAMP, least: 2.6 }); });
+  within('item:terrace', () => { for (let k = 0; k < 14; k++) lamp(685 + k * 3.2, 13.6, -531, k % 2 ? AMBER : FLOOD, { size: 4.5, mode: LAMP, least: 2.4 }); });
+  [0, 1, 2].forEach((i) => within(`item:shops:${i + 1}`, () => { for (const o of [-4, 0, 4]) lamp(716 + i * 34 + o, LAND + 3, -656.2, AMBER, { size: 8, mode: LAMP, least: 2.8 }); }));
+  /* runway lights bought: yellow fittings along both edges, there by day */
+  within('item:lights', () => { for (let x = -1950; x <= 1950; x += 30) for (const z of [-32.8, 32.8]) { const solid = chunk(x, z); solid.within('item:lights', () => { solid.seed = 1; solid.box(x, z, 1.1, 1.1, 0, 0.55, 0xf2b81e, 0); }); } });
+
   /* blinking red aviation obstacle beacons on every tall structure (tower, radars, hangars, terminal, Skypark, cargo, Kirchberg) */
   const beacons = [
     [-217.5, 42.4, -345], [-1031, 55.6, 609], [-1058, 25.4, 574],
@@ -97,7 +110,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     update(dt, env) {
       const dark = Math.min(1, env.night * 1.6), dim = Math.min(1, dark + env.fog * 0.9 + env.rain * 0.45 + env.snow * 0.3); uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
       uniforms.uOn.value.set(Math.max(0.2, dim), Math.min(1, dark + env.fog * 0.5), dim, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
-      const k = this.floodlights ? 1.25 : 0.8; pools.power.set(k, k, 0.9, Math.max(dark, env.snow * 0.4, env.fog * 0.3));      // warm light on the ground in bad weather too
+      const k = this.floodlights ? 1.9 : 0.8; pools.power.set(k, k, 0.9, Math.max(dark, env.snow * 0.4, env.fog * 0.3));      // warm light on the ground in bad weather too
     },
     dispose() { g.dispose(); points.material.dispose(); },
   };
