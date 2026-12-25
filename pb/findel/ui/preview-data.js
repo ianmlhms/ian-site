@@ -17,11 +17,12 @@ const report = { stars: 3, points: 8420, money: 9650, onTime: 0.92, happy: 0.87,
 const logbook = {
   v: 1,
   types: ['prop', 'regio', 'narrow', 'wide'],
+  specials: ['heli'],
   airlines: ['gutland', 'eislek', 'minett'],
   places: ['Paräis', 'Frankfurt', 'Wien', 'London', 'Porto', 'Teneriffa'],
   landings: { n: 5, perfect: 2, types: ['prop', 'narrow'], best: { stars: 3, vs: 0.72, offset: 1.4, dist: 390, type: 'narrow' } },
   rec: { days: 6, perfectDays: 3, points: 8420, money: 9650, chain: 11, flights: 14, pax: 1260, totalFlights: 58, totalPax: 5420, totalTons: 190 },
-  goals: ['first_day', 'first_perfect', 'streak_5', 'tier_2', 'flights_10', 'flights_50', 'pax_1000', 'first_landing', 'butter_landing', 'perfect_landing'],
+  goals: ['firstDay', 'threeStars', 'chain10', 'tier2', 'flights50', 'flyFirst', 'flyPerfect', 'firstBuy'],
 };
 
 export const fake = {
@@ -30,10 +31,10 @@ export const fake = {
   data: name => ({
     title: { hasSave: true, day: 4, best: 8420, logbook },
     daystart: { day: 4, forecast: { weather: 'clouds', time: 'morning' }, flights: schedule, newAirline: 'eislek' },
-    report: { day: 3, report, record: true },
+    report: { day: 3, report, record: true, goals: ['threeStars', 'flyFirst'] },
     airport: { career, logbook },
     logbook: { logbook },
     landing: { result: { landed: true, stars: 2, vs: -1.8, offset: 2.4, dist: 420, bounce: false } },
-    practice: {}, pause: {}, settings: {}, credits: {},
+    practice: { medals: { calm: 3, otherEnd: 2 }, ghost: false }, pause: {}, settings: {}, credits: {},
   }[name] ?? {}),
 };

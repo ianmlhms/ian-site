@@ -57,6 +57,18 @@ const PATHS = {
   book: '<path fill-rule="evenodd" d="M4 3h13a3 3 0 0 1 3 3v15H7a3 3 0 0 0-3 2V3zm3 3v2h9V6zm0 4v2h9v-2zm0 4v2h6v-2z"/>',
   trophy: '<path fill-rule="evenodd" d="M6 3h12v3h3v3a4 4 0 0 1-4 4h-.3A5.5 5.5 0 0 1 13 15.8V18h3v3H8v-3h3v-2.2A5.5 5.5 0 0 1 7.3 13H7a4 4 0 0 1-4-4V6h3zm-1 5v1a2 2 0 0 0 2 2V8zm14 0h-2v3a2 2 0 0 0 2-2z"/>',
   globe: `<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z"/>${line('M4.5 12h15M12 4.2c2.8 2.4 2.8 13.2 0 15.6M12 4.2c-2.8 2.4-2.8 13.2 0 15.6')}`,
+  medal: '<path d="M7 2h4l1 5H8zM13 2h4l-1 5h-4z"/><circle cx="12" cy="14.5" r="6.5"/><path d="m12 10.6 1.2 2.5 2.7.4-2 1.9.5 2.7L12 16.8l-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="var(--icon-hole,#fff)"/>',
+  ghost: `<g opacity=".82">${plane(-45)}</g>`,
+  ev_latePax: '<circle cx="14.5" cy="4.5" r="2.2"/><path d="M10.5 8.5 13 7.5c1 0 1.8.6 2.2 1.5l1.2 2.5h2.6v2h-3.8l-1-2-1.5 2.2 2.6 2.3v5h-2.2v-3.8l-2.5-2.2-1.8 3.6-2-1 2.2-4.6 1.2-2.6-2 .8-1 2.3-1.8-.8 1.5-3.4z"/>',
+  ev_deice: `${line('M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9')}<circle cx="12" cy="12" r="2.6"/>`,
+  ev_bird: '<path d="M21 7.5c-2.5-.2-4.4.8-5.8 2.3C12.8 6.4 9.5 4.4 5 4c1.4 2.5 3.2 4.6 5.5 6-3.2.4-6 1.8-8 4.2 3.3.5 6.4-.2 8.8-1.8 1 2.3 2.8 4.4 5.5 5.6-.7-2.4-.5-4.8.7-6.8 1.2-.5 2.4-1.6 3.5-3.7z"/>',
+  ev_bagCart: `<path d="M8.5 4h5a1.5 1.5 0 0 1 1.5 1.5V7h3a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1V5.5A1.5 1.5 0 0 1 8.5 4zm.5 2v1h4V6z" transform="rotate(-12 12 11)"/>${ground}`,
+  ev_vip: '<path d="M3 18h18v2.5H3zM3.5 16 2 7l5.5 4L12 5l4.5 6L22 7l-1.5 9z"/>',
+  ev_sportsTeam: `<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6z"/><path d="m12 7.2 3.6 2.6-1.4 4.2H9.8L8.4 9.8z"/>`,
+  ev_medPriority: '<path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-2 4.5V10H6.5v4H10v3.5h4V14h3.5v-4H14V6.5z"/>',
+  ev_schoolTerrace: '<circle cx="8" cy="6.5" r="2.7"/><circle cx="16.5" cy="7.5" r="2.3"/><path d="M3 19.5c0-3.5 2.2-6 5-6s5 2.5 5 6zM12.5 19.5c0-2.8 1.8-5 4-5s4 2.2 4 5z"/>',
+  ev_teddyBear: '<circle cx="6.5" cy="6.5" r="3"/><circle cx="17.5" cy="6.5" r="3"/><circle cx="12" cy="13.5" r="7.5"/><circle cx="9.2" cy="12" r="1.2" fill="var(--icon-hole,#fff)"/><circle cx="14.8" cy="12" r="1.2" fill="var(--icon-hole,#fff)"/><ellipse cx="12" cy="15.4" rx="2.6" ry="2" fill="var(--icon-hole,#fff)"/><circle cx="12" cy="14.6" r="1"/>',
+  ev_bagJam: `<path d="M8 4h8a1.5 1.5 0 0 1 1.5 1.5V7H19a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 15H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 7h1.5V5.5A1.5 1.5 0 0 1 8 4zm.5 2v1h7V6z"/>${wheel(6, 19, 2)}${wheel(12, 19, 2)}${wheel(18, 19, 2)}`,
 };
 
 export const ICON_NAMES = Object.keys(PATHS);

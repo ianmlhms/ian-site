@@ -2,6 +2,7 @@
 import { esc, clockText, flaps, numberText } from './dom.js';
 import { icon } from './icons.js';
 import { cityName } from '../i18n/index.js';
+import { CHALLENGES, CHALLENGE_BY_ID, isUnlocked } from '../fly/challenges.js';
 
 export const AIRLINE_NAMES = {
   gutland: 'Gutland Air', eislek: 'Éislek Wings', minett: 'Minett Jet', musel: 'Musel Airways',
@@ -55,7 +56,7 @@ export function title({ t }, d = {}) {
   </div>`;
 }
 
-const flightRow = (lang, f) => `<li data-airline="${esc(f.airline)}"><time>${clockText(f.arr ?? f.dep)}</time><b>${esc(f.flight)}</b>
+const flightRow = (lang, f) => `<li data-airline="${esc(f.airline)}"${f.special ? ' data-special="true"' : ''}><time>${clockText(f.arr ?? f.dep)}</time><b>${f.special ? `<span class="fi-sp">${icon('star')}</span>` : ''}${esc(f.flight)}</b>
   <span>${esc(cityName(lang, f.arr != null ? f.from : f.to))}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
 
 export function daystart({ t, lang }, d = {}) {
@@ -111,13 +112,83 @@ export function credits({ t }) {
     <p class="fi-osm">${esc(t('credits.map'))} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${OSM}</a></p></div>`;
 }
 
+export const medalsRow = (n, t, cls = '') => `<div class="fi-medals${cls ? ` ${cls}` : ''}" role="img" aria-label="${esc(t('challenge.medals', { n }))}">${[0, 1, 2].map(i =>
+  `<span class="${i < n ? 'on' : ''}" data-tier="${i + 1}" style="--i:${i}">${icon('medal')}</span>`).join('')}</div>`;
+
 export function practice({ t }, d = {}) {
-  const pick = { type: 'narrow', difficulty: 'easy', view: 'chase', ...d };
+  const pick = { type: 'narrow', difficulty: 'easy', view: 'chase', ghost: false, ...d };
+  const medals = d.medals && typeof d.medals === 'object' ? d.medals : {};
+  const totalMedals = CHALLENGES.reduce((sum, ch) => sum + Math.max(0, Math.min(3, Math.floor(Number(medals[ch.id]) || 0))), 0);
   const group = (key, labelKey, label) => `<div class="fi-seg" role="group" aria-label="${esc(t(labelKey))}"><h3>${esc(t(labelKey))}</h3><div>${PRACTICE[key].map(v =>
     button('pick', t(label(v)), { cls: 'seg', data: `data-k="${key}" data-v="${v}"`, pressed: pick[key] === v })).join('')}</div></div>`;
-  return `<div class="fi-sheet fi-narrow">${head(t, t('practice.title'))}
-    ${group('type', 'practice.plane', v => `type.${v}`)}${group('difficulty', 'practice.level', v => `practice.${v}`)}${group('view', 'practice.view', v => `practice.${v}`)}
-    <div class="fi-actions">${button('practiceGo', t('practice.go'), { cls: 'primary big', ico: 'joystick' })}</div></div>`;
+
+  const cards = CHALLENGES.map(ch => {
+    const open = isUnlocked(ch, medals);
+    const got = Math.max(0, Math.min(3, Math.floor(Number(medals[ch.id]) || 0)));
+    const reqName = ch.requires ? t(CHALLENGE_BY_ID[ch.requires].titleKey) : '';
+    const num = String(ch.order).padStart(2, '0');
+    const meta = `<div class="fi-ch-tags"><span class="fi-ch-tag">${esc(t(`type.${ch.start.type}`))}</span><span class="fi-ch-tag">${esc(t(`practice.${ch.start.difficulty}`))}</span>${ch.runs > 1 ? `<span class="fi-ch-tag">${esc(t('challenge.runs', { n: ch.runs }))}</span>` : ''}</div>`;
+    const body = `<div class="fi-ch-top"><span class="fi-ch-num">${num}</span><b>${esc(t(ch.titleKey))}</b>${medalsRow(got, t)}</div>
+      <p class="fi-ch-text">${esc(t(ch.textKey))}</p>${meta}`;
+    if (!open) {
+      return `<li class="fi-ch-item"><div class="fi-ch-card" data-locked="true" aria-disabled="true">${body}<div class="fi-ch-lock">${icon('lock')}<span>${esc(t('challenge.locked', { name: reqName }))}</span></div></div></li>`;
+    }
+    return `<li class="fi-ch-item"><button type="button" class="fi-ch-card" data-a="challenge" data-id="${esc(ch.id)}" data-medals="${got}">${body}</button></li>`;
+  }).join('');
+
+  return `<div class="fi-sheet fi-wide fi-practice">
+    ${head(t, t('practice.title'))}
+    <section class="fi-panel" aria-labelledby="fi-pr-free">
+      <div class="fi-panel-head"><span class="fi-panel-ico">${icon('joystick')}</span><div><h3 id="fi-pr-free">${esc(t('practice.free'))}</h3></div></div>
+      ${group('type', 'practice.plane', v => `type.${v}`)}${group('difficulty', 'practice.level', v => `practice.${v}`)}${group('view', 'practice.view', v => `practice.${v}`)}
+      <div class="fi-ghost-row">
+        <div><span class="fi-ghost-title">${icon('ghost')}<b>${esc(t('practice.ghost'))}</b></span><small>${esc(t('practice.ghostHint'))}</small></div>
+        ${button('toggleGhost', t(pick.ghost ? 'set.on' : 'set.off'), { cls: 'seg fi-ghost-btn', pressed: Boolean(pick.ghost) })}
+      </div>
+      <div class="fi-actions">${button('practiceGo', t('practice.go'), { cls: 'primary big', ico: 'joystick' })}</div>
+    </section>
+    <section class="fi-panel fi-ch-panel" aria-labelledby="fi-pr-ch">
+      <div class="fi-panel-head">
+        <span class="fi-panel-ico">${icon('medal')}</span>
+        <div><h3 id="fi-pr-ch">${esc(t('practice.challenges'))}</h3><small>${esc(t('practice.challengesSub', { n: totalMedals, max: CHALLENGES.length * 3 }))}</small></div>
+      </div>
+      <ol class="fi-challenges">${cards}</ol>
+    </section>
+  </div>`;
+}
+
+export function challengeResult({ t }, d = {}) {
+  const ch = d.challenge ?? CHALLENGES[0];
+  const ev = d.evaluation ?? { passed: false, medals: 0 };
+  const r = d.result ?? {};
+  const passed = Boolean(ev.passed && ev.medals > 0);
+  const around = r.landed === false;
+  const fact = (key, value) => `<div><small>${esc(t(key))}</small><b>${esc(value)}</b></div>`;
+  const legs = ch.runs > 1 && Array.isArray(d.results) && d.results.length
+    ? `<ul class="fi-ch-legs">${d.results.map((leg, i) => `<li><span>${esc(t('challenge.leg', { a: i + 1, b: ch.runs }))}</span><b>${leg.landed === false ? esc(t('landing.around')) : `${leg.stars ?? 0} / 3 ★`}</b></li>`).join('')}</ul>`
+    : '';
+  const main = around
+    ? `${legs}<p>${esc(t('landing.aroundText'))}</p>`
+    : `${legs}<div class="fi-facts plain">
+        ${fact('landing.vs', `${Math.abs(r.vs ?? 0).toFixed(1)} m/s`)}${fact('landing.offset', `${Math.abs(r.offset ?? 0).toFixed(1)} m`)}
+        ${fact('landing.dist', `${Math.round(r.dist ?? 0)} m`)}${fact('landing.bounce', t(r.bounce ? 'landing.yes' : 'landing.no'))}
+      </div>${passed ? '' : `<p class="fi-hint">${esc(t('challenge.failText'))}</p>`}`;
+  const medalLabel = ev.medals >= 1 && ev.medals <= 3 ? t(`challenge.medal${ev.medals}`) : '';
+  return `<div class="fi-sheet fi-narrow fi-result fi-ch-result">
+    <header class="fi-head">
+      <button type="button" class="fi-btn" data-a="challengeBack" aria-label="${esc(t('common.back'))}">${icon('arrow', 'flip')}</button>
+      <div><small>${esc(t('practice.challenges'))}</small><h2 id="fi-screen-title">${esc(t(ch.titleKey))}</h2></div>
+    </header>
+    <p class="fi-praise">${esc(t(passed ? 'challenge.pass' : 'challenge.fail'))}</p>
+    ${medalsRow(ev.medals, t, 'big')}
+    ${medalLabel ? `<p class="fi-medal-tag" data-tier="${ev.medals}">${icon('medal')}<span>${esc(medalLabel)}</span>${d.newBest ? ` · ${esc(t('challenge.newBest'))}` : ''}</p>` : ''}
+    ${ticket(main, icon(passed ? 'medal' : around ? 'takeoff' : 'land'), 'pass')}
+    <div class="fi-actions">
+      ${d.nextChallenge ? button('challenge', t('challenge.next'), { cls: 'primary big', ico: 'takeoff', data: `data-id="${esc(d.nextChallenge.id)}"` }) : ''}
+      ${button('challenge', t('challenge.again'), { cls: d.nextChallenge ? '' : 'primary big', ico: 'joystick', data: `data-id="${esc(ch.id)}"` })}
+      ${button('challengeBack', t('challenge.list'), { cls: 'quiet', ico: 'arrow' })}
+    </div>
+  </div>`;
 }
 
 export const stars = (n, t) => `<div class="fi-stars" role="img" aria-label="${esc(t('report.stars', { n }))}">${[0, 1, 2].map(i =>

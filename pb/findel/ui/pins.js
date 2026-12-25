@@ -1,10 +1,16 @@
 // The round "want" signs floating over the planes: pooled elements, moved with transforms only, at most one DOM write per change.
 import { el } from './dom.js';
 import { icon } from './icons.js';
+import { has } from '../i18n/index.js';
 import { layoutPins, PIN } from './layout.js';
 
 const RING_STEPS = 40;
 const WANTS = ['land', 'stand', 'service', 'push', 'takeoff', 'fix'];
+export const EVENT_ICON = Object.freeze({
+  latePax: 'ev_latePax', deice: 'ev_deice', bird: 'ev_bird', bagCart: 'ev_bagCart',
+  vip: 'ev_vip', sportsTeam: 'ev_sportsTeam', medPriority: 'ev_medPriority',
+  schoolTerrace: 'ev_schoolTerrace', teddyBear: 'ev_teddyBear', bagJam: 'ev_bagJam',
+});
 
 export function createPins({ host, t, emit, insets }) {
   const live = new Map(), spare = [], memory = new Map();
@@ -26,16 +32,29 @@ export function createPins({ host, t, emit, insets }) {
 
   /** write only when the value differs from the last write */
   const once = (parts, key, value, write) => { if (parts.state[key] !== value) { parts.state[key] = value; write(value); } };
-  const wantLabel = (w, off) => (off ? `${t(`want.${w}`)} (${t('want.offscreen')})` : t(`want.${w}`));
+  const wantLabel = (w, evKind, off) => {
+    const base = w === 'fix' && evKind && has(`event.${evKind}.title`) ? t(`event.${evKind}.title`) : t(`want.${w}`);
+    return off ? `${base} (${t('want.offscreen')})` : base;
+  };
 
   function dress(parts, pin) {
     once(parts, 'none', !pin.want, v => { parts.want.hidden = v; });       // nothing to decide, but it can be flown by hand
     const want = WANTS.includes(pin.want) ? pin.want : 'fix';
-    once(parts, 'want', want, v => { parts.node.dataset.want = v; parts.glyph.innerHTML = icon(v); parts.want.setAttribute('aria-label', wantLabel(v, Boolean(parts.state.off))); });
+    const evKind = want === 'fix' && pin.eventKind ? pin.eventKind : '';
+    const optional = Boolean(want === 'fix' && pin.optional);
+    const glyph = evKind && EVENT_ICON[evKind] ? EVENT_ICON[evKind] : want;
+    once(parts, 'want', want, v => { parts.node.dataset.want = v; });
+    once(parts, 'evKind', evKind, v => { parts.node.dataset.event = v; });
+    once(parts, 'optional', optional, v => { parts.node.dataset.optional = String(v); });
+    once(parts, 'glyph', glyph, v => { parts.glyph.innerHTML = icon(v); });
+    once(parts, 'label', `${want}|${evKind}|${Boolean(parts.state.off)}`, () => {
+      parts.want.setAttribute('aria-label', wantLabel(want, evKind, Boolean(parts.state.off)));
+    });
     once(parts, 'fly', Boolean(pin.canFly), v => { parts.fly.hidden = !v; parts.fly.setAttribute('aria-label', t('want.fly')); });
     const patience = Math.max(0, Math.min(1, pin.patience ?? 1));
     once(parts, 'ring', Math.round(patience * RING_STEPS), v => { parts.ring.style.strokeDashoffset = String(RING_STEPS - v); });
-    once(parts, 'mood', patience > 0.5 ? 'ok' : patience > 0.22 ? 'warn' : 'bad', v => { parts.node.dataset.mood = v; });
+    const mood = optional ? 'calm' : patience > 0.5 ? 'ok' : patience > 0.22 ? 'warn' : 'bad';
+    once(parts, 'mood', mood, v => { parts.node.dataset.mood = v; });
   }
 
   function place(parts, spot) {
@@ -43,7 +62,7 @@ export function createPins({ host, t, emit, insets }) {
     once(parts, 'pos', `${x},${y}`, () => { parts.tile.style.transform = `translate3d(${x - PIN / 2}px, ${y - PIN / 2}px, 0)`; });
     once(parts, 'off', spot.off, v => {
       parts.node.classList.toggle('off', v);
-      parts.want.setAttribute('aria-label', wantLabel(parts.state.want ?? 'fix', v));
+      parts.want.setAttribute('aria-label', wantLabel(parts.state.want ?? 'fix', parts.state.evKind ?? '', v));
     });
     if (spot.off) once(parts, 'angle', Math.round(spot.angle * 20), () => { parts.edge.style.transform = `rotate(${spot.angle}rad) translateX(${PIN / 2 + 8}px)`; });
     // a thin lead from the tile to the plane, so a pin that was pushed aside still says whose it is
