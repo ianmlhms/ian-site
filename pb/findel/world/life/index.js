@@ -7,7 +7,8 @@ import { createLandside } from './landside.js';
 import { createAirside, BIRDS } from './airside.js';
 import { heights } from './paths.js';
 
-const CARS = 164, BIGS = 12, FOLK = 130, FAR = 900, DROPS = 700;
+/* the caps keep the worst case under 40k triangles */
+const CARS = 152, BIGS = 8, FOLK = 110, FAR = 900, DROPS = 700;
 
 function birdMesh(THREE, uniforms) {
   const g = new THREE.BufferGeometry();

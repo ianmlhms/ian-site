@@ -15,7 +15,10 @@ function side(b, part, pts, w, color, glow = 0) {      // a side outline [x, y] 
 }
 const block = (b, part, size, at, color, glow = 0) => b.box(size, { at, bevel: 0, part, color, glow });
 function wheels(b, part, xs, r, w) { for (const x of xs) block(b, part, [r * 2, r * 2, w], [x, r, 0], TYRE); }
-function lamps(b, part, front, rear, y, w) { for (const s of [-1, 1]) { block(b, part, [.08, .16, .34], [front, y, s * w], HEAD, 2); block(b, part, [.08, .16, .3], [rear, y, s * w], TAIL, 2); } }
+function lamps(b, part, front, rear, y, w) {
+  const face = (x, z, color, way) => { const q = [[x, y - .08, z + .16], [x, y - .08, z - .16], [x, y + .08, z - .16], [x, y + .08, z + .16]]; b.poly(way > 0 ? q : q.reverse(), { part, color, glow: 2 }); };
+  for (const s of [-1, 1]) { face(front + .02, s * w, HEAD, 1); face(rear - .02, s * w, TAIL, -1); }
+}
 
 export function carShape() {
   const b = new Builder();

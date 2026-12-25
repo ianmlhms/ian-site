@@ -1,4 +1,4 @@
-/* Light instanced people for the landside and the fence (about 170 triangles; crowd.js has 890). Faces +x, feet at y = 0.
+/* Light instanced people for the landside and the fence (under 200 triangles; crowd.js has 890). Faces +x, feet at y = 0.
  * Per instance: act = (walk phase or -1, arm pose, prop bits, seed). instanceColor paints the coat. */
 import { Builder, rgb } from './geo.js';
 
@@ -8,6 +8,7 @@ const PART = { body: 0, legL: 1, legR: 2, armL: 3, armR: 4, case: 6, umbrella: 7
 
 function figure() {
   const b = new Builder(), box = (size, at, part, color, glow = 0) => b.box(size, { at, bevel: 0, part, color, glow });
+  const card = (w, h, at, part, color) => { const [x, y, z] = at; b.poly([[x, y - h / 2, z - w / 2], [x, y - h / 2, z + w / 2], [x, y + h / 2, z + w / 2], [x, y + h / 2, z - w / 2]], { part, color, both: true }); };
   const trousers = rgb(0x36415c), skin = rgb(0xe3b08c), hair = rgb(0x4a3527), dark = rgb(0x22252b), white = [1, 1, 1], wood = rgb(0xc9ced2);
   for (const s of [-1, 1]) {
     box([.17, .84, .15], [0, .42, s * .1], s < 0 ? PART.legL : PART.legR, trousers);
@@ -17,17 +18,17 @@ function figure() {
   box([.25, .25, .25], [0, 1.6, 0], PART.body, skin);
   box([.28, .1, .28], [-.02, 1.76, 0], PART.body, hair);
   box([.22, .5, .34], [-.46, .34, .34], PART.case, white, 2);
-  box([.04, .46, .04], [-.3, .74, .31], PART.case, dark);
+  card(.04, .46, [-.3, .74, .31], PART.case, dark);
   box([.18, .12, .15], [.33, 1.42, 0], PART.camera, dark);
-  box([.03, .85, .03], [.2, 1.55, .22], PART.umbrella, dark);
+  card(.04, .85, [.2, 1.55, .22], PART.umbrella, dark);
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2, c = (i + 1) / 8 * Math.PI * 2, at = (q) => [.1 + Math.cos(q) * .72, 1.92, .1 + Math.sin(q) * .72];
     b.poly([[.1, 2.2, .1], at(c), at(a)], { part: PART.umbrella, color: white, glow: 2, both: true });
   }
-  for (const s of [-1, 1]) box([.05, 1, .05], [0, -.5, s * .28], PART.ladder, wood);
-  for (const y of [-.02, -.38, -.72]) box([.2, .05, .56], [0, y, 0], PART.ladder, wood);
-  box([.04, 1.1, .04], [.42, .62, .12], PART.shovel, hair);
-  box([.3, .05, .42], [.55, .08, .12], PART.shovel, dark);
+  for (const s of [-1, 1]) card(.07, 1, [0, -.5, s * .28], PART.ladder, wood);
+  for (const y of [-.02, -.38, -.72]) card(.56, .07, [0, y, 0], PART.ladder, wood);
+  card(.05, 1.1, [.42, .62, .12], PART.shovel, hair);
+  card(.42, .24, [.5, .14, .12], PART.shovel, dark);
   return b;
 }
 

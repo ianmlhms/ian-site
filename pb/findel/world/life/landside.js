@@ -4,7 +4,7 @@ import { KIND, LENGTH } from '../../models/traffic.js';
 import { ARMS, PROP } from '../../models/folk.js';
 import * as P from './paths.js';
 
-const PEOPLE = 90, MOVERS = 16, WALK = 1.45, DRIVE = 9;
+const PEOPLE = 84, MOVERS = 16, WALK = 1.45, DRIVE = 9;
 const COATS = [0xd6455a, 0x2f6fa3, 0xe8a828, 0x3b7d52, 0x6c5694, 0xd46a3a, 0x3b444c, 0xc9c6bc, 0x2c8a8a, 0x9b3b4e];
 export const PAINTS = [0xf2f3f1, 0xd9dcdd, 0x9ea5a9, 0x5b6268, 0x26292c, 0x7f1d1d, 0x23466f, 0x35556b, 0xb9b3a5, 0xc7362c, 0x3d5a45];
 const TRAM_DOORS = [1, 3, 5].map((k) => 884 + k * 6.65);
@@ -57,6 +57,7 @@ export function createLandside({ rng, bays }) {
   }
   function setDown(car) {
     const taxi = car.kind === KIND.taxi, a = walker(P.walkFromKerb(car.x + 0.4, door()), { bits: PROP.case }), b = !taxi && walker(P.walkFromKerb(car.x - 0.7, P.DOORS[0]), { bits: 0 });
+    if (a) a.scale = 1; if (b) b.scale = 0.95;      // grown-ups: no child travels alone
     if (a) { a.state = 'greet'; a.t = taxi ? 1.2 : 2.4; a.arms = taxi ? ARMS.wave : ARMS.hug; a.h = b ? Math.PI : -Math.PI / 2; a.stay = 0; }
     if (b) { b.state = 'greet'; b.t = 5.5; b.arms = ARMS.hug; b.h = 0; b.then = 'back'; }
     car.state = 'stand'; car.t = taxi ? 3 : 7;
