@@ -1,7 +1,7 @@
 // The life of one plane: which phase it is in, what it wants, when it may go on.
 import { STAND_BY_ID, fits, SIZES } from "../airport.js";
 import { TYPES, isCargo } from "./types.js";
-import { STEP, wrap } from "./track.js";
+import { STEP, wrap, sample } from "./track.js";
 import * as F from "./flight.js";
 
 export const WANT_TIME = { stand: 38, service: 42, push: 42, takeoff: 45 };   // seconds until the ring is empty
@@ -20,7 +20,7 @@ export function createPlane(row, id) {
     pub, row, id, type: row.type, size: row.size, phase: "approach", x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, acc: 0, s: 0,
     track: null, mover: null, stand: null, exit: null, cleared: false, attempts: 0, toGo: 0, mood: 1, want: null, wantSince: 0, wantMax: 1,
     expired: false, climbing: false, circling: false, rolling: false, run: false, sinceTouch: 0, gear: 1, flaps: 0, engines: 0,
-    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, job: null, readyAt: 0, event: null, queued: false, forced: false, flown: null, answered: 0,
+    prev: { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 }, blendX: 0, blendZ: 0, blendH: 0, job: null, readyAt: 0, event: null, queued: false, forced: false, flown: null, answered: 0,
   };
 }
 
@@ -42,7 +42,7 @@ export function standOptions(S, c) {
   return S.kit.stands.map(id => STAND_BY_ID[id])
     .filter(s => s.kind === kind && fits(c.size, s.size) && !taken.has(s.id))
     .map(s => ({ id: s.id, way: wayLength(S, c.exit ? [c.exit] : F.EXITS[S.dir], s.id, c.size), stand: s })).filter(o => o.way < Infinity)
-    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + a.way - b.way)
+    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + (a.way - (a.stand.bridge ? 300 : 0)) - (b.way - (b.stand.bridge ? 300 : 0)))
     .map(o => o.id);
 }
 const wayCache = new Map();
@@ -60,17 +60,33 @@ export function assignStand(S, c, standId) {
   c.stand = standId; c.want = null;
   if (c.mover && c.phase !== "landing") extendToStand(S, c);
 }
+const tmpPose = { x: 0, z: 0, h: 0 };
 function extendToStand(S, c) {
   const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand);
+  if (c.track === way.track) return;
+  // Project current position onto the new track near c.s and smoothly blend any tiny lateral corner-rounding difference.
+  let bestS = c.s, bestD = Infinity;
+  const lo = Math.max(0, Math.floor((c.s - 15) / STEP)), hi = Math.min(way.track.n - 2, Math.ceil((c.s + 15) / STEP));
+  for (let i = lo; i <= hi; i++) {
+    const ax = way.track.x[i], az = way.track.z[i], dx = way.track.x[i + 1] - ax, dz = way.track.z[i + 1] - az;
+    const t = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = (ax + dx * t - c.x) ** 2 + (az + dz * t - c.z) ** 2;
+    if (d < bestD) { bestD = d; bestS = (i + t) * STEP; }
+  }
+  c.s = Math.min(way.track.length, bestS);
+  sample(way.track, c.s, tmpPose);
+  if (bestD < 9) { c.blendX = c.x - tmpPose.x; c.blendZ = c.z - tmpPose.z; c.blendH = wrap(c.h - tmpPose.h); }
   c.track = way.track; c.clearPose = way.clearPose; c.turnS = way.turnS;
-  c.mover.track = way.track; c.mover.goal = way.track.n - 1;
+  c.mover.track = way.track; c.mover.s = c.s; c.mover.goal = way.track.n - 1;
 }
 
 // ---- arrival ----
 export function spawnArrival(S, row, headStart = 0) {
   const c = createPlane(row, S.nextId++);
   c.side = S.rng.next() < 0.5 ? 1 : -1;
-  c.track = F.approachTrack(S.dir, c.side);
+  c.td = S.state.guided ? F.GUIDED_TOUCHDOWN : F.TOUCHDOWN;
+  c.guided = S.state.guided;
+  c.track = F.approachTrack(S.dir, c.side, c.td);
   c.s = headStart; c.v = TYPES[c.type].app * 1.3; c.engines = 0.4;
   F.flyStep(c, 1 / 30);
   c.pitch = 0.03; c.wantFrom = c.toGo;
@@ -140,7 +156,7 @@ function commit(S, c) {
     way ??= F.arrivalWay(S.dir, exit, c.size, null);
     if (!way) continue;
     const mover = { id: c.id, size: c.size, track: way.track, s: 0, v: 0, res: 0, goal: c.stand ? way.track.n - 1 : way.holdPose, leaves: false };
-    const from = Math.floor((F.TOUCHDOWN - 100) / STEP);
+    const from = Math.floor(((c.td ?? F.TOUCHDOWN) - 100) / STEP);
     mover.s = from * STEP; mover.res = from;
     S.traffic.add(mover);
     // Room to leave the runway is enough, the rest comes while rolling. The early exit meets planes going to entry C, so it needs its whole way.
@@ -301,6 +317,7 @@ export function stepPlane(S, c, dt) {
   c.engines += Math.max(-dt / 3, Math.min(dt / 1.6, power - c.engines));
   if (c.phase === "taxiOut" || c.phase === "lineup") c.flaps = Math.min(0.4, c.flaps + dt / 6);
   if (c.phase === "taxiIn") c.flaps = Math.max(0, c.flaps - dt / 6);
+  if (c.want === "takeoff" && !c.event && !(canGo(S, c) && gapIsSafe(S, c))) c.wantSince += dt * 0.75; // waiting safely for a landing should not punish the player
   if (c.want && !c.event && c.want !== "land" && patienceOf(S, c) <= 0) {
     if (!c.expired) { c.expired = true; S.score.expired(c); }
     S.score.waited(c, dt);
