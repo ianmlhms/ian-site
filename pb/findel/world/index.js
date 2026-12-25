@@ -6,7 +6,12 @@ import { loadWorldData } from './data.js';
 import { createTerrain } from './terrain.js';
 import { Paint, paintMaterial } from './paint.js';
 import { paintAirfield } from './airfield.js';
+import { Solid, solidMaterial } from './solid.js';
+import { buildHeroes } from './heroes.js';
+import { buildKirchberg, buildTown } from './town.js';
 import { applyStage } from './stage.js';
+
+const CHUNK = 2600;      // m; one draw call per square of buildings
 
 export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
   const group = new THREE.Group(), own = [], live = [], slots = createSlots(THREE), size = new THREE.Vector2();
@@ -22,6 +27,11 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     paint = keep(paintMaterial(THREE, slots, noise)); const mesh = p.build(paint); mesh.name = 'paint'; mesh.renderOrder = -10; mesh.frustumCulled = false; keep(mesh.geometry); group.add(mesh);
     mesh.onBeforeRender = (r, s, camera) => { r.getDrawingBufferSize(size); paint.userData.uniforms.uPixels.value = 2 / (camera.projectionMatrix.elements[5] * size.y); };
     void flat;
+    const { material, depth } = solidMaterial(THREE, slots, noise), sky = material.userData.uniforms.uSky.value, chunks = new Map(); keep(material); keep(depth);
+    const chunk = (x, z) => { const k = `${Math.floor((x + CHUNK / 2) / CHUNK)},${Math.floor((z + CHUNK / 2) / CHUNK)}`; if (!chunks.has(k)) chunks.set(k, new Solid(THREE, slots)); return chunks.get(k); };
+    buildHeroes(chunk, site); buildTown(chunk, data, terrain.groundY, quality === 'low' ? 0.6 : 1); buildKirchberg(chunk(-4700, -1900), terrain.groundY);
+    for (const [k, s] of chunks) if (s.triangles) { const m = s.build(material, depth); m.name = `solid ${k}`; keep(m.geometry); group.add(m); }
+    live.push({ update(dt, env) { const c = env.hemi.color; sky.set(c.r, c.g, c.b, env.night); } });
     built = true; applyStage(slots, career, true);
   }
   const ready = build();

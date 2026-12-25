@@ -1,0 +1,10 @@
+# World: state and next steps (paused 25 Dec 2026)
+
+- **Works:** LiDAR terrain with forest and painted land, airfield (runway, taxiways, stands, roads, car parks), about 3,900 generic buildings, first version of the known buildings (`heroes.js`), Kirchberg towers, `setStage` for stands and zones. `term` view: 12 calls, 174k triangles; `all` view: 18 calls, 215k (both with sky and shadow, medium).
+- **Looked at with buildings:** only `term`, 10:00, sun. `front`, `termlow`, `pier`, `all` are shot but not looked at. Night, dusk, snow, rain, fog, low and high never checked with buildings; the known buildings are not yet compared with the photos.
+- **Still empty stubs in `index.js`:** `standMarks`, `bridge()`, `quality()`. `applyStage` ignores the catalogue items `lights`, `terminal:N`, `shops:N`, `gardens`, `floodlights`, `terrace`, `tower2`.
+- **Seen, to fix:** letters broken in "LUXEMBOURG" on the terminal (`FONT` has no O or Q; add O, check the rest), asphalt still bluish, apron edges at the generic halls, Skypark steps look like stripes.
+- **Next, in this order:** 1. look at the shots, fix the known buildings against `refs/world/` 2. `standMarks` and jet bridges 3. lights (runway, approach, PAPI, taxi, flood) with glow 4. trees, parked and moving cars (`paintAirfield` returns `cars` and `paths`, unused so far) 5. windsocks, signs, masts, fence, building site props, tram stop 6. catalogue items, `quality(q)` 7. all times and weathers, then budget.
+- **Contract:** await `world.ready` (`groundY` is 0 before); `update(dt, env, camera?)`, camera may be missing; planned `world.bridge(standId, 0..1, door?)`; credits must say "Map data © OpenStreetMap contributors".
+- **Test:** `world/preview.html?view=term&time=10&weather=sun&q=medium` (views in `preview.js`). Shots: `~/Library/Caches/findel-work/tools/s.sh "term:22:sun"` writes to `findel-work/shots/world/`.
+- **Bake again:** `~/Library/Caches/findel-work/venv/bin/python scripts/findel/bake_world.py ~/Library/Caches/findel-work` (about 60 s).
