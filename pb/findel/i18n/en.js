@@ -20,7 +20,7 @@ export default {
   'pause.title': 'Paused', 'pause.resume': 'Continue', 'pause.quit': 'Back to the menu', 'pause.quitHint': 'The day will start over.',
 
   'report.title': 'Day {n} is over', 'report.onTime': 'On time', 'report.happy': 'Happy passengers', 'report.money': 'Earned',
-  'report.flights': 'Flights', 'report.pax': 'Passengers', 'report.points': 'Points', 'report.record': 'New record!', 'report.tips': 'Tips for tomorrow', 'report.goals': 'New achievements',
+  'report.flights': 'Flights', 'report.pax': 'Passengers', 'report.points': 'Points', 'report.record': 'New record!', 'report.tips': 'Tips for tomorrow', 'report.goals': 'New achievements', 'report.goalsMore': 'and {n} more',
   'report.stars': '{n} out of 3 stars', 'report.toAirport': 'To the airport', 'report.good0': 'Tomorrow will be better!', 'report.good1': 'Well done!',
   'report.good2': 'Very good!', 'report.good3': 'Brilliant! A perfect day!',
   'tip.late': 'Some planes left late. Send the vehicles sooner.', 'tip.service': 'Send the vehicles as soon as a plane is parked.',
@@ -79,7 +79,7 @@ export default {
   'type.prop': 'Propeller', 'type.regio': 'Small jet', 'type.narrow': 'Jet', 'type.narrowL': 'Long jet', 'type.wide': 'Big jet', 'type.freighter': 'Cargo', 'type.jumbo': 'Jumbo',
   'type.heli': 'Rescue helicopter', 'type.bizjet': 'Business jet', 'type.oldie': 'Vintage propliner',
 
-  'set.lang': 'Language', 'set.sound': 'Sound', 'set.music': 'Music', 'set.quality': 'Graphics', 'set.weather': 'Weather', 'set.time': 'Time of day',
+  'set.lang': 'Language', 'set.sound': 'Sound', 'set.music': 'Music', 'set.hints': 'Tips', 'set.quality': 'Graphics', 'set.weather': 'Weather', 'set.time': 'Time of day',
   'set.on': 'On', 'set.off': 'Off', 'set.free': 'Weather and time of day never change money or points.',
   'quality.auto': 'Automatic', 'quality.low': 'Low', 'quality.medium': 'Medium', 'quality.high': 'High',
   'weather.random': 'Random', 'weather.sun': 'Sun', 'weather.clouds': 'Clouds', 'weather.rain': 'Rain', 'weather.fog': 'Fog', 'weather.snow': 'Snow', 'weather.storm': 'Storm',
@@ -107,6 +107,10 @@ export default {
   'tut.land': 'Tap the round button above the plane. Then it may land.', 'tut.stand': 'Now a stand: tap the one that blinks.',
   'tut.service': 'Good! Now send the vehicles.', 'tut.push': 'The plane is ready. Push it back.',
   'tut.takeoff': 'The runway is free. Let it take off!', 'tut.fly': 'With the joystick you land it yourself.', 'tut.done': 'Great! Now you are the boss.',
+  'hint.ok': 'OK', 'hint.fly': 'Tap the joystick to land this plane yourself.', 'hint.events': 'A small event! Tap it to help out.',
+  'hint.shop': 'Buy new stands, vehicles, and upgrades for your airport here.', 'hint.staff': 'Staff help handle planes automatically for you.',
+  'hint.special': 'A special visitor is arriving! Look for the star.', 'hint.challenges': 'Practise freely here or win medals in landing challenges.',
+  'hint.logbook': 'Your logbook tracks all your records, planes, and achievements.',
 
   'log.title': 'Logbook', 'log.sub': 'Your story at Findel', 'log.records': 'Records', 'log.days': 'Days', 'log.totalFlights': 'Total flights',
   'log.totalPax': 'Passengers', 'log.totalTons': 'Cargo', 'log.bestPoints': 'Best points', 'log.bestMoney': 'Best day', 'log.bestChain': 'Best streak',

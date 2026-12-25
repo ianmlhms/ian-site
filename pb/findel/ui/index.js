@@ -9,6 +9,7 @@ import { report, animateReport } from './report.js';
 import { airport } from './airport.js';
 import { buildShop } from './shop.js';
 import { logbook, goalIcon } from './logbook.js';
+import { createHintStore, HINT_ICON } from './hints.js';
 import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, report, airport, logbook };
@@ -40,14 +41,15 @@ export function createUI({ root, lang, audio, on }) {
 
   const node = el('div', 'fi');
   node.lang = language;
-  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-evhost" hidden></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div>';
+  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-evhost" hidden></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div><div class="fi-intro" role="status" aria-live="polite" hidden></div>';
   root.appendChild(node);
-  const [pinHost, hudHost, evHost, toastHost, coach, screen] = node.children;
+  const [pinHost, hudHost, evHost, toastHost, coach, screen, introHost] = node.children;
 
+  const hints = createHintStore(window);
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
-  let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null;
+  let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null, activeHint = null;
   const toasts = [];
   let byKeyboard = false;
 
@@ -58,7 +60,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach, evHost.firstElementChild].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -68,7 +70,9 @@ export function createUI({ root, lang, audio, on }) {
   resized.observe(hud.node.querySelector('.fi-list'));
 
   function focusables() {
-    return [...screen.querySelectorAll(FOCUSABLE)].filter(e => !e.closest('[hidden]') && e.getAttribute('tabindex') !== '-1');
+    const inside = [...screen.querySelectorAll(FOCUSABLE)];
+    if (!introHost.hidden) inside.push(...introHost.querySelectorAll(FOCUSABLE));
+    return inside.filter(e => !e.closest('[hidden]') && e.getAttribute('tabindex') !== '-1');
   }
 
   function setBackgroundInert(isModal) {
@@ -121,11 +125,62 @@ export function createUI({ root, lang, audio, on }) {
     }
   }
 
+  function hideHint() {
+    if (!activeHint) return;
+    activeHint = null;
+    introHost.hidden = true;
+    introHost.innerHTML = '';
+    box = null;
+  }
+
+  function renderHint() {
+    if (!activeHint) return;
+    const { id, place } = activeHint;
+    if (!has(`hint.${id}`)) { hideHint(); return; }
+    introHost.dataset.place = place;
+    introHost.dataset.hint = id;
+    introHost.innerHTML = `<span class="fi-intro-ico">${icon(HINT_ICON[id] ?? 'lights')}</span><p>${esc(t(`hint.${id}`))}</p><button type="button" class="fi-b primary fi-intro-ok" data-hint-ok="1">${esc(t('hint.ok'))}</button>`;
+    introHost.hidden = false;
+    box = null;
+  }
+
+  function maybeHint(id, place = 'hud') {
+    if (activeHint || !hints.due(id) || !has(`hint.${id}`)) return false;
+    hints.markSeen(id);
+    activeHint = { id, place };
+    renderHint();
+    return true;
+  }
+
+  introHost.addEventListener('click', event => {
+    if (!event.target.closest('[data-hint-ok]')) return;
+    sound('tap');
+    hideHint();
+  });
+
   function open(name, data = {}) {
-    const merged = name === 'settings' ? { ...loadSettings(), ...data } : data;
+    const merged = name === 'settings' ? { ...loadSettings(), hints: hints.isEnabled(), ...data } : data;
     const fresh = current?.name !== name;              // the shop is shown again after every purchase: no jump, no re-animation
+    if (fresh) hideHint();
     current = { name, data: merged };
     render(fresh);
+    if (fresh) {
+      if (name === 'airport') {
+        if (!maybeHint('shop', 'top')) {
+          const shop = buildShop(merged, t);
+          if (shop.items.some(i => i.kind === 'staff' && !i.locked && !i.owned)) maybeHint('staff', 'top');
+        }
+      } else if (name === 'practice') maybeHint('challenges', 'top');
+      else if (name === 'logbook') maybeHint('logbook', 'top');
+    }
+  }
+
+  function clearToasts() {
+    while (toasts.length) {
+      const item = toasts.pop();
+      clearTimeout(item.timer);
+      item.node.remove();
+    }
   }
 
   function screenApi(name, data) {
@@ -135,6 +190,8 @@ export function createUI({ root, lang, audio, on }) {
     if (data?.goals) cachedGoals = data.goals;
     if (data?.medals) cachedChallenges = data.medals;
     if (name !== 'hud') renderEventSheet(null);
+    if (name === 'report') clearToasts();
+    if (name !== current?.name) hideHint();
     if (name === 'hud' || name === 'report' || name === 'airport') { career = data?.career ?? career; }
     if (!name || name === 'hud' || name === 'none') {
       current = null; render();
@@ -151,6 +208,14 @@ export function createUI({ root, lang, audio, on }) {
   const patch = (changes, restoreSel = null) => { current = { ...current, data: { ...current.data, ...changes } }; render(false, restoreSel); };
   function set(key, value) {
     if (key === 'lang') { setLanguage(value); site?.set?.(value); emit('lang', value); return; }
+    if (key === 'hints') {
+      const on = value === 'on';
+      hints.setEnabled(on);
+      if (!on) hideHint();
+      patch({ hints: on });
+      emit('settings', { ...loadSettings(), hints: on });
+      return;
+    }
     const settings = storeSettings({ [key]: key === 'sound' || key === 'music' ? value === 'on' : value });
     patch(settings);
     if (key === 'sound' || key === 'music') { audio?.set({ [key]: settings[key] }); emit('settings', settings); } else emit(key, value);
@@ -198,6 +263,7 @@ export function createUI({ root, lang, audio, on }) {
       const fromShortcut = b.getAttribute('role') !== 'tab';
       shopTab = b.dataset.v;
       render(false, `[role="tab"][data-v="${b.dataset.v}"]`);
+      if (shopTab === 'staff') maybeHint('staff', 'top');
       if (fromShortcut) screen.querySelector('.fi-tabs')?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     },
     buy: b => {
@@ -237,6 +303,7 @@ export function createUI({ root, lang, audio, on }) {
       <div class="fi-ev-actions">${buttons}</div>
     </div>`;
     box = null;
+    if (!coachStep) maybeHint('events', 'top');
   }
 
   evHost.addEventListener('click', event => {
@@ -298,6 +365,7 @@ export function createUI({ root, lang, audio, on }) {
 
     if (event.key !== 'Escape') return;
     if (activeEvent) { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
+    if (activeHint) { sound('back'); hideHint(); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
     else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
@@ -308,6 +376,7 @@ export function createUI({ root, lang, audio, on }) {
 
   function toast(key, vars = {}) {
     if (!has(`toast.${key}`)) return;           // sim events without a message (dayEnd ...) stay silent
+    if (current?.name === 'report' && key === 'goal') return;   // goals are already listed on the report card
     const shown = 'amount' in vars ? { ...vars, amount: moneyText(vars.amount) } : { ...vars };
     let text, ico = TOAST_ICON[key] ?? 'plane';
     if (key === 'goal' && vars.id) {
@@ -334,6 +403,7 @@ export function createUI({ root, lang, audio, on }) {
   function tutorial(step) {
     coachStep = step == null || step === false ? null : String(step);
     const known = coachStep !== null && has(`tut.${coachStep}`);
+    if (known && activeHint?.place === 'hud') hideHint();
     coach.hidden = !known; box = null;
     if (known) coach.innerHTML = `${icon('staff')}<p>${esc(t(`tut.${coachStep}`))}</p>`;
   }
@@ -345,6 +415,7 @@ export function createUI({ root, lang, audio, on }) {
     node.lang = value;
     hud.relabel(); pins.relabel(); tutorial(coachStep);
     if (activeEvent) renderEventSheet(activeEvent);
+    if (activeHint) renderHint();
     if (current) render(false);
   }
   const unsubscribe = site?.onChange?.(setLanguage);
@@ -352,13 +423,24 @@ export function createUI({ root, lang, audio, on }) {
   return {
     node,
     screen: screenApi,
-    hud(state, nextCareer) { career = nextCareer ?? career; hud.update(state); },
+    hud(state, nextCareer) {
+      career = nextCareer ?? career;
+      hud.update(state);
+      if (!current && !coachStep && !activeEvent && (state?.planes ?? []).some(p => p.special)) maybeHint('special', 'hud');
+    },
     setLogbook(log, goals) { if (log) cachedLogbook = log; if (goals) cachedGoals = goals; if (current?.name === 'logbook') render(false); },
     setChallenges(medals) { if (medals) cachedChallenges = medals; if (current?.name === 'practice') render(false); },
     eventSheet: renderEventSheet,
     get activeEventId() { return activeEvent?.id ?? null; },
+    hint(id, place) { return id ? maybeHint(id, place ?? (current ? 'top' : 'hud')) : (hideHint(), false); },
     toast,
-    wantIcons(list) { pins.update(list); },
+    wantIcons(list) {
+      pins.update(list);
+      if (!current && !coachStep && !activeEvent && list?.length) {
+        if (list.some(p => p.want === 'fix')) maybeHint('events', 'hud');
+        else if (list.some(p => p.canFly)) maybeHint('fly', 'hud');
+      }
+    },
     tutorial,
     setLang: setLanguage,
     get speed() { return hud.speed; },

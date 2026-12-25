@@ -83,10 +83,15 @@ function tierPanel(t, lang, nextTier, money, rep, summary) {
 function contractsPanel(t, list, unsignedAirlines) {
   if (!list.length && !unsignedAirlines) return '';
   const planeLabel = types => (types ?? []).map(id => t(`type.${id}`)).join(', ');
+  const upgradeLabel = (now, next) => {
+    if (!next?.length) return '';
+    const added = next.filter(id => !(now ?? []).includes(id));
+    return added.length ? ` → <em>+${esc(planeLabel(added))}</em>` : ` → <em>${esc(planeLabel(next))}</em>`;
+  };
   const rows = list.map(c => `<li class="fi-contract" data-airline="${esc(c.id)}">
     <div class="fi-contract-top">
       <b>${esc(c.name)}</b>
-      <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${c.next ? ` → <em>${esc(planeLabel(c.next))}</em>` : ''}</span>
+      <span class="fi-contract-fleet">${esc(planeLabel(c.now))}${upgradeLabel(c.now, c.next)}</span>
     </div>
     <small>${esc(c.wishText)}</small>
     ${c.progress ? meter(c.progress.a, c.progress.b, t('airline.progress', c.progress), `${c.progress.a}/${c.progress.b}`) : `<span class="fi-contract-max">${icon('check')}${esc(t('wish.top'))}</span>`}

@@ -6,12 +6,16 @@ const KIND_LEVEL = { jet: 1, prop: 0.8, vehicle: 0.22 };
 export const engineKind = type => (type === 'prop' || type === 'jet' || type === 'vehicle' ? type : 'jet');
 
 export function engineGain({ type, power = 0, x = 0, z = 0 }, ear) {
-  const d = Math.hypot(x - ear.x, z - ear.z, ear.y ?? 0);
-  const ref = type === 'vehicle' ? 25 : 90;
-  const reach = type === 'vehicle' ? 260 : 2600;
+  const y = ear.y ?? 0;
+  const d = Math.hypot(x - ear.x, z - ear.z, y);
+  const ref = type === 'vehicle' ? 25 : 85;
+  const reach = type === 'vehicle' ? 240 : 2200;
   if (d >= reach) return 0;
   const p = Math.max(0, Math.min(1, power));
-  return KIND_LEVEL[engineKind(type)] * (0.25 + 0.75 * p) * (ref / (ref + Math.max(0, d - ref))) * (1 - (d / reach) ** 3);
+  const dist = (ref / (ref + Math.max(0, d - ref))) ** 1.65;
+  // Far/high overview hush: keep engines soft in the wide airport view so music & chimes breathe
+  const high = y > 180 ? 1 / (1 + ((y - 180) / 280) ** 1.5) : 1;
+  return KIND_LEVEL[engineKind(type)] * (0.25 + 0.75 * p) * dist * high * (1 - (d / reach) ** 3);
 }
 
 /** Loudest `max` engines, plus how much to turn all of them down so that 20 planes do not add up to noise. */

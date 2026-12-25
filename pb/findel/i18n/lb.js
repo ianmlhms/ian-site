@@ -20,7 +20,7 @@ export default {
   'pause.title': 'Paus', 'pause.resume': 'Weiderspillen', 'pause.quit': 'Zréck an de Menü', 'pause.quitHint': 'Den Dag fänkt dann nei un.',
 
   'report.title': 'Dag {n} ass eriwwer', 'report.onTime': 'Pünktlech', 'report.happy': 'Zefridde Passagéier', 'report.money': 'Verdéngt',
-  'report.flights': 'Flich', 'report.pax': 'Passagéier', 'report.points': 'Punkten', 'report.record': 'Neie Rekord!', 'report.tips': 'Tipps fir muer', 'report.goals': 'Nei Ziler erreecht',
+  'report.flights': 'Flich', 'report.pax': 'Passagéier', 'report.points': 'Punkten', 'report.record': 'Neie Rekord!', 'report.tips': 'Tipps fir muer', 'report.goals': 'Nei Ziler erreecht', 'report.goalsMore': 'an nach {n} weider',
   'report.stars': '{n} vun 3 Stären', 'report.toAirport': 'Bei de Fluchhafen', 'report.good0': 'Muer geet et besser!', 'report.good1': 'Gutt gemaach!',
   'report.good2': 'Ganz gutt!', 'report.good3': 'Super! E perfekten Dag!',
   'tip.late': 'E puer Fliger waren ze spéit. Schéck d\'Gefierer méi fréi.', 'tip.service': 'Schéck d\'Gefierer, soubal de Fliger steet.',
@@ -79,7 +79,7 @@ export default {
   'type.prop': 'Propeller', 'type.regio': 'Klenge Jet', 'type.narrow': 'Jet', 'type.narrowL': 'Laange Jet', 'type.wide': 'Grousse Jet', 'type.freighter': 'Cargo', 'type.jumbo': 'Jumbo',
   'type.heli': 'Rettungshelikopter', 'type.bizjet': 'Privatjet', 'type.oldie': 'Oldtimer',
 
-  'set.lang': 'Sprooch', 'set.sound': 'Toun', 'set.music': 'Musek', 'set.quality': 'Grafik', 'set.weather': 'Wieder', 'set.time': 'Dageszäit',
+  'set.lang': 'Sprooch', 'set.sound': 'Toun', 'set.music': 'Musek', 'set.hints': 'Tipps', 'set.quality': 'Grafik', 'set.weather': 'Wieder', 'set.time': 'Dageszäit',
   'set.on': 'Un', 'set.off': 'Aus', 'set.free': 'Wieder an Dageszäit änneren näischt un de Suen a Punkten.',
   'quality.auto': 'Automatesch', 'quality.low': 'Niddreg', 'quality.medium': 'Mëttel', 'quality.high': 'Héich',
   'weather.random': 'Zoufälleg', 'weather.sun': 'Sonn', 'weather.clouds': 'Wolleken', 'weather.rain': 'Reen', 'weather.fog': 'Niwwel', 'weather.snow': 'Schnéi', 'weather.storm': 'Donnerwieder',
@@ -107,6 +107,10 @@ export default {
   'tut.land': 'Tipp op dee ronne Knapp iwwer dem Fliger. Da dierf e landen.', 'tut.stand': 'Elo eng Plaz: tipp op déi, déi blénkt.',
   'tut.service': 'Gutt! Elo schécks du d\'Gefierer.', 'tut.push': 'De Fliger ass prett. Dréck en zréck.',
   'tut.takeoff': 'D\'Pist ass fräi. Looss e starten!', 'tut.fly': 'Mam Joystick kanns du selwer landen.', 'tut.done': 'Super! Elo bass du de Chef.',
+  'hint.ok': 'OK', 'hint.fly': 'Mam Joystick kanns du dëse Fliger selwer landen.', 'hint.events': 'Eng kleng Aufgab! Tipp drop fir ze hëllefen.',
+  'hint.shop': 'Hei keefs du nei Plazen, Gefierer a méi fir däi Fluchhafen.', 'hint.staff': 'Personal hëlleft dir automatesch bei de Fligeren.',
+  'hint.special': 'E besonnesche Gaascht kënnt un! Kuck nom Stär.', 'hint.challenges': 'Hei kanns du fräi üben oder Medailen an Erausfuerderunge gewannen.',
+  'hint.logbook': 'Am Logbuch gesäis du all deng Rekorder, Fligeren an Ziler.',
 
   'log.title': 'Logbuch', 'log.sub': 'Deng Geschicht um Findel', 'log.records': 'Rekorder', 'log.days': 'Deeg', 'log.totalFlights': 'Flich am Ganzen',
   'log.totalPax': 'Passagéier', 'log.totalTons': 'Fracht', 'log.bestPoints': 'Bescht Punkten', 'log.bestMoney': 'Beschten Dag', 'log.bestChain': 'Längst Serie',

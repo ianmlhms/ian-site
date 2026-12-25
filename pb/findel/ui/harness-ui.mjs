@@ -17,6 +17,7 @@ import * as S from './screens.js';
 import { report as renderReport } from './report.js';
 import { ICON_NAMES } from './icons.js';
 import { EVENT_ICON } from './pins.js';
+import { HINT_IDS, HINT_ICON, HINTS_KEY, validateHints, createHintStore } from './hints.js';
 import { GOALS, GOAL_BY_ID, applyGoals } from '../sim/goals.js';
 import { EVENTS } from '../sim/events.js';
 import { CHALLENGES, evaluateChallenge, bestMedals } from '../fly/challenges.js';
@@ -69,6 +70,42 @@ for (const ch of CHALLENGES) {
   assert.ok(has(ch.titleKey) && has(ch.textKey), `missing challenge text for ${ch.id}`);
 }
 for (const sp of SPECIAL_TYPES) assert.ok(has(`type.${sp}`), `missing type text for special ${sp}`);
+
+// gentle intro hints: all 7 features have texts, icons, one-time persistence, and settings toggle
+assert.equal(HINT_IDS.length, 7);
+for (const id of HINT_IDS) {
+  assert.ok(has(`hint.${id}`), `missing hint text for ${id}`);
+  assert.ok(iconSet.has(HINT_ICON[id]), `missing hint icon for ${id}`);
+}
+assert.ok(has('hint.ok') && has('set.hints'));
+{
+  const hMap = new Map();
+  const hWin = { localStorage: { getItem: k => hMap.get(k) ?? null, setItem: (k, v) => hMap.set(k, v) } };
+  const hs = createHintStore(hWin);
+  assert.equal(hs.isEnabled(), true);
+  assert.equal(hs.due('shop'), true);
+  assert.equal(hs.markSeen('shop'), true);
+  assert.equal(hs.due('shop'), false, 'hint is shown one time only');
+  assert.equal(hs.markSeen('shop'), false);
+  // reload from storage preserves seen list
+  const hs2 = createHintStore(hWin);
+  assert.equal(hs2.hasSeen('shop'), true);
+  assert.equal(hs2.due('shop'), false);
+  assert.equal(hs2.due('events'), true);
+  // switching off in settings disables all remaining hints and persists
+  hs2.setEnabled(false);
+  assert.equal(hs2.due('events'), false);
+  const hs3 = createHintStore(hWin);
+  assert.equal(hs3.isEnabled(), false);
+  assert.equal(hs3.due('events'), false);
+  // corrupt storage falls back cleanly
+  hMap.set(HINTS_KEY, '{bad');
+  assert.deepEqual(validateHints(hMap.get(HINTS_KEY)), { on: true, seen: [] });
+  assert.deepEqual(validateHints({ on: false, seen: ['fly', 'bogus', 'fly'] }), { on: false, seen: ['fly'] });
+  // settings screen renders the hints toggle
+  const setHtml = S.settings({ t: (k, v) => translate('lb', k, v), lang: 'lb' }, { hints: true });
+  assert.ok(setHtml.includes('data-k="hints"'), 'settings includes hints toggle');
+}
 
 // save: round trip, tb never falls, broken main slot falls back to the backup, a failed write keeps the old save
 const data = new Map();
@@ -325,9 +362,13 @@ for (const lang of ['lb', 'en']) {
   const streakHtml = S.challengeResult(ctx, { challenge: streakCh, evaluation: evaluateChallenge(streakCh, streakLegs), result: streakLegs[2], results: streakLegs });
   assert.ok(streakHtml.includes('fi-ch-legs') && streakHtml.includes('2 / 3'), `${lang} streak result renders leg summary`);
 
-  // report shows newly unlocked goal line; daystart shows star for special visitors
+  // report shows newly unlocked goal line and caps at 5 + "and n more"; daystart shows star for special visitors
   const repHtml = renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });
-  assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')));
+  assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')) && !repHtml.includes('fi-report-more'));
+  const manyIds = GOALS.slice(0, 12).map(g => g.id);
+  const manyRepHtml = renderReport(ctx, { day: 9, report: { stars: 3, money: 9000, points: 5000 }, goals: manyIds });
+  assert.equal((manyRepHtml.match(/<li[ >]/g) ?? []).length, 6, `${lang} report shows 5 goals + 1 "and n more" row`);
+  assert.ok(manyRepHtml.includes('fi-report-more') && manyRepHtml.includes(t('report.goalsMore', { n: 7 })));
   const dsHtml = S.daystart(ctx, { day: 2, flights: [{ flight: 'LX 42', airline: 'gutland', type: 'heli', special: true, from: 'Wien', arr: 420 }] });
   assert.ok(dsHtml.includes('data-special="true"') && dsHtml.includes('fi-sp'));
 
