@@ -124,8 +124,11 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, onTap = ()
     set enabled(on) { enabled = on; if (!on) { clear(); stop(); } }, get enabled() { return enabled; },
     jump(p) { stop(); follow = null; Object.assign(goal, p); limit(goal); goal.y = groundY(goal.x, goal.z); Object.assign(cur, goal); place(camera, cur); },
     flyTo(p, seconds = 1.4, ease = 'both') { stop(); follow = null; flight = { t: 0, d: seconds, ease, from: { ...cur }, to: limit({ ...goal, ...p }) }; },
-    /** get(out) writes x, z (and y) of the thing to follow; it returns false when the thing is gone */
-    follow(id, get, dist) { stop(); follow = { id, get, out: { x: cur.x, y: 0, z: cur.z }, k: 0 }; if (dist) goal.dist = clamp(dist, ...LIMITS.dist); },
+    /** get(out) writes x, z (and y) of the thing to follow; it returns false when the thing is gone. snap: be there at once */
+    follow(id, get, dist, snap = false) {
+      stop(); follow = { id, get, out: { x: cur.x, y: 0, z: cur.z }, k: snap ? 1 : 0 }; if (dist) goal.dist = clamp(dist, ...LIMITS.dist);
+      if (snap && get(follow.out) !== false) Object.assign(cur, goal, { y: follow.out.y || 0 });
+    },
     unfollow() { follow = null; },
     /** the pose that shows all the points; of the given directions the one that needs the least distance (portrait screens look along the runway, wide ones across it) */
     frame(points, { yaws = [-95, -70, -120, -35, -150], margin = 0.86, top = 0.8, tilt = 0 } = {}) {
