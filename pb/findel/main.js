@@ -111,7 +111,7 @@ async function start() {
     saveCareer: save, storeLogbook,
   });
   function clearTimers() { goalTracker.clearTimers(); }
-  function dropHand() { hand?.button?.remove(); if (hand) actors.planes.hidden.delete(hand.id); hand = null; }
+  function dropHand() { $('shell').removeAttribute('data-handjob'); hand?.button?.remove(); if (hand) actors.planes.hidden.delete(hand.id); hand = null; }
 
   // ---- hand-landing, challenge, ghost & replay flow ----
   const flyFlow = createFlyFlow({
@@ -279,6 +279,7 @@ async function start() {
     const preset = job === 'fly' ? null : handPreset(p, job), before = sim.state.money;
     if (!send(job === 'fly' ? { type: 'flyStart', plane: id } : { type: 'handStart', plane: id, job }).ok) return;
     hand = { id, job, before, button: null }; ui.day.clear(); ui.controls(false); shots.cancel();
+    $('shell').toggleAttribute('data-handjob', true);
     if (job === 'fly') {
       if (!flyFlow.startFly({ type: p.type, airline: p.airline, dir: sim.state.runway.dir, difficulty: 'easy', view: 'chase', lead: LEAD_S, stopAt: ROLL_OUT }, id)) { send({ type: 'flyEnd', plane: id, result: { skipped: true } }); hand = null; return; }
       const out = hand.button = document.createElement('button'); out.type = 'button'; out.className = 'fi-b fi-job-out'; out.textContent = `← ${translate(lang.get(), 'hand.leave')}`;

@@ -637,3 +637,6 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi[data-hurry] .fi-clock::after{content:"▶▶";position:absolute;margin-top:40px;color:var(--fi-sign);font:700 11px/1 system-ui}
 .fi-clock{position:relative}
 .fi-pin .fi-want:has(~ .fi-askwords:not([hidden])){margin-left:46px}      /* the sign sits over its words */
+.fi:has(.fi-jobres:not([hidden])) .fi-camcard{display:none}      /* the result first, the camera card after it */
+[data-handjob] [data-f="again"]{display:none}                     /* inside the day there is one way on */
+@media (max-width:560px){.fi-job-out{top:calc(170px + env(safe-area-inset-top,0px))}}

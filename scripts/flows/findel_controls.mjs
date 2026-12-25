@@ -20,7 +20,8 @@ export const flow = { name: "findel-controls-" + (phone ? "phone" : "mac"), full
     await page.keyboard.press("Escape"); await page.waitForTimeout(500); await shot("pause"); await page.locator("[data-a=resume]").click();
   }
   await page.evaluate(() => window.__findel.sim.command({ type: "endDay" })); await page.waitForTimeout(2500);
-  await page.locator("[data-a=toAirport]").click(); await page.waitForTimeout(900); await page.locator(".fi-tabs [data-v=airline]").click(); await page.waitForTimeout(500); await page.locator(".fi-cards").first().scrollIntoViewIfNeeded(); await shot("airlines");
+  await page.locator("[data-a=toAirport]").click(); await page.waitForTimeout(900); const tab = page.locator(".fi-tabs [data-v=airline]"); if (await tab.count()) await tab.click();      // the first evening has one card and no tabs
+  await page.waitForTimeout(500); await page.locator(".fi-card").first().scrollIntoViewIfNeeded(); await shot("airlines");
   const bad = await page.evaluate(() => [...document.querySelectorAll(".fi-card")].filter((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll("*")].some((e) => e.getBoundingClientRect().right > r.right + 2); }).length); expect(bad === 0, `nothing runs out of a card (${bad})`);
   expect(!errors.length, errors.join("|")); } };
 runIfMain(import.meta.url, flow);
