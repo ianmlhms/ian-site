@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Findel look harness</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#123}canvas{display:block;width:100%;height:100%;touch-action:none}</style>
+<canvas id="c"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script type="module">
+/* World, light and parked planes without sim or UI: ?q=low|medium|high&time=9&weather=sun. window.__look.pose({x,z,yaw,dist,tilt}) / .set({time,weather}). */
+import { createStage } from './render/stage.js';
+import { createRig } from './render/camera.js';
+import { createEnv } from './env/index.js';
+import { createWorld } from './world/index.js';
+import { createPlane } from './models/index.js';
+const THREE = window.THREE, q = new URLSearchParams(location.search), quality = q.get('q') || 'medium';
+const stage = createStage(THREE, { canvas: document.getElementById('c'), quality, fixedQuality: true });
+const env = createEnv(THREE, { scene: stage.scene, renderer: stage.renderer, quality, time: +(q.get('time') || 9), weather: q.get('weather') || 'sun' });
+const site = await (await fetch('./data/site.json')).json();
+const world = createWorld(THREE, { site, quality, stage: null });
+if (world.ready) await world.ready;
+stage.scene.add(world.group);
+const rig = createRig(THREE, { camera: stage.camera, canvas: stage.renderer.domElement, groundY: world.groundY });
+const planes = [['prop', 'gutland', 700, -470, -1.57], ['regio', 'minett', 745, -470, -1.57], ['narrow', 'eislek', 800, -475, -1.57], ['narrowL', 'sonn', 560, -480, -1.57], ['wide', 'musel', 470, -300, 0.3], ['jumbo', 'grouss', 950, -250, 0], ['prop', 'nordpol', 300, 0, Math.PI]];
+for (const [type, airline, x, z, h] of planes) { const p = createPlane(THREE, { type, airline, quality }); p.position.set(x, 0, z); p.rotation.y = -h; stage.scene.add(p); }
+await env.prepare(() => new Promise((r) => setTimeout(r, 0)));
+stage.onFrame = (dt) => { rig.update(dt); env.update(dt, stage.view || stage.camera); world.update(dt, env); };
+window.__look = { stage, env, world, rig, THREE, pose: (p) => rig.jump({ tilt: 0, ...p }), set: (s) => { env.set({ ...s, instant: true }); for (let i = 0; i < 40; i++) env.update(0.05, stage.camera); },
+  async perf(n = 40) { const t = []; for (let i = 0; i < n; i++) { const a = performance.now(); await new Promise(requestAnimationFrame); t.push(performance.now() - a); } t.sort((a, b) => a - b); return { calls: stage.info.calls, tris: stage.info.triangles, p50: +t[n >> 1].toFixed(1), cpu: +stage.info.cpu.toFixed(1) }; } };
+stage.start(); document.documentElement.dataset.ready = '1';
+</script>
