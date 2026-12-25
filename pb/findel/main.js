@@ -45,7 +45,7 @@ const TICKED = new Set(['landed', 'parked', 'serviceDone', 'departed']);      //
 const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff' };
 const STAND_CHOICES = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
 const CAMERA_CARD_S = 25;
-const SKIP = { after: 2, before: 1, rate: 8, most: 14, share: 4, ramp: 0.8, hold: 6, lesson: 5, cut: 6 };     // a wait is skipped: seconds, seconds, times, times, seconds …
+const SKIP = { after: 2, before: 1, rate: 8, most: 14, share: 4, ramp: 0.8, hold: 6, lesson: 3, cut: 6 };     // a wait is skipped: seconds, seconds, times, times, seconds …
 const VEHICLE_ICONS = ['bags', 'fuel', 'stairs', 'bus', 'catering'], LESSON_ON_CARD = ['runwayOrder', 'vehicle', 'standNear', 'event'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 

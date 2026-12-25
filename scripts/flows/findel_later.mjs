@@ -20,11 +20,11 @@ export const flow = {
       await page.waitForTimeout(60);
       if (now.special && !special) { special = true; await page.waitForTimeout(700); await shot("special"); }
       for (const kind of now.events) if (!seen.has(kind)) { seen.add(kind); await page.waitForTimeout(500); if (seen.size === 1) await shot("event");
-        const pin = page.locator(`.fi-pin:not([hidden]) [data-a=tapEvent], .fi-pin:not([hidden])[data-want="fix"] .fi-want, .fi-pin[data-event]:not([hidden]) button`).first();
-        if (await pin.count()) { await pin.tap({ timeout: 1200 }).catch(() => {}); await page.waitForTimeout(450); if (!sheet && (await page.locator(".fi-ev-sheet").count())) { sheet = true; await shot("event-sheet"); } } }
+        // what happened is asked on the card, with both choices
+        if (!sheet && (await page.locator(".fi-ask:not([hidden]) p").waitFor({ timeout: 2500 }).then(() => true, () => false))) { sheet = true; expect((await page.locator(".fi-ask .fi-choice").count()) === 2, "an event offers two choices"); await shot("event-card"); await page.locator(".fi-ask .fi-choice").first().tap({ timeout: 1200 }).catch(() => {}); } }
       await game(() => { for (const e of window.__findel.sim.state.events) if (!e.solving) window.__findel.sim.command({ type: "fix", event: e.id }); });
     }
-    console.log("    events seen:", [...seen].join(", "), "| sheet", sheet, "| special visitor", special); expect(seen.size >= 3, `at least three kinds of events (${seen.size})`);
+    console.log("    events seen:", [...seen].join(", "), "| card", sheet, "| special visitor", special); expect(seen.size >= 3, `at least three kinds of events (${seen.size})`);
     await page.waitForTimeout(2500); await shot("report3");
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);
   },
