@@ -4,5 +4,6 @@ export { TYPES as PLANE_TYPES } from './types.js';
 export { createVehicle, VEHICLE_KINDS } from './vehicles.js';
 
 export { dockPose, DOCK } from './dock.js';
-export { createCrowd, POSE, WORKER } from './crowd.js';
+export { createCrowd, POSE, WORKER, CREW } from './crowd.js';
+export { SPECIAL_IDS } from './livery-special.js';
 export { createCockpit } from './cockpit.js';

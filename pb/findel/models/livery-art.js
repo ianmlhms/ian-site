@@ -1,5 +1,6 @@
-/* The eight invented airlines. Everything is drawn in metres on the side view: X from the nose back, Y up from the fuselage centre line. */
+/* The eight invented airlines, plus seasonal special liveries ('special-1'..'special-3'). Everything is drawn in metres on the side view: X from the nose back, Y up from the fuselage centre line. */
 import { lettering, emblemAt } from './livery.js';
+import { SPECIAL_LIVERIES } from './livery-special.js';
 
 const TAU = Math.PI * 2;
 const full = (c, g, color) => { c.fillStyle = color; c.fillRect(-1, g.bot - 1, g.L + 3, 40); };
@@ -134,4 +135,5 @@ export const AIRLINE_ART = {
     fin(c, g) { const f = g.fin; full(c, g, vgrad(c, g.main, f.top, [[0, '#4b2391'], [1, '#33126b']])); const [X, Y] = finAt(g, .56); emblemAt(c, X, Y, f.rise * .33, (k) => EMBLEM.chevrons(k)); },
     titles(c, g, s) { const b = titleBox(g); lettering(c, s, 'GROUSS', { ...b, cap: g.main * .72, max: g.L * .24, font: 'heavy', weight: 900, color: '#fff' }); lettering(c, s, 'FRACHT', { ...b, X: b.X + g.L * .004, Y: b.Y - g.main * .64, cap: g.main * .28, font: 'clean', weight: 700, color: '#c8a6f0' }); },
   },
+  ...SPECIAL_LIVERIES,
 };

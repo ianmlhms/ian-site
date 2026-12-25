@@ -5,10 +5,10 @@ import { skinPatch } from './plane-body.js';
 const TYRE = rgb(0x1d1e20), RIM = rgb(0xaab0b6), LEG = rgb(0xc9ced2), OLEO = [.85, .87, .9], DARK = rgb(0x17181b);
 
 function wheel(b, [x, y, z], r, w, part, near, face, many) {
-  const seg = near ? (many ? 10 : 14) : 7, prof = near ? [[-w / 2, r * .58], [-w / 2, r * .86], [-w * .3, r], [w * .3, r], [w / 2, r * .86], [w / 2, r * .58]] : [[-w / 2, r * .9], [w / 2, r * .9]];
-  b.lathe([x, y, z], [0, 0, 1], near && many ? (face > 0 ? prof.slice(1) : prof.slice(0, -1)) : prof, seg, { part, color: TYRE });
+  const seg = near ? (many ? 9 : 14) : 7, prof = near ? (many ? [[-w / 2, r * .6], [-w * .32, r], [w * .32, r], [w / 2, r * .6]] : [[-w / 2, r * .58], [-w / 2, r * .86], [-w * .3, r], [w * .3, r], [w / 2, r * .86], [w / 2, r * .58]]) : [[-w / 2, r * .9], [w / 2, r * .9]];
+  b.lathe([x, y, z], [0, 0, 1], prof, seg, { part, color: TYRE });
   if (!near) { b.poly(range(seg, 0, Math.PI * 2).slice(0, -1).map((a) => [x + Math.cos(a) * r * .9 * face, y + Math.sin(a) * r * .9, z + face * w / 2]), { part, color: RIM.map((c) => c * .4) }); return; }
-  b.lathe([x, y, z + face * w * .5], [0, 0, face], [[-.02, r * .6], [-w * .16, r * .5], [-w * .1, r * .2], [.0, r * .16], [.001, .004]].filter((_, i) => !many || i !== 3), many ? 7 : 10, { part, color: RIM, out: [0, 0, face] });
+  b.lathe([x, y, z + face * w * .5], [0, 0, face], [[-.02, r * .6], [-w * .16, r * .5], [-w * .1, r * .2], [.0, r * .16], [.001, .004]].filter((_, i) => !many || i !== 3), many ? 6 : 10, { part, color: RIM, out: [0, 0, face] });
 }
 
 function leg(b, { x, top, y, z, m, part, near, out }) {

@@ -56,11 +56,23 @@ export function stabFrame(spec, side) {
 
 /* Fin: t = height above the fuselage centre line */
 export function finFrame(spec) {
-  const { fin: f, body, gearX } = spec, y0 = body.h * .3, rise = f.top - y0;
+  const { fin: f, body, gearX } = spec, y0 = spec.heli ? body.h * .12 : body.h * .3, rise = f.top - y0;
   const frame = (t) => {
     const u = (t - y0) / rise, up = t - body.h * .44, dorsal = f.dorsal * Math.max(0, 1 - Math.max(0, up) / (f.dorsal * .62 || 1)) ** 2.2;
     const lead = f.X + f.sweep * (t - y0), chord = lerp(f.chord, f.tip, u);
     return { le: [gearX - lead + (f.dorsal ? dorsal : 0), body.cy + t, 0], chord: chord + (f.dorsal ? dorsal : 0), tc: .105 * chord / (chord + dorsal * .8 || 1), camber: 0, n: [0, 0, 1] };
   };
   frame.start = y0; frame.end = f.top; return frame;
+}
+
+/* Outboard vertical fins for a triple-tail aircraft: oval-tapered foils at the stabilizer tips */
+export function outFinFrame(spec, side) {
+  const { stab: s, fin: f, body, gearX } = spec, tr = f.triple, half = s.span / 2, z = half * side, yMid = s.y + s.dihedral * half;
+  const y0 = yMid + tr.bot, y1 = yMid + tr.top - s.y * .25, span = y1 - y0, le0 = s.X + s.sweep * half - .35;
+  const frame = (t) => {
+    const u = (t - y0) / span, round = Math.pow(Math.sin(Math.PI * Math.max(.02, Math.min(.98, u))), .42);
+    const chord = lerp(tr.tip, tr.chord, round), shift = (tr.chord - chord) * .45 + (u - .5) * .35;
+    return { le: [gearX - le0 - shift, body.cy + t, z], chord, tc: .1, camber: 0, n: [0, 0, 1] };
+  };
+  frame.start = y0; frame.end = y1; return frame;
 }

@@ -7,15 +7,16 @@ const CROWN = [[0, -.86], [.17, -.24], [.66, .55], [1.45, 1.52], [2.4, 2.42], [3
 
 export class Fuselage {
   constructor(spec) {
-    const { h, w, nose, tail, hump } = spec.body, L = spec.length;
+    const { h, w, nose, tail, hump, arch = 0 } = spec.body, L = spec.bodyLen || spec.length;
     this.spec = spec; this.L = L; this.h = h; this.noseLen = nose.at(-1)[0] * h; this.tailLen = tail.at(-1)[0] * h;
     const noseAt = curve(nose.map(([x, ...r]) => [Math.sqrt(x), ...r])), tailAt = curve(tail);
-    this.crown = hump ? curve(CROWN) : null; this.humpR = hump?.r;
+    this.crown = hump ? curve(CROWN) : null; this.humpR = hump?.r; this.arch = arch;
+    const camber = (X) => (arch ? Math.sin(Math.PI * clamp(X / L)) ** 1.3 * arch - arch * .28 : 0);
     this.half = (X) => {
-      const n = X < this.noseLen ? noseAt(Math.sqrt(Math.max(0, X / h))) : X > L - this.tailLen ? tailAt((L - X) / h) : [.5, -.5, .5];
-      return { top: n[0] * h, bot: n[1] * h, w: n[2] * w, yc: (n[0] + n[1]) / 2 * h };
+      const n = X < this.noseLen ? noseAt(Math.sqrt(Math.max(0, X / h))) : X > L - this.tailLen ? tailAt((L - X) / h) : [.5, -.5, .5], dy = camber(X);
+      return { top: n[0] * h + dy, bot: n[1] * h + dy, w: n[2] * w, yc: (n[0] + n[1]) / 2 * h + dy };
     };
-    this.top = this.crown ? Math.max(h / 2, hump.top) : h / 2; this.bottom = -h / 2 - (spec.belly?.drop || 0);
+    this.top = (this.crown ? Math.max(h / 2, hump.top) : h / 2) + (arch ? arch * .72 : 0); this.bottom = -h / 2 - (spec.belly?.drop || 0) - (arch ? arch * .28 : 0);
   }
 
   crownY(X) { const s = this.half(X); return this.crown && X < 27.5 ? Math.max(s.top, this.crown(X)[0]) : s.top; }
@@ -101,11 +102,18 @@ export function skinPatch(b, f, side, corners, lift, nu, nv, opt) {
 const PANES = {
   jet: [[[.415, 'top'], [.5, .165], [.725, .345], [.665, 'top']], [[.518, .165], [.7, .17], [.8, .348], [.742, .348]], [[.718, .172], [.9, .195], [.965, .33], [.818, .348]]],
   sharp: [[[.585, 'top'], [.655, .135], [.86, .305], [.825, 'top']], [[.672, .135], [.86, .14], [.955, .305], [.877, .305]], [[.878, .142], [1.07, .16], [1.12, .29], [.973, .305]]],
+  oldie: [[[.45, 'top'], [.52, .18], [.74, .34], [.68, 'top']], [[.54, .18], [.72, .185], [.83, .345], [.76, .345]], [[.74, .188], [.92, .205], [.98, .33], [.85, .345]]],
+  heli: [
+    [[.32, 'top'], [.42, -.02], [.84, .32], [.76, 'top']],
+    [[.46, -.04], [.96, -.02], [1.06, .34], [.88, .34]],
+    [[.16, -.12], [.4, -.28], [.72, -.24], [.44, -.06]],
+  ],
   jumbo: [[[4.5, 'top'], [4.82, 3.42], [5.72, 4.0], [5.5, 'top']], [[4.92, 3.4], [5.65, 3.38], [6.12, 3.98], [5.82, 4.0]], [[5.74, 3.38], [6.45, 3.38], [6.55, 3.9], [6.22, 3.98]]],
 };
 export function cockpitPanes(spec) {
   if (spec.upperDeck) return PANES.jumbo;
-  const h = spec.body.h; return (spec.cockpit.x0 > .5 ? PANES.sharp : PANES.jet).map((p) => p.map(([X, Y]) => [X * h, Y === 'top' ? Y : Y * h]));
+  const h = spec.body.h, set = spec.cockpit.style ? PANES[spec.cockpit.style] : (spec.cockpit.x0 > .5 ? PANES.sharp : PANES.jet);
+  return set.map((p) => p.map(([X, Y]) => [X * h, Y === 'top' ? Y : Y * h]));
 }
 
 export function buildCockpitGlass(b, f, near, opt) {
@@ -115,7 +123,7 @@ export function buildCockpitGlass(b, f, near, opt) {
   }
 }
 
-/* Passenger windows as rounded eight-cornered panes (six on the big one, seen from further away); about one in seven has its shade down */
+/* Passenger windows as rounded eight-cornered panes (six on the big one, circular portholes on the oldie); about one in seven has its shade down */
 export function buildWindows(b, f, rng) {
   const w = f.spec.windows; if (!w) return;
   const rows = [w, ...(w.upper ? [{ ...w, ...w.upper }] : [])], gaps = doorSpans(f.spec);
@@ -123,7 +131,9 @@ export function buildWindows(b, f, rng) {
     if (r === w && gaps.some(([a, c]) => X > a && X < c)) continue;
     for (const side of [-1, 1]) {
       const shade = rng(), color = shade < .14 ? [.62, .62, .6] : [.035, .05, .075], glow = shade < .14 ? .12 : shade < .3 ? .55 : 1, cx = r.w / 2, cy = r.h / 2;
-      const pts = (f.spec.upperDeck ? [[cx, cy * .55], [0, cy], [-cx, cy * .55], [-cx, -cy * .55], [0, -cy], [cx, -cy * .55]] : [[cx, cy * .45], [cx * .5, cy], [-cx * .5, cy], [-cx, cy * .45], [-cx, -cy * .45], [-cx * .5, -cy], [cx * .5, -cy], [cx, -cy * .45]]).map(([dx, dy]) => f.point(X + dx, f.phiAt(X, r.y + dy), side, .008));
+      const arch = f.arch ? Math.sin(Math.PI * clamp(X / f.L)) ** 1.3 * f.arch - f.arch * .28 : 0;
+      const shape = r.round ? range(8, 0, Math.PI * 2).slice(0, -1).map((a) => [Math.cos(a) * cx, Math.sin(a) * cy]) : f.spec.upperDeck ? [[cx, cy * .55], [0, cy], [-cx, cy * .55], [-cx, -cy * .55], [0, -cy], [cx, -cy * .55]] : [[cx, cy * .45], [cx * .5, cy], [-cx * .5, cy], [-cx, cy * .45], [-cx, -cy * .45], [-cx * .5, -cy], [cx * .5, -cy], [cx, -cy * .45]];
+      const pts = shape.map(([dx, dy]) => f.point(X + dx, f.phiAt(X, r.y + arch + dy), side, .008));
       b.poly(side > 0 ? pts : pts.reverse(), { color, glow });
     }
   }
