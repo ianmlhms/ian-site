@@ -689,3 +689,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-choice b .fi-ic{flex:none}
 .fi-trouble{position:absolute;left:-12px;top:-12px;display:grid;place-items:center;width:28px;height:28px;border:2px solid #15171c;border-radius:14px;background:#ff8a3d;color:#15171c}
 .fi-trouble[hidden]{display:none}.fi-trouble .fi-ic{width:16px;height:16px}
+.fi-choice{min-width:0;overflow-wrap:anywhere}

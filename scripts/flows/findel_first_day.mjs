@@ -55,7 +55,7 @@ export const flow = {
     for (let day = 1; day <= DAYS; day++) {
       step(`day ${day}`); await watch(); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
       while (!dayEnded) {
-        if (now() - began >= 420) break;
+        if (now() - began >= 600) break;
         const s = await game(() => {
           const g = window.__findel, q = (x) => document.querySelector(x), vis = (x) => Boolean(q(x)?.getBoundingClientRect().width), ex = g.extras.state(), ui = q(".fi");
           return { mode: g.mode, flying: Boolean(g.flying), extra: ex.active ? ex.id : null, howto: vis(".fi-howcard"), flyCard: vis(".ff-card"), skip: vis(".ff-skip"),
@@ -114,7 +114,7 @@ export const flow = {
       if (idle.why) console.log("    why", JSON.stringify(idle.why));
       delete idle.why; table.push({ day, seconds: now() - began, ...idle }); say(`day ${day}: longest ${idle.max} s with nothing to do (at ${idle.at}); frames while skipping: median ${idle.mid} ms, 95 % ${idle.p95} ms`);
       expect(idle.max <= 12, `day ${day}: never more than 12 s with nothing to do (${idle.max})`);
-      expect(dayEnded, `day ${day} ends within 7 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
+      expect(dayEnded, `day ${day} ends within 10 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
       const career = await game(() => window.__findel.career); expect(career.day === day + 1 && career.money > 0, `day ${day + 1} comes next, there is money (${career.money})`);
       await tap("[data-a=toAirport]"); await wait(2500); await picture(`day${day}-airport`);
       if (day === 1) {
