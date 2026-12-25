@@ -183,6 +183,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   function restart() {
     tries++;
     ss = createHeliSim({ mission, seed: seed + tries * 43, ground: groundFn });
+    holdUp = holdDown = false;
     finishedSent = false;
     hud.hideCard();
     wash?.clear();
@@ -222,7 +223,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     elapsed += stepDt;
 
     if (!ss.done) {
-      const raw = typeof input?.read === 'function' ? input.read(stepDt) : ctl.read(stepDt);
+      const raw = ctl.read(stepDt);
       inBuf.x = raw.x || 0;
       inBuf.y = raw.y || 0;
       inBuf.up = Math.max(raw.up || 0, holdUp ? 1 : 0);
@@ -267,7 +268,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     resize,
     pause(on) {
       paused = Boolean(on);
-      if (paused) { ctl.release(); audio?.engine?.('extra-heli', null); }
+      if (paused) { holdUp = holdDown = false; ctl.release(); audio?.engine?.('extra-heli', null); }
     },
     dispose() {
       if (disposed) return;

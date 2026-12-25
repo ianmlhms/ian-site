@@ -140,6 +140,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   function restart() {
     tries++;
     ss = createPushbackSim({ preset, seed: seed + tries * 61 });
+    holdPush = holdPull = false;
     finishedSent = false;
     hud.hideCard();
     syncStaticGuides();
@@ -220,7 +221,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     resize,
     pause(on) {
       paused = Boolean(on);
-      if (paused) { ctl.release(); audio?.engine?.('extra-pushback', null); }
+      if (paused) { holdPush = holdPull = false; ctl.release(); audio?.engine?.('extra-pushback', null); }
     },
     dispose() {
       if (disposed) return;

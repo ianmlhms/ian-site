@@ -41,9 +41,9 @@ Rewards stay well below a normal airport day (~600–4,000+ pts, 2,500–100,000
 ## Activities Implemented
 
 1. **Take Off Yourself** (`takeoff-sim.js`, `takeoff.js`)
-   - Reuses `fly/flight.js` (`createBody`, `stepBody`, `createWind`), `fly/config.js` (`flyType`), `fly/frame.js` (`createFrame`), `fly/helper.js` (`thetaFor`, `bankFor`), and `fly/effects.js` (`createGates`, `createSmoke`).
+   - Reuses `fly/flight.js` (`createBody`, `stepBody`, `createWind`), `fly/config.js` (`flyType`), `fly/frame.js` (`createFrame`), `fly/helper.js` (`thetaFor`, `bankFor`), `fly/effects.js` (`createGates`, `createSmoke`), and `models.createCockpit` for live cockpit view.
    - 6 challenges (`TAKEOFF_CHALLENGES`): `propCalm` (Propeller RWY 24 calm), `regioBreeze` (Small jet RWY 06), `narrowCross` (Jet crosswind), `wideGust` (Wide jet gusts), `freighterDusk` (Cargo RWY 06 dusk), `jumboNight` (Jumbo night crosswind).
-   - 1 star each: centre line kept on roll, clean rotation near `Vr` without tail scrape, climb gates hit. One-finger stick + Thrust button + `V` chase/cockpit toggle.
+   - 1 star each: centre line kept on roll, clean rotation near `Vr` without tail scrape, climb gates hit. One-finger stick + Thrust/Rotate button + `V` chase/cockpit toggle.
 
 2. **Pushback** (`pushback-sim.js`, `pushback.js`)
    - Articulated tug + towbar (`6.5 m` hitch matching `models/vehicles.js`) + nose-wheel bicycle model on real Findel stands from `airport.js`.

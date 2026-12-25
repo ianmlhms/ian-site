@@ -208,7 +208,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     elapsed += stepDt;
 
     if (!ss.done) {
-      const raw = typeof input?.read === 'function' ? input.read(stepDt) : ctl.read(stepDt);
+      const raw = ctl.read(stepDt);
       inBuf.x = raw.x || 0;
       inBuf.y = raw.y || 0;
       inBuf.hasTarget = false;

@@ -1,7 +1,7 @@
 /* Activity 5 (pure sim): RESCUE HELICOPTER.
  * Gentle, kid-friendly flight from Findel's helipad to a hospital roof or meadow and back.
  * No patients, no injuries, no crashes. Auto-hover stabilisation and gentle touchdown cushion. Zero DOM, zero THREE. */
-import { clamp, lerp, seeded, wrapAngle, DEG } from './shared.js';
+import { clamp, lerp, seeded, wrapAngle, DEG, EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 60;
 const HOME_PAD = Object.freeze({ x: -150, z: -345, y: 0, radius: 15 });
@@ -297,7 +297,7 @@ export function createHeliSim({ mission = 1, seed = 1, ground = null } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic gentle helicopter pilot bot for Node tests. */

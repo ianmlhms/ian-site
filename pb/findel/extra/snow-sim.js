@@ -1,7 +1,7 @@
 /* Activity 3 (pure sim): SNOW PLOUGH.
  * 1 to 3 snow ploughs side by side in echelon formation clearing snow from the Findel runway or apron before the next landing.
  * Uses one cheap Uint8Array coverage mask (zero per-frame allocations). Zero DOM, zero THREE, deterministic by seed. */
-import { clamp, lerp, seeded, wrapAngle } from './shared.js';
+import { clamp, lerp, seeded, wrapAngle, EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 45;
 const COLS = 96;
@@ -251,7 +251,7 @@ export function createSnowSim({ area = 1, ploughs = null, seed = 1 } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic lawnmower-sweep bot for testing 1..3 ploughs in Node. */

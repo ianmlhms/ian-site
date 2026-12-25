@@ -120,6 +120,12 @@ export function makeMockModels(THREE) {
       g.userData = { kind, anim: makeAnim() };
       return g;
     },
+    createCockpit(T, { type = 'narrow' } = {}) {
+      const g = new T.Group();
+      g.scale.setScalar = (s) => g.scale.set(s, s, s);
+      g.userData = { type, eye: new T.Vector3(0, 0, 0), anim: { yoke() {}, throttle() {}, needles() {}, lights() {}, dispose() { this.disposed = true; } } };
+      return g;
+    },
   };
 }
 
@@ -415,6 +421,16 @@ test('replay: custom live recorder + 3D contract lifecycle', () => {
   }
   const snap = rec.snapshot({ stars: 3, vs: 1.2, offset: 0.5, dist: 380 });
   assert.equal(snap.count, 120, 'ring buffer must cap at maxSamples');
+
+  // Verify switching cameras updates activeCam immediately even while paused
+  const pausedSim = createReplaySim({ recording: snap });
+  pausedSim.playing = false;
+  pausedSim.setCamera('tower');
+  assert.equal(pausedSim.activeCam, 'tower');
+  pausedSim.setCamera('runway');
+  assert.equal(pausedSim.activeCam, 'runway');
+  assert.ok(pausedSim.drain().length >= 1);
+  assert.equal(pausedSim.drain().length, 0);
 
   const THREE = makeMockThree();
   const scene = new THREE.Scene();

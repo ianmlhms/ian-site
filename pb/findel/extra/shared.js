@@ -7,6 +7,7 @@ export { clamp, lerp, smooth, seeded, DEG };
 
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const lerpAngle = (a, b, k) => wrapAngle(a + wrapAngle(b - a) * k);
+export const EMPTY_EVENTS = Object.freeze([]);
 
 const STYLE_ID = 'findel-extra-css';
 const EXTRA_CSS = `
@@ -308,12 +309,23 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
       btn.textContent = label;
       if (onClick) btn.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
       if (onHold) {
-        const down = (e) => { e.stopPropagation(); e.preventDefault(); onHold(true); };
-        const up = () => onHold(false);
+        let heldId = null;
+        const down = (e) => {
+          e.stopPropagation(); e.preventDefault();
+          if (heldId !== null) return;
+          heldId = e.pointerId;
+          try { btn.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+          onHold(true);
+        };
+        const up = (e) => {
+          if (heldId === null || (e && e.pointerId !== heldId)) return;
+          heldId = null;
+          onHold(false);
+        };
         btn.addEventListener('pointerdown', down);
         btn.addEventListener('pointerup', up);
         btn.addEventListener('pointercancel', up);
-        btn.addEventListener('pointerleave', up);
+        btn.addEventListener('lostpointercapture', up);
       }
       if (where === 'bar') bar.insertBefore(btn, dialsWrap);
       else actions.appendChild(btn);

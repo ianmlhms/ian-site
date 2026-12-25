@@ -11,6 +11,8 @@ import { REPLAY_CAMERAS, createLandingRecorder, createReplaySim, generateDemoLan
 
 export { REPLAY_CAMERAS, createLandingRecorder, createReplaySim, generateDemoLanding };
 
+const SIDES = Object.freeze([-1, 1]);
+
 export function create({ THREE, scene, camera, world = null, models, input = null, audio = null, t, seed = 1, onDone, recording = null, type = 'narrow', airline = 'gutland', dir = '24', host = null, quality = 'medium', env = null } = {}) {
   const tr = resolveT(t);
   const { camera: cam } = resolveCamera(THREE, camera);
@@ -44,23 +46,35 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let paused = false, disposed = false, finishedSent = false;
   let elapsed = 0, height = 600, smokeLeft = 0, smokeTick = 0;
 
-  for (const mode of REPLAY_CAMERAS) {
-    hud.addButton(tr(`replay.cam.${mode}`), {
-      cls: mode === 'auto' ? 'sign' : '',
-      onClick: () => { ss.setCamera(mode); audio?.play?.('tap'); },
-    });
+  const camBtns = new Map();
+  function refreshButtons() {
+    for (const [mode, btn] of camBtns) {
+      if (btn) btn.classList.toggle('sign', ss.cameraMode === mode);
+    }
+    if (playBtn) playBtn.textContent = tr(ss.playing ? 'replay.btn.pause' : 'replay.btn.play');
   }
-  hud.addButton(tr('replay.btn.again'), { where: 'bar', onClick: () => { finishedSent = false; smoke?.clear(); hud.hideCard(); ss.restart(); audio?.play?.('tap'); } });
+  const selectCam = (mode) => { ss.setCamera(mode); refreshButtons(); audio?.play?.('tap'); };
+  const togglePlay = () => { ss.playing = !ss.playing; refreshButtons(); audio?.play?.('tap'); };
+  const doRestart = () => { finishedSent = false; smoke?.clear(); hud.hideCard(); ss.restart(); refreshButtons(); syncVisuals(0.016, true); audio?.play?.('tap'); };
+
+  for (const mode of REPLAY_CAMERAS) {
+    camBtns.set(mode, hud.addButton(tr(`replay.cam.${mode}`), {
+      cls: mode === 'auto' ? 'sign' : '',
+      onClick: () => selectCam(mode),
+    }));
+  }
+  const playBtn = hud.addButton(tr('replay.btn.pause'), { where: 'bar', onClick: togglePlay });
+  hud.addButton(tr('replay.btn.again'), { where: 'bar', onClick: doRestart });
 
   const ctl = createExtraInput(input, {
     pad: hud.pad,
     onKey: (code) => {
-      if (code === 'Digit1') { ss.setCamera('tower'); return true; }
-      if (code === 'Digit2') { ss.setCamera('runway'); return true; }
-      if (code === 'Digit3') { ss.setCamera('behind'); return true; }
-      if (code === 'Digit0' || code === 'KeyC') { ss.cycleCamera(); return true; }
-      if (code === 'KeyR') { finishedSent = false; smoke?.clear(); hud.hideCard(); ss.restart(); return true; }
-      if (code === 'Space') { ss.playing = !ss.playing; return true; }
+      if (code === 'Digit1') { selectCam('tower'); return true; }
+      if (code === 'Digit2') { selectCam('runway'); return true; }
+      if (code === 'Digit3') { selectCam('behind'); return true; }
+      if (code === 'Digit0' || code === 'KeyC') { ss.cycleCamera(); refreshButtons(); return true; }
+      if (code === 'KeyR') { doRestart(); return true; }
+      if (code === 'Space') { togglePlay(); return true; }
       return false;
     },
   });
@@ -106,7 +120,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         if (smokeTick <= 0) {
           smokeTick = 0.04;
           const wide = Math.max(2, ss.spec.span * 0.09);
-          for (const side of [-1, 1]) {
+          for (let s = 0; s < SIDES.length; s++) {
+            const side = SIDES[s];
             smoke.puff(p.wx, 0.55, p.wz + side * wide, ss.frame.sign * p.speed * 0.12, 1.4, side * 1.4, 1.5, 4.2, 1.5, 0.65);
           }
         }
@@ -130,7 +145,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
           { label: tr('replay.fact.offset'), value: `${Math.abs(f.offset).toFixed(1)} m`, ok: Math.abs(f.offset) <= 5 },
           { label: tr('replay.fact.dist'), value: `${f.dist} m`, ok: f.dist >= 250 && f.dist <= 650 },
         ],
-        onRetry: () => { finishedSent = false; smoke?.clear(); hud.hideCard(); ss.restart(); },
+        onRetry: doRestart,
         onDone: () => onDone?.(res),
       });
     } else {
@@ -161,12 +176,16 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
           emitDone();
         }
       }
-      syncVisuals(stepDt, switched);
-      audio?.engine?.('extra-replay', {
-        type: ss.recording.type === 'prop' ? 'prop' : 'jet',
-        power: clamp(0.25 + (ss.pose.speed / 80) * 0.5, 0.2, 0.75),
-        x: ss.pose.wx, z: ss.pose.wz,
-      });
+      if (ss.playing || switched) syncVisuals(stepDt, switched);
+      if (ss.playing) {
+        audio?.engine?.('extra-replay', {
+          type: ss.recording.type === 'prop' ? 'prop' : 'jet',
+          power: clamp(0.25 + (ss.pose.speed / 80) * 0.5, 0.2, 0.75),
+          x: ss.pose.wx, z: ss.pose.wz,
+        });
+      } else {
+        audio?.engine?.('extra-replay', null);
+      }
       audio?.listener?.(cam.position.x, cam.position.z, cam.position.y);
     }
 
@@ -174,7 +193,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     hud.setDial('spd', `${Math.round(ss.pose.speed / KT)} kt`);
     hud.setDial('rate', ss.slowMo ? tr('replay.badge.slomo') : `${ss.rate.toFixed(1)}×`, ss.slowMo ? 'warn' : '');
     if (elapsed > 3.0 && !ss.done) {
-      hud.setHint(ss.slowMo ? `${tr('replay.badge.slomo')} · ${tr(`replay.cam.${ss.activeCam}`)}` : tr(`replay.cam.${ss.activeCam}`), !ss.slowMo);
+      if (!ss.playing) hud.setHint(tr('replay.hint.watch'), true);
+      else hud.setHint(ss.slowMo ? `${tr('replay.badge.slomo')} · ${tr(`replay.cam.${ss.activeCam}`)}` : tr(`replay.cam.${ss.activeCam}`), !ss.slowMo);
     }
   }
 

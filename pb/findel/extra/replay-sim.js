@@ -6,7 +6,7 @@ import { DEG, KT, clamp, flyType, lerp, smooth } from '../fly/config.js';
 import { createFrame } from '../fly/frame.js';
 import { createSession } from '../fly/session.js';
 import { perfectBot } from '../fly/bots.js';
-import { lerpAngle } from './shared.js';
+import { lerpAngle, EMPTY_EVENTS } from './shared.js';
 
 export const REPLAY_STRIDE = 13; // t, s, y, c, psi, theta, phi, speed, vs, gear, flaps, spoilers, ground
 export const REPLAY_MAX_SAMPLES = 900; // 900 * 13 * 4 = 46.8 KB compact ring buffer
@@ -122,9 +122,11 @@ export function createReplaySim({ recording = null, type = 'narrow', airline = '
   const stride = rec.stride || REPLAY_STRIDE;
 
   // Focus playback around final approach -> slow-motion touchdown -> rollout (about 30-45 s wall time)
-  const startT = Math.max(rec.t0, rec.touchT - 15);
-  const endT = Math.min(rec.tEnd, rec.touchT + 11);
-  const span = Math.max(1, endT - startT);
+  const safeTouchT = clamp(rec.touchT, rec.t0, rec.tEnd);
+  let startT = Math.max(rec.t0, safeTouchT - 15);
+  let endT = Math.min(rec.tEnd, safeTouchT + 11);
+  if (endT <= startT) { startT = rec.t0; endT = Math.max(rec.t0 + 0.1, rec.tEnd); }
+  const span = Math.max(0.1, endT - startT);
 
   const pose = {
     t: startT, s: 0, y: 0, c: 0, psi: 0, theta: 0, phi: 0,
@@ -265,12 +267,19 @@ export function createReplaySim({ recording = null, type = 'narrow', airline = '
   ss.activeCam = camState.activeCam;
 
   function setCamera(mode) {
-    if (REPLAY_CAMERAS.includes(mode)) ss.cameraMode = mode;
+    if (!REPLAY_CAMERAS.includes(mode)) return;
+    ss.cameraMode = mode;
+    const next = mode === 'auto' ? pickAutoCamera(ss.playT) : mode;
+    if (next !== ss.activeCam) {
+      ss.activeCam = next;
+      computeCamera(next, camState);
+      emit('camera', { camera: next });
+    }
   }
 
   function cycleCamera() {
     const idx = REPLAY_CAMERAS.indexOf(ss.cameraMode);
-    ss.cameraMode = REPLAY_CAMERAS[(idx + 1) % REPLAY_CAMERAS.length];
+    setCamera(REPLAY_CAMERAS[(idx + 1) % REPLAY_CAMERAS.length]);
     return ss.cameraMode;
   }
 
@@ -332,5 +341,5 @@ export function createReplaySim({ recording = null, type = 'narrow', airline = '
     };
   }
 
-  return Object.assign(ss, { step, sampleAt, setCamera, cycleCamera, restart, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, sampleAt, setCamera, cycleCamera, restart, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }

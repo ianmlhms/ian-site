@@ -3,7 +3,7 @@
  * straight, left, right, slow, stop. Stars for how accurately it stops. Zero DOM, zero THREE, deterministic by seed. */
 import { STAND_BY_ID } from '../airport.js';
 import { TYPES as MODEL_TYPES } from '../models/types.js';
-import { clamp, lerp, seeded, wrapAngle, DEG } from './shared.js';
+import { clamp, lerp, seeded, wrapAngle, DEG, EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 60;
 const OVERSHOOT_GUARD = -5.5;  // m past stop bar where pilot automatically brakes safely (zero crash)
@@ -224,7 +224,7 @@ export function createMarshallerSim({ preset = 1, seed = 1 } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic marshaller bot for Node tests: aligns laterally, slows down near stop bar, then signals STOP at braking distance. */

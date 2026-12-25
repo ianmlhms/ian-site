@@ -5,6 +5,7 @@ import { APPROACH, DEG, FT, G, KT, clamp, flyType, lerp, seeded, smooth } from '
 import { createBody, createWind, stepBody } from '../fly/flight.js';
 import { createFrame } from '../fly/frame.js';
 import { bankFor, createHelper, thetaFor } from '../fly/helper.js';
+import { EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 90;
 const RUNWAY_HALF = APPROACH.halfWidth - 2; // 28 m paved margin
@@ -155,10 +156,8 @@ export function createTakeoffSim({ challenge = 0, seed = 1 } = {}) {
     const ctl = h.ctl;
 
     // One-finger ergonomics: pushing up or pressing action spools takeoff thrust to 100%, and it latches cleanly once rolling
-    if (!throttleApplied) {
-      if (iy > 0.15 || act > 0.1 || ss.t > 2.2) {
-        if (iy > 0.15 || act > 0.1) throttleApplied = true;
-      }
+    if (!throttleApplied && (iy > 0.15 || act > 0.1)) {
+      throttleApplied = true;
     }
     if (throttleApplied) {
       ss.throttle = clamp(ss.throttle + dt * 0.95, 0.25, 1);
@@ -228,7 +227,10 @@ export function createTakeoffSim({ challenge = 0, seed = 1 } = {}) {
         ss.gearUp = true;
         emit('gear', { down: false });
       }
-      const nextGate = gates.find((g) => g.state === 0) || gates[gates.length - 1];
+      let nextGate = gates[gates.length - 1];
+      for (let i = 0; i < gates.length; i++) {
+        if (gates[i].state === 0) { nextGate = gates[i]; break; }
+      }
       const dx = Math.max(80, nextGate.s - b.s);
       const wantClimbBase = clamp(((nextGate.y - b.y) / dx) * b.us, 2.5, 11.5);
       const freeY = (1 - Math.min(1, Math.abs(iy) * 1.4)) ** 2;
@@ -316,7 +318,7 @@ export function createTakeoffSim({ challenge = 0, seed = 1 } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic autopilot bot for testing all 6 takeoff challenges in Node. */

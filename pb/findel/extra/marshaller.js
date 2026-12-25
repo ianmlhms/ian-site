@@ -225,7 +225,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     elapsed += stepDt;
 
     if (!ss.done) {
-      const raw = typeof input?.read === 'function' ? input.read(stepDt) : ctl.read(stepDt);
+      const raw = ctl.read(stepDt);
       inBuf.x = raw.x || 0;
       inBuf.y = raw.y || 0;
       inBuf.action = stopTriggered ? 1 : (raw.action || 0);
@@ -268,7 +268,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     resize,
     pause(on) {
       paused = Boolean(on);
-      if (paused) { ctl.release(); audio?.engine?.('extra-marshaller', null); }
+      if (paused) { btnSignal = null; ctl.release(); audio?.engine?.('extra-marshaller', null); }
     },
     dispose() {
       if (disposed) return;

@@ -24,6 +24,39 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let plane = models?.createPlane ? models.createPlane(THREE, { type: ss.challenge.type, airline: ss.challenge.airline, quality }) : null;
   if (plane) rig.add(plane);
 
+  // Real 3D cockpit when toggling View -> cockpit (same 10x scale trick as fly/view.js)
+  const cabinRig = new THREE.Group();
+  cabinRig.rotation.order = 'YZX';
+  cabinRig.visible = false;
+  root.add(cabinRig);
+  let cabin = null;
+  let wipe = null;
+  if (models?.createCockpit) {
+    cabin = models.createCockpit(THREE, { type: ss.challenge.type });
+    if (cabin) {
+      const CABIN = 10, CABIN_ORDER = 50;
+      cabin.traverse?.((o) => {
+        o.castShadow = false;
+        o.frustumCulled = false;
+        o.renderOrder = (o.renderOrder || 0) + CABIN_ORDER;
+        if (o.material) {
+          for (const m of [].concat(o.material)) m.transparent = true;
+        }
+      });
+      const e = cabin.userData?.eye;
+      if (e) cabin.position.set(-e.x * CABIN, -e.y * CABIN, -e.z * CABIN);
+      cabin.scale.setScalar?.(CABIN);
+      cabinRig.add(cabin);
+      const wipeGeo = new THREE.PlaneGeometry(0.01, 0.01);
+      const wipeMat = new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthTest: false });
+      wipe = new THREE.Mesh(wipeGeo, wipeMat);
+      wipe.frustumCulled = false;
+      wipe.renderOrder = CABIN_ORDER - 1;
+      wipe.onAfterRender = (r) => r.clearDepth?.();
+      cabinRig.add(wipe);
+    }
+  }
+
   // Reuse fly/'s instanced climb gates & wheel dust/smoke if ShaderMaterial is available (browser/full THREE)
   const hasShaders = typeof THREE.ShaderMaterial === 'function' && typeof THREE.InstancedMesh === 'function';
   const gates = hasShaders ? createGates(THREE, 8) : null;
@@ -52,7 +85,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let width = 1, height = 1;
 
   hud.addButton(tr('extra.view'), { where: 'bar', onClick: () => { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; audio?.play?.('tap'); } });
-  hud.addButton(tr('takeoff.btn.thrust'), { cls: 'sign', onHold: (on) => { holdThrust = on; } });
+  const actionBtn = hud.addButton(tr('takeoff.btn.thrust'), { cls: 'sign', onHold: (on) => { holdThrust = on; } });
+  let lastActionLabel = 'thrust';
 
   const ctl = createExtraInput(input, {
     pad: hud.pad, stickEl: hud.stickEl, knobEl: hud.knobEl,
@@ -71,6 +105,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   const mTmp = new THREE.Matrix4();
   const inBuf = { x: 0, y: 0, action: 0 };
   const lamps = { nav: 1, beacon: 1, landing: 1, cabin: 0 };
+  const dials = { speed: 0, bug: 0, alt: 0, radio: 0, vs: 0, pitch: 0, roll: 0, heading: 240, loc: 0, gs: 0, dist: 0, track: 0, n1: 0.3, flaps: 0.35, gear: 1, runway: ss.challenge.dir };
 
   function syncEye() {
     const at = plane?.userData?.anchors?.cockpit;
@@ -82,10 +117,12 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   function restart() {
     tries++;
     ss = createTakeoffSim({ challenge, seed: seed + tries * 97 });
+    holdThrust = false;
     finishedSent = false;
     hud.hideCard();
     smoke?.clear();
     hud.setDial('vr', Math.round(ss.vr / KT));
+    placeCamera(0.016, true);
   }
 
   function emitDone() {
@@ -120,13 +157,17 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
 
     if (viewMode === 'cockpit') {
       if (plane) plane.visible = false;
+      cabinRig.visible = Boolean(cabin);
       vPos.copy(vEye);
       rig.localToWorld?.(vPos);
+      cabinRig.position.copy(vPos);
+      cabinRig.rotation.set(b.phi, -fr.h(b.psi), b.theta);
       cam.position.copy(vPos);
-      vLook.set(220, Math.sin(b.theta) * 220, 0).applyAxisAngle(vUp, -fr.h(b.psi)).add(rig.position);
+      vLook.set(220, Math.sin(b.theta) * 220, 0).applyAxisAngle(vUp, -fr.h(b.psi)).add(vPos);
       cam.lookAt(vLook);
     } else {
       if (plane) plane.visible = true;
+      cabinRig.visible = false;
       const back = ss.type.len * 1.45 + 16;
       const up = ss.type.len * 0.32 + 6.5;
       const h = -fr.h(b.psi * 0.7);
@@ -181,10 +222,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     const b = ss.body;
     placeCamera(stepDt, false);
 
-    // Animate plane control surfaces, gear, engines, lights
+    // Animate plane control surfaces, gear, engines, lights, and cockpit instruments
+    const night = env?.night ?? (ss.challenge.env.time >= 20 ? 1 : 0);
     const a = plane?.userData?.anim;
     if (a) {
-      const night = env?.night ?? (ss.challenge.env.time >= 20 ? 1 : 0);
       lamps.cabin = night > 0.3 ? 1 : 0;
       a.gear?.(b.gear);
       a.flaps?.(b.flaps);
@@ -194,6 +235,24 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       a.rudder?.(clamp(ss.ctl.rudder, -1, 1));
       a.elevator?.(clamp(b.theta / (14 * DEG), -1, 1));
       a.aileron?.(clamp(inBuf.x, -1, 1));
+    }
+    const ca = cabin?.userData?.anim;
+    if (ca && viewMode === 'cockpit') {
+      ca.yoke?.(clamp(inBuf.y, -1, 1), clamp(inBuf.x, -1, 1));
+      ca.throttle?.(clamp(b.thrust, 0, 1));
+      ca.lights?.(night);
+      dials.speed = b.V / KT;
+      dials.bug = ss.vr / KT;
+      dials.alt = dials.radio = b.y / FT;
+      dials.vs = (b.uy / FT) * 60;
+      dials.pitch = b.theta / DEG;
+      dials.roll = b.phi / DEG;
+      dials.heading = (((ss.challenge.dir === '06' ? 60 : 240) + b.psi / DEG) % 360 + 360) % 360;
+      dials.n1 = 0.25 + b.thrust * 0.72;
+      dials.flaps = b.flaps;
+      dials.gear = b.gear;
+      dials.runway = ss.challenge.dir;
+      ca.needles?.(dials);
     }
 
     // Update climb gates & smoke
@@ -224,7 +283,14 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       audio?.listener?.(cam.position.x, cam.position.z, cam.position.y);
     }
 
-    // HUD dials & hint
+    // HUD dials, button cue & hint
+    if (actionBtn) {
+      const want = ss.phase === 'rotate' ? 'rotate' : 'thrust';
+      if (want !== lastActionLabel) {
+        lastActionLabel = want;
+        actionBtn.textContent = tr(want === 'rotate' ? 'takeoff.btn.rotate' : 'takeoff.btn.thrust');
+      }
+    }
     const spdKt = Math.round(b.V / KT);
     hud.setDial('spd', spdKt, ss.phase === 'rotate' ? 'good' : '');
     hud.setDial('alt', Math.round(b.y / FT));
@@ -236,7 +302,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     resize,
     pause(on) {
       paused = Boolean(on);
-      if (paused) { ctl.release(); audio?.engine?.('extra-takeoff', null); }
+      if (paused) { holdThrust = false; ctl.release(); audio?.engine?.('extra-takeoff', null); }
     },
     dispose() {
       if (disposed) return;
@@ -245,6 +311,9 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       ctl.dispose();
       hud.dispose();
       plane?.userData?.anim?.dispose?.();
+      cabin?.userData?.anim?.dispose?.();
+      wipe?.geometry?.dispose?.();
+      wipe?.material?.dispose?.();
       gates?.dispose?.();
       smoke?.dispose?.();
       scene.remove(root);

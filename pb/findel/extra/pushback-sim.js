@@ -3,7 +3,7 @@
  * Four planes of different length, real-time predicted trajectory curve, forgiving boundaries. Zero DOM, zero THREE. */
 import { STAND_BY_ID, NODES } from '../airport.js';
 import { TYPES as MODEL_TYPES } from '../models/types.js';
-import { clamp, lerp, seeded, wrapAngle, DEG } from './shared.js';
+import { clamp, lerp, seeded, wrapAngle, DEG, EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 60;
 const TUG_HITCH = 6.5;       // matches models/vehicles.js tug towbar tip at local +6.5 m
@@ -247,7 +247,7 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
     };
   }
 
-  return Object.assign(ss, { step, drain: () => events.splice(0), result });
+  return Object.assign(ss, { step, drain: () => (events.length ? events.splice(0) : EMPTY_EVENTS), result });
 }
 
 /** Deterministic pushback driver bot for Node tests: follows the Bezier guide smoothly onto the push point. */
