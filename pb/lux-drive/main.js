@@ -39,6 +39,9 @@ import { createTubeMask } from './tunnel-mask.js';
 import { createTramNetwork } from './tram-network.js';          // the Luxtram (city finish)
 import { createTramSim } from './tram-sim.js';
 import { createTramView } from './tram-view.js';
+import { createBusSim } from './bus-sim.js';                     // the city buses
+import { createBusView } from './bus-view.js';
+import { BUS_ROUTES } from './bus-routes.js';
 import { placeStreetLights } from './street-lights.js';        // the street lights (city finish)
 import { createStreetLightView } from './street-light-view.js';
 import { createPropCollider } from './props.js';              // lamps, poles and benches stop the car
@@ -225,6 +228,9 @@ async function boot() {
   const tramSim = createTramSim(tramNetwork, TRAM);
   const props = createPropCollider();                       // lamps, catenary poles and benches: small solid circles the car stops at
   const trams = createTramView({ scene, network: tramNetwork, sim: tramSim, surface, deckNetwork, env, camera, maps, props, quality });
+  // the city buses: closed lines baked from the streets (bus-routes.js), one of them drives in front of the player's start
+  const busSim = createBusSim(BUS_ROUTES, { tramSim, start: data.places.start });
+  const buses = createBusView({ scene, env, sim: busSim, surface, deckNetwork, quality });
   const lamps = lampsOutsideShells(placeStreetLights({ roads: data.roads, network: field.network, buildings, map: maps, walls: bakedWalls }), shells.inShell);
   for (let i = 0; i < lamps.count; i++) props.add(lamps.x[i], lamps.z[i], LAMP_POST_RADIUS, surface.height(lamps.x[i], lamps.z[i]), LAMP_POST_HEIGHT);   // (no lamp stands on a deck: harness H)
   const streetLights = createStreetLightView({ scene, lights: lamps, ground, env });
@@ -244,7 +250,7 @@ async function boot() {
   // where the car's body overlaps it in height.  (Before drive12 the trees and lamps were switched off on any deck and the houses were solid to the sky: the
   // houses of Pfaffenthal stopped the car on the Pont Rouge 60 m above them, QA3 N3-B01.)  The bank under the end of a bridge stops a car under the deck.
   // (collide14: the parapets of the decks are built after the boot, in slices between the frames - 1 - 1.6 s of build kept off the start screen)
-  const { collide, barriers: deckBarriers } = createCarCollider({ buildings, landmarks, walls: wallCollider, portals, ground, forest, props, trams: tramSim, playArea, surface, deckNetwork, roads: data.roads, lateBarriers: true, tubes: tubes.network });
+  const { collide, barriers: deckBarriers } = createCarCollider({ buildings, landmarks, walls: wallCollider, portals, ground, forest, props, trams: tramSim, buses: busSim, playArea, surface, deckNetwork, roads: data.roads, lateBarriers: true, tubes: tubes.network });
   let barriersSettled = false;                               // (built, or failed: the quality auto-step waits for it)
   deckBarriers.ready.then(() => { barriersSettled = true; }, (err) => { barriersSettled = true; console.error('[lux-drive] the bridge parapets are not solid:', err); });
   // (in a tube the road under the car is the tube's: the land over it would be grass)
@@ -531,6 +537,8 @@ async function boot() {
     trees.update(camera.position.x, camera.position.z, elapsed);
     tramSim.setObstacle(car.state.x, car.state.z);
     trams.update(dt, camera.position.x, camera.position.z);
+    busSim.setObstacle(car.state.x, car.state.z, car.state.heading, car.state.vx, car.state.vz);
+    buses.update(dt, camera.position.x, camera.position.z);
     streetLights.update(camera.position.x, camera.position.z);
     benchView.update(camera.position.x, camera.position.z);
 
@@ -572,7 +580,7 @@ async function boot() {
 
   // the API for the harness (the checks read the state of the game from here)
   window.__lux = {
-    tubes, tunnelView, tubeMask, landmarks, landmarkView, trams, tramSim, tramNetwork, streetLights, benchView, scene, camera, renderer, car, env, terrain, city, trees, surface, ground, field, portals, playArea, buildings, markPlan, quality: () => quality,
+    tubes, tunnelView, tubeMask, landmarks, landmarkView, trams, tramSim, tramNetwork, buses, busSim, streetLights, benchView, scene, camera, renderer, car, env, terrain, city, trees, surface, ground, field, portals, playArea, buildings, markPlan, quality: () => quality,
     ui, fullMap, roadIndex, sound, stepper, model, input, forest, collide, placeAt, blockedAt, deckBarriers, roofs, roofIndex,
     bakedWalls,                                            // (the retaining walls the game draws: the world flow's carve-wall check, city21)
     /** The Kaart and the teleport for the flows: open the map, put the car on the road nearest to (x, z). */
