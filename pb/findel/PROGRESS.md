@@ -1,6 +1,6 @@
 # Findel: state and next round (lead's list, 25 Dec 2026, 12:20)
 Round 1 ended at 96 % of the weekly limit. All six parts are committed on branch `findel`; nothing pushed. Details per part: `NOTES-*.md`.
-**Wait for Ian's yes before starting round 2 on the new week (reset 25 Dec, 14:00 Luxembourg).**
+Ian, 25 Dec 12:2x: "continue until 100%" (this week's limit). Round 2 runs: sim, world, models, shell. After the weekly limit is used up, ask him before starting on the new week.
 
 Round 2, in this order:
 1. sim: turnarounds that never finish (tier 1, clumsy bot, days hang); busier day 1; shorter first taxi (~70 s) and day end (~40 s); cheaper from tier 3; harness under 1 min.
