@@ -74,4 +74,4 @@ export const MIN_GAP_S = { flap: 0.035, coin: 0.18, success: 0.2, gong: 4, touch
   gear: 0.25, flaps: 0.12, gate: 0.12, flare: 0.8, spoilers: 0.5, callout: 0.06 };
 
 export const sfxName = name => (SFX[name] ? name : ALIAS[name] ?? null);
-export const playSfx = (ctx, noise, out, name, opts) => SFX[name](ctx, noise, out, opts);
+export const playSfx = (ctx, noise, out, name, opts) => SFX[name](ctx, noise, out, opts ?? undefined);

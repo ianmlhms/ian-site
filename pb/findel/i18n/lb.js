@@ -81,7 +81,7 @@ export default {
   'log.totalPax': 'Passagéier', 'log.totalTons': 'Fracht', 'log.bestPoints': 'Bescht Punkten', 'log.bestMoney': 'Beschten Dag', 'log.bestChain': 'Längst Serie',
   'log.perfectDays': '3-Stären-Deeg', 'log.landings': 'Selwer gelant', 'log.landingsSummary': '{n} Landungen · {p} mat 3 Stären',
   'log.bestTouch': 'Bescht Landung', 'log.bestStars': 'Stären', 'log.landedTypes': 'Selwer gelante Fligeren', 'log.noLanding': 'Nach keng Landung selwer geflunn.',
-  'log.types': 'Fligeren gesinn', 'log.airlines': 'Gesellschaften', 'log.places': 'Ziler ugeflunn', 'log.placesCount': '{n} Stied',
+  'log.types': 'Fligere gesinn', 'log.airlines': 'Gesellschaften', 'log.places': 'Ziler ugeflunn', 'log.placesCount': '{n} Stied',
   'log.noPlaces': 'Nach keng Stied am Logbuch.', 'log.goals': 'Ziler & Medailen', 'log.unlocked': 'Erreecht',
 
   'goal.first_day.title': 'Éischten Dag', 'goal.first_day.text': 'Däin éischten Dag um Findel gepackt.',
@@ -106,7 +106,7 @@ export default {
   'goal.first_landing.title': 'Selwer gelant', 'goal.first_landing.text': 'Däin éischte Fliger selwer gelant.',
   'goal.butter_landing.title': 'Botterweech', 'goal.butter_landing.text': 'Eng Landung ënner 0,8 m/s.',
   'goal.perfect_landing.title': '3-Stäre-Pilot', 'goal.perfect_landing.text': 'Eng Landung mat 3 Stären.',
-  'goal.landings_10.title': 'Gudde Pilot', 'goal.landings_10.text': '10 Fligeren selwer gelant.',
+  'goal.landings_10.title': 'Gudde Pilot', 'goal.landings_10.text': '10 Fligere selwer gelant.',
   'goal.jumbo_landing.title': 'Jumbo gelant', 'goal.jumbo_landing.text': 'E Jumbo selwer op d\'Pist gesat.',
   'goal.all_types.title': 'Fliger-Sammler', 'goal.all_types.text': 'All 7 Fligertyppe gesinn.',
   'goal.all_airlines.title': 'All Gesellschaften', 'goal.all_airlines.text': 'All 8 Fluchgesellschaften um Findel.',

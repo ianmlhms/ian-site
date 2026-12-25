@@ -117,9 +117,9 @@ function mockAudioContext() {
   const noise = ctx.createBuffer(1, 88200);
   const out = ctx.createGain();
   for (const [name, opts] of [
-    ['gear', undefined], ['gear', { down: false }], ['flaps', undefined],
+    ['gear', undefined], ['gear', null], ['gear', { down: false }], ['flaps', undefined],
     ['gate', { index: 0 }], ['gate', { index: 12 }], ['flare', undefined], ['spoilers', undefined],
-    ['callout', { value: 100 }], ['callout', { value: 50 }], ['callout', { value: 30 }], ['callout', { value: 20 }], ['callout', { value: 10 }],
+    ['callout', null], ['callout', { value: 100 }], ['callout', { value: 50 }], ['callout', { value: 30 }], ['callout', { value: 20 }], ['callout', { value: 10 }],
   ]) {
     assert.equal(sfxName(name), name, `sfxName ${name}`);
     const before = ctx.stats.osc + ctx.stats.buf;
@@ -182,16 +182,23 @@ function mockAudioContext() {
   assert.equal(log.landings.best, null);
   assert.ok(log.types.includes('jumbo') && log.airlines.includes('kueb'));
 
-  // real landings: better stars wins, then lower vs
+  // real landings: better stars wins, then lower vs; missing vs must not fabricate a fake 0 m/s best
+  log = reduceLanding(log, { landed: true, stars: 3 }, { type: 'prop' });
+  assert.equal(log.landings.n, 1);
+  assert.equal(log.landings.best, null);
   log = reduceLanding(log, { landed: true, stars: 2, vs: -1.6, offset: 3.0, dist: 410 }, { type: 'narrow' });
   log = reduceLanding(log, { landed: true, stars: 3, vs: -1.1, offset: 2.2, dist: 395 }, { type: 'narrow' });
   log = reduceLanding(log, { landed: true, stars: 3, vs: -0.65, offset: 1.8, dist: 380 }, { type: 'wide' });
   log = reduceLanding(log, { landed: true, stars: 2, vs: -0.3, offset: 0.2, dist: 400 }, { type: 'prop' });
-  assert.equal(log.landings.n, 4);
-  assert.equal(log.landings.perfect, 2);
+  assert.equal(log.landings.n, 5);
+  assert.equal(log.landings.perfect, 3);
   assert.equal(log.landings.best.stars, 3);
   assert.equal(log.landings.best.vs, 0.65);
   assert.equal(log.landings.best.type, 'wide');
+
+  // reduceDayReport accepts both string and object goals
+  const withObjGoals = reduceDayReport(log, { stars: 3, points: 100, money: 100, flights: 1, pax: 10, tons: 0, bestChain: 1, airlines: {}, goals: [{ id: 'obj_goal', done: true }, { id: 'skip_goal', done: false }] });
+  assert.ok(withObjGoals.goals.includes('obj_goal') && !withObjGoals.goals.includes('skip_goal'));
 
   // saturation cap: strictly <= 2048 bytes even with huge lists
   const bloated = validateLogbook({
@@ -214,7 +221,7 @@ function mockAudioContext() {
   assert.ok(m1.goals.includes('first_day') && m1.goals.includes('custom_sim_goal') && !m1.goals.includes('locked_one'));
   const m2 = mergeLogbooks(m1, reduceLanding(emptyLogbook(), { landed: true, stars: 3, vs: -0.4, offset: 0.5, dist: 390 }, { type: 'jumbo' }));
   assert.equal(m2.landings.best.vs, 0.4);
-  assert.equal(m2.landings.n, 4);
+  assert.equal(m2.landings.n, 5);
 }
 
 // the shop: every catalog entry has a name in both languages, everything can be bought, next-tier preview & contracts render cleanly

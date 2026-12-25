@@ -128,11 +128,16 @@ export function validateLogbook(raw) {
 
 const union = (a, b) => [...new Set([...a, ...b])];
 
+function extractGoalIds(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(g => (typeof g === 'string' ? g : isRecord(g) && g.done !== false && g.unlocked !== false ? g.id : null)).filter(Boolean);
+}
+
 /** Add unlocked achievement ids (string array or objects with {id, unlocked?/done?}) into a logbook. */
 export function mergeGoals(log, goals) {
   const cur = validateLogbook(log);
-  if (!Array.isArray(goals) || !goals.length) return cur;
-  const ids = goals.map(g => (typeof g === 'string' ? g : isRecord(g) && g.done !== false && g.unlocked !== false ? g.id : null)).filter(Boolean);
+  const ids = extractGoalIds(goals);
+  if (!ids.length) return cur;
   return validateLogbook({ ...cur, goals: union(cur.goals, ids) });
 }
 
@@ -182,10 +187,10 @@ export function reduceDayReport(log, report, extra = {}) {
   const stars = whole(report.stars, 3);
   const nextGoals = [
     ...cur.goals,
-    ...(Array.isArray(report.goals) ? report.goals : []),
-    ...(Array.isArray(report.achievements) ? report.achievements : []),
-    ...(Array.isArray(extra.goals) ? extra.goals : []),
-    ...(Array.isArray(extra.career?.goals) ? extra.career.goals : []),
+    ...extractGoalIds(report.goals),
+    ...extractGoalIds(report.achievements),
+    ...extractGoalIds(extra.goals),
+    ...extractGoalIds(extra.career?.goals),
   ];
 
   return validateLogbook({
@@ -221,13 +226,13 @@ export function reduceLanding(log, result, extra = {}) {
   const airline = typeof extra.airline === 'string' && AIRLINE_SET.has(extra.airline) ? extra.airline : null;
   const types = type ? union(cur.types, [type]) : cur.types;
   const airlines = airline ? union(cur.airlines, [airline]) : cur.airlines;
-  const goals = Array.isArray(extra.goals) ? union(cur.goals, extra.goals) : cur.goals;
+  const goals = union(cur.goals, extractGoalIds(extra.goals));
 
   if (result.landed === false) {
     return validateLogbook({ ...cur, types, airlines, goals });
   }
 
-  const cand = cleanBest({ stars: result.stars ?? 0, vs: result.vs ?? 0, offset: result.offset ?? 0, dist: result.dist ?? 0, type });
+  const cand = cleanBest({ stars: result.stars ?? 0, vs: result.vs, offset: result.offset ?? 0, dist: result.dist ?? 0, type });
   const best = isBetterTouchdown(cand, cur.landings.best) ? cand : cur.landings.best;
   const landedTypes = type ? union(cur.landings.types, [type]) : cur.landings.types;
 

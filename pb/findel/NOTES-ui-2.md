@@ -184,7 +184,7 @@ All 32 have `goal.<id>.title` and `goal.<id>.text` in both `i18n/lb.js` and `i18
 - `log.bestStars`: `Stären`
 - `log.landedTypes`: `Selwer gelante Fligeren`
 - `log.noLanding`: `Nach keng Landung selwer geflunn.`
-- `log.types`: `Fligeren gesinn`
+- `log.types`: `Fligere gesinn`
 - `log.airlines`: `Gesellschaften`
 - `log.places`: `Ziler ugeflunn`
 - `log.placesCount`: `{n} Stied`
@@ -215,7 +215,7 @@ All 32 have `goal.<id>.title` and `goal.<id>.text` in both `i18n/lb.js` and `i18
 - `goal.first_landing`: `Selwer gelant` — `Däin éischte Fliger selwer gelant.`
 - `goal.butter_landing`: `Botterweech` — `Eng Landung ënner 0,8 m/s.`
 - `goal.perfect_landing`: `3-Stäre-Pilot` — `Eng Landung mat 3 Stären.`
-- `goal.landings_10`: `Gudde Pilot` — `10 Fligeren selwer gelant.`
+- `goal.landings_10`: `Gudde Pilot` — `10 Fligere selwer gelant.`
 - `goal.jumbo_landing`: `Jumbo gelant` — `E Jumbo selwer op d'Pist gesat.`
 - `goal.all_types`: `Fliger-Sammler` — `All 7 Fligertyppe gesinn.`
 - `goal.all_airlines`: `All Gesellschaften` — `All 8 Fluchgesellschaften um Findel.`

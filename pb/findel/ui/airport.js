@@ -130,7 +130,7 @@ export function airport({ t, lang }, d = {}) {
     </div>
     ${goalCard}
     <div class="fi-tabs" role="tablist" aria-label="${esc(t('airport.title'))}">${tabs.map(kind => `<button type="button" role="tab" id="fi-tab-${kind}" aria-controls="fi-shop-panel" data-a="tab" data-v="${kind}" aria-selected="${kind === tab}" tabindex="${kind === tab ? '0' : '-1'}">${icon(TAB_ICON[kind])}<span>${esc(t(`tab.${kind}`))}</span>${items.some(i => i.kind === kind && !i.owned && !i.locked && money >= i.price) ? '<i class="fi-new" aria-hidden="true"></i>' : ''}</button>`).join('')}</div>
-    <ul class="fi-cards" id="fi-shop-panel" role="tabpanel" aria-labelledby="fi-tab-${tab}">${listed.map(i => card(t, i, money)).join('')}</ul>
+    <ul class="fi-cards" id="fi-shop-panel" role="tabpanel"${tab ? ` aria-labelledby="fi-tab-${tab}"` : ''}>${listed.map(i => card(t, i, money)).join('')}</ul>
     ${overview}
     <div class="fi-actions sticky">${button('nextDay', t('airport.nextDay'), { cls: 'primary big', ico: 'takeoff', data: `data-day="${day}"` })}</div></div>`;
 }

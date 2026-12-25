@@ -1,5 +1,5 @@
 // createUI: the one door for the shell. Screens are re-rendered from (name, data), so a language switch is just another render.
-import { el, esc, moneyText } from './dom.js';
+import { el, esc, moneyText, reducedMotion } from './dom.js';
 import { icon } from './icons.js';
 import { translate, has } from '../i18n/index.js';
 import { createHud } from './hud.js';
@@ -21,10 +21,11 @@ const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1
 /** Build a tiny selector for an action element so focus survives screen re-renders. */
 function focusSelector(target) {
   if (!target?.dataset?.a) return null;
-  let sel = `[data-a="${target.dataset.a}"]`;
-  if (target.dataset.k) sel += `[data-k="${target.dataset.k}"]`;
-  if (target.dataset.v) sel += `[data-v="${target.dataset.v}"]`;
-  if (target.dataset.id) sel += `[data-id="${target.dataset.id}"]`;
+  const q = v => String(v).replace(/["\\]/g, '\\$&');
+  let sel = `[data-a="${q(target.dataset.a)}"]`;
+  if (target.dataset.k) sel += `[data-k="${q(target.dataset.k)}"]`;
+  if (target.dataset.v) sel += `[data-v="${q(target.dataset.v)}"]`;
+  if (target.dataset.id) sel += `[data-id="${q(target.dataset.id)}"]`;
   return sel;
 }
 
@@ -152,7 +153,7 @@ export function createUI({ root, lang, audio, on }) {
 
   const ACTIONS = {
     start: () => emit('play', { mode: 'career' }),
-    newAsk: () => { patch({ askNew: true }); if (byKeyboard) screen.querySelector('.primary, button')?.focus({ preventScroll: true }); },
+    newAsk: () => patch({ askNew: true }, '[data-a="newNo"]'),
     newNo: () => patch({ askNew: false }, '[data-a="newAsk"]'),
     newYes: () => { patch({ askNew: false }); emit('play', { mode: 'new' }); },
     week: () => emit('week', {}),
@@ -174,7 +175,12 @@ export function createUI({ root, lang, audio, on }) {
     menu: () => emit('play', { mode: 'menu' }),
     landed: () => emit('play', { mode: 'resume' }),
     toAirport: () => emit('play', { mode: 'airport' }),
-    tab: b => { shopTab = b.dataset.v; render(false, `[role="tab"][data-v="${b.dataset.v}"]`); },
+    tab: b => {
+      const fromShortcut = b.getAttribute('role') !== 'tab';
+      shopTab = b.dataset.v;
+      render(false, `[role="tab"][data-v="${b.dataset.v}"]`);
+      if (fromShortcut) screen.querySelector('.fi-tabs')?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    },
     buy: b => {
       if (b.getAttribute('aria-disabled') === 'true') { toast('noMoney'); return; }
       sound('buy'); emit('buy', { id: b.dataset.id });
@@ -231,7 +237,7 @@ export function createUI({ root, lang, audio, on }) {
 
     if (event.key !== 'Escape') return;
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
-    else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
+    else if (current && SUB.has(current.name) && stack.length) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
   }

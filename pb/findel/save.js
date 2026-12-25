@@ -140,9 +140,11 @@ export function createStore(win = globalThis.window) {
       // career.tb is all money ever earned; the record's tb never falls, also after "start again".
       const fixed = repair(copy);
       const record = { v: SAVE_VERSION, tb: Math.max(before?.tb ?? 0, fixed.tb), t: Math.max(Date.now(), (before?.t ?? 0) + 1), c: fixed };
-      const localLog = read(LOGBOOK_KEY) ? readLocalLogbook() : before?.l ?? null;
-      if (localLog) {
-        const withLog = { ...record, l: validateLogbook(localLog) };
+      const hasLocalLog = read(LOGBOOK_KEY) !== null;
+      const mergedLog = hasLocalLog && before?.l ? mergeLogbooks(readLocalLogbook(), before.l)
+        : hasLocalLog ? readLocalLogbook() : before?.l ?? null;
+      if (mergedLog) {
+        const withLog = { ...record, l: validateLogbook(mergedLog) };
         if (JSON.stringify(withLog).length <= MAX_CHARS) record.l = withLog.l;
       }
       const text = JSON.stringify(record);
@@ -170,6 +172,7 @@ export function createStore(win = globalThis.window) {
         const next = { ...before, t: Math.max(Date.now(), (before.t ?? 0) + 1), l: valid };
         const text = JSON.stringify(next);
         if (text.length <= MAX_CHARS) {
+          write(BACKUP_KEY, JSON.stringify(before));
           write(KEY, text);
           current = next;
           send(next);

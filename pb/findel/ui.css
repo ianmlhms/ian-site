@@ -292,6 +292,7 @@
 .fi-log-stat b{font-size:18px;font-variant-numeric:tabular-nums}
 .fi-log-stars .fi-stars .fi-ic{width:26px;height:26px}
 .fi-log-stars .fi-stars span:nth-child(2) .fi-ic{width:32px;height:32px}
+.fi-log-stars .fi-stars span.on{animation:none}
 .fi-log-best-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:2px solid var(--fi-line)}
 .fi-log-ticket .fi-t-main,.fi-log-ticket .fi-t-stub{background:var(--fi-paper)}
 .fi-tag{padding:2px 8px;border-radius:6px;background:var(--fi-sign);color:var(--fi-sign-ink);font-size:12px;font-weight:700}
