@@ -15,14 +15,14 @@ const W = BUS.halfWidth, NOSE = FRONT.nose, TAIL = -(FRONT.base + FRONT.tail), A
 /** The joint of the long bus: the front section ends at `cut`, the rear section begins at `start` and turns about `x`. */
 export const JOINT = Object.freeze({ x: -REAR.at, cut: -(BUS.artic.sections[0].base + BUS.artic.sections[0].tail), start: -REAR.at + REAR.nose, axle: -REAR.at - REAR.base, tail: -REAR.at - REAR.base - REAR.tail });
 
-const Y = Object.freeze({ skirt: 0.34, bumper: 0.55, sill: 1.2, glass: 1.27, header: 2.4, band: 2.76, roof: 3.02, floor: 0.38, ceiling: 2.46, door: 2.38 });
+const Y = Object.freeze({ skirt: 0.34, bumper: 0.55, sill: 1.2, glass: 1.27, header: 2.37, band: 2.79, roof: 3.02, floor: 0.38, ceiling: 2.46, door: 2.38 });
 const ARCH = 0.59, SEAT_PITCH = 0.86;
 const RF = 0.42, RR = 0.28;                                // the corners seen from above
 const COL = Object.freeze({
   white: [0.93, 0.93, 0.91], red: [0.80, 0.09, 0.10], black: [0.105, 0.11, 0.125], grey: [0.60, 0.62, 0.65], band: [0.06, 0.065, 0.075], rubber: [0.075, 0.075, 0.08], bumper: [0.20, 0.205, 0.22],
   rim: [0.70, 0.71, 0.73], hub: [0.46, 0.47, 0.49], hole: [0.13, 0.13, 0.14], roof: [0.84, 0.85, 0.85], pod: [0.88, 0.89, 0.89], podDark: [0.33, 0.34, 0.36],
   seat: [0.26, 0.30, 0.42], seatTop: [0.72, 0.14, 0.14], pole: [0.98, 0.72, 0.10], floor: [0.34, 0.35, 0.38], wall: [0.62, 0.63, 0.64], ceiling: [0.82, 0.82, 0.80], tube: [1.0, 0.97, 0.88],
-  bellows: [0.17, 0.17, 0.18], bellowsDeep: [0.08, 0.08, 0.085], glass: [0.10, 0.13, 0.15], plate: [0.96, 0.74, 0.10], lamp: [0.93, 0.95, 0.98], tail: [0.72, 0.05, 0.05], amber: [0.95, 0.48, 0.06], clear: [0.85, 0.86, 0.88],
+  bellows: [0.17, 0.17, 0.18], bellowsDeep: [0.08, 0.08, 0.085], glass: [0.055, 0.075, 0.09], plate: [0.96, 0.74, 0.10], lamp: [0.93, 0.95, 0.98], tail: [0.72, 0.05, 0.05], amber: [0.95, 0.48, 0.06], clear: [0.85, 0.86, 0.88],
   skin: [0.78, 0.58, 0.46], hair: [0.16, 0.11, 0.08],
 });
 const CLOTHES = [[0.20, 0.33, 0.52], [0.62, 0.20, 0.24], [0.30, 0.42, 0.32], [0.75, 0.70, 0.62], [0.24, 0.24, 0.30], [0.80, 0.52, 0.22]];
@@ -40,15 +40,20 @@ function stripeEdges(from, to) {
 }
 const paintAt = (stripes, x) => (stripes.find((s) => x >= s.x0 && x <= s.x1) || stripes[0]).color;
 
+const CLEAR = [KIND.shade, KIND.pool, KIND.glass, KIND.halo, KIND.redHalo];       // the clear faces: what lies on the road first, the shine of the lamps last
+
 class Mesh {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.info = []; this.part = []; this.solid = []; this.clear = []; this.section = 0; }
+  constructor() {
+    this.pos = []; this.nor = []; this.col = []; this.info = []; this.part = []; this.solid = []; this.section = 0;
+    this.clear = {};                                      // kind -> its triangles, drawn in the order of CLEAR
+  }
   vertex(p, n, c, kind, move = 0, a = 0, b = 0, part = this.section) {
     this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(c[0], c[1], c[2]); this.info.push(kind, move, a, b); this.part.push(part);
     return this.part.length - 1;
   }
   /** Two triangles, wound so that their front looks along n. */
   face(i, j, k, l, n, kind) {
-    const P = (v) => [this.pos[v * 3], this.pos[v * 3 + 1], this.pos[v * 3 + 2]], list = kind >= KIND.glass && kind <= KIND.shade || kind === KIND.redHalo ? this.clear : this.solid;
+    const P = (v) => [this.pos[v * 3], this.pos[v * 3 + 1], this.pos[v * 3 + 2]], list = CLEAR.includes(kind) ? (this.clear[kind] ||= []) : this.solid;
     for (const [a, b, c] of [[i, j, k], [i, k, l]]) {
       const [p, q, r] = [P(a), P(b), P(c)], u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
       const m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
@@ -95,7 +100,7 @@ class Mesh {
     }
   }
   arrays() {
-    const idx = [...this.solid, ...this.clear];
+    const idx = [...this.solid, ...CLEAR.flatMap((kind) => this.clear[kind] || [])];
     return { position: Float32Array.from(this.pos), normal: Float32Array.from(this.nor), color: Float32Array.from(this.col), info: Float32Array.from(this.info), part: Float32Array.from(this.part), index: Uint16Array.from(idx), triangles: idx.length / 3, solid: this.solid.length / 3 };
   }
 }
@@ -117,7 +122,7 @@ function createSkin(xr, xf) {
   }
   /** Point and normal. */
   function at(side, t, y, off = 0) {
-    const e = 0.012, p = raw(side, t, y, off), a = raw(side, Math.max(0, t - e), y, off), b = raw(side, Math.min(end, t + e), y, off), y0 = Math.min(y, Y.roof - 0.012), c = raw(side, t, y0 - e, off), d = raw(side, t, y0 + e, off);
+    const e = 0.012, p = raw(side, t, y, off), a = raw(side, Math.max(0, t - e), y, off), b = raw(side, Math.min(end, t + e), y, off), y0 = Math.min(y, Y.roof - 0.03), c = raw(side, t, y0 - e, off), d = raw(side, t, y0 + e, off);
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
     let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
     const l = Math.hypot(...n) || 1; n = n.map((q) => (q / l) * side);
@@ -210,7 +215,7 @@ function buildFront(m, skin, fine) {
     patch(m, skin, side, mid, end, Y.header, Y.band, COL.band, { nt: seg + 1 });
     patch(m, skin, side, a3, end, Y.band, Y.roof, COL.white, { nt: fine ? 6 : 2, ny: fine ? 4 : 2 });
     // the board: each half shows its half of the picture (the driver's left is the picture's right)
-    patch(m, skin, side, T(0.86), T(0), Y.header + 0.02, Y.band - 0.02, COL.black, { kind: KIND.board, nt: 2, off: 0.014, uv: side > 0 ? [0, 0, 0.5, 1] : [1, 0, 0.5, 1] });
+    patch(m, skin, side, T(0.93), T(0), Y.header + 0.03, Y.band - 0.03, COL.black, { kind: KIND.board, nt: 2, off: 0.014, uv: side > 0 ? [0, 0, 0.5, 1] : [1, 0, 0.5, 1] });
     // the head light: a slanted eye round the corner
     const h0 = T(0.60), h1 = lerp(a3, a4, 0.38), low = (t) => lerp(0.80, 0.76, clamp01((h0 - t) / (h0 - h1))), high = (t) => lerp(0.855, 0.985, clamp01((h0 - t) / (h0 - h1)));
     if (fine) patch(m, skin, side, h1 - 0.03, h0 + 0.03, (t) => low(t) - 0.025, (t) => high(t) + 0.025, COL.band, { nt: 5, off: 0.006, kind: KIND.dark });
