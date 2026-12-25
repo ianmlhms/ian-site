@@ -97,7 +97,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
     F.x += 0.25 * flash; F.y += 0.28 * flash; F.z += 0.4 * flash;
     G.set(day.glow[0], day.glow[1], day.glow[2], clock); u.uFogColor.value.setRGB(F.x, F.y, F.z); scene.fog.color.setRGB(F.x, F.y, F.z);
     air.atmA.value.set(W.air * day.haze * (1 + night * 0.4), W.layer, W.layerH, level.shadow ? W.shade * open : 0);
-    air.atmMood.value.set(night, clamp(W.layer / WEATHERS.fog.layer, 0, 1), W.snow, 0);
+    air.atmMood.value.set(night, clamp(W.layer / WEATHERS.fog.layer, 0, 1), W.snow, level.shadow ? 1 : 0);
     air.atmSun.value.set(u.uSunDir.value.x, u.uSunDir.value.y, u.uSunDir.value.z, W.wet); air.atmView.value.w = W.rain;
     u.uFogTint.value.set(F.x, F.y, F.z, clamp(0.25 + W.air * 1500 + W.layer * 60, 0, 0.96));
     // the lights

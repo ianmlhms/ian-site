@@ -8,7 +8,7 @@ uniform vec4 atmSun;    // direction of the light, wet
 uniform vec4 atmFog;    // colour of the air, snow
 uniform vec4 atmGlow;   // colour of the air towards the sun, clock (s)
 uniform vec4 atmView;   // 1 / drawing buffer size, mirror picture on, rain on the ground
-uniform vec4 atmMood;   // night, fog, snow
+uniform vec4 atmMood;   // night, fog, snow, actor extras (off on the lowest step)
 uniform sampler2D atmNoise;
 varying vec3 vAtmRay;`;
 
@@ -135,7 +135,7 @@ const GRADE = `vec3 CustomToneMapping(vec3 color) {
 
 /* planes, vehicles and people: with distance a little more colour and a soft edge light (no outline); at night the light of the apron masts */
 const ACTOR = `#if defined(USE_FOG) && defined(ATM_ACTOR) && defined(STANDARD)
-{
+if (atmMood.w > 0.5) {
   float atmFar = smoothstep(60.0, 260.0, length(vAtmRay)), murk = max(atmMood.y, atmMood.z);
   vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = max(mix(vec3(l), c, 1.0 + atmFar * (0.14 + 0.34 * murk)), 0.0);
