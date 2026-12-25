@@ -7,5 +7,8 @@ export function score(ss) {
   const zoneRange = ss.zone || APPROACH.zone;
   const soft = t.vs <= SCORE.softVs, centre = Math.abs(t.offset) <= SCORE.centre, zone = t.dist >= zoneRange[0] && t.dist <= zoneRange[1];
   const hard = t.vs > SCORE.hardVs;
-  return { landed: true, stars: hard ? 0 : +soft + +centre + +zone, vs: t.vs, offset: t.offset, dist: t.dist, bounce: ss.bounces, soft: soft && !hard, centre, zone, hard };
+  // inside a day a hard or long landing is one star, whatever else was right
+  const n = +(soft && !hard) + +centre + +zone, long = t.dist > zoneRange[1];
+  const stars = ss.job ? (hard || long ? 1 : n) : hard ? 0 : +soft + +centre + +zone;
+  return { landed: true, job: Boolean(ss.job), long, stars, vs: t.vs, offset: t.offset, dist: t.dist, bounce: ss.bounces, soft: soft && !hard, centre, zone, hard };
 }

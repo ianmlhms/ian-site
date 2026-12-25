@@ -151,6 +151,7 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
     job,
     arrowH: arrowAt(0),
     follow: 0,
+    share: 0,
     stand,
     entry,
     target: { x: push.x, z: push.z, h: targetH },
@@ -201,12 +202,12 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
         }
       }
       if (plane.v > 0.3) drove += dt;
-      steerIn = clamp(-want * 2.2, -1, 1);
+      steerIn = clamp(-want * 1.5, -1, 1);   // soft: a small push turns the plane a little
     }
 
     // Steering: steerIn > 0 steers the plane's tail to the right (looking in push direction)
     const targetBeta = steerIn * MAX_BETA;
-    const steerRate = 1.65; // rad/s responsive yet weighted
+    const steerRate = job ? 1.1 : 1.65; // rad/s responsive yet weighted
     tug.beta = clamp(tug.beta + clamp(targetBeta - tug.beta, -steerRate * dt, steerRate * dt), -MAX_BETA, MAX_BETA);
     tug.steerVisual = tug.beta;
 
@@ -230,6 +231,7 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
       if (at.d > 9) { plane.x = at.x + (plane.x - at.x) * 9 / at.d; plane.z = at.z + (plane.z - at.z) * 9 / at.d; at.d = 9; }
       ss.arrowH = arrowAt(at.s);
       ss.follow = drove > 0 ? (good - bad) / drove : 0;
+      ss.share = drove > 0 ? good / drove : 0;
       syncTug();
       ss.distToTarget = Math.hypot(plane.x - push.x, plane.z - push.z);
       ss.headErr = Math.abs(wrapAngle(plane.h - targetH));
@@ -294,7 +296,7 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
       };
     }
     if (job) {
-      const n = ss.follow >= 0.6 ? 3 : ss.follow >= 0.25 ? 2 : 1;
+      const n = ss.share < 0.12 || ss.follow < 0 ? 0 : ss.follow >= 0.6 ? 3 : ss.follow >= 0.25 ? 2 : 1;   // helped all the way = not done by hand
       return { stars: n, points: PUSHBACK_REWARD.points[n], facts: { preset: cfg.id, stand: stand.id, retry: false, dist, angleDeg: deg, bumps: 0, follow: ss.follow, duration: Math.round(ss.t * 10) / 10 } };
     }
     let stars = 0;

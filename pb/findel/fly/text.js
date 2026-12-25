@@ -15,6 +15,10 @@ export const TEXT = {
   around: { lb: 'Nei ufléien', en: 'Go around' }, skip: { lb: 'Weider', en: 'Skip' }, replay: { lb: 'Nach eng Kéier gekuckt', en: 'Replay' },
   throttle: { lb: 'Gas', en: 'Power' }, flapsKey: { lb: 'Klappen', en: 'Flaps' }, gearKey: { lb: 'Rieder', en: 'Wheels' }, trimKey: { lb: 'Trimm', en: 'Trim' },
   r_player: { lb: 'Gutt decidéiert. Mir fléien nach eng Ronn.', en: 'Good call. We fly one more round.' },
+  v_wind: { lb: 'Säitewand!', en: 'Side wind!' }, v_wet: { lb: 'Naass Pist', en: 'Wet runway' }, v_dusk: { lb: 'Owes mat Luuchten', en: 'Dusk, lights on' }, v_big: { lb: 'Grousse Fliger', en: 'Big plane' },
+  r_hands: { lb: 'Du hues net gesteiert: de Pilot flitt nach eng Ronn.', en: 'You did not steer: the pilot goes round again.' },
+  jobHard: { lb: 'Haart opgesat: zéi méi fréi erop.', en: 'A hard bump: pull up a bit sooner.' }, jobLong: { lb: 'Ze wäit geflunn: komm méi fréi erof.', en: 'Landed too far: stay lower on the way in.' },
+  flareJobKeys: { lb: 'Elo: lues erop! (Feil erop)', en: 'Now: gently up! (Arrow up)' }, flareJobTouch: { lb: 'Elo: Fanger lues no uewen!', en: 'Now: thumb gently up!' },
   r_side: { lb: 'Mir waren net iwwer der Pist. Nach eng Ronn!', en: 'We were not over the runway. One more round!' },
   r_low: { lb: 'Dat war ze déif. Nach eng Ronn!', en: 'That was too low. One more round!' },
   r_long: { lb: 'Déi hallef Pist war scho laanscht. Nach eng Ronn!', en: 'Half the runway was gone. One more round!' },
@@ -29,7 +33,7 @@ export const TEXT = {
   tipCentre: { lb: 'Tipp: hal déi wäiss Linn an der Mëtt.', en: 'Tip: keep the white line in the middle.' },
   tipShort: { lb: 'Tipp: du waars ze fréi um Buedem.', en: 'Tip: you touched down too early.' },
   tipLong: { lb: 'Tipp: zéi e bësse manner a komm méi fréi erof.', en: 'Tip: pull a little less to land earlier.' },
-  again: { lb: 'Nach eng Kéier', en: 'Try again' }, ok: { lb: 'Weider', en: 'Continue' },
+  again: { lb: 'Nach eng Kéier fléien', en: 'Fly again' }, ok: { lb: 'Weider', en: 'Continue' },
 };
 /** lang: 'lb' | 'en', or SiteLang ({ get() }), or nothing (the page decides). */
 export const makeText = (lang) => (key) => {

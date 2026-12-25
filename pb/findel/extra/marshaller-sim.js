@@ -134,6 +134,7 @@ export function createMarshallerSim({ preset = 1, seed = 1, variety = null } = {
     if (ss.s <= OVERSHOOT_GUARD && !ss.stopping) {
       ss.stopping = true;
       ss.overshot = true;
+      if (cfg.id === 'job') ss.psi += ss.lat < 0 ? -16 * DEG : 16 * DEG;   // she ends up crooked over the line
       emit('overshoot', {});
     }
 

@@ -89,7 +89,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     ],
   });
   const unannounce = variety ? announce(domHost, tr(`variety.${variety}`)) : null;
-  let touched = false, leaving = 0;
+  let touched = false, leaving = 0, ending = null;
 
   let holdPush = false, holdPull = false;
   let paused = false, disposed = false, finishedSent = false;
@@ -181,6 +181,13 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     add(T.x + th.x * 12, T.z + th.z * 12); add(T.x - th.x * 12, T.z - th.z * 12);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const v of pts) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
+    if (job) {   // steady: one view of the whole way, it never turns or zooms while pushing
+      x0 = z0 = Infinity; x1 = z1 = -Infinity; n = 0;
+      const r = p.length * 0.7;
+      for (let i = 0; i < 25; i += 3) { const x = ss.guide[i * 2], z = ss.guide[i * 2 + 1]; x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); }
+      for (const v of pts) Object.assign(v, { x: x0, y: 0, z: z0 });
+      Object.assign(pts[1], { x: x1, z: z1 }); Object.assign(pts[2], { x: x0, z: z1 }); Object.assign(pts[3], { x: x1, z: z0 });
+    }
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     vLook.set(cx, 0, cz);
     // camera basis: back (towards the camera), right and up on screen
@@ -215,9 +222,14 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (finishedSent) return;
     finishedSent = true;
     audio?.engine?.('extra-pushback', null);
-    // a job nobody touched was not done by hand
-    if (job && (!touched || ss.retryReason)) { onDone?.(null); return; }
     const res = job ? bonus(ss.result(), 'push', variety, ss.t) : ss.result();
+    if (job) {   // every ending says why; no stars = the airport does it, nothing is paid
+      const n = touched && !ss.retryReason ? res.stars : 0;
+      const why = !touched ? 'idle' : ss.retryReason ? 'time' : n ? `good${n}` : 'off';
+      hud.setHint(tr(`pushback.end.${why}`));
+      ending = { left: 2.4, res: n ? res : null };
+      return;
+    }
     if (domHost && card !== false) {
       const f = res.facts;
       hud.showCard({
@@ -252,7 +264,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         // the tail goes the way the player presses, as seen on the screen (camera: see frameCamera)
         const h = ss.stand.h, len = Math.hypot(inp.x, inp.y);
         inBuf.aim = null;
-        if (len > 0.3) {
+        if (len > 0.35) {
           aim.x = (Math.sin(h) * inp.x - Math.cos(h) * inp.y) / len;
           aim.z = (-Math.cos(h) * inp.x - Math.sin(h) * inp.y) / len;
           inBuf.aim = aim;
@@ -271,7 +283,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         if (e.type === 'bump') audio?.play?.('beep');
         else if (e.type === 'done') {
           audio?.play?.(e.retry ? 'back' : 'success');
-          if (job && !e.retry) { leaving = 1.4; hud.setHint(tr('pushback.job.done')); } else emitDone();
+          if (job && !e.retry) { leaving = 1; hud.setHint(tr('pushback.job.done')); } else emitDone();
         }
       }
       audio?.engine?.('extra-pushback', {
@@ -282,10 +294,11 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     }
 
     syncVisuals(stepDt, false);
+    if (ending && (ending.left -= stepDt) <= 0) { const { res } = ending; ending = null; onDone?.(res); return; }
     // the tug lets go by itself and drives off before the day goes on
     if (ss.done && job && leaving > 0) {
       leaving = Math.max(0, leaving - stepDt);
-      const off = (1.4 - leaving) * 6, g = ss.tug;
+      const off = (1 - leaving) * 8, g = ss.tug;
       tugMesh?.position.set(g.x - Math.cos(g.h) * off, 0, g.z - Math.sin(g.h) * off);
       tugRing.visible = false;
       if (leaving === 0) emitDone();

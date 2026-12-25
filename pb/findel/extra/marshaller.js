@@ -52,7 +52,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   const job = preset?.id === 'job';   // inside a running day
   const variety = job ? pickVariety({ job: 'marshal', type: preset.type, env, seed }) : null;
   let ss = createMarshallerSim({ preset, seed, variety });
-  let stopped = false;   // did the player give the STOP?
+  let stopped = false, ending = null;   // did the player give the STOP?
+  const whistles = [];
   let planeMesh = models?.createPlane ? models.createPlane(THREE, { type: ss.preset.type, airline: ss.preset.airline, quality }) : null;
   if (planeMesh) root.add(planeMesh);
 
@@ -224,9 +225,16 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (finishedSent) return;
     finishedSent = true;
     audio?.engine?.('extra-marshaller', null);
-    // the airport had to brake it: not done by hand
-    if (job && (!stopped || ss.overshot)) { onDone?.(null); return; }
     const res = job ? bonus(ss.result(), 'marshal', variety, ss.t) : ss.result();
+    if (job) {   // every ending says why; no STOPP of the player's own or a bad stop: no stars, nothing paid
+      const n = stopped && !ss.overshot ? res.stars : 0;
+      const why = ss.overshot ? 'over' : !stopped ? 'idle' : n ? `good${n}` : 'far';
+      hud.setHint(tr(`marshaller.end.${why}`));
+      // shortcut: the whistle is three of the game's beeps, give audio/ a real whistle sound when it gets one
+      if (ss.overshot) [0, 180, 360].forEach((ms) => whistles.push(setTimeout(() => audio?.play?.('beep'), ms)));
+      ending = { left: 2.6, res: n ? res : null };
+      return;
+    }
     if (domHost && card !== false) {
       const f = res.facts;
       hud.showCard({
@@ -255,6 +263,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (disposed || paused || !Number.isFinite(dt) || dt <= 0) return;
     const stepDt = Math.min(0.1, dt);
     elapsed += stepDt;
+    if (ending && (ending.left -= Math.min(0.1, dt)) <= 0) { const { res } = ending; ending = null; onDone?.(res); return; }
 
     if (!ss.done) {
       const raw = ctl.read(stepDt);
@@ -310,6 +319,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       audio?.engine?.('extra-marshaller', null);
       ctl.dispose();
       unannounce?.();
+      whistles.forEach(clearTimeout);
       hud.dispose();
       planeMesh?.userData?.anim?.dispose?.();
       leftWand.dispose();

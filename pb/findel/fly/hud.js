@@ -80,7 +80,7 @@ export function createHud({ text, act }) {
     <button type="button" class="fi-b primary ff-skip" data-f="skip" hidden></button><div class="ff-cardhost" hidden></div>`);
   const $ = (s) => root.querySelector(s), pad = $(".ff-pad"), hint = $(".ff-hint"), call = $(".ff-call"), brake = $(".ff-brake"), lever = $(".ff-lever"), keys = $(".ff-keys"), skip = $(".ff-skip"), host = $(".ff-cardhost"), bar = $(".ff-bar");
   const vNode = $('[data-k="v"]'), hNode = $('[data-k="h"]');
-  let easy = true, shown = null, lastV = -1, lastH = -1, lastKeys = "";
+  let easy = true, job = false, shown = null, lastV = -1, lastH = -1, lastKeys = "";
   const onClick = (e) => { const b = e.target.closest("[data-f]"); if (b) { act(b.dataset.f); if (b.dataset.f !== "again" && b.dataset.f !== "ok") b.blur(); } };
   const onMenu = (e) => e.preventDefault();
   root.addEventListener("click", onClick);
@@ -95,13 +95,13 @@ export function createHud({ text, act }) {
 
   return {
     root, pad, knob: $(".ff-knob"), base: $(".ff-base"), brake, lever,
-    start(isEasy) {
-      easy = isEasy; words(); shown = null; lastV = lastH = -1; lastKeys = ""; hint.hidden = true; call.className = "ff-call"; host.hidden = true; host.innerHTML = ""; skip.hidden = true; brake.hidden = true; root.classList.remove("ff-bars");
+    start(isEasy, isJob = false) {
+      easy = isEasy; job = isJob; hNode.lastElementChild.textContent = job ? "m" : "ft"; words(); shown = null; lastV = lastH = -1; lastKeys = ""; hint.hidden = true; call.className = "ff-call"; host.hidden = true; host.innerHTML = ""; skip.hidden = true; brake.hidden = true; root.classList.remove("ff-bars");
       bar.hidden = false; pad.hidden = false; lever.hidden = keys.hidden = easy; vNode.lastElementChild.textContent = easy ? "km/h" : "kt";
     },
     frames(on, locked = false) { const b = $('[data-f="frames"]'); b.setAttribute("aria-pressed", String(on)); b.hidden = locked; b.disabled = locked; },
     dials(b, vref, input, state) {
-      const v = Math.round(easy ? b.V * 3.6 / 5 : b.V / KT) * (easy ? 5 : 1), h = b.y / FT, hh = h > 200 ? Math.round(h / 20) * 20 : h > 50 ? Math.round(h / 5) * 5 : Math.round(h);
+      const v = Math.round(easy ? b.V * 3.6 / 5 : b.V / KT) * (easy ? 5 : 1), h = job ? b.y : b.y / FT, hh = h > 200 ? Math.round(h / 20) * 20 : h > 50 ? Math.round(h / 5) * 5 : Math.round(h);
       if (v !== lastV) { vNode.firstElementChild.textContent = v; lastV = v; } if (hh !== lastH) { hNode.firstElementChild.textContent = hh; lastH = hh; }
       const bad = !easy && b.y > 5 && (b.V < vref * 0.93 || b.V > vref * 1.35); if (vNode.classList.contains("bad") !== bad) vNode.classList.toggle("bad", bad);
       if (!easy) { const k = `${input.gear}|${input.flaps}|${Math.round(b.gear * 4)}|${state}`; if (k !== lastKeys) { lastKeys = k; const g = $('[data-f="gear"]'), f = $('[data-f="flaps"]'); g.innerHTML = `${text("gearKey")}<b>${b.gear > 0.05 && b.gear < 0.95 ? "···" : b.gear > 0.5 ? "▼" : "—"}</b>`; f.innerHTML = `${text("flapsKey")}<b>${input.flaps}/3</b>`; } }
@@ -120,9 +120,9 @@ export function createHud({ text, act }) {
     card(r, { again, zone }) {
       bar.hidden = lever.hidden = keys.hidden = brake.hidden = pad.hidden = hint.hidden = skip.hidden = true; root.classList.remove("ff-bars");
       const row = (ok, key, value) => `<div class="ff-row${ok ? " yes" : ""}">${icon("star")}<span>${text(key)}</span><span>${value}</span></div>`;
-      const title = !r.landed ? "aroundTitle" : r.hard ? "s0" : r.stars === 3 ? "s3" : r.stars === 2 ? "s2" : r.stars === 1 ? "s1" : "s0b";
+      const title = !r.landed ? "aroundTitle" : r.hard && !r.stars ? "s0" : r.stars === 3 ? "s3" : r.stars === 2 ? "s2" : r.stars === 1 ? "s1" : "s0b";
       const zoneRange = zone || APPROACH.zone;
-      const tip = r.landed && r.stars < 3 ? (!r.soft ? "tipSoft" : !r.centre ? "tipCentre" : r.dist < zoneRange[0] ? "tipShort" : "tipLong") : "";
+      const tip = r.job && r.landed && (r.hard || r.long) ? (r.hard ? "jobHard" : "jobLong") : r.landed && r.stars < 3 ? (!r.soft ? "tipSoft" : !r.centre ? "tipCentre" : r.dist < zoneRange[0] ? "tipShort" : "tipLong") : "";
       const buttons = `${again ? `<button type="button" class="fi-b big${r.landed && r.stars === 3 ? "" : " primary"}" data-f="again">${text("again")}</button>` : ""}<button type="button" class="fi-b big${again && !(r.landed && r.stars === 3) ? "" : " primary"}" data-f="ok">${text("ok")}</button>`;
       host.innerHTML = `<div class="ff-card" role="dialog" aria-label="${text(title)}"><header><h2>${text(title)}</h2>${r.landed ? `<div class="ff-stars" role="img" aria-label="${r.stars}/3">${[0, 1, 2].map((i) => `<span class="${i < r.stars ? "on" : ""}" style="--i:${i}">${icon("star")}</span>`).join("")}</div>` : ""}</header>
         ${r.landed ? `${map(r, zoneRange)}<div class="ff-rows">${row(r.soft, "soft", `${r.vs.toFixed(1)} m/s`)}${row(r.centre, "centre", `${Math.abs(r.offset).toFixed(0)} m`)}${row(r.zone, "zone", `${Math.round(r.dist)} m`)}</div>${tip ? `<p class="ff-tip">${text(tip)}</p>` : ""}` : `<p class="ff-text">${text(`r_${r.reason || "player"}`)}</p>`}
