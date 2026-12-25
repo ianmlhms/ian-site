@@ -142,6 +142,8 @@ const SCORE_FORMATS = {
     const m = Math.floor(ms / 60000), s = Math.floor(ms % 60000 / 1000), t = Math.round(ms % 1000);
     return m + ":" + String(s).padStart(2, "0") + "." + String(t).padStart(3, "0");
   },
+  // Findel: a career or week score in points.
+  findel(score) { return Number(score).toLocaleString("de-LU") + (window.SiteLang?.get?.() === "en" ? " points" : " Punkten"); },
   // Geometry Dash: below 1000 a plain best %, from 1000 up a finished run (1000 + 999 - attempts).
   gd(score) {
     if (score < 1000) return score + " %";

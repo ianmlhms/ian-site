@@ -393,4 +393,5 @@ export default {
   'event.bird.horn': 'Sound the horn', 'event.bagCart.helper': 'Call a helper', 'event.schoolTerrace.tour': 'Give them a tour', 'event.teddyBear.visit': 'Take it to its owner', 'event.bagJam.technician': 'Call a technician',
   'why.firstJob': 'Your first job went wrong or was left alone, so two stars at most.',
   'does.near': 'next to the terminal: +12 % per departure',
+  'day.scroll': 'Scroll to see all {n}', 'airport.repHow': 'Reputation grows every day with your stars: more stars, more reputation.',
 };

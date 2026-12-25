@@ -393,4 +393,5 @@ export default {
   'event.bird.horn': 'Tuten', 'event.bagCart.helper': 'Hëllef ruffen', 'event.schoolTerrace.tour': 'Ronderëm féieren', 'event.teddyBear.visit': 'Bei d\'Kand bréngen', 'event.bagJam.technician': 'Techniker ruffen',
   'why.firstJob': 'Deng éischt Aarbecht ass schif gaangen oder leie bliwwen, dofir héchstens zwee Stären.',
   'does.near': 'niewent dem Terminal: +12 % pro Depart',
+  'day.scroll': 'Scroll fir all {n} ze gesinn', 'airport.repHow': 'De Ruff klëmmt all Dag mat de Stären: méi Stäre, méi Ruff.',
 };
