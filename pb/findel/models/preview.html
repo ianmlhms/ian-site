@@ -44,13 +44,14 @@ function frame(now) {
 }
 function draw() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.fov = s.fov;
-  const tgt = new T.Vector3(s.tx, cy + s.ty, s.tz), d = s.dist || radius / Math.tan(cam.fov * Math.PI / 360) / Math.min(1, cam.aspect) * .82, a = s.az * Math.PI / 180, e = s.el * Math.PI / 180;
+  const tgt = new T.Vector3(s.tx, cy + s.ty, s.tz), d = s.dist || radius / Math.tan(cam.fov * Math.PI / 360) / Math.min(1, cam.aspect) * .64, a = s.az * Math.PI / 180, e = s.el * Math.PI / 180;
   if (s.show === 'cockpit') { const eye = objs[0].userData.eye; cam.near = .05; cam.position.copy(eye).add(objs[0].position); cam.rotation.set(0, -Math.PI / 2 - s.tx, 0, 'YXZ'); cam.rotateX(-.12 + s.ty); cam.fov = s.fov === 32 ? 62 : s.fov; }
   else { cam.position.set(tgt.x + Math.cos(a) * Math.cos(e) * d, Math.max(.3, tgt.y + Math.sin(e) * d), tgt.z + Math.sin(a) * Math.cos(e) * d); cam.lookAt(tgt); }
   cam.updateProjectionMatrix(); sun.position.set(tgt.x + 60, 95, tgt.z - 70); sun.target.position.copy(tgt); const r = Math.min(170, radius * 1.4); Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 420 }); sun.shadow.camera.updateProjectionMatrix(); renderer.render(scene, cam);
 }
 /* for screenshots: set state, run half a second, draw */
 window.shot = (state) => { const key = () => [s.show, s.type, s.airline, s.kind, s.level].join(), k = key(); Object.assign(s, { tx: 0, ty: 0, tz: 0, dist: 0, fov: 32 }, state); if (key() !== k || !objs.length) build(); if (state.time) t = state.time; for (let i = 0; i < 40; i++) { t += .012; apply(.03); } draw(); const c = performance.now(); while (performance.now() - c < 160); draw(); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, stats: objs[0]?.userData.stats }; };
+window.atlas = async (type, airline) => { const L = await import('./livery.js'), cv = document.createElement('canvas'); L.paintLivery(cv, type, airline, 1); return cv.toDataURL('image/jpeg', .9); };
 const sel = (k, list) => { const l = document.createElement('label'); l.textContent = k; const e = document.createElement('select'); list.forEach((v) => e.add(new Option(v, v, false, v === s[k]))); e.onchange = () => { s[k] = e.value; build(); }; l.append(e); ui.append(l); }, sld = (k, a = 0, b = 1) => { const l = document.createElement('label'); l.textContent = k; const e = Object.assign(document.createElement('input'), { type: 'range', min: a, max: b, step: .01, value: s[k] }); e.oninput = () => { s[k] = +e.value; }; l.append(e); ui.append(l); };
 sel('show', ['plane', 'types', 'fleet', 'turn', 'vehicle', 'vehicles', 'crowd', 'cockpit']); sel('type', TYPES); sel('airline', AIR); sel('kind', KINDS); sel('level', ['near', 'far', 'auto']);
 for (const k of ['gear', 'flaps', 'engines', 'doors', 'night', 'beacon', 'lift', 'load', 'spin', 'ground']) sld(k); for (const k of ['steer', 'rudder', 'elevator', 'aileron']) sld(k, -1, 1); sld('el', 0, 89); sld('az', -180, 180); sld('dist', 0, 400); sld('fov', 10, 80);

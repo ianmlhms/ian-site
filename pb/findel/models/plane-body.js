@@ -78,7 +78,7 @@ function noseInside(b, f, side, cut, nose, phis) {
   b.surf((u, v) => inner(u, v, .97), range(4, .5, cut), phis.filter((_, i) => i % 2 === 0), { out: toAxis, color: rgb(0x9aa3a0), part: nose });
   b.surf((u, v) => inner(lerp(cut, cut + .01, u), v, lerp(.97, 1, u)), [0, 1], phis, { out: [1, 0, 0], color: rgb(0xb9bec2) });
   if (side < 0) return;
-  b.box([.1, 5.6, 5.8], { at: [x - 12, cy + .2, 0], bevel: 0, color: rgb(0x3b4048) }); b.box([8, .12, 5.6], { at: [x - 8.2, cy - 1.35, 0], bevel: 0, color: rgb(0x767f8a) });
+  b.lathe([x - 12, cy, 0], [1, 0, 0], [[0, 3.1], [.01, .01]], 16, { out: [1, 0, 0], color: rgb(0x3b4048) }); b.box([8, .12, 5.6], { at: [x - 8.2, cy - 1.35, 0], bevel: 0, color: rgb(0x767f8a) });
   for (const [i, z] of [[0, -1.35], [1, 1.35]]) b.box([3, 2.5, 2.4], { at: [x - 8.2, cy + .02, z], color: rgb(i ? 0xb08a55 : 0xc9ced4) });
 }
 

@@ -58,7 +58,7 @@ function buildFin(b, spec, atlas, parts, uvLeft, near) {
 function buildDoors(b, f, uvSide, parts, cargo) {
   const { spec } = f, d = spec.doors, make = (name, X, side, w, y0, y1, up) => {
     const p0 = f.phiAt(X, y0), p1 = f.phiAt(X, y1), box = (k) => [[X - w / 2 * k, p0], [X + w / 2 * k, p0], [X + w / 2 * k, p1], [X - w / 2 * k, p1]], top = f.point(X, p1, side);
-    skinPatch(b, f, side, box(.97), .02, 2, 5, { color: (p) => CABIN.map((c) => c * lerp(.35, .8, clamp((p[1] - spec.body.cy - y0) / (y1 - y0)))), part: parts.add('hole' + name, f.point(X, (p0 + p1) / 2, side)) });
+    skinPatch(b, f, side, box(.97), .02, 2, 5, { color: (p) => CABIN.map((c) => c * lerp(.1, .42, clamp((p[1] - spec.body.cy - y0) / (y1 - y0)))), part: parts.add('hole' + name, f.point(X, (p0 + p1) / 2, side)) });
     const part = parts.add('door' + name, up ? top : f.point(X, (p0 + p1) / 2, side), [1, 0, 0]);
     skinPatch(b, f, side, box(1), .05, 3, 6, { uv: uvSide(side), part }); skinPatch(b, f, side, box(1), .045, 3, 6, { color: rgb(0xc8ccca), part, out: [0, 0, -side] });
   };
@@ -87,10 +87,10 @@ function planeLamps(spec, f) {
   const x = spec.gearX, cy = spec.body.cy, k = spec.length > 50 ? 1.35 : spec.size === 'S' ? .8 : 1, out = [], beams = [], nose = spec.gear.nose;
   for (const side of [1, -1]) {
     const w = wingFrame(spec, side), t = foilPoint(w, w.tip * .995, .06, 0), end = foilPoint(w, w.tip * .995, .96, 0), root = w(spec.body.w * .5 + (spec.wing.high ? 1.2 : .9)).le;
-    out.push({ at: t, tint: side > 0 ? [.1, 1, .35] : [1, .1, .06], size: .85 * k, kind: LAMP.nav, aim: [.7, 0, side * .7] }, { at: t, tint: [1, 1, 1], size: 2.1 * k, kind: LAMP.strobe, aim: [0, 0, side] }, { at: end, tint: [1, 1, .95], size: .5 * k, kind: LAMP.nav, aim: [-1, 0, 0] });
-    const lamp = [root[0] + .15, root[1] - .05, root[2]]; out.push({ at: lamp, tint: [1, .96, .84], size: 1.7 * k, kind: LAMP.landing, aim: [1, 0, 0] }); beams.push({ at: lamp, to: [lamp[0] + 42 * k, .4, lamp[2] + side * 2], r: 4.2 * k });
+    out.push({ at: t, tint: side > 0 ? [.1, 1, .35] : [1, .1, .06], size: .5 * k, kind: LAMP.nav, aim: [.7, 0, side * .7] }, { at: t, tint: [1, 1, 1], size: 2.1 * k, kind: LAMP.strobe, aim: [0, 0, side] }, { at: end, tint: [1, 1, .95], size: .36 * k, kind: LAMP.nav, aim: [-1, 0, 0] });
+    const lamp = [root[0] + .15, root[1] - .05, root[2]]; out.push({ at: lamp, tint: [1, .96, .84], size: 1.7 * k, kind: LAMP.landing, aim: [1, 0, 0] }); beams.push({ at: lamp, to: [lamp[0] + 34 * k, .4, lamp[2] + side * 2], r: 4.2 * k });
   }
-  out.push({ at: [x - spec.length - .05, cy + f.half(spec.length).yc + .1, 0], tint: [1, 1, .95], size: .6 * k, kind: LAMP.nav, aim: [-1, 0, 0] });
+  out.push({ at: [x - spec.length - .05, cy + f.half(spec.length).yc + .1, 0], tint: [1, 1, .95], size: .42 * k, kind: LAMP.nav, aim: [-1, 0, 0] });
   const X = spec.length * .46; out.push({ at: [x - X, cy + f.crownY(X) + .16, 0], tint: [1, .1, .05], size: 1.7 * k, kind: LAMP.beacon }, { at: [x - X, cy + f.bottom - .12, 0], tint: [1, .1, .05], size: 1.7 * k, kind: LAMP.beacon });
   out.push({ at: [x - nose.X + .3, nose.r + (cy - spec.body.h / 2 - nose.r) * .6 + .1, 0], tint: [1, .97, .88], size: 1.15 * k, kind: LAMP.taxi, aim: [1, 0, 0] });
   return [out, beams];
@@ -139,7 +139,7 @@ function planeAnim({ rig, by, spec, lamps, blur, blurMat, setCabin }) {
     engines(power, dt = 0) {
       speed += (clamp(power) - speed) * Math.min(1, dt * 1.6); if (dt === 0) speed = clamp(power);
       const run = speed > .02 ? .25 + speed * .75 : speed * 12; spin = (spin + dt * run * (prop ? 26 : 15)) % (Math.PI * 2); const fast = clamp((run - .2) * 5);
-      engines.forEach((e) => { const dir = e.side; if (dt) rig.set(by['fan' + e.id], spin * dir + e.id, 1); if (by['blur' + e.id] !== undefined) rig.set(by['blur' + e.id], prop ? spin * .31 : 0, fast > .5 ? 1 : 0); });
+      engines.forEach((e) => { const dir = e.side; if (dt) rig.set(by['fan' + e.id], spin * dir + e.id, prop && fast > .6 ? 0 : 1); if (prop) rig.set(by['cone' + e.id], spin * dir); if (by['blur' + e.id] !== undefined) rig.set(by['blur' + e.id], prop ? spin * .31 : 0, fast > .5 ? 1 : 0); });
       if (blur) { blur.visible = fast > .02; blurMat.opacity = fast * .9; }
     },
     lights({ nav = 0, beacon = 0, landing = 0, cabin: c = 0 } = {}, t = 0) {

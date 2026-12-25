@@ -9,7 +9,8 @@ const hgrad = (c, x0, x1, stops) => { const g = c.createLinearGradient(x0, 0, x1
 /* everything behind and below a line that starts at the belly at X0 and climbs over the crown at X1 */
 const sweep = (c, g, X0, X1, color, bulge = .35) => { c.fillStyle = color; c.beginPath(); c.moveTo(X0, g.bot - .5); c.bezierCurveTo(X0 + (X1 - X0) * .55, g.bot + (g.main - g.bot) * bulge * .3, X1 - (X1 - X0) * .25, g.main * .2, X1, g.main + .4); c.lineTo(X1 + (g.fin.top - g.main) * .95, g.fin.top + 2); c.lineTo(g.L + 6, g.fin.top + 2); c.lineTo(g.L + 6, g.bot - .5); c.closePath(); c.fill(); };
 const belly = (c, g, color, Y = -.62) => { c.fillStyle = color; c.beginPath(); c.moveTo(-1, g.bot - 1); c.lineTo(-1, g.main * -.9); c.quadraticCurveTo(g.L * .12, g.main * Y, g.L * .3, g.main * Y); c.lineTo(g.L + 2, g.main * Y); c.lineTo(g.L + 2, g.bot - 1); c.closePath(); c.fill(); };
-const titleBox = (g, extra = {}) => { const front = g.spec.doors.front + g.spec.doors.w, top = g.upper ? .5 : g.main * .36; return { X: front + g.L * .028, Y: g.big ? g.main * (g.upper ? .02 : .3) : top, cap: g.main * (g.big ? .52 : .56), max: g.L * (g.big ? .235 : .26), ...extra }; };
+/* passenger planes: titles above the window row; freighters have the whole side */
+const titleBox = (g, extra = {}) => { const X = g.spec.doors.front + g.spec.doors.w + g.L * .025, row = g.windowY + g.h * .07; return g.cargo ? { X, Y: g.main * (g.upper ? .1 : .2), cap: g.main * .6, max: g.L * .25, ...extra } : { X, Y: row + (g.main * .9 - row) * .5, cap: (g.main - row) * .56, max: g.L * .3, ...extra }; };
 const finAt = (g, k) => { const Y = g.main + (g.fin.top - g.main) * k; return [g.fin.mid(Y), Y]; };
 const ellipse = (c, x, y, rx, ry, a = 0) => { c.beginPath(); c.ellipse(x, y, rx, ry, a, 0, TAU); c.fill(); };
 
@@ -72,7 +73,7 @@ export const AIRLINE_ART = {
       full(c, g, '#f8fbfe'); belly(c, g, '#d5e0ec', -.76); const L = g.L, base = g.bot;
       c.fillStyle = '#b9cfe6'; for (let i = 0; i < 26; i++) { const t = i / 26, x = L * (.4 + t * .42); pine(c, x, base, (g.main - base) * (.35 + t * .95) * (.85 + (i * 7 % 5) * .06), '#a9c4e0'); }
       sweep(c, g, L * .6, L * .77, '#17356e', .1); for (let i = 0; i < 24; i++) { const t = i / 24, x = L * (.47 + t * .34); pine(c, x, base - .2, (g.main - base) * (.3 + t * 1.12) * (.82 + (i * 5 % 7) * .05), '#17356e', t > .1 ? '#f2f8ff' : null); }
-      sweep(c, g, L * .7, L * .83, '#17356e', .1);
+      sweep(c, g, L * .66, L * .785, '#17356e', .1);
     },
     fin(c, g) { const f = g.fin; full(c, g, vgrad(c, g.main, f.top, [[0, '#17356e'], [1, '#0d2350']])); const [X, Y] = finAt(g, .56); emblemAt(c, X, Y, f.rise * .3, (k) => EMBLEM.flake(k)); for (const [a, b, r] of [[-.9, .3, .05], [.85, .2, .065], [.72, .84, .045], [-.35, .1, .04], [.2, .93, .05]]) { c.fillStyle = 'rgba(255,255,255,.85)'; const [x, y] = finAt(g, b); ellipse(c, x + a * f.chord * .36, y, f.rise * r * .32, f.rise * r * .32); } },
     titles(c, g, s) { lettering(c, s, 'Éislek Wings', { ...titleBox(g), font: 'clean', weight: 800, color: '#17356e' }); },
@@ -112,7 +113,7 @@ export const AIRLINE_ART = {
     },
     body(c, g) { full(c, g, '#f5fbfe'); belly(c, g, '#cfe6f1', -.74); this.ice(c, g, g.L * .46, .9); },
     fin(c, g) { const f = g.fin; full(c, g, '#2f95c6'); this.ice(c, g, g.L * .5, .3); c.fillStyle = vgrad(c, g.main, f.top, [[0, 'rgba(11,79,116,0)'], [1, 'rgba(11,79,116,.75)']]); c.fillRect(0, g.main, g.L + 3, 30); const [X, Y] = finAt(g, .57); emblemAt(c, X, Y, f.rise * .34, (k) => EMBLEM.star(k)); },
-    titles(c, g, s) { lettering(c, s, 'nordpol', { ...titleBox(g, { cap: g.main * .64 }), font: 'round', weight: 700, color: '#0f6c9c' }); },
+    titles(c, g, s) { lettering(c, s, 'nordpol', { ...titleBox(g), font: 'round', weight: 700, color: '#0f6c9c' }); },
   },
   sonn: {
     base: '#fffaf0', reg: 'LX-SON', regColor: '#fff', stab: '#f28a1e', emblem: (c) => EMBLEM.sun(c), engine: { color: '#f28a1e', band: '#ffd23e' }, winglet: winglet('#f2572b', (c) => EMBLEM.sun(c), .36),
@@ -124,7 +125,7 @@ export const AIRLINE_ART = {
       c.fillStyle = '#18b3b8'; c.beginPath(); c.moveTo(-1, g.bot - 1); c.lineTo(-1, -m * .86); const n = 11; for (let i = 0; i < n; i++) { const x = L * i / n, w = L / n; c.quadraticCurveTo(x + w * .5, -m * (.86 - (i % 2 ? .22 : -.02)) + m * .1, x + w, -m * .8); } c.lineTo(L, g.bot - 1); c.fill();
     },
     fin(c, g) { full(c, g, hgrad(c, g.fin.X, g.L, [[0, '#f28a1e'], [1, '#ef5a2a']])); this.rays(c, g, 'rgba(226,58,40,.6)'); const [X, Y] = this.centre(g), r = g.fin.rise; for (const [k, col] of [[.37, '#f9ac26'], [.3, '#ffd23e'], [.22, '#fff3c4']]) { c.fillStyle = col; ellipse(c, X, Y, r * k, r * k); } },
-    titles(c, g, s) { lettering(c, s, 'Sonnefligger', { ...titleBox(g, { cap: g.main * .6, max: g.L * .285 }), font: 'round', weight: 700, color: '#ef6a1f' }); },
+    titles(c, g, s) { lettering(c, s, 'Sonnefligger', { ...titleBox(g), font: 'round', weight: 700, color: '#ef6a1f' }); },
   },
   grouss: {
     cargo: true, darkDoors: true, base: '#4b2391', reg: 'LX-GRO', regColor: '#fff', stab: '#4b2391', emblem: (c) => EMBLEM.chevrons(c), engine: { color: '#4b2391', band: '#c8a6f0' }, winglet: winglet('#8d5fd0', (c) => EMBLEM.chevrons(c, '#fff', '#e5d5fa'), .32),

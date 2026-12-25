@@ -36,8 +36,8 @@ export function paintLivery(canvas, type, airline, scale) {
   canvas.width = W * scale; canvas.height = H * scale;
   c.setTransform(scale, 0, 0, scale, 0, 0); c.fillStyle = art.base; c.fillRect(0, 0, W, H);
   c.fillStyle = '#fff'; c.fillRect(WHITE[0] - 12, WHITE[1] - 12, 88, 88);
-  const fin = spec.fin, y0 = spec.body.h * .3, lead = (Y) => fin.X + fin.sweep * (Y - y0), chord = (Y) => fin.chord + (fin.tip - fin.chord) * (Y - y0) / (fin.top - y0);
-  const g = { spec, L: spec.length, h: spec.body.h, top: f.top, bot: f.bottom, main: spec.body.h / 2, cargo: !!spec.cargo || (spec.upperDeck && art.cargo), big: spec.length > 50, fin: { ...fin, y0, lead, chord, mid: (Y) => lead(Y) + chord(Y) * .52, rise: fin.top - f.half(fin.X + 2).top }, tail: spec.length - f.tailLen, windowY: spec.windows?.y ?? spec.body.h * .1, upper: !!spec.upperDeck };
+  const fin = spec.fin, y0 = spec.body.h * .3, lead = (Y) => fin.X + fin.sweep * (Y - y0), chordAt = (Y) => fin.chord + (fin.tip - fin.chord) * (Y - y0) / (fin.top - y0);
+  const g = { spec, L: spec.length, h: spec.body.h, top: f.top, bot: f.bottom, main: spec.body.h / 2, cargo: !!spec.cargo || (spec.upperDeck && art.cargo), big: spec.length > 50, fin: { ...fin, y0, lead, chordAt, mid: (Y) => lead(Y) + chordAt(Y) * .52, rise: fin.top - f.half(fin.X + 2).top }, tail: spec.length - f.tailLen, windowY: spec.windows?.y ?? spec.body.h * .1, upper: !!spec.upperDeck };
   for (const side of [-1, 1]) {
     c.save(); c.beginPath();
     if (side < 0) { c.rect(0, 402, W, 240); c.rect(1200, 0, W - 1200, 402); } else c.rect(0, 644, W, 240);
@@ -50,13 +50,13 @@ export function paintLivery(canvas, type, airline, scale) {
   rect(c, WU, (w, h) => wingPaint(c, w, h, spec, true)); rect(c, WL, (w, h) => wingPaint(c, w, h, spec, false)); rect(c, STAB, (w, h) => stabPaint(c, w, h, art));
 }
 
-function finClip(c, g) { const { y0, top, lead, chord, dorsal } = g.fin; c.beginPath(); c.moveTo(lead(y0) - dorsal - 3, y0 - 1); c.lineTo(lead(top) - 3.5, top + 1); c.lineTo(lead(top) + chord(top) + 3, top + 1); c.lineTo(g.L + 3, y0 - 1); c.closePath(); c.clip(); }
+function finClip(c, g) { const { top, lead, chordAt, dorsal } = g.fin, y0 = g.main + .06; c.beginPath(); c.moveTo(lead(y0) - dorsal - 6, y0); c.lineTo(lead(top) - 3.5, top + 1); c.lineTo(lead(top) + chordAt(top) + 3, top + 1); c.lineTo(g.L + 3, y0); c.closePath(); c.clip(); }
 function rect(c, [x, y, w, h], fn) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); fn(w, h); c.restore(); }
 
 function nacellePaint(c, w, h, art) {
   const e = art.engine; c.fillStyle = e.color; c.fillRect(0, 0, w, h);
   if (e.band) { c.fillStyle = e.band; c.fillRect(0, h * .74, w, h * .26); }
-  const metal = c.createLinearGradient(0, 0, 0, h * .09); metal.addColorStop(0, '#dfe3e6'); metal.addColorStop(1, '#b3b9be'); c.fillStyle = metal; c.fillRect(0, 0, w, h * .075);
+  const metal = c.createLinearGradient(0, 0, 0, h * .09); metal.addColorStop(0, '#c3c8cc'); metal.addColorStop(1, '#a4abb1'); c.fillStyle = metal; c.fillRect(0, 0, w, h * .075);
   c.strokeStyle = 'rgba(20,25,35,.35)'; c.lineWidth = 1.4;
   for (const y of [.075, .42, .7]) line(c, 0, h * y, w, h * y); for (const x of [.03, .5, .97]) line(c, w * x, h * .08, w * x, h);
   for (const [u, s] of [[.25, -1], [.75, 1]]) { c.save(); c.translate(w * u, h * .3); c.transform(0, s, s, 0, 0, 0); c.scale(h * .15, h * .15 * w / h * .62); art.emblem(c, e.emblem); c.restore(); }

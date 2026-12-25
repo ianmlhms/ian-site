@@ -2,7 +2,7 @@
 import { curve, range, lerp, rgb, clamp } from './geo.js';
 import { wingFrame, foilPoint } from './foil.js';
 
-const METAL = [.62, .64, .67], DARK = rgb(0x24262a), HOT = rgb(0x6d655c), BLADE = rgb(0x8f979f), STEEL = rgb(0xb9bfc5);
+const METAL = [.46, .48, .51], DARK = rgb(0x24262a), HOT = rgb(0x6d655c), BLADE = rgb(0x8f979f), STEEL = rgb(0xb9bfc5);
 
 export function engineSpots(spec) {
   const out = [];
@@ -17,7 +17,7 @@ export function engineSpots(spec) {
 export function buildEngine(b, blur, spec, spot, atlas, parts, near) {
   const { e, x, y, z, side, id } = spot;
   if (e.prop) return buildTurboprop(b, blur, spec, spot, atlas, parts, near);
-  const R = e.r, L = e.len, c = [x, y, z], back = [-1, 0, 0], seg = near ? 24 : 10, long = !!(e.rear || e.tailMount), tailLen = e.tailMount ? 1 : .8;
+  const R = e.r, L = e.len, c = [x, y, z], back = [-1, 0, 0], seg = near ? (spec.engines.length > 1 && !e.tailMount && e.z > 9 ? 18 : 24) : 10, long = !!(e.rear || e.tailMount), tailLen = e.tailMount ? 1 : .8;
   const shell = curve(e.tailMount ? [[0, .9], [.02, .955], [.08, 1], [.3, 1.02], [.6, .93], [.85, .74], [1, .56]] : long ? [[0, .88], [.02, .94], [.1, 1], [.45, 1], [.75, .92], [1, .7]] : [[0, .9], [.02, .955], [.09, 1.0], [.34, 1.03], [.6, .97], [.8, .83]]);
   const ls = near ? [0, .012, .035, .08, .16, .3, .45, .62, long ? .8 : .71, long ? 1 : .8] : [0, .05, .3, long ? .7 : .55, long ? 1 : .8], end = ls.at(-1);
   const ring = (l, r, v) => [x - l * L, y + Math.cos(v) * r * R * -1, z + Math.sin(v) * r * R], vs = range(seg, 0, Math.PI * 2);
@@ -25,7 +25,7 @@ export function buildEngine(b, blur, spec, spot, atlas, parts, near) {
   b.surf((l, v) => ring(l, shell(l)[0], v), ls, vs, { out: outward, uv: (_, l, v) => atlas.nacelle(v / (Math.PI * 2), l / end) });
   /* rolled lip and inlet duct */
   const lip = curve([[0, .9], [.35, .845], [.7, .79], [1, .765]]), depth = [0, -.012, .012, .06, .2];
-  b.surf((u, v) => { const i = Math.min(3, Math.floor(u * 4)), t = u * 4 - i; return ring(lerp(depth[i], depth[i + 1], t), lip(u)[0], v); }, near ? [0, .25, .5, .75, 1] : [0, .25, 1], vs, { out: (p) => (p[0] > x - .02 * L ? [1, (y - p[1]) * .4, (z - p[2]) * .4] : inward(p)), color: (_, u) => (u < .55 ? METAL : u < .8 ? [.4, .41, .43] : [.16, .165, .175]) });
+  b.surf((u, v) => { const i = Math.min(3, Math.floor(u * 4)), t = u * 4 - i; return ring(lerp(depth[i], depth[i + 1], t), lip(u)[0], v); }, near ? [0, .25, .5, .75, 1] : [0, .25, 1], vs, { out: (p) => (p[0] > x - .02 * L ? [1, (y - p[1]) * .4, (z - p[2]) * .4] : inward(p)), color: (_, u) => (u < .55 ? METAL : u < .8 ? [.3, .31, .33] : [.12, .125, .135]) });
   /* exhaust side */
   const coreR = long ? .56 : .6;
   b.surf((u, v) => ring(end - u * .06, lerp(shell(end)[0], shell(end)[0] * .93, u), v), [0, 1], vs, { out: (p) => [-1, (y - p[1]) * .2, 0], color: DARK });
@@ -87,7 +87,7 @@ function buildTurboprop(b, blur, spec, { e, x, y, z, id }, atlas, parts, near) {
   }
   const part = parts.add('fan' + id, [x, y, z], [1, 0, 0]), blurPart = parts.add('blur' + id, [x, y, z], [1, 0, 0]);
   const cone = curve([[0, .5], [.35, .46], [.7, .31], [.9, .17], [1, .01]]);
-  b.lathe([x - .3, y, z], [1, 0, 0], (near ? range(7) : range(3)).map((t) => [t * .95, cone(t)[0] * R * .98]), near ? 16 : 7, { part, color: [.78, .8, .82] });
+  b.lathe([x - .3, y, z], [1, 0, 0], (near ? range(7) : range(3)).map((t) => [t * .95, cone(t)[0] * R * .98]), near ? 16 : 7, { part: parts.add('cone' + id, [x, y, z], [1, 0, 0]), color: [.78, .8, .82] });
   for (let i = 0; i < e.blades; i++) {
     const a = i / e.blades * Math.PI * 2, wide = curve([[0, .1], [.18, .14], [.55, .21], [.85, .2], [1, .1]]), tw = curve([[0, 1.15], [.4, .75], [1, .38]]);
     for (const s of near ? [1, -1] : [1]) b.surf((r, t) => { const k = clamp((r - .32) / (e.prop - .32)), w = wide(k)[0] * 1.15, p = tw(k)[0], q = (t - .5) * 2 * w - .16 * k * k, along = Math.sin(p) * q, across = Math.cos(p) * q, c = Math.cos(a), n = Math.sin(a); return [x + .02 + along + s * .012, y + c * r - n * across, z + n * r + c * across]; }, near ? [.32, .7, 1.2, 1.7, e.prop - .16, e.prop - .15, e.prop] : [.32, 1.2, e.prop], near ? [0, .5, 1] : [0, 1], { out: [s, 0, 0], part, color: (_, r) => (r > e.prop - .155 ? rgb(0xf2c019) : rgb(0x2b2d31)) });

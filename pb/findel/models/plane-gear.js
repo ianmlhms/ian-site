@@ -4,11 +4,11 @@ import { skinPatch } from './plane-body.js';
 
 const TYRE = rgb(0x1d1e20), RIM = rgb(0xaab0b6), LEG = rgb(0xc9ced2), OLEO = [.85, .87, .9], DARK = rgb(0x17181b);
 
-function wheel(b, [x, y, z], r, w, part, near, face) {
-  const seg = near ? 14 : 7, prof = near ? [[-w / 2, r * .58], [-w / 2, r * .86], [-w * .3, r], [w * .3, r], [w / 2, r * .86], [w / 2, r * .58]] : [[-w / 2, r * .9], [w / 2, r * .9]];
+function wheel(b, [x, y, z], r, w, part, near, face, many) {
+  const seg = near ? (many ? 11 : 14) : 7, prof = near ? [[-w / 2, r * .58], [-w / 2, r * .86], [-w * .3, r], [w * .3, r], [w / 2, r * .86], [w / 2, r * .58]] : [[-w / 2, r * .9], [w / 2, r * .9]];
   b.lathe([x, y, z], [0, 0, 1], prof, seg, { part, color: TYRE });
   if (!near) { b.poly(range(seg, 0, Math.PI * 2).slice(0, -1).map((a) => [x + Math.cos(a) * r * .9 * face, y + Math.sin(a) * r * .9, z + face * w / 2]), { part, color: RIM.map((c) => c * .4) }); return; }
-  b.lathe([x, y, z + face * w * .5], [0, 0, face], [[-.02, r * .6], [-w * .16, r * .5], [-w * .1, r * .2], [.0, r * .16], [.001, .004]], 10, { part, color: RIM, out: [0, 0, face] });
+  b.lathe([x, y, z + face * w * .5], [0, 0, face], [[-.02, r * .6], [-w * .16, r * .5], [-w * .1, r * .2], [.0, r * .16], [.001, .004]], many ? 7 : 10, { part, color: RIM, out: [0, 0, face] });
 }
 
 function leg(b, { x, top, y, z, m, part, near, out }) {
@@ -19,7 +19,7 @@ function leg(b, { x, top, y, z, m, part, near, out }) {
   if (m.bogie > 1) b.tube([x + m.base / 2, foot, z], [x - m.base / 2, foot, z], s * .6, s * .6, 6, { part, color: LEG });
   for (const dx of rows) {
     b.tube([x + dx, foot, z - axle], [x + dx, foot, z + axle], s * .45, s * .45, 6, { part, color: LEG });
-    for (const d of [1, -1]) wheel(b, [x + dx, r, z + d * axle], r, m.w, part, near, d);
+    for (const d of [1, -1]) wheel(b, [x + dx, r, z + d * axle], r, m.w, part, near, d, m.bogie > 1);
   }
   if (!near) return;
   b.tube([x - s * 1.2, mid, z], [x - s * 2.4, (mid + foot) / 2 + .05, z], s * .3, s * .3, 5, { part, color: LEG }); b.tube([x - s * 2.4, (mid + foot) / 2 + .05, z], [x - s * .8, foot + s * .8, z], s * .3, s * .3, 5, { part, color: LEG });
