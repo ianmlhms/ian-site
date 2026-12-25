@@ -486,7 +486,7 @@ test('fuel: 3D contract lifecycle', () => {
   act.resize(1180, 760);
   for (let i = 0; i < 2000 && res === undefined; i++) {
     const s = act.sim, h = s.plane.h, b = fuelBot(s);
-    Object.assign(ctl, { x: b.aim ? b.aim.x * Math.sin(h) - b.aim.z * Math.cos(h) : 0, y: b.aim ? -b.aim.x * Math.cos(h) - b.aim.z * Math.sin(h) : 0, action: b.fuel ? 1 : 0 });
+    Object.assign(ctl, { x: b.aim ? b.aim.z * Math.cos(h) - b.aim.x * Math.sin(h) : 0, y: b.aim ? b.aim.x * Math.cos(h) + b.aim.z * Math.sin(h) : 0, action: b.fuel ? 1 : 0 });
     act.update(1 / 30);
   }
   act.pause(true); act.dispose();
