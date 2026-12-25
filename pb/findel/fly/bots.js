@@ -11,7 +11,7 @@ export function perfectBot() {
   return (ss, dt) => {
     const b = ss.body, type = ss.type;
     if (ss.phase === "ground") { input.brake = 1; input.x = clamp(-b.c * 0.05 - b.uc * 0.3, -1, 1); input.y = 0; return input; }
-    const phi = bankFor(b, wanted(b));
+    const phi = bankFor(b, type, wanted(b));
     const sinkWant = -b.us * APPROACH.slope + clamp((pathY(b.s) - b.y) * 0.12, -3, 3);
     if (ss.easy) {
       input.x = clamp(-b.c * 0.05 - b.uc * 0.08, -1, 1);
@@ -57,6 +57,9 @@ export function kidBot(seed, firstTry = false) {
     return input;
   };
 }
+
+/** Steers well, pulls from `at` x flare height and simply holds the stick up until the wheels touch. */
+export function holdBot(at) { const pilot = perfectBot(); return (ss, dt) => { const input = pilot(ss, dt); if (ss.phase === "fly" && ss.body.y < ss.type.flareH * at) input.y = 1; else if (ss.body.y < ss.type.flareH * 1.5) input.y = 0; return input; }; }
 
 /** Never touches anything: must not be a way to win. */
 export function sleepyBot() { const input = neutralInput(); return () => input; }

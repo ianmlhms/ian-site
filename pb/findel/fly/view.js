@@ -2,13 +2,16 @@
 import { APPROACH, DEG, clamp, lerp, smooth } from "./config.js";
 
 const CABIN = 10;        // the cockpit is drawn 10 times larger around the eye: same picture, and the near plane can stay far enough away for a clean depth buffer
-const NEAR = 1.4, FAR = 30000;
+const NEAR = 1.4, FAR = 30000, CABIN_ORDER = 50;
 
 export function createView(THREE, { scene }) {
   const camera = new THREE.PerspectiveCamera(50, 1, NEAR, FAR); camera.name = "fly";
   const rig = new THREE.Group(); rig.rotation.order = "YZX"; scene.add(rig);
   const cabinRig = new THREE.Group(); cabinRig.rotation.order = "YZX"; scene.add(cabinRig);
   const eye = new THREE.Vector3(), v = new THREE.Vector3(), aim = new THREE.Vector3(), chase = new THREE.Vector3(), look = new THREE.Vector3(), q = new THREE.Quaternion(), qLook = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, "YXZ");
+  // everything outside is finished (rain and smoke too) when the cockpit is drawn: wipe the depth, then nothing from outside can poke through the panel
+  const wipe = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthTest: false }));     // depthWrite stays on: a closed depth mask would also block the clear
+  wipe.frustumCulled = false; wipe.renderOrder = CABIN_ORDER - 1; wipe.onAfterRender = (renderer) => renderer.clearDepth(); cabinRig.add(wipe);
   let plane = null, cabin = null, type = null, mode = "cockpit", portrait = false, aspect = 1, jolt = 0, joltT = 9, lookYaw = 0, lookDown = 0, fresh = true, fovNow = 50, calm = 1, t = 0, nod = 0;
 
   const drop = (o) => { if (!o) return; o.parent?.remove(o); o.userData.anim?.dispose?.(); };
@@ -20,7 +23,7 @@ export function createView(THREE, { scene }) {
       calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0.2 : 1;
       plane = models.createPlane(THREE, { type: typeId, airline, quality }); rig.add(plane);
       cabin = models.createCockpit(THREE, { type: typeId }); cabinRig.add(cabin);
-      cabin.traverse((o) => { o.castShadow = false; o.frustumCulled = false; });
+      cabin.traverse((o) => { o.castShadow = false; o.frustumCulled = false; o.renderOrder += CABIN_ORDER; for (const m of [].concat(o.material || [])) m.transparent = true; });
       const e = cabin.userData.eye || v.set(0, 0, 0); cabin.position.copy(e).multiplyScalar(-CABIN); cabin.scale.setScalar(CABIN);
       const seat = plane.userData.anchors?.cockpit; eye.set(seat ? seat.x : spec.len * 0.42, seat ? seat.y : spec.eye, seat ? seat.z : 0);
     },
@@ -72,20 +75,20 @@ export function createView(THREE, { scene }) {
       fresh = false; camera.updateMatrixWorld();
     },
 
-    /** From the grass beside the touchdown point; the plane rushes past. k 0..1 through the replay. */
-    replay(touch, frame, k, dt) {
+    /** From the grass beside the touchdown point; the plane rushes past. k = 0 on the first picture; card 0..1 moves the plane out from behind the score card. */
+    replay(touch, frame, k, dt, card = 0) {
       cabinRig.visible = false; plane.visible = true;
-      const side = frame.sign * Math.sign(1) * (type.span * 0.5 + 36);        // from the south-east, the terminal is behind the plane
-      camera.position.set(frame.x(touch.dist + type.len * 1.5), 3.2 + type.len * 0.03, Math.abs(side));
+      const side = (type.span * 0.5 + 36);        // from the south-east, the terminal is behind the plane
+      camera.position.set(frame.x(touch.dist + type.len * 1.5), 3.2 + type.len * 0.03, side);
       v.copy(rig.position); v.y += type.len * 0.09; v.x += frame.sign * type.len * 0.03;
       if (k === 0) look.copy(v); else look.lerp(v, Math.min(1, dt * 14));
       camera.lookAt(look);
       const d = camera.position.distanceTo(v), fit = 2 * Math.atan(type.len * (portrait ? 0.6 : 0.52) / d / Math.min(1, aspect)) / DEG;
-      camera.fov = clamp(fit, 12, 76); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); fresh = true;
+      camera.fov = clamp(fit, 12, 76); camera.updateProjectionMatrix(); if (card) { if (portrait) camera.rotateX(-camera.fov * DEG * 0.27 * card); else camera.rotateY(-camera.fov * DEG * aspect * 0.2 * card); } camera.updateMatrixWorld(); fresh = true;
     },
     show(on) { rig.visible = on; cabinRig.visible = on && mode === "cockpit"; },
     clear() { drop(plane); drop(cabin); plane = cabin = null; },
-    dispose() { this.clear(); scene.remove(rig, cabinRig); },
+    dispose() { this.clear(); scene.remove(rig, cabinRig); wipe.geometry.dispose(); wipe.material.dispose(); },
   };
 }
 export { lerp };

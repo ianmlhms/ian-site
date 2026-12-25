@@ -12,7 +12,7 @@ export function createControls({ pad, knob, base, brake, throttle, onKey }) {
   const on = (el, type, fn, opts) => { el.addEventListener(type, fn, opts); off.push(() => el.removeEventListener(type, fn, opts)); };
 
   const place = (el, x, y) => { el.style.transform = `translate(${x}px,${y}px)`; };
-  function rest() { const r = pad.getBoundingClientRect(); base.classList.remove("on"); place(base, r.width / 2, r.height - Math.min(190, r.height * 0.2)); place(knob, 0, 0); }
+  function rest() { const r = pad.getBoundingClientRect(); base.classList.remove("on"); const wide = r.width > r.height; place(base, r.width * (wide ? (easy ? 0.86 : 0.72) : 0.5), r.height - (wide ? 110 : Math.min(190, r.height * 0.2))); place(knob, 0, 0); }
 
   on(pad, "pointerdown", (e) => {
     if (finger !== null || !active) return;

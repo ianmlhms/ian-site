@@ -1,7 +1,7 @@
 /* Findel, fly part: turns the stick into wanted attitudes. Pure.
  * Easy: the stick asks for a direction, a hidden helper keeps speed, balance and a gentle pull towards the ideal path; it always gives way to
  * the player's hand. Real: the stick is the attitude, speed, flaps, gear and trim belong to the player. */
-import { APPROACH, DEG, FLAP_STEPS, clamp, lerp, pathY, smooth } from "./config.js";
+import { APPROACH, DEG, FLAP_STEPS, G, clamp, lerp, pathY, smooth } from "./config.js";
 import { trimAlpha } from "./flight.js";
 
 const TAN = APPROACH.slope;
@@ -16,8 +16,9 @@ export function thetaFor(b, type, climb) {
   return Math.asin(clamp(climb / Math.max(30, b.V), -0.2, 0.2)) + need + clamp((climb - b.uy) * 0.012, -0.05, 0.05);
 }
 
-/** Bank that brings the sideways speed to `want` (m/s). */
-export const bankFor = (b, want, max = 24 * DEG) => clamp((want - b.uc) * 0.085 - b.p * 0.12, -max, max);
+/** Bank that brings the sideways speed to `want` (m/s). Heavy planes roll slowly, so it reckons with the push still to come from the bank they have. */
+export const bankFor = (b, type, want, max = 24 * DEG) => clamp((want - b.uc - G * Math.tan(b.phi) * LEAD / type.rollW) * 0.085, -max, max);
+const LEAD = 1.9;
 
 /** Speed keeper used by easy mode, the go-around and the bots. */
 export function throttleFor(h, b, type, want, dt) {
@@ -37,7 +38,7 @@ export function helpEasy(h, b, type, input, dt, wantSpeed) {
   // close to the ground steering that would leave the runway fades out
   const drift = b.c + b.uc * 3, out = b.y < 70 && drift * x > 0 ? clamp((Math.abs(drift) - 8) / 14, 0, 1) : 0;
   const hand = x * (1 - out);
-  ctl.phi = bankFor(b, hand * reach + pull * free(hand), lerp(25, 13, 1 - smooth(5, 60, b.y)) * DEG);
+  ctl.phi = bankFor(b, type, hand * reach + pull * free(hand), lerp(25, 13, 1 - smooth(5, 60, b.y)) * DEG);
 
   // height
   const sink = Math.max(2, b.us) * TAN;
@@ -45,12 +46,14 @@ export function helpEasy(h, b, type, input, dt, wantSpeed) {
     h.flare = Math.max(0, h.flare - dt * 0.5);
     const err = b.y - pathY(b.s);
     const back = clamp(-err * 0.075, -3.2, 3.2) * free(yy) * lerp(0.35, 0.85, low);
-    ctl.theta = thetaFor(b, type, -sink + back + yy * lerp(3.4, 5.2, smooth(20, 120, b.y)));
+    // pulling a bit too early must not balloon the plane away from the runway: low down it only sinks slower
+    const most = lerp(-0.5 * sink, 6, smooth(1.4 * type.flareH, 4 * type.flareH, b.y));
+    ctl.theta = thetaFor(b, type, Math.min(most, -sink + back + yy * lerp(3.4, 5.2, smooth(20, 120, b.y))));
   } else {
     // the flare: pulling builds up "flare", letting go keeps it. Without any pull the helper only avoids the worst.
-    h.flare = clamp(h.flare + (yy > 0.12 ? yy * 1.25 : yy < -0.2 ? yy * 0.9 : 0) * dt, 0, 1.25);
+    h.flare = clamp(h.flare + (yy > 0.12 ? yy * 1.25 : yy < -0.2 ? yy * 0.9 : 0) * dt, 0, 1);
     const t = clamp(b.y / type.flareH * 1.2 - 0.2, 0, 1);
-    const touch = h.flare < 1 ? lerp(3.3, 0.75, h.flare) : lerp(0.75, 0.05, (h.flare - 1) / 0.25);
+    const touch = lerp(3.3, 0.7, h.flare);
     ctl.theta = thetaFor(b, type, -lerp(touch, Math.max(touch, sink), t));
   }
   ctl.theta = clamp(ctl.theta, -8 * DEG, b.y < 25 ? type.tailPitch : 14 * DEG);

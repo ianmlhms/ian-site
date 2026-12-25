@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { FLY_TYPES, DEG } from "./config.js";
 import { createSession } from "./session.js";
-import { kidBot, perfectBot, sleepyBot } from "./bots.js";
+import { holdBot, kidBot, perfectBot, sleepyBot } from "./bots.js";
 import { liftFactor } from "./flight.js";
 
 const WINDS = { calm: {}, breeze: { along: -5, cross: 3, gust: 0.4 }, windy: { along: -7, cross: -7, gust: 0.9 }, storm: { along: -6, cross: 11, gust: 1 } };
@@ -32,6 +32,7 @@ function batch(difficulty, make, n) {
   return rows;
 }
 
+const share = (all, test) => all.filter(test).length / all.length;
 function print(title, rows) {
   const all = rows.flatMap((r) => r.runs), n = all.length;
   const reasons = {}; all.filter((r) => !r.landed).forEach((r) => { reasons[r.reason] = (reasons[r.reason] || 0) + 1; });
@@ -40,7 +41,6 @@ function print(title, rows) {
   return all;
 }
 
-const share = (all, test) => all.filter(test).length / all.length;
 const started = Date.now();
 { // the wing: more angle = more lift up to the knee, then it eases off without a cliff
   const t = FLY_TYPES.narrow; let last = -9;
@@ -51,6 +51,7 @@ const perfectEasy = print("perfect bot, easy", batch("easy", perfectBot, 6));
 const perfectReal = print("perfect bot, real", batch("real", perfectBot, 6));
 const kidRows = batch("easy", kidBot, 40), kid = print("clumsy kid, easy", kidRows);
 const first = print("kid, very first try, easy", batch("easy", (i) => kidBot(i, true), 40));
+for (const at of [2, 1.5, 1.15, 0.8, 0.5, 0.3]) { const all = print(`holds the stick up from ${at} x flare height`, batch("easy", () => holdBot(at), 4)); if (at <= 1.2 && at >= 0.8) assert.ok(share(all, (r) => r.stars === 3) > 0.9, "pull when told and hold: 3 stars"); }
 const sleepy = print("hands off, easy", batch("easy", sleepyBot, 8));
 const coarse = print("kid at 20 fps", Object.keys(FLY_TYPES).map((type) => ({ type, name: "breeze", stars: [], around: 0, vs: 0, offset: 0, dist: 0, time: 0, gates: 0, runs: Array.from({ length: 30 }, (_, i) => fly(type, WINDS.breeze, "easy", kidBot(i + 1), i + 1, 1 / 20)) })));
 

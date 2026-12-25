@@ -9,6 +9,7 @@ const OUT = path.join(os.homedir(), "Library/Caches/findel-work/shots/fly"); fs.
 const SIZES = { ipad: [820, 1180], phone: [390, 844], desk: [1440, 900], land: [844, 390], ipadl: [1180, 820] };
 export const MOMENTS = {
   start: "ss.time > 2", early: "b.s > -3800", mid: "b.s > -2200", near: "b.s > -900", short: "b.s > -150", thresh: "b.s > 60", flare: "b.y < ss.type.flareH * 0.7", touch: "ss.touch && ss.time > 0 && b.ground", smoke: "ss.touch && b.s > ss.touch.dist + 45", roll: "ss.touch && b.us < 45", slow: "ss.touch && b.us < 15",
+  replay25: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 66",
   replay1: "stage === 'replay'", replay2: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 48", replay3: "stage === 'replay' && (window.__rp = (window.__rp || 0) + 1) > 85", card: "stage === 'card' && (window.__cd = (window.__cd || 0) + 1) > 3", around: "ss.phase === 'around' && b.y > 40",
 };
 const server = await startServer(), origin = server.origin || server.url || server, browser = await launchBrowser();

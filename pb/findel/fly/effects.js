@@ -27,7 +27,7 @@ export function createGates(THREE, max = 14) {
         if (g.state === 0) {
           age[i] = 0;
           a = next ? 0.95 : 0.5 * clamp(1 - (ahead - 900) / 3800, 0.25, 1); if (next) size *= 1 + 0.02 * Math.sin(t * 5); next = false;
-        } else { age[i] += dt; a = clamp(1 - age[i] / 0.5, 0, 1) * 0.9; size *= 1 + age[i] * 0.7; if (g.state === 1) { r = 0.08; gr = 0.9; b = 0.25; } else { a *= 0.35; } }
+        } else { age[i] += dt; a = clamp(1 - age[i] / 0.4, 0, 1) * 0.75; if (g.state === 1) { r = 0.08; gr = 0.9; b = 0.25; } else { a *= 0.35; } }
         m.compose(p.set(frame.x(g.s), g.y, frame.z(0)), q, k.set(size, size, size)); mesh.setMatrixAt(i, m);
         glow.setXYZW(i, r, gr, b, a);
       }
@@ -83,12 +83,12 @@ function glowMaterial(THREE) {
 }
 
 /** Round soft puffs in one draw call: tyre smoke, spray on a wet runway, snow dust. */
-export function createSmoke(THREE, max = 160) {
+export function createSmoke(THREE, max = 200) {
   const geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3), look = new THREE.BufferAttribute(new Float32Array(max * 3), 3);
   geo.setAttribute("position", pos); geo.setAttribute("look", look);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { uScale: { value: 1000 }, uLight: { value: new THREE.Color(1, 1, 1) } },
-    vertexShader: "attribute vec3 look; varying vec2 vL; uniform float uScale; void main(){ vL = look.yz; vec4 v = viewMatrix * modelMatrix * vec4(position,1.0); gl_Position = projectionMatrix * v; gl_PointSize = min(700.0, uScale * look.x / max(0.5, -v.z)); if (look.y <= 0.0) gl_Position = vec4(2.0); }",
+    vertexShader: "attribute vec3 look; varying vec2 vL; uniform float uScale; void main(){ vec4 v = viewMatrix * modelMatrix * vec4(position,1.0); gl_Position = projectionMatrix * v; gl_PointSize = min(900.0, uScale * look.x / max(0.5, -v.z)); vL = vec2(look.y * smoothstep(8.0, 45.0, -v.z), look.z); if (look.y <= 0.0) gl_Position = vec4(2.0); }",
     fragmentShader: "varying vec2 vL; uniform vec3 uLight; void main(){ vec2 p = gl_PointCoord - 0.5; float d = length(p) * 2.0; float n = 0.75 + 0.25 * sin(p.x * 17.0 + vL.y * 40.0) * cos(p.y * 15.0 - vL.y * 23.0); float a = smoothstep(1.0, 0.15, d) * n * vL.x; if (a < 0.004) discard; gl_FragColor = vec4(uLight * (0.9 + 0.2 * (0.5 - p.y)), a); }",
   });
   const points = new THREE.Points(geo, mat); points.frustumCulled = false; points.renderOrder = 7;
@@ -125,7 +125,7 @@ export function createWindow(THREE) {
       void main(){ vec2 uv = vec2(vUv.x * uAspect, vUv.y); vec2 a = layer(uv, 11.0, 0.02), b = layer(uv + 3.7, 21.0, 0.05), c = layer(uv + 9.1, 34.0, 0.0); vec2 s = a + b * 0.8 + c * 0.6;
         float light = 0.45 + 0.55 * clamp(0.5 - s.y * 0.9, 0.0, 1.0); float al = clamp(s.x, 0.0, 1.0) * 0.42; gl_FragColor = vec4(vec3(light) * uLight, al * smoothstep(0.0, 0.05, uRain)); }`,
   });
-  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.visible = false;
+  const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 48; mesh.visible = false;
   return { object: mesh, update(t, rain, aspect, night, speed) { mesh.visible = rain > 0.02; const u = mat.uniforms; u.uT.value = t; u.uRain.value = rain; u.uAspect.value = aspect; u.uLight.value = 1 - 0.75 * night; u.uWind.value = speed / 60; }, dispose() { geo.dispose(); mat.dispose(); } };
 }
 export { pathY };

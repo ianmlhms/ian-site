@@ -144,7 +144,7 @@ function pickHint(ss, b) {
   if (ss.phase === "ground") return b.us > 14 && input.brake < 0.1 ? "brake" : "";
   if (ss.phase !== "fly" || ss.bounces) return "";
   const err = b.y - pathY(b.s);
-  if (b.y < type.flareH * 1.15) return "flare";
+  if (b.y < type.flareH * 1.05) return "flare";
   if (!easy) {
     if (b.s > -3600 && !input.gear) return "gear";
     if (b.s > -2700 && input.flaps < 3) return "flaps";

@@ -7,7 +7,7 @@ const CSS = `
 .ff [hidden]{display:none!important}
 .ff-pad{position:absolute;inset:0;touch-action:none}
 .ff-base{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:.5;transition:opacity .25s;--r:78px}
-.ff-base.on{opacity:.95}
+.ff-base.on{opacity:.95}.ff-base.idle{opacity:.16}
 .ff-base:before{content:"";position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;box-sizing:border-box;border:3px solid #ffffffb0;background:#15171c38}
 .ff-knob{position:absolute;left:-32px;top:-32px;width:64px;height:64px;border-radius:50%;background:var(--fi-sign);color:var(--fi-sign-ink);display:grid;place-items:center;box-shadow:0 0 0 2px #15171c,0 4px 12px #0006}
 .ff-knob .fi-ic{width:34px;height:34px}
@@ -43,7 +43,7 @@ const CSS = `
 @keyframes ff-in{from{height:0}}
 .ff-skip{position:absolute;right:calc(14px + var(--fi-safe-r));bottom:calc(11% + var(--fi-safe-b));z-index:2}
 .ff-cardhost{position:absolute;inset:0;display:grid;place-items:end center;padding:14px;padding-bottom:calc(20px + var(--fi-safe-b));background:linear-gradient(#0000 35%,#0b0c0f9c)}
-@media (orientation:landscape) and (min-height:600px){.ff-cardhost{place-items:center end;padding-right:5vw;background:linear-gradient(90deg,#0000 35%,#0b0c0f8c)}}
+@media (orientation:landscape){.ff-cardhost{place-items:center end;padding-right:5vw;background:linear-gradient(90deg,#0000 35%,#0b0c0f8c)}}
 .ff-card{width:min(430px,100%);max-height:100%;overflow:auto;border-radius:16px;background:var(--fi-card);box-shadow:var(--fi-shadow);animation:ff-rise .35s cubic-bezier(.2,1.1,.4,1);color:var(--fi-ink)}
 @keyframes ff-rise{from{transform:translateY(40px);opacity:0}}
 .ff-card header{padding:14px 16px 10px;background:var(--fi-board);color:#f6f2e2;text-align:center}
@@ -59,6 +59,7 @@ const CSS = `
 .ff-tip{padding:8px 16px 0;color:var(--fi-muted);font-size:15px;line-height:1.3}
 .ff-card footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 16px 16px}.ff-card footer .fi-b{flex:1 1 150px}
 .ff-text{padding:16px 18px 0;font-size:18px;line-height:1.35;text-align:center}
+@media (orientation:landscape){.ff-brake{right:auto;left:calc(22px + var(--fi-safe-l))}}
 @media (max-height:480px){.ff-hint{top:calc(10px + var(--fi-safe-t))}.ff-call{top:20%}.ff-map{display:none}.ff-row{padding:5px 0}}
 @media (prefers-reduced-motion:reduce){.ff *{animation-duration:.01s!important;animation-delay:0s!important}}`;
 
@@ -112,7 +113,7 @@ export function createHud({ text, act }) {
       void hint.offsetWidth; hint.classList.add("pop");
     },
     call(word) { call.textContent = word; call.className = "ff-call"; void call.offsetWidth; call.className = "ff-call go"; },
-    rolling(on) { once(brake, "hidden", !on); if (on) { keys.hidden = true; } },
+    rolling(on) { once(brake, "hidden", !on); if (on) lever.hidden = keys.hidden = true; },
     movie(on) { root.classList.toggle("ff-bars", on); skip.hidden = !on; if (on) { bar.hidden = lever.hidden = keys.hidden = brake.hidden = pad.hidden = true; hint.hidden = true; shown = ""; call.className = "ff-call"; } },
     card(r, { again }) {
       bar.hidden = lever.hidden = keys.hidden = brake.hidden = pad.hidden = hint.hidden = skip.hidden = true; root.classList.remove("ff-bars");

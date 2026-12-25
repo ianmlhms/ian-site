@@ -8,7 +8,7 @@ export const FT = 0.3048;
 export const APPROACH = Object.freeze({
   slope: Math.tan(3 * DEG),
   aim: 340,             // the glide path meets the ground here (white blocks and PAPI)
-  zone: [250, 570],     // touchdown zone that earns a star
+  zone: [250, 600],     // touchdown zone that earns a star
   halfWidth: 30,
   length: 3870,         // landing distance from the threshold to the far end
 });
