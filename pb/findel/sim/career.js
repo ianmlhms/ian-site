@@ -17,10 +17,10 @@ const steps = (id, kind, rows) => rows.map(([tier, price, effect], i) => item(`$
 export const CATALOG = [
   // The next size of airport. `tier` is where you must be to see it.
   item("tier:2", "tier", 1, 9000, { tier: 2 }, { rep: 1.3 }),
-  item("tier:3", "tier", 2, 42000, { tier: 3 }, { rep: 1.9 }),
-  item("tier:4", "tier", 3, 120000, { tier: 4 }, { rep: 2.6 }),
-  item("tier:5", "tier", 4, 260000, { tier: 5 }, { rep: 3.4 }),
-  item("tier:6", "tier", 5, 520000, { tier: 6 }, { rep: 4.2 }),
+  item("tier:3", "tier", 2, 30000, { tier: 3 }, { rep: 1.7 }),
+  item("tier:4", "tier", 3, 60000, { tier: 4 }, { rep: 2.3 }),
+  item("tier:5", "tier", 4, 130000, { tier: 5 }, { rep: 3.0 }),
+  item("tier:6", "tier", 5, 260000, { tier: 6 }, { rep: 3.7 }),
   ...STANDS.filter(stand => stand.price > 0).map(stand => item(`stand:${stand.id}`, "stand", stand.tier, stand.price, { stand: stand.id })),
   ...Object.entries(AIRLINES).filter(([id]) => id !== "gutland").map(([id, airline]) => item(`airline:${id}`, "airline", airline.tier, [0, 1500, 6000, 15000, 32000, 60000][airline.tier], { airline: id })),
   ...steps("bags", "vehicle", [[1, 3500, { vehicle: "bags" }], [3, 26000, { vehicle: "bags" }], [5, 90000, { vehicle: "bags" }]]),
@@ -103,7 +103,7 @@ export function buy(career, id) {
   return next;
 }
 
-const REP_STEP = [0, -0.04, 0.12, 0.22];
+const REP_STEP = [0, 0.03, 0.1, 0.16];              // a weak day is slow, never a step back
 /** Career after a finished day. `unlocks` lists airlines that now bring bigger planes. */
 export function applyReport(career, report) {
   const next = {

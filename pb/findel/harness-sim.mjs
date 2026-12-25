@@ -198,7 +198,7 @@ function shop(career) {
   return career;
 }
 section("pacing", () => {
-  for (const player of ["greedy", "clumsy"]) {
+  for (const player of LONG ? ["greedy", "clumsy"] : ["clumsy"]) {
     let career = newCareer(77), seconds = 0;
     const reached = {}, firstDays = [];
     const days = LONG ? 140 : 75;
