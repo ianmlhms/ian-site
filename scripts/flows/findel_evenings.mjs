@@ -90,7 +90,7 @@ export const flow = {
         console.log("    bought:", await page.locator(".fi-reveal").innerText().then((s) => s.replace(/\n/g, " · ")));
         if (evening === 1 || evening > 5) { await page.tap("[data-a=revealClose]"); await page.waitForSelector(".fi-airport"); if (evening === 1) { expect((await page.locator(".fi-gained").count()) === 0, "evening 1: nothing is paid silently after shopping"); await picture("e1-4-after"); await fits("e1-after"); } }
       } else console.log("    nothing affordable:", await page.locator(".fi-next").innerText().then((s) => s.replace(/\n/g, " · ")).catch(() => "no card"));
-      const wallet = await page.locator(".fi-wallet b").first().innerText().then(euros);
+      const wallet = (await page.locator(".fi-wallet b").count()) ? await page.locator(".fi-wallet b").first().innerText().then(euros) : await game(() => window.__findel.career.money);      // the reveal after a purchase has no till
       await page.locator("[data-a=nextDay]").tap(); await page.waitForSelector("[data-a=go]", { timeout: 8000 });
       const morning = await game(() => ({ bank: window.__findel.career.money, day: window.__findel.sim.state.money }));
       expect(morning.bank === wallet && morning.day === wallet, `evening ${evening}: the till (${wallet}) is what the next morning starts with (${morning.bank}, ${morning.day})`);
