@@ -8,6 +8,7 @@ export const WANT_TIME = { stand: 38, service: 42, push: 42, takeoff: 45 };   //
 const AUTO_AFTER = 18;               // then the airport does it by itself, slowly and with a grumpy captain
 const SPAWN_GAP = 1500;
 const STRIP_FREE_Y = 12;
+const KEEP_GAP = 3300;               // metres to the plane in front on the approach
 
 export function createPlane(row, id) {
   const pub = {
@@ -98,11 +99,23 @@ export function spawnParked(S, row) {
 
 const inAir = c => c.phase === "approach" || c.phase === "final";
 
+/** About how long the plane on the runway still needs it. */
+function busySeconds(S) {
+  const o = S.planes.find(p => p.id === S.runway.busyBy);
+  if (!o) return 0;
+  const { rot, acc } = TYPES[o.type];
+  if (o.phase === "landing") return o.toGo / o.v + 18;
+  if (o.phase === "rollout") return (o.clearPose * STEP - o.s) / Math.max(35, o.v * 0.75);
+  if (o.phase === "takeoff") return Math.max(0, rot - o.v) / acc - 2;
+  return o.phase === "lineup" ? 9 - o.v / 5 + rot / acc - 2 : 0;
+}
+
 function airStep(S, c, dt) {
   // Keep distance to the plane in front.
   let gap = Infinity;
   for (const o of S.planes) if (o !== c && inAir(o) && o.toGo < c.toGo) gap = Math.min(gap, c.toGo - o.toGo);
-  F.flyStep(c, dt, gap < 2400 ? Math.max(0.62, (gap - 700) / 1700) : 1);
+  const early = S.runway.busyBy !== null && gap === Infinity && c.toGo < 4500 && (c.toGo - F.DECIDE_AT) / c.v < busySeconds(S) + 1;
+  F.flyStep(c, dt, early ? 0.66 : gap < KEEP_GAP ? Math.max(0.66, 1 - (KEEP_GAP - gap) / 2200) : 1);
   c.gear = c.toGo < 3300 || c.y < 5 ? Math.min(1, c.gear + dt / 3) : Math.max(0, c.gear - dt / 3);
   c.flaps += ((c.toGo < 3800 ? 1 : 0.4) - c.flaps) * dt * 0.5;
   if (c.phase === "approach" && c.toGo < F.FINAL_AT && c.cleared) c.phase = "final";
@@ -130,11 +143,13 @@ function commit(S, c) {
     let way = c.stand ? F.arrivalWay(S.dir, exit, c.size, c.stand, trafficCost(S, c)) : null;
     if (c.stand && !way) continue;
     way ??= F.arrivalWay(S.dir, exit, c.size, null);
+    if (!way) continue;
     const mover = { id: c.id, size: c.size, track: way.track, s: 0, v: 0, res: 0, goal: c.stand ? way.track.n - 1 : way.holdPose, leaves: false };
     const from = Math.floor((F.TOUCHDOWN - 100) / STEP);
     mover.s = from * STEP; mover.res = from;
     S.traffic.add(mover);
-    if (S.traffic.extend(mover, way.holdPose, true)) {
+    // Room to leave the runway is enough, the rest comes while rolling. The early exit meets planes going to entry C, so it needs its whole way.
+    if (S.traffic.extend(mover, way.early ? way.holdPose : Math.min(way.clearPose + 3, way.holdPose), true)) {
       mover.s = 0;
       Object.assign(c, { mover, exit, way, phase: "landing" });
       S.runway.busyBy = c.id;
@@ -228,7 +243,7 @@ export function nextDecision(S) {
   for (const c of S.planes) if (inAir(c)) best = Math.min(best, (c.toGo - F.DECIDE_AT) / Math.max(60, c.v));
   return best;
 }
-export const RUN_TIME = { S: 17, M: 19, L: 22, XL: 24 };
+export const RUN_TIME = { S: 16, M: 18, L: 21, XL: 23 };
 export const gapIsSafe = (S, c) => nextDecision(S) > RUN_TIME[c.size];
 /** Free, or the landed plane is on its way out and will be gone before anybody reaches the runway from the hold. */
 const freeForTakeoff = S => {
@@ -254,9 +269,9 @@ export function lineUp(S, c) {
 function lineupStep(S, c, dt) {
   const off = F.runStep(c, dt);
   c.mover.s = c.s; c.mover.res = Math.min(c.track.n - 1, Math.floor(c.s / STEP) + 1); c.mover.goal = c.mover.res;
-  if (c.run) c.phase = "takeoff";
+  if (c.run && c.phase === "lineup") { c.phase = "takeoff"; S.traffic.remove(c.mover); }   // alone on the runway from here
   if (!off) return;
-  S.traffic.remove(c.mover); c.mover = null;
+  c.mover = null;
   F.startClimb(c, S.dir, c.row.turn ??= S.rng.pick([-1, 1]) * S.rng.range(0.3, 1.5));
   c.phase = "climb";
   S.score.departed(c);

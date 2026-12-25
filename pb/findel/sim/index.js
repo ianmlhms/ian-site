@@ -11,7 +11,7 @@ import { createService } from "./service.js";
 import { createEvents } from "./events.js";
 import { createAutopilot } from "./autopilot.js";
 
-const DT = 1 / 30, SPAWN_LEAD = 41, MAX_STEPS = 400;
+const DT = 1 / 30, MAX_STEPS = 400;
 
 /**
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
@@ -36,15 +36,15 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   if (guided) S.kit.patience *= 2;
   const pilot = autopilot ? createAutopilot() : null;
 
-  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], ...(guided ? { flights: 3, night: 0, first: 24, gap: 100 } : null) });
+  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], ...(mode === "career" && dayNumber < 4 ? { flights: 4 + dayNumber * 2 } : null), ...(guided ? { flights: 3, night: 0, first: 30, gap: 66, stays: false } : null) });
   state.schedule = S.rows;
   for (const row of S.rows) if (row.arrAt === null) { const c = P.spawnParked(S, row); row.plane = c.id; c.parkedAt = 0; S.service.finish(c); }
 
   function fixedStep() {
     S.step++; S.t = S.step * DT;
     for (const row of S.rows) {
-      if (row.plane || S.t < row.arrAt - SPAWN_LEAD || !P.canSpawn(S)) continue;
-      const c = P.spawnArrival(S, row, guided && S.nextId === 1 ? 1900 : 0);
+      if (row.plane || S.t < row.arrAt - F.approachTime(row.type) || !P.canSpawn(S)) continue;
+      const c = P.spawnArrival(S, row, S.step === 1 ? Math.max(0, S.t - row.arrAt + F.approachTime(row.type)) * 145 : 0);
       row.plane = c.id; row.status = "air";
     }
     for (const c of S.planes) P.stepPlane(S, c, DT);

@@ -6,7 +6,7 @@ import { arrivalWay, departureWay } from "./sim/flight.js";
 import { createSim } from "./sim/index.js";
 import { createAutopilot } from "./sim/autopilot.js";
 import { createRng } from "./sim/rng.js";
-import { newCareer, buy, CATALOG, AIRLINES } from "./sim/career.js";
+import { newCareer, buy, blockedBy, applyReport, CATALOG, AIRLINES } from "./sim/career.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
 const only = args.find(a => a.startsWith("--only="))?.slice(7).split(",");
@@ -172,6 +172,65 @@ section("balance", () => {
     for (let seed = 11; seed < 11 + seeds; seed++) runs.push(playDay({ save: careerAt(tier), day: 5, seed }, player, { watch: false }));
     const m = key => mean(runs.map(r => r.report[key]));
     console.log(`  ${player.padEnd(6)} tier ${tier}: stars ${m("stars").toFixed(1)}  on time ${(m("onTime") * 100).toFixed(0)}%  happy ${m("happy").toFixed(2)}  money ${m("money").toFixed(0)}  points ${m("points").toFixed(0)}  go-arounds ${m("goArounds").toFixed(1)}  chain ${m("bestChain").toFixed(0)}  ends ${mean(runs.map(r => r.sim.state.t)).toFixed(0)} s`);
+  }
+});
+
+/** What a sensible child buys: the next tier as soon as it can, otherwise useful things while keeping a little. */
+function shop(career) {
+  const order = ["tier", "airline", "stand", "vehicle", "staff", "tech", "terminal", "look"];
+  for (let again = true; again;) {
+    again = false;
+    const nextTier = CATALOG.find(e => e.effect.tier === career.tier + 1);
+    for (const kind of order) for (const entry of CATALOG.filter(e => e.kind === kind).sort((a, b) => a.price - b.price)) {
+      if (blockedBy(career, entry.id)) continue;
+      const saving = nextTier && kind !== "tier" && nextTier.rep <= career.rep + 0.3 && entry.price > 0.3 * nextTier.price;
+      if (saving) continue;
+      career = buy(career, entry.id); again = true;
+    }
+  }
+  return career;
+}
+section("pacing", () => {
+  for (const player of ["greedy", "clumsy"]) {
+    let career = newCareer(77), seconds = 0;
+    const reached = {}, firstDays = [];
+    const days = LONG ? 140 : 75;
+    for (let day = 1; day <= days && !reached[6]; day++) {
+      const { sim, report } = playDay({ save: career }, player, { watch: false });
+      seconds += sim.state.t + 60;                          // a minute on the airport screen
+      const before = career.tier;
+      career = applyReport(career, report).career;
+      if (day <= 8) firstDays.push(`${report.money}(${report.stars})`);
+      career = shop(career);
+      for (let tier = before + 1; tier <= career.tier; tier++) reached[tier] = `day ${day}, ${(seconds / 3600).toFixed(1)} h`;
+    }
+    console.log(`  ${player}: ${Object.entries(reached).map(([tier, text]) => `tier ${tier} ${text}`).join(" | ")} | now tier ${career.tier}, rep ${career.rep}, money ${career.money}`);
+    console.log(`    first days: ${firstDays.join(" ")}`);
+  }
+});
+
+section("rhythm", () => {
+  for (let tier = 0; tier <= 6; tier++) {
+    const save = tier ? careerAt(tier) : newCareer(), gaps = [], pairs = [], together = [];
+    for (let seed = 1; seed <= 4; seed++) {
+      const sim = createSim({ save, seed, ...(tier ? { day: 5 } : null) }), play = createAutopilot({ react: 2.5 }), open = new Set();
+      let last = 0, urgent = 0, busy = 0;
+      for (let step = 0; step < 40000 && !sim.state.over; step++) {
+        if (step % 10 === 0) play(sim);
+        sim.step(1 / 30); sim.events();
+        let now = 0;
+        for (const p of sim.state.planes) {
+          const key = `${p.id}${p.want}`;
+          if (!p.want) continue;
+          if (p.want !== "land" ? p.patience < 0.35 : p.etaS < 14) now++;
+          if (!open.has(key)) { open.add(key); gaps.push(sim.state.t - last); last = sim.state.t; }
+        }
+        if (now > 1) urgent++;
+        busy++;
+      }
+      together.push(urgent / busy);
+    }
+    console.log(`  ${tier ? `tier ${tier}` : "day 1 "}: something new every ${mean(gaps).toFixed(1)} s, longest pause ${Math.max(...gaps).toFixed(0)} s, two urgent things ${(mean(together) * 100).toFixed(1)}% of the time`);
   }
 });
 

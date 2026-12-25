@@ -5,9 +5,9 @@ import { setWant } from "./plane.js";
 import { STEP as POSE, wrap } from "./track.js";
 import { drivePlan, sampleRoad, slotOf, areaOf } from "./roads.js";
 
-const FAST = 14, CREEP = 3.2, BACK = 3.6, TURN_RATE = 2.6;
+const FAST = 15, CREEP = 3.2, BACK = 3.6, TURN_RATE = 2.6;
 const BRIDGE_TIME = 4, OFF_SHARE = 0.42;      // share of the people time for getting off
-const LONG_WAIT = 25;
+const LONG_WAIT = 25, OVER_TIME = 5.5;
 
 /** Planes on a remote stand need a bus; people walk to small planes near the pier. */
 const needsBus = c => c.stand[0] === "G" || (/^V(2|3)/.test(c.stand) && c.size !== "S");
@@ -17,8 +17,8 @@ export function createService(S) {
   const areaSlots = { pax: 0, cargo: 0 };
   const addVehicle = (kind, area) => {
     const slot = areaSlots[area]++, home = slotOf(area, slot);
-    const pub = { id: vehicles.length + 1, kind, x: home.x, z: home.z, h: -Math.PI / 2, speed: 0, busy: false, load: 0 };
-    vehicles.push({ pub, kind, area, slot, x: home.x, z: home.z, h: pub.h, v: 0, prev: { x: home.x, z: home.z, h: pub.h }, legs: [], s: 0, at: null, task: null, waited: 0, state: "home" });
+    const pub = { id: vehicles.length + 1, kind, x: home.x, z: home.z, h: home.h, speed: 0, busy: false, load: 0 };
+    vehicles.push({ pub, kind, area, slot, x: home.x, z: home.z, h: pub.h, v: 0, prev: { x: home.x, z: home.z, h: pub.h }, legs: [], s: 0, at: { home }, task: null, waited: 0, state: "home" });
     S.state.vehicles.push(pub);
   };
   for (const [key, count] of Object.entries(S.kit.vehicles)) {
@@ -52,6 +52,7 @@ export function createService(S) {
       c.pub.service.pax = job.moved / job.people;
     }
     const seated = !job.people || job.moved >= job.people;
+    if (!job.tasks.some(task => task.state === "wait") && (seated || job.moved > job.people * 0.5)) callTug(c);
     for (const task of job.tasks) {
       if (task.state === "work" && task.left > 0 && !(frozen && task.kind === "bags")) task.left = Math.max(0, task.left - dt);
       c.pub.service[task.kind] = 1 - task.left / task.total;
@@ -95,9 +96,11 @@ export function createService(S) {
     }
     return false;
   }
+  /** A plane stands on the crossing or gets there before a vehicle would be over it. */
   const laneBusy = cross => S.traffic.movers.some(m => {
-    if (m.v < 0.05 && m.res >= m.goal) return false;
-    for (let i = Math.floor(m.s / POSE); i <= m.res; i++) if (Math.hypot(m.track.x[i] - cross.x, m.track.z[i] - cross.z) < 46) return true;
+    const from = Math.floor(m.s / POSE), last = Math.min(m.track.n - 1, from + Math.ceil(m.v * OVER_TIME / POSE) + 2);
+    if (m.res >= m.goal && m.v < 0.05) return false;
+    for (let i = from; i <= last; i++) if (Math.hypot(m.track.x[i] - cross.x, m.track.z[i] - cross.z) < 36) return true;
     return false;
   });
   const tooClose = v => vehicles.some(o => {
@@ -134,7 +137,7 @@ export function createService(S) {
     v.v = 0;
     if (v.state === "out") { v.at = v.goal; v.task.state = "work"; }
     if (v.state === "hook") { v.at = v.goal; v.state = "hooked"; }
-    if (v.state === "home") { v.near = null; v.pub.busy = false; v.pub.load = 0; }
+    if (v.state === "home") { v.at = { home: slotOf(v.area, v.slot) }; v.near = null; v.pub.busy = false; v.pub.load = 0; }
   }
 
   // ---- tugs ----
@@ -175,7 +178,7 @@ export function createService(S) {
       for (const c of S.planes) {
         if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) { c.phase = "ready"; setWant(S, c, "push"); }
         if (c.phase === "ready") callTug(c);
-        else if (c.tug) carryTug(c);
+        else if (c.tug && c.phase !== "parked") carryTug(c);
       }
     },
     publish(f) {

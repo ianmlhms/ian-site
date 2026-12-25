@@ -157,13 +157,15 @@ for (const stand of STANDS) {
 export const STAND_BY_ID = Object.fromEntries(STANDS.map(stand => [stand.id, stand]));
 
 const at = (x, z) => idByPoint.get(`${x},${z}`);
-/** Landing: node on the centre line where the plane turns off, best first; `hold` = the nose waits here while it has no stand. */
+/** Landing: node on the centre line where the plane turns off, best first; `hold` = the nose waits here while it has no stand.
+ *  `early`: only for size S with a stand already chosen, because planes for take-off come the other way. */
 export const EXIT_INFO = {
+  [at(912.1, -0.1)]: { hold: at(834.4, -155), early: true },
   [at(124.7, -0.1)]: { hold: at(-221.7, -136.8) }, [at(-399.6, -0.1)]: { hold: at(-339.9, -134) }, [at(-431.5, -0.1)]: { hold: at(-484.6, -133.9) },
   [at(-1208.8, 0.3)]: { hold: at(-1259.2, -122.3) }, [at(-205, -0.1)]: { hold: at(182.3, -148.7) }, [at(756.5, -0.1)]: { hold: at(834.4, -155) },
 };
 export const EXITS = {
-  "24": [at(124.7, -0.1), at(-399.6, -0.1), at(-431.5, -0.1), at(-1208.8, 0.3)],
+  "24": [at(912.1, -0.1), at(124.7, -0.1), at(-399.6, -0.1), at(-431.5, -0.1), at(-1208.8, 0.3)],
   "06": [at(-205, -0.1), at(756.5, -0.1)],
 };
 /** Take-off: hold node, node on the centre line where the run starts. The sim takes the nearer one unless a queue stands there. */

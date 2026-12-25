@@ -3,17 +3,18 @@ import { STANDS, STAND_BY_ID, SIZES, roundPath } from "../airport.js";
 import { wrap } from "./track.js";
 
 const STEP = 2, TURN = 7, LANE = 1.4;          // vehicles keep right by this much
-const DEPOT = { pax: { x: 650, z: -549.5, road: -545, dx: -7, count: 21 }, cargo: { x: 1620, z: -598, road: -590, dx: -9, count: 14 } };
+const PIER_SLOTS = 14;                          // the yard at the south end of pier B; the rest parks in the north
 
 const ROAD = {
   dep: [560, -545], n0: [475, -545], n1: [607.6, -545], n2: [657, -545], a0: [662, -516], a1: [702.2, -516], a2: [743, -516], a3: [784, -516], a4: [824, -516],
   e0: [475, -470], e1: [475, -430.3], e2: [475, -388], e3: [475, -347], e4: [475, -305], w0: [454.6, -520], w1: [454.6, -470], w2: [454.6, -430], w3: [454.6, -388.2], w4: [454.6, -347], w5: [454.6, -305],
   x0: [525, -430.3], X1: [555, -430.3], x2: [577, -430.3], i0: [577, -400], i1: [577, -340], i2: [577, -290],
+  s0: [500, -285], X6: [555, -283], s1: [600, -283], X7: [659.5, -283],
   j0: [743, -450], X3: [743, -424.5], j1: [742, -404], j2: [738, -392], j3: [738, -340], j4: [738, -285],
   g0: [400, -388.2], X4: [370, -388.2], X5: [346, -388.2], g1: [322, -398], g2: [300, -407], g3: [210, -407], g4: [135, -407], g5: [60, -407], g6: [-15, -407], g7: [-70, -407],
   zd: [1560, -590], z0: [1398, -590], z1: [1398, -505], z2: [1398, -425], z3: [1398, -350], z4: [1398, -270], y0: [1680, -590], y1: [1680, -515], y2: [1680, -440], y3: [1680, -365], y4: [1680, -290],
 };
-const LINKS = "dep-n0 dep-n1 n1-n2 n2-a0 a0-a1 a1-a2 a2-a3 a3-a4 n0-e0 e0-e1 e1-e2 e2-e3 e3-e4 w0-w1 w1-w2 w2-w3 w3-w4 w4-w5 e3-w4 e1-x0 x0-X1 X1-x2 x2-i0 i0-i1 i1-i2 a2-j0 j0-X3 X3-j1 j1-j2 j2-j3 j3-j4 w3-g0 g0-X4 X4-X5 X5-g1 g1-g2 g2-g3 g3-g4 g4-g5 g5-g6 g6-g7 zd-z0 z0-z1 z1-z2 z2-z3 z3-z4 zd-y0 y0-y1 y1-y2 y2-y3 y3-y4"
+const LINKS = "dep-n0 dep-n1 n1-n2 n2-a0 a0-a1 a1-a2 a2-a3 a3-a4 n0-e0 e0-e1 e1-e2 e2-e3 e3-e4 w0-w1 w1-w2 w2-w3 w3-w4 w4-w5 e3-w4 e1-x0 x0-X1 X1-x2 x2-i0 i0-i1 i1-i2 e4-s0 s0-X6 X6-s1 s1-X7 X7-j4 s1-i2 a2-j0 j0-X3 X3-j1 j1-j2 j2-j3 j3-j4 w3-g0 g0-X4 X4-X5 X5-g1 g1-g2 g2-g3 g3-g4 g4-g5 g5-g6 g6-g7 zd-z0 z0-z1 z1-z2 z2-z3 z3-z4 zd-y0 y0-y1 y1-y2 y2-y3 y3-y4"
   .split(" ").map(text => text.split("-"));
 /** For the world: the service roads as straight pieces [[x,z],[x,z]]. */
 export const ROAD_LINES = LINKS.map(([a, b]) => [ROAD[a], ROAD[b]]);
@@ -148,20 +149,28 @@ export function sampleRoad(path, s, out) {
 }
 
 export const areaOf = standId => standId[0] === "Z" ? "cargo" : "pax";
-export const slotOf = (area, index) => ({ x: DEPOT[area].x + DEPOT[area].dx * (index % DEPOT[area].count), z: DEPOT[area].z });
-const homeNodes = { pax: ["dep", "n1", "n2", "n0"], cargo: ["zd"] };
+/** Parking place of a vehicle and the point on the road in front of it. */
+export function slotOf(area, index) {
+  if (area === "cargo") { const x = 1620 - 9 * index; return { x, z: -598, road: { x, z: -590 }, nodes: ["zd"], h: -Math.PI / 2 }; }
+  if (index < PIER_SLOTS) {
+    const z = -403.5 + 4 * index, west = index % 2 === 1;
+    return { x: 465, z, road: { x: west ? 454.6 : 475, z }, nodes: west ? ["w3", "w2", "w4"] : ["e2", "e1", "e3"], h: west ? Math.PI : 0 };
+  }
+  const x = 650 - 7 * (index - PIER_SLOTS);
+  return { x, z: -549.5, road: { x, z: -545 }, nodes: ["n1", "n2", "dep", "n0"], h: -Math.PI / 2 };
+}
 
 const headingOf = line => Math.atan2(line.at(-1).z - line.at(-2).z, line.at(-1).x - line.at(-2).x);
 const nodesNear = point => Object.keys(ROAD).sort((a, b) => Math.hypot(ROAD[a][0] - point.x, ROAD[a][1] - point.z) - Math.hypot(ROAD[b][0] - point.x, ROAD[b][1] - point.z)).slice(0, 3);
 
 /**
- * Legs to drive, in order. `from`: { x, z } anywhere, plus `stand, kind, size, type` when it stands at a plane (then it backs out first).
+ * Legs to drive, in order. `from`: { x, z } anywhere, plus `home` (its slot) when it is parked, or `stand, kind, size, type` when it stands at a plane (then it backs out first).
  * `to`: { stand, kind, size, type } or { area, slot } (home). A leg with `reverse` is driven backwards.
  */
 export function drivePlan(from, to) {
   const target = to.stand ? dockLine(to.stand, to.kind, to.size, to.type) : null;
   const slot = target ? null : slotOf(to.area, to.slot);
-  const goal = target ? target[0] : { x: slot.x, z: DEPOT[to.area].road }, goalNodes = target ? ACCESS[to.stand].nodes : homeNodes[to.area];
+  const goal = target ? target[0] : slot.road, goalNodes = target ? ACCESS[to.stand].nodes : slot.nodes;
   const legs = [];
   let start = { x: from.x, z: from.z }, startNodes, lead = [];
   if (from.stand && !from.pushed) {
@@ -176,9 +185,8 @@ export function drivePlan(from, to) {
     lead = [{ x: stand.x, z: stand.z }, line[0]];
     startNodes = ACCESS[from.stand].nodes;
   } else {
-    const area = Object.keys(DEPOT).find(key => Math.abs(DEPOT[key].z - from.z) < 1 && Math.abs(from.x - DEPOT[key].x) < 160);
-    if (area) lead = [{ x: from.x, z: DEPOT[area].road }];
-    startNodes = area ? homeNodes[area] : nodesNear(from);
+    if (from.home) lead = [from.home.road];
+    startNodes = from.home ? from.home.nodes : nodesNear(from);
   }
   const road = roadBetween(lead.at(-1) ?? start, startNodes, goal, goalNodes);
   const line = [...lead, ...road, ...(target ? [] : [goal])].filter((p, i, list) => !i || Math.hypot(p.x - list[i - 1].x, p.z - list[i - 1].z) > 1);

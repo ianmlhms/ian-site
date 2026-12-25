@@ -4,7 +4,7 @@ import { roundPath, SIZES } from "../airport.js";
 export const STEP = 5;
 const SIDE_GRIP = 4.8;        // m/s^2 sideways in a taxi turn
 const TAXI_BRAKE = 3.2;
-export const TAXI_SPEED = 32, APRON_SPEED = 17, EXIT_SPEED = 48, PUSH_SPEED = 6.5, MIN_TURN_SPEED = 7;
+export const TAXI_SPEED = 32, APRON_SPEED = 17, EXIT_SPEED = 48, PUSH_SPEED = 8, MIN_TURN_SPEED = 7;
 const APRON_Z = -292;         // north of this line is apron
 
 const wrap = angle => angle - Math.PI * 2 * Math.round(angle / (Math.PI * 2));

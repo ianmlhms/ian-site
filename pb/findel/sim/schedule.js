@@ -7,17 +7,27 @@ export const DAY_SECONDS = (CLOSE - OPEN) / MIN_PER_S;
 export const clockAt = t => OPEN + t * MIN_PER_S;
 
 /** Seconds between touchdown and a finished turnaround when nobody dawdles. */
-const TURN = { S: 125, M: 140, L: 170, XL: 185 };
-const CARGO_TAXI = 20, SLACK = 30;
-const LAST_ARRIVAL = DAY_SECONDS - 70;
-/** Turnarounds per day by tier, and how many planes stay over night. */
-export const VOLUME = [null, { flights: 6, night: 0 }, { flights: 8, night: 1 }, { flights: 9, night: 2 }, { flights: 10, night: 3 }, { flights: 11, night: 4 }, { flights: 12, night: 5 }];
+const TURN = { S: 106, M: 128, L: 165, XL: 190 };
+const CARGO_TAXI = 20, SLACK = 28;
+const LANDING = { S: 18, M: 22, L: 24, XL: 25 }, COMMIT = 6, TAKEOFF = { S: 18, M: 20, L: 24, XL: 25 }, TAXI_OUT = 46, RUNWAY_MARGIN = 2;   // runway seconds
+const MIN_GAP = 24, LAST_ARRIVAL = DAY_SECONDS - 75;
+const LAST_PUSH = DAY_SECONDS - 25;                        // who would leave later stays over night
+/** Arrivals per day by tier, and planes that slept here and leave in the morning. */
+export const VOLUME = [null, { flights: 10, night: 1 }, { flights: 11, night: 2 }, { flights: 11, night: 3 }, { flights: 11, night: 4 }, { flights: 12, night: 5 }, { flights: 12, night: 6 }];
 const WAVES = [0.75, 1.35, 0.9, 1.3, 0.8];                 // gap factors over the day: small = busy
 
 export const turnTime = type => TURN[TYPES[type].size] + (isCargo(type) ? CARGO_TAXI : 0);
 
-export function makeSchedule(rng, kit, { flights, night = 0, first = 20, gap = null }) {
-  const rows = [], busy = [];                              // busy: { stand, from, to }
+export function makeSchedule(rng, kit, { flights, night = 0, first = 34, gap = null, stays = true }) {
+  const rows = [], busy = [], runway = [];                 // busy: { stand, from, to }, runway: [from, to]
+  const runwayFree = (from, to) => runway.every(([a, b]) => to <= a || from >= b);
+  /** Earliest push time from `at` on that finds a free take-off slot. */
+  const pushTime = (type, at) => {
+    const out = TAXI_OUT + (isCargo(type) ? 8 : 0), run = TAKEOFF[TYPES[type].size];
+    while (!runwayFree(at + out - RUNWAY_MARGIN, at + out + run)) at += 3;
+    runway.push([at + out, at + out + run]);
+    return at;
+  };
   const used = new Set();
   const flightNumber = airline => {
     let text;
@@ -42,28 +52,32 @@ export function makeSchedule(rng, kit, { flights, night = 0, first = 20, gap = n
   for (let i = 0; i < night; i++) {
     const choice = rng.weighted(choices), stand = freeStand(choice.type, 0, 60 + i * 30);
     if (!stand) continue;
-    const depAt = 16 + i * 30;
+    const depAt = pushTime(choice.type, 14 + i * 22);
     busy.push({ stand: stand.id, from: 0, to: depAt + 25 });
     add(choice, null, depAt, stand.id);
   }
-  const arrivals = flights, spacing = gap ?? (LAST_ARRIVAL - first) / arrivals;
-  let at = first + (night ? 14 : 0);
-  for (let i = 0; i < arrivals; i++) {
-    const over = i >= arrivals - night;
+  // Planned touchdown times: waves over the day, a little chance.
+  const weight = i => WAVES[Math.min(WAVES.length - 1, Math.floor(i / flights * WAVES.length))] * rng.range(0.8, 1.2);
+  const weights = Array.from({ length: flights }, (_, i) => i ? weight(i) : 0), total = weights.reduce((a, b) => a + b, 0);
+  let planned = first, at = first;
+  for (let i = 0; i < flights; i++) {
+    planned += gap ? (i ? gap : 0) : weights[i] / total * (LAST_ARRIVAL - first);
+    at = Math.max(planned, i ? at + MIN_GAP : 0);
     let placed = false;
-    for (let shift = 0; shift < 240 && !placed; shift += 8) {
+    for (let shift = 0; shift < 120 && !placed; shift += 4) {
       for (let attempt = 0; attempt < 4 && !placed; attempt++) {
-        const choice = rng.weighted(choices), arrAt = at + shift;
-        const depAt = over ? null : arrAt + turnTime(choice.type) + SLACK, until = depAt === null ? 1e9 : depAt + 28;
+        const choice = rng.weighted(choices), arrAt = at + shift, slot = [arrAt - COMMIT, arrAt + LANDING[TYPES[choice.type].size]];
+        if (!runwayFree(...slot)) continue;
+        const push = arrAt + turnTime(choice.type) + SLACK, over = stays && push > LAST_PUSH, until = over ? 1e9 : push + 40;
         const stand = freeStand(choice.type, arrAt - 10, until);
         if (!stand || arrAt > LAST_ARRIVAL + 20) continue;
-        busy.push({ stand: stand.id, from: arrAt - 10, to: until });
+        runway.push(slot);
+        const depAt = over ? null : pushTime(choice.type, push);
+        busy.push({ stand: stand.id, from: arrAt - 10, to: over ? 1e9 : depAt + 28 });
         add(choice, arrAt, depAt);
         at = arrAt; placed = true;
       }
     }
-    const wave = WAVES[Math.min(WAVES.length - 1, Math.floor(at / DAY_SECONDS * WAVES.length))];
-    at += Math.max(27, spacing * wave * rng.range(0.85, 1.15));
   }
   return rows;
 }
