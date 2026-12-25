@@ -15,7 +15,7 @@ export function createAudio(win = window) {
   const engines = new Map(), voices = new Map(), lastPlayed = new Map();
   let ear = { x: 750, y: 120, z: -400 };
   let level = { master: 0.8, sound: true };
-  let wantMusic = false;
+  let wantMusic = false, nightLevel = 0;
   let ctx = null, master = null, engineBus = null, sfxBus = null, musicBus = null, noise = null;
   let rain = null, wind = null, music = null, mixTimer = null;
   let arcadeMuted = false;
@@ -62,6 +62,7 @@ export function createAudio(win = window) {
     rain = loopNoise(ctx, noise, air, { type: 'highpass', freq: 1400 });
     wind = loopNoise(ctx, noise, air, { type: 'bandpass', freq: 320, q: 0.9 });
     music = createMusic(ctx, musicBus);
+    music.setNight(nightLevel);
     mixTimer = win.setInterval(mix, MIX_MS);
   }
 
@@ -107,13 +108,28 @@ export function createAudio(win = window) {
     },
     listener(x, z, y = ear.y) { ear.x = x; ear.z = z; ear.y = y; },
     ambience(env) {
-      if (!ctx || !env) return;
+      if (!env) return;
+      if (typeof env.night === 'number') {
+        nightLevel = clamp01(env.night);
+        music?.setNight(nightLevel);
+      } else if (typeof env.time === 'number') {
+        nightLevel = env.time < 5.5 || env.time >= 20.5 ? 1 : 0;
+        music?.setNight(nightLevel);
+      }
+      if (!ctx) return;
       const wet = env.weather === 'storm' ? 1 : env.weather === 'rain' ? 0.65 : 0;
       rain.amp.gain.setTargetAtTime(wet * 0.3, ctx.currentTime, 0.8);
       const blow = clamp01((env.windKt ?? 0) / 35) + (env.weather === 'storm' ? 0.4 : env.weather === 'snow' ? 0.15 : 0);
       wind.amp.gain.setTargetAtTime(0.02 + blow * 0.28, ctx.currentTime, 0.8);
     },
-    music(on) { wantMusic = Boolean(on); apply(); },
+    music(on, opts) {
+      wantMusic = Boolean(on);
+      if (opts && typeof opts.night === 'number') {
+        nightLevel = clamp01(opts.night);
+        music?.setNight(nightLevel);
+      }
+      apply();
+    },
     dispose() {
       win.removeEventListener('arcade:mute', onMute);
       win.document.removeEventListener('visibilitychange', apply);

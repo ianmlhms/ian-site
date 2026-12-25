@@ -26,11 +26,12 @@ export function createPins({ host, t, emit, insets }) {
 
   /** write only when the value differs from the last write */
   const once = (parts, key, value, write) => { if (parts.state[key] !== value) { parts.state[key] = value; write(value); } };
+  const wantLabel = (w, off) => (off ? `${t(`want.${w}`)} (${t('want.offscreen')})` : t(`want.${w}`));
 
   function dress(parts, pin) {
     once(parts, 'none', !pin.want, v => { parts.want.hidden = v; });       // nothing to decide, but it can be flown by hand
     const want = WANTS.includes(pin.want) ? pin.want : 'fix';
-    once(parts, 'want', want, v => { parts.node.dataset.want = v; parts.glyph.innerHTML = icon(v); parts.want.setAttribute('aria-label', t(`want.${v}`)); });
+    once(parts, 'want', want, v => { parts.node.dataset.want = v; parts.glyph.innerHTML = icon(v); parts.want.setAttribute('aria-label', wantLabel(v, Boolean(parts.state.off))); });
     once(parts, 'fly', Boolean(pin.canFly), v => { parts.fly.hidden = !v; parts.fly.setAttribute('aria-label', t('want.fly')); });
     const patience = Math.max(0, Math.min(1, pin.patience ?? 1));
     once(parts, 'ring', Math.round(patience * RING_STEPS), v => { parts.ring.style.strokeDashoffset = String(RING_STEPS - v); });
@@ -40,7 +41,10 @@ export function createPins({ host, t, emit, insets }) {
   function place(parts, spot) {
     const x = Math.round(spot.x), y = Math.round(spot.y);
     once(parts, 'pos', `${x},${y}`, () => { parts.tile.style.transform = `translate3d(${x - PIN / 2}px, ${y - PIN / 2}px, 0)`; });
-    once(parts, 'off', spot.off, v => { parts.node.classList.toggle('off', v); });
+    once(parts, 'off', spot.off, v => {
+      parts.node.classList.toggle('off', v);
+      parts.want.setAttribute('aria-label', wantLabel(parts.state.want ?? 'fix', v));
+    });
     if (spot.off) once(parts, 'angle', Math.round(spot.angle * 20), () => { parts.edge.style.transform = `rotate(${spot.angle}rad) translateX(${PIN / 2 + 8}px)`; });
     // a thin lead from the tile to the plane, so a pin that was pushed aside still says whose it is
     const dx = spot.ax - x, dy = spot.ay - y, length = Math.hypot(dx, dy);

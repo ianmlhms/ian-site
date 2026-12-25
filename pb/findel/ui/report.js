@@ -18,7 +18,7 @@ export function report({ t }, d = {}) {
     ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
     ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
   return `<div class="fi-sheet fi-narrow fi-result">
-    <h2>${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
+    <h2 id="fi-screen-title">${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}

@@ -21,7 +21,7 @@ export const ticket = (main, stub, cls = '', attrs = '') =>
 
 export const head = (t, title, { back = true, kicker = '' } = {}) => `<header class="fi-head">
   ${back ? `<button type="button" class="fi-btn" data-a="back" aria-label="${esc(t('common.back'))}">${icon('arrow', 'flip')}</button>` : ''}
-  <div>${kicker ? `<small>${esc(kicker)}</small>` : ''}<h2>${esc(title)}</h2></div></header>`;
+  <div>${kicker ? `<small>${esc(kicker)}</small>` : ''}<h2 id="fi-screen-title">${esc(title)}</h2></div></header>`;
 
 function ticketButton(action, data, title, sub, ico, cls) {
   return `<button type="button" class="fi-ticket fi-t-btn ${cls}" data-a="${action}" ${data}>
@@ -31,14 +31,14 @@ function ticketButton(action, data, title, sub, ico, cls) {
 
 export function title({ t }, d = {}) {
   if (d.askNew) {
-    return `<div class="fi-sheet fi-narrow"><h2>${esc(t('title.newAsk'))}</h2><div class="fi-actions">
+    return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title">${esc(t('title.newAsk'))}</h2><div class="fi-actions">
       ${button('newNo', t('title.newNo'), { cls: 'primary', ico: 'arrow' })}${button('newYes', t('title.newYes'), { cls: 'danger' })}</div></div>`;
   }
   const best = d.best > 0 ? t('title.best', { n: numberText(d.best) }) : '';
   return `<div class="fi-title">
     <div class="fi-board">
       <div class="fi-board-head">${icon('takeoff')}<span>${esc(t('title.boards'))}</span><span>LUX</span><span>${esc(t('title.gate'))}</span></div>
-      <h1 aria-label="Findel">${flaps('FINDEL', 'big')}</h1>
+      <h1 id="fi-screen-title" aria-label="Findel">${flaps('FINDEL', 'big')}</h1>
       <p>${esc(t('app.sub'))}</p>
     </div>
     <div class="fi-menu">
@@ -47,6 +47,7 @@ export function title({ t }, d = {}) {
       ${ticketButton('practiceMenu', '', t('title.practice'), best, 'joystick', '')}
     </div>
     <div class="fi-foot">
+      ${button('open', t('log.title'), { cls: 'quiet', ico: 'book', data: 'data-v="logbook"' })}
       ${button('open', t('common.settings'), { cls: 'quiet', ico: 'gear', data: 'data-v="settings"' })}
       ${button('open', t('common.credits'), { cls: 'quiet', ico: 'plane', data: 'data-v="credits"' })}
       ${d.hasSave ? button('newAsk', t('title.new'), { cls: 'quiet' }) : ''}
@@ -71,7 +72,7 @@ export function daystart({ t, lang }, d = {}) {
       <div>${icon('takeoff')}<small>${esc(t('day.departures'))}</small><b>${departures.length}</b></div>
     </div>`;
   return `<div class="fi-sheet fi-narrow fi-day">
-    <h2 class="fi-sr">${esc(dayName)}</h2>
+    <h2 id="fi-screen-title" class="fi-sr">${esc(dayName)}</h2>
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${airline ? `<div class="fi-newair" data-airline="${esc(airline)}">${icon('contract')}<div><small>${esc(t('day.new'))}</small><b>${esc(AIRLINE_NAMES[airline] ?? airline)}</b></div></div>` : ''}
     ${flights.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol>${flights.slice(0, 5).map(f => flightRow(lang, f)).join('')}</ol></div>` : ''}
@@ -80,7 +81,7 @@ export function daystart({ t, lang }, d = {}) {
 }
 
 export function pause({ t }) {
-  return `<div class="fi-sheet fi-narrow"><h2 class="fi-big">${esc(t('pause.title'))}</h2><div class="fi-actions column">
+  return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title" class="fi-big">${esc(t('pause.title'))}</h2><div class="fi-actions column">
     ${button('resume', t('pause.resume'), { cls: 'primary big', ico: 'play' })}
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
     ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow' })}
@@ -112,7 +113,7 @@ export function credits({ t }) {
 
 export function practice({ t }, d = {}) {
   const pick = { type: 'narrow', difficulty: 'easy', view: 'chase', ...d };
-  const group = (key, labelKey, label) => `<div class="fi-seg"><h3>${esc(t(labelKey))}</h3><div>${PRACTICE[key].map(v =>
+  const group = (key, labelKey, label) => `<div class="fi-seg" role="group" aria-label="${esc(t(labelKey))}"><h3>${esc(t(labelKey))}</h3><div>${PRACTICE[key].map(v =>
     button('pick', t(label(v)), { cls: 'seg', data: `data-k="${key}" data-v="${v}"`, pressed: pick[key] === v })).join('')}</div></div>`;
   return `<div class="fi-sheet fi-narrow">${head(t, t('practice.title'))}
     ${group('type', 'practice.plane', v => `type.${v}`)}${group('difficulty', 'practice.level', v => `practice.${v}`)}${group('view', 'practice.view', v => `practice.${v}`)}
@@ -131,7 +132,7 @@ export function landing({ t }, d = {}) {
   const main = around ? `<p>${esc(t('landing.aroundText'))}</p>` : `<div class="fi-facts plain">
     ${fact('landing.vs', `${Math.abs(r.vs ?? 0).toFixed(1)} m/s`)}${fact('landing.offset', `${Math.abs(r.offset ?? 0).toFixed(1)} m`)}
     ${fact('landing.dist', `${Math.round(r.dist ?? 0)} m`)}${fact('landing.bounce', t(r.bounce ? 'landing.yes' : 'landing.no'))}</div>`;
-  return `<div class="fi-sheet fi-narrow fi-result"><h2 class="fi-big">${esc(t(heading))}</h2>${around ? '' : stars(r.stars ?? 0, t)}
+  return `<div class="fi-sheet fi-narrow fi-result"><h2 id="fi-screen-title" class="fi-big">${esc(t(heading))}</h2>${around ? '' : stars(r.stars ?? 0, t)}
     ${ticket(main, icon(around ? 'takeoff' : 'land'), 'pass')}
     <div class="fi-actions">${button('landed', t('landing.ok'), { cls: 'primary big', ico: 'play' })}</div></div>`;
 }

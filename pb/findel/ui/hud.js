@@ -1,5 +1,5 @@
 // The calm top of the screen (clock, money, streak, pause/speed) and the foldable list of the next flights.
-import { el, esc, clockText, moneyText, setFlaps } from './dom.js';
+import { el, esc, clockText, moneyText, setFlaps, reducedMotion } from './dom.js';
 import { icon } from './icons.js';
 import { cityName } from '../i18n/index.js';
 
@@ -17,8 +17,8 @@ export function createHud({ host, t, emit, sound, lang }) {
   node.hidden = true;
   node.innerHTML = `
     <div class="fi-bar">
-      <div class="fi-clock"><span class="fi-flaps" data-r="clock"></span><span class="fi-daybar"><b data-r="day"></b></span></div>
-      <div class="fi-chip fi-money">${icon('coin')}<b data-r="money">0</b><em data-r="gain" aria-hidden="true"></em></div>
+      <div class="fi-clock" data-r="clockBox"><span class="fi-flaps" data-r="clock"></span><span class="fi-daybar" aria-hidden="true"><b data-r="day"></b></span></div>
+      <div class="fi-chip fi-money" data-r="moneyBox">${icon('coin')}<b data-r="money">0</b><em data-r="gain" aria-hidden="true"></em></div>
       <div class="fi-chip fi-chain" data-r="chainBox" hidden>${icon('chain')}<b data-r="chain">0</b></div>
       <div class="fi-controls">
         <button type="button" class="fi-btn" data-h="pause">${icon('pause')}</button>
@@ -50,9 +50,13 @@ export function createHud({ host, t, emit, sound, lang }) {
     btn.camera.setAttribute('aria-label', t('hud.camera'));
     btn.list.setAttribute('aria-label', t('hud.list'));
     btn.speed.setAttribute('aria-label', t('hud.speed', { n: speed }));
+    r.clockBox.setAttribute('aria-label', t('hud.clock'));
+    r.moneyBox.setAttribute('aria-label', t('hud.money'));
+    r.list.setAttribute('aria-label', t('hud.flights'));
     r.hArr.textContent = t('hud.arrivals');
     r.hDep.textContent = t('hud.departures');
     r.chainBox.title = t('hud.chain');
+    r.chainBox.setAttribute('aria-label', t('hud.chain'));
     last.arr = last.dep = null;
   }
   btn.pause.addEventListener('click', () => { sound('tap'); emit('pause', true); });
@@ -109,7 +113,7 @@ export function createHud({ host, t, emit, sound, lang }) {
       });
       const money = Math.round(state.money ?? 0);
       once('money', money, v => {
-        if (last.shownMoney !== undefined && v > last.shownMoney) {
+        if (last.shownMoney !== undefined && v > last.shownMoney && !reducedMotion()) {
           r.gain.textContent = `+${moneyText(v - last.shownMoney)}`;
           r.gain.classList.remove('rise'); void r.gain.offsetWidth; r.gain.classList.add('rise');
         }

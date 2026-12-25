@@ -14,15 +14,25 @@ const state = {
   planes: [{ id: 'a', flight: 'GU 214', phase: 'parked' }, { id: 'b', flight: 'EI 87', phase: 'approach', late: true }],
 };
 const report = { stars: 3, points: 8420, money: 9650, onTime: 0.92, happy: 0.87, flights: 14, pax: 1260, tips: ['goArounds', 'fly'] };
+const logbook = {
+  v: 1,
+  types: ['prop', 'regio', 'narrow', 'wide'],
+  airlines: ['gutland', 'eislek', 'minett'],
+  places: ['Paräis', 'Frankfurt', 'Wien', 'London', 'Porto', 'Teneriffa'],
+  landings: { n: 5, perfect: 2, types: ['prop', 'narrow'], best: { stars: 3, vs: 0.72, offset: 1.4, dist: 390, type: 'narrow' } },
+  rec: { days: 6, perfectDays: 3, points: 8420, money: 9650, chain: 11, flights: 14, pax: 1260, totalFlights: 58, totalPax: 5420, totalTons: 190 },
+  goals: ['first_day', 'first_perfect', 'streak_5', 'tier_2', 'flights_10', 'flights_50', 'pax_1000', 'first_landing', 'butter_landing', 'perfect_landing'],
+};
 
 export const fake = {
-  state, career,
+  state, career, logbook,
   pins: n => POS.slice(0, n).map(([fx, fy], i) => ({ id: `p${i}`, fx, fy, want: WANTS[i % WANTS.length], patience: [0.9, 0.7, 0.4, 0.15, 1, 0.6][i % 6], canFly: i % 7 === 0 })),
   data: name => ({
-    title: { hasSave: true, day: 4, best: 8420 },
+    title: { hasSave: true, day: 4, best: 8420, logbook },
     daystart: { day: 4, forecast: { weather: 'clouds', time: 'morning' }, flights: schedule, newAirline: 'eislek' },
     report: { day: 3, report, record: true },
-    airport: { career },
+    airport: { career, logbook },
+    logbook: { logbook },
     landing: { result: { landed: true, stars: 2, vs: -1.8, offset: 2.4, dist: 420, bounce: false } },
     practice: {}, pause: {}, settings: {}, credits: {},
   }[name] ?? {}),

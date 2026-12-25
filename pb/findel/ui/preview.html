@@ -56,7 +56,7 @@ function show(name) {
   else ui.screen(name, fake.data(name));
   if (name === 'pause') ui.hud(fake.state, fake.career);
 }
-for (const name of ['title', 'daystart', 'hud', 'pause', 'report', 'airport', 'settings', 'credits', 'practice', 'landing']) {
+for (const name of ['title', 'daystart', 'hud', 'pause', 'report', 'airport', 'logbook', 'settings', 'credits', 'practice', 'landing']) {
   const b = document.createElement('button'); b.textContent = name; b.onclick = () => show(name); dev.appendChild(b);
 }
 for (const [label, fn] of [['lb/en', () => ui.setLang(ui.node.lang === 'lb' ? 'en' : 'lb')], ['theme', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; }],
