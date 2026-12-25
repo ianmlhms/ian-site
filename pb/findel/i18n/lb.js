@@ -392,4 +392,5 @@ export default {
   'stars.late': 'Méi Stäre kriss du, wann d\'Fligere pünktlech fortfléien.', 'stars.happy': 'Méi Stäre kriss du, wann d\'Passagéier méi zefridde sinn.',
   'event.bird.horn': 'Tuten', 'event.bagCart.helper': 'Hëllef ruffen', 'event.schoolTerrace.tour': 'Ronderëm féieren', 'event.teddyBear.visit': 'Bei d\'Kand bréngen', 'event.bagJam.technician': 'Techniker ruffen',
   'why.firstJob': 'Deng éischt Aarbecht ass schif gaangen oder leie bliwwen, dofir héchstens zwee Stären.',
+  'does.near': 'niewent dem Terminal: +12 % pro Depart',
 };

@@ -58,7 +58,8 @@ export function doesLine(t, career, id) {
   const vars = key => ({ a: after[key], b: before[key] });
   const euros = after.euros - before.euros;
   if (entry.kind === 'stand') {
-    return changed('planes') ? line('planes', vars('planes'), 'planes', euros) : line('stands', vars('stands'), 'planes', euros);
+    const base = changed('planes') ? line('planes', vars('planes'), 'planes', euros) : line('stands', vars('stands'), 'planes', euros);
+    return after.nearStands > before.nearStands ? { ...base, text: `${base.text} · ${t('does.near')}` } : base;
   }
   if (entry.kind === 'staff') return line(`staff.${id.split(':')[0]}`, vars('answerSeconds'), 'help', (before.answerSeconds - after.answerSeconds) * 100);
   if (changed('turnSeconds')) return line('ready', vars('turnSeconds'), 'faster', (before.turnSeconds - after.turnSeconds) * 150 + euros);
