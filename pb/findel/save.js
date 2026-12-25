@@ -2,6 +2,7 @@
 // Record { v:1, tb, t, c:career, l?:logbook }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
 import { newCareer, CATALOG_BY_ID, AIRLINES, MAX_TIER } from './sim/career.js';
 import { GOAL_BY_ID } from './sim/goals.js';
+import { LESSONS } from './sim/hands.js';
 import { THEME_BY_ID } from './sim/themes.js';
 import { ENDLESS_PROJECT_BY_ID, ENDLESS_GOAL_BY_ID } from './sim/endless.js';
 import { EXTRA_ACTIVITY_BY_ID, validPresetsFor } from './extra/catalog.js';
@@ -99,6 +100,7 @@ export function repair(career) {
     rep: Number.isFinite(career.rep) ? Math.max(1, Math.min(5, career.rep)) : fresh.rep,
     owned: [...new Set(Array.isArray(career.owned) ? career.owned : [])].filter(id => Object.hasOwn(CATALOG_BY_ID, id)),
     goals: [...new Set(Array.isArray(career.goals) ? career.goals : [])].filter(id => Object.hasOwn(GOAL_BY_ID, id)),
+    lessons: LESSONS.filter(id => Array.isArray(career.lessons) && career.lessons.includes(id)),
     contracts: { ...fresh.contracts, ...contracts } };
   if (typeof career.lastTheme === 'string' && Object.hasOwn(THEME_BY_ID, career.lastTheme)) out.lastTheme = career.lastTheme;
   const endless = validateEndless(career.endless);
