@@ -89,6 +89,7 @@ const COLOUR = /* glsl */`{
     vec2 g = f / vec2(1.8, pat == 3.0 ? 1.75 : 2.1), id = floor(g); float pane = cellBox(g, vec2(0.468, 0.462), far), r = h21(id); pane = mix(pane, 0.9, far * 0.5);
     float lvl = fract(vW.y / 5.0), deep = smoothstep(0.0, 0.16, lvl) * smoothstep(1.0, 0.9, lvl);
     vec3 tint = pat == 3.0 ? vec3(0.055, 0.115, 0.125) : vec3(0.060, 0.150, 0.150); vec3 mirrored = uSky.rgb * mix(0.55, 1.0, clamp(0.5 + 0.03 * (vW.y - 6.0) + 0.25 * (n.g - 0.5), 0.0, 1.0));
+    if (pat == 11.0) mirrored *= vec3(0.50, 0.68, 0.64);
     vec3 pc = mix(tint * (0.75 + 0.6 * deep), mirrored, clamp(fres * 0.9 + 0.20 + 0.10 * (r - 0.5), 0.0, 0.92));
     c = mix(c, pc, pane); glass = pane;
     float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * (pat == 11.0 ? 0.78 + 0.3 * h21(vec2(floor(g.x / 5.0), floor(vW.y / 5.0))) : mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far)) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05);

@@ -17,16 +17,15 @@ function terminalA(s) {
     const [za, ta, ba] = cut[i - 1], [zb, tb, bb] = cut[i];
     s.quad([X0, tb, zb], [X1, tb, zb], [X1, ta, za], [X0, ta, za], 0x74797a, i > 3 && i < 7 ? PAT.panels : PAT.panels, { v0: -zb });
     s.quad([X0, ba, za], [X1, ba, za], [X1, bb, zb], [X0, bb, zb], 0xd9ddc8, PAT.soffit, { v0: za });
-    s.quad([X0, ba, za], [X0, bb, zb], [X0, tb, zb], [X0, ta, za], 0x667071, PAT.panels, { u0: za, uv: [[za, ba], [zb, bb], [zb, tb], [za, ta]] });
-    s.quad([X1, bb, zb], [X1, ba, za], [X1, ta, za], [X1, tb, zb], 0x667071, PAT.panels, { uv: [[zb, bb], [za, ba], [za, ta], [zb, tb]] });
+    s.quad([X0, ba, za], [X0, bb, zb], [X0, tb, zb], [X0, ta, za], 0x9db6a2, PAT.panels, { u0: za, uv: [[za, ba], [zb, bb], [zb, tb], [za, ta]] });
+    s.quad([X1, bb, zb], [X1, ba, za], [X1, ta, za], [X1, tb, zb], 0x9db6a2, PAT.panels, { uv: [[zb, bb], [za, ba], [za, ta], [zb, tb]] });
   }
-  s.quad([X1, 24.9, -658.5], [X0, 24.9, -658.5], [X0, 25.4, -658.5], [X1, 25.4, -658.5], 0x5a6162); s.quad([X0, 24.6, -537.5], [X1, 24.6, -537.5], [X1, 25.3, -537.5], [X0, 25.3, -537.5], 0x5a6162);
+  s.quad([X1, 24.9, -658.5], [X0, 24.9, -658.5], [X0, 25.4, -658.5], [X1, 25.4, -658.5], 0x7f9585); s.quad([X0, 24.6, -537.5], [X1, 24.6, -537.5], [X1, 25.3, -537.5], [X0, 25.3, -537.5], 0x7f9585);
   for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) { const x = 714 + k * 8.8, z = [-631, -600, -567][r]; s.box(x, z, 4.6, 4.6, 23.6, 25.1, 0xcfd3d0, PAT.plain, { roof: 0x7f98a0, roofPat: PAT.glass }); s.box(x, z + 9, 5.4, 3, 23.6, 24.9, 0x8c9192, PAT.ribs, { roof: 0x6b7072 }); }
   for (const z of [-650, -640]) for (let k = 0; k < 5; k++) if (z > -645 || k % 4 === 0) s.tube(700.5 + k * 24.6, z + 0.2, 0.75, 0.75, land - 1, z > -645 ? 20.4 : 22.6, 0xb9bdb9, { seg: 8 });
-  for (let k = 0; k <= 12; k++) { const x = 699.5 + k * 8.2; for (const d of [-2.6, 2.6]) s.beam([x, 10.4, -542], [x + d, 24.7, -538.6], 0.42, 0xd6d9d6); }
-  s.word('FINDEL', 749, 16.6, -642.3, Math.PI, 3.6, 0xf4f7ee, { depth: 0.35 }); s.word('AEROPORT DE LUXEMBOURG', 730, 17.6, -545, 0, 2.7, 0xf4f7ee, { depth: 0.3 });      // hangs behind the apron glass, pale here so it can be read from above
+  s.word('FINDEL', 749, 16.6, -642.3, Math.PI, 3.6, 0xf4f7ee, { depth: 0.35 }); s.word('AEROPORT DE LUXEMBOURG', 734, 18.2, -545, 0, 3.2, 0xf4f7ee, { depth: 0.3 });      // hangs behind the apron glass, pale here so it can be read from above
   /* gate wing */
-  s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.8, TEAL, PAT.glass, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.8, 10.7, 0xdfe2de, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
+  s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.2, TEAL, PAT.hall, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.2, 10.7, 0xc2c3bd, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
   s.prism(rect(674.2, -554, 823.8, -528.6), 3.9, 4.6, 0xdfe2de, 0, { roof: 0xc9ccc8, roofPat: 0 });
   /* the forecourt is a deck at the level of the avenue, 10 m above the apron: kerb, two lanes, bollards, bus shelters */
   s.seed = 1; s.prism(rect(676, -684, 850, -642), 0, land, 0xa7a196, PAT.stone, { roof: 0xb7b0a3, roofPat: PAT.stone }); const strip = (x0, z0, x1, z1, c, up = 0.06) => s.quad([x0, land + up, z1], [x1, land + up, z1], [x1, land + up, z0], [x0, land + up, z0], c);
@@ -40,7 +39,7 @@ function terminalA(s) {
 function pier(s) {
   const SLAB = 0xa3a49f, RIB = 0xd3d1c8, STEEL = 0x7b858c;
   s.within('zone:pier', () => {
-    s.seed = 8; s.prism(rect(458.4, -566, 471.6, -415.5), 0, 6.7, TEAL, PAT.glass, { roof: null }); s.prism(rect(457.4, -566.6, 472.6, -409.4), 6.7, 7.9, SLAB, PAT.panels, { roof: 0xb3b4ae, roofPat: PAT.gravel, bottom: true });
+    s.seed = 8; s.prism(rect(458.4, -566, 471.6, -415.5), 0, 6.7, TEAL, PAT.hall, { roof: null }); s.prism(rect(457.4, -566.6, 472.6, -409.4), 6.7, 7.9, SLAB, PAT.panels, { roof: 0xb3b4ae, roofPat: PAT.gravel, bottom: true });
     s.prism(rect(457.4, -425, 458.8, -409.4), 0, 6.7, SLAB, PAT.panels, { roof: null }); s.tube(471.6, -410.4, 0.45, 0.45, 0, 6.7, SLAB, { seg: 8 });
     s.seed = 9; const N = 6, X = (k) => 472.4 + (674.6 - 472.4) * k / N, Y = (k) => 2.7 + 1.4 * k / N, z0 = -561.6, z1 = -553.4;
     for (let k = 0; k < N; k++) {
@@ -56,7 +55,7 @@ function pier(s) {
   for (const { id, x, z } of STANDS) {
     if (id[0] === 'B') s.within(`stand:${id}`, () => {
       s.seed = 1; const e = x > 465 ? 1 : -1, wall = 465 + e * 6.6, X = wall + e * 2.8, low = Math.max(-552, Math.min(-420, z)), top = low - 8.5, face = (px, flip, colour, pat) => { const q = [[px, 0, low], [px, 3.6, top], [px, 6.4, top], [px, 2.8, low]]; s.quad(...(flip ? [q[1], q[0], q[3], q[2]] : q), colour, pat); };
-      face(X, e < 0, 0x3f6158, PAT.glass); s.quad(...(e > 0 ? [[wall, 2.8, low], [X, 2.8, low], [X, 6.4, top], [wall, 6.4, top]] : [[X, 2.8, low], [wall, 2.8, low], [wall, 6.4, top], [X, 6.4, top]]), 0x8fa39c, PAT.glass);
+      face(X, e < 0, 0x2f4a43, 0); s.quad(...(e > 0 ? [[wall, 2.8, low], [X, 2.8, low], [X, 6.4, top], [wall, 6.4, top]] : [[X, 2.8, low], [wall, 2.8, low], [wall, 6.4, top], [X, 6.4, top]]), 0x8fa39c, PAT.glass);
       s.quad(...(e > 0 ? [[wall, 0, low], [X, 0, low], [X, 2.8, low], [wall, 2.8, low]] : [[X, 0, low], [wall, 0, low], [wall, 2.8, low], [X, 2.8, low]]), 0x22282a);
       s.box(465 + e * 8.1, top - 2.2, 3, 4.6, 2.3, 6.9, 0xb9b8b2, PAT.stone, { bottom: true }); s.word(id[0] + id.slice(1).padStart(2, '0'), X, 3.2, (low + top) / 2, -e * Math.PI / 2, 1.7, 0xf2f5ef, { depth: 0.12 });
     });

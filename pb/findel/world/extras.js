@@ -49,7 +49,7 @@ function bought(home, chunk) {
     for (let k = 0; k < 6; k++) { const x = 689 + k * 7, z = -533.5 - (k % 2) * 4; s.tube(x, z, 0.08, 0.08, y, y + 2.6, 0xe8e8e4, { seg: 4 }); s.tube(x, z, 2, 0.1, y + 2.4, y + 3.2, [0xd6455a, 0xf0b52c, 0x2f8fb3][k % 3], { seg: 8 }); s.tube(x, z, 0.8, 0.8, y + 0.9, y + 1, 0xf2f2ee, { seg: 6, cap: 0xf2f2ee }); }
   });
   /* the terminal grows eastwards along the avenue and gets a glass lounge on the wing */
-  [[818, -628, 24, 30, 16], [748, -545, 30, 11, 15.4], [818, -594, 24, 30, 16], [786, -545, 30, 11, 15.4]].forEach(([x, z, w, d, top], i) => s.within(`item:terminal:${i + 1}`, () => { s.seed = 7 + i; const y0 = i % 2 ? 10.7 : 0; s.box(x, z, w, d, y0, top, 0x6f9a98, PAT.hall); s.box(x, z, w + 3, d + 3, top, top + 1.1, 0x667071, PAT.panels, { roof: 0x74797a, roofPat: PAT.louvre, bottom: true }); }));
+  [[818, -628, 24, 30, 16], [748, -545, 30, 11, 14], [818, -594, 24, 30, 16], [786, -545, 30, 11, 14]].forEach(([x, z, w, d, top], i) => s.within(`item:terminal:${i + 1}`, () => { s.seed = 7 + i; const y0 = i % 2 ? 10.7 : 0; s.box(x, z, w, d, y0, top, 0x6f9a98, PAT.hall); s.box(x, z, w + 3, d + 3, top, top + 1.1, 0x667071, PAT.panels, { roof: 0x74797a, roofPat: PAT.louvre, bottom: true }); }));
   [0, 1, 2].forEach((i) => s.within(`item:shops:${i + 1}`, () => { s.seed = 1; const x = 716 + i * 34, z = -652; s.box(x, z, 12, 5, LAND, LAND + 3.3, 0xf1ede4, PAT.glass, { roof: 0x8b8e8b }); s.box(x, z - 3.3, 12.6, 1.8, LAND + 2.7, LAND + 2.95, [0xd6455a, 0x2f8fb3, 0xf0b52c][i], 0, { bottom: true }); s.word(['CAFE', 'SHOP', 'KIOSK'][i], x, LAND + 3.9, z - 2.4, Math.PI, 1.3, 0xf4f7ee); }));
   /* the second tower: slim, higher than the old one, with a slanted cap */
   const t = chunk(330, -585); t.within('item:tower2', () => {
