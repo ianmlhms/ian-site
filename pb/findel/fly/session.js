@@ -148,7 +148,7 @@ const JOB_WIDE = 19;          // metres beside the centre line that still count 
 /** Four frames on the short approach of a job, all in sight from the first second. */
 function jobGates(type, s0) {
   const span = APPROACH.aim - 100 - s0, size = type.span + 8;
-  return [0.22, 0.45, 0.68, 0.9].map((k, index) => { const s = s0 + span * k; return { s, y: Math.max(pathY(s), size * 0.45), size, state: 0, index }; });
+  return [0.3, 0.5, 0.7, 0.9].map((k, index) => { const s = s0 + span * k; return { s, y: Math.max(pathY(s), size * 0.45), size, state: 0, index, bright: true }; });
 }
 
 function gatesFor(type, s0) {

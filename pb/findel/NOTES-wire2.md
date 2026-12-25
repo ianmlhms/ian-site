@@ -91,3 +91,57 @@
 - `takeoff.fact.rotate`: `Ofhiewen`
 
 Browser test: `FINDEL_PLAY=1 node scripts/flows/findel_activities.mjs` plays each activity (first preset) with a bot through mouse and keys, then a practice landing and its replay.
+
+## Jobs by hand in the day: new or changed Luxembourgish texts
+- `v_wind`: Säitewand!
+- `v_wet`: Naass Pist
+- `v_dusk`: Owes mat Luuchten
+- `v_big`: Grousse Fliger
+- `r_hands`: Du hues net gesteiert: de Pilot flitt nach eng Ronn.
+- `jobHard`: Haart opgesat: zéi méi fréi erop.
+- `jobLong`: Ze wäit geflunn: komm méi fréi erof.
+- `flareJobKeys`: Elo: lues erop! (Feil erop)
+- `flareJobTouch`: Elo: Fanger lues no uewen!
+- `again`: Nach eng Kéier fléien
+- `ok`: Weider
+- `landing.watchAgain`: Film kucken
+- `variety.wind`: Säitewand!
+- `variety.wet`: Naasse Buedem
+- `variety.dusk`: Owes mat Luuchten
+- `variety.captain`: Ellege Pilot!
+- `variety.big`: Grousse Fliger
+- `pushback.job.start`: Dréck op „Drécken“.
+- `pushback.job.follow`: Dréck do hin, wou de wäisse Feil weist.
+- `pushback.job.done`: Fäerdeg! Den Trakter fiert ewech.
+- `marshaller.job.straight`: Gutt esou!
+- `marshaller.job.left`: ← Lénks halen
+- `marshaller.job.right`: Riets halen →
+- `marshaller.job.slow`: Lues
+- `marshaller.job.stop`: STOPP!
+- `marshaller.job.braking`: Hie bremst …
+- `pushback.end.good3`: Perfekt: genee wéi de Feil!
+- `pushback.end.good2`: Gutt gemaach!
+- `pushback.end.good1`: Ukomm, awer net ëmmer wéi de Feil.
+- `pushback.end.off`: Net wéi de Feil: de Fluchhafe mécht dat fäerdeg.
+- `pushback.end.time`: Ze lues: de Fluchhafe mécht dat fäerdeg.
+- `pushback.end.idle`: Näischt gedréckt: de Fluchhafe mécht dat.
+- `marshaller.end.good3`: Perfekt ageparkt!
+- `marshaller.end.good2`: Gutt ageparkt!
+- `marshaller.end.good1`: Si steet, awer e bëssen niewendrun.
+- `marshaller.end.far`: Ze wäit nieft dem Stréch: keng Stären.
+- `marshaller.end.over`: Kee STOPP: si steet schif iwwer dem Stréch!
+- `marshaller.end.idle`: Kee STOPP vun dir: de Fluchhafe mécht dat.
+- `takeoff.end.good3`: Perfekte Start!
+- `takeoff.end.good2`: Flotte Start!
+- `takeoff.end.good1`: An der Loft, awer wackeleg.
+- `takeoff.end.good0`: An der Loft, awer ganz schif: keng Stären.
+- `takeoff.end.side`: Niewent d’Pist gerullt: keng Stären.
+- `takeoff.end.end`: D’Pist war eriwwer: keng Stären.
+- `takeoff.end.slow`: Ze lues ginn: keng Stären.
+- `takeoff.end.idle`: Kee Gas: den Tuerm mécht dat.
+- `howto.push.touch.1`: Tipp op „Drécken“: den Trakter dréckt.
+- `howto.push.touch.2`: Zéi mam Daum do hin, wou de wäisse Feil weist.
+- `howto.push.touch.3`: Um Enn léisst den Trakter eleng lass.
+- `howto.push.keys.1`: Feil erop: den Trakter dréckt.
+- `howto.push.keys.2`: Dréck d’Feiler do hin, wou de wäisse Feil weist.
+- `howto.push.keys.3`: Um Enn léisst den Trakter eleng lass.

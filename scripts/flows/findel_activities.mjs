@@ -81,7 +81,7 @@ async function playToEnd({ page, id }) {
     } else if (id === "pushback") {
       const drive = want.y > 0.2 ? 1 : want.y < -0.2 ? -1 : 0;
       if (drive !== pushing) { await lift(); if (pushing) await button(pushing > 0 ? /Drécken|Push/ : /No vir|Forward/).click(); if (drive) await button(drive > 0 ? /Drécken|Push/ : /No vir|Forward/).click(); pushing = drive; }
-      await stick(want.x, 0);
+      await stick(-want.x, 0);   // on screen right = tail right
     } else if (id !== "replay") {
       await stick(want.x, want.y);
       if (id === "heli") { await key("KeyR", want.up > 0.2); await key("KeyF", want.down > 0.2); }

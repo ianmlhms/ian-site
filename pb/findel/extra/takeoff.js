@@ -308,7 +308,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     }
     hud.setDial('spd', speedOf(b.V), ss.phase === 'rotate' ? 'good' : '');
     hud.setDial('alt', heightOf(b.y));
-    if (elapsed > 3.2 && !ss.done) hud.setHint(tr(ss.hint));
+    if (elapsed > 3.2 && !ss.done && !ending) hud.setHint(tr(ss.hint));
     if (job && ss.phase === 'lineup' && elapsed > 30 && !ending && !finishedSent) { finishedSent = true; hud.setHint(tr('takeoff.end.idle')); ending = { left: 2.4, res: null }; }
   }
 

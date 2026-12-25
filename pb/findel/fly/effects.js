@@ -26,7 +26,7 @@ export function createGates(THREE, max = 14) {
         let a, size = g.size, r = SIGN[0], gr = SIGN[1], b = SIGN[2];
         if (g.state === 0) {
           age[i] = 0;
-          a = next ? 0.95 : 0.5 * clamp(1 - (ahead - 900) / 3800, 0.25, 1); if (next) size *= 1 + 0.02 * Math.sin(t * 5); next = false;
+          a = next ? 0.95 : g.bright ? 0.8 : 0.5 * clamp(1 - (ahead - 900) / 3800, 0.25, 1); if (next) size *= 1 + 0.02 * Math.sin(t * 5); next = false;
         } else { age[i] += dt; a = clamp(1 - age[i] / 0.4, 0, 1) * 0.75; if (g.state === 1) { r = 0.08; gr = 0.9; b = 0.25; } else { a *= 0.35; } }
         m.compose(p.set(frame.x(g.s), g.y, frame.z(0)), q, k.set(size, size, size)); mesh.setMatrixAt(i, m);
         glow.setXYZW(i, r, gr, b, a);
