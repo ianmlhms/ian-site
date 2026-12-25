@@ -9,12 +9,12 @@ const SKY = `
     fSky += hemisphereLights[ 0 ].skyColor; fGround += hemisphereLights[ 0 ].groundColor * .7;
   #endif
   vec3 fMirror = mix( fGround, mix( fSky * 1.15, fSky * .7, saturate( fUp ) ), smoothstep( -.06, .1, fUp ) ) * RECIPROCAL_PI;
-  outgoingLight += fMirror * ( GLOSS_A + GLOSS_B * fF );
+  outgoingLight += fMirror * ( GLOSS_A + GLOSS_B * fF ) GLASSY;
   #include <opaque_fragment>`;
 
 export function patchGloss(material, a, b, glow = false) {
   material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', SKY.replace('GLOSS_A', a.toFixed(3)).replace('GLOSS_B', b.toFixed(3)));
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', SKY.replace('GLOSS_A', a.toFixed(3)).replace('GLOSS_B', b.toFixed(3)).replace('GLASSY', glow === true && a < .05 ? '* ( 1. + 3. * vGlow )' : ''));
     if (!glow) return;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vGlow;');
@@ -27,7 +27,8 @@ const WARM = 0xffcf8a;
 export const skinMaterial = (THREE, map, glowMap) => patchGloss(new THREE.MeshStandardMaterial({ map, emissiveMap: glowMap, emissive: WARM, emissiveIntensity: 0, vertexColors: true, roughness: .4, metalness: 0 }), .035, .5);
 export const glassMaterial = (THREE) => patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: 0, emissive: WARM, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), .1, 1.1, true);
 /* vertex-coloured vehicles and people */
-export const paintMaterial = (THREE, opt = {}) => patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: 0, ...opt }), .03, .3);
+export const paintMaterial = (THREE, opt = {}, glass = false) => patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: 0, ...opt }), .03, .3, glass);
+/* vehicles use the glow attribute as 'glassy' */
 
 let blurTexture = null;
 export function propBlurMaterial(THREE) {
