@@ -95,7 +95,7 @@ const FRAGMENT = `
       c = paintLightW(albedo * (within ? 1.0 : 1.0 - 0.12 * uWet), N, mix(within ? 0.55 : 1.0, 0.8, uCloud * 0.6), within ? 0.95 : 1.15, vWorld);
       if (within) c = mix(c, albedo * vec3(1.06, 0.98, 0.82) * (0.72 + 0.34 * abs(N.y) + 0.12 * N.x), uNight);
       else if (${is('paint')}) c += mirrored(N, V) * 0.10 * pow(1.0 - facing, 2.0) * (1.0 - uNight);
-      else if (${is('window')}) { c = mix(c, mirrored(N, V), 0.26 + 0.4 * pow(1.0 - facing, 3.0)); c = mix(c, vec3(0.95, 0.82, 0.55) * 0.62, 0.85 * uNight); }
+      else if (${is('window')}) { c = mix(c, mirrored(N, V), 0.26 + 0.4 * pow(1.0 - facing, 3.0)); c = mix(c, mix(vec3(0.30, 0.20, 0.14), vec3(0.98, 0.84, 0.60), smoothstep(0.12, 0.95, vUse.z)) * 0.80, 0.85 * uNight); }
       else if (${is('head')}) c = mix(max(c, vec3(0.80, 0.82, 0.84)), vec3(1.0, 0.98, 0.90), uNight);
       else if (${is('tail')}) c = max(c, mix(vec3(0.62, 0.03, 0.03) * uNight, vec3(1.0, 0.16, 0.10), vBrake));
     }

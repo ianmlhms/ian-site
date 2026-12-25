@@ -133,6 +133,7 @@ function createSkin(xr, xf) {
 
 /** A patch of the skin: t0..t1, y0..y1 (numbers, or functions of t for a slanted edge). */
 function patch(m, skin, side, t0, t1, y0, y1, color, { kind = KIND.paint, nt = 1, ny = 1, off = 0, uv = null, move = 0, p = 0, q = 0 } = {}) {
+  if (kind === KIND.window && !uv) uv = [0, 0, 1, 1];      // (its height: the light behind it is brighter at the top)
   const lo = typeof y0 === 'function' ? y0 : () => y0, hi = typeof y1 === 'function' ? y1 : () => y1, grid = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nt; i++) {
     const t = lerp(t0, t1, i / nt), y = lerp(lo(t), hi(t), j / ny), { p: P, n } = skin.at(side, t, y, off);
@@ -144,11 +145,11 @@ function patch(m, skin, side, t0, t1, y0, y1, color, { kind = KIND.paint, nt = 1
 /** One side of a section from x0 to x1: the lower panel with its stripes and arches, the dark band with its windows, the doors, the edge of the roof. */
 function buildSide(m, skin, side, x0, x1, { arches, doors, windows, stripes }, fine) {
   const inDoor = (x) => (side > 0 ? doors : []).find((d) => x > d[0] && x < d[1]);
-  const archAt = (x) => arches.find((a) => Math.abs(x - a) < ARCH - 1e-6);
+  const archAt = (x) => (fine ? arches.find((a) => Math.abs(x - a) < ARCH - 1e-6) : undefined);      // (far away: a dark disc on the panel, buildWheel)
   const breaks = new Set([x0, x1]);
   for (const s of stripes) breaks.add(s.x0);
   if (side > 0) for (const d of doors) { breaks.add(d[0]); breaks.add(d[1]); }
-  for (const a of arches) { const n = fine ? 12 : 4; for (let i = 0; i <= n; i++) breaks.add(a - Math.cos((i / n) * Math.PI) * ARCH); }
+  if (fine) for (const a of arches) for (let i = 0; i <= 12; i++) breaks.add(a - Math.cos((i / 12) * Math.PI) * ARCH);
   let list = [...breaks].filter((x) => x >= x0 - 1e-6 && x <= x1 + 1e-6).sort((a, b) => a - b).filter((x, i, l) => !i || x - l[i - 1] > 0.004);
   for (let i = 0; i + 1 < list.length; i++) {                          // the lower panel
     const a = list[i], b = list[i + 1], mid = (a + b) / 2, color = paintAt(stripes, mid);
@@ -219,7 +220,7 @@ function buildFront(m, skin, fine) {
     // the head light: a slanted eye round the corner
     const h0 = T(0.60), h1 = lerp(a3, a4, 0.38), low = (t) => lerp(0.80, 0.76, clamp01((h0 - t) / (h0 - h1))), high = (t) => lerp(0.855, 0.985, clamp01((h0 - t) / (h0 - h1)));
     if (fine) patch(m, skin, side, h1 - 0.03, h0 + 0.03, (t) => low(t) - 0.025, (t) => high(t) + 0.025, COL.band, { nt: 5, off: 0.006, kind: KIND.dark });
-    patch(m, skin, side, h1, h0, low, high, COL.lamp, { nt: fine ? 5 : 1, off: 0.013, kind: KIND.head });
+    patch(m, skin, side, h1, h0, low, high, COL.lamp, { nt: fine ? 5 : 3, off: fine ? 0.013 : 0.05, kind: KIND.head });
     if (fine) { patch(m, skin, side, T(0.78), T(0.62), 0.42, 0.50, COL.lamp, { off: 0.01, kind: KIND.head }); patch(m, skin, side, lerp(a3, a4, 0.1), lerp(a3, a4, 0.34), 0.78, 0.98, COL.amber, { off: 0.012, kind: KIND.amber }); }
     const halo = 0.62, hx = NOSE + 0.03, hz = 0.82 * side, hy = 0.88;
     m.quad([hx, hy - halo, hz - halo], [hx, hy - halo, hz + halo], [hx, hy + halo, hz + halo], [hx, hy + halo, hz - halo], [1, 0, 0], COL.lamp, KIND.halo, { uv: [[-1, -1], [1, -1], [1, 1], [-1, 1]] });
@@ -248,7 +249,7 @@ function buildBack(m, skin, xr, fine) {
     patch(m, skin, side, 0, a1, 1.42, Y.band, COL.band);
     patch(m, skin, side, 0, a2, Y.band, Y.roof, COL.white, { nt: fine ? 4 : 2, ny: fine ? 4 : 2 });
     patch(m, skin, side, 0, 0.84, 1.56, 2.30, COL.glass, { kind: KIND.window, off: 0.006 });
-    const lamp = (y0, y1, color, kind) => patch(m, skin, side, lerp(a1, a2, 0.12), lerp(a1, a2, 0.72), y0, y1, color, { kind, nt: fine ? 4 : 1, off: 0.02 });
+    const lamp = (y0, y1, color, kind) => patch(m, skin, side, lerp(a1, a2, 0.12), lerp(a1, a2, 0.72), y0, y1, color, { kind, nt: fine ? 4 : 2, off: fine ? 0.02 : 0.05 });
     if (fine) { patch(m, skin, side, lerp(a1, a2, 0.02), lerp(a1, a2, 0.82), 0.80, 1.50, COL.band, { nt: 6, off: 0.006 }); lamp(1.32, 1.46, COL.tail, KIND.tail); lamp(1.17, 1.29, COL.amber, KIND.amber); lamp(0.84, 0.95, COL.clear, KIND.paint); }
     lamp(fine ? 0.98 : 0.86, fine ? 1.14 : 1.44, COL.tail, KIND.tail);
     if (fine) { patch(m, skin, side, 0.55, 0.85, 0.40, 0.48, COL.tail, { off: 0.01, kind: KIND.tail }); for (let i = 0; i < 4; i++) patch(m, skin, side, 0, 0.62, 0.98 + i * 0.085, 1.03 + i * 0.085, COL.podDark, { off: 0.006 }); patch(m, skin, side, 0, 0.26, 0.66, 0.78, COL.plate, { off: 0.012 }); }
@@ -271,8 +272,8 @@ function buildRoof(m, skin, ts, pods, fine) {
 }
 
 function buildWheel(m, x, side, steered, fine) {
-  const opt = { move: steered ? MOVE.steered : MOVE.wheel, p: x, q: steered ? (W - 0.17) * side : 0 }, zo = (W - 0.03) * side, zi = zo - WHEEL.width * side, y = WHEEL.r, R = WHEEL.r, seg = fine ? 20 : 8;
-  if (!fine) { m.ring(x, y, R, zo, 0.26, zo, seg, side, COL.rubber, KIND.dark, {}); m.ring(x, y, 0.26, zo, 0, zo, 6, side, COL.rim, KIND.dark, {}); return; }
+  const opt = { move: steered ? MOVE.steered : MOVE.wheel, p: x, q: steered ? (W - 0.17) * side : 0 }, zo = (W - 0.03) * side, zi = zo - WHEEL.width * side, y = WHEEL.r, R = WHEEL.r, seg = 20;
+  if (!fine) { const z = (W + 0.02) * side; m.ring(x, y, R + 0.05, z, 0.26, z, 10, side, COL.rubber, KIND.dark, {}); m.ring(x, y, 0.26, z, 0, z, 6, side, COL.rim, KIND.dark, {}); return; }
   m.tube([{ c: [x, y, zi], r: R }, { c: [x, y, zo - 0.03 * side], r: R }].sort((a, b) => a.c[2] - b.c[2]), 'z', seg, COL.rubber, KIND.dark, opt);
   m.ring(x, y, R, zo - 0.03 * side, R - 0.03, zo, seg, side, COL.rubber, KIND.dark, opt);
   m.ring(x, y, R - 0.03, zo, 0.315, zo, seg, side, [0.10, 0.10, 0.105], KIND.dark, opt);
