@@ -97,7 +97,7 @@ export function createHud({ text, act }) {
       easy = isEasy; words(); shown = null; lastV = lastH = -1; lastKeys = ""; hint.hidden = true; call.className = "ff-call"; host.hidden = true; host.innerHTML = ""; skip.hidden = true; brake.hidden = true; root.classList.remove("ff-bars");
       bar.hidden = false; pad.hidden = false; lever.hidden = keys.hidden = easy; vNode.lastElementChild.textContent = easy ? "km/h" : "kt";
     },
-    frames(on) { $('[data-f="frames"]').setAttribute("aria-pressed", String(on)); },
+    frames(on, locked = false) { const b = $('[data-f="frames"]'); b.setAttribute("aria-pressed", String(on)); b.hidden = locked; b.disabled = locked; },
     dials(b, vref, input, state) {
       const v = Math.round(easy ? b.V * 3.6 / 5 : b.V / KT) * (easy ? 5 : 1), h = b.y / FT, hh = h > 200 ? Math.round(h / 20) * 20 : h > 50 ? Math.round(h / 5) * 5 : Math.round(h);
       if (v !== lastV) { vNode.firstElementChild.textContent = v; lastV = v; } if (hh !== lastH) { hNode.firstElementChild.textContent = hh; lastH = hh; }

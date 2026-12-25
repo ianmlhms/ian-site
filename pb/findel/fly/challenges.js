@@ -211,12 +211,11 @@ export function evaluateChallenge(idOrCh, result) {
 
 /** Pure immutable update of saved challenge medals ({ [id]: 1..3 }). */
 export function bestMedals(prev = {}, id, medals) {
-  if (!CHALLENGE_BY_ID[id]) return { ...prev };
-  const clamped = Math.max(0, Math.min(3, Math.floor(Number(medals) || 0)));
-  const before = Math.max(0, Math.min(3, Math.floor(Number(prev?.[id]) || 0)));
+  const clamped = CHALLENGE_BY_ID[id] ? Math.max(0, Math.min(3, Math.floor(Number(medals) || 0))) : 0;
   const next = {};
   for (const ch of CHALLENGES) {
-    const v = ch.id === id ? Math.max(before, clamped) : Math.max(0, Math.min(3, Math.floor(Number(prev?.[ch.id]) || 0)));
+    const before = Math.max(0, Math.min(3, Math.floor(Number(prev?.[ch.id]) || 0)));
+    const v = ch.id === id ? Math.max(before, clamped) : before;
     if (v > 0) next[ch.id] = v;
   }
   return next;

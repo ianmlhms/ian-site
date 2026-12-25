@@ -53,6 +53,7 @@ export function testChallenges(verbose = false) {
   assert.equal(isUnlocked("crosswind", saved), false);
   saved = bestMedals(saved, "calm", 1); // never downgrades
   assert.equal(saved.calm, 2);
+  assert.deepEqual(bestMedals(null, "unknown", 2), {});
   assert.deepEqual(evaluateChallenge("streak", [{ landed: true, stars: 3, vs: 1.2, offset: 0, dist: 400, bounce: 0 }]), { id: "streak", passed: false, medals: 0 });
   assert.equal(CHALLENGE_BY_ID.streak.goal([
     { landed: true, stars: 3, vs: 1.1, offset: 0, dist: 400, bounce: 0 },
@@ -117,14 +118,17 @@ export function testGhost() {
     assert.ok(Math.abs(seekA.s - seekB.s) < 1e-4 && Math.abs(seekA.y - seekB.y) < 1e-4);
   }
 
-  // angle wrap across +/- PI
+  // angle wrap across +/- PI stays within [-PI, PI]
   {
     const rec = createGhostRecorder({ type: "narrow", dir: "24" });
+    assert.equal(rec.push(-1, { s: 0, y: 0, c: 0, psi: 0, theta: 0, phi: 0 }, true), false, "negative t rejected");
+    assert.equal(rec.push(0, { s: NaN, y: 0, c: 0, psi: 0, theta: 0, phi: 0 }, true), false, "NaN body rejected");
     rec.push(0, { s: -100, y: 10, c: 0, psi: 3.1, theta: 0.05, phi: 0 }, true);
     rec.push(1, { s: -40, y: 5, c: 0, psi: -3.1, theta: 0.05, phi: 0 }, true);
     const tr = rec.finish({ stars: 3, vs: 1.0, offset: 0 });
-    const mid = tr.sample(0.5, {});
+    const mid = tr.sample(0.5, {}), late = tr.sample(0.7, {});
     assert.ok(Math.abs(Math.abs(mid.psi) - Math.PI) < 0.05, `psi wrap midpoint got ${mid.psi}`);
+    assert.ok(Math.abs(late.psi) <= Math.PI + 1e-6, `wrapped psi stays in [-PI, PI] (got ${late.psi})`);
   }
 
   // very long flight auto-decimates under 3 KB
@@ -144,6 +148,9 @@ export function testGhost() {
   validRec.push(0, { s: -200, y: 20, c: 0, psi: 0, theta: 0, phi: 0 }, true);
   validRec.push(1, { s: -130, y: 16, c: 0, psi: 0, theta: 0, phi: 0 }, true);
   const validObj = JSON.parse(validRec.finish({ stars: 3, vs: 1.2, offset: 0.3 }).serialize());
+  // craft a tampered payload where psi step bytes decode to 32.767 rad (out of [-3.2, 3.2])
+  const badPsiBytes = Buffer.from(validObj.d, "base64");
+  badPsiBytes.writeInt16LE(32767, 7);
   for (const bad of [
     null, undefined, "", 42, [], "{not json",
     JSON.stringify({ ...validObj, pad: "x".repeat(GHOST_MAX_BYTES) }),
@@ -159,6 +166,7 @@ export function testGhost() {
     { ...validObj, d: "!!!!" },
     { ...validObj, d: "AA=A" },
     { ...validObj, d: validObj.d.slice(0, 4) },
+    { ...validObj, d: badPsiBytes.toString("base64") },
   ]) {
     assert.equal(loadGhost(bad), null, `invalid ghost must be rejected: ${JSON.stringify(bad)?.slice(0, 60)}`);
   }
@@ -421,8 +429,10 @@ export function testEdgeCases() {
     assert.equal(fly.stage, "replay");
     while (fly.stage === "replay" && guard++ < 9000) fly.update(0.1);
     assert.equal(fly.stage, "card", "replay finishes into card");
-    fly.start({ type: "narrow", dir: "06", difficulty: "real", seed: 10 });
+    fly.start({ type: "narrow", dir: "06", difficulty: "real", frames: false, idle: true, seed: 10 });
     assert.equal(fly.stage, "fly", "start called during card restarts cleanly");
+    assert.equal(fly.hud.querySelector('[data-f="frames"]').hidden, true, "locked frames hides toggle button");
+    assert.equal(fly.hud.querySelector(".ff-lever").hidden, true, "idle mode hides throttle lever");
     fly.dispose();
   } finally {
     globalThis.window = prevWin;

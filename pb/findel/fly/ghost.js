@@ -13,7 +13,7 @@ const B64_MAP = new Int16Array(128).fill(-1);
 for (let i = 0; i < B64.length; i++) B64_MAP[B64.charCodeAt(i)] = i;
 
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const lerpAngle = (a, b, k) => a + wrapAngle(b - a) * k;
+const lerpAngle = (a, b, k) => wrapAngle(a + wrapAngle(b - a) * k);
 const finite = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 
 function toBase64(bytes) {
@@ -167,13 +167,14 @@ function makeTrack(meta, tArr, sArr, yArr, cArr, psiArr, thetaArr, phiArr, cache
       if (i + 1 < count - 1 && t >= tArr[i + 1] && t <= tArr[i + 2]) {
         i = i + 1;
       } else {
-        let lo = 0, hi = count - 2;
+        let lo = 0, hi = count - 2, found = false;
         while (lo <= hi) {
           const mid = (lo + hi) >> 1;
           if (t < tArr[mid]) hi = mid - 1;
           else if (t > tArr[mid + 1]) lo = mid + 1;
-          else { i = mid; break; }
+          else { i = mid; found = true; break; }
         }
+        if (!found) i = clamp(lo, 0, count - 2);
       }
     }
     hint = i;
@@ -255,8 +256,10 @@ export function loadGhost(raw) {
     qc += dv.getInt16(off + 5, true);
     const t = qt / 100, s = qs / 10, y = qy / 10, c = qc / 10;
     if (!finite(t, 0, 2000) || !finite(s, -20000, 10000) || !finite(y, -5, 5000) || !finite(c, -5000, 5000)) return null;
+    const psi = dv.getInt16(off + 7, true) / 1000;
+    if (!finite(psi, -3.2, 3.2)) return null;
     tArr[i] = t; sArr[i] = s; yArr[i] = y; cArr[i] = c;
-    psiArr[i] = dv.getInt16(off + 7, true) / 1000;
+    psiArr[i] = psi;
     thetaArr[i] = dv.getInt8(off + 9) / 250;
     phiArr[i] = dv.getInt8(off + 10) / 100;
   }
@@ -283,7 +286,8 @@ export function createGhostRecorder({ type = "narrow", dir = "24", challenge = n
   }
 
   function push(t, body, force = false) {
-    if (!body || !Number.isFinite(t)) return false;
+    if (!body || !finite(t, 0, 2000)) return false;
+    if (!Number.isFinite(body.s) || !Number.isFinite(body.y) || !Number.isFinite(body.c) || !Number.isFinite(body.psi) || !Number.isFinite(body.theta) || !Number.isFinite(body.phi)) return false;
     const grounded = Boolean(body.ground) || body.y <= 0.05;
     const step = body.y < 30 ? 0.22 : 0.48;
     if (!force && pts.length > 0 && grounded === lastGround && t - lastT < step) return false;

@@ -51,7 +51,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     zone.place(frame, ss.zone); smoke.clear(); extras.visible = true; view.show(true);
     recN = recHead = 0; touchAt = 0; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smokeTick = 0; wispT = 0; sprayT = 0;
     result = null; stage = "fly"; t = 0; tutorial = 0; touchedOnce = false; brakeSound = false; windTick = 0;
-    hud.start(ss.easy); if (ss.idle) hud.lever.hidden = true; hud.base.classList.remove("idle"); hud.frames(runFrames); controls.reset(ss.easy); if (ss.idle) controls.input.flaps = 0; size(true);
+    hud.start(ss.easy); if (ss.idle) hud.lever.hidden = true; hud.base.classList.remove("idle"); hud.frames(runFrames, typeof opts.frames === "boolean"); controls.reset(ss.easy); if (ss.idle) { controls.input.flaps = 0; controls.input.throttle = 0; } size(true);
     view.place(ss.body, frame); view.update(0.001, ss.body, frame, 0, false);
   }
 
@@ -199,8 +199,9 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     if (stage === "fly") {
       const own = controls.read(dt), input = given && Number.isFinite(given.x) ? given : own;
       ss.step(dt, input); for (const e of ss.drain()) happened(e);
-      const b = ss.body; record();
-      if (stage === "fly") {
+      if (ss) record();
+      if (stage === "fly" && ss) {
+        const b = ss.body;
         view.place(b, frame); view.update(dt, b, frame, roughness(ss), ss.phase === "ground"); animate(b, dt, input); noise(b, dt);
         hud.dials(b, ss.type.vref, input, ss.phase); hud.rolling(ss.phase === "ground"); showHint(input);
         smokeOn(b, dt); if (ss.phase === "fly") wisps(b, dt * ss.warp);

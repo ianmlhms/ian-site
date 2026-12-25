@@ -141,6 +141,7 @@ Tested in `fly/tests-fly.mjs` (run by `harness-fly.mjs`):
 Important storage rule: do **not** put the 3 KB ghost string inside `findel_save_v1` (cloud career save is capped at 5500 chars in `save.js`). Store ghosts in their own `localStorage` key, e.g. `findel_ghost_v1:<key>` (where `<key>` is challenge id or `free:<type>:<dir>`).
 
 1. **Recording during a flight (`main.js`)**:
+   Track `lastFlySession` and `ghostSaved` so clicking **"Try again"** on the practice card saves the finished landing immediately and starts recording fresh (with the newly saved best ghost loaded on the next try!):
    ```js
    import { createGhostRecorder, loadGhost, isBetterGhost } from './fly/ghost.js';
    import { createFrame } from './fly/frame.js';
@@ -148,14 +149,22 @@ Important storage rule: do **not** put the 3 KB ghost string inside `findel_save
    const ghostKey = `findel_ghost_v1:${challengeRun ? challengeRun.ch.id : `${options.type}:${options.dir}`}`;
    ghostRec = createGhostRecorder({ type: options.type, dir: options.dir, challenge: challengeRun?.ch.id || null });
    ghostFrame = createFrame(options.dir);
-   // in stage.onFrame while flying && fly.stage === 'fly':
-   ghostRec.push(fly.session.time, fly.session.body);
-   // in fly.onDone(result):
-   if (result.landed && fly.session) {
+   lastFlySession = null; ghostSaved = false;
+   // in stage.onFrame while flying && fly.session:
+   if (fly.session !== lastFlySession) {
+     lastFlySession = fly.session; ghostSaved = false;
+     ghostRec.reset({ type: options.type, dir: options.dir, challenge: challengeRun?.ch.id || null });
+     ghostTrack = loadGhost(localStorage.getItem(ghostKey));
+   }
+   if (fly.stage === 'fly') {
+     ghostRec.push(fly.session.time, fly.session.body);
+   } else if (!ghostSaved && fly.session.phase === 'stopped') {
+     ghostSaved = true;
+     const res = fly.session.result();
      ghostRec.push(fly.session.time, fly.session.body, true);
      const prev = loadGhost(localStorage.getItem(ghostKey));
-     if (isBetterGhost(result, prev)) {
-       const track = ghostRec.finish(result);
+     if (isBetterGhost(res, prev)) {
+       const track = ghostRec.finish(res);
        if (track) try { localStorage.setItem(ghostKey, track.serialize()); } catch {}
      }
    }
