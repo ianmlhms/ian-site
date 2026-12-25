@@ -216,7 +216,7 @@ export function createReplaySim({ recording = null, type = 'narrow', airline = '
       out.ly = p.wy + spec.len * 0.08;
       out.lz = p.wz;
       const d = Math.hypot(out.px - out.lx, out.py - out.ly, out.pz - out.lz);
-      out.fov = clamp((2 * Math.atan((spec.len * 1.1) / Math.max(40, d))) / DEG, 14, 46);
+      out.fov = clamp((2 * Math.atan((spec.len * 1.0) / Math.max(40, d))) / DEG, 4, 46);
     } else if (camId === 'runway') {
       // Dramatic low camera beside the runway slightly ahead of touchdown
       out.px = frame.x(rec.touchS + spec.len * 1.45 + 32);

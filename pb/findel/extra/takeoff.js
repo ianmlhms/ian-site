@@ -70,13 +70,13 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     stick: true,
     dials: [
       { id: 'spd', value: '0', label: 'KT' },
-      { id: 'vr', value: `${Math.round(ss.vr / KT)}`, label: 'VR' },
+      { id: 'vr', value: `${Math.round(ss.vr / KT)}`, label: tr('takeoff.dial.vr') },
       { id: 'alt', value: '0', label: 'FT' },
     ],
   });
 
   let viewMode = 'chase'; // chase | cockpit
-  let holdThrust = false;
+  let holdThrust = false, tapped = false; // a tap shorter than one frame still counts
   let paused = false;
   let disposed = false;
   let finishedSent = false;
@@ -85,7 +85,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let width = 1, height = 1;
 
   hud.addButton(tr('extra.view'), { where: 'bar', onClick: () => { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; audio?.play?.('tap'); } });
-  const actionBtn = hud.addButton(tr('takeoff.btn.thrust'), { cls: 'sign', onHold: (on) => { holdThrust = on; } });
+  const actionBtn = hud.addButton(tr('takeoff.btn.thrust'), { cls: 'sign', onHold: (on) => { holdThrust = on; tapped ||= on; } });
   let lastActionLabel = 'thrust';
 
   const ctl = createExtraInput(input, {
@@ -202,7 +202,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       const inp = ctl.read(stepDt);
       inBuf.x = inp.x;
       inBuf.y = inp.y;
-      inBuf.action = Math.max(inp.action, holdThrust ? 1 : 0);
+      inBuf.action = Math.max(inp.action, holdThrust || tapped ? 1 : 0);
+      tapped = false;
       ss.step(stepDt, inBuf);
 
       const events = ss.drain();

@@ -126,7 +126,7 @@ export default {
   'extra.rewardEarned': 'Reward: +{points} points · +{money}', 'extra.alreadyBest': 'Best reward already earned',
   'extra.duration': '{a}–{b} s', 'extra.pointsCount': '{n} points', 'extra.starsCount': '{n} of 3 stars',
   'extra.good0': 'Try again!', 'extra.good1': 'Nice job!', 'extra.good2': 'Great work!', 'extra.good3': 'Perfect!',
-  'extra.takeoff.title': 'Take off yourself', 'extra.takeoff.intro': 'Apply thrust, hold the centre line, rotate at Vr and climb through the gates.',
+  'extra.takeoff.title': 'Take off yourself', 'extra.takeoff.intro': 'Give gas, stay in the middle, pull up when the button says Rotate, then fly through the rings.',
   'extra.pushback.title': 'Pushback', 'extra.pushback.intro': 'Drive the tug to push the plane backwards onto the yellow line.',
   'extra.snow.title': 'Snow Plough', 'extra.snow.intro': 'Clear the snow from the runway before the next plane lands.',
   'extra.marshaller.title': 'Marshaller', 'extra.marshaller.intro': 'Guide the plane onto the stop mark with your two glowing wands.',

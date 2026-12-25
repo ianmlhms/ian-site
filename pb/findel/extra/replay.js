@@ -37,7 +37,6 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     t: tr,
     stick: false,
     dials: [
-      { id: 'cam', value: tr('replay.cam.auto'), label: tr('extra.view') },
       { id: 'spd', value: '0 kt', label: tr('extra.speed') },
       { id: 'rate', value: '1.0×', label: tr('extra.time') },
     ],
@@ -95,6 +94,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       a.flaps?.(p.flaps);
       a.spoilers?.(p.spoilers);
       a.engines?.(p.ground ? 0.45 : 0.65, dt * ss.rate);
+      lamps.landing = c.activeCam === 'tower' ? 0.2 : 1; // head-on from far away the beam lamps would hide the plane
       a.lights?.(lamps, elapsed);
     }
 
@@ -189,7 +189,6 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       audio?.listener?.(cam.position.x, cam.position.z, cam.position.y);
     }
 
-    hud.setDial('cam', tr(`replay.cam.${ss.activeCam}`), ss.slowMo ? 'warn' : '');
     hud.setDial('spd', `${Math.round(ss.pose.speed / KT)} kt`);
     hud.setDial('rate', ss.slowMo ? tr('replay.badge.slomo') : `${ss.rate.toFixed(1)}×`, ss.slowMo ? 'warn' : '');
     if (elapsed > 3.0 && !ss.done) {

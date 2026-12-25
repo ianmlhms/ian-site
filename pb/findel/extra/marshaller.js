@@ -8,22 +8,37 @@ import { MARSHALLER_PRESETS, createMarshallerSim } from './marshaller-sim.js';
 
 export { MARSHALLER_PRESETS, createMarshallerSim };
 
-function makeWand(THREE) {
-  const g = new THREE.Group();
-  const handleGeo = new THREE.CylinderGeometry(0.025, 0.028, 0.22, 8);
-  const handleMat = new THREE.MeshBasicMaterial({ color: 0x1b1e24 });
-  const handle = new THREE.Mesh(handleGeo, handleMat);
-  handle.position.set(0, 0.11, 0);
-
-  const glowGeo = new THREE.CylinderGeometry(0.036, 0.032, 0.44, 10);
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0xff6a14 });
-  const glow = new THREE.Mesh(glowGeo, glowMat);
-  glow.position.set(0, 0.44, 0);
-
-  g.add(handle, glow);
-  g.userData.dispose = () => { handleGeo.dispose(); handleMat.dispose(); glowGeo.dispose(); glowMat.dispose(); };
-  g.userData.glowMat = glowMat;
-  return g;
+// One gloved hand with its light wand; the group's origin is the fist, +y points along the wand (0.55 long).
+function makeHand(THREE) {
+  const hand = new THREE.Group();
+  const geos = [], mats = [];
+  const part = (geo, color, y = 0, extra = {}) => {
+    const mat = new THREE.MeshBasicMaterial({ color, ...extra });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, y, 0);
+    geos.push(geo); mats.push(mat);
+    hand.add(mesh);
+    return mesh;
+  };
+  part(new THREE.CylinderGeometry(0.022, 0.024, 0.16, 10), 0x1b1e24, 0.05);
+  const core = part(new THREE.CylinderGeometry(0.034, 0.03, 0.4, 12), 0xff6a14, 0.33);
+  const tip = part(new THREE.SphereGeometry(0.034, 12, 8), 0xff6a14, 0.53);
+  const halo = part(new THREE.CylinderGeometry(0.066, 0.058, 0.46, 12), 0xff6a14, 0.33, { transparent: true, opacity: 0.3, depthWrite: false });
+  part(new THREE.SphereGeometry(0.058, 12, 10), 0x2b2f38).scale.set(1, 1.15, 0.9);      // glove
+  part(new THREE.SphereGeometry(0.024, 8, 6), 0x2b2f38, 0.04).position.set(0.05, 0.02, 0.02); // thumb
+  part(new THREE.CylinderGeometry(0.052, 0.056, 0.05, 12), 0xe8edf0, -0.075);           // reflective cuff
+  const sleeve = new THREE.Group(); // forearm, aimed at the shoulder below the screen
+  const armGeo = new THREE.CylinderGeometry(0.056, 0.082, 1, 12);
+  const armMat = new THREE.MeshBasicMaterial({ color: 0xd8e236 });
+  const arm = new THREE.Mesh(armGeo, armMat);
+  arm.position.set(0, -0.5, 0);
+  sleeve.add(arm);
+  geos.push(armGeo); mats.push(armMat);
+  return {
+    hand, sleeve,
+    glow(hex) { for (const m of [core, tip, halo]) m.material.color?.setHex?.(hex); },
+    dispose() { for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
+  };
 }
 
 export function create({ THREE, scene, camera, world = null, models, input = null, audio = null, t, seed = 1, onDone, preset = 1, host = null, quality = 'medium', env = null, card = true } = {}) {
@@ -61,12 +76,13 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   markGroup.add(zoneMesh);
   root.add(markGroup);
 
-  // Two 3D light wands mounted in front of the marshaller camera
+  // Two gloved hands with light wands, held in front of the marshaller's eyes (they move with the camera)
   const wandsRig = new THREE.Group();
-  const leftWand = makeWand(THREE);
-  const rightWand = makeWand(THREE);
-  wandsRig.add(leftWand, rightWand);
+  const leftWand = makeHand(THREE);
+  const rightWand = makeHand(THREE);
+  wandsRig.add(leftWand.sleeve, leftWand.hand, rightWand.sleeve, rightWand.hand);
   root.add(wandsRig);
+  const armDir = new THREE.Vector3(), armUp = new THREE.Vector3(0, 1, 0);
 
   const domHost = resolveHost(input, host);
   const hud = createExtraHud(domHost, {
@@ -99,7 +115,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   const inBuf = { x: 0, y: 0, action: 0, signal: null };
   const vLook = new THREE.Vector3();
   const lamps = { nav: 1, beacon: 1, landing: 1, cabin: 0 };
-  const wandPose = { lx: -0.52, ly: -0.58, lz: 0.15, rx: 0.52, ry: -0.58, rz: -0.15 };
+  // hand positions in half-screens (x right, y up), wand tilt in radians (+ leans left)
+  const wandPose = { lx: -0.52, ly: -0.45, lz: 0.25, rx: 0.52, ry: -0.45, rz: -0.25 };
 
   function syncMark() {
     markGroup.position.set(ss.stopMark.x, 0, ss.stopMark.z);
@@ -114,36 +131,33 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     cam.lookAt(vLook);
     cam.updateMatrixWorld?.();
 
-    // Position the wand rig 1.25 m directly in front of the marshaller's eyes facing the plane
-    const cosH = Math.cos(ss.stopMark.h), sinH = Math.sin(ss.stopMark.h);
-    wandsRig.position.set(mx - cosH * 1.25, 1.85, mz - sinH * 1.25);
-    // Orient local +x to camera's right so leftWand (-x) and rightWand (+x) match screen sides for every stand heading
-    wandsRig.rotation.y = -ss.stopMark.h + Math.PI / 2;
+    wandsRig.position.copy(cam.position);
+    wandsRig.quaternion?.copy(cam.quaternion);
 
     // Target wand poses for each classic marshaller signal
     const wave = Math.sin(elapsed * 5.6);
     const slowWave = Math.sin(elapsed * 2.8);
-    let tlx = -0.52, tly = -0.52, tlz = 0.25 + wave * 0.35;
-    let trx = 0.52, try_ = -0.52, trz = -0.25 - wave * 0.35;
+    let tlx = -0.5, tly = -0.45, tlz = 0.25 + wave * 0.35;
+    let trx = 0.5, try_ = -0.45, trz = -0.25 - wave * 0.35;
     let glowHex = 0xff6a14;
 
     if (ss.signal === 'left') {
-      // Right wand steady out, left wand beckoning
-      tlx = -0.62; tly = -0.44; tlz = 0.5 + wave * 0.45;
-      trx = 0.65; try_ = -0.48; trz = -1.15;
+      // Right wand steady out to the side, left wand beckoning
+      tlx = -0.5; tly = -0.38; tlz = 0.1 + wave * 0.55;
+      trx = 0.42; try_ = -0.3; trz = -1.45;
     } else if (ss.signal === 'right') {
       // Left wand steady out, right wand beckoning
-      tlx = -0.65; tly = -0.48; tlz = 1.15;
-      trx = 0.62; try_ = -0.44; trz = -0.5 - wave * 0.45;
+      tlx = -0.42; tly = -0.3; tlz = 1.45;
+      trx = 0.5; try_ = -0.38; trz = -0.1 - wave * 0.55;
     } else if (ss.signal === 'slow') {
-      // Both wands horizontal, lowering gently
-      tlx = -0.55; tly = -0.62 + slowWave * 0.1; tlz = 1.25;
-      trx = 0.55; try_ = -0.62 + slowWave * 0.1; trz = -1.25;
+      // Both wands out, patting down gently
+      tlx = -0.42; tly = -0.42 + slowWave * 0.12; tlz = 1.5;
+      trx = 0.42; try_ = -0.42 + slowWave * 0.12; trz = -1.5;
       glowHex = 0xffcb05;
     } else if (ss.signal === 'stop') {
-      // Both wands crossed overhead in a bold X!
-      tlx = -0.22; tly = -0.18; tlz = -0.68;
-      trx = 0.22; try_ = -0.18; trz = 0.68;
+      // Both wands crossed in a bold X!
+      tlx = -0.2; tly = -0.42; tlz = -0.72;
+      trx = 0.2; try_ = -0.42; trz = 0.72;
       glowHex = 0xff2b20;
     }
 
@@ -155,12 +169,23 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     wandPose.ry = lerp(wandPose.ry, try_, k);
     wandPose.rz = lerp(wandPose.rz, trz, k);
 
-    leftWand.position.set(wandPose.lx, wandPose.ly, 0);
-    leftWand.rotation.z = wandPose.lz;
-    rightWand.position.set(wandPose.rx, wandPose.ry, 0);
-    rightWand.rotation.z = wandPose.rz;
-    leftWand.userData.glowMat.color?.setHex?.(glowHex);
-    rightWand.userData.glowMat.color?.setHex?.(glowHex);
+    // Sized from the screen, so both wands stay in view on a phone held upright and on a wide iPad
+    const D = 1.5, hh = D * Math.tan((cam.fov * DEG) / 2), hw = hh * cam.aspect;
+    const size = Math.min(hw * 0.5, hh * 0.55) / 0.55;
+    place(leftWand, wandPose.lx * hw, wandPose.ly * hh, wandPose.lz, -0.62 * hw, -1.5 * hh, size, D);
+    place(rightWand, wandPose.rx * hw, wandPose.ry * hh, wandPose.rz, 0.62 * hw, -1.5 * hh, size, D);
+    leftWand.glow(glowHex);
+    rightWand.glow(glowHex);
+  }
+
+  function place(w, x, y, tilt, elbowX, elbowY, size, D) {
+    w.hand.position.set(x, y, -D);
+    w.hand.rotation.z = tilt;
+    w.hand.scale.set(size, size, size);
+    w.sleeve.position.set(x, y - 0.08 * size, -D);
+    const dx = x - elbowX, dy = y - 0.08 * size - elbowY;
+    w.sleeve.quaternion?.setFromUnitVectors?.(armUp, armDir.set(dx, dy, 0).normalize?.() ?? armDir);
+    w.sleeve.scale.set(size, Math.hypot(dx, dy), size);
   }
 
   function syncPlane(dt) {
@@ -277,8 +302,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       ctl.dispose();
       hud.dispose();
       planeMesh?.userData?.anim?.dispose?.();
-      leftWand.userData.dispose();
-      rightWand.userData.dispose();
+      leftWand.dispose();
+      rightWand.dispose();
       leadGeo.dispose(); leadMat.dispose();
       stopGeo.dispose(); stopMat.dispose();
       zoneGeo.dispose(); zoneMat.dispose();

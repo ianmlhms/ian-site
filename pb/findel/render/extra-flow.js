@@ -254,7 +254,7 @@ export function createExtraFlow({
 
     let visOff = null;
     if (typeof document !== 'undefined' && document.addEventListener) {
-      const onVis = () => { if (document.hidden && active?.instance) active.instance.pause(true); };
+      const onVis = () => active?.instance?.pause(document.hidden || active.paused);
       document.addEventListener('visibilitychange', onVis);
       visOff = () => document.removeEventListener('visibilitychange', onVis);
     }
@@ -330,6 +330,7 @@ export function createExtraFlow({
 
   return {
     get active() { return Boolean(active); },
+    get sim() { return active?.instance.sim ?? null; },
     get current() { return active ? { id: active.id, preset: active.presetObj.id } : null; },
     preload,
     start,

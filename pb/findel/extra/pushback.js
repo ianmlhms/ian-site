@@ -70,13 +70,21 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let paused = false, disposed = false, finishedSent = false;
   let elapsed = 0, tries = 0;
 
-  hud.addButton(tr('pushback.btn.push'), { cls: 'sign', onHold: (on) => { holdPush = on; } });
-  hud.addButton(tr('pushback.btn.pull'), { onHold: (on) => { holdPull = on; } });
+  // tap on, tap off: the other hand is free to steer, or one finger does both in turn
+  const setDrive = (push, pull) => {
+    holdPush = push; holdPull = pull;
+    pushBtn?.setAttribute('aria-pressed', String(push));
+    pullBtn?.setAttribute('aria-pressed', String(pull));
+  };
+  const pushBtn = hud.addButton(tr('pushback.btn.push'), { cls: 'sign', onClick: () => setDrive(!holdPush, false) });
+  const pullBtn = hud.addButton(tr('pushback.btn.pull'), { onClick: () => setDrive(false, !holdPull) });
 
   const ctl = createExtraInput(input, { pad: hud.pad, stickEl: hud.stickEl, knobEl: hud.knobEl });
   const inBuf = { x: 0, y: 0 };
   const vCam = new THREE.Vector3();
   const vLook = new THREE.Vector3();
+  const vAim = new THREE.Vector3();
+  const pts = Array.from({ length: 10 }, () => ({ x: 0, y: 0, z: 0 }));
   const lamps = { nav: 1, beacon: 1, landing: 0, cabin: 0 };
 
   function syncStaticGuides() {
@@ -122,25 +130,46 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     predAttr.needsUpdate = true;
     boxMat.color?.setHex?.(ss.inZone ? 0x35e07f : 0xffcb05);
 
-    // High apron camera framing plane, tug, and yellow target line
-    const midX = p.x * 0.65 + ss.target.x * 0.35;
-    const midZ = p.z * 0.65 + ss.target.z * 0.35;
-    const camDist = Math.max(58, p.length * 1.45);
-    const camH = Math.max(46, p.length * 1.1);
-    const dirX = Math.cos(ss.stand.h);
-    const dirZ = Math.sin(ss.stand.h);
-    vCam.set(midX + dirX * camDist * 0.65, camH, midZ + dirZ * camDist * 0.65);
-    vLook.set(midX, 2, midZ);
-    if (fresh) cam.position.copy(vCam);
-    else cam.position.lerp(vCam, Math.min(1, dt * 4));
-    cam.lookAt(vLook);
+    frameCamera(dt, fresh);
+  }
+
+  // High apron camera: far enough that the whole plane, the tug and the target box all fit the screen.
+  function frameCamera(dt, fresh) {
+    const p = ss.plane, g = ss.tug, T = ss.target;
+    const ph = { x: Math.cos(p.h), z: Math.sin(p.h) }, th = { x: Math.cos(T.h), z: Math.sin(T.h) };
+    const half = p.length * 0.55, span = p.length * 0.55, pcx = p.x + ph.x * p.length * 0.25, pcz = p.z + ph.z * p.length * 0.25;
+    let n = 0;
+    const add = (x, z, y = 0) => Object.assign(pts[n++], { x, y, z });
+    add(pcx + ph.x * half, pcz + ph.z * half); add(pcx - ph.x * half, pcz - ph.z * half, p.length * 0.28);
+    add(pcx - ph.z * span, pcz + ph.x * span); add(pcx + ph.z * span, pcz - ph.x * span);
+    add(g.x + 5, g.z); add(g.x - 5, g.z); add(g.x, g.z + 5); add(g.x, g.z - 5);
+    add(T.x + th.x * 12, T.z + th.z * 12); add(T.x - th.x * 12, T.z - th.z * 12);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const v of pts) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    vLook.set(cx, 0, cz);
+    // camera basis: back (towards the camera), right and up on screen
+    const flat = 0.5, up = 0.866, bx = Math.cos(ss.stand.h) * flat, bz = Math.sin(ss.stand.h) * flat;
+    const rx = bz / flat, rz = -bx / flat, ux = -bx / flat * up, uz = -bz / flat * up;
+    const tanV = Math.tan((cam.fov * DEG) / 2), tanH = tanV * cam.aspect;
+    let dist = 40;
+    for (const v of pts) {
+      const dx = v.x - cx, dz = v.z - cz;
+      const depth = dx * bx + v.y * up + dz * bz, side = dx * rx + dz * rz, high = dx * ux + v.y * flat + dz * uz;
+      // 0.86 / 0.6: room for the hint above and the controls below
+      dist = Math.max(dist, depth + Math.max(Math.abs(side) / (tanH * 0.86), Math.abs(high) / (tanV * 0.6)));
+    }
+    vCam.set(cx + bx * dist, up * dist, cz + bz * dist);
+    if (fresh) { cam.position.copy(vCam); vAim.copy(vLook); }
+    else { const k = Math.min(1, dt * 4); cam.position.lerp(vCam, k); vAim.lerp(vLook, k); }
+    cam.lookAt(vAim);
     cam.updateMatrixWorld?.();
   }
 
   function restart() {
     tries++;
     ss = createPushbackSim({ preset, seed: seed + tries * 61 });
-    holdPush = holdPull = false;
+    setDrive(false, false);
     finishedSent = false;
     hud.hideCard();
     syncStaticGuides();
@@ -214,6 +243,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     cam.fov = w < h ? 58 : 48;
     cam.updateProjectionMatrix?.();
     ctl.rest();
+    if (!disposed) frameCamera(0, true);
   }
 
   return {
@@ -221,7 +251,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     resize,
     pause(on) {
       paused = Boolean(on);
-      if (paused) { holdPush = holdPull = false; ctl.release(); audio?.engine?.('extra-pushback', null); }
+      if (paused) { setDrive(false, false); ctl.release(); audio?.engine?.('extra-pushback', null); }
     },
     dispose() {
       if (disposed) return;

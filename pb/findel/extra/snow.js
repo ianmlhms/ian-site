@@ -30,12 +30,33 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     }
   }
 
-  // ONE cheap mask texture (96 x 32 RGBA) updated in place — zero per-frame allocations!
+  // ONE cheap mask texture (256 x 96 RGBA) updated in place — zero per-frame allocations!
   const maskRgba = new Uint8Array(ss.cols * ss.rows * 4);
   const maskTex = new THREE.DataTexture(maskRgba, ss.cols, ss.rows, THREE.RGBAFormat);
   maskTex.magFilter = THREE.LinearFilter;
   maskTex.minFilter = THREE.LinearFilter;
   maskTex.flipY = false;
+  // Fixed look of the snow: bluish hollows, white crests, and a ragged border instead of a hard rectangle
+  const noise = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const h = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453; return n - Math.floor(n); };
+    const top = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * fx, low = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * fx;
+    return top + (low - top) * fy;
+  };
+  const edge = new Float32Array(ss.cols * ss.rows);
+  const cellW = ss.area.len / ss.cols, cellH = ss.area.width / ss.rows;
+  for (let r = 0; r < ss.rows; r++) {
+    for (let c = 0; c < ss.cols; c++) {
+      const x = (c + 0.5) * cellW, z = (r + 0.5) * cellH;
+      const border = Math.min(x, ss.area.len - x, z, ss.area.width - z);
+      edge[r * ss.cols + c] = clamp((border - noise(x / 5, z / 5) * 5) / 3, 0, 1);
+      const lump = noise(x / 9, z / 9) * 0.65 + noise(x / 2.2, z / 2.2) * 0.35;
+      const o = ((ss.rows - 1 - r) * ss.cols + c) * 4;
+      maskRgba[o] = 150 + 100 * lump * lump;
+      maskRgba[o + 1] = 176 + 76 * lump * lump;
+      maskRgba[o + 2] = 214 + 41 * lump;
+    }
+  }
 
   const snowGeo = new THREE.PlaneGeometry(ss.area.len, ss.area.width);
   snowGeo.rotateX(-Math.PI / 2);
@@ -45,19 +66,20 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   snowPlane.renderOrder = 3;
   root.add(snowPlane);
 
-  // Yellow perimeter frame around the clearing area
-  const borderGeo = new THREE.BufferGeometry();
-  const hl = ss.area.len * 0.5, hw = ss.area.width * 0.5;
-  const borderPos = new Float32Array([
-    -hl, 0.2, -hw,  hl, 0.2, -hw,
-     hl, 0.2,  hw, -hl, 0.2,  hw,
-    -hl, 0.2, -hw,
-  ]);
-  borderGeo.setAttribute('position', new THREE.BufferAttribute(borderPos, 3));
-  const borderMat = new THREE.LineBasicMaterial({ color: 0xffcb05 });
-  const borderLine = new THREE.Line(borderGeo, borderMat);
-  borderLine.position.set(ss.area.cx, 0, ss.area.cz);
-  root.add(borderLine);
+  // A heap of pushed snow rides in front of every blade
+  const heapGeo = new THREE.SphereGeometry(1, 12, 8);
+  const heapMat = new THREE.MeshBasicMaterial({ color: 0xdfe9f8 });
+  const heaps = truckMeshes.map(() => {
+    const pile = new THREE.Group();
+    for (const [x, z, sx, sy, sz] of [[0, 0, 1.3, 1.1, 2.6], [-0.5, 2.6, 1.1, 0.8, 1.7], [-0.8, -2.4, 1, 0.7, 1.6], [0.6, 1, 0.8, 0.7, 1]]) {
+      const lump = new THREE.Mesh(heapGeo, heapMat);
+      lump.position.set(x, 0.1, z);
+      lump.scale.set(sx, sy, sz);
+      pile.add(lump);
+    }
+    root.add(pile);
+    return pile;
+  });
 
   // Ground target ring showing where the finger guides the ploughs
   const ringGeo = new THREE.RingGeometry(2.4, 3.6, 24);
@@ -101,15 +123,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     // PlaneGeometry rotated -PI/2 around X maps v=0 to +z (south) and v=1 to -z (north);
     // flip rows into DataTexture (flipY=false) so row 0 (north, cz - halfW) lands at v=1.
     for (let r = 0; r < rows; r++) {
-      const srcBase = r * cols;
-      const dstBase = (rows - 1 - r) * cols;
-      for (let c = 0; c < cols; c++) {
-        const o = (dstBase + c) * 4;
-        maskRgba[o] = 242;
-        maskRgba[o + 1] = 247;
-        maskRgba[o + 2] = 252;
-        maskRgba[o + 3] = m[srcBase + c];
-      }
+      const src = r * cols, dst = (rows - 1 - r) * cols;
+      for (let c = 0; c < cols; c++) maskRgba[(dst + c) * 4 + 3] = m[src + c] * edge[src + c];
     }
     maskTex.needsUpdate = true;
   }
@@ -122,6 +137,12 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       if (!mesh) continue;
       mesh.position.set(trk.x, 0, trk.z);
       mesh.rotation.y = -trk.h;
+      const size = clamp(trk.speed / 9, 0, 1);
+      heaps[i].visible = size > 0.08;
+      heaps[i].position.set(trk.x + Math.cos(trk.h) * 6.2, 0, trk.z + Math.sin(trk.h) * 6.2);
+      heaps[i].rotation.y = -trk.h;
+      const grow = 0.5 + size * 0.7;
+      heaps[i].scale.set(grow, grow, grow);
       const a = mesh.userData?.anim;
       if (a) {
         a.wheels?.(trk.speed * dt);
@@ -273,7 +294,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       for (const m of truckMeshes) m.userData?.anim?.dispose?.();
       maskTex.dispose();
       snowGeo.dispose(); snowMat.dispose();
-      borderGeo.dispose(); borderMat.dispose();
+      heapGeo.dispose(); heapMat.dispose();
       ringGeo.dispose(); ringMat.dispose();
       spray?.dispose?.();
       scene.remove(root);

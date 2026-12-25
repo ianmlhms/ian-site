@@ -1,11 +1,12 @@
 /* Activity 3 (pure sim): SNOW PLOUGH.
  * 1 to 3 snow ploughs side by side in echelon formation clearing snow from the Findel runway or apron before the next landing.
  * Uses one cheap Uint8Array coverage mask (zero per-frame allocations). Zero DOM, zero THREE, deterministic by seed. */
-import { clamp, lerp, seeded, wrapAngle, EMPTY_EVENTS } from './shared.js';
+import { clamp, lerp, wrapAngle, EMPTY_EVENTS } from './shared.js';
 
 const INNER = 1 / 45;
-const COLS = 96;
-const ROWS = 32;
+const COLS = 256;
+const ROWS = 96;
+const FEATHER = 1.6;            // m soft rim beside the cleared track (looks only: scoring counts full clears)
 const MAX_SPEED = 24.0;       // m/s (~86 km/h brisk airport runway snow convoy)
 const TURN_RATE = 3.0;        // rad/s agile turning on the apron/runway
 const BLADE_HALF_W = 6.0;     // m half clearing width per plough (wide runway blade + blower)
@@ -43,19 +44,14 @@ export function resolveSnowArea(area) {
 export function createSnowSim({ area = 1, ploughs = null, seed = 1 } = {}) {
   const cfg = resolveSnowArea(area);
   const count = clamp(Math.floor(ploughs ?? cfg.ploughs), 1, 3);
-  const rnd = seeded((seed | 0) * 41 + cfg.order * 13 + count * 7);
-
   const halfL = cfg.len * 0.5;
   const halfW = cfg.width * 0.5;
   const cellW = cfg.len / COLS;
   const cellH = cfg.width / ROWS;
 
-  // Snow coverage mask: 200..255 = snow (slight wind drift variation), 0 = cleared asphalt
-  const mask = new Uint8Array(COLS * ROWS);
+  // Snow coverage mask: 255 = snow, 0 = cleared asphalt, in between = soft rim of a track
   const totalCells = COLS * ROWS;
-  for (let i = 0; i < totalCells; i++) {
-    mask[i] = 215 + Math.floor(rnd() * 41);
-  }
+  const mask = new Uint8Array(totalCells).fill(255);
 
   // Echelon slots: trucks[0] is always the leader; wingmen flank beside and slightly behind it
   const slots = count === 1 ? [0] : count === 2 ? [0, 1] : [0, -1, 1];
@@ -109,7 +105,6 @@ export function createSnowSim({ area = 1, ploughs = null, seed = 1 } = {}) {
     const c1 = Math.min(COLS - 1, Math.floor((lx + r) / cellW));
     const r0 = Math.max(0, Math.floor((lz - r) / cellH));
     const r1 = Math.min(ROWS - 1, Math.floor((lz + r) / cellH));
-    const r2 = BLADE_HALF_W * BLADE_HALF_W;
 
     for (let row = r0; row <= r1; row++) {
       const cz = (row + 0.5) * cellH - lz;
@@ -121,10 +116,14 @@ export function createSnowSim({ area = 1, ploughs = null, seed = 1 } = {}) {
         // Oriented blade rectangle check (aligned with truck heading)
         const along = cx * ch + cz * sh;
         const across = -cx * sh + cz * ch;
-        if (Math.abs(along) <= 3.6 && across * across <= r2) {
+        const out = Math.max(Math.abs(along) - 3.6, Math.abs(across) - BLADE_HALF_W);
+        if (out <= 0) {
           mask[idx] = 0;
           ss.cleanCells++;
           ss.maskDirty = true;
+        } else if (out < FEATHER) {
+          const rim = Math.max(1, Math.round((255 * out) / FEATHER));
+          if (rim < mask[idx]) { mask[idx] = rim; ss.maskDirty = true; }
         }
       }
     }
