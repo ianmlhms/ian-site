@@ -136,6 +136,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
       if (!c.flying) return no("notNow");
       c.flying = false; S.runway.busyBy = null;
       S.hands.flown(c);
+      if (cmd.result?.skipped) return yes;                       // left to the airport: it lands the plane as if nobody had asked
       return P.flown(S, c, cmd.result ?? { landed: false }) ? yes : no("wentAround");
     },
     handStart: (cmd, c) => S.hands.start(c, cmd.job) ? yes : no("notNow"),
