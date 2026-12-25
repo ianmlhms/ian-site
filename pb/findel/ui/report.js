@@ -12,7 +12,35 @@ export const SIMPLE_EVENINGS = 3;
 const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
 export const MAX_REPORT_GOALS = 5;
 const percent = v => Math.round(Math.max(0, Math.min(100, v <= 1 ? v * 100 : v)));
-const goalTitle = (t, id) => (has(`goal.${id}.title`) ? t(`goal.${id}.title`) : has(`endless.goal.${id}`) ? t(`endless.goal.${id}`) : id);
+export const goalTitle = (t, id) => (has(`goal.${id}.title`) ? t(`goal.${id}.title`) : has(`endless.goal.${id}`) ? t(`endless.goal.${id}`) : id);
+
+/** What today brought, one line per source; the lines add up to `total`. */
+export function moneyParts(d, goals) {
+  const r = d.report ?? {}, hands = r.hands?.money ?? 0, bonus = r.bonus ?? 0, theme = r.theme?.money ?? 0, endless = r.endless?.money ?? 0;
+  const stars = Math.max(0, Math.min(3, r.stars ?? 1));
+  const bonusKey = !d.week && d.day === 1 ? 'sum.firstDay' : stars > 1 ? 'sum.bonusStars' : 'sum.bonus';
+  const parts = [
+    { key: 'sum.flights', money: (r.money ?? 0) - hands - bonus - theme - endless },
+    { key: 'sum.hands', money: hands },
+    { key: bonusKey, vars: { n: stars }, money: bonus },
+    { key: 'sum.theme', money: theme },
+    { key: 'sum.endless', money: endless },
+    // many goals, or the full card (it lists them below), get one line together
+    ...(goals.length <= 3 && !d.week && (d.day ?? 1) <= SIMPLE_EVENINGS ? goals.map(g => ({ key: 'sum.goal', goal: g.id, money: g.money }))
+      : [{ key: 'sum.goals', vars: { n: goals.length }, money: goals.reduce((sum, g) => sum + g.money, 0) }]),
+    ...(d.contractRewards ?? []).map(c => ({ key: 'sum.wish', vars: { name: AIRLINE_NAMES[c.id] ?? c.id }, money: c.money ?? 0 })),
+  ].filter(p => p.money);
+  return { parts, total: parts.reduce((sum, p) => sum + p.money, 0) };
+}
+
+/** "Earned today" as a sum, then the till before and after. The day of the week pays nothing into the till. */
+function moneySum(t, d, { parts, total }) {
+  const line = p => `<li><span>${esc(t(p.key, p.goal ? { name: goalTitle(t, p.goal) } : p.vars))}</span><b>${p.money < 0 ? '−' : '+'}${moneyText(Math.abs(p.money))}</b></li>`;
+  const after = d.career?.money;
+  const till = d.week ? `<p class="fi-till">${esc(t('sum.week'))}</p>`
+    : Number.isFinite(after) ? `<p class="fi-till">${icon('coin')}<span>${esc(t('airport.money'))}</span><b>${moneyText(after - total)} → ${moneyText(after)}</b></p>` : '';
+  return `<section class="fi-sum"><ul>${parts.map(line).join('')}<li class="fi-sum-total"><span>${esc(t('sum.total'))}</span><b>${moneyText(total)}</b></li></ul>${till}</section>`;
+}
 
 export function report({ t }, d = {}) {
   const r = d.report ?? {};
@@ -30,27 +58,25 @@ export function report({ t }, d = {}) {
   const extraGoals = unlocked.slice(MAX_REPORT_GOALS);
   const extraMoney = extraGoals.reduce((sum, g) => sum + g.money, 0);
   const n = Math.max(0, Math.min(3, r.stars ?? 1));
-  const hands = r.hands?.count > 0 ? `<p class="fi-hands">${icon('person')}<span>${esc(t(r.hands.count === 1 ? 'report.hands1' : 'report.hands', { n: r.hands.count, money: moneyText(r.hands.money) }))}</span></p>` : '';
+  const money = moneyParts(d, unlocked), sum = moneySum(t, d, money);
   const toShop = d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' });
   if (!d.week && (d.day ?? 1) <= SIMPLE_EVENINGS) {
-    const extra = [...unlocked, ...(d.contractRewards ?? [])].reduce((sum, g) => sum + (g.money ?? 0), 0);      // what really lands in the bank
     const well = r.goArounds === 0 ? 'noGoAround' : percent(r.onTime ?? 0) >= 80 ? 'onTime' : percent(r.happy ?? 0) >= 80 ? 'happy' : 'done';
     return `<div class="fi-sheet fi-narrow fi-result fi-simple">
       <h2 id="fi-screen-title">${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
       <div class="fi-big3">
         <div>${icon('plane')}${count(Math.max(r.landed ?? 0, r.flights ?? 0), 'n')}<small>${esc(t('report.planes'))}</small></div>
         <div>${icon('smile')}${count(percent(r.happy ?? 0), 'pct')}<small>${esc(t('report.happy'))}</small></div>
-        <div>${icon('coin')}${count((r.money ?? 0) + extra, 'money')}<small>${esc(t('report.money'))}</small></div>
+        <div>${icon('coin')}${count(money.total, 'money')}<small>${esc(t('report.money'))}</small></div>
       </div>
-      ${hands}
-      ${(r.bonus ?? 0) + extra > 0 ? `<p class="fi-try">${icon('coin')}<span>${esc(t('report.bonus', { money: moneyText((r.bonus ?? 0) + extra) }))}</span></p>` : ''}
+      ${sum}
       <p class="fi-well">${icon('check')}<span><b>${esc(t('report.well'))}</b> ${esc(t(`well.${well}`))}</span></p>
       <p class="fi-try">${icon('lights')}<span><b>${esc(t('report.try'))}</b> ${esc(t(tips.find(k => k !== 'tip.perfect') ?? 'report.tryMore'))}</span></p>
       <div class="fi-actions">${toShop}</div></div>`;
   }
   const main = `<div class="fi-facts">
     ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
-    ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
+    ${stat('coin', 'report.money', money.total, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
     ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
   const bonusLines = [];
   if (r.week?.id) {
@@ -59,14 +85,14 @@ export function report({ t }, d = {}) {
   if (r.theme?.id) {
     const bonusText = formatThemeBonus(t, { ...r.theme.params, kind: r.theme.kind });
     const right = r.theme.met
-      ? `<b>+${moneyText(r.theme.money)} · +${numberText(r.theme.points)}</b>`
+      ? `<b>${esc(t('endless.reward', { money: moneyText(r.theme.money), points: numberText(r.theme.points) }))}</b>`
       : `<em>${esc(t('theme.missed'))}</em>`;
     bonusLines.push(`<li class="fi-rep-line" data-kind="theme" data-met="${Boolean(r.theme.met)}">${icon('lights')}<span>${esc(formatThemeTitle(t, r.theme))}: ${esc(bonusText)} (${numberText(r.theme.done ?? 0)}/${numberText(r.theme.target ?? 0)})</span>${right}</li>`);
   }
   if (r.endless?.kind) {
     const targetText = t(`endless.target.${r.endless.kind}`, r.endless.params);
     const right = r.endless.met
-      ? `<b>+${moneyText(r.endless.money)} · +${numberText(r.endless.points)}</b>`
+      ? `<b>${esc(t('endless.reward', { money: moneyText(r.endless.money), points: numberText(r.endless.points) }))}</b>`
       : `<em>${esc(t('endless.targetMissed'))}</em>`;
     bonusLines.push(`<li class="fi-rep-line" data-kind="endless" data-met="${Boolean(r.endless.met)}">${icon('trophy')}<span>${esc(targetText)} (${numberText(r.endless.done ?? 0)}/${numberText(r.endless.target ?? 0)})</span>${right}</li>`);
   }
@@ -83,7 +109,7 @@ export function report({ t }, d = {}) {
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
-    ${hands}
+    ${sum}
     ${bonusesHtml}
     ${goalsHtml}
     ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.slice(0, 2).map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}

@@ -217,7 +217,12 @@ async function start() {
     if (kind !== 'week') {
       const next = careers.applyReport(before, r); career = next.career; contractRewards = next.contractRewards ?? [];
       logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes, career, goals: [...(career.goals ?? []), ...(career.endless?.goals ?? [])] });
-      newGoals = goalTracker.unlock(r); if (!newGoals.length) { save(); storeLogbook(logbook); ui.setLogbook(logbook, allGoals()); }
+      newGoals = goalTracker.unlock(r);
+      // "Best day" is the same number as "earned today" on the report: goals and wishes included.
+      const earned = career.money - before.money;
+      logbook = { ...logbook, rec: { ...logbook.rec, money: Math.max(logbook.rec.money, Math.round(earned)) } };
+      if (!newGoals.length) save();
+      storeLogbook(logbook); ui.setLogbook(logbook, allGoals());
       for (const id of next.unlocks) ui.toast('unlock', { name: careers.AIRLINES[id].name });
     } else { logbook = reduceDayReport(logbook, r, { schedule: sim.state.schedule, planes: sim.state.planes }); storeLogbook(logbook); ui.setLogbook(logbook, allGoals()); }
     report = r; audio.play('dayEnd'); shots.go('overview', 3);
@@ -402,8 +407,10 @@ async function start() {
     else if (action === 'eventChoice') { if (mode === 'day' && !paused && !flyFlow.flying) send({ type: 'fix', event: data.id, choice: data.choice }); }
     else if (action === 'buy') {
       if (!career) return; const id = careers.CATALOG_BY_ID[data.id] ? data.id : `airline:${data.id}`, next = careers.buy(career, id), effect = careers.CATALOG_BY_ID[id]?.effect;
-      if (next === career) { ui.toast('no'); return; } career = next; if (!goalTracker.unlock(null).length) save(); if (effect.airline) signed = effect.airline;
-      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals(), reveal: id });
+      if (next === career) { ui.toast('no'); return; }
+      const paid = career.money - next.money; career = next;
+      const gained = goalTracker.unlock(null); if (!gained.length) save(); if (effect.airline) signed = effect.airline;
+      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals(), reveal: id, paid, gained });
       showcase.show(id, owned(career));
     } else if (action === 'buyProject') {
       if (!career) return; const next = buyProject(career, data.id);

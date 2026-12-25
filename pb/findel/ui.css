@@ -161,7 +161,7 @@
 .fi h3{font:500 12px/1.35 var(--fi-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--fi-muted)}
 .fi-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .fi-actions.column{flex-direction:column;align-items:stretch;text-align:center}
-.fi-day .fi-actions{position:sticky;bottom:-4px;z-index:2;padding-bottom:4px}
+.fi-day .fi-actions{position:sticky;bottom:-4px;z-index:2;padding-bottom:4px;background:linear-gradient(#0000,var(--fi-paper) 30%)}
 .fi-hint{color:var(--fi-muted);font-size:14px;line-height:1.4;text-align:center}
 
 /* title */
@@ -337,7 +337,7 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-card-act .fi-b{font-size:14px;padding:8px 12px;font-variant-numeric:tabular-nums}
 .fi-stamp,.fi-locked{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--fi-muted);text-align:right}
 .fi-stamp{color:var(--fi-go);padding:4px 8px;border:2px solid;border-radius:8px;transform:rotate(-6deg);text-transform:uppercase;letter-spacing:.04em}
-.fi-actions.sticky{position:sticky;bottom:calc(-20px - var(--fi-safe-b));padding:10px 0 calc(16px + var(--fi-safe-b));background:linear-gradient(#0000,var(--fi-paper) 40%);z-index:2}
+.fi-actions.sticky{position:sticky;bottom:calc(-20px - var(--fi-safe-b));padding:10px 0 calc(16px + var(--fi-safe-b));background:var(--fi-paper);border-top:2px solid var(--fi-line);z-index:2}
 
 /* airport overview panels (next tier preview + contracts) & logbook */
 .fi-overview,.fi-log-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;align-items:stretch}
@@ -640,3 +640,23 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi:has(.fi-jobres:not([hidden])) .fi-camcard{display:none}      /* the result first, the camera card after it */
 [data-handjob] [data-f="again"]{display:none}                     /* inside the day there is one way on */
 @media (max-width:560px){.fi-job-out{top:calc(170px + env(safe-area-inset-top,0px))}}
+
+.fi-sum{border-radius:12px;background:var(--fi-card);padding:10px 14px;box-shadow:0 2px 0 var(--fi-line)}
+.fi-sum ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+.fi-sum li,.fi-till{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0}
+.fi-sum li>span{min-width:0;overflow-wrap:anywhere}
+.fi-sum li>b{white-space:nowrap}
+.fi-sum .fi-sum-total{border-top:2px solid var(--fi-line);margin-top:4px;padding-top:6px;font-size:16px}
+.fi-till{margin-top:8px;flex-wrap:wrap;font-weight:600}
+.fi-till .fi-ic{width:18px;height:18px;align-self:center}
+.fi-till>span{margin-right:auto}
+.fi-gained{flex:1 0 100%;margin:0;font-size:13.5px;line-height:1.35}
+.fi-day-back{align-self:flex-start;flex:none;margin-bottom:-6px}
+.fi-board.small ol.fi-moves{max-height:max(132px,22vh);overflow:auto;overscroll-behavior:contain}
+.fi-moves li i{display:inline-flex;align-items:center;gap:4px;font:500 11.5px/1.2 var(--fi-mono);font-style:normal;text-transform:uppercase}
+.fi-moves li i .fi-ic{width:14px;height:14px;flex:none}
+.fi-wallet{flex-wrap:wrap}
+.fi-board .fi-moves li{grid-template-columns:44px 86px 62px minmax(0,1fr) auto}
+@media (max-width:560px){.fi-board .fi-moves li{grid-template-columns:44px 86px 62px minmax(0,1fr)}.fi-board .fi-moves li small{display:none}}
+/* a phone lying down: a pinned bar would cover the card it belongs to */
+@media (max-height:500px){.fi-actions.sticky,.fi-day .fi-actions{position:static}}

@@ -266,7 +266,7 @@ export function createUI({ root, lang, audio, on }) {
       hideHint();
       const prev = stack.pop();
       if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); }
-      else if (current && SUB.has(current.name)) emit('play', { mode: 'menu' });
+      else if (current && (SUB.has(current.name) || current.name === 'daystart')) emit('play', { mode: 'menu' });
       else screenApi('hud');
     },
     set: b => set(b.dataset.k, b.dataset.v),
@@ -394,7 +394,7 @@ export function createUI({ root, lang, audio, on }) {
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
     else if (current?.name === 'extraResult') { sound('back'); ACTIONS.extraBack(); }
-    else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
+    else if (current && (SUB.has(current.name) || current.name === 'daystart')) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
   }
