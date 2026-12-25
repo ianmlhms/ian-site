@@ -1,10 +1,24 @@
-# World: state and next steps (paused 25 Dec 2026)
+# World: what is there, how to use it, what is open (25 Dec 2026)
 
-- **Works:** LiDAR terrain with forest and painted land, airfield (runway, taxiways, stands, roads, car parks), about 3,900 generic buildings, first version of the known buildings (`heroes.js`), Kirchberg towers, `setStage` for stands and zones. `term` view: 12 calls, 174k triangles; `all` view: 18 calls, 215k (both with sky and shadow, medium).
-- **Looked at with buildings:** only `term`, 10:00, sun. `front`, `termlow`, `pier`, `all` are shot but not looked at. Night, dusk, snow, rain, fog, low and high never checked with buildings; the known buildings are not yet compared with the photos.
-- **Still empty stubs in `index.js`:** `standMarks`, `bridge()`, `quality()`. `applyStage` ignores the catalogue items `lights`, `terminal:N`, `shops:N`, `gardens`, `floodlights`, `terrace`, `tower2`.
-- **Seen, to fix:** letters broken in "LUXEMBOURG" on the terminal (`FONT` has no O or Q; add O, check the rest), asphalt still bluish, apron edges at the generic halls, Skypark steps look like stripes.
-- **Next, in this order:** 1. look at the shots, fix the known buildings against `refs/world/` 2. `standMarks` and jet bridges 3. lights (runway, approach, PAPI, taxi, flood) with glow 4. trees, parked and moving cars (`paintAirfield` returns `cars` and `paths`, unused so far) 5. windsocks, signs, masts, fence, building site props, tram stop 6. catalogue items, `quality(q)` 7. all times and weathers, then budget.
-- **Contract:** await `world.ready` (`groundY` is 0 before); `update(dt, env, camera?)`, camera may be missing; planned `world.bridge(standId, 0..1, door?)`; credits must say "Map data © OpenStreetMap contributors".
-- **Test:** `world/preview.html?view=term&time=10&weather=sun&q=medium` (views in `preview.js`). Shots: `~/Library/Caches/findel-work/tools/s.sh "term:22:sun"` writes to `findel-work/shots/world/`.
-- **Bake again:** `~/Library/Caches/findel-work/venv/bin/python scripts/findel/bake_world.py ~/Library/Caches/findel-work` (about 60 s).
+**Files:** `index.js` assembly · `data.js` + `inflate.js` loader (no import from `pb/fouer`; noise comes from `pb/surf`) · `core.js` slots, noise · `terrain.js` · `paint.js` + `airfield.js` everything flat · `solid.js` building material and builder · `heroes.js` known buildings · `town.js` generic buildings, Kirchberg · `bridges.js` · `lights.js` + `pools.js` lamps and the light they throw · `nature.js` trees, cars, windsocks · `extras.js` signs, fence, building sites, tram stop, bought items · `marks.js` free stands · `stage.js` what is shown when.
+
+## For the shell
+- `await world.ready` before using `groundY` (0 until then). `update(dt, env, camera?)`: the camera is not needed.
+- `world.standMarks.show(ids, best)` / `hide()`: works, day and night the same brightness.
+- **`world.bridge(standId, t, door?)` must be called by the shell**, nothing moves by itself. `t` 1 = to the door, 0 = parked; the world drives there in 5 s, so passing just 1 or 0 is fine. `door` = the plane's `userData.anchors.bridge` as it is (`{x, y, z}` in plane space); without it a usual door for the stand size is used. Send 0 before push-back.
+- `setStage(career)`: stands, zones and all of `lights`, `floodlights`, `gardens`, `terrace`, `tower2`, `terminal:1-4`, `shops:1-3` appear when owned; null shows everything. `ils`, `snow`, vehicles and staff show nothing.
+- `quality(q)` thins trees and parked cars and turns tree shadows off; terrain detail is fixed when the world is made.
+- The PAPI is not drawn here (fly part). Approach, runway edge and threshold lights are always there; centre line, touchdown zone and taxi lights belong to the item `lights`.
+- New modules: run `python3 scripts/game_importmap.py`. Credits must say "Map data © OpenStreetMap contributors".
+
+## Numbers (medium)
+World alone 248k triangles in all; a picture with sky and shadow has 29 to 46 calls and 150k to 345k triangles. Low 154k, high 418k (terminal view). Geometry about 8.6 MB, 8 textures, files 0.97 MB, built in about 0.27 s, `update` 0.012 ms (Mac Mini).
+
+## Open
+- Compared with photos: Terminal A (land side), tower, maintenance hall, radar domes. Not compared: pier, cargo centre, cargo halls, second hangar, turboprop hangar, fire station, long timber office house, tram stop (sizes from LiDAR and OSM only).
+- Pictures with much forest edge go over 260k triangles because trees and houses are drawn again into the shadow.
+- Never run on a real iPad. Moving cars stay on one road and jump back to its start.
+- Bake again: `~/Library/Caches/findel-work/venv/bin/python scripts/findel/bake_world.py ~/Library/Caches/findel-work` (60 s).
+
+## Test
+`world/preview.html?view=term&time=10&weather=sun&q=medium&stage={"tier":3,"owned":[]}`; views in `preview.js`. Shots: `~/Library/Caches/findel-work/tools/s.sh "term:22:sun"` into `findel-work/shots/world/`.
