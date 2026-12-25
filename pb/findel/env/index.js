@@ -156,7 +156,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
       if (sinceBake > BAKE_EVERY || (sinceBake > 1.2 && Math.abs(bakedAt - env.time) > 0.6)) { floor.setRGB(...day.ground).multiplyScalar(0.55).add(dropLight.setRGB(...day.sun).multiplyScalar(0.05 * W.dim)); sky.bake(floor); sinceBake = 0; bakedAt = env.time; }
       if (!camera) return;
       sky.update(camera);
-      dropLight.setRGB(day.horizon[0] * 0.6 + 0.16, day.horizon[1] * 0.6 + 0.18, day.horizon[2] * 0.6 + 0.22);
+      dropLight.setRGB(day.horizon[0] * 0.8 + 0.2, day.horizon[1] * 0.8 + 0.22, day.horizon[2] * 0.8 + 0.27);
       drops.update(dt, camera, { rain: W.rain, flakes: W.flakes, wind: env.wind, light: dropLight });
     },
     /** paint the whole sky once before the first picture (in slices, `pause` lets the page breathe) */

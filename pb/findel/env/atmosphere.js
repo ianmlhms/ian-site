@@ -50,13 +50,13 @@ if (atmSun.w + atmFog.w > 0.001) {
   float green = smoothstep(0.04, 0.2, (diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) / max(top, 0.02));
   float n = texture2D(atmNoise, atmP.xz * 0.011).r, m = texture2D(atmNoise, atmP.xz * 0.073).g;
   float hard = up * low * (1.0 - green), wet = atmSun.w * hard * (1.0 - atmFog.w);
-  float pool = smoothstep(0.6, 0.42, n + (m - 0.5) * 0.25);
+  float pool = smoothstep(0.66, 0.34, n + (m - 0.5) * 0.12);
   diffuseColor.rgb *= 1.0 - wet * (0.38 + 0.2 * pool);
   diffuseColor.rgb *= 1.0 - 0.12 * atmSun.w * green;
   ${gloss ? 'roughnessFactor = mix(roughnessFactor, mix(0.34, 0.07, pool), wet);' : ''}
   atmMirror = wet * mix(0.45, 1.0, pool);
-  float cover = atmFog.w * up * mix(1.0, 0.16 + 0.55 * smoothstep(0.5, 0.7, m * 0.6 + n * 0.4), hard * step(top, 0.45));
-  cover = clamp(cover * smoothstep(0.0, 0.35, atmFog.w * 1.2 - (1.0 - n) * 0.5 + 0.12), 0.0, 1.0);
+  float cover = atmFog.w * up * smoothstep(0.0, 0.35, atmFog.w * 1.2 - (1.0 - n) * 0.5 + 0.12);
+  cover *= mix(1.0, 0.1 + 0.42 * smoothstep(0.25, 0.85, n * 0.75 + m * 0.25), hard);      // the paved ground is swept: only a thin veil
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.86, 0.95), cover);
   ${gloss ? 'roughnessFactor = mix(roughnessFactor, 0.82, cover);' : ''}
 }
@@ -67,11 +67,11 @@ if (atmSun.w + atmFog.w > 0.001) {
 const MIRROR = `
 #if defined(USE_FOG) && defined(STANDARD) && !defined(ATM_ACTOR)
 if (atmMirror > 0.01 && atmView.z > 0.0) {
-  vec3 mp = cameraPosition + vAtmRay; vec2 uv = gl_FragCoord.xy * atmView.xy;
+  vec3 mp = cameraPosition + vAtmRay; vec2 uv = gl_FragCoord.xy * atmView.xy; uv.x = 1.0 - uv.x;      // (the picture is taken the other way round)
   vec2 wob = vec2(texture2D(atmNoise, mp.xz * 0.09 + atmGlow.w * 0.03).g, texture2D(atmNoise, mp.xz * 0.07 - atmGlow.w * 0.021).a) - 0.5;
   uv += wob * vec2(0.010, 0.03) * (1.0 + atmView.w);
   vec4 r = texture2D(atmPicture, uv) * 0.5 + texture2D(atmPicture, uv + vec2(0.0, 0.006)) * 0.25 + texture2D(atmPicture, uv - vec2(0.0, 0.006)) * 0.25;
-  float cosV = clamp(-normalize(vAtmRay).y, 0.0, 1.0), fres = 0.10 + 0.75 * pow(1.0 - cosV, 3.0);
+  float cosV = clamp(-normalize(vAtmRay).y, 0.0, 1.0), fres = 0.24 + 0.74 * pow(1.0 - cosV, 3.0);
   reflectedLight.directSpecular += r.rgb * atmMirror * fres * atmView.z;
   reflectedLight.indirectSpecular *= 1.0 - r.a * atmMirror * 0.9;
 }
@@ -127,7 +127,7 @@ gl_FragColor.rgb = atmApply(gl_FragColor.rgb);
   if (!C.tonemapping_pars_fragment.includes('float peak')) throw new Error('atmosphere: tone mapping chunk not found (another three.js?)');
   // three copies the uniforms for every material: ours stay the same objects, so one write reaches them all
   const clone = THREE.UniformsUtils.clone;
-  THREE.UniformsUtils.clone = (src) => { const copy = clone(src); for (const key in u) if (src[key]) copy[key] = u[key]; return copy; };
+  THREE.UniformsUtils.clone = (src) => { const held = u.atmPicture.value; u.atmPicture.value = null; const copy = clone(src); u.atmPicture.value = held; for (const key in u) if (src[key]) copy[key] = u[key]; return copy; };
   for (const lib of Object.values(THREE.ShaderLib)) if (lib.uniforms && lib.uniforms.fogColor) Object.assign(lib.uniforms, u);
   installed = u;
   return u;
