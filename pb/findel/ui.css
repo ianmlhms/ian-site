@@ -55,7 +55,7 @@
 .fi-daybar b{display:block;height:100%;background:var(--fi-sign);transform-origin:0 50%;transform:scaleX(0)}
 .fi-chip{position:relative;display:flex;align-items:center;gap:6px;height:48px;padding:0 12px 0 8px;border-radius:10px;background:var(--fi-card);box-shadow:var(--fi-shadow);font:800 17px/1 "Geist",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fi-money .fi-ic{color:var(--fi-warn)}
-.fi-chip em{position:absolute;right:4px;top:calc(100% + 4px);padding:3px 8px;border-radius:8px;background:var(--fi-go);color:#fff;font:800 14px/1 "Geist",system-ui,sans-serif;font-style:normal;box-shadow:0 2px 8px #0006;opacity:0;white-space:nowrap;pointer-events:none}
+.fi-chip em{position:absolute;right:4px;top:calc(100% + 4px);padding:3px 8px;border-radius:8px;background:#17803f;color:#fff;font:800 14px/1 "Geist",system-ui,sans-serif;font-style:normal;box-shadow:0 2px 8px #0006;opacity:0;white-space:nowrap;pointer-events:none}
 .fi-chip em.rise{animation:fi-rise 1.2s ease-out}
 @keyframes fi-rise{0%{opacity:0;transform:translateY(4px)}18%{opacity:1}100%{opacity:0;transform:translateY(16px)}}
 .fi-chain{background:var(--fi-sign);color:var(--fi-sign-ink)}

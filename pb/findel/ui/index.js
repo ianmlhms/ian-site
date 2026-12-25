@@ -235,6 +235,7 @@ export function createUI({ root, lang, audio, on }) {
     },
     challenge: b => emit('challenge', { id: b.dataset.id }),
     challengeBack: () => {
+      hideHint();
       if (stack.length) {
         const prev = stack.pop();
         if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); return; }
@@ -244,6 +245,7 @@ export function createUI({ root, lang, audio, on }) {
     pick: b => patch({ [b.dataset.k]: b.dataset.v }),
     open: b => { stack.push({ screen: current, focus: focusSelector(b) }); open(b.dataset.v); },
     back: () => {
+      hideHint();
       const prev = stack.pop();
       if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); }
       else if (current && SUB.has(current.name)) emit('play', { mode: 'menu' });
@@ -425,7 +427,11 @@ export function createUI({ root, lang, audio, on }) {
     hud(state, nextCareer) {
       career = nextCareer ?? career;
       hud.update(state);
-      if (!current && !coachStep && !activeEvent && (state?.planes ?? []).some(p => p.special)) maybeHint('special', 'hud');
+      if (!current && !coachStep && !activeEvent && !activeHint && hints.due('special') && state?.planes) {
+        for (let i = 0; i < state.planes.length; i++) {
+          if (state.planes[i].special) { maybeHint('special', 'hud'); break; }
+        }
+      }
     },
     setLogbook(log, goals) { if (log) cachedLogbook = log; if (goals) cachedGoals = goals; if (current?.name === 'logbook') render(false); },
     setChallenges(medals) { if (medals) cachedChallenges = medals; if (current?.name === 'practice') render(false); },
@@ -435,10 +441,16 @@ export function createUI({ root, lang, audio, on }) {
     toast,
     wantIcons(list) {
       pins.update(list);
-      if (!current && !coachStep && !activeEvent && list?.length) {
-        if (list.some(p => p.want === 'fix')) maybeHint('events', 'hud');
-        else if (list.some(p => p.canFly)) maybeHint('fly', 'hud');
+      if (current || coachStep || activeEvent || activeHint || !list?.length) return;
+      const wantEv = hints.due('events'), wantFly = hints.due('fly');
+      if (!wantEv && !wantFly) return;
+      let sawFly = false;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        if (wantEv && p.want === 'fix') { maybeHint('events', 'hud'); return; }
+        if (wantFly && p.canFly) sawFly = true;
       }
+      if (sawFly) maybeHint('fly', 'hud');
     },
     tutorial,
     setLang: setLanguage,
