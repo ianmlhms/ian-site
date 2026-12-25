@@ -5,8 +5,8 @@ import { AIRLINES, TYPES, SPECIAL_TYPES, isCargo } from "./types.js";
 export const OPEN = 360, CLOSE = 1380, MIN_PER_S = 1.7;   // clock minutes; one play second is 1.7 minutes
 export const DAY_SECONDS = (CLOSE - OPEN) / MIN_PER_S;
 export const clockAt = (t, rate = MIN_PER_S) => OPEN + t * rate;
-const EVENING = 1320, LATEST = 1380;     // from 22:00 the evening slows down and never passes 23:00, however long a day gets
-export const eveningClock = minute => minute <= EVENING ? minute : LATEST - (LATEST - EVENING) * Math.exp((EVENING - minute) / (LATEST - EVENING));
+const EVENING = 1290, LATEST = 1380;     // from 21:30 the clock runs at a twelfth, so it still moves when a day takes longer
+export const eveningClock = minute => minute <= EVENING ? minute : Math.min(LATEST, EVENING + (minute - EVENING) / 12);
 
 /** Seconds between touchdown and a finished turnaround when nobody dawdles. */
 const TURN = { S: 122, M: 136, L: 185, XL: 215 };

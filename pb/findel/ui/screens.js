@@ -45,9 +45,9 @@ export function title({ t }, d = {}) {
       <p>${esc(t('app.sub'))}</p>
     </div>
     <div class="fi-menu">
-      ${ticketButton('start', '', t(d.hasSave ? 'title.continue' : 'title.start'), d.hasSave ? t('title.day', { n: d.day ?? 1 }) : '', 'takeoff', 'primary')}
+      ${ticketButton('start', '', t(d.hasSave ? 'title.continue' : 'title.start'), [d.hasSave ? t('title.day', { n: d.day ?? 1 }) : '', best].filter(Boolean).join(' · '), 'takeoff', 'primary')}
       ${ticketButton('week', '', t('title.week'), t('title.weekInfo'), 'star', '')}
-      ${ticketButton('practiceMenu', '', t('title.practice'), best, 'joystick', '')}
+      ${ticketButton('practiceMenu', '', t('title.practice'), '', 'joystick', '')}
     </div>
     <div class="fi-foot">
       ${button('open', t('log.title'), { cls: 'quiet', ico: 'book', data: 'data-v="logbook"' })}
@@ -58,8 +58,8 @@ export function title({ t }, d = {}) {
   </div>`;
 }
 
-const flightRow = (lang, f) => `<li data-airline="${esc(f.airline)}"${f.special ? ' data-special="true"' : ''}><time>${clockText(f.arr ?? f.dep)}</time><b>${f.special ? `<span class="fi-sp">${icon('star')}</span>` : ''}${esc(f.flight)}</b>
-  <span>${esc(cityName(lang, f.arr != null ? f.from : f.to))}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
+const flightRow = (t, lang, { f, way, at }) => `<li data-airline="${esc(f.airline)}" data-way="${way}"${f.special ? ' data-special="true"' : ''}><time>${clockText(at)}</time><i>${icon(way === 'arr' ? 'land' : 'takeoff')}<span>${esc(t(`day.${way}`))}</span></i><b>${f.special ? `<span class="fi-sp">${icon('star')}</span>` : ''}${esc(f.flight)}</b>
+  <span>${esc(cityName(lang, way === 'arr' ? f.from : f.to))}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
 
 export function formatThemeTitle(t, theme) {
   if (!theme?.id) return '';
@@ -74,9 +74,10 @@ export function formatThemeBonus(t, bonus) {
 }
 
 export function daystart({ t, lang }, d = {}) {
-  const flights = [...(d.flights ?? [])].sort((a, b) => (a.arr ?? a.dep) - (b.arr ?? b.dep));
+  // One row per landing and per take-off, so the list and the two numbers above it are the same thing.
+  const moves = (d.flights ?? []).flatMap(f => ['arr', 'dep'].filter(way => f[way] != null).map(way => ({ f, way, at: f[way] }))).sort((a, b) => a.at - b.at);
   const dayName = d.week ? t('title.week') : t('day.head', { n: d.day ?? 1 });
-  const arrivals = flights.filter(f => f.arr != null), departures = flights.filter(f => f.dep != null);
+  const arrivals = moves.filter(m => m.way === 'arr').length, departures = moves.length - arrivals;
   const weather = d.forecast?.weather ?? 'sun', time = TIME_ICON[d.forecast?.time] && d.forecast.time !== 'random' ? d.forecast.time : 'morning';      // every day opens in the morning
   const airline = d.newAirline;
   const weekInfo = d.week && d.weekInfo ? d.weekInfo : null;
@@ -84,24 +85,25 @@ export function daystart({ t, lang }, d = {}) {
     ? `<div class="fi-day-banner fi-day-week">${icon('star')}<div><small>${esc(t('title.week'))} · ${esc(t('week.runway', { dir: weekInfo.dir }))}</small><b>${esc(has(`week.${weekInfo.id}`) ? t(`week.${weekInfo.id}`) : weekInfo.id)}</b></div></div>`
     : '';
   const themeBanner = d.theme
-    ? `<div class="fi-day-banner fi-day-theme">${icon('lights')}<div><small>${esc(t('theme.label'))}</small><b>${esc(formatThemeTitle(t, d.theme))}</b><span>${esc(t('theme.bonusLabel'))}: ${esc(formatThemeBonus(t, d.theme.bonus))} · +${moneyText(d.theme.bonus?.money ?? 0)} · +${numberText(d.theme.bonus?.points ?? 0)}</span></div></div>`
+    ? `<div class="fi-day-banner fi-day-theme">${icon('lights')}<div><small>${esc(t('theme.label'))}</small><b>${esc(formatThemeTitle(t, d.theme))}</b><span>${esc(t('theme.bonusLine', { goal: formatThemeBonus(t, d.theme.bonus), money: moneyText(d.theme.bonus?.money ?? 0), points: numberText(d.theme.bonus?.points ?? 0) }))}</span></div></div>`
     : '';
   const endlessBanner = d.endless
-    ? `<div class="fi-day-banner fi-day-endless">${icon('trophy')}<div><small>${esc(t('endless.title', { level: d.endless.level }))}</small><b>${esc(t(`endless.target.${d.endless.kind}`, d.endless.params))}</b><span>+${moneyText(d.endless.money ?? 0)} · +${numberText(d.endless.points ?? 0)}</span></div></div>`
+    ? `<div class="fi-day-banner fi-day-endless">${icon('trophy')}<div><small>${esc(t('endless.title', { level: d.endless.level }))}</small><b>${esc(t(`endless.target.${d.endless.kind}`, d.endless.params))}</b><span>${esc(t('theme.reward', { money: moneyText(d.endless.money ?? 0), points: numberText(d.endless.points ?? 0) }))}</span></div></div>`
     : '';
   const main = `<div class="fi-pass-head"><span>LUX</span>${icon('plane')}<span>${esc(dayName)}</span></div>
     <div class="fi-facts">
       <div>${icon(WEATHER_ICON[weather] ?? 'sun')}<small>${esc(t('day.weather'))}</small><b>${esc(t(`weather.${weather}`))}</b></div>
       <div>${icon(TIME_ICON[time] ?? 'sun')}<small>${esc(t('day.time'))}</small><b>${esc(t(`time.${time}`))}</b></div>
-      <div>${icon('land')}<small>${esc(t('day.arrivals'))}</small><b>${arrivals.length}</b></div>
-      <div>${icon('takeoff')}<small>${esc(t('day.departures'))}</small><b>${departures.length}</b></div>
+      <div>${icon('land')}<small>${esc(t('day.arrivals'))}</small><b>${arrivals}</b></div>
+      <div>${icon('takeoff')}<small>${esc(t('day.departures'))}</small><b>${departures}</b></div>
     </div>`;
   return `<div class="fi-sheet fi-narrow fi-day">
+    <button type="button" class="fi-btn fi-day-back" data-a="back" aria-label="${esc(t('common.back'))}">${icon('arrow', 'flip')}</button>
     <h2 id="fi-screen-title" class="fi-sr">${esc(dayName)}</h2>
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${weekBanner}${themeBanner}${endlessBanner}
     ${airline ? `<div class="fi-newair" data-airline="${esc(airline)}">${icon('contract')}<div><small>${esc(t('day.new'))}</small><b>${esc(AIRLINE_NAMES[airline] ?? airline)}</b></div></div>` : ''}
-    ${flights.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol>${flights.slice(0, 5).map(f => flightRow(lang, f)).join('')}</ol></div>` : ''}
+    ${moves.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol class="fi-moves" tabindex="0">${moves.map(m => flightRow(t, lang, m)).join('')}</ol></div>` : ''}
     <div class="fi-actions">${button('go', t('day.go'), { cls: 'primary big', ico: 'takeoff' })}</div>
   </div>`;
 }

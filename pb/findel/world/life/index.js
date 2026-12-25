@@ -38,7 +38,7 @@ function waterArch(THREE, uniforms) {
       void main() { float s = fract(drop.x + uTime * 0.55), k = s * 1.12, side = drop.y, reach = mix(36.0, 0.0, k);
         vec3 p = uAt; p.xz += uSide * side * reach; p.y = 4.2 + 23.0 * sin(k * 1.5708); p += vec3(drop.z, drop.w, drop.z * drop.w) * (0.6 + 5.0 * s * s);
         vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((0.9 + 2.8 * s) * uPx / -mv.z, 1.5, 40.0); vA = uK * (0.85 - 0.45 * s); }`,
-    fragmentShader: `uniform float uLight; varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(vec3(0.82, 0.91, 1.0) * uLight, vA * (1.0 - d * d)); }` });
+    fragmentShader: `uniform float uLight; varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; gl_FragColor = vec4(mix(vec3(0.82, 0.91, 1.0), vec3(0.95, 0.99, 1.0), uLight), min(1.0, vA * (1.0 - d * d) * (1.0 + 0.6 * uLight))); }` });      // at night the engines' floodlights light the water
   const mesh = new THREE.Points(g, material); mesh.name = 'water'; mesh.frustumCulled = false; mesh.renderOrder = 6;
   return { mesh, u };
 }
@@ -109,7 +109,7 @@ export function createLife(THREE, { slots, groundY, quality, bays, tram }) {
       for (let i = 0; i < air.birds.length; i++) { const b = air.birds[i]; if (!seen(b.x, b.y, b.z, 500)) continue; put(birds.mesh, n, b.x, b.y + 0.02, b.z, b.h, 1); birds.air.setX(n, b.up > 0 ? 1 : 0); n++; }
       commit(birds, n, birds.air);
       const a = air.arch; water.mesh.visible = a.on && a.k > 0;
-      if (water.mesh.visible) { water.u.uAt.value.set(a.x, 0, a.z); water.u.uSide.value.set(-Math.sin(a.h), Math.cos(a.h)); water.u.uK.value = a.k; water.u.uLight.value = 1 - 0.6 * env.night; }
+      if (water.mesh.visible) { water.u.uAt.value.set(a.x, 0, a.z); water.u.uSide.value.set(-Math.sin(a.h), Math.cos(a.h)); water.u.uK.value = a.k; water.u.uLight.value = env.night; }
     },
     dispose() { for (const o of meshes) { o.geometry.dispose(); o.material.dispose(); o.dispose?.(); } },
   };

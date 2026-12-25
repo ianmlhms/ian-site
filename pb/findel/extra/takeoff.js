@@ -5,6 +5,7 @@ import { DEG, FT, KT, clamp } from '../fly/config.js';
 import { createGates, createSmoke } from '../fly/effects.js';
 import { createExtraHud, createExtraInput, resolveCamera, resolveHost } from './shared.js';
 import { resolveT } from './i18n/index.js';
+import { announce, bonus, pickVariety } from './variety.js';
 import { TAKEOFF_CHALLENGES, createTakeoffSim } from './takeoff-sim.js';
 
 export { TAKEOFF_CHALLENGES, createTakeoffSim };
@@ -20,7 +21,11 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   rig.rotation.order = 'YZX';
   root.add(rig);
 
+  const job = challenge?.id === 'job';   // inside a running day: km/h and metres
+  const variety = job ? pickVariety({ job: 'takeoff', type: challenge.type, env, seed }) : null;
+  if (variety === 'wind') challenge = { ...challenge, wind: { dir: (seed & 1 ? 80 : -80) * DEG, kt: 9, gust: 0.2 } };
   let ss = createTakeoffSim({ challenge, seed });
+  const speedOf = (v) => Math.round(job ? v * 3.6 : v / KT), heightOf = (y) => Math.round(job ? y : y / FT);
   let plane = models?.createPlane ? models.createPlane(THREE, { type: ss.challenge.type, airline: ss.challenge.airline, quality }) : null;
   if (plane) rig.add(plane);
 
@@ -69,9 +74,9 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     t: tr,
     stick: true,
     dials: [
-      { id: 'spd', value: '0', label: 'KT' },
-      { id: 'vr', value: `${Math.round(ss.vr / KT)}`, label: tr('takeoff.dial.vr') },
-      { id: 'alt', value: '0', label: 'FT' },
+      { id: 'spd', value: '0', label: job ? 'km/h' : 'KT' },
+      { id: 'vr', value: `${speedOf(ss.vr)}`, label: tr('takeoff.dial.vr') },
+      { id: 'alt', value: '0', label: job ? 'm' : 'FT' },
     ],
   });
 
@@ -82,6 +87,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let finishedSent = false;
   let elapsed = 0;
   let tries = 0;
+  let ending = null;
+  const unannounce = variety ? announce(domHost, tr(`variety.${variety}`)) : null;
   let width = 1, height = 1;
 
   hud.addButton(tr('extra.view'), { where: 'bar', onClick: () => { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; audio?.play?.('tap'); } });
@@ -121,7 +128,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     finishedSent = false;
     hud.hideCard();
     smoke?.clear();
-    hud.setDial('vr', Math.round(ss.vr / KT));
+    hud.setDial('vr', speedOf(ss.vr));
     placeCamera(0.016, true);
   }
 
@@ -129,6 +136,12 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (finishedSent) return;
     finishedSent = true;
     audio?.engine?.('extra-takeoff', null);
+    if (job) {   // every ending says why; no stars = the tower sends her off, nothing is paid
+      const res = bonus(ss.result(), 'takeoff', variety, ss.t), n = ss.retryReason ? 0 : res.stars;
+      hud.setHint(tr(`takeoff.end.${ss.retryReason || `good${n}`}`));
+      ending = { left: 2.6, res: n ? res : null };
+      return;
+    }
     const res = ss.result();
     if (domHost && card !== false) {
       const f = res.facts;
@@ -197,6 +210,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (disposed || paused || !Number.isFinite(dt) || dt <= 0) return;
     const stepDt = Math.min(0.1, dt);
     elapsed += stepDt;
+    if (ending && (ending.left -= stepDt) <= 0) { const { res } = ending; ending = null; onDone?.(res); return; }
 
     if (!ss.done) {
       const inp = ctl.read(stepDt);
@@ -292,10 +306,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         actionBtn.textContent = tr(want === 'rotate' ? 'takeoff.btn.rotate' : 'takeoff.btn.thrust');
       }
     }
-    const spdKt = Math.round(b.V / KT);
-    hud.setDial('spd', spdKt, ss.phase === 'rotate' ? 'good' : '');
-    hud.setDial('alt', Math.round(b.y / FT));
-    if (elapsed > 3.2 && !ss.done) hud.setHint(tr(ss.hint));
+    hud.setDial('spd', speedOf(b.V), ss.phase === 'rotate' ? 'good' : '');
+    hud.setDial('alt', heightOf(b.y));
+    if (elapsed > 3.2 && !ss.done && !ending) hud.setHint(tr(ss.hint));
+    if (job && ss.phase === 'lineup' && elapsed > 30 && !ending && !finishedSent) { finishedSent = true; hud.setHint(tr('takeoff.end.idle')); ending = { left: 2.4, res: null }; }
   }
 
   return {
@@ -309,6 +323,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       if (disposed) return;
       disposed = true;
       audio?.engine?.('extra-takeoff', null);
+      unannounce?.();
       ctl.dispose();
       hud.dispose();
       plane?.userData?.anim?.dispose?.();

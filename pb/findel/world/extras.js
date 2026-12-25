@@ -34,6 +34,17 @@ function tramStop(s, groundY) {
   s.box((x0 + x1) / 2, z, x1 - x0, 5, y - 4, y + 0.35, 0xb7b0a3, PAT.stone, { roof: 0xc2bbae, roofPat: PAT.stone }); s.box((x0 + x1) / 2, z, 34, 4.4, y + 3.6, y + 3.85, 0x3a3f42, 0, { bottom: true }); for (const u of [-14, 0, 14]) { s.box(905 + u, z, 0.3, 0.3, y, y + 3.6, 0x3a3f42); s.box(905 + u + 4, z, 6, 0.12, y + 0.4, y + 2.6, 0x9cc0c4, PAT.glass); }
   for (const u of [-28, 0, 28]) { s.tube(905 + u, z + 0.01, 0.16, 0.12, y, y + 7.4, 0x2f3437, { seg: 6 }); s.box(905 + u, z, 0.16, 9.6, y + 6.6, y + 6.75, 0x2f3437); }
   // The live articulated tram is built in life.js and stops right alongside this platform
+  for (const tz of [-650, -659]) {        // the line ends here: a buffer stop on each track, not rails running out into the grass
+    const e = groundY(827, tz); s.box(826.4, tz, 0.9, 2.8, e + 0.55, e + 1.25, 0xd8432c, PAT.stripes); for (const k of [-0.9, 0.9]) { s.box(826.2, tz + k, 0.35, 0.35, e, e + 0.6, 0x2f3437); s.box(827.2, tz + k, 2.2, 0.18, e + 0.25, e + 0.5, 0x2f3437); }
+  }
+}
+
+/** the road starts under this roof: cars and taxis come out of the garage and go into it, nothing pops up in the open */
+function garageMouth(s, groundY) {
+  const x = 463, z = -665.6, y = groundY(x, z); s.seed = 1;
+  s.box(x, z, 20, 8, y + 3.7, y + 4.6, 0xd9d3c6, PAT.stone, { bottom: true, roof: 0x4f7d36 });
+  for (const side of [-3.8, 3.8]) s.box(x, z + side, 20, 0.5, y, y + 3.7, 0xb7b0a3, PAT.stone);
+  s.box(x - 9.8, z, 0.5, 8, y, y + 3.7, 0x23282b, 0); s.box(x + 10.1, z, 0.3, 8, y + 3.7, y + 4.3, 0xf2b81e, 0);
 }
 
 function bought(home, chunk) {
@@ -56,7 +67,9 @@ function bought(home, chunk) {
   });
 }
 
-export function buildExtras({ chunk, site, groundY }) { signs(chunk, site); buildingSites(chunk); tramStop(chunk(900, -655), groundY); bought(chunk(750, -600), chunk); }
+export function buildExtras({ chunk, site, groundY }) {
+  { const q = chunk(1224, -1325), y = groundY(1224, -1325); q.seed = 1; q.box(1225, -1323.5, 6, 0.9, y + 0.5, y + 1.3, 0xd8432c, PAT.stripes, { h: -0.5 }); }      // end of the siding up the hill
+  signs(chunk, site); buildingSites(chunk); tramStop(chunk(900, -655), groundY); garageMouth(chunk(463, -665), groundY); bought(chunk(750, -600), chunk); }
 
 /** the airport fence: posts and wire in the shader, one draw */
 export function buildFence(THREE, { data, groundY }) {

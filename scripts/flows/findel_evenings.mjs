@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runIfMain } from "./lib.mjs";
 
-const WIDTHS = [[390, 844], [744, 1133], [1180, 820], [1440, 900]];
+const WIDTHS = [[390, 844], [744, 1133], [1180, 820], [1440, 900], [844, 390]];
 const GROUPS = ["vehicles", "stands", "staff", "airlines", "buildings"];
 
 export const flow = {
@@ -32,9 +32,22 @@ export const flow = {
           return list;
         });
         expect(bad.length === 0, `${name} at ${width}px: nothing leaves its box ${bad.slice(0, 3).join(" | ")}`);
-        if (out && width === 390) await page.screenshot({ path: path.join(out, `${lang}-${name}-390.jpg`), type: "jpeg", quality: 80 });
+        if (out && (width === 390 || width === 844)) await page.screenshot({ path: path.join(out, `${lang}-${name}-${width}.jpg`), type: "jpeg", quality: 80 });
       }
       await page.setViewportSize({ width: 820, height: 1180 }); await page.waitForTimeout(200);
+    };
+    const euros = (text) => Number(text.replace(/[^0-9−-]/g, "").replace("−", "-"));
+    /** scrolled to the end, the sticky "next day" bar covers no card */
+    const uncovered = async (name) => {
+      const hidden = await game(() => {
+        const screen = document.querySelector(".fi-screen"), bar = screen.querySelector(".fi-actions.sticky"), last = [...screen.querySelectorAll(".fi-cards > li")].at(-1);
+        if (!bar || !last) return 0;
+        screen.scrollTop = screen.scrollHeight;
+        const over = last.getBoundingClientRect().bottom - bar.getBoundingClientRect().top;
+        screen.scrollTop = 0;
+        return Math.round(over);
+      });
+      expect(hidden <= 0, `${name}: the next-day bar leaves the last card free (${hidden}px over)`);
     };
     const playDay = async () => {
       await page.tap("[data-a=go]"); await page.waitForFunction(() => window.__findel.mode === "day");
@@ -49,10 +62,19 @@ export const flow = {
     await page.waitForFunction(() => document.documentElement.dataset.findelReady || document.documentElement.dataset.bootError, null, { timeout: 60000 });
     await page.tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 });
     for (let evening = 1; evening <= 6; evening++) {
-      step(`evening ${evening}`); await playDay();
+      step(`evening ${evening}`);
+      // the day card: one row per landing and take-off, and a way back
+      const card = await game(() => ({ counts: [...document.querySelectorAll(".fi-day .fi-facts b")].slice(2).map((b) => Number(b.textContent)), rows: ["arr", "dep"].map((w) => document.querySelectorAll(`.fi-moves [data-way=${w}]`).length) }));
+      expect(card.counts.join() === card.rows.join(), `day ${evening}: ${card.counts} counted, ${card.rows} listed`);
+      await picture(`e${evening}-0-day`); await fits(`e${evening}-day`);
+      if (evening === 2) { await page.tap(".fi-day-back"); await page.waitForSelector("[data-a=start]"); await picture("title"); await fits("title"); await page.tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await page.keyboard.press("Escape"); await page.waitForSelector("[data-a=start]"); await page.tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); }
+      await playDay();
       await picture(`e${evening}-1-report`); await fits(`e${evening}-report`);
       expect((await page.locator(".fi-big3").count()) === (evening <= 3 ? 1 : 0), `evening ${evening}: ${evening <= 3 ? "three big things" : "the full card"}`);
-      await page.tap("[data-a=toAirport]"); await page.waitForSelector(".fi-airport"); await picture(`e${evening}-2-shop`); await fits(`e${evening}-shop`);
+      const sum = await page.locator(".fi-sum li b").allInnerTexts().then((list) => list.map(euros)), till = await page.locator(".fi-till b").innerText().then((t) => t.split("→").map(euros));
+      const total = sum.pop();
+      expect(sum.reduce((a, b) => a + b, 0) === total && till[1] - till[0] === total && till[1] === await game(() => window.__findel.career.money), `evening ${evening}: ${sum.join(" + ")} = ${total}, till ${till.join(" to ")}`);
+      await page.tap("[data-a=toAirport]"); await page.waitForSelector(".fi-airport"); await picture(`e${evening}-2-shop`); await fits(`e${evening}-shop`); await uncovered(`evening ${evening}`);
       const tabs = await page.locator(".fi-tabs [role=tab]").evaluateAll((list) => list.map((b) => b.dataset.v));
       const want = evening === 1 ? [] : evening > 5 ? GROUPS : GROUPS.slice(0, evening);
       expect(tabs.join() === want.join(), `evening ${evening}: groups on screen ${tabs.join() || "none"}`);
@@ -64,10 +86,14 @@ export const flow = {
         await page.waitForTimeout(1200); await picture(`e${evening}-3-new`); await fits(`e${evening}-new`);
         expect(await game((n) => window.__findel.career.owned.length === n + 1 && JSON.parse(localStorage.getItem("findel_save_v1")).c.owned.length === n + 1, before), `evening ${evening}: bought and saved`);
         console.log("    bought:", await page.locator(".fi-reveal").innerText().then((s) => s.replace(/\n/g, " · ")));
-        if (evening === 1 || evening > 5) { await page.tap("[data-a=revealClose]"); await page.waitForSelector(".fi-airport"); if (evening === 1) await picture("e1-4-after"); }
+        if (evening === 1 || evening > 5) { await page.tap("[data-a=revealClose]"); await page.waitForSelector(".fi-airport"); if (evening === 1) { expect((await page.locator(".fi-gained").count()) === 1, "evening 1: the goal money for the first purchase is named at the till"); await picture("e1-4-after"); await fits("e1-after"); } }
       } else console.log("    nothing affordable:", await page.locator(".fi-next").innerText().then((s) => s.replace(/\n/g, " · ")).catch(() => "no card"));
       await page.locator("[data-a=nextDay]").tap(); await page.waitForSelector("[data-a=go]", { timeout: 8000 });
     }
+    step("the other cards"); await goto("/pb/findel.html?test=1"); await page.waitForSelector("[data-a=week]", { timeout: 60000 });
+    await page.tap("[data-a=week]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await picture("week"); await fits("week");
+    await page.tap(".fi-day-back"); await page.waitForSelector("[data-a=practiceMenu]"); await page.tap("[data-a=practiceMenu]");
+    await page.locator("[role=tab]").nth(1).tap(); await picture("practice"); await fits("practice");
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);
   },
 };

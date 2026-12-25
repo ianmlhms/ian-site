@@ -13,3 +13,9 @@
 
 ## New Luxembourgish
 All under "the guided evenings" at the end of `i18n/lb.js` (spell-checked with lod.lu). To read over: `guide.*`, `report.hands*`, `well.*`, `does.*`, `why.*`.
+
+## Round 2
+- Money: report lists each source, the sum, then the till before → after (`moneyParts` in ui/report.js). "Best day" in the logbook is that same sum.
+- Day card: one row per landing and take-off; back button and Escape.
+- findel_arcade still waits for the old day-1 landing sign (the airport now lands by itself).
+- New Luxembourgish to proofread: `sum.*`, `airport.paid/gained`, `day.arr/dep`, `theme.bonusLine/reward`, `tip.*`, `does.staff.*`, `extra.lockedTier`, `title.best` in i18n/lb.js.

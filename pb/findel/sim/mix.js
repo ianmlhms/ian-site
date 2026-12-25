@@ -86,6 +86,15 @@ export function mixDay(rng, kit, rows, { guests = true, theme = null } = {}) {
   if (guests) inviteGuests(rng, kit, rows, keep, least);
   tellApart(rng, kit, rows, keep, least, guests);
   giveCities(rng, rows);
+  // A flight that changed hands gets its airline's number.
+  const used = new Set(rows.map(row => row.flight));
+  for (const row of rows) {
+    const code = AIRLINES[row.airline].code;
+    if (row.special || row.flight.startsWith(`${code} `)) continue;
+    let n = Number(row.flight.split(" ")[1]);
+    while (used.has(`${code} ${n}`)) n++;
+    used.add(row.flight = `${code} ${n}`);
+  }
   return rows;
 }
 

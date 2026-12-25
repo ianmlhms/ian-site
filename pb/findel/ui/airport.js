@@ -6,6 +6,9 @@ import { icon } from './icons.js';
 import { button } from './screens.js';
 import { guideHTML } from './guide.js';
 import { GROUPS } from './shop.js';
+import { goalTitle } from './report.js';
+import { GOAL_BY_ID } from '../sim/goals.js';
+import { ENDLESS_GOAL_BY_ID } from '../sim/endless.js';
 
 const GROUP_ICON = { vehicles: 'bags', stands: 'stand', staff: 'staff', airlines: 'contract', buildings: 'building' };
 const GROUP_KEY = { vehicles: 'tab.vehicle', stands: 'tab.stand', staff: 'tab.staff', airlines: 'tab.airline', buildings: 'tab.building' };
@@ -193,6 +196,7 @@ export function airport({ t, lang }, d = {}) {
   const nextDay = `<div class="fi-actions sticky">${button('nextDay', t('airport.nextDay'), { cls: 'primary big', ico: 'takeoff', data: `data-day="${day}"` })}</div>`;
   const wallet = `<div class="fi-wallet">
       <div>${icon('coin')}<small>${esc(t('airport.money'))}</small><b>${moneyText(money)}</b></div>
+      ${d.gained?.length ? `<p class="fi-gained">${[t('airport.paid', { money: moneyText(d.paid ?? 0) }), ...d.gained.map(id => t('airport.gained', { money: moneyText(GOAL_BY_ID[id]?.reward.money ?? ENDLESS_GOAL_BY_ID[id]?.reward.money ?? 0), name: goalTitle(t, id) }))].map(esc).join(' · ')}</p>` : ''}
       ${guided ? '' : `<div>${icon('star')}<small>${esc(t('airport.rep'))}</small><b>${(Math.round(rep * 10) / 10).toLocaleString(lang === 'en' ? 'en-GB' : 'de-LU')} / 5</b></div>`}
     </div>`;
   const nextCard = next && next.item.group !== 'tier' ? `<ul class="fi-cards fi-next-list">${card(t, next.item, money, { next: next.why })}</ul>` : '';

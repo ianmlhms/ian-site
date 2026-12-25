@@ -20,9 +20,9 @@ export function createPins({ host, t, emit, insets }) {
   function make() {
     const node = el('div', 'fi-pin', `<span class="fi-lead"></span><span class="fi-dot"></span><div class="fi-tile">
       <button type="button" class="fi-want"><svg class="fi-ring" viewBox="0 0 58 58" aria-hidden="true"><rect x="3" y="3" width="52" height="52" rx="15" pathLength="${RING_STEPS}"/></svg><span class="fi-glyph"></span></button>
-      <button type="button" class="fi-hand"><span></span><b></b><em></em><svg class="fi-handring" viewBox="0 0 182 54" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="178" height="50" rx="25" pathLength="100"/></svg></button><button type="button" class="fi-skip"></button><span class="fi-edge">${icon('arrow')}</span></div>`);
+      <button type="button" class="fi-hand"><span></span><b></b><em></em><svg class="fi-handring" viewBox="0 0 182 54" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="178" height="50" rx="25" pathLength="100"/></svg></button><button type="button" class="fi-skip"></button><span class="fi-trouble" role="img" hidden>${icon('fix')}</span><span class="fi-edge">${icon('arrow')}</span></div>`);
     const parts = {
-      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), hand: node.querySelector('.fi-hand'), skip: node.querySelector('.fi-skip'), left: node.querySelector('.fi-handring rect'),
+      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), hand: node.querySelector('.fi-hand'), skip: node.querySelector('.fi-skip'), trouble: node.querySelector('.fi-trouble'), left: node.querySelector('.fi-handring rect'),
       ring: node.querySelector('.fi-ring rect'), glyph: node.querySelector('.fi-glyph'), lead: node.querySelector('.fi-lead'),
       dot: node.querySelector('.fi-dot'), edge: node.querySelector('.fi-edge'), state: {}, id: null,
     };
@@ -62,6 +62,7 @@ export function createPins({ host, t, emit, insets }) {
       parts.hand.children[1].textContent = t(`hand.${pin.hand}`);
       parts.hand.children[2].textContent = pin.guest ? t('hud.guest') : '';
     });
+    once(parts, 'trouble', pin.trouble ?? '', v => { parts.trouble.hidden = !v; if (v) parts.trouble.setAttribute('aria-label', t(`toast.${v}`)); });
     once(parts, 'left', Math.round((pin.handLeft ?? 1) * 100), v => { parts.left.style.strokeDashoffset = String(100 - v); });
     once(parts, 'beside', Boolean(pin.want), v => { parts.node.dataset.beside = String(v); });
     once(parts, 'skip', Boolean(pin.skip), v => { parts.skip.hidden = !v; parts.skip.textContent = t('hand.skip'); });

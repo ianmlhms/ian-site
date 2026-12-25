@@ -91,8 +91,8 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
     ask(model) {
       once('ask', model ? `${model.key}|${t('lang')}` : '', () => {
         card.hidden = !model;
-        card.innerHTML = model ? `<h3>${esc(model.question)}</h3><div class="fi-choices" data-n="${model.options.length}">${model.options.map((o, i) =>
-          `<button type="button" class="fi-choice" data-pick="${esc(o.id)}"${o.airline ? ` data-airline="${esc(o.airline)}"` : ''}><kbd>${i + 1}</kbd>${o.tile ? `<span class="fi-choice-tile">${esc(o.tile)}</span>` : planePicture(o.type)}<b>${icon(o.icon)}<span>${esc(o.title)}</span></b><small></small></button>`).join('')}</div><i class="fi-asktime"><i></i></i>` : '';
+        card.innerHTML = model ? `<h3>${esc(model.question)}</h3>${model.text ? `<p>${esc(model.text)}</p>` : ''}<div class="fi-choices" data-n="${model.options.length}">${model.options.map((o, i) =>
+          `<button type="button" class="fi-choice" data-pick="${esc(o.id)}"${o.airline ? ` data-airline="${esc(o.airline)}"` : ''}><kbd>${i + 1}</kbd>${o.tile ? `<span class="fi-choice-tile">${esc(o.tile)}</span>` : o.type ? planePicture(o.type) : ''}<b>${icon(o.icon)}<span>${esc(o.title)}</span></b><small></small></button>`).join('')}</div><i class="fi-asktime"><i></i></i>` : '';
         for (const key of ['askLines', 'askTime']) delete last[key];
         changed();
       });

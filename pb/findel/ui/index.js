@@ -19,7 +19,7 @@ import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../sav
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
 const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          // opened from another screen, "back" returns there
 const TOAST_MS = 2600, TOASTS = 2;
-const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', eventDone: 'check', eventDone0: 'check', helped: 'check', notHere: 'clock', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
+const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', eventDone: 'check', eventDone0: 'check', helped: 'check', crooked: 'fix', tugAgain: 'fix', abort: 'goAround', notHere: 'clock', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
 const TOAST_SOUND = { unlock: 'unlock', saveFail: 'error', noStand: 'error', noVehicle: 'error', busy: 'error', noMoney: 'error', no: 'error' };
 const SKIP_KEY = 'findel_guide_skip';       // the player waved the guide of the first evenings away
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -266,7 +266,7 @@ export function createUI({ root, lang, audio, on }) {
       hideHint();
       const prev = stack.pop();
       if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); }
-      else if (current && SUB.has(current.name)) emit('play', { mode: 'menu' });
+      else if (current && (SUB.has(current.name) || current.name === 'daystart')) emit('play', { mode: 'menu' });
       else screenApi('hud');
     },
     set: b => set(b.dataset.k, b.dataset.v),
@@ -394,7 +394,7 @@ export function createUI({ root, lang, audio, on }) {
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
     else if (current?.name === 'extraResult') { sound('back'); ACTIONS.extraBack(); }
-    else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
+    else if (current && (SUB.has(current.name) || current.name === 'daystart')) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
   }

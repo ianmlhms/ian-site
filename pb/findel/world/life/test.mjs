@@ -84,4 +84,18 @@ for (const [x, z] of BIRD_SPOTS) { free(x, z, 40, 'birds'); assert(Math.abs(z) >
 for (let x = -950; x <= 950; x += 10) free(x, 56, 40, 'waiting place of the inspection car');
 const ring = data.fence[0][0], out = (x, z) => { let c = false; for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) { const ax = ring[i] / 10, az = ring[i + 1] / 10, bx = ring[j] / 10, bz = ring[j + 1] / 10; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return !c; };
 for (const o of air.spotters) assert(out(o.x, o.z), `a spotter stands inside the fence at ${o.x.toFixed(0)},${o.z.toFixed(0)}`);
+/* the water arch: the engines leave the fire station, never jump, spray beside the stand's lead-in and end up at home again */
+const { STATION } = await import('./fire.js'), { STANDS } = await import('../../airport.js');
+for (const stand of STANDS) {
+  const crew = createAirside({ rng: mulberry32(4) }), plane = { x: stand.x, z: stand.z, h: stand.h, stand: stand.id, phase: 'parked' };
+  assert(crew.salute(plane), 'the arch starts'); const last = crew.engines.map((e) => ({ x: e.x, z: e.z })), seen = new Set();
+  assert(Math.hypot(last[0].x - STATION.x, last[0].z - STATION.z) < 1, 'from the station');
+  let t = 0;
+  for (; crew.arch.on && t < 400; t += 0.1) {
+    crew.step(0.1, { planes: [] }); seen.add(crew.arch.phase);
+    crew.engines.forEach((e, i) => { assert(Math.hypot(e.x - last[i].x, e.z - last[i].z) < 4, `an engine jumps on the way to ${stand.id}`); last[i] = { x: e.x, z: e.z }; });
+  }
+  assert(!crew.arch.on && seen.has('spray'), `${stand.id}: sprayed and drove home`); assert(t < 260, `${stand.id}: the whole visit takes ${t.toFixed(0)} s`);
+}
+
 console.log(`life ok: ${bays.length} bays, up to ${most} people, ${taxis} taxis, ${fromBus} buses, ${drove} car park trips`);

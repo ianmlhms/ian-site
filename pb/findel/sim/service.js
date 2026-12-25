@@ -8,6 +8,7 @@ import { createPax, OFF_SHARE } from "./pax.js";
 const FAST = 15, CREEP = 3.2, BACK = 3.6, TURN_RATE = 2.6;
 const BRIDGE_TIME = 4, PAX_PACE = 1.3;        // the passenger buses hurry: the terminal is far from some stands
 const LONG_WAIT = 25, OVER_TIME = 5.5;
+const CROOKED = 12;                           // seconds lost when a plane stands crooked
 
 /** Planes on a remote stand need a bus; people walk to small planes near the pier. */
 const needsBus = c => c.stand[0] === "G" || (/^V(2|3)/.test(c.stand) && c.size !== "S");
@@ -35,6 +36,7 @@ export function createService(S) {
       if (kind === "stairs" && stand.bridge) tasks.push({ kind: "bridge", total: BRIDGE_TIME, left: BRIDGE_TIME, state: "work", vehicle: null });
       else tasks.push({ kind, total: seconds / S.kit.speed, left: seconds / S.kit.speed, state: "wait", vehicle: null });
     }
+    if (c.trouble === "crooked") for (const task of tasks) if (task.kind === "stairs" || task.kind === "bridge") task.left = task.total += CROOKED;
     if (type.people && needsBus(c)) tasks.push({ kind: "bus", total: 2, left: 2, state: "wait", vehicle: null });
     const area = areaOf(c.stand), canDo = task => task.state === "work" || vehicles.some(v => v.kind === task.kind && v.area === area);
     const doable = tasks.filter(canDo);                         // a job without any vehicle for it (no catering yet) is left out, else the plane waits for ever
@@ -217,7 +219,8 @@ export function createService(S) {
       pax.step();
       for (const v of pax.buses) drive(v, dt);
       for (const c of S.planes) {
-        if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) c.phase = "ready";
+        // After the last arrival nobody has to wait for the timetable any more.
+        if (c.phase === "parked" && c.serviced && !c.done && (S.t >= (c.row.depAt ?? 0) - 45 || S.rows.every(r => r.plane || r.arrAt === null))) c.phase = "ready";
         else if (c.tug && c.phase !== "parked" && c.phase !== "ready") carryTug(c);
       }
     },

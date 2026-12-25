@@ -12,16 +12,18 @@
 - `plane.guest`, `row.guest`. `state.minPerS` = clock minutes per play second (clock runs 06:00 to 22:00-23:00).
 - `introOf(career)`, `effectOf(career, itemId)` -> {id, main, before, after} with turnSeconds, stands, planes, euros, answerSeconds; `daysUntil(career, price)`.
 
-## Numbers
-- Hands pay 10 % of the flight's fee per star (design said 25 %, which gave +54 %; now about +20 % over the first days). A guest pays 70 %, gives no contract progress.
-- A contract keeps at least a third of its flights against guests and always adds its own.
-- The second fuel truck also makes every job 25 % quicker, else the first guided purchase changed nothing measurable.
-- `effectOf` numbers are estimates; `euros` is a good-day figure.
+## Playing against watching (round 2)
+- An offer stands 20 s (30 s while explained); `plane.handLeft` 1 to 0. Offered landings fly at 65 %. An offer left alone costs a little mood.
+- 0 stars: no money, no streak; marshal: `plane.trouble = 'crooked'` (stairs +12 s), push: `'tugAgain'`, take-off: `'abort'` (8 s, then the airport does it). `done:false` = the player left.
+- Pay: flight fee as before; per job 5.9 % of the fee per star at once; in the evening `bonusParts.yourWork` = 68 % of the flight money x (average quality)^2.4, `bonusParts.stars`, `bonusParts.topUp` (days 1-5: tonight's guided purchase is always affordable).
+- Stars: the old grade, but 2 need 20 % of offers and questions taken, 3 need over half with average quality 0.45. `report.why` = perfect | yourWork | late | happy; `report.share` 0..1.
+- `report.parts` = flights, hands, events, bonus, theme, endless; they add up to `report.money`. Goals and contract rewards come on top, as before.
+- A streak only grows through answers, events solved and jobs with stars.
+- Events: at most 6 a day, each with two choices; `event.options` = [{id, seconds, money, happy, points}].
 
 ## Known gaps
-- Longest quiet stretch: day 2 25 s, day 3 27 s, day 4 38 s, day 5 28 s (goal 25 s).
-- With many planes (day 6 on, high tiers) two of the same airline and type can stand side by side.
-- Day 5 has many one-tap events; whether they are real choices was not reworked.
-- A plane that stops dead may still move up to 25 cm in that step.
+- "Nothing to do" for the player is still up to 33 s (day 2), 46 s (day 3), 67 s (day 4), 76 s (day 5), 89 s (day 6): only four kinds of job and one offer at a time.
+- On day 1 a good player earns little more than one who watches (3475 against 3000): the guaranteed first purchase.
+- With many planes two of the same airline and type can stand side by side.
 
-Test: `node pb/findel/harness-sim.mjs` (about 70 s; `--only=days --all-days` prints days 1-4).
+Test: `node pb/findel/harness-sim.mjs` (about 50 s, three processes; `--only=worth` or `--only=days --all-days` for one part).

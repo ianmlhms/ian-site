@@ -1,5 +1,6 @@
 // node pb/findel/ui/harness-ui.mjs — pure checks: pin layout, texts, save, audio/sfx/music, shop, logbook, accessibility HTML.
 import assert from 'node:assert/strict';
+import { moneyText } from './dom.js';
 import { layoutPins, PIN } from './layout.js';
 import { TEXTS, translate, has } from '../i18n/index.js';
 import { createStore, decode, repair, cleanSettings, validateChallenges, KEY, BACKUP_KEY, LOGBOOK_KEY, CHALLENGES_KEY } from '../save.js';
@@ -431,8 +432,14 @@ for (const lang of ['lb', 'en']) {
     assert.ok(s.reveal.line && !s.reveal.line.startsWith('does.'), `${lang} ${id} says what changed`);
     assert.ok(airport(ctx, { shop: s }).includes('data-a="revealClose"'));
   }
+  // the money lines add up to the total, and the till before and after matches it
+  const sumHtml = renderReport(ctx, { day: 1, report: { stars: 3, money: 6000, bonus: 3000, hands: { count: 2, money: 340 }, flights: 3 }, goals: ['firstDay'], career: { money: 6500 } });
+  assert.ok(sumHtml.includes(t('sum.firstDay')) && sumHtml.includes(moneyText(6500)) && sumHtml.includes(`${moneyText(0)} → ${moneyText(6500)}`), `${lang} money adds up`);
+  const dsMoves = S.daystart(ctx, { day: 3, flights: [{ flight: 'GU 1', airline: 'gutland', from: 'Genf', to: 'Genf', arr: 400, dep: 500 }] });
+  assert.equal((dsMoves.match(/data-way=/g) ?? []).length, 2, `${lang} one row per landing and take-off`);
+  assert.ok(dsMoves.includes('data-a="back"'), `${lang} day card has a way back`);
   const simple = renderReport(ctx, { day: 2, report: { stars: 2, money: 500, flights: 4, happy: 0.9, hands: { count: 3, money: 420 }, goArounds: 0 } });
-  assert.ok(simple.includes('fi-big3') && !simple.includes('fi-ticket') && simple.includes(t('report.hands', { n: 3, money: '420\u00a0€' })), `${lang} simple report`);
+  assert.ok(simple.includes('fi-big3') && !simple.includes('fi-ticket') && simple.includes(t('sum.hands')) && simple.includes('420'), `${lang} simple report`);
   assert.ok(renderReport(ctx, { day: 4, report: { stars: 2 } }).includes('fi-ticket'), `${lang} full report from evening 4`);
 
   // Every next airport level (2..6) has a localized "what is new here" line and 3 valid SVG pictures
@@ -519,7 +526,7 @@ for (const lang of ['lb', 'en']) {
   assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')) && !repHtml.includes('fi-report-more'));
   const manyIds = GOALS.slice(0, 12).map(g => g.id);
   const manyRepHtml = renderReport(ctx, { day: 9, report: { stars: 3, money: 9000, points: 5000 }, goals: manyIds });
-  assert.equal((manyRepHtml.match(/<li[ >]/g) ?? []).length, 6, `${lang} report shows 5 goals + 1 "and n more" row`);
+  assert.equal((manyRepHtml.split('fi-report-goals')[1].split('</ul>')[0].match(/<li[ >]/g) ?? []).length, 6, `${lang} report shows 5 goals + 1 "and n more" row`);
   assert.ok(manyRepHtml.includes('fi-report-more') && manyRepHtml.includes(t('report.goalsMore', { n: 7 })));
   const dsHtml = S.daystart(ctx, { day: 2, flights: [{ flight: 'LX 42', airline: 'gutland', type: 'heli', special: true, from: 'Wien', arr: 420 }] });
   assert.ok(dsHtml.includes('data-special="true"') && dsHtml.includes('fi-sp'));

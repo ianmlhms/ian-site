@@ -2,6 +2,7 @@
  * people shovelling and the water arch for a new airline. Visual only, pure logic (no THREE). */
 import { KIND } from '../../models/traffic.js';
 import { ARMS, PROP } from '../../models/folk.js';
+import { createFireCrew, ARCH_S, ARCH_HALF } from './fire.js';
 
 /* runway: centre line z = 0, |x| < 1998. Everything waits at HOLD_Z, outside the strip, on grass without taxiways. */
 export const STRIP = 45;
@@ -9,10 +10,12 @@ const HOLD_Z = 56, RUN_Z = 9, END = 950;
 export const MOWER_BOX = { x0: -900, x1: -720, z0: 58, z1: 82 };
 export const BIRD_SPOTS = [[260, -70], [-1100, 70]];
 const SPOTTERS = [...Array.from({ length: 6 }, (_, i) => [1655 + i * 3.4, 257.5]), ...Array.from({ length: 5 }, (_, i) => { const f = 0.3 + i * 0.035; return [-1871 + 93 * f, 265.5 + 28 * f]; })];
+/** outside the fence east of the apron: in sight of the normal view; they look west */
+const APRON_SPOTTERS = [[993, -346], [988, -364], [976, -392], [968, -422], [964, -448]];
 const BIG = { wide: 1, jumbo: 1, freighter: 1 };
 const COATS = [0xd6455a, 0x2f6fa3, 0xe8a828, 0x3b7d52, 0x6c5694, 0xd46a3a, 0xc9c6bc];
 export const BIRDS = 14;
-export const ARCH_S = 26, ARCH_HALF = 40;
+export { ARCH_S, ARCH_HALF };
 
 /** is nothing going to use the runway for the next 40 s or so? */
 export function runwayClear(planes) {
@@ -27,15 +30,14 @@ export function runwayClear(planes) {
 
 export function createAirside({ rng }) {
   const vehicle = (kind, colour) => ({ on: true, x: 0, z: 0, h: 0, kind, colour });
-  const patrol = vehicle(KIND.van, 0xffc61a), mower = vehicle(KIND.mower, 0x3d8b45), engines = [vehicle(KIND.fire, 0xd62a1e), vehicle(KIND.fire, 0xd62a1e)];
+  const patrol = vehicle(KIND.van, 0xffc61a), mower = vehicle(KIND.mower, 0x3d8b45), fire = createFireCrew(0xd62a1e), { engines, arch } = fire;
   Object.assign(patrol, { x: -END, z: HOLD_Z }); Object.assign(mower, { x: MOWER_BOX.x0, z: MOWER_BOX.z0 });
-  for (const e of engines) e.on = false;
   const figure = (x, z, extra) => ({ on: true, x, z, h: -Math.PI / 2, y: null, lift: 0, arms: 0, bits: 0, phase: -1, colour: COATS[Math.floor(rng() * COATS.length)], scale: 0.95 + rng() * 0.1, seed: rng() * 6, ...extra });
-  const spotters = SPOTTERS.map(([x, z], i) => figure(x, z, { ladder: i % 3 === 1 }));
+  const spotters = [...SPOTTERS, ...APRON_SPOTTERS].map(([x, z], i) => figure(x, z, { ladder: i % 3 === 1 }));
   const kids = Array.from({ length: 7 }, (_, i) => figure(689 + i * 5.6 + rng() * 2, -531.4, { y: 11.15, scale: 0.62 + rng() * 0.1, h: Math.PI / 2, on: false }));
   const shovellers = [[718, -657], [741, -648], [770, -656], [800, -650], [812, -660.5], [706, -650]].map(([x, z]) => figure(x, z, { colour: 0xffe100, h: rng() * 6, on: false, x0: x }));
   const birds = Array.from({ length: BIRDS }, (_, i) => ({ on: true, spot: BIRD_SPOTS[i % 2], x: 0, y: 0, z: 0, h: rng() * 6, up: 0, dx: (rng() - 0.5) * 14, dz: (rng() - 0.5) * 9, seed: rng() * 6, flock: i % 2 }));
-  const flying = [0, 0], arch = { on: false, t: 0, x: 0, z: 0, h: 0, k: 0 };
+  const flying = [0, 0];
   let time = 0, run = 1, waiting = 6, mowDir = 1;
 
   function patrolStep(dt, clear, snow) {
@@ -88,34 +90,17 @@ export function createAirside({ rng }) {
     o.arms = ARMS.camera;
     if (BIG[plane.type] && !calm) { o.arms = Math.sin(o.seed * 0.23) > -0.3 ? ARMS.cheer : ARMS.camera; if (!o.ladder) o.lift = Math.max(0, Math.sin(o.seed * 1.6)) * 0.3; }
   }
-  for (const o of spotters) o.base = -Math.PI / 2; for (const o of kids) o.base = Math.PI / 2;
-
-  function archStep(dt) {
-    if (!arch.on) return;
-    arch.t += dt;
-    const out = arch.t < 5 ? (5 - arch.t) / 5 : arch.t > ARCH_S - 5 ? (arch.t - ARCH_S + 5) / 5 : 0;
-    arch.k = arch.t < 5 || arch.t > ARCH_S - 5 ? 0 : Math.min(1, (arch.t - 5) * 1.2, (ARCH_S - 5 - arch.t) * 1.2);
-    for (let i = 0; i < 2; i++) {
-      const e = engines[i], side = i ? 1 : -1, off = ARCH_HALF + out * out * 60;
-      e.x = arch.x - Math.sin(arch.h) * side * off; e.z = arch.z + Math.cos(arch.h) * side * off; e.h = arch.h - side * Math.PI / 2;      // noses to the plane's path
-    }
-    if (arch.t >= ARCH_S) { arch.on = false; engines[0].on = engines[1].on = false; }
-  }
+  spotters.forEach((o, i) => { o.base = i < SPOTTERS.length ? -Math.PI / 2 : Math.PI; }); for (const o of kids) o.base = Math.PI / 2;
 
   return {
     patrol, mower, engines, spotters, kids, shovellers, birds, arch,
-    /** plane = { x, z, h }: two engines drive up ahead of it and spray an arch it rolls under */
-    salute(plane, ahead = 55) {
-      if (arch.on) return false;
-      Object.assign(arch, { on: true, t: 0, k: 0, h: plane.h, x: plane.x + Math.cos(plane.h) * ahead, z: plane.z + Math.sin(plane.h) * ahead });
-      engines[0].on = engines[1].on = true; archStep(0); return true;
-    },
+    salute: fire.salute,
     /** ctx = { planes, snow, rain, calm (reduced motion), terrace } */
     step(dt, ctx) {
       time += dt;
       const bad = ctx.snow || ctx.rain;
       patrolStep(dt, runwayClear(ctx.planes), ctx.snow);
-      mow(dt, !bad); flock(dt, ctx.planes, ctx.calm); archStep(dt);
+      mow(dt, !bad); flock(dt, ctx.planes, ctx.calm); fire.step(dt);
       const s = star(ctx.planes);
       for (let i = 0; i < spotters.length; i++) { const o = spotters[i]; watch(o, dt, s, ctx.calm); o.bits = PROP.camera | (o.ladder ? PROP.ladder : 0) | (ctx.rain ? PROP.umbrella : 0); if (o.ladder) o.lift = 0.95; if (o.arms !== ARMS.camera) o.bits &= ~PROP.camera; }
       for (let i = 0; i < kids.length; i++) { const o = kids[i]; o.on = !!ctx.terrace && !(ctx.rain && i % 2); watch(o, dt, s, ctx.calm); o.bits = ctx.rain ? PROP.umbrella : 0; if (ctx.rain) o.arms = ARMS.umbrella; else if (o.arms === ARMS.camera && i % 3) o.arms = ARMS.wave; }

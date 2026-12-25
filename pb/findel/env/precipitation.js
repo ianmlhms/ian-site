@@ -23,8 +23,8 @@ uniform float uPx;
 void main() {
   vec3 p = place(uSize.y * 0.085); float w = uClock * (0.7 + seed.w); p.x += sin(w + seed.x * 40.0) * uSize.x * 0.012; p.z += cos(w * 0.8 + seed.y * 40.0) * uSize.x * 0.012;
   vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vQ = vec2(0.0);
-  gl_PointSize = min(uPx * uScale * (0.05 + 0.06 * seed.w) / -mv.z, 22.0);
-  vA = step(seed.w * 0.999, uAmount) * smoothstep(0.5, 0.4, length((p - uCenter) / uSize)) * smoothstep(uSize.x * 0.02, uSize.x * 0.08, -mv.z);
+  gl_PointSize = clamp(uPx * uScale * (0.028 + 0.045 * seed.w * seed.w) / -mv.z, 2.0, uPx * 0.0085);      // small flakes in depth, no blobs
+  vA = step(seed.w * 0.999, uAmount) * smoothstep(0.5, 0.4, length((p - uCenter) / uSize)) * smoothstep(uSize.x * 0.08, uSize.x * 0.34, -mv.z);      // hardly any right in front of the camera
 }`;
 const SNOW_FS = `uniform vec3 uTint; varying float vA;
 void main() { float d = length(gl_PointCoord - 0.5) * 2.0, a = vA * smoothstep(1.0, 0.25, d); if (a < 0.01) discard; gl_FragColor = vec4(uTint, a * 0.9);

@@ -125,10 +125,13 @@ function roads(p, data, groundY, quality = 'medium') {
   p.lift = flatPart; return paths;
 }
 
+/* the map data leaves out the stretches under bridges: without them the tracks stop in a field and start again further on */
+const TRAM_JOINS = [[[1020, -1468], [1119, -1405]], [[-1532, -2180], [-1285, -2108]], [[-1532, -2190], [-1268, -2126]]];
 function tram(p, data, quality = 'medium') {
   p.lift = 0.3;
   const low = quality === 'low';
   const ways = data.tram.map((t) => pairs(t, 0.2)).filter((w) => !low || w.some(([x, z]) => x > 600 && x < 1400 && z > -1400 && z < -600));
+  for (const [a, b] of TRAM_JOINS) ways.push(Array.from({ length: 25 }, (_, i) => [a[0] + (b[0] - a[0]) * i / 24, a[1] + (b[1] - a[1]) * i / 24]));      // many points: the line follows the ground
   for (const w of ways) p.line(w, 3.4, C.gravel, { kind: KIND.gravel, hold: false });
   for (const w of ways) for (const o of [-0.72, 0.72]) p.line(w, 0.14, 0x4b4643, { offset: o });
   p.lift = 0;
