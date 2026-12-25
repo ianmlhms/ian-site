@@ -23,7 +23,8 @@
   const INSIDE_EMIT = 0x45443f, INSIDE_EMIT_ON = 0x80796a, SEAT_EMIT = 0x4a4a50, SEAT_EMIT_ON = 0x62626a, SHELL_EMIT = 0x44464a, SHELL_EMIT_ON = 0x5a5c60;
   const WIN_DARK = '#161d23';
   const CAB_CEIL_EMIT = 0xa4a8ae;   // emissive of the nose lining seen from the driver's seat (modern cabs with a sloped windscreen)
-  const GLASS_D_DAY = 0.9, GLASS_D_CAB = 0.84; // tram side glass opacity (day / cab lights on)
+  const CAB_WALL_D = 2.75;                    // m from the tip of the nose to the wall behind the driver
+  const GLASS_D_DAY = 0.9, GLASS_D_CAB = 0.84, PANE_DAY = 0.62, PANE_LIT = 0.4; // tram side glass opacity (day / cab lights on)
   const SEAT_COL = { railcar: '#8c3a30', emu: '#3b5a8c', tram: '#d4582f', kiss: '#9c2a3a', z2200: '#2f4f86', coradia: '#9c2a3a', ic: '#a02b3b', dosto: '#9c2a3a', hst: '#5a2a4e' };   // CFL seats: red / blue moquette; the TGV inOui seats are plum
   const TGV_MASK_LINE = [[0, 1.5], [0.4, 1.5], [1.4, 1.62], [2.6, 2.0], [4.0, 2.7], [5.5, 3.3], [7.3, 3.95]];   // height of the lower edge of the dark mask along the TGV nose (m from the tip, m)
   const SPECS = {
@@ -101,13 +102,17 @@
       kinds: { cabF: { body: 27.33, bogie: 9.2, front: true, doors: 2 }, mid: { body: 27.33, bogie: 9.2, doors: 2 }, midP: { body: 27.33, bogie: 9.2, doors: 2, panto: [6.0] }, cabR: { body: 27.33, bogie: 9.2, rear: true, doors: 2 } },
     },
     tram: {
-      W: 2.4, yb: 0.3, floor: 0.4, sill: 0.95, head: 2.45, ytop: 3.35, wheelR: 0.3, wb: 1.8, gap: 0.55,
-      pillar: '#10141a', bay: 1.5, doorW: 1.3, doorY0: 0.42, doorMargin: 2.4, bellows: true, bellowsFull: true, buffers: false, tram: true,
-      /* CAF Urbos as run by Luxtram: black glazed sides and skirt, silver cab shell and roof fairings, coloured glazed doors. */
+      /* The outside is the shell of pb/lux-tram-model.js (shared with Lux Drive), 2.65 m wide; W and ytop here are the lining INSIDE it: the saloon and the cab, which the cameras, the people
+         and cab.js are built on.  `module` names the module of the shell, bogies the places of the bogies (m from the middle, rear positive). */
+      W: 2.4, yb: 0.3, floor: 0.4, sill: 0.95, head: 2.45, ytop: 3.35, wheelR: 0.3, wb: 1.8, gap: 0.4, endWall: 0.3, pantoY: 3.66,
+      pillar: '#10141a', bay: 1.5, doorW: 1.3, doorY0: 0.36, doorTop: 2.36, doorMargin: 2.4, bellows: true, buffers: false, tram: true,
       recipe: { lower: '#14181d', mid: '#14181d', upper: '#1d2329', nose: 'body', doorLower: 'accent', doorUpper: 'body', stripeCol: 'stripe', roof: 'body' },
       nose: { len: 2.1, N: 9, capSx: 0.8, a: 2, b: 2, drop: 0.62, lift: 0.0, rake: 0.2, pd: 2, pl: 2, pr: 1, sideWin: [1, 6] },
       scr: { kind: 'single', hw: 0.92, y0: 1.24, y1: 2.6, topInset: 0.28 }, cabFloor: 0.62, mirror: 0.22,
-      kinds: { cabF: { body: 9.2, bogie: 2.6, front: true, doors: 1 }, mid: { body: 8.0, bogie: 2.4, doors: 1 }, midP: { body: 8.0, bogie: 2.4, doors: 1, panto: [0.4] }, cabR: { body: 9.2, bogie: 2.6, rear: true, doors: 1 } },
+      kinds: {
+        cabF: { module: 'C', body: 8.0, bogies: [1.6], track: [1.7, 4.2], front: true }, cabR: { module: 'C', body: 8.0, bogies: [-1.6], track: [4.2, 1.7], rear: true },
+        door: { module: 'S', body: 6.2, bogies: [], track: [3.3, 3.3] }, short: { module: 'R', body: 4.2, bogies: [0], track: [1.8, 1.8] }, shortP: { module: 'R', body: 4.2, bogies: [0], track: [1.8, 1.8], panto: [0] },
+      },
     },
     /* CFL 3000 (Alstom, 200 km/h) with grey single-deck coaches; the driving trailer at the other end. */
     ic: {
@@ -177,7 +182,7 @@
     const mk = (kind, i) => ({ kind, index: i });
     if (model === 'railcar') return [mk('rc', 0)];
     if (model === 'emu') return Array.from({ length: Math.max(2, n) }, (_, i) => mk(i === 0 ? 'cabF' : i === n - 1 ? 'cabR' : 'mid', i));
-    if (model === 'tram') return Array.from({ length: Math.max(2, n) }, (_, i, a) => mk(i === 0 ? 'cabF' : i === n - 1 ? 'cabR' : i === 1 ? 'midP' : 'mid', i));
+    if (model === 'tram') return Array.from({ length: Math.max(2, n) }, (_, i) => mk(i === 0 ? 'cabF' : i === n - 1 ? 'cabR' : i % 2 ? 'door' : i === 2 ? 'shortP' : 'short', i));   // the seven modules: C S R S R S C
     if (model === 'kiss' || model === 'z2200') return Array.from({ length: Math.max(2, n) }, (_, i) => mk(i === 0 ? 'cabF' : i === n - 1 ? 'cabR' : i === 1 ? 'midP' : 'mid', i));
     if (model === 'coradia') return Array.from({ length: Math.max(2, n) }, (_, i) => mk(i === 0 ? 'cabF' : i === n - 1 ? 'cabR' : i === 1 || (n > 4 && i === n - 2) ? 'midP' : 'mid', i));   // the long 2450 carries two pantographs
     if (model === 'ic' || model === 'dosto') return Array.from({ length: Math.max(2, n) }, (_, i) => mk(i === 0 ? 'loco' : i === n - 1 ? 'dt' : 'coach', i));
@@ -268,7 +273,7 @@
   function paxTexture() {
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288;
     const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-    drawPax(tex, { dest: 'Luxtram', next: [] });
+    drawPax(tex, { dest: '', next: [] });
     return tex;
   }
   const glowCache = new Map();
@@ -422,7 +427,7 @@
     m.glass.userData.shared = false;
     m.glassD = shared.glass.clone(); // tinted side glazing (Luxtram: near-black, continuous band)
     m.glassD.userData.shared = false; m.glassD.color.set(0x0c1319); m.glassD.opacity = GLASS_D_DAY; m.glassD.roughness = 0.04; m.glassD.metalness = 0.65;
-    m.dest = new T.MeshBasicMaterial({ map: destTexture('Luxexpo'), toneMapped: false });
+    m.dest = new T.MeshBasicMaterial({ map: destTexture('T1 Luxexpo'), toneMapped: false });
     m.pax = new T.MeshBasicMaterial({ map: paxTexture(), toneMapped: false });
     m.inside = shared.inside.clone(); m.inside.userData.shared = false; m.inside.emissive = new T.Color(INSIDE_EMIT);
     m.seat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: new T.Color(SEAT_EMIT) });
@@ -779,6 +784,64 @@
     return { ...S, kind: k };
   }
 
+  /* ---------------------------------------------------------------- the skin of the tram */
+  let streetTex = null;
+  /* what the glossy black sides mirror: a painted sky over a dark row of houses and a street (one small picture for all trams) */
+  function streetTexture() {
+    if (streetTex) return streetTex;
+    const w = 256, h = 128, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const x = cv.getContext('2d'), sky = x.createLinearGradient(0, 0, 0, h / 2), street = x.createLinearGradient(0, h / 2, 0, h);
+    sky.addColorStop(0, '#6d93bd'); sky.addColorStop(0.6, '#b9cbdb'); sky.addColorStop(1, '#e4e8e8');
+    street.addColorStop(0, '#6d6f6c'); street.addColorStop(0.4, '#4c4e4d'); street.addColorStop(1, '#2e3031');
+    x.fillStyle = sky; x.fillRect(0, 0, w, h / 2); x.fillStyle = street; x.fillRect(0, h / 2, w, h / 2);
+    for (let i = 0; i < 26; i++) { const roof = 4 + ((i * 37) % 11); x.fillStyle = ['#4b4f55', '#5d564f', '#3c4a40', '#67635c'][i % 4]; x.fillRect(i * 10, h / 2 - roof, 11, roof); }
+    streetTex = new T.CanvasTexture(cv); streetTex.colorSpace = T.SRGBColorSpace; streetTex.mapping = T.EquirectangularReflectionMapping;
+    return streetTex;
+  }
+  const FILM_DAY = 0.8, FILM_NIGHT = 0.5;                 // brightness of the film of the doors (at night the saloon behind it lights it)
+  const SALOON_GLOW = new T.Color(0xc9bda2), SEAT_GLOW = new T.Color(0x6b665a);   // lining and seats of the lit saloon, seen from outside in the dark
+  const GLOSS_ENV = 1.5;                                  // how strongly the sides mirror the street by day
+  function tramSkinMats() {
+    const gloss = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, side: T.DoubleSide, envMap: streetTexture(), envMapIntensity: GLOSS_ENV });
+    const film = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false });   // the coloured film of the doors, one-sided: from the saloon they are clear glass
+    film.color.setScalar(FILM_DAY); film.userData.bake = 'film';
+    const nose = new T.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.95, metalness: 0, side: T.BackSide });                                    // the inside of the shell, seen through the windows of the cab
+    gloss.userData.bake = 'gloss';
+    return { gloss, film, nose };
+  }
+  const LT = window.LuxTram;
+  const TAIL_OFF = [0.42, 0.05, 0.05];                     // the strips of the rear face while they are not lit: dark red
+  const SILVER_REF = [186, 190, 194].map((v) => v / 255);  // the livery body colour the silver of the shell is painted for
+  /* a mesh of the shared model as a geometry of this car: x forward -> -z, turned round for the rear end; `tint` recolours the silver with the livery */
+  function skinGeo(mesh, place, tint) {
+    const n = mesh.pos.length / 3, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), c = new T.Color(), f = place.turn ? -1 : 1;
+    for (let i = 0; i < n * 3; i += 3) {
+      pos[i] = mesh.pos[i + 2] * f; pos[i + 1] = mesh.pos[i + 1]; pos[i + 2] = -(mesh.pos[i] - place.shift) * f;
+      nor[i] = mesh.nor[i + 2] * f; nor[i + 1] = mesh.nor[i + 1]; nor[i + 2] = -mesh.nor[i] * f;
+      const rgb = [0, 1, 2].map((k) => Math.min(1, mesh.col[i + k] * (tint ? tint[k] : 1)));
+      c.setRGB(rgb[0], rgb[1], rgb[2], T.SRGBColorSpace); col[i] = c.r; col[i + 1] = c.g; col[i + 2] = c.b;
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(mesh.idx.slice());
+    return g;
+  }
+  /* half of a bellows, from the end of a car to the joint: the folds, and a plain sleeve inside them that reaches past the joint, so a tight curve opens no gap */
+  function halfBellows(gap) {
+    return memo('tramBellows:' + gap, () => {
+      const pos = [], col = [], idx = [], rings = LT.bellowsRings(4).slice(0, 5).map((r) => ({ pts: r.pts, z: r.t * gap, c: r.deep ? 0.012 : 0.035 }));
+      const sleeve = LT.bellowsRings(1)[0].pts.map(([y, z]) => [Math.min(3.3, Math.max(0.5, y)), z * 0.955]);
+      const add = (list) => {
+        const n = list[0].pts.length, base = pos.length / 3;
+        for (const r of list) for (const [y, x] of r.pts) { pos.push(x, y, r.z); col.push(r.c, r.c, r.c * 1.1); }
+        for (let k = 0; k + 1 < list.length; k++) for (let i = 0; i < n; i++) { const a = base + k * n + i, b = base + k * n + ((i + 1) % n); idx.push(a, b, b + n, a, b + n, a + n); }
+      };
+      add(rings); add([{ pts: sleeve, z: -0.05, c: 0.012 }, { pts: sleeve, z: gap / 2 + 0.22, c: 0.012 }]);
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    });
+  }
+
   /* build a car; returns { group, api, doorsAnim, wheelsets, pantos, wipers, ... } */
   function buildCar(model, S0, def, idx, total, livery, mats, quality, isFront, isRear, numberText) {
     const hi = quality === 'high', mid = quality !== 'low';
@@ -793,6 +856,10 @@
     const nose = S.nose;
     const noseF = !!K.front, noseR = !!K.rear;
     const zF = -L / 2, zR = L / 2;
+    const bogieZs = K.bogies || [-K.bogie, K.bogie];
+    const place = S.tram ? { shift: K.module === 'C' ? LT.HALF.C - L / 2 : 0, turn: noseR } : null;      // where the module of the shell sits in this car
+    const skinZ = (x) => -(x - place.shift) * (place.turn ? -1 : 1);
+    const ow = S.tram ? LT.zAt(1.5) : hw;                                                                   // half the width outside
     const winBandIdx = bands.findIndex((b) => b.win);
     const winSegR = winBandIdx >= 0 ? 2 + 2 * winBandIdx : -1;
     const winBand2 = S.double ? bands.findIndex((b, i) => b.win && i > winBandIdx) : -1;
@@ -811,8 +878,8 @@
     const zPow = nose.zPow || 1;   // > 1: the rows crowd towards the tip, so a rounded plan (the TGV chin) is not a faceted fan
     if (noseF) for (let i = 0; i <= nose.N; i++) frontZs.push(zF + nose.len * Math.pow(i / nose.N, zPow)); else frontZs.push(zF, zF + 0.6);
     if (noseR) for (let i = 0; i <= nose.N; i++) rearZs.push(zR - nose.len * Math.pow(i / nose.N, zPow)); else rearZs.push(zR, zR - 0.6);
-    const wzA = hasWin ? (noseF ? zF + (S.winFromTip || nose.len + 0.7) : zF + 0.9) : 0;   // winFromTip: the end car of the Coradia has a long blank wall (cab door, black wedge) before its first passenger door and window
-    const wzB = hasWin ? (noseR ? zR - (S.winFromTip || nose.len + 0.7) : zR - 0.9) : 0;
+    const wzA = hasWin ? (noseF ? zF + (S.winFromTip || nose.len + 0.7) : zF + (S.endWall || 0.9)) : 0;   // winFromTip: the end car of the Coradia has a long blank wall (cab door, black wedge) before its first passenger door and window
+    const wzB = hasWin ? (noseR ? zR - (S.winFromTip || nose.len + 0.7) : zR - (S.endWall || 0.9)) : 0;
     // door positions (car-local z): needed before the hull rows, the saloon lining is cut open exactly at the doorways
     const carDoors = [];
     const doorN = K.doors || 0;
@@ -821,9 +888,10 @@
       const zb = noseR && S.doorFromTip ? zR - S.doorFromTip : (noseR ? zR - Math.max(nose.len, 2.7) - S.doorMargin * 0.55 : zR - S.doorMargin) - S.doorW / 2;
       for (let d = 0; d < doorN; d++) carDoors.push(doorN === 1 ? (za + zb) / 2 : za + (zb - za) * d / (doorN - 1));
     }
+    if (S.tram) carDoors.push(...LT.OPENINGS[K.module].doors.map(([a, b]) => skinZ((a + b) / 2)).sort((a, b) => a - b));
     const DOOR_EDGE = S.doorW / 2 + 0.01;
     const inDoorZone = (m) => carDoors.some((dz) => Math.abs(m - dz) < DOOR_EDGE);
-    const bogieCut = [-K.bogie, K.bogie].map((z) => [z - 1.75, z + 1.75]);
+    const bogieCut = bogieZs.map((z) => [z - 1.75, z + 1.75]);
     const zs = new Set([...frontZs, ...rearZs, zF + (noseF ? nose.len : 0.6) + 0.0, zR - (noseR ? nose.len : 0.6)]);
     if (hasWin) { zs.add(wzA); zs.add(wzB); }
     const inNoseZone = (z) => (noseF && z < zF + nose.len + 1e-6) || (noseR && z > zR - nose.len - 1e-6);
@@ -911,8 +979,27 @@
     }
     const bodyMesh = new T.Mesh(bodyGeo, mats.paint);
     bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
-    group.add(bodyMesh);
-    const paintMeshes = [bodyMesh];
+    if (!S.tram) group.add(bodyMesh);
+    const paintMeshes = S.tram ? [] : [bodyMesh];
+    const cabOnly = [];          // the tram: what only the driver's camera sees (the lining of the nose, the windscreen with its wipers and drops); from outside the nose is the shell
+    const cabPart = (o) => { o.visible = false; o.traverse((q) => { q.userData.noBake = true; }); cabOnly.push(o); group.add(o); return o; };
+    if (S.tram) {
+      const parts = LT.buildShell(K.module, { leaves: false }), SK = makeBuilder(), base = new T.Color(livery.body), tint = ['r', 'g', 'b'].map((k, i) => base.getRGB({}, T.SRGBColorSpace)[k] / SILVER_REF[i]);
+      const keys = { paint: 'paint', gloss: 'gloss', dark: 'trim', glass: 'glassD', screen: 'glass', led: noseR ? 'tailR' : 'lit' };
+      for (const [name, key] of Object.entries(keys)) if (parts[name].idx.length) SK.geo(key, skinGeo(parts[name], place, name === 'paint' ? tint : name === 'led' && noseR ? TAIL_OFF : null), null);
+      if (K.module === 'C') {
+        SK.geo('nose', skinGeo(parts.paint, place, null), null);
+        // what stands behind the windscreen, seen from outside: the desk, the chair, the panel of the destination board
+        const inCab = LT.createMesh(), n = LT.faceNormal(2.74, 0), board = (z, y) => LT.facePoint(y, z, -0.075);
+        LT.box(inCab, [2.75, 3.5], [0.4, 0.5], [-0.75, 0.75], LT.rgb('#24272b')); LT.box(inCab, [3.1, 3.5], [0.9, 1.22], [-0.76, 0.76], LT.rgb('#25282d'));
+        LT.box(inCab, [2.5, 2.95], [0.84, 0.95], [-0.25, 0.25], LT.rgb('#31353a')); LT.box(inCab, [2.45, 2.55], [0.95, 1.6], [-0.24, 0.24], LT.rgb('#31353a')); LT.box(inCab, [2.46, 2.54], [1.64, 1.84], [-0.13, 0.13], LT.rgb('#31353a'));
+        LT.quad(inCab, [board(-0.8, 2.6), board(0.8, 2.6), board(0.8, 2.87), board(-0.8, 2.87)], n, [0.02, 0.02, 0.025]);
+        SK.geo('trim', skinGeo(inCab, place, null), null);
+      }
+      const skin = SK.bake(mats);
+      skin.receiveShadow = true; skin.name = 'tram-skin'; skin.userData.disposeGeo = true; skin.userData.mat0 = skin.material;
+      group.add(skin); paintMeshes.push(skin);
+    }
     // interior lining (back faces). Tram: the doorways are cut open in it (below the window band too), so with the doors open the platform shows through the opening only
     let lineGeo = bodyGeo;
     /* tram: the lining and the window glass get their own rows with a row at each door edge (the hull outside keeps exactly its old rows, and so its shading): the lining is cut open
@@ -925,15 +1012,21 @@
       try { return fn(); } finally { zList = z0; rowsR = r0; rows = rr0; }
     };
     if (S.tram && hasWin && carDoors.length) {
-      lineGeo = onDoorRows(() => loft(rows, (k, i) => {
+      lineGeo = onDoorRows(() => { const g = loft(rows, (k, i) => {
         if (segSkip(k, i)) return true;
         if (!inDoorZone(stripMid(k)) || (noseF && inNose(k, true)) || (noseR && inNose(k, false))) return false;
         const j = i < nR ? i : 2 * nR - i - 1;
         return j >= 2 && j <= winSegR;
-      }));
+      }); g.userData.rowZs = zList; return g; });
     }
     if (lineGeo !== bodyGeo) lineGeo.userData.shared = false;
-    const innerMesh = new T.Mesh(lineGeo, mats.inside);
+    const splitLining = S.tram && (noseF || noseR);
+    if (splitLining) {   // the lining of the nose belongs to the driver's view (material 0); behind it the saloon keeps its own
+      const { starts, rowZs } = lineGeo.userData, total = lineGeo.index.count, startAt = (z) => starts[rowZs.findIndex((v) => v >= z - 1e-6)];
+      lineGeo.clearGroups();
+      if (noseF) { const c = startAt(zF + CAB_WALL_D); lineGeo.addGroup(0, c, 0); lineGeo.addGroup(c, total - c, 1); } else lineGeo.addGroup(0, startAt(zR - CAB_WALL_D), 1);
+    }
+    const innerMesh = new T.Mesh(lineGeo, splitLining ? [mats.insideFwd, mats.inside] : mats.inside);
     if (lineGeo !== bodyGeo) innerMesh.userData.disposeGeo = true;
     group.add(innerMesh);
     const fwdLinings = []; // lining ahead of the cab (hst): hidden in cab view so the track stays visible
@@ -946,7 +1039,7 @@
     }
 
     // ---- detail builder (everything else merged)
-    const B = makeBuilder();
+    const B = makeBuilder(), cabB = makeBuilder(), cabGlassB = makeBuilder();   // cabB: parts of the nose only the tram's driver sees
     if (!S.tram) B.alias = RAIL_ALIAS;
     const doorsClosedB = makeBuilder();   // the closed doors of the whole car as static geometry (rail cars): shown instead of the animated leaves while every door is shut
     if (!S.tram) doorsClosedB.alias = RAIL_ALIAS;
@@ -980,18 +1073,20 @@
         const j = i < nR ? i : 2 * nR - i - 1;
         if (j === 1 || j === 2) continue; // bogie cut-out: no glass
         const isRoof = j >= 1 + 2 * bands.length;
+        if (S.tram && (noseR && inNose(k, false))) continue;
         if (S.tram && !isRoof && inDoorZone(stripMid(k))) continue;   // the doorway stays open when the leaves slide aside (the leaves carry their own glazing)
         if (isRoof) {
           addBandQuad(rows[k], rows[k + 1], i, 0, 1, 0, 'glass', null, glassB);
           continue;
         }
-        addBandQuad(rows[k], rows[k + 1], i, 0, 1, -0.03, (S.tram || S.darkGlass) ? 'glassD' : 'glass', null, glassB);
-        addBandQuad(rows[k], rows[k + 1], i, 0, 0.07, 0.006, 'trim', S.pillar, B);
-        addBandQuad(rows[k], rows[k + 1], i, 0.93, 1, 0.006, 'trim', S.pillar, B);
+        const edgeB = S.tram && noseF && inNose(k, true) ? cabB : B;
+        if (!S.tram) addBandQuad(rows[k], rows[k + 1], i, 0, 1, -0.03, S.darkGlass ? 'glassD' : 'glass', null, glassB);   // (the tram's panes are in its skin)
+        addBandQuad(rows[k], rows[k + 1], i, 0, 0.07, 0.006, 'trim', S.pillar, edgeB);
+        addBandQuad(rows[k], rows[k + 1], i, 0.93, 1, 0.006, 'trim', S.pillar, edgeB);
       }
     } });
     // pillars, door surrounds, doors (carDoors: see above, the hull rows need the door edges)
-    if (hasWin) {
+    if (hasWin && !S.tram) {
       const nb = Math.max(1, Math.round((wzB - wzA) / S.bay));
       for (let p = 0; p <= nb; p++) {
         const z = wzA + (wzB - wzA) * p / nb;
@@ -1002,7 +1097,7 @@
         }
       }
     }
-    const doorTop = (S.double ? S.head : S.head) + 0.1;
+    const doorTop = S.doorTop || S.head + 0.1;
     const leafCache = [];
     const doorAnim = [];
     const cabFloorY = S.cabFloor || S.floor;
@@ -1011,21 +1106,23 @@
       for (const s of [-1, 1]) {
         const side = s > 0 ? 'right' : 'left';
         const h0 = S.doorY0, h1 = doorTop, dh = h1 - h0, dw = S.doorW;
-        // surround
-        B.box('trim', 0.04, dh + 0.1, 0.08, s * (hw + 0.012), (h0 + h1) / 2, dz - dw / 2 - 0.02, '#1a1d20');
-        B.box('trim', 0.04, dh + 0.1, 0.08, s * (hw + 0.012), (h0 + h1) / 2, dz + dw / 2 + 0.02, '#1a1d20');
-        B.box('trim', 0.04, 0.08, dw + 0.16, s * (hw + 0.012), h1 + 0.04, dz, '#1a1d20');
-        B.box('trim', 0.04, 0.06, dw + 0.16, s * (hw + 0.012), h0 - 0.03, dz, '#1a1d20');
+        // surround (tram: the lining of the doorway, from the saloon wall out to the skin)
+        const sw = S.tram ? ow - hw : 0.04, sx = S.tram ? (ow + hw) / 2 - 0.006 : hw + 0.012, st = S.tram ? 0.03 : 0.08, so = S.tram ? 0.015 : 0.02;
+        B.box('trim', sw, dh + 0.1, st, s * sx, (h0 + h1) / 2, dz - dw / 2 - so, '#1a1d20');
+        B.box('trim', sw, dh + 0.1, st, s * sx, (h0 + h1) / 2, dz + dw / 2 + so, '#1a1d20');
+        B.box('trim', sw, S.tram ? 0.03 : 0.08, dw + st * 2, s * sx, h1 + (S.tram ? 0.015 : 0.04), dz, '#1a1d20');
+        B.box('trim', sw, S.tram ? 0.03 : 0.06, dw + st * 2, s * sx, h0 - (S.tram ? 0.015 : 0.03), dz, '#1a1d20');
         // doorway interior (lit), with handrails + step
-        { const pg = new T.PlaneGeometry(dw, dh); pg.rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2); pg.translate(s * (hw + 0.009), (h0 + h1) / 2, dz); B.geo('vest', pg, null); }
-        B.box('trim', 0.14, 0.05, dw * 0.9, s * (hw + 0.07), h0 + 0.02, dz, '#5a5f64'); // sill / step nosing
-        B.box('trim', 0.1, 0.06, dw * 0.9, s * (hw + 0.05), h0 + 0.2, dz, '#3a3e42'); // second step
-        if (S.tram) B.box('trim', 0.1, 0.014, dw * 0.9, s * (hw + 0.075), h0 + 0.052, dz, '#e8c52e'); // yellow sill edge
+        if (!(S.tram && mid)) { const pg = new T.PlaneGeometry(dw, dh); pg.rotateY(s > 0 ? Math.PI / 2 : -Math.PI / 2); pg.translate(s * (hw + 0.009), (h0 + h1) / 2, dz); B.geo('vest', pg, null); }
+        if (!S.tram) {
+          B.box('trim', 0.14, 0.05, dw * 0.9, s * (hw + 0.07), h0 + 0.02, dz, '#5a5f64'); // sill / step nosing
+          B.box('trim', 0.1, 0.06, dw * 0.9, s * (hw + 0.05), h0 + 0.2, dz, '#3a3e42'); // second step
+        } else B.box('trim', 0.06, 0.014, dw * 0.9, s * (hw + 0.03), h0 + 0.052, dz, '#e8c52e'); // yellow sill edge
         for (const e of [-1, 1]) B.cyl('m', 0.02, 0.02, dh - 0.12, s * (hw + 0.03), (h0 + h1) / 2, dz + e * (dw / 2 - 0.12), '#e3b92c', null, 6);
         B.box('trim', 0.2, 0.05, dw * 0.96, s * (hw - 0.08), h0 + 0.01, dz, '#4b4f53'); // step
         // open button + frame
-        B.cyl('trim', 0.05, 0.05, 0.03, s * (hw + 0.025), 1.35, dz + dw / 2 + 0.2, '#15181a', 'x', 14);
-        B.cyl('lit', 0.034, 0.034, 0.012, s * (hw + 0.04), 1.35, dz + dw / 2 + 0.2, '#47d36b', 'x', 12);
+        B.cyl('trim', 0.05, 0.05, 0.03, s * (ow + (S.tram ? -0.008 : 0.025)), 1.35, dz + dw / 2 + 0.2, '#15181a', 'x', 14);
+        B.cyl('lit', 0.034, 0.034, 0.012, s * (ow + (S.tram ? 0.005 : 0.04)), 1.35, dz + dw / 2 + 0.2, '#47d36b', 'x', 12);
         // leaves
         const leafW = dw / 2 - 0.012;
         const lowerCol = C.doorLower, upCol = C.doorUpper;
@@ -1037,22 +1134,17 @@
           const pb = makeBuilder();
           if (!S.tram) pb.alias = RAIL_ALIAS;
           if (S.tram) { // glazed leaf: black frame, big coloured panes (the door colour of this car), silver grab handle
-            const dcol = (C.doors || [upCol])[idx % (C.doors || [upCol]).length];
+            const doorCols = C.doors || [upCol], dcol = doorCols[((idx + (noseR ? 2 : 1)) >> 1) % doorCols.length];   // one colour per module with doors, both ends the same
             // frame as four borders + the split bar (a solid slab would be a black wall seen from inside the saloon)
-            for (const q of [-1, 1]) { pb.box('trim', 0.07, lh, 0.06, 0, 0, q * (leafW / 2 - 0.03), '#101418'); pb.box('trim', 0.07, 0.06, leafW, 0, q * (lh / 2 - 0.03), 0, '#101418'); }
-            pb.box('trim', 0.07, 0.07, leafW, 0, -lh / 2 + split, 0, '#101418');
-            const py0 = -lh / 2 + split + 0.09, py1 = lh / 2 - 0.08, lowY0 = -lh / 2 + 0.08, lowY1 = -lh / 2 + split - 0.07;
+            pb.box('trim', 0.02, lh, 0.05, -0.02, 0, leafW / 2, '#0c0f12'); pb.box('trim', 0.02, lh, 0.05, -0.02, 0, -leafW / 2, '#0c0f12');   // the rubber edges: no light between the leaves
+            const foot = 0.26, py0 = -lh / 2 + foot, py1 = lh / 2 - 0.06;                 // one tall pane over a black foot
+            for (const q of [-1, 1]) { pb.box('trim', 0.06, lh, 0.055, 0, 0, q * (leafW / 2 - 0.0275), '#0c0f12'); pb.box('trim', 0.012, py1 - py0, 0.024, 0.026, (py0 + py1) / 2, q * (leafW / 2 - 0.067), dcol); }
+            pb.box('trim', 0.06, 0.06, leafW, 0, lh / 2 - 0.03, 0, '#0c0f12'); pb.box('trim', 0.06, foot, leafW, 0, -lh / 2 + foot / 2, 0, '#0c0f12');
             // the coloured film is a single-sided plane facing outwards (seen from the saloon the glass is clear, not a solid coloured slab); inside: clear glass, a light grey inner frame
-            const film = (y0, y1) => { const pg = new T.PlaneGeometry(leafW - 0.1, y1 - y0); pg.rotateY(Math.PI / 2); pg.translate(0.006, (y0 + y1) / 2, 0); pb.geo('litF', pg, dcol); };
-            film(py0, py1); film(lowY0, lowY1);
-            pb.box('glass', 0.008, py1 - py0, leafW - 0.1, -0.008, (py0 + py1) / 2, 0, '#8aa0ab');
-            pb.box('glass', 0.008, lowY1 - lowY0, leafW - 0.1, -0.008, (lowY0 + lowY1) / 2, 0, '#8aa0ab');
+            const film = (y0, y1) => { const pg = new T.PlaneGeometry(leafW - 0.1, y1 - y0); pg.rotateY(Math.PI / 2); pg.translate(0.012, (y0 + y1) / 2, 0); pb.geo('film', pg, dcol); };
+            film(py0, py1);
             for (const q of [-1, 1]) { pb.box('trim', 0.012, lh - 0.02, 0.05, -0.041, 0, q * (leafW / 2 - 0.03), '#c4c8ca'); pb.box('trim', 0.012, 0.05, leafW - 0.02, -0.041, q * (lh / 2 - 0.03), 0, '#c4c8ca'); }
-            pb.box('trim', 0.012, 0.05, leafW - 0.02, -0.041, -lh / 2 + split, 0, '#c4c8ca');
-            pb.box('trim', 0.006, py1 - py0 - 0.1, 0.02, 0.047, (py0 + py1) / 2 + 0.04, e * (leafW * 0.2), '#ffffff'); // glass glint
-            pb.box('rubber', 0.05, lh, 0.025, 0.02, 0, -e * (leafW / 2) + e * 0.012, '#111');
-            pb.box('rubber', 0.05, lh, 0.025, 0.02, 0, e * (leafW / 2) - e * 0.012, '#111');
-            pb.cyl('m', 0.014, 0.014, 0.5, 0.05, split * 0.1, e * (leafW / 2 - 0.1), '#d7d9db', null, 6);
+            pb.box('trim', 0.012, foot, leafW - 0.02, -0.041, -lh / 2 + foot / 2, 0, '#c4c8ca');
           } else {
           pb.push('paint', g0, lowerCol); pb.push('paint', g1, upCol);
           // window
@@ -1073,13 +1165,14 @@
           const leaf = new T.Group(); leaf.add(mesh);
           mesh.rotation.y = s > 0 ? 0 : Math.PI;
           const yC = (h0 + h1) / 2;
-          leaf.position.set(s * (hw + 0.03), yC, dz + e * (leafW / 2 + 0.006));
+          const leafX = S.tram ? ow - 0.026 : hw + 0.03;
+          leaf.position.set(s * leafX, yC, dz + e * (leafW / 2 + 0.006));
           if (!S.tram) {   // rail: the same leaf as static geometry in the closed-doors mesh; the animated leaf is hidden until a door opens
             pb.copyTo(doorsClosedB, new T.Matrix4().compose(leaf.position.clone(), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), mesh.rotation.y), new T.Vector3(1, 1, 1)));
             leaf.visible = false;
           }
           group.add(leaf);
-          doorAnim.push({ leaf, side, s, dz, e, travel: dw / 2 - 0.03, baseX: s * (hw + 0.03), baseZ: leaf.position.z });
+          doorAnim.push({ leaf, side, s, dz, e, travel: dw / 2 - 0.03, baseX: s * leafX, baseZ: leaf.position.z });
         }
         doorsOut.push({ side, zLocal: dz, width: dw });
       }
@@ -1092,13 +1185,13 @@
       if (doorsClosedMesh) { doorsClosedMesh.userData.disposeGeo = true; doorsClosedMesh.userData.noBake = true; doorsClosedMesh.name = 'doors-closed'; group.add(doorsClosedMesh); }
     }
 
-    // ----- logo decal + car number (canvas)
-    if (mid) {
+    // ----- logo decal + car number (canvas); the tram carries none
+    if (mid && !S.tram) {
       const tex = decalTexture(numberText, C, S);
       const dm = new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
       dm.userData.perTrain = true;
-      const decalW = S.tram ? 2.6 : Math.min(5.6, L * 0.3), decalH = decalW / 5.6 * 0.9;
-      const yLow = S.tram ? S.yb + 0.3 : S.yb + 0.12 + (S.sill - S.yb - 0.12) * 0.5;
+      const decalW = Math.min(5.6, L * 0.3), decalH = decalW / 5.6 * 0.9;
+      const yLow = S.yb + 0.12 + (S.sill - S.yb - 0.12) * 0.5;
       const decalGeos = [];
       for (const s of [-1, 1]) {
         const free = hasWin ? carDoors : [];
@@ -1177,7 +1270,27 @@
     const apD = S.apron ? S.apron.depth : 0;
     const faceFrameB = makeBuilder();   // the rubber surround of a front-face windscreen: hidden in the cab view when the driver's own screen is at cabFrame (scr.cabWipers), or it would float 3 m ahead
     let faceFrameMesh = null;
+    /* the outside of a tram's nose is in its skin; here: the lamp effects, and the text of the destination board behind the windscreen */
+    const buildTramFace = (front) => {
+      const at = (y, z, out) => { const p = LT.facePoint(y, z, out); return [p[2] * (front ? 1 : -1), p[1], skinZ(p[0])]; };
+      for (const s of [-1, 1]) {
+        const p = at(1.0, s * 0.64, 0.05), q = at(1.0, s * 0.64, 0.15);
+        (front ? headApex : tailApex).push(p);
+        lampPos[front ? 'front' : 'rear'] = { y: p[1], z: p[2] };
+        if (!mid) continue;
+        const sp = new T.Sprite(front ? mats.glowHead : mats.glowTail);
+        sp.scale.set(front ? 0.7 : 0.45, front ? 0.7 : 0.45, 1); sp.position.set(...q); group.add(sp); (front ? glowHeads : glowTails).push(sp);
+      }
+      if (!mid) return;
+      const n = LT.faceNormal(2.735, 0), board = new T.Mesh(new T.PlaneGeometry(1.5, 1.5 / 8), mats.dest);
+      board.position.set(...at(2.735, 0, 0.012)); board.lookAt(board.position.x, board.position.y + n[1], board.position.z - n[0] * (front ? 1 : -1));
+      board.userData.disposeGeo = true; group.add(board);
+    };
+    const outerB = B, outerGlassB = glassB;
     const buildNose = (front) => {
+      if (S.tram && (front ? noseF : noseR)) buildTramFace(front);
+      if (S.tram && !(front && noseF)) return;                     // the driver's nose is only built where the driver sits, and into parts of its own
+      const B = S.tram ? cabB : outerB, glassB = S.tram ? cabGlassB : outerGlassB;
       const sign = front ? -1 : 1;
       const zEnd = front ? zF : zR;
       const R = rowsR[front ? 0 : zList.length - 1];
@@ -1213,8 +1326,8 @@
       const capGeo = mergeInto([{ g: cg }]);
       const capMesh = new T.Mesh(capGeo, mats.paint); capMesh.castShadow = true;
       // a tram's gangway ends stay open (the walk-through saloon seen from inside); the bellows close the joint from outside
-      if (!(S.tram && S.bellows && !isNose)) { group.add(capMesh); paintMeshes.push(capMesh); }
-      if (isNose) { const ci = new T.Mesh(capGeo, front && nz ? mats.insideFwd : mats.inside); group.add(ci); if (front && nz) fwdLinings.push(ci); }
+      if (!S.tram) { group.add(capMesh); paintMeshes.push(capMesh); }
+      if (isNose) { const ci = new T.Mesh(capGeo, front && (nz || S.tram) ? mats.insideFwd : mats.inside); if (S.tram) cabPart(ci); else group.add(ci); if (front && nz) fwdLinings.push(ci); }
       if (!isNose) { // flat gangway end: darker door-ish frame
         return;
       }
@@ -1296,28 +1409,6 @@
           sp.scale.set(front ? 0.8 : 0.5, front ? 0.8 : 0.5, 1); sp.position.set(s * lensX, gy, zAt(gy) + sign * 0.15); group.add(sp); (front ? glowHeads : glowTails).push(sp);
         }
       }
-      if (S.tram) { // Urbos face: black lower front panel, white C-shaped LED lights, dark roof visor with the amber destination display
-        const tilt = Math.atan(capRake), yLo = S.yb + 0.17, yHi = sc.y0 - 0.05, yM = (yLo + yHi) / 2;
-        const slab = (w, h, x, y, key, col, off, r) => { const g = rbox(w, h, 0.05, r); g.rotateX(tilt); g.translate(x, y, zAt(y) + sign * off); B.geo(key, g, col); };
-        slab(hw * 2 * sh.sx * 0.93, yHi - yLo, 0, yM, 'lensOff', '#0a0c0f', 0.012, 0.12);
-        const ledKey = front ? 'lit' : 'tailR', ledCol = front ? '#ffffff' : '#ff4a38', lx = hw * sh.sx * 0.6, ly = yM - 0.02;
-        for (const s of [-1, 1]) {
-          (front ? headApex : tailApex).push([s * lx, ly, zAt(ly) + sign * 0.06]);
-          lampPos[front ? 'front' : 'rear'] = { y: ly, z: zAt(ly) + sign * 0.06 };
-          slab(0.05, 0.3, s * lx, ly, ledKey, ledCol, 0.03, 0.025);
-          slab(0.14, 0.05, s * (lx - 0.045), ly + 0.15, ledKey, ledCol, 0.03, 0.02);
-          slab(0.09, 0.05, s * (lx - 0.02), ly - 0.15, ledKey, ledCol, 0.03, 0.02);
-          if (mid) {
-            const sp = new T.Sprite(front ? mats.glowHead : mats.glowTail);
-            sp.scale.set(front ? 0.7 : 0.45, front ? 0.7 : 0.45, 1); sp.position.set(s * lx, ly, zAt(ly) + sign * 0.15); group.add(sp); (front ? glowHeads : glowTails).push(sp);
-          }
-        }
-        if (mid) { // destination display behind the glass, at the top of the windscreen
-          const dy = sc.y1 - 0.14, dm = new T.Mesh(new T.PlaneGeometry(sc.hw * 1.5, sc.hw * 1.5 / 8), mats.dest);
-          dm.position.set(0, dy, zAt(dy) + (front ? 0.045 : -0.045));
-          dm.rotation.set(front ? tilt : tilt, front ? Math.PI : 0, 0); dm.userData.disposeGeo = true; group.add(dm);
-        }
-      }
       if (mid && S.pods && isNose) {   // the white unit number low on the right of the nose face and the small CFL mark on the black cowl bar (one plane)
         const nt = noseNumberTexture(numberText), nm = new T.MeshStandardMaterial({ map: nt, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
         nm.userData.perTrain = true; ownMats.push(nm);
@@ -1390,11 +1481,6 @@
           }
         }
       }
-      if (S.tram) { // front skirt (apron): slim silver bib across the whole face, like the real Urbos
-        const g = rbox(hw * 2 * sh.sx * 0.97, 0.26, 0.1, 0.08); if (!front) g.rotateY(Math.PI); g.translate(0, S.yb + 0.03, zEnd + sign * 0.03);
-        B.geo('paint', g, C.nose);
-        B.box('trim', hw * 2 * sh.sx * 0.5, 0.05, 0.14, 0, S.yb - 0.12, zEnd + sign * 0.06, '#232629');
-      }
       // mirrors
       if (mid) {
         for (const s of [-1, 1]) {
@@ -1445,7 +1531,7 @@
         wg.rotation.x = Math.atan(capRake);
         if (!front) wg.rotation.y = Math.PI;
         addWipers(wg, sc.hw - 0.1, sc.y1 - sc.y0 - 0.08, tIn, sc.hw - 0.03);
-        group.add(wg);
+        if (S.tram) cabPart(wg); else group.add(wg);
       }
     };
     buildNose(true); buildNose(false);
@@ -1584,8 +1670,9 @@
     const fl = (y, za, zb, w, col) => B.box('floor', w, 0.06, zb - za, 0, y, (za + zb) / 2, col);
     const cabFloorW = hw * 2 * noseShapeAt(nose, Math.max(0, 1 - (1.8 + nz) / nose.len)).sx * 0.9;
     const floorStart = nose.rake * (cabFloorY - S.yb) + 0.14, capW = hw * 2 * nose.capSx * 0.9;
-    if (noseF) { if (!nz) fl(cabFloorY, zF + floorStart, zF + 1.2, capW, '#3a3d40'); fl(cabFloorY, zF + (nz || 1.2), zF + nz + 2.75, cabFloorW, '#3a3d40'); }
-    if (noseR) { if (!nz) fl(cabFloorY, zR - 1.2, zR - floorStart, capW, '#3a3d40'); fl(cabFloorY, zR - nz - 2.75, zR - (nz || 1.2), cabFloorW, '#3a3d40'); }
+    if (S.tram && noseF) cabB.box('floor', capW, 0.06, 1.2 - floorStart, 0, cabFloorY, zF + (floorStart + 1.2) / 2, '#3a3d40');
+    if (noseF) { if (!nz && !S.tram) fl(cabFloorY, zF + floorStart, zF + 1.2, capW, '#3a3d40'); fl(cabFloorY, zF + (nz || 1.2), zF + nz + 2.75, cabFloorW, '#3a3d40'); }
+    if (noseR) { if (!nz && !S.tram) fl(cabFloorY, zR - 1.2, zR - floorStart, capW, '#3a3d40'); fl(cabFloorY, zR - nz - 2.75, zR - (nz || 1.2), cabFloorW, '#3a3d40'); }
     if (hasWin) {
       const fa = noseF ? zF + 2.75 : zF + 0.05, fb = noseR ? zR - 2.75 : zR - 0.05;
       if (fb > fa) fl(S.double ? S.floor - 0.05 : S.floor, fa, fb, hw * 2 - 0.1, '#a2a7ad');
@@ -1651,7 +1738,7 @@
       }
       // luggage racks (single-level cars)
       if (!S.double && !S.tram) {
-        const ry = S.floor + (S.tram ? 1.55 : 1.62), segs = [];
+        const ry = S.floor + 1.62, segs = [];
         let a0 = wzA + 0.1;
         for (const dz of [...carDoors].sort((p, q2) => p - q2)) { if (dz - S.doorW / 2 - 0.3 > a0) segs.push([a0, dz - S.doorW / 2 - 0.3]); a0 = dz + S.doorW / 2 + 0.3; }
         if (wzB - 0.1 > a0) segs.push([a0, wzB - 0.1]);
@@ -1665,6 +1752,7 @@
       // vestibule: chrome poles + glass screens at each door
       for (const dz of carDoors) for (const e of [-1, 1]) {
         const zz = dz + e * (S.doorW / 2 + 0.18);
+        if (S.tram && (zz < wzA + 0.1 || zz > wzB - 0.1)) continue;                      // (a door right beside the gangway: its portal is there)
         for (const sd of [-1, 1]) {
           B.cyl(S.tram ? 'steel' : 'metal', 0.022, 0.022, S.head - S.floor + 0.05, sd * 0.62, (S.floor + S.head) / 2, zz, '#dfe2e5', null, 8);
           glassB.box('glass', hw - 0.55, 1.75, 0.02, sd * ((hw - 0.05 + 0.6) / 2), S.floor + 1.0, zz + e * 0.1);
@@ -1685,6 +1773,7 @@
           }
         }
         for (const dz of carDoors) for (const e of [-1, 1]) {
+          if (dz + e * (S.doorW / 2 + 0.6) < wzA || dz + e * (S.doorW / 2 + 0.6) > wzB) continue;
           for (const sd of [-1, 1]) holds.push([sd * 0.40, dz + e * (S.doorW / 2 + 0.48), sd * 0.62, dz + e * (S.doorW / 2 + 0.18)]);   // the person stands 0.37 m from the pole: the bent right arm reaches it at chest height
         }
         for (const dz of carDoors) {
@@ -1749,11 +1838,14 @@
           sh(0.09, 0.06, z1 - z0, sd * (xin - 0.045), S.head - 0.03, (z0 + z1) / 2, CREAM);             // header
         }
       }
-      const nb = Math.max(1, Math.round((wzB - wzA) / S.bay));
-      for (let q = 0; q <= nb; q++) {   // mullions where the outside pillars are
-        const z = wzA + (wzB - wzA) * q / nb;
-        if (carDoors.some((dz) => Math.abs(z - dz) < DW / 2 + 0.2)) continue;
-        for (const sd of [-1, 1]) sh(0.06, S.head - S.sill, 0.09, sd * (xin - 0.04), (S.sill + S.head) / 2, z, CREAM);
+      // the wall between the windows of the skin
+      const panes = LT.OPENINGS[K.module].windows.map(([a, b]) => [skinZ(a), skinZ(b)].sort((p, q) => p - q)).sort((p, q) => p[0] - q[0]);
+      for (const [s0, s1] of spans) {
+        let a = s0;
+        for (const [p0, p1] of [...panes.filter(([p, q]) => q > s0 && p < s1), [s1, s1]]) {
+          if (p0 - a > 0.02) for (const sd of [-1, 1]) sh(0.06, S.head - S.sill, p0 - a, sd * (xin - 0.04), (S.sill + S.head) / 2, (a + p0) / 2, CREAM);
+          a = p1;
+        }
       }
       // doorways: jambs, header cassette, release buttons, grab rails, the yellow threshold edge
       for (const dz of carDoors) for (const sd of [-1, 1]) {
@@ -1773,7 +1865,7 @@
       }
       // wheel arches: low raised areas over the bogies (the real cars have them there, the transverse seats sit on them)
       const arch = [];
-      for (const bz of [-K.bogie, K.bogie]) {
+      for (const bz of bogieZs) {
         const z0 = Math.max(za, bz - (S.wb / 2 + 0.55)), z1 = Math.min(zb, bz + (S.wb / 2 + 0.55));
         if (z1 - z0 < 0.2) continue;
         arch.push([z0, z1]);
@@ -1784,8 +1876,8 @@
       }
       // gangway portals (teal) at the ends that open into the next car; bulkhead details at the cab ends
       const portal = (zz) => {
-        for (const sd of [-1, 1]) sh(xin - 0.62, ceil - fl0, 0.1, sd * (0.62 + (xin - 0.62) / 2), (fl0 + ceil) / 2, zz, TEAL);
-        sh(1.24, ceil - 2.4, 0.1, 0, (2.4 + ceil) / 2, zz, TEAL);
+        for (const sd of [-1, 1]) sh(xin - 0.62, ceil - fl0, 0.112, sd * (0.62 + (xin - 0.62) / 2), (fl0 + ceil) / 2, zz, TEAL);
+        sh(1.24, ceil - 2.4, 0.112, 0, (2.4 + ceil) / 2, zz, TEAL);
         for (const sd of [-1, 1]) SB.box('rubber', 0.05, 1.9, 0.12, sd * 0.605, fl0 + 0.95 + 0.03, zz, '#141517');   // black bellows edge
       };
       if (!noseF) portal(wzA - 0.1);
@@ -1825,14 +1917,14 @@
       for (const sd of [-1, 1]) for (let q = 0; q < 6; q++) B.box('trim', 0.03, 0.024, 2.1, sd * 0.76, yt + 0.0 + q * 0.055, L * 0.3, '#2d3134');
       B.cyl('trim', 0.55, 0.55, 0.05, 0, yt + 0.3, L * 0.3, '#1b1e20', null, 20);
       B.box('trim', 1.0, 0.03, 0.06, 0, yt + 0.34, L * 0.3, '#6f757a'); B.box('trim', 0.06, 0.03, 1.0, 0, yt + 0.34, L * 0.3, '#6f757a');
-    } else if (!K.pcar && !K.loco) {
-      const nAC = S.tram ? 2 : 2;
+    } else if (!K.pcar && !K.loco && !S.tram) {
+      const nAC = 2;
       for (let a = 0; a < nAC; a++) {
         const z = (a - (nAC - 1) / 2) * (L * 0.34) + (K.panto ? -1.2 : 0) + (K.front ? 1.0 : 0) - (K.rear ? 1.0 : 0);
         if (K.panto && a === 0) continue;
-        roofBox(S.tram ? 1.5 : 1.7, S.tram ? 0.16 : 0.34, S.tram ? 2.6 : 2.6, 0, S.tram ? yt + 0.02 : yt + 0.04, z, S.tram ? C.roof : '#c3c8cb');
-        B.box('trim', S.tram ? 0.9 : 1.3, 0.02, 0.5, 0, S.tram ? yt + 0.1 : yt + 0.23, z + 0.5, '#2e3337');
-        B.box('trim', S.tram ? 0.9 : 1.3, 0.02, 0.5, 0, S.tram ? yt + 0.1 : yt + 0.23, z - 0.5, '#2e3337');
+        roofBox(1.7, 0.34, 2.6, 0, yt + 0.04, z, '#c3c8cb');
+        B.box('trim', 1.3, 0.02, 0.5, 0, yt + 0.23, z + 0.5, '#2e3337');
+        B.box('trim', 1.3, 0.02, 0.5, 0, yt + 0.23, z - 0.5, '#2e3337');
       }
     }
     if (K.loco) {
@@ -1843,15 +1935,15 @@
     }
     if (K.panto) {
       for (const pz of K.panto) {
-        B.cyl('trim', 0.12, 0.12, 0.32, 0.0, yt + 0.1, pz + (K.loco ? 0 : 1.5), '#cfc7b4', null, 10);
-        if (!K.loco) roofBox(0.6, 0.45, 1.1, 0, yt + 0.03, pz + 2.5 * Math.sign(pz) * (K.pcar ? 1 : 1), '#9aa0a4');
-        const pg = buildPanto(S, mats, quality);
-        pg.group.position.set(0, yt, pz);
+        if (!S.tram) B.cyl('trim', 0.12, 0.12, 0.32, 0.0, yt + 0.1, pz + (K.loco ? 0 : 1.5), '#cfc7b4', null, 10);
+        if (!K.loco && !S.tram) roofBox(0.6, 0.45, 1.1, 0, yt + 0.03, pz + 2.5 * Math.sign(pz) * (K.pcar ? 1 : 1), '#9aa0a4');
+        const pg = buildPanto(S.tram ? { ...S, ytop: S.pantoY } : S, mats, quality);
+        pg.group.position.set(0, S.pantoY || yt, pz);
         group.add(pg.group); panto.push(pg);
       }
     }
     // roof antennas & vents
-    if (mid) { B.box('trim', 0.04, 0.1, 0.45, 0.5, yt + 0.02, -L * 0.12 - 0.5, '#1b1e20'); B.box('trim', 0.04, 0.1, 0.45, -0.5, yt + 0.02, L * 0.36, '#1b1e20'); }
+    if (mid && !S.tram) { B.box('trim', 0.04, 0.1, 0.45, 0.5, yt + 0.02, -L * 0.12 - 0.5, '#1b1e20'); B.box('trim', 0.04, 0.1, 0.45, -0.5, yt + 0.02, L * 0.36, '#1b1e20'); }
     // cab side doors (loco / power car): outline + small window
     if ((K.loco || K.pcar) && (noseF || noseR)) {
       const zc = noseF ? zF + nz + (K.loco ? nose.len + 1.0 : 1.3) : zR - nz - (K.loco ? nose.len + 1.0 : 1.3);
@@ -1876,26 +1968,31 @@
 
     // ----- underframe
     const uf = (w, h, d, x, y, z, col) => { const g = rbox(w, h, d, 0.04); g.translate(x, y, z); B.geo('trim', g, col); };
-    if (mid) {
+    if (mid && !S.tram) {
       const bz = K.bogie;
       for (const [x, z, w, d, h] of [[-0.55, 0, 0.9, 3.2, 0.34], [0.6, -1.0, 0.8, 2.4, 0.3], [-0.5, 2.5, 0.6, 1.6, 0.26], [0.5, 3.0, 0.8, 1.2, 0.3]]) {
         const zz = z * (L / 25) * (Math.abs(bz) > 0 ? 1 : 1);
         if (Math.abs(zz) > bz - 1.9 && !K.loco && !K.pcar) continue;
         uf(w, h, d, x, S.yb - h / 2 + 0.03, zz, '#43484c');
       }
-      if (!S.tram) B.box('trim', 0.3, 0.1, L * 0.8, 0, S.yb - 0.02, 0, '#1f2224');
+      B.box('trim', 0.3, 0.1, L * 0.8, 0, S.yb - 0.02, 0, '#1f2224');
     }
 
     // ----- gangway bellows
-    const bellowsHeight = S.tram ? S.ytop - 0.55 - S.yb : S.head + 0.2 - S.floor;
+    const bellowsHeight = S.head + 0.2 - S.floor;
     const bell = (zend, dir) => {
-      const w = S.bellowsFull ? S.W * 0.9 : hw * 1.35, h = bellowsHeight, y0 = S.bellowsFull ? S.yb + 0.15 : S.floor - 0.12;
+      if (S.tram) {
+        const g = halfBellows(S.gap).clone(); if (dir < 0) g.rotateY(Math.PI); g.translate(0, 0, zend); B.geo('rubber', g, null);
+        B.box('trim', S.W, 0.24, 0.04, 0, 0.36, zend - dir * 0.02, '#0a0c0e');                 // closes the end of the car below the bellows
+        B.box('floor', S.W * 0.62, 0.06, S.gap / 2 + 0.05, 0, S.floor, zend + dir * S.gap / 4, '#33363a');   // walkway across the articulation
+        return;
+      }
+      const w = hw * 1.35, h = bellowsHeight, y0 = S.floor - 0.12;
       const len = S.gap / 2 + 0.03;
       const g = bellowsGeo(w, h, y0, len).clone();
       if (dir < 0) { g.scale(1, 1, -1); const idx = g.index.array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.computeVertexNormals(); }
       g.translate(0, 0, zend);
       B.geo('rubber', g, null);
-      if (S.tram) B.box('floor', S.W * 0.62, 0.06, len + 0.02, 0, S.floor, zend + dir * len / 2, '#33363a');   // walkway across the articulation
     };
     if (S.bellows) {
       if (!noseF && (idx > 0 || true)) bell(zF - 0.01, -1);
@@ -1914,9 +2011,9 @@
     const wsList = [];
     const R = S.wheelR, wb = S.wb;
     const motor = !!(K.loco || K.pcar || def.kind.startsWith('cab') || def.kind === 'rc');
-    for (const sgn of [-1, 1]) {
-      const bg = new T.Group(); bg.position.set(0, 0, sgn * K.bogie); bg.name = 'bogie';
-      if (K.shared && sgn > 0 && idx < total - 2) { group.add(bg); bogieGroups.push(bg); continue; } // articulated: one bogie between two trailers
+    for (const bz of bogieZs) {
+      const bg = new T.Group(); bg.position.set(0, 0, bz); bg.name = 'bogie';
+      if (K.shared && bz > 0 && idx < total - 2) { group.add(bg); bogieGroups.push(bg); continue; } // articulated: one bogie between two trailers
       if (!S.tram) {   // rail: frame and both wheelsets are ONE static mesh (the wheels are lathe solids: their spin cannot be seen, so they need no mesh of their own: 3 draws -> 1 per bogie)
         const solid = new T.Mesh(bogieSolidGeo(S, R, wb, motor), mats.metal); solid.castShadow = true; bg.add(solid);
         group.add(bg); bogieGroups.push(bg); continue;
@@ -1934,13 +2031,15 @@
     const glassMesh = glassB.bake(mats, { noShadow: true });
     if (glassMesh) { glassMesh.userData.disposeGeo = true; glassMesh.renderOrder = 2; group.add(glassMesh); }
 
+    for (const part of [cabB, cabGlassB]) { const m = part.bake(mats, { noShadow: true }); if (m) { m.userData.disposeGeo = true; m.renderOrder = part === cabGlassB ? 2 : 0; cabPart(m); } }
+
     // ----- diesel exhaust smoke (medium/high only; hidden until setExhaust > 0)
     let exhaust = null;
     if (smokeSpots.length && mid) { exhaust = buildExhaust(smokeSpots, hi ? 14 : 8); group.add(exhaust); }
 
     // ----- lights
     return {
-      exhaust, ownMats, paintMeshes, fwdLinings, group, length: L + S.gap, body: L, bogieOffset: K.bogie, doors: doorsOut, bogies: bogieGroups, doorAnim, doorsClosedMesh, wheelsets: wsList, pantos: panto, wipers: wiperPivots,
+      exhaust, ownMats, paintMeshes, cabOnly, fwdLinings, group, length: L + S.gap, body: L, bogieOffset: K.bogie, trackPoints: K.track, doors: doorsOut, bogies: bogieGroups, doorAnim, doorsClosedMesh, wheelsets: wsList, pantos: panto, wipers: wiperPivots,
       interior: tramInterior, saloon: hasWin && mid && !S.tram ? { zA: S.winFromTip && noseF ? wzA - 1.6 : wallA, zB: S.winFromTip && noseR ? wzB + 1.6 : wallB, eyeY: S.double ? 3.72 : S.floor + 1.6 } : null, shell: shellMesh, lampMesh, noseFront: noseF, noseRear: noseR, S, beamHead: beamHeadMesh, beamTail: beamTailMesh, glowHeads, glowTails, lampPos, rain: rainMesh,
     };
   }
@@ -1961,22 +2060,12 @@
   }
   const decalCache = new Map();
   function decalTexture(numberText, C, S) {
-    const key = numberText + C.lower + C.mid + (S && S.tram ? 'T' : '') + (S && S.decal || '') + C.accent;
+    const key = numberText + C.lower + C.mid + (S && S.decal || '') + C.accent;
     if (decalCache.has(key)) return decalCache.get(key);
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 164;
     const x = cv.getContext('2d');
     const bg = lum(C.lower) > 0.45 ? '#16202b' : '#f4f1ea';
     x.clearRect(0, 0, 1024, 164);
-    if (S && S.tram) { // Luxtram: four-colour dot mark + plain wordmark + unit number, light on the black lower side
-      x.textBaseline = 'middle';
-      [['#19a9c4', 0, 0], ['#7cc242', 1, 0], ['#d6338a', 0, 1], ['#f28c1e', 1, 1]].forEach(([c, i, j]) => { x.fillStyle = c; x.beginPath(); x.arc(46 + i * 44, 52 + j * 44, 19, 0, Math.PI * 2); x.fill(); });
-      x.fillStyle = bg; x.font = '700 84px Helvetica, Arial, sans-serif'; x.fillText('LUXTRAM', 128, 62);
-      x.font = '600 36px Helvetica, Arial, sans-serif'; x.fillText(numberText, 700, 62);
-      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-      tex.userData = { shared: true };
-      decalCache.set(key, tex);
-      return tex;
-    }
     if (S && S.decal === 'cfl') { // the CFL wordmark (red italic letters + the three swoosh bars) and the unit number beside it
       const ink = lum(C.lower) > 0.3 && lum(C.lower) < 0.75 ? C.accent : lum(C.lower) >= 0.75 ? C.accent : '#ffffff';
       x.textBaseline = 'middle'; x.fillStyle = ink;
@@ -2135,8 +2224,9 @@
     if (!S0) { warn('unknown model ' + model); return create({ ...cfg, model: 'emu' }, opts); }
     const livery = { body: '#e7e8ea', accent: '#c8312b', stripe: '#1b3a6b', ...(cfg && cfg.livery), ...(opts.livery || {}) };
     const mats = trainMats();
+    if (model === 'tram') { const skin = tramSkinMats(); Object.assign(mats, skin); mats.own.push(...Object.values(skin)); mats.insideFwd.visible = false; mats.sh.userData.bake = 'saloon'; Object.assign(mats.glassD, { metalness: 0, roughness: 0.08, envMap: streetTexture() }); }
     const tramLook = model === 'tram'; // tram: darker windscreen tint and a dark cab lining (seen through the glass), like the real thing
-    if (tramLook) { mats.glass.color.setHex(0x33434f); mats.glass.envMapIntensity = 0.2; mats.glass.metalness = 0.15; mats.glassD.envMapIntensity = 0.45; mats.inside.color.setHex(0x4a4f56); mats.insideFwd.color.setHex(0x4a4f56); }
+    if (tramLook) { mats.glass.color.setHex(0x33434f); mats.glass.envMapIntensity = 0.2; mats.glass.metalness = 0.15; mats.glassD.envMapIntensity = GLOSS_ENV; mats.inside.color.setHex(0x4a4f56); mats.insideFwd.color.setHex(0x4a4f56); }
     const emitOff = tramLook ? 0x1d2024 : INSIDE_EMIT, emitOn = tramLook ? 0x6a6a68 : INSIDE_EMIT_ON;   // tram cab lights: a neutral lamp glow on the white lining (a warm one turned the cheeks pink at night)
     if (S0.paintRough) { mats.paint = mats.paint.clone(); mats.paint.roughness = S0.paintRough; mats.paint.metalness = S0.paintMetal === undefined ? mats.paint.metalness : S0.paintMetal; mats.paint.userData.shared = false; mats.own.push(mats.paint); }   // a duller paint for this train (the dark glossy TGV mask caught the sun as a white sheen)
     const darkFwd = !tramLook && !!S0.cabFrame;   // the lining ahead of the driver's frame is seen through the windscreen from outside: dark, like the real glossy black glass (it is ghosted in the cab view)
@@ -2146,7 +2236,7 @@
     const darkScreen = !tramLook && !!S0.darkGlass;   // modern fronts: the big windscreen is dark reflective glass seen from outside, clear from the driver's seat
     if (darkScreen) { mats.glass.color.setHex(0x2d3b47); mats.glass.metalness = 0.4; }
     const applyGlass = () => { mats.glass.opacity = tramLook ? (interiorViewOn ? 0.18 : cabViewOn ? 0.2 : 0.58) : darkScreen ? (cabViewOn || interiorViewOn ? 0.2 : 0.78) : (cabinOn ? 0.26 : 0.34); };
-    const count = (cfg && cfg.cars) || { railcar: 1, emu: 2, tram: 5, kiss: 4, ic: 7, hst: 8 }[model];
+    const count = (cfg && cfg.cars) || { railcar: 1, emu: 2, tram: 7, kiss: 4, ic: 7, hst: 8 }[model];
     const comp = composition(model, count);
     const group = new T.Group(); group.name = 'train:' + model;
     const cars = [], built = [];
@@ -2154,7 +2244,7 @@
       const c = buildCar(model, S0, def, i, comp.length, livery, mats, quality, i === 0, i === comp.length - 1, numberFor(model, i));
       group.add(c.group);
       built.push(c);
-      cars.push({ group: c.group, length: c.length, bogieOffset: c.bogieOffset, doors: c.doors, bogies: c.bogies, nose: { front: c.noseFront, rear: c.noseRear }, interior: c.interior, saloon: c.saloon });
+      cars.push({ group: c.group, length: c.length, bogieOffset: c.bogieOffset, trackPoints: c.trackPoints, doors: c.doors, bogies: c.bogies, nose: { front: c.noseFront, rear: c.noseRear }, interior: c.interior, saloon: c.saloon });
     });
     // passenger information screens (tram): two quads back to back at every screen housing
     for (const c of cars) {
@@ -2204,6 +2294,15 @@
     }
     const ownGlow = new Set(built[0].glowHeads);   // the player's own nose glow sprites: hidden in the cab view (see applyLightFx)
     function applyLightFx() {
+      if (tramLook) {
+        const out = cabinOn && !cabViewOn && !interiorViewOn ? light.dark : 0;
+        mats.inside.emissive.setHex(cabinOn ? emitOn : emitOff).lerp(SALOON_GLOW, out);
+        mats.seat.emissive.setHex(cabinOn ? 0x3a3c40 : 0x2c2e32).lerp(SEAT_GLOW, out);   // a gentle glow keeps the turquoise saturated
+        for (const m of [mats.gloss, mats.glassD]) m.envMapIntensity = GLOSS_ENV * (1 - 0.94 * light.dark);   // the painted street is a day picture
+        mats.sh.emissive.setHex(cabinOn ? SHELL_EMIT_ON : SHELL_EMIT).lerp(SALOON_GLOW, out * 0.7);
+        for (const b of built) if (b.shell) b.shell.visible = !cabViewOn;                    // the saloon behind the windows, also from outside; the driver does not see it
+        mats.film.color.setScalar(FILM_DAY + (FILM_NIGHT - FILM_DAY) * light.dark);
+      }
       if (pool) { const lv = BEAM_LEVELS[light.level]; pool.visible = light.level > 0 && light.dark > 0.05; pool.material.opacity = 0.5 * light.dark * (light.level === 2 ? 1 : 0.7); const len = light.level === 2 ? 70 : 38; pool.scale.set(light.level === 2 ? 7 : 11, len, 1); pool.position.z = lampF.z - len * 0.5 - 1.5; void lv; }
       const lv = BEAM_LEVELS[light.level], on = light.level > 0;
       if (spot) {
@@ -2219,7 +2318,7 @@
       if (tailBeams) { tailBeams.material.uniforms.uAmt.value = light.tail ? light.haze * 0.5 : 0; tailBeams.visible = light.tail && light.haze > 0.02; }
       const hv = on ? (0.3 + 0.7 * light.dark) * (light.level === 2 ? 1 : 0.65) : 0;
       mats.glowHead.opacity = hv * 0.8;
-      for (const sp of glowHeadAll) { sp.visible = on && !(cabViewOn && ownGlow.has(sp)); sp.scale.setScalar(0.8 + 1.6 * light.dark * (light.level === 2 ? 1 : 0.6)); }
+      for (const sp of glowHeadAll) { sp.visible = on && !(cabViewOn && ownGlow.has(sp)); sp.scale.setScalar((0.8 + 1.6 * light.dark * (light.level === 2 ? 1 : 0.6)) * (tramLook ? 0.5 : 1)); }   // tram: smaller, its light strips stay visible
       mats.glowTail.opacity = light.tail ? 0.35 + 0.35 * light.dark : 0;
       for (const sp of glowTailAll) { sp.visible = light.tail; sp.scale.setScalar(0.5 + 0.7 * light.dark); }
     }
@@ -2253,9 +2352,9 @@
         const cab = !!l.cabin;
         mats.lamp.color.setHex(cab ? 0xffffff : 0xdad6c6);
         cabinOn = cab; applyGlass();
-        mats.glassD.opacity = interiorViewOn ? 0.3 : cab ? GLASS_D_CAB : GLASS_D_DAY;
+        mats.glassD.opacity = interiorViewOn ? 0.3 : tramLook ? (cab ? PANE_LIT : PANE_DAY) : cab ? GLASS_D_CAB : GLASS_D_DAY;
         mats.inside.emissive.setHex(cabViewOn && darkFwd ? CAB_CEIL_EMIT : cab ? emitOn : emitOff); mats.insideFwd.emissive.setHex(darkFwd ? 0x0b0c0e : cab ? emitOn : emitOff);
-        mats.seat.emissive.setHex(tramLook ? (cab ? 0x3a3c40 : 0x2c2e32) : cab ? SEAT_EMIT_ON : SEAT_EMIT);   // tram: a gentler glow keeps the turquoise saturated
+        mats.seat.emissive.setHex(cab ? SEAT_EMIT_ON : SEAT_EMIT);
         mats.sh.emissive.setHex(cab ? SHELL_EMIT_ON : SHELL_EMIT);
         applyLightFx();
       },
@@ -2289,6 +2388,7 @@
         // tram: the cab lining is dark seen from outside (through the tinted screen) but warm-white painted from the driver's seat, like the real Urbos cab
         if (tramLook && !interiorViewOn) { const c = on ? 0xcfcdc5 : 0x4a4f56; mats.inside.color.setHex(c); mats.insideFwd.color.setHex(c); }
         if (rainMesh) rainMesh.visible = cabViewOn && rainMesh.material.uniforms.uWet.value > 0.01;
+        if (tramLook) { mats.insideFwd.visible = cabViewOn; for (const m of built[0].cabOnly) m.visible = cabViewOn; }
         for (const m of built[0].paintMeshes) m.material = on ? mats.ghost : (m.userData.mat0 || mats.paint);   // mat0: a face-detail mesh with several materials (lamp pods)
         for (const m of built[0].fwdLinings) { if (Array.isArray(m.material)) m.material[0] = on ? mats.ghost : mats.insideFwd; else m.material = on ? mats.ghost : mats.insideFwd; }
       },
@@ -2296,20 +2396,20 @@
       setInteriorView(on) {
         interiorViewOn = !!on;
         if (!tramLook) return;
+        applyLightFx();
         for (const b of built) {   // the saloon shell + its ceiling lights replace the outside view's; the bogies (and with them wheels, springs, frames) are not in the saloon
-          if (b.shell) b.shell.visible = interiorViewOn;
           if (b.lampMesh) b.lampMesh.visible = !interiorViewOn;
           for (const bg of b.bogies) bg.visible = !interiorViewOn;
         }
         const c = interiorViewOn ? 0xe4e9e5 : cabViewOn ? 0xcfcdc5 : 0x4a4f56;
         mats.inside.color.setHex(c); mats.insideFwd.color.setHex(c);
-        mats.glassD.opacity = interiorViewOn ? 0.3 : (cabinOn ? GLASS_D_CAB : GLASS_D_DAY);
+        mats.glassD.opacity = interiorViewOn ? 0.3 : cabinOn ? PANE_LIT : PANE_DAY;
         mats.glass.opacity = interiorViewOn ? 0.18 : tramLook ? (cabViewOn ? 0.2 : 0.58) : 0.34;
       },
       isInteriorView() { return interiorViewOn; },
       setPaxDisplay(info) { if (mats.pax && mats.pax.map) drawPax(mats.pax.map, info); },
       /* Destination text on the cab displays (trams only; no-op elsewhere). */
-      setDestination(text) { if (mats.dest && mats.dest.map) drawDest(mats.dest.map, String(text || '')); },
+      setDestination(text) { if (mats.dest && mats.dest.map) drawDest(mats.dest.map, 'T1 ' + String(text || '')); },
       setPantograph(up01) { for (const p of pantoAll) p.set(up01); },
       /* Diesel exhaust smoke strength 0..1 (0 = off/hidden). No-op on electric models. */
       setExhaust(level01) {

@@ -19,6 +19,7 @@
   const HIP_Y = 0.88, KNEE_DROP = 0.44, SHOULDER_Y = 1.36, SHOULDER_X = 0.255, NECK_Y = 1.4;
   const HOLD_HAND_FWD = ARM_UP * Math.sin(-HOLD_UPPER) + (ARM_LO + 0.06) * Math.sin(-(HOLD_UPPER + HOLD_BEND)), HOLD_TURN = Math.atan2(SHOULDER_X, HOLD_HAND_FWD);   // turn of the body away from the pole direction
   const WALK_SPEED = [1.15, 1.55], RUN_SPEED = 4.6, RUNNER_CHANCE = 0.2;
+  const STUCK_S = 0.8, DETOUR_MAX_M = 9;   // s without getting closer to the next point, then a walker on a tram platform looks for a way round (at most this far along)
   const ALIGHT_GAP = 0.8, BOARD_GAP = 1.2;
   const ALIGHT_MAX_S = 16, BOARD_MAX_S = 22;
   const QUEUE_LATERAL = [-0.85, 0.85, -1.5, 1.5, -2.15, 2.15];
@@ -330,6 +331,18 @@
       for (let i = 0; i < ob.length; i++) { const b = ob[i]; if (Math.abs(s - b.s) < b.hs + pad && Math.abs(o - b.o) < b.ho + pad) return true; }
       return false;
     }
+    /* the way round furniture that stands between a walker and his next point: along his own lane (or one beside it) to the nearest place where he can cross to it, then across (null: none) */
+    function detourTo(p, w) {
+      const clear = (s0, o0, s1, o1) => { const n = Math.ceil(Math.hypot(s1 - s0, o1 - o0) / 0.2); for (let i = 1; i <= n; i++) if (blocked(s0 + (s1 - s0) * i / n, o0 + (o1 - o0) * i / n, 0.2)) return false; return true; };
+      const toward = Math.sign(w.s - p.s) || 1;
+      const oLo = plat.edge + TRAM_LATERAL_MARGIN, oHi = plat.back - TRAM_LATERAL_MARGIN;
+      const lanes = [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6].map((dO) => p.o + dO).filter((o) => o >= oLo && o <= oHi && clear(p.s, p.o, p.s, o));
+      for (const o of lanes) for (let d = 0.4; d < DETOUR_MAX_M; d += 0.2) for (const sg of [toward, -toward]) {
+        const s = p.s + sg * d;
+        if (s > plat.ps && s < plat.pe && clear(p.s, o, s, o) && clear(s, o, s, w.o)) return [{ s: p.s, o }, { s, o }, { s, o: w.o }];
+      }
+      return null;
+    }
     /* walking people slide around the furniture instead of through it: push out of any footprint along the axis of least penetration */
     function avoidObstacles(p) {
       const ob = plat.obst;
@@ -399,7 +412,7 @@
     }
     function faceAngle(p, ang) { p.fs = Math.sin(ang); p.fo = -Math.cos(ang); }
     function setPath(p, pts, then, speed) { p.path = pts; p.pi = 0; p.then = then; p.mode = 'move'; if (speed) p.speed = speed; beginSeg(p); }
-    function beginSeg(p) { const w = p.path[p.pi]; p.segLen = Math.max(0.01, Math.hypot(w.s - p.s, w.o - p.o)); }
+    function beginSeg(p) { p.nearest = Infinity; p.stuckT = 0; const w = p.path[p.pi]; p.segLen = Math.max(0.01, Math.hypot(w.s - p.s, w.o - p.o)); }
 
     function clear() {
       for (let i = 0; i < cap; i++) if (people[i].active) freePerson(people[i]);
@@ -679,6 +692,11 @@
       if (p.moveT > 35 && p.path.length) { const lw = p.path[p.path.length - 1]; p.s = lw.s; p.o = lw.o; p.pi = p.path.length; p.moveT = 0; arrive(p); return; }
       const w = p.path[p.pi];
       const dS = w.s - p.s, dO = w.o - p.o, d = Math.hypot(dS, dO), step = p.speed * dt;
+      if (d < p.nearest - 0.05) { p.nearest = d; p.stuckT = 0; } else p.stuckT += dt;
+      if (p.stuckT > STUCK_S && plat.tram && !p.doorway) {
+        const way = detourTo(p, w); p.stuckT = 0;
+        if (way) { p.path = [...p.path.slice(0, p.pi), ...way, ...p.path.slice(p.pi)]; beginSeg(p); return; }
+      }
       if (d > 0.001) { p.fs += (dS / d - p.fs) * Math.min(1, 12 * dt); p.fo += (dO / d - p.fo) * Math.min(1, 12 * dt); }
       p.doorway = (p.then === 'enter') || (p.kind === 'alight' && p.pi <= 1);
       if (w.sink && !plat.tram) p.yOff = w.sink > 0 ? -SINK_DEPTH * (1 - d / p.segLen) : -SINK_DEPTH * (d / p.segLen);
@@ -944,7 +962,8 @@
         const sd = door ? doorSide(door) : (chance(0.5) ? 1 : -1);
         let dz = inf.doors.length ? inf.doors[0] : 0;
         inf.doors.forEach((z) => { if (Math.abs(z - c.lz) < Math.abs(dz - c.lz)) dz = z; });
-        c.path = [{ x: 0, z: c.lz }, { x: 0, z: dz }, { x: sd * (inf.hw - 0.4), z: dz }, { x: sd * (inf.hw + 0.25), z: dz }];
+        const exit = Math.abs(c.lz - inf.zA) < Math.abs(c.lz - inf.zB) ? inf.zA : inf.zB;       // a module without doors: through the gangway to the next one
+        c.path = inf.doors.length ? [{ x: 0, z: c.lz }, { x: 0, z: dz }, { x: sd * (inf.hw - 0.4), z: dz }, { x: sd * (inf.hw + 0.25), z: dz }] : [{ x: 0, z: c.lz }, { x: 0, z: exit }];
         c.pi = 0; c.state = p.sit > 0.2 ? 'rise' : 'leave'; p.hold = 0; p.mode = c.state === 'leave' ? 'move' : 'idle'; p.speed = p.base * WALK * 1.1;
       }
       function nearestPerson(door, filter) {
@@ -975,7 +994,7 @@
         if (!cab.cars.length) return;
         const want = target(total);
         let guard = 0;
-        while (count() - leaving() < want && guard++ < cap) { if (!spawn(null, Math.floor(Math.random() * 5))) break; }
+        while (count() - leaving() < want && guard++ < cap) { if (!spawn(null, Math.floor(Math.random() * cab.cars.length))) break; }
         while (count() - leaving() > want && guard++ < cap * 2) {
           const p = nearestPerson(null);
           if (!p) break;

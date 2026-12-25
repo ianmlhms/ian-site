@@ -4,15 +4,17 @@
  * The rails are built from the SAME centre lines the vehicles run on (tram-network.js), so a tram is on its rails exactly.
  * The track is built in chunks when the car comes near and only drawn close by (a rail is 7 cm wide: a mile away it is not
  * there); building a chunk reads the ground, which is not free, so the work is spread over frames with a time budget.
- * The vehicles are three instanced meshes (the end sections, the sections with a pantograph, the plain ones): all the
- * trams of the line are three draw calls. */
+ * The vehicles are three instanced meshes: the detailed trams near the camera (their solid parts and their glass) and the simple ones
+ * far away.  All the trams of the line are three draw calls at most. */
 import { TRAM } from './config.js';
 import { createRailGround } from './rail-ground.js';
 import { POLE_HEIGHT } from './car-collide.js';      // (drive12: pure, the car's collision with a tram reads the same level)
 import { sampleWorldMap } from './world-map.js';
 import { PartBuilder } from './part-builder.js';
 import { createPartMaterial } from './part-material.js';
-import { buildMiddleSection, buildEndSection, buildPole, buildShelter } from './tram-parts.js';
+import { buildPole, buildShelter } from './tram-parts.js';
+import { buildTramBody, FIRST_BOGIE, MATRICES } from './tram-body.js';
+import { createTramMaterials } from './tram-material.js';
 
 const THREE = window.THREE;
 const DEFAULT_SHOW_RADIUS = 700;    // m: a chunk of track is drawn while the camera is this close (the quality level sets it: quality.railRadius)
@@ -228,46 +230,63 @@ export function createTramView({ scene, network, sim, surface, deckNetwork, env,
     return mesh;
   }
 
-  // ---- the vehicles: three instanced meshes (the geometry is in the frame of a section: +x forward, y = 0 at the rail head)
-  const geo = {};
-  { const b1 = new PartBuilder(); buildEndSection(b1); geo.end = b1.build(THREE);
-    const b2_ = new PartBuilder(); buildMiddleSection(b2_, { pantograph: true }); geo.pan = b2_.build(THREE);
-    const b3 = new PartBuilder(); buildMiddleSection(b3); geo.mid = b3.build(THREE); }
-  const perTram = { end: 2, pan: 2, mid: TRAM.sections - 4 };
-  const inst = {};
-  for (const key of ['end', 'pan', 'mid']) {
-    inst[key] = new THREE.InstancedMesh(geo[key], material, Math.max(1, perTram[key] * sim.trams.length));
-    inst[key].frustumCulled = false;                    // a tram is 45 m long and the instances move: three draw calls are cheaper than the maths
-    inst[key].count = perTram[key] * sim.trams.length;
-    group.add(inst[key]);
+  // ---- the vehicles (tram-body.js: one geometry is a whole vehicle; tram-material.js moves its modules)
+  const vehicles = sim.trams.length;
+  const materials = createTramMaterials(env, vehicles);
+  const texts = network.stops.map((stops) => 'T1 ' + stops[stops.length - 1].name.split(/[\s,-]/)[0]);       // the board of each direction: its last stop
+  const wire = TRAM.catenary.height;
+  function vehicleMesh(body, vehicleMaterial) {
+    const g = new THREE.InstancedBufferGeometry();
+    for (const [name, from, size] of [['position', body.pos, 3], ['normal', body.nor, 3], ['color', body.col, 3], ['part', body.part, 4]]) g.setAttribute(name, new THREE.BufferAttribute(Float32Array.from(from), size));
+    g.setIndex(new THREE.BufferAttribute(Uint16Array.from(body.idx), 1));
+    for (const name of ['tram', 'board']) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(vehicles), 1).setUsage(THREE.DynamicDrawUsage));
+    g.instanceCount = 0;
+    const mesh = new THREE.Mesh(g, vehicleMaterial);
+    mesh.frustumCulled = false;                          // a tram is 45 m long and its modules move in the shader
+    mesh.visible = false;
+    group.add(mesh);
+    return mesh;
   }
-  /** Which instanced mesh draws section k of a vehicle, and which of its instances: [kind, local index]. */
-  const last = TRAM.sections - 1;
-  const slotFor = (k) => (k === 0 ? ['end', 0] : k === last ? ['end', 1] : k % 2 === 1 ? ['pan', (k - 1) / 2] : ['mid', k / 2 - 1]);
-  const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  const nearBody = buildTramBody({ texts, wire });
+  const inst = { solid: vehicleMesh(nearBody.opaque, materials.solid), glass: vehicleMesh(nearBody.glass, materials.glass), far: vehicleMesh(buildTramBody({ far: true, texts, wire }).opaque, materials.solid) };
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 
-  function updateVehicles() {
-    sim.trams.forEach((tram, ti) => {
-      for (let k = 0; k < TRAM.sections; k++) {
-        const [kind, local] = slotFor(k);
-        const slot = ti * perTram[kind] + local;
-        if (tram.hidden) { inst[kind].setMatrixAt(slot, ZERO); continue; }
-        const sec = tram.sections[k];
-        const dx = sec.fx - sec.rx, dz = sec.fz - sec.rz, dl = Math.hypot(dx, dz) || 1;
-        const yf = railGround(sec.fx, sec.fz, dx / dl, dz / dl), yr = railGround(sec.rx, sec.rz, dx / dl, dz / dl);
-        X.set(sec.fx - sec.rx, yf - yr, sec.fz - sec.rz);
-        if (k === last) X.negate();                              // the rear end section faces backwards: its nose is the rear of the vehicle
-        X.normalize();
-        Y.set(0, 1, 0);
-        Z.crossVectors(X, Y).normalize();
-        Y.crossVectors(Z, X).normalize();
-        T.set((sec.fx + sec.rx) / 2, (yf + yr) / 2 + TRAM.lift + TRAM.railHeight, (sec.fz + sec.rz) / 2);
-        m4.makeBasis(X, Y, Z).setPosition(T);
-        inst[kind].setMatrixAt(slot, m4);
-      }
+  /** The matrix of a module from its front and rear point: x along it, y up, z to the right, on the rail head. */
+  function setPlace(slot, fx, fy, fz, rx, ry, rz) {
+    X.set(fx - rx, fy - ry, fz - rz).normalize();
+    Z.crossVectors(X, Y.set(0, 1, 0)).normalize();
+    Y.crossVectors(Z, X);
+    materials.places[slot].makeBasis(X, Y, Z).setPosition((fx + rx) / 2, (fy + ry) / 2 + TRAM.lift + TRAM.railHeight, (fz + rz) / 2);
+  }
+  function placeVehicle(tram, ti) {
+    const last = tram.sections.length - 1;
+    const level = (x, z, sec) => { const dx = sec.fx - sec.rx, dz = sec.fz - sec.rz, l = Math.hypot(dx, dz) || 1; return railGround(x, z, dx / l, dz / l); };
+    let front = level(tram.sections[0].fx, tram.sections[0].fz, tram.sections[0]);
+    tram.sections.forEach((sec, k) => {                 // a joint has one level: the modules on both sides of it meet there
+      const rear = level(sec.rx, sec.rz, sec);
+      setPlace(ti * MATRICES + k, sec.fx, front, sec.fz, sec.rx, rear, sec.rz);
+      front = rear;
     });
-    for (const key of ['end', 'pan', 'mid']) inst[key].instanceMatrix.needsUpdate = true;
+    tram.bogies.forEach((b, i) => {
+      const y = railGround(b.x, b.z, b.dx, b.dz), slope = materials.places[ti * MATRICES + (i * last) / 3].elements[1];
+      setPlace(ti * MATRICES + FIRST_BOGIE + i, b.x + b.dx, y + slope, b.z + b.dz, b.x - b.dx, y - slope, b.z - b.dz);
+    });
+  }
+  function updateVehicles(camX, camZ) {
+    const lists = { near: [], far: [] };
+    sim.trams.forEach((tram, ti) => {
+      if (tram.hidden) return;
+      placeVehicle(tram, ti);
+      const mid = tram.sections[tram.sections.length >> 1];
+      lists[Math.hypot(mid.fx - camX, mid.fz - camZ) - sim.length / 2 < (quality.tramRadius || 0) ? 'near' : 'far'].push([ti, tram.track]);
+    });
+    for (const [mesh, list] of [[inst.solid, lists.near], [inst.glass, lists.near], [inst.far, lists.far]]) {
+      const g = mesh.geometry;
+      list.forEach(([ti, track], i) => { g.attributes.tram.array[i] = ti; g.attributes.board.array[i] = track; });
+      g.attributes.tram.needsUpdate = true; g.attributes.board.needsUpdate = true;
+      g.instanceCount = list.length;
+      mesh.visible = list.length > 0;
+    }
   }
 
   let platformMesh = null;
@@ -276,7 +295,7 @@ export function createTramView({ scene, network, sim, surface, deckNetwork, env,
 
   function update(dt, camX, camZ) {
     sim.update(dt);
-    updateVehicles();
+    updateVehicles(camX, camZ);
     if (!platformsBuilt) { platformsBuilt = true; platformMesh = buildPlatforms(); }
     frame++;
     // the chunks: show the near ones, build the nearest unbuilt one(s) within the time budget

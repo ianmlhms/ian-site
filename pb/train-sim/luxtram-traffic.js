@@ -428,16 +428,18 @@
 
 
   /* ================================================================ draw-call diet for the oncoming tram
-   * The tram model (trains.js) is ~215 draw calls.  The oncoming tram is baked into at most 8 meshes for the WHOLE train (one per material class:
+   * The tram model (trains.js) is ~215 draw calls.  The oncoming tram is baked into at most 11 meshes for the WHOLE train (one per material class:
    * body paint, semi-gloss trim, glossy trim, matt, interior, glass, tail lamps, unlit lamps, the amber destination screen).  Every vertex carries its car index; the vertex
    * shader applies that car's matrix (uniform mat4 uCars[n], set from the track frames each frame), so the cars still articulate through curves.
    * Right-hand door leaves keep a per-vertex "open" displacement (aDoorD) driven by one uniform (uDoor).  Decals (name, numbers, screens), seats and
    * other tiny meshes are dropped; their materials are not drawn. */
-  const BAKE_CLASSES = ['paint', 'semi', 'trim', 'matt', 'inside', 'glass', 'tail', 'basic', 'dest'];
+  const BAKE_CLASSES = ['paint', 'semi', 'trim', 'matt', 'inside', 'glass', 'tail', 'basic', 'dest', 'gloss', 'film', 'saloon'];
   const isDestMat = (mat) => !!(mat && mat.isMeshBasicMaterial && mat.map && mat.map.image && mat.map.image.width === 512 && mat.map.image.height === 64);   // the amber LED destination screen (trains.js destTexture)
   function bakeClass(mat) {
     if (isDestMat(mat)) return 'dest';
     if (!mat || mat.map) return null;
+    if (mat.visible === false) return null;                // the lining only the driver of the player's tram sees
+    if (mat.userData.bake) return mat.userData.bake;       // gloss, film, saloon: materials whose look follows the light
     if (mat.transparent) return 'glass';
     if (mat.isMeshBasicMaterial) return 'basic';
     if (!mat.isMeshStandardMaterial) return null;
@@ -491,7 +493,7 @@
           const cls = bakeClass(mat); if (!cls) return;
           let b = buckets.get(cls); if (!b) { b = { rep: mat, pos: [], nor: [], col: [], car: [], door: [], idx: [], uv: [] }; buckets.set(cls, b); }
           const remap = new Map();
-          const mc = mat.color; const bake = cls === 'glass' || !mat.vertexColors || (mc.r !== 1 || mc.g !== 1 || mc.b !== 1);
+          const mc = mat.color; const bake = cls !== 'film' && (cls === 'glass' || !mat.vertexColors || (mc.r !== 1 || mc.g !== 1 || mc.b !== 1));
           for (let k = gr.start; k < gr.start + gr.count; k++) {
             const sv = geo.index ? geo.index.getX(k) : k;
             let nv = remap.get(sv);
@@ -531,7 +533,7 @@
         if (!b.idx.length) return;
         const src = b.rep; const mat = src.clone();
         if (cls !== 'dest') { mat.vertexColors = true; mat.color.setRGB(1, 1, 1); mat.map = null; }
-        if (cls === 'glass') { mat.opacity = 0.74; mat.transparent = true; }
+        if (cls === 'glass') { mat.opacity = 0.5; mat.transparent = true; }
         patch(mat);
         const bg = new T.BufferGeometry();
         bg.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3));
@@ -557,7 +559,7 @@
       meshesVisible: () => meshes.length > 0 && meshes.some((m) => m.visible),
       drawCalls: () => meshes.length,
       /* copy the live light state of the source materials (setLights changes emissive / emissiveIntensity) onto the baked clones */
-      syncLights: () => { for (let i = 0; i < mats.length; i++) { const s = srcOf[i]; if (s.emissive) mats[i].emissive.copy(s.emissive); if (s.emissiveIntensity !== undefined) mats[i].emissiveIntensity = s.emissiveIntensity; } },
+      syncLights: () => { for (let i = 0; i < mats.length; i++) { const s = srcOf[i]; if (s.emissive) mats[i].emissive.copy(s.emissive); if (s.emissiveIntensity !== undefined) mats[i].emissiveIntensity = s.emissiveIntensity; if (s.envMap) mats[i].envMapIntensity = s.envMapIntensity; if (s.userData.bake === 'film') mats[i].color.copy(s.color); } },
       dispose: (rootGroup) => { meshes.forEach((m) => { rootGroup.remove(m); m.geometry.dispose(); }); mats.forEach((m) => m.dispose()); },
     };
   }
@@ -1278,7 +1280,7 @@
     const ONC_DIR = routeReverse ? 1 : -1;
     const frameOn = (s, out) => (routeReverse ? track.frameAt(s, out) : track.opposite.frameAt(s, out));
     const framePlayer = (s, out) => (routeReverse ? track.opposite.frameAt(s, out) : track.frameAt(s, out));
-    const MIN_TRACK_SEP = 2.5;          // m: guard, an oncoming car closer than this to the player's track centre (at its own s) is hidden at once
+    const MIN_TRACK_SEP = 2.75;         // m: guard, an oncoming car closer than this to the player's track centre (at its own s) is hidden at once
     const fA = { pos: new T.Vector3(), tangent: new T.Vector3(), right: new T.Vector3(), up: new T.Vector3(0, 1, 0) };
     const fB = { pos: new T.Vector3(), tangent: new T.Vector3(), right: new T.Vector3(), up: new T.Vector3(0, 1, 0) };
     const bx = new T.Vector3(); const by = new T.Vector3(); const bz = new T.Vector3(); const bm = new T.Matrix4(); const bp = new T.Vector3();
@@ -1290,8 +1292,9 @@
         const centre = onc.s - d * (off + car.length / 2);
         off += car.length;
         const bo = car.bogieOffset !== undefined ? car.bogieOffset : car.length * 0.36;
-        frameOn(centre + d * bo, fA); frameOn(centre - d * bo, fB);
-        bp.addVectors(fA.pos, fB.pos).multiplyScalar(0.5);
+        const [ahead, behind] = car.trackPoints || [bo, bo];
+        frameOn(centre + d * ahead, fA); frameOn(centre - d * behind, fB);
+        bp.copy(fB.pos).lerp(fA.pos, behind / (ahead + behind));
         bz.subVectors(fB.pos, fA.pos);                       // local +Z = backwards = away from the travelling direction
         if (bz.lengthSq() < 1e-6) bz.copy(fA.tangent).multiplyScalar(-d);
         bz.normalize();
@@ -1488,7 +1491,7 @@
       m.setWheelDistance && m.setWheelDistance(Math.abs(onc.s) * 1.0);
       // head / tail lamps at night
       const night = nightFn() > 0.35 ? 1 : 0;
-      if (night !== onc.night) { onc.night = night; m.setLights({ head: !!night, tail: !!night, cabin: !!night }); if (onc.baked) onc.bake.syncLights(); }
+      if (night !== onc.night) { onc.night = night; m.setLights({ head: !!night, tail: !!night, cabin: !!night }); if (m.setLightEnv) m.setLightEnv(night, 0); if (onc.baked) onc.bake.syncLights(); }
       // hide while the ground below is not built (never float over a hole)
       const h = surfaceAt(onc.x, onc.z);
       onc.sepOk = oncomingSeparated();

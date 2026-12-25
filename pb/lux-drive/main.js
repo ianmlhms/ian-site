@@ -230,6 +230,7 @@ async function boot() {
   const trams = createTramView({ scene, network: tramNetwork, sim: tramSim, surface, deckNetwork, env, camera, maps, props, quality });
   // the city buses: closed lines baked from the streets (bus-routes.js), one of them drives in front of the player's start
   const busSim = createBusSim(BUS_ROUTES, { tramSim, start: data.places.start });
+  tramSim.setBuses(busSim);
   const buses = createBusView({ scene, env, sim: busSim, surface, deckNetwork, quality });
   const lamps = lampsOutsideShells(placeStreetLights({ roads: data.roads, network: field.network, buildings, map: maps, walls: bakedWalls }), shells.inShell);
   for (let i = 0; i < lamps.count; i++) props.add(lamps.x[i], lamps.z[i], LAMP_POST_RADIUS, surface.height(lamps.x[i], lamps.z[i]), LAMP_POST_HEIGHT);   // (no lamp stands on a deck: harness H)

@@ -24,7 +24,7 @@
    * scheduled departure time without an early-departure fine (EARLY_FINE); the HUD's "clear to depart" comes at the same moment. */
   const EARLY_OK_S = 10, DEPART_FREE_BEFORE_S = EARLY_OK_S;
   const OPEN_LAG_S = 1.5, CLOSE_LAG_S = 1.5, DEPART_SLACK_S = 1, EXCHANGE_MARGIN = 1.05, DWELL_MIN_S = 18, DWELL_JITTER_S = 2;
-  const FIRST_DEPARTURE_MIN_S = 40, FIRST_INTRO_S = 5;
+  const FIRST_DEPARTURE_MIN_S = 40, FIRST_DEPARTURE_MIN_TRAM_S = 37, FIRST_INTRO_S = 5;   // the tram fills through eight doors: with 40 s its driver only waits
   /* The passenger model shared with train-sim.js (planFor / beginExchange draw the real counts from it): boarding by station size x sqrt(capacity / 90), alighting 22 - 55 % of the people on board */
   const PAX_BOARD_BASE = Object.freeze({ 1: 9, 2: 20, 3: 36 }), PAX_ALIGHT_RANGE = Object.freeze([0.22, 0.55]), PAX_SIZE_ALIGHT = Object.freeze({ 1: 0.8, 2: 1, 3: 1.2 });
   const PAX_BOARD_SPREAD_MEAN = 1.05;   // boarding is drawn x (0.7 + rand x 0.7)
@@ -121,8 +121,9 @@
   /* How long the REAL passenger module (passengers.js) needs for one door cycle, measured with scripts/zuch/exchange_probe.mjs (medium / high quality; 'low' is a few seconds slower in a crowd).
    * Structure follows the module: alighting people leave one per ALIGHT_GAP (0.8 s, never slower than the 16 s cap) through every door, boarding starts when the last one is out (+ 1.6 s)
    * and lets one person per door in every BOARD_GAP (1.2 s, 22 s cap); on top come the walk along the platform (0.02 s per metre of train) and a congestion term (0.05 s per person).
-   * Fitted to 6 trains x 9 count pairs; the spread of single runs is about +-15 %. Doors: cars x doors per side, minus the locomotive of an IC or a Dosto set and the two power cars of a TGV. */
-  const EXCHANGE_FIT = Object.freeze({ base: 2.5, perMetre: 0.02, perPax: 0.05, alightGap: 0.8, alightMaxS: 16, alightMinGap: 0.25, boardGap: 1.2, boardMaxS: 22, doorSpread: 1.15 });
+   * Fitted to 6 trains x 9 count pairs; the spread of single runs is about +-15 %. Doors: cars x doors per side, minus the locomotive of an IC or a Dosto set and the two power cars of a TGV.
+   * The tram (eight doors a side, no steps, 25 Dec 2026, 27 count pairs) is hardly ever congested: perPaxTram. */
+  const EXCHANGE_FIT = Object.freeze({ base: 2.5, perMetre: 0.02, perPax: 0.05, perPaxTram: 0.03, alightGap: 0.8, alightMaxS: 16, alightMinGap: 0.25, boardGap: 1.2, boardMaxS: 22, doorSpread: 1.15 });
   const MAX_EXCHANGE_DOORS = 12;
   function exchangeDoors(train) {
     const powerCars = train.model === 'ic' || train.model === 'dosto' ? 1 : train.model === 'hst' ? 2 : 0;   // IC and Dosto: a CFL 3000 / 4000 locomotive without passenger doors
@@ -137,7 +138,7 @@
     const perDoorIn = Math.max(1, b / doors);
     const tIn = perDoorIn * clamp(F.boardMaxS / perDoorIn, 0.2, F.boardGap) * 1.05;
     const gap = a ? tOut + 1.6 : 0.6;
-    return F.base + gap + tIn + F.perMetre * trainLength(train) + F.perPax * (a + b);
+    return F.base + gap + tIn + F.perMetre * trainLength(train) + (train.model === 'tram' ? F.perPaxTram : F.perPax) * (a + b);
   }
   /* seconds a stop is scheduled for, from the exchange the stop is expected to see */
   function dwellFor(train, alighting, boarding) {
@@ -179,7 +180,7 @@
     if (stations[0]) {
       const first = expectedExchange(train, stations[0], 0, { first: true, last: lastIdx === 0, crowdFactor: crowdAt(0) });
       aboard = first.onboard;
-      if (clock === undefined) clock = Math.max(FIRST_DEPARTURE_MIN_S, dwellFor(train, 0, first.boarding) + FIRST_INTRO_S);
+      if (clock === undefined) clock = Math.max(train.model === 'tram' ? FIRST_DEPARTURE_MIN_TRAM_S : FIRST_DEPARTURE_MIN_S, dwellFor(train, 0, first.boarding) + FIRST_INTRO_S);
     } else clock = clock ?? FIRST_DEPARTURE_MIN_S;
     let last = 0;
     if (stops[0]) stops[0].dep = clock;

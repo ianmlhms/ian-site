@@ -711,9 +711,10 @@
   }
   function placeCar(car, track, centreS, out) {
     const bo = car.bogieOffset !== undefined ? car.bogieOffset : car.length * 0.36;
-    const fa = frameSafe(track, centreS + bo), fb = frameSafe(track, centreS - bo);
+    const [ahead, behind] = car.trackPoints || [bo, bo];          // m from the middle of the car to the two points that follow the rails (the modules of the tram: not the same on both sides)
+    const fa = frameSafe(track, centreS + ahead), fb = frameSafe(track, centreS - behind);
     tmp.a.copy(fa.pos); tmp.b.copy(fb.pos);
-    tmp.mid.addVectors(tmp.a, tmp.b).multiplyScalar(0.5);
+    tmp.mid.copy(tmp.b).lerp(tmp.a, behind / (ahead + behind));
     tmp.fwd.subVectors(tmp.a, tmp.b);
     if (tmp.fwd.lengthSq() < 1e-6) tmp.fwd.copy(fa.tangent);
     tmp.fwd.normalize();
@@ -725,7 +726,12 @@
     car.group.quaternion.setFromRotationMatrix(tmp.m);
     car.group.updateMatrixWorld(true);
     if (out) { out.pos = tmp.mid.clone(); out.fwd = tmp.fwd.clone(); out.up = tmp.up.clone(); out.right = tmp.right.clone(); }
-    if (car.bogies && car.bogies.length === 2) {
+    if (car.trackPoints) for (const bogie of car.bogies || []) safe('tram bogie', () => {      // a bogie of the tram stands on the rails and turns with them, whatever the body over it does
+      const f = frameSafe(track, centreS - bogie.position.z), off = f.pos.clone().sub(tmp.mid);
+      bogie.position.x = off.dot(tmp.right);
+      bogie.rotation.y = Math.atan2(f.tangent.x * tmp.fwd.z - f.tangent.z * tmp.fwd.x, f.tangent.x * tmp.fwd.x + f.tangent.z * tmp.fwd.z);
+    });
+    else if (car.bogies && car.bogies.length === 2) {
       safe('bogie yaw', () => {
         const yawFront = Math.atan2(fa.tangent.x * tmp.fwd.z - fa.tangent.z * tmp.fwd.x, fa.tangent.x * tmp.fwd.x + fa.tangent.z * tmp.fwd.z);
         const yawBack = Math.atan2(fb.tangent.x * tmp.fwd.z - fb.tangent.z * tmp.fwd.x, fb.tangent.x * tmp.fwd.x + fb.tangent.z * tmp.fwd.z);
@@ -758,7 +764,7 @@
     look.yaw = look.pitch = 0;
     setCabHover(null);
     if (camera) { camera.near = next === 'cab' ? 0.06 : next === 'inside' ? 0.08 : 0.25; applyCabFov(); }
-    safe('cab visibility', () => { if (world && world.cab) world.cab.group.visible = true; });
+    safe('cab visibility', () => { if (world && world.cab) world.cab.group.visible = next === 'cab' || !(world.model && world.model.cars[0].trackPoints); });   // (the tram's skin has a desk of its own; the driver's cab would stick out of it)
     safe('interior view', () => world && world.model && world.model.setCabView && world.model.setCabView(next === 'cab'));
     safe('saloon view', () => world && world.model && world.model.setInteriorView && world.model.setInteriorView(next === 'inside'));
     safe('saloon light', () => setInteriorLight(next === 'inside'));
