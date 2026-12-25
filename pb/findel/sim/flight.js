@@ -135,7 +135,10 @@ export function flyStep(c, dt, slow = 1) {
   const type = TYPES[c.type], before = c.h, wasY = c.y;
   let target;
   if (c.climbing) target = type.rot * 1.45;
-  else target = type.app * (1 + 0.32 * clamp((c.toGo - 1500) / 2600, 0, 1)) * (c.toGo > 1300 ? slow : 1);
+  else {
+    const pace = c.toGo > 1300 ? slow : c.toGo > 750 ? 1 - (1 - slow) * 0.55 : 1;
+    target = type.app * (1 + 0.32 * clamp((c.toGo - 1500) / 2600, 0, 1)) * pace;
+  }
   if (c.circling && c.toGo > 3600) target = Math.max(target, 200 * slow);
   setSpeed(c, target, c.climbing ? 4 : 7, 5, dt);
   c.s += c.v * dt;
@@ -153,7 +156,10 @@ export function rollStep(c, dt) {
   let brake = 4.5, up = 2.2;
   if (c.rolling) {
     const exitSpeed = limitAt(c.track, c.turnS + 15), dist = Math.max(0, c.turnS - c.s);
-    target = Math.min(target, Math.max(exitSpeed, c.v - 1 * 0.35), Math.sqrt(exitSpeed ** 2 + 2 * (c.early ? 8.5 : 7) * dist));
+    const afterTurn = Math.max(0, end - c.turnS - 0.3);
+    const capTurn = Math.min(exitSpeed, Math.sqrt(2 * 3.0 * afterTurn));
+    const resLimit = end <= c.turnS ? Math.sqrt(2 * 7.5 * Math.max(0, left - 0.3)) : Math.sqrt(capTurn ** 2 + 2 * 7.5 * dist);
+    target = Math.min(resLimit, Math.max(exitSpeed, c.v - 0.35 * 0.35), Math.sqrt(exitSpeed ** 2 + 2 * (c.early ? 8.5 : 7.5) * dist));
     brake = 12; up = 0;
     if (dist <= 0) c.rolling = false;
   } else target = Math.min(target, limitAt(c.track, c.s + c.v * 0.3));

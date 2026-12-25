@@ -7,6 +7,9 @@ import { createSim } from "./sim/index.js";
 import { createAutopilot } from "./sim/autopilot.js";
 import { createRng } from "./sim/rng.js";
 import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES } from "./sim/career.js";
+import { EVENTS, EVENT_BY_ID } from "./sim/events.js";
+import { TYPES, SPECIAL_TYPES } from "./sim/types.js";
+import { GOALS, GOAL_BY_ID, checkGoals, applyGoals } from "./sim/goals.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
 const only = args.find(a => a.startsWith("--only="))?.slice(7).split(",");
@@ -178,6 +181,7 @@ section("balance", () => {
     const runs = [];
     for (let seed = 11; seed < 11 + seeds; seed++) runs.push(playDay({ save: careerAt(tier), day: 5, seed }, player, { watch: false }));
     const m = key => mean(runs.map(r => r.report[key]));
+    if (player === "greedy" && tier >= 5) check(m("goArounds") < 0.5, `greedy tier ${tier}: ${m("goArounds").toFixed(2)} go-arounds/day`);
     console.log(`  ${player.padEnd(6)} tier ${tier}: stars ${m("stars").toFixed(1)}  on time ${(m("onTime") * 100).toFixed(0)}%  happy ${m("happy").toFixed(2)}  money ${m("money").toFixed(0)}  points ${m("points").toFixed(0)}  go-arounds ${m("goArounds").toFixed(1)}  chain ${m("bestChain").toFixed(0)}  ends ${mean(runs.map(r => r.sim.state.t)).toFixed(0)} s`);
   }
 });
@@ -282,28 +286,171 @@ section("pacing", () => {
 });
 
 section("rhythm", () => {
-  for (let tier = 0; tier <= 6; tier++) {
-    const save = tier ? careerAt(tier) : newCareer(), gaps = [], pairs = [], together = [];
-    for (let seed = 1; seed <= 4; seed++) {
-      const sim = createSim({ save, seed, ...(tier ? { day: 5 } : null) }), play = createAutopilot({ react: 2.5 }), open = new Set();
-      let last = 0, urgent = 0, busy = 0;
+  const measure = (label, makeSim, seeds = 4) => {
+    const gaps = [], seedMaxes = [], together = [];
+    for (let seed = 1; seed <= seeds; seed++) {
+      const sim = makeSim(seed), play = createAutopilot({ react: 2.5 }), open = new Set();
+      let last = 0, urgent = 0, busy = 0, seedMax = 0;
       for (let step = 0; step < 40000 && !sim.state.over; step++) {
         if (step % 10 === 0) play(sim);
         sim.step(1 / 30); sim.events();
         let now = 0;
         for (const p of sim.state.planes) {
-          const key = `${p.id}${p.want}`;
-          if (!p.want) continue;
+          if (!p.want || p.want === "fix") continue;
+          const key = `${p.id}:${p.want}`;
           if (p.want !== "land" ? p.patience < 0.35 : p.etaS < 14) now++;
-          if (!open.has(key)) { open.add(key); gaps.push(sim.state.t - last); last = sim.state.t; }
+          if (!open.has(key)) { open.add(key); const g = sim.state.t - last; gaps.push(g); seedMax = Math.max(seedMax, g); last = sim.state.t; }
+        }
+        for (const e of sim.state.events) {
+          if (e.solving) continue;
+          const key = `e:${e.id}`;
+          if (!e.optional && e.left / e.total < 0.35) now++;
+          if (!open.has(key)) { open.add(key); const g = sim.state.t - last; gaps.push(g); seedMax = Math.max(seedMax, g); last = sim.state.t; }
         }
         if (now > 1) urgent++;
         busy++;
       }
+      seedMaxes.push(seedMax);
       together.push(urgent / busy);
     }
-    console.log(`  ${tier ? `tier ${tier}` : "day 1 "}: something new every ${mean(gaps).toFixed(1)} s, longest pause ${Math.max(...gaps).toFixed(0)} s, two urgent things ${(mean(together) * 100).toFixed(1)}% of the time`);
+    const typMax = mean(seedMaxes), worst = Math.max(...seedMaxes), twoPct = mean(together) * 100;
+    console.log(`  ${label}: something new every ${mean(gaps).toFixed(1)} s, longest pause ${typMax.toFixed(0)} s (worst ${worst.toFixed(0)} s), two urgent things ${twoPct.toFixed(1)}% of the time`);
+    return { typMax, worst, twoPct };
+  };
+  for (let day = 1; day <= 3; day++) {
+    const r = measure(`day ${day} `, seed => createSim({ save: newCareer(), day, seed }), 4);
+    check(r.twoPct === 0, `day ${day}: two urgent things ${r.twoPct.toFixed(2)}% of the time`);
   }
+  for (let tier = 1; tier <= 6; tier++) {
+    const r = measure(`tier ${tier}`, seed => createSim({ save: careerAt(tier), day: 5, seed }), 4);
+    if (tier >= 2) check(r.typMax <= 34, `tier ${tier}: typical longest pause ${r.typMax.toFixed(0)} s > 34 s`);
+  }
+});
+
+section("runway", () => {
+  const times = {};
+  for (const tier of [1, 4, 6]) for (const dir of ["24", "06"]) {
+    const sim = createSim({ save: careerAt(tier), day: 5, seed: 7, dir }), play = createAutopilot({ react: 0.6, random: createRng(54).next });
+    const touch = new Map();
+    for (let step = 0; step < 40000 && !sim.state.over; step++) {
+      if (step % 10 === 0) play(sim);
+      sim.step(1 / 30);
+      for (const e of sim.events()) if (e.type === "landed") touch.set(e.plane, sim.state.t);
+      for (const p of sim.state.planes) {
+        if (touch.has(p.id) && p.phase === "taxiIn") {
+          (times[p.type] ||= []).push(sim.state.t - touch.get(p.id));
+          touch.delete(p.id);
+        }
+      }
+    }
+  }
+  const summary = [];
+  for (const [type, list] of Object.entries(times).sort()) {
+    const avg = mean(list), max = Math.max(...list);
+    check(avg >= 15 && avg <= 22.5 && max <= 25, `runway time of ${type}: avg ${avg.toFixed(1)} s, max ${max.toFixed(1)} s`);
+    summary.push(`${type} ${avg.toFixed(1)}s`);
+  }
+  check(times.freighter?.length > 0 && times.jumbo?.length > 0 && times.wide?.length > 0, "runway check missed heavy types");
+  console.log(`  landing runway times: ${summary.join(", ")}`);
+});
+
+section("events", () => {
+  check(EVENTS.length >= 8, `only ${EVENTS.length} event types`);
+  for (const def of EVENTS) {
+    check(def.id && def.place && def.limit > 0 && def.work > 0 && def.effect && def.reward && def.choices.length >= 1, `event ${def.id} incomplete`);
+  }
+  // Event kinds appear across sun & snow, multi-choice works, and weather never changes points or money.
+  const seen = new Set();
+  let choiceTested = false;
+  for (const weather of ["sun", "snow"]) {
+    for (const tier of [2, 5]) for (let seed = 1; seed <= 3; seed++) {
+      const sim = createSim({ save: careerAt(tier), day: 5, seed, weather }), play = createAutopilot({ react: 2.5 });
+      for (let step = 0; step < 40000 && !sim.state.over; step++) {
+        if (!choiceTested) {
+          const ev = sim.state.events.find(e => !e.solving && e.choices.length > 1);
+          if (ev) {
+            check(!sim.command({ type: "fix", event: ev.id, choice: "bogus" }).ok, "invalid event choice accepted");
+            check(!sim.command({ type: "fix", event: ev.id, choice: 99 }).ok, "out-of-range event choice accepted");
+            check(sim.command({ type: "fix", event: ev.id, choice: ev.choices[1] }).ok, `choice ${ev.choices[1]} on ${ev.kind} failed`);
+            choiceTested = true;
+          }
+        }
+        if (step % 10 === 0) play(sim);
+        sim.step(1 / 30);
+        for (const e of sim.events()) if (e.type === "eventStart") seen.add(e.kind);
+      }
+      check(sim.state.over, `events ${weather} t${tier} s${seed} blocked the day`);
+    }
+  }
+  check(seen.size >= 8, `only ${seen.size} of ${EVENTS.length} events triggered: ${[...seen].join(",")}`);
+  check(choiceTested, "never tested a multi-choice event");
+  for (const tier of [2, 5]) {
+    const runW = weather => {
+      const sim = createSim({ save: careerAt(tier), day: 7, seed: 3, weather }), play = createAutopilot({ react: 2.5 });
+      for (let i = 0; i < 40000 && !sim.state.over; i++) { if (i % 10 === 0) play(sim); sim.step(1 / 30); sim.events(); }
+      return sim.report();
+    };
+    const sun = runW("sun"), snow = runW("snow"), rain = runW("rain");
+    check(sun.points === snow.points && sun.money === snow.money && sun.points === rain.points && sun.money === rain.money, `tier ${tier}: weather changed points/money`);
+  }
+  console.log(`  ${EVENTS.length} data-driven events (${seen.size} seen across sun/snow), choices tested, weather-neutral rewards`);
+});
+
+section("specials", () => {
+  for (const id of SPECIAL_TYPES) {
+    const t = TYPES[id];
+    check(!!t && t.special && SIZES[t.size] && t.app > 60 && t.rot > 50 && t.needs, `special type ${id} invalid`);
+  }
+  // Off by default, and never on tier 1 even when enabled.
+  for (let tier = 1; tier <= 6; tier++) {
+    const def = createSim({ save: careerAt(tier), day: 5, seed: 2 }).state.schedule;
+    const off = createSim({ save: careerAt(tier), day: 5, seed: 2, specials: false }).state.schedule;
+    check(JSON.stringify(def) === JSON.stringify(off), `tier ${tier}: default differs from specials:false`);
+    check(!def.some(r => SPECIAL_TYPES.includes(r.type)), `tier ${tier}: special appeared with specials off`);
+  }
+  for (let seed = 1; seed <= 12; seed++) {
+    check(!createSim({ save: careerAt(1), day: 5, seed, specials: true }).state.schedule.some(r => SPECIAL_TYPES.includes(r.type)), `tier 1 spawned special on seed ${seed}`);
+  }
+  // Find seeds producing each special type on tiers 2..6 and fly full watched days on both dirs.
+  const seen = new Set();
+  for (let seed = 1; seed <= 25 && seen.size < SPECIAL_TYPES.length; seed++) {
+    const tier = 2 + (seed % 5), dir = seed % 2 ? "24" : "06";
+    const probe = createSim({ save: careerAt(tier), day: 5, seed, dir, specials: true });
+    const types = probe.state.schedule.filter(r => SPECIAL_TYPES.includes(r.type)).map(r => r.type);
+    if (!types.some(t => !seen.has(t))) continue;
+    const r = playDay({ save: careerAt(tier), day: 5, seed, dir, specials: true }, "greedy");
+    check(r.report.specials >= types.length, `seed ${seed}: report.specials=${r.report.specials} < ${types.length}`);
+    for (const t of types) seen.add(t);
+  }
+  check(seen.size === SPECIAL_TYPES.length, `only saw specials: ${[...seen].join(",")}`);
+  console.log(`  specials off by default, gated to tier 2+, all ${seen.size} (${[...seen].join(", ")}) flew full watched days`);
+});
+
+section("goals", () => {
+  check(GOALS.length >= 25 && GOALS.length <= 40, `goals count ${GOALS.length}`);
+  const ids = new Set(GOALS.map(g => g.id));
+  check(ids.size === GOALS.length, "duplicate goal ids");
+  for (const g of GOALS) {
+    check(typeof g.id === "string" && typeof g.check === "function" && g.reward?.money > 0 && !g.title && !g.text && !g.label, `goal ${g.id} shape invalid`);
+    check(g.check(newCareer(), null) === false, `goal ${g.id} unlocked on brand-new career`);
+  }
+  // Every single goal can be satisfied cleanly and does not mutate inputs.
+  const base = newCareer(), snap = JSON.stringify(base);
+  const fullOwned = CATALOG.map(e => e.id), fullContracts = Object.fromEntries(AIRLINE_IDS.map(id => [id, { level: 3, n: 0 }]));
+  const richCareer = { ...base, tier: 6, rep: 5, owned: fullOwned, contracts: fullContracts, flights: 300, pax: 15000, landings: 12 };
+  const aceReport = { stars: 3, points: 6500, money: 80000, onTime: 1, happy: 0.99, flights: 12, pax: 1200, tons: 250, goArounds: 0, bestChain: 45, flown: 3, bestLanding: 3, eventsSolved: 4, eventsMissed: 0, specials: 1 };
+  const fresh = checkGoals(richCareer, aceReport);
+  check(fresh.length === GOALS.length, `only ${fresh.length}/${GOALS.length} goals met by ace profile: missing ${GOALS.filter(g => !fresh.includes(g)).map(g => g.id)}`);
+  check(JSON.stringify(base) === snap, "checkGoals mutated career");
+  const once = applyGoals(richCareer, aceReport);
+  check(once.unlocked.length === GOALS.length && once.money > 0 && once.career.money === richCareer.money + once.money, "applyGoals did not grant rewards");
+  const twice = applyGoals(once.career, aceReport);
+  check(twice.unlocked.length === 0 && twice.career === once.career, "applyGoals is not idempotent");
+  check(JSON.stringify(once.career).length < 8192, `save with all goals is ${JSON.stringify(once.career).length} bytes`);
+  // Spot-check negative edge cases (e.g. noGoAround needs tier>=2, eventsClean needs 0 missed).
+  check(!GOAL_BY_ID.noGoAround.check({ ...base, tier: 1 }, { ...aceReport, goArounds: 0 }), "noGoAround fired on tier 1");
+  check(!GOAL_BY_ID.eventsClean.check(base, { ...aceReport, eventsMissed: 1 }), "eventsClean fired with missed event");
+  console.log(`  ${GOALS.length} goals verified (all pass positive & negative checks, pure, idempotent, ${JSON.stringify(once.career).length} B full save)`);
 });
 
 console.log(failed ? `${failed} FAILED` : "ALL OK");

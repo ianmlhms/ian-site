@@ -1,9 +1,9 @@
 // Money, points, mood, chain and the report card.
-import { TYPES } from "./types.js";
+import { TYPES, isSpecial } from "./types.js";
 import { patienceOf } from "./plane.js";
 
 /** Money for one complete turnaround on time; a third comes with the landing. */
-export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500 };
+export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500, heli: 1400, bizjet: 2200, oldie: 1800 };
 const SIZE_POINTS = { S: 1, M: 1.4, L: 2, XL: 2.4 };
 const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
 const CHAIN_CAP = 20;
@@ -11,7 +11,7 @@ const STAR_LINES = [0.55, 0.82];
 
 export function createScore(S, career) {
   const { state, kit } = S;
-  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0 };
+  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
   const airlines = {};
   let moodSum = 0, moodCount = 0;
   const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, flights: 0 };
@@ -41,10 +41,25 @@ export function createScore(S, career) {
     expired(c) { stats.expired++; upset(c, 0.2); chain(0); S.emit("late", c); },
     wentAround(c) { stats.goArounds++; upset(c, kit.calm ? 0.14 : 0.28); chain(0); },
     waited(c, dt) { upset(c, 0.006 * dt); },
-    solved(c, p) { points(20 + 20 * p); if (p > 0) chain(1); },
-    missedEvent(c) { if (c) upset(c, 0.15); chain(0); },
+    solved(c, p, reward = null) {
+      stats.eventsSolved++;
+      points(reward ? reward.points * (0.6 + 0.4 * p) : 20 + 20 * p);
+      if (reward?.money) money(c, reward.money);
+      if (reward?.happy) {
+        if (c) upset(c, -reward.happy);
+        else for (const q of S.planes) if (!q.climbing && !q.done) upset(q, -reward.happy * 0.4);
+      }
+      if (p > 0) chain(1);
+    },
+    missedEvent(c, optional = false) {
+      if (optional) return;
+      stats.eventsMissed++;
+      if (c) upset(c, 0.15);
+      chain(0);
+    },
     landed(c) {
       stats.landed++;
+      if (isSpecial(c.type)) stats.specials++;
       points(30 * SIZE_POINTS[c.size]);
       money(c, FEE[c.type] * 0.33 * kit.pay);
     },
@@ -89,7 +104,7 @@ export function createScore(S, career) {
       if (!stats.flown) tips.push("fly");
       if (stars === 3 && !tips.length) tips.push("perfect");
       return { stars, points: state.points + (stars - 1) * 100, money: state.dayMoney + bonus, bonus, onTime, happy, flights: stats.flights, landed: stats.landed, pax: stats.pax, tons: stats.tons,
-        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, airlines, tips };
+        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, eventsSolved: stats.eventsSolved, eventsMissed: stats.eventsMissed, specials: stats.specials, airlines, tips };
     },
   };
 }

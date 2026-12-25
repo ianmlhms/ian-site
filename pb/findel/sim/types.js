@@ -10,7 +10,13 @@ export const TYPES = {
   wide: { size: "L", people: 52, app: 132, rot: 120, acc: 7.4, climb: 0.12, pax: 320, tons: 0, needs: { stairs: 10, bags: 42, fuel: 36, catering: 32 } },
   freighter: { size: "L", people: 0, app: 132, rot: 122, acc: 7.2, climb: 0.12, pax: 0, tons: 95, needs: { belt: 52, fuel: 36 } },
   jumbo: { size: "XL", people: 0, app: 134, rot: 124, acc: 6.8, climb: 0.11, pax: 0, tons: 135, needs: { belt: 70, fuel: 46 } },
+  // Rare special visitors (from tier 2 on, enabled via createSim({ specials: true })).
+  heli: { size: "S", special: true, people: 10, app: 98, rot: 76, acc: 9.5, climb: 0.2, pax: 8, tons: 0, needs: { fuel: 9 } },
+  bizjet: { size: "S", special: true, people: 12, app: 118, rot: 104, acc: 9.6, climb: 0.19, pax: 14, tons: 0, needs: { stairs: 4, bags: 10, fuel: 12 } },
+  oldie: { size: "S", special: true, people: 18, app: 100, rot: 82, acc: 7.8, climb: 0.12, pax: 48, tons: 0, needs: { stairs: 5, bags: 14, fuel: 14 } },
 };
+export const SPECIAL_TYPES = ["heli", "bizjet", "oldie"];
+export const isSpecial = type => !!TYPES[type]?.special;
 
 /** Invented airlines (fixed list, DESIGN 2.5). `ladder` = what they fly at contract level 1, 2, 3. */
 export const AIRLINES = {
