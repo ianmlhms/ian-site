@@ -3,18 +3,18 @@ import { el, esc, moneyText, reducedMotion } from './dom.js';
 import { icon } from './icons.js';
 import { translate, has } from '../i18n/index.js';
 import { createHud } from './hud.js';
-import { createPins } from './pins.js';
+import { createPins, EVENT_ICON } from './pins.js';
 import * as S from './screens.js';
 import { report, animateReport } from './report.js';
 import { airport } from './airport.js';
 import { buildShop } from './shop.js';
-import { logbook } from './logbook.js';
-import { loadSettings, storeSettings, loadLogbook } from '../save.js';
+import { logbook, goalIcon } from './logbook.js';
+import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
-const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, report, airport, logbook };
+const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, report, airport, logbook };
 const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          // opened from another screen, "back" returns there
-const TOAST_MS = 2400, TOASTS = 2;
-const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix' };
+const TOAST_MS = 2600, TOASTS = 2;
+const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
 const TOAST_SOUND = { unlock: 'unlock', saveFail: 'error', noStand: 'error', noVehicle: 'error', busy: 'error', noMoney: 'error', no: 'error' };
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
@@ -40,14 +40,14 @@ export function createUI({ root, lang, audio, on }) {
 
   const node = el('div', 'fi');
   node.lang = language;
-  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div>';
+  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-evhost" hidden></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div>';
   root.appendChild(node);
-  const [pinHost, hudHost, toastHost, coach, screen] = node.children;
+  const [pinHost, hudHost, evHost, toastHost, coach, screen] = node.children;
 
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
-  let cachedLogbook = null, cachedGoals = null;
+  let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null;
   const toasts = [];
   let byKeyboard = false;
 
@@ -58,7 +58,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach].map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, evHost.firstElementChild].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -96,7 +96,9 @@ export function createUI({ root, lang, audio, on }) {
       ? { ...current.data, tab: shopTab, shop: buildShop(current.data, t) }
       : current.name === 'logbook'
         ? { ...current.data, logbook: current.data.logbook ?? cachedLogbook ?? loadLogbook(), goals: current.data.goals ?? cachedGoals }
-        : current.data;
+        : current.name === 'practice'
+          ? { ...current.data, medals: current.data.medals ?? cachedChallenges ?? loadChallenges(), ghost: current.data.ghost ?? (loadSettings().ghost === true) }
+          : current.data;
     screen.dataset.screen = current.name;
     screen.dataset.still = animate ? 'no' : 'yes';
     screen.setAttribute('role', current.name === 'title' && current.data?.askNew ? 'alertdialog' : 'dialog');
@@ -106,6 +108,7 @@ export function createUI({ root, lang, audio, on }) {
     screen.scrollTop = animate ? 0 : scroll;
     if (current.name === 'report') stopAnimation = animateReport(screen, sound);
     if (current.name === 'landing') current.data?.result?.landed !== false && sound('star', { index: (current.data?.result?.stars ?? 1) - 1 });
+    if (current.name === 'challengeResult' && animate && (current.data?.evaluation?.medals ?? 0) > 0) sound('star', { index: Math.min(2, current.data.evaluation.medals - 1) });
     if (current.name === 'daystart' && animate) sound('gong');
 
     const wantedSel = restoreSel ?? activeSel;
@@ -130,6 +133,8 @@ export function createUI({ root, lang, audio, on }) {
     stack = [];
     if (data?.logbook) cachedLogbook = data.logbook;
     if (data?.goals) cachedGoals = data.goals;
+    if (data?.medals) cachedChallenges = data.medals;
+    if (name !== 'hud') renderEventSheet(null);
     if (name === 'hud' || name === 'report' || name === 'airport') { career = data?.career ?? career; }
     if (!name || name === 'hud' || name === 'none') {
       current = null; render();
@@ -157,13 +162,27 @@ export function createUI({ root, lang, audio, on }) {
     newNo: () => patch({ askNew: false }, '[data-a="newAsk"]'),
     newYes: () => { patch({ askNew: false }); emit('play', { mode: 'new' }); },
     week: () => emit('week', {}),
-    practiceMenu: b => { stack.push({ screen: current, focus: focusSelector(b) }); open('practice', current.data.practice ?? {}); },
+    practiceMenu: b => { stack.push({ screen: current, focus: focusSelector(b) }); open('practice', { ...(current.data.practice ?? {}), medals: cachedChallenges ?? loadChallenges(), ghost: loadSettings().ghost === true }); },
     practiceGo: () => emit('practice', { type: 'narrow', difficulty: 'easy', view: 'chase', ...current.data }),
+    toggleGhost: () => {
+      const next = storeSettings({ ghost: !(current.data?.ghost === true) });
+      patch({ ghost: next.ghost }, '[data-a="toggleGhost"]');
+      emit('ghost', next.ghost);
+    },
+    challenge: b => emit('challenge', { id: b.dataset.id }),
+    challengeBack: () => {
+      if (stack.length) {
+        const prev = stack.pop();
+        if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); return; }
+      }
+      emit('challengeBack', {});
+    },
     pick: b => patch({ [b.dataset.k]: b.dataset.v }),
     open: b => { stack.push({ screen: current, focus: focusSelector(b) }); open(b.dataset.v); },
     back: () => {
       const prev = stack.pop();
       if (prev?.screen) { current = prev.screen; render(true, byKeyboard ? prev.focus : null); }
+      else if (current && SUB.has(current.name)) emit('play', { mode: 'menu' });
       else screenApi('hud');
     },
     set: b => set(b.dataset.k, b.dataset.v),
@@ -187,6 +206,48 @@ export function createUI({ root, lang, audio, on }) {
     },
     nextDay: b => emit('nextDay', { day: Number(b.dataset.day) }),
   };
+
+  function renderEventSheet(ev) {
+    activeEvent = ev ?? null;
+    if (!activeEvent) {
+      evHost.hidden = true;
+      evHost.innerHTML = '';
+      box = null;
+      return;
+    }
+    const kind = activeEvent.kind;
+    const title = has(`event.${kind}.title`) ? t(`event.${kind}.title`) : kind;
+    const text = has(`event.${kind}.text`) ? t(`event.${kind}.text`) : '';
+    const choices = Array.isArray(activeEvent.choices) ? activeEvent.choices : [];
+    const ico = EVENT_ICON[kind] ?? 'fix';
+    const buttons = choices.map((ch, idx) => {
+      const label = has(`event.${kind}.${ch}`) ? t(`event.${kind}.${ch}`) : ch;
+      return `<button type="button" class="fi-b${idx === 0 ? ' primary' : ''}" data-ev="pick" data-id="${esc(activeEvent.id)}" data-choice="${esc(ch)}"><span>${esc(label)}</span></button>`;
+    }).join('');
+    evHost.hidden = false;
+    evHost.innerHTML = `<div class="fi-ev-sheet" role="dialog" aria-label="${esc(title)}" data-optional="${Boolean(activeEvent.optional)}">
+      <div class="fi-ev-top">
+        <span class="fi-ev-ico">${icon(ico)}</span>
+        <div class="fi-ev-copy">
+          <b>${esc(title)}${activeEvent.flight ? ` <small>${esc(activeEvent.flight)}</small>` : ''}</b>
+          ${text ? `<p>${esc(text)}</p>` : ''}
+        </div>
+        <button type="button" class="fi-btn fi-ev-close" data-ev="close" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
+      </div>
+      <div class="fi-ev-actions">${buttons}</div>
+    </div>`;
+    box = null;
+  }
+
+  evHost.addEventListener('click', event => {
+    const b = event.target.closest('[data-ev]');
+    if (!b || !evHost.contains(b)) return;
+    if (b.dataset.ev === 'close') { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
+    if (b.dataset.ev === 'pick') {
+      const id = Number(b.dataset.id), choice = b.dataset.choice;
+      sound('tap'); renderEventSheet(null); emit('eventChoice', { id, choice });
+    }
+  });
 
   screen.addEventListener('click', event => {
     const b = event.target.closest('[data-a]');
@@ -236,7 +297,9 @@ export function createUI({ root, lang, audio, on }) {
     }
 
     if (event.key !== 'Escape') return;
+    if (activeEvent) { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
+    else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
     else if (current && SUB.has(current.name) && stack.length) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
@@ -245,12 +308,22 @@ export function createUI({ root, lang, audio, on }) {
 
   function toast(key, vars = {}) {
     if (!has(`toast.${key}`)) return;           // sim events without a message (dayEnd ...) stay silent
-    const shown = 'amount' in vars ? { ...vars, amount: moneyText(vars.amount) } : vars;
-    const text = t(`toast.${key}`, shown);
+    const shown = 'amount' in vars ? { ...vars, amount: moneyText(vars.amount) } : { ...vars };
+    let text, ico = TOAST_ICON[key] ?? 'plane';
+    if (key === 'goal' && vars.id) {
+      shown.name = has(`goal.${vars.id}.title`) ? t(`goal.${vars.id}.title`) : vars.id;
+      ico = goalIcon(vars.id);
+      text = t('toast.goal', shown);
+    } else if (key === 'eventStart' && vars.kind && has(`event.${vars.kind}.title`)) {
+      ico = EVENT_ICON[vars.kind] ?? 'fix';
+      text = t(`event.${vars.kind}.title`);
+    } else {
+      text = t(`toast.${key}`, shown);
+    }
     if (toasts.some(x => x.node.textContent === text)) return;
     const item = toasts.length >= TOASTS ? toasts.shift() : { node: el('div', 'fi-toast'), timer: 0 };
     clearTimeout(item.timer);
-    item.node.innerHTML = `${icon(TOAST_ICON[key] ?? 'plane')}<span>${esc(text)}</span>`;
+    item.node.innerHTML = `${icon(ico)}<span>${esc(text)}</span>`;
     item.node.dataset.kind = key;
     toastHost.appendChild(item.node);
     toasts.push(item);
@@ -271,6 +344,7 @@ export function createUI({ root, lang, audio, on }) {
     language = value;
     node.lang = value;
     hud.relabel(); pins.relabel(); tutorial(coachStep);
+    if (activeEvent) renderEventSheet(activeEvent);
     if (current) render(false);
   }
   const unsubscribe = site?.onChange?.(setLanguage);
@@ -280,6 +354,9 @@ export function createUI({ root, lang, audio, on }) {
     screen: screenApi,
     hud(state, nextCareer) { career = nextCareer ?? career; hud.update(state); },
     setLogbook(log, goals) { if (log) cachedLogbook = log; if (goals) cachedGoals = goals; if (current?.name === 'logbook') render(false); },
+    setChallenges(medals) { if (medals) cachedChallenges = medals; if (current?.name === 'practice') render(false); },
+    eventSheet: renderEventSheet,
+    get activeEventId() { return activeEvent?.id ?? null; },
     toast,
     wantIcons(list) { pins.update(list); },
     tutorial,

@@ -1,6 +1,8 @@
 // Career save: localStorage `findel_save_v1` (+ a backup slot) and the arcade's cloud save through the hub's postMessage.
 // Record { v:1, tb, t, c:career, l?:logbook }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
 import { newCareer, CATALOG_BY_ID, AIRLINES, MAX_TIER } from './sim/career.js';
+import { GOAL_BY_ID } from './sim/goals.js';
+import { CHALLENGE_BY_ID } from './fly/challenges.js';
 import { validateLogbook, emptyLogbook, mergeLogbooks, logbookBytes, MAX_LOGBOOK_BYTES } from './ui/logbook-data.js';
 
 export const SAVE_VERSION = 1;
@@ -8,9 +10,10 @@ export const KEY = 'findel_save_v1';
 export const BACKUP_KEY = 'findel_save_v1_bak';
 export const SETTINGS_KEY = 'findel_settings_v1';
 export const LOGBOOK_KEY = 'findel_logbook_v1';
+export const CHALLENGES_KEY = 'findel_challenges_v1';
 export const MAX_CHARS = 5500;              // the table refuses jsonb over 8192 bytes, and jsonb is bigger than the JSON text
 const MONEY_CAP = 1e12, MAX_DEPTH = 8;
-export const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, quality: 'auto', weather: 'random', time: 'random' });
+export const DEFAULT_SETTINGS = Object.freeze({ sound: true, music: true, quality: 'auto', weather: 'random', time: 'random', ghost: false });
 const CHOICES = { quality: ['auto', 'low', 'medium', 'high'], weather: ['random', 'sun', 'clouds', 'rain', 'fog', 'snow', 'storm'],
   time: ['random', 'morning', 'noon', 'evening', 'night'] };
 
@@ -54,7 +57,30 @@ export function repair(career) {
     seed: whole(career.seed, fresh.seed, 0, MONEY_CAP), day: whole(career.day, 1, 1, 1e6), tier: whole(career.tier, 1, 1, MAX_TIER),
     rep: Number.isFinite(career.rep) ? Math.max(1, Math.min(5, career.rep)) : fresh.rep,
     owned: [...new Set(Array.isArray(career.owned) ? career.owned : [])].filter(id => Object.hasOwn(CATALOG_BY_ID, id)),
+    goals: [...new Set(Array.isArray(career.goals) ? career.goals : [])].filter(id => Object.hasOwn(GOAL_BY_ID, id)),
     contracts: { ...fresh.contracts, ...contracts } };
+}
+
+/** Validate saved challenge medals ({ [id]: 1..3 }); unknown ids or bad values are dropped. */
+export function validateChallenges(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return {}; }
+  }
+  if (!isRecord(data)) return {};
+  const out = {};
+  for (const [id, val] of Object.entries(data)) {
+    if (!Object.hasOwn(CHALLENGE_BY_ID, id)) continue;
+    const n = Number.isFinite(val) ? Math.floor(val) : 0;
+    if (n >= 1) out[id] = Math.min(3, n);
+  }
+  return out;
+}
+
+export function mergeChallenges(a, b) {
+  const x = validateChallenges(a), y = validateChallenges(b), out = { ...x };
+  for (const [id, n] of Object.entries(y)) out[id] = Math.max(out[id] ?? 0, n);
+  return out;
 }
 
 /** Stored text or object -> a checked record, or null. */
@@ -72,6 +98,7 @@ export function decode(raw) {
   if (!validCareer(career)) return null;
   const out = { v: SAVE_VERSION, tb: data.tb, t: Number.isFinite(data.t) ? data.t : 0, c: repair(career) };
   if (data.l !== undefined) out.l = validateLogbook(data.l);
+  if (data.m !== undefined) out.m = validateChallenges(data.m);
   return out;
 }
 
@@ -95,7 +122,7 @@ export function createStore(win = globalThis.window) {
   const readAll = () => newest([current, decode(read(KEY)), decode(read(BACKUP_KEY)), decode(win?.__pbSave ?? null)]);
 
   function send(record) {
-    const content = JSON.stringify({ c: record.c, l: record.l ?? null });
+    const content = JSON.stringify({ c: record.c, l: record.l ?? null, m: record.m ?? null });
     if (content === lastSent || win.__pbTestMode === true) return;
     if (win.__pbSaveNow) win.__pbSaveNow(record);              // also arrives while the page closes
     else if (parent && parent !== win) parent.postMessage({ __pbSave: 1, data: record }, '*');
@@ -107,6 +134,11 @@ export function createStore(win = globalThis.window) {
     return raw ? validateLogbook(raw) : emptyLogbook();
   }
 
+  function readLocalChallenges() {
+    const raw = read(CHALLENGES_KEY);
+    return raw ? validateChallenges(raw) : {};
+  }
+
   function onMessage(event) {
     if (event.source !== parent || event.data?.__pbLoadSave !== 1 || win.__pbTestMode === true) return;
     const incoming = decode(event.data.data);
@@ -114,6 +146,10 @@ export function createStore(win = globalThis.window) {
     if (incoming.l) {
       const merged = mergeLogbooks(readLocalLogbook(), incoming.l);
       write(LOGBOOK_KEY, JSON.stringify(merged));
+    }
+    if (incoming.m) {
+      const merged = mergeChallenges(readLocalChallenges(), incoming.m);
+      write(CHALLENGES_KEY, JSON.stringify(merged));
     }
     const mine = readAll();
     if (newest([mine, incoming]) !== incoming) return;
@@ -146,6 +182,13 @@ export function createStore(win = globalThis.window) {
       if (mergedLog) {
         const withLog = { ...record, l: validateLogbook(mergedLog) };
         if (JSON.stringify(withLog).length <= MAX_CHARS) record.l = withLog.l;
+      }
+      const hasLocalCh = read(CHALLENGES_KEY) !== null;
+      const mergedCh = hasLocalCh && before?.m ? mergeChallenges(readLocalChallenges(), before.m)
+        : hasLocalCh ? readLocalChallenges() : before?.m ?? null;
+      if (mergedCh && Object.keys(mergedCh).length) {
+        const withCh = { ...record, m: validateChallenges(mergedCh) };
+        if (JSON.stringify(withCh).length <= MAX_CHARS) record.m = withCh.m;
       }
       const text = JSON.stringify(record);
       if (text.length > MAX_CHARS) return { ok: false, reason: 'tooBig' };
@@ -180,6 +223,27 @@ export function createStore(win = globalThis.window) {
       }
       return written ? { ok: true, logbook: valid } : { ok: false, reason: 'storage', logbook: valid };
     },
+    loadChallenges() {
+      const local = readLocalChallenges();
+      const cloud = readAll()?.m;
+      return cloud ? mergeChallenges(local, cloud) : local;
+    },
+    storeChallenges(medals) {
+      const valid = validateChallenges(medals);
+      const written = write(CHALLENGES_KEY, JSON.stringify(valid));
+      const before = readAll();
+      if (written && before) {
+        const next = { ...before, t: Math.max(Date.now(), (before.t ?? 0) + 1), m: valid };
+        const text = JSON.stringify(next);
+        if (text.length <= MAX_CHARS) {
+          write(BACKUP_KEY, JSON.stringify(before));
+          write(KEY, text);
+          current = next;
+          send(next);
+        }
+      }
+      return written ? { ok: true, medals: valid } : { ok: false, reason: 'storage', medals: valid };
+    },
     settings() {
       let saved = null;
       try { saved = JSON.parse(read(SETTINGS_KEY) ?? 'null'); } catch (error) { console.warn('[findel] settings unreadable', error.message); }
@@ -209,5 +273,7 @@ export const store = career => store_().store(career);
 export const onCloud = fn => store_().onCloud(fn);
 export const loadLogbook = () => store_().loadLogbook();
 export const storeLogbook = log => store_().storeLogbook(log);
+export const loadChallenges = () => store_().loadChallenges();
+export const storeChallenges = medals => store_().storeChallenges(medals);
 export const loadSettings = () => store_().settings();
 export const storeSettings = patch => store_().storeSettings(patch);

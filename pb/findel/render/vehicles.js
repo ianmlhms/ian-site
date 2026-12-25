@@ -26,14 +26,15 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
     for (const p of planes.live.values()) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < near && (p.plane.phase === 'parked' || p.plane.phase === 'ready')) { near = d; plane = p; } }
     if (!plane) return false; const key = plane.type + q.kind; if (!docks.has(key)) docks.set(key, models.dockPose(plane.type, q.kind));
     const D = docks.get(key), c = Math.cos(plane.h), n = Math.sin(plane.h), dx = q.x - plane.x, dz = q.z - plane.z, lx = dx * c + dz * n, lz = dz * c - dx * n, side = Math.abs(lz - D.z) <= Math.abs(lz + D.z) ? 1 : -1;
-    if (Math.hypot(lx - D.x, lz - D.z * side) > 9 || Math.cos(plane.h + D.h * side - q.h) < 0.5) return false;        // waits somewhere near, not at this door
+    const maxDist = plane.type === 'heli' ? 12.5 : 9;
+    if (Math.hypot(lx - D.x, lz - D.z * side) > maxDist || Math.cos(plane.h + D.h * side - q.h) < 0.5) return false;        // waits somewhere near, not at this door
     a.dx = plane.x + D.x * c - D.z * side * n; a.dz = plane.z + D.x * n + D.z * side * c; a.dh = plane.h + D.h * side; a.up = D.lift; return true;
   }
 
   let people = 0;
   /** passengers in a line between the stairs and the bus (or away to the terminal): first out, then in */
   function passengers(p) {
-    const moved = p.plane.service && p.plane.service.pax; if (!(moved > 0 && moved < 1) || p.plane.phase !== 'parked' || STAND_BY_ID[p.plane.stand].bridge) return;
+    const moved = p.plane.service && p.plane.service.pax; if (!(moved > 0 && moved < 1) || p.plane.phase !== 'parked' || STAND_BY_ID[p.plane.stand]?.bridge) return;
     const at = p.shown.userData.anchors.stairsFront; if (!at || p.dist > FAR) return;
     let bus = null; for (const a of live.values()) if (a.kind === 'bus' && Math.hypot(a.x - p.x, a.z - p.z) < 60) bus = a;
     planes.toWorld(p.id, local.set(at.x, 0, at.z - 9), v); const x0 = v.x, z0 = v.z;

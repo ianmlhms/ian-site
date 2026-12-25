@@ -2,19 +2,26 @@
 import assert from 'node:assert/strict';
 import { layoutPins, PIN } from './layout.js';
 import { TEXTS, translate, has } from '../i18n/index.js';
-import { createStore, decode, cleanSettings, KEY, BACKUP_KEY, LOGBOOK_KEY } from '../save.js';
+import { createStore, decode, cleanSettings, validateChallenges, KEY, BACKUP_KEY, LOGBOOK_KEY, CHALLENGES_KEY } from '../save.js';
 import { pickEngines, MAX_ENGINES } from '../audio/mix.js';
 import { sfxName, playSfx } from '../audio/sfx.js';
 import { createMusic, LOOP_BARS } from '../audio/music.js';
 import { createAudio } from '../audio/index.js';
 import {
   emptyLogbook, validateLogbook, reduceDayReport, reduceLanding, mergeGoals, mergeLogbooks, logbookBytes,
-  MAX_LOGBOOK_BYTES, KNOWN_TYPES, KNOWN_AIRLINES, PROPOSED_GOALS,
+  MAX_LOGBOOK_BYTES, KNOWN_TYPES, SPECIAL_TYPES, KNOWN_AIRLINES, PROPOSED_GOALS,
 } from './logbook-data.js';
-import { logbook } from './logbook.js';
+import { logbook, goalIcon } from './logbook.js';
 import { airport } from './airport.js';
 import * as S from './screens.js';
 import { report as renderReport } from './report.js';
+import { ICON_NAMES } from './icons.js';
+import { EVENT_ICON } from './pins.js';
+import { GOALS, GOAL_BY_ID, applyGoals } from '../sim/goals.js';
+import { EVENTS } from '../sim/events.js';
+import { CHALLENGES, evaluateChallenge, bestMedals } from '../fly/challenges.js';
+import { liveryOf } from '../render/planes.js';
+import { SPECIAL_IDS } from '../models/index.js';
 
 // 20 planes on top of each other: no two signs overlap, all stay inside the box, the layout is stable
 const box = { left: 6, top: 70, right: 384, bottom: 750 };
@@ -35,9 +42,33 @@ assert.deepEqual(keys.filter(k => !(k in TEXTS.en)), []);
 const holes = s => (s.match(/\{\w+\}/g) ?? []).sort().join();
 for (const k of keys) assert.equal(holes(TEXTS.en[k]), holes(TEXTS.lb[k]), k);
 assert.equal(translate('en', 'no.such.key'), 'no.such.key');
-for (const id of PROPOSED_GOALS) {
-  assert.ok(has(`goal.${id}.title`) && has(`goal.${id}.text`), `missing goal text for ${id}`);
+
+// goals: sim/goals.js is the single source of truth; every id has lb+en texts and a valid icon, zero orphaned goal texts
+const iconSet = new Set(ICON_NAMES);
+assert.deepEqual(PROPOSED_GOALS, GOALS.map(g => g.id), 'logbook-data PROPOSED_GOALS matches sim/goals.js');
+for (const g of GOALS) {
+  assert.ok(has(`goal.${g.id}.title`) && has(`goal.${g.id}.text`), `missing goal text for ${g.id}`);
+  assert.ok(iconSet.has(goalIcon(g.id)), `missing icon for goal ${g.id}: ${goalIcon(g.id)}`);
 }
+for (const k of keys) {
+  const m = k.match(/^goal\.([^.]+)\.(title|text)$/);
+  if (m) assert.ok(Object.hasOwn(GOAL_BY_ID, m[1]), `orphaned goal text key: ${k}`);
+}
+
+// events: all 10 sim events have lb+en title, text, all choice labels, and a valid SVG icon
+assert.equal(EVENTS.length, 10);
+for (const ev of EVENTS) {
+  assert.ok(has(`event.${ev.id}.title`) && has(`event.${ev.id}.text`), `missing event text for ${ev.id}`);
+  for (const ch of ev.choices) assert.ok(has(`event.${ev.id}.${ch.id}`), `missing event choice text ${ev.id}.${ch.id}`);
+  assert.ok(iconSet.has(EVENT_ICON[ev.id]), `missing event icon for ${ev.id}`);
+}
+
+// challenges: all 12 landing challenges have lb+en texts
+assert.equal(CHALLENGES.length, 12);
+for (const ch of CHALLENGES) {
+  assert.ok(has(ch.titleKey) && has(ch.textKey), `missing challenge text for ${ch.id}`);
+}
+for (const sp of SPECIAL_TYPES) assert.ok(has(`type.${sp}`), `missing type text for special ${sp}`);
 
 // save: round trip, tb never falls, broken main slot falls back to the backup, a failed write keeps the old save
 const data = new Map();
@@ -65,16 +96,42 @@ assert.equal(createStore(win).store({ money: 9 }).reason, 'storage');
 assert.equal(data.get(BACKUP_KEY), kept);
 assert.equal(decode({ v: 99, tb: 1, c: { money: 1 } }), null);
 assert.equal(cleanSettings({ quality: 'ultra', sound: false }).quality, 'auto');
+assert.equal(cleanSettings({}).ghost, false, 'ghost is off by default');
+assert.equal(cleanSettings({ ghost: true }).ghost, true);
 fail = false;
+
+// save: career.goals preserved and validated; reward added once across save/load round-trip
+{
+  const g0 = applyGoals({ money: 100, tb: 100, owned: [], contracts: {}, goals: [] }, { flights: 2, stars: 3, bestLanding: 3, flown: 1 });
+  assert.ok(g0.unlocked.includes('firstDay') && g0.unlocked.includes('threeStars') && g0.unlocked.includes('flyFirst') && g0.unlocked.includes('flyPerfect'));
+  assert.ok(store.store({ ...g0.career, goals: [...g0.career.goals, 'bogus_goal_id'] }).ok);
+  const loaded = createStore(win).load();
+  assert.ok(loaded.goals.includes('firstDay') && !loaded.goals.includes('bogus_goal_id'));
+  const g1 = applyGoals(loaded, { flights: 2, stars: 3, bestLanding: 3, flown: 1 });
+  assert.equal(g1.unlocked.length, 0, 'goals never rewarded twice after reload');
+}
+
+// save: challenge medals validation and persistence
+{
+  assert.deepEqual(validateChallenges('{corrupt'), {});
+  assert.deepEqual(validateChallenges({ calm: 2, bogus: 3, night: 9, fog: -1, storm: 'x' }), { calm: 2, night: 3 });
+  const m = bestMedals(bestMedals({}, 'calm', 2), 'otherEnd', 3);
+  assert.ok(store.storeChallenges(m).ok);
+  assert.deepEqual(store.loadChallenges(), { calm: 2, otherEnd: 3 });
+  data.set(CHALLENGES_KEY, 'not-json');
+  assert.deepEqual(createStore(win).loadChallenges(), { calm: 2, otherEnd: 3 }, 'falls back cleanly to cloud/backup medals');
+}
 
 // save: logbook persistence and validation
 const storedLog = reduceLanding(reduceDayReport(emptyLogbook(), {
   stars: 3, points: 4200, money: 3100, flights: 8, pax: 640, tons: 20, bestChain: 7, airlines: { gutland: { flights: 8 } },
-}, { schedule: [{ type: 'prop', airline: 'gutland', from: 'Paräis', to: 'Wien' }], goals: ['first_day'] }),
+}, { schedule: [{ type: 'prop', airline: 'gutland', from: 'Paräis', to: 'Wien' }, { type: 'heli', airline: 'gutland', from: 'Wien', to: 'Lëtzebuerg', special: true }], goals: ['firstDay'] }),
 { landed: true, stars: 3, vs: -0.75, offset: 1.2, dist: 380, bounce: false }, { type: 'prop', airline: 'gutland' });
 assert.ok(store.storeLogbook(storedLog).ok);
 assert.equal(store.loadLogbook().rec.days, 1);
 assert.equal(store.loadLogbook().landings.best.vs, 0.75);
+assert.deepEqual(store.loadLogbook().types, ['prop'], 'special visitors do not pollute the 7 normal types');
+assert.deepEqual(store.loadLogbook().specials, ['heli'], 'special visitors tracked separately');
 data.set(LOGBOOK_KEY, '{corrupt');
 assert.equal(createStore(win).loadLogbook().v, 1);
 
@@ -217,8 +274,8 @@ function mockAudioContext() {
   assert.equal(bloated.airlines.length, KNOWN_AIRLINES.length);
 
   // mergeGoals + mergeLogbooks
-  const m1 = mergeGoals(log, ['first_day', { id: 'custom_sim_goal', done: true }, { id: 'locked_one', done: false }]);
-  assert.ok(m1.goals.includes('first_day') && m1.goals.includes('custom_sim_goal') && !m1.goals.includes('locked_one'));
+  const m1 = mergeGoals(log, ['firstDay', { id: 'custom_sim_goal', done: true }, { id: 'locked_one', done: false }]);
+  assert.ok(m1.goals.includes('firstDay') && m1.goals.includes('custom_sim_goal') && !m1.goals.includes('locked_one'));
   const m2 = mergeLogbooks(m1, reduceLanding(emptyLogbook(), { landed: true, stars: 3, vs: -0.4, offset: 0.5, dist: 390 }, { type: 'jumbo' }));
   assert.equal(m2.landings.best.vs, 0.4);
   assert.equal(m2.landings.n, 5);
@@ -251,26 +308,61 @@ for (const lang of ['lb', 'en']) {
   assert.ok(airport(ctx, { shop: maxShop }).includes('fi-mini-stats'));
 
   // logbook screen renders generic unknown goal ids with readable fallback, never raw i18n keys
-  const lbHtml = logbook(ctx, { logbook: storedLog, goals: ['first_day', 'unknown_future_goal', { id: 'partial_goal', progress: 3, target: 10 }] });
+  const lbHtml = logbook(ctx, { logbook: storedLog, goals: ['firstDay', 'unknown_future_goal', { id: 'partial_goal', progress: 3, target: 10 }] });
   assert.ok(lbHtml.includes('id="fi-screen-title"') && lbHtml.includes('Unknown Future Goal') && lbHtml.includes('Partial Goal'));
   assert.ok(!lbHtml.includes('goal.unknown_future_goal'), 'no raw missing goal key shown');
+  assert.ok(lbHtml.includes('fi-log-specials'), 'logbook shows special visitors separately');
+
+  // practice screen shows all 12 challenges, locked reasons, and ghost toggle (off by default)
+  const prHtml = S.practice(ctx, { medals: { calm: 2 }, ghost: false });
+  assert.equal((prHtml.match(/class="fi-ch-card"/g) ?? []).length, 12, `${lang} practice renders 12 challenge cards`);
+  assert.ok(prHtml.includes('data-a="challenge" data-id="calm"') && prHtml.includes('data-a="challenge" data-id="otherEnd"'));
+  assert.ok(prHtml.includes('data-locked="true"') && prHtml.includes('data-a="toggleGhost"'));
+  const chResHtml = S.challengeResult(ctx, { challenge: CHALLENGES[0], evaluation: evaluateChallenge(CHALLENGES[0], { landed: true, stars: 3, vs: 1.1, offset: 1, dist: 380, bounce: false }), result: { landed: true, stars: 3, vs: 1.1, offset: 1, dist: 380, bounce: false }, nextChallenge: CHALLENGES[1], newBest: true });
+  assert.ok(chResHtml.includes('id="fi-screen-title"') && chResHtml.includes('data-a="challengeBack"') && chResHtml.includes('data-id="otherEnd"'));
+
+  // report shows newly unlocked goal line; daystart shows star for special visitors
+  const repHtml = renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });
+  assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')));
+  const dsHtml = S.daystart(ctx, { day: 2, flights: [{ flight: 'LX 42', airline: 'gutland', type: 'heli', special: true, from: 'Wien', arr: 420 }] });
+  assert.ok(dsHtml.includes('data-special="true"') && dsHtml.includes('fi-sp'));
 
   // every screen has an accessible heading id="fi-screen-title"
   for (const [name, html] of [
     ['title', S.title(ctx, { hasSave: true, day: 2, best: 100 })],
     ['title-askNew', S.title(ctx, { askNew: true })],
-    ['daystart', S.daystart(ctx, { day: 1, flights: [] })],
+    ['daystart', dsHtml],
     ['pause', S.pause(ctx)],
     ['settings', S.settings(ctx, {})],
     ['credits', S.credits(ctx)],
-    ['practice', S.practice(ctx, {})],
+    ['practice', prHtml],
     ['landing', S.landing(ctx, { result: { landed: true, stars: 2, vs: -1.5, offset: 2, dist: 400 } })],
-    ['report', renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 } })],
+    ['challengeResult', chResHtml],
+    ['report', repHtml],
     ['airport', earlyHtml],
     ['logbook', lbHtml],
   ]) {
     assert.ok(html.includes('id="fi-screen-title"'), `${lang} ${name} missing fi-screen-title`);
   }
   assert.ok(S.title(ctx, { hasSave: false }).includes('data-v="logbook"'), 'title has logbook button');
+}
+
+// seasonal paint special-1..3: ~1 in 25 normal arrivals, deterministic, never on special visitors
+{
+  const counts = { 'special-1': 0, 'special-2': 0, 'special-3': 0 };
+  let hits = 0;
+  for (let i = 100; i < 1100; i++) {
+    const p = { flight: `GU ${i}`, airline: 'gutland', type: 'narrow', special: false };
+    const a = liveryOf(p, SPECIAL_IDS);
+    assert.equal(a, liveryOf(p, SPECIAL_IDS), 'seasonal livery must be deterministic');
+    if (a !== 'gutland') { hits++; counts[a]++; }
+  }
+  assert.ok(hits >= 20 && hits <= 65, `seasonal paint rate ~1/25 (got ${hits}/1000)`);
+  for (const id of SPECIAL_IDS) assert.ok(counts[id] > 0, `seasonal paint ${id} never appeared`);
+  for (const type of SPECIAL_TYPES) {
+    for (let i = 10; i < 100; i++) {
+      assert.equal(liveryOf({ flight: `LX ${i}`, airline: 'gutland', type, special: true }, SPECIAL_IDS), 'gutland');
+    }
+  }
 }
 console.log('ui harness ok');

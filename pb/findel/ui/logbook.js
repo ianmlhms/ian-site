@@ -4,15 +4,27 @@ import { esc, moneyText, numberText } from './dom.js';
 import { icon } from './icons.js';
 import { head, AIRLINE_NAMES, stars, ticket } from './screens.js';
 import { cityName, has } from '../i18n/index.js';
-import { KNOWN_TYPES, KNOWN_AIRLINES, PROPOSED_GOALS, validateLogbook } from './logbook-data.js';
+import { GOALS } from '../sim/goals.js';
+import { KNOWN_TYPES, SPECIAL_TYPES, KNOWN_AIRLINES, validateLogbook } from './logbook-data.js';
+
+export const GOAL_ICON = Object.freeze({
+  firstDay: 'clock', threeStars: 'star', onTime100: 'clock', noGoAround: 'plane', happyDay: 'smile',
+  score4000: 'trophy', score6000: 'trophy',
+  chain10: 'chain', chain25: 'chain', chain40: 'chain', events3: 'check', eventsClean: 'check',
+  flyFirst: 'joystick', flyPerfect: 'joystick', flyThree: 'joystick', fly10: 'joystick',
+  tier2: 'star', tier3: 'star', tier4: 'star', tier5: 'star', tier6: 'star', repMax: 'star',
+  firstBuy: 'coin', staffAll: 'staff', airlinesAll: 'contract', looksAll: 'looks',
+  flights50: 'plane', flights250: 'plane', pax10000: 'person', cargo200: 'bags', specialVisit: 'star',
+});
 
 function humanizeId(id) {
-  return String(id).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return String(id).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function goalIcon(id, custom) {
+export function goalIcon(id, custom) {
   if (custom) return custom;
-  const s = String(id);
+  if (Object.hasOwn(GOAL_ICON, id)) return GOAL_ICON[id];
+  const s = String(id).toLowerCase();
   if (s.includes('landing') || s.includes('touch') || s.includes('fly') || s.includes('butter')) return 'joystick';
   if (s.includes('tier') || s.includes('rep') || s.includes('perfect') || s.includes('star')) return 'star';
   if (s.includes('streak') || s.includes('chain')) return 'chain';
@@ -22,13 +34,13 @@ function goalIcon(id, custom) {
   if (s.includes('dest') || s.includes('place') || s.includes('city') || s.includes('world')) return 'globe';
   if (s.includes('staff')) return 'staff';
   if (s.includes('time') || s.includes('day') || s.includes('week')) return 'clock';
-  if (s.includes('flight') || s.includes('type') || s.includes('sky') || s.includes('go_around')) return 'plane';
+  if (s.includes('flight') || s.includes('type') || s.includes('sky') || s.includes('goaround')) return 'plane';
   return 'trophy';
 }
 
 /** Normalize any goal list (strings or `{ id, icon?, progress?, target?, done? }` objects) plus any extra unlocked ids. */
 function resolveGoals(goalList, unlockedSet) {
-  const source = Array.isArray(goalList) && goalList.length ? goalList : PROPOSED_GOALS;
+  const source = Array.isArray(goalList) && goalList.length ? goalList : GOALS;
   const entries = [];
   const seen = new Set();
   for (const item of source) {
@@ -75,8 +87,10 @@ export function logbook({ t, lang }, d = {}) {
   const log = validateLogbook(d.logbook);
   const rec = log.rec;
   const seenTypes = new Set(log.types);
+  const seenSpecials = new Set(log.specials);
   const seenAirlines = new Set(log.airlines);
   const landedTypes = new Set(log.landings.types);
+  const allLandedList = [...KNOWN_TYPES, ...SPECIAL_TYPES].filter(k => landedTypes.has(k));
   const unlocked = new Set(log.goals);
   const goals = resolveGoals(d.goals, unlocked);
   const doneCount = goals.filter(g => g.done).length;
@@ -126,13 +140,15 @@ export function logbook({ t, lang }, d = {}) {
         ${best ? `<div class="fi-log-stars">${stars(best.stars, t)}</div>` : ''}
       </div>
       ${bestCard}
-      ${landedTypes.size ? `<div class="fi-log-landed-types"><small>${esc(t('log.landedTypes'))}</small><ul class="fi-pills">${KNOWN_TYPES.filter(k => landedTypes.has(k)).map(k => `<li>${icon('land')}<span>${esc(t(`type.${k}`))}</span></li>`).join('')}</ul></div>` : ''}
+      ${allLandedList.length ? `<div class="fi-log-landed-types"><small>${esc(t('log.landedTypes'))}</small><ul class="fi-pills">${allLandedList.map(k => `<li>${icon('land')}<span>${esc(t(`type.${k}`))}</span></li>`).join('')}</ul></div>` : ''}
     </section>
 
     <div class="fi-log-cols">
       <section class="fi-panel" aria-labelledby="fi-log-types">
         <div class="fi-panel-head"><span class="fi-panel-ico">${icon('plane')}</span><div><h3 id="fi-log-types">${esc(t('log.types'))}</h3><small>${seenTypes.size} / ${KNOWN_TYPES.length}</small></div></div>
         <ul class="fi-log-grid">${KNOWN_TYPES.map(id => `<li class="fi-log-item" data-seen="${seenTypes.has(id)}">${icon(seenTypes.has(id) ? 'plane' : 'lock')}<span>${esc(t(`type.${id}`))}</span></li>`).join('')}</ul>
+        <p class="fi-panel-sub">${esc(t('log.specials'))} · ${seenSpecials.size} / ${SPECIAL_TYPES.length}</p>
+        <ul class="fi-log-grid fi-log-specials">${SPECIAL_TYPES.map(id => `<li class="fi-log-item" data-seen="${seenSpecials.has(id)}" data-special="true">${icon(seenSpecials.has(id) ? 'star' : 'lock')}<span>${esc(t(`type.${id}`))}</span></li>`).join('')}</ul>
       </section>
 
       <section class="fi-panel" aria-labelledby="fi-log-airlines">

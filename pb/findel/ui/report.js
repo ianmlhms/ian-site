@@ -2,6 +2,8 @@
 import { esc, moneyText, numberText, reducedMotion } from './dom.js';
 import { icon } from './icons.js';
 import { button, stars, ticket } from './screens.js';
+import { goalIcon } from './logbook.js';
+import { GOAL_BY_ID } from '../sim/goals.js';
 import { has } from '../i18n/index.js';
 
 const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
@@ -12,6 +14,13 @@ export function report({ t }, d = {}) {
   const count = (value, format) => `<b data-count="${Math.round(value)}" data-format="${format}">${format === 'money' ? moneyText(0) : format === 'pct' ? '0 %' : '0'}</b>`;
   const stat = (ico, key, value, format = 'n') => `<div>${icon(ico)}<small>${esc(t(key))}</small>${count(value, format)}</div>`;
   const tips = (r.tips ?? []).map(k => `tip.${k}`).filter(has).slice(0, 3);
+  const unlocked = (d.goals ?? []).map(item => {
+    const id = typeof item === 'string' ? item : item?.id;
+    const def = id ? GOAL_BY_ID[id] : null;
+    if (!id) return null;
+    const money = typeof item === 'object' && Number.isFinite(item.money) ? item.money : def?.reward?.money ?? 0;
+    return { id, money };
+  }).filter(Boolean);
   const n = Math.max(0, Math.min(3, r.stars ?? 1));
   const main = `<div class="fi-facts">
     ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
@@ -22,6 +31,7 @@ export function report({ t }, d = {}) {
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
+    ${unlocked.length ? `<div class="fi-report-goals"><h3>${esc(t('report.goals'))}</h3><ul>${unlocked.map(g => `<li>${icon(goalIcon(g.id))}<span>${esc(has(`goal.${g.id}.title`) ? t(`goal.${g.id}.title`) : g.id)}</span>${g.money > 0 ? `<b>+${moneyText(g.money)}</b>` : ''}</li>`).join('')}</ul></div>` : ''}
     ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
 }

@@ -1,22 +1,20 @@
 // Pure logbook reducer and validator (no DOM, no three, deterministic).
 // Reduces day reports and manual landing results into a compact record strictly under 2 KB.
 
+import { GOALS } from '../sim/goals.js';
+
 export const LOGBOOK_VERSION = 1;
 export const MAX_LOGBOOK_BYTES = 2048;
 
 export const KNOWN_TYPES = Object.freeze(['prop', 'regio', 'narrow', 'narrowL', 'wide', 'freighter', 'jumbo']);
+export const SPECIAL_TYPES = Object.freeze(['heli', 'bizjet', 'oldie']);
 export const KNOWN_AIRLINES = Object.freeze(['gutland', 'eislek', 'minett', 'sonn', 'musel', 'kueb', 'nordpol', 'grouss']);
-export const PROPOSED_GOALS = Object.freeze([
-  'first_day', 'first_perfect', 'streak_5', 'streak_15', 'no_go_around', 'all_on_time', 'happy_day',
-  'tier_2', 'tier_3', 'tier_4', 'tier_5', 'tier_6',
-  'flights_10', 'flights_50', 'flights_200', 'pax_1000', 'pax_10000', 'cargo_100', 'cargo_1000',
-  'first_landing', 'butter_landing', 'perfect_landing', 'landings_10', 'jumbo_landing',
-  'all_types', 'all_airlines', 'destinations_15', 'destinations_30',
-  'first_staff', 'week_day', 'rep_5', 'days_10',
-]);
+export const PROPOSED_GOALS = Object.freeze(GOALS.map(g => g.id));
 
 const HOME_CITIES = new Set(['Lëtzebuerg', 'Luxembourg', 'LUX']);
 const TYPE_SET = new Set(KNOWN_TYPES);
+const SPECIAL_SET = new Set(SPECIAL_TYPES);
+const ALL_TYPE_SET = new Set([...KNOWN_TYPES, ...SPECIAL_TYPES]);
 const AIRLINE_SET = new Set(KNOWN_AIRLINES);
 const MAX_PLACES = 60, MAX_GOALS = 64, MAX_COUNT = 1e9;
 const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -30,6 +28,7 @@ export function emptyLogbook() {
   return {
     v: LOGBOOK_VERSION,
     types: [],
+    specials: [],
     airlines: [],
     places: [],
     landings: { n: 0, perfect: 0, types: [], best: null },
@@ -66,7 +65,7 @@ function cleanBest(raw) {
   const vs = Math.min(50, round(raw.vs, 2));
   const offset = Math.min(200, round(raw.offset ?? 0, 1));
   const dist = Math.min(5000, Math.round(Math.max(0, Number(raw.dist) || 0)));
-  const type = typeof raw.type === 'string' && TYPE_SET.has(raw.type) ? raw.type : null;
+  const type = typeof raw.type === 'string' && ALL_TYPE_SET.has(raw.type) ? raw.type : null;
   return { stars, vs, offset, dist, ...(type ? { type } : {}) };
 }
 
@@ -99,12 +98,13 @@ export function validateLogbook(raw) {
   const out = {
     v: LOGBOOK_VERSION,
     types: cleanList(data.types, { allow: TYPE_SET, maxLen: KNOWN_TYPES.length, maxChars: 16 }),
+    specials: cleanList(data.specials, { allow: SPECIAL_SET, maxLen: SPECIAL_TYPES.length, maxChars: 16 }),
     airlines: cleanList(data.airlines, { allow: AIRLINE_SET, maxLen: KNOWN_AIRLINES.length, maxChars: 16 }),
     places: cleanList(data.places, { maxLen: MAX_PLACES, maxChars: 28 }).filter(p => !HOME_CITIES.has(p)),
     landings: {
       n: whole(l.n),
       perfect: whole(l.perfect),
-      types: cleanList(l.types, { allow: TYPE_SET, maxLen: KNOWN_TYPES.length, maxChars: 16 }),
+      types: cleanList(l.types, { allow: ALL_TYPE_SET, maxLen: KNOWN_TYPES.length + SPECIAL_TYPES.length, maxChars: 16 }),
       best: cleanBest(l.best),
     },
     rec: {
@@ -150,9 +150,14 @@ export function reduceDayReport(log, report, extra = {}) {
   if (!isRecord(report)) return cur;
 
   const seenTypes = [...cur.types];
+  const seenSpecials = [...cur.specials];
   const seenAirlines = [...cur.airlines];
   const seenPlaces = [...cur.places];
-  const addType = v => { if (typeof v === 'string' && TYPE_SET.has(v)) seenTypes.push(v); };
+  const addType = v => {
+    if (typeof v !== 'string') return;
+    if (TYPE_SET.has(v)) seenTypes.push(v);
+    else if (SPECIAL_SET.has(v)) seenSpecials.push(v);
+  };
   const addAirline = v => { if (typeof v === 'string' && AIRLINE_SET.has(v)) seenAirlines.push(v); };
   const addPlace = v => { if (typeof v === 'string' && v.trim() && !HOME_CITIES.has(v.trim())) seenPlaces.push(v.trim()); };
 
@@ -196,6 +201,7 @@ export function reduceDayReport(log, report, extra = {}) {
   return validateLogbook({
     ...cur,
     types: union(cur.types, seenTypes),
+    specials: union(cur.specials, seenSpecials),
     airlines: union(cur.airlines, seenAirlines),
     places: union(cur.places, seenPlaces),
     rec: {
@@ -222,14 +228,16 @@ export function reduceLanding(log, result, extra = {}) {
   const cur = validateLogbook(log);
   if (!isRecord(result)) return cur;
 
-  const type = typeof extra.type === 'string' && TYPE_SET.has(extra.type) ? extra.type : null;
+  const rawType = typeof extra.type === 'string' ? extra.type : null;
+  const type = rawType && ALL_TYPE_SET.has(rawType) ? rawType : null;
   const airline = typeof extra.airline === 'string' && AIRLINE_SET.has(extra.airline) ? extra.airline : null;
-  const types = type ? union(cur.types, [type]) : cur.types;
+  const types = type && TYPE_SET.has(type) ? union(cur.types, [type]) : cur.types;
+  const specials = type && SPECIAL_SET.has(type) ? union(cur.specials, [type]) : cur.specials;
   const airlines = airline ? union(cur.airlines, [airline]) : cur.airlines;
   const goals = union(cur.goals, extractGoalIds(extra.goals));
 
   if (result.landed === false) {
-    return validateLogbook({ ...cur, types, airlines, goals });
+    return validateLogbook({ ...cur, types, specials, airlines, goals });
   }
 
   const cand = cleanBest({ stars: result.stars ?? 0, vs: result.vs, offset: result.offset ?? 0, dist: result.dist ?? 0, type });
@@ -239,6 +247,7 @@ export function reduceLanding(log, result, extra = {}) {
   return validateLogbook({
     ...cur,
     types,
+    specials,
     airlines,
     goals,
     landings: {
@@ -258,6 +267,7 @@ export function mergeLogbooks(a, b) {
   return validateLogbook({
     v: LOGBOOK_VERSION,
     types: union(x.types, y.types),
+    specials: union(x.specials, y.specials),
     airlines: union(x.airlines, y.airlines),
     places: union(x.places, y.places),
     landings: {
