@@ -168,7 +168,7 @@ vec4 paintClouds(vec3 dir, vec3 skyCol, vec3 hazeCol) {
     vec3 dayCirrus = mix(uHorizon * 0.55 + uZenith * 0.55, vec3(1.0, 0.99, 0.97) * (uSunColor * 0.28 + uHorizon * 0.45), 0.75);
     vec3 duskCirrus = mix(uAnti * 0.75 + uGlow * 0.35, uGlow * 0.95 + uSunColor * 0.35, smoothstep(-0.35, 0.85, sd));
     vec3 cCol = mix(dayCirrus, duskCirrus, low);
-    cCol += uSunColor * pow(max(sd, 0.0), 10.0) * 0.24 * (1.0 - night);
+    cCol += uSunColor * pow(max(sd, 1e-4), 10.0) * 0.24 * (1.0 - night);
     cCol = mix(cCol, uZenith * 1.9 + uHorizon * 0.55, night * 0.88);
     cirrusCol = mix(cCol, hazeCol, 0.55 * smoothstep(0.28, 0.02, dir.y));
   }
@@ -236,12 +236,13 @@ vec4 paintClouds(vec3 dir, vec3 skyCol, vec3 hazeCol) {
 
     // Silver lining / forward scatter on thin edges near the sun
     float edge = H * (1.0 - H) * 4.0;
-    float forwardScatter = (pow(max(sunDot, 0.0), 5.0) * 0.30 + pow(max(sunDot, 0.0), 22.0) * 0.48) * (0.35 + 0.65 * edge);
+    float sPos = max(sunDot, 1e-4);
+    float forwardScatter = (pow(sPos, 5.0) * 0.30 + pow(sPos, 22.0) * 0.48) * (0.35 + 0.65 * edge);
     lit += uSunColor * forwardScatter * (1.0 - stormDark * 0.75) * (1.0 - night * 0.75) * 0.42;
 
     // Night clouds: deep quiet slate-indigo, subtly silver-rimmed near the moon (never bright grey blocks)
     if (night > 0.01) {
-      float md = max(dot(dir, uMoonDir), 0.0);
+      float md = max(dot(dir, uMoonDir), 1e-4);
       vec3 nightUnder = uZenith * 0.95 + uHorizon * 0.28;
       vec3 nightLit = uZenith * 1.55 + uHorizon * 0.62 + vec3(0.08, 0.11, 0.18) * (pow(md, 6.0) * 0.7 + pow(md, 24.0) * 1.1) * (0.35 + 0.65 * edge);
       vec3 nightCol = mix(nightUnder, nightLit, direct * 0.75 + 0.15);

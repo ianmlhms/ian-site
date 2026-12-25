@@ -24,8 +24,9 @@ vec3 dusk(vec3 dir) {
 
 // Horizon haze colour matching atmosphere.js atmAir(dir) so far terrain melts seamlessly into the sky
 vec3 horizonHaze(vec3 dir) {
-  float s = max(dot(dir, uSunDir), 0.0);
-  return mix(uFogTint.rgb, uGlow, 0.48 * s * s * s + 0.26 * s);
+  float s = max(dot(dir, uSunDir), 1e-4);
+  vec3 cool = uFogTint.rgb * mix(vec3(0.95, 0.98, 1.05), vec3(1.0), s);
+  return mix(cool, uGlow, 0.48 * s * s * s + 0.26 * s + 0.14 * pow(s, 8.0));
 }
 
 ${CLOUD_GLSL}

@@ -114,12 +114,25 @@ const COLOUR = /* glsl */`{
     c *= 0.92 + 0.13 * t + 0.10 * (mid.r - 0.5) + 0.09 * (fine.b - 0.5) * near; c *= 1.0 - 0.42 * joint;
     c *= 1.0 - 0.38 * smoothstep(0.66, 0.86, mid.b * 0.5 + big.b * 0.55) * smoothstep(0.35, 0.65, fine.g); gGloss = 0.8;
   } else if (kind == 4.0) {
-    float strip = 1.0 - smoothstep(62.0, 78.0, abs(p.y)); vec2 dir = vec2(0.0, 1.0);
-    float mow = sin(p.y * 0.42) * 0.5 + 0.5; mow = smoothstep(0.5 - fwidth(p.y) * 0.5 - 0.06, 0.5 + fwidth(p.y) * 0.5 + 0.06, mow);
-    float wild = smoothstep(0.42, 0.62, big.g + 0.25 * (mid.g - 0.5)) * (1.0 - strip * 0.75);
-    vec3 green = c * mix(0.88, 1.1, mow * (1.0 - wild)), gold = vec3(0.33, 0.39, 0.13);
-    c = mix(green, mix(green, gold, 0.62), wild); c *= 0.80 + 0.32 * mid.r + 0.42 * (fine.b - 0.5) * near + 0.16 * (big.r - 0.5);
-    c = mix(c, vec3(0.44, 0.51, 0.19), 0.35 * smoothstep(0.78, 0.9, fine.g) * wild * near); gGloss = 1.0;
+    // Multi-angle incommensurate noise removes repeating tiles and stripes from the airfield grass
+    vec2 r1 = mat2(0.80, 0.60, -0.60, 0.80) * p;
+    vec2 r2 = mat2(0.92, -0.39, 0.39, 0.92) * p;
+    vec4 gA = texture2D(uNoise, p * 0.0017 + vec2(0.13, 0.41));
+    vec4 gB = texture2D(uNoise, r1 * 0.0053 + (gA.rg - 0.5) * 0.18);
+    vec4 gC = texture2D(uNoise, r2 * 0.0173 + vec2(0.61, 0.27));
+    float strip = 1.0 - smoothstep(42.0, 68.0, abs(p.y));
+    float closeMow = (1.0 - smoothstep(80.0, 260.0, dist)) * strip;
+    float mow = sin(p.y * 0.52 + (gA.b - 0.5) * 1.4) * 0.5 + 0.5;
+    float wild = smoothstep(0.38, 0.66, gA.g * 0.55 + gB.r * 0.35 + gC.g * 0.10) * (1.0 - strip * 0.55);
+    float damp = smoothstep(0.55, 0.82, gA.r * 0.6 + gB.b * 0.4);
+    vec3 meadow = c * mix(vec3(0.96, 1.02, 0.92), vec3(0.84, 0.92, 0.80), damp);
+    meadow *= 1.0 + (mow - 0.5) * 0.07 * closeMow;
+    vec3 gold = vec3(0.34, 0.38, 0.15);
+    c = mix(meadow, mix(meadow, gold, 0.48), wild);
+    float micro = (gB.g - 0.5) * 0.18 + (gC.r - 0.5) * 0.16 + (fine.b - 0.5) * 0.24 * near;
+    c *= 0.92 + 0.16 * gA.b + micro;
+    c = mix(c, vec3(0.42, 0.48, 0.18), 0.24 * smoothstep(0.74, 0.90, gC.b) * wild * near);
+    gGloss = 1.0;
   } else if (kind == 6.0) {
     c *= 0.72 + 0.5 * mid.g + 0.4 * (fine.b - 0.5) * near; float rut = smoothstep(0.75, 1.0, sin((p.x * 0.6 + p.y * 0.25 + 5.0 * mid.r) * 1.3)); c *= 1.0 - 0.22 * rut * near; gGloss = 1.0;
   } else if (kind == 7.0) {

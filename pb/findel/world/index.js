@@ -13,6 +13,7 @@ import { buildLights } from './lights.js';
 import { createPools } from './pools.js';
 import { buildBridges } from './bridges.js';
 import { buildCars, buildSocks, buildTrees } from './nature.js';
+import { buildBirds, buildTerracePeople, buildTram } from './life.js';
 import { buildExtras, buildFence } from './extras.js';
 import { createStandMarks } from './marks.js';
 import { applyStage } from './stage.js';
@@ -30,18 +31,24 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     keep(data.land); keep(data.landFar); keep(slots);
     const noise = keep(noiseTexture(THREE)), crown = keep(crownTexture(THREE)), pools = keep(createPools(THREE));
     terrain = keep(createTerrain(THREE, { data, noise, crown, quality, pools })); group.add(...terrain.meshes);
-    const p = new Paint(THREE, slots, terrain.groundY), flat = paintAirfield(p, { site, data, groundY: terrain.groundY });
+    const p = new Paint(THREE, slots, terrain.groundY), flat = paintAirfield(p, { site, data, groundY: terrain.groundY, quality });
     paint = keep(paintMaterial(THREE, slots, noise, pools)); const mesh = p.build(paint); mesh.name = 'paint'; mesh.renderOrder = -10; mesh.frustumCulled = false; keep(mesh.geometry); group.add(mesh);
     mesh.onBeforeRender = (r, s, camera) => { r.getDrawingBufferSize(size); paint.userData.uniforms.uPixels.value = 2 / (camera.projectionMatrix.elements[5] * size.y); };
     const { material, depth } = solidMaterial(THREE, slots, noise, pools), sky = material.userData.uniforms.uSky.value, chunks = new Map(); keep(material); keep(depth);
     const chunk = (x, z) => { const k = `${Math.floor((x + CHUNK / 2) / CHUNK)},${Math.floor((z + CHUNK / 2) / CHUNK)}`; if (!chunks.has(k)) chunks.set(k, new Solid(THREE, slots)); return chunks.get(k); };
-    buildHeroes(chunk, site); buildTown(chunk, data, terrain.groundY, quality === 'low' ? 0.6 : 1); buildKirchberg(chunk(-4700, -1900), terrain.groundY);
+    buildHeroes(chunk, site); buildTown(chunk, data, terrain.groundY, quality === 'low' ? 0.34 : 1); buildKirchberg(chunk(-4700, -1900), terrain.groundY);
     buildExtras({ chunk, site, groundY: terrain.groundY });
     lights = keep(buildLights(THREE, { slots, site, data, groundY: terrain.groundY, pools, chunk, paths: flat.paths })); group.add(lights.points); live.push(lights);
     bridges = keep(buildBridges(THREE, { slots, chunk, material, depth })); group.add(...bridges.meshes); live.push(bridges);
     const about = { data, slots, flat, groundY: terrain.groundY, noise, crown, quality, material, chunk, size: CHUNK };
-    for (const part of [buildTrees(THREE, about), buildCars(THREE, about), buildSocks(THREE, about), buildFence(THREE, about)]) { keep(part); nature.push(part); group.add(...part.meshes); if (part.update) live.push(part); }
-    for (const [k, s] of chunks) if (s.triangles) { const m = s.build(material, depth); m.name = `solid ${k}`; keep(m.geometry); group.add(m); }
+    for (const part of [buildTrees(THREE, about), buildCars(THREE, about), buildSocks(THREE, about), buildFence(THREE, about), buildBirds(THREE, about), buildTram(THREE, about), buildTerracePeople(THREE, about)]) { keep(part); nature.push(part); group.add(...part.meshes); if (part.update) live.push(part); }
+    const solidMeshes = [];
+    for (const [k, s] of chunks) if (s.triangles) {
+      const [cx, cz] = k.split(',').map(Number), core = Math.abs(cx) <= 1 && Math.abs(cz) <= 1;
+      // On medium only the core airport/terminal/maintenance chunks cast shadows; distant villages skip the shadow pass
+      const m = s.build(material, depth); m.castShadow = quality === 'high' || (quality === 'medium' && core); m.userData.core = core; m.name = `solid ${k}`; keep(m.geometry); group.add(m); solidMeshes.push(m);
+    }
+    nature.push({ quality(q) { for (const m of solidMeshes) m.castShadow = q === 'high' || (q === 'medium' && m.userData.core); } });
     live.push({ update(dt, env) { const c = env.hemi.color; sky.set(c.r, c.g, c.b, env.night); } });
     built = true; stageNow(true);
   }

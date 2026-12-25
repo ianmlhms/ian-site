@@ -71,40 +71,56 @@ function stand(p, s, data) {
   });
 }
 
-function roads(p, data, groundY) {
+function roads(p, data, groundY, quality = 'medium') {
+  const low = quality === 'low', tol = low ? 0.55 : 0.22, minSeg = low ? 34 : 18, maxDepth = low ? 4 : 5;
   const drape = (pts, bridge) => {
     const out = [pts[0]], split = (ax, az, bx, bz, ya, yb, depth) => {      // more points only where the ground bends
       const l = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, ym = groundY(mx, mz), q = (k) => Math.abs(groundY(ax + (bx - ax) * k, az + (bz - az) * k) - ya - (yb - ya) * k);
-      if (depth && l > 14 && (l > 150 || Math.max(q(0.25), q(0.5), q(0.75)) > 0.16)) { split(ax, az, mx, mz, ya, ym, depth - 1); split(mx, mz, bx, bz, ym, yb, depth - 1); } else out.push([bx, bz]);
+      if (depth && l > minSeg && (l > (low ? 260 : 170) || Math.max(q(0.25), q(0.5), q(0.75)) > tol)) { split(ax, az, mx, mz, ya, ym, depth - 1); split(mx, mz, bx, bz, ym, yb, depth - 1); } else out.push([bx, bz]);
     };
-    for (let i = 1; i < pts.length; i++) split(...pts[i - 1], ...pts[i], groundY(...pts[i - 1]), groundY(...pts[i]), 6);
+    for (let i = 1; i < pts.length; i++) split(...pts[i - 1], ...pts[i], groundY(...pts[i - 1]), groundY(...pts[i]), maxDepth);
     const a = groundY(...out[0]), b = groundY(...out[out.length - 1]); return [out, bridge ? out.map((q, i) => Math.max(groundY(...q), a + (b - a) * i / (out.length - 1 || 1)) + 0.5) : null];
   };
   const paths = [];
-  const all = data.roads.map(([kind, bridge, air, name, flat]) => ({ kind, bridge, air, w: data.roadWidths[kind], pts: pairs(flat, 0.2) }));
+  const all = data.roads.map(([kind, bridge, air, name, flat]) => ({ kind, bridge, air, w: data.roadWidths[kind], pts: pairs(flat, 0.2) }))
+    .filter((r) => {
+      if (!low || r.air || r.kind < 4) return true;
+      const [mx, mz] = r.pts[r.pts.length >> 1];
+      // On low quality drop distant minor side-streets outside the airport surroundings
+      return Math.hypot(mx - 300, mz + 300) < 1650;
+    });
   const flatPart = p.lift;
-  for (const r of all) { p.lift = r.air ? 0 : 0.3; [r.path, r.ys] = drape(r.pts, r.bridge); if (r.kind < 7 && !r.air && !(Math.abs(r.pts[0][0]) > 3200 || Math.abs(r.pts[0][1]) > 2600)) p.line(r.path, r.w + 2.4, C.roadEdge, { kind: KIND.gravel, hold: false, ys: r.ys }); }
+  for (const r of all) {
+    p.lift = r.air ? 0 : 0.3; [r.path, r.ys] = drape(r.pts, r.bridge);
+    const farEdge = low ? Math.hypot(r.pts[0][0] - 400, r.pts[0][1] + 500) > 1300 : (Math.abs(r.pts[0][0]) > 3200 || Math.abs(r.pts[0][1]) > 2600);
+    if (r.kind < 7 && !r.air && !farEdge) p.line(r.path, r.w + 2.4, C.roadEdge, { kind: KIND.gravel, hold: false, ys: r.ys });
+  }
   for (const r of all) { p.lift = r.air ? 0 : 0.34; p.line(r.path, r.w, C.road, { kind: KIND.road, hold: r.kind < 6, ys: r.ys }); }
   for (const r of all) {
     p.lift = r.air ? 0 : 0.36;
-    const [mx, mz] = r.pts[r.pts.length >> 1], far = Math.hypot(Math.max(0, Math.abs(mx) - 1900), mz) > 1900;
-    if (r.kind < 7) { if (r.kind < 2 && !far) for (const o of [r.w / 2 - 0.35, 0.35 - r.w / 2]) p.line(r.path, 0.2, C.white, { offset: o, ys: r.ys }); if (!r.bridge && !far && (r.kind < 2 || Math.hypot(Math.max(0, Math.abs(mx - 300) - 1200), Math.max(0, Math.abs(mz + 400) - 500)) < 250)) p.line(r.pts, 0.2, C.white, { dash: r.kind < 2 ? [8, 18] : [6, 12] }); }
+    const [mx, mz] = r.pts[r.pts.length >> 1], far = Math.hypot(Math.max(0, Math.abs(mx) - 1900), mz) > (low ? 900 : 1900);
+    if (r.kind < 7) {
+      if (r.kind < 2 && !far) for (const o of [r.w / 2 - 0.35, 0.35 - r.w / 2]) p.line(r.path, 0.2, C.white, { offset: o, ys: r.ys });
+      if (!low && !r.bridge && !far && (r.kind < 2 || Math.hypot(Math.max(0, Math.abs(mx - 300) - 1200), Math.max(0, Math.abs(mz + 400) - 500)) < 250)) p.line(r.pts, 0.2, C.white, { dash: r.kind < 2 ? [8, 18] : [6, 12] });
+    }
     else if (r.air) { p.line(r.path, 0.16, C.white, { offset: r.w / 2 - 0.1 }); p.line(r.path, 0.16, C.white, { offset: -r.w / 2 + 0.1 }); }
     if (r.kind < 7 && !r.air) paths.push({ pts: r.path, ys: r.ys, kind: r.kind, w: r.w });
   }
   p.lift = flatPart; return paths;
 }
 
-function tram(p, data) {
-  p.lift = 0.3; const ways = data.tram.map((t) => pairs(t, 0.2));
+function tram(p, data, quality = 'medium') {
+  p.lift = 0.3;
+  const low = quality === 'low';
+  const ways = data.tram.map((t) => pairs(t, 0.2)).filter((w) => !low || w.some(([x, z]) => x > 600 && x < 1400 && z > -1400 && z < -600));
   for (const w of ways) p.line(w, 3.4, C.gravel, { kind: KIND.gravel, hold: false });
   for (const w of ways) for (const o of [-0.72, 0.72]) p.line(w, 0.14, 0x4b4643, { offset: o });
   p.lift = 0;
 }
 
-/** car parks with their bays; returns where cars stand: [x, z, heading, colour seed] */
+/** car parks with their bays; returns where cars stand [x, z, heading, colour seed] and drivable car-park aisles/bays near the terminal */
 function parks(p, data, groundY) {
-  const cars = []; p.lift = 0.32;
+  const cars = [], parkSlots = []; p.lift = 0.32;
   data.parks.forEach((rings, id) => {
     const pts = pairs(rings[0], 0.1); let best = [0, 1, 0];
     pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best[0]) best = [l, (b[0] - a[0]) / l, (b[1] - a[1]) / l, a]; });
@@ -112,24 +128,46 @@ function parks(p, data, groundY) {
     p.area(rings, C.park, KIND.parking, { scale: 0.1, uv });
     const inside = (x, z) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > z) !== (pts[j][1] > z) && x < (pts[j][0] - pts[i][0]) * (z - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c; return c; };
     const us = pts.map((q) => uv(q[0], q[1])), u0 = Math.min(...us.map((q) => q[0])), u1 = Math.max(...us.map((q) => q[0])), v0 = Math.min(...us.map((q) => q[1])), v1 = Math.max(...us.map((q) => q[1]));
-    for (let r = Math.floor(v0 / 16.5); r * 16.5 < v1; r++) for (const row of [2.5, 14]) for (let k = Math.ceil(u0 / 2.5); k * 2.5 < u1; k++) {
-      const u = k * 2.5 + 1.25, v = r * 16.5 + row; if (hash(k + id * 331, r * 2 + (row > 5)) > 0.62) continue;
-      const w = v - 1650.6, at = (a, b) => [o[0] + ux * a - uz * b, o[1] + uz * a + ux * b], [x, z] = at(u, w); if (![[-1, -2.2], [1, -2.2], [1, 2.2], [-1, 2.2]].every(([a, b]) => inside(...at(u + a, w + b)))) continue;
-      cars.push([x, z, Math.atan2(uz, ux) + Math.PI / 2 * (hash(k, r + id) > 0.5 ? 1 : -1), hash(k * 7 + id, r * 13 + row)]);
+    const nearTerm = Math.hypot(o[0] - 680, o[1] + 760) < 420;
+    const aisleH = Math.atan2(uz, ux);
+    for (let r = Math.floor(v0 / 16.5); r * 16.5 < v1; r++) {
+      const aisleW = r * 16.5 + 8.25 - 1650.6;
+      const at = (a, b) => [o[0] + ux * a - uz * b, o[1] + uz * a + ux * b];
+      let aStart = null, aEnd = null;
+      if (nearTerm) {
+        for (let u = u0 + 4; u < u1 - 4; u += 4) {
+          if (inside(...at(u, aisleW))) { if (aStart === null) aStart = u; aEnd = u; }
+        }
+      }
+      const hasAisle = nearTerm && aStart !== null && (aEnd - aStart) > 36;
+      for (const row of [2.5, 14]) for (let k = Math.ceil(u0 / 2.5); k * 2.5 < u1; k++) {
+        const u = k * 2.5 + 1.25, v = r * 16.5 + row;
+        const w = v - 1650.6, [x, z] = at(u, w);
+        if (![[-1, -2.2], [1, -2.2], [1, 2.2], [-1, 2.2]].every(([a, b]) => inside(...at(u + a, w + b)))) continue;
+        if (hash(k + id * 331, r * 2 + (row > 5)) > 0.62) {
+          // Empty bay beside a long terminal car-park aisle: reserve for live parking cars
+          if (hasAisle && u > aStart + 8 && u < aEnd - 8 && parkSlots.length < 28 && hash(k * 11 + id, r * 7) < 0.18) {
+            const [ax0, az0] = at(aStart + 2, aisleW), [ax1, az1] = at(aEnd - 2, aisleW), [amx, amz] = at(u, aisleW);
+            parkSlots.push({ ax0, az0, ax1, az1, amx, amz, bx: x, bz: z, aisleH, bayH: aisleH + (row < 8 ? -Math.PI / 2 : Math.PI / 2) });
+          }
+          continue;
+        }
+        cars.push([x, z, aisleH + Math.PI / 2 * (hash(k, r + id) > 0.5 ? 1 : -1), hash(k * 7 + id, r * 13 + row)]);
+      }
     }
   });
-  p.lift = 0; return cars;
+  p.lift = 0; return { cars, parkSlots };
 }
 
-export function paintAirfield(p, { site, data, groundY }) {
+export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {
   for (const rings of data.fence) p.area(rings, C.grass, KIND.grass, { scale: 0.1 });
   const zones = Object.entries(data.paved);
   const shoulder = (zone, list) => p.within(zone && `zone:${zone}`, () => { for (const rings of list) for (const r of rings) p.line(pairs(r, 0.1), 6, C.shoulder, { kind: KIND.asphalt, closed: true, hold: false }); });
   shoulder('', zones[0][1]); for (const [z, list] of zones.slice(1)) shoulder(z, list);
   for (const [zone, list] of zones) p.within(zone && `zone:${zone}`, () => { for (const rings of list) p.area(rings, zone.startsWith('cargo') ? C.concrete : C.asphalt, zone.startsWith('cargo') ? KIND.concrete : KIND.asphalt, { scale: 0.1 }); });
   runway(p);
-  const cars = parks(p, data, groundY), paths = roads(p, data, groundY); tram(p, data);
+  const { cars, parkSlots } = parks(p, data, groundY), paths = roads(p, data, groundY, quality); tram(p, data, quality);
   taxiLines(p, site);
   for (const s of STANDS) stand(p, s, data);
-  return { cars, paths };
+  return { cars, parkSlots, paths };
 }
