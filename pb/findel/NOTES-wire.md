@@ -24,7 +24,7 @@
 5. **Events (`ui/icons.js`, `ui/pins.js`, `ui/index.js`, `ui.css`, `i18n/*.js`, `main.js`)**:
    - All 10 events from `sim/events.js` have `lb` and `en` title, one-line description, and all choice labels, plus 10 custom SVG icons (`ev_*`) in the existing 24x24 pictogram style.
    - Pins appear at the event's world/plane position (with elevated Y for terrace/terminal events). Optional events use a calmer, smaller soft-blue pin that never pulses red/orange and stays quiet on spawn.
-   - Single-choice events answer in one tap; multi-choice events open a compact non-blocking bottom sheet (`.fi-ev-sheet`) with 2 big buttons that leaves the runway view clear even on a phone and closes automatically if the event ends or Escape/backdrop is tapped. Unsolved/expired events end quietly without showing a "Sorted!" toast.
+   - Single-choice events answer in one tap; multi-choice events are asked on the decision card (`ui/day.js`). Unsolved/expired events end quietly without showing a "Sorted!" toast.
 
 6. **Special visitors (`main.js`, `ui/hud.js`, `ui/screens.js`, `ui/logbook-data.js`, `ui/logbook.js`, `render/planes.js`, `render/vehicles.js`)**:
    - Enabled `specials: true` in `main.js` for career days from tier 2 onward (off on day 1 tutorial, off on tier 1, off on day of the week).
@@ -147,7 +147,7 @@
 1. Run `scripts/flows/findel_day.mjs` in Chromium/WebKit to verify the full first-day tap flow, goal unlock toast + day report goal line, shop purchase, and day 2 start.
 2. Practice screen & challenge flow on iPad and portrait phone: scrolling through all 12 challenge cards, locked greyed cards, starting `calm` -> `otherEnd` -> `streak`, `challengeResult` medals + Next challenge + Back to list, and Ghost toggle off by default.
 3. Ghost translucent plane readability and depth-sorting in cockpit and chase view during a second attempt of a challenge or free practice.
-4. Multi-choice event bottom sheet (`.fi-ev-sheet`) on a portrait phone to confirm it leaves the runway view clear, plus visual calmness of optional event pins (`vip`, `schoolTerrace`, `teddyBear`, `bagJam`) vs normal wants and required events.
+4. Visual calmness of optional event pins (`vip`, `schoolTerrace`, `teddyBear`, `bagJam`) vs normal wants and required events.
 5. Special visitors (`heli`, `bizjet`, `oldie`) on a Tier 2+ career day: star icon in flight list, rotor shadow and fuel truck docking on `heli`, and separate counting in Logbook.
 6. Seasonal liveries (`special-1..3`) appearing rarely on normal arrivals.
 7. Human review of the new Luxembourgish strings listed above.

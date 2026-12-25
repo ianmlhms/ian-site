@@ -109,7 +109,7 @@ await (async () => {
     const screens = [];
     const ui = {
       screen(name, data) { screens.push({ name, data }); },
-      tutorial() {}, eventSheet() {}, wantIcons() {},
+      tutorial() {}, wantIcons() {},
     };
     const lang = { get: () => 'lb' };
     let preloaded = false;
@@ -217,7 +217,7 @@ await (async () => {
     const actors = createActors(c.THREE, { stage, env: c.env, world: c.world, models: c.models, quality: 'medium' });
     const ghostView = createGhostView(c.THREE, { scene: stage.scene, models: c.models, groundY: c.world.groundY });
     const rig = { enabled: true, goal: { yaw: 0, dist: 200 } };
-    const ui = { screen() {}, tutorial() {}, eventSheet() {}, wantIcons() {}, toast() {} };
+    const ui = { screen() {}, tutorial() {}, wantIcons() {}, toast() {} };
     const fly = createFly({ THREE: c.THREE, scene: stage.scene, world: c.world, models: c.models, env: c.env, audio: c.audio, lang: 'lb', quality: 'medium' });
     const fade = (w) => { w(); return true; };
 

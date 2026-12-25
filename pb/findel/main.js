@@ -180,7 +180,7 @@ async function start() {
   function resetScene(nextMode) {
     clearTimers(); flyFlow.endFly(); extraFlow.cancel(); shots.cancel(); engAudio.stopAll();
     mode = nextMode; sim = null; showcase.clear(); paused = false; chosen = null; runTicket = null; dropHand();
-    ui.tutorial(null); ui.eventSheet(null); ui.day.reset(); world.standMarks.hide(); setBoard(null);
+    ui.tutorial(null); ui.day.reset(); world.standMarks.hide(); setBoard(null);
   }
   function title(instant) {
     const show = () => {
@@ -226,7 +226,7 @@ async function start() {
   }
   function finish() {
     clearTimers(); mode = 'report'; shots.cancel(); const r = sim.report(), before = career;
-    chosen = null; dropHand(); ui.tutorial(null); ui.eventSheet(null); ui.day.reset(); world.standMarks.hide();
+    chosen = null; dropHand(); ui.tutorial(null); ui.day.reset(); world.standMarks.hide();
     if (runTicket && window.Arcade) { window.Arcade.score(Math.round(r.points)); window.Arcade.gameOver(Math.round(r.points)); runTicket = null; }
     const day = kind === 'week' ? week() % 52 + 1 : before.day, record = kind !== 'week' && before.best > 0 && r.points > before.best;
     let newGoals = [], contractRewards = [];
@@ -264,8 +264,8 @@ async function start() {
     if (mode !== 'day' || paused || flyFlow.flying) return;
     const box = canvas.getBoundingClientRect(), x = cx - box.left, y = cy - box.top;
     if (chosen) { const stand = pick.stand(x, y, chosen.list); if (stand) { takeStand(stand); return; } }
-    const id = pick.plane(x, y);
-    if (id == null) { const v = busAt(x, y); if (v) { audio.play('tap'); peekBus(v); } else ui.eventSheet(null); return; }
+    const bus = busAt(x, y); if (bus) { audio.play('tap'); peekBus(bus); return; }      // a bus stands close to its plane: the finger on it means the bus
+    const id = pick.plane(x, y); if (id == null) return;
     const p = plane(id); if (p && p.want && p.want !== 'fix') wantTap(id); else if (p) { audio.play('tap'); peekAt(p); }
   }
 
@@ -279,7 +279,7 @@ async function start() {
   const handFree = () => mode === 'day' && !paused && !flyFlow.flying && !extraFlow.active && !fading;
   function startHand(id) {
     if (!handFree()) return; const p = plane(id); if (!p?.hand) return;
-    const job = p.hand; audio.play('tap'); choose(null); ui.eventSheet(null); paused = true;
+    const job = p.hand; audio.play('tap'); choose(null); paused = true;
     if (!ui.day.howto(job, () => enterHand(id, job))) enterHand(id, job);
   }
   function skipHand(id) {
@@ -473,8 +473,17 @@ async function start() {
     const p = sim.state.planes.find((q) => q.flight === flight);
     if (p) peekAt(p); else ui.toast('notHere', { flight });
   }
-  /** the bus under the finger, if any */
-  const busAt = (x, y) => sim.state.vehicles.find((v) => { if (v.kind !== 'bus') return false; pick.project(v.x, 2, v.z, spot); return !spot.behind && Math.hypot(spot.sx - x, spot.sy - y) < 40; });
+  /** the bus under the finger, if any: as big as it looks, at least a finger tip */
+  function busAt(x, y) {
+    let best = null, near = Infinity;
+    for (const v of sim.state.vehicles) {
+      if (v.kind !== 'bus') continue;
+      pick.project(v.x, 2, v.z, spot); if (spot.behind) continue;
+      const sx = spot.sx, sy = spot.sy, d = Math.hypot(sx - x, sy - y); pick.project(v.x + 7, 2, v.z + 7, spot);      // about half a bus, on screen
+      if (d < Math.max(24, Math.hypot(spot.sx - sx, spot.sy - sy)) && d < near) { near = d; best = v; }
+    }
+    return best;
+  }
   function watchOffer(state) {
     const p = state.planes.find((q) => q.hand), key = p ? `${p.id}:${p.hand}` : '';
     if (key !== offered) {
@@ -538,7 +547,7 @@ async function start() {
     else if (action === 'challenge') { if (flyFlow.flying || extraFlow.active || fading) return; flyFlow.startChallenge(data.id, challengeMedals); }
     else if (action === 'challengeBack') openPractice();
     else if (action === 'ghost') { settings.ghost = Boolean(data); ghostView.setEnabled(settings.ghost); }
-    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying || extraFlow.active) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.eventSheet(null); ui.screen('pause', { skip: settings.skip }); } }
+    else if (action === 'pause') { if (mode !== 'day' || flyFlow.flying || extraFlow.active) return; paused = Boolean(data); if (paused) { shots.cancel(); ui.screen('pause', { skip: settings.skip }); } }
     else if (action === 'speed') speed = data;
     else if (action === 'tapWant') { if (mode === 'day' && !paused && !flyFlow.flying) wantTap(data.id); }
     else if (action === 'tapHand') startHand(data.id);
@@ -549,7 +558,6 @@ async function start() {
     else if (action === 'askHover') { if (mode === 'day') hover(data.id); }
     else if (action === 'skipNow') { forced = true; calm = SKIP.after; hold = 0; }
     else if (action === 'howtoBack') paused = false;
-    else if (action === 'eventChoice') { if (mode === 'day' && !paused && !flyFlow.flying) send({ type: 'fix', event: data.id, choice: data.choice }); }
     else if (action === 'buy') {
       if (!career) return; const id = careers.CATALOG_BY_ID[data.id] ? data.id : `airline:${data.id}`, next = careers.buy(career, id), effect = careers.CATALOG_BY_ID[id]?.effect;
       if (next === career) { ui.toast('no'); return; }

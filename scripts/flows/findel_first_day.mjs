@@ -44,7 +44,7 @@ export const flow = {
       const seen = (x) => Boolean(document.querySelector(x)?.getBoundingClientRect().width);
       const loop = (t) => {
         if (window.__idle !== w) return; const dt = (t - last) / 1000; last = t; const g = window.__findel;
-        const busy = g.mode !== "day" || g.flying || g.extras.state().active || [".fi-pin:not([hidden]) .fi-hand:not([hidden])", ".fi-pin:not([hidden]) .fi-want:not([hidden])", ".fi-ask:not([hidden])", ".fi-ev-actions", ".fi-howcard"].some(seen);
+        const busy = g.mode !== "day" || g.flying || g.extras.state().active || [".fi-pin:not([hidden]) .fi-hand:not([hidden])", ".fi-pin:not([hidden]) .fi-want:not([hidden])", ".fi-ask:not([hidden])", ".fi-howcard"].some(seen);
         w.run = busy ? 0 : w.run + dt; if (busy) w.trace = []; else if (Math.floor(w.run) > w.trace.length) w.trace.push({ ...g.skip, sign: seen(".fi-skipsign:not([hidden])") }); if (w.run > w.max) { w.why = [...w.trace]; w.max = w.run; w.at = `${Math.floor(g.sim.state.clock / 60)}:${String(Math.floor(g.sim.state.clock % 60)).padStart(2, "0")}`; }
         if (seen(".fi-skipsign:not([hidden])")) w.frames.push(dt * 1000);
         requestAnimationFrame(loop);
@@ -60,7 +60,7 @@ export const flow = {
           const g = window.__findel, q = (x) => document.querySelector(x), vis = (x) => Boolean(q(x)?.getBoundingClientRect().width), ex = g.extras.state(), ui = q(".fi");
           return { mode: g.mode, flying: Boolean(g.flying), extra: ex.active ? ex.id : null, howto: vis(".fi-howcard"), flyCard: vis(".ff-card"), skip: vis(".ff-skip"),
             guide: vis(".fi-day-guide") ? q(".fi-day-guide p").textContent : "", hand: q(".fi-pin:not([hidden]) .fi-hand:not([hidden])")?.dataset.job || null,
-            ask: q(".fi-ask:not([hidden]) h3")?.textContent || "", want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), sheet: vis(".fi-ev-actions"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
+            ask: q(".fi-ask:not([hidden]) h3")?.textContent || "", want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
         });
         if (s.lesson) lessons.add(s.lesson);
         if (s.mode === "report") { dayEnded = true; break; }
@@ -106,7 +106,6 @@ export const flow = {
         if (patient && s.hand) { await wait(1800); say(`taps "${s.hand}"`); await tap(".fi-pin:not([hidden]) .fi-hand:not([hidden])"); await wait(700); continue; }
         if (patient && s.ask) { await wait(2000); await picture(`day${day}-ask`); say(`card: ${s.ask}`); if (mac) await page.keyboard.press("1"); else await tap(".fi-ask .fi-choice"); await wait(700); continue; }
         if (patient && s.want) { await wait(2000); await picture(`day${day}-ask`); await tap(".fi-pin:not([hidden]) .fi-want:not([hidden])"); say("answers"); continue; }
-        if (s.sheet) { await wait(2000); await picture(`day${day}-event`); await tap(".fi-ev-actions button"); continue; }
         await wait(500);
       }
       await release();

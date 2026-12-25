@@ -120,19 +120,6 @@
 .fi-toast[data-kind="goAround"] .fi-ic,.fi-toast[data-kind="late"] .fi-ic,.fi-toast[data-kind="saveFail"] .fi-ic{color:#ff8b73}
 .fi-toast[data-kind="goal"]{border:2px solid var(--fi-sign)}
 @keyframes fi-up{from{opacity:0;transform:translateY(12px)}}
-.fi-evhost{position:absolute;left:0;right:0;bottom:calc(12px + var(--fi-safe-b));display:flex;justify-content:center;padding:0 calc(10px + var(--fi-safe-r)) 0 calc(10px + var(--fi-safe-l));pointer-events:none;z-index:4}
-.fi-ev-sheet{pointer-events:auto;width:min(440px,100%);display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:16px;background:var(--fi-card);color:var(--fi-ink);border:2px solid var(--fi-ink);box-shadow:var(--fi-shadow);animation:fi-up .2s ease-out}
-.fi-ev-sheet[data-optional="true"]{border-color:color-mix(in srgb,var(--fi-sky) 75%,var(--fi-line))}
-.fi-ev-top{display:flex;align-items:flex-start;gap:10px}
-.fi-ev-ico{display:grid;place-items:center;width:42px;height:42px;flex:none;border-radius:12px;background:#c4301c;color:#fff;--icon-hole:#c4301c}
-.fi-ev-sheet[data-optional="true"] .fi-ev-ico{background:var(--fi-sky);--icon-hole:var(--fi-sky)}
-.fi-ev-copy{flex:1;min-width:0}
-.fi-ev-copy b{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:16px;line-height:1.2}
-.fi-ev-copy b small{font:600 12px/1 var(--fi-mono);padding:2px 6px;border-radius:5px;background:var(--fi-paper);color:var(--fi-ink)}
-.fi-ev-copy p{font-size:14px;color:var(--fi-muted);line-height:1.35;margin-top:3px}
-.fi-ev-close{width:38px;height:38px;border-radius:10px;background:var(--fi-paper);box-shadow:none}
-.fi-ev-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-.fi-ev-actions .fi-b{min-height:48px;font-size:15px;padding:8px 12px}
 .fi-coach{position:absolute;left:50%;bottom:calc(112px + var(--fi-safe-b));transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:min(460px,calc(100% - 20px));padding:14px 16px;border-radius:14px;background:var(--fi-sign);color:var(--fi-sign-ink);border:2px solid var(--fi-sign-ink);font-weight:700;font-size:17px;box-shadow:var(--fi-shadow);z-index:2;animation:fi-up .3s ease-out}
 .fi-coach .fi-ic{width:40px;height:40px}
 .fi-intro{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(450px,calc(100% - 20px));padding:10px 12px;border-radius:14px;background:var(--fi-board);color:var(--fi-board-ink);border:2px solid var(--fi-sign);box-shadow:var(--fi-shadow);pointer-events:auto;z-index:14;animation:fi-up .22s ease-out}
@@ -504,7 +491,6 @@ button.fi-ch-card:active{transform:translateY(1px)}
   .fi-facts b{font-size:16px}
   .fi-t-stub{width:60px}
   .fi-mini-stats{grid-template-columns:repeat(2,1fr)}
-  .fi-ev-actions{grid-template-columns:1fr 1fr}
 }
 @media (max-height:560px){
   .fi-list{max-height:calc(100% - 76px)}

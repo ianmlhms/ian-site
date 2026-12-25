@@ -164,7 +164,6 @@ export function createExtraFlow({
     if (!job) onEnter?.();
     ui.screen('none');
     ui.tutorial(null);
-    ui.eventSheet(null);
     ui.wantIcons([]);
 
     const [mod, i18nMod] = await preload();

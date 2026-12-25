@@ -46,9 +46,9 @@ export function createUI({ root, lang, audio, on }) {
 
   const node = el('div', 'fi');
   node.lang = language;
-  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-evhost" hidden></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div><div class="fi-intro" role="status" aria-live="polite" hidden></div>';
+  node.innerHTML = '<div class="fi-pins"></div><div class="fi-hudhost"></div><div class="fi-toasts" role="status" aria-live="polite"></div><div class="fi-coach" role="status" aria-live="polite" hidden></div><div class="fi-screen" tabindex="-1" aria-modal="true" hidden></div><div class="fi-intro" role="status" aria-live="polite" hidden></div>';
   root.appendChild(node);
-  const [pinHost, hudHost, evHost, toastHost, coach, screen, introHost] = node.children;
+  const [pinHost, hudHost, toastHost, coach, screen, introHost] = node.children;
 
   const hints = createHintStore(window);
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
@@ -59,7 +59,7 @@ export function createUI({ root, lang, audio, on }) {
   const skipGuide = on => { try { if (on) localStorage.setItem(SKIP_KEY, '1'); else localStorage.removeItem(SKIP_KEY); } catch { /* it guides again next time */ } };
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
-  let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null, activeHint = null;
+  let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeHint = null;
   const toasts = [];
   let byKeyboard = false;
 
@@ -70,7 +70,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-day-guide'), day.node.querySelector('.fi-ask'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-day-guide'), day.node.querySelector('.fi-ask'), hud.node.querySelector('.fi-camcard'), introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -86,7 +86,7 @@ export function createUI({ root, lang, audio, on }) {
   }
 
   function setBackgroundInert(isModal) {
-    for (const host of [pinHost, hudHost, evHost]) {
+    for (const host of [pinHost, hudHost]) {
       if (isModal) { host.setAttribute('aria-hidden', 'true'); if ('inert' in host) host.inert = true; }
       else { host.removeAttribute('aria-hidden'); if ('inert' in host) host.inert = false; }
     }
@@ -195,8 +195,7 @@ export function createUI({ root, lang, audio, on }) {
     if (data?.logbook) cachedLogbook = data.logbook;
     if (data?.goals) cachedGoals = data.goals;
     if (data?.medals) cachedChallenges = data.medals;
-    if (name !== 'hud') renderEventSheet(null);
-    day.node.hidden = name !== 'hud';
+        day.node.hidden = name !== 'hud';
     if (name === 'report') { clearToasts(); if (data?.day === 1) skipGuide(false); }      // a new career is guided again
     if (name !== current?.name) hideHint();
     if (data?.career) career = data.career;
@@ -297,49 +296,6 @@ export function createUI({ root, lang, audio, on }) {
     revealClose: () => { patch({ reveal: null, bought: true }); if (byKeyboard) screen.querySelector('.primary')?.focus({ preventScroll: true }); },
   };
 
-  function renderEventSheet(ev) {
-    activeEvent = ev ?? null;
-    if (!activeEvent) {
-      evHost.hidden = true;
-      evHost.innerHTML = '';
-      box = null;
-      return;
-    }
-    const kind = activeEvent.kind;
-    const title = has(`event.${kind}.title`) ? t(`event.${kind}.title`) : kind;
-    const text = has(`event.${kind}.text`) ? t(`event.${kind}.text`) : '';
-    const choices = Array.isArray(activeEvent.choices) ? activeEvent.choices : [];
-    const ico = EVENT_ICON[kind] ?? 'fix';
-    const buttons = choices.map((ch, idx) => {
-      const label = has(`event.${kind}.${ch}`) ? t(`event.${kind}.${ch}`) : ch;
-      return `<button type="button" class="fi-b${idx === 0 ? ' primary' : ''}" data-ev="pick" data-id="${esc(activeEvent.id)}" data-choice="${esc(ch)}"><span>${esc(label)}</span></button>`;
-    }).join('');
-    evHost.hidden = false;
-    evHost.innerHTML = `<div class="fi-ev-sheet" role="dialog" aria-label="${esc(title)}" data-optional="${Boolean(activeEvent.optional)}">
-      <div class="fi-ev-top">
-        <span class="fi-ev-ico">${icon(ico)}</span>
-        <div class="fi-ev-copy">
-          <b>${esc(title)}${activeEvent.flight ? ` <small>${esc(activeEvent.flight)}</small>` : ''}</b>
-          ${text ? `<p>${esc(text)}</p>` : ''}
-        </div>
-        <button type="button" class="fi-btn fi-ev-close" data-ev="close" aria-label="${esc(t('common.close'))}">${icon('close')}</button>
-      </div>
-      <div class="fi-ev-actions">${buttons}</div>
-    </div>`;
-    box = null;
-    if (!coachStep) maybeHint('events', 'top');
-  }
-
-  evHost.addEventListener('click', event => {
-    const b = event.target.closest('[data-ev]');
-    if (!b || !evHost.contains(b)) return;
-    if (b.dataset.ev === 'close') { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
-    if (b.dataset.ev === 'pick') {
-      const id = Number(b.dataset.id), choice = b.dataset.choice;
-      sound('tap'); renderEventSheet(null); emit('eventChoice', { id, choice });
-    }
-  });
-
   screen.addEventListener('click', event => {
     const b = event.target.closest('[data-a]');
     if (!b || !screen.contains(b)) return;
@@ -389,7 +345,6 @@ export function createUI({ root, lang, audio, on }) {
 
     if (event.key !== 'Escape') return;
     if (day.asking) { sound('back'); day.back(); return; }
-    if (activeEvent) { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
     if (activeHint) { sound('back'); hideHint(); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
@@ -440,7 +395,6 @@ export function createUI({ root, lang, audio, on }) {
     language = value;
     node.lang = value;
     hud.relabel(); pins.relabel(); controlsCard.relabel(); day.relabel(); tutorial(coachStep);
-    if (activeEvent) renderEventSheet(activeEvent);
     if (activeHint) renderHint();
     if (current) render(false);
   }
@@ -454,7 +408,7 @@ export function createUI({ root, lang, audio, on }) {
       career = nextCareer ?? career;
       hud.node.toggleAttribute('data-first', career?.day === 1 && !state.week);      // the first day starts with almost nothing on screen
       hud.update(state);
-      if (!current && !coachStep && !activeEvent && !activeHint && !state?.lesson && hints.due('special') && state?.planes) {
+      if (!current && !coachStep && !activeHint && !state?.lesson && hints.due('special') && state?.planes) {
         for (let i = 0; i < state.planes.length; i++) {
           if (state.planes[i].special) { maybeHint('special', 'hud'); break; }
         }
@@ -462,8 +416,6 @@ export function createUI({ root, lang, audio, on }) {
     },
     setLogbook(log, goals) { if (log) cachedLogbook = log; if (goals) cachedGoals = goals; if (current?.name === 'logbook') render(false); },
     setChallenges(medals) { if (medals) cachedChallenges = medals; if (current?.name === 'practice') render(false); },
-    eventSheet: renderEventSheet,
-    get activeEventId() { return activeEvent?.id ?? null; },
     hint(id, place) { return id ? maybeHint(id, place ?? (current ? 'top' : 'hud')) : (hideHint(), false); },
     toast,
     wantIcons(list) { pins.update(list); },

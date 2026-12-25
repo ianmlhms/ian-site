@@ -165,7 +165,7 @@ export function createFlyFlow({
     if (flying) return false;
     closeReplay({ silent: true });
     const myToken = ++token;
-    shots.cancel(); ui.eventSheet(null); onStopEngines?.();
+    shots.cancel(); onStopEngines?.();
     const isPractice = id == null, chId = challengeRun ? challengeRun.ch.id : null;
     flying = {
       id, practice: isPractice,

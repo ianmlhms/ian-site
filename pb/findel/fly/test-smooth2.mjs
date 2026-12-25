@@ -213,7 +213,7 @@ export function testFlowAndStateBugs() {
     const rig = { enabled: true, goal: { yaw: 0, dist: 200 } };
     let frozen = false, medals = {}, logged = [], stopEng = 0, chDone = null;
     const shots = { cancel() {} };
-    const ui = { screen() {}, tutorial() {}, eventSheet() {}, wantIcons() {}, toast() {} };
+    const ui = { screen() {}, tutorial() {}, wantIcons() {}, toast() {} };
     const fly = createFly({ THREE: c.THREE, scene: stage.scene, world: c.world, models: c.models, env: c.env, audio: c.audio, lang: 'en', quality: 'medium' });
 
     let pendingFade = null;
