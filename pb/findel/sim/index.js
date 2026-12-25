@@ -10,6 +10,7 @@ import { createStaff } from "./staff.js";
 import { createService } from "./service.js";
 import { createEvents } from "./events.js";
 import { createAutopilot } from "./autopilot.js";
+import { pickTheme, buildTheme, calibrateTheme } from "./themes.js";
 
 const DT = 1 / 30, MAX_STEPS = 400;
 const LAST_CLIMB = 700;               // metres after the last lift-off until the report card
@@ -18,15 +19,16 @@ const LAST_CLIMB = 700;               // metres after the last lift-off until th
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
  * `weather` only picks event variants (never money/points). `specials`: enable rare visitor types (tier 2+). `autopilot`: true plays by itself (menu background).
  */
-export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun", specials = false } = {}) {
+export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun", specials = false, theme = undefined } = {}) {
   const career = mode === "week" ? weekCareer() : save ?? newCareer(), dayNumber = mode === "week" ? 1 : day ?? career.day;
   const guided = mode === "tutorial" || (mode === "career" && dayNumber === 1);
+  const baseSeed = seed ?? career.seed;
   const S = {
-    mode, day: dayNumber, dir, t: 0, step: 0, rng: createRng(hashSeed(`${seed ?? career.seed}|${dayNumber}|${mode}`)), kit: kitOf(career),
-    traffic: createTraffic(), planes: [], nextId: 1, runway: { dir, busyBy: null, blocked: false }, queue: [], out: [],
+    mode, day: dayNumber, dir, t: 0, step: 0, rng: createRng(hashSeed(`${baseSeed}|${dayNumber}|${mode}`)), kit: kitOf(career),
+    traffic: createTraffic(), planes: [], nextId: 1, runway: { dir, busyBy: null, blocked: false }, queue: [], out: [], theme: null,
   };
   const state = S.state = {
-    t: 0, clock: clockAt(0), money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, focus: null, guided, over: false,
+    t: 0, clock: clockAt(0), money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, theme: null, focus: null, guided, over: false,
   };
   S.emit = (type, c = null, data = null) => S.out.push({ type, ...(c ? { plane: c.id, x: c.x, z: c.z } : null), ...data });
   S.score = createScore(S, career);
@@ -39,7 +41,17 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   else if (earlyDay) S.kit.patience *= 1.35;
   const pilot = autopilot ? createAutopilot() : null;
 
-  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials && !guided, ...(earlyDay ? { flights: 4 + dayNumber * 2, even: true, minGap: 44 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
+  if (!guided && theme !== false) {
+    if (typeof theme === "string") S.theme = buildTheme(theme, S.kit, createRng(hashSeed(`${baseSeed}|themePick|${dayNumber}|${theme}`)));
+    else if (theme && typeof theme === "object") S.theme = theme;
+    else if (mode === "career" && !earlyDay) S.theme = pickTheme(baseSeed, dayNumber, S.kit);
+  }
+
+  S.rows = makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials && !guided, theme: S.theme, ...(earlyDay ? { flights: 4 + dayNumber * 2, even: true, minGap: 44 } : null), ...(guided ? { flights: 3, night: 1, nightAt: 120, first: 27, gap: 52, stays: false } : null) });
+  if (S.theme) {
+    S.theme = calibrateTheme(S.theme, S.rows);
+    state.theme = { id: S.theme.id, params: S.theme.params, bonus: S.theme.bonus };
+  }
   state.schedule = S.rows;
   for (const row of S.rows) if (row.arrAt === null) { const c = P.spawnParked(S, row); row.plane = c.id; c.parkedAt = 0; S.service.finish(c); }
 

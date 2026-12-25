@@ -171,7 +171,15 @@ section("save", () => {
   check(JSON.stringify(createSim({ save: again, day: 3, seed: 1 }).state.schedule) === JSON.stringify(createSim({ save: career, day: 3, seed: 1 }).state.schedule), "save does not survive a round trip");
   const poor = newCareer();
   check(buy(poor, "tier:2") === poor && poor.money === 0, "bought without money");
-  console.log(`  everything bought: ${text.length} bytes, ${CATALOG.length} purchases`);
+  // Legacy v1 save (from before play2 changes, no goals/endless fields) must load, fly, buy and report cleanly.
+  const legacy = { v: 1, tb: 95000, day: 12, tier: 3, money: 42000, rep: 2.2, owned: ["tier:2", "tier:3", "stand:V27", "stand:V13", "bags:1", "fuel:1", "lights", "snow"], contracts: { gutland: { level: 3, n: 0 }, minett: { level: 1, n: 4 }, musel: { level: 2, n: 7 } }, best: 4120, landings: 2, flights: 95, pax: 8400, seed: 2412 };
+  const legacyRun = playDay({ save: legacy }, "greedy", { watch: false });
+  check(legacyRun.sim.state.over && legacyRun.report.money > 0, "legacy v1 save failed to play a day");
+  const legacyAfter = applyReport(legacy, legacyRun.report).career;
+  check(legacyAfter.day === 13 && legacyAfter.money > legacy.money, "legacy v1 save failed applyReport");
+  const legacyBought = buy(legacyAfter, "stand:V11");
+  check(legacyBought.owned.includes("stand:V11"), "legacy v1 save failed buy");
+  console.log(`  everything bought: ${text.length} bytes, ${CATALOG.length} purchases, legacy v1 save OK`);
 });
 
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;

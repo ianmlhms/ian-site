@@ -1,17 +1,20 @@
 // Money, points, mood, chain and the report card.
+import { STAND_BY_ID } from "../airport.js";
 import { TYPES, isSpecial } from "./types.js";
 import { patienceOf } from "./plane.js";
+import { evaluateThemeBonus } from "./themes.js";
 
 /** Money for one complete turnaround on time; a third comes with the landing. */
 export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500, heli: 1400, bizjet: 2200, oldie: 1800 };
-const SIZE_POINTS = { S: 1, M: 1.4, L: 2, XL: 2.4 };
+const SIZE_POINTS = { S: 1, M: 1.45, L: 2.3, XL: 3.0 };
+const BRIDGE_PAY = 1.12, BRIDGE_MOOD = 0.04;
 const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
 const CHAIN_CAP = 20;
 const STAR_LINES = [0.55, 0.82];
 
 export function createScore(S, career) {
   const { state, kit } = S;
-  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
+  const stats = state.stats = { flights: 0, landed: 0, departed: 0, onTime: 0, late: 0, goArounds: 0, pax: 0, tons: 0, heavy: 0, bestChain: 0, flown: 0, bestLanding: 0, expired: 0, eventsSolved: 0, eventsMissed: 0, specials: 0 };
   const airlines = {};
   let moodSum = 0, moodCount = 0;
   const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, flights: 0 };
@@ -38,6 +41,8 @@ export function createScore(S, career) {
       if (p > 0.45) chain(1);
       else if (p <= 0) chain(0);
     },
+    /** Answered by hired staff: modest credit without breaking the player's chain (tapping yourself still pays more). */
+    assisted() { points(6); },
     expired(c) { stats.expired++; upset(c, 0.2); chain(0); S.emit("late", c); },
     wentAround(c) { stats.goArounds++; upset(c, kit.calm ? 0.14 : 0.28); chain(0); },
     waited(c, dt) { upset(c, 0.006 * dt); },
@@ -78,14 +83,21 @@ export function createScore(S, career) {
     departed(c) {
       stats.departed++; stats.flights++;
       stats.pax += seats(c); stats.tons += TYPES[c.type].tons;
+      if (c.size === "L" || c.size === "XL") stats.heavy++;
+      const bridge = !!(c.stand && STAND_BY_ID[c.stand]?.bridge);
+      if (bridge) upset(c, -BRIDGE_MOOD);
       const line = lineOf(c);
       line.flights++; if (c.onTime) line.onTime++; if (c.mood >= 0.7) line.happy++;
       moodSum += c.mood; moodCount++;
       points((c.onTime ? 80 : 30) * SIZE_POINTS[c.size] * (0.6 + 0.4 * c.mood));
-      money(c, FEE[c.type] * 0.67 * kit.pay * (c.onTime ? 1 : 0.65) * (0.55 + 0.45 * c.mood));
+      money(c, FEE[c.type] * 0.67 * kit.pay * (bridge ? BRIDGE_PAY : 1) * (c.onTime ? 1 : 0.65) * (0.55 + 0.45 * c.mood));
     },
     /** Stays over night: counts for people and mood, not for departures. */
-    nightStop(c) { stats.pax += seats(c); lineOf(c).flights++; moodSum += c.mood; moodCount++; },
+    nightStop(c) {
+      stats.pax += seats(c);
+      if (c.size === "L" || c.size === "XL") stats.heavy++;
+      lineOf(c).flights++; moodSum += c.mood; moodCount++; points(25 * SIZE_POINTS[c.size]);
+    },
     step() {
       if (S.step % 15) return;
       let sum = moodSum, count = moodCount;
@@ -103,8 +115,11 @@ export function createScore(S, career) {
       if (stats.expired >= 4) tips.push(kit.tier >= 2 ? "staff" : "waiting");
       if (!stats.flown) tips.push("fly");
       if (stars === 3 && !tips.length) tips.push("perfect");
-      return { stars, points: state.points + (stars - 1) * 100, money: state.dayMoney + bonus, bonus, onTime, happy, flights: stats.flights, landed: stats.landed, pax: stats.pax, tons: stats.tons,
-        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, eventsSolved: stats.eventsSolved, eventsMissed: stats.eventsMissed, specials: stats.specials, airlines, tips };
+      const basePoints = state.points + (stars - 1) * 100;
+      const themeResult = evaluateThemeBonus(S.theme, stats, basePoints, onTime, happy, airlines);
+      const themeMoney = themeResult?.money ?? 0, themePoints = themeResult?.points ?? 0;
+      return { stars, points: basePoints + themePoints, money: state.dayMoney + bonus + themeMoney, bonus, onTime, happy, flights: stats.flights, landed: stats.landed, pax: stats.pax, tons: stats.tons,
+        goArounds: stats.goArounds, bestChain: stats.bestChain, flown: stats.flown, bestLanding: stats.bestLanding, eventsSolved: stats.eventsSolved, eventsMissed: stats.eventsMissed, specials: stats.specials, theme: themeResult, airlines, tips };
     },
   };
 }

@@ -13,6 +13,13 @@ export const newCareer = (seed = 2412) => ({
 const item = (id, kind, tier, price, effect, { requires = [], rep = 0 } = {}) => ({ id, kind, tier, price, requires, rep, effect });
 /** Three steps of the same thing; each one needs the one before. */
 const steps = (id, kind, rows) => rows.map(([tier, price, effect], i) => item(`${id}:${i + 1}`, kind, tier, price, effect, { requires: i ? [`${id}:${i}`] : [] }));
+/** Tuned stand prices so cargo (tier 4) and widebody (tier 5) aprons actually open during the career instead of sitting unaffordable past tier 6. */
+const STAND_PRICES = {
+  Z4: 52000, Z3: 82000, Z5: 105000, Z6: 145000, Z7: 220000, Z2: 240000, Z12: 260000, Z11: 280000, Z10: 310000,
+  G05: 95000, G04: 135000, A2: 125000, A12: 85000, A14: 95000,
+  B8: 120000, B6: 130000, B9: 135000, B7: 105000, B5: 145000, B4: 110000, B3: 110000,
+  G03: 210000, G02: 230000, G01: 250000,
+};
 
 export const CATALOG = [
   // The next size of airport. `tier` is where you must be to see it.
@@ -21,7 +28,7 @@ export const CATALOG = [
   item("tier:4", "tier", 3, 60000, { tier: 4 }, { rep: 2.3 }),
   item("tier:5", "tier", 4, 130000, { tier: 5 }, { rep: 3.0 }),
   item("tier:6", "tier", 5, 260000, { tier: 6 }, { rep: 3.7 }),
-  ...STANDS.filter(stand => stand.price > 0).map(stand => item(`stand:${stand.id}`, "stand", stand.tier, stand.price, { stand: stand.id })),
+  ...STANDS.filter(stand => stand.price > 0).map(stand => item(`stand:${stand.id}`, "stand", stand.tier, STAND_PRICES[stand.id] ?? stand.price, { stand: stand.id })),
   ...Object.entries(AIRLINES).filter(([id]) => id !== "gutland").map(([id, airline]) => item(`airline:${id}`, "airline", airline.tier, [0, 1500, 6000, 15000, 32000, 60000][airline.tier], { airline: id })),
   ...steps("bags", "vehicle", [[1, 3500, { vehicle: "bags" }], [3, 26000, { vehicle: "bags" }], [5, 90000, { vehicle: "bags" }]]),
   ...steps("fuel", "vehicle", [[1, 4500, { vehicle: "fuel" }], [3, 30000, { vehicle: "fuel" }], [5, 100000, { vehicle: "fuel" }]]),
@@ -32,18 +39,18 @@ export const CATALOG = [
   ...steps("belt", "vehicle", [[4, 60000, { vehicle: "belt@cargo" }], [6, 180000, { vehicle: "belt@cargo" }]]),
   ...steps("cargoFuel", "vehicle", [[4, 50000, { vehicle: "fuel@cargo" }], [6, 150000, { vehicle: "fuel@cargo" }]]),
   ...steps("apron", "staff", [[2, 12000, { staff: "apron" }], [3, 45000, { staff: "apron" }], [5, 150000, { staff: "apron" }]]),
-  ...steps("dispatch", "staff", [[2, 16000, { staff: "dispatch" }], [4, 70000, { staff: "dispatch" }], [5, 180000, { staff: "dispatch" }]]),
+  ...steps("dispatch", "staff", [[2, 16000, { staff: "dispatch", drive: 0.05 }], [4, 70000, { staff: "dispatch", drive: 0.06 }], [5, 180000, { staff: "dispatch", drive: 0.07 }]]),
   ...steps("tower", "staff", [[3, 40000, { staff: "tower" }], [4, 110000, { staff: "tower" }], [6, 260000, { staff: "tower" }]]),
   ...steps("crew", "tech", [[2, 14000, { speed: 0.12 }], [4, 80000, { speed: 0.12 }], [6, 220000, { speed: 0.12 }]]),   // better ground crew: jobs take less time
   item("lights", "tech", 2, 18000, { pay: 0.05 }),
-  item("ils", "tech", 3, 65000, { calm: 1 }),                                    // a go-around annoys people only half as much
-  item("snow", "tech", 3, 30000, { snow: 1, events: -0.3 }),
+  item("ils", "tech", 3, 65000, { calm: 1, pay: 0.08, patience: 0.1 }),         // calmer go-arounds + all-weather reliability bonus
+  item("snow", "tech", 3, 30000, { snow: 1, events: 0.35, drive: 0.1 }),        // fewer regular disruptions + faster cleared service roads
   ...steps("terminal", "terminal", [[2, 24000, { pay: 0.1, patience: 0.05 }], [3, 85000, { pay: 0.1, patience: 0.05 }], [5, 240000, { pay: 0.15, patience: 0.05 }], [6, 600000, { pay: 0.15, patience: 0.05 }]]),
   ...steps("shops", "terminal", [[2, 15000, { pay: 0.06 }], [4, 90000, { pay: 0.08 }], [6, 300000, { pay: 0.1 }]]),
-  item("gardens", "look", 1, 2500, { happy: 0.02 }),
-  item("floodlights", "look", 2, 12000, { happy: 0.02 }),
-  item("terrace", "look", 3, 50000, { happy: 0.03 }),
-  item("tower2", "look", 5, 350000, { happy: 0.03 }),
+  item("gardens", "look", 1, 2500, { happy: 0.02, pay: 0.02 }),
+  item("floodlights", "look", 2, 12000, { happy: 0.02, pay: 0.03 }),
+  item("terrace", "look", 3, 50000, { happy: 0.03, pay: 0.05 }),
+  item("tower2", "look", 5, 350000, { happy: 0.03, pay: 0.08 }),
 ];
 export const CATALOG_BY_ID = Object.fromEntries(CATALOG.map(entry => [entry.id, entry]));
 
@@ -75,10 +82,10 @@ export function kitOf(career) {
   for (const id of career.owned) {
     const effect = CATALOG_BY_ID[id]?.effect;
     if (!effect) continue;
-    if (effect.stand) kit.stands.push(effect.stand);
+    if (effect.stand) { kit.stands.push(effect.stand); kit.pay += 0.015; }
     if (effect.vehicle) addVehicle(effect.vehicle, 1);
     if (effect.staff) kit.staff[effect.staff]++;
-    for (const key of ["speed", "pay", "patience", "calm", "happy", "events"]) if (effect[key]) kit[key] += effect[key];
+    for (const key of ["speed", "drive", "pay", "patience", "calm", "happy", "events"]) if (effect[key]) kit[key] += effect[key];
   }
   kit.boarding = 1 / kit.speed;
   return kit;

@@ -42,7 +42,7 @@ export function standOptions(S, c) {
   return S.kit.stands.map(id => STAND_BY_ID[id])
     .filter(s => s.kind === kind && fits(c.size, s.size) && !taken.has(s.id))
     .map(s => ({ id: s.id, way: wayLength(S, c.exit ? [c.exit] : F.EXITS[S.dir], s.id, c.size), stand: s })).filter(o => o.way < Infinity)
-    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + a.way - b.way)
+    .sort((a, b) => (SIZES[a.stand.size].rank - SIZES[b.stand.size].rank) * 2000 + (a.way - (a.stand.bridge ? 300 : 0)) - (b.way - (b.stand.bridge ? 300 : 0)))
     .map(o => o.id);
 }
 const wayCache = new Map();
