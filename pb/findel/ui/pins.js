@@ -80,7 +80,7 @@ export function createPins({ host, t, emit, insets }) {
     });
     if (spot.off) once(parts, 'angle', `${Math.round(spot.angle * 20)},${spot.w},${spot.h}`, () => {
       const cos = Math.cos(spot.angle), sin = Math.sin(spot.angle), cx = (spot.w - PIN) / 2, cy = (spot.h - PIN) / 2;
-      const reach = Math.min(spot.w / 2 / Math.max(1e-6, Math.abs(cos)), spot.h / 2 / Math.max(1e-6, Math.abs(sin))) + 4;
+      const reach = Math.min(spot.w / 2 / Math.max(1e-6, Math.abs(cos)), spot.h / 2 / Math.max(1e-6, Math.abs(sin))) + 12;
       parts.edge.style.transform = `translate(${Math.round(cx + cos * reach)}px,${Math.round(cy + sin * reach)}px) rotate(${spot.angle}rad)`;
     });
     // a thin lead from the tile to the plane, so a pin that was pushed aside still says whose it is

@@ -92,7 +92,8 @@ async function start() {
   let mode = 'title', sim = null, demo = null, kind = 'career', speed = 1, paused = false, chosen = null, signed = null, report = null, hand = null, cameraCard = false, cameraLeft = 0, daySeed = 1, runTicket = null;
   const owned = (c) => careers.kitOf(c || careers.newCareer()).stands, activeCareer = () => (kind === 'week' ? weekDayCareer : career);
   const spot = {};
-  let makeSim = null, log = [];                                   // how today was started and what the player did: for the look-ahead
+  let makeSim = null, log = [];
+  const paidFor = new Map();                                      // event id -> what solving it brought                                   // how today was started and what the player did: for the look-ahead
   let mine = null, view = 'overview', auto = null, usedCamera = false, turn = 0;       // the camera: the player's own view, what is on, who steers
   let calm = 0, hold = 0, ramp = 0, look = null, ahead = null, forced = false, lessonFor = 0, lessonId = null, cutAt = 0, asked = '', hovered = null;
   let lastSky = '', frozen = false, fading = null, welcome = null;
@@ -242,7 +243,7 @@ async function start() {
   const plane = (id) => sim && sim.state.planes.find((p) => p.id === id);
   const eventById = (id) => sim && sim.state.events.find((e) => e.id === id && !e.solving);
   const eventForPlane = (pid) => sim && sim.state.events.find((e) => e.plane === pid && !e.solving);
-  function send(cmd) { const r = sim.command(cmd); if (!r.ok) { const known = { noStand: 'noStand', noVehicle: 'noVehicle', busy: 'busy' }; if (known[r.reason]) ui.toast(known[r.reason]); } return r; }
+  function send(cmd) { const r = sim.command(cmd); if (!r.ok) { const known = { noStand: 'noStand', noVehicle: 'noVehicle', busy: 'busy' }; if (known[r.reason]) ui.toast(known[r.reason]); } else if (cmd.type === 'fix') { const list = sim.events(); paidFor.set(cmd.event, list.reduce((n, e) => n + (e.type === 'money' ? e.amount || 0 : 0), 0)); heard(list); } return r; }
   function openOrFixEvent(ev) {
     if (!ev || ev.solving) return;
     if (ev.choices && ev.choices.length > 1) { const p = ev.plane != null ? plane(ev.plane) : null; ui.eventSheet({ id: ev.id, kind: ev.kind, optional: ev.optional, flight: p ? p.flight : '', choices: ev.choices }); return; }
@@ -565,16 +566,14 @@ async function start() {
   if (window.Arcade && window.Arcade.onRestart) window.Arcade.onRestart(() => { if (mode === 'day' || mode === 'report') fade(() => { flyFlow.endFly(); extraFlow.cancel(); prepare(kind); }, { supersede: true }); else title(); });
 
   // ---- frame loop ----
-  let hurrying = false;
+  let hurrying = false; const two = {};
   function heard(list) {
-    let paid = 0;
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue; if (e.type === 'eventEnd' && !e.solved) continue;
       const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
       if (TICKED.has(e.type)) { const at = p && mode === 'day' && screenOf(p.id, two); if (at) ui.day.tick(at.sx, at.sy); }
-      else if (e.type === 'money') paid += e.amount || 0;
-      else if (e.type === 'eventEnd') ui.toast(paid > 0 ? 'eventDone' : 'eventDone0', { title: translate(lang.get(), `event.${e.kind}.title`), amount: paid });
-      else ui.toast(e.type, vars); if (!(e.type === 'eventStart' && e.optional) && !(hurrying && TICKED.has(e.type))) audio.play(e.type, vars); if (e.type === 'dayEnd') finish();
+      else if (e.type === 'eventEnd') { const paid = paidFor.get(e.event) || 0; ui.toast(paid > 0 ? 'eventDone' : 'eventDone0', { title: translate(lang.get(), `event.${e.kind}.title`), amount: paid }); }
+      else if (e.type !== 'money') ui.toast(e.type, vars); if (!(e.type === 'eventStart' && e.optional) && !(hurrying && TICKED.has(e.type))) audio.play(e.type, vars); if (e.type === 'dayEnd') finish();
     }
   }
   let hudTick = 0;
