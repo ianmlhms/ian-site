@@ -24,7 +24,7 @@ export function patchGloss(material, a, b, glow = false) {
 }
 
 const WARM = 0xffcf8a;
-export const skinMaterial = (THREE, map, glowMap) => patchGloss(new THREE.MeshStandardMaterial({ map, emissiveMap: glowMap, emissive: WARM, emissiveIntensity: 0, vertexColors: true, roughness: .4, metalness: 0 }), .035, .5);
+export const skinMaterial = (THREE, map, glowMap, metal = false) => patchGloss(new THREE.MeshStandardMaterial({ map, emissiveMap: glowMap, emissive: WARM, emissiveIntensity: 0, vertexColors: true, roughness: metal ? .24 : .4, metalness: metal ? .35 : 0 }), metal ? .08 : .035, metal ? .85 : .5);
 export const glassMaterial = (THREE) => patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, metalness: 0, emissive: WARM, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), .1, 1.1, true);
 /* vertex-coloured vehicles and people */
 export const paintMaterial = (THREE, opt = {}, glass = false) => patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: 0, ...opt }), .03, .3, glass);

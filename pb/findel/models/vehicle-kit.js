@@ -73,7 +73,7 @@ export function bag(b, at, i, part = 0, size = 1) {
   b.box(s, { at: add(at, [0, s[1] / 2, 0]), bevel: .06, color, part }); b.box([s[0] * .34, .05, .05], { at: add(at, [0, s[1] + .03, 0]), bevel: 0, color: C.dark, part });
   return s[1];
 }
-export function person(b, x, y, z, { vest = C.yellow, part = 0, sit = false } = {}) {
+export function person(b, x, y, z, { vest = C.yellow, hat = C.white, part = 0, sit = false } = {}) {
   const leg = sit ? .1 : .8; if (!sit) b.box([.2, .8, .34], { at: [x, y + .4, z], bevel: .05, color: rgb(0x2c3550), part });
-  b.box([.26, .62, .46], { at: [x, y + leg + .3, z], bevel: .09, color: vest, part }); b.lathe([x, y + leg + .62, z], [0, 1, 0], [[0, .06], [.05, .13], [.16, .15], [.26, .1], [.3, .01]], 7, { color: C.skin, part }); b.lathe([x, y + leg + .78, z], [0, 1, 0], [[0, .165], [.08, .15], [.16, .06], [.17, .004]], 7, { color: C.white, part });
+  b.box([.26, .62, .46], { at: [x, y + leg + .3, z], bevel: .09, color: vest, part }); b.lathe([x, y + leg + .62, z], [0, 1, 0], [[0, .06], [.05, .13], [.16, .15], [.26, .1], [.3, .01]], 7, { color: C.skin, part }); b.lathe([x, y + leg + .78, z], [0, 1, 0], [[0, .165], [.08, .15], [.16, .06], [.17, .004]], 7, { color: hat, part });
 }

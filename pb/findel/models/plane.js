@@ -3,8 +3,9 @@ import { TYPES, anchorPoints } from './types.js';
 import { Builder, lerp, clamp, range, rgb } from './geo.js';
 import { PartList, createRig, riggedMesh } from './rig.js';
 import { buildFuselage, buildCockpitGlass, buildWindows, sideUv, skinPatch } from './plane-body.js';
-import { buildFoil, wingFrame, stabFrame, finFrame, foilPoint, hinge } from './foil.js';
+import { buildFoil, wingFrame, stabFrame, finFrame, outFinFrame, foilPoint, hinge } from './foil.js';
 import { buildEngine, engineSpots } from './plane-engines.js';
+import { buildHeliParts } from './plane-heli.js';
 import { buildGear, poseGear } from './plane-gear.js';
 import { makeAtlas, paintLivery, paintGlow } from './livery.js';
 import { AIRLINE_ART } from './livery-art.js';
@@ -18,10 +19,15 @@ function buildLevel(spec, atlas, parts, near, cargo) {
   const f = atlas.f, b = new Builder(atlas.white), glass = new Builder(), blur = new Builder(), uvSide = sideUv(atlas, spec);
   buildFuselage(b, f, uvSide, near, parts); buildCockpitGlass(near ? glass : b, f, near, { color: GLASS, glow: .1 });
   if (near && spec.windows) buildWindows(glass, cargo ? { ...f, spec: { ...spec, windows: spec.windows.upper && { ...spec.windows, ...spec.windows.upper, upper: null } }, point: f.point.bind(f), phiAt: f.phiAt.bind(f) } : f, seeded(77));
-  for (const side of [1, -1]) { buildWing(b, spec, atlas, parts, side, near); buildStab(b, spec, atlas, parts, side, near); }
-  buildFin(b, spec, atlas, parts, uvSide(-1), near);
-  for (const spot of engineSpots(spec)) buildEngine(b, blur, spec, spot, atlas, parts, near);
-  buildGear(b, f, uvSide, parts, near); if (near) { buildDoors(b, f, uvSide, parts, cargo); antennas(b, f); }
+  if (spec.heli) {
+    buildHeliParts(b, blur, spec, atlas, parts, near);
+    buildFin(b, spec, atlas, parts, uvSide(-1), near);
+  } else {
+    for (const side of [1, -1]) { buildWing(b, spec, atlas, parts, side, near); buildStab(b, spec, atlas, parts, side, near); }
+    buildFin(b, spec, atlas, parts, uvSide(-1), near);
+    for (const spot of engineSpots(spec)) buildEngine(b, blur, spec, spot, atlas, parts, near);
+  }
+  buildGear(b, f, uvSide, parts, near); if (near) { buildDoors(b, f, uvSide, parts, cargo); if (!spec.heli) antennas(b, f); }
   return { b, glass, blur };
 }
 
@@ -46,9 +52,21 @@ function buildStab(b, spec, atlas, parts, side, near) {
 }
 
 function buildFin(b, spec, atlas, parts, uvLeft, near) {
-  const frame = finFrame(spec), low = spec.engines.some((e) => e.tailMount) ? spec.fin.top * .56 : spec.body.h * .5 + .35, cut = { t0: low, t1: frame.end * .975, c: .68 }, h = hinge(frame, cut), a = foilPoint(frame, cut.t0, .68, 0), e = foilPoint(frame, cut.t1, .68, 0);
-  cut.part = parts.add('rudder', h.pivot, [e[0] - a[0], e[1] - a[1], 0]);
-  buildFoil(b, frame, { t0: frame.start, t1: frame.end, step: (frame.end - frame.start) / (near ? 8 : 2), near, chordSteps: near ? 7 : 3, cuts: [cut], uv: (t, c, s) => uvLeft(foilPoint(frame, t, c, s)), colorUp: [1, 1, 1], colorLow: [1, 1, 1] });
+  const frame = finFrame(spec), low = spec.engines.some((e) => e.tailMount) ? spec.fin.top * .56 : spec.heli ? spec.fin.top : spec.body.h * .5 + .35;
+  const cuts = [];
+  if (!spec.heli) {
+    const cut = { t0: low, t1: frame.end * .975, c: .68 }, h = hinge(frame, cut), a = foilPoint(frame, cut.t0, .68, 0), e = foilPoint(frame, cut.t1, .68, 0);
+    cut.part = parts.add('rudder', h.pivot, [e[0] - a[0], e[1] - a[1], 0]); cuts.push(cut);
+  }
+  buildFoil(b, frame, { t0: frame.start, t1: frame.end, step: (frame.end - frame.start) / (near ? 8 : 2), near, chordSteps: near ? 7 : 3, cuts, uv: (t, c, s) => uvLeft(foilPoint(frame, t, c, s)), colorUp: [1, 1, 1], colorLow: [1, 1, 1] });
+  if (spec.fin.triple) {
+    for (const side of [1, -1]) {
+      const of = outFinFrame(spec, side), S = side > 0 ? 'R' : 'L', ocut = { t0: lerp(of.start, of.end, .12), t1: lerp(of.start, of.end, .88), c: .68 }, oh = hinge(of, ocut);
+      const oa = foilPoint(of, ocut.t0, .68, 0), oe = foilPoint(of, ocut.t1, .68, 0);
+      ocut.part = parts.add('rudder' + S, oh.pivot, [oe[0] - oa[0], oe[1] - oa[1], 0]);
+      buildFoil(b, of, { t0: of.start, t1: of.end, step: (of.end - of.start) / (near ? 6 : 2), near, chordSteps: near ? 5 : 2, cuts: [ocut], uv: (t, c, s) => uvLeft([foilPoint(of, t, c, s)[0], Math.max(spec.body.cy + spec.body.h * .55, foilPoint(of, t, c, s)[1]), 0]), colorUp: [1, 1, 1], colorLow: [1, 1, 1] });
+    }
+  }
   if (!spec.stab.tee) return;
   const y = spec.body.cy + spec.fin.top - .1, x = spec.gearX - spec.stab.X + .55, len = spec.stab.chord + 1.2;
   b.surf((u, v) => { const r = .27 * Math.sin(Math.PI * clamp(u * .96 + .02)) ** .55; return [x - u * len, y + Math.cos(v) * r * 1.15, Math.sin(v) * r]; }, range(near ? 9 : 4), range(near ? 10 : 6, 0, Math.PI * 2), { out: (p) => [0, p[1] - y, p[2]], uv: () => atlas.stab(.5, .5) });
@@ -63,9 +81,11 @@ function buildDoors(b, f, uvSide, parts, cargo) {
     skinPatch(b, f, side, box(1), .05, 3, 6, { uv: uvSide(side), part }); skinPatch(b, f, side, box(1), .045, 3, 6, { color: rgb(0xc8ccca), part, out: [0, 0, -side] });
   };
   if (d.noseX) { if (d.cargo) make('cargo', (d.cargo.X0 + d.cargo.X1) / 2, -1, d.cargo.X1 - d.cargo.X0, d.cargo.y0, d.cargo.y1, true); return; }
-  make('front', d.front, -1, d.w, d.sill, d.sill + d.h); if (d.rear && !cargo) make('rear', d.rear, -1, d.w, d.sill, d.sill + d.h);
+  make('front', d.front, -1, d.w, d.sill, d.sill + d.h); if (d.slide) make('rear', d.front, 1, d.w, d.sill, d.sill + d.h);
+  else if (d.rear && !cargo) make('rear', d.rear, -1, d.w, d.sill, d.sill + d.h);
   if (d.cargo) make('cargo', (d.cargo.X0 + d.cargo.X1) / 2, -1, d.cargo.X1 - d.cargo.X0, d.cargo.y0, d.cargo.y1, true);
-  if (spec.size === 'S') make('hold', d.hold, 1, 1.1, d.sill, d.sill + 1.35, true); else for (const [n, X] of [['holdA', d.hold], ['holdB', d.holdRear]]) make(n, X, 1, spec.length > 50 ? 2.7 : 1.8, -spec.body.h * .43, -spec.body.h * .14, true);
+  if (spec.size === 'S') { if (d.hold) make('hold', d.hold, 1, spec.heli ? .75 : 1.1, spec.heli ? -.55 : d.sill, (spec.heli ? -.55 : d.sill) + (spec.heli ? .85 : 1.35), true); }
+  else for (const [n, X] of [['holdA', d.hold], ['holdB', d.holdRear]]) make(n, X, 1, spec.length > 50 ? 2.7 : 1.8, -spec.body.h * .43, -spec.body.h * .14, true);
 }
 
 function antennas(b, f) {
@@ -85,6 +105,17 @@ function typeAssets(THREE, type, cargo) {
 
 function planeLamps(spec, f) {
   const x = spec.gearX, cy = spec.body.cy, k = spec.length > 50 ? 1.35 : spec.size === 'S' ? .8 : 1, out = [], beams = [], nose = spec.gear.nose;
+  if (spec.heli) {
+    for (const side of [1, -1]) {
+      const tip = [x - 5.8, cy - .62, side * 1.84];
+      out.push({ at: tip, tint: side > 0 ? [.1, 1, .35] : [1, .1, .06], size: .45, kind: LAMP.nav, aim: [.7, 0, side * .7] }, { at: tip, tint: [1, 1, 1], size: 1.5, kind: LAMP.strobe, aim: [0, 0, side] });
+    }
+    const lamp = [x - 1.1, cy - 1.14, 0]; out.push({ at: lamp, tint: [1, .97, .88], size: 1.4, kind: LAMP.landing, aim: [1, 0, 0] }); beams.push({ at: lamp, to: [lamp[0] + 24, .35, 0], r: 3.0 });
+    out.push({ at: [x - f.L - .2, cy + spec.fin.top, 0], tint: [1, .12, .06], size: 1.4, kind: LAMP.beacon }, { at: [x - 9.85, cy + .96, 0], tint: [1, .12, .06], size: 1.3, kind: LAMP.beacon });
+    out.push({ at: [x - f.L - .35, cy + .4, 0], tint: [1, 1, .95], size: .36, kind: LAMP.nav, aim: [-1, 0, 0] });
+    out.push({ at: [x - nose.X + .25, nose.r + .28, 0], tint: [1, .97, .88], size: .9, kind: LAMP.taxi, aim: [1, 0, 0] });
+    return [out, beams];
+  }
   for (const side of [1, -1]) {
     const w = wingFrame(spec, side), t = foilPoint(w, w.tip * .995, .06, 0), end = foilPoint(w, w.tip * .995, .96, 0), root = w(spec.body.w * .5 + (spec.wing.high ? 1.2 : .9)).le;
     out.push({ at: t, tint: side > 0 ? [.1, 1, .35] : [1, .1, .06], size: .5 * k, kind: LAMP.nav, aim: [.7, 0, side * .7] }, { at: t, tint: [1, 1, 1], size: 2.1 * k, kind: LAMP.strobe, aim: [0, 0, side] }, { at: end, tint: [1, 1, .95], size: .36 * k, kind: LAMP.nav, aim: [-1, 0, 0] });
@@ -115,7 +146,8 @@ const NEAR_LENGTHS = { low: 1.6, medium: 2.4, high: 4 };
 export function createPlane(THREE, { type, airline = 'gutland', quality = 'medium', level = 'auto' }) {
   if (!TYPES[type]) throw new Error('unknown plane type ' + type);
   const cargo = !!(TYPES[type].cargo || AIRLINE_ART[airline]?.cargo), a = typeAssets(THREE, type, cargo), spec = a.spec, l = livery(THREE, type, airline, quality), glow = glowMap(THREE, type, cargo), rig = createRig(THREE, a.parts), by = a.parts.byName;
-  const nearMat = skinMaterial(THREE, l.base, glow), farMat = skinMaterial(THREE, l.base, glow), glassMat = glassMaterial(THREE), blurMat = a.blur && propBlurMaterial(THREE);
+  const metal = !!(spec.metal && !(typeof airline === 'string' && airline.startsWith('special-')));
+  const nearMat = skinMaterial(THREE, l.base, glow, metal), farMat = skinMaterial(THREE, l.base, glow, metal), glassMat = glassMaterial(THREE), blurMat = a.blur && propBlurMaterial(THREE);
   const root = new THREE.Group(), near = new THREE.Group(), far = riggedMesh(THREE, a.far, farMat, rig), skin = riggedMesh(THREE, a.near, nearMat, rig), glass = riggedMesh(THREE, a.glass, glassMat, rig);
   glass.castShadow = false; near.add(skin, glass); skin.onBeforeRender = () => { nearMat.map = sharpMap(THREE, l); };
   if (level === 'auto') { const lod = new THREE.LOD(); lod.addLevel(near, 0); lod.addLevel(far, spec.length * (NEAR_LENGTHS[quality] ?? 2.4) + 20, .06); root.add(lod); } else root.add(level === 'near' ? near : far);
@@ -128,19 +160,22 @@ export function createPlane(THREE, { type, airline = 'gutland', quality = 'mediu
 }
 
 function planeAnim({ rig, by, spec, lamps, blur, blurMat, setCabin }) {
-  const engines = engineSpots(spec), prop = !!spec.engines[0].prop, S = ['R', 'L'], P = lamps.power; let spin = 0, speed = 0, gearDown = 1, cabin = -1;
+  const engines = engineSpots(spec), prop = !!(spec.engines[0].prop || spec.heli), heli = !!spec.heli, S = ['R', 'L'], P = lamps.power; let spin = 0, speed = 0, gearDown = 1, cabin = -1;
   const surface = (name, v) => { if (by[name] !== undefined) rig.set(by[name], v); };
   return {
     /* 0 up .. 1 down */
     gear(v) { gearDown = clamp(v); poseGear(rig, by, spec, gearDown); },
     /* 0 clean .. 1 landing: the flaps run out and back, then turn down */
-    flaps(v) { const q = clamp(v); for (const s of S) spec.wing.flap.forEach(([t0, , c], i) => { const st = spec.wing.stations, ch = lerp(st[1][2], st[2][2], clamp((t0 - st[1][0]) / (st[2][0] - st[1][0]))) * (1 - c) * (i ? 1 : 1.35); rig.set(by['flap' + s + i], q * .62, 1, -ch * .42 * Math.min(1, q * 1.6), -ch * .13 * q, 0); }); },
+    flaps(v) { if (heli) return; const q = clamp(v); for (const s of S) spec.wing.flap.forEach(([t0, , c], i) => { const st = spec.wing.stations, ch = lerp(st[1][2], st[2][2], clamp((t0 - st[1][0]) / (st[2][0] - st[1][0]))) * (1 - c) * (i ? 1 : 1.35); rig.set(by['flap' + s + i], q * .62, 1, -ch * .42 * Math.min(1, q * 1.6), -ch * .13 * q, 0); }); },
     /* power 0..1, 0 = off. dt in seconds */
     engines(power, dt = 0) {
       speed += (clamp(power) - speed) * Math.min(1, dt * 1.6); if (dt === 0) speed = clamp(power);
-      const run = speed > .02 ? .25 + speed * .75 : speed * 12; spin = (spin + dt * run * (prop ? 26 : 15)) % (Math.PI * 2); const fast = clamp((run - .2) * 5);
-      engines.forEach((e) => { const dir = e.side; if (dt) rig.set(by['fan' + e.id], spin * dir + e.id, prop && fast > .6 ? 0 : 1); if (prop) rig.set(by['cone' + e.id], spin * dir); if (by['blur' + e.id] !== undefined) rig.set(by['blur' + e.id], prop ? spin * .31 : 0, fast > .5 ? 1 : 0); });
-      if (blur) { blur.visible = fast > .02; blurMat.opacity = fast * .9; }
+      const run = speed > .02 ? .25 + speed * .75 : speed * 12; spin = (spin + dt * run * (heli ? 22 : prop ? 26 : 15)) % (Math.PI * 2); const fast = clamp((run - .2) * 5);
+      if (heli) {
+        if (dt) { rig.set(by.fan0, spin, 1); rig.set(by.fan1, spin * 3.1, fast > .72 ? 0 : 1); }
+        rig.set(by.blur0, spin * .28, fast > .35 ? 1 : 0); rig.set(by.blur1, spin * .65, fast > .35 ? 1 : 0);
+      } else engines.forEach((e) => { const dir = e.side; if (dt) rig.set(by['fan' + e.id], spin * dir + e.id, prop && fast > .6 ? 0 : 1); if (prop) rig.set(by['cone' + e.id], spin * dir); if (by['blur' + e.id] !== undefined) rig.set(by['blur' + e.id], prop ? spin * .31 : 0, fast > .5 ? 1 : 0); });
+      if (blur) { blur.visible = fast > .02; blurMat.opacity = fast * (heli ? .45 : .9); }
     },
     lights({ nav = 0, beacon = 0, landing = 0, cabin: c = 0 } = {}, t = 0) {
       const flash = (p, w, off = 0) => { const q = ((t + off) % p + p) % p; return q < w ? 1 : 0; };
@@ -150,11 +185,14 @@ function planeAnim({ rig, by, spec, lamps, blur, blurMat, setCabin }) {
     /* passenger doors, holds, cargo and nose door together */
     doors(v) {
       const q = clamp(v), out = clamp(q * 3), slide = clamp((q - .25) / .75), big = spec.doors.noseX ? 1 : 0; if (big && by.nose !== undefined) rig.set(by.nose, q * q * (3 - 2 * q) * 1.38);
-      for (const n of ['front', 'rear']) if (by['door' + n] !== undefined) { rig.set(by['hole' + n], 0, q > .02 ? 1 : 0); rig.set(by['door' + n], 0, q > .02 ? 1 : 0, slide * spec.doors.w * 1.12, 0, -out * .22); }
+      for (const n of ['front', 'rear']) if (by['door' + n] !== undefined) {
+        const s = spec.doors.slide && n === 'rear' ? 1 : -1;
+        rig.set(by['hole' + n], 0, q > .02 ? 1 : 0); rig.set(by['door' + n], 0, q > .02 ? 1 : 0, (spec.doors.slide ? -slide : slide) * spec.doors.w * 1.05, 0, s * out * .18);
+      }
       for (const n of ['hold', 'holdA', 'holdB', 'cargo']) if (by['door' + n] !== undefined) { const side = n === 'cargo' ? -1 : 1; rig.set(by['hole' + n], 0, q > .02 ? 1 : 0); rig.set(by['door' + n], -side * q * (n === 'cargo' ? 2.4 : 2.1), q > .02 ? 1 : 0, 0, .02, 0); }
     },
     steer(rad) { rig.set(by.steer, -rad); },
     /* controls -1..1: rudder + = nose right, elevator + = nose up, aileron + = roll right */
-    rudder(v) { surface('rudder', v * .42); }, elevator(v) { surface('elevR', -v * .4); surface('elevL', -v * .4); }, aileron(v) { surface('ailR', -v * .36); surface('ailL', v * .36); },
+    rudder(v) { surface('rudder', v * .42); surface('rudderR', v * .42); surface('rudderL', v * .42); }, elevator(v) { surface('elevR', -v * .4); surface('elevL', -v * .4); }, aileron(v) { surface('ailR', -v * .36); surface('ailL', v * .36); },
   };
 }
