@@ -38,11 +38,12 @@ export function report({ t }, d = {}) {
     return `<div class="fi-sheet fi-narrow fi-result fi-simple">
       <h2 id="fi-screen-title">${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
       <div class="fi-big3">
-        <div>${icon('plane')}${count(r.flights ?? 0, 'n')}<small>${esc(t('report.flights'))}</small></div>
+        <div>${icon('plane')}${count(Math.max(r.landed ?? 0, r.flights ?? 0), 'n')}<small>${esc(t('report.planes'))}</small></div>
         <div>${icon('smile')}${count(percent(r.happy ?? 0), 'pct')}<small>${esc(t('report.happy'))}</small></div>
         <div>${icon('coin')}${count((r.money ?? 0) + extra, 'money')}<small>${esc(t('report.money'))}</small></div>
       </div>
       ${hands}
+      ${(r.bonus ?? 0) + extra > 0 ? `<p class="fi-try">${icon('coin')}<span>${esc(t('report.bonus', { money: moneyText((r.bonus ?? 0) + extra) }))}</span></p>` : ''}
       <p class="fi-well">${icon('check')}<span><b>${esc(t('report.well'))}</b> ${esc(t(`well.${well}`))}</span></p>
       <p class="fi-try">${icon('lights')}<span><b>${esc(t('report.try'))}</b> ${esc(t(tips.find(k => k !== 'tip.perfect') ?? 'report.tryMore'))}</span></p>
       <div class="fi-actions">${toShop}</div></div>`;

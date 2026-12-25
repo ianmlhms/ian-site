@@ -279,6 +279,7 @@ export default {
   'guide.done': 'All bought. On to the next day!',
   'report.hands1': 'You did 1 thing yourself: +{money}',
   'report.hands': 'You did {n} things yourself: +{money}',
+  'report.planes': 'Planes', 'report.bonus': 'Bonus for a good day: +{money}',
   'report.well': 'Went well:',
   'report.try': 'Try tomorrow:',
   'report.tryMore': 'Do more yourself: it brings extra money.',
