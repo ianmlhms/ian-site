@@ -493,6 +493,19 @@ test('fuel: 3D contract lifecycle', () => {
   assert.equal(res?.stars, 3, JSON.stringify(res));
 });
 
+test('takeoff: holding Gas never lifts off by itself, a new press does', () => {
+  const THREE = makeMockThree();
+  const ctl = { x: 0, y: 0, action: 1 };
+  const act = createTakeoff({ THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), models: makeMockModels(THREE), input: ctl, preset: 'prop', seed: 1, onDone: () => {} });
+  const run = (s) => { for (let i = 0; i < s * 30; i++) act.update(1 / 30); };
+  for (let i = 0; i < 1800 && act.sim.phase !== 'rotate'; i++) act.update(1 / 30);
+  run(1.5);
+  assert.equal(act.sim.body.ground, true, 'lifted off with Gas held');
+  ctl.action = 0; run(0.2); ctl.action = 1; run(3);
+  assert.equal(act.sim.body.ground, false, 'a new press did not lift off');
+  act.dispose();
+});
+
 test('catalog: index.js lists all 7 activities with valid keys, unlock tiers, and capped rewards', () => {
   assert.equal(ACTIVITIES.length, 7);
   assert.equal(EXTRA_ACTIVITIES.length, 7);

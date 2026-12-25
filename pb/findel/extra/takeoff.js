@@ -82,7 +82,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
 
   let viewMode = 'chase'; // chase | cockpit
   let holdThrust = false, tapped = false; // a tap shorter than one frame still counts
-  let wasDown = false, wasUp = false, pulled = false, pulledUp = false;
+  let wasDown = false, pulled = false, pulledUp = false;
   let paused = false;
   let disposed = false;
   let finishedSent = false;
@@ -220,11 +220,11 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       const gas = inp.action > 0.5 || holdThrust || tapped;
       tapped = false;
       if (ss.phase === 'rotate') {
-        // lifting off is a new press of „Erop“ or a new push up: a thumb still on „Gas“ does not count
+        // lifting off is a new press of „Erop“ or a push up: a thumb still on „Gas“ does not count
         if (!wasDown && gas) pulled = true;
-        if (!wasUp && inp.y > 0.15) pulledUp = true;
+        if (inp.y > 0.15) pulledUp = true;
       }
-      wasDown = gas; wasUp = inp.y > 0.15;
+      wasDown = gas;
       inBuf.y = ss.phase === 'rotate' || ss.phase === 'roll' ? (pulled ? 0.7 : pulledUp ? inp.y : Math.min(0, inp.y)) : inp.y;
       inBuf.action = ss.phase === 'rotate' ? (pulled ? 1 : 0) : gas ? 1 : 0;
       ss.step(stepDt, inBuf);
