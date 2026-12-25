@@ -34,13 +34,32 @@ for (const [type, spec] of Object.entries(M.PLANE_TYPES)) {
     assert.ok(calls <= (level === 'near' ? 4 : 3), `${name} draw calls ${calls}`);
     if (airline === 'gutland') { if (level === 'near') { nearTris = stats.near; nearCalls = calls; } else { farTris = stats.far; farCalls = calls; } }
     anim.gear(0); assert.ok(bounds(body).min.y > .3, name + ' wheels are up');
-    anim.gear(1); anim.flaps(1); anim.doors(1); anim.engines(1, .1); anim.steer(.3); anim.rudder(1); anim.elevator(1); anim.aileron(1);
+    anim.gear(1); anim.flaps(1); anim.doors(1);
+    const rotBefore = body.skeleton.boneMatrices.slice();
+    anim.engines(1, .1); anim.steer(.3); anim.rudder(1); anim.elevator(1); anim.aileron(1);
     anim.lights({ nav: 1, beacon: 1, landing: 1, cabin: 1 }, 1); bounds(body);
+    if (level === 'near' && airline === 'gutland') {
+      let moved = 0; for (let i = 0; i < rotBefore.length; i++) if (Math.abs(rotBefore[i] - body.skeleton.boneMatrices[i]) > 1e-4) moved++;
+      assert.ok(moved > 0, name + ' animates rotors/surfaces');
+    }
     for (const [k, a] of Object.entries(anchors)) assert.ok(b.clone().expandByScalar(.3).containsPoint(a), `${name} anchor ${k} is on the plane`);
     anim.dispose();
   }
   const c = M.createCockpit(THREE, { type }); c.userData.anim.yoke(.3, -.2); c.userData.anim.throttle(.6); c.userData.anim.lights(1); c.userData.anim.dispose();
   planeRows.push({ type, nearTris, nearCalls, farTris, farCalls });
+}
+/* verify big-engine intake lips have outward/forward front normals and inward duct normals */
+const { buildEngine, engineSpots } = await import('./plane-engines.js'), { Builder } = await import('./geo.js'), { PartList } = await import('./rig.js'), { makeAtlas } = await import('./livery.js');
+for (const type of ['wide', 'freighter', 'jumbo']) {
+  const spec = M.PLANE_TYPES[type], b = new Builder(), spot = engineSpots(spec)[0];
+  buildEngine(b, null, spec, spot, makeAtlas(spec), new PartList(), true);
+  let frontOk = 0, ductBad = 0;
+  for (let i = 0; i < b.part.length; i++) {
+    const px = b.pos[i * 3], py = b.pos[i * 3 + 1], pz = b.pos[i * 3 + 2], nx = b.nor[i * 3], ny = b.nor[i * 3 + 1], nz = b.nor[i * 3 + 2], r = Math.hypot(py - spot.y, pz - spot.z);
+    if (px > spot.x + .005 * spot.e.len && r > .8 * spot.e.r && r < .89 * spot.e.r) { assert.ok(nx > .3, type + ' lip front normal'); frontOk++; }
+    if (px < spot.x - .04 * spot.e.len && px > spot.x - .18 * spot.e.len && r > .75 * spot.e.r && r < .79 * spot.e.r && ny * (spot.y - py) + nz * (spot.z - pz) < -.01) ductBad++;
+  }
+  assert.ok(frontOk >= 28 && ductBad === 0, `${type} smooth engine lip check failed (${frontOk}, ${ductBad})`);
 }
 /* verify all three seasonal special liveries actually painted their unique markings */
 for (const mark of ['FUSSBALL', 'LX-GOL', 'CHRËSCHTDAG', 'LX-XMS', 'WELTRAUM', 'LX-SPC']) assert.ok(paintedTexts.includes(mark), 'seasonal livery text ' + mark);

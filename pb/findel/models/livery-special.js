@@ -13,8 +13,10 @@ const sweep = (c, g, X0, X1, color, bulge = .35) => {
 };
 const finAt = (g, k) => { const Y = g.main + (g.fin.top - g.main) * k; return [g.fin.mid(Y), Y]; };
 const titleBox = (g, extra = {}) => {
-  const q = g.spec.doors.cargo, X = Math.max(g.spec.doors.front + g.spec.doors.w + g.L * .025, q && q.X1 < g.L / 2 ? q.X1 + .9 : 0), row = g.windowY + g.h * .07;
-  return g.cargo ? { X, Y: g.main * (g.upper ? .1 : .2), cap: g.main * .56, max: g.L * .26, ...extra } : { X, Y: row + (g.main * .9 - row) * .5, cap: (g.main - row) * .56, max: g.L * .3, ...extra };
+  if (g.spec.heli) return { X: 6.1, Y: .24, cap: .36, max: 3.4, ...extra };
+  const q = g.spec.doors.cargo, X = Math.max(g.spec.doors.front + g.spec.doors.w + g.L * .025, q && q.X1 < g.L / 2 ? q.X1 + .9 : 0);
+  const arch = g.spec.body.arch ? g.spec.body.arch * .45 : 0, row = g.windowY + arch + g.h * .07;
+  return g.cargo ? { X, Y: g.main * (g.upper ? .1 : .2), cap: g.main * .56, max: g.L * .26, ...extra } : { X, Y: row + (g.main * .9 + arch - row) * .5, cap: (g.main + arch - row) * .56, max: g.L * .3, ...extra };
 };
 const winglet = (base, emblem, r = .34, y = .45) => (c, w, h) => {
   c.fillStyle = base; c.fillRect(0, 0, w, h); c.save(); c.translate(w * .5, h * y); c.scale(w * r, h * r * .85); emblem(c); c.restore();

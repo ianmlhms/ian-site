@@ -45,9 +45,9 @@ function paintHeliRescue(c, g, side) {
   /* high-visibility red chevrons along the tail boom */
   c.fillStyle = '#d9261c';
   for (let i = 0; i < 3; i++) { const x = L * (.66 + i * .075); c.beginPath(); c.moveTo(x, m * .04); c.lineTo(x + .42, m * .04); c.lineTo(x + .75, m * .65); c.lineTo(x + .33, m * .65); c.closePath(); c.fill(); }
-  /* white disc with red rescue cross on cabin side and universal 112 */
-  c.fillStyle = '#ffffff'; c.beginPath(); c.arc(4.7, -.26, .42, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#d9261c'; c.fillRect(4.58, -.54, .24, .56); c.fillRect(4.42, -.38, .56, .24);
+  /* white disc with red rescue cross on lower sliding door and universal 112 */
+  c.fillStyle = '#ffffff'; c.beginPath(); c.arc(4.7, -.34, .32, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#d9261c'; c.fillRect(4.61, -.56, .18, .44); c.fillRect(4.48, -.43, .44, .18);
   lettering(c, side, '112', { X: 6.15, Y: .12, cap: .52, font: 'heavy', weight: 900, color: '#d9261c', stroke: '#ffffff' });
   lettering(c, side, 'LX-H12', { X: 9.2, Y: .18, cap: .26, font: 'clean', weight: 700, color: '#1b1f26' });
 }
@@ -68,7 +68,7 @@ function paintOldieMetal(c, g, side, art) {
   c.fillStyle = 'rgba(255,255,255,.1)';
   for (let X = 4; X < L - 3; X += 2.8) if (Math.round(X) % 2) c.fillRect(X, g.bot, 1.35, g.top - g.bot);
   /* matte anti-glare strip ahead of windscreen */
-  c.fillStyle = '#252b27'; c.beginPath(); c.moveTo(0, -.1 + cyAt(0)); c.lineTo(2.4, .95 + cyAt(2.4)); c.lineTo(2.4, 1.7 + cyAt(2.4)); c.lineTo(0, .5 + cyAt(0)); c.closePath(); c.fill();
+  c.fillStyle = '#252b27'; c.beginPath(); c.moveTo(0, -.12 + cyAt(0)); c.lineTo(1.75, .72 + cyAt(1.75)); c.lineTo(1.75, 1.08 + cyAt(1.75)); c.lineTo(0, .35 + cyAt(0)); c.closePath(); c.fill();
   /* classic 1950s spear cheatline along the window belt in the airline's colour */
   const accent = art.engine?.color || '#146c3a', trim = art.engine?.band || '#d9a93f';
   const belt = (dy, h, col) => {
@@ -162,7 +162,12 @@ function details(c, g, f, side, art, skipReg = false) {
   c.lineWidth = 1.6 * px; c.strokeStyle = 'rgba(40,48,60,.3)'; c.beginPath(); c.ellipse(spec.body.h * .1, -spec.body.h * .12, spec.body.h * .2, spec.body.h * .46, 0, -1.3, 1.3); c.stroke();
   const door = (X, Y, w, h, line2 = ink) => { const r = Math.min(w, h) * .2; c.strokeStyle = line2; c.lineWidth = 2 * px; c.beginPath(); c.roundRect(X - w / 2, Y, w, h, r); c.stroke(); };
   const ring = art.darkDoors ? 'rgba(255,255,255,.65)' : 'rgba(28,34,46,.5)';
-  for (const X of [d.front, d.rear]) if (X != null && !(X === d.rear && g.cargo)) { door(X, d.sill, d.w, d.h, ring); if (!spec.heli) { c.fillStyle = 'rgba(20,26,36,.8)'; c.beginPath(); c.ellipse(X, d.sill + d.h * .66, .09, .13, 0, 0, 7); c.fill(); } }
+  for (const X of [d.front, d.rear]) if (X != null && !(X === d.rear && g.cargo)) {
+    door(X, d.sill, d.w, d.h, ring);
+    c.fillStyle = 'rgba(20,26,36,.84)'; c.beginPath();
+    if (spec.heli) c.roundRect(X - .44, .18 - .25, .88, .5, .1); else c.ellipse(X, d.sill + d.h * .66, .09, .13, 0, 0, 7);
+    c.fill();
+  }
   if (spec.size === 'S') { if (d.hold) door(d.hold, spec.heli ? -.55 : d.sill, spec.heli ? .75 : 1.1, spec.heli ? .85 : 1.35, ring); } else if (side > 0) for (const X of [d.hold, d.holdRear]) door(X, -m * .86, g.big ? 2.7 : 1.8, m * .58);
   if (d.cargo && side < 0) { const q = d.cargo; door((q.X0 + q.X1) / 2, q.y0, q.X1 - q.X0, q.y1 - q.y0, ring); }
   if (d.noseX) { c.lineWidth = 2.4 * px; c.strokeStyle = ink; line(c, 4.2, g.bot, 4.2, 3.6); }
@@ -187,5 +192,9 @@ export function paintGlow(canvas, type, cargo) {
   for (const r of [...(cargo ? [] : [w]), ...(w.upper ? [{ ...w, ...w.upper }] : [])]) for (let X = r.from, i = 0; X <= r.to; X += r.pitch, i++) for (const side of [-1, 1]) {
     const dy = a.f.arch ? Math.sin(Math.PI * Math.max(0, Math.min(1, X / a.f.L))) ** 1.3 * a.f.arch - a.f.arch * .28 : 0;
     const [u, v] = a.side(X, r.y + dy, side), q = (i * 7 + side) % 9; c.fillStyle = q === 3 ? '#2a1d0c' : q === 5 ? '#7a5a2c' : '#ffd994'; c.fillRect((u * W - w.w * a.S / 2) * k, ((1 - v) * H - w.h * a.S / 2) * k, w.w * a.S * k, w.h * a.S * k);
+  }
+  if (spec.heli) for (const side of [-1, 1]) {
+    const [u, v] = a.side(spec.doors.front, .18, side); c.fillStyle = '#ffd994';
+    c.fillRect((u * W - .44 * a.S) * k, ((1 - v) * H - .25 * a.S) * k, .88 * a.S * k, .5 * a.S * k);
   }
 }

@@ -60,11 +60,16 @@ function buildFin(b, spec, atlas, parts, uvLeft, near) {
   }
   buildFoil(b, frame, { t0: frame.start, t1: frame.end, step: (frame.end - frame.start) / (near ? 8 : 2), near, chordSteps: near ? 7 : 3, cuts, uv: (t, c, s) => uvLeft(foilPoint(frame, t, c, s)), colorUp: [1, 1, 1], colorLow: [1, 1, 1] });
   if (spec.fin.triple) {
+    const f0 = spec.body.h * .52, f1 = spec.fin.top - .08, cf = finFrame(spec);
     for (const side of [1, -1]) {
       const of = outFinFrame(spec, side), S = side > 0 ? 'R' : 'L', ocut = { t0: lerp(of.start, of.end, .12), t1: lerp(of.start, of.end, .88), c: .68 }, oh = hinge(of, ocut);
       const oa = foilPoint(of, ocut.t0, .68, 0), oe = foilPoint(of, ocut.t1, .68, 0);
       ocut.part = parts.add('rudder' + S, oh.pivot, [oe[0] - oa[0], oe[1] - oa[1], 0]);
-      buildFoil(b, of, { t0: of.start, t1: of.end, step: (of.end - of.start) / (near ? 6 : 2), near, chordSteps: near ? 5 : 2, cuts: [ocut], uv: (t, c, s) => uvLeft([foilPoint(of, t, c, s)[0], Math.max(spec.body.cy + spec.body.h * .55, foilPoint(of, t, c, s)[1]), 0]), colorUp: [1, 1, 1], colorLow: [1, 1, 1] });
+      buildFoil(b, of, {
+        t0: of.start, t1: of.end, step: (of.end - of.start) / (near ? 6 : 2), near, chordSteps: near ? 5 : 2, cuts: [ocut],
+        uv: (t, c) => { const u = clamp((t - of.start) / (of.end - of.start)), y = lerp(f0, f1, u), fr = cf(y); return uvLeft([fr.le[0] - fr.chord * c, spec.body.cy + y, 0]); },
+        colorUp: [1, 1, 1], colorLow: [1, 1, 1],
+      });
     }
   }
   if (!spec.stab.tee) return;
