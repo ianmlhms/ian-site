@@ -115,14 +115,15 @@ export function createHud({ text, act }) {
     call(word) { call.textContent = word; call.className = "ff-call"; void call.offsetWidth; call.className = "ff-call go"; },
     rolling(on) { once(brake, "hidden", !on); if (on) lever.hidden = keys.hidden = true; },
     movie(on) { root.classList.toggle("ff-bars", on); skip.hidden = !on; if (on) { bar.hidden = lever.hidden = keys.hidden = brake.hidden = pad.hidden = true; hint.hidden = true; shown = ""; call.className = "ff-call"; } },
-    card(r, { again }) {
+    card(r, { again, zone }) {
       bar.hidden = lever.hidden = keys.hidden = brake.hidden = pad.hidden = hint.hidden = skip.hidden = true; root.classList.remove("ff-bars");
       const row = (ok, key, value) => `<div class="ff-row${ok ? " yes" : ""}">${icon("star")}<span>${text(key)}</span><span>${value}</span></div>`;
       const title = !r.landed ? "aroundTitle" : r.hard ? "s0" : r.stars === 3 ? "s3" : r.stars === 2 ? "s2" : r.stars === 1 ? "s1" : "s0b";
-      const tip = r.landed && r.stars < 3 ? (!r.soft ? "tipSoft" : !r.centre ? "tipCentre" : r.dist < APPROACH.zone[0] ? "tipShort" : "tipLong") : "";
+      const zoneRange = zone || APPROACH.zone;
+      const tip = r.landed && r.stars < 3 ? (!r.soft ? "tipSoft" : !r.centre ? "tipCentre" : r.dist < zoneRange[0] ? "tipShort" : "tipLong") : "";
       const buttons = `${again ? `<button type="button" class="fi-b big${r.landed && r.stars === 3 ? "" : " primary"}" data-f="again">${text("again")}</button>` : ""}<button type="button" class="fi-b big${again && !(r.landed && r.stars === 3) ? "" : " primary"}" data-f="ok">${text("ok")}</button>`;
       host.innerHTML = `<div class="ff-card" role="dialog" aria-label="${text(title)}"><header><h2>${text(title)}</h2>${r.landed ? `<div class="ff-stars" role="img" aria-label="${r.stars}/3">${[0, 1, 2].map((i) => `<span class="${i < r.stars ? "on" : ""}" style="--i:${i}">${icon("star")}</span>`).join("")}</div>` : ""}</header>
-        ${r.landed ? `${map(r)}<div class="ff-rows">${row(r.soft, "soft", `${r.vs.toFixed(1)} m/s`)}${row(r.centre, "centre", `${Math.abs(r.offset).toFixed(0)} m`)}${row(r.zone, "zone", `${Math.round(r.dist)} m`)}</div>${tip ? `<p class="ff-tip">${text(tip)}</p>` : ""}` : `<p class="ff-text">${text(`r_${r.reason || "player"}`)}</p>`}
+        ${r.landed ? `${map(r, zoneRange)}<div class="ff-rows">${row(r.soft, "soft", `${r.vs.toFixed(1)} m/s`)}${row(r.centre, "centre", `${Math.abs(r.offset).toFixed(0)} m`)}${row(r.zone, "zone", `${Math.round(r.dist)} m`)}</div>${tip ? `<p class="ff-tip">${text(tip)}</p>` : ""}` : `<p class="ff-text">${text(`r_${r.reason || "player"}`)}</p>`}
         <footer>${buttons}</footer></div>`;
       host.hidden = false; host.querySelector(".primary")?.focus({ preventScroll: true });
     },
@@ -132,8 +133,8 @@ export function createHud({ text, act }) {
 }
 
 /** The runway from above, the yellow zone and the spot where the wheels touched. */
-function map(r) {
-  const L = 1100, W = 400, k = W / L, x = clamp(r.dist, -40, L - 30) * k + 6, y = 36 + clamp(r.offset, -30, 30) * 0.9, [a, b] = APPROACH.zone;
+function map(r, zone = APPROACH.zone) {
+  const L = 1100, W = 400, k = W / L, x = clamp(r.dist, -40, L - 30) * k + 6, y = 36 + clamp(r.offset, -30, 30) * 0.9, [a, b] = zone;
   const keys = Array.from({ length: 6 }, (_, i) => `<rect x="12" y="${13 + i * 8.2}" width="16" height="4.600" fill="#fff"/>`).join("");
   return `<svg class="ff-map" viewBox="0 0 ${W} 72" aria-hidden="true"><rect x="0" y="6" width="${W}" height="60" rx="3" fill="#4a4e57"/>${keys}
     <rect x="${a * k + 6}" y="8" width="${(b - a) * k}" height="56" fill="#ffcb05" fill-opacity=".28" stroke="#ffcb05" stroke-width="2.500"/>

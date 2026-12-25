@@ -22,7 +22,7 @@ export function createView(THREE, { scene }) {
     camera, rig, get plane() { return plane; }, get cabin() { return cabin; }, get mode() { return mode; },
     load(models, spec, typeId, airline, quality, frame) {
       drop(plane); drop(cabin); type = spec; this.frame = frame; fresh = true; jolt = 0; joltT = 9; t = 0;
-      calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0.2 : 1;
+      calm = globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0.2 : 1;
       plane = models.createPlane(THREE, { type: typeId, airline, quality }); rig.add(plane);
       cabin = models.createCockpit(THREE, { type: typeId }); seat.add(cabin);
       cabin.traverse((o) => { o.castShadow = false; o.frustumCulled = false; o.renderOrder += CABIN_ORDER; for (const m of [].concat(o.material || [])) m.transparent = true; });
@@ -79,6 +79,7 @@ export function createView(THREE, { scene }) {
 
     /** From the grass beside the touchdown point; the plane rushes past. k = 0 on the first picture; card 0..1 moves the plane out from behind the score card. */
     replay(touch, frame, k, dt, card = 0) {
+      if (!plane || !type) return;
       cabinRig.visible = false; plane.visible = true;
       const side = (type.span * 0.5 + 36);        // from the south-east, the terminal is behind the plane
       camera.position.set(frame.x(touch.dist + type.len * 1.5), 2.2 + type.len * 0.02, side);

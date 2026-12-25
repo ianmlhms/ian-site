@@ -8,15 +8,17 @@ const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "righ
 
 export function createControls({ pad, knob, base, brake, throttle, onKey }) {
   const input = neutralInput(), held = new Set(), stick = { x: 0, y: 0 }, soft = { x: 0, y: 0 };
-  let easy = true, finger = null, ox = 0, oy = 0, radius = 78, braking = false, lever = null, active = false, off = [];
+  let easy = true, finger = null, brakeFinger = null, ox = 0, oy = 0, radius = 78, braking = false, lever = null, active = false, off = [];
   const on = (el, type, fn, opts) => { el.addEventListener(type, fn, opts); off.push(() => el.removeEventListener(type, fn, opts)); };
+  const capture = (el, id) => { try { el.setPointerCapture?.(id); } catch { /* synthetic or ended pointer */ } };
 
   const place = (el, x, y) => { el.style.transform = `translate(${x}px,${y}px)`; };
   function rest() { const r = pad.getBoundingClientRect(); base.classList.remove("on"); const wide = r.width > r.height; place(base, r.width * (wide ? (easy ? 0.86 : 0.72) : 0.5), r.height - (wide ? 110 : Math.min(190, r.height * 0.2))); place(knob, 0, 0); }
+  function releaseAll() { held.clear(); finger = null; brakeFinger = null; braking = false; lever = null; stick.x = stick.y = soft.x = soft.y = 0; rest(); }
 
   on(pad, "pointerdown", (e) => {
     if (finger !== null || !active) return;
-    finger = e.pointerId; pad.setPointerCapture?.(e.pointerId);
+    finger = e.pointerId; capture(pad, e.pointerId);
     const r = pad.getBoundingClientRect(); radius = clamp(Math.min(r.width, r.height) * 0.15, 58, 96); base.style.setProperty("--r", `${radius}px`);
     ox = e.clientX - r.left; oy = e.clientY - r.top; base.classList.add("on"); place(base, ox, oy); place(knob, 0, 0); stick.x = stick.y = 0;
     input.touched = true; e.preventDefault();
@@ -31,13 +33,13 @@ export function createControls({ pad, knob, base, brake, throttle, onKey }) {
   const letGo = (e) => { if (e.pointerId === finger) { finger = null; stick.x = stick.y = 0; rest(); } };
   on(pad, "pointerup", letGo); on(pad, "pointercancel", letGo); on(pad, "lostpointercapture", letGo);
 
-  on(brake, "pointerdown", (e) => { braking = true; brake.setPointerCapture?.(e.pointerId); e.preventDefault(); });
-  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(brake, t, () => { braking = false; });
+  on(brake, "pointerdown", (e) => { if (!active) return; brakeFinger = e.pointerId; braking = true; capture(brake, e.pointerId); e.preventDefault(); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(brake, t, (e) => { if (brakeFinger === null || e.pointerId === brakeFinger) { brakeFinger = null; braking = false; } });
 
-  const pull = (e) => { const r = throttle.getBoundingClientRect(); setThrottle(1 - (e.clientY - r.top - 22) / (r.height - 44)); };
-  on(throttle, "pointerdown", (e) => { lever = e.pointerId; throttle.setPointerCapture?.(e.pointerId); pull(e); e.preventDefault(); });
+  const pull = (e) => { const r = throttle.getBoundingClientRect(); if (r.height > 44) setThrottle(1 - (e.clientY - r.top - 22) / (r.height - 44)); };
+  on(throttle, "pointerdown", (e) => { if (!active || easy) return; lever = e.pointerId; capture(throttle, e.pointerId); pull(e); e.preventDefault(); });
   on(throttle, "pointermove", (e) => { if (e.pointerId === lever) pull(e); });
-  for (const t of ["pointerup", "pointercancel"]) on(throttle, t, () => { lever = null; });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) on(throttle, t, (e) => { if (lever === null || e.pointerId === lever) lever = null; });
   function setThrottle(v) { input.throttle = clamp(v, 0, 1); throttle.style.setProperty("--v", input.throttle); throttle.setAttribute("aria-valuenow", Math.round(input.throttle * 100)); }
 
   const typing = (e) => /^(input|textarea|select)$/i.test(e.target?.tagName || "");
@@ -48,7 +50,8 @@ export function createControls({ pad, knob, base, brake, throttle, onKey }) {
     if (!e.repeat && onKey(e.code, e.shiftKey)) e.preventDefault();
   });
   on(window, "keyup", (e) => { const k = KEYS[e.code]; if (k) held.delete(k); });
-  on(window, "blur", () => held.clear());
+  on(window, "blur", releaseAll);
+  if (typeof document !== "undefined") on(document, "visibilitychange", () => { if (document.hidden) releaseAll(); });
 
   let padKeys = 0;
   function gamepad() {
@@ -64,22 +67,23 @@ export function createControls({ pad, knob, base, brake, throttle, onKey }) {
 
   /** Reads everything once a frame. Keys and thumbs are eased a little, so nothing jerks. */
   function read(dt) {
+    const stepDt = Number.isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
     const pad1 = gamepad();
     const kx = (held.has("right") ? 1 : 0) - (held.has("left") ? 1 : 0), ky = (held.has("up") ? 1 : 0) - (held.has("down") ? 1 : 0);
     const tx = clamp(stick.x + kx + (pad1?.x || 0), -1, 1), ty = clamp(stick.y + ky + (pad1?.y || 0), -1, 1);
-    const rate = 1 - Math.exp(-dt * (finger !== null || pad1 ? 16 : 7));
+    const rate = 1 - Math.exp(-stepDt * (finger !== null || pad1 ? 16 : 7));
     soft.x += (tx - soft.x) * rate; soft.y += (ty - soft.y) * rate;
     input.x = Math.abs(soft.x) < 0.004 ? 0 : soft.x; input.y = (easy ? 1 : -1) * (Math.abs(soft.y) < 0.004 ? 0 : soft.y);
     input.brake = braking || held.has("brake") || pad1?.brake ? 1 : 0;
     input.rudder = clamp((held.has("rudderR") ? 1 : 0) - (held.has("rudderL") ? 1 : 0) + (pad1?.rudder || 0), -1, 1);
-    if (!easy) { const d = (held.has("more") ? 1 : 0) - (held.has("less") ? 1 : 0); if (d) setThrottle(input.throttle + d * dt * 0.5); }
+    if (!easy) { const d = (held.has("more") ? 1 : 0) - (held.has("less") ? 1 : 0); if (d) setThrottle(input.throttle + d * stepDt * 0.5); }
     return input;
   }
 
   return {
     input, read,
-    reset(isEasy) { easy = isEasy; active = true; Object.assign(input, neutralInput(), { touched: false }); held.clear(); finger = null; braking = false; stick.x = stick.y = soft.x = soft.y = 0; setThrottle(0.42); rest(); },
-    stop() { active = false; finger = null; braking = false; held.clear(); stick.x = stick.y = 0; },
+    reset(isEasy) { easy = isEasy; active = true; Object.assign(input, neutralInput(), { touched: false }); releaseAll(); setThrottle(0.42); },
+    stop() { active = false; releaseAll(); },
     flaps(step) { input.flaps = clamp(input.flaps + step, 0, FLAP_STEPS.length - 1); },
     gear() { input.gear = !input.gear; },
     trim(step) { input.trim = clamp(input.trim + step * 0.5 * DEG, -4 * DEG, 10 * DEG); },

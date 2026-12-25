@@ -40,18 +40,18 @@ export function createGates(THREE, max = 14) {
 
 /** The yellow landing zone painted in light on the runway: chevrons that run along it. */
 export function createZone(THREE) {
-  const [a, b] = APPROACH.zone, geo = new THREE.PlaneGeometry(b - a, 44).rotateX(-Math.PI / 2);
+  const [a, b] = APPROACH.zone, baseLen = b - a, geo = new THREE.PlaneGeometry(baseLen, 44).rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
-    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: b - a }, uSide: { value: 1 } },
-    vertexShader: "varying vec2 vP; uniform float uL; uniform float uSide; void main(){ vP = vec2(position.x * uSide + uL * 0.5, position.z); vec4 w = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w; }",
+    uniforms: { uT: { value: 0 }, uA: { value: 1 }, uL: { value: baseLen }, uBase: { value: baseLen }, uSide: { value: 1 } },
+    vertexShader: "varying vec2 vP; uniform float uL; uniform float uBase; uniform float uSide; void main(){ vP = vec2(position.x * (uL / uBase) * uSide + uL * 0.5, position.z); vec4 w = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: `varying vec2 vP; uniform float uT, uA, uL;
       void main(){ float e = min(min(vP.x, uL - vP.x), 22.0 - abs(vP.y)); float line = 1.0 - smoothstep(1.4, 2.0, e);
         float s = fract((vP.x - (22.0 - abs(vP.y)) * 1.2 - uT * 60.0) / 64.0); float chev = smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.2, 0.23, s));
         float a = max(line * 0.95, 0.1 + chev * 0.34); gl_FragColor = vec4(${SIGN.map((v) => v.toFixed(3)).join(",")}, a * uA); }`,
   });
   const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = 4;
-  return { object: mesh, place(frame) { mesh.position.set(frame.x((a + b) / 2), 0.16, 0); mat.uniforms.uSide.value = frame.sign; }, update(t, alpha) { mat.uniforms.uT.value = t; mat.uniforms.uA.value = alpha; mesh.visible = alpha > 0.01; }, dispose() { geo.dispose(); mat.dispose(); } };
+  return { object: mesh, place(frame, range = APPROACH.zone) { const [za, zb] = range, len = Math.max(10, zb - za); mesh.position.set(frame.x((za + zb) / 2), 0.16, 0); mesh.scale.x = len / baseLen; mat.uniforms.uL.value = len; mat.uniforms.uSide.value = frame.sign; }, update(t, alpha) { mat.uniforms.uT.value = t; mat.uniforms.uA.value = alpha; mesh.visible = alpha > 0.01; }, dispose() { geo.dispose(); mat.dispose(); } };
 }
 
 /** Four lamps left of the aim point. Red = too low, white = too high, two and two = right. Drawn a little larger and wider apart far away. */
