@@ -195,10 +195,13 @@ async function start() {
     if (idx > guide.step) guide.step = idx; if (idx >= 0 && guide.shown !== want.want) { guide.shown = want.want; ui.tutorial(want.want); } else if (idx < 0 && guide.shown) { guide.shown = null; ui.tutorial(null); }
     if (sim.state.stats.departed > 0 && guide.step >= 4) { guide.step = TUTORIAL.length; ui.tutorial('done'); setTimeout(() => ui.tutorial(null), 5000); }
   }
+  /** the day ends while the last plane still climbs, and the sim stops there: it flies on in the picture until it is out of sight */
+  function flyOut(p, dt) { const flat = p.speed * dt * Math.cos(p.pitch); p.x += Math.cos(p.h) * flat; p.z += Math.sin(p.h) * flat; p.y += p.speed * dt * Math.sin(p.pitch); if (p.y > 1500) { p.phase = 'gone'; p.engines = 0; } }
   let hudTick = 0;
   stage.onFrame = (real) => {
     const live = mode === 'day' && !paused && !flying, current = sim || demo; let dt = 0;
     if (live) { dt = real * speed; sim.step(dt); heard(sim.events()); if (mode === 'day') { lesson(); if (chosen) { const p = plane(chosen.id); if (!p || p.want !== 'stand') choose(null); } if (asked != null) { const p = plane(asked); if (!p || p.want === 'stand') { if (p) choose(asked); asked = null; } } } }
+    else if (sim && sim.state.over) for (const p of sim.state.planes) if (p.phase === 'climb') flyOut(p, real);
     else if (demo && mode === 'title') { dt = real; demo.step(dt); demo.events(); if (demo.state.over) demo = createSim({ save: career, day: 2, seed: 78, mode: 'career', autopilot: true }); }
     if (mode === 'title') { rig.goal.yaw += real * 0.012; }
     if (flying && fly.stage !== 'off') fly.update(real); else rig.update(real);
