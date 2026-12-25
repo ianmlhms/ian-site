@@ -1,7 +1,6 @@
 // The turnaround: jobs at a parked plane and the few vehicles that do them. Vehicles drive real ways and give way to planes.
 import { SIZES, STAND_BY_ID } from "../airport.js";
 import { TYPES } from "./types.js";
-import { setWant } from "./plane.js";
 import { STEP as POSE, wrap } from "./track.js";
 import { drivePlan, sampleRoad, slotOf, areaOf } from "./roads.js";
 
@@ -28,7 +27,6 @@ export function createService(S) {
 
   // ---- jobs ----
   function start(c) {
-    c.want = null;
     const type = TYPES[c.type], stand = STAND_BY_ID[c.stand], tasks = [];
     for (const [kind, seconds] of Object.entries(type.needs)) {
       if (kind === "stairs" && stand.bridge) tasks.push({ kind: "bridge", total: BRIDGE_TIME, left: BRIDGE_TIME, state: "work", vehicle: null });
@@ -38,7 +36,7 @@ export function createService(S) {
     const area = areaOf(c.stand), canDo = task => task.state === "work" || vehicles.some(v => v.kind === task.kind && v.area === area);
     const doable = tasks.filter(canDo);                         // a job without any vehicle for it (no catering yet) is left out, else the plane waits for ever
     const people = type.people * (stand.bridge ? 0.75 : 1) * S.kit.boarding;
-    c.job = { plane: c, area, tasks: doable, people, moved: 0, startedAt: S.t };
+    c.job = { plane: c, area, tasks: doable, people, moved: 0, startedAt: S.t, settled: {}, first: null };
     c.pub.service = Object.fromEntries([...doable.map(task => [task.kind, 0]), ...(people ? [["pax", 0]] : [])]);
     jobs.push(c.job);
   }
@@ -54,7 +52,8 @@ export function createService(S) {
       c.pub.service.pax = job.moved / job.people;
     }
     const seated = !job.people || job.moved >= job.people;
-    if (!job.tasks.some(task => task.state === "wait") && (seated || job.moved > job.people * 0.5)) callTug(c);
+    // The tug comes early only when nobody else could want it: else who gets it first is the desk's question.
+    if (!job.tasks.some(task => task.state === "wait") && (seated || job.moved > job.people * 0.5) && tugsOf(job.area) >= waitingForTug(job.area)) callTug(c);
     for (const task of job.tasks) {
       if (task.state === "work" && task.left > 0 && !(frozen && task.kind === "bags")) task.left = Math.max(0, task.left - dt);
       c.pub.service[task.kind] = 1 - task.left / task.total;
@@ -84,19 +83,26 @@ export function createService(S) {
     if (!nextTask(v)) goHome(v);
   }
   function goHome(v) { send(v, { area: v.area, slot: v.slot }); v.state = "home"; }
+  const idle = (kind, area) => { let n = 0; for (const v of vehicles) if (v.kind === kind && v.area === area && !v.pub.busy) n++; return n; };
+  let contested = null;
   function nextTask(v) {
     if (v.kind === "tug") return false;
-    for (const job of jobs) {
-      if (job.area !== v.area) continue;
-      const task = job.tasks.find(t => t.kind === v.kind && t.state === "wait");
-      if (!task) continue;
-      const c = job.plane;
-      task.state = "coming"; task.vehicle = v; v.task = task; v.pub.busy = true; v.pub.load = v.kind === "bags" ? 1 : 0.5;
-      v.state = "out"; v.goal = { stand: c.stand, kind: v.kind, size: c.size, type: c.type };
-      send(v, v.goal, c.id);
-      return true;
+    let job = null, second = null;
+    for (const j of jobs) {
+      if (j.area !== v.area || !j.tasks.some(t => t.kind === v.kind && t.state === "wait")) continue;
+      if (!job || (j.first === v.kind && job.first !== v.kind)) { second = job; job = j; } else second ??= j;
     }
-    return false;
+    if (!job) return false;
+    // Two planes, one vehicle: it waits until the desk has said who comes first.
+    if (second && !job.settled[v.kind] && !second.settled[v.kind] && idle(v.kind, v.area) <= 1) {
+      contested = { kind: v.kind, a: job.plane, b: second.plane };
+      return false;
+    }
+    const task = job.tasks.find(t => t.kind === v.kind && t.state === "wait"), c = job.plane;
+    task.state = "coming"; task.vehicle = v; v.task = task; v.pub.busy = true; v.pub.load = v.kind === "bags" ? 1 : 0.5;
+    v.state = "out"; v.goal = { stand: c.stand, kind: v.kind, size: c.size, type: c.type };
+    send(v, v.goal, c.id);
+    return true;
   }
   /** A plane stands on the crossing or gets there before a vehicle would be over it. */
   const laneBusy = cross => S.traffic.movers.some(m => {
@@ -153,6 +159,19 @@ export function createService(S) {
     v.goal = { stand: c.stand, kind: "tug", size: c.size, type: c.type };
     send(v, v.goal, null);
   }
+  const tugsOf = area => { let n = 0; for (const v of vehicles) if (v.kind === "tug" && v.area === area) n++; return n; };
+  const waitingForTug = area => S.planes.filter(c => (c.phase === "parked" || c.phase === "ready") && !c.done && c.stand && needsTug(c) && areaOf(c.stand) === area).length;
+  /** Puts the tug at the nose of a plane that was pushed back by hand, and sends it home. */
+  function dropTug(c) {
+    const v = c.tug;
+    if (!v) return;
+    const reach = SIZES[c.size].nose + 4;
+    v.x = c.x + Math.cos(c.h) * reach; v.z = c.z + Math.sin(c.h) * reach; v.h = c.h + Math.PI; v.v = 0; v.legs = [];
+    Object.assign(v.prev, { x: v.x, z: v.z, h: v.h });
+    v.at = { ...v.goal, pushed: true };
+    goHome(v); v.pub.busy = false;
+    c.tug = null;
+  }
   const tugReady = c => !needsTug(c) || c.tug?.state === "hooked";
   function carryTug(c) {
     const v = c.tug;
@@ -169,7 +188,17 @@ export function createService(S) {
   }
 
   return {
-    start, tugReady, callTug,
+    start, tugReady, callTug, needsTug, dropTug,
+    freeTugs: c => idle("tug", areaOf(c.stand)),
+    sameArea: (a, b) => areaOf(a.stand) === areaOf(b.stand),
+    /** The vehicle two planes wait for, once. */
+    contest() { const it = contested; contested = null; return it && it.a.job && it.b.job ? it : null; },
+    prefer(c, kind) {
+      if (!c.job) return;
+      for (const j of jobs) j.settled[kind] = true;
+      c.job.first = kind;
+      for (const v of vehicles) if (v.kind === kind && !v.pub.busy) nextTask(v);
+    },
     finish(c) { c.serviced = true; },
     waiting: () => jobs.reduce((sum, job) => sum + job.tasks.filter(task => task.state === "wait").length, 0),
     step(dt) {
@@ -178,9 +207,8 @@ export function createService(S) {
       if (S.step % 6 === 0) for (const v of vehicles) if (!v.pub.busy) nextTask(v);
       for (const v of vehicles) drive(v, dt);
       for (const c of S.planes) {
-        if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) { c.phase = "ready"; setWant(S, c, "push"); }
-        if (c.phase === "ready") callTug(c);
-        else if (c.tug && c.phase !== "parked") carryTug(c);
+        if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) c.phase = "ready";
+        else if (c.tug && c.phase !== "parked" && c.phase !== "ready") carryTug(c);
       }
     },
     publish(f) {

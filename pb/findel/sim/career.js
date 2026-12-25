@@ -2,13 +2,14 @@
 import { STANDS, STAND_BY_ID, fits } from "../airport.js";
 import { AIRLINES, TYPES, isCargo } from "./types.js";
 import { applyProjectBonuses, endlessStateOf } from "./endless.js";
+import { knownLessons } from "./hands.js";
 export { AIRLINES, TYPES };
 
 export const MAX_TIER = 6;
 const START_STANDS = STANDS.filter(stand => stand.price === 0).map(stand => stand.id);
 
 export const newCareer = (seed = 2412) => ({
-  v: 1, tb: 0, day: 1, tier: 1, money: 0, rep: 1, owned: [], contracts: { gutland: { level: 1, n: 0 } }, best: 0, landings: 0, flights: 0, pax: 0, seed,
+  v: 1, tb: 0, day: 1, tier: 1, money: 0, rep: 1, owned: [], contracts: { gutland: { level: 1, n: 0 } }, best: 0, landings: 0, flights: 0, pax: 0, seed, lessons: [],
 });
 
 const item = (id, kind, tier, price, effect, { requires = [], rep = 0 } = {}) => ({ id, kind, tier, price, requires, rep, effect });
@@ -16,6 +17,7 @@ const item = (id, kind, tier, price, effect, { requires = [], rep = 0 } = {}) =>
 const steps = (id, kind, rows) => rows.map(([tier, price, effect], i) => item(`${id}:${i + 1}`, kind, tier, price, effect, { requires: i ? [`${id}:${i}`] : [] }));
 /** Tuned stand prices so cargo (tier 4) and widebody (tier 5) aprons actually open during the career instead of sitting unaffordable past tier 6. */
 const STAND_PRICES = {
+  V27: 6000,
   Z4: 52000, Z3: 82000, Z5: 105000, Z6: 145000, Z7: 220000, Z2: 240000, Z12: 260000, Z11: 280000, Z10: 310000,
   G05: 95000, G04: 135000, A2: 125000, A12: 85000, A14: 95000,
   B8: 120000, B6: 130000, B9: 135000, B7: 105000, B5: 145000, B4: 110000, B3: 110000,
@@ -24,15 +26,15 @@ const STAND_PRICES = {
 
 export const CATALOG = [
   // The next size of airport. `tier` is where you must be to see it.
-  item("tier:2", "tier", 1, 9000, { tier: 2 }, { rep: 1.3 }),
-  item("tier:3", "tier", 2, 30000, { tier: 3 }, { rep: 1.7 }),
+  item("tier:2", "tier", 1, 9000, { tier: 2 }, { rep: 1.7 }),
+  item("tier:3", "tier", 2, 30000, { tier: 3 }, { rep: 2.0 }),
   item("tier:4", "tier", 3, 60000, { tier: 4 }, { rep: 2.3 }),
   item("tier:5", "tier", 4, 130000, { tier: 5 }, { rep: 3.0 }),
   item("tier:6", "tier", 5, 260000, { tier: 6 }, { rep: 3.7 }),
   ...STANDS.filter(stand => stand.price > 0).map(stand => item(`stand:${stand.id}`, "stand", stand.tier, STAND_PRICES[stand.id] ?? stand.price, { stand: stand.id })),
   ...Object.entries(AIRLINES).filter(([id]) => id !== "gutland").map(([id, airline]) => item(`airline:${id}`, "airline", airline.tier, [0, 1500, 6000, 15000, 32000, 60000][airline.tier], { airline: id })),
   ...steps("bags", "vehicle", [[1, 3500, { vehicle: "bags" }], [3, 26000, { vehicle: "bags" }], [5, 90000, { vehicle: "bags" }]]),
-  ...steps("fuel", "vehicle", [[1, 4500, { vehicle: "fuel" }], [3, 30000, { vehicle: "fuel" }], [5, 100000, { vehicle: "fuel" }]]),
+  ...steps("fuel", "vehicle", [[1, 4500, { vehicle: "fuel", speed: 0.25 }], [3, 30000, { vehicle: "fuel" }], [5, 100000, { vehicle: "fuel" }]]),
   ...steps("stairs", "vehicle", [[2, 7000, { vehicle: "stairs" }], [4, 34000, { vehicle: "stairs" }]]),
   ...steps("bus", "vehicle", [[2, 9000, { vehicle: "bus" }], [5, 80000, { vehicle: "bus" }], [6, 160000, { vehicle: "bus" }]]),
   ...steps("catering", "vehicle", [[2, 9000, { vehicle: "catering" }], [4, 48000, { vehicle: "catering" }]]),
@@ -40,7 +42,7 @@ export const CATALOG = [
   ...steps("belt", "vehicle", [[4, 60000, { vehicle: "belt@cargo" }], [6, 180000, { vehicle: "belt@cargo" }]]),
   ...steps("cargoFuel", "vehicle", [[4, 50000, { vehicle: "fuel@cargo" }], [6, 150000, { vehicle: "fuel@cargo" }]]),
   ...steps("apron", "staff", [[2, 12000, { staff: "apron" }], [3, 45000, { staff: "apron" }], [5, 150000, { staff: "apron" }]]),
-  ...steps("dispatch", "staff", [[2, 16000, { staff: "dispatch", drive: 0.05 }], [4, 70000, { staff: "dispatch", drive: 0.06 }], [5, 180000, { staff: "dispatch", drive: 0.07 }]]),
+  ...steps("dispatch", "staff", [[1, 9000, { staff: "dispatch", drive: 0.05 }], [4, 70000, { staff: "dispatch", drive: 0.06 }], [5, 180000, { staff: "dispatch", drive: 0.07 }]]),
   ...steps("tower", "staff", [[3, 40000, { staff: "tower" }], [4, 110000, { staff: "tower" }], [6, 260000, { staff: "tower" }]]),
   ...steps("crew", "tech", [[2, 14000, { speed: 0.12 }], [4, 80000, { speed: 0.12 }], [6, 220000, { speed: 0.12 }]]),   // better ground crew: jobs take less time
   item("lights", "tech", 2, 18000, { pay: 0.05 }),
@@ -181,6 +183,7 @@ export function applyReport(career, report) {
     }
   }
   if (bonusMoney > 0) { next.money += bonusMoney; next.tb += bonusMoney; }
+  next.lessons = [...new Set([...knownLessons(career), ...(report.lessons ?? [])])];
   if (report.theme?.id) next.lastTheme = report.theme.id;
   if (career.tier >= MAX_TIER && report.endless) {
     const es = endlessStateOf(career);

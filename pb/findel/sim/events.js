@@ -1,12 +1,12 @@
 // Small airport events, one at a time: data-driven, seeded, never blocking a day.
 // Weather may decide which variant appears, never its timing or reward (DESIGN 2.4).
 import { xOf } from "./flight.js";
-import { nextDecision, patienceOf } from "./plane.js";
+import { nextDecision } from "./plane.js";
 import { DAY_SECONDS } from "./schedule.js";
 import { TYPES } from "./types.js";
 
 const EVERY = [0, 155, 115, 100, 90, 80, 72];              // average seconds between regular events, by tier
-const QUIET_MIN = 24, QUIET_MAX = 30;                       // natural pause window before offering a small optional event
+const QUIET_MIN = 20, QUIET_MAX = 23;                       // nothing for this long: a small optional event
 const PLACE_POS = { terrace: [720, -565], terminal: [745, -555], apron: [640, -535] };
 
 /** Data-driven event catalog. Choice 0 is the default for one-tap; weather-swapped pairs share identical limit, work, effect and reward. */
@@ -43,16 +43,11 @@ export function resolveWeather(id, weather) {
 }
 
 const TEAM_SEATS = 30;        // a sports team does not fly in the rescue helicopter
-const isUrgent = (S, c) => {
-  if (!c.want) return false;
-  if (c.want === "land") return (c.toGo / Math.max(60, c.v)) < 16;
-  return patienceOf(S, c) < 0.4;
-};
 const landUrgent = c => c.want === "land" && (c.toGo / Math.max(60, c.v)) < 14;
 
-export function createEvents(S, { weather = "sun", quiet = false, gentle = false } = {}) {
+export function createEvents(S, { weather = "sun", quiet = false } = {}) {
   const list = S.state.events;
-  let next = quiet ? Infinity : S.rng.range(55, 95), nextId = 1, lastActivity = 0, lastQuietFill = -99, quietWait = quiet ? Infinity : S.rng.range(QUIET_MIN, QUIET_MAX);
+  let next = quiet ? Infinity : S.rng.range(55, 95), nextId = 1, quietWait = quiet ? Infinity : S.rng.range(QUIET_MIN, QUIET_MAX);
 
   function begin(rawId, c, x, z) {
     const def = resolveWeather(rawId, weather);
@@ -65,8 +60,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     Object.defineProperty(event, "c", { value: c, enumerable: false });
     Object.defineProperty(event, "def", { value: def, enumerable: false });
     list.push(event);
-    lastActivity = S.t;
-    if (c) { c.event = event; c.wantPause = S.t; }
+    if (c) { c.event = event; }
     else if (def.effect === "blockRunway") S.runway.blocked = true;
     S.emit("eventStart", c, { kind: def.id, place: def.place, event: event.id, x, z, optional: def.optional, choices: choiceIds });
   }
@@ -75,7 +69,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     const idx = list.indexOf(event);
     if (idx >= 0) list.splice(idx, 1);
     const { c, def } = event;
-    if (c) { c.event = null; if (c.want) c.wantSince += S.t - Math.max(c.wantPause, c.wantSince); }
+    if (c) c.event = null;
     else if (def.effect === "blockRunway") S.runway.blocked = false;
     S.emit("eventEnd", c, { kind: event.kind, place: event.place, event: event.id, solved, choice: event.choiceId ?? null, x: event.x, z: event.z });
   }
@@ -98,7 +92,6 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
   function tryRegular() {
     const roll = S.rng.next(), pick = S.rng.next();
     if (list.length || S.t > DAY_SECONDS - 40) return false;
-    if (gentle && S.planes.some(c => isUrgent(S, c))) return false;
     if (roll < 0.16) {
       if (S.runway.busyBy !== null || nextDecision(S) < 24) return false;
       begin("bird", null, xOf(S.dir, 900 + 500 * pick), pick * 20 - 10);
@@ -106,7 +99,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     }
     if (roll < 0.36) {
       const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && TYPES[c.type].pax > 0
-        && ((c.phase === "ready" && c.want === "push") || (c.phase === "parked" && c.job && c.pub.service.pax > 0.65)));
+        && (c.phase === "ready" || (c.phase === "parked" && c.job && c.pub.service.pax > 0.65)));
       if (!fits.length) return false;
       const c = fits[Math.floor(pick * fits.length)];
       begin("latePax", c, c.x, c.z);
@@ -125,7 +118,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
   /** Small optional event (plane-based or standalone at terminal/terrace/apron) that adds life and fills quiet stretches. */
   function tryOptional(roll = S.rng.next(), pick = S.rng.next()) {
     if (list.length || !S.planes.some(c => !c.climbing && !c.gone && !c.done)) return false;
-    if (gentle ? S.planes.some(c => isUrgent(S, c)) : S.planes.some(landUrgent)) return false;
+    if (S.planes.some(landUrgent)) return false;
     const parked = S.planes.filter(c => !c.event && !c.want && !c.pushAsked && c.row.depAt !== null && c.phase === "parked" && c.job);
     const paxParked = parked.filter(c => TYPES[c.type].pax > 0), teamParked = paxParked.filter(c => TYPES[c.type].pax >= TEAM_SEATS);
     if (roll < 0.55 && parked.length) {
@@ -143,13 +136,6 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     return true;
   }
 
-  function trackWants() {
-    for (let i = 0; i < S.planes.length; i++) {
-      const c = S.planes[i];
-      if (c.want && c._seenWant !== c.want) { c._seenWant = c.want; lastActivity = S.t; }
-    }
-  }
-
   return {
     fix(id, choice) {
       const event = list.find(e => e.id === id);
@@ -164,7 +150,6 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
       return true;
     },
     step(dt) {
-      trackWants();
       for (let i = list.length - 1; i >= 0; i--) {
         const event = list[i];
         event.left -= dt;
@@ -177,9 +162,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
         next = S.t + EVERY[S.kit.tier] * S.kit.events * S.rng.range(0.75, 1.25);
         return;
       }
-      const fillGap = gentle ? quietWait + 4 : quietWait;
-      if (S.t - lastActivity >= fillGap && S.t - lastQuietFill >= fillGap && tryOptional()) {
-        lastQuietFill = S.t;
+      if (S.t - S.beat >= quietWait && tryOptional()) {
         quietWait = S.rng.range(QUIET_MIN, QUIET_MAX);
       }
     },

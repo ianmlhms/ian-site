@@ -4,7 +4,9 @@ import { AIRLINES, TYPES, SPECIAL_TYPES, isCargo } from "./types.js";
 
 export const OPEN = 360, CLOSE = 1380, MIN_PER_S = 1.7;   // clock minutes; one play second is 1.7 minutes
 export const DAY_SECONDS = (CLOSE - OPEN) / MIN_PER_S;
-export const clockAt = t => OPEN + t * MIN_PER_S;
+export const clockAt = (t, rate = MIN_PER_S) => OPEN + t * rate;
+const EVENING = 1320, LATEST = 1380;     // from 22:00 the evening slows down and never passes 23:00, however long a day gets
+export const eveningClock = minute => minute <= EVENING ? minute : LATEST - (LATEST - EVENING) * Math.exp((EVENING - minute) / (LATEST - EVENING));
 
 /** Seconds between touchdown and a finished turnaround when nobody dawdles. */
 const TURN = { S: 122, M: 136, L: 185, XL: 215 };
@@ -59,7 +61,7 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
   const add = (choice, arrAt, depAt, stand = null) => {
     const { airline, type } = choice, away = () => rng.pick(AIRLINES[airline].routes);
     rows.push({ flight: flightNumber(airline), airline, type, size: TYPES[type].size, from: arrAt === null ? "Lëtzebuerg" : away(), to: depAt === null ? "Lëtzebuerg" : away(),
-      arrAt, depAt, arr: arrAt === null ? null : Math.round(clockAt(arrAt)), dep: depAt === null ? null : Math.round(clockAt(depAt)), stand, status: "planned" });
+      arrAt, depAt, arr: arrAt === null ? null : Math.round(clockAt(arrAt)), dep: depAt === null ? null : Math.round(clockAt(depAt)), stand, status: "planned", guest: false });
   };
 
   for (let i = 0; i < totalNight; i++) {
