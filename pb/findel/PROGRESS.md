@@ -2,6 +2,8 @@
 Round 1 ended at 96 % of the weekly limit. All six parts are committed on branch `findel`; nothing pushed. Details per part: `NOTES-*.md`.
 Ian, 25 Dec 12:2x: "continue until 100%" (this week's limit). Round 2 runs: sim, world, models, shell. Later the same day: "just continue after the reset" = go on with the new week too.
 
+**Ian, 25 Dec 2026: "dont put it in the arcade until i say so". No arcade tile, no merge to main, no deploy, even when everything works. Show him pictures or a test on the Mini/Neo and wait for his yes.**
+
 Round 2, in this order:
 1. sim: turnarounds that never finish (tier 1, clumsy bot, days hang); busier day 1; shorter first taxi (~70 s) and day end (~40 s); cheaper from tier 3; harness under 1 min.
 2. world: standMarks, jet bridges, lights and night glow (runway, apron, windows; no own PAPI, fly draws it), hero buildings against photos, trees, cars, windsocks, signs; asphalt less blue; LUXEMBOURG sign letters.
@@ -9,7 +11,7 @@ Round 2, in this order:
 4. shell: `endFly()` calls `fly.abort()`; `week: true` for daystart; wait for `world.ready`; finish `findel_day` (buy, day 2); WebKit, phone, arcade frame, low/high; toasts must not cover the tutorial box; import map problems (`fly/perf.mjs`, `fly/touchtest.mjs`, `world/data.js` importing pb/fouer).
 5. ui/audio: six missing sounds (gear, flaps, gate, flare, spoilers, callout); listen to the audio; empty lower half of the shop on iPad.
 6. fly: freighter and jumbo softer in Real; night landings once the runway lights exist.
-7. lead: play it myself, pictures to Ian, arcade tile + leaderboards `findel` / `findel-week`, Ian reads the ten uncertain Luxembourgish texts (NOTES-ui.md), then live.
+7. lead: play it myself, pictures to Ian, Ian reads the ten uncertain Luxembourgish texts (NOTES-ui.md). Arcade tile + leaderboards only after his yes.
 
 ## After round 2 (25 Dec, 12:32)
 Done: sim (hang fixed, pacing near target, harness green), models (check.mjs green), world (marks, lights, bridges, hero buildings, trees, cars). Shell still running.
