@@ -193,11 +193,10 @@ const routeCache = new Map();
 
 /**
  * Shortest drivable way. `from` is the node before `fromNode` (fixes the direction the plane already points in), or null.
- * `cost(a, b)` may make edges dearer (traffic); without it results are cached.
  */
-export function route(fromNode, toNode, size = "S", from = null, cost = null) {
+export function route(fromNode, toNode, size = "S", from = null) {
   const key = `${fromNode}|${toNode}|${size}|${from}`;
-  if (!cost && routeCache.has(key)) return routeCache.get(key);
+  if (routeCache.has(key)) return routeCache.get(key);
   const rank = SIZES[size].rank, best = new Map(), open = [{ node: fromNode, prev: from, dist: 0, back: null }];
   let found = null;
   while (open.length) {
@@ -213,12 +212,12 @@ export function route(fromNode, toNode, size = "S", from = null, cost = null) {
       if (link.rank < rank || link.to === step.prev) continue;
       if (step.prev && cosTurn(step.prev, step.node, link.to) < MIN_TURN_COS) continue;
       if (best.has(`${step.node}>${link.to}`)) continue;
-      open.push({ node: link.to, prev: step.node, dist: step.dist + link.length * (cost ? cost(step.node, link.to) : 1), back: step });
+      open.push({ node: link.to, prev: step.node, dist: step.dist + link.length, back: step });
     }
   }
   const result = [];
   for (let step = found; step; step = step.back) result.unshift(step.node);
-  if (!cost) routeCache.set(key, result);
+  routeCache.set(key, result);
   return result;
 }
 

@@ -42,7 +42,7 @@ export function approachTime(type) {
 }
 /** From the decision point once round the south side and back to final. */
 function goAroundTrack(dir, u, y) {
-  const rough = [[u, 0], [1000, 0], [1000, 1500], [-2500, 1500], [-2500, 0], [AIR_END, 0]].map(([along, z]) => ({ x: xOf(dir, along), z }));
+  const rough = [[u, 0], [800, 0], [800, 1500], [-2100, 1500], [-2100, 0], [AIR_END, 0]].map(([along, z]) => ({ x: xOf(dir, along), z }));
   return airTrack(rough, 740, (s, toEnd) => {
     const climb = y + (s < 250 ? -GLIDE * s + (0.17 / 500) * s * s : -GLIDE * 125 + 0.11 * (s - 125));
     const high = Math.min(climb, 230 + (climb - 230) * 0.03), glide = glideHeight(toEnd - (AIR_END - TOUCHDOWN));
@@ -60,13 +60,13 @@ const nodePoints = ids => ids.map(id => NODES[id]);
 const prevOf = nodes => nodes[nodes.length - 2] ?? null;
 
 /** Way of a landed plane: runway, exit, and on to the stand when one is chosen. Null when there is no way. */
-export function arrivalWay(dir, exit, size, standId, cost) {
+export function arrivalWay(dir, exit, size, standId) {
   const { hold, early = false } = EXIT_INFO[exit];
   if (early && (size !== "S" || !standId)) return null;
   const out = route(exit, hold, size);
   let nodes = null;
   if (standId) {
-    const rest = route(hold, STAND_BY_ID[standId].entry, size, prevOf(out), cost);
+    const rest = route(hold, STAND_BY_ID[standId].entry, size, prevOf(out));
     if (!rest.length) return null;
     nodes = [...out, ...rest.slice(1)];
   } else {
@@ -91,15 +91,15 @@ function nearestPose(track, point) {
 }
 
 /** Push-back (or drive out), taxi, hold, line up, run. */
-export function departureWay(dir, standId, size, entry, cost) {
+export function departureWay(dir, standId, size, entry) {
   const stand = STAND_BY_ID[standId], pushNode = dir === "06" && stand.push06 ? stand.push06 : stand.push;
   let back = null, nodes, start = [];
   if (stand.through) {
     start = [stand];
-    nodes = route(pushNode, entry.hold, size, null, cost);
+    nodes = route(pushNode, entry.hold, size);
   } else {
     const lane = route(pushNode, stand.entry, size);
-    const rest = route(stand.entry, entry.hold, size, prevOf(lane), cost);
+    const rest = route(stand.entry, entry.hold, size, prevOf(lane));
     if (!rest.length) return null;
     back = groundTrack([stand, ...nodePoints([...lane].reverse())], { reverse: true });
     nodes = [...lane, ...rest.slice(1)];
@@ -136,7 +136,7 @@ export function flyStep(c, dt, slow = 1) {
   let target;
   if (c.climbing) target = type.rot * 1.45;
   else target = type.app * (1 + 0.32 * clamp((c.toGo - 1500) / 2600, 0, 1)) * (c.toGo > 1300 ? slow : 1);
-  if (c.circling && c.toGo > 4300) target = Math.max(target, 185 * slow);
+  if (c.circling && c.toGo > 3600) target = Math.max(target, 200 * slow);
   setSpeed(c, target, c.climbing ? 4 : 7, 5, dt);
   c.s += c.v * dt;
   sample(c.track, c.s, c);

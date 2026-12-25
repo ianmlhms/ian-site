@@ -102,7 +102,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
       return yes;
     },
     flyStart(cmd, c) {
-      if (!c.pub.canFly) return no("notNow");
+      if (c.flying || !c.pub.canFly) return no("notNow");
       if (!c.cleared) answer.land(c);
       S.runway.busyBy = c.id; c.flying = true;
       return yes;

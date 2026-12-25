@@ -60,15 +60,9 @@ export function assignStand(S, c, standId) {
   if (c.mover && c.phase !== "landing") extendToStand(S, c);
 }
 function extendToStand(S, c) {
-  const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand, trafficCost(S, c));
+  const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand);
   c.track = way.track; c.clearPose = way.clearPose; c.turnS = way.turnS;
   c.mover.track = way.track; c.mover.goal = way.track.n - 1;
-}
-/** Edges somebody else still has to drive the other way are three times as long. */
-function trafficCost(S, self) {
-  const against = new Set();
-  for (const c of S.planes) if (c !== self && c.nodes) for (let i = 1; i < c.nodes.length; i++) against.add(`${c.nodes[i]}>${c.nodes[i - 1]}`);
-  return against.size ? (a, b) => against.has(`${a}>${b}`) ? 3 : 1 : null;
 }
 
 // ---- arrival ----
@@ -140,7 +134,7 @@ export function goAround(S, c, reason) {
 /** Takes the runway and a free exit. */
 function commit(S, c) {
   for (const exit of F.EXITS[S.dir]) {
-    let way = c.stand ? F.arrivalWay(S.dir, exit, c.size, c.stand, trafficCost(S, c)) : null;
+    let way = c.stand ? F.arrivalWay(S.dir, exit, c.size, c.stand) : null;
     if (c.stand && !way) continue;
     way ??= F.arrivalWay(S.dir, exit, c.size, null);
     if (!way) continue;
@@ -211,7 +205,7 @@ function taxiInStep(S, c, dt) {
 export function requestPush(S, c) { c.want = null; c.pushAsked = true; }
 function readyStep(S, c) { if (c.pushAsked && S.service.tugReady(c)) startPush(S, c); }
 function startPush(S, c) {
-  const entries = F.ENTRIES[S.dir].map(entry => ({ entry, way: F.departureWay(S.dir, c.stand, c.size, entry, trafficCost(S, c)) })).filter(o => o.way)
+  const entries = F.ENTRIES[S.dir].map(entry => ({ entry, way: F.departureWay(S.dir, c.stand, c.size, entry) })).filter(o => o.way)
     .map(o => ({ ...o, cost: o.way.track.length - (o.way.track.n - o.way.holdPose) * STEP + 420 * S.planes.filter(p => p !== c && p.entry === o.entry.id && !p.climbing).length }))
     .sort((a, b) => a.cost - b.cost);
   const { entry, way } = entries[0];

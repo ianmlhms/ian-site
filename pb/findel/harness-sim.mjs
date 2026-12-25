@@ -6,7 +6,7 @@ import { arrivalWay, departureWay } from "./sim/flight.js";
 import { createSim } from "./sim/index.js";
 import { createAutopilot } from "./sim/autopilot.js";
 import { createRng } from "./sim/rng.js";
-import { newCareer, buy, blockedBy, applyReport, CATALOG, AIRLINES } from "./sim/career.js";
+import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES } from "./sim/career.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
 const only = args.find(a => a.startsWith("--only="))?.slice(7).split(",");
@@ -180,6 +180,71 @@ section("balance", () => {
     const m = key => mean(runs.map(r => r.report[key]));
     console.log(`  ${player.padEnd(6)} tier ${tier}: stars ${m("stars").toFixed(1)}  on time ${(m("onTime") * 100).toFixed(0)}%  happy ${m("happy").toFixed(2)}  money ${m("money").toFixed(0)}  points ${m("points").toFixed(0)}  go-arounds ${m("goArounds").toFixed(1)}  chain ${m("bestChain").toFixed(0)}  ends ${mean(runs.map(r => r.sim.state.t)).toFixed(0)} s`);
   }
+});
+
+section("modes", () => {
+  const run = (sim, play, until = 1500) => { for (let i = 0; i < until * 30 && !sim.state.over; i++) { if (play && i % 10 === 0) play(sim); sim.step(1 / 30); } return sim; };
+  const bot = () => createAutopilot({ react: 2.5 });
+  // First day and tutorial: the five wants come in teaching order, nothing goes wrong even for a slow child.
+  for (const mode of ["career", "tutorial"]) for (const react of [1, 6, 12]) {
+    const sim = createSim({ save: newCareer(), mode }), wants = [], play = createAutopilot({ react });
+    run(sim, s => { for (const p of s.state.planes) if (p.want && !wants.includes(p.want)) wants.push(p.want); play(s); });
+    const report = sim.report();
+    check(sim.state.guided && sim.state.over && report.goArounds === 0, `${mode}, taps after ${react} s: over ${sim.state.over}, ${report.goArounds} go-arounds`);
+    check(react > 6 || wants.join() === "land,stand,service,push,takeoff", `${mode}, taps after ${react} s: taught in the order ${wants}`);
+  }
+  // Day of the week: the same for everybody, whatever they own; another one next week.
+  const plan = (seed, save) => JSON.stringify(createSim({ mode: "week", seed, save }).state.schedule), week = weekSeed(Date.UTC(2026, 11, 25));
+  check(plan(week) === plan(week, careerAt(6)) && plan(week) !== plan(week + 1), "day of the week depends on the career or never changes");
+  check(weekSeed(Date.UTC(2026, 11, 27, 23, 59)) === week && weekSeed(Date.UTC(2026, 11, 28)) === week + 1, "the week does not change on Monday 00:00 UTC");
+  const weekly = run(createSim({ mode: "week", seed: week }), bot());
+  check(weekly.state.over && weekly.report().points > 1000, `day of the week: ${weekly.report().points} points`);
+  const sunny = run(createSim({ save: careerAt(4), day: 7, seed: 2, weather: "sun" }), bot()).report(), snowy = run(createSim({ save: careerAt(4), day: 7, seed: 2, weather: "snow" }), bot()).report();
+  check(sunny.points === snowy.points && sunny.money === snowy.money, "weather changes points or money");
+  const alone = run(createSim({ save: careerAt(3), day: 5, seed: 1, autopilot: true }));
+  check(alone.state.over && alone.state.stats.departed > 5, "the menu background does not play by itself");
+
+  // Landing by hand: good, bad, given up, and rubbish from outside.
+  for (const result of [{ landed: true, stars: 3, dist: 400 }, { landed: true, stars: 0, dist: 1200 }, { landed: false }, null, { landed: true, stars: "x", dist: NaN }, { landed: true, stars: 99, dist: -5000 }]) {
+    const sim = createSim({ save: careerAt(2), day: 5, seed: 3 }), text = JSON.stringify(result);
+    let id = null;
+    for (let i = 0; i < 3000 && id === null; i++) { sim.step(1 / 30); id = sim.state.planes.find(p => p.canFly)?.id ?? null; }
+    if (!check(id !== null, "nobody can be flown by hand")) return;
+    const p = sim.state.planes.find(q => q.id === id);
+    check(!sim.command({ type: "flyEnd", plane: id, result }).ok, "flyEnd without flyStart works");
+    check(sim.command({ type: "flyStart", plane: id }).ok && !sim.command({ type: "flyStart", plane: id }).ok, "flyStart does not work exactly once");
+    const done = sim.command({ type: "flyEnd", plane: id, result });
+    sim.step(1 / 30);
+    check(done.ok === !!result?.landed && p.phase === (done.ok ? "rollout" : "approach"), `flown ${text}: ${done.ok}, ${p.phase}`);
+    check(sim.state.stats.bestLanding <= 3, `flown ${text}: ${sim.state.stats.bestLanding} stars`);
+    run(sim, bot());
+    check(sim.state.over && Number.isFinite(sim.state.money) && Number.isFinite(sim.state.points), `flown ${text}: the day does not end well`);
+  }
+  // Not cleared: goes around, asks again soon and is back at the decision point after about a minute.
+  const lazy = createSim({ save: careerAt(1), day: 5, seed: 1 });
+  let left = null, back = null, asks = null, first = null;
+  for (let i = 0; i < 6000 && back === null; i++) {
+    lazy.step(1 / 30);
+    for (const e of lazy.events()) if (e.type === "goAround" && (first === null || e.plane === first)) { first = e.plane; if (left === null) left = lazy.state.t; else back = lazy.state.t - left; }
+    if (left !== null && asks === null && lazy.state.planes.find(p => p.id === first)?.want === "land") asks = lazy.state.t - left;
+  }
+  check(asks > 10 && asks < 45 && back > asks + 10 && back < 66, `after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s`);
+
+  // Commands that make no sense change nothing.
+  const sim = createSim({ save: careerAt(3), day: 5, seed: 4 });
+  run(sim, null, 40);
+  const before = JSON.stringify(sim.state), some = sim.state.planes[0].id;
+  for (const cmd of [undefined, null, 7, "want", {}, { type: "nope" }, { type: "constructor" }, { type: "want" }, { type: "want", plane: 999 }, { type: "want", plane: "1" }, { type: "stand", plane: some, stand: "V99" }, { type: "stand", plane: some },
+    { type: "flyStart", plane: 999 }, { type: "flyEnd", plane: some }, { type: "fix", event: 999 }, { type: "fix" }]) {
+    let answer = null;
+    try { answer = sim.command(cmd); } catch (error) { check(false, `${JSON.stringify(cmd)} throws ${error.message}`); }
+    check(answer && answer.ok === false && answer.reason, `${JSON.stringify(cmd)} is accepted`);
+  }
+  check(JSON.stringify(sim.state) === before, "a refused command changed the state");
+  for (const dt of [0, -1, NaN, undefined]) sim.step(dt);
+  check(JSON.stringify(sim.state) === before, "a step without time changed the state");
+  check(sim.command({ type: "endDay" }).ok && sim.state.over && !sim.command({ type: "want", plane: some }).ok, "endDay does not end the day");
+  console.log(`  first day, tutorial, day of the week, hand-flown landings, commands; after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s; week day ${weekly.report().points} points`);
 });
 
 /** What a sensible child buys: the next tier as soon as it can, otherwise useful things while keeping a little. */
