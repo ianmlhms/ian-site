@@ -1,16 +1,17 @@
-// "Do it yourself": at four moments a plane offers it, one offer at a time. Also the one-sentence lessons of the first days.
+// "Do it yourself": at five moments a plane offers it, one offer at a time. Also the one-sentence lessons of the first days.
 import { TYPES } from "./types.js";
 import { STEP, sample } from "./track.js";
 import * as F from "./flight.js";
 
-export const HAND_JOBS = ["fly", "marshal", "push", "takeoff"];
-export const LESSONS = ["fly", "marshal", "runwayOrder", "push", "takeoff", "chain", "vehicle", "standNear", "event", "airline"];
+export const HAND_JOBS = ["fly", "marshal", "push", "takeoff", "fuel"];
+export const LESSONS = ["fly", "marshal", "runwayOrder", "push", "takeoff", "chain", "vehicle", "standNear", "event", "airline", "fuel"];
 const TAUGHT_BY_DAY = [0, 5, 6, 7, 8];       // how many of LESSONS are behind somebody who finished this day
 const EVERY = 18, ANY_BUT_LAST = 6, ANY = 12;
 const WINDOW = 20, PATIENT = 1.5;       // seconds an offer stands, longer while it is being explained
 export const FLY_TO = 1000;            // metres before the runway where the landing is the airport's again
 const BOTCH_WAIT = 8;                  // seconds the tug or the pilot needs before the second try
 const LESSON_TIME = 12, GIVE_UP = 180;
+const FUEL_FROM_DAY = 2, FUEL_PER_DAY = 2, FUEL_QUIET = 8;   // the truck fills a stretch in which nothing else was offered
 
 /** Lessons this career knows. A save without any counts the lessons of the days it has behind it (day > 5: all of them). */
 export function knownLessons(career, day = career.day) {
@@ -20,7 +21,7 @@ export function knownLessons(career, day = career.day) {
 
 export function createHands(S, known) {
   const seen = new Set(known), given = [];
-  let cur = null, nextAt = 0, last = null, before = null, lessonLeft = 0;
+  let cur = null, nextAt = 0, last = null, before = null, lessonLeft = 0, offeredAt = 0, fuels = 0;
 
   /** Shows one lesson sentence, if it is new and no other one is on screen. */
   function teach(id, plane = null) {
@@ -43,7 +44,8 @@ export function createHands(S, known) {
     const patient = teach(job, c.id);
     cur = { c, job, taken: false, patient, from: job === "fly" ? c.toGo : S.t, until: job === "fly" ? Infinity : S.t + WINDOW * (patient ? PATIENT : 1) * Math.max(1, S.kit.patience) };
     S.score.chance();
-    c.hand = job; S.beat = S.t;
+    c.hand = job; S.beat = offeredAt = S.t;
+    if (job === "fuel") { fuels++; S.service.holdFuel(c); }
     nextAt = S.t + EVERY; before = last; last = job;
     return true;
   }
@@ -53,6 +55,7 @@ export function createHands(S, known) {
     const { c, job } = cur;
     if (neglect) S.score.neglected(c); else S.score.unchance();
     c.hand = null; c.passed[job] = true; c.holdAt = null;
+    if (job === "fuel") S.service.releaseFuel(c);
     if (job === "takeoff" && cur.taken && S.runway.busyBy === c.id) S.runway.busyBy = null;
     learnt(job);
     cur = null;
@@ -77,6 +80,7 @@ export function createHands(S, known) {
 
   const jumped = c => Object.assign(c.prev, { x: c.x, y: c.y, z: c.z, h: c.h, pitch: c.pitch, roll: c.roll });
   const FINISH = {
+    fuel(c) { S.service.fuelled(c); },
     marshal(c) {
       c.holdAt = null; c.s = c.track.length; c.v = 0; c.acc = 0; c.blendX = c.blendZ = c.blendH = 0;
       c.mover.s = c.s; c.mover.v = 0;
@@ -109,7 +113,8 @@ export function createHands(S, known) {
     cur = null;
     c.passed[job] = true;
     const botched = !(Math.round(Number(result.stars)) >= 1);
-    if (botched && job !== "marshal") {                      // the airport tries again, a little later
+    if (botched && job === "fuel") S.service.releaseFuel(c, BOTCH_WAIT);      // the airport's truck does it, a little later
+    else if (botched && job !== "marshal") {                      // the airport tries again, a little later
       if (job === "takeoff" && S.runway.busyBy === c.id) S.runway.busyBy = null;
       c.retryAt = S.t + BOTCH_WAIT; c.trouble = job === "push" ? "tugAgain" : "abort";
     } else {
@@ -121,7 +126,9 @@ export function createHands(S, known) {
   }
 
   return {
-    due, offer, drop, start, take, end, teach, learnt, given,
+    due, offer, drop,
+    /** May the fuel truck be offered now (the plane's own need is the service's business)? */
+    fuelDue: () => S.day >= FUEL_FROM_DAY && fuels < FUEL_PER_DAY && S.t - offeredAt >= FUEL_QUIET && due("fuel"), start, take, end, teach, learnt, given,
     /** How long this plane's offer still stands, 1 to 0. */
     left: c => cur?.c !== c || cur.taken ? 0 : Math.max(0, Math.min(1, cur.job === "fly" ? (c.toGo - FLY_TO) / (cur.from - FLY_TO) : (cur.until - S.t) / (cur.until - cur.from))),
     knows: id => seen.has(id),

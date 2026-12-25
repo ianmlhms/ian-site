@@ -437,6 +437,29 @@ section("hands", () => {
     check(new Set(rows.map(r => r.flight)).size === rows.length, "a flight number twice");
   }
 
+  // The fuel truck: never on day one, at most twice a day; a good one fills the tank, a botched or ignored one is done by the airport.
+  const seen = {};
+  for (const day of [1, 2, 3, 5, 8]) for (const stars of [3, 0, null]) {
+    const sim = createSim({ save: { ...newCareer(), day }, seed: 5 }), play = createAutopilot(), offers = new Set();
+    for (let i = 0; i < 60000 && !sim.state.over; i++) {
+      if (i % 10 === 0) play(sim);
+      sim.step(1 / 30);
+      for (const p of sim.state.planes) if (p.hand === "fuel" && !offers.has(p.id)) {
+        offers.add(p.id);
+        if (stars === null) continue;
+        const money = sim.state.dayMoney;
+        check(sim.command({ type: "handStart", plane: p.id, job: "fuel" }).ok, `day ${day}: the fuel job does not start`);
+        for (let k = 0; k < 90; k++) sim.step(1 / 30);
+        check(sim.command({ type: "handEnd", plane: p.id, job: "fuel", result: { stars, done: true } }).ok, `day ${day}: the fuel job does not end`);
+        check(stars ? sim.state.dayMoney > money : sim.state.dayMoney < money, `day ${day}, ${stars} stars: paid ${sim.state.dayMoney - money}`);
+      }
+    }
+    (seen[day] ??= []).push(offers.size);
+    check(sim.state.over && offers.size <= 2 && (day > 1 || !offers.size), `day ${day}, ${stars}: over ${sim.state.over}, ${offers.size} fuel offers`);
+    if (day > 1) check(offers.size >= 1, `day ${day}: no fuel offer`);
+  }
+  console.log(`  fuel offers per day (good/botched/ignored): ${Object.entries(seen).map(([day, list]) => `day ${day}: ${list.join("/")}`).join(", ")}`);
+
   const RESULT = { marshal: ["parked", "taxiIn"], push: ["taxiOut", "pushback"], takeoff: ["climb", "lineup"] };
   for (const [job, [after]] of Object.entries(RESULT)) {
     for (const result of [{ stars: 3, done: true }, { stars: 0, done: true }, { stars: 3, done: false }, null, { stars: "x", done: "yes" }]) {

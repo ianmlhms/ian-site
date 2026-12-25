@@ -39,3 +39,7 @@ Test: `node pb/findel/harness-sim.mjs` (about 50 s, three processes; `--only=wor
 - **Visitor**: helicopter or jet may come from day 5 at tier 1.
 - **First departure** of a generated day: planned at second 75 or later.
 - **Shop**: evenings 1–5 are vehicles, stand, airline, looks, bigger airport/stand. The dispatcher is advised after evening 5 from tier 2. `effectOf` counts the next day's real flight list and returns `nearStands` (+12 % pay next to the terminal).
+
+## The fuel job inside the day
+
+Offered on a parked plane whose fuel task no truck is working on yet; from day 2, at most twice a day, 8 s or more after the last offer. While it stands or is being done the airport's truck stays away. Done: the fuel task ends. Botched: costs like the others, the airport's truck may start 8 s later. Ignored or left: the truck comes. Lesson id `fuel` (screen text `lesson.fuel` needed).
