@@ -11,8 +11,7 @@ export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 
 const SIZE_POINTS = { S: 1, M: 1.45, L: 2.3, XL: 3.0 };
 const NEAR_PAY = 1.12, BRIDGE_MOOD = 0.04;
 const GUEST_PAY = 0.7;               // a visitor without a contract
-const HAND_SHARE = 0.25;           // of the flight's fee, per star of a job done by hand
-const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
+const HAND_SHARE = 0.1;            // of the flight's fee, per star: three stars each time is worth about a quarter more
 const CHAIN_CAP = 20;
 const STAR_LINES = [0.55, 0.82];
 
@@ -90,7 +89,7 @@ export function createScore(S, career) {
     },
     /** Off the stand: this is where on time or late is decided. */
     pushed(c) {
-      c.onTime = S.t <= c.row.depAt + ON_TIME;
+      c.onTime = S.t <= c.row.depAt + S.slack;
       c.early = S.t <= c.row.depAt;
       stats[c.onTime ? "onTime" : "late"]++;
       if (c.onTime) chain(1);

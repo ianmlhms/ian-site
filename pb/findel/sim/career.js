@@ -34,7 +34,7 @@ export const CATALOG = [
   ...STANDS.filter(stand => stand.price > 0).map(stand => item(`stand:${stand.id}`, "stand", stand.tier, STAND_PRICES[stand.id] ?? stand.price, { stand: stand.id })),
   ...Object.entries(AIRLINES).filter(([id]) => id !== "gutland").map(([id, airline]) => item(`airline:${id}`, "airline", airline.tier, [0, 1500, 6000, 15000, 32000, 60000][airline.tier], { airline: id })),
   ...steps("bags", "vehicle", [[1, 3500, { vehicle: "bags" }], [3, 26000, { vehicle: "bags" }], [5, 90000, { vehicle: "bags" }]]),
-  ...steps("fuel", "vehicle", [[1, 4500, { vehicle: "fuel" }], [3, 30000, { vehicle: "fuel" }], [5, 100000, { vehicle: "fuel" }]]),
+  ...steps("fuel", "vehicle", [[1, 4500, { vehicle: "fuel", speed: 0.25 }], [3, 30000, { vehicle: "fuel" }], [5, 100000, { vehicle: "fuel" }]]),
   ...steps("stairs", "vehicle", [[2, 7000, { vehicle: "stairs" }], [4, 34000, { vehicle: "stairs" }]]),
   ...steps("bus", "vehicle", [[2, 9000, { vehicle: "bus" }], [5, 80000, { vehicle: "bus" }], [6, 160000, { vehicle: "bus" }]]),
   ...steps("catering", "vehicle", [[2, 9000, { vehicle: "catering" }], [4, 48000, { vehicle: "catering" }]]),

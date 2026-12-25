@@ -81,6 +81,7 @@ export function createHands(S, known) {
     },
     push(c) {
       S.startPush(c);
+      c.blendX = c.blendZ = c.blendH = 0;
       c.s = c.pushEnd * STEP; c.v = 0; c.wait = 0; c.mover.s = c.s;
       sample(c.track, c.s, c);
       jumped(c);

@@ -52,7 +52,7 @@ export function createDesk(S) {
     if (byHand) return;
     if (S.hands.cur?.c === d) S.hands.drop();
     // The first time, the airport still offers the take-off: nobody should miss learning it because they chose.
-    if (!S.hands.knows("takeoff") && S.hands.due("takeoff") && P.canGo(S, d) && a && secondsLeft(a) >= LAND_FIRST) S.hands.offer(d, "takeoff");
+    if (!S.hands.knows("takeoff") && S.hands.due("takeoff") && P.canGo(S, d) && (!a || secondsLeft(a) >= 8)) S.hands.offer(d, "takeoff");
     else if (P.canGo(S, d)) P.lineUp(S, d);
   }
   function takeStand(c, id) {
@@ -131,7 +131,8 @@ export function createDesk(S) {
   function arrival(c) {
     if (c.toGo < CLEAR_AT && !c.flying) stand(c);
     const first = !S.planes.some(q => q !== c && inAir(q) && q.toGo < c.toGo);
-    const flyable = first && c.toGo > FLY_TO && c.toGo < FLY_FROM && S.runway.busyBy === null && !S.runway.blocked && !c.ask;
+    const flyable = first && c.toGo > FLY_TO && c.toGo < FLY_FROM && S.runway.busyBy === null && !S.runway.blocked && !c.ask
+      && !(mayAsk("runway") && departureComing());                            // that arrival may be half of a runway question
     if (c.hand === "fly" && !flyable) S.hands.drop();
     else if (flyable && !c.hand && !c.passed.fly && !c.flying && c.toGo > 2600 && S.hands.due("fly")) S.hands.offer(c, "fly");
     if (c.cleared || c.ask || c.toGo >= CLEAR_AT) return;
@@ -165,15 +166,15 @@ export function createDesk(S) {
       if (!d.passed.takeoff && S.runway.busyBy === null && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
       return;
     }
-    if (!P.gapIsSafe(S, d)) return;
-    if (!d.passed.takeoff && S.runway.busyBy === null && wait > P.RUN_TIME[d.size] + 8 && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
+    if (!P.gapIsSafe(S, d) || (!S.hands.knows("takeoff") && S.runway.busyBy !== null)) return;   // for the first take-off the runway is all theirs
+    if (!d.passed.takeoff && S.runway.busyBy === null && (!S.hands.knows("takeoff") || wait > P.RUN_TIME[d.size] + 8) && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
     else P.lineUp(S, d);
   }
 
   function marshal(c) {
     if (c.hand || S.hands.cur?.c === c || c.passed.marshal || !c.mover || c.mover.res < c.mover.goal) return;
     const left = c.track.length - c.s;
-    if (left > MARSHAL_STOP + 15 && left < MARSHAL_FROM && S.hands.due("marshal")) {
+    if (left > MARSHAL_STOP + 40 && left < MARSHAL_FROM && S.hands.due("marshal")) {
       c.holdAt = c.track.length - MARSHAL_STOP;
       S.hands.offer(c, "marshal");
     }

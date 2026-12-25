@@ -1,6 +1,6 @@
 // Guided growing (first five evenings): what the shop shows, what to buy first and what a purchase does. Pure.
 import { CATALOG_BY_ID, blockedBy, buy, kitOf } from "./career.js";
-import { AIRLINES, TYPES, isCargo } from "./types.js";
+import { AIRLINES, isCargo } from "./types.js";
 import { FEE } from "./score.js";
 import { VOLUME } from "./schedule.js";
 
@@ -26,19 +26,11 @@ export function introOf(career) {
 }
 
 // ---- what a purchase does ----
-const DRIVE = 9, ASKED_AFTER = 12, STAFF_AFTER = [ASKED_AFTER, 6, 3.5, 2];   // seconds, as in desk.js
+const ASKED_AFTER = 12, STAFF_AFTER = [ASKED_AFTER, 6, 3.5, 2];   // seconds, as in desk.js
 const GUEST_WORTH = 0.7, NIGHT_SHARE = 0.75;                                 // not every flight also leaves the same day
 
-/** Seconds to get a small jet ready when every passenger stand is taken. */
-function turnSeconds(kit) {
-  const stands = kit.stands.filter(id => !id.startsWith("Z")).length, plane = TYPES.regio;
-  let worst = plane.people * kit.boarding;
-  for (const [kind, seconds] of Object.entries(plane.needs)) {
-    const count = kit.vehicles[kind] ?? 0;
-    if (count) worst = Math.max(worst, Math.max(1, stands / count) * (DRIVE / kit.drive + seconds / kit.speed));
-  }
-  return Math.round(worst);
-}
+/** Seconds a small jet usually needs from parking to ready: the drive there, then the work and the people. Measured in the harness. */
+const turnSeconds = kit => Math.round(18 / kit.drive + 39 / kit.speed);
 function planesPerDay(kit) { return Math.min(16, VOLUME[kit.tier].flights, 2 * kit.stands.length); }
 /** About what a good day pays: all flights times the mean fee of who comes. */
 function eurosPerDay(kit) {

@@ -79,8 +79,8 @@ function extendToStand(S, c) {
 export function spawnArrival(S, row, headStart = 0) {
   const c = createPlane(row, S.nextId++);
   c.side = S.rng.next() < 0.5 ? 1 : -1;
-  c.td = S.state.guided ? F.GUIDED_TOUCHDOWN : F.TOUCHDOWN;
-  c.guided = S.state.guided && c.type === "prop";
+  c.guided = S.state.guided && c.type === "prop";              // the small jet would swing round too fast
+  c.td = c.guided ? F.GUIDED_TOUCHDOWN : F.TOUCHDOWN;
   c.track = F.approachTrack(S.dir, c.side, c.td);
   c.s = headStart; c.v = TYPES[c.type].app * 1.3; c.engines = 0.4;
   F.flyStep(c, 1 / 30);
@@ -132,7 +132,9 @@ function airStep(S, c, dt) {
 export function clearToLand(S, c) { c.cleared = true; }
 export function goAround(S, c, reason) {
   c.attempts++; c.cleared = false; c.want = null; c.ask = null; c.phase = "approach";
+  if (reason === "flown") Object.assign(c, { x: F.xOf(S.dir, F.TOUCHDOWN - F.DECIDE_AT), y: 34, z: 0, h: S.dir === "24" ? Math.PI : 0, roll: 0 });   // the player brought it down to here
   F.startGoAround(c, S.dir);
+  if (reason === "flown") { F.flyStep(c, 1 / 30); Object.assign(c.prev, { x: c.x, y: c.y, z: c.z, h: c.h, pitch: c.pitch, roll: c.roll }); }   // no gliding across the sky to the new track
   S.score.wentAround(c);
   S.emit("goAround", c, { reason });
 }
@@ -308,7 +310,7 @@ const POWER = { approach: 0.4, final: 0.42, landing: 0.35, rollout: 0.3, taxiIn:
 export function stepPlane(S, c, dt) {
   const p = c.prev;
   p.x = c.x; p.y = c.y; p.z = c.z; p.h = c.h; p.pitch = c.pitch; p.roll = c.roll;
-  STEPS[c.phase]?.(S, c, dt);
+  if (!c.flying) STEPS[c.phase]?.(S, c, dt);             // flown by hand: the plane waits for flyEnd
   let power = POWER[c.phase] ?? 0;
   if (c.phase === "rollout" && c.v > 45 && c.sinceTouch > 0.8) power = 0.75;           // reverse thrust
   if (c.circling && c.s < 2500) power = 0.9;
@@ -329,5 +331,5 @@ export function publish(S, c, f) {
   o.ask = c.event ? null : c.ask; o.hand = c.hand; o.canFly = c.hand === "fly";
   o.risky = o.want === "takeoff" && !(canGo(S, c) && nextDecision(S) > RISKY_UNDER);
   o.etaS = inAir(c) || c.phase === "landing" ? Math.max(0, c.toGo / Math.max(60, c.v)) : c.row.depAt !== null && c.parkedAt !== undefined ? c.row.depAt - S.t : 0;
-  o.late = c.row.depAt !== null && !c.climbing && c.leftAt === undefined && S.t > c.row.depAt + 9;
+  o.late = c.row.depAt !== null && !c.climbing && c.leftAt === undefined && S.t > c.row.depAt + S.slack;
 }

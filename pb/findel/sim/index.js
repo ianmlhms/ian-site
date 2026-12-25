@@ -1,7 +1,7 @@
 // The airport as a pure simulation: no DOM, no three, the same seed and commands always give the same day.
 import { createRng, hashSeed } from "./rng.js";
 import { createTraffic } from "./traffic.js";
-import { makeSchedule, VOLUME, clockAt, DAY_SECONDS } from "./schedule.js";
+import { makeSchedule, VOLUME, clockAt, eveningClock, DAY_SECONDS, MIN_PER_S } from "./schedule.js";
 import { newCareer, kitOf, weekCareer, MAX_TIER } from "./career.js";
 import * as P from "./plane.js";
 import * as F from "./flight.js";
@@ -18,6 +18,8 @@ import { endlessStateOf, pickEndlessTarget, calibrateEndlessTarget } from "./end
 import { weekSpec } from "./weeks.js";
 
 const DT = 1 / 30, MAX_STEPS = 400;
+const LEARNING_SLACK = 60, ON_TIME = 9;   // seconds after the planned time that still count as on time (the first days are for learning)
+const LEARNING_PACE = 0.5;             // the ground crew hurries on the first days, so that nobody waits around
 const LAST_CLIMB = 700;               // metres after the last lift-off until the report card
 
 /**
@@ -35,7 +37,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     traffic: createTraffic(), planes: [], nextId: 1, runway: { dir: runwayDir, busyBy: null, blocked: false }, out: [], theme: null, endless: null, week, pushes: 0, clockRate: undefined,
   };
   const state = S.state = {
-    t: 0, clock: clockAt(0), money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, theme: null, endless: null, lesson: null, week: week ? { id: week.id, index: week.index, seed: week.seed, dir: runwayDir, params: week.params } : null, focus: null, guided, over: false,
+    t: 0, clock: clockAt(0), minPerS: MIN_PER_S, money: career.money, dayMoney: 0, points: 0, happy: 1, chain: 0, runway: S.runway, planes: [], vehicles: [], schedule: [], events: [], stats: {}, theme: null, endless: null, lesson: null, week: week ? { id: week.id, index: week.index, seed: week.seed, dir: runwayDir, params: week.params } : null, focus: null, guided, over: false,
   };
   S.beat = 0;                               // last time something happened that the player saw
   S.emit = (type, c = null, data = null) => {
@@ -43,8 +45,10 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     S.out.push({ type, ...(c ? { plane: c.id, x: c.x, z: c.z } : null), ...data });
   };
   const script = mode === "week" ? null : scriptDay(mode === "tutorial" ? 1 : dayNumber, S.kit);
-  if (script) S.clockRate = script.rate;
+  if (script) state.minPerS = S.clockRate = script.rate;
+  S.slack = script ? LEARNING_SLACK : ON_TIME;
   if (script?.tugs) S.kit.vehicles.tug = script.tugs;
+  if (script) { S.kit.speed += LEARNING_PACE; S.kit.drive += LEARNING_PACE; S.kit.boarding = 1 / S.kit.speed; }
   S.score = createScore(S, career);
   S.service = createService(S);
   S.hands = createHands(S, mode === "week" ? knownLessons(career) : mode === "tutorial" ? [] : knownLessons(career, dayNumber));
@@ -161,7 +165,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
 
   let rest = 0;
   function publish(blend) {
-    state.t = S.t; state.clock = clockAt(S.t, S.clockRate);
+    state.t = S.t; state.clock = mode === "week" ? clockAt(S.t) : eveningClock(clockAt(S.t, S.clockRate));
     for (const c of S.planes) P.publish(S, c, blend);
     S.service.publish(blend);
     state.focus = focus();

@@ -152,7 +152,7 @@ export function flyStep(c, dt, slow = 1) {
 
 /** Rolls after touchdown until the turn-off, then taxis. */
 export function rollStep(c, dt, limit = null) {
-  const end = Math.min(c.mover.res * STEP, limit ?? Infinity), left = end - c.s;
+  const end = Math.min(c.mover.res * STEP, limit === null ? Infinity : Math.max(limit, c.s)), left = end - c.s;
   const brisk = c.guided ? 1.18 : 1;
   let target = Math.sqrt(2 * (c.guided ? 4.4 : 3.5) * Math.max(0, left - 0.3));
   let brake = c.guided ? 5.6 : 4.8, up = c.guided ? 4.4 : 3.5;
@@ -167,12 +167,12 @@ export function rollStep(c, dt, limit = null) {
   } else target = Math.min(target, limitAt(c.track, c.s + c.v * 0.3) * brisk);
   setSpeed(c, target, up, brake, dt);
   if (left < 0.25 && c.v < 1) c.v = 0;
-  c.s = Math.min(end, c.s + c.v * dt);
+  c.s = Math.min(Math.max(end, c.s), c.s + c.v * dt);             // never backwards
   if (c.s >= end) { c.v = 0; c.acc = 0; }
   c.mover.s = c.s; c.mover.v = c.v;
   sample(c.track, c.s, c);
   if (c.blendX || c.blendZ || c.blendH) {
-    const decay = Math.max(0, 1 - dt * 3);
+    const decay = Math.max(0, 1 - Math.min(dt * 3, 0.1 / Math.max(0.1, Math.hypot(c.blendX, c.blendZ))));   // at most 10 cm a step, also standing still
     c.blendX *= decay; c.blendZ *= decay; c.blendH *= decay;
     if (Math.abs(c.blendX) < 1e-4 && Math.abs(c.blendZ) < 1e-4 && Math.abs(c.blendH) < 1e-4) c.blendX = c.blendZ = c.blendH = 0;
     c.x += c.blendX; c.z += c.blendZ; c.h += c.blendH;
