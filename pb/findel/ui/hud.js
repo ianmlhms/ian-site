@@ -35,6 +35,7 @@ export function createHud({ host, t, emit, sound, lang }) {
   const r = Object.fromEntries([...node.querySelectorAll('[data-r]')].map(e => [e.dataset.r, e]));
   const btn = Object.fromEntries([...node.querySelectorAll('[data-h]')].map(e => [e.dataset.h, e]));
   const last = {};
+  let why = '';
   let speed = 1, open = window.matchMedia?.(WIDE).matches === true;
 
   const once = (key, value, write) => { if (last[key] !== value) { last[key] = value; write(value); } };
@@ -117,10 +118,10 @@ export function createHud({ host, t, emit, sound, lang }) {
       const money = Math.round(state.money ?? 0);
       once('money', money, v => {
         if (last.shownMoney !== undefined && v > last.shownMoney && !reducedMotion()) {
-          r.gain.textContent = `+${moneyText(v - last.shownMoney)}`;
+          r.gain.textContent = `${why ? `${why} ` : ''}+${moneyText(v - last.shownMoney)}`;
           r.gain.classList.remove('rise'); void r.gain.offsetWidth; r.gain.classList.add('rise');
         }
-        last.shownMoney = v;
+        last.shownMoney = v; why = '';
         r.money.textContent = moneyText(v);
       });
       once('chain', state.chain ?? 0, v => { r.chainBox.hidden = v < 2; r.chain.textContent = `×${v}`; });
@@ -130,5 +131,7 @@ export function createHud({ host, t, emit, sound, lang }) {
       renderRows('dep', r.dep, rows(state, 'dep'));
     },
     relabel,
+    /** what the next money is for, said beside the amount */
+    why(text) { why = text; },
   };
 }

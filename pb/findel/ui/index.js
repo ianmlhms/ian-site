@@ -404,6 +404,7 @@ export function createUI({ root, lang, audio, on }) {
     node,
     guide,
     screen: screenApi,
+    moneyWhy(text) { hud.why(text); },
     hud(state, nextCareer) {
       career = nextCareer ?? career;
       hud.node.toggleAttribute('data-first', career?.day === 1 && !state.week);      // the first day starts with almost nothing on screen

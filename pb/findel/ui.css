@@ -679,3 +679,5 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-choice{min-width:0;overflow-wrap:anywhere}
 .fi-again{position:absolute;left:180px;top:11px;width:36px;height:36px;border:2px solid #fff;border-radius:18px;background:#15171ccc;color:#fff;font:800 18px/1 "Geist",system-ui,sans-serif;pointer-events:auto}
 .fi-again[hidden]{display:none}.fi-pin[data-beside="true"] .fi-again{left:244px}
+.fi-hud[data-first] .fi-chain{display:none}
+.fi-money em{white-space:nowrap}

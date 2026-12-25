@@ -299,6 +299,7 @@ export default {
   'choice.time': 'takes {n} s', 'choice.earn': '+{money}', 'choice.cost': 'costs {money}', 'choice.free': 'no money', 'choice.happy': 'people are happy', 'choice.unhappy': 'people are not happy',
   'toast.crooked': 'The stairs are crooked, this takes longer.', 'toast.tugAgain': 'The tug has to hook on again.', 'toast.abort': 'Take-off stopped: they will try again.',
   'hand.how': 'How does it work?',
+  'gain.landing': 'Landing', 'gain.departure': 'Departure', 'gain.fly': 'Own landing', 'gain.marshal': 'Waved in', 'gain.push': 'Pushed back', 'gain.takeoff': 'Own take-off',
   'goalLine': '{name}: {money} of {price}', 'goalLine.enough': 'You have enough for: {name} (tonight)', 'goalLine.contract': 'a contract with {name}', 'hud.guest': 'Visitor', 'toast.jobFail': 'That did not work. The airport does it.',
   'toast.helped': 'The airport did it.', 'skip.on': '▶▶ to the next plane', 'skip.now': 'Skip ahead ▶▶', 'set.skip': 'Skip the waiting',
   'view.overview': 'Overview', 'view.runway': 'Runway', 'view.apron': 'Apron', 'view.cargo': 'Cargo', 'view.plane': 'Plane', 'view.mine': 'Your view', 'view.auto': 'Auto',

@@ -249,7 +249,7 @@ async function start() {
   // ---- player taps & UI actions ----
   const plane = (id) => sim && sim.state.planes.find((p) => p.id === id);
   const eventById = (id) => sim && sim.state.events.find((e) => e.id === id && !e.solving);
-  function send(cmd) { const r = sim.command(cmd); if (!r.ok) { const known = { noStand: 'noStand', noVehicle: 'noVehicle', busy: 'busy' }; if (known[r.reason]) ui.toast(known[r.reason]); } else if (cmd.type === 'fix') { const list = sim.events(); paidFor.set(cmd.event, list.reduce((n, e) => n + (e.type === 'money' ? e.amount || 0 : 0), 0)); heard(list); } return r; }
+  function send(cmd) { const r = sim.command(cmd); if (!r.ok) { const known = { noStand: 'noStand', noVehicle: 'noVehicle', busy: 'busy' }; if (known[r.reason]) ui.toast(known[r.reason]); } else if (cmd.type === 'fix') { const list = sim.events(); paidFor.set(cmd.event, list.reduce((n, e) => n + (e.type === 'money' ? e.amount || 0 : 0), 0)); heard(list, translate(lang.get(), `event.${sim.state.events.find((e) => e.id === cmd.event)?.kind}.title`)); } return r; }
   function choose(id) {
     const p = id == null ? null : plane(id), list = p && p.ask?.kind === 'stand' ? sim.standOptions(id) : [];
     chosen = list.length ? { id, list } : null; if (!chosen) { world.standMarks.hide(); return; }
@@ -313,7 +313,7 @@ async function start() {
   function backToDay(id, command, stars) {
     const before = hand?.before ?? sim.state.money; dropHand();
     paused = false; ui.screen('hud', { career: activeCareer() }); rig.enabled = true; stage.view = null;
-    send(command); sim.step(0.034); heard(sim.events()); actors.update(sim.state, 0, 0);
+    send(command); sim.step(0.034); heard(sim.events(), command.job ? translate(lang.get(), `gain.${command.job}`) : translate(lang.get(), 'gain.fly')); actors.update(sim.state, 0, 0);
     if (mode !== 'day') return;
     back(0.1);
     if (stars != null) ui.day.result(stars, Math.round(sim.state.money - before));
@@ -597,13 +597,16 @@ async function start() {
 
   // ---- frame loop ----
   let hurrying = false; const two = {};
-  function heard(list) {
+  const ARRIVING = ['approach', 'final', 'landing', 'rollout', 'taxiIn'];
+  /** why = what this money is for when a job or an event paid it; a flight's own fee says which half it is */
+  function heard(list, why) {
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue; if (e.type === 'eventEnd' && !e.solved) continue;
       const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
       if (TICKED.has(e.type)) { const at = p && mode === 'day' && screenOf(p.id, two); if (at) ui.day.tick(at.sx, at.sy); }
       else if (e.type === 'eventEnd') { const paid = paidFor.get(e.event) || 0; ui.toast(paid > 0 ? 'eventDone' : 'eventDone0', { title: translate(lang.get(), `event.${e.kind}.title`), amount: paid }); }
-      else if (e.type !== 'money' && e.type !== 'eventStart') ui.toast(e.type, vars);      // eventStart has no toast: the card says what happened
+      else if (e.type === 'money') ui.moneyWhy(why ?? (p ? translate(lang.get(), ARRIVING.includes(p.phase) ? 'gain.landing' : 'gain.departure') : ''));
+      else if (e.type !== 'eventStart' && !(e.type === 'chain' && activeCareer()?.day === 1)) ui.toast(e.type, vars);      // eventStart has no toast: the card says what happened
       if (!(e.type === 'eventStart' && e.optional) && !(hurrying && TICKED.has(e.type))) audio.play(e.type, vars); if (e.type === 'dayEnd') finish();
     }
   }
