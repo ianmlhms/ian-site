@@ -16,5 +16,5 @@ export function forecast(seed) {
   cache.set(seed, list); return list;
 }
 export const weatherAt = (choice, seed, minute) => (choice && choice !== 'random' ? choice : forecast(seed)[Math.max(0, Math.min(5, Math.floor((minute - 360) / BLOCK)))]);
-/** The day opens at 06:00, but the light starts where the sun is already up and warm (06:45) and meets the real clock at 09:00. */
-export const hourAt = (choice, minute) => FIXED_TIME[choice] ?? Math.max(minute / 60, 6.75 + (minute / 60 - 6) * 0.75);
+/** The day opens at 06:00, but the light starts where the sun is well up and warm (07:24) and meets the real clock shortly after 09:00. */
+export const hourAt = (choice, minute) => FIXED_TIME[choice] ?? Math.max(minute / 60, 7.4 + (minute / 60 - 6) * 0.55);
