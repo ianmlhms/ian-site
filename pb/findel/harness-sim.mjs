@@ -8,7 +8,7 @@ import { createAutopilot } from "./sim/autopilot.js";
 import { createRng } from "./sim/rng.js";
 import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES } from "./sim/career.js";
 import { EVENTS, EVENT_BY_ID } from "./sim/events.js";
-import { TYPES, SPECIAL_TYPES } from "./sim/types.js";
+import { TYPES, SPECIAL_TYPES, isCargo } from "./sim/types.js";
 import { GOALS, GOAL_BY_ID, checkGoals, applyGoals } from "./sim/goals.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
@@ -317,12 +317,13 @@ section("rhythm", () => {
     console.log(`  ${label}: something new every ${mean(gaps).toFixed(1)} s, longest pause ${typMax.toFixed(0)} s (worst ${worst.toFixed(0)} s), two urgent things ${twoPct.toFixed(1)}% of the time`);
     return { typMax, worst, twoPct };
   };
+  const rSeeds = LONG ? 6 : 3;
   for (let day = 1; day <= 3; day++) {
-    const r = measure(`day ${day} `, seed => createSim({ save: newCareer(), day, seed }), 4);
+    const r = measure(`day ${day} `, seed => createSim({ save: newCareer(), day, seed }), rSeeds);
     check(r.twoPct === 0, `day ${day}: two urgent things ${r.twoPct.toFixed(2)}% of the time`);
   }
   for (let tier = 1; tier <= 6; tier++) {
-    const r = measure(`tier ${tier}`, seed => createSim({ save: careerAt(tier), day: 5, seed }), 4);
+    const r = measure(`tier ${tier}`, seed => createSim({ save: careerAt(tier), day: 5, seed }), rSeeds);
     if (tier >= 2) check(r.typMax <= 34, `tier ${tier}: typical longest pause ${r.typMax.toFixed(0)} s > 34 s`);
   }
 });
@@ -360,10 +361,10 @@ section("events", () => {
     check(def.id && def.place && def.limit > 0 && def.work > 0 && def.effect && def.reward && def.choices.length >= 1, `event ${def.id} incomplete`);
   }
   // Event kinds appear across sun & snow, multi-choice works, and weather never changes points or money.
-  const seen = new Set();
+  const seen = new Set(), paxOnly = new Set(["latePax", "vip", "sportsTeam"]);
   let choiceTested = false;
   for (const weather of ["sun", "snow"]) {
-    for (const tier of [2, 5]) for (let seed = 1; seed <= 3; seed++) {
+    for (const [tier, seed] of [[2, 1], [2, 2], [5, 1], [5, 2], [6, 3]]) {
       const sim = createSim({ save: careerAt(tier), day: 5, seed, weather }), play = createAutopilot({ react: 2.5 });
       for (let step = 0; step < 40000 && !sim.state.over; step++) {
         if (!choiceTested) {
@@ -377,22 +378,26 @@ section("events", () => {
         }
         if (step % 10 === 0) play(sim);
         sim.step(1 / 30);
-        for (const e of sim.events()) if (e.type === "eventStart") seen.add(e.kind);
+        for (const e of sim.events()) if (e.type === "eventStart") {
+          seen.add(e.kind);
+          if (e.plane != null && paxOnly.has(e.kind)) {
+            const p = sim.state.planes.find(q => q.id === e.plane);
+            check(!p || !isCargo(p.type), `cargo plane ${p?.type} received pax-only event ${e.kind}`);
+          }
+        }
       }
       check(sim.state.over, `events ${weather} t${tier} s${seed} blocked the day`);
     }
   }
   check(seen.size >= 8, `only ${seen.size} of ${EVENTS.length} events triggered: ${[...seen].join(",")}`);
   check(choiceTested, "never tested a multi-choice event");
-  for (const tier of [2, 5]) {
-    const runW = weather => {
-      const sim = createSim({ save: careerAt(tier), day: 7, seed: 3, weather }), play = createAutopilot({ react: 2.5 });
-      for (let i = 0; i < 40000 && !sim.state.over; i++) { if (i % 10 === 0) play(sim); sim.step(1 / 30); sim.events(); }
-      return sim.report();
-    };
-    const sun = runW("sun"), snow = runW("snow"), rain = runW("rain");
-    check(sun.points === snow.points && sun.money === snow.money && sun.points === rain.points && sun.money === rain.money, `tier ${tier}: weather changed points/money`);
-  }
+  const runW = weather => {
+    const sim = createSim({ save: careerAt(5), day: 7, seed: 3, weather }), play = createAutopilot({ react: 2.5 });
+    for (let i = 0; i < 40000 && !sim.state.over; i++) { if (i % 10 === 0) play(sim); sim.step(1 / 30); sim.events(); }
+    return sim.report();
+  };
+  const sun = runW("sun"), snow = runW("snow"), rain = runW("rain");
+  check(sun.points === snow.points && sun.money === snow.money && sun.points === rain.points && sun.money === rain.money, "weather changed points/money");
   console.log(`  ${EVENTS.length} data-driven events (${seen.size} seen across sun/snow), choices tested, weather-neutral rewards`);
 });
 

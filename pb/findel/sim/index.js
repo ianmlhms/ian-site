@@ -16,7 +16,7 @@ const LAST_CLIMB = 700;               // metres after the last lift-off until th
 
 /**
  * mode 'career' (uses `save`), 'tutorial' (three arrivals, no surprises; day 1 of a career is the same) or 'week' (fixed airport, give weekSeed as `seed`).
- * `weather` only picks the look of one event. `autopilot`: true plays by itself (menu background).
+ * `weather` only picks event variants (never money/points). `specials`: enable rare visitor types (tier 2+). `autopilot`: true plays by itself (menu background).
  */
 export function createSim({ save = null, day = null, seed = null, mode = "career", autopilot = false, dir = "24", weather = "sun", specials = false } = {}) {
   const career = mode === "week" ? weekCareer() : save ?? newCareer(), dayNumber = mode === "week" ? 1 : day ?? career.day;

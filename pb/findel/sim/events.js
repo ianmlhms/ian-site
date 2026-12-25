@@ -3,13 +3,14 @@
 import { xOf } from "./flight.js";
 import { nextDecision, patienceOf } from "./plane.js";
 import { DAY_SECONDS } from "./schedule.js";
+import { TYPES } from "./types.js";
 
 const EVERY = [0, 155, 115, 100, 90, 80, 72];              // average seconds between regular events, by tier
 const QUIET_MIN = 24, QUIET_MAX = 30;                       // natural pause window before offering a small optional event
 const PLACE_POS = { terrace: [720, -565], terminal: [745, -555], apron: [640, -535] };
 
 /** Data-driven event catalog. Choice 0 is the default for one-tap; weather-swapped pairs share identical limit, work, effect and reward. */
-export const EVENTS = [
+export const EVENTS = Object.freeze([
   { id: "latePax", place: "plane", limit: 24, work: 3, optional: false, effect: "holdPush", weathers: ["sun", "clouds", "rain", "fog", "storm"], swap: "deice",
     choices: [{ id: "wait", points: 30, money: 120, happy: 0.04 }, { id: "depart", work: 1, points: 15, money: 60, happy: -0.02 }] },
   { id: "deice", place: "plane", limit: 24, work: 3, optional: false, effect: "holdPush", weathers: ["snow"], swap: "latePax",
@@ -30,9 +31,9 @@ export const EVENTS = [
     choices: [{ id: "return", points: 25, money: 80, happy: 0.04 }] },
   { id: "bagJam", place: "apron", limit: 25, work: 2.5, optional: true, effect: "bonus", weathers: null,
     choices: [{ id: "clear", points: 25, money: 100, happy: 0.02 }] },
-].map(def => ({ ...def, reward: { points: def.choices[0].points, money: def.choices[0].money, happy: def.choices[0].happy } }));
+].map(def => Object.freeze({ ...def, reward: Object.freeze({ points: def.choices[0].points, money: def.choices[0].money, happy: def.choices[0].happy }) })));
 
-export const EVENT_BY_ID = Object.fromEntries(EVENTS.map(def => [def.id, def]));
+export const EVENT_BY_ID = Object.freeze(Object.fromEntries(EVENTS.map(def => [def.id, def])));
 
 /** Picks the weather-matching variant of a slot without changing timing, reward or RNG draws. */
 export function resolveWeather(id, weather) {
@@ -73,7 +74,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     const idx = list.indexOf(event);
     if (idx >= 0) list.splice(idx, 1);
     const { c, def } = event;
-    if (c) { c.event = null; c.wantSince += S.t - c.wantPause; }
+    if (c) { c.event = null; if (c.want) c.wantSince += S.t - Math.max(c.wantPause, c.wantSince); }
     else if (def.effect === "blockRunway") S.runway.blocked = false;
     S.emit("eventEnd", c, { kind: event.kind, place: event.place, event: event.id, solved, choice: event.choiceId ?? null, x: event.x, z: event.z });
   }
@@ -103,7 +104,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
       return true;
     }
     if (roll < 0.36) {
-      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.phase === "ready" && c.want === "push" && c.pub.pax !== 0);
+      const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.phase === "ready" && c.want === "push" && TYPES[c.type].pax > 0);
       if (!fits.length) return false;
       const c = fits[Math.floor(pick * fits.length)];
       begin("latePax", c, c.x, c.z);
@@ -124,7 +125,7 @@ export function createEvents(S, { weather = "sun", quiet = false, gentle = false
     if (list.length || !S.planes.some(c => !c.climbing && !c.gone && !c.done)) return false;
     if (gentle ? S.planes.some(c => isUrgent(S, c)) : S.planes.some(landUrgent)) return false;
     const parked = S.planes.filter(c => !c.event && !c.want && !c.pushAsked && c.row.depAt !== null && c.phase === "parked" && c.job);
-    const paxParked = parked.filter(c => c.pub.pax !== 0);
+    const paxParked = parked.filter(c => TYPES[c.type].pax > 0);
     if (roll < 0.55 && parked.length) {
       const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && paxParked.length ? "sportsTeam" : "medPriority";
       const pool = kind === "medPriority" ? parked : paxParked;
