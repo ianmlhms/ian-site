@@ -88,7 +88,7 @@ export function createStage(THREE, { canvas, quality = 'medium', qualityChoice =
       if (running || (typeof document !== 'undefined' && document.hidden)) { resume = resume || (typeof document !== 'undefined' && document.hidden); return; }
       running = true; last = performance.now(); raf = requestAnimationFrame(loop);
     },
-    stop() { running = false; cancelAnimationFrame(raf); raf = 0; },
+    stop() { running = false; if (raf) globalThis.cancelAnimationFrame?.(raf); raf = 0; },
     dispose() {
       if (disposed) return;
       disposed = true;
