@@ -100,7 +100,7 @@ const COLOUR = /* glsl */`{
   else if (pat == 9.0) { c *= 1.0 - 0.30 * max(groove(f.x, 3.0, 0.05), groove(f.y, 1.5, 0.05)); gGlow = vec3(0.78, 0.92, 0.62) * uLit * night * (0.14 + 0.62 * exp(-abs(vW.z + 645.0) / 7.0) * step(vW.z, -600.0) + 0.42 * exp(-abs(vW.z + 545.0) / 6.0) * step(-600.0, vW.z)) * (0.8 + 0.4 * n.r); }
   else if (pat == 10.0) { float s = floor(f.x / 0.5); c *= 0.80 + 0.36 * h21(vec2(s, 1.0)) * (1.0 - smoothstep(0.15, 0.5, fwidth(f.x))) + 0.12 * n2.g; }
   else if (pat == 12.0) { c *= 1.0 - 0.26 * max(groove(f.x, 3.0, 0.05), groove(f.y, 1.6, 0.04)); c *= 0.95 + 0.10 * h21(floor(f / vec2(3.0, 1.6))); gGloss = 0.5; }
-  else if (pat == 13.0) { float w = fwidth(f.x), s = smoothstep(-w, w, abs(fract(f.x / 3.0) - 0.5) * 3.0 - 0.75); c = mix(c, vec3(0.82), mix(s, 0.5, smoothstep(0.6, 1.5, w))); }
+  else if (pat == 13.0) { float w = fwidth(f.x), s = smoothstep(-w, w, abs(fract(f.x / 3.0) - 0.5) * 3.0 - 0.75); c = mix(c, vec3(0.9), mix(s, 0.5, smoothstep(0.6, 1.5, w))); }
   else if (pat == 14.0) { c *= 1.0 - 0.16 * max(groove(f.x, 2.4, 0.03), groove(f.y, 1.2, 0.03)); c *= 0.86 + 0.24 * n2.r; }
   else if (pat == 15.0) { float g1, g2; float win = cellBox(vec2(f.x / 6.0, f.y / 3.6), vec2(0.44, 0.42), g1); float slat = 0.75 + 0.35 * (0.5 + 0.5 * sin(f.y * 9.0)) * (1.0 - smoothstep(0.1, 0.4, fwidth(f.y))); c = mix(c, vec3(0.045, 0.06, 0.09) * slat + uSky.rgb * 0.10 * fres, win); gGloss = mix(0.9, 0.35, win); }
   else if (pat == 16.0) { c *= 0.93 + 0.12 * (0.5 + 0.5 * sin(f.x * 6.2831 / 1.1)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))); float g1; vec2 g = vec2(f.x / 7.5, f.y / 40.0 + 0.5 - 2.3 / 40.0); float d = cellBox(g, vec2(0.30, 2.3 / 40.0), g1); float r = h21(vec2(floor(g.x), 3.0));

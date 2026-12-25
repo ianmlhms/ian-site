@@ -13,13 +13,14 @@ import { buildLights } from './lights.js';
 import { createPools } from './pools.js';
 import { buildBridges } from './bridges.js';
 import { buildCars, buildSocks, buildTrees } from './nature.js';
+import { buildExtras, buildFence } from './extras.js';
 import { createStandMarks } from './marks.js';
 import { applyStage } from './stage.js';
 
 const CHUNK = 2600;      // m; one draw call per square of buildings
 
 export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
-  const group = new THREE.Group(), own = [], live = [], slots = createSlots(THREE), size = new THREE.Vector2();
+  const group = new THREE.Group(), own = [], live = [], nature = [], slots = createSlots(THREE), size = new THREE.Vector2();
   group.name = 'world'; let career = stage, built = false, dead = false, terrain = null, paint = null, lights = null, bridges = null;
   const keep = (o) => { own.push(o); return o; }, marks = keep(createStandMarks(THREE)); group.add(marks.mesh); live.push(marks);
 
@@ -35,10 +36,11 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     const { material, depth } = solidMaterial(THREE, slots, noise, pools), sky = material.userData.uniforms.uSky.value, chunks = new Map(); keep(material); keep(depth);
     const chunk = (x, z) => { const k = `${Math.floor((x + CHUNK / 2) / CHUNK)},${Math.floor((z + CHUNK / 2) / CHUNK)}`; if (!chunks.has(k)) chunks.set(k, new Solid(THREE, slots)); return chunks.get(k); };
     buildHeroes(chunk, site); buildTown(chunk, data, terrain.groundY, quality === 'low' ? 0.6 : 1); buildKirchberg(chunk(-4700, -1900), terrain.groundY);
+    buildExtras({ chunk, site, groundY: terrain.groundY });
     lights = keep(buildLights(THREE, { slots, site, data, groundY: terrain.groundY, pools, chunk, paths: flat.paths })); group.add(lights.points); live.push(lights);
     bridges = keep(buildBridges(THREE, { slots, chunk, material, depth })); group.add(...bridges.meshes); live.push(bridges);
     const about = { data, slots, flat, groundY: terrain.groundY, noise, crown, quality, material, chunk, size: CHUNK };
-    for (const part of [buildTrees(THREE, about), buildCars(THREE, about), buildSocks(THREE, about)]) { keep(part); group.add(...part.meshes); if (part.update) live.push(part); }
+    for (const part of [buildTrees(THREE, about), buildCars(THREE, about), buildSocks(THREE, about), buildFence(THREE, about)]) { keep(part); nature.push(part); group.add(...part.meshes); if (part.update) live.push(part); }
     for (const [k, s] of chunks) if (s.triangles) { const m = s.build(material, depth); m.name = `solid ${k}`; keep(m.geometry); group.add(m); }
     live.push({ update(dt, env) { const c = env.hemi.color; sky.set(c.r, c.g, c.b, env.night); } });
     built = true; stageNow(true);
@@ -50,7 +52,8 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     update(dt, env, camera) { slots.update(dt); for (const part of live) part.update(dt, env, camera); },
     groundY: (x, z) => (terrain ? terrain.groundY(x, z) : 0),
     standMarks: { show: marks.show, hide: marks.hide }, 
-    bridge: (standId, t, door) => bridges?.set(standId, t, door), quality() {},
+    bridge: (standId, t, door) => bridges?.set(standId, t, door),
+    quality(q) { nature.forEach((part) => part.quality?.(q)); },
     stats() {
       let tris = 0, meshes = 0; const parts = {};
       group.traverse((o) => { const g = o.geometry; if (!g) return; meshes++; if (!o.isMesh) return; const n = Math.round((g.index?.count ?? g.attributes.position?.count ?? 0) / 3 * (o.isInstancedMesh ? o.count : 1)), k = o.name.split(' ')[0]; tris += n; parts[k] = (parts[k] ?? 0) + n; });

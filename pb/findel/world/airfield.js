@@ -73,18 +73,22 @@ function stand(p, s, data) {
 
 function roads(p, data, groundY) {
   const drape = (pts, bridge) => {
-    const out = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 26); for (let k = 1; k <= n; k++) out.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); }
+    const out = [pts[0]], split = (ax, az, bx, bz, ya, yb, depth) => {      // more points only where the ground bends
+      const l = Math.hypot(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2, ym = groundY(mx, mz), q = (k) => Math.abs(groundY(ax + (bx - ax) * k, az + (bz - az) * k) - ya - (yb - ya) * k);
+      if (depth && l > 14 && (l > 150 || Math.max(q(0.25), q(0.5), q(0.75)) > 0.16)) { split(ax, az, mx, mz, ya, ym, depth - 1); split(mx, mz, bx, bz, ym, yb, depth - 1); } else out.push([bx, bz]);
+    };
+    for (let i = 1; i < pts.length; i++) split(...pts[i - 1], ...pts[i], groundY(...pts[i - 1]), groundY(...pts[i]), 6);
     const a = groundY(...out[0]), b = groundY(...out[out.length - 1]); return [out, bridge ? out.map((q, i) => Math.max(groundY(...q), a + (b - a) * i / (out.length - 1 || 1)) + 0.5) : null];
   };
   const paths = [];
   const all = data.roads.map(([kind, bridge, air, name, flat]) => ({ kind, bridge, air, w: data.roadWidths[kind], pts: pairs(flat, 0.2) }));
   const flatPart = p.lift;
-  for (const r of all) { p.lift = r.air ? 0 : 0.3; [r.path, r.ys] = drape(r.pts, r.bridge); if (r.kind < 7 && !r.air) p.line(r.path, r.w + 2.4, C.roadEdge, { kind: KIND.gravel, hold: false, ys: r.ys }); }
+  for (const r of all) { p.lift = r.air ? 0 : 0.3; [r.path, r.ys] = drape(r.pts, r.bridge); if (r.kind < 7 && !r.air && !(Math.abs(r.pts[0][0]) > 3200 || Math.abs(r.pts[0][1]) > 2600)) p.line(r.path, r.w + 2.4, C.roadEdge, { kind: KIND.gravel, hold: false, ys: r.ys }); }
   for (const r of all) { p.lift = r.air ? 0 : 0.34; p.line(r.path, r.w, C.road, { kind: KIND.road, hold: r.kind < 6, ys: r.ys }); }
   for (const r of all) {
     p.lift = r.air ? 0 : 0.36;
     const [mx, mz] = r.pts[r.pts.length >> 1], far = Math.hypot(Math.max(0, Math.abs(mx) - 1900), mz) > 1900;
-    if (r.kind < 7) { if (r.kind < 2 && !far) for (const o of [r.w / 2 - 0.35, 0.35 - r.w / 2]) p.line(r.path, 0.2, C.white, { offset: o, ys: r.ys }); if (!r.bridge && !far) p.line(r.pts, 0.2, C.white, { dash: r.kind < 2 ? [6, 12] : [6, 10] }); }
+    if (r.kind < 7) { if (r.kind < 2 && !far) for (const o of [r.w / 2 - 0.35, 0.35 - r.w / 2]) p.line(r.path, 0.2, C.white, { offset: o, ys: r.ys }); if (!r.bridge && !far && (r.kind < 2 || Math.hypot(Math.max(0, Math.abs(mx - 300) - 1200), Math.max(0, Math.abs(mz + 400) - 500)) < 250)) p.line(r.pts, 0.2, C.white, { dash: r.kind < 2 ? [8, 18] : [6, 12] }); }
     else if (r.air) { p.line(r.path, 0.16, C.white, { offset: r.w / 2 - 0.1 }); p.line(r.path, 0.16, C.white, { offset: -r.w / 2 + 0.1 }); }
     if (r.kind < 7 && !r.air) paths.push({ pts: r.path, ys: r.ys, kind: r.kind, w: r.w });
   }

@@ -76,7 +76,7 @@ const NORMAL = /* glsl */`{
 
 export function createTerrain(THREE, { data, noise, crown, quality, pools }) {
   const { nearN: N, nearStep: S, farN: F, farStep: G } = data.grid, own = [], meshes = [];
-  const loose = { low: 2.2, medium: 1.35, high: 0.85 }[quality] ?? 1.35;
+  const loose = { low: 2.2, medium: 1.6, high: 0.85 }[quality] ?? 1.6;
   const airDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 2100), Math.max(0, Math.abs(z + 150) - 550));
   const skin = new Float32Array(N * N); for (let i = 0; i < skin.length; i++) skin[i] = data.nearH[i] + data.nearC[i];
   const near = rtin(skin, N, (i, j) => 1 / (loose * (0.7 + airDist(i * S - NEAR_HALF, j * S - NEAR_HALF) * 0.0046)));

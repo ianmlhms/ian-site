@@ -2,7 +2,7 @@
 import { hash, mulberry32, patch } from './core.js';
 import { PAT, Solid } from './solid.js';
 
-const TREES = { low: 900, medium: 2000, high: 3400 }, PARKED = { low: 300, medium: 800, high: 1400 }, MOVING = { low: 16, medium: 44, high: 70 };
+const TREES = { low: 900, medium: 1700, high: 3400 }, PARKED = { low: 300, medium: 650, high: 1400 }, MOVING = { low: 24, medium: 80, high: 110 };
 const CAR_COLOURS = [0xf2f3f1, 0xd9dcdd, 0x9ea5a9, 0x5b6268, 0x26292c, 0x26292c, 0x7f1d1d, 0x23466f, 0x35556b, 0xb9b3a5, 0xc7362c, 0x3d5a45];
 const nearAirport = (x, z) => Math.hypot(Math.max(0, Math.abs(x - 200) - 900), Math.max(0, Math.abs(z + 500) - 350));
 
@@ -37,7 +37,9 @@ export function buildTrees(THREE, { data, groundY, noise, crown, quality, size }
     });
     mesh.computeBoundingSphere(); meshes.push(mesh);
   }
-  return { meshes, dispose() { shape.dispose(); material.dispose(); for (const o of meshes) o.dispose(); } };
+  const full = meshes.map((o) => o.count), built = TREES[quality] ?? TREES.medium;
+  /* a slower device drops the trees that are farthest away; a faster one keeps what was built */
+  return { meshes, quality(q) { meshes.forEach((o, i) => { o.count = Math.ceil(full[i] * Math.min(1, (TREES[q] ?? built) / built)); o.castShadow = q !== 'low'; }); }, dispose() { shape.dispose(); material.dispose(); for (const o of meshes) o.dispose(); } };
 }
 
 export function buildCars(THREE, { slots, flat, groundY, quality, material }) {
@@ -50,17 +52,18 @@ export function buildCars(THREE, { slots, flat, groundY, quality, material }) {
     return q.build(material).geometry;
   };
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-  const place = (mesh, i, x, y, z, h, pitch = 0) => mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromEuler(e.set(0, -h, pitch)), one)), paint = (mesh, i, seed) => mesh.setColorAt(i, c.setHex(CAR_COLOURS[Math.floor(seed * CAR_COLOURS.length) % CAR_COLOURS.length]).convertLinearToSRGB());
-  const still = [...flat.cars].sort((a, b) => nearAirport(a[0], a[1]) - nearAirport(b[0], b[1])).filter((_, i) => i % 2 === 0 || i < 900).slice(0, PARKED[quality] ?? PARKED.medium);
+  const place = (mesh, i, x, y, z, h, pitch = 0) => mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromEuler(e.set(0, -h, pitch)), one)), paint = (mesh, i, seed) => mesh.setColorAt(i, c.setHex(CAR_COLOURS[Math.floor(seed * CAR_COLOURS.length) % CAR_COLOURS.length]));
+  const far = (c) => Math.hypot(c[0] - 750, c[1] + 800) * (0.75 + 0.5 * c[3]), still = [...flat.cars].sort((a, b) => far(a) - far(b)).slice(0, PARKED[quality] ?? PARKED.medium);
   const parked = new THREE.InstancedMesh(shape(false), material, still.length); parked.name = 'cars'; parked.frustumCulled = false; still.forEach(([x, z, h, seed], i) => { place(parked, i, x, groundY(x, z) + 0.32, z, h); paint(parked, i, seed); });
 
   /* moving: each car keeps to the right on one road and turns up again at its start */
   const roads = flat.paths.filter((r) => r.kind <= 6).map((r) => { const at = [0]; for (let i = 1; i < r.pts.length; i++) at.push(at[i - 1] + Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1])); return { ...r, at, long: at[at.length - 1], y: r.pts.map(([x, z], i) => (r.ys ? r.ys[i] : groundY(x, z) + 0.36)) }; }).filter((r) => r.long > 120 && nearAirport(...r.pts[0]) < 2200);
-  const weight = roads.map((r) => r.long * (r.kind < 2 ? 3 : 1)), total = weight.reduce((a, b) => a + b, 0), rnd = mulberry32(5), n = total ? MOVING[quality] ?? MOVING.medium : 0, cars = [];
+  const weight = roads.map((r) => r.long * (r.kind < 2 ? 5 : 1)), total = weight.reduce((a, b) => a + b, 0), rnd = mulberry32(5), n = total ? MOVING[quality] ?? MOVING.medium : 0, cars = [];
   for (let i = 0; i < n; i++) { let k = rnd() * total, r = 0; while (r < roads.length - 1 && (k -= weight[r]) > 0) r++; const road = roads[r]; cars.push({ road, s: rnd() * road.long, v: road.kind < 2 ? 27 + rnd() * 9 : 12 + rnd() * 5, back: road.kind >= 2 && rnd() > 0.5, seg: 1 }); }
   const moving = new THREE.InstancedMesh(shape(true), material, Math.max(1, n)); moving.count = n; moving.name = 'cars moving'; moving.frustumCulled = false; moving.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cars.forEach((_, i) => paint(moving, i, hash(i, 77)));
   return {
     meshes: [parked, moving],
+    quality(q) { parked.count = Math.min(still.length, PARKED[q] ?? PARKED.medium); },
     update(dt) {
       for (let i = 0; i < n; i++) {
         const o = cars[i], r = o.road; o.s += o.v * dt; if (o.s >= r.long) { o.s %= r.long; o.seg = 1; } const s = o.back ? r.long - o.s : o.s;
