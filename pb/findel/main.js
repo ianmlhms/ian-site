@@ -317,10 +317,20 @@ async function start() {
   const screenOf = (id, out) => { const a = actors.planes.get(id); if (!a) return null; pick.project(a.x, a.y + 5, a.z, out); return out.behind ? null : out; };
   const one = {}, two = {};
   /** the question between two planes and the words on the free stands, every frame */
+  let framed = '';
+  const onScreen = (s) => Boolean(s) && !s.behind && s.sx > 90 && s.sx < stage.size.w - 90 && s.sy > 90 && s.sy < stage.size.h - 90;
+  /** a question needs both planes in the picture: look between them, far enough back */
+  function frameBoth(first, second) {
+    const a = actors.planes.get(first), b = actors.planes.get(second); if (!a || !b) return;
+    const dist = Math.min(900, Math.max(220, Math.hypot(a.x - b.x, a.z - b.z) * 2));
+    rig.follow(`ask:${first}:${second}`, (out) => { out.x = (a.x + b.x) / 2; out.y = 0; out.z = (a.z + b.z) / 2; return true; }, dist, false);
+  }
   function drawChoices(state) {
     let pair = null;
     for (const p of state.planes) if (p.ask && p.ask.kind !== 'stand' && p.ask.against != null) { pair = p; break; }
     const a = pair && screenOf(pair.id, one), b = pair && screenOf(pair.ask.against, two);
+    const key = pair ? `${pair.id}:${pair.ask.against}` : '';
+    if (key !== framed) { framed = key; if (key && !(onScreen(a) && onScreen(b))) frameBoth(pair.id, pair.ask.against); }
     ui.day.between(a && b ? [a.sx, a.sy, b.sx, b.sy] : null, a && b ? translate(lang.get(), `ask.q.${pair.ask.kind}`) : '');
     const asking = state.planes.find((p) => p.ask?.kind === 'stand')?.id ?? null;
     if (asking !== (chosen?.id ?? null)) choose(asking);

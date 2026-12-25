@@ -636,3 +636,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi[data-telling] .fi-camcard{display:none}
 .fi[data-hurry] .fi-clock::after{content:"▶▶";position:absolute;margin-top:40px;color:var(--fi-sign);font:700 11px/1 system-ui}
 .fi-clock{position:relative}
+.fi-pin .fi-want:has(~ .fi-askwords:not([hidden])){margin-left:46px}      /* the sign sits over its words */
