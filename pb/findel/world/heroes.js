@@ -1,5 +1,6 @@
 /* The buildings people know: terminal, pier, walkway, tower, hangars, cargo centre, fire station. Sizes from LiDAR and OpenStreetMap, looks from photos. */
 import { skypark } from './skypark.js';
+import { STANDS } from '../airport.js';
 import { PAT } from './solid.js';
 
 const WHITE = 0xe9ebe9, CONCRETE = 0xb4ada0, TEAL = 0x6f9a98;
@@ -23,7 +24,7 @@ function terminalA(s) {
   for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) { const x = 714 + k * 8.8, z = [-631, -600, -567][r]; s.box(x, z, 4.6, 4.6, 23.6, 25.1, 0xcfd3d0, PAT.plain, { roof: 0x7f98a0, roofPat: PAT.glass }); s.box(x, z + 9, 5.4, 3, 23.6, 24.9, 0x8c9192, PAT.ribs, { roof: 0x6b7072 }); }
   for (const z of [-650, -640]) for (let k = 0; k < 5; k++) if (z > -645 || k % 4 === 0) s.tube(700.5 + k * 24.6, z + 0.2, 0.75, 0.75, land - 1, z > -645 ? 20.4 : 22.6, 0xb9bdb9, { seg: 8 });
   for (let k = 0; k <= 12; k++) { const x = 699.5 + k * 8.2; for (const d of [-2.6, 2.6]) s.beam([x, 10.4, -542], [x + d, 24.7, -538.6], 0.42, 0xd6d9d6); }
-  s.word('FINDEL', 749, 16.6, -642.3, Math.PI, 3.6, 0xf4f7ee, { depth: 0.35 }); s.word('LUXEMBOURG', 749, 22.8, -537.9, 0, 2.6, 0xf4f7ee, { depth: 0.5 });
+  s.word('FINDEL', 749, 16.6, -642.3, Math.PI, 3.6, 0xf4f7ee, { depth: 0.35 }); s.word('AEROPORT DE LUXEMBOURG', 730, 17.6, -545, 0, 2.7, 0xf4f7ee, { depth: 0.3 });      // hangs behind the apron glass, pale here so it can be read from above
   /* gate wing */
   s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.8, TEAL, PAT.glass, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.8, 10.7, 0xdfe2de, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
   s.prism(rect(674.2, -554, 823.8, -528.6), 3.9, 4.6, 0xdfe2de, 0, { roof: 0xc9ccc8, roofPat: 0 });
@@ -34,21 +35,33 @@ function terminalA(s) {
   for (const x of [690, 838]) s.box(x, -652, 14, 5, land, land + 0.9, 0x8d4f34, 0, { roof: 0x6f8f45, roofPat: PAT.gravel });
 }
 
+/** Terminal B: a flat glass pier with a grey roof slab that forms a gate at its south end. Nobody boards by bridge here: at every gate a glass
+ *  staircase with the gate number leads down to the apron. The walkway to Terminal A is a ribbed metal tube with one dark band of windows. */
 function pier(s) {
+  const SLAB = 0xa3a49f, RIB = 0xd3d1c8, STEEL = 0x7b858c;
   s.within('zone:pier', () => {
-    s.seed = 8; s.prism(rect(458, -566, 472, -409.6), 0, 3.9, 0xb9bcb6, PAT.bays, { roof: null }); s.prism(rect(457.6, -566.4, 472.4, -409.2), 3.9, 7.6, TEAL, PAT.glass, { roof: null }); s.prism(rect(457, -567, 473, -408.6), 7.6, 8.5, WHITE, PAT.panels, { roof: 0x9b9d98, roofPat: PAT.gravel });
-    for (let z = -556; z < -415; z += 14) s.box(465, z, 5, 7, 8.5, 9.6, 0xd4d8d4, 0, { roof: 0x86a0a8, roofPat: PAT.glass });
-    s.word('B', 465, 6, -409.1, 0, 2.6, 0xf2c11c);
-    /* walkway to the main hall: a glass tube on slim legs, slightly uphill */
-    s.seed = 9; const N = 12, X = (k) => 472.4 + (674.6 - 472.4) * k / N, Y = (k) => 4.3 + 0.8 * k / N;
+    s.seed = 8; s.prism(rect(458.4, -566, 471.6, -415.5), 0, 6.7, TEAL, PAT.glass, { roof: null }); s.prism(rect(457.4, -566.6, 472.6, -409.4), 6.7, 7.9, SLAB, PAT.panels, { roof: 0xb3b4ae, roofPat: PAT.gravel, bottom: true });
+    s.prism(rect(457.4, -425, 458.8, -409.4), 0, 6.7, SLAB, PAT.panels, { roof: null }); s.tube(471.6, -410.4, 0.45, 0.45, 0, 6.7, SLAB, { seg: 8 });
+    s.seed = 9; const N = 6, X = (k) => 472.4 + (674.6 - 472.4) * k / N, Y = (k) => 2.7 + 1.4 * k / N, z0 = -561.6, z1 = -553.4;
     for (let k = 0; k < N; k++) {
-      const a = X(k), b = X(k + 1), ya = Y(k), yb = Y(k + 1), z0 = -561.6, z1 = -553.6;
-      s.quad([a, ya, z1], [b, yb, z1], [b, yb + 3.5, z1], [a, ya + 3.5, z1], TEAL, PAT.glass, { u0: a }); s.quad([b, yb, z0], [a, ya, z0], [a, ya + 3.5, z0], [b, yb + 3.5, z0], TEAL, PAT.glass, { u0: -b });
-      s.quad([a, ya + 3.5, z1 + 0.4], [b, yb + 3.5, z1 + 0.4], [b, yb + 4.1, z1 + 0.4], [a, ya + 4.1, z1 + 0.4], WHITE); s.quad([b, yb + 3.5, z0 - 0.4], [a, ya + 3.5, z0 - 0.4], [a, ya + 4.1, z0 - 0.4], [b, yb + 4.1, z0 - 0.4], WHITE);
-      s.quad([a, ya + 4.1, z1 + 0.4], [b, yb + 4.1, z1 + 0.4], [b, yb + 4.1, z0 - 0.4], [a, ya + 4.1, z0 - 0.4], 0xa9aca8, PAT.gravel); s.quad([a, ya, z0], [b, yb, z0], [b, yb, z1], [a, ya, z1], 0x9a9c98); s.quad([a, ya - 0.5, z1 + 0.3], [b, yb - 0.5, z1 + 0.3], [b, yb, z1 + 0.3], [a, ya, z1 + 0.3], WHITE);
-      if (k) for (const z of [-560.6, -554.6]) s.tube(a, z, 0.35, 0.35, 0, ya, 0xc8cbc7, { seg: 6 });
+      const a = X(k), b = X(k + 1), ya = Y(k), yb = Y(k + 1);
+      for (const [lo, hi, colour, pat] of [[0, 1.9, RIB, PAT.ribs], [1.9, 3.4, 0x3c4448, PAT.glass], [3.4, 5.1, RIB, PAT.ribs]]) {
+        s.quad([a, ya + lo, z1], [b, yb + lo, z1], [b, yb + hi, z1], [a, ya + hi, z1], colour, pat, { u0: a }); s.quad([b, yb + lo, z0], [a, ya + lo, z0], [a, ya + hi, z0], [b, yb + hi, z0], colour, pat, { u0: -b });
+      }
+      s.quad([a, ya + 5.1, z1], [b, yb + 5.1, z1], [b, yb + 5.1, z0], [a, ya + 5.1, z0], 0xc2c1b9, PAT.ribs, { u0: a }); s.quad([a, ya, z0], [b, yb, z0], [b, yb, z1], [a, ya, z1], 0x85878a);
     }
+    for (let x = 486; x < 672; x += 16.5) for (const z of [-560.4, -554.6]) s.box(x, z, 0.7, 0.7, 0, 2.7 + 1.4 * (x - 472.4) / 202, STEEL);
+    [9.4, 8.6, 7.4, 5.8, 4.4].forEach((h, k) => s.box(589 + k * 3.8, -551.4, 2.3, 3.6, 0, h, CONCRETE, PAT.stone));      // staggered concrete fins of the way down
   });
+  for (const { id, x, z } of STANDS) {
+    if (id[0] === 'B') s.within(`stand:${id}`, () => {
+      s.seed = 1; const e = x > 465 ? 1 : -1, wall = 465 + e * 6.6, X = wall + e * 2.8, low = Math.max(-552, Math.min(-420, z)), top = low - 8.5, face = (px, flip, colour, pat) => { const q = [[px, 0, low], [px, 3.6, top], [px, 6.4, top], [px, 2.8, low]]; s.quad(...(flip ? [q[1], q[0], q[3], q[2]] : q), colour, pat); };
+      face(X, e < 0, 0x3f6158, PAT.glass); s.quad(...(e > 0 ? [[wall, 2.8, low], [X, 2.8, low], [X, 6.4, top], [wall, 6.4, top]] : [[X, 2.8, low], [wall, 2.8, low], [wall, 6.4, top], [X, 6.4, top]]), 0x8fa39c, PAT.glass);
+      s.quad(...(e > 0 ? [[wall, 0, low], [X, 0, low], [X, 2.8, low], [wall, 2.8, low]] : [[X, 0, low], [wall, 0, low], [wall, 2.8, low], [X, 2.8, low]]), 0x22282a);
+      s.box(465 + e * 8.1, top - 2.2, 3, 4.6, 2.3, 6.9, 0xb9b8b2, PAT.stone, { bottom: true }); s.word(id[0] + id.slice(1).padStart(2, '0'), X, 3.2, (low + top) / 2, -e * Math.PI / 2, 1.7, 0xf2f5ef, { depth: 0.12 });
+    });
+    if (id === 'A12' || id === 'A14') s.within(`stand:${id}`, () => { s.seed = 1; for (const [y, t, c] of [[0, 0.9, 0x4a5256], [1.6, 0.16, RIB]]) s.beam([x - 9, 0.3 + y, -552], [x - 1, 3.4 + y, -552], t, c); });
+  }
 }
 
 function tower(s) {

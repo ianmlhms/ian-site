@@ -6,13 +6,13 @@ import { PAT, Solid } from './solid.js';
 
 const FLOOR = 4.3, MOVE_S = 5, SKIN = 0x5d86a8, FRAME = 0xd5dad9;
 const PARK = { S: { x: 14, z: -13, door: { x: 8.6, y: 2.3, z: -1.5 } }, M: { x: 21.5, z: -17, door: { x: 12.6, y: 3.2, z: -2 } }, L: { x: 27, z: -23, door: { x: 24, y: 4.6, z: -2.9 } } };
+const WALK_OUT = /^(B|A12$|A14$)/;      // no bridges there in reality (OpenStreetMap, photos): people walk down the stairs in heroes.js
 const ease = (t) => t * t * (3 - 2 * t);
 
 export function buildBridges(THREE, { slots, chunk, material, depth }) {
-  const list = STANDS.filter((s) => s.bridge).map((s) => {
-    const p = PARK[s.size] || PARK.L, c = Math.cos(s.h), n = Math.sin(s.h), at = (u, v) => [s.x + c * u - n * v, s.z + n * u + c * v], [rx, rz] = at(p.x, p.z), pier = s.id[0] === 'B';
-    /* where the gangway leaves the building: the pier runs along z, the walkway and the gate wing along x */
-    const wx = pier ? (s.x > 465 ? 472 : 458) : Math.max(rx, 676) > 822 ? 822 : s.x < 640 ? rx : Math.max(rx, 676), wz = pier ? Math.max(-560, Math.min(-412, rz)) : s.x < 640 ? -553.6 : -529.4;
+  const list = STANDS.filter((s) => s.bridge && !WALK_OUT.test(s.id)).map((s) => {
+    const p = PARK[s.size] || PARK.L, c = Math.cos(s.h), n = Math.sin(s.h), at = (u, v) => [s.x + c * u - n * v, s.z + n * u + c * v], [rx, rz] = at(p.x, p.z);
+    const wx = Math.min(822, Math.max(rx, 676)), wz = -529.4;      // where the gangway leaves the gate wing
     chunk(s.x, s.z).within(`stand:${s.id}`, () => {
       const q = chunk(s.x, s.z); q.seed = 1; const h = Math.atan2(rz - wz, rx - wx), l = Math.hypot(rx - wx, rz - wz);
       if (l > 1) { q.box((rx + wx) / 2, (rz + wz) / 2, l, 2.9, FLOOR - 0.3, FLOOR + 2.7, 0xb9c4c6, PAT.glass, { h, roof: FRAME, bottom: true }); if (l > 9) q.tube((rx + wx) / 2, (rz + wz) / 2, 0.4, 0.4, 0, FLOOR, FRAME, { seg: 6 }); }

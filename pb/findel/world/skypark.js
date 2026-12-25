@@ -3,7 +3,7 @@
  * Lengths read from the architects' plan drawing and an apron photo, the outline from OpenStreetMap. */
 import { PAT } from './solid.js';
 
-const COPPER = 0x8a5238, DECK = 0xb08a60, GREEN = 0x7e9a55, LAND = 10;
+const COPPER = 0x86583e, DECK = 0xb08a60, GREEN = 0x7e9a55, LAND = 10;
 const DEEP = 17, SOUTH = -588.5, NORTH = -642.2, S_IN = SOUTH - DEEP, N_IN = NORTH + DEEP;
 const GLASS_TOP = LAND + 5.8, MID = GLASS_TOP + 12.3, TOP = MID + 12.3;
 
