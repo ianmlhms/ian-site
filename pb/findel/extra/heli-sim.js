@@ -187,6 +187,8 @@ export function createHeliSim({ mission = 1, seed = 1, ground = null } = {}) {
         wantVy = 0;
       }
     }
+    // Holding "Down" eases off near the ground, as the hint promises: the button is all or nothing
+    if (downIn > 0.05) wantVy = Math.max(wantVy, -(1.6 + Math.max(0, heli.y - surf) * 0.6));
     heli.vy += (wantVy - heli.vy) * Math.min(1, dt * 4.2);
 
     heli.x += heli.vx * dt;

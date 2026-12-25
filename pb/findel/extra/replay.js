@@ -37,7 +37,6 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     t: tr,
     stick: false,
     dials: [
-      { id: 'cam', value: tr('replay.cam.auto'), label: tr('extra.view') },
       { id: 'spd', value: '0 kt', label: tr('extra.speed') },
       { id: 'rate', value: '1.0×', label: tr('extra.time') },
     ],
@@ -190,7 +189,6 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       audio?.listener?.(cam.position.x, cam.position.z, cam.position.y);
     }
 
-    hud.setDial('cam', tr(`replay.cam.${ss.activeCam}`), ss.slowMo ? 'warn' : '');
     hud.setDial('spd', `${Math.round(ss.pose.speed / KT)} kt`);
     hud.setDial('rate', ss.slowMo ? tr('replay.badge.slomo') : `${ss.rate.toFixed(1)}×`, ss.slowMo ? 'warn' : '');
     if (elapsed > 3.0 && !ss.done) {

@@ -52,9 +52,9 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       edge[r * ss.cols + c] = clamp((border - noise(x / 5, z / 5) * 5) / 3, 0, 1);
       const lump = noise(x / 9, z / 9) * 0.65 + noise(x / 2.2, z / 2.2) * 0.35;
       const o = ((ss.rows - 1 - r) * ss.cols + c) * 4;
-      maskRgba[o] = 196 + 52 * lump;
-      maskRgba[o + 1] = 212 + 40 * lump;
-      maskRgba[o + 2] = 236 + 19 * lump;
+      maskRgba[o] = 150 + 100 * lump * lump;
+      maskRgba[o + 1] = 176 + 76 * lump * lump;
+      maskRgba[o + 2] = 214 + 41 * lump;
     }
   }
 

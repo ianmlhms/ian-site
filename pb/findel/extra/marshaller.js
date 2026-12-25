@@ -156,8 +156,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       glowHex = 0xffcb05;
     } else if (ss.signal === 'stop') {
       // Both wands crossed in a bold X!
-      tlx = -0.2; tly = -0.2; tlz = -0.72;
-      trx = 0.2; try_ = -0.2; trz = 0.72;
+      tlx = -0.2; tly = -0.42; tlz = -0.72;
+      trx = 0.2; try_ = -0.42; trz = 0.72;
       glowHex = 0xff2b20;
     }
 
@@ -184,7 +184,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     w.hand.scale.set(size, size, size);
     w.sleeve.position.set(x, y - 0.08 * size, -D);
     const dx = x - elbowX, dy = y - 0.08 * size - elbowY;
-    w.sleeve.quaternion?.setFromUnitVectors(armUp, armDir.set(dx, dy, 0).normalize?.() ?? armDir);
+    w.sleeve.quaternion?.setFromUnitVectors?.(armUp, armDir.set(dx, dy, 0).normalize?.() ?? armDir);
     w.sleeve.scale.set(size, Math.hypot(dx, dy), size);
   }
 

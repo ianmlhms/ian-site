@@ -25,6 +25,7 @@ function extendMockThree(THREE) {
   class CylinderGeometry extends BufferGeometry {}
   class RingGeometry extends BufferGeometry {}
   class CircleGeometry extends BufferGeometry {}
+  class SphereGeometry extends BufferGeometry {}
   class DataTexture extends CanvasTexture { constructor(d, w, h) { super(); this.image = { data: d, width: w, height: h }; } }
   class Line extends Mesh {}
   class Plane { constructor(n, c) { this.n = n; this.c = c; } intersectPlane() { return false; } }
@@ -39,7 +40,7 @@ function extendMockThree(THREE) {
   if (!THREE.InstancedMesh.prototype.getMatrixAt) {
     THREE.InstancedMesh.prototype.getMatrixAt = function (_i, m) { return m; };
   }
-  return Object.assign(THREE, { LineBasicMaterial, BoxGeometry, CylinderGeometry, RingGeometry, CircleGeometry, DataTexture, Line, Plane, RGBAFormat: 1023, LinearFilter: 1006 });
+  return Object.assign(THREE, { LineBasicMaterial, BoxGeometry, CylinderGeometry, RingGeometry, CircleGeometry, SphereGeometry, DataTexture, Line, Plane, RGBAFormat: 1023, LinearFilter: 1006 });
 }
 
 function makeRichHost(doc) {
