@@ -43,9 +43,9 @@ export const THEMES = Object.freeze([
     id: "cargoDay", minTier: 4,
     eligible: kit => hasChoice(kit, (_id, type) => isCargo(type)),
     build(kit) {
-      const r = reward(kit.tier, 2800, 420), target = kit.tier >= 6 ? 240 : 160;
+      const r = reward(kit.tier, 2800, 420), target = kit.tier >= 6 ? 240 : 180;
       return {
-        schedule: { cargoBoost: 2.8, extraFlights: 1 },
+        schedule: { cargoBoost: 4.5, extraFlights: 1 },
         bonus: { kind: "tons", target, ...r },
         params: { target, ...r },
       };
@@ -152,7 +152,7 @@ export const THEMES = Object.freeze([
     id: "openDay", minTier: 2,
     eligible: () => true,
     build(kit) {
-      const r = reward(kit.tier, 2100, 340), target = 3000 + kit.tier * 300;
+      const r = reward(kit.tier, 2100, 340), target = 2400 + kit.tier * 300;
       return {
         schedule: { extraFlights: 1, preferSpecial: "oldie" },
         bonus: { kind: "points", target, ...r },
@@ -186,6 +186,17 @@ export function buildTheme(id, kit, rng) {
   return { id: def.id, ...built };
 }
 
+/** Picks the best-ranked eligible theme for `(seed, day)` while excluding `excludeId`. Stable as new themes unlock. */
+function rankPick(seed, day, eligible, excludeId) {
+  let best = null, bestScore = -1;
+  for (const t of eligible) {
+    if (eligible.length > 1 && t.id === excludeId) continue;
+    const score = hashSeed(`${seed}|themeRank|${day}|${t.id}`);
+    if (score > bestScore) { bestScore = score; best = t; }
+  }
+  return best ?? eligible[0];
+}
+
 /** Picks the seeded theme for `(seed, day, kit)` from tier 2+, at most every second day, never two the same in a row. */
 export function pickTheme(seed, day, kit, { prevId = null } = {}) {
   if (!kit || kit.tier < 2 || !isThemeDay(seed, day)) return null;
@@ -202,16 +213,12 @@ export function pickTheme(seed, day, kit, { prevId = null } = {}) {
       lastWasTheme = fire;
       dry = fire ? 0 : dry + 1;
       if (!fire) continue;
-      const r = createRng(hashSeed(`${seed}|themePick|${d}`));
-      let idx = Math.floor(r.next() * eligible.length);
-      if (eligible.length > 1 && eligible[idx].id === lastId) idx = (idx + 1) % eligible.length;
-      lastId = eligible[idx].id;
+      lastId = rankPick(seed, d, eligible, lastId).id;
     }
   }
-  const rng = createRng(hashSeed(`${seed}|themePick|${day}`));
-  let idx = Math.floor(rng.next() * eligible.length);
-  if (eligible.length > 1 && eligible[idx].id === lastId) idx = (idx + 1) % eligible.length;
-  return buildTheme(eligible[idx].id, kit, rng);
+  const chosen = rankPick(seed, day, eligible, lastId);
+  const rng = createRng(hashSeed(`${seed}|themePick|${day}|${chosen.id}`));
+  return buildTheme(chosen.id, kit, rng);
 }
 
 /** Clamps a theme's bonus target against the actual generated schedule so no bonus goal is ever impossible. */

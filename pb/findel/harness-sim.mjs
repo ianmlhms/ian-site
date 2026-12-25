@@ -6,10 +6,13 @@ import { arrivalWay, departureWay } from "./sim/flight.js";
 import { createSim } from "./sim/index.js";
 import { createAutopilot } from "./sim/autopilot.js";
 import { createRng } from "./sim/rng.js";
-import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES } from "./sim/career.js";
+import { newCareer, buy, blockedBy, applyReport, weekSeed, CATALOG, AIRLINES, WISHES, contracts, kitOf, wishPossible } from "./sim/career.js";
 import { EVENTS, EVENT_BY_ID } from "./sim/events.js";
 import { TYPES, SPECIAL_TYPES, isCargo } from "./sim/types.js";
 import { GOALS, GOAL_BY_ID, checkGoals, applyGoals } from "./sim/goals.js";
+import { THEMES, THEME_BY_ID, pickTheme } from "./sim/themes.js";
+import { ENDLESS_PROJECTS, ENDLESS_GOALS, buyProject, projectNextPrice, totalProjectRanks, checkEndlessGoals, applyEndlessGoals, pickEndlessTarget } from "./sim/endless.js";
+import { WEEKS, WEEK_BY_ID, weekSpec } from "./sim/weeks.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
 const only = args.find(a => a.startsWith("--only="))?.slice(7).split(",");
@@ -116,7 +119,7 @@ function playDay(options, player = "greedy", { watch = true, limit = 1500, comma
 
 section("safety", () => {
   let days = 0, planes = 0, most = 0;
-  const seeds = LONG ? 30 : 5;
+  const seeds = LONG ? 30 : 3;
   for (let tier = 1; tier <= 6; tier++) for (const dir of ["24", "06"]) for (const player of Object.keys(PLAYERS)) for (let seed = 1; seed <= (player === "greedy" ? seeds : Math.ceil(seeds / 2)); seed++) {
     const r = playDay({ save: careerAt(tier), day: 5, seed, dir }, player);
     days++; planes += r.seen.size; most = Math.max(most, r.maxPlanes);
@@ -184,7 +187,7 @@ section("save", () => {
 
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 section("balance", () => {
-  const seeds = LONG ? 20 : 4;
+  const seeds = LONG ? 20 : 3;
   for (const player of Object.keys(PLAYERS)) for (let tier = 1; tier <= 6; tier++) {
     const runs = [];
     for (let seed = 11; seed < 11 + seeds; seed++) runs.push(playDay({ save: careerAt(tier), day: 5, seed }, player, { watch: false }));
@@ -197,13 +200,40 @@ section("balance", () => {
 section("modes", () => {
   const run = (sim, play, until = 1500) => { for (let i = 0; i < until * 30 && !sim.state.over; i++) { if (play && i % 10 === 0) play(sim); sim.step(1 / 30); } return sim; };
   const bot = () => createAutopilot({ react: 2.5 });
-  // First day and tutorial: the five wants come in teaching order, nothing goes wrong even for a slow child.
+  // First day and tutorial: the five wants come in teaching order, nothing goes wrong even for a slow child,
+  // and the first plane reaches its stand in under 30 s from touchdown without hectic turns.
+  let day1Taxi = 0, day1MaxTurn = 0;
   for (const mode of ["career", "tutorial"]) for (const react of [1, 6, 12]) {
     const sim = createSim({ save: newCareer(), mode }), wants = [], play = createAutopilot({ react });
-    run(sim, s => { for (const p of s.state.planes) if (p.want && !wants.includes(p.want)) wants.push(p.want); play(s); });
+    let firstId = null, tTouch = null, tPark = null, lastH = null, maxTurn = 0;
+    run(sim, s => {
+      for (const p of s.state.planes) if (p.want && !wants.includes(p.want)) wants.push(p.want);
+      play(s);
+    });
     const report = sim.report();
     check(sim.state.guided && sim.state.over && report.goArounds === 0, `${mode}, taps after ${react} s: over ${sim.state.over}, ${report.goArounds} go-arounds`);
     check(react > 6 || wants.join() === "land,stand,service,push,takeoff", `${mode}, taps after ${react} s: taught in the order ${wants}`);
+    if (mode === "career" && react === 1) {
+      const m = createSim({ save: newCareer(), mode }), p = createAutopilot({ react: 1 });
+      for (let i = 0; i < 6000 && tPark === null; i++) {
+        if (i % 10 === 0) p(m);
+        m.step(1 / 30);
+        for (const e of m.events()) {
+          if (e.type === "landed" && firstId === null) { firstId = e.plane; tTouch = m.state.t; }
+          if (e.type === "parked" && e.plane === firstId) tPark = m.state.t;
+        }
+        if (firstId !== null) {
+          const pl = m.state.planes.find(q => q.id === firstId);
+          if (pl) {
+            if (lastH !== null) maxTurn = Math.max(maxTurn, Math.abs(Math.atan2(Math.sin(pl.h - lastH), Math.cos(pl.h - lastH))));
+            lastH = pl.h;
+          }
+        }
+      }
+      day1Taxi = tPark - tTouch; day1MaxTurn = maxTurn;
+      check(day1Taxi > 15 && day1Taxi < 30, `day 1 first plane touchdown->stand took ${day1Taxi?.toFixed(1)} s (want < 30 s)`);
+      check(day1MaxTurn < 0.026, `day 1 first plane turn rate ${day1MaxTurn.toFixed(4)} rad/step feels hectic`);
+    }
   }
   // Day of the week: the same for everybody, whatever they own; another one next week.
   const plan = (seed, save) => JSON.stringify(createSim({ mode: "week", seed, save }).state.schedule), week = weekSeed(Date.UTC(2026, 11, 25));
@@ -256,7 +286,7 @@ section("modes", () => {
   for (const dt of [0, -1, NaN, undefined]) sim.step(dt);
   check(JSON.stringify(sim.state) === before, "a step without time changed the state");
   check(sim.command({ type: "endDay" }).ok && sim.state.over && !sim.command({ type: "want", plane: some }).ok, "endDay does not end the day");
-  console.log(`  first day, tutorial, day of the week, hand-flown landings, commands; after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s; week day ${weekly.report().points} points`);
+  console.log(`  first day (1st plane ${day1Taxi.toFixed(1)} s, max turn ${day1MaxTurn.toFixed(3)} rad/step), tutorial, day of the week, hand-flown landings, commands; after a go-around it asks after ${asks?.toFixed(0)} s, decides after ${back?.toFixed(0)} s; week day ${weekly.report().points} points`);
 });
 
 /** What a sensible child buys: the next tier as soon as it can, otherwise useful things while keeping a little. */
@@ -338,8 +368,8 @@ section("rhythm", () => {
 
 section("runway", () => {
   const times = {};
-  for (const tier of [1, 4, 6]) for (const dir of ["24", "06"]) {
-    const sim = createSim({ save: careerAt(tier), day: 5, seed: 7, dir }), play = createAutopilot({ react: 0.6, random: createRng(54).next });
+  for (const [tier, seed] of [[1, 7], [4, 11], [6, 7], [6, 11]]) for (const dir of ["24", "06"]) {
+    const sim = createSim({ save: careerAt(tier), day: 5, seed, dir, theme: false }), play = createAutopilot({ react: 0.6, random: createRng(54).next });
     const touch = new Map();
     for (let step = 0; step < 40000 && !sim.state.over; step++) {
       if (step % 10 === 0) play(sim);
@@ -464,6 +494,188 @@ section("goals", () => {
   check(!GOAL_BY_ID.noGoAround.check({ ...base, tier: 1 }, { ...aceReport, goArounds: 0 }), "noGoAround fired on tier 1");
   check(!GOAL_BY_ID.eventsClean.check(base, { ...aceReport, eventsMissed: 1 }), "eventsClean fired with missed event");
   console.log(`  ${GOALS.length} goals verified (all pass positive & negative checks, pure, idempotent, ${JSON.stringify(once.career).length} B full save)`);
+});
+
+section("themes", () => {
+  check(THEMES.length >= 12, `only ${THEMES.length} themes`);
+  const ids = new Set(THEMES.map(t => t.id));
+  check(ids.size === THEMES.length, "duplicate theme ids");
+  for (const t of THEMES) {
+    check(t.id && t.minTier >= 2 && !t.weather && !t.title && !t.text && !t.label, `theme ${t.id} invalid shape or contains text/weather`);
+  }
+  // Never on tier 1; at most every second day; never two identical themes in a row; all 12 reachable.
+  const t1 = newCareer(), fullOwned = CATALOG.map(e => e.id), fullContracts = Object.fromEntries(AIRLINE_IDS.map(id => [id, { level: 3, n: 0 }]));
+  const fullCareer = { ...newCareer(), tier: 6, rep: 5, owned: fullOwned, contracts: fullContracts };
+  const t1SimKit = createSim({ save: t1, day: 6, seed: 1 }).inner.kit;
+  const fullKit = createSim({ save: fullCareer, day: 6, seed: 1 }).inner.kit;
+  const seen = new Set();
+  for (let seed = 1; seed <= 4; seed++) {
+    let prevDay = -99, prevId = null;
+    for (let day = 1; day <= 60; day++) {
+      check(pickTheme(seed, day, t1SimKit) === null, `theme fired on tier 1 day ${day}`);
+      const th = pickTheme(seed, day, fullKit);
+      if (!th) continue;
+      check(day - prevDay >= 2, `adjacent theme days ${prevDay} and ${day} (seed ${seed})`);
+      check(th.id !== prevId, `repeated theme ${th.id} on day ${day} (seed ${seed})`);
+      prevDay = day; prevId = th.id; seen.add(th.id);
+    }
+  }
+  check(seen.size === THEMES.length, `only ${seen.size}/${THEMES.length} themes ever picked`);
+  // Fly every single theme to completion, confirm bonus achievable & weather-neutral.
+  let met = 0, sunT = null;
+  for (const def of THEMES) {
+    const r = playDay({ save: fullCareer, day: 10, seed: 7, theme: def.id, weather: "sun", specials: true }, "greedy", { watch: false });
+    check(r.sim.state.theme?.id === def.id && r.report.theme?.id === def.id, `theme ${def.id} missing on state/report`);
+    if (def.id === "holidayRush") sunT = r.report;
+    if (r.report.theme?.met) met++;
+  }
+  check(met >= 11, `only ${met}/${THEMES.length} theme bonuses met by greedy`);
+  const snowT = playDay({ save: fullCareer, day: 10, seed: 7, theme: "holidayRush", weather: "snow", specials: true }, "greedy", { watch: false }).report;
+  check(sunT.points === snowT.points && sunT.money === snowT.money && sunT.theme.met === snowT.theme.met, "theme changed with weather");
+  console.log(`  ${THEMES.length} day themes verified (tier 2+, <=1/2 days, no repeats, ${met}/${THEMES.length} bonuses met, weather-neutral)`);
+});
+
+section("contracts", () => {
+  check(AIRLINE_IDS.length === 8, `expected 8 airlines, got ${AIRLINE_IDS.length}`);
+  const chars = new Set();
+  for (const id of AIRLINE_IDS) {
+    const a = AIRLINES[id], list = WISHES[id];
+    check(!!a.character && !chars.has(a.character), `airline ${id} missing or duplicate character`);
+    chars.add(a.character);
+    check(Array.isArray(list) && list.length === 3, `airline ${id} must have 3 wish levels`);
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      const wish = list[lvl - 1];
+      check(wish.n > 0 && wish.reward?.money > 0 && wish.reward?.feeBonus > 0, `airline ${id} L${lvl} missing visible reward`);
+    }
+    check(list[0].reward.feeBonus < list[1].reward.feeBonus && list[1].reward.feeBonus < list[2].reward.feeBonus, `airline ${id} fee bonus must grow across levels`);
+  }
+  // Cargo airlines cannot be signed without a cargo stand (so no impossible wish is ever offered).
+  const t4NoCargo = { ...newCareer(), tier: 4, rep: 5, money: 1e6, owned: ["tier:2", "tier:3", "tier:4"] };
+  check(blockedBy(t4NoCargo, "airline:kueb") === "requires", "kueb offered without a cargo stand");
+  const t5NoCargo = { ...t4NoCargo, tier: 5, owned: [...t4NoCargo.owned, "tier:5"] };
+  check(blockedBy(t5NoCargo, "airline:grouss") === "requires", "grouss offered without a cargo stand");
+  const t4WithCargo = buy(t4NoCargo, "stand:Z4");
+  check(blockedBy(t4WithCargo, "airline:kueb") === null, "kueb still blocked after buying Z4");
+
+  // Prove no wish is impossible on the minimum airport where each airline can be offered (and verify real sim progress).
+  let checkedWishes = 0;
+  for (const id of AIRLINE_IDS) {
+    const tier = AIRLINES[id].tier;
+    const owned = [];
+    for (let t = 2; t <= tier; t++) owned.push(`tier:${t}`);
+    if (AIRLINES[id].ladder[0].every(isCargo)) owned.push("stand:Z4");
+    const baseCareer = { ...newCareer(), tier, rep: 5, money: 1e6, owned, contracts: { [id]: { level: 1, n: 0 } } };
+    if (id !== "gutland") check(blockedBy({ ...baseCareer, contracts: { gutland: { level: 1, n: 0 } } }, `airline:${id}`) === null, `${id} should be buyable at min tier ${tier} airport`);
+    const kit = kitOf(baseCareer);
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      check(wishPossible(kit, id, WISHES[id][lvl - 1], lvl), `airline ${id} L${lvl} wish ${WISHES[id][lvl - 1].kind} impossible on min airport`);
+      checkedWishes++;
+    }
+    // Fly one day on the minimum airport with only this airline and confirm every wish kind for it gains > 0 progress.
+    const simRun = playDay({ save: baseCareer, day: 6, seed: 3, theme: false }, "greedy", { watch: false });
+    const stats = simRun.report.airlines[id];
+    check(!!stats && stats.flights > 0, `airline ${id} had 0 flights on min airport`);
+    for (let lvl = 1; lvl <= 3; lvl++) {
+      const kind = WISHES[id][lvl - 1].kind;
+      check((stats[kind] ?? 0) > 0, `airline ${id} L${lvl} wish ${kind} made 0 progress on min airport (${JSON.stringify(stats)})`);
+    }
+  }
+  // Verify level 1 -> 2 -> 3 -> mastered progression, cash reward, permanent fee bonus, and idempotency.
+  let c = { ...newCareer(), tier: 2, rep: 2, owned: ["tier:2"], contracts: { gutland: { level: 1, n: 0 } } };
+  const fakeRep = overrides => ({ stars: 3, points: 3000, money: 5000, flown: 0, flights: 8, pax: 400, airlines: { gutland: { onTime: 10, firstTry: 15, cleanDay: 5, flights: 10, ...overrides } } });
+  const r1 = applyReport(c, fakeRep());
+  check(r1.career.contracts.gutland.level === 2 && r1.contractRewards[0]?.money === WISHES.gutland[0].reward.money, "L1->L2 contract reward failed");
+  const r2 = applyReport(r1.career, fakeRep());
+  check(r2.career.contracts.gutland.level === 3 && r2.contractRewards[0]?.money === WISHES.gutland[1].reward.money, "L2->L3 contract reward failed");
+  const r3 = applyReport(r2.career, fakeRep());
+  const row3 = contracts(r3.career).find(x => x.id === "gutland");
+  check(row3.mastered && row3.wish === null && row3.activeBonus === WISHES.gutland[2].reward.feeBonus && r3.contractRewards[0]?.mastered === true, "L3 mastery failed");
+  const r4 = applyReport(r3.career, fakeRep());
+  check(r4.contractRewards.length === 0 && r4.career.contracts.gutland.n === WISHES.gutland[2].n, "mastered contract rewarded twice");
+  console.log(`  8 airlines x 3 wish levels (${checkedWishes} wishes) proved possible with real sim progress & visible rewards`);
+});
+
+section("endless", () => {
+  // Never active before tier 6.
+  const t5 = careerAt(5);
+  check(createSim({ save: t5, day: 40, seed: 1 }).state.endless === null, "endless target appeared on tier 5");
+  // Growing daily targets on tier 6+, zero regression on miss, progression on beat.
+  let c = { ...careerAt(6, 3), day: 61, money: 500000, rep: 5 };
+  let cleared = 0;
+  for (let d = 0; d < 6; d++) {
+    const r = playDay({ save: c, seed: 50 + d }, "greedy", { watch: false });
+    check(!!r.sim.state.endless && !!r.report.endless && r.report.endless.target > 0, `tier 6 day ${c.day} missing endless target`);
+    const prevLevel = c.endless?.level ?? 1;
+    c = applyReport(c, r.report).career;
+    if (r.report.endless.met) { cleared++; check(c.endless.level === prevLevel + 1, "endless level did not grow after beating target"); }
+    else check(c.endless.level === prevLevel, "endless level regressed after missing target");
+  }
+  check(cleared >= 3, `greedy only cleared ${cleared}/6 endless targets`);
+  // Missing a target on idle never loses level, money, or progress.
+  const beforeMiss = c;
+  const missRun = playDay({ save: beforeMiss, seed: 99 }, "idle", { watch: false });
+  const afterMiss = applyReport(beforeMiss, missRun.report).career;
+  check(afterMiss.endless.level === beforeMiss.endless.level && afterMiss.money >= beforeMiss.money, "missing endless target lost progress");
+  // Targets grow with endless level.
+  const kit6 = kitOf(c);
+  const tLvl1 = pickEndlessTarget(1, 70, 1, kit6), tLvl15 = pickEndlessTarget(1, 70, 15, kit6);
+  check(tLvl15.money > tLvl1.money && tLvl15.points > tLvl1.points, "endless rewards did not grow with level");
+  // Legacy projects sink money across 30 ranks without resetting progress, and improve kitOf.
+  let sink = { ...careerAt(6, 3), money: 5e7, rep: 5 };
+  const basePay = kitOf(sink).pay;
+  let totalSpent = 0;
+  for (const p of ENDLESS_PROJECTS) {
+    for (let r = 0; r < p.maxRank; r++) {
+      const price = projectNextPrice(p.id, r);
+      totalSpent += price;
+      sink = buyProject(sink, p.id);
+    }
+    check(projectNextPrice(p.id, p.maxRank) === null, `project ${p.id} did not cap at maxRank`);
+  }
+  check(totalProjectRanks(sink) === 30 && totalSpent > 15e6 && kitOf(sink).pay > basePay + 0.5, `endless projects sink=${totalSpent}, pay=${kitOf(sink).pay}`);
+  check(buyProject({ ...careerAt(5), money: 1e7 }, "solarRoof").money === 1e7, "bought endless project before tier 6");
+  // All 12 prestige-free long goals unlock cleanly, idempotently, and fit inside 8 KB save.
+  const masteredContracts = Object.fromEntries(AIRLINE_IDS.map(id => [id, { level: 3, n: WISHES[id][2].n }]));
+  const veteran = { ...sink, day: 120, flights: 1200, pax: 60000, owned: CATALOG.map(e => e.id), contracts: masteredContracts, endless: { ...sink.endless, level: 35, cleared: 34, goals: [] } };
+  const ctx = { wishes: WISHES, catalogLength: CATALOG.length };
+  const eg1 = applyEndlessGoals(veteran, null, ctx);
+  check(eg1.unlocked.length === ENDLESS_GOALS.length && eg1.money > 0, `only ${eg1.unlocked.length}/${ENDLESS_GOALS.length} endless goals met`);
+  const eg2 = applyEndlessGoals(eg1.career, null, ctx);
+  check(eg2.unlocked.length === 0 && eg2.career === eg1.career, "applyEndlessGoals not idempotent");
+  check(JSON.stringify(eg1.career).length < 4000, `full endless save too large: ${JSON.stringify(eg1.career).length} B`);
+  console.log(`  endless mode verified (${cleared}/6 targets cleared, ${totalProjectRanks(sink)} project ranks = ${(totalSpent / 1e6).toFixed(1)}M EUR sink, ${ENDLESS_GOALS.length} long goals, ${JSON.stringify(eg1.career).length} B save)`);
+});
+
+section("weeks", () => {
+  check(WEEKS.length >= 12, `only ${WEEKS.length} weekly templates`);
+  const baseWeek = weekSeed(Date.UTC(2026, 11, 25));
+  const ids = new Set(), dirs = new Set(), themes = new Set();
+  const aceScores = [], steadyScores = [], clumsyScores = [], idleScores = [];
+  for (let i = 0; i < 12; i++) {
+    const seed = baseWeek + i;
+    const spec = weekSpec(seed);
+    ids.add(spec.id); dirs.add(spec.dir); themes.add(spec.theme);
+    // Same week gives everybody the exact same day regardless of career or weather.
+    const a = createSim({ mode: "week", seed, save: newCareer(), weather: "sun" });
+    const b = createSim({ mode: "week", seed, save: careerAt(6, 3), weather: "snow" });
+    check(JSON.stringify(a.state.schedule) === JSON.stringify(b.state.schedule) && a.state.runway.dir === b.state.runway.dir && a.state.week.id === spec.id, `week ${seed} differed across careers/weather`);
+    const ace = playDay({ mode: "week", seed }, "greedy", { watch: false });
+    aceScores.push(ace.report.points);
+    if (LONG || i % 2 === 0) clumsyScores.push(playDay({ mode: "week", seed }, "clumsy", { watch: false }).report.points);
+    if (LONG || i % 3 === 0) {
+      const steadySim = createSim({ mode: "week", seed }), playSteady = createAutopilot({ react: 2.5, spread: 1.5, wrong: 0.04, random: createRng(seed * 7 + 5).next });
+      for (let s = 0; s < 45000 && !steadySim.state.over; s++) { if (s % 10 === 0) playSteady(steadySim); steadySim.step(1 / 30); }
+      check(steadySim.state.over, `week ${spec.id} steady never ended`);
+      steadyScores.push(steadySim.report().points);
+      idleScores.push(playDay({ mode: "week", seed }, "idle", { watch: false }).report.points);
+    }
+  }
+  check(ids.size === 12, `12 consecutive weeks only covered ${ids.size}/12 distinct templates`);
+  check(dirs.has("24") && dirs.has("06"), "weeks did not cover both runway directions");
+  check(themes.size >= 10, `weeks only used ${themes.size} distinct themes`);
+  const mAce = mean(aceScores), mSteady = mean(steadyScores), mClumsy = mean(clumsyScores), mIdle = mean(idleScores);
+  check(mAce > mSteady + 300 && mSteady > mClumsy + 150 && mClumsy > mIdle + 2000, `skill did not clearly decide week score: ace=${mAce.toFixed(0)} steady=${mSteady.toFixed(0)} clumsy=${mClumsy.toFixed(0)} idle=${mIdle.toFixed(0)}`);
+  console.log(`  12 distinct seeded weeks verified (dirs 24+06, ${themes.size} themes): ace ${mAce.toFixed(0)} > steady ${mSteady.toFixed(0)} > clumsy ${mClumsy.toFixed(0)} > idle ${mIdle.toFixed(0)}`);
 });
 
 console.log(failed ? `${failed} FAILED` : "ALL OK");

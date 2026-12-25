@@ -1,6 +1,7 @@
 // The growing airport between the days: what you own, what you can buy, contracts, reputation. Pure functions, new objects.
-import { STANDS } from "../airport.js";
-import { AIRLINES, TYPES } from "./types.js";
+import { STANDS, STAND_BY_ID, fits } from "../airport.js";
+import { AIRLINES, TYPES, isCargo } from "./types.js";
+import { applyProjectBonuses, endlessStateOf } from "./endless.js";
 export { AIRLINES, TYPES };
 
 export const MAX_TIER = 6;
@@ -44,7 +45,7 @@ export const CATALOG = [
   ...steps("crew", "tech", [[2, 14000, { speed: 0.12 }], [4, 80000, { speed: 0.12 }], [6, 220000, { speed: 0.12 }]]),   // better ground crew: jobs take less time
   item("lights", "tech", 2, 18000, { pay: 0.05 }),
   item("ils", "tech", 3, 65000, { calm: 1, pay: 0.08, patience: 0.1 }),         // calmer go-arounds + all-weather reliability bonus
-  item("snow", "tech", 3, 30000, { snow: 1, events: 0.35, drive: 0.1 }),        // fewer regular disruptions + faster cleared service roads
+  item("snow", "tech", 3, 30000, { snow: 1, events: 0.2, drive: 0.1 }),         // fewer regular disruptions + faster cleared service roads
   ...steps("terminal", "terminal", [[2, 24000, { pay: 0.1, patience: 0.05 }], [3, 85000, { pay: 0.1, patience: 0.05 }], [5, 240000, { pay: 0.15, patience: 0.05 }], [6, 600000, { pay: 0.15, patience: 0.05 }]]),
   ...steps("shops", "terminal", [[2, 15000, { pay: 0.06 }], [4, 90000, { pay: 0.08 }], [6, 300000, { pay: 0.1 }]]),
   item("gardens", "look", 1, 2500, { happy: 0.02, pay: 0.02 }),
@@ -54,17 +55,56 @@ export const CATALOG = [
 ];
 export const CATALOG_BY_ID = Object.fromEntries(CATALOG.map(entry => [entry.id, entry]));
 
-/** What an airline wants before it brings bigger planes: level 1 -> 2, then 2 -> 3. */
-export const WISHES = {
-  gutland: [{ kind: "onTime", n: 6 }, { kind: "onTime", n: 25 }], eislek: [{ kind: "onTime", n: 6 }, { kind: "happy", n: 20 }],
-  minett: [{ kind: "flights", n: 10 }, { kind: "onTime", n: 25 }], sonn: [{ kind: "happy", n: 10 }, { kind: "happy", n: 25 }],
-  musel: [{ kind: "onTime", n: 10 }, { kind: "happy", n: 25 }], kueb: [{ kind: "flights", n: 10 }, { kind: "onTime", n: 25 }],
-  nordpol: [{ kind: "happy", n: 10 }, { kind: "onTime", n: 25 }], grouss: [{ kind: "onTime", n: 10 }, { kind: "onTime", n: 25 }],
+/** Three levels of characterful wishes per airline (L1->2, L2->3, L3->mastered), each with a visible reward (cash + permanent airline fee bonus). */
+const w = (kind, n, money, feeBonus) => Object.freeze({ kind, n, reward: Object.freeze({ money, feeBonus }) });
+export const WISHES = Object.freeze({
+  gutland: Object.freeze([w("onTime", 5, 1500, 0.05), w("firstTry", 12, 4500, 0.1), w("cleanDay", 3, 10000, 0.18)]),
+  eislek: Object.freeze([w("firstTry", 6, 2000, 0.05), w("onTime", 14, 5000, 0.1), w("superHappy", 18, 12000, 0.18)]),
+  minett: Object.freeze([w("flights", 8, 3500, 0.06), w("early", 10, 8000, 0.12), w("onTime", 20, 18000, 0.2)]),
+  sonn: Object.freeze([w("happy", 8, 4000, 0.06), w("pax", 1500, 10000, 0.12), w("superHappy", 16, 22000, 0.2)]),
+  musel: Object.freeze([w("superHappy", 6, 6000, 0.07), w("cleanDay", 3, 14000, 0.14), w("pax", 3000, 28000, 0.22)]),
+  kueb: Object.freeze([w("flights", 6, 8000, 0.08), w("tons", 1000, 18000, 0.15), w("onTime", 14, 36000, 0.24)]),
+  nordpol: Object.freeze([w("firstTry", 8, 12000, 0.08), w("pax", 2400, 22000, 0.16), w("cleanDay", 4, 45000, 0.25)]),
+  grouss: Object.freeze([w("tons", 600, 15000, 0.1), w("early", 8, 30000, 0.18), w("tons", 2000, 60000, 0.28)]),
+});
+
+const isMastered = (id, contract) => {
+  const top = WISHES[id]?.[2];
+  return !!top && contract.level >= 3 && contract.n >= top.n;
 };
-/** For the airport screen: one row per signed airline. */
-export const contracts = career => Object.entries(career.contracts).map(([id, { level, n }]) => {
-  const wish = WISHES[id][level - 1] ?? null;
-  return { id, level, wish: wish?.kind ?? null, done: n, need: wish?.n ?? 0, now: AIRLINES[id].ladder[level - 1], next: AIRLINES[id].ladder[level] ?? null };
+const activeFeeBonus = (id, contract) => {
+  const list = WISHES[id];
+  if (!list || !contract) return 0;
+  if (isMastered(id, contract)) return list[2].reward.feeBonus;
+  return contract.level > 1 ? list[contract.level - 2].reward.feeBonus : 0;
+};
+const airlineNeedsCargo = id => AIRLINES[id].ladder[0].every(isCargo);
+const hasStandFor = (stands, type) => stands.some(sid => STAND_BY_ID[sid].kind === (isCargo(type) ? "cargo" : "pax") && fits(TYPES[type].size, STAND_BY_ID[sid].size));
+
+/** Proves whether a specific wish of an airline is achievable on a given airport kit. */
+export function wishPossible(kit, airlineId, wish, level = 1) {
+  const airline = AIRLINES[airlineId];
+  if (!airline || !wish) return false;
+  const planes = airline.ladder[Math.min(level, airline.ladder.length) - 1].filter(type => hasStandFor(kit.stands, type));
+  if (!planes.length) return false;
+  if (wish.kind === "pax") return planes.some(t => TYPES[t].pax > 0);
+  if (wish.kind === "tons") return planes.some(t => TYPES[t].tons > 0);
+  return ["flights", "onTime", "happy", "superHappy", "early", "firstTry", "cleanDay"].includes(wish.kind);
+}
+
+/** For the airport screen: one row per signed airline, with character, 3-level progress and visible reward. */
+export const contracts = career => Object.entries(career.contracts).map(([id, contract]) => {
+  const { level, n } = contract, list = WISHES[id], mastered = isMastered(id, contract);
+  const wish = mastered ? null : (list[level - 1] ?? null);
+  const next = AIRLINES[id].ladder[level] ?? null;
+  return {
+    id, level, maxLevel: list.length, mastered, character: AIRLINES[id].character,
+    wish: wish?.kind ?? null, done: wish ? n : list[2].n, need: wish?.n ?? list[2].n,
+    now: AIRLINES[id].ladder[Math.min(level, AIRLINES[id].ladder.length) - 1], next,
+    reward: wish ? { ...wish.reward, nextPlanes: next } : null,
+    activeBonus: activeFeeBonus(id, contract),
+    wishes: list.map((entry, idx) => ({ level: idx + 1, kind: entry.kind, n: entry.n, reward: entry.reward, done: idx + 1 < level || (idx === 2 && mastered) })),
+  };
 });
 
 const START_VEHICLES = { stairs: 2, bags: 2, fuel: 1, tug: 2 };
@@ -75,6 +115,7 @@ export function kitOf(career) {
   const kit = {
     tier: career.tier, stands: [...START_STANDS], vehicles: { ...START_VEHICLES }, staff: { apron: 0, dispatch: 0, tower: 0 },
     airlines: Object.entries(career.contracts).map(([id, { level }]) => ({ id, level })),
+    airlinePay: Object.fromEntries(Object.entries(career.contracts).map(([id, contract]) => [id, activeFeeBonus(id, contract)])),
     speed: 1, drive: 1, boarding: 1, pay: 1, patience: 1, calm: 0, happy: 0, events: 1,
   };
   const addVehicle = (key, n) => { kit.vehicles[key] = (kit.vehicles[key] ?? 0) + n; };
@@ -87,6 +128,7 @@ export function kitOf(career) {
     if (effect.staff) kit.staff[effect.staff]++;
     for (const key of ["speed", "drive", "pay", "patience", "calm", "happy", "events"]) if (effect[key]) kit[key] += effect[key];
   }
+  applyProjectBonuses(kit, career);
   kit.boarding = 1 / kit.speed;
   return kit;
 }
@@ -97,6 +139,7 @@ export function blockedBy(career, id) {
   if (!entry || career.owned.includes(id)) return "owned";
   if (entry.tier > career.tier) return "tier";
   if (!entry.requires.every(need => career.owned.includes(need))) return "requires";
+  if (entry.effect.airline && airlineNeedsCargo(entry.effect.airline) && !kitOf(career).stands.some(sid => STAND_BY_ID[sid].kind === "cargo")) return "requires";
   if (entry.rep > career.rep + 1e-9) return "rep";
   return career.money < entry.price ? "money" : null;
 }
@@ -118,20 +161,38 @@ export function applyReport(career, report) {
     rep: Math.round(Math.max(1, Math.min(5, career.rep + REP_STEP[report.stars])) * 100) / 100,
     landings: career.landings + report.flown, flights: career.flights + report.flights, pax: career.pax + report.pax, contracts: { ...career.contracts },
   };
-  const unlocks = [];
+  const unlocks = [], contractRewards = [];
+  let bonusMoney = 0;
   for (const [id, done] of Object.entries(report.airlines)) {
-    const contract = career.contracts[id], wish = contract && WISHES[id][contract.level - 1];
+    const contract = career.contracts[id];
+    if (!contract || isMastered(id, contract)) continue;
+    const wish = WISHES[id]?.[contract.level - 1];
     if (!wish) continue;
-    const n = contract.n + done[wish.kind];
-    next.contracts[id] = n >= wish.n ? { level: contract.level + 1, n: 0 } : { level: contract.level, n };
-    if (n >= wish.n) unlocks.push(id);
+    const gain = done[wish.kind] ?? 0;
+    const n = contract.n + gain;
+    if (n >= wish.n) {
+      if (contract.level < 3) next.contracts[id] = { level: contract.level + 1, n: 0 };
+      else next.contracts[id] = { level: 3, n: wish.n };
+      bonusMoney += wish.reward.money;
+      unlocks.push(id);
+      contractRewards.push({ id, level: contract.level, mastered: contract.level === 3, ...wish.reward });
+    } else {
+      next.contracts[id] = { level: contract.level, n };
+    }
   }
-  return { career: next, unlocks };
+  if (bonusMoney > 0) { next.money += bonusMoney; next.tb += bonusMoney; }
+  if (career.tier >= MAX_TIER && report.endless) {
+    const es = endlessStateOf(career);
+    next.endless = report.endless.met
+      ? { ...es, level: es.level + 1, cleared: es.cleared + 1 }
+      : es;
+  }
+  return { career: next, unlocks, contractRewards };
 }
 
 // ---- the day of the week: the same airport for everybody ----
 const WEEK_OWNED = ["tier:2", "tier:3", "tier:4", "stand:V27", "stand:V13", "stand:V11", "stand:V34", "stand:V32", "stand:A8", "stand:A6", "stand:A10", "stand:Z4", "stand:Z3",
-  "bags:1", "bags:2", "fuel:1", "fuel:2", "stairs:1", "bus:1", "catering:1", "tug:1", "dispatch:1", "lights", "terminal:1"];
+  "bags:1", "bags:2", "fuel:1", "fuel:2", "stairs:1", "bus:1", "catering:1", "tug:1", "lights", "terminal:1"];
 export const weekCareer = () => ({ ...newCareer(), tier: 4, day: 100, rep: 3, owned: WEEK_OWNED,
   contracts: { gutland: { level: 3, n: 0 }, minett: { level: 2, n: 0 }, sonn: { level: 2, n: 0 }, musel: { level: 1, n: 0 }, kueb: { level: 1, n: 0 } } });
 /** Number of the ISO week, from UTC milliseconds: the seed of the day of the week. Changes on Monday 00:00 UTC. */

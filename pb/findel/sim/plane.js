@@ -1,7 +1,7 @@
 // The life of one plane: which phase it is in, what it wants, when it may go on.
 import { STAND_BY_ID, fits, SIZES } from "../airport.js";
 import { TYPES, isCargo } from "./types.js";
-import { STEP, wrap } from "./track.js";
+import { STEP, wrap, sample } from "./track.js";
 import * as F from "./flight.js";
 
 export const WANT_TIME = { stand: 38, service: 42, push: 42, takeoff: 45 };   // seconds until the ring is empty
@@ -60,17 +60,32 @@ export function assignStand(S, c, standId) {
   c.stand = standId; c.want = null;
   if (c.mover && c.phase !== "landing") extendToStand(S, c);
 }
+const tmpPose = { x: 0, z: 0, h: 0 };
 function extendToStand(S, c) {
   const way = F.arrivalWay(S.dir, c.exit, c.size, c.stand);
+  // Project current position onto the new track near c.s and smoothly blend any tiny lateral corner-rounding difference.
+  let bestS = c.s, bestD = Infinity;
+  const lo = Math.max(0, Math.floor((c.s - 15) / STEP)), hi = Math.min(way.track.n - 2, Math.ceil((c.s + 15) / STEP));
+  for (let i = lo; i <= hi; i++) {
+    const ax = way.track.x[i], az = way.track.z[i], dx = way.track.x[i + 1] - ax, dz = way.track.z[i + 1] - az;
+    const t = Math.max(0, Math.min(1, ((c.x - ax) * dx + (c.z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = (ax + dx * t - c.x) ** 2 + (az + dz * t - c.z) ** 2;
+    if (d < bestD) { bestD = d; bestS = (i + t) * STEP; }
+  }
+  c.s = Math.min(way.track.length, bestS);
+  sample(way.track, c.s, tmpPose);
+  c.blendX = c.x - tmpPose.x; c.blendZ = c.z - tmpPose.z; c.blendH = wrap(c.h - tmpPose.h);
   c.track = way.track; c.clearPose = way.clearPose; c.turnS = way.turnS;
-  c.mover.track = way.track; c.mover.goal = way.track.n - 1;
+  c.mover.track = way.track; c.mover.s = c.s; c.mover.goal = way.track.n - 1;
 }
 
 // ---- arrival ----
 export function spawnArrival(S, row, headStart = 0) {
   const c = createPlane(row, S.nextId++);
   c.side = S.rng.next() < 0.5 ? 1 : -1;
-  c.track = F.approachTrack(S.dir, c.side);
+  c.td = S.state.guided ? F.GUIDED_TOUCHDOWN : F.TOUCHDOWN;
+  c.guided = S.state.guided;
+  c.track = F.approachTrack(S.dir, c.side, c.td);
   c.s = headStart; c.v = TYPES[c.type].app * 1.3; c.engines = 0.4;
   F.flyStep(c, 1 / 30);
   c.pitch = 0.03; c.wantFrom = c.toGo;
@@ -140,7 +155,7 @@ function commit(S, c) {
     way ??= F.arrivalWay(S.dir, exit, c.size, null);
     if (!way) continue;
     const mover = { id: c.id, size: c.size, track: way.track, s: 0, v: 0, res: 0, goal: c.stand ? way.track.n - 1 : way.holdPose, leaves: false };
-    const from = Math.floor((F.TOUCHDOWN - 100) / STEP);
+    const from = Math.floor(((c.td ?? F.TOUCHDOWN) - 100) / STEP);
     mover.s = from * STEP; mover.res = from;
     S.traffic.add(mover);
     // Room to leave the runway is enough, the rest comes while rolling. The early exit meets planes going to entry C, so it needs its whole way.
@@ -301,6 +316,7 @@ export function stepPlane(S, c, dt) {
   c.engines += Math.max(-dt / 3, Math.min(dt / 1.6, power - c.engines));
   if (c.phase === "taxiOut" || c.phase === "lineup") c.flaps = Math.min(0.4, c.flaps + dt / 6);
   if (c.phase === "taxiIn") c.flaps = Math.max(0, c.flaps - dt / 6);
+  if (c.want === "takeoff" && !c.event && !(canGo(S, c) && gapIsSafe(S, c))) c.wantSince += dt * 0.75; // waiting safely for a landing should not punish the player
   if (c.want && !c.event && c.want !== "land" && patienceOf(S, c) <= 0) {
     if (!c.expired) { c.expired = true; S.score.expired(c); }
     S.score.waited(c, dt);
