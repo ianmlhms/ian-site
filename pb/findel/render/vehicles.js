@@ -1,13 +1,13 @@
 /* Draws sim.state.vehicles (kept and reused per kind) and the people: passengers between the stairs and the bus, ramp workers, the marshaller. The sim parks a vehicle somewhere next to
  * the plane; here it slides the last metres to the real door, hold or wing of that model. */
-import { STAND_BY_ID } from '../airport.js';
+import { STANDS, STAND_BY_ID } from '../airport.js';
 
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const OFF_SHARE = 0.42;       // of the people time in the sim: first everybody gets off, then the others get on
 const COATS = [0x2c4a7c, 0xb5452f, 0x3d6b4f, 0xd9a441, 0x59423a, 0x8a8f98, 0xefe9dc, 0x7a3e6b, 0x2a2d33, 0x4f8fb5];
 const MAX_PEOPLE = 140, FAR = 900;
 
-export function createVehicles(THREE, { scene, models, env, mirror, groundY, blobs, glows, planes, quality }) {
+export function createVehicles(THREE, { scene, models, env, mirror, groundY, blobs, glows, planes, world, quality }) {
   const live = new Map(), spare = new Map(), v = new THREE.Vector3(), local = new THREE.Vector3(), docks = new Map(); let level = quality, clock = 0;
   const crowd = models.createCrowd(THREE, { max: MAX_PEOPLE, quality }); scene.add(crowd.group); if (mirror) mirror.add(crowd.group);
 
@@ -53,6 +53,12 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
     else if (phase === 'pushback') worker(p, nose + 1, spec.body.w + 3.5, 0, (clock * 0.7) % 1);
   }
 
+  /** the bridge stays at the door until the last passenger is on board */
+  function gangway(p) {
+    const q = p.plane, stand = q.stand && STAND_BY_ID[q.stand]; if (!stand || !stand.bridge) return;
+    const s = q.phase === 'parked' && q.service; world.bridge(q.stand, s && s.bridge !== undefined && !(s.pax >= 1) ? 1 : 0, p.shown.userData.anchors.bridge);
+  }
+
   return {
     live,
     update(state, dt, real, camera) {
@@ -73,10 +79,10 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         if (env.night > 0.25 && Math.abs(q.speed) > 0.5) { const c = Math.cos(a.h), n = Math.sin(a.h); for (const k of [1, -1]) glows.add(a.x + c * s.l * 0.5 - n * k * s.w * 0.35, y + 0.8, a.z + n * s.l * 0.5 + c * k * s.w * 0.35, 1, 0.94, 0.78, 2.2, 0.8 * env.night); }
       }
       for (const a of live.values()) if (a.seen !== clock) drop(a);
-      people = 0; for (const p of planes.live.values()) if (p.shown) { passengers(p); crew(p); }
+      people = 0; for (const p of planes.live.values()) if (p.shown) { passengers(p); crew(p); gangway(p); }
       crowd.commit(people); crowd.group.visible = people > 0;
     },
     setQuality(q) { level = q; for (const a of [...live.values()]) { scene.remove(a.o); a.o.userData.anim.dispose?.(); live.delete(a.id); } for (const list of spare.values()) for (const o of list) { scene.remove(o); o.userData.anim.dispose?.(); } spare.clear(); },
-    clear() { for (const a of [...live.values()]) drop(a); crowd.commit(0); },
+    clear() { for (const a of [...live.values()]) drop(a); crowd.commit(0); for (const q of STANDS) if (q.bridge) world.bridge(q.id, 0); },
   };
 }
