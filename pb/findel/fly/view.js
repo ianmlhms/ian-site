@@ -3,11 +3,13 @@ import { APPROACH, DEG, clamp, lerp, smooth } from "./config.js";
 
 const CABIN = 10;        // the cockpit is drawn 10 times larger around the eye: same picture, and the near plane can stay far enough away for a clean depth buffer
 const NEAR = 1.4, FAR = 30000, CABIN_ORDER = 50;
+const SEAT_TILT = 6 * DEG;     // the whole cockpit sits a little lower around the eye: more ground over the panel, and the screens stay in the picture
 
 export function createView(THREE, { scene }) {
   const camera = new THREE.PerspectiveCamera(50, 1, NEAR, FAR); camera.name = "fly";
   const rig = new THREE.Group(); rig.rotation.order = "YZX"; scene.add(rig);
   const cabinRig = new THREE.Group(); cabinRig.rotation.order = "YZX"; scene.add(cabinRig);
+  const seat = new THREE.Group(); seat.rotation.z = -SEAT_TILT; cabinRig.add(seat);
   const eye = new THREE.Vector3(), v = new THREE.Vector3(), aim = new THREE.Vector3(), chase = new THREE.Vector3(), look = new THREE.Vector3(), q = new THREE.Quaternion(), qLook = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, "YXZ");
   // everything outside is finished (rain and smoke too) when the cockpit is drawn: wipe the depth, then nothing from outside can poke through the panel
   const wipe = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ transparent: true, colorWrite: false, depthTest: false }));     // depthWrite stays on: a closed depth mask would also block the clear
@@ -22,10 +24,10 @@ export function createView(THREE, { scene }) {
       drop(plane); drop(cabin); type = spec; this.frame = frame; fresh = true; jolt = 0; joltT = 9; t = 0;
       calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0.2 : 1;
       plane = models.createPlane(THREE, { type: typeId, airline, quality }); rig.add(plane);
-      cabin = models.createCockpit(THREE, { type: typeId }); cabinRig.add(cabin);
+      cabin = models.createCockpit(THREE, { type: typeId }); seat.add(cabin);
       cabin.traverse((o) => { o.castShadow = false; o.frustumCulled = false; o.renderOrder += CABIN_ORDER; for (const m of [].concat(o.material || [])) m.transparent = true; });
       const e = cabin.userData.eye || v.set(0, 0, 0); cabin.position.copy(e).multiplyScalar(-CABIN); cabin.scale.setScalar(CABIN);
-      const seat = plane.userData.anchors?.cockpit; eye.set(seat ? seat.x : spec.len * 0.42, seat ? seat.y : spec.eye, seat ? seat.z : 0);
+      const at = plane.userData.anchors?.cockpit; eye.set(at ? at.x : spec.len * 0.42, at ? at.y : spec.eye, at ? at.z : 0);
     },
     setMode(m) { mode = m === "chase" ? "chase" : "cockpit"; fresh = true; },
     resize(w, h) { aspect = Math.max(0.3, w / Math.max(1, h)); portrait = aspect < 1; camera.aspect = aspect; },
@@ -45,7 +47,7 @@ export function createView(THREE, { scene }) {
       const thump = hit * Math.sin(joltT * 21);
       const inside = mode === "cockpit";
       cabinRig.visible = inside; if (plane) plane.visible = !inside;
-      const base = portrait ? clamp(2 * Math.atan(Math.tan((inside ? 25 : 27) * DEG) / aspect) / DEG, 50, 80) : clamp(2 * Math.atan(Math.tan((inside ? 34 : 33) * DEG) / aspect) / DEG, 34, 58);
+      const base = portrait ? clamp(2 * Math.atan(Math.tan((inside ? 28 : 27) * DEG) / aspect) / DEG, 50, 80) : clamp(2 * Math.atan(Math.tan((inside ? 34 : 33) * DEG) / aspect) / DEG, 34, 58);
       const want = base * (1 + 0.05 * roll); fovNow = fresh ? want : fovNow + (want - fovNow) * Math.min(1, dt * 3);
       if (Math.abs(camera.fov - fovNow) > 0.01 || fresh) { camera.fov = fovNow; } camera.updateProjectionMatrix();
 
@@ -55,7 +57,7 @@ export function createView(THREE, { scene }) {
         const dx = APPROACH.aim + 250 - b.s, toRunway = Math.atan2(-b.c, Math.max(80, dx)) - b.psi;
         const yaw = b.y > 12 ? clamp(toRunway, -0.5, 0.5) * 0.45 * smooth(10, 60, b.y) : 0;
         lookYaw += (yaw - lookYaw) * (fresh ? 1 : Math.min(1, dt * 1.6));
-        const down = fovNow * (portrait ? 0.09 : 0.11) * DEG + (onGround ? 0 : b.theta * 0.45);       // horizon a bit above the middle, also while the nose is up
+        const down = fovNow * (portrait ? 0.17 : 0.15) * DEG + (onGround ? 0 : b.theta * 0.45);       // horizon in the upper half, the screens below, also while the nose is up
         lookDown += (down - lookDown) * (fresh ? 1 : Math.min(1, dt * 3));
         nod += ((b.g - 1) * 0.02 - nod) * Math.min(1, dt * 5);
         camera.position.copy(cabinRig.position); camera.position.y += thump * 0.5 + nod + sy * hum * 0.02;

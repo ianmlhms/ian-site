@@ -4,7 +4,7 @@
  *   every frame: fly.update(dt); env.update(dt, fly.camera); renderer.render(scene, fly.camera);
  * wind = { dir: radians it blows towards (airport frame, like env.windDir), kt, gust: 0..1 }; left out = the wind of env.
  * practice: true adds "try again" to the card. The fly part shows its own score card; onDone comes after it was closed. */
-import { FT, KT, DEG, clamp } from "./config.js";
+import { APPROACH, FT, KT, DEG, clamp, pathY } from "./config.js";
 import { createSession, neutralInput, roughness } from "./session.js";
 import { createFrame } from "./frame.js";
 import { createView } from "./view.js";
@@ -27,7 +27,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
   const hud = createHud({ text, act });
   const controls = createControls({ pad: hud.pad, knob: hud.knob, base: hud.base, brake: hud.brake, throttle: hud.lever, onKey });
   let leaving = 0, wispT = 0, ss = null, frame = createFrame("24"), opts = null, stage = "off", done = [], t = 0, frames = true, result = null, replayT = 0, replaySmoked = false, tutorial = 0, width = 1, height = 1, windTick = 0, touchedOnce = false, brakeSound = false, tries = 0, cardK = 0;
-  const rec = new Float32Array(REC * REC_MAX); let recN = 0, recHead = 0, touchAt = 0, fakeBody = null;
+  const rec = new Float32Array(REC * REC_MAX); const dials = {}; let recN = 0, recHead = 0, touchAt = 0, fakeBody = null;
   try { frames = localStorage.getItem(FRAMES_KEY) !== "0"; } catch { /* private mode: on */ }
   const sound = (name, o) => audio?.play?.(name, o);
 
@@ -146,8 +146,11 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     if (a) { a.gear?.(ss.body.gear); a.flaps?.(ss.body.flaps); a.engines?.(0.35 + power * 0.65, dt); a.lights?.(lamps, t); a.aileron?.(clamp(input.x, -1, 1)); a.elevator?.(clamp(input.y, -1, 1)); a.rudder?.(clamp(ss.ctl.rudder, -1, 1)); a.steer?.(0); a.spoilers?.(ss.body.spoilers); }
     const c = view.cabin?.userData.anim;
     if (c && view.mode === "cockpit") {
-      c.yoke?.(clamp(input.x, -1, 1), clamp(input.y, -1, 1)); c.throttle?.(power); c.lights?.(env?.night ?? 0);
-      c.needles?.({ speed: b.V / KT, alt: b.y / FT, vs: b.uy, pitch: b.theta, roll: b.phi, heading: frame.h(b.psi), gear: ss.body.gear, flaps: ss.body.flaps });
+      const far = Math.max(60, APPROACH.aim - b.s), down = ss.phase === "ground";
+      c.yoke?.(clamp(input.y, -1, 1), clamp(input.x, -1, 1)); c.throttle?.(power); c.lights?.(env?.night ?? 0);
+      const d = dials; d.speed = b.V / KT; d.bug = ss.type.vref / KT; d.alt = d.radio = b.y / FT; d.vs = b.uy / FT * 60; d.pitch = b.theta / DEG; d.roll = b.phi / DEG; d.heading = ((opts.dir === "06" ? 60 : 240) + b.psi / DEG + 360) % 360;
+      d.loc = down ? 0 : clamp(Math.atan2(-b.c, far) / (2 * DEG), -1, 1); d.gs = down ? 0 : clamp((pathY(b.s) - b.y) / (far * 0.012), -1, 1); d.dist = Math.max(0, -b.s); d.track = Math.atan2(b.uc, Math.max(10, b.us)) / DEG; d.n1 = 0.25 + power * 0.7; d.flaps = ss.body.flaps; d.gear = ss.body.gear; d.runway = opts.dir;
+      c.needles?.(d);
     }
   }
 

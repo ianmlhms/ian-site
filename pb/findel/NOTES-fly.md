@@ -40,6 +40,18 @@ Soft (<= 1.9 m/s), in the middle (<= 5 m), in the yellow zone (250 to 650 m past
 - The cockpit model is drawn last on a cleared depth buffer, 10 times larger around the eye. Its materials are switched to `transparent = true`, so they must not be shared with the world.
 - Fly draws the PAPI and the yellow zone. World: please no PAPI of its own at 320 to 360 m past the threshold on the left.
 
+- `goAround` in the result: the plane did not land; no stars, no penalty intended.
+
+## Bot numbers
+Printed by `harness-fly.mjs` (about 21 s). It fails when the kid in Easy or the learner in Real gets a star in fewer than 80 % of the tries.
+
+## Known limits
+- Real: the two heaviest types (freighter, jumbo) are clearly harder; the learner bot often lands them too hard.
+- Bots are not children: the feel still needs a real child on a real iPad.
+- The cockpit screens redraw every 50 ms of real time, so they are stale after fast-forwarding in tests (`shoot.mjs` waits for them).
+
 ## Wishes for the neighbours
-- audio: `gear`, `flaps`, `gate`, `flare`, `spoilers`, `callout {value: 100|50|30|20|10}` are called but not there yet (silent until then).
+- world: runway edge, threshold, centre and approach lights at night and in fog. Without them the night landing has only the PAPI, the yellow zone and the gates.
+- audio: `gear`, `flaps`, `gate`, `flare`, `spoilers`, `callout {value: 100|50|30|20|10}` are called but do not exist yet (silent until then).
+- shell: `endFly()` should call `fly.abort()`; today a restart or a return to the title in the middle of a landing leaves the fly part running.
 - models: `anim.spoilers(0..1)` is called when it exists.
