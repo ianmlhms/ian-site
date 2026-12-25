@@ -1,9 +1,11 @@
 /* What is painted on the ground: grass, runway, taxiways, aprons, stands, roads, car parks, all lines and numbers. Real shapes, see world.json. */
 import { STANDS, SIZES } from '../airport.js';
+import { WALKWAYS } from '../walkways.js';
+import { STOPS } from '../sim/roads.js';
 import { KIND } from './paint.js';
 import { hash } from './core.js';
 
-export const C = { bare: 0x8d897f, grass: 0x839454, meadow: 0x8a9f58, runway: 0x5a5852, asphalt: 0x73716a, apron: 0x7b7870, concrete: 0xb8b2a2, shoulder: 0x84817a, road: 0x66645e, roadEdge: 0x8b8a7e, dirt: 0xa98a62, white: 0xf5f4ec, yellow: 0xf2c11c, red: 0xc8392f, black: 0x1b1c1f, park: 0x716f69, pavers: 0xb9b2a4, gravel: 0xaaa597 };
+export const C = { bare: 0x8d897f, grass: 0x839454, meadow: 0x8a9f58, runway: 0x5a5852, asphalt: 0x73716a, apron: 0x7b7870, concrete: 0xb8b2a2, shoulder: 0x84817a, road: 0x66645e, roadEdge: 0x8b8a7e, dirt: 0xa98a62, white: 0xf5f4ec, yellow: 0xf2c11c, red: 0xc8392f, black: 0x1b1c1f, park: 0x716f69, pavers: 0xb9b2a4, gravel: 0xaaa597, walk: 0x4d8a70 };
 const pairs = (flat, k) => { const o = []; for (let i = 0; i < flat.length; i += 2) o.push([flat[i] * k, flat[i + 1] * k]); return o; };
 const standName = (id) => id.replace(/^([A-Z])0*(\d)$/, '$1$2').replace(/^([A-Z])0(\d)$/, '$1$2');
 
@@ -68,9 +70,21 @@ function stand(p, s, data) {
     p.line([at(-back, 0), at(nose, 0)], 0.62, C.black); p.line([at(-back, 0), at(nose, 0)], 0.36, C.yellow);
     if (lead) p.line(pairs(lead[1], 0.1), 0.36, C.yellow);
     for (const d of [nose, nose - 3]) p.line([at(d, -2.6), at(d, 2.6)], 0.4, C.yellow);
+    const walk = WALKWAYS[s.id];
+    if (walk) { p.line(walk, 3, C.white); p.line(walk, 2.3, C.walk); }
     const big = { S: 3.4, M: 4, L: 6, XL: 7 }[s.size], [tx, tz] = at(-back + big * 0.9, half * 0.52), label = standName(s.id);
     p.slab(tx, tz, 0, big * (label.length * 0.9 + 0.3), big * 1.4, C.black); p.text(label, tx, tz, 0, big, C.yellow, 0.15, 0.55);      // upright for the usual camera, which looks north
   });
+}
+
+/** the two marked bus stops in front of the terminal: a bay with its name and the zebra to the door */
+function busStops(p) {
+  for (const [name, { x, z, door, doorX }] of Object.entries(STOPS)) {
+    const side = Math.sign(doorX - x);
+    p.line([[x + side * 5, z - 3], [doorX, door + 1]], 3, C.white); p.line([[x + side * 5, z - 3], [doorX, door + 1]], 2.3, C.walk);
+    p.line([[x - 8.5, z - 2], [x + 8.5, z - 2], [x + 8.5, z + 2], [x - 8.5, z + 2]], 0.45, C.yellow, { closed: true });
+    p.text('BUS', x + (name === 'arr' ? -5.4 : 5.4), z + 0.1, 0, 2.6, C.yellow, 0.16, 0.6);
+  }
 }
 
 function roads(p, data, groundY, quality = 'medium') {
@@ -175,5 +189,6 @@ export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {
   const { cars, parkSlots, bays } = parks(p, data, groundY), paths = roads(p, data, groundY, quality); tram(p, data, quality);
   taxiLines(p, site);
   for (const s of STANDS) stand(p, s, data);
+  busStops(p);
   return { cars, parkSlots, paths, bays };
 }
