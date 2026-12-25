@@ -1,13 +1,13 @@
 /* Findel: the first day of somebody new, in real time and with real input only: the hand button, the controls card, every job by hand once
  * (one of them left half way), the choices, the report, and a reload in the evening that keeps the lessons.
- * FINDEL_DEVICE=mac: 1280x800, mouse and keys (default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FLOW_SHOTS_DIR: a picture every 12 s. */
+ * FINDEL_DEVICE=mac: 1280x800, mouse and keys (phone: 390x844; default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FLOW_SHOTS_DIR: a picture every 12 s. */
 import { runIfMain } from "./lib.mjs";
 
-const mac = process.env.FINDEL_DEVICE === "mac", DAYS = Number(process.env.FINDEL_DAYS || 1);
+const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1);
 const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
 
 export const flow = {
-  name: "findel_first_day", fullChromium: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : { width: 1180, height: 820 },
+  name: "findel_first_day", fullChromium: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : phone ? { width: 390, height: 844 } : { width: 1180, height: 820 },
   async run({ page, goto, expect, step, shot }) {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
     const game = (fn, arg) => page.evaluate(fn, arg), wait = (ms) => page.waitForTimeout(ms);

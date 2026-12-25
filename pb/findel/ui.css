@@ -571,7 +571,7 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-jobstars i{font-style:normal;color:#4c515c;font-size:30px}.fi-jobstars i.on{color:var(--fi-sign)}
 .fi-guest{margin-left:4px;padding:0 5px;border-radius:5px;background:#ffffff2b;font-size:10.5px;font-style:normal}
 .fi-hud[data-first] :is([data-h="speed"],[data-h="camera"],[data-h="list"],.fi-list){display:none}
-.fi-job-out{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:30;min-height:44px;pointer-events:auto}
+.fi-job-out{position:absolute;left:calc(10px + env(safe-area-inset-left,0px));top:calc(62px + env(safe-area-inset-top,0px));z-index:30;min-height:44px;pointer-events:auto}
 @media (max-width:560px){.fi-guide[data-place="top"]{top:calc(120px + var(--fi-safe-t))}.fi-jobres{top:calc(124px + var(--fi-safe-t))}}
 .fi[data-telling] .fi-camcard{display:none}
 .fi[data-hurry] .fi-clock::after{content:"▶▶";position:absolute;margin-top:40px;color:var(--fi-sign);font:700 11px/1 system-ui}
