@@ -1,7 +1,8 @@
 /* The buildings people know: terminal, pier, walkway, tower, hangars, cargo centre, fire station. Sizes from LiDAR and OpenStreetMap, looks from photos. */
+import { skypark } from './skypark.js';
 import { PAT } from './solid.js';
 
-const WHITE = 0xe9ebe9, CONCRETE = 0xb4ada0, TEAL = 0x6f9a98, WOOD = 0xb98a5a;
+const WHITE = 0xe9ebe9, CONCRETE = 0xb4ada0, TEAL = 0x6f9a98;
 const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 /** Terminal A: a glass hall under one big roof that ends in a sharp edge far outside the glass; towards the apron a lower wing with the gates */
@@ -48,23 +49,6 @@ function pier(s) {
       if (k) for (const z of [-560.6, -554.6]) s.tube(a, z, 0.35, 0.35, 0, ya, 0xc8cbc7, { seg: 6 });
     }
   });
-}
-
-/** the long timber office house beside the terminal: floors shifted against each other, gardens on the steps */
-function skypark(s) {
-  const X0 = 312, X1 = 628, N = 14, wave = (k, f) => Math.sin(k / N * Math.PI * 2.0 + f * 0.55) * (2.5 + f * 0.5) + (f - 2.5) * 0.9;
-  for (let f = 0; f < 6; f++) {
-    const y0 = f * 4.1, y1 = y0 + 4.1, d0 = f < 4 ? 0 : 5 + (f - 4) * 7;
-    for (let k = 0; k < N; k++) {
-      if (f > 3 && (k < f - 3 || k > N - 2 - (f - 3) || (f === 5 && k > 6 && k < 9))) continue;
-      s.seed = 20 + f; const a = X0 + (X1 - X0) * k / N, b = X0 + (X1 - X0) * (k + 1) / N, wa = wave(k, f), wb = wave(k + 1, f), sa = -597 + wa - d0 * 0.5, sb = -597 + wb - d0 * 0.5, na = -649 + wa * 0.7 + d0 * 0.5, nb = -649 + wb * 0.7 + d0 * 0.5, t = y1 - 0.75;
-      s.quad([a, y0, sa], [b, y0, sb], [b, t, sb], [a, t, sa], 0x8f8f86, PAT.glass, { u0: a }); s.quad([b, y0, nb], [a, y0, na], [a, t, na], [b, t, nb], 0x8f8f86, PAT.glass, { u0: -b });
-      s.quad([a, t, sa + 1.9], [b, t, sb + 1.9], [b, y1 + 0.35, sb + 1.9], [a, y1 + 0.35, sa + 1.9], WOOD, PAT.wood); s.quad([b, t, nb - 1.9], [a, t, na - 1.9], [a, y1 + 0.35, na - 1.9], [b, y1 + 0.35, nb - 1.9], WOOD, PAT.wood);
-      s.quad([a, t, sa], [b, t, sb], [b, t, sb + 1.9], [a, t, sa + 1.9], 0xcaa77a); s.quad([a, y1 + 0.3, sa + 1.9], [b, y1 + 0.3, sb + 1.9], [b, y1 + 0.3, nb - 1.9], [a, y1 + 0.3, na - 1.9], f > 2 ? 0x7e9a55 : 0xb5ad9b, f > 2 ? PAT.gravel : PAT.stone);
-      const edge = (x, z0, z1, right) => { const q = [[x, y0, right ? z1 : z0], [x, y0, right ? z0 : z1], [x, t, right ? z0 : z1], [x, t, right ? z1 : z0]]; s.quad(...q, 0x8f8f86, PAT.glass); const e = [[x, t, right ? z1 + 1.9 : z0 - 1.9], [x, t, right ? z0 - 1.9 : z1 + 1.9], [x, y1 + 0.35, right ? z0 - 1.9 : z1 + 1.9], [x, y1 + 0.35, right ? z1 + 1.9 : z0 - 1.9]]; s.quad(...e, WOOD, PAT.wood); };
-      if (k === Math.max(0, f - 3) || (f === 5 && k === 9)) edge(a, na, sa, false); if (k === N - 1 - Math.max(0, f - 3) || (f === 5 && k === 6)) edge(b, nb, sb, true);
-    }
-  }
 }
 
 function tower(s) {

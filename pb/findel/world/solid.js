@@ -4,7 +4,7 @@ import { patch, SLOT_GLSL } from './core.js';
 import { FONT } from './paint.js';
 import { POOL_GLSL } from './pools.js';
 
-export const PAT = { plain: 0, house: 1, office: 2, glass: 3, ribs: 4, gravel: 5, tiles: 6, door: 7, sign: 8, soffit: 9, wood: 10, hall: 11, panels: 12, stripes: 13, stone: 14, louvre: 15, bays: 16, flats: 17, lamp: 18 };
+export const PAT = { plain: 0, house: 1, office: 2, glass: 3, ribs: 4, gravel: 5, tiles: 6, door: 7, sign: 8, soffit: 9, wood: 10, hall: 11, panels: 12, stripes: 13, stone: 14, louvre: 15, bays: 16, flats: 17, lamp: 18, fins: 19, garden: 20 };
 
 export class Solid {
   constructor(THREE, slots) { Object.assign(this, { THREE, slots, pos: [], nor: [], col: [], face: [], info: [], index: [], slot: 0, seed: 0 }); }
@@ -106,6 +106,15 @@ const COLOUR = /* glsl */`{
   else if (pat == 16.0) { c *= 0.93 + 0.12 * (0.5 + 0.5 * sin(f.x * 6.2831 / 1.1)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))); float g1; vec2 g = vec2(f.x / 7.5, f.y / 40.0 + 0.5 - 2.3 / 40.0); float d = cellBox(g, vec2(0.30, 2.3 / 40.0), g1); float r = h21(vec2(floor(g.x), 3.0));
     vec3 leaf = mix(vec3(0.20, 0.23, 0.26), vec3(0.50, 0.52, 0.54), r) * (1.0 - 0.25 * groove(f.y, 0.7, 0.05)); c = mix(c, leaf, d); gGlow = warm * d * step(0.72, r) * 0.55 * uLit * night; float hi = smoothstep(0.25, 0.0, abs(f.y - 6.6) - 0.35); c = mix(c, vCol * 0.45, hi * 0.6); gGloss = 0.6; }
   else if (pat == 18.0) { gGlow = vCol * 2.6 * uLit * max(night, 0.02); }
+  else if (pat == 19.0) {      /* slanted copper blades in front of the panes: seen from one side they close, from the other they open */
+    vec3 N = normalize(vNormalW); float along = dot(toEye, vec3(N.z, 0.0, -N.x)) / max(dot(toEye, N), 0.12), open = clamp(0.33 + 0.16 * along, 0.03, 0.40);
+    vec2 g = f / vec2(1.5, 4.1); vec2 id = floor(g); float win = cellBox(g, vec2(open, 0.41), far), r = h21(id); if (abs(N.y) > 0.5) win = 0.0;
+    c *= 0.84 + 0.34 * h21(vec2(id.x, id.y + 5.0)) * (1.0 - far) + 0.17 * far; c *= 1.0 - 0.25 * groove(f.y + 2.05, 4.1, 0.10) * (1.0 - far);
+    c = mix(c, mix(vec3(0.05, 0.065, 0.08), uSky.rgb * 0.72, clamp(fres + 0.16 + 0.22 * r, 0.0, 1.0)), win); glass = win; gGloss = 0.42;
+    gGlow = mix(warm, vec3(1.0, 0.86, 0.62), r) * win * mix(step(0.45, h21(vec2(floor(id.x / 4.0), id.y) + 9.0)), 0.5, far) * (0.45 + 0.4 * r) * uLit * night; }
+  else if (pat == 20.0) {      /* roof gardens: long beds between timber walks */
+    float r = h21(vec2(floor(f.x / 13.0 + 0.5 * h21(vec2(floor(f.y / 2.4), 2.0))), floor(f.y / 2.4))), soft = smoothstep(0.6, 2.4, max(fwidth(f.x), fwidth(f.y)));
+    vec3 bed = mix(vec3(0.085, 0.150, 0.042), vec3(0.19, 0.27, 0.075), n.g); c = mix(mix(c, bed, step(r, 0.45)), mix(c, bed, 0.45), soft); c = mix(c, vec3(0.40, 0.27, 0.15), step(0.86, r) * (1.0 - soft)); c *= 0.86 + 0.28 * n2.g; gGloss = 0.95; }
   vec3 out3 = normalize(vNormalW); gGlow += c * poolAt(vW.xz + out3.xz * 7.0) * (0.55 + 0.45 * abs(out3.x + out3.z)) * exp(-max(vW.y - 2.0, 0.0) / 16.0) * (1.0 - glass) * 0.75;
   if (glass > 0.5) gGloss = 0.14;
   diffuseColor.rgb = c;
