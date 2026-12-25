@@ -14,8 +14,8 @@ import { driveService, summarize } from '../zuch/bot_lib.mjs';
 const SAMPLE = [['west', 'emu'], ['south', 'emu'], ['metz', 'c2400'], ['luxtram-stad', 'tram'], ['luxtram-sud', 'tram']];
 const MEDIAN_WAIT_MAX = 5, WAIT_MAX = 12, LATE_MAX_90 = 30, LATE_MAX_85 = 60, EARLY_FREE_S = 10;
 /* measured with scripts/zuch/exchange_probe.mjs (medium quality, means of 8 runs): [train, alighting, boarding, seconds]; the model must stay within 30 %
-   (21 Nov 2026 roster: the Schinnebus rows went with the Schinnebus; the KISS row is checked on the Coradia, the same 3 cars x 2 doors a side) */
-const MEASURED = [['emu', 25, 25, 15.2], ['emu', 60, 50, 27.1], ['c2400', 40, 40, 18.2], ['ic', 100, 60, 29.5], ['hst', 150, 80, 53.9], ['tram', 25, 25, 24], ['tram', 100, 60, 46.8]];
+   (21 Nov 2026 roster: the Schinnebus rows went with the Schinnebus; the KISS row is checked on the Coradia, the same 3 cars x 2 doors a side; 25 Dec 2026: the tram has eight doors a side) */
+const MEASURED = [['emu', 25, 25, 15.2], ['emu', 60, 50, 27.1], ['c2400', 40, 40, 18.2], ['ic', 100, 60, 29.5], ['hst', 150, 80, 53.9], ['tram', 25, 25, 12.2], ['tram', 100, 60, 27.7]];
 
 export const flow = {
   name: 'train-sim-timing', fullChromium: true,

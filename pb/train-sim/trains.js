@@ -105,7 +105,7 @@
       /* The outside is the shell of pb/lux-tram-model.js (shared with Lux Drive), 2.65 m wide; W and ytop here are the lining INSIDE it: the saloon and the cab, which the cameras, the people
          and cab.js are built on.  `module` names the module of the shell, bogies the places of the bogies (m from the middle, rear positive). */
       W: 2.4, yb: 0.3, floor: 0.4, sill: 0.95, head: 2.45, ytop: 3.35, wheelR: 0.3, wb: 1.8, gap: 0.4, endWall: 0.3, pantoY: 3.66,
-      pillar: '#10141a', bay: 1.5, doorW: 1.3, doorY0: 0.36, doorTop: 2.36, doorMargin: 2.4, bellows: true, bellowsFull: true, buffers: false, tram: true,
+      pillar: '#10141a', bay: 1.5, doorW: 1.3, doorY0: 0.36, doorTop: 2.36, doorMargin: 2.4, bellows: true, buffers: false, tram: true,
       recipe: { lower: '#14181d', mid: '#14181d', upper: '#1d2329', nose: 'body', doorLower: 'accent', doorUpper: 'body', stripeCol: 'stripe', roof: 'body' },
       nose: { len: 2.1, N: 9, capSx: 0.8, a: 2, b: 2, drop: 0.62, lift: 0.0, rake: 0.2, pd: 2, pl: 2, pr: 1, sideWin: [1, 6] },
       scr: { kind: 'single', hw: 0.92, y0: 1.24, y1: 2.6, topInset: 0.28 }, cabFloor: 0.62, mirror: 0.22,
@@ -1027,7 +1027,6 @@
       if (noseF) { const c = startAt(zF + CAB_WALL_D); lineGeo.addGroup(0, c, 0); lineGeo.addGroup(c, total - c, 1); } else lineGeo.addGroup(0, startAt(zR - CAB_WALL_D), 1);
     }
     const innerMesh = new T.Mesh(lineGeo, splitLining ? [mats.insideFwd, mats.inside] : mats.inside);
-    if (S.tram) innerMesh.userData.disposeGeo = true;
     if (lineGeo !== bodyGeo) innerMesh.userData.disposeGeo = true;
     group.add(innerMesh);
     const fwdLinings = []; // lining ahead of the cab (hst): hidden in cab view so the track stays visible
@@ -1191,8 +1190,8 @@
       const tex = decalTexture(numberText, C, S);
       const dm = new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
       dm.userData.perTrain = true;
-      const decalW = S.tram ? 2.6 : Math.min(5.6, L * 0.3), decalH = decalW / 5.6 * 0.9;
-      const yLow = S.tram ? S.yb + 0.3 : S.yb + 0.12 + (S.sill - S.yb - 0.12) * 0.5;
+      const decalW = Math.min(5.6, L * 0.3), decalH = decalW / 5.6 * 0.9;
+      const yLow = S.yb + 0.12 + (S.sill - S.yb - 0.12) * 0.5;
       const decalGeos = [];
       for (const s of [-1, 1]) {
         const free = hasWin ? carDoors : [];
@@ -1739,7 +1738,7 @@
       }
       // luggage racks (single-level cars)
       if (!S.double && !S.tram) {
-        const ry = S.floor + (S.tram ? 1.55 : 1.62), segs = [];
+        const ry = S.floor + 1.62, segs = [];
         let a0 = wzA + 0.1;
         for (const dz of [...carDoors].sort((p, q2) => p - q2)) { if (dz - S.doorW / 2 - 0.3 > a0) segs.push([a0, dz - S.doorW / 2 - 0.3]); a0 = dz + S.doorW / 2 + 0.3; }
         if (wzB - 0.1 > a0) segs.push([a0, wzB - 0.1]);
@@ -1919,13 +1918,13 @@
       B.cyl('trim', 0.55, 0.55, 0.05, 0, yt + 0.3, L * 0.3, '#1b1e20', null, 20);
       B.box('trim', 1.0, 0.03, 0.06, 0, yt + 0.34, L * 0.3, '#6f757a'); B.box('trim', 0.06, 0.03, 1.0, 0, yt + 0.34, L * 0.3, '#6f757a');
     } else if (!K.pcar && !K.loco && !S.tram) {
-      const nAC = S.tram ? 2 : 2;
+      const nAC = 2;
       for (let a = 0; a < nAC; a++) {
         const z = (a - (nAC - 1) / 2) * (L * 0.34) + (K.panto ? -1.2 : 0) + (K.front ? 1.0 : 0) - (K.rear ? 1.0 : 0);
         if (K.panto && a === 0) continue;
-        roofBox(S.tram ? 1.5 : 1.7, S.tram ? 0.16 : 0.34, S.tram ? 2.6 : 2.6, 0, S.tram ? yt + 0.02 : yt + 0.04, z, S.tram ? C.roof : '#c3c8cb');
-        B.box('trim', S.tram ? 0.9 : 1.3, 0.02, 0.5, 0, S.tram ? yt + 0.1 : yt + 0.23, z + 0.5, '#2e3337');
-        B.box('trim', S.tram ? 0.9 : 1.3, 0.02, 0.5, 0, S.tram ? yt + 0.1 : yt + 0.23, z - 0.5, '#2e3337');
+        roofBox(1.7, 0.34, 2.6, 0, yt + 0.04, z, '#c3c8cb');
+        B.box('trim', 1.3, 0.02, 0.5, 0, yt + 0.23, z + 0.5, '#2e3337');
+        B.box('trim', 1.3, 0.02, 0.5, 0, yt + 0.23, z - 0.5, '#2e3337');
       }
     }
     if (K.loco) {
@@ -1976,11 +1975,11 @@
         if (Math.abs(zz) > bz - 1.9 && !K.loco && !K.pcar) continue;
         uf(w, h, d, x, S.yb - h / 2 + 0.03, zz, '#43484c');
       }
-      if (!S.tram) B.box('trim', 0.3, 0.1, L * 0.8, 0, S.yb - 0.02, 0, '#1f2224');
+      B.box('trim', 0.3, 0.1, L * 0.8, 0, S.yb - 0.02, 0, '#1f2224');
     }
 
     // ----- gangway bellows
-    const bellowsHeight = S.tram ? S.ytop - 0.55 - S.yb : S.head + 0.2 - S.floor;
+    const bellowsHeight = S.head + 0.2 - S.floor;
     const bell = (zend, dir) => {
       if (S.tram) {
         const g = halfBellows(S.gap).clone(); if (dir < 0) g.rotateY(Math.PI); g.translate(0, 0, zend); B.geo('rubber', g, null);
@@ -1988,7 +1987,7 @@
         B.box('floor', S.W * 0.62, 0.06, S.gap / 2 + 0.05, 0, S.floor, zend + dir * S.gap / 4, '#33363a');   // walkway across the articulation
         return;
       }
-      const w = S.bellowsFull ? S.W * 0.9 : hw * 1.35, h = bellowsHeight, y0 = S.bellowsFull ? S.yb + 0.15 : S.floor - 0.12;
+      const w = hw * 1.35, h = bellowsHeight, y0 = S.floor - 0.12;
       const len = S.gap / 2 + 0.03;
       const g = bellowsGeo(w, h, y0, len).clone();
       if (dir < 0) { g.scale(1, 1, -1); const idx = g.index.array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.computeVertexNormals(); }
@@ -2061,22 +2060,12 @@
   }
   const decalCache = new Map();
   function decalTexture(numberText, C, S) {
-    const key = numberText + C.lower + C.mid + (S && S.tram ? 'T' : '') + (S && S.decal || '') + C.accent;
+    const key = numberText + C.lower + C.mid + (S && S.decal || '') + C.accent;
     if (decalCache.has(key)) return decalCache.get(key);
     const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 164;
     const x = cv.getContext('2d');
     const bg = lum(C.lower) > 0.45 ? '#16202b' : '#f4f1ea';
     x.clearRect(0, 0, 1024, 164);
-    if (S && S.tram) { // Luxtram: four-colour dot mark + plain wordmark + unit number, light on the black lower side
-      x.textBaseline = 'middle';
-      [['#19a9c4', 0, 0], ['#7cc242', 1, 0], ['#d6338a', 0, 1], ['#f28c1e', 1, 1]].forEach(([c, i, j]) => { x.fillStyle = c; x.beginPath(); x.arc(46 + i * 44, 52 + j * 44, 19, 0, Math.PI * 2); x.fill(); });
-      x.fillStyle = bg; x.font = '700 84px Helvetica, Arial, sans-serif'; x.fillText('LUXTRAM', 128, 62);
-      x.font = '600 36px Helvetica, Arial, sans-serif'; x.fillText(numberText, 700, 62);
-      const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
-      tex.userData = { shared: true };
-      decalCache.set(key, tex);
-      return tex;
-    }
     if (S && S.decal === 'cfl') { // the CFL wordmark (red italic letters + the three swoosh bars) and the unit number beside it
       const ink = lum(C.lower) > 0.3 && lum(C.lower) < 0.75 ? C.accent : lum(C.lower) >= 0.75 ? C.accent : '#ffffff';
       x.textBaseline = 'middle'; x.fillStyle = ink;

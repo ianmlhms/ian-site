@@ -121,8 +121,9 @@
   /* How long the REAL passenger module (passengers.js) needs for one door cycle, measured with scripts/zuch/exchange_probe.mjs (medium / high quality; 'low' is a few seconds slower in a crowd).
    * Structure follows the module: alighting people leave one per ALIGHT_GAP (0.8 s, never slower than the 16 s cap) through every door, boarding starts when the last one is out (+ 1.6 s)
    * and lets one person per door in every BOARD_GAP (1.2 s, 22 s cap); on top come the walk along the platform (0.02 s per metre of train) and a congestion term (0.05 s per person).
-   * Fitted to 6 trains x 9 count pairs; the spread of single runs is about +-15 %. Doors: cars x doors per side, minus the locomotive of an IC or a Dosto set and the two power cars of a TGV. */
-  const EXCHANGE_FIT = Object.freeze({ base: 2.5, perMetre: 0.02, perPax: 0.05, alightGap: 0.8, alightMaxS: 16, alightMinGap: 0.25, boardGap: 1.2, boardMaxS: 22, doorSpread: 1.15 });
+   * Fitted to 6 trains x 9 count pairs; the spread of single runs is about +-15 %. Doors: cars x doors per side, minus the locomotive of an IC or a Dosto set and the two power cars of a TGV.
+   * The tram (eight doors a side, no steps, 25 Dec 2026, 27 count pairs) is hardly ever congested: perPaxTram. */
+  const EXCHANGE_FIT = Object.freeze({ base: 2.5, perMetre: 0.02, perPax: 0.05, perPaxTram: 0.02, alightGap: 0.8, alightMaxS: 16, alightMinGap: 0.25, boardGap: 1.2, boardMaxS: 22, doorSpread: 1.15 });
   const MAX_EXCHANGE_DOORS = 12;
   function exchangeDoors(train) {
     const powerCars = train.model === 'ic' || train.model === 'dosto' ? 1 : train.model === 'hst' ? 2 : 0;   // IC and Dosto: a CFL 3000 / 4000 locomotive without passenger doors
@@ -137,7 +138,7 @@
     const perDoorIn = Math.max(1, b / doors);
     const tIn = perDoorIn * clamp(F.boardMaxS / perDoorIn, 0.2, F.boardGap) * 1.05;
     const gap = a ? tOut + 1.6 : 0.6;
-    return F.base + gap + tIn + F.perMetre * trainLength(train) + F.perPax * (a + b);
+    return F.base + gap + tIn + F.perMetre * trainLength(train) + (train.model === 'tram' ? F.perPaxTram : F.perPax) * (a + b);
   }
   /* seconds a stop is scheduled for, from the exchange the stop is expected to see */
   function dwellFor(train, alighting, boarding) {
