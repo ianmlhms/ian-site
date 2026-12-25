@@ -2,7 +2,7 @@
 Round 1 ended at 96 % of the weekly limit. All six parts are committed on branch `findel`; nothing pushed. Details per part: `NOTES-*.md`.
 Ian, 25 Dec 12:2x: "continue until 100%" (this week's limit). Round 2 runs: sim, world, models, shell. Later the same day: "just continue after the reset" = go on with the new week too.
 
-**Ian, 25 Dec 2026: "dont put it in the arcade until i say so". No arcade tile, no merge to main, no deploy, even when everything works. Show him pictures or a test on the Mini/Neo and wait for his yes.**
+**Ian, 25 Dec 2026: "dont put it in the arcade until i say so". No arcade tile, no public link, no leaderboard before his yes.** Later: "yes you can put it on ianlu but only for me to test" = live since 25 Dec 12:52 behind `/findel-test.html` (his account only; `lock.js` in every page, remove both at the launch). Updates of the test version may go to main when the tests pass.
 
 Round 2, in this order:
 1. sim: turnarounds that never finish (tier 1, clumsy bot, days hang); busier day 1; shorter first taxi (~70 s) and day end (~40 s); cheaper from tier 3; harness under 1 min.
