@@ -69,8 +69,7 @@ export function createEngineVoice(ctx, noise, bus, kind) {
     update(level, power) { set(ctx, amp.gain, level); voice.update(Math.max(0, Math.min(1, power))); },
     stop() {
       const t = ctx.currentTime;
-      amp.gain.setTargetAtTime(0, t, 0.08);
-      if (typeof amp.gain.linearRampToValueAtTime === 'function') amp.gain.linearRampToValueAtTime(0, t + 0.55);
+      amp.gain.setTargetAtTime(0, t, 0.075);
       for (const node of voice.stoppers) node.stop(t + 0.6);
     },
   };

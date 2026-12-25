@@ -23,6 +23,14 @@ function describe(t, entry) {
   return { icon: ICONS[base] ?? 'plane', name: `${t(`item.${base}`)}${step ? ` ${step}` : ''}`, text: t(text) };
 }
 
+const TIER_PICTURES = {
+  2: [{ icon: 'pic_jet', labelKey: 'tier.pic.jets' }, { icon: 'staff', labelKey: 'tab.staff' }, { icon: 'pic_special', labelKey: 'log.specials' }],
+  3: [{ icon: 'pic_bridge', labelKey: 'tier.pic.gatesA' }, { icon: 'snow', labelKey: 'item.snow' }, { icon: 'tower', labelKey: 'item.tower' }],
+  4: [{ icon: 'pic_cargo', labelKey: 'type.freighter' }, { icon: 'stand', labelKey: 'tier.pic.cargoStands' }, { icon: 'vehicle', labelKey: 'item.belt' }],
+  5: [{ icon: 'pic_wide', labelKey: 'type.wide' }, { icon: 'pic_bridge', labelKey: 'tier.pic.gatesB' }, { icon: 'tower', labelKey: 'item.tower2' }],
+  6: [{ icon: 'pic_jumbo', labelKey: 'type.jumbo' }, { icon: 'pic_cargo', labelKey: 'tier.pic.bigCargo' }, { icon: 'building', labelKey: 'item.terminal' }],
+};
+
 /** Preview highlights of what unlocking `tier` makes available in the catalog. */
 function buildTierPreview(career, t) {
   const next = career.tier + 1;
@@ -50,12 +58,15 @@ function buildTierPreview(career, t) {
     highlights.push({ icon: ICONS[base] ?? 'plane', label: t(`item.${base}`) });
     if (highlights.length >= 6) break;
   }
+  const pictures = (TIER_PICTURES[next] ?? []).map(p => ({ icon: p.icon, label: t(p.labelKey) }));
   const reason = blockedBy(career, entry.id);
   return {
     id: entry.id,
     tier: next,
     name: t('item.tier', { n: next }),
     text: t(`item.tier.${next}`),
+    whatsNew: t(`tier.new.${next}`),
+    pictures,
     price: entry.price,
     rep: entry.rep,
     canBuy: reason === null,

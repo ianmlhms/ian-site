@@ -69,6 +69,13 @@ const PATHS = {
   ev_schoolTerrace: '<circle cx="8" cy="6.5" r="2.7"/><circle cx="16.5" cy="7.5" r="2.3"/><path d="M3 19.5c0-3.5 2.2-6 5-6s5 2.5 5 6zM12.5 19.5c0-2.8 1.8-5 4-5s4 2.2 4 5z"/>',
   ev_teddyBear: '<circle cx="6.5" cy="6.5" r="3"/><circle cx="17.5" cy="6.5" r="3"/><circle cx="12" cy="13.5" r="7.5"/><circle cx="9.2" cy="12" r="1.2" fill="var(--icon-hole,#fff)"/><circle cx="14.8" cy="12" r="1.2" fill="var(--icon-hole,#fff)"/><ellipse cx="12" cy="15.4" rx="2.6" ry="2" fill="var(--icon-hole,#fff)"/><circle cx="12" cy="14.6" r="1"/>',
   ev_bagJam: `<path d="M8 4h8a1.5 1.5 0 0 1 1.5 1.5V7H19a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 15H5a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 5 7h1.5V5.5A1.5 1.5 0 0 1 8 4zm.5 2v1h7V6z"/>${wheel(6, 19, 2)}${wheel(12, 19, 2)}${wheel(18, 19, 2)}`,
+  // Small drawn airport-level preview illustrations in the same 24x24 silhouette style
+  pic_jet: '<path d="M22 11.5c0-.9-1.1-1.6-2.4-1.6h-4.6L9.5 3.2H7.6l2.6 6.7H5.6L3.8 7.5H2.4l.9 4-.9 4h1.4l1.8-2.4h4.6L7.6 19.8h1.9l5.5-6.7h4.6c1.3 0 2.4-.7 2.4-1.6z"/><rect x="11.2" y="6.8" width="2.2" height="1.3" rx=".6"/><rect x="11.2" y="14.9" width="2.2" height="1.3" rx=".6"/>',
+  pic_bridge: '<path d="M2 5h5v14H2z"/><path d="M7 10.2h8.2v3.6H7z"/><path d="M16 12c0-1.2 1.2-2.2 2.8-2.2H22v4.4h-3.2c-1.6 0-2.8-1-2.8-2.2z"/><path d="M12.5 13.8h2.2V19h-2.2z"/>',
+  pic_cargo: '<path d="M3 10.5h13.5l4.2 2.6c.8.5.8 1.6-.1 1.9H3z"/><path d="M3 10.5 1.5 6.5h2.2l2.3 4z"/><rect x="5.5" y="16.2" width="4.8" height="4.2" rx=".8"/><rect x="11.4" y="16.2" width="4.8" height="4.2" rx=".8"/>',
+  pic_wide: `<path d="M22 9.5c0-.8-.9-1.3-2-1.3h-4.2L11 2.6H9.4l2.1 5.6H7.2L5.6 6.2H4.3l.8 3.3-.8 3.3h1.3l1.6-2h4.3L9.4 16.4H11l4.8-5.6H20c1.1 0 2-.5 2-1.3z"/>${line('M4 19.8a12 12 0 0 1 16 0')}`,
+  pic_jumbo: '<path d="M22 12c0-1-1.3-1.8-2.8-1.8h-3.8L9.6 2.5H7.7l2.5 7.7H5.5L3.6 7.5H2.2l1 4.5-1 4.5h1.4l1.9-2.7h4.7l-2.5 7.7h1.9l5.8-7.7h3.8c1.5 0 2.8-.8 2.8-1.8z"/><circle cx="11.2" cy="6.2" r="1.2"/><circle cx="13.5" cy="8.1" r="1.2"/><circle cx="11.2" cy="17.8" r="1.2"/><circle cx="13.5" cy="15.9" r="1.2"/>',
+  pic_special: `${line('M4.5 6.5h15')}<path d="M11.2 6.5h1.6v2.8h-1.6zM9 9.3h6.4c2.4 0 4.4 1.6 4.4 3.7s-1.8 3-4.2 3H9.2c-1.8 0-3-1.1-3-2.8v-1.2C6.2 10.3 7.4 9.3 9 9.3z"/><path d="M2 11.4h4.5v2H2zM1.5 9.5h1.5v4.5H1.5z"/>${line('M7.5 18.5h10M10 16v2.5M15 16v2.5')}`,
 };
 
 export const ICON_NAMES = Object.keys(PATHS);

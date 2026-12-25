@@ -164,15 +164,14 @@ export function createUI({ root, lang, audio, on }) {
     if (fresh) hideHint();
     current = { name, data: merged };
     render(fresh);
-    if (fresh) {
-      if (name === 'airport') {
-        if (!maybeHint('shop', 'top')) {
-          const shop = buildShop(merged, t);
-          if (shop.items.some(i => i.kind === 'staff' && !i.locked && !i.owned)) maybeHint('staff', 'top');
-        }
-      } else if (name === 'practice') maybeHint('challenges', 'top');
-      else if (name === 'logbook') maybeHint('logbook', 'top');
-    }
+    if (name === 'airport') {
+      if (fresh && maybeHint('shop', 'shop')) return;
+      if (!activeHint && hints.due('staff')) {
+        const shop = buildShop(merged, t);
+        if (shop.items.some(i => i.kind === 'staff' && !i.locked && !i.owned)) maybeHint('staff', 'shop');
+      }
+    } else if (fresh && name === 'practice') maybeHint('challenges', 'bottom');
+    else if (fresh && name === 'logbook') maybeHint('logbook', 'bottom');
   }
 
   function clearToasts() {
@@ -263,7 +262,7 @@ export function createUI({ root, lang, audio, on }) {
       const fromShortcut = b.getAttribute('role') !== 'tab';
       shopTab = b.dataset.v;
       render(false, `[role="tab"][data-v="${b.dataset.v}"]`);
-      if (shopTab === 'staff') maybeHint('staff', 'top');
+      if (shopTab === 'staff') maybeHint('staff', 'shop');
       if (fromShortcut) screen.querySelector('.fi-tabs')?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     },
     buy: b => {
