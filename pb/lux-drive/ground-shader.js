@@ -64,6 +64,7 @@ export const GROUND_FRAGMENT = `
   // the value of m at the channel nearest by d (the minimum of d)
   float pickMin(vec4 d, vec4 m){ float b = min(min(d.x, d.y), min(d.z, d.w)); return d.x <= b ? m.x : d.y <= b ? m.y : d.z <= b ? m.z : m.w; }
 
+  float noiseShine(vec2 p){ return texture2D(uNoise, p * 0.11).g - 0.5; }
   void main(){
     vec3 N = normalize(vNormal);
     vec2 P = vWorld.xz;
@@ -272,6 +273,14 @@ export const GROUND_FRAGMENT = `
       float fr = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
       col = mix(col, uFogColor * 0.95, wetness * (0.12 + 0.4 * fr) * onRoadAny);
     }
+    #ifndef LOW
+    // the lamps mirrored in the tarmac: strong in the rain, a faint sheen on a dry night
+    if (uStreetRect.w > 0.01 && onRoadAny > 0.05) {
+      vec3 R = reflect(normalize(vWorld - cameraPosition), normalize(N + vec3(noiseShine(P) * 0.05, 0.0, noiseShine(P.yx + 7.0) * 0.05)));
+      vec3 lamp = streetLight(vec3(vWorld.x + R.x / max(R.y, 0.12) * 5.0, vWorld.y + 1.0, vWorld.z + R.z / max(R.y, 0.12) * 5.0), vec3(0.0, 1.0, 0.0));
+      col += lamp * lamp.r * onRoadAny * (0.14 + 1.70 * wetness) * pow(1.0 - clamp(R.y, 0.0, 1.0), 2.0);
+    }
+    #endif
     col = applyFogW(col, vDist, vWorld.y);
     gl_FragColor = vec4(col, 1.0);
   }

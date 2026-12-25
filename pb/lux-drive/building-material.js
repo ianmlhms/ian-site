@@ -207,6 +207,8 @@ const FRAGMENT = `
       albedo = vC * (0.8 + 0.4 * grain);
     }
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
+    float away = smoothstep(115.0, 150.0, vDist) * uNight;
+    if (kind < 0.5 && away > 0.0) { glow = max(glow, farWindow(P, N) * away); albedo *= 1.0 - 0.38 * away; }
     vec3 col = paintLightW(albedo * (1.0 - 0.2 * uWet), N, sunMul, 1.15, P);
     col += vec3(1.0, 0.76, 0.4) * glow * uNight * 0.9;
     col = pow(col, vec3(0.97));

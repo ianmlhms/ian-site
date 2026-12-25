@@ -215,7 +215,7 @@ async function boot() {
   const decks = createDeckView({ scene, decks: shownDecks, material: solid, ground: ground.surface, laneLinesOn: false });
   const deckMarks = createDeckMarkingView({ scene, plan: markPlan, material: solid });
   const walls = createWallView({ scene, walls: bakedWalls, material: createWallMaterial(env), groundAt: (x, z) => surface.height(x, z) });
-  const landmarkView = createLandmarkView({ scene, landmarks, material: solid });
+  const landmarkView = createLandmarkView({ scene, landmarks, floodMaterial: createSolidMaterial(env, { flood: true }), material: solid });
   const portalView = createPortalView({ scene, portals, ground, material: solid });
   const tubeRoadProbe = {};
   const tunnelView = createTunnelView({ scene, tubes: tubes.tubes, heightAt: (x, z) => surface.height(x, z), onRoad: (x, z) => surface.roadInfoAt(x, z, tubeRoadProbe).sdCar < 0,
@@ -509,7 +509,7 @@ async function boot() {
     lights.head = env.state.lamp; lights.night = env.state.night;
     model.apply(car.state, dt, lights);
     model.headlight(car.state, lampPos, lampDir);
-    env.setLamp(lampPos, lampDir);
+    env.setLamp(lampPos, lampDir, inp.brake > 0.1 ? 1 : 0);
 
     // the world
     env.update(dt, camera, elapsed);

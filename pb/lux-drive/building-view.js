@@ -20,7 +20,7 @@ export function createBuildingView({ scene, buildings, field, env, noiseTexture,
   // expensive per pixel).  The cells beyond `buildingRadius` use the same mesh with a vertex-colour material: no window bands,
   // a flat painted wall and roof, a fraction of the fragment cost.  That is what lets the city reach ~3x as far on the same
   // frame budget (the old town and Kirchberg stay smooth, and the ground never shows a grey plain where the houses are).
-  const cheapMaterial = createPartMaterial(env);
+  const cheapMaterial = createPartMaterial(env, { city: true });
   // the bottom of the walls stands on the ground as the game draws it (the land with the roads carved into it), so a
   // building never hovers; the top of the walls is the height of the eaves above the LAND, the height the bake measured.
   const heightAt = (x, z) => field.height(x, z);

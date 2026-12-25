@@ -10,8 +10,9 @@ import { ROAD } from './config.js';
 import { createWallFootprint } from './retaining-walls.js';
 
 export const LIGHT = Object.freeze({
-  spacing: { primary: 26, secondary: 26, trunk: 30, tertiary: 28, unclassified: 32, residential: 30, living_street: 26, service: 0, pedestrian: 0 },
+  spacing: { primary: 26, secondary: 26, trunk: 30, tertiary: 28, unclassified: 32, residential: 30, living_street: 26, service: 0, pedestrian: 26 },
   minDensity: 0.045,            // the built share of the neighbourhood from which the street is lit
+  mainReach: 130,               // m: a main street is lit when there is a built-up place this near (Boulevard Roosevelt runs along the edge of the valley)
   clearAhead: 0.45,             // m between the foot of the lamp and the kerb
   keepOffBuildings: 0.5,        // m: a lamp never stands closer than this to a house
   roadClear: 0.6,               // m: the foot of a lamp stands at least this far outside EVERY carriageway (its own street puts it ~0.9 m out; another street's carriageway once had a
@@ -32,6 +33,7 @@ export function placeStreetLights({ roads, network, buildings, map, walls = [] }
     if (!spacing || road.tunnel || road.bridge || road.over || road.layer !== 0) continue;
     const half = Math.max(0.8, road.width / 2);
     const lat = half + ROAD.kerbWidth + LIGHT.clearAhead + (road.sidewalk >= 1.2 ? 0.1 : 0.7);     // on the pavement, or on the verge where the street has none
+    const reaches = road.kind === 'primary' || road.kind === 'secondary' ? [0, LIGHT.mainReach, -LIGHT.mainReach] : [0];
     let carry = spacing * 0.5, side = road.id % 2 ? 1 : -1;
     for (let i = 1; i < road.pts.length; i++) {
       const [ax, az] = road.pts[i - 1], [bx, bz] = road.pts[i];
@@ -43,16 +45,19 @@ export function placeStreetLights({ roads, network, buildings, map, walls = [] }
         const cx = ax + dx * d, cz = az + dz * d;
         d += spacing;
         side = -side;
-        if (sampleDensity(map, cx, cz) < LIGHT.minDensity) continue;
-        // right of the way = (-dz, dx) in this frame (x east, z south); the lamp stands on `side` of it
-        const px = cx - dz * lat * side, pz = cz + dx * lat * side;
-        network.carve(px, pz, info);
-        if (info.sdCar < LIGHT.roadClear) continue;                 // a carriageway (this street's own side, or another street's)
-        if (inWall(px, pz, LIGHT.keepOffWalls)) continue;
-        if (buildings.collide(px, pz, LIGHT.keepOffBuildings)) continue;
-        xs.push(px); zs.push(pz);
-        yaws.push(Math.atan2(dz * side, -dx * side));              // the arm reaches towards the street: the opposite of the side the lamp stands on
-        sizes.push(road.kind === 'primary' || road.kind === 'secondary' || road.kind === 'trunk' ? 1 : 0);
+        if (!reaches.some((r) => sampleDensity(map, cx - dz * r, cz + dx * r) >= LIGHT.minDensity)) continue;
+        // right of the way = (-dz, dx) in this frame (x east, z south); the lamp stands on `side` of it, or across the street when there is no room
+        for (const at of [side, -side]) {
+          const px = cx - dz * lat * at, pz = cz + dx * lat * at;
+          network.carve(px, pz, info);
+          if (info.sdCar < LIGHT.roadClear) continue;                 // a carriageway (this street's own side, or another street's)
+          if (inWall(px, pz, LIGHT.keepOffWalls)) continue;
+          if (buildings.collide(px, pz, LIGHT.keepOffBuildings)) continue;
+          xs.push(px); zs.push(pz);
+          yaws.push(Math.atan2(dz * at, -dx * at));                  // the arm reaches towards the street: the opposite of the side the lamp stands on
+          sizes.push(road.kind === 'primary' || road.kind === 'secondary' || road.kind === 'trunk' ? 1 : 0);
+          break;
+        }
       }
       carry = d - len;
     }

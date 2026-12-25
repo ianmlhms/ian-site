@@ -24,20 +24,30 @@ const FRAGMENT = `
   ${PAINT_LIGHT_GLSL}
   void main(){
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-    vec3 c = paintLightW(vC * (1.0 - 0.2 * uWet), N, mix(1.0, 0.8, uCloud * 0.6), 1.15, vWorld);
+    #ifdef CITY
+    // the houses far away: at night their walls sink into the dark and a window here and there is lit
+    vec3 wall = vC * (1.0 - 0.38 * uNight);
+    float lamp = farWindow(vWorld, N);
+    #else
+    vec3 wall = vC;
+    #endif
+    vec3 c = paintLightW(wall * (1.0 - 0.2 * uWet), N, mix(1.0, 0.8, uCloud * 0.6), 1.15, vWorld);
     // a lit window / lamp: at night it keeps (and warms) its colour instead of going dark
     // (a bright glowing face - a lamp head, a destination board - keeps its colour; a dark one - a window - shows the warm light inside)
     float bright = max(vC.r, max(vC.g, vC.b));
     vec3 lit = bright > 0.5 ? vC * vec3(1.35, 1.2, 0.9) : vec3(0.95, 0.80, 0.48) * 0.72;
     c = mix(c, max(c, lit), vGlow * uNight);
+    #ifdef CITY
+    c += vec3(1.0, 0.72, 0.38) * lamp * uNight * 0.85;
+    #endif
     gl_FragColor = vec4(applyFogW(pow(c, vec3(0.97)), vDist, vWorld.y), 1.0);
   }
 `;
 
-/** options.offset: a polygon offset (negative pulls the surface towards the camera: a track bed over the ground). */
-export function createPartMaterial(env, { offset = 0 } = {}) {
+/** options.city: the far houses, with lit windows at night.  options.offset: a polygon offset (negative pulls the surface towards the camera: a track bed over the ground). */
+export function createPartMaterial(env, { offset = 0, city = false } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
+    defines: city ? { CITY: 1 } : {}, uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
     polygonOffset: offset !== 0, polygonOffsetFactor: offset, polygonOffsetUnits: offset,
   });
 }
