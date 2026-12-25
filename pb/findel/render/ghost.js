@@ -8,6 +8,7 @@ function dressGhost(root) {
     o.receiveShadow = false;
     if (!o.isMesh) return;
     if (o.renderOrder === 3 || o.material?.isShaderMaterial) { o.visible = false; return; }
+    o.renderOrder = 2;
     o.onBeforeRender = () => {};
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const mat of mats) {
@@ -15,6 +16,7 @@ function dressGhost(root) {
       mat.transparent = true;
       mat.opacity = 0.32;
       mat.depthWrite = false;
+      mat.vertexColors = false;
       mat.map = null;
       mat.emissiveMap = null;
       if (mat.color) mat.color.setHex(0x88dcff);

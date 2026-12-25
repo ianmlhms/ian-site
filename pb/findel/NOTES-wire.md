@@ -13,7 +13,7 @@
 
 3. **Landing challenges (`ui/screens.js`, `ui/index.js`, `ui.css`, `save.js`, `main.js`, `i18n/*.js`)**:
    - Practice screen now lists all 12 challenges from `fly/challenges.js` with order number, title, short text, tags, up to 3 bronze/silver/gold medals, and greyed locked cards showing which challenge must be finished first.
-   - Supports single-run and multi-run (`streak`, 3 in a row) challenges, dedicated `challengeResult` screen with medal display, touchdown facts, **Next challenge**, **Try again**, and a clear **Back to list** / Back button returning cleanly to Practice (and Back from Practice returning to Title).
+   - Supports single-run and multi-run (`streak`, 3 in a row) challenges, dedicated `challengeResult` screen with medal display, per-leg summary for multi-run challenges, touchdown facts, **Next challenge**, **Try again**, and a clear **Back to list** / Back button (and `Escape`) returning cleanly to Practice and back to Title with the living airport backdrop restored.
    - Medals persisted in `findel_challenges_v1` (and merged into cloud save `m` when within `MAX_CHARS`) with strict validation on load (`validateChallenges`).
 
 4. **Ghost plane (`render/ghost.js`, `main.js`, `save.js`, `ui/screens.js`, `ui/index.js`)**:
@@ -24,7 +24,7 @@
 5. **Events (`ui/icons.js`, `ui/pins.js`, `ui/index.js`, `ui.css`, `i18n/*.js`, `main.js`)**:
    - All 10 events from `sim/events.js` have `lb` and `en` title, one-line description, and all choice labels, plus 10 custom SVG icons (`ev_*`) in the existing 24x24 pictogram style.
    - Pins appear at the event's world/plane position (with elevated Y for terrace/terminal events). Optional events use a calmer, smaller soft-blue pin that never pulses red/orange and stays quiet on spawn.
-   - Single-choice events answer in one tap; multi-choice events open a compact non-blocking bottom sheet (`.fi-ev-sheet`) with 2 big buttons that leaves the runway view clear even on a phone and closes automatically if the event ends or Escape/backdrop is tapped.
+   - Single-choice events answer in one tap; multi-choice events open a compact non-blocking bottom sheet (`.fi-ev-sheet`) with 2 big buttons that leaves the runway view clear even on a phone and closes automatically if the event ends or Escape/backdrop is tapped. Unsolved/expired events end quietly without showing a "Sorted!" toast.
 
 6. **Special visitors (`main.js`, `ui/hud.js`, `ui/screens.js`, `ui/logbook-data.js`, `ui/logbook.js`, `render/planes.js`, `render/vehicles.js`)**:
    - Enabled `specials: true` in `main.js` for career days from tier 2 onward (off on day 1 tutorial, off on tier 1, off on day of the week).

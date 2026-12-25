@@ -269,6 +269,9 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-medal-tag{display:inline-flex;align-items:center;justify-content:center;gap:6px;align-self:center;padding:5px 14px;border-radius:20px;background:var(--fi-sign);color:var(--fi-sign-ink);font-weight:800;font-size:14px;--icon-hole:var(--fi-sign)}
 .fi-medal-tag .fi-ic{width:18px;height:18px}
 .fi-ch-result .fi-head{text-align:left}
+.fi-ch-legs{list-style:none;display:grid;gap:4px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--fi-line);font-size:13px}
+.fi-ch-legs li{display:flex;justify-content:space-between;gap:8px;color:var(--fi-muted)}
+.fi-ch-legs li b{color:var(--fi-ink);font-variant-numeric:tabular-nums}
 
 /* airport shop */
 .fi-airport{background:none;box-shadow:none;padding:0}

@@ -72,7 +72,7 @@ export function createUI({ root, lang, audio, on }) {
   }
 
   function setBackgroundInert(isModal) {
-    for (const host of [pinHost, hudHost]) {
+    for (const host of [pinHost, hudHost, evHost]) {
       if (isModal) { host.setAttribute('aria-hidden', 'true'); if ('inert' in host) host.inert = true; }
       else { host.removeAttribute('aria-hidden'); if ('inert' in host) host.inert = false; }
     }
@@ -252,7 +252,7 @@ export function createUI({ root, lang, audio, on }) {
   screen.addEventListener('click', event => {
     const b = event.target.closest('[data-a]');
     if (!b || !screen.contains(b)) return;
-    if (b.dataset.a !== 'buy') sound(b.dataset.a === 'back' ? 'back' : 'tap');
+    if (b.dataset.a !== 'buy') sound(b.dataset.a === 'back' || b.dataset.a === 'challengeBack' ? 'back' : 'tap');
     ACTIONS[b.dataset.a]?.(b);
   });
   const unlock = () => { byKeyboard = false; audio?.unlock(); };
@@ -300,7 +300,7 @@ export function createUI({ root, lang, audio, on }) {
     if (activeEvent) { sound('back'); renderEventSheet(null); emit('eventClose', {}); return; }
     if (current?.name === 'title' && current.data?.askNew) { sound('back'); ACTIONS.newNo(); }
     else if (current?.name === 'challengeResult') { sound('back'); ACTIONS.challengeBack(); }
-    else if (current && SUB.has(current.name) && stack.length) { sound('back'); ACTIONS.back(); }
+    else if (current && SUB.has(current.name)) { sound('back'); ACTIONS.back(); }
     else if (current?.name === 'pause') { sound('back'); ACTIONS.resume(); }
     else if (!current && !hud.node.hidden) { sound('tap'); emit('pause', true); }
   }

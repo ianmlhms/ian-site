@@ -320,6 +320,10 @@ for (const lang of ['lb', 'en']) {
   assert.ok(prHtml.includes('data-locked="true"') && prHtml.includes('data-a="toggleGhost"'));
   const chResHtml = S.challengeResult(ctx, { challenge: CHALLENGES[0], evaluation: evaluateChallenge(CHALLENGES[0], { landed: true, stars: 3, vs: 1.1, offset: 1, dist: 380, bounce: false }), result: { landed: true, stars: 3, vs: 1.1, offset: 1, dist: 380, bounce: false }, nextChallenge: CHALLENGES[1], newBest: true });
   assert.ok(chResHtml.includes('id="fi-screen-title"') && chResHtml.includes('data-a="challengeBack"') && chResHtml.includes('data-id="otherEnd"'));
+  const streakCh = CHALLENGES[CHALLENGES.length - 1];
+  const streakLegs = [{ landed: true, stars: 3, vs: 1.2, offset: 1, dist: 380 }, { landed: true, stars: 2, vs: 2.0, offset: 2, dist: 420 }, { landed: true, stars: 3, vs: 1.1, offset: 0.8, dist: 360 }];
+  const streakHtml = S.challengeResult(ctx, { challenge: streakCh, evaluation: evaluateChallenge(streakCh, streakLegs), result: streakLegs[2], results: streakLegs });
+  assert.ok(streakHtml.includes('fi-ch-legs') && streakHtml.includes('2 / 3'), `${lang} streak result renders leg summary`);
 
   // report shows newly unlocked goal line; daystart shows star for special visitors
   const repHtml = renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });

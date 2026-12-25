@@ -234,7 +234,7 @@ async function start() {
     if (!flying) return;
     if (flying.id != null) actors.planes.hidden.delete(flying.id);
     flying = null; ghostRec = null; ghostFrame = null; ghostKey = null; lastFlySession = null; ghostView.hide();
-    fly.abort(); fly.hud.hidden = true; stage.view = null;
+    fly.abort(); fly.hud.hidden = true; stage.view = null; audio.ambience(env);
   }
   function startChallenge(id) {
     const ch = CHALLENGE_BY_ID[id];
@@ -267,7 +267,9 @@ async function start() {
       const newBest = ev.medals > prevBest;
       challengeRun = null;
       fade(() => {
-        endFly(); frozen = false; mode = 'practice'; sky(19.3 * 60, true);
+        endFly(); frozen = false; mode = 'practice';
+        if (!demo) startDemo();
+        daySeed = FIRST_DAY; shots.owned = owned(career); shots.title(); rig.enabled = false; sky(19.3 * 60, true);
         ui.screen('challengeResult', { challenge: ch, evaluation: ev, result, results, medals: challengeMedals, newBest, nextChallenge });
       });
       return;
@@ -340,6 +342,7 @@ async function start() {
   function heard(list) {
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue;
+      if (e.type === 'eventEnd' && !e.solved) continue;
       const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
       if (e.type !== 'money') ui.toast(e.type, vars);
       if (!(e.type === 'eventStart' && e.optional)) audio.play(e.type, vars);

@@ -164,9 +164,12 @@ export function challengeResult({ t }, d = {}) {
   const passed = Boolean(ev.passed && ev.medals > 0);
   const around = r.landed === false;
   const fact = (key, value) => `<div><small>${esc(t(key))}</small><b>${esc(value)}</b></div>`;
+  const legs = ch.runs > 1 && Array.isArray(d.results) && d.results.length
+    ? `<ul class="fi-ch-legs">${d.results.map((leg, i) => `<li><span>${esc(t('challenge.leg', { a: i + 1, b: ch.runs }))}</span><b>${leg.landed === false ? esc(t('landing.around')) : `${leg.stars ?? 0} / 3 ★`}</b></li>`).join('')}</ul>`
+    : '';
   const main = around
-    ? `<p>${esc(t('landing.aroundText'))}</p>`
-    : `<div class="fi-facts plain">
+    ? `${legs}<p>${esc(t('landing.aroundText'))}</p>`
+    : `${legs}<div class="fi-facts plain">
         ${fact('landing.vs', `${Math.abs(r.vs ?? 0).toFixed(1)} m/s`)}${fact('landing.offset', `${Math.abs(r.offset ?? 0).toFixed(1)} m`)}
         ${fact('landing.dist', `${Math.round(r.dist ?? 0)} m`)}${fact('landing.bounce', t(r.bounce ? 'landing.yes' : 'landing.no'))}
       </div>${passed ? '' : `<p class="fi-hint">${esc(t('challenge.failText'))}</p>`}`;
