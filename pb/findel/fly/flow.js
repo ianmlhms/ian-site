@@ -126,12 +126,13 @@ export function createFlyFlow({
       const onKey = (e) => {
         if (e.key === 'Escape' && !e.repeat) {
           e.preventDefault();
+          e.stopImmediatePropagation?.();
           audio?.play?.('back');
           closeReplay();
         }
       };
-      window.addEventListener('keydown', onKey);
-      keyOff = () => window.removeEventListener('keydown', onKey);
+      window.addEventListener('keydown', onKey, true);
+      keyOff = () => window.removeEventListener('keydown', onKey, true);
     }
 
     replayActive = { instance, hostEl, hiddenObjs, lastW: w, lastH: h, backOff, keyOff };

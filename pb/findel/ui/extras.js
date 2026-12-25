@@ -2,13 +2,7 @@
 import { esc, moneyText, numberText } from './dom.js';
 import { icon } from './icons.js';
 import { EXTRA_ACTIVITIES, EXTRA_ACTIVITY_BY_ID } from '../extra/catalog.js';
-
-const button = (action, label, { cls = '', ico, icoCls = '', data = '' } = {}) =>
-  `<button type="button" class="fi-b ${cls}" data-a="${action}" ${data}>${ico ? icon(ico, icoCls) : ''}<span>${esc(label)}</span></button>`;
-const ticket = (main, stub, cls = '') =>
-  `<div class="fi-ticket ${cls}"><div class="fi-t-main">${main}</div><div class="fi-t-stub" aria-hidden="true">${stub}</div></div>`;
-const stars = (n, t) => `<div class="fi-stars" role="img" aria-label="${esc(t('extra.starsCount', { n }))}">${[0, 1, 2].map(i =>
-  `<span class="${i < n ? 'on' : ''}" style="--i:${i}">${icon('star')}</span>`).join('')}</div>`;
+import { button, ticket, stars } from './screens.js';
 
 const starIcons = (n, t) => `<div class="fi-ex-stars" role="img" aria-label="${esc(t('extra.starsCount', { n }))}">${[0, 1, 2].map(i =>
   `<span class="${i < n ? 'on' : ''}">${icon('star')}</span>`).join('')}</div>`;

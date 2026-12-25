@@ -243,12 +243,13 @@ export function createExtraFlow({
       const onKey = (e) => {
         if (e.key === 'Escape' && !e.repeat) {
           e.preventDefault();
+          e.stopImmediatePropagation?.();
           audio?.play?.('back');
           leave();
         }
       };
-      window.addEventListener('keydown', onKey);
-      onKeyOff = () => window.removeEventListener('keydown', onKey);
+      window.addEventListener('keydown', onKey, true);
+      onKeyOff = () => window.removeEventListener('keydown', onKey, true);
     }
 
     let visOff = null;
