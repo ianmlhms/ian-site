@@ -21,7 +21,9 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, onTap = ()
   let flight = null, follow = null, gesture = null, tap = null, enabled = true, lastMove = 0;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), hit = new THREE.Vector3(), tmp = new THREE.Vector3(), probe = new THREE.PerspectiveCamera(FOV, 1, 1, 9000);
 
-  const limit = (r) => { r.x = clamp(r.x, ...LIMITS.x); r.z = clamp(r.z, ...LIMITS.z); r.dist = clamp(r.dist, ...LIMITS.dist); r.tilt = clamp(r.tilt, -12 * DEG, 40 * DEG); return r; };
+  /* beyond the edge (the camera followed a plane out there) the way back is free, but nothing pulls the picture home at the first touch */
+  const edge = (value, now, [lo, hi]) => clamp(value, Math.min(lo, now), Math.max(hi, now));
+  const limit = (r) => { r.x = edge(r.x, cur.x, LIMITS.x); r.z = edge(r.z, cur.z, LIMITS.z); r.dist = clamp(r.dist, ...LIMITS.dist); r.tilt = clamp(r.tilt, -12 * DEG, 40 * DEG); return r; };
   function place(cam, r) {
     const e = elevation(r.dist, r.tilt), flat = Math.cos(e) * r.dist;
     cam.position.set(r.x - Math.cos(r.yaw) * flat, r.y + Math.sin(e) * r.dist, r.z - Math.sin(r.yaw) * flat);
