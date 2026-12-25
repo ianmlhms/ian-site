@@ -12,7 +12,7 @@ export const EXIT_X = 794.2;                          // walkway along the east 
 export const BUS_STOP_X = 736;
 export const KERB_STOPS = { taxi: [787, 776], car: [712, 752] };
 
-export const KERB_ROAD = [[467, -665.6], [636, -664.6], [670, LANE_Z], [908, -664.6], [930, -668.6], [982, -669.6], [997, -674.6], [1008, -680.6], [1044, -705.6]];
+export const KERB_ROAD = [[458, -665.6], [636, -664.6], [670, LANE_Z], [908, -664.6], [930, -668.6], [982, -669.6], [997, -674.6], [1008, -680.6], [1044, -705.6], [1054, -716], [1076, -734], [1091, -756], [1098, -779], [1112, -844], [1123, -897], [1134, -952], [1144, -998]];
 /* the access road of the car park, south to north, its middle */
 const ACCESS = [[800, -671], [798, -677], [798, -685], [797.6, -696], [796.2, -710], [796.2, -723], [798, -751]];
 const accessAt = (z) => { for (let i = 1; i < ACCESS.length; i++) { const [ax, az] = ACCESS[i - 1], [bx, bz] = ACCESS[i]; if (z >= bz) return ax + (bx - ax) * Math.max(0, (az - z) / (az - bz)); } return ACCESS.at(-1)[0]; };
