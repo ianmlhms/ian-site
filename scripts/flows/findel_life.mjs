@@ -18,7 +18,7 @@ export const flow = {
     const see = (x, z, dist) => page.evaluate(([x, z, dist]) => { const g = window.__findel; g.shots.cancel(); g.rig.jump({ x, z, dist, yaw: 0, tilt: 0 }); }, [x, z, dist]);
     await page.evaluate(() => { const w = window.__findel.world; window.__life = w.life; w.life = () => {}; });      // the test plays its own day instead of the running one
     step("forecourt"); await see(770, -670, 200);      // a morning with departures to come, whatever light the player chose
-    await page.evaluate(() => window.__life({ clock: 480, planes: [], schedule: Array.from({ length: 8 }, (_, i) => ({ dep: 500 + i * 12 })) })); await page.waitForTimeout(15000);
+    await page.evaluate(() => window.__life({ clock: 480, planes: [], schedule: Array.from({ length: 8 }, (_, i) => ({ dep: 500 + i * 12 })) })); await page.waitForTimeout(25000);      // they arrive one after the other
     const a = await look(); await page.waitForTimeout(1500); const b = await look();
     expect(a.folk?.n > 8 && a["life cars"]?.n > 5, `people and cars are there (${a.folk?.n}, ${a["life cars"]?.n})`);
     expect(JSON.stringify(a.folk.at) !== JSON.stringify(b.folk.at), "people move");
