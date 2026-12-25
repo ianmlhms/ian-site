@@ -19,7 +19,7 @@ const world = await loadBusWorld();
 const kerb = createKerb(world);
 const trams = () => createTramSim(world.tramNetwork, TRAM);
 const START = world.data.places.start;
-const make = () => { const tramSim = trams(); return { tramSim, sim: createBusSim(BUS_ROUTES, { tramSim, start: START }) }; };
+const make = () => { const tramSim = trams(), sim = createBusSim(BUS_ROUTES, { tramSim, start: START }); tramSim.setBuses(sim); return { tramSim, sim }; };
 const { sim } = make();
 const p = {}, q = {}, r = {};
 
@@ -129,6 +129,28 @@ function overlap(a, b) {                                   // two boxes: the sep
   const a = make(), b = make();
   for (let i = 0; i < 9000; i++) for (const w of [a, b]) { w.tramSim.update(DT); w.sim.update(DT); }
   check('the same steps give the same drive', a.sim.buses.every((x, k) => x.s === b.sim.buses[k].s && x.v === b.sim.buses[k].v));
+}
+
+{                                                            // a bus that gets stuck on the rails (the player blocks it): the trams wait for it and go on afterwards
+  const { sim: s, tramSim } = make(), onRails = (b) => tramSim.tracks.some((t) => { for (let q = 0; q < t.length; q += 2) { t.at(q, p); if (Math.hypot(p.x - b.sections[0].cx, p.z - b.sections[0].cz) < 14 && s.reach(b, p.x, p.z, 1.3) > 0) return true; } return false; });
+  let stuck = 0, hits = '', waited = 0, late = '';
+  for (let i = 0, next = 0; i < 90000 && stuck < 8; i++) {
+    tramSim.update(DT); s.update(DT);
+    if (i < next || i % 10) continue;
+    const bus = s.buses.find((b) => s.zones[b.line].some((z) => z.trams.length && b.s > z.from && b.s < z.to) && onRails(b));
+    if (!bus) continue;
+    stuck++; next = i + 3000;
+    for (let k = 0; k < 240 / DT; k++) {                     // (all buses stand still until every tram had to pass)
+      tramSim.update(DT);
+      if (k % 6) continue;
+      for (const t of tramSim.trams) if (!t.hidden) for (const u of bodies(bus.sections, BUS.halfWidth)) for (const v of tramBodies(t)) if (overlap(u, v) > 0.02 && !hits) hits = `line ${s.lines[bus.line].route.line} at ${bus.sections[0].cx.toFixed(0)},${bus.sections[0].cz.toFixed(0)} after ${(k * DT).toFixed(0)} s`;
+    }
+    const held = tramSim.trams.filter((t) => t.mode === 'run' && t.v === 0), from = held.map((t) => t.s);
+    waited += held.length;
+    for (let k = 0; k < 60 / DT; k++) { tramSim.update(DT); s.update(DT); }
+    held.forEach((t, k) => { if (t.mode === 'run' && t.s === from[k]) late = `tram ${t.id} still stands`; });
+  }
+  check('a tram waits for a bus that is stuck on the rails and goes on afterwards', stuck >= 4 && waited > 0 && !hits && !late, `${stuck} times, ${waited} trams waited ${hits} ${late}`);
 }
 
 // ---- the player's car
