@@ -7,6 +7,8 @@ import { GOAL_BY_ID } from '../sim/goals.js';
 import { ENDLESS_GOAL_BY_ID } from '../sim/endless.js';
 import { has } from '../i18n/index.js';
 
+/** Evenings that show only three big things: the player is new. */
+export const SIMPLE_EVENINGS = 3;
 const COUNT_MS = 1100, STAR_GAP_MS = 420, STAR_FIRST_MS = 350;
 export const MAX_REPORT_GOALS = 5;
 const percent = v => Math.round(Math.max(0, Math.min(100, v <= 1 ? v * 100 : v)));
@@ -28,6 +30,22 @@ export function report({ t }, d = {}) {
   const extraGoals = unlocked.slice(MAX_REPORT_GOALS);
   const extraMoney = extraGoals.reduce((sum, g) => sum + g.money, 0);
   const n = Math.max(0, Math.min(3, r.stars ?? 1));
+  const hands = r.hands?.count > 0 ? `<p class="fi-hands">${icon('person')}<span>${esc(t(r.hands.count === 1 ? 'report.hands1' : 'report.hands', { n: r.hands.count, money: moneyText(r.hands.money) }))}</span></p>` : '';
+  const toShop = d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' });
+  if (!d.week && (d.day ?? 1) <= SIMPLE_EVENINGS) {
+    const well = r.goArounds === 0 ? 'noGoAround' : percent(r.onTime ?? 0) >= 80 ? 'onTime' : percent(r.happy ?? 0) >= 80 ? 'happy' : 'done';
+    return `<div class="fi-sheet fi-narrow fi-result fi-simple">
+      <h2 id="fi-screen-title">${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
+      <div class="fi-big3">
+        <div>${icon('plane')}${count(r.flights ?? 0, 'n')}<small>${esc(t('report.flights'))}</small></div>
+        <div>${icon('smile')}${count(percent(r.happy ?? 0), 'pct')}<small>${esc(t('report.happy'))}</small></div>
+        <div>${icon('coin')}${count(r.money ?? 0, 'money')}<small>${esc(t('report.money'))}</small></div>
+      </div>
+      ${hands}
+      <p class="fi-well">${icon('check')}<span><b>${esc(t('report.well'))}</b> ${esc(t(`well.${well}`))}</span></p>
+      <p class="fi-try">${icon('lights')}<span><b>${esc(t('report.try'))}</b> ${esc(t(tips.find(k => k !== 'tip.perfect') ?? 'report.tryMore'))}</span></p>
+      <div class="fi-actions">${toShop}</div></div>`;
+  }
   const main = `<div class="fi-facts">
     ${stat('clock', 'report.onTime', percent(r.onTime ?? 0), 'pct')}${stat('smile', 'report.happy', percent(r.happy ?? 0), 'pct')}
     ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
@@ -63,10 +81,11 @@ export function report({ t }, d = {}) {
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
+    ${hands}
     ${bonusesHtml}
     ${goalsHtml}
-    ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
-    <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
+    ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.slice(0, 2).map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
+    <div class="fi-actions">${toShop}</div></div>`;
 }
 
 const show = (node, value) => {

@@ -1,7 +1,9 @@
 // The one place that knows sim/career.js: turns a career into the plain list the airport screen draws.
-import { CATALOG, CATALOG_BY_ID, AIRLINES, MAX_TIER, blockedBy, contracts, kitOf } from '../sim/career.js';
+import { CATALOG, CATALOG_BY_ID, AIRLINES, WISHES, MAX_TIER, blockedBy, contracts, kitOf } from '../sim/career.js';
 import { ENDLESS_PROJECTS, endlessStateOf, projectNextPrice, pickEndlessTarget } from '../sim/endless.js';
 import { STAND_BY_ID } from '../airport.js';
+import { introOf, effectOf, daysUntil } from '../sim/guide.js';
+import { moneyText } from './dom.js';
 
 const TAB_OF = { stand: 'stand', vehicle: 'vehicle', staff: 'staff', tech: 'building', terminal: 'building', tier: 'building', look: 'look', airline: 'airline' };
 const ICONS = { bags: 'bags', fuel: 'fuel', cargoFuel: 'fuel', stairs: 'stairs', bus: 'bus', catering: 'catering', tug: 'vehicle', belt: 'vehicle',
@@ -37,6 +39,47 @@ const TIER_PICTURES = {
   5: [{ icon: 'pic_wide', labelKey: 'type.wide' }, { icon: 'pic_bridge', labelKey: 'tier.pic.gatesB' }, { icon: 'tower', labelKey: 'item.tower2' }],
   6: [{ icon: 'pic_jumbo', labelKey: 'type.jumbo' }, { icon: 'pic_cargo', labelKey: 'tier.pic.bigCargo' }, { icon: 'building', labelKey: 'item.terminal' }],
 };
+
+// ---- what a card says, and what to buy next ----
+/** The five groups of the shop page, in the order the first evenings open them. */
+export const GROUPS = ['vehicles', 'stands', 'staff', 'airlines', 'buildings'];
+const GROUP_OF = { vehicle: 'vehicles', stand: 'stands', staff: 'staff', airline: 'airlines', tier: 'tier' };
+export const groupOfKind = kind => GROUP_OF[kind] ?? 'buildings';
+const VEHICLE_OF = { cargoFuel: 'fuel' };
+export const vehicleKindOf = id => { const base = id.split(':')[0]; return VEHICLE_OF[base] ?? base; };
+
+/** One line with a number, from what the sim says the purchase changes. `why` is the short reason for "good next step". */
+export function doesLine(t, career, id) {
+  const entry = CATALOG_BY_ID[id], effect = effectOf(career, id);
+  if (!entry || !effect) return null;
+  const { before, after } = effect;
+  const line = (key, vars, why, gain) => ({ text: t(`does.${key}`, vars), why, gain });
+  const changed = key => before[key] !== after[key];
+  const vars = key => ({ a: after[key], b: before[key] });
+  const euros = after.euros - before.euros;
+  if (entry.kind === 'stand') {
+    return changed('planes') ? line('planes', vars('planes'), 'planes', euros) : line('stands', vars('stands'), 'planes', euros);
+  }
+  if (entry.kind === 'staff') return line(`staff.${id.split(':')[0]}`, vars('answerSeconds'), 'help', (before.answerSeconds - after.answerSeconds) * 100);
+  if (changed('turnSeconds')) return line('ready', vars('turnSeconds'), 'faster', (before.turnSeconds - after.turnSeconds) * 150 + euros);
+  if (entry.kind === 'vehicle') {
+    const without = kitOf({ ...career, owned: career.owned.filter(o => o !== id) }), key = entry.effect.vehicle;
+    const n = without.vehicles[key] ?? 0;
+    return line(`vehicle.${vehicleKindOf(id)}`, { a: n + 1, b: n }, 'faster', 50);
+  }
+  if (euros > 0) return line('euros', { n: moneyText(euros) }, 'money', euros);
+  return { text: t(entry.kind === 'look' ? 'item.look.text' : entry.kind === 'airline' ? 'does.airline' : `item.${id.split(':')[0]}.text`), why: 'money', gain: 1 };
+}
+
+/** The one card marked "good next step": the best gain for its price among what can be bought now, else the cheapest useful goal. */
+function recommend(items, money) {
+  const open = items.filter(i => !i.owned && !i.locked && i.group !== 'tier' && i.group !== 'airlines' && i.does);
+  const useful = open.filter(i => i.kind !== 'look');
+  const now = (useful.length ? useful : open).filter(i => i.price <= money);
+  if (now.length) return now.reduce((best, i) => (i.does.gain / i.price > best.does.gain / best.price ? i : best));
+  const rest = useful.length ? useful : open;
+  return rest.length ? rest.reduce((best, i) => (i.price < best.price ? i : best)) : null;
+}
 
 /** Preview highlights of what unlocking `tier` makes available in the catalog. */
 function buildTierPreview(career, t) {
@@ -85,8 +128,27 @@ function buildTierPreview(career, t) {
   };
 }
 
-export function buildShop({ career }, t) {
-  if (!career) return { items: [], money: 0, contracts: [], nextTier: null, unsignedAirlines: 0, summary: null };
+/** What the screen after a purchase says about it. */
+function revealOf(career, t, id) {
+  const entry = CATALOG_BY_ID[id];
+  if (!entry) return null;
+  if (entry.kind === 'tier') {
+    const tier = entry.effect.tier;
+    return { id, tier, name: t('item.tier', { n: tier }), line: t(`tier.new.${tier}`), pictures: (TIER_PICTURES[tier] ?? []).map(p => ({ icon: p.icon, label: t(p.labelKey) })) };
+  }
+  return { id, name: describe(t, entry).name, line: doesLine(t, career, id).text };
+}
+
+/** What a signed contract brings on a good day: the day's pay with it against without it. */
+const contractEuros = (career, airline) => {
+  if (airline === 'gutland') return 0;
+  const effect = effectOf(career, `airline:${airline}`);
+  return effect ? Math.max(0, effect.after.euros - effect.before.euros) : 0;
+};
+
+export function buildShop({ career, logbook, reveal }, t) {
+  if (!career) return { items: [], money: 0, contracts: [], nextTier: null, unsignedAirlines: 0, summary: null, intro: { evening: 0, show: [...GROUPS] }, next: null };
+  const visited = new Set(logbook?.airlines ?? []);
   const owned = new Set(career.owned);
   const signed = new Set(Object.keys(career.contracts));
   const items = [];
@@ -99,8 +161,14 @@ export function buildShop({ career }, t) {
     const reason = blockedBy(career, entry.id);
     const locked = reason !== null && reason !== 'money' && reason !== 'owned';
     if (entry.kind === 'airline' && !owned.has(entry.id) && !locked) unsignedAirlines++;
-    items.push({ id: entry.id, kind: TAB_OF[entry.kind], price: entry.price, tier: entry.tier, ...describe(t, entry),
-      owned: owned.has(entry.id), locked, rep: reason === 'rep' ? entry.rep : 0 });
+    const item = { id: entry.id, kind: TAB_OF[entry.kind], group: groupOfKind(entry.kind), price: entry.price, tier: entry.tier, ...describe(t, entry),
+      owned: owned.has(entry.id), locked, rep: reason === 'rep' ? entry.rep : 0, needs: reason === 'requires' };
+    if (!item.owned) { item.does = doesLine(t, career, entry.id); item.days = daysUntil(career, entry.price); }
+    if (entry.kind === 'airline') {
+      const id = entry.effect.airline, ladder = AIRLINES[id].ladder[0];
+      Object.assign(item, { plane: ladder[0], guest: visited.has(id), wish: t(`wish.${WISHES[id][0].kind}`, { n: WISHES[id][0].n }), planes: ladder.map(type => t(`type.${type}`)).join(', ') });
+    }
+    items.push(item);
   }
   const contractList = [];
   for (const contract of contracts(career)) {
@@ -117,7 +185,7 @@ export function buildShop({ career }, t) {
       money: w.reward.money,
       pct: Math.round(w.reward.feeBonus * 100),
     }));
-    items.push({ id: `airline:${contract.id}`, kind: 'airline', airline: contract.id, icon: 'contract', name: airline.name, price: 0, owned: true, locked: false,
+    items.push({ id: `airline:${contract.id}`, kind: 'airline', group: 'airlines', plane: contract.now[0], airline: contract.id, icon: 'contract', name: airline.name, price: 0, owned: true, locked: false,
       text: `${charLabel ? `${charLabel} · ` : ''}${wishText}`, progress });
     contractList.push({
       id: contract.id,
@@ -128,6 +196,7 @@ export function buildShop({ career }, t) {
       activeBonus: activePct,
       now: contract.now,
       next: contract.next,
+      day: contractEuros(career, contract.id),
       wishText,
       progress,
       wishes,
@@ -165,7 +234,16 @@ export function buildShop({ career }, t) {
     });
     endless = { level: es.level, cleared: es.cleared, target, projects };
   }
+  const intro = introOf(career);
+  const picked = intro.buyFirst ? items.find(i => i.id === intro.buyFirst) : null;
+  const suggestion = picked ?? recommend(items, career.money);
+  const tierCard = items.find(i => i.group === 'tier' && !i.owned && !i.locked && i.price <= career.money);
+  const next = !intro.evening && tierCard ? { item: tierCard, why: 'level' }
+    : suggestion ? { item: suggestion, why: picked ? intro.reason : suggestion.does?.why ?? 'money' } : null;
   return {
+    intro,
+    next,
+    reveal: reveal ? revealOf(career, t, reveal) : null,
     items,
     money: career.money,
     rep: career.rep,
