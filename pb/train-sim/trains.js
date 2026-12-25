@@ -2318,7 +2318,7 @@
       if (tailBeams) { tailBeams.material.uniforms.uAmt.value = light.tail ? light.haze * 0.5 : 0; tailBeams.visible = light.tail && light.haze > 0.02; }
       const hv = on ? (0.3 + 0.7 * light.dark) * (light.level === 2 ? 1 : 0.65) : 0;
       mats.glowHead.opacity = hv * 0.8;
-      for (const sp of glowHeadAll) { sp.visible = on && !(cabViewOn && ownGlow.has(sp)); sp.scale.setScalar(0.8 + 1.6 * light.dark * (light.level === 2 ? 1 : 0.6)); }
+      for (const sp of glowHeadAll) { sp.visible = on && !(cabViewOn && ownGlow.has(sp)); sp.scale.setScalar((0.8 + 1.6 * light.dark * (light.level === 2 ? 1 : 0.6)) * (tramLook ? 0.5 : 1)); }   // tram: smaller, its light strips stay visible
       mats.glowTail.opacity = light.tail ? 0.35 + 0.35 * light.dark : 0;
       for (const sp of glowTailAll) { sp.visible = light.tail; sp.scale.setScalar(0.5 + 0.7 * light.dark); }
     }
