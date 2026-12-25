@@ -16,13 +16,14 @@ export const flow = {
       return out;
     });
     const see = (x, z, dist) => page.evaluate(([x, z, dist]) => { const g = window.__findel; g.shots.cancel(); g.rig.jump({ x, z, dist, yaw: 0, tilt: 0 }); }, [x, z, dist]);
+    await page.evaluate(() => { const w = window.__findel.world; window.__life = w.life; w.life = () => {}; });      // the test plays its own day instead of the running one
     step("forecourt"); await see(770, -670, 200);      // a morning with departures to come, whatever light the player chose
-    await page.evaluate(() => window.__findel.world.life({ clock: 480, planes: [], schedule: Array.from({ length: 8 }, (_, i) => ({ dep: 500 + i * 12 })) })); await page.waitForTimeout(15000);
+    await page.evaluate(() => window.__life({ clock: 480, planes: [], schedule: Array.from({ length: 8 }, (_, i) => ({ dep: 500 + i * 12 })) })); await page.waitForTimeout(15000);
     const a = await look(); await page.waitForTimeout(1500); const b = await look();
     expect(a.folk?.n > 8 && a["life cars"]?.n > 5, `people and cars are there (${a.folk?.n}, ${a["life cars"]?.n})`);
     expect(JSON.stringify(a.folk.at) !== JSON.stringify(b.folk.at), "people move");
     step("runway"); await see(0, 0, 500);
-    await page.evaluate(() => window.__findel.world.life({ clock: 600, schedule: [], planes: [{ phase: "final", x: 1500, y: 60, z: 0, speed: 70, type: "narrow" }] }));
+    await page.evaluate(() => window.__life({ clock: 600, schedule: [], planes: [{ phase: "final", x: 1500, y: 60, z: 0, speed: 70, type: "narrow" }] }));
     await page.waitForTimeout(6000);
     const on = Object.entries(await look()).filter(([k]) => k !== "birds apron").flatMap(([, v]) => v.at).filter(([x, z]) => Math.abs(x) < 1998 && Math.abs(z) < 45);
     expect(on.length === 0, `nothing on the runway strip while a plane is on final (${on.length})`);
