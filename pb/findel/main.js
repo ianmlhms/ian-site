@@ -258,7 +258,7 @@ async function start() {
   const handPreset = (p, job) => {
     const base = { id: 'job', order: 2, type: p.type, airline: p.airline };
     if (job === 'marshal') return { ...base, standId: p.stand, start: 42, sway: 0.6, cruise: 4.2, creep: 1.7, brake: p.size === 'S' ? 2.3 : 2 };
-    if (job === 'push') return { ...base, standId: p.stand, boost: 1.5 };
+    if (job === 'push') return { ...base, standId: p.stand, boost: 1.5, limit: 40 };
     return { ...base, order: 1, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
   };
   const handFree = () => mode === 'day' && !paused && !flyFlow.flying && !extraFlow.active && !fading;
@@ -288,8 +288,8 @@ async function start() {
       ui.screen('none'); rig.enabled = false; actors.planes.hidden.add(id);
       actors.update({ ...sim.state, vehicles: sim.state.vehicles.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) > 70) }, 0, 0);
       extraFlow.start(ACTIVITY[job], null, { preset, done: (res) => {
-        const done = Boolean(res) && (job === 'marshal' || !res.facts?.retry);
-        fade(() => backToDay(id, { type: 'handEnd', plane: id, job, result: { stars: done ? res.stars : 0, done } }, done ? res.stars : null), { supersede: true });
+        const done = Boolean(res), stars = !done ? 0 : res.facts?.retry ? 1 : res.stars;   // out of time: the tower finishes the push, one star for trying
+        fade(() => backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, done ? stars : null), { supersede: true });
       } }).catch((e) => { console.warn('[findel] hand job failed', e); ui.toast('jobFail'); backToDay(id, { type: 'handEnd', plane: id, job, result: { stars: 0, done: false } }, null); });
     });
   }

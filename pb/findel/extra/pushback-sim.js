@@ -203,7 +203,7 @@ export function createPushbackSim({ preset = 0, seed = 1 } = {}) {
       ss.holdTimer = 0;
     }
 
-    if (ss.t >= TIME_LIMIT) return finish('timeout');
+    if (ss.t >= (cfg.limit ?? TIME_LIMIT)) return finish('timeout');
 
     // Single short kid-friendly hint
     if (ss.bumpCooldown > 0.6) ss.hint = 'pushback.hint.bump';
