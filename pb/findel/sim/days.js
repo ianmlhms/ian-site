@@ -9,7 +9,7 @@ const DAY_MINUTES = 970;                 // 06:00 to about 22:10: every day sees
 // arr: latest touchdown in seconds (null = slept here), dep: planned departure (null = stays), cue: n-th push-back that calls it in earlier.
 // Every flight has its own airline or type and its own city, so that nobody mixes two up.
 const DAYS = [
-  { seconds: 165, rows: [
+  { seconds: 180, rows: [
     { airline: "gutland", type: "prop", city: "Paräis", arr: 30, dep: 100, prefer: "V12" },
     { airline: "eislek", type: "regio", city: "Wien", arr: 50, dep: null, prefer: "V31" },
     { airline: "sonn", type: "regio", city: "Palma", arr: 175, dep: null, cue: 1, lead: 58 },
@@ -21,7 +21,7 @@ const DAYS = [
     { airline: "gutland", type: "prop", city: "Frankfurt", arr: 135, dep: null, cue: 2, prefer: "V29" },
     { airline: "eislek", type: "prop", city: "Berlin", arr: 200, dep: null },
   ] },
-  { seconds: 240, tugs: 1, rows: [
+  { seconds: 265, tugs: 1, rows: [
     { airline: "gutland", type: "prop", city: "Amsterdam", arr: null, dep: 60, stand: "V10" },
     { airline: "eislek", type: "regio", city: "Kopenhagen", arr: null, dep: 60, stand: "V12" },
     { airline: "sonn", type: "prop", city: "Faro", arr: 60, dep: null, prefer: "V29" },
@@ -29,7 +29,7 @@ const DAYS = [
     { airline: "gutland", type: "prop", city: "München", arr: 75, dep: null, cue: 3 },
     { airline: "minett", type: "prop", city: "Nice", arr: 210, dep: null },
   ] },
-  { seconds: 260, rows: [
+  { seconds: 290, rows: [
     { airline: "gutland", type: "prop", city: "Bréissel", arr: null, dep: 130, stand: "V10" },
     { airline: "eislek", type: "prop", city: "Prag", arr: 70, dep: 105 },
     { airline: "sonn", type: "regio", city: "Kreta", arr: 120, dep: 160 },
