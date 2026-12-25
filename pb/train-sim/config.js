@@ -95,12 +95,12 @@
       id: 'tram', name: L3('Luxtram', 'Luxtram', 'Luxtram'), kind: 'tram', price: 0, upgradeRef: 40000,
       real: L3('CAF Urbos (Luxtram T1)', 'CAF Urbos (Luxtram T1)', 'CAF Urbos (Luxtram T1)'),
       blurb: L3('Den Tram duerch d’Stad: héchstens 70 km/h, vill Arrêten a vill Leit.', 'Die Tram durch die Stadt: höchstens 70 km/h, viele Halte und viele Fahrgäste.', 'The tram through the city: 70 km/h at most, many stops and many passengers.'),
-      maxKmh: 70, accel: 1.2, brake: 1.3, emergency: 2.4, massT: 55, cars: 5, capacity: 420, doorsPerSide: 1, carLength: 9,
+      maxKmh: 70, accel: 1.2, brake: 1.3, emergency: 2.4, massT: 55, cars: 7, capacity: 420, doorsPerSide: 8 / 7, carLength: 45 / 7,   // seven modules, eight doors on each side
       cab: 'tram', model: 'tram', sound: 'tram',
       /* Luxtram (CAF Urbos): body = light metallic silver (cab shell + roof fairings), accent = seat / cab colour, stripe = silver sill line,
       doors = the glazed door leaves, one colour per car (cycled). The real trams are black-glazed along the sides with silver ends. */
       liveries: [
-        ['#d0d4d8', '#19a9c4', '#9aa0a6', ['#19a9c4', '#7cc242', '#d6338a', '#f28c1e']],
+        ['#d0d4d8', '#19a9c4', '#9aa0a6', ['#1c5fa8', '#7d2a8c', '#d9741a', '#4f9a34']],
         ['#e8eaec', '#d6338a', '#aab0b5', ['#d6338a', '#f28c1e', '#d6338a', '#f28c1e']],
         ['#4a5159', '#f2b632', '#9aa0a6', ['#f2b632', '#f1f1ee', '#f2b632', '#f1f1ee']],
         ['#d0d4d8', '#2b64b0', '#9aa0a6', ['#2b64b0', '#2b64b0', '#2b64b0', '#2b64b0']],

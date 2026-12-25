@@ -6,7 +6,7 @@
  *
  * Frame of a module: +x forward, +y up (0 = the head of the rail), +z to the right, x = 0 in the middle of its pitch (joint to joint; for C: joint to the tip of the nose).
  * A mesh is { pos, nor, col, idx } (flat arrays, colours as seen on screen, 0..1).  The parts of a shell are named after what they are made of:
- *   paint  silver and grey paint | gloss  black glossy panels | dark  rubber, underframe | glass  the windows | film  the coloured glass of the doors | led  the light strips of the face
+ *   paint  silver and grey paint | gloss  black glossy panels | dark  rubber, underframe | glass  the windows | screen  the glass of the nose | film  the coloured glass of the doors | led  the light strips of the face
  */
 (() => {
   'use strict';
@@ -30,7 +30,7 @@
   const LENGTH = MODULES.reduce((sum, m) => sum + 2 * m.half, 0);
   /* doors [x0, x1] and windows [x0, x1] of each kind (both sides are the same) */
   const OPENINGS = Object.freeze({
-    C: { doors: [[0.5, 0.5 + DOOR_W]], windows: [[-3.62, -1.82], [-1.62, 0.3]] },
+    C: { doors: [[-0.1, -0.1 + DOOR_W]], windows: [[-3.62, -1.95], [-1.75, -0.3]] },
     S: { doors: [[-2.75, -2.75 + DOOR_W], [2.75 - DOOR_W, 2.75]], windows: [[-1.25, 1.25]] },
     R: { doors: [], windows: [[-1.78, -0.1], [0.1, 1.78]] },
   });
@@ -165,7 +165,7 @@
       for (let k = 0; k + 1 < us.length; k++) {
         const u0 = us[k], u1 = us[k + 1];
         const cabWindow = far ? i >= ROW.belt && j <= ROW.screenTop && u1 <= U_WINDOW[1] : isCabWindow(i, u0, u1);
-        const [part, colour] = cabWindow ? ['glass', COLOURS.glass] : i >= ROW.sillTop && i < ROW.cove && u0 >= U_BAND - 1e-6 ? ['gloss', COLOURS.black]
+        const [part, colour] = cabWindow ? ['screen', COLOURS.glass] : i >= ROW.sillTop && i < ROW.cove && u0 >= U_BAND - 1e-6 ? ['gloss', COLOURS.black]
           : i < 1 ? ['dark', COLOURS.rubber] : ['paint', i < ROW.sillTop && u0 >= U_BAND - 1e-6 ? COLOURS.sill : i >= 13 && u0 >= U_BAND - 1e-6 ? COLOURS.roof : i >= ROW.cove && u0 >= U_BAND - 1e-6 ? COLOURS.cove : COLOURS.silver];
         for (const side of [-1, 1]) quad(parts[part], [[i, u0], [i, u1], [j, u1], [j, u0]].map(([q, u]) => mirrored(nosePoint(q, u), side)), [[i, u0], [i, u1], [j, u1], [j, u0]].map(([q, u]) => mirrored(noseNormal(q, u), side)), colour);
       }
@@ -200,7 +200,7 @@
     const at = (q, f) => { const [y, z] = innerOutline(q); return [y + (q === ROW.screenTop ? 0.1 * (1 - f * f) : 0), z * f]; };
     for (let r = 0; r + 1 < rows.length; r++) {
       const i = rows[r], j = rows[r + 1];
-      const [part, colour] = isScreenRow(i) ? ['glass', COLOURS.glass] : i < 4 ? ['dark', COLOURS.panel] : i < ROW.belt ? ['gloss', COLOURS.panel] : ['gloss', COLOURS.dome];
+      const [part, colour] = isScreenRow(i) ? ['screen', COLOURS.glass] : i < 4 ? ['dark', COLOURS.panel] : i < ROW.belt ? ['gloss', COLOURS.panel] : ['gloss', COLOURS.dome];
       for (let c = 0; c < columns; c++) {
         const f0 = -1 + (2 * c) / columns, f1 = -1 + (2 * (c + 1)) / columns, corners = [at(i, f0), at(i, f1), at(j, f1), at(j, f0)];
         quad(parts[part], corners.map(([y, z]) => facePoint(y, z)), corners.map(([y, z]) => faceNormal(y, z)), colour);
@@ -230,7 +230,7 @@
     box(parts.dark, [x - 0.1, x + 0.1], [y - 0.05, y + 0.05], [Math.min(z, z + side * 0.14), Math.max(z, z + side * 0.14)], COLOURS.rubber);
     bar(parts.dark, [x - 0.13, y, z + side * 0.16], [x + 0.13, y, z + side * 0.16], 0.075, COLOURS.rubber, 7);
     box(parts.dark, [x - 0.125, x + 0.125], [y - 0.055, y + 0.055], [z + side * 0.16 - 0.04, z + side * 0.16 + 0.04], COLOURS.rubber);
-    box(parts.paint, [x - 0.03, x + 0.03], [y - 0.13, y - 0.07], [z + side * 0.03 - 0.03, z + side * 0.03 + 0.03], rgb('#e8890c'));
+    box(parts.dark, [x - 0.03, x + 0.03], [y - 0.13, y - 0.07], [z + side * 0.03 - 0.03, z + side * 0.03 + 0.03], rgb('#e8890c'));
   }
 
   /** The rubber frame at the open end of a body, from the shell inwards: the bellows starts behind it and nobody looks into the wall. */
@@ -241,7 +241,7 @@
     }
   }
 
-  const createParts = () => ({ paint: createMesh(), gloss: createMesh(), dark: createMesh(), glass: createMesh(), film: createMesh(), led: createMesh() });
+  const createParts = () => ({ paint: createMesh(), gloss: createMesh(), dark: createMesh(), glass: createMesh(), screen: createMesh(), film: createMesh(), led: createMesh() });
   /** The outside of one module.  `leaves: false` leaves the doorways open (a game that moves the doors builds its own leaves with buildLeaf). */
   function buildShell(kind, { far = false, leaves = true, doorColour = DOOR_COLOURS[0], openings = OPENINGS[kind] } = {}) {
     const parts = createParts(), rows = far ? FAR_ROWS : ROWS.map((_, i) => i), colour = rgb(doorColour || DOOR_COLOURS[0]);
@@ -252,7 +252,7 @@
       for (const [a, b] of openings.doors) {
         if (far) { sidePane(parts.film, a, b, ROW.windowSill, ROW.head, side, 0, colour); continue; }
         if (leaves) for (const [p, q] of [[a, (a + b) / 2 - 0.004], [(a + b) / 2 + 0.004, b]]) buildLeaf(parts, p, q, side, colour);
-        box(parts.paint, [a - 0.04, b + 0.04], [0.295, 0.335], side > 0 ? [1.2, 1.3] : [-1.3, -1.2], COLOURS.step);
+        box(parts.dark, [a - 0.04, b + 0.04], [0.295, 0.335], side > 0 ? [1.2, 1.3] : [-1.3, -1.2], COLOURS.step);
       }
       if (kind === 'C' && !far) buildCamera(parts, side);
     }
@@ -268,7 +268,7 @@
     const loop = [...outline, ...outline.slice().reverse().map(([y, z]) => [y, -z])];
     for (let k = 0; k <= folds * 2; k++) {
       const deep = k % 2 === 0, inset = deep ? 0.1 : 0.035;
-      rings.push({ t: k / (folds * 2), deep, pts: loop.map(([y, z]) => [clamp(y, 0.36 + inset, 3.45 - inset), z - Math.sign(z) * Math.min(Math.abs(z), inset)]) });
+      rings.push({ t: k / (folds * 2), deep, pts: loop.map(([y, z]) => [clamp(y, 0.42, 3.45 - inset), z - Math.sign(z) * Math.min(Math.abs(z), inset)]) });
     }
     return rings;
   }

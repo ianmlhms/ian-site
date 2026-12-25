@@ -10,9 +10,11 @@ const outDir = argv[0];
 if (!outDir) { console.error('usage: tram_vehicle_shot.mjs <outDir> [--tod night] [--quality q] [--s m | curve]'); process.exit(2); }
 // eye / at: metres ahead of the nose, to the right, above the rail
 const POSES = [
-  { name: 'front5', eye: [5, 3, 1.7], at: [-3, 0, 1.9], fov: 55 }, { name: 'front15', eye: [13, 6, 1.9], at: [-6, 0, 1.8], fov: 38 },
-  { name: 'side40', eye: [14, 34, 6], at: [-20, 0, 2], fov: 40 }, { name: 'side5', eye: [-9, 6, 1.7], at: [-13, 0, 1.8], fov: 62 },
-  { name: 'rear15', eye: [-57, 5, 1.9], at: [-42, 0, 1.8], fov: 38 }, { name: 'curve', s: 'curve', eye: [6, -13, 5], at: [-18, 0, 1.5], fov: 60 },
+  { name: 'front5', eye: [5, -3, 1.7], at: [-3, 0, 1.9], fov: 55 }, { name: 'front15', eye: [13, -6, 1.9], at: [-6, 0, 1.8], fov: 38 },
+  { name: 'side40', eye: [14, -34, 7], at: [-20, 0, 2], fov: 40 }, { name: 'side5', eye: [-9, -5.6, 1.8], at: [-13, 0, 1.8], fov: 62 },
+  { name: 'rear15', eye: [-57, -6, 1.9], at: [-42, 0, 1.8], fov: 38 }, { name: 'curve', s: 'curve', eye: [6, -13, 5], at: [-18, 0, 1.5], fov: 60 },
+  { name: 'joint', s: 'curve', eye: [-6, -5, 2.4], at: [-11, 0, 1.6], fov: 60 }, { name: 'jointOut', s: 'curve', eye: [-8, 6, 3.4], at: [-13, 0, 1.4], fov: 60 }, { name: 'top', s: 'curve', eye: [-20, -4, 38], at: [-21, 0, 0], fov: 60 },
+  { name: 'doors5', doors: true, eye: [-9, -5.6, 1.8], at: [-13, 0, 1.8], fov: 62 },
 ].filter((p) => !only || only.split(',').includes(p.name));
 const CAMS = [['cab', 0], ['inside', 0], ['inside', 1], ['inside', 2], ['chase', 0]].filter(([c, k]) => !only || only.split(',').includes(c + k));
 const sim = await openSim({ quality, tod, train: 'tram' });
@@ -23,6 +25,7 @@ try {
     for (let s = 120; s < track.length - 120; s += 5) { const a = track.frameAt(s - 14).tangent, b = track.frameAt(s + 14).tangent, turn = Math.abs(Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z)); if (turn > best) { best = turn; at = s + 22; } }
     return at;
   });
+  await sim.page.evaluate(() => __tsTest.setCamera('chase'));      // (the cab view hides the nose of the player's tram)
   const sOf = (v) => (v === 'curve' ? curveS : Number(v));
   const settle = async (s) => { await sim.page.evaluate((ts) => { __tsTest.setFreeCam(null); __tsTest.placeAt(ts, 0); __tsTest.internals().world.landscape.warm(ts); }, s); await sim.frames(20); };
   for (const p of POSES) {
@@ -32,6 +35,7 @@ try {
       const P = ([u, r, h]) => { const f = track.frameAt(s + u); const v = new THREE.Vector3().copy(f.pos).addScaledVector(f.right, r); v.y += h; return [v.x, v.y, v.z]; };
       __tsTest.setFreeCam({ pos: P(p.eye), look: P(p.at), fov: p.fov });
     }, { p, s });
+    if (p.doors) await sim.evalGame(({ world }) => { world.model.setDoors(1); world.model.setDoors = () => {}; });      // (kept open: the game shuts them every frame while it stands between stops)
     await sim.page.waitForTimeout(2500);
     await sim.shot(path.join(outDir, p.name + '.png'));
     console.log(p.name, 's=' + s, JSON.stringify(await sim.stats()));

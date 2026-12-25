@@ -18,7 +18,7 @@ const CAB_WALL = 2.08, CAB_FLOOR = 0.5;                        // m: the wall be
 const BOARD = Object.freeze({ y: 2.74, height: 0.19, inset: -0.05 });
 const IN = { floor: rgb('#565d66'), wall: rgb('#dcd9cf'), ceiling: rgb('#ebe9e2'), portal: rgb('#58a3aa'), seat: rgb('#2a919e'), seatLow: rgb('#3f3a38'), pod: rgb('#8b9297'), pole: rgb('#c9ced2'), desk: rgb('#2a2d31'), cab: rgb('#3c4146'), chair: rgb('#33373c') };
 const WHEEL = rgb('#3b3f43'), FRAME = rgb('#26292c');
-const SEATS = Object.freeze({ C: [[-3.3, 1], [-2.1, -1], [-1.36, 1], [-0.1, -1]], S: [[-0.95, 1], [0.95, -1]], R: [[-1.5, 1], [-0.3, -1], [0.3, 1], [1.5, -1]] });
+const SEATS = Object.freeze({ C: [[-3.3, 1], [-2.25, -1], [-1.6, 1], [-0.55, -1]], S: [[-0.95, 1], [0.95, -1]], R: [[-1.5, 1], [-0.3, -1], [0.3, 1], [1.5, -1]] });
 
 const createBody = () => ({ pos: [], nor: [], col: [], part: [], idx: [] });
 /** Adds a mesh of the shared model to a body: module `section`, turned round when it faces backwards. */
@@ -119,7 +119,7 @@ export function buildTramBody({ far = false, texts = ['T1', 'T1'], wire = 5.6 } 
   MODULES.forEach((mod, k) => {
     const shell = buildShell(mod.kind, { far, doorColour: mod.doorColour }), f = mod.facing;
     for (const name of ['paint', 'gloss', 'dark', 'led']) add(opaque, shell[name], k, KIND[name], f);
-    for (const name of ['glass', 'film']) add(far ? opaque : glass, shell[name], k, far ? KIND.pane : KIND[name], f);
+    for (const name of ['glass', 'screen', 'film']) add(far ? opaque : glass, shell[name], k, far ? KIND.pane : name === 'film' ? KIND.film : KIND.glass, f);
     if (mod.pantograph) { const p = createMesh(); buildPantograph(p, wire); add(opaque, p, k, KIND.dark); }
     if (k + 1 < MODULES.length) addBellows(opaque, k, far ? 1 : 3);
     if (mod.kind === 'C') add(glass, buildShine(), k, KIND.shine, f);

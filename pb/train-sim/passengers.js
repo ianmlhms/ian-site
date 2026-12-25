@@ -944,7 +944,8 @@
         const sd = door ? doorSide(door) : (chance(0.5) ? 1 : -1);
         let dz = inf.doors.length ? inf.doors[0] : 0;
         inf.doors.forEach((z) => { if (Math.abs(z - c.lz) < Math.abs(dz - c.lz)) dz = z; });
-        c.path = [{ x: 0, z: c.lz }, { x: 0, z: dz }, { x: sd * (inf.hw - 0.4), z: dz }, { x: sd * (inf.hw + 0.25), z: dz }];
+        const exit = Math.abs(c.lz - inf.zA) < Math.abs(c.lz - inf.zB) ? inf.zA : inf.zB;       // a module without doors: through the gangway to the next one
+        c.path = inf.doors.length ? [{ x: 0, z: c.lz }, { x: 0, z: dz }, { x: sd * (inf.hw - 0.4), z: dz }, { x: sd * (inf.hw + 0.25), z: dz }] : [{ x: 0, z: c.lz }, { x: 0, z: exit }];
         c.pi = 0; c.state = p.sit > 0.2 ? 'rise' : 'leave'; p.hold = 0; p.mode = c.state === 'leave' ? 'move' : 'idle'; p.speed = p.base * WALK * 1.1;
       }
       function nearestPerson(door, filter) {
@@ -975,7 +976,7 @@
         if (!cab.cars.length) return;
         const want = target(total);
         let guard = 0;
-        while (count() - leaving() < want && guard++ < cap) { if (!spawn(null, Math.floor(Math.random() * 5))) break; }
+        while (count() - leaving() < want && guard++ < cap) { if (!spawn(null, Math.floor(Math.random() * cab.cars.length))) break; }
         while (count() - leaving() > want && guard++ < cap * 2) {
           const p = nearestPerson(null);
           if (!p) break;

@@ -35,6 +35,7 @@ try {
   await page.goto(origin + '/robots.txt').catch(() => {});
   await page.setContent('<!doctype html><body style="margin:0;background:#9fc3dc"><canvas id=c width=1280 height=720></canvas></body>');
   await page.addScriptTag({ url: THREE_URL });
+  await page.addScriptTag({ url: `${origin}/pb/lux-tram-model.js?x=${Date.now()}` });
   for (const f of ['config.js', 'trains.js', 'cab.js']) await page.addScriptTag({ url: `${origin}/pb/train-sim/${f}?x=${Date.now()}` });
   await page.evaluate((q) => {
     window.__paintDebug = true;
