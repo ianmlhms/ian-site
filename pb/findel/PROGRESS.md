@@ -25,3 +25,7 @@ Lead: review each diff against `findel`, run the harnesses, then merge one by on
 ### 25 Dec 13:02
 All four agy lists finished after about 20 min (harnesses green) and merged into `findel` (a4b127ac + heart instead of the red cross on the helicopter). Models looked at on screen: very good. NOT yet online: the test version is still 461562ad.
 Running: agy builder `wire` (`~/Library/Caches/findel-agy/wire`, brief `briefs/wire.md`): connects logbook, goals, challenges, ghost, events, special visitors. Then lead: merge, import map + data manifest, findel_day in Chromium and WebKit, look at every new screen, spell-check the new Luxembourgish texts (lod.lu), push findel to main (test version only).
+
+### 25 Dec, test version 2
+Online behind the lock: logbook, 31 goals, 12 challenges, ghost, 10 events with choices, heli/bizjet/oldie, special paints. Tests: `findel_day`, `findel_extras`, `findel_later` (Chromium + WebKit).
+Open: Ian's own test (real iPad, sound, fun), clouds look blocky, Luxembourgish texts by a human, ghost plane and seasonal paint never seen on screen in the game.
