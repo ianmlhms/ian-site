@@ -122,9 +122,9 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         const o = a.o, A = o.userData.anim, y = groundY(a.x, a.z), dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z); o.visible = dist < 2200;
         if (!o.visible) continue;
         o.position.set(a.x, y, a.z); o.rotation.y = -a.h;
-        if (q.kind === 'bus' && o.children.length) {      // there are many buses now: from farther away one draw call each is enough
+        if (q.kind === 'bus') {      // there are many buses now: from farther away one draw call each is enough
           const [body, lamps, glass] = o.children, range = Math.hypot(dist, camera.position.y);
-          body.castShadow = range < BUS_SHADOW_FAR; if (lamps) lamps.visible = env.night > 0.25; if (glass) glass.visible = range < BUS_GLASS_FAR;
+          if (body) body.castShadow = range < BUS_SHADOW_FAR; if (lamps) lamps.visible = env.night > 0.25; if (glass) glass.visible = range < BUS_GLASS_FAR;
         }
         const s = o.userData.size; if (dist < blobFar) { blobs.add(a.x, y, a.z, s.l * 1.25, s.w * 1.45, a.h); }
         A.wheels((q.speed || 0) * safeDt); a.lift += ((q.pax ? (q.pax.leg === 'drive' ? 0 : 1) : at ? a.up : 0) - a.lift) * ease; A.lift(a.lift); A.load(q.load || 0); A.beacon(q.busy ? clock : 0);
@@ -133,7 +133,7 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
       }
       for (const a of live.values()) if (a.seen !== clock) drop(a);
       people = passengers.update(state, live, 0, peopleCap, peopleFar, camera); for (const p of planes.live.values()) if (p.shown) { crew(p); gangway(p); }
-      crowd.commit(people); crowd.group.visible = people > 0; crowd.group.children[0].castShadow = people <= CROWD_SHADOWS;
+      crowd.commit(people); crowd.group.visible = people > 0; const [folk] = crowd.group.children; if (folk) folk.castShadow = people <= CROWD_SHADOWS;
     },
     setQuality(q) {
       level = q;
