@@ -80,7 +80,7 @@ function tower(s) {
 /** the maintenance hall of the jumbos on the south side: four curved roofs one behind the other, a red door wall to the airfield */
 function jumboHall(s) {
   const X0 = -1287, X1 = -1091, bays = [[499, 521, 31, 34.2], [521, 544, 34, 37.8], [544, 568, 35, 39], [568, 598, 33, 40.5]]; s.seed = 41;
-  s.quad([X1, 0, 499], [X0, 0, 499], [X0, 29.5, 499], [X1, 29.5, 499], 0xc22e2b, PAT.door);
+  s.quad([X1, 0, 499], [X0, 0, 499], [X0, 29.5, 499], [X1, 29.5, 499], 0xe5312c, PAT.door);
   bays.forEach(([z0, z1, low, high], b) => {
     const n = 5, line = []; for (let k = 0; k <= n; k++) { const f = k / n; line.push([z0 + (z1 - z0) * (b === 3 ? f : f), b === 0 ? 29.5 + (high - 29.5) * Math.sin(Math.min(1, f * 1.9) * Math.PI / 2) - 1.8 * Math.max(0, f - 0.5) * 2 : high - (high - low) * f ** (b === 3 ? 1.9 : 1.25)]); }
     if (b === 3) line.push([601.5, 20], [602, 0]);

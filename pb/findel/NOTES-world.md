@@ -15,7 +15,7 @@
 World alone 248k triangles in all; a picture with sky and shadow has 29 to 46 calls and 150k to 345k triangles. Low 154k, high 418k (terminal view). Geometry about 8.6 MB, 8 textures, files 0.97 MB, built in about 0.27 s, `update` 0.012 ms (Mac Mini).
 
 ## Open
-- Compared with photos: Terminal A (land side), tower, maintenance hall, radar domes. Not compared: pier, cargo centre, cargo halls, second hangar, turboprop hangar, fire station, long timber office house, tram stop (sizes from LiDAR and OSM only).
+- Compared with photos: Terminal A (land side), tower, red maintenance hall (two sides), radar domes; the cargo centre only from far away. No usable photo of the pier, the second hangar, the turboprop hangar front, the fire station and the long timber office house (sizes from LiDAR and OSM). The tram stop has photos but was not compared.
 - Pictures with much forest edge go over 260k triangles because trees and houses are drawn again into the shadow.
 - Never run on a real iPad. Moving cars stay on one road and jump back to its start.
 - Bake again: `~/Library/Caches/findel-work/venv/bin/python scripts/findel/bake_world.py ~/Library/Caches/findel-work` (60 s).
