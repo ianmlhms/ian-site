@@ -12,6 +12,7 @@ import { buildKirchberg, buildTown } from './town.js';
 import { buildLights } from './lights.js';
 import { createPools } from './pools.js';
 import { buildBridges } from './bridges.js';
+import { buildCars, buildSocks, buildTrees } from './nature.js';
 import { createStandMarks } from './marks.js';
 import { applyStage } from './stage.js';
 
@@ -36,6 +37,8 @@ export function createWorld(THREE, { site, quality = 'medium', stage = null }) {
     buildHeroes(chunk, site); buildTown(chunk, data, terrain.groundY, quality === 'low' ? 0.6 : 1); buildKirchberg(chunk(-4700, -1900), terrain.groundY);
     lights = keep(buildLights(THREE, { slots, site, data, groundY: terrain.groundY, pools, chunk, paths: flat.paths })); group.add(lights.points); live.push(lights);
     bridges = keep(buildBridges(THREE, { slots, chunk, material, depth })); group.add(...bridges.meshes); live.push(bridges);
+    const about = { data, slots, flat, groundY: terrain.groundY, noise, crown, quality, material, chunk, size: CHUNK };
+    for (const part of [buildTrees(THREE, about), buildCars(THREE, about), buildSocks(THREE, about)]) { keep(part); group.add(...part.meshes); if (part.update) live.push(part); }
     for (const [k, s] of chunks) if (s.triangles) { const m = s.build(material, depth); m.name = `solid ${k}`; keep(m.geometry); group.add(m); }
     live.push({ update(dt, env) { const c = env.hemi.color; sky.set(c.r, c.g, c.b, env.night); } });
     built = true; stageNow(true);
