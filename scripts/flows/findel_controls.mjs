@@ -14,6 +14,7 @@ export const flow = { name: "findel-controls-" + (phone ? "phone" : "mac"), full
     const a = await cam(); await page.keyboard.down("ArrowRight"); await page.waitForTimeout(600); await page.keyboard.up("ArrowRight"); await page.waitForTimeout(400); const b = await cam();
     expect(b.yaw - a.yaw > 0.35 && b.following === a.following, `arrow turns and keeps the plane (${(b.yaw - a.yaw).toFixed(2)})`);
     expect(await page.locator(".fi-camcard li.done").count() === 1, "turning is ticked off"); await shot("ticked");
+    await page.evaluate(() => { const r = window.__findel.rig; r.unfollow(); r.goal.x = 4200; }); await page.waitForTimeout(1200);      // lost in the fields
     await page.keyboard.press("w"); await page.waitForTimeout(2500); const c = await cam(); expect(c.x < 2700 && c.x > -2500 && c.following === null, `home again (${Math.round(b.x)} -> ${Math.round(c.x)})`); await shot("home");
     await page.keyboard.down("w"); await page.waitForTimeout(500); await page.keyboard.up("w"); await page.keyboard.down("+"); await page.waitForTimeout(500); await page.keyboard.up("+"); await page.waitForTimeout(2000);
     expect(await page.locator(".fi-camcard").count() === 0, "all done: the card is gone");

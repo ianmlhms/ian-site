@@ -251,7 +251,7 @@ export default {
   'hand.skip': 'Looss de Fluchhafen dat maachen', 'hand.leave': 'Ophalen', 'howto.go': 'Lass geet et!',
   'howto.fly.touch.1': 'Zéi de Fanger dohin, wou s du fléie wëlls.', 'howto.fly.touch.2': 'Fléi duerch déi giel Rummen.', 'howto.fly.touch.3': 'Um Buedem: dréck op „Bremsen“.',
   'howto.fly.keys.1': 'Stéier mat de Feiler oder W A S D.', 'howto.fly.keys.2': 'Fléi duerch déi giel Rummen.', 'howto.fly.keys.3': 'Um Buedem: Leertast fir ze bremsen.',
-  'howto.marshal.touch.1': '„Lénks“ a „Riets“ gedréckt halen: sou dréit de Fliger.', 'howto.marshal.touch.2': '„Lues“: kuerz virum wäisse Stréch.', 'howto.marshal.touch.3': '„STOPP“: wann d\'Nuesrad um Stréch ass.',
+  'howto.marshal.touch.1': '„Lénks“ a „Riets“ gedréckt halen: sou dréit de Fliger.', 'howto.marshal.touch.2': '„Lues“: kuerz virum wäisse Stréch.', 'howto.marshal.touch.3': '„STOPP“: wann dat viischt Rad um Stréch ass.',
   'howto.marshal.keys.1': 'Feiler lénks a riets halen: sou dréit de Fliger.', 'howto.marshal.keys.2': 'Feil erof: méi lues.', 'howto.marshal.keys.3': 'Espace-Tast: STOPP um wäisse Stréch.',
   'howto.push.touch.1': 'Tipp op „Drécken“: den Trakter dréckt. Nach eng Kéier: halen.', 'howto.push.touch.2': 'Zéi mam Daum lénks a riets fir ze stéieren.', 'howto.push.touch.3': 'Bleif an der gieler Këscht stoen.',
   'howto.push.keys.1': 'Feil erop gedréckt halen: den Trakter dréckt.', 'howto.push.keys.2': 'Feiler lénks a riets: stéieren.', 'howto.push.keys.3': 'Looss lass an der gieler Këscht.',
