@@ -245,6 +245,7 @@ export default {
   'guide.sendsVehicles': 'Stell e Chef fir d\'Gefierer an: hie schéckt se fir dech.',
   'guide.newAirline': 'Mat engem Kontrakt kënnt eng Fluchgesellschaft all Dag bei dech.',
   'guide.looks': 'Schéi Saache maachen d\'Passagéier frou. Kuck och, wat fir déi nächst Stuf feelt.',
+  'guide.level': 'Däi Fluchhafen ass prett fir déi nächst Stuf: mat Jetten!',
   'guide.faster': 'Dat mécht deng Fligere méi séier prett.',
   'guide.planes': 'Mat dëser Plaz kommen all Dag méi Fligeren.',
   'guide.help': 'Dëst Personal mécht d\'Aarbecht fir dech.',

@@ -216,8 +216,8 @@ export function airport({ t, lang }, d = {}) {
       <header class="fi-head fi-airport-head"><div><h2 id="fi-screen-title">${esc(t('airport.title'))}</h2></div></header>
       ${wallet}
       ${guideHTML(t, sentence, { skip: true })}
-      ${d.bought ? '' : nextCard}
-      ${intro.evening >= 5 ? tierPanel(t, lang, nextTier, money, rep) : ''}
+      ${d.bought ? '' : next?.item.group === 'tier' ? tierPanel(t, lang, nextTier, money, rep, true) : nextCard}
+      ${intro.evening >= 5 && (d.bought || next?.item.group !== 'tier') ? tierPanel(t, lang, nextTier, money, rep) : ''}
       ${shelf}
       ${nextDay}</div>`;
   }

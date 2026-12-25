@@ -245,6 +245,7 @@ export default {
   'guide.sendsVehicles': 'Hire a dispatcher: they send the vehicles for you.',
   'guide.newAirline': 'With a contract, an airline comes to you every day.',
   'guide.looks': 'Pretty things make passengers happy. Also see what the next level needs.',
+  'guide.level': 'Your airport is ready for the next level: with jets!',
   'guide.faster': 'This gets your planes ready faster.',
   'guide.planes': 'With this stand more planes come every day.',
   'guide.help': 'This staff does work for you.',
