@@ -621,6 +621,8 @@ async function start() {
     get sim() { return sim; }, get career() { return career; }, get logbook() { return logbook; },
     get challenges() { return challengeMedals; }, get mode() { return mode; }, get flying() { return flyFlow.flying; },
     settings, sky, standById: STAND_BY_ID,
+    /** why time is or is not being skipped (for the flows) */
+    get skip() { return { calm: +calm.toFixed(1), hold: +hold.toFixed(1), busy: rig.busy, lesson: sim?.state.lesson?.id ?? null, ahead: ahead && Math.round((ahead.step - sim.inner.step) / 30), todo: sim ? somethingToDo(sim.state) : null, event: ui.activeEventId != null }; },
     /** for the picture tests: one light, one weather, the clock may run on */
     freeze(time, weather) { frozen = true; env.set({ time, weather, instant: true }); for (let i = 0; i < 40; i++) env.update(0.05, stage.camera); },
     rich() { career = { ...career, money: 50000 }; airport(); },

@@ -258,7 +258,7 @@ export default {
   'howto.takeoff.touch.1': 'Dréck op „Gas“.', 'howto.takeoff.touch.2': 'Mam Daum lénks a riets: bleif an der Mëtt.', 'howto.takeoff.touch.3': 'Wann „Erop“ do steet: dréck drop.',
   'howto.takeoff.keys.1': 'Espace-Tast: Gas.', 'howto.takeoff.keys.2': 'Feiler lénks a riets: bleif an der Mëtt.', 'howto.takeoff.keys.3': 'Wann „Erop“ do steet: Feil erop.',
   'ask.where': 'Wou hin?', 'ask.q.runway': 'Wien däerf als éischt op d\'Pist?', 'ask.q.vehicle': 'Nëmmen 1 × {vehicle} fräi. Wien als éischt?', 'ask.q.stand': 'Wou soll de Fliger aus {city} stoen?',
-  'ask.waitsAbout': '{city} waart ongeféier {n} s', 'ask.around': '{city} dréit vläicht eng extra Ronn', 'ask.noWait': '{city} landt duerno', 'ask.waitsVehicle': '{city} waart, bis {vehicle} erëm fräi ass',
+  'ask.waitsAbout': '{city} waart ongeféier {n} s', 'ask.around': '{city} dréit vläicht eng extra Ronn', 'ask.noWait': '{city} lant duerno', 'ask.waitsVehicle': '{city} waart, bis {vehicle} erëm fräi ass',
   'stand.near': 'no beim Terminal', 'stand.far': 'wäit ewech', 'stand.nearWhy': 'méi séier, méi Suen', 'stand.farWhy': 'déi gutt Plaz bleift fräi',
   'job.paid': '{n} Stären: +{money}', 'job.paid1': '1 Stär: +{money}', 'toast.eventDone': '{title}: erleedegt, +{amount}', 'toast.eventDone0': '{title}: erleedegt', 'toast.notHere': '{flight} ass nach net do',
   'goalLine': '{name}: {money} vun {price}', 'goalLine.enough': 'Du hues genuch fir: {name} (den Owend)', 'goalLine.contract': 'Kontrakt mat {name}', 'hud.guest': 'Gaascht', 'toast.jobFail': 'Dat huet net geklappt. De Fluchhafe mécht et.',

@@ -40,12 +40,12 @@ export const flow = {
 
     const done = new Set(), lessons = new Set(); let leftHalfWay = false;
     const watch = () => game(() => {
-      const w = (window.__idle = { run: 0, max: 0, at: "", frames: [] }); let last = performance.now();
+      const w = (window.__idle = { run: 0, max: 0, at: "", frames: [], trace: [], why: [] }); let last = performance.now();
       const seen = (x) => Boolean(document.querySelector(x)?.getBoundingClientRect().width);
       const loop = (t) => {
         if (window.__idle !== w) return; const dt = (t - last) / 1000; last = t; const g = window.__findel;
         const busy = g.mode !== "day" || g.flying || g.extras.state().active || [".fi-pin:not([hidden]) .fi-hand:not([hidden])", ".fi-pin:not([hidden]) .fi-want:not([hidden])", ".fi-ask:not([hidden])", ".fi-ev-actions", ".fi-howcard"].some(seen);
-        w.run = busy ? 0 : w.run + dt; if (w.run > w.max) { w.max = w.run; w.at = `${Math.floor(g.sim.state.clock / 60)}:${String(Math.floor(g.sim.state.clock % 60)).padStart(2, "0")}`; }
+        w.run = busy ? 0 : w.run + dt; if (busy) w.trace = []; else if (Math.floor(w.run) > w.trace.length) w.trace.push({ ...g.skip, sign: seen(".fi-skipsign:not([hidden])") }); if (w.run > w.max) { w.why = [...w.trace]; w.max = w.run; w.at = `${Math.floor(g.sim.state.clock / 60)}:${String(Math.floor(g.sim.state.clock % 60)).padStart(2, "0")}`; }
         if (seen(".fi-skipsign:not([hidden])")) w.frames.push(dt * 1000);
         requestAnimationFrame(loop);
       };
@@ -110,8 +110,9 @@ export const flow = {
         await wait(500);
       }
       await release();
-      const idle = await game(() => { const w = window.__idle, f = w.frames.sort((a, b) => a - b); window.__idle = null; return { max: +w.max.toFixed(1), at: w.at, mid: +(f[f.length >> 1] ?? 0).toFixed(1), p95: +(f[Math.floor(f.length * 0.95)] ?? 0).toFixed(1), n: f.length }; });
-      table.push({ day, seconds: now() - began, ...idle }); say(`day ${day}: longest ${idle.max} s with nothing to do (at ${idle.at}); frames while skipping: median ${idle.mid} ms, 95 % ${idle.p95} ms`);
+      const idle = await game(() => { const w = window.__idle, f = w.frames.sort((a, b) => a - b); window.__idle = null; return { max: +w.max.toFixed(1), at: w.at, why: w.max > 12 ? w.why : null, mid: +(f[f.length >> 1] ?? 0).toFixed(1), p95: +(f[Math.floor(f.length * 0.95)] ?? 0).toFixed(1), n: f.length }; });
+      if (idle.why) console.log("    why", JSON.stringify(idle.why));
+      delete idle.why; table.push({ day, seconds: now() - began, ...idle }); say(`day ${day}: longest ${idle.max} s with nothing to do (at ${idle.at}); frames while skipping: median ${idle.mid} ms, 95 % ${idle.p95} ms`);
       expect(idle.max <= 12, `day ${day}: never more than 12 s with nothing to do (${idle.max})`);
       expect(dayEnded, `day ${day} ends within 7 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
       const career = await game(() => window.__findel.career); expect(career.day === day + 1 && career.money > 0, `day ${day + 1} comes next, there is money (${career.money})`);
