@@ -6,8 +6,8 @@ import { ARMS, PROP } from '../../models/folk.js';
 /* runway: centre line z = 0, |x| < 1998. Everything waits at HOLD_Z, outside the strip, on grass without taxiways. */
 export const STRIP = 45;
 const HOLD_Z = 56, RUN_Z = 9, END = 950;
-export const MOWER_BOX = { x0: -900, x1: -700, z0: 100, z1: 130 };
-export const BIRD_SPOTS = [[260, -70], [-880, 70]];
+export const MOWER_BOX = { x0: -900, x1: -720, z0: 58, z1: 82 };
+export const BIRD_SPOTS = [[260, -70], [-1100, 70]];
 const SPOTTERS = [...Array.from({ length: 6 }, (_, i) => [1655 + i * 3.4, 257.5]), ...Array.from({ length: 5 }, (_, i) => { const f = 0.3 + i * 0.035; return [-1871 + 93 * f, 265.5 + 28 * f]; })];
 const BIG = { wide: 1, jumbo: 1, freighter: 1 };
 const COATS = [0xd6455a, 0x2f6fa3, 0xe8a828, 0x3b7d52, 0x6c5694, 0xd46a3a, 0xc9c6bc];

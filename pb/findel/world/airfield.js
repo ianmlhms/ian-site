@@ -162,7 +162,7 @@ function parks(p, data, groundY) {
   });
   p.lift = 0;
   const near = (b) => Math.hypot(b.x - 790, b.z + 690);
-  return { cars, parkSlots, bays: bays.sort((a, b) => near(a) - near(b)).slice(0, 96) };
+  return { cars, parkSlots, bays: bays.sort((a, b) => near(a) - near(b)).slice(0, 140) };
 }
 
 export function paintAirfield(p, { site, data, groundY, quality = 'medium' }) {

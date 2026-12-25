@@ -35,7 +35,7 @@ const HEAD = `attribute float part; attribute float tint; attribute vec4 act; va
 vec3 swing(vec3 p, float hip, float a) { float c = cos(a), s = sin(a), y = p.y - hip; return vec3(p.x * c - y * s, p.x * s + y * c + hip, p.z); }
 vec3 posePerson(vec3 p) {
   float ph = act.x, arms = act.y, bits = act.z, w = ph < 0.0 ? 0.0 : sin(ph * 6.2832);
-  if (part > 5.5 && mod(floor(bits / exp2(part - 6.0)), 2.0) < 0.5) return vec3(0.0, 1.1, 0.0);
+  if (part > 5.5 && mod(floor((bits + 0.5) / floor(exp2(part - 6.0) + 0.5)), 2.0) < 0.5) return vec3(0.0, 1.1, 0.0);
   if (part == 1.0) p = swing(p, 0.86, w * 0.6);
   if (part == 2.0) p = swing(p, 0.86, -w * 0.6);
   if (part == 3.0 || part == 4.0) {

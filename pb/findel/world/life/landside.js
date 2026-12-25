@@ -41,6 +41,7 @@ export function createLandside({ rng, bays }) {
     return null;
   }
   function drive(path, kind, colour) {
+    for (let i = 0; i < MOVERS; i++) { const o = movers[i]; if (o.on && Math.hypot(o.x - path[0][0], o.z - path[0][1]) < LENGTH[kind] + 3) return null; }
     for (let i = 0; i < MOVERS; i++) {
       const o = movers[i]; if (o.on) continue;
       P.place(o, path); o.on = true; o.kind = kind; o.colour = colour; o.state = 'go'; o.t = 0; o.stop = 0; o.bay = -1; o.back = false; o.v = DRIVE; o.h = Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]);
@@ -129,9 +130,15 @@ export function createLandside({ rng, bays }) {
     }
     return false;
   }
+  /* a car from the car park stops at the avenue until the kerb lane is free */
+  function givesWay(o) {
+    if (o.state !== 'leave' || o.x < 794 || o.x > 802 || o.z < -673 || o.z > -669.5) return false;
+    for (let i = 0; i < MOVERS; i++) { const b = movers[i]; if (b !== o && b.on && b.z > -668.5 && b.x > 778 && b.x < 812 && b.state !== 'stand' && b.state !== 'bus') return true; }
+    return false;
+  }
   function moveVehicle(o, dt) {
     if (o.state === 'stand' || o.state === 'bus') { if ((o.t -= dt) <= 0) { o.state = 'go'; o.stop = 0; } return; }
-    if (blocked(o) && (o.t += dt) < 20) return;      // never stuck for good
+    if ((givesWay(o) || blocked(o)) && (o.t += dt) < 20) return;      // never stuck for good
     o.t = 0;
     const near = o.stop ? Math.max(0, o.stop - o.x) : 99, turning = o.state === 'park' && o.i > o.path.length - 3;
     let v = o.back && o.i === 1 ? 1.8 : turning ? 2.5 : o.x > 780 && o.x < 802 && o.z < -668 ? 5 : DRIVE;
@@ -164,7 +171,7 @@ export function createLandside({ rng, bays }) {
   }
 
   function tick(dt, info) {
-    if ((nextKerb -= dt) <= 0) { kerbVisitor(); nextKerb = 4 + (1 - demand) * 30 + rng() * 4; }
+    if ((nextKerb -= dt) <= 0) { kerbVisitor(); nextKerb = 7 + (1 - demand) * 30 + rng() * 5; }
     if ((nextBus -= dt) <= 0) { bus(); nextBus = 55 + (1 - demand) * 90; }
     if ((nextStroll -= dt) <= 0) {      // somebody just walks along the front
       const a = door(), b = door(); if (a !== b) walker([[a, P.DOOR_Z], [a, P.PAVE_Z], [b, P.PAVE_Z], [b, P.DOOR_Z]], { bits: 0 });
