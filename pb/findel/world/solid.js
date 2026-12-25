@@ -108,7 +108,7 @@ const COLOUR = /* glsl */`{
     vec3 leaf = mix(vec3(0.20, 0.23, 0.26), vec3(0.50, 0.52, 0.54), r) * (1.0 - 0.25 * groove(f.y, 0.7, 0.05)); c = mix(c, leaf, d); gGlow = warm * d * step(0.72, r) * 0.55 * uLit * night; float hi = smoothstep(0.25, 0.0, abs(f.y - 6.6) - 0.35); c = mix(c, vCol * 0.45, hi * 0.6); gGloss = 0.6; }
   else if (pat == 18.0) { gGlow = vCol * 2.6 * uLit * max(night, 0.02); }
   else if (pat == 19.0) {      /* slanted copper blades in front of the panes: seen from one side they close, from the other they open */
-    vec3 N = normalize(vNormalW); float along = dot(toEye, vec3(N.z, 0.0, -N.x)) / max(dot(toEye, N), 0.12), open = clamp(0.33 + 0.16 * along, 0.03, 0.40);
+    vec3 N = normalize(vNormalW); float along = dot(toEye, vec3(N.z, 0.0, -N.x)) / max(dot(toEye, N), 0.12), open = clamp(0.28 + 0.17 * along, 0.02, 0.38);
     vec2 g = f / vec2(1.5, 4.1); vec2 id = floor(g); float win = cellBox(g, vec2(open, 0.41), far), r = h21(id); if (abs(N.y) > 0.5) win = 0.0;
     c *= 0.84 + 0.34 * h21(vec2(id.x, id.y + 5.0)) * (1.0 - far) + 0.17 * far; c *= 1.0 - 0.25 * groove(f.y + 2.05, 4.1, 0.10) * (1.0 - far);
     c = mix(c, mix(vec3(0.05, 0.065, 0.08), uSky.rgb * 0.72, clamp(fres + 0.16 + 0.22 * r, 0.0, 1.0)), win); glass = win; gGloss = 0.42;
