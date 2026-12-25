@@ -1,6 +1,6 @@
 # Findel: state and next round (lead's list, 25 Dec 2026, 12:20)
 Round 1 ended at 96 % of the weekly limit. All six parts are committed on branch `findel`; nothing pushed. Details per part: `NOTES-*.md`.
-Ian, 25 Dec 12:2x: "continue until 100%" (this week's limit). Round 2 runs: sim, world, models, shell. After the weekly limit is used up, ask him before starting on the new week.
+Ian, 25 Dec 12:2x: "continue until 100%" (this week's limit). Round 2 runs: sim, world, models, shell. Later the same day: "just continue after the reset" = go on with the new week too.
 
 Round 2, in this order:
 1. sim: turnarounds that never finish (tier 1, clumsy bot, days hang); busier day 1; shorter first taxi (~70 s) and day end (~40 s); cheaper from tier 3; harness under 1 min.
@@ -16,6 +16,6 @@ Done: sim (hang fixed, pacing near target, harness green), models (check.mjs gre
 Lead's look at the pictures: very bright white-blue lamp reflection on the wet apron at night; clouds look like blurred blocks close up; roof letters LUXEMBOURG hard to read; small buildings by the red hall are bare boxes.
 Still open: 50-80 s quiet stretches in tiers 2-6, full picture often above 260k triangles (shadow pass), six missing sounds, real iPad.
 
-## agy (Gemini) builders, 25 Dec 12:40 to 13:52 (Ian's idea)
+## agy (Gemini) builders, from 25 Dec 12:36, until their lists are finished (run.py, then run2.py)
 Four full copies in `~/Library/Caches/findel-agy/{sim,ui,models,fly}`, branches `findel-agy-*`, briefs in `briefs/`, logs `<part>-N.log`. Everything lands there as "not reviewed" commits.
 Lead: review each diff against `findel`, run the harnesses, then merge one by one (sim, models, fly, ui), connect in main.js as their `NOTES-*-2.md` say, look at it on screen.
