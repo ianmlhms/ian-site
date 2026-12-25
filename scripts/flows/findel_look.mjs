@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { runIfMain } from "./lib.mjs";
 
-const BUDGET = { calls: 250, triangles: 450000 };
+const BUDGET = { calls: 250, triangles: { low: 450000, medium: 450000, high: 650000 } };      // the design sets medium (iPad); high is for computers
 const VIEWS = {
   overview: (g) => g.shots.pose("overview"), apron: () => ({ x: 690, z: -380, yaw: -2.2, dist: 170, tilt: 0 }), close: (g, p) => ({ x: p.x, z: p.z, yaw: p.h + 2.6, dist: 62, tilt: -0.05 }),
   runway: (g) => g.shots.pose("runway"), cargo: () => ({ x: 1480, z: -400, yaw: -1.9, dist: 260, tilt: 0 }),
@@ -30,7 +30,7 @@ export const flow = {
       }, [VIEWS[view].toString(), time, weather]);
       await page.waitForTimeout(1600);
       const cost = await page.evaluate(async () => { const g = window.__findel, t = []; for (let i = 0; i < 40; i++) { const a = performance.now(); await new Promise(requestAnimationFrame); t.push(performance.now() - a); } t.sort((a, b) => a - b); return { calls: g.stage.info.calls, triangles: g.stage.info.triangles, ms: +t[20].toFixed(1), slow: +t[37].toFixed(1), cpu: +g.stage.info.cpu.toFixed(1) }; });
-      expect(cost.calls <= BUDGET.calls && cost.triangles <= BUDGET.triangles, `${name}: ${cost.calls} draw calls, ${Math.round(cost.triangles / 1000)}k triangles, ${cost.ms} ms (slowest ${cost.slow}), script ${cost.cpu} ms`);
+      expect(cost.calls <= BUDGET.calls && cost.triangles <= BUDGET.triangles[quality], `${name}: ${cost.calls} draw calls, ${Math.round(cost.triangles / 1000)}k triangles, ${cost.ms} ms (slowest ${cost.slow}), script ${cost.cpu} ms`);
       if (out) await page.screenshot({ path: path.join(out, `${name}.jpg`), type: "jpeg", quality: 82 });
     }
     expect(errors.length === 0, `no errors: ${errors.slice(0, 3).join(" | ")}`);

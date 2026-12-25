@@ -12,14 +12,13 @@ How it works, only what the code does not show at once:
 - The shadow map is not redrawn when the light is too weak to see a shadow (night rain); the puddle picture is off below wet 0.4 (fog) and leaves out trees and parked vehicles.
 
 ## State (25 Dec 2026)
-- Pass: `findel_day` in Chromium and WebKit (day 1, report, buying, saving, day 2), `findel_arcade` in Chromium, `findel_look` on medium 1180x820 and in part on low 390x844. By script also: landing by hand and back, the whole week day to its report, camera by mouse, wheel, two fingers and keys.
-- Cost on the Mac Mini: medium 48 to 85 calls, 324k to 416k triangles, 60 fps, script 1 to 3 ms (week day at most 99 calls, 423k); low 27 to 48 calls, 158k to 194k.
+- Pass: `findel_day` in Chromium and WebKit (day 1, report, buying, saving, day 2), `findel_arcade` in Chromium, `findel_look` on medium 1180x820 and low 390x844, on high 1180x820 for speed (474k to 590k triangles, limit there 650k, chosen by the shell: the design has none). By script also: landing by hand and back, the whole week day to its report, camera by mouse, wheel, two fingers and keys, a lost and restored WebGL context.
+- Cost on the Mac Mini: medium 48 to 85 calls, 324k to 416k triangles, 60 fps, script 1 to 3 ms (week day at most 99 calls, 423k); low 23 to 49 calls, 154k to 197k.
 
 ## Open
-- Never run on a real iPad or iPhone. Memory and a lost WebGL context were not measured or tried again.
+- Never run on a real iPad or iPhone. Memory (limit 350 MB) was not measured.
 - Triangles on medium are close to the limit of 450k. First thing to drop if an iPad is slow: tree shadows (`world/nature.js`, 48k).
-- `findel_look` on high, and on low the looks dawn, noon, gold, snow, storm, were not run.
-- Rain streaks are too big close up. A lamp mast can stand in front of the close-up camera.
-- For sim: the first taxi to the stand takes about 70 s. For ui: on 390 px "39 596 €" breaks into two lines in the report.
-- Changed by the shell in ui files: tutorial box higher (`ui.css`), signs avoid it (`ui/index.js`), no sign when nothing is asked (`ui/pins.js`).
+- A lamp mast can stand in front of the close-up camera.
+- For sim: the first taxi to the stand takes about 70 s.
+- Changed by the shell in ui files: tutorial box higher (`ui.css`), signs avoid it (`ui/index.js`), no sign when nothing is asked (`ui/pins.js`), amounts never break before the € (`ui/dom.js`, `ui.css`).
 - Import map: run `python3 scripts/game_importmap.py` after new modules, then commit `pb/findel.html`.
