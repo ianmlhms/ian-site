@@ -1,9 +1,12 @@
 /* Draws sim.state.vehicles (kept and reused per kind) and the passengers who walk between the stairs and the bus. The sim parks a vehicle somewhere next to
  * the plane; here it slides the last metres to the real door, hold or wing of that model. */
+import { STAND_BY_ID } from '../airport.js';
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
-/* where a vehicle stands at the plane: anchor, heading in plane space (0 = like the plane), metres of its own nose or side to the anchor */
-const DOCK = { stairs: ['stairsFront', Math.PI / 2, 4.6], bags: ['bags', 0, 4.5], belt: ['bags', -Math.PI / 2, 4.2], fuel: ['fuel', 0, 3], catering: ['catering', -Math.PI / 2, 5], tug: ['tug', Math.PI, 3.4], bus: ['stairsFront', 0, 14] };
+/* these stand with the nose at the plane: the anchor of the model they must touch. Bus, tanker and tug stay where the sim puts them. */
+const DOCK = { stairs: 'stairsFront', bags: 'bags', belt: 'bags', catering: 'catering' };
+const OFF_SHARE = 0.42;       // of the people time in the sim: first everybody gets off, then the others get on
 const COATS = [0x2c4a7c, 0xb5452f, 0x3d6b4f, 0xd9a441, 0x59423a, 0x8a8f98, 0xefe9dc, 0x7a3e6b, 0x2a2d33, 0x4f8fb5];
 const MAX_PEOPLE = 140, FAR = 900;
 
@@ -19,26 +22,26 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
   }
   function drop(a) { a.o.visible = false; if (!spare.has(a.kind)) spare.set(a.kind, []); spare.get(a.kind).push(a.o); live.delete(a.id); }
 
-  /** the place at the plane, or null while the vehicle still drives */
+  /** the exact place at the plane, or false while the vehicle still drives */
   function dock(a, q) {
-    const rule = DOCK[q.kind]; if (!rule || !q.busy || Math.abs(q.speed) > 0.6) return null;
+    const name = DOCK[q.kind]; if (!name || !q.busy || Math.abs(q.speed) > 0.3) return false;
     let plane = null, near = 45 * 45;
-    if (q.plane != null) plane = planes.get(q.plane);
-    else for (const p of planes.live.values()) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < near && p.y < 1) { near = d; plane = p; } }
-    const at = plane && plane.shown && plane.shown.userData.anchors && plane.shown.userData.anchors[rule[0]]; if (!at) return null;
-    const side = Math.sign(at.z) || 0, h = plane.h + rule[1]; local.set(at.x, 0, at.z + side * (rule[1] === 0 ? rule[2] - (q.kind === 'fuel' ? 3 : 0) : rule[2])); if (q.kind === 'tug') local.x += rule[2];
-    planes.toWorld(plane.id, local, v); a.dx = v.x; a.dz = v.z; a.dh = h; a.sill = at.y; return plane;
+    for (const p of planes.live.values()) { const d = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (d < near && p.plane.phase === 'parked') { near = d; plane = p; } }
+    const at = plane && plane.shown.userData.anchors[name]; if (!at) return false;
+    const c = Math.cos(plane.h), n = Math.sin(plane.h), dx = q.x - plane.x, dz = q.z - plane.z, side = Math.sign(dz * c - dx * n) || 1;
+    if (Math.abs(dx * c + dz * n - at.x) > 9 || Math.abs(Math.sin(q.h - plane.h)) < 0.7) return false;        // waits somewhere near, not at this door
+    planes.toWorld(plane.id, local.set(at.x, 0, side * (Math.abs(at.z) + a.o.userData.size.l / 2 + 0.15)), v); a.dx = v.x; a.dz = v.z; a.dh = q.h; a.sill = at.y; return true;
   }
 
   let people = 0;
   /** passengers in a line between the stairs and the bus (or away to the terminal): first out, then in */
   function passengers(p) {
-    const s = p.plane.service, out = s && s.stairs != null ? s.stairs : null; if (out == null || out <= 0 || p.plane.phase !== 'parked') return;
+    const moved = p.plane.service && p.plane.service.pax; if (!(moved > 0 && moved < 1) || p.plane.phase !== 'parked' || STAND_BY_ID[p.plane.stand].bridge) return;
     const at = p.shown.userData.anchors.stairsFront; if (!at || p.dist > FAR) return;
     let bus = null; for (const a of live.values()) if (a.kind === 'bus' && Math.hypot(a.x - p.x, a.z - p.z) < 60) bus = a;
     planes.toWorld(p.id, local.set(at.x, 0, at.z - 9), v); const x0 = v.x, z0 = v.z;
     if (bus) v.set(bus.x, 0, bus.z); else planes.toWorld(p.id, local.set(at.x + 26, 0, at.z - 26), v);
-    const x1 = v.x, z1 = v.z, len = Math.hypot(x1 - x0, z1 - z0), n = Math.min(14, Math.floor(len / 2.2)), boarding = p.plane.service.fuel != null && p.plane.service.fuel > 0.5, dir = boarding ? -1 : 1, h = Math.atan2(z1 - z0, x1 - x0) + (boarding ? Math.PI : 0);
+    const x1 = v.x, z1 = v.z, len = Math.hypot(x1 - x0, z1 - z0), n = Math.min(14, Math.floor(len / 2.2)), boarding = moved > OFF_SHARE, dir = boarding ? -1 : 1, h = Math.atan2(z1 - z0, x1 - x0) + (boarding ? Math.PI : 0);
     for (let i = 0; i < n && people < MAX_PEOPLE; i++) {
       const k = (((i + (clock * 1.3 * dir) / 2.2) % n) + n) % n / n, id = (p.id * 7 + i * 3) % COATS.length, off = Math.sin(i * 5.1 + p.id) * 0.8, x = x0 + (x1 - x0) * k - Math.sin(h) * off, z = z0 + (z1 - z0) * k + Math.cos(h) * off;
       crowd.set(people++, x, groundY(x, z), z, h, clock * 2 + i * 0.37, COATS[id]);
