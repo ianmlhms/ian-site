@@ -121,7 +121,7 @@ function airStep(S, c, dt) {
   let gap = Infinity;
   for (const o of S.planes) if (o !== c && inAir(o) && o.toGo < c.toGo) gap = Math.min(gap, c.toGo - o.toGo);
   const early = S.runway.busyBy !== null && gap === Infinity && c.toGo < 4500 && (c.toGo - F.DECIDE_AT) / c.v < busySeconds(S) + 2;
-  F.flyStep(c, dt, early ? 0.66 : (c.hand === "fly" && S.state.lesson) || (c.cleared && S.hands.cur?.job === "takeoff") ? 0.65 : gap < KEEP_GAP ? Math.max(0.66, 1 - (KEEP_GAP - gap) / 2200) : 1);
+  F.flyStep(c, dt, early ? 0.66 : c.hand === "fly" || (c.cleared && S.hands.cur?.job === "takeoff") ? 0.65 : gap < KEEP_GAP ? Math.max(0.66, 1 - (KEEP_GAP - gap) / 2200) : 1);
   c.gear = c.toGo < 3300 || c.y < 5 ? Math.min(1, c.gear + dt / 3) : Math.max(0, c.gear - dt / 3);
   c.flaps += ((c.toGo < 3800 ? 1 : 0.4) - c.flaps) * dt * 0.5;
   if (c.phase === "approach" && c.toGo < F.FINAL_AT && c.cleared) c.phase = "final";
@@ -234,6 +234,7 @@ export function startPush(S, c) {
   const { entry, way } = c.way2 ?? plan(S, c);
   Object.assign(c, { track: way.track, s: 0, v: 0, acc: 0, pushEnd: way.pushEnd, holdPose: way.holdPose, entry: entry.id, sinceTouch: 9 });
   c.phase = way.pushEnd ? "pushback" : "taxiOut";
+  c.trouble = null;
   c.leftAt = S.t;
   S.score.pushed(c);
   cueArrivals(S, ++S.pushes, way.pushEnd > 0);
@@ -280,7 +281,7 @@ const freeForLanding = (S, c) => {
 export const canGo = (S, c) => freeForTakeoff(S) && !S.runway.blocked && c.mover.res >= c.holdPose && c.s > c.holdPose * STEP - 25;
 
 export function lineUp(S, c) {
-  c.go = false; c.phase = "lineup"; c.run = false;
+  c.go = false; c.phase = "lineup"; c.run = false; c.trouble = null;
   S.runway.busyBy = c.id;
   c.mover.res = c.mover.goal = c.holdPose;                   // the rest of the way is runway, which is ours now
 }
@@ -328,7 +329,7 @@ export function publish(S, c, f) {
   o.h = wrap(p.h + wrap(c.h - p.h) * f); o.pitch = p.pitch + (c.pitch - p.pitch) * f; o.roll = p.roll + (c.roll - p.roll) * f;
   o.speed = c.v; o.gear = c.gear; o.flaps = c.flaps; o.engines = c.engines; o.lights = c.phase !== "parked" || c.v > 0;
   o.stand = c.stand; o.want = c.event ? (c.event.solving ? null : "fix") : c.want; o.patience = c.event ? c.event.left / c.event.total : patienceOf(S, c); o.cleared = c.cleared;
-  o.ask = c.event ? null : c.ask; o.hand = c.hand; o.canFly = c.hand === "fly";
+  o.ask = c.event ? null : c.ask; o.hand = c.hand; o.handLeft = c.hand ? S.hands.left(c) : 0; o.trouble = c.trouble ?? null; o.canFly = c.hand === "fly";
   o.risky = o.want === "takeoff" && !(canGo(S, c) && nextDecision(S) > RISKY_UNDER);
   o.etaS = inAir(c) || c.phase === "landing" ? Math.max(0, c.toGo / Math.max(60, c.v)) : c.row.depAt !== null && c.parkedAt !== undefined ? c.row.depAt - S.t : 0;
   o.late = c.row.depAt !== null && !c.climbing && c.leftAt === undefined && S.t > c.row.depAt + S.slack;
