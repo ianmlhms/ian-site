@@ -126,7 +126,7 @@ export const flow = {
         if (DAYS > 1) await page.waitForFunction(() => window.__findel.mode === "day");
       } else {
         if (!SKIPS) { await tap(".fi-screen [data-a=buy]:not([aria-disabled=true])"); await wait(2500); }
-        await tap("[data-a=nextDay]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]");
+        await tap("[data-a=nextDay]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }).catch(async (e) => { await picture("no-go"); say(`no go button, on screen: ${await game(() => [...document.querySelectorAll(".fi [data-a]")].filter((x) => x.getBoundingClientRect().width).map((x) => x.dataset.a).join())}`); throw e; }); await wait(1500); await tap("[data-a=go]");
         await page.waitForFunction(() => window.__findel.mode === "day");
       }
     }
