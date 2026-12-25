@@ -67,7 +67,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     land(c) { P.clearToLand(S, c); return yes; },
     stand(c) { const [best] = P.standOptions(S, c); return best ? commands.stand({ stand: best }, c) : no("noStand"); },
     service(c) { S.score.answered(c); S.service.start(c); return yes; },
-    push(c) { S.score.answered(c); P.startPush(S, c); return yes; },
+    push(c) { S.score.answered(c); P.requestPush(S, c); return yes; },
     takeoff(c) {
       S.score.answered(c);
       if (P.canGo(S, c)) P.lineUp(S, c);
@@ -115,6 +115,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   function publish(blend) {
     state.t = S.t; state.clock = clockAt(S.t);
     for (const c of S.planes) P.publish(S, c, blend);
+    S.service.publish(blend);
   }
   publish(1);
   return {

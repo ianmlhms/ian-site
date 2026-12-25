@@ -184,7 +184,10 @@ function taxiInStep(S, c, dt) {
 }
 
 // ---- departure ----
-export function startPush(S, c) {
+/** The push was allowed; it begins as soon as the tug is hooked on. */
+export function requestPush(S, c) { c.want = null; c.pushAsked = true; }
+function readyStep(S, c) { if (c.pushAsked && S.service.tugReady(c)) startPush(S, c); }
+function startPush(S, c) {
   const entries = F.ENTRIES[S.dir].map(entry => ({ entry, way: F.departureWay(S.dir, c.stand, c.size, entry, trafficCost(S, c)) })).filter(o => o.way)
     .map(o => ({ ...o, cost: o.way.track.length - (o.way.track.n - o.way.holdPose) * STEP + 420 * S.planes.filter(p => p !== c && p.entry === o.entry.id && !p.climbing).length }))
     .sort((a, b) => a.cost - b.cost);
@@ -245,7 +248,7 @@ function climbStep(S, c, dt) {
   if (c.s > 6300) { c.phase = "gone"; c.gone = true; }
 }
 
-const STEPS = { approach: airStep, final: airStep, landing: landingStep, rollout: rolloutStep, taxiIn: taxiInStep, pushback: pushbackStep,
+const STEPS = { ready: readyStep, approach: airStep, final: airStep, landing: landingStep, rollout: rolloutStep, taxiIn: taxiInStep, pushback: pushbackStep,
   taxiOut: taxiOutStep, lineup: lineupStep, takeoff: lineupStep, climb: climbStep };
 const POWER = { approach: 0.4, final: 0.42, landing: 0.35, rollout: 0.3, taxiIn: 0.3, parked: 0, ready: 0, pushback: 0.22, taxiOut: 0.3, lineup: 0.45, takeoff: 1, climb: 0.85 };
 

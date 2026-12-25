@@ -23,7 +23,8 @@ export function kitOf(career) {
     tier: career.tier,
     stands: [...START_STANDS, ...owned.filter(entry => entry.effect.stand).map(entry => entry.effect.stand)],
     airlines: Object.entries(career.contracts).map(([id, { level }]) => ({ id, level })),
-    vehicles: { stairs: 2, bags: 2, fuel: 1, catering: 1, bus: 1, belt: 1, tug: 2, deice: 1 },
+    vehicles: { stairs: 2, bags: 2, fuel: 1, catering: 1, bus: 1, tug: 2, "belt@cargo": 1, "fuel@cargo": 1, "tug@cargo": 1 },
+    speed: 1, drive: 1, boarding: 1,
     staff: { apron: 0, dispatch: 0, tower: 0 },
     pay: 1, patience: 1,
   };

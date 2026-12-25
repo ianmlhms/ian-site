@@ -1,18 +1,188 @@
-// The turnaround: jobs and the vehicles that do them.
+// The turnaround: jobs at a parked plane and the few vehicles that do them. Vehicles drive real ways and give way to planes.
+import { SIZES, STAND_BY_ID } from "../airport.js";
 import { TYPES } from "./types.js";
 import { setWant } from "./plane.js";
+import { STEP as POSE, wrap } from "./track.js";
+import { drivePlan, sampleRoad, slotOf, areaOf } from "./roads.js";
+
+const FAST = 14, CREEP = 3.2, BACK = 3.6, TURN_RATE = 2.6;
+const BRIDGE_TIME = 4, OFF_SHARE = 0.42;      // share of the people time for getting off
+const LONG_WAIT = 25;
+
+/** Planes on a remote stand need a bus; people walk to small planes near the pier. */
+const needsBus = c => c.stand[0] === "G" || (/^V(2|3)/.test(c.stand) && c.size !== "S");
+
 export function createService(S) {
-  const active = new Set();
-  return {
-    start(c) { c.want = null; c.pub.service = Object.fromEntries(Object.keys(TYPES[c.type].needs).map(kind => [kind, 0])); active.add(c); },
-    finish(c) { c.serviced = true; },
-    step(dt) {
-      for (const c of active) {
-        let open = false;
-        for (const [kind, seconds] of Object.entries(TYPES[c.type].needs)) { c.pub.service[kind] = Math.min(1, c.pub.service[kind] + dt / seconds / 1.6); open ||= c.pub.service[kind] < 1; }
-        if (!open) { active.delete(c); c.serviced = true; S.emit("serviceDone", c); }
+  const jobs = [], vehicles = S.vehicles = [];
+  const areaSlots = { pax: 0, cargo: 0 };
+  const addVehicle = (kind, area) => {
+    const slot = areaSlots[area]++, home = slotOf(area, slot);
+    const pub = { id: vehicles.length + 1, kind, x: home.x, z: home.z, h: -Math.PI / 2, speed: 0, busy: false, load: 0 };
+    vehicles.push({ pub, kind, area, slot, x: home.x, z: home.z, h: pub.h, v: 0, prev: { x: home.x, z: home.z, h: pub.h }, legs: [], s: 0, at: null, task: null, waited: 0, state: "home" });
+    S.state.vehicles.push(pub);
+  };
+  for (const [key, count] of Object.entries(S.kit.vehicles)) {
+    const [kind, area = "pax"] = key.split("@");
+    for (let i = 0; i < count; i++) addVehicle(kind, area);
+  }
+
+  // ---- jobs ----
+  function start(c) {
+    c.want = null;
+    const type = TYPES[c.type], stand = STAND_BY_ID[c.stand], tasks = [];
+    for (const [kind, seconds] of Object.entries(type.needs)) {
+      if (kind === "stairs" && stand.bridge) tasks.push({ kind: "bridge", total: BRIDGE_TIME, left: BRIDGE_TIME, state: "work", vehicle: null });
+      else tasks.push({ kind, total: seconds / S.kit.speed, left: seconds / S.kit.speed, state: "wait", vehicle: null });
+    }
+    if (type.people && needsBus(c)) tasks.push({ kind: "bus", total: 2, left: 2, state: "wait", vehicle: null });
+    const people = type.people * (stand.bridge ? 0.75 : 1) * S.kit.boarding;
+    c.job = { plane: c, area: areaOf(c.stand), tasks, people, moved: 0, startedAt: S.t };
+    c.pub.service = Object.fromEntries([...tasks.map(task => [task.kind, 0]), ...(people ? [["pax", 0]] : [])]);
+    jobs.push(c.job);
+  }
+  const taskOf = (job, kind) => job.tasks.find(task => task.kind === kind);
+  const isUp = task => !task || task.left <= 0;                 // stairs and bus stay until everybody is on board
+
+  function stepJob(job, dt) {
+    const c = job.plane, frozen = c.event?.kind === "bagCart";
+    const doors = isUp(taskOf(job, "bridge")) && isUp(taskOf(job, "stairs")) && isUp(taskOf(job, "bus"));
+    if (job.people && doors && job.moved < job.people) {
+      const off = job.people * OFF_SHARE, food = taskOf(job, "catering");
+      if (job.moved < off || !food || food.left <= 0) job.moved = Math.min(job.people, job.moved + dt);
+      c.pub.service.pax = job.moved / job.people;
+    }
+    const seated = !job.people || job.moved >= job.people;
+    for (const task of job.tasks) {
+      if (task.state === "work" && task.left > 0 && !(frozen && task.kind === "bags")) task.left = Math.max(0, task.left - dt);
+      c.pub.service[task.kind] = 1 - task.left / task.total;
+      const stays = task.kind === "stairs" || task.kind === "bridge" || task.kind === "bus";
+      if (task.state === "work" && task.left <= 0 && (!stays || seated)) {
+        task.state = "done";
+        if (task.vehicle) leave(task.vehicle);
       }
-      for (const c of S.planes) if (c.phase === "parked" && c.serviced && !c.done) { c.phase = "ready"; setWant(S, c, "push"); }
+    }
+    if (!seated || job.tasks.some(task => task.state !== "done")) return;
+    if (vehicles.some(v => v.near === c.id)) return;            // the last one still backs out
+    jobs.splice(jobs.indexOf(job), 1);
+    c.job = null; c.serviced = true;
+    S.emit("serviceDone", c, { stand: c.stand });
+  }
+
+  // ---- vehicles ----
+  function send(v, to, near = null) {
+    v.legs = drivePlan({ x: v.x, z: v.z, ...(v.at ?? null) }, to);
+    v.s = 0; v.at = null; v.waited = 0; v.stop = 0;
+    v.near = v.legs[0].reverse ? v.near : near;                 // still touches the plane it leaves
+    v.nextNear = near;
+  }
+  function leave(v) {
+    v.task = null; v.pub.busy = false; v.pub.load = v.kind === "bags" || v.kind === "belt" ? 1 : 0;
+    v.state = "free";
+    if (!nextTask(v)) goHome(v);
+  }
+  function goHome(v) { send(v, { area: v.area, slot: v.slot }); v.state = "home"; }
+  function nextTask(v) {
+    if (v.kind === "tug") return false;
+    for (const job of jobs) {
+      if (job.area !== v.area) continue;
+      const task = job.tasks.find(t => t.kind === v.kind && t.state === "wait");
+      if (!task) continue;
+      const c = job.plane;
+      task.state = "coming"; task.vehicle = v; v.task = task; v.pub.busy = true; v.pub.load = v.kind === "bags" ? 1 : 0.5;
+      v.state = "out"; v.goal = { stand: c.stand, kind: v.kind, size: c.size, type: c.type };
+      send(v, v.goal, c.id);
+      return true;
+    }
+    return false;
+  }
+  const laneBusy = cross => S.traffic.movers.some(m => {
+    if (m.v < 0.05 && m.res >= m.goal) return false;
+    for (let i = Math.floor(m.s / POSE); i <= m.res; i++) if (Math.hypot(m.track.x[i] - cross.x, m.track.z[i] - cross.z) < 46) return true;
+    return false;
+  });
+  const tooClose = v => vehicles.some(o => {
+    if (o === v || o.at || (!o.legs.length && o.state !== "push")) return false;
+    const dx = o.x - v.x, dz = o.z - v.z;
+    if (dx * dx + dz * dz > 100) return false;
+    const c = Math.cos(v.h), s = Math.sin(v.h), ahead = dx * c + dz * s;
+    return ahead > 1 && Math.abs(dz * c - dx * s) < 2.2 && Math.cos(o.h - v.h) > 0.5;
+  });
+  const point = { x: 0, z: 0, h: 0 }, later = { x: 0, z: 0, h: 0 };
+
+  function drive(v, dt) {
+    const leg = v.legs[0];
+    if (!leg) { v.v = 0; return; }
+    const left = leg.length - v.s, brake = Math.sqrt(2 * 3 * Math.max(0, left));
+    sampleRoad(leg, v.s, point); sampleRoad(leg, v.s + 5, later);
+    const bend = Math.abs(later.h - point.h) / 5, last = v.legs.length === 1 && left < 9 ? CREEP : FAST;
+    let target = Math.min(leg.reverse ? BACK : last * S.kit.drive, bend > 0.01 ? Math.sqrt(3.4 / bend) : FAST * S.kit.drive, brake + 0.4);
+    target *= Math.max(0.15, Math.cos(wrap(point.h - v.h)));     // turns on the spot before it drives off
+    const stop = leg.stops[v.stop];
+    if (stop && !leg.reverse) {
+      if (v.s > stop.s) v.stop++;
+      else if (stop.s - v.s < 22 && (laneBusy(stop.cross) && v.waited < LONG_WAIT)) { target = Math.min(target, Math.sqrt(2 * 3.5 * Math.max(0, stop.s - v.s - 1))); if (v.v < 0.2) v.waited += dt; }
+    }
+    if (!leg.reverse && tooClose(v)) target = 0;
+    v.v += Math.max(-7 * dt, Math.min(4 * dt, target - v.v));
+    v.s = Math.min(leg.length, v.s + v.v * dt);
+    sampleRoad(leg, v.s, point);
+    v.x = point.x; v.z = point.z;
+    v.h += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, wrap(point.h - v.h)));
+    if (v.s < leg.length - 0.05) return;
+    v.legs.shift(); v.s = 0; v.stop = 0; v.near = v.nextNear;
+    if (v.legs.length) return;
+    v.v = 0;
+    if (v.state === "out") { v.at = v.goal; v.task.state = "work"; }
+    if (v.state === "hook") { v.at = v.goal; v.state = "hooked"; }
+    if (v.state === "home") { v.near = null; v.pub.busy = false; v.pub.load = 0; }
+  }
+
+  // ---- tugs ----
+  const needsTug = c => !STAND_BY_ID[c.stand].through;
+  /** Calls a tug for a plane that is (nearly) ready. */
+  function callTug(c) {
+    if (c.tug || !needsTug(c)) return;
+    const area = areaOf(c.stand), v = vehicles.find(o => o.kind === "tug" && o.area === area && !o.pub.busy);
+    if (!v) return;
+    c.tug = v; v.pub.busy = true; v.state = "hook";
+    v.goal = { stand: c.stand, kind: "tug", size: c.size, type: c.type };
+    send(v, v.goal, null);
+  }
+  const tugReady = c => !needsTug(c) || c.tug?.state === "hooked";
+  function carryTug(c) {
+    const v = c.tug;
+    if (!v) return;
+    if (c.phase === "pushback" && c.wait === undefined) {
+      const reach = SIZES[c.size].nose + 4;
+      v.state = "push"; v.at = null;
+      v.x = c.x + Math.cos(c.h) * reach; v.z = c.z + Math.sin(c.h) * reach; v.h = c.h + Math.PI; v.v = c.v;
+    } else if (c.phase === "pushback" || c.phase === "taxiOut") {
+      v.at = { ...v.goal, pushed: true };
+      goHome(v); v.pub.busy = false;
+      c.tug = null;
+    }
+  }
+
+  return {
+    start, tugReady, callTug,
+    finish(c) { c.serviced = true; },
+    waiting: () => jobs.reduce((sum, job) => sum + job.tasks.filter(task => task.state === "wait").length, 0),
+    step(dt) {
+      for (const v of vehicles) { v.prev.x = v.x; v.prev.z = v.z; v.prev.h = v.h; }
+      for (let i = jobs.length - 1; i >= 0; i--) stepJob(jobs[i], dt);
+      if (S.step % 6 === 0) for (const v of vehicles) if (!v.pub.busy) nextTask(v);
+      for (const v of vehicles) drive(v, dt);
+      for (const c of S.planes) {
+        if (c.phase === "parked" && c.serviced && !c.done && S.t >= (c.row.depAt ?? 0) - 45) { c.phase = "ready"; setWant(S, c, "push"); }
+        if (c.phase === "ready") callTug(c);
+        else if (c.tug) carryTug(c);
+      }
+    },
+    publish(f) {
+      for (const v of vehicles) {
+        const o = v.pub, p = v.prev;
+        o.x = p.x + (v.x - p.x) * f; o.z = p.z + (v.z - p.z) * f; o.h = wrap(p.h + wrap(v.h - p.h) * f); o.speed = v.v;
+      }
     },
   };
 }
