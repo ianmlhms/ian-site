@@ -191,3 +191,4 @@ New Luxembourgish texts, round 3 (`extra/i18n/lb.js`, `i18n/lb.js`):
 - `howto.fuel.keys.1`: Feiler: de Camion fiert dohin.
 - `howto.fuel.keys.2`: Halt op der grénger Plaz beim Fligel.
 - `howto.fuel.keys.3`: Hal d’Espace-Tast, looss am grénge Feld lass.
+- At the launch in the arcade: SCORE_FORMATS.findel (points) in pixelbreak-records.js, see commit on branch findel-shop.
