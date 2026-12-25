@@ -804,9 +804,9 @@
   function tramSkinMats() {
     const gloss = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0, side: T.DoubleSide, envMap: streetTexture(), envMapIntensity: GLOSS_ENV });
     const film = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false });   // the coloured film of the doors, one-sided: from the saloon they are clear glass
-    film.color.setScalar(FILM_DAY); film.userData.film = true;
+    film.color.setScalar(FILM_DAY); film.userData.bake = 'film';
     const nose = new T.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.95, metalness: 0, side: T.BackSide });                                    // the inside of the shell, seen through the windows of the cab
-    gloss.userData.gloss = true;
+    gloss.userData.bake = 'gloss';
     return { gloss, film, nose };
   }
   const LT = window.LuxTram;
@@ -2235,7 +2235,7 @@
     if (!S0) { warn('unknown model ' + model); return create({ ...cfg, model: 'emu' }, opts); }
     const livery = { body: '#e7e8ea', accent: '#c8312b', stripe: '#1b3a6b', ...(cfg && cfg.livery), ...(opts.livery || {}) };
     const mats = trainMats();
-    if (model === 'tram') { const skin = tramSkinMats(); Object.assign(mats, skin); mats.own.push(...Object.values(skin)); mats.insideFwd.visible = false; Object.assign(mats.glassD, { metalness: 0, roughness: 0.08, envMap: streetTexture() }); }
+    if (model === 'tram') { const skin = tramSkinMats(); Object.assign(mats, skin); mats.own.push(...Object.values(skin)); mats.insideFwd.visible = false; mats.sh.userData.bake = 'saloon'; Object.assign(mats.glassD, { metalness: 0, roughness: 0.08, envMap: streetTexture() }); }
     const tramLook = model === 'tram'; // tram: darker windscreen tint and a dark cab lining (seen through the glass), like the real thing
     if (tramLook) { mats.glass.color.setHex(0x33434f); mats.glass.envMapIntensity = 0.2; mats.glass.metalness = 0.15; mats.glassD.envMapIntensity = GLOSS_ENV; mats.inside.color.setHex(0x4a4f56); mats.insideFwd.color.setHex(0x4a4f56); }
     const emitOff = tramLook ? 0x1d2024 : INSIDE_EMIT, emitOn = tramLook ? 0x6a6a68 : INSIDE_EMIT_ON;   // tram cab lights: a neutral lamp glow on the white lining (a warm one turned the cheeks pink at night)
