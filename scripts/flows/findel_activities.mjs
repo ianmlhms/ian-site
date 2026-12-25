@@ -2,10 +2,10 @@
  * FINDEL_ACT=takeoff,heli limits the run to some of them. FINDEL_PLAY=1 plays each one to its real end with a bot through mouse and keys
  * (about 8 minutes for all six) and then flies a practice landing and watches its replay (FINDEL_ACT=landing for that part alone). */
 import { runIfMain } from "./lib.mjs";
-const IDS = (process.env.FINDEL_ACT || "takeoff,pushback,snow,marshaller,heli,replay").split(",");
+const IDS = (process.env.FINDEL_ACT || "takeoff,pushback,snow,marshaller,heli,fuel,replay").split(",");
 const PLAY = process.env.FINDEL_PLAY === "1";
 const SIZES = [[390, 844], [844, 390], [820, 1180], [1180, 820]];
-const MONEY = { takeoff: [0, 250, 450, 700], pushback: [0, 220, 400, 620], snow: [0, 220, 420, 640], marshaller: [0, 200, 380, 580], heli: [0, 240, 440, 680], replay: [0, 0, 0, 0] };
+const MONEY = { takeoff: [0, 250, 450, 700], pushback: [0, 220, 400, 620], snow: [0, 220, 420, 640], marshaller: [0, 200, 380, 580], heli: [0, 240, 440, 680], fuel: [0, 200, 380, 580], replay: [0, 0, 0, 0] };
 
 /* Runs in the page: everything that covers something it must not. */
 function layoutProblems() {
@@ -44,6 +44,11 @@ async function botWants(id) {
     const t = window.bot(), p = x.project(t.targetX, 0, t.targetZ);
     return { at: { x: Math.max(8, Math.min(innerWidth - 8, p.x)), y: Math.max(150, Math.min(innerHeight - 8, p.y)) } };
   }
+  if (id === "fuel") {
+    const { fuelBot } = await import("/pb/findel/extra/fuel-sim.js"), b = fuelBot(ss), h = ss.plane.h;
+    // the truck goes the way the stick points on the screen
+    return b.aim ? { x: b.aim.x * Math.sin(h) - b.aim.z * Math.cos(h), y: -b.aim.x * Math.cos(h) - b.aim.z * Math.sin(h) } : { x: 0, y: 0, fuel: b.fuel };
+  }
   if (!files[id]) return {};
   const mod = await import(`/pb/findel/extra/${id}-sim.js`);
   return mod[files[id]](ss);
@@ -68,7 +73,13 @@ async function playToEnd({ page, id }) {
     const want = await page.evaluate(botWants, id);
     if (!want) break;
     if (id === "snow") { if (!down) { await page.mouse.move(want.at.x, want.at.y); await page.mouse.down(); down = true; } await page.mouse.move(want.at.x, want.at.y); }
-    else if (id === "marshaller") {
+    else if (id === "fuel") {
+      if (want.x || want.y) await stick(want.x, want.y);
+      else if (Boolean(want.fuel) !== Boolean(held)) {
+        await lift(); held = want.fuel;
+        if (want.fuel) { const b = await button(/Tanken|Fuel/).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); down = true; }
+      }
+    } else if (id === "marshaller") {
       const signal = want.signal === "straight" ? null : want.signal;
       if (signal !== held) {
         await lift(); held = signal;

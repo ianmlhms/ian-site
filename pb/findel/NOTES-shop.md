@@ -19,3 +19,7 @@ All under "the guided evenings" at the end of `i18n/lb.js` (spell-checked with l
 - Day card: one row per landing and take-off; back button and Escape.
 - findel_arcade still waits for the old day-1 landing sign (the airport now lands by itself).
 - New Luxembourgish to proofread: `sum.*`, `airport.paid/gained`, `day.arr/dep`, `theme.bonusLine/reward`, `tip.*`, `does.staff.*`, `extra.lockedTier`, `title.best` in i18n/lb.js.
+
+## Round 4
+- The arcade catalogue entry for Findel (not in the repo yet) needs `format:"findel"`, so the header record reads "… Punkten".
+- Goal money is only paid with the report; the one exception is an endless goal bought at level 6 (sim/endless.js applyEndlessGoals), which the wallet names.

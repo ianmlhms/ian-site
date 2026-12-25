@@ -145,3 +145,50 @@ Browser test: `FINDEL_PLAY=1 node scripts/flows/findel_activities.mjs` plays eac
 - `howto.push.keys.1`: Feil erop: den Trakter dréckt.
 - `howto.push.keys.2`: Dréck d’Feiler do hin, wou de wäisse Feil weist.
 - `howto.push.keys.3`: Um Enn léisst den Trakter eleng lass.
+
+## Job by hand "fuel" (extra/fuel.js): built, in the Activities list, not yet offered inside a day
+
+To connect it (files of the day, not touched here):
+- `sim/hands.js`: add `"fuel"` to `HAND_JOBS`; offer it when a parked plane needs fuel and no truck has started (`needs.fuel`); `FINISH.fuel` ends that plane's fuel task; add `fuel` to `LESSONS` if it gets a lesson sentence.
+- `main.js`: `const ACTIVITY = { …, fuel: 'fuel' }`. `handsOff()` already hides the airport's own truck at that plane. The preset it passes (`id: 'job'`, `type`, `standId`, `airline`) is all the job reads.
+- `ui/day.js`: `JOB_ICON.fuel = 'fuel'` (icon exists). `hand.fuel` and `howto.fuel.*` are in `i18n/`.
+- Pins / help texts that list the jobs need the fuel pump too.
+
+New Luxembourgish texts, round 3 (`extra/i18n/lb.js`, `i18n/lb.js`):
+- `extra.fuel.title`: Tanken
+- `extra.fuel.intro`: Fuer den Tankcamion bei de Fligel a tank bis an dat gréngt Feld.
+- `fuel.btn`: Tanken
+- `fuel.gauge`: Tank
+- `fuel.hint.drive`: Fuer op déi gréng Plaz.
+- `fuel.hint.left`: Nach {m} m
+- `fuel.hint.bump`: Lues! Do ass de Fliger.
+- `fuel.hint.hold`: Hal „Tanken“ gedréckt.
+- `fuel.hint.release`: Looss lass!
+- `fuel.end.good3`: Perfekt getankt!
+- `fuel.end.good2`: Gutt getankt!
+- `fuel.end.good1`: Voll, awer net genee.
+- `fuel.end.time`: Ze lues: de Fluchhafe mécht dat.
+- `fuel.end.idle`: Näischt gemaach: de Fluchhafe mécht dat.
+- `fuel.why.over`: Ze vill getankt.
+- `fuel.why.bump`: Du bass un de Fliger gestouss.
+- `pushback.job.left`: Nach {m} m
+- `marshaller.why.past`: {n} m ze wäit.
+- `marshaller.why.short`: {n} m ze kuerz.
+- `marshaller.why.side`: {n} m nieft der Linn.
+- `marshaller.why.turned`: {n}° schif.
+- `takeoff.why.centre`: Du waars net an der Mëtt.
+- `takeoff.why.rotate`: Zéi méi genee bei „Erop“.
+- `takeoff.why.gates`: Laanscht de Rumm geflunn.
+- `takeoff.hint.rotate`: Elo: dréck op „Erop“!
+- `pushback.end.good2`: Gutt, awer net ëmmer do gedréckt, wou de Feil weist.
+- `pushback.end.good1`: Ukomm, awer dacks niewent de Feil gedréckt.
+- `marshaller.end.good1`: Si steet.
+- `marshaller.end.far`: Keng Stären.
+- `hand.fuel`: Selwer tanken
+- `howto.fuel.touch.1`: Zéi mam Daum: de Camion fiert dohin.
+- `howto.fuel.touch.2`: Halt op der grénger Plaz beim Fligel.
+- `howto.fuel.touch.3`: Hal „Tanken“, looss am grénge Feld lass.
+- `howto.fuel.keys.1`: Feiler: de Camion fiert dohin.
+- `howto.fuel.keys.2`: Halt op der grénger Plaz beim Fligel.
+- `howto.fuel.keys.3`: Hal d’Espace-Tast, looss am grénge Feld lass.
+- At the launch in the arcade: SCORE_FORMATS.findel (points) in pixelbreak-records.js, see commit on branch findel-shop.

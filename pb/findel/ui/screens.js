@@ -103,7 +103,7 @@ export function daystart({ t, lang }, d = {}) {
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${weekBanner}${themeBanner}${endlessBanner}
     ${airline ? `<div class="fi-newair" data-airline="${esc(airline)}">${icon('contract')}<div><small>${esc(t('day.new'))}</small><b>${esc(AIRLINE_NAMES[airline] ?? airline)}</b></div></div>` : ''}
-    ${moves.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol class="fi-moves" tabindex="0">${moves.map(m => flightRow(t, lang, m)).join('')}</ol></div>` : ''}
+    ${moves.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol class="fi-moves" tabindex="0">${moves.map(m => flightRow(t, lang, m)).join('')}</ol>${moves.length > 4 ? `<small class="fi-moves-more">${esc(t('day.scroll', { n: moves.length }))} ↓</small>` : ''}</div>` : ''}
     <div class="fi-actions">${button('go', t('day.go'), { cls: 'primary big', ico: 'takeoff' })}</div>
   </div>`;
 }

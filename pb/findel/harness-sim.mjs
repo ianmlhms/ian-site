@@ -81,25 +81,32 @@ const PLAYERS = {
   idle: () => null,
   good: random => both(createAutopilot({ react: 1.5, random }), createHander("good", random)),
   hands: random => both(createAutopilot({ react: 0.6, random }), createHander("hands", random)),
+  one: random => both(createAutopilot({ react: 1.5, random }), createHander("one", random)),
+  two: random => both(createAutopilot({ react: 1.5, random }), createHander("two", random)),
+  botch: random => createHander("botch", random),
   leaver: random => both(createAutopilot({ react: 2.5, random }), createHander("leaver", random)),
 };
 const both = (a, b) => sim => { a(sim); return b(sim); };
 /** Takes the "do it yourself" offers. "clumsy" takes half of them, badly and slowly; "leaver" opens each and walks away. */
+const ONLY_JOBS = { one: 1, two: 2, botch: 1 };                  // somebody who does a job or two and then watches
 function createHander(kind, random) {
+  let taken = 0;
   const open = new Map();                                          // plane id -> { job, at }
   return sim => {
     const moved = [];
     for (const p of sim.state.planes) {
       if (!p.hand || open.has(p.id)) continue;
+      if (ONLY_JOBS[kind] && (taken >= ONLY_JOBS[kind] || open.size)) continue;
       if (kind === "clumsy" && random() < 0.25) { open.set(p.id, { job: p.hand, at: Infinity }); continue; }
       const job = p.hand, started = sim.command(job === "fly" ? { type: "flyStart", plane: p.id } : { type: "handStart", plane: p.id, job }).ok;
+      if (started) taken++;
       if (started) open.set(p.id, { job, at: sim.state.t + (kind === "hands" ? 0 : kind === "good" ? 1 : kind === "leaver" ? 2 : 5) });
     }
     for (const [id, { job, at }] of open) {
       if (at === Infinity) { if (sim.state.planes.find(p => p.id === id)?.hand !== job) open.delete(id); continue; }
       if (sim.state.t < at) continue;
       open.delete(id);
-      const done = kind === "hands" || kind === "good" || (kind === "clumsy" && random() < 0.8), stars = kind === "hands" ? 3 : kind === "good" ? 2 + (random() < 0.5 ? 1 : 0) : 1;
+      const done = kind !== "leaver" && (kind !== "clumsy" || random() < 0.8), stars = kind === "hands" ? 3 : kind === "botch" ? 0 : kind === "clumsy" ? 1 : 2 + (random() < 0.5 ? 1 : 0);
       const answer = sim.command(job === "fly" ? { type: "flyEnd", plane: id, result: { landed: done, stars, dist: 350 } } : { type: "handEnd", plane: id, job, result: { stars, done } });
       if (job === "fly" || (answer.ok && done)) moved.push(id);                       // it may now be somewhere else
     }
@@ -430,6 +437,29 @@ section("hands", () => {
     check(new Set(rows.map(r => r.flight)).size === rows.length, "a flight number twice");
   }
 
+  // The fuel truck: never on day one, at most twice a day; a good one fills the tank, a botched or ignored one is done by the airport.
+  const seen = {};
+  for (const day of [1, 2, 3, 5, 8]) for (const stars of [3, 0, null]) {
+    const sim = createSim({ save: { ...newCareer(), day }, seed: 5 }), play = createAutopilot(), offers = new Set();
+    for (let i = 0; i < 60000 && !sim.state.over; i++) {
+      if (i % 10 === 0) play(sim);
+      sim.step(1 / 30);
+      for (const p of sim.state.planes) if (p.hand === "fuel" && !offers.has(p.id)) {
+        offers.add(p.id);
+        if (stars === null) continue;
+        const money = sim.state.dayMoney;
+        check(sim.command({ type: "handStart", plane: p.id, job: "fuel" }).ok, `day ${day}: the fuel job does not start`);
+        for (let k = 0; k < 90; k++) sim.step(1 / 30);
+        check(sim.command({ type: "handEnd", plane: p.id, job: "fuel", result: { stars, done: true } }).ok, `day ${day}: the fuel job does not end`);
+        check(stars ? sim.state.dayMoney > money : sim.state.dayMoney < money, `day ${day}, ${stars} stars: paid ${sim.state.dayMoney - money}`);
+      }
+    }
+    (seen[day] ??= []).push(offers.size);
+    check(sim.state.over && offers.size <= 2 && (day > 1 || !offers.size), `day ${day}, ${stars}: over ${sim.state.over}, ${offers.size} fuel offers`);
+    if (day > 1) check(offers.size >= 1, `day ${day}: no fuel offer`);
+  }
+  console.log(`  fuel offers per day (good/botched/ignored): ${Object.entries(seen).map(([day, list]) => `day ${day}: ${list.join("/")}`).join(", ")}`);
+
   const RESULT = { marshal: ["parked", "taxiIn"], push: ["taxiOut", "pushback"], takeoff: ["climb", "lineup"] };
   for (const [job, [after]] of Object.entries(RESULT)) {
     for (const result of [{ stars: 3, done: true }, { stars: 0, done: true }, { stars: 3, done: false }, null, { stars: "x", done: "yes" }]) {
@@ -448,7 +478,7 @@ section("hands", () => {
       if (done) {
         const stars = Number(result.stars) || 0;
         if (stars || job === "marshal") check(job === "push" ? ["pushback", "taxiOut"].includes(plane.phase) : plane.phase === after, `${text}: now ${plane.phase}`);
-        check(sim.state.stats.hands === hands + 1 && (stars ? sim.state.stats.handMoney > money : sim.state.stats.handMoney === money), `${text}: paid wrongly or not counted`);
+        check(sim.state.stats.hands === hands + 1 && (stars ? sim.state.stats.handMoney > money : sim.state.stats.handMoney < money), `${text}: paid wrongly or not counted`);
         if (!stars) check(plane.trouble && sim.state.chain === 0 || plane.trouble, `${text}: nothing to see for a botched job`);
       } else check(sim.state.stats.hands === hands, `${text}: left, but counted`);
       check(!sim.command({ type: "handEnd", plane: id, job, result }).ok, `${text}: ended twice`);
@@ -669,20 +699,22 @@ section("guide", () => {
 
 // ---- playing against watching ----
 section("worth", () => {
-  const WHO = ["idle", "clumsy", "good", "hands"];                              // "hands" is the perfect player
-  const sum = () => Object.fromEntries(WHO.map(w => [w, { money: 0, stars: 0 }]));
+  const WHO = ["idle", "one", "two", "botch", "clumsy", "good", "hands"];      // "hands" is the perfect player
+  const sum = () => Object.fromEntries(WHO.map(w => [w, { money: 0, stars: 0, job: 0 }]));
   const rows = [];
   const add = (row, who, report, label) => {
-    row[who].money += report.money; row[who].stars += report.stars;
+    row[who].money += report.money; row[who].stars += report.stars; row[who].job += report.hands.money;
     const parts = Object.values(report.parts).reduce((a, b) => a + b, 0);
     check(parts === report.money, `${label} ${who}: parts add up to ${parts}, money ${report.money}`);
     if (who === "idle") {
       check(report.stars === 1 && !report.tips.includes("perfect"), `${label}: doing nothing gives ${report.stars} stars`);
       check(Object.values(report.airlines).every(a => !a.cleanDay), `${label}: doing nothing makes a clean day`);
     }
+    if (who === "two" && report.hands.count >= 2) check(report.stars >= 2, `${label}: two good jobs give ${report.stars} stars (${report.why})`);
+    if (who === "botch") check(report.stars <= 2 && report.parts.hands < 0, `${label}: a botched first job gives ${report.stars} stars, ${report.parts.hands}`);
   };
   // A new career, day 1 to 10, each player buying what the guide says.
-  const byDay = [];
+  const byDay = [], MUST_AFFORD = { idle: 1, two: 3, clumsy: 3, good: 3, hands: 3 };
   for (const who of WHO) {
     let career = newCareer();
     for (let day = 1; day <= 10; day++) {
@@ -690,10 +722,9 @@ section("worth", () => {
       add(byDay[day - 1] ??= sum(), who, r, `day ${day}`);
       career = applyReport(career, r).career;
       const want = introOf(career).buyFirst;
-      if (day <= 5) {
-        check(want && blockedBy(career, want) === null, `${who}, evening ${day}: ${career.money} does not buy ${want}`);
-        career = buy(career, want);
-      }
+      if (!want) continue;
+      if (day <= (MUST_AFFORD[who] ?? 0)) check(blockedBy(career, want) === null, `${who}, evening ${day}: ${career.money} does not buy ${want}`);
+      if (blockedBy(career, want) === null) career = buy(career, want);
     }
   }
   const total = sum();
@@ -704,13 +735,16 @@ section("worth", () => {
     for (const day of [5, 7, 10]) for (const who of WHO) add(row, who, playDay({ save: careerAt(tier), day, seed: tier + day }, who, { watch: false }).report, `tier ${tier} day ${day}`);
     rows.push([`tier ${tier}`, row, 3]);
   }
-  console.log("  day    idle  clumsy    good perfect   stars i/c/g/p");
-  byDay.forEach((d, i) => console.log(`  ${String(i + 1).padStart(3)} ${WHO.map(w => String(d[w].money).padStart(7)).join(" ")}   ${WHO.map(w => d[w].stars).join("/")}`));
+  console.log(`  day ${WHO.map(w => w.padStart(7)).join(" ")}  job%   stars`);
+  byDay.forEach((d, i) => {
+    const share = d.one.job / d.two.money;                                   // one job, of an ordinary day's money
+    console.log(`  ${String(i + 1).padStart(3)} ${WHO.map(w => String(d[w].money).padStart(7)).join(" ")}  ${(share * 100).toFixed(0).padStart(3)}%   ${WHO.map(w => d[w].stars).join("/")}`);
+    if (i) check(share >= 0.15 && share <= 0.25, `day ${i + 1}: one job is ${(share * 100).toFixed(0)}% of the day`);
+  });
   for (const [label, row, days] of rows) {
     const ratio = w => row[w].money / row.idle.money;
-    console.log(`  ${label.padEnd(10)} clumsy ${ratio("clumsy").toFixed(2)}x, good ${ratio("good").toFixed(2)}x, perfect ${ratio("hands").toFixed(2)}x, stars ${WHO.map(w => (row[w].stars / days).toFixed(1)).join("/")}`);
-    check(ratio("clumsy") >= 1.2 && ratio("clumsy") <= 1.405, `${label}: clumsy ${ratio("clumsy").toFixed(2)}x, want 1.2 to 1.4`);
-    check(ratio("good") >= 1.78 && ratio("good") <= 2.205, `${label}: good ${ratio("good").toFixed(2)}x, want 1.8 to 2.2`);
+    console.log(`  ${label.padEnd(10)} ${WHO.slice(1).map(w => `${w} ${ratio(w).toFixed(2)}x`).join(", ")}; stars ${WHO.map(w => (row[w].stars / days).toFixed(1)).join("/")}`);
+    check(ratio("two") >= 1.4, `${label}: two jobs ${ratio("two").toFixed(2)}x`);
   }
 });
 
@@ -792,15 +826,15 @@ section("specials", () => {
     const t = TYPES[id];
     check(!!t && t.special && SIZES[t.size] && t.app > 60 && t.rot > 50 && t.needs, `special type ${id} invalid`);
   }
-  // Off by default, and never on tier 1 even when enabled.
+  // Off by default. The small airport gets one visitor now and then from day 5 on, never before.
   for (let tier = 1; tier <= 6; tier++) {
     const def = createSim({ save: careerAt(tier), day: 5, seed: 2 }).state.schedule;
     const off = createSim({ save: careerAt(tier), day: 5, seed: 2, specials: false }).state.schedule;
     check(JSON.stringify(def) === JSON.stringify(off), `tier ${tier}: default differs from specials:false`);
-    check(!def.some(r => SPECIAL_TYPES.includes(r.type)), `tier ${tier}: special appeared with specials off`);
+    check(def.filter(r => SPECIAL_TYPES.includes(r.type)).length <= (tier === 1 ? 1 : 0), `tier ${tier}: special appeared with specials off`);
   }
   for (let seed = 1; seed <= 12; seed++) {
-    check(!createSim({ save: careerAt(1), day: 5, seed, specials: true }).state.schedule.some(r => SPECIAL_TYPES.includes(r.type)), `tier 1 spawned special on seed ${seed}`);
+    check(!createSim({ save: careerAt(1), day: 4, seed, specials: true }).state.schedule.some(r => SPECIAL_TYPES.includes(r.type)), `day 4 spawned special on seed ${seed}`);
   }
   // Find seeds producing each special type on tiers 2..6 and fly full watched days on both dirs.
   const seen = new Set();

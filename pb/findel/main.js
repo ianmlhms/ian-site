@@ -217,7 +217,7 @@ async function start() {
     welcome = signed; signed = null;
   }
   function begin() {
-    mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel' } : null);
+    mode = 'day'; paused = false; speed = ui.speed || 1; setBoard(kind === 'week' ? { id: 'findel-week', name: 'Findel', format: 'findel' } : null);
     if (window.Arcade) window.Arcade.startRun(); runTicket = {};
     ui.screen('hud', { career: activeCareer() }); ui.hud(sim.state, activeCareer());
     rig.enabled = true; sim.step(0.034); actors.update(sim.state, 0, 0);
@@ -277,6 +277,11 @@ async function start() {
     if (job === 'push') return { ...base, standId: p.stand, boost: 1.5, limit: 40 };
     return { ...base, order: 1, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
   };
+  /** a job by hand draws its own tug and truck: the airport's vehicles at that plane stay out of the picture */
+  const handsOff = (state) => {
+    const p = hand && hand.job !== 'fly' && plane(hand.id);
+    return p ? { ...state, vehicles: state.vehicles.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) > 70) } : state;
+  };
   const handFree = () => mode === 'day' && !paused && !flyFlow.flying && !extraFlow.active && !fading;
   function startHand(id, again = false) {
     if (!handFree()) return; const p = plane(id); if (!p?.hand) return;
@@ -303,7 +308,7 @@ async function start() {
     paused = true;
     fade(() => {
       ui.screen('none'); rig.enabled = false; actors.planes.hidden.add(id);
-      actors.update({ ...sim.state, vehicles: sim.state.vehicles.filter((v) => Math.hypot(v.x - p.x, v.z - p.z) > 70) }, 0, 0);
+      actors.update(handsOff(sim.state), 0, 0);
       extraFlow.start(ACTIVITY[job], null, { preset, done: (res) => {
         const done = Boolean(res), stars = !done || res.facts?.retry ? 0 : res.stars;   // out of time: the airport tries again, nothing earned
         fade(() => { backToDay(id, { type: 'handEnd', plane: id, job, result: { stars, done } }, stars || null); if (!stars) ui.toast('helped'); }, { supersede: true });
@@ -634,7 +639,7 @@ async function start() {
       world.life(state);
       if (welcome) { const p = state.planes.find((q) => q.airline === welcome && q.phase === 'taxiIn' && q.speed > 4); if (p && world.salute(p)) welcome = null; }      // a new airline's first plane gets the water arch
     }
-    env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env, stage.view || stage.camera);
+    env.update(real, stage.view || stage.camera); actors.update(handsOff(state), dt, real); world.update(real, env, stage.view || stage.camera);
     if (state && mode === 'day' && !isFlying && !hand) {
       const slow = (hudTick += real) > 0.1;
       pinProj.update(state); drawChoices(state, slow); watchOffer(state); direct(state);

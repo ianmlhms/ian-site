@@ -27,3 +27,19 @@
 - With many planes two of the same airline and type can stand side by side.
 
 Test: `node pb/findel/harness-sim.mjs` (about 50 s, three processes; `--only=worth` or `--only=days --all-days` for one part).
+
+## Round 3: a job you can feel
+
+- **Job money** (`score.js`): a 2 or 3 star job pays one round number, `jobValue` = 18.5 % of the day's fees + 70 per tier, to the next 50. One star pays a third, a botched job (0 stars, played) costs a quarter. From the 5th well done job of a day on it pays a quarter (shortcut, keeps progression in the old range).
+- **Watching**: flights pay 55 % of their fee. The evening `yourWork` bonus is gone. `topUp` exists on day 1 only and covers the watching part, jobs come on top.
+- **First job**: botched or ignored → at most two stars (`report.firstBad`). Day 1: somebody who tried gets at least two.
+- **Goals**: money goals are only paid with a day's report (nothing lands silently after shopping).
+- **Events**: from day 2; hand-written days get at most two small ones; no kind (or weather twin) twice a day.
+- **Day 3**: `state.weatherHint = "snow"`. The screen has to show it.
+- **Visitor**: helicopter or jet may come from day 5 at tier 1.
+- **First departure** of a generated day: planned at second 75 or later.
+- **Shop**: evenings 1–5 are vehicles, stand, airline, looks, bigger airport/stand. The dispatcher is advised after evening 5 from tier 2. `effectOf` counts the next day's real flight list and returns `nearStands` (+12 % pay next to the terminal).
+
+## The fuel job inside the day
+
+Offered on a parked plane whose fuel task no truck is working on yet; from day 2, at most twice a day, 8 s or more after the last offer. While it stands or is being done the airport's truck stays away. Done: the fuel task ends. Botched: costs like the others, the airport's truck may start 8 s later. Ignored or left: the truck comes. Lesson id `fuel` (screen text `lesson.fuel` needed).

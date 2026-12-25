@@ -43,11 +43,13 @@ export function resolveWeather(id, weather) {
   return def.swap ? EVENT_BY_ID[def.swap] : def;
 }
 
+const TWIN = { latePax: "deice", deice: "latePax", schoolTerrace: "teddyBear", teddyBear: "schoolTerrace" };
 const TEAM_SEATS = 30;        // a sports team does not fly in the rescue helicopter
 const landUrgent = c => c.want === "land" && (c.toGo / Math.max(60, c.v)) < 14;
 
-export function createEvents(S, { weather = "sun", quiet = false } = {}) {
-  const list = S.state.events;
+/** `gentle`: the hand-written days get two small things at most, none that holds a plane or the runway. */
+export function createEvents(S, { weather = "sun", quiet = false, gentle = false } = {}) {
+  const list = S.state.events, used = new Set(), most = gentle ? 2 : PER_DAY;      // never the same kind twice in a day
   let next = quiet ? Infinity : S.rng.range(55, 95), nextId = 1, quietWait = quiet ? Infinity : S.rng.range(QUIET_MIN, QUIET_MAX);
 
   function begin(rawId, c, x, z) {
@@ -63,6 +65,8 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
     Object.defineProperty(event, "c", { value: c, enumerable: false });
     Object.defineProperty(event, "def", { value: def, enumerable: false });
     list.push(event);
+    used.add(def.id);
+    used.add(TWIN[def.id] ?? def.id);      // both halves of a weather pair, so that weather never changes what else may come
     if (c) { c.event = event; }
     else if (def.effect === "blockRunway") S.runway.blocked = true;
     S.emit("eventStart", c, { kind: def.id, place: def.place, event: event.id, x, z, optional: def.optional, choices: choiceIds });
@@ -95,12 +99,14 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
   function tryRegular() {
     const roll = S.rng.next(), pick = S.rng.next();
     if (list.length || S.t > DAY_SECONDS - 40) return false;
-    if (roll < 0.16) {
+    if (gentle) return tryOptional(1, pick);
+    const has = id => used.has(id);
+    if (roll < 0.16 && !has("bird")) {
       if (S.runway.busyBy !== null || nextDecision(S) < 24) return false;
       begin("bird", null, xOf(S.dir, 900 + 500 * pick), pick * 20 - 10);
       return true;
     }
-    if (roll < 0.36) {
+    if (roll < 0.36 && !has("latePax")) {
       const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && TYPES[c.type].pax > 0
         && (c.phase === "ready" || (c.phase === "parked" && c.job && c.pub.service.pax > 0.65)));
       if (!fits.length) return false;
@@ -108,14 +114,14 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
       begin("latePax", c, c.x, c.z);
       return true;
     }
-    if (roll < 0.52) {
+    if (roll < 0.52 && !has("bagCart")) {
       const fits = S.planes.filter(c => !c.event && !c.pushAsked && c.row.depAt !== null && c.job && c.pub.service.bags > 0.1 && c.pub.service.bags < 0.7);
       if (!fits.length) return false;
       const c = fits[Math.floor(pick * fits.length)];
       begin("bagCart", c, c.x, c.z);
       return true;
     }
-    return tryOptional((roll - 0.52) / 0.48, pick);
+    return tryOptional(Math.max(0, roll - 0.52) / 0.48, pick);
   }
 
   /** Small optional event (plane-based or standalone at terminal/terrace/apron) that adds life and fills quiet stretches. */
@@ -124,18 +130,18 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
     if (S.planes.some(landUrgent)) return false;
     const parked = S.planes.filter(c => !c.event && !c.want && !c.pushAsked && c.row.depAt !== null && c.phase === "parked" && c.job);
     const paxParked = parked.filter(c => TYPES[c.type].pax > 0), teamParked = paxParked.filter(c => TYPES[c.type].pax >= TEAM_SEATS);
-    if (roll < 0.55 && parked.length) {
-      const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && teamParked.length ? "sportsTeam" : "medPriority";
+    const kind = roll < 0.2 && paxParked.length ? "vip" : roll < 0.38 && teamParked.length ? "sportsTeam" : "medPriority";
+    if (roll < 0.55 && parked.length && !used.has(kind)) {
       const pool = kind === "medPriority" ? parked : kind === "sportsTeam" ? teamParked : paxParked;
       const c = pool[Math.floor(pick * pool.length)];
       begin(kind, c, c.x, c.z);
       return true;
     }
-    const standalones = ["schoolTerrace", "teddyBear", "bagJam"];
-    const kind = standalones[Math.floor(pick * standalones.length)];
-    const def = resolveWeather(kind, weather);
+    const standalones = ["schoolTerrace", "teddyBear", "bagJam"].filter(id => !used.has(id));
+    if (!standalones.length) return false;
+    const def = resolveWeather(standalones[Math.floor(pick * standalones.length)], weather);
     const [bx, bz] = PLACE_POS[def.place];
-    begin(kind, null, bx + (pick - 0.5) * 14, bz + (roll - 0.5) * 8);
+    begin(def.id, null, bx + (pick - 0.5) * 14, bz + (roll - 0.5) * 8);
     return true;
   }
 
@@ -160,7 +166,7 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
         if (!event.solving) S.score.missedEvent(event.c, event.optional);
         end(event, event.solving);
       }
-      if (quiet || S.step % 30 || nextId > PER_DAY) return;
+      if (quiet || S.step % 30 || nextId > most) return;
       if (S.t >= next && tryRegular()) {
         next = S.t + EVERY[S.kit.tier] * S.kit.events * S.rng.range(0.75, 1.25);
         return;

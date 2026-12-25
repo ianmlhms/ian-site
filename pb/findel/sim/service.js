@@ -89,13 +89,16 @@ export function createService(S) {
     if (!nextTask(v)) goHome(v);
   }
   function goHome(v) { send(v, { area: v.area, slot: v.slot }); v.state = "home"; }
+  /** waits for a truck: not while the player has it in hand, nor right after they botched it */
+  const open = (t, kind) => t.kind === kind && t.state === "wait" && !t.hand && !(t.holdUntil > S.t);
+  const fuelOf = c => c.job?.tasks.find(t => t.kind === "fuel");
   const idle = (kind, area) => { let n = 0; for (const v of vehicles) if (v.kind === kind && v.area === area && !v.pub.busy) n++; return n; };
   let contested = null;
   function nextTask(v) {
     if (v.kind === "tug") return false;
     let job = null, second = null;
     for (const j of jobs) {
-      if (j.area !== v.area || !j.tasks.some(t => t.kind === v.kind && t.state === "wait")) continue;
+      if (j.area !== v.area || !j.tasks.some(t => open(t, v.kind))) continue;
       if (!job || (j.first === v.kind && job.first !== v.kind)) { second = job; job = j; } else second ??= j;
     }
     if (!job) return false;
@@ -104,7 +107,7 @@ export function createService(S) {
       contested = { kind: v.kind, a: job.plane, b: second.plane };
       return false;
     }
-    const task = job.tasks.find(t => t.kind === v.kind && t.state === "wait"), c = job.plane;
+    const task = job.tasks.find(t => open(t, v.kind)), c = job.plane;
     task.state = "coming"; task.vehicle = v; v.task = task; v.pub.busy = true; v.pub.load = v.kind === "bags" ? 1 : 0.5;
     v.state = "out"; v.goal = { stand: c.stand, kind: v.kind, size: c.size, type: c.type };
     send(v, v.goal, c.id);
@@ -210,6 +213,16 @@ export function createService(S) {
       for (const v of vehicles) if (v.kind === kind && !v.pub.busy) nextTask(v);
     },
     finish(c) { c.serviced = true; },
+    /** The plane still needs fuel and no truck has started on it. */
+    wantsFuel: c => ["wait", "coming"].includes(fuelOf(c)?.state),
+    /** The player's truck: the airport's own one turns away. */
+    holdFuel(c) {
+      const task = fuelOf(c), v = task.vehicle;
+      task.hand = true; task.vehicle = null; task.state = "wait";
+      if (v) leave(v);
+    },
+    releaseFuel(c, wait = 0) { const task = fuelOf(c); if (task) { task.hand = false; task.holdUntil = S.t + wait; } },
+    fuelled(c) { Object.assign(fuelOf(c), { hand: false, state: "work", left: 0 }); },
     waiting: () => jobs.reduce((sum, job) => sum + job.tasks.filter(task => task.state === "wait").length, 0),
     step(dt) {
       for (const list of [vehicles, pax.buses]) for (const v of list) { v.prev.x = v.x; v.prev.z = v.z; v.prev.h = v.h; }

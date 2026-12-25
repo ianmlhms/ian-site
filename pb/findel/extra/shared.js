@@ -317,7 +317,7 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
       btn.type = 'button';
       btn.className = `fx-btn${cls ? ' ' + cls : ''}`;
       btn.textContent = label;
-      if (onClick) onEl(btnOffs, btn, 'click', (e) => { e.stopPropagation(); onClick(); });
+      if (onClick) onEl(btnOffs, btn, 'click', (e) => { e.stopPropagation(); onClick(e); });
       if (onHold) {
         let heldId = null;
         const down = (e) => {

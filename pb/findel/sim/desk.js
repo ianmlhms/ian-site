@@ -173,6 +173,11 @@ export function createDesk(S) {
     else P.lineUp(S, d);
   }
 
+  function fuel(c) {
+    if (c.hand || c.passed.fuel || c.event || c.ask || !S.service.wantsFuel(c)) return;
+    if (S.hands.fuelDue()) S.hands.offer(c, "fuel");
+  }
+
   function marshal(c) {
     if (c.hand || S.hands.cur?.c === c || c.passed.marshal || !c.mover || c.mover.res < c.mover.goal) return;
     const left = c.track.length - c.s;
@@ -228,6 +233,7 @@ export function createDesk(S) {
         if ((c.phase === "landing" || c.phase === "rollout" || c.phase === "taxiIn") && !c.stand) stand(c);
         else if (c.phase === "taxiIn") marshal(c);
         else if (c.phase === "ready") ready(c);
+        else if (c.phase === "parked") fuel(c);
         else if (atHold(c)) holding(c);
       }
       // Arrivals answer their own questions too.

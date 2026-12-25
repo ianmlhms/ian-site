@@ -229,7 +229,10 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
     if (job) {   // every ending says why; no STOPP of the player's own or a bad stop: no stars, nothing paid
       const n = stopped && !ss.overshot ? res.stars : 0;
       const why = ss.overshot ? 'over' : !stopped ? 'idle' : n ? `good${n}` : 'far';
-      hud.setHint(tr(`marshaller.end.${why}`));
+      // under three stars: name the biggest miss
+      const f = res.facts, miss = [[ss.s < 0 ? 'past' : 'short', f.stopErr, 0.85], ['side', f.latErr, 0.9], ['turned', f.angleDeg, 6]].sort((x, y) => y[1] / y[2] - x[1] / x[2])[0];
+      const because = !ss.overshot && stopped && n < 3 && miss[1] > miss[2] ? ` ${tr(`marshaller.why.${miss[0]}`, { n: miss[0] === 'turned' ? Math.round(miss[1]) : miss[1].toFixed(1) })}` : '';
+      hud.setHint(tr(`marshaller.end.${why}`) + because);
       // shortcut: the whistle is three of the game's beeps, give audio/ a real whistle sound when it gets one
       if (ss.overshot) [0, 180, 360].forEach((ms) => whistles.push(setTimeout(() => audio?.play?.('beep'), ms)));
       ending = { left: 2.6, res: n ? res : null };

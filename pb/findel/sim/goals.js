@@ -67,7 +67,8 @@ export function checkGoals(career, report = null, unlocked = career?.goals ?? []
 
 /** Pure helper returning a new career with newly unlocked goal IDs and reward money applied. */
 export function applyGoals(career, report = null) {
-  const fresh = checkGoals(career, report);
+  // Money is only paid with a day's report, where it shows; anything bought or flown in between waits for the evening.
+  const fresh = checkGoals(career, report).filter(g => report?.flights !== undefined || !g.reward.money);
   if (!fresh.length) return { career, unlocked: [], money: 0 };
   const money = fresh.reduce((sum, g) => sum + g.reward.money, 0);
   const unlocked = fresh.map(g => g.id);

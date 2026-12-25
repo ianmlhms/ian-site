@@ -495,7 +495,7 @@ for (const lang of ['lb', 'en']) {
 
   // practice activities tab + extraResult screen
   const actHtml = S.practice(ctx, { tab: 'activities', tier: 2, extras: { pushback: { prop: 3 } } });
-  assert.equal((actHtml.match(/class="fi-ex-card"/g) ?? []).length, 6, `${lang} practice activities renders 6 cards`);
+  assert.equal((actHtml.match(/class="fi-ex-card"/g) ?? []).length, 7, `${lang} practice activities renders 7 cards`);
   assert.ok(actHtml.includes('data-a="practiceTab" data-v="activities"') && actHtml.includes('data-a="extraStart" data-id="takeoff"'), `${lang} activities tab has takeoff`);
   assert.ok(actHtml.includes('data-locked="true"') && actHtml.includes(t('extra.lockedTier', { n: 3 })), `${lang} tier 3 activity locked at tier 2`);
   const exResHtml = extraResult(ctx, {

@@ -63,7 +63,7 @@ export function report({ t }, d = {}) {
   const money = moneyParts(d, unlocked), sum = moneySum(t, d, money);
   const toShop = d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow', icoCls: 'flip' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' });
   // what was missing for the next star
-  const why = r.why ? `<p class="fi-why">${esc(t(`stars.${r.why}`, { n: percent(r.share ?? 0) }))}</p>` : '';
+  const why = r.why ? `<p class="fi-why">${esc(r.firstBad && (r.stars ?? 1) === 2 ? t('why.firstJob') : t(`stars.${r.why}`, { n: percent(r.share ?? 0) }))}</p>` : '';
   if (!d.week && (d.day ?? 1) <= SIMPLE_EVENINGS) {
     const well = r.goArounds === 0 ? 'noGoAround' : percent(r.onTime ?? 0) >= 80 ? 'onTime' : percent(r.happy ?? 0) >= 80 ? 'happy' : 'done';
     return `<div class="fi-sheet fi-narrow fi-result fi-simple">
