@@ -28,6 +28,7 @@ const SFX = {
   reverse: (c, n, o) => burst(c, n, o, { dur: 3.2, gain: 0.35, type: 'lowpass', freq: 1500, to: 300, attack: 0.5 }),
   goAround: (c, n, o) => chime(c, o, [74, 70], 0.18, 0.13, 0.5),
   beep: (c, n, o) => tone(c, o, { freq: 1050, dur: 0.18, gain: 0.07, wave: 'square' }),
+  thunder: (c, n, o) => burst(c, n, o, { at: c.currentTime + 0.4, dur: 2.6, gain: 0.55, type: 'lowpass', freq: 420, to: 90, attack: 0.08 }),
   event: (c, n, o) => chime(c, o, [81, 81], 0.16, 0.12, 0.3),
 };
 const ALIAS = { landed: 'touchdown', money: 'coin', serviceDone: 'success', parked: 'success', departed: 'success', chain: 'coin',

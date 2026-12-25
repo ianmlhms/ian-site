@@ -1,6 +1,7 @@
 // The calm top of the screen (clock, money, streak, pause/speed) and the foldable list of the next flights.
 import { el, esc, clockText, moneyText, setFlaps } from './dom.js';
 import { icon } from './icons.js';
+import { cityName } from '../i18n/index.js';
 
 const DAY_START = 6 * 60, DAY_END = 23 * 60;
 const SPEEDS = [1, 2, 3];
@@ -11,7 +12,7 @@ const PHASE_STATUS = {
 };
 const WIDE = '(min-width: 1000px)';
 
-export function createHud({ host, t, emit, sound }) {
+export function createHud({ host, t, emit, sound, lang }) {
   const node = el('div', 'fi-hud');
   node.hidden = true;
   node.innerHTML = `
@@ -73,12 +74,12 @@ export function createHud({ host, t, emit, sound }) {
     const planes = new Map((state.planes ?? []).map(p => [p.flight, p]));
     const list = [];
     for (const f of state.schedule ?? []) {
-      if (f[key] == null || f.status === 'gone' || f.status === 'done') continue;
+      if (f[key] == null || f.status === 'gone') continue;
       const plane = planes.get(f.flight);
       const phase = plane?.phase;
       const arrived = phase && !['approach', 'final', 'landing', 'rollout', 'taxiIn'].includes(phase);
-      if (direction === 'arr' && (arrived || phase === 'gone' || (!plane && f[key] < state.clock - 30))) continue;
-      if (direction === 'dep' && (phase === 'gone' || phase === 'climb' || (!plane && f[key] < state.clock - 30))) continue;
+      if (direction === 'arr' && (arrived || f.status === 'night')) continue;
+      if (direction === 'dep' && phase === 'climb') continue;
       list.push({ time: f[key], flight: f.flight, airline: f.airline, place: direction === 'arr' ? f.from : f.to,
         status: plane?.late ? 'late' : PHASE_STATUS[phase] ?? 'planned' });
     }
@@ -89,7 +90,7 @@ export function createHud({ host, t, emit, sound }) {
     const sign = items.map(i => `${i.flight}${i.status}${i.time}`).join('|') || '-';
     once(key, sign, () => {
       host_.innerHTML = items.length ? items.map(i => `<li data-status="${i.status}" data-airline="${esc(i.airline)}">
-        <time>${clockText(i.time)}</time><b>${esc(i.flight)}</b><span>${esc(i.place)}</span><small>${esc(t(`st.${i.status}`))}</small></li>`).join('')
+        <time>${clockText(i.time)}</time><b>${esc(i.flight)}</b><span>${esc(cityName(lang(), i.place))}</span><small>${esc(t(`st.${i.status}`))}</small></li>`).join('')
         : `<li class="none">${esc(t('hud.none'))}</li>`;
     });
   }

@@ -31,9 +31,9 @@ export function createUI({ root, lang, audio, on }) {
   root.appendChild(node);
   const [pinHost, hudHost, toastHost, coach, screen] = node.children;
 
-  const hud = createHud({ host: hudHost, t, emit, sound });
+  const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const pins = createPins({ host: pinHost, t, emit, insets });
-  let current = null, stack = [], stopAnimation = null, coachStep = null, career = null;
+  let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
   const toasts = [];
   let byKeyboard = false;
 
@@ -59,7 +59,7 @@ export function createUI({ root, lang, audio, on }) {
     screen.hidden = !current;
     node.classList.toggle('fi-open', Boolean(current));
     if (!current) { screen.innerHTML = ''; return; }
-    const data = current.name === 'airport' ? { ...current.data, shop: buildShop(current.data, t, language) } : current.data;
+    const data = current.name === 'airport' ? { ...current.data, tab: shopTab, shop: buildShop(current.data, t) } : current.data;
     screen.dataset.screen = current.name;
     screen.dataset.still = animate ? 'no' : 'yes';
     screen.innerHTML = VIEWS[current.name](ctx, data);
@@ -72,8 +72,9 @@ export function createUI({ root, lang, audio, on }) {
 
   function open(name, data = {}) {
     const merged = name === 'settings' ? { ...loadSettings(), ...data } : data;
+    const fresh = current?.name !== name;              // the shop is shown again after every purchase: no jump, no re-animation
     current = { name, data: merged };
-    render(true);
+    render(fresh);
   }
 
   function screenApi(name, data) {
@@ -117,7 +118,7 @@ export function createUI({ root, lang, audio, on }) {
     menu: () => emit('play', { mode: 'menu' }),
     landed: () => emit('play', { mode: 'resume' }),
     toAirport: () => emit('play', { mode: 'airport' }),
-    tab: b => patch({ tab: b.dataset.v }),
+    tab: b => { shopTab = b.dataset.v; render(false); },
     buy: b => {
       if (b.getAttribute('aria-disabled') === 'true') { toast('noMoney'); return; }
       sound('buy'); emit('buy', { id: b.dataset.id });
@@ -132,7 +133,7 @@ export function createUI({ root, lang, audio, on }) {
     ACTIONS[b.dataset.a]?.(b);
   });
   const unlock = () => { byKeyboard = false; audio?.unlock(); };
-  node.addEventListener('pointerdown', unlock);
+  window.addEventListener('pointerdown', unlock, true);      // iOS: sound may only start from a tap, wherever it lands
   const onKey = event => {
     if (event.key === 'Tab' || event.key === 'Enter') byKeyboard = true;
     if (event.key !== 'Escape') return;
@@ -186,7 +187,7 @@ export function createUI({ root, lang, audio, on }) {
     get current() { return current?.name ?? null; },
     dispose() {
       stopAnimation?.(); resized.disconnect(); unsubscribe?.();
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', unlock, true);
       toasts.forEach(x => clearTimeout(x.timer));
       node.remove();
     },

@@ -18,12 +18,12 @@ export function report({ t }, d = {}) {
     ${stat('coin', 'report.money', r.money ?? 0, 'money')}${stat('plane', 'report.flights', r.flights ?? 0)}
     ${stat('person', 'report.pax', r.pax ?? 0)}${stat('star', 'report.points', r.points ?? 0)}</div>`;
   return `<div class="fi-sheet fi-narrow fi-result">
-    <h2>${esc(t('report.title', { n: d.day ?? 1 }))}</h2>
+    <h2>${esc(d.week ? t('title.week') : t('report.title', { n: d.day ?? 1 }))}</h2>
     ${stars(n, t)}<p class="fi-praise">${esc(t(`report.good${n}`))}</p>
     ${d.record ? `<p class="fi-record">${icon('star')}${esc(t('report.record'))}</p>` : ''}
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${tips.length ? `<div class="fi-tips"><h3>${esc(t('report.tips'))}</h3><ul>${tips.map(k => `<li>${icon('lights')}<span>${esc(t(k))}</span></li>`).join('')}</ul></div>` : ''}
-    <div class="fi-actions">${button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
+    <div class="fi-actions">${d.week ? button('menu', t('pause.quit'), { cls: 'primary big', ico: 'arrow' }) : button('toAirport', t('report.toAirport'), { cls: 'primary big', ico: 'building' })}</div></div>`;
 }
 
 const show = (node, value) => {

@@ -1,5 +1,7 @@
 // Career save: localStorage `findel_save_v1` (+ a backup slot) and the arcade's cloud save through the hub's postMessage.
 // Record { v:1, tb, t, c:career }. `tb` only grows: the hub and the game_saves table both refuse a lower one.
+import { newCareer, CATALOG_BY_ID, AIRLINES, MAX_TIER } from './sim/career.js';
+
 export const SAVE_VERSION = 1;
 export const KEY = 'findel_save_v1';
 export const BACKUP_KEY = 'findel_save_v1_bak';
@@ -37,6 +39,22 @@ export function validCareer(career) {
   return isRecord(career) && amount(career.money);
 }
 
+const whole = (value, fallback, min, max) => (Number.isFinite(value) ? Math.max(min, Math.min(max, Math.floor(value))) : fallback);
+
+/** Every field of sim/career.js brought into range; unknown purchases and airlines are dropped, money is never touched. */
+export function repair(career) {
+  const fresh = newCareer();
+  const count = key => whole(career[key], fresh[key], 0, MONEY_CAP);
+  const contracts = Object.fromEntries(Object.entries(isRecord(career.contracts) ? career.contracts : {})
+    .filter(([id]) => Object.hasOwn(AIRLINES, id))
+    .map(([id, c]) => [id, { level: whole(c?.level, 1, 1, 3), n: whole(c?.n, 0, 0, MONEY_CAP) }]));
+  return { ...fresh, money: career.money, tb: count('tb'), best: count('best'), landings: count('landings'), flights: count('flights'), pax: count('pax'),
+    seed: whole(career.seed, fresh.seed, 0, MONEY_CAP), day: whole(career.day, 1, 1, 1e6), tier: whole(career.tier, 1, 1, MAX_TIER),
+    rep: Number.isFinite(career.rep) ? Math.max(1, Math.min(5, career.rep)) : fresh.rep,
+    owned: [...new Set(Array.isArray(career.owned) ? career.owned : [])].filter(id => Object.hasOwn(CATALOG_BY_ID, id)),
+    contracts: { ...fresh.contracts, ...contracts } };
+}
+
 /** Stored text or object -> a checked record, or null. */
 export function decode(raw) {
   let data = raw;
@@ -50,7 +68,7 @@ export function decode(raw) {
   }
   const career = clean(data.c);
   if (!validCareer(career)) return null;
-  return { v: SAVE_VERSION, tb: data.tb, t: Number.isFinite(data.t) ? data.t : 0, c: career };
+  return { v: SAVE_VERSION, tb: data.tb, t: Number.isFinite(data.t) ? data.t : 0, c: repair(career) };
 }
 
 /** Further wins (tb), a tie goes to the later save. */
@@ -106,11 +124,9 @@ export function createStore(win = globalThis.window) {
       const copy = clean(career);
       if (!validCareer(copy)) return { ok: false, reason: 'invalid' };
       const before = readAll();
-      // tb grows by what the career says it earned, else by every rise of the money (spending never lowers it).
-      const earned = amount(copy.tb) ? copy.tb : amount(copy.earned) ? copy.earned : null;
-      const tb = Math.min(MONEY_CAP, Math.max(before?.tb ?? 0,
-        earned ?? (before?.tb ?? 0) + Math.max(0, copy.money - (before?.c.money ?? 0))));
-      const record = { v: SAVE_VERSION, tb, t: Math.max(Date.now(), (before?.t ?? 0) + 1), c: copy };
+      // career.tb is all money ever earned; the record's tb never falls, also after "start again".
+      const fixed = repair(copy);
+      const record = { v: SAVE_VERSION, tb: Math.max(before?.tb ?? 0, fixed.tb), t: Math.max(Date.now(), (before?.t ?? 0) + 1), c: fixed };
       const text = JSON.stringify(record);
       if (text.length > MAX_CHARS) return { ok: false, reason: 'tooBig' };
       // the last good save goes to the backup first, so a write cut off half way loses nothing

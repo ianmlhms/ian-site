@@ -32,16 +32,19 @@ const win = { localStorage: { getItem: k => data.get(k) ?? null, setItem: (k, v)
 win.parent = win;
 assert.equal(createStore(win).load(), null);
 const store = createStore(win);
-assert.ok(store.store({ money: 500, owned: ['a'] }).ok);
-assert.ok(store.store({ money: 100 }).ok);
-assert.equal(decode(data.get(KEY)).tb, 500);
-assert.ok(store.store({ money: 300 }).ok);
+assert.ok(store.store({ money: 500, tb: 500, owned: ['gardens', 'nonsense'] }).ok);
+assert.deepEqual(decode(data.get(KEY)).c.owned, ['gardens']);
+assert.ok(store.store({ money: 100, tb: 700 }).ok);
+assert.ok(store.store({ money: 100, tb: 0, tier: 99 }).ok);                  // start again: the record's tb stays
 assert.equal(decode(data.get(KEY)).tb, 700);
+assert.equal(decode(data.get(KEY)).c.tier, 6);
+assert.ok(store.store({ money: 100, tb: 700 }).ok);
+assert.ok(store.store({ money: 300, tb: 900 }).ok);
 data.set(KEY, '{"v":1,"tb":');
 assert.equal(createStore(win).load().money, 100);
 assert.equal(store.store({ money: NaN }).ok, false);
 assert.equal(store.store({ money: -1 }).ok, false);
-assert.equal(store.store({ money: 1, blob: 'x'.repeat(1900), a: 'y'.repeat(1900), b: 'z'.repeat(1900) }).reason, 'tooBig');
+assert.equal(store.store({ money: 1, blob: 'x'.repeat(2001) }).reason, 'invalid');
 const kept = data.get(BACKUP_KEY);
 fail = true;
 assert.equal(createStore(win).store({ money: 9 }).reason, 'storage');
@@ -54,4 +57,18 @@ const engines = new Map(Array.from({ length: 20 }, (_, i) => [i, { type: 'jet', 
 const mix = pickEngines(engines, { x: 0, z: 0, y: 50 });
 assert.equal(mix.voices.length, MAX_ENGINES);
 assert.ok(mix.voices.reduce((s, v) => s + v.level, 0) * mix.duck <= 1.2001);
+// the shop: every catalog entry has a name in both languages and everything can be bought through it
+const { newCareer, CATALOG, buy } = await import('../sim/career.js');
+const { buildShop } = await import('./shop.js');
+for (const lang of ['lb', 'en']) {
+  const t = (key, vars) => translate(lang, key, vars);
+  let career = { ...newCareer(), money: 1e9, rep: 5 };
+  for (let round = 0; round < 30; round++) {
+    for (const item of buildShop({ career }, t).items) {
+      assert.ok(item.name && !/item\.|wish\./.test(`${item.name}${item.text ?? ''}`), `${lang} ${item.id} ${item.name} ${item.text}`);
+      if (!item.owned && !item.locked) career = buy(career, item.id);
+    }
+  }
+  assert.equal(career.owned.length, CATALOG.length, 'everything can be bought through the shop');
+}
 console.log('ui harness ok');

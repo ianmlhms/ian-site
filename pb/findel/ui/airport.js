@@ -2,7 +2,7 @@
 // built by shop.js from sim/career.js, so this file knows nothing about the career format.
 import { esc, moneyText } from './dom.js';
 import { icon } from './icons.js';
-import { button, head, AIRLINE_NAMES } from './screens.js';
+import { button, head } from './screens.js';
 
 export const TABS = ['stand', 'vehicle', 'staff', 'building', 'look', 'airline'];
 const TAB_ICON = { stand: 'stand', vehicle: 'bags', staff: 'staff', building: 'building', look: 'looks', airline: 'contract' };
@@ -13,13 +13,13 @@ export function nextGoal(items, money) {
   // something that helps to play comes before decoration
   const useful = buyable.filter(i => i.kind !== 'look');
   const open = useful.length ? useful : buyable;
+  const bigger = open.find(i => i.tierUp);      // the next size of airport is the goal once it is allowed
   if (!open.length) return null;
-  const goal = open.reduce((best, i) => (i.price < best.price ? i : best));
+  const goal = bigger ?? open.reduce((best, i) => (i.price < best.price ? i : best));
   return { ...goal, missing: Math.max(0, goal.price - money), share: goal.price > 0 ? Math.min(1, money / goal.price) : 1 };
 }
 
 function lockText(t, item) {
-  if (item.needs) return t('airport.needs', { name: item.needs });
   if (item.rep) return t('airline.rep', { n: item.rep });
   return item.tier ? t('airport.lockedTier', { n: item.tier }) : t('airport.locked');
 }
@@ -28,11 +28,11 @@ function card(t, item, money) {
   const state = item.owned ? 'owned' : item.locked ? 'locked' : money >= item.price ? 'ready' : 'saving';
   const action = item.owned ? `<span class="fi-stamp">${icon('check')}${esc(t(item.kind === 'airline' ? 'airline.signed' : 'airport.owned'))}</span>`
     : item.locked ? `<span class="fi-locked">${icon('lock')}${esc(lockText(t, item))}</span>`
-      : button('buy', item.kind === 'airline' ? t('airline.sign') : item.price ? moneyText(item.price) : t('airport.buy'),
+      : button('buy', item.kind === 'airline' ? `${t('airline.sign')} · ${moneyText(item.price)}` : moneyText(item.price),
         { cls: state === 'ready' ? 'primary' : '', ico: item.kind === 'airline' ? 'contract' : 'coin', data: `data-id="${esc(item.id)}" ${state === 'ready' ? '' : 'aria-disabled="true"'}` });
-  return `<li class="fi-card" data-state="${state}" data-item="${esc(item.id)}"${item.kind === 'airline' ? ` data-airline="${esc(item.id)}"` : ''}>
+  return `<li class="fi-card" data-state="${state}" data-item="${esc(item.id)}"${item.airline ? ` data-airline="${esc(item.airline)}"` : ''}>
     <span class="fi-card-ico">${icon(item.icon)}</span>
-    <div class="fi-card-text"><b>${esc(item.kind === 'airline' ? AIRLINE_NAMES[item.id] ?? item.name : item.name)}</b>
+    <div class="fi-card-text"><b>${esc(item.name)}</b>
       ${item.text ? `<small>${esc(item.text)}</small>` : ''}
       ${item.progress ? `<span class="fi-meter" role="img" aria-label="${esc(t('airline.progress', item.progress))}"><i style="transform:scaleX(${Math.min(1, item.progress.a / item.progress.b)})"></i><em>${item.progress.a}/${item.progress.b}</em></span>` : ''}
     </div>
@@ -47,10 +47,10 @@ export function airport({ t, lang }, d = {}) {
   const listed = items.filter(i => i.kind === tab);
   // what can be bought now comes first, what is already there goes last
   const rank = i => (i.owned ? 2 : i.locked ? 1 : 0);
-  listed.sort((a, b) => rank(a) - rank(b) || a.price - b.price);
+  listed.sort((a, b) => rank(a) - rank(b) || Boolean(b.tierUp) - Boolean(a.tierUp) || a.price - b.price);
   const goalCard = goal ? `<div class="fi-goal" data-ready="${goal.missing === 0}">
       <span class="fi-card-ico">${icon(goal.icon)}</span>
-      <div><small>${esc(t('airport.goal'))}</small><b>${esc(goal.name)}</b>
+      <div><small>${esc(t('airport.goal'))}</small><b>${esc(goal.name)}</b>${goal.text ? `<small>${esc(goal.text)}</small>` : ''}
         <span class="fi-meter"><i style="transform:scaleX(${goal.share})"></i></span>
         <small>${esc(goal.missing ? t('airport.goalNeed', { n: moneyText(goal.missing) }) : t('airport.goalReady'))}</small></div>
       ${goal.missing ? '' : button('buy', t('airport.buy'), { cls: 'primary', ico: 'coin', data: `data-id="${esc(goal.id)}"` })}</div>`

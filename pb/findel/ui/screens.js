@@ -1,6 +1,7 @@
 // Title, day start, pause, settings, credits, practice and landing result. Each returns HTML; buttons carry data-a (handled in index.js).
 import { esc, clockText, flaps, numberText } from './dom.js';
 import { icon } from './icons.js';
+import { cityName } from '../i18n/index.js';
 
 export const AIRLINE_NAMES = {
   gutland: 'Gutland Air', eislek: 'Éislek Wings', minett: 'Minett Jet', musel: 'Musel Airways',
@@ -53,15 +54,16 @@ export function title({ t }, d = {}) {
   </div>`;
 }
 
-const flightRow = (t, f) => `<li data-airline="${esc(f.airline)}"><time>${clockText(f.arr ?? f.dep)}</time><b>${esc(f.flight)}</b>
-  <span>${esc(f.from && f.from !== 'LUX' ? f.from : f.to)}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
+const flightRow = (lang, f) => `<li data-airline="${esc(f.airline)}"><time>${clockText(f.arr ?? f.dep)}</time><b>${esc(f.flight)}</b>
+  <span>${esc(cityName(lang, f.arr != null ? f.from : f.to))}</span><small>${esc(AIRLINE_NAMES[f.airline] ?? '')}</small></li>`;
 
-export function daystart({ t }, d = {}) {
-  const flights = d.flights ?? [];
+export function daystart({ t, lang }, d = {}) {
+  const flights = [...(d.flights ?? [])].sort((a, b) => (a.arr ?? a.dep) - (b.arr ?? b.dep));
+  const dayName = d.week ? t('title.week') : t('day.head', { n: d.day ?? 1 });
   const arrivals = flights.filter(f => f.arr != null), departures = flights.filter(f => f.dep != null);
   const weather = d.forecast?.weather ?? 'sun', time = d.forecast?.time ?? 'morning';
   const airline = d.newAirline;
-  const main = `<div class="fi-pass-head"><span>LUX</span>${icon('plane')}<span>${esc(t('day.head', { n: d.day ?? 1 }))}</span></div>
+  const main = `<div class="fi-pass-head"><span>LUX</span>${icon('plane')}<span>${esc(dayName)}</span></div>
     <div class="fi-facts">
       <div>${icon(WEATHER_ICON[weather] ?? 'sun')}<small>${esc(t('day.weather'))}</small><b>${esc(t(`weather.${weather}`))}</b></div>
       <div>${icon(TIME_ICON[time] ?? 'sun')}<small>${esc(t('day.time'))}</small><b>${esc(t(`time.${time}`))}</b></div>
@@ -69,10 +71,10 @@ export function daystart({ t }, d = {}) {
       <div>${icon('takeoff')}<small>${esc(t('day.departures'))}</small><b>${departures.length}</b></div>
     </div>`;
   return `<div class="fi-sheet fi-narrow fi-day">
-    <h2 class="fi-sr">${esc(t('day.head', { n: d.day ?? 1 }))}</h2>
+    <h2 class="fi-sr">${esc(dayName)}</h2>
     ${ticket(main, '<span class="fi-barcode"></span>', 'pass')}
     ${airline ? `<div class="fi-newair" data-airline="${esc(airline)}">${icon('contract')}<div><small>${esc(t('day.new'))}</small><b>${esc(AIRLINE_NAMES[airline] ?? airline)}</b></div></div>` : ''}
-    ${flights.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol>${flights.slice(0, 5).map(f => flightRow(t, f)).join('')}</ol></div>` : ''}
+    ${flights.length ? `<div class="fi-board small"><div class="fi-board-head">${icon('clock')}<span>${esc(t('day.flights'))}</span></div><ol>${flights.slice(0, 5).map(f => flightRow(lang, f)).join('')}</ol></div>` : ''}
     <div class="fi-actions">${button('go', t('day.go'), { cls: 'primary big', ico: 'takeoff' })}</div>
   </div>`;
 }

@@ -10,3 +10,8 @@ export function translate(lang, key, vars) {
   return vars ? text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : text;
 }
 export const has = key => key in lb;
+
+// the sim writes city names in Luxembourgish
+const CITY_EN = { 'Lëtzebuerg': 'Luxembourg', 'Paräis': 'Paris', 'München': 'Munich', 'Genf': 'Geneva', 'Zürich': 'Zurich', 'Wien': 'Vienna', 'Kopenhagen': 'Copenhagen',
+  'Prag': 'Prague', 'Lissabon': 'Lisbon', 'Mailand': 'Milan', 'Teneriffa': 'Tenerife', 'Kreta': 'Crete', 'Roum': 'Rome', 'Athen': 'Athens' };
+export const cityName = (lang, city) => (lang === 'en' ? CITY_EN[city] ?? city : city);

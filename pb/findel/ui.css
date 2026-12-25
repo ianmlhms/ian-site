@@ -126,6 +126,7 @@
 .fi h3{font:500 11px/1.4 var(--fi-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fi-muted)}
 .fi-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .fi-actions.column{flex-direction:column;align-items:stretch;text-align:center}
+.fi-day .fi-actions{position:sticky;bottom:-4px;z-index:2;padding-bottom:4px}
 .fi-hint{color:var(--fi-muted);font-size:13px;text-align:center}
 
 /* title */
