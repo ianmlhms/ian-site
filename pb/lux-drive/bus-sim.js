@@ -108,7 +108,7 @@ export function findZones(lines, tracks) {
 
 /**
  * routes: bus-routes.js; tramSim: tram-sim.js (or null): its tracks, vehicles and their length are read, never changed.
- * trams on `lines` cross in the zones.  start: { x, z } - a bus of the nearest line begins `ahead` m past this place, in front of the player.
+ * start: { x, z, yaw } - a bus of the nearest line begins `ahead` m past this place, in front of the player.
  */
 export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 } = {}) {
   const lines = routes.map(createBusLine);
@@ -135,11 +135,11 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
         sections: spec.sections.map((q) => ({ fx: 0, fz: 0, rx: 0, rz: 0, dx: 1, dz: 0, cx: 0, cz: 0, half: (q.nose + q.base + q.tail) / 2 })) });
     });
   });
-  const ahead_ = (bus, s) => { const L = lines[bus.line].length, d = (s - bus.s) % L; return d < 0 ? d + L : d; };       // m from the front axle on to s
+  const wayTo = (bus, s) => { const L = lines[bus.line].length, d = (s - bus.s) % L; return d < 0 ? d + L : d; };       // m from the front axle on to s
   function nextStop(bus, past) {
     const list = stops[bus.line];
     let best = -1, bd = Infinity;
-    for (let i = 0; i < list.length; i++) { let d = ahead_(bus, list[i].s); if (d < past) d += lines[bus.line].length; if (d < bd) { bd = d; best = i; } }
+    for (let i = 0; i < list.length; i++) { let d = wayTo(bus, list[i].s); if (d < past) d += lines[bus.line].length; if (d < bd) { bd = d; best = i; } }
     bus.stop = best;
   }
 
@@ -217,8 +217,8 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
   }
 
   const front = (bus) => bus.s + NOSE;
-  /** The zone the bus is in or comes to next: its index, look the distance up with zoneWay. */
-  function zoneWay(bus, z) { const L = lines[bus.line].length; let d = (z.from - front(bus)) % L; if (d < -(z.to - z.from) - bus.spec.length - ZONE.gone) d += L; return d; }     // (< 0: in it)
+  /** How far the nose is before a zone (m; negative: it is in it, until the tail is out as well). */
+  function zoneWay(bus, z) { const L = lines[bus.line].length; let d = (z.from - front(bus)) % L; if (d < -(z.to - z.from) - bus.spec.length - ZONE.gone) d += L; return d; }
 
   function step(bus, dt) {
     const line = lines[bus.line], list = zones[bus.line];
@@ -232,7 +232,7 @@ export function createBusSim(routes, { tramSim = null, start = null, ahead = 45 
     let vMax = line.limitAt(bus.s);
     // the stop
     let toStop = Infinity;
-    if (bus.stop >= 0) { toStop = ahead_(bus, stops[bus.line][bus.stop].s); if (toStop > line.length - 5) toStop = 0; vMax = Math.min(vMax, Math.sqrt(2 * BUS.decel * 0.9 * Math.max(0, toStop - STOP_MARGIN / 2)) + 0.12); }
+    if (bus.stop >= 0) { toStop = wayTo(bus, stops[bus.line][bus.stop].s); if (toStop > line.length - 5) toStop = 0; vMax = Math.min(vMax, Math.sqrt(2 * BUS.decel * 0.9 * Math.max(0, toStop - STOP_MARGIN / 2)) + 0.12); }
     // what is in front
     const seen = lookAhead(bus, Math.min(LOOK, 14 + (bus.v * bus.v) / (2 * BUS.decel)));
     let sudden = false;

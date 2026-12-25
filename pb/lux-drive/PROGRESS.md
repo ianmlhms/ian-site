@@ -3293,3 +3293,14 @@ harness **175 / 175 PASS** (1874 s; D: open pits 0, 11 points in a cut closed by
   1.5 m to 4504's node; Kéibierg 2505 (roll 1.06, air 0.40), Rampart 3211 (roll 1.02), service 4951 (roll 1.04) unchanged.
 * Stafelter 8709 / 17563 (roll 0.73, world-border beds), unchanged.
 * The corridor rule (item 1) frees only fills; a carriageway beside a parallel over way at its level that needs a CUT (12245's inner side) still keeps the over way's land.
+
+## City buses (25 Dec 2026, branch `lux-bus`, Mac mini) - main.js ?v=83
+Ten buses (7 of 12 m, 3 articulated of 18 m on 4 closed lines: 18 Kirchberg - Pont Rouge - Limpertsberg, 2 Gare - centre, 21 Limpertsberg, 14 Belair - Merl) drive on the real streets.
+* `bus-routes.js` is GENERATED: `scripts/luxdrive/bake_bus_routes.mjs` (lines and via points in `bus_lines.mjs`, the way over the streets in `bus_router.mjs`; 2 - 5 min, `--only=18`).
+  It lays a smooth line in the right lane, clear of kerbs, houses, lamps, trees and the tram.  Run it again when the roads change; the node test says when a line no longer fits.
+* `bus-sim.js` (pure): a bus is a distance along its line; speed by street, bend, stop, and what is in front (car, buses).  Where lines cross each other or the rails there is a zone
+  that one bus at a time may enter, never when a tram can come.  `bus-config.js`: the measures.  The buses wait while the start screen is up.
+* `bus-parts.js` / `bus-material.js` / `bus-view.js`: ONE geometry holds both buses (the shader folds the rear section away), so near buses are one draw call and far ones another.
+* `car-collide.js`: part 'bus', only in the game (the harness has no buses).
+* Test: `node scripts/flows/luxdrive_bus.mjs [--minutes=240]`; pictures: `scripts/luxdrive/shot-bus.mjs`.
+* Known: the trams do not know the buses.  If the player blocks a bus on the rails, a tram drives through it (tram-sim.js would need the buses as obstacles).
