@@ -55,3 +55,12 @@ Printed by `harness-fly.mjs` (about 21 s). It fails when the kid in Easy or the 
 - audio: `gear`, `flaps`, `gate`, `flare`, `spoilers`, `callout {value: 100|50|30|20|10}` are called but do not exist yet (silent until then).
 - shell: `endFly()` should call `fly.abort()`; today a restart or a return to the title in the middle of a landing leaves the fly part running.
 - models: `anim.spoilers(0..1)` is called when it exists.
+
+## State and next steps (25 Dec 2026, paused)
+- Done and committed: all of `pb/findel/fly`, with the real world, planes and cockpit. Harness, touch test (Chromium and WebKit) passed on the last code.
+- Frame time on the Mac Mini GPU, 820x1180, medium: 6 to 9 ms, worst 14 ms. Not measured on a real iPad.
+- Next 1: soften Real for freighter and jumbo (`pitchW` and `flareH` in `config.js`), then run the harness.
+- Next 2: look at a night and a fog landing again once the world has runway lights.
+- Next 3: listen to a landing once the missing sounds exist.
+- Next 4: play one landing through the shell (`main.js`), including restart in mid-air; so far only `preview.html` was tested.
+- Next 5: a real child on a real iPad, Easy, first try.
