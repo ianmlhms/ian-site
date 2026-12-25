@@ -76,7 +76,7 @@ export const TYPES = {
     engines: [{ z: 11.8, r: 1.62, len: 6.3, ahead: 4.4, y: -2.6, fan: 22 }, { z: 21.2, r: 1.62, len: 6.3, ahead: 4.2, y: -1.75, fan: 22 }],
     fin: { X: 56.3, chord: 11.4, top: 13.9, tip: 3.9, sweep: .84, dorsal: 3 }, stab: { span: 22.4, X: 61.0, chord: 7.8, tip: 2.6, sweep: .74, dihedral: .11, y: 1.3 },
     gear: { nose: { X: 7.9, wheels: 2, r: .6, w: .42, retract: 'fwd' }, main: [{ z: 5.5, dX: -1.6, bogie: 2, r: .64, w: .46, gap: 1.12, base: 1.5, top: -1.7 }, { z: 1.95, dX: 1.7, bogie: 2, r: .64, w: .46, gap: 1.12, base: 1.5, top: -2.3, retract: 'fwd' }] },
-    doors: { front: 9.2, rear: 55.0, hold: 14.5, holdRear: 46.5, h: 1.95, w: 1.05, sill: -.55, noseX: 2.1, cargo: { X0: 45.6, X1: 49.2, y0: -.4, y1: 2.6 } }, windows: { from: 11.5, to: 53, pitch: .56, y: .5, w: .27, h: .4, upper: { from: 7.6, to: 17.0, y: 3.35 } },
+    doors: { front: 9.2, rear: 55.0, hold: 14.5, holdRear: 46.5, h: 1.95, w: 1.05, sill: -.55, noseX: 2.1, cargo: { X0: 45.6, X1: 49.2, y0: -.4, y1: 2.6 } }, windows: { from: 11.5, to: 53, pitch: .6, y: .5, w: .27, h: .4, upper: { from: 7.6, to: 17.0, y: 3.35 } },
   },
 };
 

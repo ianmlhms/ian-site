@@ -50,7 +50,7 @@ export function sideUv(atlas, spec) {
 }
 
 export function buildFuselage(b, f, uvSide, near, parts) {
-  const { spec, L } = f, nn = near ? 13 : 6, nt = near ? 11 : 5, np = near ? 14 : 6;
+  const { spec, L } = f, nn = near ? 13 : 6, nt = near ? 11 : 5, np = near ? (f.crown ? 13 : 14) : 6;
   const xs = [...range(nn).map((t) => f.noseLen * t ** 1.9), ...range(nt, L - f.tailLen, L)];
   if (f.crown) xs.push(...(near ? [4.2, 5, 6, 7.2, 8.6, 16.5, 18, 19.5, 21, 22.5, 24, 25.5, 27.4] : [6.4, 16.5, 20.5, 25, 27.4]));
   else for (const t of range(near ? 5 : 2)) xs.push(lerp(f.noseLen, L - f.tailLen, t));
@@ -115,7 +115,7 @@ export function buildCockpitGlass(b, f, near, opt) {
   }
 }
 
-/* Passenger windows as rounded eight-cornered panes; about one in seven has its shade down */
+/* Passenger windows as rounded eight-cornered panes (six on the big one, seen from further away); about one in seven has its shade down */
 export function buildWindows(b, f, rng) {
   const w = f.spec.windows; if (!w) return;
   const rows = [w, ...(w.upper ? [{ ...w, ...w.upper }] : [])], gaps = doorSpans(f.spec);
@@ -123,7 +123,7 @@ export function buildWindows(b, f, rng) {
     if (r === w && gaps.some(([a, c]) => X > a && X < c)) continue;
     for (const side of [-1, 1]) {
       const shade = rng(), color = shade < .14 ? [.62, .62, .6] : [.035, .05, .075], glow = shade < .14 ? .12 : shade < .3 ? .55 : 1, cx = r.w / 2, cy = r.h / 2;
-      const pts = [[cx, cy * .45], [cx * .5, cy], [-cx * .5, cy], [-cx, cy * .45], [-cx, -cy * .45], [-cx * .5, -cy], [cx * .5, -cy], [cx, -cy * .45]].map(([dx, dy]) => f.point(X + dx, f.phiAt(X, r.y + dy), side, .008));
+      const pts = (f.spec.upperDeck ? [[cx, cy * .55], [0, cy], [-cx, cy * .55], [-cx, -cy * .55], [0, -cy], [cx, -cy * .55]] : [[cx, cy * .45], [cx * .5, cy], [-cx * .5, cy], [-cx, cy * .45], [-cx, -cy * .45], [-cx * .5, -cy], [cx * .5, -cy], [cx, -cy * .45]]).map(([dx, dy]) => f.point(X + dx, f.phiAt(X, r.y + dy), side, .008));
       b.poly(side > 0 ? pts : pts.reverse(), { color, glow });
     }
   }

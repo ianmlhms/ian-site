@@ -17,7 +17,7 @@ export function engineSpots(spec) {
 export function buildEngine(b, blur, spec, spot, atlas, parts, near) {
   const { e, x, y, z, side, id } = spot;
   if (e.prop) return buildTurboprop(b, blur, spec, spot, atlas, parts, near);
-  const R = e.r, L = e.len, c = [x, y, z], back = [-1, 0, 0], seg = near ? (spec.engines.length > 1 && !e.tailMount && e.z > 9 ? 18 : 24) : 10, long = !!(e.rear || e.tailMount), tailLen = e.tailMount ? 1 : .8;
+  const R = e.r, L = e.len, c = [x, y, z], back = [-1, 0, 0], seg = near ? (spec.engines.length > 1 && !e.tailMount && e.z > 9 ? 16 : 24) : 10, long = !!(e.rear || e.tailMount), tailLen = e.tailMount ? 1 : .8;
   const shell = curve(e.tailMount ? [[0, .9], [.02, .955], [.08, 1], [.3, 1.02], [.6, .93], [.85, .74], [1, .56]] : long ? [[0, .88], [.02, .94], [.1, 1], [.45, 1], [.75, .92], [1, .7]] : [[0, .9], [.02, .955], [.09, 1.0], [.34, 1.03], [.6, .97], [.8, .83]]);
   const ls = near ? [0, .012, .035, .08, .16, .3, .45, .62, long ? .8 : .71, long ? 1 : .8] : [0, .05, .3, long ? .7 : .55, long ? 1 : .8], end = ls.at(-1);
   const ring = (l, r, v) => [x - l * L, y + Math.cos(v) * r * R * -1, z + Math.sin(v) * r * R], vs = range(seg, 0, Math.PI * 2);
