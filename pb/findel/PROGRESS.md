@@ -1,0 +1,12 @@
+# Findel: state and next round (lead's list, 25 Dec 2026, 12:20)
+Round 1 ended at 96 % of the weekly limit. All six parts are committed on branch `findel`; nothing pushed. Details per part: `NOTES-*.md`.
+**Wait for Ian's yes before starting round 2 on the new week (reset 25 Dec, 14:00 Luxembourg).**
+
+Round 2, in this order:
+1. sim: turnarounds that never finish (tier 1, clumsy bot, days hang); busier day 1; shorter first taxi (~70 s) and day end (~40 s); cheaper from tier 3; harness under 1 min.
+2. world: standMarks, jet bridges, lights and night glow (runway, apron, windows; no own PAPI, fly draws it), hero buildings against photos, trees, cars, windsocks, signs; asphalt less blue; LUXEMBOURG sign letters.
+3. models: jumbo span 66.4 -> 68 m, then `check.mjs` through to the end (vehicles, docking); trim jumbo triangles.
+4. shell: `endFly()` calls `fly.abort()`; `week: true` for daystart; wait for `world.ready`; finish `findel_day` (buy, day 2); WebKit, phone, arcade frame, low/high; toasts must not cover the tutorial box; import map problems (`fly/perf.mjs`, `fly/touchtest.mjs`, `world/data.js` importing pb/fouer).
+5. ui/audio: six missing sounds (gear, flaps, gate, flare, spoilers, callout); listen to the audio; empty lower half of the shop on iPad.
+6. fly: freighter and jumbo softer in Real; night landings once the runway lights exist.
+7. lead: play it myself, pictures to Ian, arcade tile + leaderboards `findel` / `findel-week`, Ian reads the ten uncertain Luxembourgish texts (NOTES-ui.md), then live.
