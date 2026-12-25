@@ -2,11 +2,15 @@
 // (it still waits for its own fleet bus in service.js, which stays out of sight while these buses do the visible trips).
 import { TYPES } from "./types.js";
 import { slotOf } from "./roads.js";
+import { STAND_BY_ID } from "../airport.js";
 
 export const GAP = 0.45, WALK = 3.5;            // seconds between two people, metres per second
 export const OFF_SHARE = 0.42;                  // share of the people time for getting off
 const MAX_BUSES = 8, HOME_SLOT = 34, HOLD = 16;
 const NEAR = ["rollout", "taxiIn", "parked"];
+
+/** Stays till tomorrow: people only get off, no service, nobody boards. */
+const sleeps = c => c.row.depAt === null;
 
 /** How many little people stand for one planeload. */
 export const groupSize = type => (TYPES[type].people ? Math.max(4, Math.min(11, Math.round(TYPES[type].people / 3))) : 0);
@@ -28,6 +32,31 @@ export function createPax(S, send) {
     S.state.vehicles.push(pub);
     return bus;
   }
+  /** Stairs for a plane that sleeps here: the fleet has no job there, but its people want to get off. */
+  function spawnStairs(c) {
+    const bus = spawn(c, false);
+    if (!bus) return null;
+    Object.assign(bus, { kind: "stairs", night: true });
+    bus.pub.kind = "stairs"; delete bus.pub.pax;
+    bus.state = "pax"; send(bus, { stand: c.stand, kind: "stairs", size: c.size, type: c.type });
+    return bus;
+  }
+  function driveStairs(bus) {
+    const { c } = bus, board = c.pub.board;
+    if (bus.legs.length) return;
+    if (bus.task === "home") return remove(bus);
+    if (board.first < 0) board.first = S.t + 2;
+    if (board.off < 0 && S.t >= board.first + board.span * OFF_SHARE) board.off = S.t;
+    if (board.off >= 0 && S.t >= board.first + groupSize(c.type) * GAP + 8) { bus.pub.busy = false; bus.task = "home"; send(bus, { area: "pax", slot: HOME_SLOT + bus.k }); }
+  }
+  /** a sleeping plane has just parked: its own clock, stairs unless it has a bridge or its own step */
+  function unload(c) {
+    if (c.pub.board || STAND_BY_ID[c.stand].bridge) return;
+    const needs = TYPES[c.type].needs.stairs, came = needs ? spawnStairs(c) : null;
+    if (needs && !came) return;
+    c.pub.board = { t0: S.t, first: needs ? -1 : S.t + 2, off: needs ? -1 : S.t + 2, full: -1, span: TYPES[c.type].people, night: true };
+  }
+
   function go(bus, to, task) {
     bus.task = task;
     bus.pax.leg = "drive";
@@ -79,14 +108,15 @@ export function createPax(S, send) {
     buses,
     step() {
       for (const c of S.planes) {
-        clock(c);
+        if (!sleeps(c)) clock(c);
+        else if (c.phase === "parked" && c.row.status === "night" && TYPES[c.type].people) unload(c);
         if (trips.has(c.id) || c.serviced || !c.stand || !NEAR.includes(c.phase) || !TYPES[c.type].people || !byBus(c.stand)) continue;
-        const arr = spawn(c, false), dep = arr && spawn(c, true);
+        const arr = spawn(c, false), dep = arr && !sleeps(c) ? spawn(c, true) : null;
         trips.set(c.id, { arr, dep });
         if (arr) toStand(arr);
         if (dep) toStop(dep, "dep");
       }
-      for (let i = buses.length - 1; i >= 0; i--) drive(buses[i]);
+      for (let i = buses.length - 1; i >= 0; i--) (buses[i].night ? driveStairs : drive)(buses[i]);
     },
   };
 }

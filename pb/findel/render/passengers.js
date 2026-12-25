@@ -149,6 +149,7 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
       ground(door[0], door[1] - 0.5);
       walking = file(n, q.id * 17, t - board.first, 0, 0, GAP, 0.55) < n && t > board.first;
     }
+    if (board.night) { if (walking) { ramp(p, at); worker(door[0] + 2.4, door[1] + 1.5, Math.PI / 2); } return; }      // sleeps here: nobody boards today
     clear(); ground(door[0], door[1] - 0.5);
     for (let i = way.length - 1; i >= 0; i--) ground(way[i][0], way[i][1]);
     const first = points; stairs(p); reverse(first);

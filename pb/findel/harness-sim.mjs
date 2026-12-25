@@ -189,6 +189,23 @@ section("determinism", () => {
   check(names(1) === names(1) && names(1) !== names(2), "seed does not steer the schedule");
 });
 
+section("people", () => {                                      // whoever lands with people on board lets them out, also when the plane sleeps here
+  for (const [save, day] of [[newCareer(), 1], [newCareer(), 2], [newCareer(), 3], [newCareer(), 5], [careerAt(2), 9], [careerAt(4), 9], [careerAt(6), 9]]) {
+    const sim = createSim({ save: { ...save, day }, day, seed: 5 }), stuck = new Map(), name = `tier ${save.tier} day ${day}`;
+    for (let i = 0; i < 27000 && !sim.state.over; i++) {
+      if (i % 30 === 0) for (const p of [...sim.state.planes]) if (p.want) sim.command({ type: "want", plane: p.id });
+      sim.step(1 / 30);
+      if (i % 30) continue;
+      for (const v of sim.state.vehicles) if (v.pax && !v.pax.dep && v.pax.leg === "plane") {
+        const p = sim.state.planes.find(q => q.id === v.pax.plane), waits = !(p?.board?.first >= 0) && p?.phase === "parked";
+        stuck.set(v.id, waits ? (stuck.get(v.id) ?? 0) + 1 : 0);
+        if (stuck.get(v.id) === 60) check(false, `${name}: nobody gets off ${p.flight} at ${p.stand}, its bus waits a minute`);
+      }
+    }
+    check(sim.state.over, `${name}: the day does not end`);
+  }
+});
+
 section("cost", () => {
   const save = { ...careerAt(6) }, sim = createSim({ save, day: 5, seed: 2 });
   let worst = 0, total = 0, steps = 0;

@@ -1,4 +1,4 @@
-/* Findel: one planeload followed from the plane to the arrivals door, and the next one from the departure door to the cabin. Day 1, stand V31 or V29 (bus).
+/* Findel: one planeload followed from the plane to the arrivals door, and the next one from the departure door to the cabin. Day 2, stand V31 or V29 (bus).
  * The sim is stepped by hand; where the little people are is read from the drawn crowd. FINDEL_SHOTS=folder keeps a picture of every step. */
 import fs from "node:fs";
 import path from "node:path";
@@ -45,6 +45,9 @@ export const flow = {
         };
       });
     };
+    // day 2: its first bus plane both brings people and takes some along
+    step("day 2"); await goto("/pb/findel.html?test=1"); await page.waitForFunction(() => document.documentElement.dataset.findelReady || document.documentElement.dataset.bootError, null, { timeout: 60000 });
+    await page.evaluate(async () => { const { newCareer } = await import("/pb/findel/sim/career.js"), { store } = await import("/pb/findel/save.js"); store({ ...newCareer(), day: 2, lessons: ["fly", "marshal", "push", "takeoff", "runwayOrder"] }); });
     await boot();
     const near = (list, at, r) => at ? list.filter((q) => Math.hypot(q[0] - at[0], q[2] - at[1]) < r).length : 0;
     const look = async (name, view, time = 13) => {
