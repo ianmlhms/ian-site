@@ -1,9 +1,9 @@
 /* Findel: the first day of somebody new, in real time and with real input only: the hand button, the controls card, every job by hand once
  * (one of them left half way), the choices, the report, and a reload in the evening that keeps the lessons.
- * FINDEL_DEVICE=mac: 1280x800, mouse and keys (phone: 390x844; default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FLOW_SHOTS_DIR: a picture every 12 s. */
+ * FINDEL_DEVICE=mac: 1280x800, mouse and keys (phone: 390x844; default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FINDEL_SKIP=1: a player who passes on every job and answers no card. FLOW_SHOTS_DIR: a picture every 12 s. */
 import { runIfMain } from "./lib.mjs";
 
-const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1);
+const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1), SKIPS = Boolean(process.env.FINDEL_SKIP);
 const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
 
 export const flow = {
@@ -103,6 +103,7 @@ export const flow = {
           await wait(800); continue;
         }
         const patient = Date.now() - seenAt > 3000 || !s.guide;      // somebody new reads first
+        if (SKIPS) { if (patient && s.hand && await page.locator(".fi-pin:not([hidden]) .fi-skip:not([hidden])").count()) { await wait(1500); say(`passes on "${s.hand}"`); await tap(".fi-pin:not([hidden]) .fi-skip:not([hidden])"); } await wait(500); continue; }
         if (patient && s.hand) { await wait(1800); say(`taps "${s.hand}"`); await tap(".fi-pin:not([hidden]) .fi-hand:not([hidden])"); await wait(700); continue; }
         if (patient && s.ask) { await wait(2000); await picture(`day${day}-ask`); say(`card: ${s.ask}`); if (mac) await page.keyboard.press("1"); else await tap(".fi-ask .fi-choice"); await wait(700); continue; }
         if (patient && s.want) { await wait(2000); await picture(`day${day}-ask`); await tap(".fi-pin:not([hidden]) .fi-want:not([hidden])"); say("answers"); continue; }
@@ -124,13 +125,13 @@ export const flow = {
         await tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]");
         if (DAYS > 1) await page.waitForFunction(() => window.__findel.mode === "day");
       } else {
-        await tap(".fi-screen [data-a=buy]:not([aria-disabled=true])"); await wait(2500);
+        if (!SKIPS) { await tap(".fi-screen [data-a=buy]:not([aria-disabled=true])"); await wait(2500); }
         await tap("[data-a=nextDay]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]");
         await page.waitForFunction(() => window.__findel.mode === "day");
       }
     }
-    for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
-    expect(leftHalfWay, "one job was left half way");
+    if (!SKIPS) for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
+    expect(SKIPS || leftHalfWay, "one job was left half way");
     say(`lessons: ${[...lessons].join(", ")}`);
     console.log("  waits", JSON.stringify(table));
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);

@@ -302,7 +302,7 @@ export default {
   'gain.landing': 'Landing', 'gain.departure': 'Departure', 'gain.fly': 'Own landing', 'gain.marshal': 'Waved in', 'gain.push': 'Pushed back', 'gain.takeoff': 'Own take-off',
   'goalLine': '{name}: {money} of {price}', 'goalLine.enough': 'You have enough for: {name} (tonight)', 'goalLine.contract': 'a contract with {name}', 'hud.guest': 'Visitor', 'toast.jobFail': 'That did not work. The airport does it.',
   'toast.helped': 'The airport did it.', 'skip.on': '▶▶ to the next plane', 'skip.now': 'Skip ahead ▶▶', 'set.skip': 'Skip the waiting',
-  'view.overview': 'Overview', 'view.runway': 'Runway', 'view.apron': 'Apron', 'view.cargo': 'Cargo', 'view.plane': 'Plane', 'view.mine': 'Your view', 'view.auto': 'Auto',
+  'view.overview': 'Overview', 'view.plane': 'Plane', 'view.mine': 'Your view', 'view.auto': 'Auto',
 
   // ---- the guided evenings: report, shop, guide
   'guide.bought': 'Well done! Now on to the next day.',

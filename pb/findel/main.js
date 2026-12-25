@@ -45,7 +45,8 @@ const TICKED = new Set(['landed', 'parked', 'serviceDone', 'departed']);      //
 const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff' };
 const STAND_CHOICES = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
 const CAMERA_CARD_S = 25;
-const SKIP = { after: 2, before: 1, rate: 8, most: 14, share: 4, ramp: 0.8, hold: 6, lesson: 3, cut: 6 };     // a wait is skipped: seconds, seconds, times, times, seconds …
+const CAM = { hold: 6, opening: 4.5, keep: 6, look: 200, bus: 150 };        // the player's own view lasts this long after the last touch
+const SKIP = { after: 2, before: 1, rate: 8, most: 14, share: 4, ramp: 0.8, lesson: 3 };     // a wait is skipped: seconds, seconds, times, times, seconds …
 const VEHICLE_ICONS = ['bags', 'fuel', 'stairs', 'bus', 'catering'], LESSON_ON_CARD = ['runwayOrder', 'vehicle', 'standNear', 'event'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -78,8 +79,8 @@ async function start() {
   const ghostView = createGhostView(THREE, { scene: stage.scene, models, groundY: world.groundY }); ghostView.setEnabled(settings.ghost === true);
   let shots = null;
   const clearance = createBuildingClearance(site, world.groundY);
-  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); hold = SKIP.hold; if (auto) { auto = null; view = 'mine'; } }, onHome() { back(); }, onLost() { if (mode === 'day') back(); },
-    onUse: (kind, amount) => { usedCamera = true; view = 'mine'; ui.cameraUsed(kind, amount); } });
+  const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); hold = CAM.hold; auto = null; moved = true; }, onHome() { pinned = false; peeking = null; back(); shots?.go('overview', 1.4); }, onLost() { if (mode === 'day') back(); },
+    onUse: (kind, amount) => ui.cameraUsed(kind, amount) });
   shots = createShots({ rig });
   const pick = createPicker(THREE, { stage, planes: actors.planes, stands: STAND_BY_ID });
   const showcase = createShowcase(THREE, { scene: stage.scene, models, rig, shots, groundY: world.groundY });
@@ -96,7 +97,7 @@ async function start() {
   let makeSim = null, log = [];
   const troubled = new Set();
   const paidFor = new Map();                                      // event id -> what solving it brought                                   // how today was started and what the player did: for the look-ahead
-  let mine = null, view = 'overview', auto = null, usedCamera = false, turn = 0;       // the camera: the player's own view, what is on, who steers
+  let auto = null, moved = false, pinned = false, shown = null;       // the camera: who steers, did the player, his overview, what the director looks at
   let calm = 0, hold = 0, ramp = 0, look = null, ahead = null, forced = false, lessonFor = 0, lessonId = null, cutAt = 0, asked = '', hovered = null;
   let lastSky = '', frozen = false, fading = null, welcome = null;
 
@@ -204,7 +205,7 @@ async function start() {
     makeSim = kind === 'week' ? () => createSim({ seed, mode: 'week', weather }) : () => createSim({ save: c, weather, specials });
     sim = makeSim(); log = [];
     const command = sim.command, steps = sim; sim.command = (cmd) => { log.push([steps.inner.step, cmd]); return command(cmd); };
-    troubled.clear(); mine = null; view = 'overview'; auto = null; asked = offered = ''; peeking = null; hovered = null; calm = hold = ramp = 0; look = ahead = null; forced = false;
+    troubled.clear(); auto = shown = null; moved = pinned = false; asked = offered = ''; peeking = null; hovered = null; calm = ramp = 0; hold = CAM.opening; look = ahead = null; forced = false;
     cameraCard = tutorial; demo = null; paused = true; actors.clear(); world.setStage(c); shots.owned = owned(c);
     sky(360, true); rig.enabled = false; const p = shots.pose('overview'); rig.jump({ ...p, yaw: p.yaw + 0.35, dist: p.dist * 1.25 });
     ui.screen('daystart', {
@@ -315,7 +316,7 @@ async function start() {
     paused = false; ui.screen('hud', { career: activeCareer() }); rig.enabled = true; stage.view = null;
     send(command); sim.step(0.034); heard(sim.events(), command.job ? translate(lang.get(), `gain.${command.job}`) : translate(lang.get(), 'gain.fly')); actors.update(sim.state, 0, 0);
     if (mode !== 'day') return;
-    back(0.1);
+    back();
     if (stars != null) ui.day.result(stars, Math.round(sim.state.money - before));
   }
 
@@ -323,33 +324,47 @@ async function start() {
   const otherCity = (p) => cityName(lang.get(), p.from === HOME_CITY ? p.to : p.from);
   /** what one sign over a plane needs beyond the sim's fields */
   function describe(pin, p, state) {
-    pin.skip = state.lesson?.plane === p.id && state.lesson.id === p.hand && HAND_JOBS.includes(p.hand);
+    pin.skip = HAND_JOBS.includes(p.hand);      // every offer can be passed on at once
     pin.again = Boolean(p.hand) && ui.day.knows(p.hand);
   }
 
   // ---- the camera: the airport, never the fields ----
   const inAirport = (g) => g.x >= AIRPORT.x[0] && g.x <= AIRPORT.x[1] && g.z >= AIRPORT.z[0] && g.z <= AIRPORT.z[1];
-  /** home: the last view the player chose himself, else the overview */
-  function back(seconds = 1.4) {
-    auto = null; rig.unfollow();
-    if (mine) { view = 'mine'; rig.flyTo(mine, seconds); } else { view = 'overview'; shots.go('overview', seconds); }
-  }
-  const viewName = () => (auto ? 'auto' : rig.following != null ? 'plane' : view);
-  /** the button: from anywhere back to the overview; from the overview on to the next view */
+  /** the director takes over again in the next frame */
+  function back() { auto = shown = null; moved = false; rig.unfollow(); }
+  const viewName = () => (peeking ? 'plane' : pinned ? 'overview' : moved ? 'mine' : 'auto');
+  /** the button: whatever is on, one tap gives Auto; from Auto it gives the overview, which stays */
   function cameraButton() {
-    hold = SKIP.hold; shots.cancel();
-    if (viewName() !== 'overview') { mine = null; back(1.2); mine = null; view = 'overview'; shots.go('overview', 1.2); return; }
-    const names = ['runway', 'apron', 'cargo', 'plane'], subject = sim.state.planes.find((p) => p.want || p.hand) ?? moving(sim.state);
-    for (let i = 0; i < names.length; i++) {
-      const name = names[turn++ % names.length];
-      if (name === 'plane') { if (!subject) continue; view = 'plane'; follow(subject.id); return; }
-      if (shots.go(name, 1.2)) { view = name; mine = shots.pose(name); return; }
-    }
+    shots.cancel(); hold = 0;
+    if (viewName() !== 'auto') { pinned = false; peeking = null; back(); return; }
+    pinned = true; auto = shown = null; rig.unfollow(); shots.go('overview', 1.2);
   }
-  function keepView() {
-    if (usedCamera && !rig.busy && !rig.flying && rig.following == null) { usedCamera = false; if (inAirport(rig.goal)) { const { x, z, yaw, dist, tilt } = rig.goal; mine = { x, z, yaw, dist, tilt }; } }
+  const MOVING = new Set(['landing', 'rollout', 'takeoff', 'pushback', 'lineup']);
+  const airborne = (a) => a.y > 15 || !inAirport(a);
+  /** how much there is to see: a plane that asks, one that moves, a bus with people, one being served, any; far out last */
+  function worth(state, key) {
+    if (typeof key === 'string') { const v = state.vehicles.find((q) => `bus:${q.id}` === key); return v && v.pax > 0 && inAirport(v) ? 4 : 0; }
+    const p = state.planes.find((q) => q.id === key), a = p && actors.planes.get(key); if (!a || p.phase === 'climb') return 0;
+    if (p.hand || (p.want && p.want !== 'fix')) return 6;
+    if (airborne(a)) return 1;
+    return MOVING.has(p.phase) || p.speed > 1 ? 5 : p.service ? 3 : 2;
   }
-  const moving = (state) => state.planes.find((p) => ['taxiIn', 'taxiOut', 'pushback'].includes(p.phase) && p.speed > 1) ?? state.planes.find((p) => ['landing', 'rollout', 'takeoff'].includes(p.phase));
+  /** Auto: always one plane or bus at a size you can read */
+  function direct(state) {
+    if (peeking && rig.following !== peeking.id) peeking = null;
+    ui.day.peek(peeking?.who ?? null);
+    if (peeking || pinned || model || hold > 0 || rig.busy || rig.flying) return;
+    let best = null, rank = 0;
+    for (const key of [...state.planes.map((p) => p.id), ...state.vehicles.filter((v) => v.kind === 'bus').map((v) => `bus:${v.id}`)]) { const w = worth(state, key); if (w > rank) { rank = w; best = key; } }
+    const now = shown != null && rig.following === shown ? worth(state, shown) : 0, since = (performance.now() - cutAt) / 1000;
+    if (best == null) { if (auto !== 'rest') { auto = 'rest'; shown = null; shots.go('overview', 1.4); } return; }
+    // stay on the picture unless something clearly better turns up, or it is dull and has been on for a while
+    if (now && !(rank > now && (since > 2 || rank === 6)) && !(now < 4 && rank >= now && best !== shown && since > CAM.keep)) return;
+    shots.cancel(); auto = 'action'; shown = best; cutAt = performance.now(); moved = false;
+    if (typeof best === 'string') { followBus(state.vehicles.find((v) => `bus:${v.id}` === best).id, CAM.bus); return; }
+    const far = airborne(actors.planes.get(best));      // start with it in the picture, not on the way to it
+    follow(best, CAM.look, far, far);
+  }
 
   // ---- the decision card ----
   const one = {}, badgeList = [];
@@ -406,7 +421,7 @@ async function start() {
     if (asking !== (chosen?.id ?? null)) choose(asking);
     if (slow || !model !== !(chosen || state.planes.some((p) => p.ask) || state.events.some((e) => !e.solving))) { model = askModel(state); ui.day.ask(model); }
     const key = model?.key ?? '';
-    if (key !== asked) { const had = asked; asked = key; hovered = null; if (model) lookAt(model); else if (had && auto === 'ask') back(); }
+    if (key !== asked) { const had = asked; asked = key; hovered = null; if (model) { peeking = null; moved = pinned = false; lookAt(model); } else if (had && auto === 'ask') back(); }
     badgeList.length = 0;
     if (model?.kind !== 'event') model?.options.forEach((o, i) => {
       const at = model.kind === 'stand' ? (pick.project(STAND_BY_ID[o.id].x, 2, STAND_BY_ID[o.id].z, one), one.behind ? null : one) : screenOf(Number(o.id), one);
@@ -427,11 +442,9 @@ async function start() {
   }
 
   // ---- nothing to do: time runs, the camera shows the airport ----
-  function endSkip() { ramp = 0; if (auto === 'skip') back(); }
-  function stopSkip() { calm = 0; look = ahead = null; forced = false; endSkip(); ui.day.skip(null); return 1; }
+  function stopSkip() { calm = 0; look = ahead = null; forced = false; ramp = 0; ui.day.skip(null); return 1; }
   /** how much faster than the player's own speed the day runs in this frame */
   function skipRate(state, real) {
-    hold = Math.max(0, hold - real);
     if (state.lesson?.id !== lessonId) { lessonId = state.lesson?.id ?? null; lessonFor = 0; } else lessonFor += real;
     if (somethingToDo(state) || (state.lesson && lessonFor < SKIP.lesson) || ui.day.asking || chosen || rig.busy || hold > 0) return stopSkip();
     calm += real;
@@ -443,35 +456,23 @@ async function start() {
       look = null; ahead = { ...r.value, total: (r.value.step - sim.inner.step) / 30 };
     }
     const left = (ahead.step - sim.inner.step) / 30 - SKIP.before;
-    if (left <= 0) { if (!ahead.found) ahead = null; else { endSkip(); ui.day.skip(null); } return 1; }
+    if (left <= 0) { if (!ahead.found) ahead = null; else { ramp = 0; ui.day.skip(null); } return 1; }
     ramp = Math.min(1, ramp + real / SKIP.ramp);
     const most = clamp(ahead.total / SKIP.share, SKIP.rate, SKIP.most), rate = Math.min(1 + (most - 1) * ramp * ramp * (3 - 2 * ramp), 1 + left * 1.5);
     ui.day.skip(translate(lang.get(), 'skip.on'), false);
-    show(state);
     return rate;
   }
-  /** what is worth seeing while the time runs: a bus with people, else a plane on the move */
-  function show(state) {
-    if (peeking || (auto === 'skip' && performance.now() - cutAt < SKIP.cut * 1000)) return;
-    const bus = state.vehicles.find((v) => v.kind === 'bus' && v.pax > 0), p = bus ? null : moving(state);
-    const id = bus ? `bus:${bus.id}` : p?.id;
-    if (id == null || (auto === 'skip' && rig.following === id)) return;
-    shots.cancel(); auto = 'skip'; cutAt = performance.now();
-    if (p) follow(p.id, 230);
-    else followBus(bus.id, 170);
-  }
-
   // ---- tapping a flight, a plane or a bus: go and see; an offer by hand: the camera goes there ----
   let peeking = null, offered = '';
   function peekAt(p) {
-    shots.cancel(); auto = null; view = 'plane'; hold = SKIP.hold;
-    peeking = { id: p.id, who: `${p.flight} · ${otherCity(p)}` }; follow(p.id, 200, false, true);
+    shots.cancel(); auto = shown = null; moved = pinned = false; hold = CAM.hold;
+    peeking = { id: p.id, who: `${p.flight} · ${otherCity(p)}` }; const a = actors.planes.get(p.id); follow(p.id, CAM.look, Boolean(a) && airborne(a), true);
   }
   function peekBus(v) {
-    shots.cancel(); auto = null; view = 'plane'; hold = SKIP.hold;
+    shots.cancel(); auto = shown = null; moved = pinned = false; hold = CAM.hold;
     peeking = { id: `bus:${v.id}`, who: translate(lang.get(), 'item.bus') }; followBus(v.id, 150);
   }
-  function endPeek() { peeking = null; mine = null; back(); }
+  function endPeek() { peeking = null; hold = 0; back(); }
   function tapFlight(flight) {
     const p = sim.state.planes.find((q) => q.flight === flight);
     if (p) peekAt(p); else ui.toast('notHere', { flight });
@@ -487,17 +488,12 @@ async function start() {
     }
     return best;
   }
+  /** an offer passed or ran out: nothing to wait for any more */
   function watchOffer(state) {
     const p = state.planes.find((q) => q.hand), key = p ? `${p.id}:${p.hand}` : '';
-    if (key !== offered) {
-      offered = key;
-      if (p && !model && !rig.busy && hold <= 0 && !peeking) {
-        shots.cancel(); auto = 'offer';
-        if (p.hand === 'fly') shots.go('runway', 1.4); else follow(p.id, 200);      // a plane still far out: watch where it will come down
-      } else if (!p && auto === 'offer') back();
-    }
-    if (peeking && rig.following !== peeking.id) peeking = null;
-    ui.day.peek(peeking?.who ?? null);
+    if (key === offered) return;
+    if (offered && !p) { calm = SKIP.after; hold = 0; }
+    offered = key;
   }
 
   /** what the tower lead talks about, as a box on the screen */
@@ -622,6 +618,7 @@ async function start() {
       return;
     }
     const isFlying = Boolean(flyFlow.flying), live = mode === 'day' && !paused && !isFlying, current = sim || demo; let dt = 0;
+    hold = Math.max(0, hold - real);
     if (live) {
       const rate = skipRate(sim.state, real); hurrying = rate > 2;
       dt = real * Math.max(speed, rate); sim.step(dt); heard(sim.events());
@@ -640,7 +637,7 @@ async function start() {
     env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env, stage.view || stage.camera);
     if (state && mode === 'day' && !isFlying && !hand) {
       const slow = (hudTick += real) > 0.1;
-      pinProj.update(state); drawChoices(state, slow); watchOffer(state); keepView();
+      pinProj.update(state); drawChoices(state, slow); watchOffer(state); direct(state);
       if (slow) { for (const p of state.planes) if (p.trouble && !troubled.has(p.id + p.trouble)) { troubled.add(p.id + p.trouble); ui.toast(p.trouble); }
         hudTick = 0; ui.hud(state, activeCareer()); ui.view(translate(lang.get(), `view.${viewName()}`)); guideDay(state); }
     } else pinProj.clear();

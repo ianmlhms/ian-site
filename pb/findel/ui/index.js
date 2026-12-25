@@ -76,7 +76,7 @@ export function createUI({ root, lang, audio, on }) {
     toastHost.style.bottom = under.length ? `${Math.round(rect.bottom - Math.min(...under.map(r => r.top)) + 8)}px` : '';
     const avoid = [hud.node.querySelector('.fi-list'), hud.node.querySelector('.fi-camcard'), coach, bubble, on('.fi-ask'), on('.fi-peek'), on('.fi-skipsign'), on('.fi-jobres'), on('.fi-goal'), toastHost, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
-    box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
+    box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 32, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };       // 32: the money popup hangs under its chip
   }
   function insets() { if (!box) measure(); return box; }
   const resized = new ResizeObserver(() => { box = null; });

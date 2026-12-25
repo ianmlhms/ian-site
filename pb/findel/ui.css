@@ -57,7 +57,7 @@
 .fi-money .fi-ic{color:var(--fi-warn)}
 .fi-chip em{position:absolute;right:4px;top:calc(100% + 4px);padding:3px 8px;border-radius:8px;background:#17803f;color:#fff;font:800 14px/1 "Geist",system-ui,sans-serif;font-style:normal;box-shadow:0 2px 8px #0006;opacity:0;white-space:nowrap;pointer-events:none}
 .fi-chip em.rise{animation:fi-rise 1.2s ease-out}
-@keyframes fi-rise{0%{opacity:0;transform:translateY(4px)}18%{opacity:1}100%{opacity:0;transform:translateY(16px)}}
+@keyframes fi-rise{0%{opacity:0;transform:translateY(6px)}18%{opacity:1}100%{opacity:0;transform:translateY(0)}}
 .fi-chain{background:var(--fi-sign);color:var(--fi-sign-ink)}
 .fi-controls{display:flex;gap:6px;margin-left:auto}
 .fi-speed{position:relative}
@@ -684,3 +684,5 @@ button.fi-ch-card:active{transform:translateY(1px)}
 @media (max-width:560px){.fi:has(.fi-peek:not([hidden])) .fi-list{display:none}.fi-camcard{top:122px}}
 .fi:has(.fi-jobres:not([hidden])) .fi-day-guide[data-place="top"]{visibility:hidden}      /* the result first, the lead after it */
 @media (max-width:560px){.fi-chip.fi-money em{right:auto;left:calc(100% + 6px);top:8px}}
+.fi:has(.fi-peek:not([hidden])) .fi-skipsign{visibility:hidden}
+@media (max-width:560px){.fi:has(.fi-peek:not([hidden])) .fi-camcard{display:none}}

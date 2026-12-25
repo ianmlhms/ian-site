@@ -302,7 +302,7 @@ export default {
   'gain.landing': 'Landung', 'gain.departure': 'Depart', 'gain.fly': 'Selwer gelant', 'gain.marshal': 'Eragewénkt', 'gain.push': 'Zréckgedréckt', 'gain.takeoff': 'Selwer gestart',
   'goalLine': '{name}: {money} vun {price}', 'goalLine.enough': 'Du hues genuch fir: {name} (den Owend)', 'goalLine.contract': 'Kontrakt mat {name}', 'hud.guest': 'Gaascht', 'toast.jobFail': 'Dat huet net geklappt. De Fluchhafe mécht et.',
   'toast.helped': 'De Fluchhafen huet et gemaach.', 'skip.on': '▶▶ bis zum nächste Fliger', 'skip.now': 'Weider ▶▶', 'set.skip': 'Waardezäit iwwersprangen',
-  'view.overview': 'Iwwersiicht', 'view.runway': 'Pist', 'view.apron': 'Virfeld', 'view.cargo': 'Cargo', 'view.plane': 'Fliger', 'view.mine': 'Deng Usiicht', 'view.auto': 'Auto',
+  'view.overview': 'Iwwersiicht', 'view.plane': 'Fliger', 'view.mine': 'Deng Usiicht', 'view.auto': 'Auto',
 
   // ---- the guided evenings: report, shop, guide
   'guide.bought': 'Gutt gemaach! Elo weider mam nächsten Dag.',
