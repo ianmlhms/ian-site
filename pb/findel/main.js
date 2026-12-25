@@ -203,7 +203,7 @@ async function start() {
     if (mode === 'title') { rig.goal.yaw += real * 0.012; }
     if (flying && fly.stage !== 'off') fly.update(real); else rig.update(real);
     const state = current ? current.state : null; if (state && sim) sky(state.clock);
-    env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env);
+    env.update(real, stage.view || stage.camera); actors.update(state, dt, real); world.update(real, env, stage.view || stage.camera);
     if (state && mode === 'day' && !flying) { wants(state); if ((hudTick += real) > 0.1) { hudTick = 0; ui.hud(state, career); } } else if (pins.length) { pins.length = 0; ui.wantIcons(pins); }
     if (!flying) sounds(state);
   };

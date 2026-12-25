@@ -23,7 +23,7 @@ export const HOURS = [
 export const WEATHERS = {
   sun: { cover: 0.18, cumulus: 0.44, gray: 0, dim: 1, air: 0.000085, layer: 0, layerH: 40, shade: 0.12, wet: 0, snow: 0, rain: 0, flakes: 0, soft: 1, wind: [6, 12], bolts: 0 },
   clouds: { cover: 0.5, cumulus: 0.57, gray: 0.08, dim: 0.96, air: 0.00013, layer: 0, layerH: 40, shade: 0.52, wet: 0, snow: 0, rain: 0, flakes: 0, soft: 1.04, wind: [11, 18], bolts: 0 },
-  rain: { cover: 1, cumulus: 0.9, gray: 0.62, dim: 0.3, air: 0.00026, layer: 0.0006, layerH: 60, shade: 0.12, wet: 1, snow: 0, rain: 0.7, flakes: 0, soft: 0.98, wind: [15, 24], bolts: 0 },
+  rain: { cover: 1, cumulus: 0.9, gray: 0.74, dim: 0.3, air: 0.00026, layer: 0.0006, layerH: 60, shade: 0.12, wet: 1, snow: 0, rain: 0.7, flakes: 0, soft: 0.98, wind: [15, 24], bolts: 0 },
   fog: { cover: 0.7, cumulus: 0.5, gray: 0.42, dim: 0.5, air: 0.0002, layer: 0.0085, layerH: 26, shade: 0, wet: 0.35, snow: 0, rain: 0, flakes: 0, soft: 1.12, wind: [3, 8], bolts: 0 },
   snow: { cover: 0.95, cumulus: 0.8, gray: 0.48, dim: 0.5, air: 0.00032, layer: 0.0007, layerH: 60, shade: 0, wet: 0, snow: 1, rain: 0, flakes: 1, soft: 1.0, wind: [9, 20], bolts: 0 },
   storm: { cover: 1, cumulus: 0.98, gray: 0.7, dim: 0.16, air: 0.00036, layer: 0.0009, layerH: 80, shade: 0.2, wet: 1, snow: 0, rain: 1, flakes: 0, soft: 0.78, wind: [27, 28], bolts: 1 },
