@@ -410,7 +410,7 @@ async function start() {
     badgeList.length = 0;
     if (model?.kind !== 'event') model?.options.forEach((o, i) => {
       const at = model.kind === 'stand' ? (pick.project(STAND_BY_ID[o.id].x, 2, STAND_BY_ID[o.id].z, one), one.behind ? null : one) : screenOf(Number(o.id), one);
-      if (at && at.sx > 24 && at.sx < stage.size.w - 24 && at.sy > 70 && at.sy < stage.size.h - 24) {
+      if (at && at.sx > 24 && at.sx < stage.size.w - 24 && at.sy > 70 && at.sy < stage.size.h - 24 && ui.free(at.sx, at.sy)) {
         let x = at.sx; while (badgeList.some((b) => b && Math.abs(b.x - x) < 42 && Math.abs(b.y - at.sy) < 42)) x += 42;      // stands side by side: no disc hides another
         badgeList[i] = { id: o.id, x, y: at.sy, on: hovered === o.id };
       }
@@ -603,7 +603,7 @@ async function start() {
     for (const e of list) {
       if (mode !== 'day' && mode !== 'report') continue; if (e.type === 'eventEnd' && !e.solved) continue;
       const p = e.plane != null ? plane(e.plane) : null, vars = { ...e, flight: p ? p.flight : e.flight || '', amount: e.amount || 0, n: e.amount || 0 };
-      if (TICKED.has(e.type)) { const at = p && mode === 'day' && screenOf(p.id, two); if (at) ui.day.tick(at.sx, at.sy); }
+      if (TICKED.has(e.type)) { const at = p && !p.hand && mode === 'day' && screenOf(p.id, two); if (at && ui.free(at.sx, at.sy)) ui.day.tick(at.sx, at.sy); }
       else if (e.type === 'eventEnd') { const paid = paidFor.get(e.event) || 0; ui.toast(paid > 0 ? 'eventDone' : 'eventDone0', { title: translate(lang.get(), `event.${e.kind}.title`), amount: paid }); }
       else if (e.type === 'money') ui.moneyWhy(why ?? (p ? translate(lang.get(), ARRIVING.includes(p.phase) ? 'gain.landing' : 'gain.departure') : ''));
       else if (e.type !== 'eventStart' && !(e.type === 'chain' && activeCareer()?.day === 1)) ui.toast(e.type, vars);      // eventStart has no toast: the card says what happened

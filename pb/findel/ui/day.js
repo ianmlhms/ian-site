@@ -42,7 +42,7 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
     const button = card.querySelectorAll('[data-pick]')[Number(e.key) - 1];
     if (button) { e.preventDefault(); button.click(); }
   });
-  result.addEventListener('click', () => { result.hidden = true; });
+  result.addEventListener('click', () => { result.hidden = true; changed(); });
   howto.addEventListener('click', e => {
     const b = e.target.closest('[data-how]');
     if (!b) return;
@@ -115,11 +115,11 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
     },
     /** the calm sign while a wait is skipped, or the button to skip it; null hides it */
     skip(text, isButton) {
-      once('skip', text ? `${text}|${isButton}` : '', () => { skipsign.hidden = !text; skipsign.textContent = text ?? ''; skipsign.disabled = !isButton; });
+      once('skip', text ? `${text}|${isButton}` : '', () => { skipsign.hidden = !text; skipsign.textContent = text ?? ''; skipsign.disabled = !isButton; changed(); });
     },
     /** who the camera is looking at because the player tapped it; one tap leads back */
     peek(who) {
-      once('peek', who ? `${who}|${t('lang')}` : '', () => { peek.hidden = !who; peek.querySelector('b').textContent = who ?? ''; peek.querySelector('span').textContent = who ? `✕ ${t('common.back')}` : ''; });
+      once('peek', who ? `${who}|${t('lang')}` : '', () => { peek.hidden = !who; peek.querySelector('b').textContent = who ?? ''; peek.querySelector('span').textContent = who ? `✕ ${t('common.back')}` : ''; changed(); });
     },
     tick(x, y) {
       let tick = ticks.find(e => e.dataset.on !== '1');
@@ -131,12 +131,12 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
       tick.dataset.on = '0'; void tick.offsetWidth; tick.dataset.on = '1';
       tick.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
     },
-    goal(text) { once('goal', text ?? '', v => { goal.hidden = !v; goal.textContent = v; }); },
+    goal(text) { once('goal', text ?? '', v => { goal.hidden = !v; goal.textContent = v; changed(); }); },
     result(stars, money) {
       clearTimeout(resultTimer);
       result.innerHTML = `<span class="fi-jobstars">${[1, 2, 3].map(n => `<i${n <= stars ? ' class="on"' : ''}>★</i>`).join('')}</span><b>${esc(t(stars === 1 ? 'job.paid1' : 'job.paid', { n: stars, money: moneyText(Math.max(0, money)) }))}</b>`;
-      result.hidden = false;
-      resultTimer = setTimeout(() => { result.hidden = true; }, RESULT_MS);
+      result.hidden = false; changed();
+      resultTimer = setTimeout(() => { result.hidden = true; changed(); }, RESULT_MS);
     },
     /** a day ends or a job starts: nothing stays */
     clear() { hideGuide(); closeHowto(); this.ask(null); this.badges([]); this.skip(null); this.peek(null); this.goal(null); for (const tick of ticks) tick.dataset.on = '0'; },

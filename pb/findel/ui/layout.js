@@ -38,9 +38,12 @@ export function layoutPins(list, box, memory, avoid = []) {
     const w = widthOf(pin), h = pin.h ?? PIN;
     const off = pin.behind === true || pin.sx < box.left || pin.sx > box.right || pin.sy < box.top - PIN || pin.sy > box.bottom + PIN;
     const rim = off ? EDGE : 0;                   // room for the arrow outside the sign
+    const left = box.left + rim + PIN / 2, right = Math.max(left, box.right - rim - w + PIN / 2);
+    const top = box.top + rim + PIN / 2, bottom = Math.max(top, box.bottom - rim - h + PIN / 2);
+    // offsets start from where the sign rests inside the screen: a plane far above must still be able to move its sign down
+    const bx = clamp(pin.sx, left, right), by = clamp(pin.sy - LIFT - (h - PIN), top, bottom);
     const fit = (dx, dy) => {
-      const x = clamp(pin.sx + dx, box.left + rim + PIN / 2, Math.max(box.left + rim + PIN / 2, box.right - rim - w + PIN / 2));
-      const y = clamp(pin.sy - LIFT - (h - PIN) + dy, box.top + rim + PIN / 2, Math.max(box.top + rim + PIN / 2, box.bottom - rim - h + PIN / 2));
+      const x = clamp(bx + dx, left, right), y = clamp(by + dy, top, bottom);
       return { id: pin.id, x, y, w, h, top: true, cx: x + (w - PIN) / 2, off, angle: 0 };   // x: tile centre, cx: centre including the joystick
     };
     const free = spot => !placed.some(other => hits(spot, other)) && !taken.some(other => hits(spot, other));
