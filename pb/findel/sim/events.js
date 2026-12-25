@@ -6,6 +6,7 @@ import { DAY_SECONDS } from "./schedule.js";
 import { TYPES } from "./types.js";
 
 const EVERY = [0, 155, 115, 100, 90, 80, 72];              // average seconds between regular events, by tier
+const PER_DAY = 6;                                          // events in one day, at most
 const QUIET_MIN = 20, QUIET_MAX = 23;                       // nothing for this long: a small optional event
 const PLACE_POS = { terrace: [720, -565], terminal: [745, -555], apron: [640, -535] };
 
@@ -16,9 +17,9 @@ export const EVENTS = Object.freeze([
   { id: "deice", place: "plane", limit: 24, work: 3, optional: false, effect: "holdPush", weathers: ["snow"], swap: "latePax",
     choices: [{ id: "deice", points: 30, money: 120, happy: 0.04 }, { id: "fastDeice", work: 1, points: 15, money: 60, happy: -0.02 }] },
   { id: "bird", place: "runway", limit: 22, work: 2.5, optional: false, effect: "blockRunway", weathers: null,
-    choices: [{ id: "shoo", points: 35, money: 100, happy: 0.02 }] },
+    choices: [{ id: "shoo", points: 35, money: 100, happy: 0.02 }, { id: "horn", work: 0.5, points: 15, money: 0, happy: -0.03 }] },
   { id: "bagCart", place: "plane", limit: 24, work: 3, optional: false, effect: "pauseBags", weathers: null,
-    choices: [{ id: "collect", points: 30, money: 100, happy: 0.02 }] },
+    choices: [{ id: "collect", points: 30, money: 100, happy: 0.02 }, { id: "helper", work: 0.5, points: 15, money: -80, happy: 0.04 }] },
   { id: "vip", place: "plane", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: null,
     choices: [{ id: "escort", points: 35, money: 160, happy: 0.05 }, { id: "wave", work: 1, points: 20, money: 80, happy: 0.02 }] },
   { id: "sportsTeam", place: "plane", limit: 26, work: 2.5, optional: true, effect: "fastTurn", weathers: null,
@@ -26,11 +27,11 @@ export const EVENTS = Object.freeze([
   { id: "medPriority", place: "plane", limit: 24, work: 2.5, optional: true, effect: "priority", weathers: null,
     choices: [{ id: "priority", points: 40, money: 150, happy: 0.06, speedBoost: 8 }, { id: "standard", work: 1, points: 20, money: 75, happy: 0.02 }] },
   { id: "schoolTerrace", place: "terrace", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: ["sun", "clouds"], swap: "teddyBear",
-    choices: [{ id: "wave", points: 25, money: 80, happy: 0.04 }] },
+    choices: [{ id: "wave", points: 25, money: 80, happy: 0.04 }, { id: "tour", work: 6, points: 40, money: 220, happy: 0.02 }] },
   { id: "teddyBear", place: "terminal", limit: 26, work: 2.5, optional: true, effect: "moodBoost", weathers: null,
-    choices: [{ id: "return", points: 25, money: 80, happy: 0.04 }] },
+    choices: [{ id: "return", points: 25, money: 80, happy: 0.04 }, { id: "visit", work: 6, points: 40, money: 220, happy: 0.02 }] },
   { id: "bagJam", place: "apron", limit: 25, work: 2.5, optional: true, effect: "bonus", weathers: null,
-    choices: [{ id: "clear", points: 25, money: 100, happy: 0.02 }] },
+    choices: [{ id: "clear", points: 25, money: 100, happy: 0.02 }, { id: "technician", work: 0.5, points: 15, money: -120, happy: 0.04 }] },
 ].map(def => Object.freeze({ ...def, reward: Object.freeze({ points: def.choices[0].points, money: def.choices[0].money, happy: def.choices[0].happy }) })));
 
 export const EVENT_BY_ID = Object.freeze(Object.fromEntries(EVENTS.map(def => [def.id, def])));
@@ -56,7 +57,9 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
       id: nextId++, kind: def.id, place: def.place, plane: c?.id ?? null, x, z,
       left: def.limit, total: def.limit, solving: false, optional: def.optional,
       effect: def.effect, choices: choiceIds, reward: def.reward,
+      options: def.choices.map(ch => ({ id: ch.id, seconds: ch.work ?? def.work, money: ch.money, happy: ch.happy, points: ch.points })),
     };
+    S.score.chance();
     Object.defineProperty(event, "c", { value: c, enumerable: false });
     Object.defineProperty(event, "def", { value: def, enumerable: false });
     list.push(event);
@@ -157,12 +160,12 @@ export function createEvents(S, { weather = "sun", quiet = false } = {}) {
         if (!event.solving) S.score.missedEvent(event.c, event.optional);
         end(event, event.solving);
       }
-      if (quiet || S.step % 30) return;
+      if (quiet || S.step % 30 || nextId > PER_DAY) return;
       if (S.t >= next && tryRegular()) {
         next = S.t + EVERY[S.kit.tier] * S.kit.events * S.rng.range(0.75, 1.25);
         return;
       }
-      if (S.t - S.beat >= quietWait && tryOptional()) {
+      if (S.t - (S.offeredAt ?? 0) >= quietWait && nextId <= 2 + S.t / 100 && tryOptional()) {
         quietWait = S.rng.range(QUIET_MIN, QUIET_MAX);
       }
     },

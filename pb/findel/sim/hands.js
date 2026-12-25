@@ -6,8 +6,10 @@ import * as F from "./flight.js";
 export const HAND_JOBS = ["fly", "marshal", "push", "takeoff"];
 export const LESSONS = ["fly", "marshal", "runwayOrder", "push", "takeoff", "chain", "vehicle", "standNear", "event", "airline"];
 const TAUGHT_BY_DAY = [0, 5, 6, 7, 8];       // how many of LESSONS are behind somebody who finished this day
-const EVERY = 40, ANY_BUT_LAST = 12, ANY = 30;
-const WINDOW = { marshal: 8, push: 8, takeoff: 6 }, PATIENT = 2.5;   // seconds the airport waits for the player
+const EVERY = 18, ANY_BUT_LAST = 6, ANY = 12;
+const WINDOW = 20, PATIENT = 1.5;       // seconds an offer stands, longer while it is being explained
+export const FLY_TO = 1000;            // metres before the runway where the landing is the airport's again
+const BOTCH_WAIT = 8;                  // seconds the tug or the pilot needs before the second try
 const LESSON_TIME = 12, GIVE_UP = 180;
 
 /** Lessons this career knows. A save without any counts the lessons of the days it has behind it (day > 5: all of them). */
@@ -39,15 +41,17 @@ export function createHands(S, known) {
   }
   function offer(c, job) {
     const patient = teach(job, c.id);
-    cur = { c, job, taken: false, patient, until: job === "fly" ? Infinity : S.t + WINDOW[job] * (patient ? PATIENT : 1) * S.kit.patience };
+    cur = { c, job, taken: false, patient, from: job === "fly" ? c.toGo : S.t, until: job === "fly" ? Infinity : S.t + WINDOW * (patient ? PATIENT : 1) * Math.max(1, S.kit.patience) };
+    S.score.chance();
     c.hand = job; S.beat = S.t;
     nextAt = S.t + EVERY; before = last; last = job;
     return true;
   }
-  /** The offer is over without a result: the airport goes on by itself. */
-  function drop() {
+  /** The offer is over without a result: the airport goes on by itself. `neglect`: the player let it pass. */
+  function drop(neglect = false) {
     if (!cur) return;
     const { c, job } = cur;
+    if (neglect) S.score.neglected(c); else S.score.unchance();
     c.hand = null; c.passed[job] = true; c.holdAt = null;
     if (job === "takeoff" && cur.taken && S.runway.busyBy === c.id) S.runway.busyBy = null;
     learnt(job);
@@ -101,23 +105,34 @@ export function createHands(S, known) {
   };
   function end(c, job, result) {
     if (!cur || cur.c !== c || cur.job !== job || !cur.taken || job === "fly") return false;
-    if (result?.done !== true) { drop(); return true; }
+    if (result?.done !== true) { drop(true); return true; }
     cur = null;
     c.passed[job] = true;
-    FINISH[job](c);
+    const botched = !(Math.round(Number(result.stars)) >= 1);
+    if (botched && job !== "marshal") {                      // the airport tries again, a little later
+      if (job === "takeoff" && S.runway.busyBy === c.id) S.runway.busyBy = null;
+      c.retryAt = S.t + BOTCH_WAIT; c.trouble = job === "push" ? "tugAgain" : "abort";
+    } else {
+      if (botched) c.trouble = "crooked";                    // the stairs need longer, see service.js
+      FINISH[job](c);
+    }
     S.score.hand(c, result.stars);
     return true;
   }
 
   return {
     due, offer, drop, start, take, end, teach, learnt, given,
+    /** How long this plane's offer still stands, 1 to 0. */
+    left: c => cur?.c !== c || cur.taken ? 0 : Math.max(0, Math.min(1, cur.job === "fly" ? (c.toGo - FLY_TO) / (cur.from - FLY_TO) : (cur.until - S.t) / (cur.until - cur.from))),
     knows: id => seen.has(id),
     get cur() { return cur; },
     /** The fly offer ends with flyEnd. */
     flown(c) { if (cur?.c === c) { cur = null; c.hand = null; c.passed.fly = true; } },
     step(dt) {
       if (S.state.lesson && (lessonLeft -= dt) <= 0) S.state.lesson = null;
-      if (cur && (S.t >= cur.until || cur.c.gone || cur.c.event)) drop();
+      if (!cur) return;
+      if (cur.c.gone || cur.c.event) drop();
+      else if (S.t >= cur.until) drop(!cur.taken);
     },
   };
 }

@@ -2,6 +2,7 @@
 // only for a real choice: who gets the runway, a near or a far stand, who gets the one vehicle first.
 import * as P from "./plane.js";
 import { FEE } from "./score.js";
+import { FLY_TO } from "./hands.js";
 import { DECIDE_AT } from "./flight.js";
 import { STEP } from "./track.js";
 
@@ -12,7 +13,7 @@ const FROM_DAY = { runway: 1, vehicle: 3, stand: 4 };
 const LESSON = { runway: "runwayOrder", stand: "standNear", vehicle: "vehicle" };
 const CLEAR_AT = 5600;
 const CHOOSE_FROM = 32, LAND_FIRST = 16;      // seconds before the decision point: in between, both orders work
-const FLY_FROM = 5600, FLY_TO = 1400;
+const FLY_FROM = 6500, FLY_SECONDS = 13;    // a landing is offered far enough out to be taken in peace
 const MARSHAL_FROM = 150, MARSHAL_STOP = 35;  // metres before the stand
 const BIG_SOON = 90, BIG_FACTOR = 1.4;
 
@@ -25,6 +26,7 @@ export function createDesk(S) {
 
   function ask(c, kind, want, against = null, vehicle = null, limit = Infinity) {
     const lesson = S.hands.teach(LESSON[kind], c.id);
+    if (against === null || !find(against)?.ask) S.score.chance();    // two planes, one question
     c.ask = { kind, against, vehicle };
     S.beat = S.t;
     c.want = want; c.askedAt = S.t;
@@ -133,8 +135,8 @@ export function createDesk(S) {
     const first = !S.planes.some(q => q !== c && inAir(q) && q.toGo < c.toGo);
     const flyable = first && c.toGo > FLY_TO && c.toGo < FLY_FROM && S.runway.busyBy === null && !S.runway.blocked && !c.ask
       && !(mayAsk("runway") && departureComing());                            // that arrival may be half of a runway question
-    if (c.hand === "fly" && !flyable) S.hands.drop();
-    else if (flyable && !c.hand && !c.passed.fly && !c.flying && c.toGo > 2600 && S.hands.due("fly")) S.hands.offer(c, "fly");
+    if (c.hand === "fly" && !flyable) S.hands.drop(c.toGo <= FLY_TO);
+    else if (flyable && !c.hand && !c.passed.fly && !c.flying && c.toGo > FLY_TO + FLY_SECONDS * c.v && S.hands.due("fly")) S.hands.offer(c, "fly");
     if (c.cleared || c.ask || c.toGo >= CLEAR_AT) return;
     if (!mayAsk("runway") || !departureComing() || secondsLeft(c) < LAND_FIRST) P.clearToLand(S, c);
   }
@@ -166,8 +168,8 @@ export function createDesk(S) {
       if (!d.passed.takeoff && S.runway.busyBy === null && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
       return;
     }
-    if (!P.gapIsSafe(S, d) || (!S.hands.knows("takeoff") && S.runway.busyBy !== null)) return;   // for the first take-off the runway is all theirs
-    if (!d.passed.takeoff && S.runway.busyBy === null && (!S.hands.knows("takeoff") || wait > P.RUN_TIME[d.size] + 8) && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
+    if (!P.gapIsSafe(S, d) || S.t < d.retryAt || (!S.hands.knows("takeoff") && (S.runway.busyBy !== null || S.hands.cur))) return;   // for the first take-off the runway is all theirs
+    if (!d.passed.takeoff && S.runway.busyBy === null && (!S.hands.knows("takeoff") || wait > P.RUN_TIME[d.size] + 22) && S.hands.due("takeoff")) S.hands.offer(d, "takeoff");
     else P.lineUp(S, d);
   }
 
@@ -181,7 +183,7 @@ export function createDesk(S) {
   }
 
   function ready(c) {
-    if (c.pushAsked || c.event || c.ask || S.hands.cur?.c === c) return;
+    if (c.pushAsked || c.event || c.ask || S.t < c.retryAt || S.hands.cur?.c === c) return;
     if (!S.service.needsTug(c)) { P.requestPush(c); return; }
     if (!c.tug) {
       const other = mayAsk("vehicle") && !c.tugLater && S.service.freeTugs(c) === 1
@@ -191,6 +193,7 @@ export function createDesk(S) {
       return;
     }
     if (!S.service.tugReady(c)) return;
+    if (!S.hands.knows("push") && S.hands.cur) return;           // the first time it waits its turn
     if (!c.passed.push && S.hands.due("push") && P.reservePush(S, c)) S.hands.offer(c, "push");
     else P.requestPush(c);
   }

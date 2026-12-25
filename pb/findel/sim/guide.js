@@ -13,7 +13,6 @@ const EVENINGS = [
   { buy: ["airline:eislek"], reason: "newAirline" },
   { buy: ["tier:2", "gardens", "floodlights"], reason: "looks" },
 ];
-export const FIRST_PAY = 4500;                // day 1 pays at least the first fuel truck
 
 /** Which shop group a catalog entry belongs to. */
 export const groupOf = id => ({ vehicle: "vehicles", stand: "stands", staff: "staff", airline: "airlines" })[CATALOG_BY_ID[id]?.kind] ?? "buildings";
