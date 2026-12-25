@@ -35,9 +35,11 @@ export function createService(S) {
       else tasks.push({ kind, total: seconds / S.kit.speed, left: seconds / S.kit.speed, state: "wait", vehicle: null });
     }
     if (type.people && needsBus(c)) tasks.push({ kind: "bus", total: 2, left: 2, state: "wait", vehicle: null });
+    const area = areaOf(c.stand), canDo = task => task.state === "work" || vehicles.some(v => v.kind === task.kind && v.area === area);
+    const doable = tasks.filter(canDo);                         // a job without any vehicle for it (no catering yet) is left out, else the plane waits for ever
     const people = type.people * (stand.bridge ? 0.75 : 1) * S.kit.boarding;
-    c.job = { plane: c, area: areaOf(c.stand), tasks, people, moved: 0, startedAt: S.t };
-    c.pub.service = Object.fromEntries([...tasks.map(task => [task.kind, 0]), ...(people ? [["pax", 0]] : [])]);
+    c.job = { plane: c, area, tasks: doable, people, moved: 0, startedAt: S.t };
+    c.pub.service = Object.fromEntries([...doable.map(task => [task.kind, 0]), ...(people ? [["pax", 0]] : [])]);
     jobs.push(c.job);
   }
   const taskOf = (job, kind) => job.tasks.find(task => task.kind === kind);

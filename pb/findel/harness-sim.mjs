@@ -121,6 +121,13 @@ section("safety", () => {
   console.log(`  ${days} days, ${planes} planes, up to ${most} at once: no overlap, one plane on the runway, everybody left`);
 });
 
+section("poor", () => {                                       // big contracts, not one extra vehicle: every turnaround must still finish
+  for (let tier = 1; tier <= 6; tier++) for (const level of [1, 2, 3]) for (const player of ["greedy", "clumsy"]) {
+    const save = careerAt(tier, level), owned = save.owned.filter(id => ["tier", "stand"].includes(CATALOG.find(e => e.id === id).kind));
+    playDay({ save: { ...save, owned }, day: 5, seed: level }, player, { watch: false });
+  }
+});
+
 section("determinism", () => {
   for (const tier of [2, 6]) {
     const digest = dt => {
