@@ -224,14 +224,54 @@ export function route(fromNode, toNode, size = "S", from = null, cost = null) {
 const TURN_LENGTH = 45;        // a corner starts at most this far before the vertex
 const STRAIGHT_COS = 0.9994;   // about 2 degrees: vertices on a straight line do not limit the rounding
 
-/** Rounds a rough line of {x,z} with quadratic curves and returns points every `step` metres (first and last point exact). */
-export function roundPath(rough, step = 5, turnLength = TURN_LENGTH) {
-  const points = rough.filter((p, i) => i === 0 || Math.hypot(p.x - rough[i - 1].x, p.z - rough[i - 1].z) > 0.05);
-  for (let i = points.length - 2; i > 0; i--) {
-    const a = points[i - 1], b = points[i], c = points[i + 1];
-    const u = Math.hypot(b.x - a.x, b.z - a.z), v = Math.hypot(c.x - b.x, c.z - b.z);
-    if (((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / (u * v) > STRAIGHT_COS) points.splice(i, 1);
+const SHARP_COS = 0.78;        // more than about 39 degrees: a real corner, its curve swallows small vertices close by
+
+const gap = (p, q) => Math.hypot(q.x - p.x, q.z - p.z);
+const bendCos = (a, b, c) => ((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / (gap(a, b) * gap(b, c));
+
+/** Walks `reach` metres along the line from vertex i (dir -1 or 1): the point there and the first vertex behind it. */
+function walk(points, i, dir, reach) {
+  let left = reach, k = i;
+  while (k + dir > 0 && k + dir < points.length - 1 && gap(points[k], points[k + dir]) <= left) { left -= gap(points[k], points[k + dir]); k += dir; }
+  const a = points[k], b = points[k + dir], f = Math.min(0.95, left / gap(a, b));
+  return { point: { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }, next: k + dir };
+}
+/** Sharp corners become one wide quadratic curve each, whatever small vertices lie next to them. */
+function cutCorners(points, turnLength) {
+  let line = points;
+  for (let i = 1; i < line.length - 1; i++) {
+    if (bendCos(line[i - 1], line[i], line[i + 1]) > SHARP_COS) continue;
+    let ahead = 0, k = i;                                     // two sharp corners share the way between them
+    while (k + 1 < line.length - 1 && ahead < 2 * turnLength) { ahead += gap(line[k], line[k + 1]); k++; if (bendCos(line[k - 1], line[k], line[k + 1]) <= SHARP_COS) break; }
+    const shared = k > i && k < line.length - 1 && bendCos(line[k - 1], line[k], line[k + 1]) <= SHARP_COS;
+    const p = walk(line, i, -1, turnLength), q = walk(line, i, 1, shared ? Math.min(turnLength, ahead / 2) : turnLength), corner = line[i], curve = [];
+    for (let n = 0; n <= 10; n++) {
+      const t = n / 10, m = 1 - t;
+      curve.push({ x: m * m * p.point.x + 2 * m * t * corner.x + t * t * q.point.x, z: m * m * p.point.z + 2 * m * t * corner.z + t * t * q.point.z });
+    }
+    line = [...line.slice(0, p.next + 1), ...curve, ...line.slice(q.next)];
+    i = p.next + curve.length;
   }
+  return line.filter((p, i) => i === 0 || gap(p, line[i - 1]) > 0.05);
+}
+/** Two gentle averages over 15 m to each side; the ends stay where they are. */
+function soften(points) {
+  let line = points;
+  for (let pass = 0; pass < 2; pass++) {
+    line = line.map((p, i) => {
+      const w = Math.min(3, i, line.length - 1 - i);
+      let x = 0, z = 0;
+      for (let k = -w; k <= w; k++) { x += line[i + k].x; z += line[i + k].z; }
+      return { x: x / (2 * w + 1), z: z / (2 * w + 1) };
+    });
+  }
+  return line;
+}
+
+/** Rounds a rough line of {x,z} and returns points every `step` metres (first and last point exact). */
+export function roundPath(rough, step = 5, turnLength = TURN_LENGTH) {
+  const points = cutCorners(rough.filter((p, i) => i === 0 || gap(p, rough[i - 1]) > 0.05), turnLength);
+  for (let i = points.length - 2; i > 0; i--) if (bendCos(points[i - 1], points[i], points[i + 1]) > STRAIGHT_COS) points.splice(i, 1);
   const dense = [points[0]], last = points.length - 1;
   for (let i = 1; i < last; i++) {
     const a = points[i - 1], b = points[i], c = points[i + 1];
@@ -258,6 +298,12 @@ export function roundPath(rough, step = 5, turnLength = TURN_LENGTH) {
     carry = length - (along - step);
   }
   if (carry > 0.01) result.push({ x: points[last].x, z: points[last].z });
-  return result;
+  return soften(result);
 }
 export const pathPoints = (nodeIds, step = 5) => roundPath(nodeIds.map(id => NODES[id]), step);
+/** Yellow line on the ground from the lane to a stand, exactly as the planes drive it (for the world to paint). */
+export function leadLine(standId, dir = "24") {
+  const stand = STAND_BY_ID[standId], exit = EXITS[dir].find(id => route(id, stand.entry, stand.size).length);
+  const nodes = route(exit, stand.entry, stand.size);
+  return roundPath([...nodes.slice(-4).map(id => NODES[id]), stand], 5).slice(-22);
+}
