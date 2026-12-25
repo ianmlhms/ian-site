@@ -243,6 +243,7 @@ export default {
   'variety.big': 'Grousse Fliger',
   'pushback.job.start': 'Dréck op „Drécken“.',
   'pushback.job.follow': 'Dréck do hin, wou de wäisse Feil weist.',
+  'pushback.job.left': 'Nach {m} m',
   'pushback.job.done': 'Fäerdeg! Den Trakter fiert ewech.',
   'marshaller.job.straight': 'Gutt esou!',
   'marshaller.job.left': '← Lénks halen',

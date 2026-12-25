@@ -152,6 +152,7 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
     arrowH: arrowAt(0),
     follow: 0,
     share: 0,
+    remaining: total,
     stand,
     entry,
     target: { x: push.x, z: push.z, h: targetH },
@@ -230,6 +231,7 @@ export function createPushbackSim({ preset = 0, seed = 1, variety = null } = {})
       at = project(plane.x, plane.z);
       if (at.d > 9) { plane.x = at.x + (plane.x - at.x) * 9 / at.d; plane.z = at.z + (plane.z - at.z) * 9 / at.d; at.d = 9; }
       ss.arrowH = arrowAt(at.s);
+      ss.remaining = total - at.s;
       ss.follow = drove > 0 ? (good - bad) / drove : 0;
       ss.share = drove > 0 ? good / drove : 0;
       syncTug();

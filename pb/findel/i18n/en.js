@@ -243,6 +243,7 @@ export default {
   'variety.big': 'Big plane',
   'pushback.job.start': 'Press “Push”.',
   'pushback.job.follow': 'Steer where the white arrow points.',
+  'pushback.job.left': '{m} m to go',
   'pushback.job.done': 'Done! The tug drives off.',
   'marshaller.job.straight': 'Good like that!',
   'marshaller.job.left': '← Hold Left',
