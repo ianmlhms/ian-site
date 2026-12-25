@@ -16,7 +16,7 @@ void main() {
   vec3 tint = mix(aA, mix(aB, aA, step(0.0, face)), aimed); float power = mix(1.0, 0.25 + 0.75 * smoothstep(0.05, 0.7, abs(face)), aimed) * slotOf(aHow.x);
   power *= aHow.y > 3.5 ? uOn.z : aHow.y > 2.5 ? uOn.y : uOn.x;
   if (aHow.y == 1.0) power *= 1.8 * step(abs(fract(uTime * 1.6 - aHow.z) - 0.5), 0.035); else if (aHow.y == 2.0) power *= 0.25 + 0.75 * smoothstep(0.1, 0.5, sin(uTime * 2.6 + aHow.z * 6.0));
-  power *= exp(-dist * uFog); float px = aLook.z * uPx * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z), least = aHow.w; gl_PointSize = min(max(px, least), 9.0 + sqrt(max(px - 9.0, 0.0)) * 2.2);
+  power *= exp(-dist * uFog); float px = aLook.z * uPx * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z) * (aHow.y == 3.0 ? 1.0 : 0.35 + 0.65 * uOn.x), least = aHow.w; gl_PointSize = min(max(px, least), 9.0 + sqrt(max(px - 9.0, 0.0)) * 2.2);
   vTint = vec4(tint, power * clamp(px / least * 1.3, 0.16, 1.0)); if (power < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 const FS = `varying vec4 vTint; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float core = smoothstep(0.40, 0.10, d), halo = pow(1.0 - d, 3.0);
@@ -85,7 +85,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     points, count: pos.length / 3, floodlights: false,
     update(dt, env) {
       const dark = Math.min(1, env.night * 1.6), dim = Math.min(1, dark + env.fog * 0.9 + env.rain * 0.45 + env.snow * 0.3); uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
-      uniforms.uOn.value.set(Math.max(0.35, dim), Math.min(1, dark + env.fog * 0.5), dim, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
+      uniforms.uOn.value.set(Math.max(0.2, dim), Math.min(1, dark + env.fog * 0.5), dim, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
       const k = this.floodlights ? 1.25 : 0.8; pools.power.set(k, k, 0.9, dark);
     },
     dispose() { g.dispose(); points.material.dispose(); },

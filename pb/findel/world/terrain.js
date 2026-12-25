@@ -52,7 +52,7 @@ function normals(THREE, h, n, step, tone) {
 const PARS = /* glsl */`uniform sampler2D uLand, uShape, uNoise, uCrown; uniform vec4 uMap; varying vec3 vW; vec4 gShape; vec4 gCrown;`;
 const COLOUR = /* glsl */`{
   vec2 p = vW.xz; float dist = distance(cameraPosition, vW);
-  vec4 n1 = texture2D(uNoise, p * 0.0021), n2 = texture2D(uNoise, p * 0.027);
+  vec4 n1 = texture2D(uNoise, p * 0.0021), n2 = mix(texture2D(uNoise, p * 0.027), texture2D(uNoise, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.0061), 0.35 + 0.65 * smoothstep(250.0, 1100.0, dist));      // the small tile would show as stripes from afar
   vec2 warp = (n2.gb - 0.5) * 7.0 + (n1.gb - 0.5) * 4.0;
   vec2 uv = (p + warp * uMap.w) * uMap.x + 0.5;
   vec3 c = texture2D(uLand, uv).rgb;
