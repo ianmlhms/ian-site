@@ -4,7 +4,7 @@ import { patch, SLOT_GLSL } from './core.js';
 import { FONT } from './paint.js';
 import { POOL_GLSL } from './pools.js';
 
-export const PAT = { plain: 0, house: 1, office: 2, glass: 3, ribs: 4, gravel: 5, tiles: 6, door: 7, sign: 8, soffit: 9, wood: 10, hall: 11, panels: 12, stripes: 13, stone: 14, louvre: 15, bays: 16, flats: 17, lamp: 18, fins: 19, garden: 20 };
+export const PAT = { plain: 0, house: 1, office: 2, glass: 3, ribs: 4, gravel: 5, tiles: 6, door: 7, sign: 8, soffit: 9, wood: 10, hall: 11, panels: 12, stripes: 13, stone: 14, louvre: 15, bays: 16, flats: 17, lamp: 18, fins: 19, garden: 20, workshop: 21 };
 
 export class Solid {
   constructor(THREE, slots) { Object.assign(this, { THREE, slots, pos: [], nor: [], col: [], face: [], info: [], index: [], slot: 0, seed: 0 }); }
@@ -79,12 +79,64 @@ const COLOUR = /* glsl */`{
   vec3 warm = vec3(1.0, 0.72, 0.38), cool = vec3(0.82, 0.92, 1.0);
   c *= 0.93 + 0.14 * n.r;
   if (pat == 1.0 || pat == 17.0 || pat == 2.0) {
-    vec2 size = pat == 1.0 ? vec2(3.1, 2.8) : pat == 17.0 ? vec2(2.7, 2.9) : vec2(1.7, 3.5), halfS = pat == 1.0 ? vec2(0.19, 0.24) : pat == 17.0 ? vec2(0.27, 0.27) : vec2(0.40, 0.27);
-    vec2 g = f / size; vec2 id = floor(g); float win = cellBox(g, halfS, far), r = h21(id), lit = step(pat == 2.0 ? 0.62 : 0.55, h21(id + 17.0)) * step(0.0, f.y);
-    if (pat == 1.0 && far < 0.9) { float fr = cellBox(g, halfS + vec2(0.035, 0.03), far); c = mix(c, vec3(0.75), (fr - win) * 0.8 * (1.0 - far)); }
-    if (pat == 2.0) c *= 1.0 - 0.16 * groove(f.y + 1.75, 3.5, 0.10);
-    vec3 pane = mix(vec3(0.045, 0.06, 0.075), uSky.rgb * 0.62, clamp(fres + 0.22 * r, 0.0, 1.0));
-    c = mix(c, pane, win); glass = win; gGlow = mix(warm, cool, pat == 2.0 ? 0.55 * r : 0.12) * win * mix(lit, 0.42, far) * (0.5 + 0.7 * r) * uLit * night;
+    vec2 size = pat == 1.0 ? vec2(2.9, 2.75) : pat == 17.0 ? vec2(2.65, 2.9) : vec2(1.85, 3.4);
+    vec2 halfS = pat == 1.0 ? vec2(0.22, 0.25) : pat == 17.0 ? vec2(0.28, 0.27) : vec2(0.41, 0.28);
+    float gf = step(0.0, f.y) * step(f.y, size.y);
+    // Stone/concrete plinth along the base of every building
+    float plinthH = pat == 2.0 ? 0.55 : 0.65;
+    float plinth = smoothstep(plinthH + 0.12, plinthH - 0.05, f.y) * step(-0.5, f.y);
+    c = mix(c, c * vec3(0.68, 0.67, 0.66), plinth * 0.72);
+    vec2 g = f / size; vec2 id = floor(g); float win = cellBox(g, halfS, far), r = h21(id), lit = step(pat == 2.0 ? 0.56 : 0.50, h21(id + 17.0)) * step(0.0, f.y);
+    // Village house: painted window frames, sills, optional coloured shutters, and a front entrance door on the ground floor
+    float doorBay = 0.0;
+    if (pat == 1.0) {
+      float doorCol = floor(mod(vSeed * 1.37, 4.0));
+      doorBay = step(abs(mod(id.x, 4.0) - doorCol), 0.1) * gf;
+      vec2 dg = vec2(fract(g.x), f.y / 2.35);
+      float dBox = smoothstep(0.22, 0.19, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.02, 0.96, dg.y) * doorBay * (1.0 - far);
+      float dFr = smoothstep(0.27, 0.23, abs(dg.x - 0.5)) * step(0.0, dg.y) * smoothstep(1.08, 1.01, dg.y) * doorBay * (1.0 - far);
+      float sPick = fract(vSeed * 0.37);
+      vec3 dCol = sPick < 0.25 ? vec3(0.16, 0.24, 0.18) : sPick < 0.5 ? vec3(0.32, 0.14, 0.14) : sPick < 0.75 ? vec3(0.15, 0.20, 0.30) : vec3(0.30, 0.21, 0.13);
+      c = mix(c, vec3(0.82, 0.80, 0.76), max(0.0, dFr - dBox) * 0.85);
+      c = mix(c, dCol, dBox);
+      win *= 1.0 - doorBay;
+      float fTmp;
+      float fr = cellBox(g, halfS + vec2(0.04, 0.035), fTmp);
+      c = mix(c, vec3(0.84, 0.83, 0.80), max(0.0, fr - win) * 0.85 * (1.0 - far) * (1.0 - doorBay));
+      // Subtle painted shutters on ~55% of houses (never on the front door bay)
+      if (fract(vSeed * 0.61) > 0.45) {
+        float sh = cellBox(g, halfS + vec2(0.13, 0.01), fTmp);
+        float shPick = fract(vSeed * 0.29);
+        vec3 shCol = shPick < 0.33 ? vec3(0.24, 0.33, 0.42) : shPick < 0.66 ? vec3(0.25, 0.34, 0.24) : vec3(0.46, 0.34, 0.26);
+        c = mix(c, shCol, max(0.0, sh - fr) * 0.85 * (1.0 - far) * (1.0 - doorBay));
+      }
+    }
+    // Offices: glazed ground-floor lobby/entrance, horizontal spandrel bands, mullions and drawn blinds
+    if (pat == 2.0) {
+      float spandrel = groove(f.y + 1.7, 3.4, 0.18);
+      c *= 1.0 - 0.22 * spandrel;
+      float mullion = groove(f.x, 1.85, 0.05) * (1.0 - far);
+      c *= 1.0 - 0.10 * mullion;
+      // Ground-floor lobby glass & entrance canopy shadow (computed unconditionally to keep fwidth derivatives uniform)
+      float fTmp;
+      float lobby = cellBox(vec2(f.x / 3.7, f.y / 3.4), vec2(0.43, 0.42), fTmp) * gf;
+      win = max(win, lobby * 0.92);
+      float canopy = smoothstep(0.22, 0.0, abs(f.y - 3.28)) * gf;
+      c = mix(c, vec3(0.18, 0.20, 0.22), canopy * 0.85);
+      lit = max(lit, 0.72 * lobby);
+    }
+    // Flats: horizontal slab/balcony ledges and ground entrance
+    if (pat == 17.0) {
+      c *= 1.0 - 0.16 * groove(f.y, 2.9, 0.12);
+      float fTmp;
+      float fr = cellBox(g, halfS + vec2(0.03, 0.03), fTmp);
+      c = mix(c, vec3(0.76, 0.76, 0.74), max(0.0, fr - win) * 0.7 * (1.0 - far));
+    }
+    float blind = pat == 2.0 ? smoothstep(0.55, 0.92, r) * step(fract(g.y), 0.55) * 0.35 : 0.0;
+    vec3 paneBase = mix(vec3(0.045, 0.06, 0.08), vec3(0.32, 0.34, 0.36), blind);
+    vec3 pane = mix(paneBase, uSky.rgb * 0.64, clamp(fres + 0.22 * r, 0.0, 1.0));
+    c = mix(c, pane, win); glass = win;
+    gGlow = mix(warm, cool, pat == 2.0 ? 0.52 * r : 0.12) * win * mix(lit, 0.44, far) * (0.55 + 0.65 * r) * uLit * night;
   } else if (pat == 3.0 || pat == 11.0) {
     vec2 g = f / vec2(1.8, pat == 3.0 ? 1.75 : 2.1), id = floor(g); float pane = cellBox(g, vec2(0.468, 0.462), far), r = h21(id); pane = mix(pane, 0.9, far * 0.5);
     float lvl = fract(vW.y / 5.0), deep = smoothstep(0.0, 0.16, lvl) * smoothstep(1.0, 0.9, lvl);
@@ -104,8 +156,43 @@ const COLOUR = /* glsl */`{
   else if (pat == 13.0) { float w = fwidth(f.x), s = smoothstep(-w, w, abs(fract(f.x / 3.0) - 0.5) * 3.0 - 0.75); c = mix(c, vec3(0.9), mix(s, 0.5, smoothstep(0.6, 1.5, w))); }
   else if (pat == 14.0) { c *= 1.0 - 0.16 * max(groove(f.x, 2.4, 0.03), groove(f.y, 1.2, 0.03)); c *= 0.86 + 0.24 * n2.r; }
   else if (pat == 15.0) { float g1, g2; float win = cellBox(vec2(f.x / 6.0, f.y / 3.6), vec2(0.44, 0.42), g1); float slat = 0.75 + 0.35 * (0.5 + 0.5 * sin(f.y * 9.0)) * (1.0 - smoothstep(0.1, 0.4, fwidth(f.y))); c = mix(c, vec3(0.045, 0.06, 0.09) * slat + uSky.rgb * 0.10 * fres, win); gGloss = mix(0.9, 0.35, win); }
-  else if (pat == 16.0) { c *= 0.93 + 0.12 * (0.5 + 0.5 * sin(f.x * 6.2831 / 1.1)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))); float g1; vec2 g = vec2(f.x / 7.5, f.y / 40.0 + 0.5 - 2.3 / 40.0); float d = cellBox(g, vec2(0.30, 2.3 / 40.0), g1); float r = h21(vec2(floor(g.x), 3.0));
-    vec3 leaf = mix(vec3(0.20, 0.23, 0.26), vec3(0.50, 0.52, 0.54), r) * (1.0 - 0.25 * groove(f.y, 0.7, 0.05)); c = mix(c, leaf, d); gGlow = warm * d * step(0.72, r) * 0.55 * uLit * night; float hi = smoothstep(0.25, 0.0, abs(f.y - 6.6) - 0.35); c = mix(c, vCol * 0.45, hi * 0.6); gGloss = 0.6; }
+  else if (pat == 16.0) {
+    // Larger maintenance / cargo halls: ribbed cladding, concrete dado plinth, roller doors and high clerestory windows
+    c *= 0.93 + 0.12 * (0.5 + 0.5 * sin(f.x * 6.2831 / 1.1)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x)));
+    c = mix(c, c * 0.68, smoothstep(1.1, 0.85, f.y) * step(-0.5, f.y) * 0.65);
+    float g1; vec2 g = vec2(f.x / 7.5, f.y / 40.0 + 0.5 - 2.3 / 40.0); float d = cellBox(g, vec2(0.30, 2.3 / 40.0), g1); float r = h21(vec2(floor(g.x), 3.0));
+    vec3 leaf = mix(vec3(0.20, 0.23, 0.26), vec3(0.50, 0.52, 0.54), r) * (1.0 - 0.25 * groove(f.y, 0.7, 0.05)); c = mix(c, leaf, d);
+    float cl = cellBox(vec2(f.x / 3.2, (f.y - 6.6) / 1.2 + 0.5), vec2(0.42, 0.36), g1) * step(5.6, f.y) * step(f.y, 7.6);
+    c = mix(c, mix(vec3(0.06, 0.09, 0.11), uSky.rgb * 0.55, fres), cl); glass = cl;
+    gGlow = warm * (d * step(0.72, r) * 0.55 + cl * 0.75) * uLit * night; gGloss = 0.6;
+  }
+  else if (pat == 21.0) {
+    // Low airport annexes, workshops and utility buildings (e.g. beside the red maintenance hall): plinth, painted panels, window row, roller bays and entrance door
+    c *= 1.0 - 0.14 * max(groove(f.x, 3.2, 0.05), groove(f.y, 2.2, 0.04));
+    float dado = smoothstep(1.15, 0.92, f.y) * step(-0.5, f.y);
+    c = mix(c, c * vec3(0.68, 0.70, 0.72), dado * 0.75);
+    float g1;
+    // Upper strip of workshop windows (y = 2.0..3.5 m)
+    vec2 wg = vec2(f.x / 2.6, (f.y - 2.75) / 1.45 + 0.5);
+    float wBox = cellBox(wg, vec2(0.39, 0.42), g1) * step(1.9, f.y) * step(f.y, 3.6);
+    float wFr = cellBox(wg, vec2(0.43, 0.46), g1) * step(1.82, f.y) * step(f.y, 3.68);
+    // Periodic service roller door bay (every 13 m) and pedestrian door (offset 6.5 m), anti-aliased with fwidth
+    float bayX = mod(f.x + vSeed * 0.3, 13.0), wx = fwidth(f.x) * 0.75 + 0.08, wy = fwidth(f.y) * 0.75 + 0.08;
+    float roller = smoothstep(1.8 + wx, 1.8 - wx, abs(bayX - 3.2)) * step(0.0, f.y) * smoothstep(3.5 + wy, 3.5 - wy, f.y);
+    float pDoor = smoothstep(0.62 + wx, 0.62 - wx, abs(bayX - 9.2)) * step(0.0, f.y) * smoothstep(2.22 + wy, 2.22 - wy, f.y);
+    float awning = smoothstep(0.95 + wx, 0.95 - wx, abs(bayX - 9.2)) * smoothstep(0.16 + wy, 0.0, abs(f.y - 2.38));
+    wBox *= 1.0 - max(roller, pDoor); wFr *= 1.0 - max(roller, pDoor);
+    c = mix(c, vec3(0.24, 0.27, 0.30), max(0.0, wFr - wBox) * 0.85);
+    vec3 wPane = mix(vec3(0.05, 0.08, 0.10), uSky.rgb * 0.58, clamp(fres + 0.18, 0.0, 1.0));
+    c = mix(c, wPane, wBox);
+    vec3 rollCol = vec3(0.42, 0.45, 0.48) * (1.0 - 0.26 * groove(f.y, 0.45, 0.04));
+    c = mix(c, rollCol, roller);
+    c = mix(c, vec3(0.19, 0.26, 0.33), pDoor);
+    c = mix(c, vec3(0.15, 0.17, 0.20), awning * 0.9);
+    glass = wBox; gGloss = mix(0.74, 0.48, roller);
+    float wr = h21(vec2(floor(wg.x), 5.0));
+    gGlow = mix(warm, cool, 0.35 * wr) * wBox * (0.45 + 0.55 * step(0.35, wr)) * 0.85 * uLit * night;
+  }
   else if (pat == 18.0) { gGlow = vCol * 2.6 * uLit * max(night, 0.02); }
   else if (pat == 19.0) {      /* slanted copper blades in front of the panes: seen from one side they close, from the other they open */
     vec3 N = normalize(vNormalW); float along = dot(toEye, vec3(N.z, 0.0, -N.x)) / max(dot(toEye, N), 0.12), open = clamp(0.28 + 0.17 * along, 0.02, 0.38);
@@ -124,7 +211,7 @@ const COLOUR = /* glsl */`{
 export function solidMaterial(THREE, slots, noise, pools) {
   const uniforms = { ...pools.uniforms, uSlots: slots.uniform, uNoise: { value: noise }, uSky: { value: new THREE.Vector4(0.5, 0.68, 0.9, 0) }, uLit: { value: 1 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 1 }), uniforms, {
-    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;\n#ifdef USE_INSTANCING\nvW = (instanceMatrix * vec4(transformed, 1.0)).xyz; vNormalW = normalize(mat3(instanceMatrix) * normal);\n#ifdef USE_INSTANCING_COLOR\nvCol *= instanceColor;\n#endif\n#endif\n`,
+    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;\n#ifdef USE_INSTANCING\nvW = (instanceMatrix * vec4(transformed, 1.0)).xyz; vNormalW = normalize(mat3(instanceMatrix) * normal);\n#ifdef USE_INSTANCING_COLOR\nif (aInfo.z < 253.5) vCol *= instanceColor;\n#endif\n#endif\n`,
     fragmentPars: `varying vec3 vNormalW; ${POOL_GLSL} ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance = gGlow;',
   }, 'findel-solid');
   m.userData.uniforms = uniforms;

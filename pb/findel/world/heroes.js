@@ -87,9 +87,17 @@ function jumboHall(s) {
     if (b) { const y = bays[b - 1][2] - (b === 1 ? 2 : 1); s.quad([X1, y - 2, z0], [X0, y - 2, z0], [X0, high, z0], [X1, high, z0], 0x9fb4ba, PAT.glass); }
   });
   s.quad([X1 + 0.6, 29.2, 498.6], [X0 - 0.6, 29.2, 498.6], [X0 - 0.6, 30.6, 498.6], [X1 + 0.6, 30.6, 498.6], WHITE);
-  s.seed = 42; s.prism(rect(-1284, 602, -1096, 637), 0, 8.8, 0xd9dcda, PAT.office, { roof: 0x9b9d9b });
-  /* the smaller white hall beside it */
-  s.seed = 43; s.prism(rect(-1418, 499, -1331, 557), 0, 19.5, 0xe2e5e5, PAT.ribs, { roof: 0xc4c8c8, roofPat: PAT.gravel, parapet: 0.8 }); s.quad([-1334, 0, 498.7], [-1415, 0, 498.7], [-1415, 16.5, 498.7], [-1334, 16.5, 498.7], 0x86b7c6, PAT.door); s.prism(rect(-1331, 499, -1313, 575), 0, 8, 0xcfd3d2, PAT.office); s.prism(rect(-1418, 557, -1331, 575), 0, 8, 0xcfd3d2, PAT.office);
+  s.seed = 42; s.prism(rect(-1284, 602, -1096, 637), 0, 8.8, 0xd8dad6, PAT.office, { roof: 0x959795, roofPat: PAT.gravel, parapet: 0.55 });
+  s.box(-1190, 619.5, 188.8, 35.8, 8.98, 9.37, 0x52585d, 0, { roof: null });
+  for (const x of [-1245, -1190, -1135]) s.box(x, 620, 5.2, 3.6, 8.8, 10.4, 0x9ea2a2, PAT.ribs, { roof: 0x7c8080 });
+  /* the smaller white hall beside it and its painted workshop annexes */
+  s.seed = 43; s.prism(rect(-1418, 499, -1331, 557), 0, 19.5, 0xe2e5e5, PAT.ribs, { roof: 0xc4c8c8, roofPat: PAT.gravel, parapet: 0.8 });
+  s.box(-1374.5, 528, 87.8, 58.8, 19.86, 20.32, 0x50616b, 0, { roof: null });
+  s.quad([-1334, 0, 498.7], [-1415, 0, 498.7], [-1415, 16.5, 498.7], [-1334, 16.5, 498.7], 0x86b7c6, PAT.door);
+  s.prism(rect(-1331, 499, -1313, 575), 0, 8, 0xd5d2c8, PAT.workshop, { roof: 0x8f9290, roofPat: PAT.gravel, parapet: 0.45 });
+  s.box(-1322, 537, 18.5, 76.5, 8.10, 8.46, 0x555c62, 0, { roof: null });
+  s.prism(rect(-1418, 557, -1331, 575), 0, 8, 0xcfd4d4, PAT.office, { roof: 0x8f9290, roofPat: PAT.gravel, parapet: 0.45 });
+  s.box(-1374.5, 566, 87.5, 18.5, 8.10, 8.46, 0x555c62, 0, { roof: null });
   /* radar: concrete tower with a white ball */
   const x = -1031, z = 609; s.seed = 44; s.box(x, z, 9, 9, -2, 40, 0xb3aea3, PAT.stone, { h: 0.5 }); s.box(x, z, 13, 13, 40, 43.4, 0xc3beb3, PAT.stone, { h: 0.5 }); s.box(x, z, 13.4, 13.4, 41, 42.4, 0x5d656a, PAT.glass, { h: 0.5 }); s.box(x + 7.5, z + 1, 1.2, 1.2, -2, 40, 0xb3aea3, PAT.stone); s.dome(x, 48.6, z, 6.6, 0xf1f1ec, { rows: 6, seg: 14, from: -0.8, pat: PAT.plain });
   s.tube(-1058, 574, 1.5, 1.2, -1, 15, 0xe4e3dc, { seg: 8 }); s.tube(-1058, 574, 6.8, 6.8, 15, 15.6, 0xd7d5cc, { seg: 14, cap: 0xd7d5cc }); s.dome(-1058, 18.6, 574, 6.4, 0xefeee8, { rows: 5, seg: 14, from: -0.45 });
