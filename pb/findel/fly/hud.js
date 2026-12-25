@@ -59,7 +59,6 @@ const CSS = `
 .ff-tip{padding:8px 16px 0;color:var(--fi-muted);font-size:15px;line-height:1.3}
 .ff-card footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:14px 16px 16px}.ff-card footer .fi-b{flex:1 1 150px}
 .ff-text{padding:16px 18px 0;font-size:18px;line-height:1.35;text-align:center}
-@media (orientation:landscape){.ff-brake{right:auto;left:calc(22px + var(--fi-safe-l))}}
 @media (max-height:480px){.ff-hint{top:calc(10px + var(--fi-safe-t))}.ff-call{top:20%}.ff-map{display:none}.ff-row{padding:5px 0}}
 @media (prefers-reduced-motion:reduce){.ff *{animation-duration:.01s!important;animation-delay:0s!important}}`;
 
