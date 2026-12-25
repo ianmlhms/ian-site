@@ -20,6 +20,14 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   if (planeMesh) root.add(planeMesh);
   if (tugMesh) root.add(tugMesh);
 
+  // Ring around the tug, drawn over everything: a big nose hides the tug from above
+  const ringGeo = new THREE.RingGeometry(4.4, 5.4, 32);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffcb05, transparent: true, opacity: 0.8, depthTest: false, side: THREE.DoubleSide });
+  const tugRing = new THREE.Mesh(ringGeo, ringMat);
+  tugRing.renderOrder = 6;
+  root.add(tugRing);
+
   // Target yellow box + chevron arrow on the taxiway
   const targetGroup = new THREE.Group();
   const boxGeo = new THREE.PlaneGeometry(11, 6);
@@ -113,6 +121,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
         a.lights?.(lamps, elapsed);
       }
     }
+    tugRing.position.set(g.x, 0.3, g.z);
     if (tugMesh) {
       tugMesh.position.set(g.x, 0, g.z);
       tugMesh.rotation.y = -g.h;
@@ -261,6 +270,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       hud.dispose();
       planeMesh?.userData?.anim?.dispose?.();
       tugMesh?.userData?.anim?.dispose?.();
+      ringGeo.dispose(); ringMat.dispose();
       boxGeo.dispose(); boxMat.dispose();
       lineGeo.dispose(); lineMat.dispose();
       predGeo.dispose(); predMat.dispose();
