@@ -7,6 +7,10 @@ export function createFrame(dir) {
     sign, h0,
     x: (s) => x0 + sign * s, z: (c) => sign * c, h: (psi) => h0 + psi,
     /** Wind given in the airport frame (blowing towards `dir` radians, `kt` knots) as along / cross in m/s. */
-    wind: (towards, kt) => ({ along: Math.cos(towards - h0) * kt * 0.514444, cross: Math.sin(towards - h0) * kt * 0.514444 }),
+    wind: (towards = 0, kt = 0) => {
+      const speed = (Number.isFinite(kt) ? kt : 0) * 0.514444;
+      const ang = (Number.isFinite(towards) ? towards : 0) - h0;
+      return { along: (Math.cos(ang) * speed) || 0, cross: (Math.sin(ang) * speed) || 0 };
+    },
   };
 }

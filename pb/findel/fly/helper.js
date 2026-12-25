@@ -65,8 +65,12 @@ export function helpEasy(h, b, type, input, dt, wantSpeed) {
 
 export function helpReal(h, b, type, input) {
   const ctl = h.ctl;
+  const heavy = clamp((type.span - 36) / 24, 0, 1), low = 1 - smooth(2, type.flareH * 1.25, b.y);
+  // heavy airliners damp vertical-speed swings in the flare so they neither balloon nor dive into the runway
+  const flareHelp = low * heavy * clamp((-1.4 - b.uy) * 0.020, -2.8 * DEG, 2.8 * DEG);
+  const minPitch = lerp(-10 * DEG, -1.5 * DEG, low * heavy);
   ctl.phi = input.x * 30 * DEG;
-  ctl.theta = clamp(input.trim + input.y * 9 * DEG, -10 * DEG, b.y < 20 ? type.tailPitch : 18 * DEG);
+  ctl.theta = clamp(input.trim + input.y * 9 * DEG + flareHelp, minPitch, b.y < 20 ? type.tailPitch : 18 * DEG);
   ctl.throttle = input.throttle;
   ctl.flaps = FLAP_STEPS[input.flaps];
   ctl.gear = input.gear ? 1 : 0;

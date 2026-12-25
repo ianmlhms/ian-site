@@ -13,23 +13,25 @@ export const GATE_STEP = 420;
 export const neutralInput = () => ({ x: 0, y: 0, brake: 0, throttle: 0.45, flaps: 1, gear: false, trim: 2 * DEG, rudder: 0, goAround: false });
 
 /** wind: { along (m/s, minus = from ahead), cross (m/s, plus = pushes right), gust 0..1 } */
-export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null }) {
-  const type = flyType(typeId), easy = difficulty !== "real", rnd = seeded(seed * 7 + 3);
+export function createSession({ type: typeId, wind = {}, difficulty = "easy", seed = 1, ground = null, offset = null, idle = false, zone = null }) {
+  const type = flyType(typeId), easy = difficulty !== "real", rnd = seeded(seed * 7 + 3), w0 = wind || {};
   const cap = easy ? 7 : 13;
-  const windAt = createWind({ along: clamp(wind.along || 0, -14, 5), cross: clamp(wind.cross || 0, -cap, cap), gust: clamp(wind.gust || 0, 0, 1) * (easy ? 0.75 : 1), seed });
+  const along = Number.isFinite(w0.along) ? w0.along : 0, cross = Number.isFinite(w0.cross) ? w0.cross : 0, gust = Number.isFinite(w0.gust) ? w0.gust : 0;
+  const windAt = createWind({ along: clamp(along, -14, 5), cross: clamp(cross, -cap, cap), gust: clamp(gust, 0, 1) * (easy ? 0.75 : 1), seed });
   const s0 = APPROACH.aim - type.vref * 82;
   const side = offset ? offset.c : (rnd() < 0.5 ? -1 : 1) * (90 + rnd() * 70);
   const high = offset ? offset.y : (rnd() - 0.5) * 50;
-  const fast = 1.08;
-  const b = createBody(type, { s: s0, y: pathY(s0) + high, c: side, speed: type.vref * fast + Math.max(0, -(wind.along || 0)), psi: 0 });
-  b.flaps = 0.35;
+  const fast = idle ? 1.12 : 1.08;
+  const b = createBody(type, { s: s0, y: pathY(s0) + high, c: side, speed: type.vref * fast + Math.max(0, -along), psi: 0 });
+  b.flaps = idle ? 0 : 0.35;
+  if (idle) b.thrust = 0;
   const h = createHelper(), events = [];
-  const ss = { body: b, type, easy, phase: "fly", t: 0, time: 0, input: neutralInput(), hint: "", touch: null, bounces: 0, warp: 1, wantSpeed: type.vref * fast,
+  const ss = { body: b, type, easy, idle: Boolean(idle), zone: zone || APPROACH.zone, phase: "fly", t: 0, time: 0, input: neutralInput(), hint: "", touch: null, bounces: 0, warp: 1, wantSpeed: type.vref * fast,
     gates: gatesFor(type), gatesHit: 0, autoGear: false, reason: null, ctl: h.ctl };
   let nextCall = 0, slow = 0, goT = 0, stopped = 0, hintHold = 0, rebound = false;
 
   const emit = (name, data) => events.push(Object.assign({ type: name }, data));
-  const heightAt = () => (ground ? Math.max(0, ground(b.s, b.c)) : 0);
+  const heightAt = () => { const g = ground ? ground(b.s, b.c) : 0; return Number.isFinite(g) && g > 0 ? g : 0; };
 
   function startGoAround(reason) {
     if (ss.phase !== "fly" && ss.phase !== "ground") return;
@@ -45,7 +47,7 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
     if (b.s < -40 && b.y < 7) return startGoAround("low");
     if (b.s < -300 && b.y - heightAt() < 14) return startGoAround("low");
     if (b.s > 1700) return startGoAround("long");
-    if (Math.abs(b.c) > 700 || b.y - pathY(b.s) > 220) return startGoAround("away");
+    if (Math.abs(b.c) > 700 || b.y - pathY(b.s) > (idle ? 320 : 220)) return startGoAround("away");
     if (b.y < 45 && b.gear < 0.95) return startGoAround("gear");
     slow = b.stall > 0.35 || b.V < type.vref * 0.8 ? slow + dt : 0;
     if (slow > 1.4 && b.y > 4) startGoAround("slow");
@@ -79,6 +81,7 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
       ctl.reverse = rolling && input.brake > 0.1 && b.us > 18 ? 1 : 0;
       ctl.brake = rolling ? Math.max(easy ? 0.45 : 0.12, input.brake) : 0;
       if (rolling) ctl.throttle = ctl.reverse;
+      if (idle) { ctl.throttle = 0; ctl.reverse = 0; }
     }
     stepBody(b, type, ctl, w, dt);
     if (ss.phase === "fly") {
@@ -119,11 +122,13 @@ export function createSession({ type: typeId, wind = {}, difficulty = "easy", se
     if (ss.phase === "stopped" || ss.phase === "gone") return;
     if (input) ss.input = input;
     if (ss.input.goAround) startGoAround("player");
-    ss.time += dt;
+    if (!Number.isFinite(dt) || dt <= 0) return;
+    const stepDt = Math.min(0.1, dt);
+    ss.time += stepDt;
     ss.warp = ss.phase === "fly" ? 1 + SPEED_UP * smooth(55, 200, b.y) : 1;
-    const span = Math.min(0.1, dt) * ss.warp, n = Math.max(1, Math.ceil(span / INNER - 1e-6));
+    const span = stepDt * ss.warp, n = Math.max(1, Math.ceil(span / INNER - 1e-6));
     for (let i = 0; i < n && ss.phase !== "stopped" && ss.phase !== "gone"; i++) inner(span / n);
-    afterStep(dt);
+    afterStep(stepDt);
   }
 
   return Object.assign(ss, { step, drain: () => events.splice(0), result: () => score(ss), goAround: startGoAround });
@@ -146,10 +151,10 @@ function pickHint(ss, b) {
   const err = b.y - pathY(b.s);
   if (b.y < type.flareH * 1.05) return "flare";
   if (!easy) {
-    if (b.s > -3600 && !input.gear) return "gear";
-    if (b.s > -2700 && input.flaps < 3) return "flaps";
-    if (b.V < type.vref * 0.93) return "slow";
-    if (b.s > -2200 && b.V > type.vref * 1.14) return "fast";
+    if (b.s > (ss.idle ? -1900 : -3600) && !input.gear) return "gear";
+    if (b.s > (ss.idle ? -1500 : -2700) && input.flaps < 3) return "flaps";
+    if (!ss.idle && b.V < type.vref * 0.93) return "slow";
+    if (!ss.idle && b.s > -2200 && b.V > type.vref * 1.14) return "fast";
   }
   const far = clamp(-b.s / 3000, 0, 1), drift = b.c + b.uc * 3;
   if (Math.abs(drift) > 9 + far * 32) return drift > 0 ? "left" : "right";

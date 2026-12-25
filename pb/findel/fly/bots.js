@@ -19,6 +19,17 @@ export function perfectBot() {
       ss.flareSeen = b.y < type.flareH ? (ss.flareSeen || 0) + input.y * 1.25 * dt : 0;
       return input;
     }
+    if (ss.idle) {
+      input.throttle = 0;
+      input.gear = b.s > -1800;
+      input.flaps = b.s > -1650 ? 3 : b.s > -2600 ? 1 : 0;
+      const aimS = Math.max(40, APPROACH.aim - b.s), glide = clamp(-b.us * (b.y / aimS), -5.8, -1.8);
+      const fh = type.flareH * 1.8, t = clamp(b.y / fh, 0, 1);
+      const climb = b.y < fh ? -(0.65 + (Math.max(1.5, -glide) - 0.65) * t * t) : glide;
+      input.y = clamp((thetaFor(b, type, climb) - input.trim) / (9 * DEG), -1, 1);
+      input.x = clamp(phi / (30 * DEG), -1, 1);
+      return input;
+    }
     input.gear = b.s > -4200; input.flaps = b.s > -3200 ? 3 : 2;
     const t = clamp(b.y / type.flareH, 0, 1);
     const climb = b.y < type.flareH ? -(0.8 + (b.us * APPROACH.slope - 0.8) * t) : sinkWant;

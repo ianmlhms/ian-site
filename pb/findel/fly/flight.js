@@ -30,7 +30,8 @@ export function trimAlpha(type, V, flaps, y) {
   const need = (type.vref / Math.max(20, V)) ** 2 / groundLift(type, y) + (1 - flaps) * FLAP_LIFT;
   return type.alpha + (need - 1) / LIFT_SLOPE;
 }
-const groundLift = (type, y) => 1 + 0.13 * Math.exp(-Math.max(0, y) / (0.22 * type.span));
+const groundSpan = (type) => 0.22 * type.span;
+const groundLift = (type, y) => 1 + (0.13 - 0.02 * clamp((type.span - 36) / 32, 0, 1)) * Math.exp(-Math.max(0, y) / groundSpan(type));
 
 /**
  * One step. ctl = { theta, phi (wanted attitude), throttle 0..1, flaps, gear, rudder -1..1, spoilers, reverse, brake 0..1, steer -1..1 }
@@ -50,7 +51,7 @@ export function stepBody(b, type, ctl, wind, dt) {
   const alpha = b.theta - gamma, slip = Math.atan2(Math.sin(chi - b.psi), Math.cos(chi - b.psi));
   const k = (V / type.vref) ** 2;
   const cl = liftFactor(type, alpha, b.flaps);
-  const nearGround = Math.exp(-Math.max(0, b.y) / (0.22 * type.span));
+  const nearGround = Math.exp(-Math.max(0, b.y) / groundSpan(type));
   const lift = G * k * cl * groundLift(type, b.y) * (1 - 0.8 * b.spoilers);
   const parasite = 0.42 + 0.16 * b.flaps + 0.14 * b.gear + 0.5 * b.spoilers;
   const drag = G * k * type.drag * (parasite + 0.28 * cl * cl * (1 - 0.45 * nearGround));
@@ -98,19 +99,20 @@ function groundForces(b, type, ctl, lift, dt) {
 }
 
 /** Wind with soft gusts: a handful of slow sines with seeded phases, stronger with `gust`, weaker right above the ground. */
-export function createWind({ along = 0, cross = 0, gust = 0, seed = 1 }) {
+export function createWind({ along = 0, cross = 0, gust = 0, seed = 1 } = {}) {
+  const a0 = Number.isFinite(along) ? along : 0, c0 = Number.isFinite(cross) ? cross : 0, g0 = Number.isFinite(gust) ? gust : 0;
   const rnd = seeded(seed), waves = [];
   for (let i = 0; i < 9; i++) waves.push({ w: 0.25 + rnd() * 1.5, p: rnd() * 6.283, a: 0.6 + rnd() * 0.6 });
   const mix = (t, from) => { let v = 0; for (let i = from; i < from + 3; i++) v += Math.sin(t * waves[i].w + waves[i].p) * waves[i].a; return v / 1.8; };
   const out = { s: 0, y: 0, c: 0, roll: 0, pitch: 0 };
   return (t, y, response) => {
-    const shear = 0.55 + 0.45 * clamp(y / 60, 0, 1), rough = gust * response;
-    out.s = along * shear + mix(t, 0) * 2.4 * rough;
-    out.c = cross * shear + mix(t, 3) * 2.8 * rough;
-    out.y = mix(t, 6) * 1.5 * rough * clamp(y / 45, 0.05, 1);
+    const shear = 0.55 + 0.45 * clamp(y / 60, 0, 1), rough = g0 * response;
+    out.s = (a0 * shear + mix(t, 0) * 2.4 * rough) || 0;
+    out.c = (c0 * shear + mix(t, 3) * 2.8 * rough) || 0;
+    out.y = (mix(t, 6) * 1.5 * rough * clamp(y / 45, 0.05, 1)) || 0;
     // what the gusts do to the attitude: a wing lifts, the nose nods
-    out.roll = mix(t * 1.7, 2) * 0.34 * rough;
-    out.pitch = mix(t * 1.5, 5) * 0.075 * rough;
+    out.roll = (mix(t * 1.7, 2) * 0.34 * rough) || 0;
+    out.pitch = (mix(t * 1.5, 5) * 0.075 * rough) || 0;
     return out;
   };
 }
