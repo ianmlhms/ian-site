@@ -4,11 +4,13 @@ import { TYPES, isSpecial } from "./types.js";
 import { patienceOf, isNear } from "./plane.js";
 import { evaluateThemeBonus } from "./themes.js";
 import { evaluateEndlessTarget } from "./endless.js";
+import { FIRST_PAY } from "./guide.js";
 
 /** Money for one complete turnaround on time; a third comes with the landing. */
 export const FEE = { prop: 850, regio: 1250, narrow: 2300, narrowL: 3000, wide: 6200, freighter: 6000, jumbo: 9500, heli: 1400, bizjet: 2200, oldie: 1800 };
 const SIZE_POINTS = { S: 1, M: 1.45, L: 2.3, XL: 3.0 };
 const NEAR_PAY = 1.12, BRIDGE_MOOD = 0.04;
+const GUEST_PAY = 0.7;               // a visitor without a contract
 const HAND_SHARE = 0.25;           // of the flight's fee, per star of a job done by hand
 const ON_TIME = 9;                  // seconds after the planned time that still count: a quarter of an hour
 const CHAIN_CAP = 20;
@@ -20,7 +22,7 @@ export function createScore(S, career) {
   const airlines = {};
   let moodSum = 0, moodCount = 0;
   const lineOf = c => airlines[c.pub.airline] ??= { onTime: 0, happy: 0, superHappy: 0, early: 0, firstTry: 0, cleanDay: 0, flights: 0, departures: 0, goArounds: 0, pax: 0, tons: 0 };
-  const airlinePay = c => 1 + (kit.airlinePay?.[c.pub.airline] ?? 0);
+  const airlinePay = c => c.row.guest ? GUEST_PAY : 1 + (kit.airlinePay?.[c.pub.airline] ?? 0);
   const points = amount => { state.points += Math.round(amount); };
   const upset = (c, amount) => { c.mood = Math.max(0, Math.min(1, c.mood - amount)); };
   function money(c, amount) {
@@ -53,7 +55,7 @@ export function createScore(S, career) {
       stats.hands++; stats.handStars += stars;
       points((20 + 40 * stars) * SIZE_POINTS[c.size]);
       if (stars > 1) chain(stars - 1);
-      if (stars) money(c, FEE[c.type] * HAND_SHARE * stars);
+      if (stars) money(c, FEE[c.type] * HAND_SHARE * stars * (c.row.guest ? GUEST_PAY : 1));
       stats.handMoney += state.dayMoney - before;
     },
     wentAround(c) { stats.goArounds++; lineOf(c).goArounds++; upset(c, kit.calm ? 0.14 : 0.28); chain(0); },
@@ -130,7 +132,8 @@ export function createScore(S, career) {
       const planned = S.rows.filter(row => row.depAt !== null).length;
       const onTime = planned ? stats.onTime / planned : 1, happy = moodCount ? Math.min(1, moodSum / moodCount + kit.happy) : 0;
       const grade = 0.5 * onTime + 0.5 * happy, stars = grade >= STAR_LINES[1] ? 3 : grade >= STAR_LINES[0] ? 2 : 1;
-      const bonus = Math.round((150 + 0.12 * state.dayMoney) * (stars - 1) + 200 * kit.tier);
+      let bonus = Math.round((150 + 0.12 * state.dayMoney) * (stars - 1) + 200 * kit.tier);
+      if (S.mode === "career" && S.day === 1) bonus = Math.max(bonus, FIRST_PAY - state.dayMoney);   // the first thing to buy is always affordable
       const tips = [];
       if (stats.goArounds >= 2) tips.push("goArounds");
       if (stats.late > planned * 0.3) tips.push(kit.staff.dispatch ? "late" : "service");

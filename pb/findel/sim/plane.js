@@ -14,7 +14,7 @@ export function createPlane(row, id) {
   const pub = {
     id, flight: row.flight, airline: row.airline, type: row.type, size: row.size, from: row.from, to: row.to, phase: "approach",
     x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, speed: 0, gear: 1, flaps: 0, engines: 0, lights: true,
-    stand: null, want: null, ask: null, hand: null, patience: 1, canFly: false, risky: false, cleared: false, special: !!row.special, service: {}, etaS: 0, late: false,
+    stand: null, want: null, ask: null, hand: null, patience: 1, canFly: false, risky: false, cleared: false, special: !!row.special, guest: !!row.guest, service: {}, etaS: 0, late: false,
   };
   return {
     pub, row, id, type: row.type, size: row.size, phase: "approach", x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0, v: 0, acc: 0, s: 0,
@@ -80,7 +80,7 @@ export function spawnArrival(S, row, headStart = 0) {
   const c = createPlane(row, S.nextId++);
   c.side = S.rng.next() < 0.5 ? 1 : -1;
   c.td = S.state.guided ? F.GUIDED_TOUCHDOWN : F.TOUCHDOWN;
-  c.guided = S.state.guided;
+  c.guided = S.state.guided && c.type === "prop";
   c.track = F.approachTrack(S.dir, c.side, c.td);
   c.s = headStart; c.v = TYPES[c.type].app * 1.3; c.engines = 0.4;
   F.flyStep(c, 1 / 30);

@@ -59,7 +59,7 @@ export function makeSchedule(rng, kit, { flights: wanted, night = 0, nightAt = 1
   const add = (choice, arrAt, depAt, stand = null) => {
     const { airline, type } = choice, away = () => rng.pick(AIRLINES[airline].routes);
     rows.push({ flight: flightNumber(airline), airline, type, size: TYPES[type].size, from: arrAt === null ? "Lëtzebuerg" : away(), to: depAt === null ? "Lëtzebuerg" : away(),
-      arrAt, depAt, arr: arrAt === null ? null : Math.round(clockAt(arrAt)), dep: depAt === null ? null : Math.round(clockAt(depAt)), stand, status: "planned" });
+      arrAt, depAt, arr: arrAt === null ? null : Math.round(clockAt(arrAt)), dep: depAt === null ? null : Math.round(clockAt(depAt)), stand, status: "planned", guest: false });
   };
 
   for (let i = 0; i < totalNight; i++) {

@@ -17,6 +17,7 @@ const item = (id, kind, tier, price, effect, { requires = [], rep = 0 } = {}) =>
 const steps = (id, kind, rows) => rows.map(([tier, price, effect], i) => item(`${id}:${i + 1}`, kind, tier, price, effect, { requires: i ? [`${id}:${i}`] : [] }));
 /** Tuned stand prices so cargo (tier 4) and widebody (tier 5) aprons actually open during the career instead of sitting unaffordable past tier 6. */
 const STAND_PRICES = {
+  V27: 6000,
   Z4: 52000, Z3: 82000, Z5: 105000, Z6: 145000, Z7: 220000, Z2: 240000, Z12: 260000, Z11: 280000, Z10: 310000,
   G05: 95000, G04: 135000, A2: 125000, A12: 85000, A14: 95000,
   B8: 120000, B6: 130000, B9: 135000, B7: 105000, B5: 145000, B4: 110000, B3: 110000,
@@ -41,7 +42,7 @@ export const CATALOG = [
   ...steps("belt", "vehicle", [[4, 60000, { vehicle: "belt@cargo" }], [6, 180000, { vehicle: "belt@cargo" }]]),
   ...steps("cargoFuel", "vehicle", [[4, 50000, { vehicle: "fuel@cargo" }], [6, 150000, { vehicle: "fuel@cargo" }]]),
   ...steps("apron", "staff", [[2, 12000, { staff: "apron" }], [3, 45000, { staff: "apron" }], [5, 150000, { staff: "apron" }]]),
-  ...steps("dispatch", "staff", [[2, 16000, { staff: "dispatch", drive: 0.05 }], [4, 70000, { staff: "dispatch", drive: 0.06 }], [5, 180000, { staff: "dispatch", drive: 0.07 }]]),
+  ...steps("dispatch", "staff", [[1, 9000, { staff: "dispatch", drive: 0.05 }], [4, 70000, { staff: "dispatch", drive: 0.06 }], [5, 180000, { staff: "dispatch", drive: 0.07 }]]),
   ...steps("tower", "staff", [[3, 40000, { staff: "tower" }], [4, 110000, { staff: "tower" }], [6, 260000, { staff: "tower" }]]),
   ...steps("crew", "tech", [[2, 14000, { speed: 0.12 }], [4, 80000, { speed: 0.12 }], [6, 220000, { speed: 0.12 }]]),   // better ground crew: jobs take less time
   item("lights", "tech", 2, 18000, { pay: 0.05 }),

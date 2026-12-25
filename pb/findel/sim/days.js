@@ -1,52 +1,54 @@
 // The first four days of a career: short, written by hand, one new thing each (notes: NOTES-hands-sim.md).
 import { AIRLINES, TYPES } from "./types.js";
 import { clockAt } from "./schedule.js";
+import { giveCities } from "./mix.js";
 
 export const SCRIPT_DAYS = 4;
 const DAY_MINUTES = 720;                 // a short day runs from 06:00 to about 18:00, so it never ends in the dark
 
 // arr: latest touchdown in seconds (null = slept here), dep: planned departure (null = stays), cue: n-th push-back that calls it in earlier.
+// Every flight has its own airline or type and its own city, so that nobody mixes two up.
 const DAYS = [
   { seconds: 200, rows: [
-    { type: "regio", arr: 30, dep: 100, prefer: "V12" },
-    { type: "regio", arr: 72, dep: null, prefer: "V31" },
-    { type: "regio", arr: 175, dep: null, cue: 1 },
+    { airline: "gutland", type: "prop", city: "Paräis", arr: 30, dep: 100, prefer: "V12" },
+    { airline: "eislek", type: "regio", city: "Wien", arr: 72, dep: null, prefer: "V31" },
+    { airline: "sonn", type: "regio", city: "Palma", arr: 175, dep: null, cue: 1 },
   ] },
   { seconds: 230, rows: [
-    { type: "prop", arr: null, dep: 55, stand: "V10" },
-    { type: "prop", arr: 75, dep: 130, cue: 1, prefer: "V31" },
-    { type: "prop", arr: 120, dep: null, prefer: "V12" },
-    { type: "regio", arr: 170, dep: null, cue: 2, prefer: "V29" },
-    { type: "prop", arr: 215, dep: null },
+    { airline: "gutland", type: "prop", city: "Genf", arr: null, dep: 55, stand: "V10" },
+    { airline: "minett", type: "regio", city: "Porto", arr: 75, dep: 130, cue: 1, prefer: "V31" },
+    { airline: "musel", type: "prop", city: "London", arr: 120, dep: null, prefer: "V12" },
+    { airline: "gutland", type: "prop", city: "Frankfurt", arr: 170, dep: null, cue: 2, prefer: "V29" },
+    { airline: "eislek", type: "prop", city: "Berlin", arr: 215, dep: null },
   ] },
   { seconds: 240, tugs: 1, rows: [
-    { type: "prop", arr: null, dep: 60, stand: "V10" },
-    { type: "prop", arr: null, dep: 60, stand: "V12" },
-    { type: "prop", arr: 40, dep: null, prefer: "V29" },
-    { type: "prop", arr: 100, dep: 160, cue: 1, prefer: "V31" },
-    { type: "regio", arr: 165, dep: null, cue: 3 },
-    { type: "prop", arr: 210, dep: null },
+    { airline: "gutland", type: "prop", city: "Amsterdam", arr: null, dep: 60, stand: "V10" },
+    { airline: "eislek", type: "regio", city: "Kopenhagen", arr: null, dep: 60, stand: "V12" },
+    { airline: "sonn", type: "prop", city: "Faro", arr: 40, dep: null, prefer: "V29" },
+    { airline: "musel", type: "regio", city: "Dublin", arr: 100, dep: 160, cue: 1, prefer: "V31" },
+    { airline: "gutland", type: "prop", city: "München", arr: 165, dep: null, cue: 3 },
+    { airline: "minett", type: "prop", city: "Nice", arr: 210, dep: null },
   ] },
   { seconds: 260, rows: [
-    { type: "prop", arr: null, dep: 150, stand: "V10" },
-    { type: "prop", arr: 40, dep: 105 },
-    { type: "narrow", arr: 90, dep: 170 },
-    { type: "prop", arr: 140, dep: null, cue: 1 },
-    { type: "narrow", arr: 185, dep: null, cue: 3 },
-    { type: "prop", arr: 215, dep: null },
+    { airline: "gutland", type: "prop", city: "Bréissel", arr: null, dep: 150, stand: "V10" },
+    { airline: "eislek", type: "prop", city: "Prag", arr: 40, dep: 105 },
+    { airline: "sonn", type: "narrow", city: "Kreta", arr: 90, dep: 170 },
+    { airline: "gutland", type: "prop", city: "Hamburg", arr: 140, dep: null, cue: 1 },
+    { airline: "minett", type: "narrow", city: "Barcelona", arr: 185, dep: null, cue: 3 },
+    { airline: "musel", type: "regio", city: "Madrid", arr: 215, dep: null },
   ] },
 ];
 
-export function scriptDay(day) {
+export function scriptDay(day, kit) {
   const script = DAYS[day - 1];
   if (!script) return null;
-  const rate = DAY_MINUTES / script.seconds, routes = AIRLINES.gutland.routes;
-  const rows = script.rows.map(({ type, arr, dep, stand = null, cue = 0, prefer = null }, i) => ({
-    flight: `GU ${day}${String(i + 1).padStart(2, "0")}`, airline: "gutland", type, size: TYPES[type].size,
-    from: arr === null ? "Lëtzebuerg" : routes[(day + i) % routes.length], to: dep === null ? "Lëtzebuerg" : routes[(day + i + 2) % routes.length],
-    arrAt: arr, depAt: dep, arr: arr === null ? null : Math.round(clockAt(arr, rate)), dep: dep === null ? null : Math.round(clockAt(dep, rate)),
+  const rate = DAY_MINUTES / script.seconds;
+  const rows = script.rows.map(({ airline, type, city, arr, dep, stand = null, cue = 0, prefer = null }, i) => ({
+    flight: `${AIRLINES[airline].code} ${day}${String(i + 1).padStart(2, "0")}`, airline, type, size: TYPES[type].size, city,
+    guest: !kit.airlines.some(a => a.id === airline), arrAt: arr, depAt: dep, arr: arr === null ? null : Math.round(clockAt(arr, rate)), dep: dep === null ? null : Math.round(clockAt(dep, rate)),
     stand, status: "planned", cue, prefer,
   }));
+  giveCities({ pick: list => list[0], next: () => 0 }, rows);                // written down: everybody flies back home
   return { rows, rate, tugs: script.tugs ?? null };
 }
 

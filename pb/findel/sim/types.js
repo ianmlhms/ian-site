@@ -20,13 +20,21 @@ export const isSpecial = type => !!TYPES[type]?.special;
 
 /** Invented airlines (fixed list, DESIGN 2.5). `ladder` = what they fly at contract level 1, 2, 3. */
 export const AIRLINES = {
-  gutland: { name: "Gutland Air", code: "GU", tier: 1, character: "punctual", ladder: [["prop"], ["prop", "regio"], ["regio", "narrow"]], routes: ["Paräis", "Frankfurt", "München", "Hamburg", "Genf", "Zürich"] },
-  eislek: { name: "Éislek Wings", code: "EW", tier: 1, character: "reliable", ladder: [["prop"], ["regio"], ["regio", "narrow"]], routes: ["Wien", "Berlin", "Kopenhagen", "Prag", "Edinburgh"] },
-  minett: { name: "Minett Jet", code: "MJ", tier: 2, character: "sprinter", ladder: [["regio"], ["narrow"], ["narrow", "narrowL"]], routes: ["Porto", "Lissabon", "Mailand", "Nice", "Barcelona"] },
-  sonn: { name: "Sonnefligger", code: "SF", tier: 2, character: "holiday", ladder: [["narrow"], ["narrow", "narrowL"], ["narrowL", "wide"]], routes: ["Palma", "Teneriffa", "Kreta", "Djerba", "Madeira", "Faro"] },
-  musel: { name: "Musel Airways", code: "MA", tier: 3, character: "comfort", ladder: [["narrow"], ["narrowL"], ["narrowL", "wide"]], routes: ["London", "Dublin", "Madrid", "Roum", "Athen"] },
+  gutland: { name: "Gutland Air", code: "GU", tier: 1, character: "punctual", ladder: [["prop"], ["prop", "regio"], ["regio", "narrow"]], routes: ["Paräis", "Frankfurt", "München", "Hamburg", "Genf", "Zürich", "Amsterdam", "Bréissel", "Basel", "Stuttgart", "Lyon"] },
+  eislek: { name: "Éislek Wings", code: "EW", tier: 1, character: "reliable", ladder: [["prop"], ["regio"], ["regio", "narrow"]], routes: ["Wien", "Berlin", "Kopenhagen", "Prag", "Edinburgh", "Warschau", "Budapest", "Salzburg", "Hannover", "Dresden", "Göteborg", "Vilnius"] },
+  minett: { name: "Minett Jet", code: "MJ", tier: 2, character: "sprinter", ladder: [["regio"], ["narrow"], ["narrow", "narrowL"]], routes: ["Porto", "Lissabon", "Mailand", "Nice", "Barcelona", "Marseille", "Turin", "Bilbao", "Valencia", "Bologna", "Toulouse", "Venedeg"] },
+  sonn: { name: "Sonnefligger", code: "SF", tier: 2, character: "holiday", ladder: [["narrow"], ["narrow", "narrowL"], ["narrowL", "wide"]], routes: ["Palma", "Teneriffa", "Kreta", "Djerba", "Madeira", "Faro", "Malaga", "Rhodos", "Antalya", "Lanzarote", "Zypern", "Dubrovnik"] },
+  musel: { name: "Musel Airways", code: "MA", tier: 3, character: "comfort", ladder: [["narrow"], ["narrowL"], ["narrowL", "wide"]], routes: ["London", "Dublin", "Madrid", "Roum", "Athen", "Istanbul", "Neapel", "Florenz", "Sevilla", "Manchester", "Glasgow"] },
   kueb: { name: "Kueb Cargo", code: "KC", tier: 4, character: "cargo", ladder: [["freighter"], ["freighter"], ["freighter", "jumbo"]], routes: ["Baku", "Doha", "Nairobi", "Chicago"] },
-  nordpol: { name: "Nordpol", code: "NP", tier: 5, character: "longHaul", ladder: [["narrowL"], ["narrowL", "wide"], ["narrowL", "wide"]], routes: ["Reykjavik", "Oslo", "New York", "Montréal", "Toronto"] },
+  nordpol: { name: "Nordpol", code: "NP", tier: 5, character: "longHaul", ladder: [["narrowL"], ["narrowL", "wide"], ["narrowL", "wide"]], routes: ["Reykjavik", "Oslo", "New York", "Montréal", "Toronto", "Helsinki", "Stockholm", "Boston", "Riga", "Tallinn"] },
   grouss: { name: "Grouss Fracht", code: "GF", tier: 5, character: "heavyCargo", ladder: [["freighter"], ["freighter", "jumbo"], ["jumbo"]], routes: ["Hong Kong", "Shanghai", "Tokyo", "São Paulo", "Los Angeles"] },
 };
+/** Too far for a small plane: never for long-haul, the sun islands not by turboprop. */
+const LONG_HAUL = ["New York", "Montréal", "Toronto", "Boston"];
+const TOO_FAR_FOR_PROPS = [...LONG_HAUL, "Teneriffa", "Madeira", "Lanzarote", "Djerba", "Antalya", "Zypern", "Reykjavik"];
+/** Where this airline can go with this type of plane. */
+export function citiesFor(airline, type) {
+  const size = TYPES[type].size, far = type === "prop" ? TOO_FAR_FOR_PROPS : size === "S" ? LONG_HAUL : null;
+  return far ? AIRLINES[airline].routes.filter(city => !far.includes(city)) : AIRLINES[airline].routes;
+}
 export const isCargo = type => TYPES[type].tons > 0;

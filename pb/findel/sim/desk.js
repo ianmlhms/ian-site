@@ -206,7 +206,7 @@ export function createDesk(S) {
   function lessons() {
     if (S.state.events.length) S.hands.teach("event", S.state.events[0].plane);
     if (S.day > 1 && S.state.chain >= 3) S.hands.teach("chain");
-    for (const c of S.planes) if (c.pub.airline !== "gutland") { S.hands.teach("airline", c.id); break; }
+    for (const c of S.planes) if (c.pub.airline !== "gutland" && !c.pub.guest) { S.hands.teach("airline", c.id); break; }
   }
 
   return {

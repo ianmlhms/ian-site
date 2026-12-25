@@ -9,6 +9,7 @@ import { createScore } from "./score.js";
 import { createDesk } from "./desk.js";
 import { createHands, knownLessons } from "./hands.js";
 import { scriptDay } from "./days.js";
+import { mixDay, lookAgain } from "./mix.js";
 import { createService } from "./service.js";
 import { createEvents } from "./events.js";
 import { createAutopilot } from "./autopilot.js";
@@ -41,7 +42,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     if (type !== "money" && type !== "late") S.beat = S.t;
     S.out.push({ type, ...(c ? { plane: c.id, x: c.x, z: c.z } : null), ...data });
   };
-  const script = mode === "week" ? null : scriptDay(mode === "tutorial" ? 1 : dayNumber);
+  const script = mode === "week" ? null : scriptDay(mode === "tutorial" ? 1 : dayNumber, S.kit);
   if (script) S.clockRate = script.rate;
   if (script?.tugs) S.kit.vehicles.tug = script.tugs;
   S.score = createScore(S, career);
@@ -65,6 +66,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
 
   const weekSchedule = week ? { flights: week.schedule.flights, night: week.schedule.night, ...(week.schedule.nightGap ? { nightGap: week.schedule.nightGap } : null), specials: !!week.specials, theme: { ...(S.theme ?? {}), schedule: { ...(S.theme?.schedule ?? {}), ...week.schedule, extraFlights: 0, extraNight: 0 } } } : null;
   S.rows = script?.rows ?? makeSchedule(S.rng, S.kit, { ...VOLUME[S.kit.tier], specials: !!specials, theme: S.theme, ...(weekSchedule ?? null) });
+  if (!script) mixDay(createRng(hashSeed(`${baseSeed}|mix|${dayNumber}|${mode}`)), S.kit, S.rows, { guests: mode === "career", theme: S.theme });
   if (S.theme) {
     S.theme = calibrateTheme(S.theme, S.rows);
     state.theme = { id: S.theme.id, params: S.theme.params, bonus: S.theme.bonus };
@@ -81,6 +83,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
     S.step++; S.t = S.step * DT;
     for (const row of S.rows) {
       if (row.plane || S.t < row.arrAt - F.approachTime(row.type) || !P.canSpawn(S)) continue;
+      lookAgain(S, row);
       const c = P.spawnArrival(S, row, S.step === 1 ? Math.max(0, S.t - row.arrAt + F.approachTime(row.type)) * 145 : 0);
       row.plane = c.id; row.status = "air";
     }
