@@ -9,13 +9,14 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const MAX_PEOPLE = 140, FAR = 900;
 const PROP_FUEL_BACK = 4.5, PROP_FUEL_IN = 1.5;
+const BUS_GLASS_FAR = 140, BUS_SHADOW_FAR = 150, CROWD_SHADOWS = 40;
 const SIDES = [1, -1];
 const MAX_SPARE_PER_KIND = 4, MAX_SPARE_TOTAL = 20;
 
 export function createVehicles(THREE, { scene, models, env, mirror, groundY, blobs, glows, planes, world, quality }) {
   const live = new Map(), spare = new Map(), spareOrder = [], v = new THREE.Vector3(), local = new THREE.Vector3(), docks = new Map();
   let level = quality, clock = 0, peopleScale = 1, effectsScale = 1;
-  const crowd = models.createCrowd(THREE, { max: MAX_PEOPLE, quality }); scene.add(crowd.group); if (mirror) mirror.add(crowd.group);
+  const crowd = models.createCrowd(THREE, { max: MAX_PEOPLE, quality }); scene.add(crowd.group);      // not in the puddle picture: with whole planeloads about that costs too many triangles
   const passengers = createPassengers(THREE, { crowd, models, planes, groundY });
 
   function disposeVehicleObj(o) {
@@ -115,12 +116,16 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         let a = live.get(q.id);
         if (a && a.kind !== q.kind) { drop(a); a = null; }
         if (!a) { a = { id: q.id, kind: q.kind, o: build(q.kind, q.pax?.airline), x: q.x, z: q.z, h: q.h, k: 0, dx: 0, dz: 0, dh: 0, up: 0, lift: 0, seen: 0 }; live.set(q.id, a); }
-        a.seen = clock; a.q = q; if (mirror && a.shines !== q.busy) { a.shines = q.busy; mirror.add(a.o, false, q.busy); }      // the parked ones save their second picture
+        a.seen = clock; a.q = q; const shines = q.busy && q.kind !== 'bus'; if (mirror && a.shines !== shines) { a.shines = shines; mirror.add(a.o, false, shines); }      // the parked ones save their second picture
         const at = dock(a, q); a.k += ((at ? 1 : 0) - a.k) * ease; if (a.k < 0.002) a.k = 0;
         a.x = q.x + (a.dx - q.x) * a.k; a.z = q.z + (a.dz - q.z) * a.k; a.h = q.h + wrap(a.dh - q.h) * a.k;
         const o = a.o, A = o.userData.anim, y = groundY(a.x, a.z), dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z); o.visible = dist < 2200;
         if (!o.visible) continue;
         o.position.set(a.x, y, a.z); o.rotation.y = -a.h;
+        if (q.kind === 'bus') {      // there are many buses now: from farther away one draw call each is enough
+          const [body, lamps, glass] = o.children, range = Math.hypot(dist, camera.position.y);
+          body.castShadow = range < BUS_SHADOW_FAR; lamps.visible = env.night > 0.25; if (glass) glass.visible = range < BUS_GLASS_FAR;
+        }
         const s = o.userData.size; if (dist < blobFar) { blobs.add(a.x, y, a.z, s.l * 1.25, s.w * 1.45, a.h); }
         A.wheels((q.speed || 0) * safeDt); a.lift += ((q.pax ? (q.pax.leg === 'drive' ? 0 : 1) : at ? a.up : 0) - a.lift) * ease; A.lift(a.lift); A.load(q.load || 0); A.beacon(q.busy ? clock : 0);
         if (q.busy && dist < glowFar && (clock * 1.3 + a.id * 0.29) % 1 < 0.18) glows.add(a.x, y + s.h + 0.15, a.z, 1, 0.55, 0.08, 1.8 + 2.4 * env.night, 0.5 + 0.5 * env.night);
@@ -128,7 +133,7 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
       }
       for (const a of live.values()) if (a.seen !== clock) drop(a);
       people = passengers.update(state, live, 0, peopleCap, peopleFar, camera); for (const p of planes.live.values()) if (p.shown) { crew(p); gangway(p); }
-      crowd.commit(people); crowd.group.visible = people > 0;
+      crowd.commit(people); crowd.group.visible = people > 0; crowd.group.children[0].castShadow = people <= CROWD_SHADOWS;
     },
     setQuality(q) {
       level = q;

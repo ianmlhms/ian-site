@@ -9,7 +9,7 @@ const MAX_BUSES = 8, HOME_SLOT = 34, HOLD = 16;
 const NEAR = ["rollout", "taxiIn", "parked"];
 
 /** How many little people stand for one planeload. */
-export const groupSize = type => (TYPES[type].people ? Math.max(4, Math.min(14, Math.round(TYPES[type].people / 3))) : 0);
+export const groupSize = type => (TYPES[type].people ? Math.max(4, Math.min(11, Math.round(TYPES[type].people / 3))) : 0);
 /** Stands out on the apron: people go by bus. Everybody else walks or uses a bridge. */
 export const byBus = standId => standId[0] === "G" || /^V(2|3)/.test(standId);
 
@@ -47,7 +47,7 @@ export function createPax(S, send) {
   function clock(c) {
     const share = c.pub.service?.pax;
     if (!c.pub.board && !c.job?.people) return;
-    const board = c.pub.board ??= { t0: c.job.startedAt, first: -1, off: -1, full: -1 };
+    const board = c.pub.board ??= { t0: c.job.startedAt, first: -1, off: -1, full: -1, span: c.job.people };
     if (board.first < 0 && share > 0) board.first = S.t;
     if (board.off < 0 && share >= OFF_SHARE) board.off = S.t;
     if (board.full < 0 && share >= 1) board.full = S.t;

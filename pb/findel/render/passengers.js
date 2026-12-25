@@ -1,12 +1,14 @@
 /* The passengers: down the stairs into the bus, out at the arrivals door, out of the departure door into the bus, up the stairs; or along the painted
  * footpath. Every position follows from the clock of the sim and the pose of the bus, so nothing is kept per person and nothing is allocated. */
-import { GAP, WALK, groupSize, byBus } from '../sim/pax.js';
+import { GAP, WALK, OFF_SHARE, groupSize, byBus } from '../sim/pax.js';
 import { STOPS } from '../sim/roads.js';
 import { WALKWAYS } from '../walkways.js';
 
 const COATS = [0x2f6fd0, 0xd8432c, 0x2f9e57, 0xf2b01e, 0xe86fa4, 0x22b5c4, 0xf4efe2, 0x8d55c9, 0xf26b1d, 0x9bd02f];      // bright: readable from far
 const DOORS = [-4.6, 0.15, 3.05];       // door bays of the bus, both sides
-const FLOOR = 0.5, DECK = 1.0, SPOT = 0.7, CLIMB = 1.6, MAX_POINTS = 12;
+const FLOOR = 0.5, DECK = 1.0, SPOT = 0.7, MAX_POINTS = 12;
+const RIDERS_FAR = 260;              // behind the windows nobody is seen from farther away
+const CLIMB_S = 3.6, RUSH = 6;      // seconds up the stairs; fastest walk of somebody who is late
 
 export function createPassengers(THREE, { crowd, models, planes, groundY }) {
   const path = new Float32Array(MAX_POINTS * 3), len = new Float32Array(MAX_POINTS), v = new THREE.Vector3(), local = new THREE.Vector3();
@@ -51,18 +53,18 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
    * A file of n people along the path. `gate` = metres to the place where they queue (0 = no queue); from `open` on they pass it one by one.
    * Returns how many have reached the end (they have gone in).
    */
-  function file(n, who, t, open = 0, gate = 0, every = GAP, aside = 0) {
+  function file(n, who, t, open = 0, gate = 0, every = GAP, aside = 0, walk = WALK) {
     const end = len[points - 1];
     let done = 0, before = 0;
     for (let i = 0; i < n; i++) {
       let id = who + i * 3;
       if (id % 11 === 5) id++;                              // no wheelchairs on stairs
       const child = id % 7 === 3 && i > 0;
-      let s = WALK * (t - i * (gate ? 0.25 : GAP)), standing = false;
+      let s = walk * (t - i * (gate ? 0.25 : GAP)), standing = false;
       if (gate) {
-        const spot = gate - i * SPOT, pass = Math.max(open + i * every, gate / WALK);
+        const spot = gate - i * SPOT, pass = Math.max(open + i * every, gate / walk);
         standing = t < pass && s >= spot;
-        s = Math.min(s, spot) + WALK * Math.max(0, t - pass);
+        s = Math.min(s, spot) + walk * Math.max(0, t - pass);
       }
       if (child) s = before + 0.1;                          // hand in hand with the one in front
       before = s;
@@ -72,8 +74,12 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
     return done;
   }
 
+  /** seconds between two people on the stairs, so the last one is in before the stairs leave */
+  const climbGap = (board, n) => Math.max(0.1, Math.min(0.75, (board.span * (1 - OFF_SHARE) - CLIMB_S) / n));
+
   /** the ones already on board, standing behind the windows */
   function riders(a, n, who) {
+    if (a.range > RIDERS_FAR) return;
     const c = Math.cos(a.h), s = Math.sin(a.h);
     for (let i = 0; i < n && people < cap; i++) {
       const x = -5.6 + (i % 7) * 1.5, z = i < 7 ? -1.12 : 1.12, X = a.x + c * x - s * z, Z = a.z + s * x + c * z;
@@ -110,7 +116,7 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
       const first = points; stairs(p);
       reverse(first);
       const gate = len[points - (p.plane.service?.stairs === undefined ? 1 : 4)];
-      const done = file(n, who, t - open, 2, gate, GAP * CLIMB);
+      const done = file(n, who, t - open, 0, gate, climbGap(board, n));
       riders(a, Math.max(0, n - Math.floor((t - open) / 0.25) - 1), who);
       if (done < n) ramp(p, at);
     } else {                                                // down the stairs and into the bus
@@ -147,8 +153,8 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
     for (let i = way.length - 1; i >= 0; i--) ground(way[i][0], way[i][1]);
     const first = points; stairs(p); reverse(first);
     const gate = len[points - (q.service?.stairs === undefined ? 1 : 4)], since = t - board.t0 - 1;
-    const open = board.off < 0 ? 1e9 : Math.max(board.off - board.t0, gate / WALK);
-    const gone = file(n, q.id * 17 + 500, since, open, gate, GAP * CLIMB, 0.55);
+    const walk = Math.max(WALK, Math.min(RUSH, gate / (board.span * OFF_SHARE + 4))), open = board.off < 0 ? 1e9 : board.off - board.t0 - 1;
+    const gone = file(n, q.id * 17 + 500, since, open, gate, climbGap(board, n), 0.55, walk);
     if (walking || (since > 0 && gone < n)) { ramp(p, at); worker(door[0] + 2.4, door[1] + 1.5, Math.PI / 2); }
   }
 
@@ -157,7 +163,7 @@ export function createPassengers(THREE, { crowd, models, planes, groundY }) {
     update(state, buses, from, limit, far, camera) {
       people = from; cap = limit;
       const t = state.t;
-      for (const a of buses.values()) if (a.q?.pax && a.o.visible && Math.hypot(a.x - camera.position.x, a.z - camera.position.z) < far) bus(a, t);
+      for (const a of buses.values()) if (a.q?.pax && a.o.visible && (a.range = Math.hypot(a.x - camera.position.x, camera.position.y, a.z - camera.position.z)) < far) bus(a, t);
       for (const p of planes.live.values()) if (p.shown && p.dist < far) walkers(p, t);
       return people;
     },
