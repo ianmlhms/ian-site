@@ -13,7 +13,7 @@ void main() {
   if ( kind != 5 ) {
     vec3 dir = normalize( ( modelViewMatrix * vec4( aim, 0. ) ).xyz ), eye = normalize( -mvPosition.xyz ); float face = dot( dir, eye );
     float facing = dot( aim, aim ) > .01 ? ( kind == 2 || kind == 4 ? pow( saturate( face ), 3. ) : smoothstep( -.25, .35, face ) ) : 1.;
-    vTint *= facing; float size = max( lamp.z * mix( .55, 1., facing ), -mvPosition.z * ( kind == 2 ? .0075 : .003 ) * 900. / max( uHeight, 500. ) ) * step( .004, power * facing );
+    vTint *= facing; float size = max( lamp.z * mix( .55, 1., facing ), -mvPosition.z * ( kind == 2 ? .0075 : .003 ) * 900. / max( uHeight, 500. ) * min( 1., 2.14 / projectionMatrix[1][1] ) ) * step( .004, power * facing );
     mvPosition.xy += lamp.xy * size; mvPosition.z += min( .5, lamp.z * .4 );
   } else { vec3 nrm = normalize( ( modelViewMatrix * vec4( 0., cos( lamp.x ), sin( lamp.x ), 0. ) ).xyz ), eye = normalize( -mvPosition.xyz ); float along = dot( normalize( ( modelViewMatrix * vec4( aim, 0. ) ).xyz ), eye ); // soft rim: a cone of light has no edge
     vTint *= pow( abs( dot( nrm, eye ) ) / max( .2, sqrt( 1. - along * along ) ), 2.5 ) * ( 1. - smoothstep( .6, .97, abs( along ) ) ); if ( power < .004 ) mvPosition = vec4( 0., 0., 9., 1. ); }

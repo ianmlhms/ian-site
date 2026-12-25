@@ -21,7 +21,7 @@ export default {
 
   // Activity titles & one-sentence intros
   'extra.takeoff.title': 'Take off yourself',
-  'extra.takeoff.intro': 'Apply thrust, hold the centre line, rotate at Vr and climb through the gates.',
+  'extra.takeoff.intro': 'Give gas, stay in the middle, pull up when the button says Rotate, then fly through the rings.',
   'extra.pushback.title': 'Pushback',
   'extra.pushback.intro': 'Drive the tug to push the plane backwards onto the yellow line.',
   'extra.snow.title': 'Snow Plough',
@@ -46,11 +46,12 @@ export default {
   'takeoff.hint.climb': 'Climb smoothly through the yellow gates.',
   'takeoff.hint.tail': 'Too steep! Lower the nose a little.',
   'takeoff.hint.retrySide': 'You rolled off the runway. Try again!',
-  'takeoff.hint.retryEnd': 'Too late to rotate. Pull up earlier at Vr!',
+  'takeoff.hint.retryEnd': 'Too late to rotate. Pull up earlier!',
   'takeoff.hint.retrySlow': 'Airspeed got low. Keep a gentler climb!',
   'takeoff.fact.centre': 'Centre line',
-  'takeoff.fact.rotate': 'Rotation (Vr)',
+  'takeoff.fact.rotate': 'Lift-off',
   'takeoff.fact.gates': 'Gates',
+  'takeoff.dial.vr': 'Up at',
   'takeoff.btn.thrust': 'Thrust',
   'takeoff.btn.rotate': 'Rotate',
 

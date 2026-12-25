@@ -88,6 +88,7 @@ export function makeMockThree() {
   class CylinderGeometry extends BufferGeometry {}
   class RingGeometry extends BufferGeometry {}
   class CircleGeometry extends BufferGeometry {}
+  class SphereGeometry extends BufferGeometry {}
   class MeshBasicMaterial { constructor(o = {}) { Object.assign(this, o); } dispose() { this.disposed = true; } }
   class MeshStandardMaterial extends MeshBasicMaterial {}
   class LineBasicMaterial extends MeshBasicMaterial {}
@@ -99,7 +100,7 @@ export function makeMockThree() {
   class Line extends Object3D { constructor(g, m) { super(); this.geometry = g; this.material = m; } }
   return {
     Vector3, Matrix4, Object3D, Group, Scene, PerspectiveCamera, Color,
-    BufferGeometry, BufferAttribute, PlaneGeometry, BoxGeometry, CylinderGeometry, RingGeometry, CircleGeometry,
+    BufferGeometry, BufferAttribute, PlaneGeometry, BoxGeometry, CylinderGeometry, RingGeometry, CircleGeometry, SphereGeometry,
     MeshBasicMaterial, MeshStandardMaterial, LineBasicMaterial, DataTexture, Mesh, Line,
     DoubleSide: 2, RGBAFormat: 1023, LinearFilter: 1006, SRGBColorSpace: 'srgb',
   };

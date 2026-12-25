@@ -22,7 +22,7 @@ export default {
 
   // Activity titles & one-sentence intros
   'extra.takeoff.title': 'Selwer starten',
-  'extra.takeoff.intro': 'Gëff Gas, hal d\'Mëttellinn, zéi bei Vr erop a fléi duerch d\'Rummen.',
+  'extra.takeoff.intro': 'Gëff Gas, bleif an der Mëtt, dréck „Erop“, wann de Knäppche sou heescht, a fléi duerch d\'Rummen.',
   'extra.pushback.title': 'Zréckdrécken',
   'extra.pushback.intro': 'Dréck de Fliger mam Trakter no hannen op déi giel Linn.',
   'extra.snow.title': 'Schnéiplou',
@@ -47,11 +47,12 @@ export default {
   'takeoff.hint.climb': 'Fléi roueg duerch déi giel Rummen.',
   'takeoff.hint.tail': 'Net ze géi! Nues e bësse méi flaach.',
   'takeoff.hint.retrySide': 'Du bass vun der Pist gerullt. Probéier et nach eng Kéier!',
-  'takeoff.hint.retryEnd': 'Ze spéit ofgehuewen. Zéi bei Vr méi fréi erop!',
+  'takeoff.hint.retryEnd': 'Ze spéit ofgehuewen. Zéi méi fréi erop!',
   'takeoff.hint.retrySlow': 'Ze lues ginn. Hal Gas a fléi méi flaach!',
   'takeoff.fact.centre': 'Mëttellinn',
-  'takeoff.fact.rotate': 'Ofhiewen (Vr)',
+  'takeoff.fact.rotate': 'Ofhiewen',
   'takeoff.fact.gates': 'Rummen',
+  'takeoff.dial.vr': 'Erop bei',
   'takeoff.btn.thrust': 'Gas',
   'takeoff.btn.rotate': 'Erop',
 

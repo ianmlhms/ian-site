@@ -95,6 +95,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       a.flaps?.(p.flaps);
       a.spoilers?.(p.spoilers);
       a.engines?.(p.ground ? 0.45 : 0.65, dt * ss.rate);
+      lamps.landing = c.activeCam === 'tower' ? 0.2 : 1; // head-on from far away the beam lamps would hide the plane
       a.lights?.(lamps, elapsed);
     }
 

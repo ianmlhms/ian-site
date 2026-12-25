@@ -447,11 +447,11 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-ex-card[data-locked="true"]{border-style:dashed;box-shadow:none}
 .fi-ex-card[data-locked="true"] .fi-card-ico{background:var(--fi-card);color:var(--fi-muted)}
 .fi-ex-card[data-locked="true"] .fi-ex-title b{color:var(--fi-muted)}
-.fi-ex-head{display:flex;align-items:center;gap:10px}
-.fi-ex-title{flex:1;min-width:0;display:grid;gap:1px}
-.fi-ex-title b{font-size:15.5px;line-height:1.2}
+.fi-ex-head{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px}
+.fi-ex-title{min-width:0;display:grid;gap:1px}
+.fi-ex-title b{font-size:15.5px;line-height:1.2;overflow-wrap:anywhere}
 .fi-ex-title small{font:500 11.5px/1.2 var(--fi-mono);color:var(--fi-muted)}
-.fi-ex-stars{display:inline-flex;gap:2px;flex:none}
+.fi-ex-stars{display:inline-flex;gap:2px;grid-column:2}
 .fi-ex-stars span{color:var(--fi-medal-off)}
 .fi-ex-stars span.on{color:var(--fi-sign)}
 .fi-ex-stars .fi-ic{width:18px;height:18px}
@@ -464,7 +464,7 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-ex-reward{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 10px;border-radius:8px;background:var(--fi-sign);color:var(--fi-sign-ink);font-size:13.5px;font-weight:800}
 .fi-ex-reward .fi-ic{width:18px;height:18px}
 .fi-extra-host{position:absolute;inset:0;z-index:20;pointer-events:none}
-.fi-extra-back{pointer-events:auto}
+.fi-extra-back{pointer-events:auto;min-height:44px}
 
 @media (min-width:720px){
   .fi-log-stats{grid-template-columns:repeat(4,1fr)}

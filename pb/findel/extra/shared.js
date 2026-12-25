@@ -11,27 +11,31 @@ export const EMPTY_EVENTS = Object.freeze([]);
 
 const STYLE_ID = 'findel-extra-css';
 const EXTRA_CSS = `
-.fx{position:fixed;inset:0;pointer-events:none;font:600 15px/1.25 "Geist",system-ui,-apple-system,sans-serif;color:#1b1d22;user-select:none;-webkit-user-select:none;z-index:20}
+.fx{--r:clamp(54px,14vmin,88px);position:absolute;inset:0;pointer-events:none;font:600 15px/1.25 "Geist",system-ui,-apple-system,sans-serif;color:#1b1d22;user-select:none;-webkit-user-select:none;z-index:20}
 .fx *{box-sizing:border-box}
 .fx [hidden]{display:none!important}
 .fx-pad{position:absolute;inset:0;pointer-events:auto;touch-action:none}
-.fx-bar{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;align-items:flex-start;gap:8px;pointer-events:none}
+.fx-top{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.fx-bar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
 .fx-dials{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .fx-dial{min-width:74px;padding:6px 10px;border-radius:10px;background:#15171ce0;color:#f6f2e2;text-align:right;font:700 18px/1.05 ui-monospace,SFMono-Regular,Menlo,monospace;box-shadow:0 2px 8px #0004}
 .fx-dial small{display:block;margin-top:3px;font:600 10px/1 system-ui,sans-serif;color:#c9c6b8;letter-spacing:.03em;text-transform:uppercase}
 .fx-dial.good{color:#7ce89d}.fx-dial.warn{color:#ffcb05}.fx-dial.bad{color:#ff8b73}
-.fx-btn{pointer-events:auto;min-height:42px;padding:0 14px;border:0;border-radius:11px;background:#15171ce0;color:#f6f2e2;font:700 14px/1 system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px #0004}
+.fx-btn{pointer-events:auto;min-height:44px;padding:0 14px;border:0;border-radius:11px;background:#15171ce0;color:#f6f2e2;font:700 14px/1 system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 8px #0004}
 .fx-btn:active{transform:scale(.96)}
+.fx-btn[aria-pressed="true"]{background:#35e07f;color:#15171c;box-shadow:0 0 0 3px #fff,0 4px 12px #0005}
 .fx-btn.sign{background:#ffcb05;color:#15171c;box-shadow:0 0 0 2px #15171c,0 4px 12px #0004}
 .fx-btn.red{background:#c93524;color:#fff;box-shadow:0 0 0 2px #fff,0 4px 12px #0005}
-.fx-hint{position:absolute;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);max-width:min(520px,calc(100% - 24px));padding:9px 16px;border-radius:12px;background:#ffcb05;color:#15171c;font:800 clamp(15px,3.6vw,20px)/1.2 system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #15171c,0 6px 16px #0004;pointer-events:none}
+.fx-hint{align-self:center;max-width:min(520px,100%);padding:9px 16px;border-radius:12px;background:#ffcb05;color:#15171c;font:800 clamp(15px,3.6vw,20px)/1.2 system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #15171c,0 6px 16px #0004;pointer-events:none}
 .fx-hint.soft{background:#15171ce0;color:#f6f2e2;box-shadow:0 4px 12px #0005}
-.fx-stick{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:.48;transition:opacity .2s;--r:72px}
+.fx-stick{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:.48;transition:opacity .2s}
+.fx-stick:not(.on){left:calc(env(safe-area-inset-left) + var(--r) + 14px);top:calc(100% - env(safe-area-inset-bottom) - var(--r) - 16px)}
 .fx-stick.on{opacity:.95}
 .fx-stick:before{content:"";position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;border:3px solid #ffffffb5;background:#15171c38}
 .fx-knob{position:absolute;left:-28px;top:-28px;width:56px;height:56px;border-radius:50%;background:#ffcb05;box-shadow:0 0 0 2px #15171c,0 4px 10px #0006}
-.fx-actions{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:10px;flex-wrap:wrap;pointer-events:none}
+.fx-actions{position:absolute;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:flex-end;gap:10px;flex-wrap:wrap;pointer-events:none}
 .fx-actions .fx-btn{min-height:54px;min-width:74px;padding:0 18px;font-size:16px;border-radius:14px}
+.fx.has-stick .fx-actions{left:calc(env(safe-area-inset-left) + var(--r) * 2 + 28px);justify-content:flex-end}
 .fx-card-bg{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#0b0c0f88;pointer-events:auto}
 .fx-card{width:min(400px,100%);border-radius:18px;background:#f5f0e1;color:#1b1d22;box-shadow:0 14px 36px #0008;overflow:hidden}
 .fx-card header{padding:16px;background:#15171c;color:#f6f2e2;text-align:center}
@@ -95,10 +99,9 @@ export function createExtraInput(input, { pad = null, stickEl = null, knobEl = n
   const placeKnob = (x, y) => { if (knobEl) knobEl.style.transform = `translate(${x}px,${y}px)`; };
 
   function restStick() {
-    if (!pad || !stickEl) return;
-    const r = pad.getBoundingClientRect();
+    if (!stickEl) return;
     stickEl.classList.remove('on');
-    placeStick(r.width * 0.5, r.height - Math.min(130, r.height * 0.2));
+    stickEl.style.transform = '';
     placeKnob(0, 0);
   }
 
@@ -116,8 +119,8 @@ export function createExtraInput(input, { pad = null, stickEl = null, knobEl = n
       finger = e.pointerId;
       try { pad.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
       const r = pad.getBoundingClientRect();
-      radius = clamp(Math.min(r.width, r.height) * 0.14, 54, 88);
-      if (stickEl) { stickEl.style.setProperty('--r', `${radius}px`); stickEl.classList.add('on'); }
+      radius = clamp(Math.min(window.innerWidth, window.innerHeight) * 0.14, 54, 88);
+      stickEl?.classList.add('on');
       ox = e.clientX - r.left;
       oy = e.clientY - r.top;
       placeStick(ox, oy);
@@ -229,7 +232,7 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
   }
   injectExtraCss();
   const root = document.createElement('div');
-  root.className = 'fx';
+  root.className = stick ? 'fx has-stick' : 'fx';
 
   const pad = document.createElement('div');
   pad.className = 'fx-pad';
@@ -262,12 +265,15 @@ export function createExtraHud(host, { t, stick = true, dials = [] } = {}) {
     dialMap.set(d.id, { el, val, lbl, last: d.value ?? '0', cls: '' });
   }
   bar.appendChild(dialsWrap);
-  root.appendChild(bar);
+  const top = document.createElement('div');
+  top.className = 'fx-top';
+  top.appendChild(bar);
+  root.appendChild(top);
 
   const hintEl = document.createElement('div');
   hintEl.className = 'fx-hint';
   hintEl.hidden = true;
-  root.appendChild(hintEl);
+  top.appendChild(hintEl);
 
   const actions = document.createElement('div');
   actions.className = 'fx-actions';

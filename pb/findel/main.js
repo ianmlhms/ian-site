@@ -357,6 +357,9 @@ async function start() {
       state: () => extraFlow.state(),
       finish: () => extraFlow.finish(),
       leave: () => extraFlow.leave(),
+      /** for the bot test: the running sim (read only) and where a ground point is on the screen */
+      sim: () => extraFlow.sim,
+      project(x, y, z) { const v = new THREE.Vector3(x, y, z).project(stage.view), r = stage.renderer.domElement.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },
     },
   };
 }
