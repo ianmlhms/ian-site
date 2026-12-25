@@ -16,6 +16,7 @@ export function createSlots(THREE) {
   return {
     texture, uniform: { value: texture },
     id(name = '') { if (!ids.has(name)) { if (ids.size >= SLOTS) throw new Error('world: too many slots'); ids.set(name, ids.size); } return ids.get(name); },
+    names: () => ids.keys(),
     value: (name) => data[(ids.get(name) ?? 0) * 4],
     set(name, on, instant) { const i = ids.get(name); if (!i) return; goal[i] = on ? 1 : 0; if (instant) data[i * 4] = goal[i]; moving = true; },
     update(dt) {

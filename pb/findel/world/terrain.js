@@ -1,6 +1,7 @@
 /* The ground: real heights (LiDAR) as an adaptive mesh, near (+-4 km, 16 m) and far (+-15 km, 120 m). Forest is part of the same skin: it stands up by its
  * real tree height and wears painted crowns. The airfield itself is flat (y = 0) and is painted by flat.js. */
 import { clamp, patch } from './core.js';
+import { POOL_GLSL } from './pools.js';
 
 const NEAR_HALF = 4096, FAR_HALF = 15360;
 
@@ -73,7 +74,7 @@ const NORMAL = /* glsl */`{
   normal = normalize((viewMatrix * vec4(w, 0.0)).xyz);
 }`;
 
-export function createTerrain(THREE, { data, noise, crown, quality }) {
+export function createTerrain(THREE, { data, noise, crown, quality, pools }) {
   const { nearN: N, nearStep: S, farN: F, farStep: G } = data.grid, own = [], meshes = [];
   const loose = { low: 2.2, medium: 1.35, high: 0.85 }[quality] ?? 1.35;
   const airDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - 2100), Math.max(0, Math.abs(z + 150) - 550));
@@ -94,8 +95,8 @@ export function createTerrain(THREE, { data, noise, crown, quality }) {
     if (half === FAR_HALF) index = index.filter((_, i, a) => { const t = i - i % 3; return ![0, 1, 2].some((q) => inNear(pos[a[t + q] * 3], pos[a[t + q] * 3 + 2], 200)); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setIndex(index);
     const shape = normals(THREE, net.flat, n, step, tone); land.anisotropy = 8;
-    const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { uLand: { value: land }, uShape: { value: shape }, uNoise: { value: noise }, uCrown: { value: crown }, uMap: { value: new THREE.Vector4(1 / (half * 2), (n - 1) / n, 0.5 / n, warp) } },
-      { vertexPars: 'varying vec3 vW;', vertex: 'vW = transformed;', fragmentPars: PARS, colour: COLOUR, normal: NORMAL }, 'findel-terrain');
+    const m = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), { ...pools.uniforms, uLand: { value: land }, uShape: { value: shape }, uNoise: { value: noise }, uCrown: { value: crown }, uMap: { value: new THREE.Vector4(1 / (half * 2), (n - 1) / n, 0.5 / n, warp) } },
+      { vertexPars: 'varying vec3 vW;', vertex: 'vW = transformed;', fragmentPars: `${POOL_GLSL} ${PARS}`, colour: COLOUR, normal: NORMAL, emissive: 'totalEmissiveRadiance += diffuseColor.rgb * poolAt(vW.xz);' }, 'findel-terrain');
     const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = half === FAR_HALF ? 'far' : 'near'; own.push(g, m, shape); meshes.push(mesh); return mesh;
   };
   build(near, N, S, NEAR_HALF, data.land, data.nearC, 1); const farMesh = build(far, F, G, FAR_HALF, data.landFar, data.farC, 4); farMesh.renderOrder = 1; farMesh.receiveShadow = false;

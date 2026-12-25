@@ -20,5 +20,6 @@ export function applyStage(slots, career, instant) {
     const own = st.owned.has(s.id), next = !own && s.tier <= st.tier;
     set(`stand:${s.id}`, own); set(`site:${s.id}`, next); set(`grass:${s.id}`, !own && !next && st.zones.has(zoneOf(s.id)));
   }
+  for (const name of slots.names()) if (name.startsWith('item:')) set(name, st.all || st.bought.has(name.slice(5)));
   return st;
 }

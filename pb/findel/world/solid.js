@@ -2,6 +2,7 @@
  * roofs, doors, signs). All windows live in the shader, so a whole town is one draw call. Slots (core.js) let parts grow out of the ground. */
 import { patch, SLOT_GLSL } from './core.js';
 import { FONT } from './paint.js';
+import { POOL_GLSL } from './pools.js';
 
 export const PAT = { plain: 0, house: 1, office: 2, glass: 3, ribs: 4, gravel: 5, tiles: 6, door: 7, sign: 8, soffit: 9, wood: 10, hall: 11, panels: 12, stripes: 13, stone: 14, louvre: 15, bays: 16, flats: 17, lamp: 18 };
 
@@ -90,7 +91,7 @@ const COLOUR = /* glsl */`{
     vec3 tint = pat == 3.0 ? vec3(0.055, 0.115, 0.125) : vec3(0.060, 0.150, 0.150); vec3 mirrored = uSky.rgb * mix(0.55, 1.0, clamp(0.5 + 0.03 * (vW.y - 6.0) + 0.25 * (n.g - 0.5), 0.0, 1.0));
     vec3 pc = mix(tint * (0.75 + 0.6 * deep), mirrored, clamp(fres * 0.9 + 0.20 + 0.10 * (r - 0.5), 0.0, 0.92));
     c = mix(c, pc, pane); glass = pane;
-    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * (0.75 + 0.35 * r) * uLit * (night * 0.95 + 0.05);
+    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05);
   } else if (pat == 4.0) { c *= 0.90 + 0.18 * (0.5 + 0.5 * sin(f.x * 6.2831 / 0.9)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))) + 0.06 * (n.g - 0.5); c *= 1.0 - 0.18 * groove(f.y, 6.0, 0.08) ; c *= 1.0 - 0.18 * smoothstep(0.55, 0.85, n2.g) * smoothstep(5.0, 0.0, f.y); gGloss = 0.55; }
   else if (pat == 5.0) { c *= 0.80 + 0.34 * n.g + 0.12 * (n2.b - 0.5); c *= 1.0 - 0.20 * max(groove(vW.x, 9.0, 0.12), groove(vW.z, 14.0, 0.12)); c *= 1.0 - 0.22 * smoothstep(0.6, 0.85, n.b); gGloss = 0.95; }
   else if (pat == 6.0) { float row = fract(f.y / 0.42); c *= mix(0.94, 0.80 + 0.26 * row, 1.0 - smoothstep(0.12, 0.42, fwidth(f.y))); c *= 0.84 + 0.32 * n2.g; gGloss = 0.8; }
@@ -105,17 +106,16 @@ const COLOUR = /* glsl */`{
   else if (pat == 16.0) { c *= 0.93 + 0.12 * (0.5 + 0.5 * sin(f.x * 6.2831 / 1.1)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))); float g1; vec2 g = vec2(f.x / 7.5, f.y / 40.0 + 0.5 - 2.3 / 40.0); float d = cellBox(g, vec2(0.30, 2.3 / 40.0), g1); float r = h21(vec2(floor(g.x), 3.0));
     vec3 leaf = mix(vec3(0.20, 0.23, 0.26), vec3(0.50, 0.52, 0.54), r) * (1.0 - 0.25 * groove(f.y, 0.7, 0.05)); c = mix(c, leaf, d); gGlow = warm * d * step(0.72, r) * 0.55 * uLit * night; float hi = smoothstep(0.25, 0.0, abs(f.y - 6.6) - 0.35); c = mix(c, vCol * 0.45, hi * 0.6); gGloss = 0.6; }
   else if (pat == 18.0) { gGlow = vCol * 2.6 * uLit * max(night, 0.02); }
-  if (vSeed < 0.5) gGlow *= 1.0;
-  float flood = exp(-max(vW.y, 0.0) / 11.0) * night * uLit * step(vW.z, 760.0) * smoothstep(-760.0, -600.0, vW.z) * step(abs(vW.x), 1850.0); gGlow += vCol * vec3(1.0, 0.86, 0.62) * flood * 0.16 * step(0.5, abs(normalize(vNormalW).y) < 0.5 ? 1.0 : 0.0);
+  vec3 out3 = normalize(vNormalW); gGlow += c * poolAt(vW.xz + out3.xz * 7.0) * (0.55 + 0.45 * abs(out3.x + out3.z)) * exp(-max(vW.y - 2.0, 0.0) / 16.0) * (1.0 - glass) * 0.75;
   if (glass > 0.5) gGloss = 0.14;
-  diffuseColor.rgb = mix(c, c * 0.55, 0.0);
+  diffuseColor.rgb = c;
 }`;
 
-export function solidMaterial(THREE, slots, noise) {
-  const uniforms = { uSlots: slots.uniform, uNoise: { value: noise }, uSky: { value: new THREE.Vector4(0.5, 0.68, 0.9, 0) }, uLit: { value: 1 } };
+export function solidMaterial(THREE, slots, noise, pools) {
+  const uniforms = { ...pools.uniforms, uSlots: slots.uniform, uNoise: { value: noise }, uSky: { value: new THREE.Vector4(0.5, 0.68, 0.9, 0) }, uLit: { value: 1 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 1 }), uniforms, {
     vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;`,
-    fragmentPars: `varying vec3 vNormalW; ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance = gGlow;',
+    fragmentPars: `varying vec3 vNormalW; ${POOL_GLSL} ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance = gGlow;',
   }, 'findel-solid');
   m.userData.uniforms = uniforms;
   const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });

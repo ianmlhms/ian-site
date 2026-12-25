@@ -1,6 +1,7 @@
 /* Flat paint: every surface and every line of the airfield and the roads in ONE mesh. Later triangles paint over earlier ones (no depth writes, so nothing
  * flickers), lines never get thinner than a pixel, edges stay sharp at every zoom. The surface kinds are painted in the fragment shader. */
 import { patch, SLOT_GLSL } from './core.js';
+import { POOL_GLSL } from './pools.js';
 
 export const KIND = { paint: 0, runway: 1, asphalt: 2, concrete: 3, grass: 4, road: 5, dirt: 6, parking: 7, pavers: 8, gravel: 9 };
 
@@ -116,9 +117,9 @@ const COLOUR = /* glsl */`{
     float strip = 1.0 - smoothstep(62.0, 78.0, abs(p.y)); vec2 dir = vec2(0.0, 1.0);
     float mow = sin(p.y * 0.42) * 0.5 + 0.5; mow = smoothstep(0.5 - fwidth(p.y) * 0.5 - 0.06, 0.5 + fwidth(p.y) * 0.5 + 0.06, mow);
     float wild = smoothstep(0.42, 0.62, big.g + 0.25 * (mid.g - 0.5)) * (1.0 - strip * 0.75);
-    vec3 green = c * mix(0.88, 1.1, mow * (1.0 - wild)), gold = vec3(0.40, 0.36, 0.13);
+    vec3 green = c * mix(0.88, 1.1, mow * (1.0 - wild)), gold = vec3(0.33, 0.39, 0.13);
     c = mix(green, mix(green, gold, 0.62), wild); c *= 0.80 + 0.32 * mid.r + 0.42 * (fine.b - 0.5) * near + 0.16 * (big.r - 0.5);
-    c = mix(c, vec3(0.62, 0.55, 0.20), 0.35 * smoothstep(0.78, 0.9, fine.g) * wild * near); gGloss = 1.0;
+    c = mix(c, vec3(0.44, 0.51, 0.19), 0.35 * smoothstep(0.78, 0.9, fine.g) * wild * near); gGloss = 1.0;
   } else if (kind == 6.0) {
     c *= 0.72 + 0.5 * mid.g + 0.4 * (fine.b - 0.5) * near; float rut = smoothstep(0.75, 1.0, sin((p.x * 0.6 + p.y * 0.25 + 5.0 * mid.r) * 1.3)); c *= 1.0 - 0.22 * rut * near; gGloss = 1.0;
   } else if (kind == 7.0) {
@@ -132,9 +133,9 @@ const COLOUR = /* glsl */`{
   diffuseColor = vec4(c, clamp(a, 0.0, 1.0));
 }`;
 
-export function paintMaterial(THREE, slots, noise) {
-  const uniforms = { uSlots: slots.uniform, uNoise: { value: noise }, uPixels: { value: 0.0007 } };
+export function paintMaterial(THREE, slots, noise, pools) {
+  const uniforms = { ...pools.uniforms, uSlots: slots.uniform, uNoise: { value: noise }, uPixels: { value: 0.0007 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }), uniforms,
-    { vertexPars: VERTEX_PARS, vertex: VERTEX, fragmentPars: FRAGMENT_PARS, colour: COLOUR, rough: 'roughnessFactor = gGloss;' }, 'findel-paint');
+    { vertexPars: VERTEX_PARS, vertex: VERTEX, fragmentPars: `${POOL_GLSL} ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance += diffuseColor.rgb * poolAt(vW.xz);' }, 'findel-paint');
   m.userData.uniforms = uniforms; return m;
 }
