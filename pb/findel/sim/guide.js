@@ -11,7 +11,7 @@ const EVENINGS = [
   { buy: ["stand:V27", "stand:V13"], reason: "moreStands" },
   { buy: ["dispatch:1"], reason: "sendsVehicles" },
   { buy: ["airline:eislek"], reason: "newAirline" },
-  { buy: ["gardens", "floodlights"], reason: "looks" },
+  { buy: ["tier:2", "gardens", "floodlights"], reason: "looks" },
 ];
 export const FIRST_PAY = 4500;                // day 1 pays at least the first fuel truck
 
@@ -22,7 +22,7 @@ export function introOf(career) {
   const evening = career.day - 1, step = EVENINGS[evening - 1];
   if (!step) return { evening: 0, show: evening > 0 ? [...GROUPS] : [], buyFirst: null, reason: null };
   const buyFirst = step.buy.find(id => [null, "money"].includes(blockedBy(career, id))) ?? null;
-  return { evening, show: GROUPS.slice(0, evening), buyFirst, reason: buyFirst ? step.reason : null };
+  return { evening, show: GROUPS.slice(0, evening), buyFirst, reason: buyFirst?.startsWith("tier:") ? "level" : buyFirst ? step.reason : null };
 }
 
 // ---- what a purchase does ----

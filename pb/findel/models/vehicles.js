@@ -58,13 +58,14 @@ const BUILD = {
   },
 
   bus(b, parts, tint, glass) {
-    const z = 1.5, SEAT = rgb(0x2462a6), FLOOR = rgb(0x525a62), CREAM = rgb(0xdfe3df), DASH = rgb(0x282d33);
-    /* hollow body: lower skirt, roof cap, corner posts and window mullions so the interior is truly visible */
-    b.extrude([[-6.7, .34], [6.55, .34], [6.78, .7], [6.72, 1.32], [-6.75, 1.32], [-6.75, .5]], 3, { color: C.white, bevel: .12 });
+    const z = 1.5, FLOOR = rgb(0x525a62), CREAM = rgb(0xdfe3df), DASH = rgb(0x282d33);
+    /* hollow body: low floor, skirt with real door gaps, roof cap in the airline's colour and window mullions so the people inside can be seen */
+    for (const pts of [[[-6.7, .34], [-5.37, .34], [-5.37, 1.32], [-6.75, 1.32], [-6.75, .5]], [[-3.83, .34], [-.62, .34], [-.62, 1.32], [-3.83, 1.32]], [[.92, .34], [2.28, .34], [2.28, 1.32], [.92, 1.32]], [[3.82, .34], [6.55, .34], [6.78, .7], [6.72, 1.32], [3.82, 1.32]]]) b.extrude(pts, 3, { color: tint, bevel: .1 });
+    b.box([13.2, .12, 2.9], { at: [-.05, .42, 0], bevel: 0, color: FLOOR });
     b.extrude([[-6.72, 2.74], [6.4, 2.74], [6.36, 2.9], [6.1, 3.06], [-6.55, 3.06], [-6.75, 2.9]], 2.96, { color: C.white, bevel: .1 });
-    b.box([12.4, .16, 2.4], { at: [-.2, 3.12, 0], bevel: .06, color: C.light });
-    /* interior floor deck and bright ceiling liner */
-    b.box([13.0, .06, 2.76], { at: [-.1, 1.32, 0], bevel: 0, color: FLOOR });
+    b.box([12.4, .2, 2.7], { at: [-.2, 3.13, 0], bevel: .06, color: tint });      // the big coloured panel you see from above
+    b.box([9, .06, .5], { at: [-.2, 3.25, 0], bevel: 0, color: C.white });
+    /* bright ceiling liner */
     b.box([12.6, .04, 2.66], { at: [-.2, 2.72, 0], bevel: 0, color: CREAM });
     /* corner posts and side window pillars */
     for (const s of [1, -1]) {
@@ -80,21 +81,13 @@ const BUILD = {
     b.box([.08, .62, .46], { at: [5.14, 1.72, -.78], bevel: 0, color: C.dark });
     person(b, 5.42, 1.32, -.78, { vest: rgb(0x1f4b82), hat: C.dark, sit: true });
     b.box([.05, 1.12, 1.05], { at: [4.92, 1.9, -.76], bevel: 0, color: C.light });
-    /* perimeter airport-bus seats (blue cushions on light frames) and rear bench */
-    const seat = (x, zPos, face) => {
-      b.box([.44, .1, .46], { at: [x, 1.44, zPos], bevel: 0, color: SEAT });
-      b.box([face ? .08 : .44, .46, face ? .46 : .08], { at: [x - face * .2, 1.7, zPos - (face ? 0 : Math.sign(zPos) * .2)], bevel: 0, color: SEAT });
-    };
-    for (const s of [1, -1]) for (const x of [-5.85, -3.2, -2.55, -1.9, 1.25, 1.88]) seat(x, s * 1.12, 0);
-    for (const zPos of [-.8, -.26, .26, .8]) seat(-6.22, zPos, 1);
     /* yellow vertical stanchion poles and twin overhead grab rails */
     for (const s of [1, -1]) {
       b.tube([-5.8, 2.42, s * .68], [4.5, 2.42, s * .68], .024, .024, 4, { color: C.yellow, open: true });
       for (const x of [-3.6, -1.0, 1.6, 4.1]) b.tube([x, 1.34, s * .68], [x, 2.72, s * .68], .026, .026, 4, { color: C.yellow, open: true });
     }
     /* exterior decals, lights and sliding doors */
-    sideDecals(b, 'bus', -6.6, 6.5, .42, 1.12, z);
-    decal(b, 'bus', [[6.79, .75, 1.2], [6.79, .75, -1.2], [6.735, 1.2, -1.2], [6.735, 1.2, 1.2]], { lift: .03 });
+    for (const [x0, x1] of [[-6.6, -5.4], [-3.8, -.65], [.95, 2.25], [3.85, 6.5]]) for (const s of [1, -1]) b.box([x1 - x0, .16, .03], { at: [(x0 + x1) / 2, 1.0, s * (z + .01)], bevel: 0, color: C.white });
     /* translucent tinted window panes between door bays so seats, yellow poles and driver show through */
     const g = glass || b, gw = { color: rgb(0x284357), glow: 1 };
     for (const [x0, x1] of [[-6.52, -5.36], [-3.84, -.61], [.91, 2.29]]) sidePanes(g, [[x0, 1.32], [x1, 1.32], [x1, 2.74], [x0, 2.74]], z - .02, gw);
@@ -107,9 +100,9 @@ const BUILD = {
         for (const d of [1, -1]) {
           const part = parts.add('door' + (d > 0 ? 'F' : 'R'), [0, 1.5, 0]), cx = x + d * .38;
           /* door lower panel and slim frame with clear translucent window pane */
-          b.box([.74, .92, .05], { at: [cx, .88, s * (z + .045)], bevel: 0, color: C.green, part });
-          b.box([.74, .14, .05], { at: [cx, 2.6, s * (z + .045)], bevel: 0, color: C.green, part });
-          for (const e of [-.32, .32]) b.box([.1, 1.3, .05], { at: [cx + e, 1.94, s * (z + .045)], bevel: 0, color: C.green, part });
+          b.box([.74, .92, .05], { at: [cx, .88, s * (z + .045)], bevel: 0, color: C.light, part });
+          b.box([.74, .14, .05], { at: [cx, 2.6, s * (z + .045)], bevel: 0, color: C.light, part });
+          for (const e of [-.32, .32]) b.box([.1, 1.3, .05], { at: [cx + e, 1.94, s * (z + .045)], bevel: 0, color: C.light, part });
           const q = [[cx - .28, 1.34, s * (z + .045)], [cx + .28, 1.34, s * (z + .045)], [cx + .28, 2.54, s * (z + .045)], [cx - .28, 2.54, s * (z + .045)]];
           pane(g, s > 0 ? q : q.reverse(), { ...gw, part });
         }
@@ -191,8 +184,8 @@ export const VEHICLE_KINDS = Object.keys(BUILD);
 
 const kinds = new Map(); let shared = null, busGlassMat = null;
 function kindAssets(THREE, kind, airline) {
-  const key = kind + (kind === 'catering' ? airline : ''); if (kinds.has(key)) return kinds.get(key);
-  const b = new Builder(WHITE_UV), glass = kind === 'bus' ? new Builder() : null, parts = new PartList(), def = BUILD[kind](b, parts, rgb(AIRLINE_COLOUR[airline] ?? 0xe06a2c), glass), dome = def.blue ? [.15, .4, 1] : [1, .55, .08];
+  const key = kind + (kind === 'catering' || kind === 'bus' ? airline : ''); if (kinds.has(key)) return kinds.get(key);
+  const b = new Builder(WHITE_UV), glass = kind === 'bus' ? new Builder() : null, parts = new PartList(), def = BUILD[kind](b, parts, rgb(AIRLINE_COLOUR[airline] ?? (kind === 'bus' ? 0x2b9c5c : 0xe06a2c)), glass), dome = def.blue ? [.15, .4, 1] : [1, .55, .08];
   const lamps = [...def.lamps.flatMap((at) => [{ at, tint: [1, .95, .82], size: .75, kind: LAMP.head, aim: [1, 0, 0] }]), ...(def.blue ? [[...def.dome.slice(0, 2), .95], [...def.dome.slice(0, 2), -.95]] : [def.dome]).map((at) => ({ at, tint: dome, size: 1.25, kind: LAMP.amber }))];
   const glassGeo = glass?.tris ? glass.geometry(THREE, { glow: true }) : null;
   const out = { ...def, parts, geometry: b.geometry(THREE, { glow: true }), glassGeo, lampGeo: lampGeometry(THREE, lamps), wheels: parts.list.map((p, i) => (p.name.startsWith('axle') ? { i, r: p.pivot[1] } : null)).filter(Boolean), tris: b.tris + (glass?.tris || 0) }; kinds.set(key, out); return out;
@@ -204,7 +197,7 @@ export function createVehicle(THREE, { kind, airline }) {
   const a = kindAssets(THREE, kind, airline), by = a.parts.byName, rig = createRig(THREE, a.parts), mesh = riggedMesh(THREE, a.geometry, shared, rig), root = new THREE.Group(), lamps = lampMesh(THREE, a.lampGeo);
   root.add(mesh, lamps.mesh);
   if (a.glassGeo) {
-    busGlassMat ||= patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .1, metalness: 0, transparent: true, opacity: .34, depthWrite: false, side: THREE.DoubleSide }), .1, .95, true);
+    busGlassMat ||= patchGloss(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .1, metalness: 0, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide }), .1, .95, true);
     const gm = riggedMesh(THREE, a.glassGeo, busGlassMat, rig); gm.castShadow = gm.receiveShadow = false; gm.renderOrder = 2; root.add(gm);
   }
   let lift = 0, load = 1, time = 0, roll = 0; const pose = () => a.pose(rig, by, lift, load, time), carts = a.carts ? trailer(root, rig, by) : null;

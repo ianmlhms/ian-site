@@ -1,11 +1,9 @@
 // What sits on top of a running day: the tower lead who explains one thing at a time, the card with the controls of a hand job,
 // its short result, the calm ticks, the question between two planes, the words on free stands and the next goal.
+import { guideHTML } from './guide.js';
 import { el, esc, moneyText } from './dom.js';
 import { icon } from './icons.js';
 
-export const TOWER_LEAD = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#2f7fb8"/><path d="M7 45c2-9 9-12 17-12s15 3 17 12a24 24 0 0 1-34 0z" fill="#15171c"/>
-<circle cx="24" cy="21" r="11" fill="#f0c4a0"/><path d="M12 21c-1-10 6-15 12-15s13 4 12 15c-3-2-5-5-6-8-4 5-11 7-18 8z" fill="#5a3825"/><circle cx="20" cy="22" r="1.6" fill="#15171c"/><circle cx="28" cy="22" r="1.6" fill="#15171c"/>
-<path d="M20 27q4 3 8 0" fill="none" stroke="#15171c" stroke-width="1.6" stroke-linecap="round"/><path d="M11 22c0-20 26-20 26 0" fill="none" stroke="#ffcb05" stroke-width="2.4"/><rect x="8.500" y="19" width="5" height="9" rx="2.500" fill="#ffcb05"/><path d="M11 27q1 7 10 6" fill="none" stroke="#ffcb05" stroke-width="2"/><circle cx="22" cy="33" r="2" fill="#ffcb05"/></svg>`;
 
 export const JOB_ICON = Object.freeze({ fly: 'joystick', marshal: 'staff', push: 'push', takeoff: 'takeoff' });
 const HOWTO_KEY = 'findel_howto_v1', HOWTO_TIMES = 2, RESULT_MS = 2600, TICKS = 6;
@@ -16,12 +14,12 @@ export const jobRows = (t, job, way) => [1, 2, 3].map(n => `<li>${esc(t(`howto.$
 export function createDayLayer({ host, t, emit, changed, storage = globalThis.localStorage }) {
   const node = el('div', 'fi-day-layer', `<svg class="fi-askline" aria-hidden="true"><line/><line/></svg><div class="fi-askq" hidden></div><div class="fi-stands"></div>
     <div class="fi-ticks" aria-hidden="true"></div><div class="fi-goal" hidden></div><div class="fi-spot" hidden></div>
-    <div class="fi-guide" role="status" aria-live="polite" hidden>${TOWER_LEAD}<p></p><button type="button" class="fi-guide-skip"></button></div>
+    <div class="fi-day-guide" role="status" aria-live="polite" hidden>${guideHTML(t, '', { skip: true })}</div>
     <div class="fi-howto" hidden></div><div class="fi-jobres" role="status" hidden></div>`);
   host.appendChild(node);
   const q = s => node.querySelector(s);
   const [line1, line2] = node.querySelectorAll('line'), askq = q('.fi-askq'), standHost = q('.fi-stands'), goal = q('.fi-goal'),
-    spot = q('.fi-spot'), guide = q('.fi-guide'), howto = q('.fi-howto'), result = q('.fi-jobres');
+    spot = q('.fi-spot'), guide = q('.fi-day-guide'), howto = q('.fi-howto'), result = q('.fi-jobres');
   const ticks = [], standButtons = [], last = {};
   let skipped = null, shownLesson = null, howJob = null, howGo = null, resultTimer = 0;
   const once = (key, value, write) => { if (last[key] !== value) { last[key] = value; write(value); } };
@@ -64,7 +62,7 @@ export function createDayLayer({ host, t, emit, changed, storage = globalThis.lo
       shownLesson = id;
       once('guide', `${id}|${t('lang')}`, () => {
         guide.querySelector('p').textContent = t(`lesson.${id}`);
-        q('.fi-guide-skip').textContent = t('guide.skip');
+        q('.fi-guide-skip').textContent = t('guide.skip'); q('.fi-guide small').textContent = t('guide.name');
         guide.hidden = false; changed();
       });
       if (guide.hidden) { guide.hidden = false; changed(); }

@@ -13,6 +13,7 @@ import { extraResult } from './extras.js';
 import { createHintStore, HINT_ICON } from './hints.js';
 import { createControlsCard } from './controls.js';
 import { createDayLayer } from './day.js';
+import { createGuide } from './guide.js';
 import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../save.js';
 
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
@@ -20,6 +21,7 @@ const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          //
 const TOAST_MS = 2600, TOASTS = 2;
 const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
 const TOAST_SOUND = { unlock: 'unlock', saveFail: 'error', noStand: 'error', noVehicle: 'error', busy: 'error', noMoney: 'error', no: 'error' };
+const SKIP_KEY = 'findel_guide_skip';       // the player waved the guide of the first evenings away
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /** Build a tiny selector for an action element so focus survives screen re-renders. */
@@ -52,6 +54,9 @@ export function createUI({ root, lang, audio, on }) {
   const hud = createHud({ host: hudHost, t, emit, sound, lang: () => language });
   const controlsCard = createControlsCard({ root: hud.node, t });
   const day = createDayLayer({ host: node, t, emit: (action, data) => { if (action === 'tap') sound('tap'); else emit(action, data); }, changed: () => { box = null; } });
+  const guide = createGuide({ root: node, t });
+  const guideSkipped = () => { try { return localStorage.getItem(SKIP_KEY) === '1'; } catch { return false; } };
+  const skipGuide = on => { try { if (on) localStorage.setItem(SKIP_KEY, '1'); else localStorage.removeItem(SKIP_KEY); } catch { /* it guides again next time */ } };
   const pins = createPins({ host: pinHost, t, emit, insets });
   let current = null, stack = [], stopAnimation = null, coachStep = null, career = null, shopTab = null;
   let cachedLogbook = null, cachedGoals = null, cachedChallenges = null, activeEvent = null, activeHint = null;
@@ -65,7 +70,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-guide'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-day-guide'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -102,7 +107,7 @@ export function createUI({ root, lang, audio, on }) {
       return;
     }
     const data = current.name === 'airport'
-      ? { ...current.data, tab: shopTab, shop: buildShop(current.data, t) }
+      ? { ...current.data, tab: shopTab, skip: guideSkipped(), shop: buildShop(current.data, t) }
       : current.name === 'logbook'
         ? { ...current.data, logbook: current.data.logbook ?? cachedLogbook ?? loadLogbook(), goals: current.data.goals ?? cachedGoals }
         : current.name === 'practice'
@@ -112,9 +117,10 @@ export function createUI({ root, lang, audio, on }) {
     screen.dataset.still = animate ? 'no' : 'yes';
     screen.setAttribute('role', current.name === 'title' && current.data?.askNew ? 'alertdialog' : 'dialog');
     screen.innerHTML = VIEWS[current.name](ctx, data);
+    screen.toggleAttribute('data-reveal', Boolean(data.shop?.reveal));
     if (screen.querySelector('#fi-screen-title')) screen.setAttribute('aria-labelledby', 'fi-screen-title');
     else screen.removeAttribute('aria-labelledby');
-    screen.scrollTop = animate ? 0 : scroll;
+    screen.scrollTop = animate || data.shop?.reveal ? 0 : scroll;
     if (current.name === 'report') stopAnimation = animateReport(screen, sound);
     if (current.name === 'landing') current.data?.result?.landed !== false && sound('star', { index: (current.data?.result?.stars ?? 1) - 1 });
     if (current.name === 'challengeResult' && animate && (current.data?.evaluation?.medals ?? 0) > 0) sound('star', { index: Math.min(2, current.data.evaluation.medals - 1) });
@@ -125,7 +131,7 @@ export function createUI({ root, lang, audio, on }) {
       const target = screen.querySelector(wantedSel);
       if (target) { target.focus({ preventScroll: true }); return; }
     }
-    if (animate && (byKeyboard || node.contains(document.activeElement))) {
+    if ((animate || data.shop?.reveal) && (byKeyboard || node.contains(document.activeElement))) {
       (screen.querySelector('.primary, button, a[href]') ?? screen).focus({ preventScroll: true });
     }
   }
@@ -167,15 +173,11 @@ export function createUI({ root, lang, audio, on }) {
     const merged = name === 'settings' ? { ...loadSettings(), hints: hints.isEnabled(), ...data } : data;
     const fresh = current?.name !== name;              // the shop is shown again after every purchase: no jump, no re-animation
     if (fresh) hideHint();
+    if (fresh && name === 'airport') shopTab = null;       // every evening opens on what is new
     current = { name, data: merged };
     render(fresh);
-    if (name === 'airport') {
-      if (fresh && maybeHint('shop', 'shop')) return;
-      if (!activeHint && hints.due('staff')) {
-        const shop = buildShop(merged, t);
-        if (shop.items.some(i => i.kind === 'staff' && !i.locked && !i.owned)) maybeHint('staff', 'shop');
-      }
-    } else if (fresh && name === 'practice') maybeHint('challenges', 'bottom');
+    if (name === 'airport') return;                  // the page explains itself: no tip bubble over it
+    if (fresh && name === 'practice') maybeHint('challenges', 'bottom');
     else if (fresh && name === 'logbook') maybeHint('logbook', 'bottom');
   }
 
@@ -195,7 +197,7 @@ export function createUI({ root, lang, audio, on }) {
     if (data?.medals) cachedChallenges = data.medals;
     if (name !== 'hud') renderEventSheet(null);
     day.node.hidden = name !== 'hud';
-    if (name === 'report') clearToasts();
+    if (name === 'report') { clearToasts(); if (data?.day === 1) skipGuide(false); }      // a new career is guided again
     if (name !== current?.name) hideHint();
     if (data?.career) career = data.career;
     if (name === 'hud' || name === 'report' || name === 'airport') { career = data?.career ?? career; }
@@ -280,7 +282,6 @@ export function createUI({ root, lang, audio, on }) {
       const fromShortcut = b.getAttribute('role') !== 'tab';
       shopTab = b.dataset.v;
       render(false, `[role="tab"][data-v="${b.dataset.v}"]`);
-      if (shopTab === 'staff') maybeHint('staff', 'shop');
       if (fromShortcut) screen.querySelector('.fi-tabs')?.scrollIntoView?.({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
     },
     buy: b => {
@@ -292,6 +293,8 @@ export function createUI({ root, lang, audio, on }) {
       sound('buy'); emit('buyProject', { id: b.dataset.id });
     },
     nextDay: b => emit('nextDay', { day: Number(b.dataset.day) }),
+    skipGuide: () => { skipGuide(true); shopTab = null; render(false); screen.scrollTop = 0; },
+    revealClose: () => { patch({ reveal: null, bought: true }); if (byKeyboard) screen.querySelector('.primary')?.focus({ preventScroll: true }); },
   };
 
   function renderEventSheet(ev) {
@@ -445,6 +448,7 @@ export function createUI({ root, lang, audio, on }) {
 
   return {
     node,
+    guide,
     screen: screenApi,
     hud(state, nextCareer) {
       career = nextCareer ?? career;
@@ -472,7 +476,7 @@ export function createUI({ root, lang, audio, on }) {
     get speed() { return hud.speed; },
     get current() { return current?.name ?? null; },
     dispose() {
-      stopAnimation?.(); resized.disconnect(); unsubscribe?.();
+      stopAnimation?.(); guide.clear(); resized.disconnect(); unsubscribe?.();
       window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', unlock, true);
       toasts.forEach(x => clearTimeout(x.timer));
       node.remove();

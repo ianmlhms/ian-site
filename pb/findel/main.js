@@ -5,6 +5,7 @@ import { createStage } from './render/stage.js';
 import { createRig } from './render/camera.js';
 import { createBuildingClearance } from './render/buildings.js';
 import { createShots } from './render/shots.js';
+import { createShowcase } from './render/showcase.js';
 import { createActors } from './render/index.js';
 import { createPicker } from './render/pick.js';
 import { createGhostView } from './render/ghost.js';
@@ -75,6 +76,7 @@ async function start() {
   const rig = createRig(THREE, { camera: stage.camera, canvas, groundY: world.groundY, clearance, onTap: tap, onMove() { shots?.cancel(); }, onHome() { shots?.go('overview', 1.4); }, onUse: (kind, amount) => ui.cameraUsed(kind, amount) });
   shots = createShots({ rig });
   const pick = createPicker(THREE, { stage, planes: actors.planes, stands: STAND_BY_ID });
+  const showcase = createShowcase(THREE, { scene: stage.scene, models, rig, shots, groundY: world.groundY });
   const fly = createFly({ THREE, scene: stage.scene, world, models, env, audio, lang, quality: stage.quality }); $('shell').appendChild(fly.hud); fly.hud.hidden = true;
   const ui = createUI({ root: $('shell'), lang, audio, on: act });
   ui.setLogbook(logbook, allGoals()); ui.setChallenges(challengeMedals);
@@ -165,7 +167,7 @@ async function start() {
   }
   function resetScene(nextMode) {
     clearTimers(); flyFlow.endFly(); extraFlow.cancel(); shots.cancel(); engAudio.stopAll();
-    mode = nextMode; sim = null; paused = false; chosen = null; runTicket = null; dropHand();
+    mode = nextMode; sim = null; showcase.clear(); paused = false; chosen = null; runTicket = null; dropHand();
     ui.tutorial(null); ui.eventSheet(null); ui.day.reset(); world.standMarks.hide(); setBoard(null);
   }
   function title(instant) {
@@ -221,7 +223,7 @@ async function start() {
     report = r; audio.play('dayEnd'); shots.go('overview', 3);
     ui.screen('report', { report: r, day, record, career, week: kind === 'week', goals: newGoals, contractRewards });
   }
-  function airport() { if (kind === 'week' || !career) return title(); clearTimers(); mode = 'airport'; rig.enabled = false; shots.owned = owned(career); shots.go('overview', 1.6); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() }); }
+  function airport() { if (kind === 'week' || !career) return title(); clearTimers(); mode = 'airport'; sim = null; demo = null; actors.clear(); engAudio.stopAll(); rig.enabled = false; shots.owned = owned(career); shots.go('overview', 1.6); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() }); }
 
   // ---- player taps & UI actions ----
   const plane = (id) => sim && sim.state.planes.find((p) => p.id === id);
@@ -390,8 +392,8 @@ async function start() {
     else if (action === 'buy') {
       if (!career) return; const id = careers.CATALOG_BY_ID[data.id] ? data.id : `airline:${data.id}`, next = careers.buy(career, id), effect = careers.CATALOG_BY_ID[id]?.effect;
       if (next === career) { ui.toast('no'); return; } career = next; if (!goalTracker.unlock(null).length) save(); if (effect.airline) signed = effect.airline;
-      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals() });
-      const s = STAND_BY_ID[effect.stand]; if (s) rig.flyTo({ x: s.x, z: s.z, dist: 190 }, 1.6);
+      world.setStage(career); shots.owned = owned(career); ui.screen('airport', { career, day: career.day, logbook, goals: allGoals(), reveal: id });
+      showcase.show(id, owned(career));
     } else if (action === 'buyProject') {
       if (!career) return; const next = buyProject(career, data.id);
       if (next === career) { ui.toast('no'); return; }
@@ -451,6 +453,7 @@ async function start() {
     else if (demo && (mode === 'title' || mode === 'practice')) { dt = real; demo.step(dt); demo.events(); if (demo.state.over) demo = createSim({ save: career, day: 2, seed: 78, mode: 'career', autopilot: true }); }
     if ((mode === 'title' || mode === 'practice') && !rig.reducedMotion) rig.goal.yaw += real * 0.012;
     if (!flyFlow.step(real)) rig.update(real);
+    showcase.update(real);
     const state = current ? current.state : null; if (state && sim) sky(state.clock);
     if (state) {
       world.life(state);

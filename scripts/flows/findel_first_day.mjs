@@ -46,7 +46,7 @@ export const flow = {
         const s = await game(() => {
           const g = window.__findel, q = (x) => document.querySelector(x), vis = (x) => Boolean(q(x)?.getBoundingClientRect().width), ex = g.extras.state(), ui = q(".fi");
           return { mode: g.mode, flying: Boolean(g.flying), extra: ex.active ? ex.id : null, howto: vis(".fi-howcard"), flyCard: vis(".ff-card"), skip: vis(".ff-skip"),
-            guide: vis(".fi-guide") ? q(".fi-guide p").textContent : "", hand: q(".fi-pin:not([hidden]) .fi-hand:not([hidden])")?.dataset.job || null,
+            guide: vis(".fi-day-guide") ? q(".fi-day-guide p").textContent : "", hand: q(".fi-pin:not([hidden]) .fi-hand:not([hidden])")?.dataset.job || null,
             stand: vis(".fi-standword:not([hidden])"), want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), sheet: vis(".fi-ev-actions"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
         });
         if (s.lesson) lessons.add(s.lesson);
