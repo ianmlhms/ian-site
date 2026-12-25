@@ -15,11 +15,15 @@ function house(s, x, z, w, d, a, h, y) {
   s.quad(p(-W - o, D + o, y + eave - k), p(W + o, D + o, y + eave - k), p(W + o, 0, y + top), p(-W - o, 0, y + top), roof, PAT.tiles); s.quad(p(W + o, -D - o, y + eave - k), p(-W - o, -D - o, y + eave - k), p(-W - o, 0, y + top), p(W + o, 0, y + top), roof, PAT.tiles);
 }
 
+/* drawn by hand in heroes.js, or in the way of it */
+const HERO_SPOTS = [[-1031, 610, 8], [817, -659, 8], [824, -625, 8], [-690, -378, 22]], isHero = (x, z) => HERO_SPOTS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r);
+
 /** chunks: x, z -> Solid; so the camera only draws the quarter it looks at */
 export function buildTown(chunk, data, groundY, share = 1) {
   const count = Math.floor(data.houses.n * share);
   for (let i = 0; i < count; i++) {
     const g = (f) => data.houses.get(i, f), x = g(0) / 4, z = g(1) / 4, w = g(2) / 10, d = g(3) / 10, a = g(4) / 5000, h = g(5) / 10, style = g(6), r = hash(x * 4, z * 4), y = groundY(x, z), s = chunk(x, z);
+    if (isHero(x, z)) continue;
     if (style === 0) { house(s, x, z, w, d, a, h, y); continue; }
     s.seed = r * 251 + 1;
     if (style === 4) s.box(x, z, w, d, y, y + h, pick(HALL, r), 0, { h: a, base: y - 1.5, roof: 0x77746e });
@@ -28,7 +32,7 @@ export function buildTown(chunk, data, groundY, share = 1) {
   }
   for (const [style, h, flat] of data.blocks) {
     const ring = []; for (let i = 0; i < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10]);
-    const x = ring.reduce((t, p) => t + p[0], 0) / ring.length, z = ring.reduce((t, p) => t + p[1], 0) / ring.length, r = hash(x, z), y = groundY(x, z), s = chunk(x, z), hall = style === 3; s.seed = r * 251 + 1;
+    const x = ring.reduce((t, p) => t + p[0], 0) / ring.length, z = ring.reduce((t, p) => t + p[1], 0) / ring.length, r = hash(x, z), y = groundY(x, z), s = chunk(x, z), hall = style === 3; if (isHero(x, z)) continue; s.seed = r * 251 + 1;
     s.prism(ring, y, y + h, hall ? pick(HALL, r) : pick(OFFICE, r), hall ? PAT.bays : r > 0.7 && h > 11 ? PAT.glass : PAT.office, { base: y - 2.5, roof: hall ? 0xa4a5a2 : 0x97948c, parapet: hall ? 0 : 0.7 });
     if (h > 9) { const p = ring[0]; s.box(x * 0.8 + p[0] * 0.2, z * 0.8 + p[1] * 0.2, 5, 4, y + h, y + h + 2.4, 0x9a9890, PAT.ribs); }
   }

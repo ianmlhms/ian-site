@@ -46,7 +46,7 @@ export class Solid {
     const c = Math.cos(h), s = Math.sin(h), wide = 0.62, step = size * wide * 1.45, x0 = -(str.length - 1) * step / 2;
     [...str].forEach((ch, i) => { for (const k of (FONT[ch] || '').split(' ').filter(Boolean)) {
       const at = (q) => [x0 + i * step + (+k[q + 1] / 4 - 0.5) * size * wide, y + (+k[q] / 6 - 0.5) * size], a = at(0), b = at(2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = size * weight / 2, ux = (b[0] - a[0]) / l * e, uy = (b[1] - a[1]) / l * e;
-      const P = (u, v, o) => [x + c * u + s * o * -1, v, z + s * u + c * o], q = [[a[0] - ux + uy, a[1] - uy - ux], [b[0] + ux + uy, b[1] + uy - ux], [b[0] + ux - uy, b[1] + uy + ux], [a[0] - ux - uy, a[1] - uy + ux]];
+      const P = (u, v, o) => [x + c * u - s * o, v, z + s * u + c * o], q = [[a[0] - ux + uy, a[1] - uy - ux], [b[0] + ux + uy, b[1] + uy - ux], [b[0] + ux - uy, b[1] + uy + ux], [a[0] - ux - uy, a[1] - uy + ux]];
       this.quad(...q.map((w) => P(w[0], w[1], depth)), colour, pat);
     } });
   }
@@ -91,13 +91,13 @@ const COLOUR = /* glsl */`{
     vec3 tint = pat == 3.0 ? vec3(0.055, 0.115, 0.125) : vec3(0.060, 0.150, 0.150); vec3 mirrored = uSky.rgb * mix(0.55, 1.0, clamp(0.5 + 0.03 * (vW.y - 6.0) + 0.25 * (n.g - 0.5), 0.0, 1.0));
     vec3 pc = mix(tint * (0.75 + 0.6 * deep), mirrored, clamp(fres * 0.9 + 0.20 + 0.10 * (r - 0.5), 0.0, 0.92));
     c = mix(c, pc, pane); glass = pane;
-    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05);
+    float people = 0.75 + 0.25 * sin(f.x * 0.9 + n2.r * 9.0); gGlow = mix(vec3(1.0, 0.84, 0.52), vec3(0.72, 1.0, 0.80), pat == 11.0 ? 0.42 : 0.2) * pane * (0.30 + 0.75 * deep) * people * (pat == 11.0 ? 0.78 + 0.3 * h21(vec2(floor(g.x / 5.0), floor(vW.y / 5.0))) : mix(0.10 + 0.95 * step(0.42, h21(vec2(floor(g.x / 4.0), floor(vW.y / 4.2)))), 0.62, far)) * (0.7 + 0.4 * r) * (pat == 11.0 ? 0.95 : 0.62) * uLit * (night * 0.95 + 0.05);
   } else if (pat == 4.0) { c *= 0.90 + 0.18 * (0.5 + 0.5 * sin(f.x * 6.2831 / 0.9)) * (1.0 - smoothstep(0.2, 0.7, fwidth(f.x))) + 0.06 * (n.g - 0.5); c *= 1.0 - 0.18 * groove(f.y, 6.0, 0.08) ; c *= 1.0 - 0.18 * smoothstep(0.55, 0.85, n2.g) * smoothstep(5.0, 0.0, f.y); gGloss = 0.55; }
   else if (pat == 5.0) { c *= 0.80 + 0.34 * n.g + 0.12 * (n2.b - 0.5); c *= 1.0 - 0.20 * max(groove(vW.x, 9.0, 0.12), groove(vW.z, 14.0, 0.12)); c *= 1.0 - 0.22 * smoothstep(0.6, 0.85, n.b); gGloss = 0.95; }
   else if (pat == 6.0) { float row = fract(f.y / 0.42); c *= mix(0.94, 0.80 + 0.26 * row, 1.0 - smoothstep(0.12, 0.42, fwidth(f.y))); c *= 0.84 + 0.32 * n2.g; gGloss = 0.8; }
   else if (pat == 7.0) { c *= 1.0 - 0.34 * groove(f.x, 6.0, 0.12) - 0.16 * groove(f.y, 2.2, 0.07); c *= 0.94 + 0.10 * h21(floor(f / vec2(6.0, 99.0))); float g1; float win = cellBox(vec2(f.x / 1.5, (f.y - 1.6) / 40.0 + 0.5), vec2(0.38, 0.018), g1); c = mix(c, uSky.rgb * 0.4, win); gGloss = 0.6; }
   else if (pat == 8.0) { gGlow = vCol * 1.5 * uLit * night; gGloss = 0.5; }
-  else if (pat == 9.0) { c *= 1.0 - 0.30 * max(groove(f.x, 3.0, 0.05), groove(f.y, 1.5, 0.05)); gGlow = vec3(0.86, 0.95, 0.66) * 0.62 * uLit * night * (0.72 + 0.4 * n.r); }
+  else if (pat == 9.0) { c *= 1.0 - 0.30 * max(groove(f.x, 3.0, 0.05), groove(f.y, 1.5, 0.05)); gGlow = vec3(0.78, 0.92, 0.62) * uLit * night * (0.14 + 0.62 * exp(-abs(vW.z + 645.0) / 7.0) * step(vW.z, -600.0) + 0.42 * exp(-abs(vW.z + 545.0) / 6.0) * step(-600.0, vW.z)) * (0.8 + 0.4 * n.r); }
   else if (pat == 10.0) { float s = floor(f.x / 0.5); c *= 0.80 + 0.36 * h21(vec2(s, 1.0)) * (1.0 - smoothstep(0.15, 0.5, fwidth(f.x))) + 0.12 * n2.g; }
   else if (pat == 12.0) { c *= 1.0 - 0.26 * max(groove(f.x, 3.0, 0.05), groove(f.y, 1.6, 0.04)); c *= 0.95 + 0.10 * h21(floor(f / vec2(3.0, 1.6))); gGloss = 0.5; }
   else if (pat == 13.0) { float w = fwidth(f.x), s = smoothstep(-w, w, abs(fract(f.x / 3.0) - 0.5) * 3.0 - 0.75); c = mix(c, vec3(0.82), mix(s, 0.5, smoothstep(0.6, 1.5, w))); }
@@ -114,7 +114,7 @@ const COLOUR = /* glsl */`{
 export function solidMaterial(THREE, slots, noise, pools) {
   const uniforms = { ...pools.uniforms, uSlots: slots.uniform, uNoise: { value: noise }, uSky: { value: new THREE.Vector4(0.5, 0.68, 0.9, 0) }, uLit: { value: 1 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 1 }), uniforms, {
-    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;\n#ifdef USE_INSTANCING\nvW = (instanceMatrix * vec4(transformed, 1.0)).xyz; vNormalW = normalize(mat3(instanceMatrix) * normal);\n#endif\n`,
+    vertexPars: `${VERTEX_PARS} varying vec3 vNormalW;`, vertex: `vCol = pow(aCol, vec3(2.2)); vPat = aInfo.x; vSeed = aInfo.z; vFace = aFace; vNormalW = normal; ${GROW} vW = transformed;\n#ifdef USE_INSTANCING\nvW = (instanceMatrix * vec4(transformed, 1.0)).xyz; vNormalW = normalize(mat3(instanceMatrix) * normal);\n#ifdef USE_INSTANCING_COLOR\nvCol *= instanceColor;\n#endif\n#endif\n`,
     fragmentPars: `varying vec3 vNormalW; ${POOL_GLSL} ${FRAGMENT_PARS}`, colour: COLOUR, rough: 'roughnessFactor = gGloss;', emissive: 'totalEmissiveRadiance = gGlow;',
   }, 'findel-solid');
   m.userData.uniforms = uniforms;

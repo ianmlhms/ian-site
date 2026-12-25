@@ -26,8 +26,11 @@ function terminalA(s) {
   /* gate wing */
   s.seed = 5; s.prism(rect(675, -553.5, 823, -529.4), 0, 4.2, 0x8d918d, PAT.bays, { roof: null }); s.prism(rect(674.6, -553.9, 823.4, -529), 4.2, 9.8, TEAL, PAT.glass, { roof: 0x8b8e8b, roofPat: PAT.louvre }); s.prism(rect(674, -554.4, 824, -528.2), 9.8, 10.7, 0xdfe2de, PAT.panels, { roof: 0x7e827f, roofPat: PAT.louvre });
   s.prism(rect(674.2, -554, 823.8, -528.6), 3.9, 4.6, 0xdfe2de, 0, { roof: 0xc9ccc8, roofPat: 0 });
-  /* the drop-off in front: wall and glass shelters */
-  s.prism(rect(690, -660.5, 808, -659.7), land - 2, land + 0.9, CONCRETE, PAT.stone, { roof: CONCRETE, roofPat: 0 });
+  /* the forecourt is a deck at the level of the avenue, 10 m above the apron: kerb, two lanes, bollards, bus shelters */
+  s.seed = 1; s.prism(rect(676, -684, 850, -642), 0, land, 0xa7a196, PAT.stone, { roof: 0xb7b0a3, roofPat: PAT.stone }); const strip = (x0, z0, x1, z1, c, up = 0.06) => s.quad([x0, land + up, z1], [x1, land + up, z1], [x1, land + up, z0], [x0, land + up, z0], c);
+  strip(676, -671.5, 850, -663, 0x64625c); for (let x = 680; x < 846; x += 9) strip(x, -667.4, x + 4, -667.1, 0xf2f1ea, 0.1); strip(676, -663.2, 850, -662.9, 0xf2f1ea, 0.1);
+  for (let k = 0; k < 24; k++) s.box(696 + k * 4.6, -661.6, 0.3, 0.3, land, land + 1, 0x3a3f42); for (const x of [700, 730, 770]) { s.box(x, -677, 14, 2.6, land + 2.7, land + 2.95, 0x4a5052, 0, { bottom: true }); s.box(x, -678.1, 13.4, 0.1, land, land + 2.7, 0x9cc0c4, PAT.glass); }
+  for (const x of [690, 838]) s.box(x, -652, 14, 5, land, land + 0.9, 0x8d4f34, 0, { roof: 0x6f8f45, roofPat: PAT.gravel });
 }
 
 function pier(s) {
@@ -92,7 +95,8 @@ function jumboHall(s) {
   /* the smaller white hall beside it */
   s.seed = 43; s.prism(rect(-1418, 499, -1331, 557), 0, 19.5, 0xe2e5e5, PAT.ribs, { roof: 0xc4c8c8, roofPat: PAT.gravel, parapet: 0.8 }); s.quad([-1334, 0, 498.7], [-1415, 0, 498.7], [-1415, 16.5, 498.7], [-1334, 16.5, 498.7], 0x86b7c6, PAT.door); s.prism(rect(-1331, 499, -1313, 575), 0, 8, 0xcfd3d2, PAT.office); s.prism(rect(-1418, 557, -1331, 575), 0, 8, 0xcfd3d2, PAT.office);
   /* radar: concrete tower with a white ball */
-  const x = -1031, z = 609; s.seed = 44; s.box(x, z, 9, 9, -2, 40, 0xb3aea3, PAT.stone, { h: 0.5 }); s.box(x, z, 13, 13, 40, 43.4, 0xc3beb3, PAT.stone, { h: 0.5 }); s.box(x, z, 13.4, 13.4, 41, 42.4, 0x5d656a, PAT.glass, { h: 0.5 }); s.dome(x, 48.6, z, 6.6, 0xf1f1ec, { rows: 6, seg: 14, from: -0.8, pat: PAT.plain });
+  const x = -1031, z = 609; s.seed = 44; s.box(x, z, 9, 9, -2, 40, 0xb3aea3, PAT.stone, { h: 0.5 }); s.box(x, z, 13, 13, 40, 43.4, 0xc3beb3, PAT.stone, { h: 0.5 }); s.box(x, z, 13.4, 13.4, 41, 42.4, 0x5d656a, PAT.glass, { h: 0.5 }); s.box(x + 7.5, z + 1, 1.2, 1.2, -2, 40, 0xb3aea3, PAT.stone); s.dome(x, 48.6, z, 6.6, 0xf1f1ec, { rows: 6, seg: 14, from: -0.8, pat: PAT.plain });
+  s.tube(-1058, 574, 1.5, 1.2, -1, 15, 0xe4e3dc, { seg: 8 }); s.tube(-1058, 574, 6.8, 6.8, 15, 15.6, 0xd7d5cc, { seg: 14, cap: 0xd7d5cc }); s.dome(-1058, 18.6, 574, 6.4, 0xefeee8, { rows: 5, seg: 14, from: -0.45 });
 }
 
 /** turboprop hangar at the old apron: low white pyramid roof, wide doors */

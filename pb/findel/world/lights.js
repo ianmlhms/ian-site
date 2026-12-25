@@ -6,7 +6,7 @@ import { padOf } from './airfield.js';
 import { zoneOf } from './stage.js';
 
 const WHITE = [1, 0.95, 0.84], RED = [1, 0.07, 0.04], GREEN = [0.08, 1, 0.42], BLUE = [0.12, 0.3, 1], AMBER = [1, 0.62, 0.26], FLOOD = [1, 0.9, 0.72], NONE = [0, 0, 0];
-const STEADY = 0, FLASH = 1, BLINK = 2, LAMP = 3;      // LAMP: only at night; the others also help in rain and fog
+const STEADY = 0, FLASH = 1, BLINK = 2, LAMP = 3, GUIDE = 4;      // LAMP: only at night; GUIDE: night, rain and fog; the others are faintly on all day
 const THRESHOLD = 1938;
 
 const VS = /* glsl */`attribute vec3 aA; attribute vec3 aB; attribute vec4 aLook; attribute vec4 aHow; uniform vec4 uOn; uniform float uTime, uPx, uFog; varying vec4 vTint; ${SLOT_GLSL}
@@ -14,7 +14,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_Position.z -= 0.0005 * gl_Position.w;
   vec3 to = cameraPosition - position; float dist = length(to), face = dot(aLook.xy, to.xz) / max(1.0, length(to.xz)), aimed = step(0.1, length(aLook.xy));
   vec3 tint = mix(aA, mix(aB, aA, step(0.0, face)), aimed); float power = mix(1.0, 0.25 + 0.75 * smoothstep(0.05, 0.7, abs(face)), aimed) * slotOf(aHow.x);
-  power *= aHow.y > 2.5 ? uOn.y : uOn.x;
+  power *= aHow.y > 3.5 ? uOn.z : aHow.y > 2.5 ? uOn.y : uOn.x;
   if (aHow.y == 1.0) power *= 1.8 * step(abs(fract(uTime * 1.6 - aHow.z) - 0.5), 0.035); else if (aHow.y == 2.0) power *= 0.25 + 0.75 * smoothstep(0.1, 0.5, sin(uTime * 2.6 + aHow.z * 6.0));
   power *= exp(-dist * uFog); float px = aLook.z * uPx * projectionMatrix[1][1] * 0.5 / max(1.0, -mv.z), least = aHow.w; gl_PointSize = min(max(px, least), 9.0 + sqrt(max(px - 9.0, 0.0)) * 2.2);
   vTint = vec4(tint, power * clamp(px / least * 1.4, 0.30, 1.0)); if (power < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -34,8 +34,8 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
   /* runway */
   for (let x = -1980; x <= 1980; x += 60) for (const z of [-31.5, 31.5]) lamp(x, 0.6, z, WHITE, { size: 6, least: 2.6 });
   within('item:lights', () => {
-    for (let x = -1920; x <= 1920; x += 15) { const to = (end) => { const d = end * THRESHOLD > 0 ? THRESHOLD - x * Math.sign(end) : 0; return d < 300 ? RED : d < 900 && Math.round(x / 15) % 2 ? RED : WHITE; }; lamp(x, 0.2, 0, to(-1), { b: to(1), dir: [1, 0], size: 3, least: 1.7 }); }
-    for (const e of [-1, 1]) for (let d = 30; d <= 900; d += 30) for (const s of [-1, 1]) for (const o of [9, 10.5, 12]) lamp(e * (THRESHOLD - d), 0.2, s * o, WHITE, { b: NONE, dir: [e, 0], size: 3, least: 1.6 });
+    for (let x = -1920; x <= 1920; x += 15) { const to = (end) => { const d = end * THRESHOLD > 0 ? THRESHOLD - x * Math.sign(end) : 0; return d < 300 ? RED : d < 900 && Math.round(x / 15) % 2 ? RED : WHITE; }; lamp(x, 0.2, 0, to(-1), { b: to(1), dir: [1, 0], mode: GUIDE, size: 3, least: 1.7 }); }
+    for (const e of [-1, 1]) for (let d = 30; d <= 900; d += 30) for (const s of [-1, 1]) for (const o of [9, 10.5, 12]) lamp(e * (THRESHOLD - d), 0.2, s * o, WHITE, { b: NONE, dir: [e, 0], mode: GUIDE, size: 3, least: 1.6 });
   });
   for (const e of [-1, 1]) {
     for (let k = -10; k <= 10; k++) lamp(e * (THRESHOLD + 1), 0.5, k * 3, GREEN, { b: RED, dir: [e, 0], size: 5, least: 2.4 }); for (const s of [-1, 1]) for (let k = 0; k < 5; k++) lamp(e * (THRESHOLD + 1), 0.5, s * (34 + k * 2), GREEN, { b: NONE, dir: [e, 0], size: 5, least: 2.4 });
@@ -47,8 +47,10 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     }
   }
   /* taxiways: green line, blue edges, red bars in front of the runway */
-  within('item:lights', () => { for (const t of site.aero.taxiway) walk(t.p, 24, (x, z) => { if (Math.abs(z) > 34) lamp(x, 0.2, z, GREEN, { size: 2.6, least: 1.5 }); }); });
-  for (const [zone, list] of Object.entries(data.paved)) within(zone && `zone:${zone}`, () => { for (const rings of list) for (const flat of rings) { const pts = []; for (let i = 0; i <= flat.length; i += 2) pts.push([flat[i % flat.length] / 10, flat[(i + 1) % flat.length] / 10]); walk(pts, 38, (x, z) => { if (Math.abs(z) > 48) lamp(x, 0.5, z, BLUE, { size: 3.4, least: 1.7 }); }); } });
+  within('item:lights', () => { for (const t of site.aero.taxiway) walk(t.p, 24, (x, z) => { if (Math.abs(z) > 34) lamp(x, 0.2, z, GREEN, { mode: GUIDE, size: 2.6, least: 1.5 }); }); });
+  const rings = Object.values(data.paved).flat(), inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
+  const paved = (x, z) => rings.some((r) => inRing(r[0], x * 10, z * 10) && !r.slice(1).some((hole) => inRing(hole, x * 10, z * 10)));
+  for (const [zone, list] of Object.entries(data.paved)) within(zone && `zone:${zone}`, () => { for (const part of list) for (const flat of part) { const pts = []; for (let i = 0; i <= flat.length; i += 2) pts.push([flat[i % flat.length] / 10, flat[(i + 1) % flat.length] / 10]); walk(pts, 38, (x, z, ux, uz) => { if (Math.abs(z) > 48 && paved(x - uz * 6, z + ux * 6) !== paved(x + uz * 6, z - ux * 6)) lamp(x, 0.5, z, BLUE, { mode: GUIDE, size: 3.4, least: 1.7 }); }); } });
   for (const hold of site.aero.holding_position) { const [x, z] = hold.p[0]; if (Math.abs(z) < 200) for (let k = -3; k <= 3; k++) lamp(x + k * 2.6, 0.3, z, RED, { size: 3, least: 1.6 }); }
 
   /* floodlight masts beside the stands: clear of every taxi line */
@@ -83,7 +85,7 @@ export function buildLights(THREE, { slots, site, data, groundY, pools, chunk, p
     points, count: pos.length / 3, floodlights: false,
     update(dt, env) {
       const dark = Math.min(1, env.night * 1.6), dim = Math.min(1, dark + env.fog * 0.9 + env.rain * 0.45 + env.snow * 0.3); uniforms.uTime.value = (uniforms.uTime.value + dt) % 1000;
-      uniforms.uOn.value.set(Math.max(0.35, dim), Math.min(1, dark + env.fog * 0.5), 0, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
+      uniforms.uOn.value.set(Math.max(0.35, dim), Math.min(1, dark + env.fog * 0.5), dim, 0); uniforms.uFog.value = env.fog * 0.0022 + (env.rain + env.flakes) * 0.0002;
       const k = this.floodlights ? 1.25 : 0.8; pools.power.set(k, k, 0.9, dark);
     },
     dispose() { g.dispose(); points.material.dispose(); },

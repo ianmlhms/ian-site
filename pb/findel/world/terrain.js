@@ -66,7 +66,7 @@ const COLOUR = /* glsl */`{
   gCrown = mix(gCrown, texture2D(uCrown, p.yx * 0.0137 + n1.gr * 0.1), 0.38);
   vec3 wood = c * mix(0.70, 1.32, gCrown.b) * mix(0.86, 1.18, big.b) * (1.0 + (fine.b - 0.5) * 0.5 * near) * mix(vec3(0.92, 1.0, 0.95), vec3(1.2, 1.08, 0.82), gCrown.a * gCrown.a);
   vec3 open = c * (0.86 + 0.28 * n2.r) * (1.0 + (fine.b - 0.5) * 0.34 * near) * mix(vec3(1.0), vec3(1.07, 1.02, 0.86), smoothstep(0.45, 0.8, n1.g) * 0.8);
-  vec3 mixd = mix(open, wood, forest); diffuseColor.rgb = mix(vec3(dot(mixd, vec3(0.3, 0.6, 0.1))), mixd, 0.86) * vec3(1.05, 0.97, 1.0); gCrown.a = forest;
+  vec3 mixd = mix(open, wood, forest); diffuseColor.rgb = mix(vec3(dot(mixd, vec3(0.3, 0.6, 0.1))), mixd, 0.80) * vec3(1.0, 0.90, 0.98); gCrown.a = forest;
 }`;
 const NORMAL = /* glsl */`{
   vec3 w = normalize(vec3(gShape.r * 2.0 - 1.0, max(gShape.g, 0.05), gShape.b * 2.0 - 1.0));
