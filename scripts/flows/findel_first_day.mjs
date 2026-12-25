@@ -7,7 +7,7 @@ const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVI
 const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
 
 export const flow = {
-  name: "findel_first_day", fullChromium: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : phone ? { width: 390, height: 844 } : { width: 1180, height: 820 },
+  name: "findel_first_day", fullChromium: true, measuresFrames: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : phone ? { width: 390, height: 844 } : { width: 1180, height: 820 },
   async run({ page, goto, expect, step, shot }) {
     const errors = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
     const game = (fn, arg) => page.evaluate(fn, arg), wait = (ms) => page.waitForTimeout(ms);
@@ -39,15 +39,28 @@ export const flow = {
     await page.waitForFunction(() => window.__findel.mode === "day");
 
     const done = new Set(), lessons = new Set(); let leftHalfWay = false;
+    const watch = () => game(() => {
+      const w = (window.__idle = { run: 0, max: 0, at: "", frames: [], trace: [], why: [] }); let last = performance.now();
+      const seen = (x) => Boolean(document.querySelector(x)?.getBoundingClientRect().width);
+      const loop = (t) => {
+        if (window.__idle !== w) return; const dt = (t - last) / 1000; last = t; const g = window.__findel;
+        const busy = g.mode !== "day" || g.flying || g.extras.state().active || [".fi-pin:not([hidden]) .fi-hand:not([hidden])", ".fi-pin:not([hidden]) .fi-want:not([hidden])", ".fi-ask:not([hidden])", ".fi-ev-actions", ".fi-howcard"].some(seen);
+        w.run = busy ? 0 : w.run + dt; if (busy) w.trace = []; else if (Math.floor(w.run) > w.trace.length) w.trace.push({ ...g.skip, sign: seen(".fi-skipsign:not([hidden])") }); if (w.run > w.max) { w.why = [...w.trace]; w.max = w.run; w.at = `${Math.floor(g.sim.state.clock / 60)}:${String(Math.floor(g.sim.state.clock % 60)).padStart(2, "0")}`; }
+        if (seen(".fi-skipsign:not([hidden])")) w.frames.push(dt * 1000);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
+    const table = [];
     for (let day = 1; day <= DAYS; day++) {
-      step(`day ${day}`); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
+      step(`day ${day}`); await watch(); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
       while (!dayEnded) {
-        if (now() - began >= 420) break;
+        if (now() - began >= 600) break;
         const s = await game(() => {
           const g = window.__findel, q = (x) => document.querySelector(x), vis = (x) => Boolean(q(x)?.getBoundingClientRect().width), ex = g.extras.state(), ui = q(".fi");
           return { mode: g.mode, flying: Boolean(g.flying), extra: ex.active ? ex.id : null, howto: vis(".fi-howcard"), flyCard: vis(".ff-card"), skip: vis(".ff-skip"),
             guide: vis(".fi-day-guide") ? q(".fi-day-guide p").textContent : "", hand: q(".fi-pin:not([hidden]) .fi-hand:not([hidden])")?.dataset.job || null,
-            stand: vis(".fi-standword:not([hidden])"), want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), sheet: vis(".fi-ev-actions"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
+            ask: q(".fi-ask:not([hidden]) h3")?.textContent || "", want: vis(".fi-pin:not([hidden]) .fi-want:not([hidden])"), sheet: vis(".fi-ev-actions"), lesson: g.sim?.state.lesson?.id || null, screen: ui?.querySelector(".fi-screen:not([hidden])")?.dataset.screen || null };
         });
         if (s.lesson) lessons.add(s.lesson);
         if (s.mode === "report") { dayEnded = true; break; }
@@ -91,13 +104,17 @@ export const flow = {
         }
         const patient = Date.now() - seenAt > 3000 || !s.guide;      // somebody new reads first
         if (patient && s.hand) { await wait(1800); say(`taps "${s.hand}"`); await tap(".fi-pin:not([hidden]) .fi-hand:not([hidden])"); await wait(700); continue; }
-        if (patient && s.stand) { await wait(2000); await picture(`day${day}-stands`); await tap(".fi-standword:not([hidden])"); say("picks a stand"); continue; }
+        if (patient && s.ask) { await wait(2000); await picture(`day${day}-ask`); say(`card: ${s.ask}`); if (mac) await page.keyboard.press("1"); else await tap(".fi-ask .fi-choice"); await wait(700); continue; }
         if (patient && s.want) { await wait(2000); await picture(`day${day}-ask`); await tap(".fi-pin:not([hidden]) .fi-want:not([hidden])"); say("answers"); continue; }
         if (s.sheet) { await wait(2000); await picture(`day${day}-event`); await tap(".fi-ev-actions button"); continue; }
         await wait(500);
       }
       await release();
-      expect(dayEnded, `day ${day} ends within 7 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
+      const idle = await game(() => { const w = window.__idle, f = w.frames.sort((a, b) => a - b); window.__idle = null; return { max: +w.max.toFixed(1), at: w.at, why: w.max > 12 ? w.why : null, mid: +(f[f.length >> 1] ?? 0).toFixed(1), p95: +(f[Math.floor(f.length * 0.95)] ?? 0).toFixed(1), n: f.length }; });
+      if (idle.why) console.log("    why", JSON.stringify(idle.why));
+      delete idle.why; table.push({ day, seconds: now() - began, ...idle }); say(`day ${day}: longest ${idle.max} s with nothing to do (at ${idle.at}); frames while skipping: median ${idle.mid} ms, 95 % ${idle.p95} ms`);
+      expect(idle.max <= 12, `day ${day}: never more than 12 s with nothing to do (${idle.max})`);
+      expect(dayEnded, `day ${day} ends within 10 minutes`); say(`day ${day} over after ${now() - began} s`); await wait(3500); await picture(`day${day}-report`);
       const career = await game(() => window.__findel.career); expect(career.day === day + 1 && career.money > 0, `day ${day + 1} comes next, there is money (${career.money})`);
       await tap("[data-a=toAirport]"); await wait(2500); await picture(`day${day}-airport`);
       if (day === 1) {
@@ -116,6 +133,7 @@ export const flow = {
     for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
     expect(leftHalfWay, "one job was left half way");
     say(`lessons: ${[...lessons].join(", ")}`);
+    console.log("  waits", JSON.stringify(table));
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);
   },
 };

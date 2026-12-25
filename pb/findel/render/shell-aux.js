@@ -30,29 +30,19 @@ export function applyQualityProfile(profile, { stage, env, world, actors, fly })
 export function createPinProjector({ pick, actors, ui, describe = () => {} }) {
   const pins = [], pinPool = [], spot = {};
   return {
-    update(state, eventForPlane) {
+    update(state) {
       pins.length = 0;
       for (const p of state.planes) {
-        if (!p.want && !p.hand) continue;
+        // questions and events are asked on the card, not over the plane
+        const want = p.ask || p.want === 'fix' ? null : p.want;
+        if (!want && !p.hand && !p.trouble) continue;
         const a = actors.planes.get(p.id); if (!a) continue;
         const pin = pinPool[pins.length] || (pinPool[pins.length] = {});
         pick.project(a.x, a.y + 7, a.z, spot);
-        const ev = p.want === 'fix' ? eventForPlane(p.id) : null;
         pin.id = p.id; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
-        pin.want = p.want; pin.patience = p.patience; pin.canFly = p.canFly;
-        pin.eventKind = ev ? ev.kind : null; pin.optional = ev ? !!ev.optional : false;
-        pin.hand = p.hand; pin.airline = p.airline; pin.guest = p.guest;
+        pin.want = want; pin.patience = p.patience; pin.canFly = p.canFly; pin.trouble = p.trouble;
+        pin.hand = p.hand; pin.handLeft = p.handLeft ?? 1; pin.airline = p.airline; pin.guest = p.guest;
         describe(pin, p, state);
-        pins.push(pin);
-      }
-      for (const e of state.events) {
-        if (e.plane != null || e.solving) continue;
-        const pin = pinPool[pins.length] || (pinPool[pins.length] = {});
-        pick.project(e.x, e.place === 'terrace' ? 12 : e.place === 'terminal' ? 10 : 3, e.z, spot);
-        pin.id = `event:${e.id}`; pin.sx = spot.sx; pin.sy = spot.sy; pin.behind = spot.behind;
-        pin.want = 'fix'; pin.patience = e.left / e.total; pin.canFly = false;
-        pin.eventKind = e.kind; pin.optional = !!e.optional;
-        pin.hand = pin.airline = pin.words = pin.sub = null; pin.guest = pin.skip = false;
         pins.push(pin);
       }
       ui.wantIcons(pins);

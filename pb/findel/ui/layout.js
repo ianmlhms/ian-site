@@ -4,6 +4,7 @@ export const PIN = 58;            // tile size
 export const FLY = 46;            // extra width of the joystick button
 const LIFT = 52;                  // the tile floats this far above the plane
 const GAP = 4;
+const EDGE = 20;                                  // an off-screen sign keeps this far from the border
 const OFFSETS = (() => {
   const list = [];
   for (let ring = 1; ring <= 5; ring++) {
@@ -36,9 +37,10 @@ export function layoutPins(list, box, memory, avoid = []) {
   for (const pin of order) {
     const w = widthOf(pin), h = pin.h ?? PIN;
     const off = pin.behind === true || pin.sx < box.left || pin.sx > box.right || pin.sy < box.top - PIN || pin.sy > box.bottom + PIN;
+    const rim = off ? EDGE : 0;                   // room for the arrow outside the sign
     const fit = (dx, dy) => {
-      const x = clamp(pin.sx + dx, box.left + PIN / 2, Math.max(box.left + PIN / 2, box.right - w + PIN / 2));
-      const y = clamp(pin.sy - LIFT - (h - PIN) + dy, box.top + PIN / 2, Math.max(box.top + PIN / 2, box.bottom - h + PIN / 2));
+      const x = clamp(pin.sx + dx, box.left + rim + PIN / 2, Math.max(box.left + rim + PIN / 2, box.right - rim - w + PIN / 2));
+      const y = clamp(pin.sy - LIFT - (h - PIN) + dy, box.top + rim + PIN / 2, Math.max(box.top + rim + PIN / 2, box.bottom - rim - h + PIN / 2));
       return { id: pin.id, x, y, w, h, top: true, cx: x + (w - PIN) / 2, off, angle: 0 };   // x: tile centre, cx: centre including the joystick
     };
     const free = spot => !placed.some(other => hits(spot, other)) && !taken.some(other => hits(spot, other));

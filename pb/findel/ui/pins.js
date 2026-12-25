@@ -6,7 +6,7 @@ import { layoutPins, PIN } from './layout.js';
 import { JOB_ICON } from './day.js';
 
 const RING_STEPS = 40;
-const HAND = 176, WORDS = 150, ROW = 40;      // the hand button, the words under a choice, one more row
+const HAND = 176, ROW = 46;      // the hand button, one more row for the quiet button under it
 const WANTS = ['land', 'stand', 'service', 'push', 'takeoff', 'fix'];
 export const EVENT_ICON = Object.freeze({
   latePax: 'ev_latePax', deice: 'ev_deice', bird: 'ev_bird', bagCart: 'ev_bagCart',
@@ -20,15 +20,13 @@ export function createPins({ host, t, emit, insets }) {
   function make() {
     const node = el('div', 'fi-pin', `<span class="fi-lead"></span><span class="fi-dot"></span><div class="fi-tile">
       <button type="button" class="fi-want"><svg class="fi-ring" viewBox="0 0 58 58" aria-hidden="true"><rect x="3" y="3" width="52" height="52" rx="15" pathLength="${RING_STEPS}"/></svg><span class="fi-glyph"></span></button>
-      <button type="button" class="fi-hand"><span></span><b></b><em></em></button><button type="button" class="fi-skip"></button>
-      <button type="button" class="fi-askwords"><b></b><small></small></button><span class="fi-edge">${icon('arrow')}</span></div>`);
+      <button type="button" class="fi-hand"><span></span><b></b><em></em><svg class="fi-handring" viewBox="0 0 182 54" preserveAspectRatio="none" aria-hidden="true"><rect x="2" y="2" width="178" height="50" rx="25" pathLength="100"/></svg></button><button type="button" class="fi-skip"></button><span class="fi-trouble" role="img" hidden>${icon('fix')}</span><span class="fi-edge">${icon('arrow')}</span></div>`);
     const parts = {
-      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), hand: node.querySelector('.fi-hand'), skip: node.querySelector('.fi-skip'), words: node.querySelector('.fi-askwords'),
+      node, tile: node.querySelector('.fi-tile'), want: node.querySelector('.fi-want'), hand: node.querySelector('.fi-hand'), skip: node.querySelector('.fi-skip'), trouble: node.querySelector('.fi-trouble'), left: node.querySelector('.fi-handring rect'),
       ring: node.querySelector('.fi-ring rect'), glyph: node.querySelector('.fi-glyph'), lead: node.querySelector('.fi-lead'),
       dot: node.querySelector('.fi-dot'), edge: node.querySelector('.fi-edge'), state: {}, id: null,
     };
     parts.want.addEventListener('click', () => emit('tapWant', { id: parts.id }));
-    parts.words.addEventListener('click', () => emit('tapWant', { id: parts.id }));
     parts.hand.addEventListener('click', () => emit('tapHand', { id: parts.id }));
     parts.skip.addEventListener('click', () => emit('tapSkip', { id: parts.id }));
     host.appendChild(node);
@@ -64,12 +62,10 @@ export function createPins({ host, t, emit, insets }) {
       parts.hand.children[1].textContent = t(`hand.${pin.hand}`);
       parts.hand.children[2].textContent = pin.guest ? t('hud.guest') : '';
     });
+    once(parts, 'trouble', pin.trouble ?? '', v => { parts.trouble.hidden = !v; if (v) parts.trouble.setAttribute('aria-label', t(`toast.${v}`)); });
+    once(parts, 'left', Math.round((pin.handLeft ?? 1) * 100), v => { parts.left.style.strokeDashoffset = String(100 - v); });
     once(parts, 'beside', Boolean(pin.want), v => { parts.node.dataset.beside = String(v); });
     once(parts, 'skip', Boolean(pin.skip), v => { parts.skip.hidden = !v; parts.skip.textContent = t('hand.skip'); });
-    once(parts, 'words', `${pin.words ?? ''}|${pin.sub ?? ''}`, () => {
-      parts.words.hidden = !pin.words;
-      parts.words.children[0].textContent = pin.words ?? ''; parts.words.children[1].textContent = pin.sub ?? '';
-    });
     const patience = Math.max(0, Math.min(1, pin.patience ?? 1));
     once(parts, 'ring', Math.round(patience * RING_STEPS), v => { parts.ring.style.strokeDashoffset = String(RING_STEPS - v); });
     const mood = optional ? 'calm' : patience > 0.5 ? 'ok' : patience > 0.22 ? 'warn' : 'bad';
@@ -83,7 +79,11 @@ export function createPins({ host, t, emit, insets }) {
       parts.node.classList.toggle('off', v);
       parts.want.setAttribute('aria-label', wantLabel(parts.state.want ?? 'fix', parts.state.evKind ?? '', v));
     });
-    if (spot.off) once(parts, 'angle', Math.round(spot.angle * 20), () => { parts.edge.style.transform = `rotate(${spot.angle}rad) translateX(${PIN / 2 + 8}px)`; });
+    if (spot.off) once(parts, 'angle', `${Math.round(spot.angle * 20)},${spot.w},${spot.h}`, () => {
+      const cos = Math.cos(spot.angle), sin = Math.sin(spot.angle), cx = (spot.w - PIN) / 2, cy = (spot.h - PIN) / 2;
+      const reach = Math.min(spot.w / 2 / Math.max(1e-6, Math.abs(cos)), spot.h / 2 / Math.max(1e-6, Math.abs(sin))) + 12;
+      parts.edge.style.transform = `translate(${Math.round(cx + cos * reach)}px,${Math.round(cy + sin * reach)}px) rotate(${spot.angle}rad)`;
+    });
     // a thin lead from the tile to the plane, so a pin that was pushed aside still says whose it is
     const dx = spot.ax - x, dy = spot.ay - y, length = Math.hypot(dx, dy);
     once(parts, 'lead', spot.off ? 'none' : `${x},${y},${Math.round(spot.ax)},${Math.round(spot.ay)}`, v => {
@@ -97,9 +97,8 @@ export function createPins({ host, t, emit, insets }) {
     const box = insets();
     for (const pin of list) {
       // how much room the sign takes, for the layout
-      const row = pin.words || pin.skip;
-      pin.w = pin.hand ? HAND + (pin.want ? PIN + 4 : 0) : pin.words ? WORDS : PIN;
-      pin.h = row ? PIN + ROW : PIN;
+      pin.w = pin.hand ? HAND + (pin.want ? PIN + 4 : 0) : PIN;
+      pin.h = pin.skip ? PIN + ROW : PIN;
     }
     const seen = new Set();
     const byId = new Map(list.map(pin => [pin.id, pin]));

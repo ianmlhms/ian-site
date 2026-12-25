@@ -29,6 +29,8 @@ export const flow = {
         await page.locator(".fi-pin:not([hidden]) .fi-skip:not([hidden])").first().tap({ timeout: 800 }).catch(() => {});
         await game(() => { const g = window.__findel; for (let k = 0; k < 30; k++) g.sim.step(1 / 10); }); continue;
       }
+      const choice = page.locator(".fi-ask:not([hidden]) .fi-choice").first();      // two planes want the same thing: the card asks
+      if (await choice.count()) { await choice.tap({ timeout: 1500 }).catch(() => {}); continue; }
       const want = page.locator(".fi-pin:not([hidden]) .fi-want:not([hidden])").first();
       if (await want.count()) { answered.add(await game(() => window.__findel.sim.state.focus?.want)); await want.tap({ timeout: 1500 }).catch(() => {}); }
     }

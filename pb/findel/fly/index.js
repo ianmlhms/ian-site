@@ -119,8 +119,7 @@ export function createFly({ THREE, scene, world = null, models, env = null, audi
     } else if (e.type === "spoilers") { sound("spoilers"); controls.input.touched = true; }
     else if (e.type === "goAround") { sound("goAround"); hud.rolling(false); result = null; }
     else if (e.type === "stopped" || e.type === "gone") {
-      result = ss.result(); controls.stop();
-      if (ss.job) { const out = globalThis.document?.querySelector(".fi-job-out"); if (out) out.style.display = "none"; }   // down is down: nothing left to leave audio?.engine?.("fly", null);
+      result = ss.result(); controls.stop(); audio?.engine?.("fly", null);
       if (e.type === "stopped") { stage = "replay"; replayT = 0; replaySmoked = false; cardK = 0; smoking = 0; smoke.clear(); hud.movie(true); } else toCard();
     }
   }

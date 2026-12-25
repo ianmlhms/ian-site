@@ -5,7 +5,7 @@ import { STAND_BY_ID } from '../airport.js';
 const DEG = Math.PI / 180;
 /** ids = the stands the player owns */
 export function createShots({ rig }) {
-  let owned = [], turn = 0, cut = 0;
+  let owned = [], cut = 0;
   const at = (list) => list.map((id) => STAND_BY_ID[id]).filter(Boolean);
   const box = (list, pad) => { const xs = list.map((s) => s.x), zs = list.map((s) => s.z), x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, z0 = Math.min(...zs) - pad, z1 = Math.max(...zs) + pad; return [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]; };
   const pax = () => at(owned).filter((s) => s.kind !== 'cargo'), cargo = () => at(owned).filter((s) => s.kind === 'cargo');
@@ -26,21 +26,13 @@ export function createShots({ rig }) {
     set owned(ids) { if (ids && ids.length) owned = ids; },
     pose: (name) => poses[name](),
     go(name, seconds = 1.5) { clearTimeout(cut); cut = 0; const p = poses[name](); if (p) glide(p, seconds); return !!p; },
-    /** the camera button: overview, runway, apron, freight side, the plane that wants something */
-    next(planeId, follow) {
-      clearTimeout(cut); cut = 0;
-      const list = ['overview', 'runway', 'apron', 'cargo']; if (planeId && follow) list.push('plane');
-      for (let i = 0; i < list.length; i++) { turn = (turn + 1) % list.length; const name = list[turn]; if (name === 'plane') { follow(planeId); return name; } if (this.go(name)) return name; }
-      return null;
-    },
-    reset() { turn = 0; },
-    /** beside the first plane while it is still in the air, then (unless `stay`) down to the airport; reduced motion jumps straight to overview */
-    opening(follow, stay) {
+    /** beside the first plane while it is still in the air, then down to the airport; reduced motion jumps straight to overview */
+    opening(follow) {
       clearTimeout(cut); cut = 0;
       if (rig.reducedMotion) { rig.jump(poses.overview()); return; }
       if (!follow) { rig.jump({ x: 1750, z: 10, yaw: -178 * DEG, dist: 210, tilt: -7 * DEG }); rig.flyTo(poses.overview(), 5); return; }
       Object.assign(rig.goal, { yaw: 155 * DEG, tilt: -4 * DEG }); follow(105);
-      if (!stay) cut = setTimeout(() => { cut = 0; if (rig.following != null && !rig.busy) this.go('overview', 2.6); }, 4200);
+      cut = setTimeout(() => { cut = 0; if (rig.following != null && !rig.busy) this.go('overview', 2.6); }, 4200);
     },
     /** back out of the opening at once (a pause, a jump, a touch, the end of the day) */
     cancel() { clearTimeout(cut); cut = 0; },

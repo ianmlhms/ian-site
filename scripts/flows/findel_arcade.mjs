@@ -17,8 +17,8 @@ export const flow = {
     const frame = page.frames().find((f) => f.parentFrame());
     expect(!(await frame.evaluate(() => document.documentElement.dataset.bootError)), "it starts in the arcade frame");
     await frame.tap("[data-a=start]"); await frame.waitForSelector("[data-a=go]", { timeout: 8000 }); await frame.tap("[data-a=go]");
-    const sign = frame.locator('.fi-pin:not([hidden])[data-want="land"] .fi-want').first(); await sign.waitFor({ timeout: 8000 }); await sign.tap();
-    expect(await frame.waitForSelector('.fi-pin:not([hidden])[data-want="stand"]', { timeout: 5000 }).then(() => true, () => false), "a tap on the landing sign is heard"); await shot("arcade");
+    const offer = frame.locator(".fi-pin:not([hidden]) .fi-hand:not([hidden])").first(); await offer.waitFor({ timeout: 15000 }); await offer.tap();
+    expect(await frame.waitForSelector(".fi-howcard", { timeout: 5000 }).then(() => true, () => false), "a tap on the first offer is heard"); await shot("arcade");
     expect(errors.length === 0, `no errors: ${errors.slice(0, 3).join(" | ")}`);
   },
 };

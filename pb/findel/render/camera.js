@@ -11,6 +11,7 @@ const turn = (a) => { let d = a % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.
 const TAP_MOVE = 10, TAP_MS = 450, GLIDE = 4.2;
 const KEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', '+', '=', '-', '_', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown']);
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown']);
+export const AIRPORT = { x: [-2100, 2100], z: [-700, 200] };      // the middle of the picture never rests outside this
 const HOME_AFTER = 1500;      // ms without a touch out in the fields, then the camera goes home
 
 export const FOV = 36;
@@ -19,7 +20,7 @@ export const LIMITS = { x: [-2500, 2700], z: [-900, 900], dist: [42, 1500] };
 /** far away = steeper (a map), close = low (you stand on the apron and see the sky) */
 export const elevation = (dist, tilt) => clamp(lerp(13, 38, clamp(Math.log(dist / 60) / Math.log(18), 0, 1)) * DEG + tilt, 5 * DEG, 80 * DEG);
 
-export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance = null, reducedMotion = null, onTap = () => {}, onMove = () => {}, onHome = () => {}, onUse = () => {} }) {
+export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance = null, reducedMotion = null, onTap = () => {}, onMove = () => {}, onHome = () => {}, onUse = () => {}, onLost = () => {} }) {
   const goal = { x: 640, z: -330, yaw: -100 * DEG, tilt: 0, dist: 620, y: 0 }, cur = { ...goal };
   const speed = { x: 0, z: 0, yaw: 0 };
   const pointers = new Map(), keys = new Set();
@@ -72,7 +73,8 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
   }
   const stick = () => { Object.assign(cur, { x: goal.x, z: goal.z, yaw: goal.yaw, tilt: goal.tilt, dist: goal.dist }); place(camera, cur); };
   const stop = () => { flight = null; speed.x = speed.z = speed.yaw = 0; };
-  const outside = () => cur.x < LIMITS.x[0] || cur.x > LIMITS.x[1] || cur.z < LIMITS.z[0] || cur.z > LIMITS.z[1];
+  const away = (p) => p.x < AIRPORT.x[0] || p.x > AIRPORT.x[1] || p.z < AIRPORT.z[0] || p.z > AIRPORT.z[1];
+  const outside = () => away(cur);
   const seen = { x: 0, z: 0, yaw: 0, dist: 1 };
   const mark = () => { seen.x = goal.x; seen.z = goal.z; seen.yaw = goal.yaw; seen.dist = goal.dist; };
   /** the player's hand is on the camera; `moved` = it was changed since mark(), so say how */
@@ -191,7 +193,7 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
       stop(); follow = null; flight = { t: 0, d: Math.max(0.05, seconds), ease, from: { ...cur }, to: limit({ ...goal, ...p }) };
     },
     /** get(out) writes x, z (and y) of the thing to follow; returns false when gone. Reduced motion frames once without chasing. */
-    follow(id, get, dist, snap = false) {
+    follow(id, get, dist, snap = false, keep = snap) {
       stop();
       const out = { x: cur.x, y: 0, z: cur.z };
       if (dist) goal.dist = clamp(dist, ...LIMITS.dist);
@@ -203,7 +205,7 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
         }
         return;
       }
-      follow = { id, get, out, k: snap ? 0.6 : 0 };
+      follow = { id, get, out, k: snap ? 0.6 : 0, keep };      // keep: the opening, or the player himself, may meet a plane out there
       if (snap && get(out) !== false) {
         goal.x = out.x; goal.z = out.z; goal.y = out.y || 0;
         Object.assign(cur, goal);
@@ -212,13 +214,13 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
     },
     unfollow() { follow = null; },
     /** the pose that shows all the points; of the given directions the one that needs the least distance */
-    frame(points, { yaws = [-95, -70, -120, -35, -150], margin = 0.86, top = 0.8, tilt = 0 } = {}) {
+    frame(points, { yaws = [-95, -70, -120, -35, -150], margin = 0.86, top = 0.8, bottom = margin, tilt = 0 } = {}) {
       const aspect = Math.max(0.3, canvas.clientWidth / Math.max(1, canvas.clientHeight)); probe.aspect = aspect; probe.updateProjectionMatrix();
       const x = (Math.min(...points.map((p) => p.x)) + Math.max(...points.map((p) => p.x))) / 2, z = (Math.min(...points.map((p) => p.z)) + Math.max(...points.map((p) => p.z))) / 2;
       let best = null;
       yaws.forEach((deg, i) => {
         const r = { x, z, y: 0, yaw: deg * DEG, tilt, dist: 0 };
-        const fits = (d) => { r.dist = d; place(probe, r); return points.every((p) => { tmp.set(p.x, 0, p.z).project(probe); return Math.abs(tmp.x) < margin && tmp.y > -margin && tmp.y < top && tmp.z < 1; }); };
+        const fits = (d) => { r.dist = d; place(probe, r); return points.every((p) => { tmp.set(p.x, 0, p.z).project(probe); return Math.abs(tmp.x) < margin && tmp.y > -bottom && tmp.y < top && tmp.z < 1; }); };
         let lo = LIMITS.dist[0], hi = LIMITS.dist[1]; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
         const cost = hi * (1 + i * 0.04); if (!best || cost < best.cost) best = { cost, pose: { x, z, yaw: r.yaw, tilt, dist: hi } };
       });
@@ -248,7 +250,9 @@ export function createRig(THREE, { camera, canvas, groundY = () => 0, clearance 
       }
       let y = groundY(cur.x, cur.z);
       if (follow) {
-        if (follow.get(follow.out) === false) follow = null;
+        const gone = follow.get(follow.out) === false;
+        if (!gone && !away(follow.out)) follow.keep = false;
+        if (gone || (!follow.keep && away(follow.out))) { follow = null; onLost(); }
         else {
           // Gentle continuous tracking: smoothly ramps up and never hard-locks (k never snaps to 1)
           follow.k = Math.min(1, follow.k + dt * 0.45);

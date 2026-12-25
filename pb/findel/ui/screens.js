@@ -108,10 +108,11 @@ export function daystart({ t, lang }, d = {}) {
   </div>`;
 }
 
-export function pause({ t }) {
+export function pause({ t }, d = {}) {
   return `<div class="fi-sheet fi-narrow"><h2 id="fi-screen-title" class="fi-big">${esc(t('pause.title'))}</h2><div class="fi-actions column">
     ${button('resume', t('pause.resume'), { cls: 'primary big', ico: 'play' })}
     ${button('open', t('common.settings'), { ico: 'gear', data: 'data-v="settings"' })}
+    ${toggle(t, 'skip', d.skip !== false)}
     ${button('menu', t('pause.quit'), { cls: 'quiet', ico: 'arrow', icoCls: 'flip' })}
     <small class="fi-hint">${esc(t('pause.quitHint'))}</small></div>
     <p class="fi-hint fi-keys">${esc(t('pause.keys'))}</p><p class="fi-hint fi-fingers">${esc(t('pause.touch'))}</p>

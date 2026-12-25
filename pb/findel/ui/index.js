@@ -19,7 +19,7 @@ import { loadSettings, storeSettings, loadLogbook, loadChallenges } from '../sav
 const VIEWS = { title: S.title, daystart: S.daystart, pause: S.pause, settings: S.settings, credits: S.credits, practice: S.practice, landing: S.landing, challengeResult: S.challengeResult, extraResult, report, airport, logbook };
 const SUB = new Set(['settings', 'credits', 'practice', 'logbook']);          // opened from another screen, "back" returns there
 const TOAST_MS = 2600, TOASTS = 2;
-const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
+const TOAST_ICON = { landed: 'land', departed: 'takeoff', parked: 'stand', serviceDone: 'check', goAround: 'land', late: 'clock', chain: 'chain', unlock: 'star', eventStart: 'fix', eventEnd: 'check', eventDone: 'check', eventDone0: 'check', helped: 'check', crooked: 'fix', tugAgain: 'fix', abort: 'goAround', notHere: 'clock', money: 'coin', saveFail: 'fix', goal: 'trophy', challengeLeg: 'medal' };
 const TOAST_SOUND = { unlock: 'unlock', saveFail: 'error', noStand: 'error', noVehicle: 'error', busy: 'error', noMoney: 'error', no: 'error' };
 const SKIP_KEY = 'findel_guide_skip';       // the player waved the guide of the first evenings away
 const FOCUSABLE = 'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
@@ -70,7 +70,7 @@ export function createUI({ root, lang, audio, on }) {
     const px = name => parseFloat(style.getPropertyValue(name)) || 0;
     const bar = hud.node.firstElementChild.getBoundingClientRect();
     const rect = node.getBoundingClientRect();
-    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-day-guide'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
+    const avoid = [hud.node.querySelector('.fi-list'), coach, day.node.querySelector('.fi-day-guide'), day.node.querySelector('.fi-ask'), hud.node.querySelector('.fi-camcard'), evHost.firstElementChild, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
     box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 6, bottom: rect.height - 10 - px('--fi-safe-b'), avoid };
   }
@@ -224,9 +224,9 @@ export function createUI({ root, lang, audio, on }) {
       emit('settings', { ...loadSettings(), hints: on });
       return;
     }
-    const settings = storeSettings({ [key]: key === 'sound' || key === 'music' ? value === 'on' : value });
+    const settings = storeSettings({ [key]: ['sound', 'music', 'skip'].includes(key) ? value === 'on' : value });
     patch(settings);
-    if (key === 'sound' || key === 'music') { audio?.set({ [key]: settings[key] }); emit('settings', settings); } else emit(key, value);
+    if (key === 'sound' || key === 'music') { audio?.set({ [key]: settings[key] }); emit('settings', settings); } else if (key === 'skip') emit('settings', settings); else emit(key, value);
   }
 
   const ACTIONS = {
@@ -471,6 +471,7 @@ export function createUI({ root, lang, audio, on }) {
     tutorial,
     /** the card with the camera controls (shows only until the player knows them) and what the player just did */
     controls(on) { if (on) controlsCard.show(); else controlsCard.hide(); },
+    view(name) { hud.view(name); },
     cameraUsed(kind, amount) { controlsCard.did(kind, amount); },
     setLang: setLanguage,
     get speed() { return hud.speed; },
