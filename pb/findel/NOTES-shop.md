@@ -1,0 +1,15 @@
+# Evenings: report, shop, guide (branch findel-shop)
+
+- `ui/report.js`: days 1-3 show three big things, one "went well", one "try tomorrow", the jobs done by hand.
+- `ui/airport.js` + `ui/shop.js`: evenings 1-5 are guided by `introOf`; every card has a line from `effectOf`; the moment after a purchase is `d.reveal` (camera: `render/showcase.js`).
+- "Skip" is kept in `localStorage.findel_guide_skip`, cleared by the report of day 1.
+- `ui/guide.js` (also for the running day): `ui.guide.say({ id, text, target, onSkip })`, `ui.guide.clear(id)`; text already translated.
+- The old tip bubbles "shop" and "staff" are no longer shown.
+
+## Open
+- Day 2 with the autopilot does not always pay the first new stand (6000): balance, sim side.
+- bags, stairs, bus, catering, tug do not change `effectOf`; their card shows the count instead.
+- `career.lessons` in `save.js` is fixed on findel-day, not here.
+
+## New Luxembourgish
+All under "the guided evenings" at the end of `i18n/lb.js` (spell-checked with lod.lu). To read over: `guide.*`, `report.hands*`, `well.*`, `does.*`, `why.*`.

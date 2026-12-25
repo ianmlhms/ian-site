@@ -198,7 +198,7 @@ fail = false;
   assert.equal('endless' in oldRepaired, false, 'old save must not gain endless');
   assert.equal('lastTheme' in oldRepaired, false, 'old save must not gain lastTheme');
   assert.equal('extras' in oldRepaired, false, 'old save must not gain extras');
-  assert.deepEqual(oldRepaired, oldSave, 'old save loads unchanged');
+  assert.deepEqual(oldRepaired, { ...oldSave, lessons: oldRepaired.lessons }, 'old save loads unchanged (only the lessons it knows are added)');
 
   const rich = {
     ...oldSave,
@@ -410,8 +410,31 @@ for (const lang of ['lb', 'en']) {
   assert.ok(earlyShop.nextTier.whatsNew && earlyShop.nextTier.pictures.length === 3, `${lang} tier 2 whatsNew + 3 pictures`);
   assert.equal(earlyShop.contracts.length, 1);
   const earlyHtml = airport(ctx, { shop: earlyShop });
-  assert.ok(earlyHtml.includes('fi-tier-preview') && earlyHtml.includes('fi-tier-new') && earlyHtml.includes('fi-tier-pics') && earlyHtml.includes('fi-contracts-panel'), 'airport overview panels and what-is-new pictures present');
+  assert.ok(earlyHtml.includes('fi-tier-preview') && earlyHtml.includes('fi-tier-new') && earlyHtml.includes('fi-tier-pics') && earlyHtml.includes('fi-next'), 'next level panel, its pictures and a good next step');
+  assert.ok(airport(ctx, { shop: earlyShop, tab: 'airlines' }).includes('fi-contract-list'), 'signed contracts live in the airline group');
   assert.ok(earlyHtml.includes('data-v="logbook"') && earlyHtml.includes('role="progressbar"') && earlyHtml.includes('id="fi-screen-title"'));
+  // the first five evenings: one new group each, one sentence, one purchase; a line with a number on every card
+  for (let evening = 1; evening <= 5; evening++) {
+    const s = buildShop({ career: { ...newCareer(), day: evening + 1, money: 4500 } }, t);
+    const html = airport(ctx, { shop: s });
+    assert.equal(s.intro.evening, evening);
+    assert.ok(html.includes('fi-guide') && html.includes('data-a="skipGuide"') && html.includes('fi-next') && html.includes('data-a="nextDay"'), `${lang} evening ${evening} is guided`);
+    assert.equal((html.match(/role="tab"/g) ?? []).length, evening > 1 ? evening : 0, `${lang} evening ${evening} shows only the groups met so far`);
+    assert.ok(!html.includes('data-v="logbook"'), `${lang} evening ${evening} has no side doors`);
+    assert.ok(!/(does|why|guide)\.\w/.test(html), `${lang} evening ${evening} has no raw keys`);
+  }
+  const first = airport(ctx, { shop: buildShop({ career: { ...newCareer(), day: 2, money: 4500 } }, t) });
+  assert.equal((first.match(/data-a="buy"/g) ?? []).length, 1, `${lang} evening 1 is one card only`);
+  assert.ok(airport(ctx, { shop: buildShop({ career: { ...newCareer(), day: 2 } }, t), skip: true }).includes('data-v="logbook"'), 'skipped: the whole page');
+  for (const id of ['fuel:1', 'bags:1', 'tier:2', 'airline:eislek', 'gardens']) {
+    const s = buildShop({ career: buy({ ...newCareer(), money: 1e6, rep: 5 }, id), reveal: id }, t);
+    assert.ok(s.reveal.line && !s.reveal.line.startsWith('does.'), `${lang} ${id} says what changed`);
+    assert.ok(airport(ctx, { shop: s }).includes('data-a="revealClose"'));
+  }
+  const simple = renderReport(ctx, { day: 2, report: { stars: 2, money: 500, flights: 4, happy: 0.9, hands: { count: 3, money: 420 }, goArounds: 0 } });
+  assert.ok(simple.includes('fi-big3') && !simple.includes('fi-ticket') && simple.includes(t('report.hands', { n: 3, money: '420\u00a0€' })), `${lang} simple report`);
+  assert.ok(renderReport(ctx, { day: 4, report: { stars: 2 } }).includes('fi-ticket'), `${lang} full report from evening 4`);
+
   // Every next airport level (2..6) has a localized "what is new here" line and 3 valid SVG pictures
   for (let tier = 1; tier <= 5; tier++) {
     const s = buildShop({ career: { ...newCareer(), tier, rep: 5, money: 1e6 } }, t);
@@ -433,7 +456,7 @@ for (const lang of ['lb', 'en']) {
   assert.equal(career.owned.length, CATALOG.length, 'everything can be bought through the shop');
   const maxShop = buildShop({ career }, t);
   assert.equal(maxShop.nextTier, null);
-  const maxAirportHtml = airport(ctx, { shop: maxShop });
+  const maxAirportHtml = airport(ctx, { shop: maxShop }) + airport(ctx, { shop: maxShop, tab: 'airlines' });
   assert.ok(maxAirportHtml.includes('fi-mini-stats'));
   assert.ok(maxAirportHtml.includes('fi-char-tag') && maxAirportHtml.includes('fi-wish-levels'), `${lang} contract character and 3 levels`);
   assert.ok(maxAirportHtml.includes('fi-endless-target') && maxAirportHtml.includes('fi-projects'), `${lang} tier 6 endless target and projects`);
@@ -492,7 +515,7 @@ for (const lang of ['lb', 'en']) {
   assert.ok(streakHtml.includes('fi-ch-legs') && streakHtml.includes('2 / 3'), `${lang} streak result renders leg summary`);
 
   // report shows newly unlocked goal line and caps at 5 + "and n more"; daystart shows star for special visitors
-  const repHtml = renderReport(ctx, { day: 1, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });
+  const repHtml = renderReport(ctx, { day: 8, report: { stars: 2, money: 500, points: 500 }, goals: ['firstDay'] });
   assert.ok(repHtml.includes('fi-report-goals') && repHtml.includes(t('goal.firstDay.title')) && !repHtml.includes('fi-report-more'));
   const manyIds = GOALS.slice(0, 12).map(g => g.id);
   const manyRepHtml = renderReport(ctx, { day: 9, report: { stars: 3, money: 9000, points: 5000 }, goals: manyIds });
