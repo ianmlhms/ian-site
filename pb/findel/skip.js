@@ -1,5 +1,5 @@
 // Nothing to do: how far ahead is the next thing for the player? A second copy of the day gets the same commands at the same steps and runs ahead.
-const DT = 1 / 30, CHUNK = 150, LOOK_S = 120;
+const DT = 1 / 30, CHUNK = 300, LOOK_S = 300;
 
 /** something on the screen waits for the player */
 export const somethingToDo = (state) => state.events.some((e) => !e.solving) || state.planes.some((p) => p.want || p.hand);
