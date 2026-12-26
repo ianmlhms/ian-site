@@ -9,6 +9,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = (a) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const MAX_PEOPLE = 140, FAR = 900;
 const BUS_GLASS_FAR = 140, BUS_SHADOW_FAR = 150, CROWD_SHADOWS = 40;
+const SHADOW_FAR = 130;      // m: beyond this a vehicle is a few pixels, its soft contact blob is enough: no shadow, no second picture in the puddles
 const SIDES = [1, -1];
 const MAX_SPARE_PER_KIND = 4, MAX_SPARE_TOTAL = 20;
 
@@ -117,16 +118,18 @@ export function createVehicles(THREE, { scene, models, env, mirror, groundY, blo
         let a = live.get(q.id);
         if (a && a.kind !== q.kind) { drop(a); a = null; }
         if (!a) { a = { id: q.id, kind: q.kind, o: build(q.kind, q.pax?.airline), x: q.x, z: q.z, h: q.h, k: 0, dx: 0, dz: 0, dh: 0, up: 0, lift: 0, seen: 0 }; live.set(q.id, a); }
-        a.seen = clock; a.q = q; const shines = q.busy && q.kind !== 'bus'; if (mirror && a.shines !== shines) { a.shines = shines; mirror.add(a.o, false, shines); }      // the parked ones save their second picture
+        a.seen = clock; a.q = q;
         const at = dock(a, q); a.k += ((at ? 1 : 0) - a.k) * ease; if (a.k < 0.002) a.k = 0;
         const from = clear(q);
         a.x = from.x + (a.dx - from.x) * a.k; a.z = from.z + (a.dz - from.z) * a.k; a.h = from.h + wrap(a.dh - from.h) * a.k;
         const o = a.o, A = o.userData.anim, y = groundY(a.x, a.z), dist = Math.hypot(a.x - camera.position.x, a.z - camera.position.z); o.visible = dist < 2200;
         if (!o.visible) continue;
         o.position.set(a.x, y, a.z); o.rotation.y = -a.h;
+        const [body, lamps, glass] = o.children, range = Math.hypot(dist, camera.position.y);
+        if (body) body.castShadow = range < (q.kind === 'bus' ? BUS_SHADOW_FAR : SHADOW_FAR);
+        const shines = q.busy && q.kind !== 'bus' && range < SHADOW_FAR; if (mirror && a.shines !== shines) { a.shines = shines; mirror.add(a.o, !shines, shines); }      // the parked and far ones save their second picture
         if (q.kind === 'bus') {      // there are many buses now: from farther away one draw call each is enough
-          const [body, lamps, glass] = o.children, range = Math.hypot(dist, camera.position.y);
-          if (body) body.castShadow = range < BUS_SHADOW_FAR; if (lamps) lamps.visible = env.night > 0.25; if (glass) glass.visible = range < BUS_GLASS_FAR;
+          if (lamps) lamps.visible = env.night > 0.25; if (glass) glass.visible = range < BUS_GLASS_FAR;
         }
         const s = o.userData.size; if (dist < blobFar) { blobs.add(a.x, y, a.z, s.l * 1.25, s.w * 1.45, a.h); }
         A.wheels((q.speed || 0) * safeDt); a.lift += ((q.pax ? (q.pax.leg === 'drive' ? 0 : 1) : at ? a.up : 0) - a.lift) * ease; A.lift(a.lift); A.load(q.load || 0); A.beacon(q.busy ? clock : 0);
