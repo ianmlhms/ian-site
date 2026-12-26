@@ -93,7 +93,8 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
   let width = 1, height = 1;
 
   hud.addButton(tr('extra.view'), { where: 'bar', onClick: () => { viewMode = viewMode === 'chase' ? 'cockpit' : 'chase'; audio?.play?.('tap'); } });
-  const actionBtn = hud.addButton(tr('takeoff.btn.thrust'), { cls: 'sign', onHold: (on) => { holdThrust = on; tapped ||= on; } });
+  const key = globalThis.matchMedia?.('(hover:hover) and (pointer:fine)').matches ? ` (${tr('takeoff.key')})` : '';      // the button names its key where there is a keyboard
+  const actionBtn = hud.addButton(tr('takeoff.btn.thrust') + key, { cls: 'sign', onHold: (on) => { holdThrust = on; tapped ||= on; } });
   let lastActionLabel = 'thrust';
 
   const ctl = createExtraInput(input, {
@@ -312,7 +313,7 @@ export function create({ THREE, scene, camera, world = null, models, input = nul
       const want = ss.phase === 'rotate' ? 'rotate' : 'thrust';
       if (want !== lastActionLabel) {
         lastActionLabel = want;
-        actionBtn.textContent = tr(want === 'rotate' ? 'takeoff.btn.rotate' : 'takeoff.btn.thrust');
+        actionBtn.textContent = tr(want === 'rotate' ? 'takeoff.btn.rotate' : 'takeoff.btn.thrust') + key;
       }
     }
     hud.setDial('spd', speedOf(b.V), ss.phase === 'rotate' ? 'good' : '');

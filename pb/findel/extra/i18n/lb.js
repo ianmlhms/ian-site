@@ -41,7 +41,7 @@ export default {
   'takeoff.ch.wideGust': 'Grousse Jet mat Wandstéiss',
   'takeoff.ch.freighterDusk': 'Cargo owes op Pist 06',
   'takeoff.ch.jumboNight': 'Jumbo nuets am Säitewand',
-  'takeoff.hint.thrust': 'Zéi de Fanger no uewen oder dréck W fir voll Gas!',
+  'takeoff.hint.thrust': 'Dréck op „Gas“!', 'takeoff.key': 'Espace',
   'takeoff.hint.center': 'Hal d\'Mëttellinn a gëff weider Gas.',
   'takeoff.hint.rotate': 'Elo! Zéi sanft erop fir ofzehiewen!',
   'takeoff.hint.climb': 'Fléi roueg duerch déi giel Rummen.',

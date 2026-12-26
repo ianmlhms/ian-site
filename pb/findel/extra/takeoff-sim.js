@@ -62,7 +62,7 @@ export function resolveTakeoffChallenge(challenge) {
 
 export function createTakeoffSim({ challenge = 0, seed = 1 } = {}) {
   const ch = resolveTakeoffChallenge(challenge);
-  const type = flyType(ch.type);
+  const plain = flyType(ch.type), type = ch.boost ? { ...plain, thrust: plain.thrust * ch.boost } : plain;      // in a working day nobody waits half a minute for the speed
   const frame = createFrame(ch.dir);
   const rnd = seeded((seed | 0) * 17 + ch.order * 31 + 7);
   const easy = ch.difficulty !== 'hard';

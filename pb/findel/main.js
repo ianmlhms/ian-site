@@ -46,7 +46,7 @@ const ACTIVITY = { marshal: 'marshaller', push: 'pushback', takeoff: 'takeoff', 
 const STAND_CHOICES = 4, LEAD_S = 16, ROLL_OUT = 22;                           // a hand landing in the day: seconds of approach, m/s at which it is over
 const CAMERA_CARD_S = 25;
 const CAM = { hold: 6, opening: 4.5, keep: 6, look: 200, bus: 150 };        // the player's own view lasts this long after the last touch
-const SKIP = { after: 2, before: 1, rate: 8, most: 14, share: 4, ramp: 0.8, lesson: 3 };     // a wait is skipped: seconds, seconds, times, times, seconds …
+const SKIP = { after: 2, before: 1, rate: 8, most: 20, share: 4, ramp: 0.8, lesson: 3 };     // a wait is skipped: seconds, seconds, times, times, seconds …
 const VEHICLE_ICONS = ['bags', 'fuel', 'stairs', 'bus', 'catering'], LESSON_ON_CARD = ['runwayOrder', 'vehicle', 'standNear', 'event'];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -278,7 +278,7 @@ async function start() {
     if (job === 'marshal') return { ...base, standId: p.stand, start: 42, sway: 0.6, cruise: 4.2, creep: 1.7, brake: p.size === 'S' ? 2.3 : 2 };
     if (job === 'push') return { ...base, standId: p.stand, boost: 1.5, limit: 40 };
     if (job === 'fuel') return { ...base, standId: p.stand };
-    return { ...base, order: 1, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
+    return { ...base, order: 1, boost: 1.6, dir: sim.state.runway.dir, difficulty: 'easy', wind: { dir: 0, kt: 2, gust: 0 }, env: null, vrMul: 0.92, climbDeg: 6, gates: 1, centreTol: 7, vrTol: 14 };
   };
   /** a job by hand draws its own tug and truck: the airport's vehicles at that plane stay out of the picture */
   const handsOff = (state) => {
@@ -360,7 +360,7 @@ async function start() {
   }
   /** Auto: always one plane or bus at a size you can read */
   function direct(state) {
-    if (peeking && rig.following !== peeking.id) peeking = null;
+    if (peeking && (rig.following !== peeking.id || (offered && hold <= 0))) endPeek();      // a job waits: back to it after a look
     ui.day.peek(peeking?.who ?? null);
     if (peeking || pinned || model || hold > 0 || rig.busy || rig.flying) return;
     let best = null, rank = 0;
@@ -380,6 +380,7 @@ async function start() {
   const screenOf = (id, out) => { const a = actors.planes.get(id); if (!a) return null; pick.project(a.x, a.y + 5, a.z, out); return out.behind ? null : out; };
   const secondsToDecide = (id) => { const c = sim.inner.planes.find((q) => q.id === id); return c ? Math.max(0, (c.toGo - DECIDE_AT) / Math.max(60, c.v)) : 0; };
   /** the question that is open, as the card shows it; null = none */
+  const minutesLeft = (p) => Math.max(5, Math.round(p.etaS * sim.state.minPerS / 5) * 5);
   function askModel(state) {
     const code = lang.get(), say = (key, vars) => translate(code, key, vars);
     if (chosen) {
@@ -396,7 +397,7 @@ async function start() {
     if (first.want === 'land') [first, second] = [second, first];                  // the one on the ground stands left
     const kind = first.ask.kind, vehicle = first.ask.vehicle, name = vehicle ? say(`item.${vehicle}`) : '';
     const line = (p, other) => {
-      if (kind === 'vehicle') return say('ask.waitsVehicle', { city: otherCity(other), vehicle: name });
+      if (kind === 'vehicle') return p.late ? say('ask.late') : say('ask.leavesIn', { n: minutesLeft(p) });
       if (p.want === 'land') return say('ask.waitsAbout', { city: otherCity(other), n: Math.max(10, Math.round((secondsToDecide(p.id) + 12) / 5) * 5) });
       return say(secondsToDecide(other.id) < RUN_TIME[p.size] + 2 ? 'ask.around' : 'ask.noWait', { city: otherCity(other) });
     };
@@ -416,8 +417,9 @@ async function start() {
     shots.cancel(); auto = 'ask';
     const [a, b] = model.planes;
     if (model.kind === 'event') {
-      const { event: e } = model;
-      if (e.plane != null) follow(e.plane, 190); else rig.follow(`ev:${e.id}`, (out) => { out.x = e.x; out.y = 0; out.z = e.z; return true; }, 220, false);
+      const { event: e } = model, job = sim.state.planes.find((p) => p.hand);
+      if (job) { const at = actors.planes.get(job.id), far = Boolean(at) && airborne(at); follow(job.id, CAM.look, far, far); }      // the card says it all, the job has to be seen
+      else if (e.plane != null) follow(e.plane, 190); else rig.follow(`ev:${e.id}`, (out) => { out.x = e.x; out.y = 0; out.z = e.z; return true; }, 220, false);
     } else if (model.kind === 'runway') follow(a.id, 210);                   // the departure waits at the end of the runway
     else if (model.kind === 'vehicle') {
       const pa = actors.planes.get(a.id), pb = actors.planes.get(b.id);
@@ -445,9 +447,21 @@ async function start() {
     hovered = id;
     if (chosen) world.standMarks.show(chosen.list.slice(0, STAND_CHOICES), id ?? chosen.list[0]);
   }
+  /** what the answer meant: said right after it */
+  function verdict(kind, first, other) {
+    const vars = { city: otherCity(first), other: otherCity(other) };
+    if (kind === 'vehicle') { const gap = minutesLeft(other) - minutesLeft(first); return [gap > 0 || (first.late && !other.late) ? 'firstRight' : gap < 0 ? 'firstWrong' : 'firstEven', vars]; }
+    if (other.want === 'land') return [secondsToDecide(other.id) < RUN_TIME[first.size] + 2 ? 'runwayAround' : 'runwayRight', vars];
+    return ['runwayEven', vars];
+  }
   function pickAnswer(id) {
     if (model?.kind === 'event') { if (send({ type: 'fix', event: model.event.id, choice: id }).ok) audio.play('tap'); }
-    else if (chosen) takeStand(id); else wantTap(Number(id));
+    else if (chosen) takeStand(id);
+    else {
+      const first = plane(Number(id)), other = model?.planes.find((p) => String(p.id) !== String(id));
+      const said = first && other && verdict(model.kind, first, other);
+      wantTap(Number(id)); if (said) ui.toast(...said);
+    }
   }
 
   // ---- nothing to do: time runs, the camera shows the airport ----
@@ -502,7 +516,9 @@ async function start() {
     const p = state.planes.find((q) => q.hand), key = p ? `${p.id}:${p.hand}` : '';
     if (key === offered) return;
     if (offered && !p) { calm = SKIP.after; hold = 0; }
-    offered = key;
+    offered = key; if (!p) return;
+    if (peeking) endPeek();
+    if (model?.kind === 'event') lookAt(model);
   }
 
   /** what the tower lead talks about, as a box on the screen */

@@ -76,7 +76,7 @@ export function report({ t }, d = {}) {
       </div>
       ${sum}
       <p class="fi-well">${icon('check')}<span><b>${esc(t('report.well'))}</b> ${esc(t(`well.${well}`))}</span></p>
-      <p class="fi-try">${icon('lights')}<span><b>${esc(t('report.try'))}</b> ${esc(t(tips.find(k => k !== 'tip.perfect') ?? 'report.tryMore'))}</span></p>
+      <p class="fi-try">${icon('lights')}<span><b>${esc(t('report.try'))}</b> ${esc(t(tips.find(k => k !== 'tip.perfect') ?? ((r.share ?? 0) > 0.95 ? 'report.tryAll' : 'report.tryMore')))}</span></p>
       <div class="fi-actions">${toShop}</div></div>`;
   }
   const main = `<div class="fi-facts">

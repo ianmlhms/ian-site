@@ -40,7 +40,7 @@ export default {
   'takeoff.ch.wideGust': 'Wide jet in gusty wind',
   'takeoff.ch.freighterDusk': 'Cargo jet at dusk on 06',
   'takeoff.ch.jumboNight': 'Jumbo at night in crosswind',
-  'takeoff.hint.thrust': 'Push up or press W for full takeoff thrust!',
+  'takeoff.hint.thrust': 'Press “Thrust”!', 'takeoff.key': 'Space',
   'takeoff.hint.center': 'Keep the centre line as speed builds.',
   'takeoff.hint.rotate': 'Rotate now! Pull gently up to lift off!',
   'takeoff.hint.climb': 'Climb smoothly through the yellow gates.',
