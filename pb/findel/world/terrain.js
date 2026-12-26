@@ -94,7 +94,8 @@ const COLOUR = /* glsl */`{
   vec2 fDir = vec2(cos(fAng), sin(fAng));
   float fCoord = dot(p, fDir) * 0.42;
   float fw = fwidth(fCoord);
-  float furrow = sin(fCoord + (n2.g - 0.5) * 1.6) * (1.0 - smoothstep(0.35, 1.4, fw)) * midView;
+  float low = 1.0 - smoothstep(90.0, 260.0, dist);      // from the air the furrows would be stripes over the whole land
+  float furrow = sin(fCoord + (n2.g - 0.5) * 1.6) * (1.0 - smoothstep(0.35, 1.4, fw)) * low;
   float isArable = smoothstep(0.06, 0.20, c.r + c.g - c.b * 1.4) * (1.0 - forest);
   vec3 open = c * (0.87 + 0.24 * n2.r + 0.10 * (n3.g - 0.5) * midView) * (1.0 + (fine.b - 0.5) * 0.28 * near);
   open *= 1.0 + furrow * 0.055 * isArable;
@@ -105,7 +106,7 @@ const COLOUR = /* glsl */`{
 
   // Per-pixel micro-normal contribution for both fields (hedgerows + furrows + soil) and forest crowns
   vec2 hGrad = vec2(dxC - dzC * 0.3, dzC + dxC * 0.3);
-  vec2 fieldBump = (fDir * cos(fCoord) * 0.14 * isArable * (1.0 - smoothstep(0.35, 1.4, fw)) + (n2.rg - 0.5) * 0.26 + hGrad * 1.8 * hedge) * midView;
+  vec2 fieldBump = (fDir * cos(fCoord) * 0.14 * isArable * (1.0 - smoothstep(0.35, 1.4, fw)) * low + (n2.rg - 0.5) * 0.26 + hGrad * 1.8 * hedge) * midView;
   vec2 woodBump = (gCrown.rg - 0.5) * 1.55 + (big.rg - 0.5) * 0.65;
   gDetailN = vec3(mix(fieldBump.x, woodBump.x, forest), 0.0, mix(fieldBump.y, woodBump.y, forest));
 

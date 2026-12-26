@@ -122,7 +122,7 @@ export function createEnv(THREE, { scene, renderer, quality = 'medium', time = 9
     if (env.rain > 0.4) focus.y -= 1e5;      // under a rain sky a shadow cannot be seen: aim the map at nothing and save the whole pass
     sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(light, 900); sun.target.updateMatrixWorld();
     const c = sun.shadow.camera; if (c.right !== half) { c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 100; c.far = 1800; c.updateProjectionMatrix(); }
-    sun.shadow.normalBias = texel * (half > 200 ? 3 : 1.1);      // from high up a low sun draws stripes over the fields otherwise
+    sun.shadow.normalBias = texel * 1.1;
   }
 
   function lightning(dt) {
