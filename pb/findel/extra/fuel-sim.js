@@ -37,9 +37,9 @@ export function createFuelSim({ preset = 0, seed = 1, variety = null } = {}) {
   // under the wing is where the hose goes; the player parks next to it and the truck eases in by itself while it connects
   let out = 0;
   while (out < 8 && blocked(world(dock.x, dock.z + side * out).x, world(dock.x, dock.z + side * out).z, markH)) out += 0.5;
-  const service = { ...world(dock.x, dock.z), h: markH };
+  const service = { ...world(dock.x, dock.z + side * 1.5), h: markH };   // 1.5 m short of the sim's dock: there the wings cut into the tank
   const mark = { ...world(dock.x, dock.z + side * (out ? out + 0.5 : 0)), h: markH, lift: dock.lift };
-  const start = world(dock.x + 20, dock.z + side * 24);
+  const start = world(dock.x + 3, dock.z + side * 28);   // beside the wing: mid-picture, clear of the hint and the thumb
   const truck = { ...start, h: Math.atan2(mark.z - start.z, mark.x - start.x), v: 0 };
   const events = [];
   const emit = (type, data) => events.push(Object.assign({ type }, data));

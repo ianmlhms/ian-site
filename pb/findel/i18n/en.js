@@ -127,6 +127,8 @@ export default {
   'extra.duration': '{a}–{b} s', 'extra.pointsCount': '{n} points', 'extra.starsCount': '{n} of 3 stars',
   'extra.good0': 'Try again!', 'extra.good1': 'Nice job!', 'extra.good2': 'Great work!', 'extra.good3': 'Perfect!',
   'extra.takeoff.title': 'Take off yourself', 'extra.takeoff.intro': 'Give gas, stay in the middle, press "Up" when the button says so, then fly through the rings.',
+  'extra.fuel.title': 'Fuelling',
+  'extra.fuel.intro': 'Drive the tanker to the wing and fuel up to the green zone.',
   'extra.pushback.title': 'Pushback', 'extra.pushback.intro': 'Drive the tug to push the plane backwards onto the yellow line.',
   'extra.snow.title': 'Snow Plough', 'extra.snow.intro': 'Clear the snow from the runway before the next plane lands.',
   'extra.marshaller.title': 'Marshaller', 'extra.marshaller.intro': 'Guide the plane onto the stop mark with your two glowing wands.',

@@ -70,9 +70,10 @@ export function create({ THREE, scene, camera, models, input = null, audio = nul
   const vLook = new THREE.Vector3();
   let paused = false, disposed = false, elapsed = 0, touched = false, ending = null, lift = 0;
 
-  // one steady view with the plane, the start and the mark in it
+  // one steady view with the plane, the start and the mark in it, from behind the tail: the tall floodlight mast stands in front of the nose
   function frameCamera() {
-    const pts = [[ss.truck.x, ss.truck.z], [ss.mark.x, ss.mark.z]];
+    const pts = [[ss.mark.x, ss.mark.z]];
+    for (const [a, b] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) pts.push([ss.truck.x + a, ss.truck.z + b]);
     const h = ss.plane.h, c = Math.cos(h), s = Math.sin(h), spec = ss.spec;
     for (const [lx, lz] of [[spec.gearX, 0], [spec.gearX - spec.length, 0], [0, spec.span / 2], [0, -spec.span / 2]]) pts.push([ss.plane.x + lx * c - lz * s, ss.plane.z + lx * s + lz * c]);
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
@@ -80,11 +81,11 @@ export function create({ THREE, scene, camera, models, input = null, audio = nul
     const tanV = Math.tan((cam.fov * DEG) / 2), tanH = tanV * cam.aspect, flat = 0.5, up = 0.866;
     let dist = 40;
     for (const [x, z] of pts) {
-      const dx = x - cx, dz = z - cz, depth = (dx * c + dz * s) * flat, side = dx * s - dz * c, high = -(dx * c + dz * s) * up;
+      const dx = x - cx, dz = z - cz, depth = -(dx * c + dz * s) * flat, side = dz * c - dx * s, high = (dx * c + dz * s) * up;
       dist = Math.max(dist, depth + Math.max(Math.abs(side) / (tanH * 0.8), Math.abs(high) / (tanV * 0.62)));
     }
     vLook.set(cx, 0, cz);
-    vCam.set(cx + c * flat * dist, up * dist, cz + s * flat * dist);
+    vCam.set(cx - c * flat * dist, up * dist, cz - s * flat * dist);
     cam.position.copy(vCam);
     cam.lookAt(vLook);
     cam.updateMatrixWorld?.();
@@ -131,8 +132,8 @@ export function create({ THREE, scene, camera, models, input = null, audio = nul
       const inp = ctl.read(stepDt), len = Math.hypot(inp.x, inp.y), h = ss.plane.h;
       inBuf.aim = null;
       if (len > 0.35) {   // the truck goes the way the player presses, as seen on the screen
-        aim.x = (Math.sin(h) * inp.x - Math.cos(h) * inp.y) / len;
-        aim.z = (-Math.cos(h) * inp.x - Math.sin(h) * inp.y) / len;
+        aim.x = (Math.cos(h) * inp.y - Math.sin(h) * inp.x) / len;
+        aim.z = (Math.cos(h) * inp.x + Math.sin(h) * inp.y) / len;
         inBuf.aim = aim;
         touched = true;
       }

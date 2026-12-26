@@ -127,6 +127,8 @@ export default {
   'extra.duration': '{a}–{b} s', 'extra.pointsCount': '{n} Punkten', 'extra.starsCount': '{n} vun 3 Stären',
   'extra.good0': 'Nach eng Kéier!', 'extra.good1': 'Gutt gemaach!', 'extra.good2': 'Ganz staark!', 'extra.good3': 'Perfekt!',
   'extra.takeoff.title': 'Selwer starten', 'extra.takeoff.intro': 'Gëff Gas, bleif an der Mëtt, dréck „Erop“, wann de Knäppche sou heescht, a fléi duerch d\'Rummen.',
+  'extra.fuel.title': 'Tanken',
+  'extra.fuel.intro': 'Fuer den Tankcamion bei de Fligel a tank bis an dat gréngt Feld.',
   'extra.pushback.title': 'Zréckdrécken', 'extra.pushback.intro': 'Dréck de Fliger mam Trakter no hannen op déi giel Linn.',
   'extra.snow.title': 'Schnéiplou', 'extra.snow.intro': 'Raum de Schnéi vun der Pist, ier de nächste Fliger lant.',
   'extra.marshaller.title': 'Awäiser', 'extra.marshaller.intro': 'Wénk de Fliger mat deenen zwee Liichtstief genau op de Stopp-Stréch.',

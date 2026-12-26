@@ -33,6 +33,9 @@ function layoutProblems() {
   return bad;
 }
 
+/* Runs in the page: visible words that are really text keys (word.word.word), a missing translation. */
+const rawKeys = () => document.body.innerText.match(/\b[a-z][A-Za-z]*(\.[A-Za-z][A-Za-z0-9]*){2,}\b/gi) || [];
+
 /* Runs in the page: what the bot of this activity wants right now. */
 async function botWants(id) {
   const x = window.__findel.extras, ss = x.sim();
@@ -47,7 +50,7 @@ async function botWants(id) {
   if (id === "fuel") {
     const { fuelBot } = await import("/pb/findel/extra/fuel-sim.js"), b = fuelBot(ss), h = ss.plane.h;
     // the truck goes the way the stick points on the screen
-    return b.aim ? { x: b.aim.x * Math.sin(h) - b.aim.z * Math.cos(h), y: -b.aim.x * Math.cos(h) - b.aim.z * Math.sin(h) } : { x: 0, y: 0, fuel: b.fuel };
+    return b.aim ? { x: b.aim.z * Math.cos(h) - b.aim.x * Math.sin(h), y: b.aim.x * Math.cos(h) + b.aim.z * Math.sin(h) } : { x: 0, y: 0, fuel: b.fuel };
   }
   if (!files[id]) return {};
   const mod = await import(`/pb/findel/extra/${id}-sim.js`);
@@ -110,6 +113,7 @@ export const flow = {
     const game = (fn, arg) => page.evaluate(fn, arg);
     const extras = () => game(() => window.__findel.extras.state());
     const money = () => game(() => window.__findel.career?.money ?? null);
+    const noKeys = async (where) => { const found = await game(rawKeys); expect(!found.length, `${where}: no raw text keys: ${found.join(", ")}`); };
     const toList = async () => { await page.tap("[data-a=practiceMenu]"); await page.waitForTimeout(500); await page.getByText(/Aktivitéiten|Activities/).first().tap(); await page.waitForTimeout(900); };
     await goto("/pb/findel.html?test=1"); await page.waitForFunction(() => document.documentElement.dataset.findelReady || document.documentElement.dataset.bootError, null, { timeout: 60000 });
     const ids = IDS.filter((id) => id !== "landing");
@@ -127,6 +131,7 @@ export const flow = {
         }));
         expect(!spill.length, `card texts fit (${lang}, ${width}): ${spill.join(" | ")}`);
         await shot(`list-${lang}-${width}`);
+        await noKeys(`list ${lang} ${width}`);
       }
     }
 
@@ -166,6 +171,7 @@ export const flow = {
         expect(stars >= 1, `${id}: the bot gets at least one star`);
         expect(result.earnedMoney === MONEY[id][stars], `${id}: reward ${result.earnedMoney} for ${stars} stars`);
         if (before) expect(after - before === MONEY[id][stars], `${id}: money grew by the reward`);
+        await noKeys(`${id} result after play`);
         expect((await page.locator(".fi-ex-result").textContent()).includes(`${stars} / 3`), `${id}: the card shows the stars`);
         await page.locator("[data-a=extraAgain]").tap(); await page.waitForTimeout(1500);
         const had = await money();
@@ -176,9 +182,12 @@ export const flow = {
         if (second.stars <= stars) expect(second.earnedMoney === 0 && (await money()) === had && second.bestStars === stars, `${id}: no second reward, best stays ${stars}`);
         await page.locator(".fi-ex-result .fi-actions [data-a=extraBack]").tap(); await page.waitForTimeout(700);
         expect((await page.locator(`[data-activity=${id}] .fi-ex-stars span.on`).count()) === Math.max(stars, second.stars), `${id}: the list shows the best`);
-      } else {
-        await game((i) => window.__findel.extras.start(i, 0), id); await page.waitForTimeout(800);
-        await game(() => window.__findel.extras.finish()); await page.waitForTimeout(900); await shot(`${id}-result`);
+      }
+
+      for (const lang of ["en", "lb"]) {      // running screen and result card in both languages
+        await game((l) => window.SiteLang?.set(l), lang);
+        await game((i) => window.__findel.extras.start(i, 0), id); await page.waitForTimeout(800); await noKeys(`${id} running ${lang}`);
+        await game(() => window.__findel.extras.finish()); await page.waitForTimeout(900); await noKeys(`${id} result ${lang}`); await shot(`${id}-result-${lang}`);
         await page.locator(".fi-ex-result .fi-actions [data-a=extraBack]").tap(); await page.waitForTimeout(700);
       }
     }
