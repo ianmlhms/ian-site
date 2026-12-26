@@ -691,3 +691,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-contract details[open] summary::after{transform:rotate(-90deg)}
 .fi-board .fi-moves-more{display:block;padding:6px 14px;font-size:12.5px;color:#d2d4dc;text-align:center}
 .fi-rep-how{font-size:12.5px;color:var(--fi-muted);line-height:1.35}
+@media (max-width:560px){.fi:has(.fi-ask:not([hidden])) .fi-list{display:none}}       /* a phone has no room for card, messages and list */

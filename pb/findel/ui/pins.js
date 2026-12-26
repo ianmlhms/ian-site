@@ -112,6 +112,7 @@ export function createPins({ host, t, emit, insets }) {
         live.set(spot.id, parts);
       }
       seen.add(spot.id);
+      parts.spot = spot; parts.hand_ = Boolean(byId.get(spot.id).hand);
       dress(parts, byId.get(spot.id));
       place(parts, spot);
     }
@@ -120,6 +121,11 @@ export function createPins({ host, t, emit, insets }) {
 
   return {
     update,
+    /** is there a job button within 22 px of this point? */
+    covers(x, y) {
+      for (const { spot, hand_ } of live.values()) if (hand_ && Math.abs(x - spot.cx) < spot.w / 2 + 22 && y > spot.y - PIN / 2 - 22 && y < spot.y - PIN / 2 + spot.h + 22) return true;
+      return false;
+    },
     relabel() { for (const parts of [...live.values(), ...spare]) parts.state = {}; },
     clear() { update([]); },
   };

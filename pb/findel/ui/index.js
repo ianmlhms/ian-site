@@ -72,11 +72,12 @@ export function createUI({ root, lang, audio, on }) {
     const rect = node.getBoundingClientRect();
     const on = c => day.node.querySelector(c), bubble = on('.fi-day-guide');
     // a message never lies on a button: it sits above the card or the lead's bubble at the bottom
-    const under = [on('.fi-ask'), bubble.dataset.place === 'bottom' ? bubble : null].map(e => e?.getBoundingClientRect()).filter(r => r?.width);
-    toastHost.style.bottom = under.length ? `${Math.round(rect.bottom - Math.min(...under.map(r => r.top)) + 8)}px` : '';
+    // offsetTop, not the drawn box: a card still sliding in already counts where it will stand
+    const under = [on('.fi-ask'), bubble.dataset.place === 'bottom' ? bubble : null].filter(e => e?.offsetWidth).map(e => e.offsetTop);
+    toastHost.style.bottom = under.length ? `${Math.round(rect.height - Math.min(...under) + 8)}px` : '';
     const avoid = [hud.node.querySelector('.fi-list'), hud.node.querySelector('.fi-camcard'), coach, bubble, on('.fi-ask'), on('.fi-peek'), on('.fi-skipsign'), on('.fi-jobres'), on('.fi-goal'), toastHost, introHost.hidden ? null : introHost].filter(Boolean).map(e => e.getBoundingClientRect()).filter(r => r.width)      // zero size while folded or hidden
       .map(r => ({ left: r.left - rect.left, top: r.top - rect.top, right: r.right - rect.left, bottom: r.bottom - rect.top }));
-    box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 32, bottom: Math.min(rect.height - 10 - px('--fi-safe-b'), ...under.map(r => r.top - rect.top - 6)), avoid };      // no sign goes down behind the card       // 32: the money popup hangs under its chip
+    box = { left: 6 + px('--fi-safe-l'), right: rect.width - 6 - px('--fi-safe-r'), top: (bar.height ? bar.bottom - rect.top : 70) + 32, bottom: Math.min(rect.height - 10 - px('--fi-safe-b'), ...under.map(top => top - 6)), avoid };      // no sign goes down behind the card       // 32: the money popup hangs under its chip
   }
   function insets() { if (!box) measure(); return box; }
   const resized = new ResizeObserver(() => { box = null; });
@@ -410,7 +411,7 @@ export function createUI({ root, lang, audio, on }) {
     screen: screenApi,
     moneyWhy(text) { hud.why(text); },
     /** no card, bubble or message there (a disc of 40 px around x, y): the numbered discs go nowhere else */
-    free: (x, y) => y > insets().top + 22 && !insets().avoid.some(r => x > r.left - 22 && x < r.right + 22 && y > r.top - 22 && y < r.bottom + 22),
+    free: (x, y) => y > insets().top + 22 && !pins.covers(x, y) && !insets().avoid.some(r => x > r.left - 22 && x < r.right + 22 && y > r.top - 22 && y < r.bottom + 22),
     hud(state, nextCareer) {
       career = nextCareer ?? career;
       hud.node.toggleAttribute('data-first', career?.day === 1 && !state.week);      // the first day starts with almost nothing on screen
