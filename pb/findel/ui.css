@@ -694,3 +694,4 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-rep-how{font-size:12.5px;color:var(--fi-muted);line-height:1.35}
 @media (max-width:560px){.fi:has(.fi-ask:not([hidden])) .fi-list{display:none}}       /* a phone has no room for card, messages and list */
 .fi:has(.fi-ask:not([hidden])) .fi-intro{visibility:hidden}      /* the question first, the hint after it */
+@media (max-width:560px){.fi:has(.fi-ask:not([hidden])) :is(.fi-hand,.fi-skip){visibility:hidden}.fi:has(.fi-camcard) .fi-skipsign{visibility:hidden}}      /* a phone shows one thing at a time */
