@@ -683,6 +683,7 @@ button.fi-ch-card:active{transform:translateY(1px)}
 .fi-money em{white-space:nowrap}
 @media (max-width:560px){.fi:has(.fi-peek:not([hidden])) .fi-list{display:none}.fi-camcard{top:122px}}
 .fi:has(.fi-jobres:not([hidden])) .fi-day-guide[data-place="top"]{visibility:hidden}      /* the result first, the lead after it */
+.fi:has(.fi-jobres:not([hidden])) .fi-peek{visibility:hidden}      /* the same for the name of the followed plane */
 @media (max-width:560px){.fi-chip.fi-money em{right:auto;left:calc(100% + 6px);top:8px}}
 .fi:has(.fi-peek:not([hidden])) .fi-skipsign{visibility:hidden}
 @media (max-width:560px){.fi:has(.fi-peek:not([hidden])) .fi-camcard{display:none}}
