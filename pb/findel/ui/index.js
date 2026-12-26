@@ -432,7 +432,7 @@ export function createUI({ root, lang, audio, on }) {
     /** the card with the camera controls (shows only until the player knows them) and what the player just did */
     controls(on) { if (on) controlsCard.show(); else controlsCard.hide(); box = null; },      // the signs make room for the card
     view(name) { hud.view(name); },
-    cameraUsed(kind, amount) { controlsCard.did(kind, amount); box = null; },
+    cameraUsed(kind, amount) { const card = hud.node.querySelector('.fi-camcard'); controlsCard.did(kind, amount); if (card && !card.isConnected) box = null; },
     setLang: setLanguage,
     get speed() { return hud.speed; },
     get current() { return current?.name ?? null; },
