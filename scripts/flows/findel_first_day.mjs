@@ -4,7 +4,7 @@
 import { runIfMain } from "./lib.mjs";
 
 const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1), SKIPS = Boolean(process.env.FINDEL_SKIP), FROM = Number(process.env.FINDEL_FROM || 1);
-const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
+const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff", fuel: "fuel" };
 
 export const flow = {
   name: "findel_first_day", fullChromium: true, measuresFrames: true, touch: !mac, viewport: mac ? { width: 1280, height: 800 } : phone ? { width: 390, height: 844 } : { width: 1180, height: 820 },
@@ -59,6 +59,7 @@ export const flow = {
       await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.findelReady, null, { timeout: 60000 });
       await tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]"); await page.waitForFunction(() => window.__findel.mode === "day");
     }
+    const keysDown = new Set();
     for (let day = FROM; day <= DAYS; day++) {
       step(`day ${day}`); await watch(); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
       while (!dayEnded) {
@@ -81,6 +82,8 @@ export const flow = {
             const g = window.__findel, sim = g.extras.sim(); if (!sim || sim.done) return null;
             if (id === "marshaller") { const m = await import("/pb/findel/extra/marshaller-sim.js"); return m.marshallerBot(sim); }
             if (id === "pushback") { const m = await import("/pb/findel/extra/pushback-sim.js"); return m.pushbackBot(sim); }
+            if (id === "takeoff") return { phase: sim.phase, ...(await import("/pb/findel/extra/takeoff-sim.js")).takeoffBot(sim) };
+            if (id === "fuel") { const b = (await import("/pb/findel/extra/fuel-sim.js")).fuelBot(sim), h = sim.plane.h; return b.aim ? { x: b.aim.z * Math.cos(h) - b.aim.x * Math.sin(h), y: b.aim.x * Math.cos(h) + b.aim.z * Math.sin(h) } : { x: 0, y: 0, action: b.fuel ? 1 : 0 }; }
             return { phase: sim.phase };
           }, s.extra);
           if (!want) { await release(); await wait(400); continue; }
@@ -100,10 +103,13 @@ export const flow = {
               if (!held) { await touch("touchStart", [{ x: 260, y }]); held = { id: "stick" }; }
               await touch("touchMove", [{ x, y }]);
             }
+          } else if (mac && (s.extra === "takeoff" || s.extra === "fuel")) {      // by touch both are played in findel_activities
+            const d = s.extra === "fuel" ? Math.max(0.01, Math.hypot(want.x, want.y)) : 1, on = { ArrowRight: want.x / d > 0.35, ArrowLeft: want.x / d < -0.35, ArrowUp: want.y / d > 0.35, ArrowDown: want.y / d < -0.35, Space: Boolean(want.action) };
+            for (const [k, v] of Object.entries(on)) if (v !== keysDown.has(k)) { if (v) { keysDown.add(k); await page.keyboard.down(k); } else { keysDown.delete(k); await page.keyboard.up(k); } }
           } else await hold(mac ? { key: want.phase === "climb" ? "KeyX" : "Space" } : { selector: ".fx-actions .fx-btn" });
-          await wait(120); continue;
+          await wait(s.extra === "fuel" || s.extra === "takeoff" ? 50 : 120); continue;
         }
-        if (job) { await release(); if (pushing && mac) await page.keyboard.up("ArrowUp"); pushing = false; done.add(JOB_OF[job]); say(`job ${job} took ${now() - jobAt} s`); job = null; await wait(900); await picture(`day${day}-result`); continue; }
+        if (job) { for (const k of keysDown) await page.keyboard.up(k); keysDown.clear(); await release(); if (pushing && mac) await page.keyboard.up("ArrowUp"); pushing = false; done.add(JOB_OF[job]); say(`job ${job} took ${now() - jobAt} s`); job = null; await wait(900); await picture(`day${day}-result`); continue; }
         if (s.flying) {
           if (!done.has("fly")) { done.add("fly"); jobAt = now(); say("flying"); await wait(3000); await picture(`day${day}-job-fly`); }
           if (s.flyCard) { await picture(`day${day}-fly-card`); await wait(2500); await tap(".ff-card [data-f=ok]"); say(`landing over after ${now() - jobAt} s`); await wait(1500); await picture(`day${day}-result`); }
