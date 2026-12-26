@@ -82,8 +82,8 @@ export function createScore(S, career) {
         money(c, -round(jobValue() * BOTCH, 10), "hands");
       } else {
         taken++;
-        points((20 + 40 * stars) * SIZE_POINTS[c.size]);
-        chain(Math.max(1, stars - 1));
+        points((20 + 40 * stars) * 2 * SIZE_POINTS[c.size]);      // jobs are few, so each counts double
+        chain(2 * Math.max(1, stars - 1));
         money(c, stars > 1 ? jobValue() : round(jobValue() * ONE_STAR, 10), "hands");
         if (stars > 1) well++;
       }
