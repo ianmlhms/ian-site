@@ -1,9 +1,9 @@
 /* Findel: the first day of somebody new, in real time and with real input only: the hand button, the controls card, every job by hand once
  * (one of them left half way), the choices, the report, and a reload in the evening that keeps the lessons.
- * FINDEL_DEVICE=mac: 1280x800, mouse and keys (phone: 390x844; default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FINDEL_SKIP=1: a player who passes on every job and answers no card. FLOW_SHOTS_DIR: a picture every 12 s. */
+ * FINDEL_DEVICE=mac: 1280x800, mouse and keys (phone: 390x844; default: iPad 1180x820, fingers). FINDEL_DAYS=3 plays on. FINDEL_FROM=6: starts from a rich save on that day. FINDEL_SKIP=1: a player who passes on every job and answers no card. FLOW_SHOTS_DIR: a picture every 12 s. */
 import { runIfMain } from "./lib.mjs";
 
-const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1), SKIPS = Boolean(process.env.FINDEL_SKIP);
+const mac = process.env.FINDEL_DEVICE === "mac", phone = process.env.FINDEL_DEVICE === "phone", DAYS = Number(process.env.FINDEL_DAYS || 1), SKIPS = Boolean(process.env.FINDEL_SKIP), FROM = Number(process.env.FINDEL_FROM || 1);
 const JOB_OF = { marshaller: "marshal", pushback: "push", takeoff: "takeoff" };
 
 export const flow = {
@@ -20,7 +20,8 @@ export const flow = {
     const cdp = mac ? null : await page.context().newCDPSession(page);
     const touch = (type, points = []) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     const at = async (selector) => { const b = await page.locator(selector).first().boundingBox().catch(() => null); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-    const tap = async (selector) => { const p = await at(selector); if (!p) return false; if (mac) await page.mouse.click(p.x, p.y); else await page.touchscreen.tap(p.x, p.y); return true; };
+    const tap = async (selector) => { await page.locator(selector).first().scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => {});      // a long report pushes its button below the fold
+      const p = await at(selector); if (!p) return false; if (mac) await page.mouse.click(p.x, p.y); else await page.touchscreen.tap(p.x, p.y); return true; };
     let held = null;
     const release = async () => { if (!held) return; if (held.key) await page.keyboard.up(held.key); else if (mac) await page.mouse.up(); else await touch("touchEnd"); held = null; };
     const hold = async (what) => {      // what = {key} or {selector} or null
@@ -52,7 +53,13 @@ export const flow = {
       requestAnimationFrame(loop);
     });
     const table = [];
-    for (let day = 1; day <= DAYS; day++) {
+    if (FROM > 1) {
+      await game(() => window.__findel.sim.command({ type: "endDay" })); await wait(2500);
+      await game((day) => { const k = "findel_save_v1", v = JSON.parse(localStorage.getItem(k)); Object.assign(v.c, { day, money: 16000 }); localStorage.setItem(k, JSON.stringify(v)); }, FROM);
+      await page.reload(); await page.waitForFunction(() => document.documentElement.dataset.findelReady, null, { timeout: 60000 });
+      await tap("[data-a=start]"); await page.waitForSelector("[data-a=go]", { timeout: 8000 }); await wait(1500); await tap("[data-a=go]"); await page.waitForFunction(() => window.__findel.mode === "day");
+    }
+    for (let day = FROM; day <= DAYS; day++) {
       step(`day ${day}`); await watch(); const began = now(); let guideSeen = "", seenAt = 0, job = null, jobAt = 0, pushing = false, dayEnded = false;
       while (!dayEnded) {
         if (now() - began >= 600) break;
@@ -130,8 +137,8 @@ export const flow = {
         await page.waitForFunction(() => window.__findel.mode === "day");
       }
     }
-    if (!SKIPS) for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
-    expect(SKIPS || leftHalfWay, "one job was left half way");
+    if (!SKIPS && FROM === 1) for (const id of ["fly", "marshal", "push", "takeoff"]) expect(done.has(id), `the job by hand was played: ${id}`);
+    expect(SKIPS || FROM > 1 || leftHalfWay, "one job was left half way");
     say(`lessons: ${[...lessons].join(", ")}`);
     console.log("  waits", JSON.stringify(table));
     expect(errors.length === 0, `no errors in the console: ${errors.slice(0, 3).join(" | ")}`);
