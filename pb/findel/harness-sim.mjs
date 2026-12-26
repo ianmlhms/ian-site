@@ -15,6 +15,7 @@ import { GOALS, GOAL_BY_ID, checkGoals, applyGoals } from "./sim/goals.js";
 import { THEMES, THEME_BY_ID, pickTheme, calibrateTheme } from "./sim/themes.js";
 import { ENDLESS_PROJECTS, ENDLESS_GOALS, buyProject, projectNextPrice, totalProjectRanks, checkEndlessGoals, applyEndlessGoals, pickEndlessTarget } from "./sim/endless.js";
 import { WEEKS, WEEK_BY_ID, weekSpec } from "./sim/weeks.js";
+import { somethingToDo } from "./skip.js";
 import { introOf, effectOf, daysUntil } from "./sim/guide.js";
 
 const args = process.argv.slice(2), LONG = args.includes("--long");
@@ -598,6 +599,37 @@ section("clock", () => {
   console.log(`  days end: ${ends.join(", ")}`);
 });
 
+// Real minutes on screen for somebody who takes every job. Measured there: days 1 to 4 need 219 to 390 s, a job 20 to 40 s.
+section("time", () => {
+  const JOB_S = 30, ANSWER_S = 4, SKIP_AFTER = 2, SKIP_RATE = 8, DAY_MAX = 360;     // as main.js skips a wait with nothing to do
+  const rows = [];
+  let career = newCareer();
+  for (let day = 1; day <= 10; day++) {
+    const sim = createSim({ save: career, seed: 5 }), play = PLAYERS.hands(createRng(3).next), jobs = new Map(), asked = new Set();
+    let real = 0, idle = 0;
+    for (let i = 0; i < 45000 && !sim.state.over; i++) {
+      sim.step(1 / 30); sim.events();
+      const { planes, events } = sim.state;
+      for (const p of planes) { if (p.hand) jobs.set(`${p.id}${p.hand}`, p.hand); if (p.want && p.want !== "fix") asked.add(`${p.id}${p.want}`); }
+      for (const e of events) asked.add(`e${e.id}`);
+      if (somethingToDo(sim.state)) idle = 0; else idle += 1 / 30;
+      real += idle > SKIP_AFTER ? 1 / 30 / SKIP_RATE : 1 / 30;
+      if (i % 10 === 0) play(sim);
+    }
+    const kinds = {};
+    for (const kind of jobs.values()) kinds[kind] = (kinds[kind] ?? 0) + 1;
+    const total = real + JOB_S * jobs.size + ANSWER_S * asked.size;
+    rows.push(`  ${String(day).padStart(3)}  ${String(jobs.size).padStart(6)}  ${total.toFixed(0).padStart(6)} s   ${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+    check(total <= DAY_MAX, `day ${day}: about ${total.toFixed(0)} s on screen`);
+    check(jobs.size >= 4 && jobs.size <= 10, `day ${day}: ${jobs.size} offers`);
+    career = applyReport(career, sim.report()).career;
+    const want = introOf(career).buyFirst;
+    if (want && blockedBy(career, want) === null) career = buy(career, want);
+  }
+  console.log("  day  offers  on screen   kinds");
+  console.log(rows.join("\n"));
+});
+
 section("mix", () => {
   const look = (label, save, day, seed) => {
     const sim = createSim({ save, day, seed }), rows = sim.state.schedule, signed = Object.keys(save.contracts);
@@ -682,6 +714,7 @@ section("guide", () => {
       const sim = createSim({ save: { ...newCareer(), owned }, day: 5, seed }), parked = new Map();
       for (let i = 0; i < 45000 && !sim.state.over; i++) {
         sim.step(1 / 30);
+        for (const p of sim.state.planes) if (p.hand === "fuel") parked.delete(p.id);      // an ignored fuel offer holds the truck back: not a turnaround
         for (const e of sim.events()) {
           if (e.type === "parked") parked.set(e.plane, sim.state.t);
           if (e.type === "serviceDone" && parked.has(e.plane)) { total += sim.state.t - parked.get(e.plane); n++; }

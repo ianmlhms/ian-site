@@ -43,3 +43,7 @@ Test: `node pb/findel/harness-sim.mjs` (about 50 s, three processes; `--only=wor
 ## The fuel job inside the day
 
 Offered on a parked plane whose fuel task no truck is working on yet; from day 2, at most twice a day, 8 s or more after the last offer. While it stands or is being done the airport's truck stays away. Done: the fuel task ends. Botched: costs like the others, the airport's truck may start 8 s later. Ignored or left: the truck comes. Lesson id `fuel` (screen text `lesson.fuel` needed).
+
+## A day under six minutes
+
+Generated days (day 5 on): at most 6 offers, 2 of a kind, the n-th not before n × 75 s. What is over is not offered at all and not counted. Days 1–4 are unchanged (5 to 7 offers). A job now counts double for points and the streak, so theme and endless targets stay reachable. An event no longer cancels a job already in hand. Harness `time`: about 30 s per job + 4 s per answer + the day with waits run at 8× (matches the screen measurements within about 15 %).

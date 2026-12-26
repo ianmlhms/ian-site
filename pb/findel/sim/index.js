@@ -49,6 +49,7 @@ export function createSim({ save = null, day = null, seed = null, mode = "career
   S.slack = script ? LEARNING_SLACK : ON_TIME;
   if (script?.tugs) S.kit.vehicles.tug = script.tugs;
   if (script) { S.kit.speed += LEARNING_PACE; S.kit.drive += LEARNING_PACE; S.kit.boarding = 1 / S.kit.speed; }
+  S.script = !!script;
   S.score = createScore(S, career);
   S.service = createService(S);
   S.hands = createHands(S, mode === "week" ? knownLessons(career) : mode === "tutorial" ? [] : knownLessons(career, dayNumber));

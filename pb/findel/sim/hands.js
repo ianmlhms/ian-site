@@ -8,10 +8,12 @@ export const LESSONS = ["fly", "marshal", "runwayOrder", "push", "takeoff", "cha
 const TAUGHT_BY_DAY = [0, 5, 6, 7, 8];       // how many of LESSONS are behind somebody who finished this day
 const EVERY = 18, ANY_BUT_LAST = 6, ANY = 12;
 const WINDOW = 20, PATIENT = 1.5;       // seconds an offer stands, longer while it is being explained
+const PER_DAY = 6, PER_KIND = 2;    // generated days: a job takes about half a minute of real time, a day stays under six minutes
+const SPACING = 75;                  // the n-th offer not before n times this, so that they last until the evening
 export const FLY_TO = 1000;            // metres before the runway where the landing is the airport's again
 const BOTCH_WAIT = 8;                  // seconds the tug or the pilot needs before the second try
 const LESSON_TIME = 12, GIVE_UP = 180;
-const FUEL_FROM_DAY = 2, FUEL_PER_DAY = 2, FUEL_QUIET = 8;   // the truck fills a stretch in which nothing else was offered
+const FUEL_FROM_DAY = 2, FUEL_QUIET = 8;   // the truck fills a stretch in which nothing else was offered
 
 /** Lessons this career knows. A save without any counts the lessons of the days it has behind it (day > 5: all of them). */
 export function knownLessons(career, day = career.day) {
@@ -21,7 +23,8 @@ export function knownLessons(career, day = career.day) {
 
 export function createHands(S, known) {
   const seen = new Set(known), given = [];
-  let cur = null, nextAt = 0, last = null, before = null, lessonLeft = 0, offeredAt = 0, fuels = 0;
+  let cur = null, nextAt = 0, last = null, before = null, lessonLeft = 0, offeredAt = 0, offers = 0;
+  const kinds = {};
 
   /** Shows one lesson sentence, if it is new and no other one is on screen. */
   function teach(id, plane = null) {
@@ -35,7 +38,9 @@ export function createHands(S, known) {
 
   /** May a plane offer this job now? Kinds take turns; a job nobody has explained yet may always come. */
   function due(job) {
-    if (cur) return false;
+    // What is over the limit is simply not offered: the airport does it, nothing is counted.
+    // The hand-written days are short enough as they are.
+    if (cur || (!S.script && (offers >= PER_DAY || (kinds[job] ?? 0) >= PER_KIND || S.t < offers * SPACING))) return false;
     if (!seen.has(job)) return !S.state.lesson;
     const wait = S.t - nextAt;
     return wait >= ANY || (wait >= 0 && job !== last && (wait >= ANY_BUT_LAST || job !== before));
@@ -45,7 +50,8 @@ export function createHands(S, known) {
     cur = { c, job, taken: false, patient, from: job === "fly" ? c.toGo : S.t, until: job === "fly" ? Infinity : S.t + WINDOW * (patient ? PATIENT : 1) * Math.max(1, S.kit.patience) };
     S.score.chance();
     c.hand = job; S.beat = offeredAt = S.t;
-    if (job === "fuel") { fuels++; S.service.holdFuel(c); }
+    offers++; kinds[job] = (kinds[job] ?? 0) + 1;
+    if (job === "fuel") S.service.holdFuel(c);
     nextAt = S.t + EVERY; before = last; last = job;
     return true;
   }
@@ -128,7 +134,7 @@ export function createHands(S, known) {
   return {
     due, offer, drop,
     /** May the fuel truck be offered now (the plane's own need is the service's business)? */
-    fuelDue: () => S.day >= FUEL_FROM_DAY && fuels < FUEL_PER_DAY && S.t - offeredAt >= FUEL_QUIET && due("fuel"), start, take, end, teach, learnt, given,
+    fuelDue: () => S.day >= FUEL_FROM_DAY && (kinds.fuel ?? 0) < PER_KIND && S.t - offeredAt >= FUEL_QUIET && due("fuel"), start, take, end, teach, learnt, given,
     /** How long this plane's offer still stands, 1 to 0. */
     left: c => cur?.c !== c || cur.taken ? 0 : Math.max(0, Math.min(1, cur.job === "fly" ? (c.toGo - FLY_TO) / (cur.from - FLY_TO) : (cur.until - S.t) / (cur.until - cur.from))),
     knows: id => seen.has(id),
@@ -138,7 +144,7 @@ export function createHands(S, known) {
     step(dt) {
       if (S.state.lesson && (lessonLeft -= dt) <= 0) S.state.lesson = null;
       if (!cur) return;
-      if (cur.c.gone || cur.c.event) drop();
+      if (cur.c.gone || (cur.c.event && !cur.taken)) drop();      // a job in hand is finished
       else if (S.t >= cur.until) drop(!cur.taken);
     },
   };
