@@ -51,6 +51,16 @@ export const flow = {
     h.expect(score.heading.startsWith(score.rows.reduce((total, [points]) => total + points, 0) + ' / 1000'), 'the displayed total matches the categories');
     h.eq(score.submitted, 0, 'practice does not submit a leaderboard score');
     await shot('points');
+    await page.locator('#sumMenu').click();
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.evaluate(() => __tsTest.setTouchUi(true));
+    await page.locator('[data-test="mode-lesson"]').click();
+    await step(0);
+    h.expect(await page.locator('#tbDoors').evaluate(el => el.classList.contains('lesson-focus')), 'touch coaching highlights the door button');
+    h.expect((await page.locator('#lessonLine').innerText()).includes('Tipp'), 'touch instructions describe tapping the control');
+    await shot('instructor-ipad');
+    await page.locator('#skipLesson').click();
+    h.expect(await page.locator('#lessonPanel').isHidden(), 'the instructor can be skipped during the drive');
     h.eq(errors.filter(error => !/404|favicon/.test(error)), [], 'no playthrough errors');
   },
 };
