@@ -105,7 +105,7 @@
     ic: {
       hw: 0.94, top: '#6c7378', body: '#5a6166', ramp: '#2b2e31', metal: '#c0c4c8', trim: '#121417', accent: '#d09a1a', wall: '#a9b6c1', side: '#97a4af', visor: '#7d8a95', bezel: '#2a2c2e',
       leverX: 0.05, joystick: false, seat: 'modern', pal: 'amber',
-      pupitre: { w: 0.44, h: 0.06, color: '#2f3236', top: '#3b3f44', lever2: 0.22 }, stk: '#c9ced3', layout: { wiper: -0.8, light: -0.66, announce: -0.52, eb: 0.0, park: 0.14, horn: 0.28, doorL: 0.5, doorR: 0.72 },
+      pupitre: { w: 0.44, h: 0.06, color: '#2f3236', top: '#3b3f44', lever2: 0.22 }, stk: '#c9ced3', layout: { wiper: -0.8, light: -0.66, announce: -0.52, eb: 0.0, park: -0.12, horn: 0.28, doorL: 0.5, doorR: 0.72 },
       ceil: '#b8c2cb', blind: false, extras: ['cabinet', 'extinguisher'], seatCol: ['#3b4a5e', '#334257'],
       dials: [{ kind: 'gauge', x: -0.4, r: 0.05, idx: 0, v: 0.1 }, { kind: 'gauge', x: -0.28, r: 0.05, idx: 1, v: 0.1 }, { kind: 'speedo', x: -0.1, r: 0.072 }, { kind: 'gauge', x: 0.05, r: 0.042, idx: 3, v: 0.12 }],
       mfds: [{ x: 0.56, w: 0.26, h: 0.17, role: 'main' }, { x: 0.8, w: 0.1, h: 0.09, role: 'diag' }],
@@ -115,7 +115,7 @@
     dosto: {
       hw: 0.98, top: '#8f9fb0', body: '#7a8999', ramp: '#1b1d20', metal: '#c8ced4', trim: '#16181b', accent: '#d02a35', wall: '#bcc8d3', side: '#a8b5c1', visor: '#8f9ba7', bezel: '#101214',
       leverX: -0.72, joystick: false, seat: 'modern', pal: 'light',
-      pupitre: { w: 0.4, h: 0.06, color: '#7c8a99', top: '#8d9aa8', lever2: 0.17 }, stk: '#d4dae0', layout: { wiper: -0.82, light: -0.7, eb: -0.2, park: -0.06, horn: 0.08, announce: 0.22, doorL: 0.52, doorR: 0.72 },
+      pupitre: { w: 0.4, h: 0.06, color: '#7c8a99', top: '#8d9aa8', lever2: 0.17 }, stk: '#d4dae0', layout: { wiper: -0.82, light: -0.43, eb: -0.2, park: -0.06, horn: 0.08, announce: 0.22, doorL: 0.52, doorR: 0.72 },
       ceil: '#d0d8df', blind: false, extras: ['switchPanel', 'extinguisher'], seatCol: ['#4a4a8a', '#42427c'],
       dials: [{ kind: 'speedo', x: -0.02, r: 0.06 }, { kind: 'gauge', x: 0.45, r: 0.04, idx: 0, v: 0.12 }, { kind: 'gauge', x: 0.45, r: 0.04, idx: 1, v: 0.05 }],
       mfds: [{ x: -0.28, w: 0.3, h: 0.2, role: 'main' }, { x: 0.22, w: 0.28, h: 0.19, role: 'aux' }],
@@ -124,7 +124,7 @@
     hst: {
       hw: 1.0, top: '#16181b', body: '#101214', ramp: '#0c0d0f', metal: '#6b737c', trim: '#0a0b0c', accent: '#4e9a5a', wall: '#6a90dc', side: '#4a72c4', visor: '#8aa8e6', bezel: '#2a2d31',
       leverX: -0.5, joystick: false, seat: 'modern', pal: 'tgv',
-      pupitre: { w: 0.44, h: 0.07, color: '#0a0b0c', top: '#15171a', lever2: 0.22 }, stk: '#9aa3ad', layout: { wiper: -0.82, light: -0.7, announce: -0.58, eb: 0.0, park: 0.14, horn: 0.28, doorL: 0.55, doorR: 0.72 },
+      pupitre: { w: 0.44, h: 0.07, color: '#0a0b0c', top: '#15171a', lever2: 0.22 }, stk: '#9aa3ad', layout: { wiper: -0.82, light: -0.64, announce: -0.12, eb: 0.0, park: 0.14, horn: 0.28, doorL: 0.55, doorR: 0.72 },
       ceil: '#c3d3f3', blind: false, extras: [], seatCol: ['#a42a3a', '#932535'],
       /* the desk is only +-0.81 m wide here (capped by the nose): everything sits inside it; gauges left of the lever block, the DMI speedometer between the brake handle and the screens */
       dials: [{ kind: 'gauge', x: -0.745, r: 0.048, idx: 0, v: 0.11 }, { kind: 'gauge', x: -0.645, r: 0.048, idx: 1, v: 0.11 }, { kind: 'speedo', x: -0.005, r: 0.058 }],
