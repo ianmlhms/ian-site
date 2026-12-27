@@ -656,3 +656,17 @@ body.phone-preview #hud .tlever{width:68px}
 @media (orientation:landscape){
   body.phone-preview #hud .speedbox,body.phone-preview #hud .signalbox{grid-row:3;align-self:start}
 }
+
+/* Tablet controls sit below the view so the side consoles stay visible. */
+body.touch.driving:not(.phone-preview) #game{background:#161b22}
+body.touch.driving:not(.phone-preview) #world{height:calc(100% - var(--touch-band, 158px))}
+body.touch.driving:not(.phone-preview) #hud .tlever,
+body.touch.driving:not(.phone-preview) #hud .tbtns{grid-row:-2;align-self:end}
+body.touch.driving:not(.phone-preview) #hud .tlever{grid-column:1;flex-direction:row;width:146px;align-items:center}
+body.touch.driving:not(.phone-preview) #hud .tl-rail{width:78px;height:130px}
+body.touch.driving:not(.phone-preview) #hud .tb-eb{width:60px}
+body.touch.driving:not(.phone-preview) #hud .tbtns{grid-column:3/-1;justify-self:end;grid-template-columns:repeat(6, minmax(60px,84px));align-self:end;margin-bottom:32px}
+@media (max-aspect-ratio:5/4){
+  body.touch.driving:not(.phone-preview) #hud .tbtns{grid-column:2/-1;grid-template-columns:repeat(3,minmax(60px,88px));margin-bottom:0}
+  body.touch.driving:not(.phone-preview) #hud .tbtn{min-height:60px}
+}
