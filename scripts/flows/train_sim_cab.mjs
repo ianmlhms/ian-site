@@ -26,6 +26,25 @@ export const flow = {
       return results;
     });
     h.eq(results.filter(([, expected, hit]) => hit !== expected), [], 'all stock button centres and representative notches can be picked from the driver position');
+
+    await h.page.setViewportSize({ width: 1440, height: 900 });
+    await h.page.locator('[data-test="mode-career"]:not([disabled])').click({ timeout: 60000 });
+    await h.page.waitForFunction(() => window.__tsTest.state().phase === 'running', null, { timeout: 90000 });
+    for (const [width, height, touch] of [[1440, 900, false], [1180, 820, true], [820, 1180, true]]) {
+      await h.page.setViewportSize({ width, height });
+      const problems = await h.page.evaluate(async (touch) => {
+        __tsTest.setTouchUi(touch);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const canvas = document.getElementById('world').getBoundingClientRect();
+        const below = (id) => document.getElementById(id).getBoundingClientRect().top >= canvas.bottom;
+        const above = (id) => document.getElementById(id).getBoundingClientRect().bottom <= canvas.top;
+        const problems = ['nextName', 'sched', 'delay', 'limitSign', 'sigLight', 'btnOptions'].filter(id => !above(id));
+        if (touch) problems.push(...['tlRail', 'tbEb', 'touchBtns'].filter(id => !below(id)));
+        return problems;
+      }, touch);
+      h.eq(problems, [], `${width} × ${height}: running information and touch controls sit outside the cab view`);
+    }
+
   },
 };
-await runIfMain(import.meta.url, flow);
+runIfMain(import.meta.url, flow);

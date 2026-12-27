@@ -220,7 +220,7 @@
     if (slot.width < 40) return;
     // landscape: the centre column of the foot row is only as tall as the centre box, the rest of it above is free too
     let bottom = slot.bottom;
-    if (matchMedia('(min-aspect-ratio: 5/4)').matches) {
+    if (camMode !== 'cab' && matchMedia('(min-aspect-ratio: 5/4)').matches) {
       const cb = $('centerBox'), cs = getComputedStyle(cb);
       const hs = getComputedStyle(hud);
       bottom = cs.display !== 'none' && cb.getBoundingClientRect().height > 0 && camMode !== 'cab' ? cb.getBoundingClientRect().top - 8 : game.bottom - parseFloat(hs.paddingBottom);
