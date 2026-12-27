@@ -592,9 +592,14 @@
       setPath(p, entry.slice(1).concat([spot]), 'queue');
     }
     function spawnRunner() {
-      // from the platform access closest to a door, so the sprint takes seconds, not half a minute
-      const dist = (e2) => { const en = exitEntry(e2)[plat.tram ? 2 : 1]; return Math.min(...ex.doors.map((d) => Math.abs(d.s - en.s))); };
-      const usable = plat.tram ? plat.exits.filter((q) => q.usable) : [], e = (usable.length ? usable : plat.exits).slice().sort((a, b) => dist(a) - dist(b))[0];
+      // Leave enough running distance for the driver to see the passenger before the doors close.
+      const distance = exit => {
+        const point = exitEntry(exit)[plat.tram ? 2 : 1];
+        return Math.min(...ex.doors.map(door => Math.hypot(door.s - point.s, door.o - point.o)));
+      };
+      const usable = plat.tram ? plat.exits.filter(exit => exit.usable) : [];
+      const exits = usable.length ? usable : plat.exits;
+      const e = exits.reduce((best, exit) => Math.abs(distance(exit) - 19) < Math.abs(distance(best) - 19) ? exit : best);
       const entry = exitEntry(e);
       const p = makePerson('runner', entry[0].s, entry[0].o, { adult: true, shirt: 0xc98b3e });
       const di = nearestDoorIdx(entry[plat.tram ? 2 : 1].s, entry[plat.tram ? 2 : 1].o, 0.2);

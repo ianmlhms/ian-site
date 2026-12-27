@@ -217,7 +217,8 @@
     const guide = $('guide');
     const urgentGuide = !guide.hidden && guide.classList.contains('eb') ? guide : null;
     const brakeGuide = !guide.hidden && guide.matches('.brake,.late') ? guide : null;
-    const active = [urgentGuide, $('banner'), warning, $('aheadLoad'), brakeGuide,
+    const decision = messages.find(message => message.dataset.group === 'decision');
+    const active = [urgentGuide, decision, $('banner'), warning, $('aheadLoad'), brakeGuide,
       $('xchg'), messages[0], $('hint'), guide, $('camHint')].find(message => message && !message.hidden);
     stack.querySelectorAll('.drive-message,#guide,.toast').forEach(message => {
       const shown = message === active || (message.id === 'toasts' && active?.parentElement === message);

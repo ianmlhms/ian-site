@@ -26,6 +26,17 @@ export const flow = {
     const feed = () => p.evaluate(() => __tsTest.internals().world.monitorFeed);
     const waitFeed = views => p.waitForFunction(views => __tsTest.internals().world?.monitorFeed?.viewCount === views, views, { timeout: 45000 });
 
+    const capture = async name => {
+      const out = process.env.FLOW_SHOTS_DIR;
+      if (!out) return;
+      for (const [device, width, touch] of [['mac', 1440, false], ['ipad', 1180, true]]) {
+        await p.setViewportSize({ width, height: 820 });
+        await p.evaluate(touch => __tsTest.setTouchUi(touch), touch);
+        await p.screenshot({ path: `${out}/step2-${name}-${device}.jpg`, type: 'jpeg', quality: 90 });
+      }
+      await p.evaluate(() => __tsTest.setTouchUi(false));
+    };
+
     h.step('decision rules are repeatable, vary by context, and skip the first service');
     const logic = await p.evaluate(() => {
       const D = TS.decisions;
@@ -68,7 +79,7 @@ export const flow = {
     await p.waitForFunction(() => __tsTest.state().events.includes('doorsHeld') &&
       __tsTest.internals().world.passengers.monitorPeople().held && __tsTest.internals().world.monitorFeed.personVisible);
     h.eq((await driver()).rushed, [], 'the door interlock reopening did not count as a rushed close');
-    await h.shot('held-door');
+    await capture('held-door');
     await p.evaluate(() => __tsTest.setQuality('low'));
     await waitFeed(2);
     h.expect(await p.locator('#doorMonitor').isVisible(), 'switching to low keeps the open exchange and shows two cameras');
@@ -112,10 +123,12 @@ export const flow = {
     };
     h.step('stop now applies the brake, and an expired card also intervenes');
     await arm('obstruction');
-    await h.shot('decision-card');
+    await capture('decision-card');
     await p.locator('#decisionStop').click();
     await p.waitForFunction(() => __tsTest.state().lever <= -5);
     h.eq((await driver()).decision.choice, 'stop', 'stop choice saved in the service');
+    await p.locator('#toasts [data-group=decision][data-active-message]').waitFor({ state: 'visible' });
+    await capture('decision-result');
     await arm('door', 4);
     await p.waitForFunction(() => __tsTest.internals().world.driver.decision.choice === 'timeout');
     h.expect((await driver()).decision.penalty > 0, 'timeout has a consequence');
