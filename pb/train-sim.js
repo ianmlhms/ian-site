@@ -1835,6 +1835,9 @@
   function advanceLesson(w, st) {
     const lesson = w.lesson;
     if (!lesson || lesson.skipped) return;
+    if (lesson.since === undefined) lesson.since = st.t;
+    // Leave reading time for the speed and signal instructions even when their conditions are already true.
+    if ([3, 4].includes(lesson.step) && st.t - lesson.since < 3) return;
     const checks = [
       () => st.doorPhase === 'open',
       () => st.doorPhase === 'closed',
@@ -1845,7 +1848,10 @@
       () => st.platformIndex > 0 && st.v < 0.3,
       () => st.platformIndex > 0 && st.doorPhase === 'open',
     ];
-    if (checks[lesson.step]?.()) lesson.step++;
+    if (checks[lesson.step]?.()) {
+      lesson.step++;
+      lesson.since = st.t;
+    }
   }
   const LESSON_TARGETS = {
     Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail'], Limit: ['limitSign'],
