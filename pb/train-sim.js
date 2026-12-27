@@ -369,6 +369,7 @@
       plan: { p: plan.pattern || 'RB', pass: [...(plan.pass || [])], tsr: (plan.tsr || []).map((r) => ({ s0: r.s0, s1: r.s1, kmh: r.kmh })), inc: (plan.incidents || []).map((x) => ({ ...x })) },
       tt: w.sim.timetable.stops.map((x) => [x.arr, x.dep]), ttt: w.sim.timetable.total,
       sim,
+      dr: w.driver,
       w: { onboard: pw.onboard, delivered: pw.delivered, boarded: pw.boardedTotal, pkm: Math.round(pw.passengerKm * 1000) / 1000, riders: (pw.riders || []).map((r) => [r.n, Math.round(r.s * 100) / 100]), stops, log: pw.stopLog.map((l) => [l.index, l.boarded, l.alighted]), plans },
     };
     if (mode === 'endless') snap.en = { order: endless.order, i: endless.index, loops: endless.loops, cash: Math.round(endless.total.cash), pts: Math.round(endless.total.points) };
@@ -589,16 +590,22 @@
     const clockStart = resume ? resume.clock0 : Math.floor(environment.hour * 4) * 900;
     const plan = sim ? sim.plan : demo ? null : resume ? resume.plan : (forcedPlan || safe('planService', () => TS.sim.planService(track, cfg, { services: careerState(trainId).services || 0, rng: rand, varied: !calmServices }), null));
     forcedPlan = null;
-    const simulation = sim || resumeSim || TS.sim.create({ train: cfg, track, options: { clockStart, seed: Math.floor(rand() * 1e9), plan: plan || undefined, ...(calmServices ? { holdChance: 0 } : {}) } });
+    const serviceSeed = sim || resumeSim ? null : Math.floor(rand() * 1e9);
+    const simulation = sim || resumeSim || TS.sim.create({ train: cfg, track, options: { clockStart, seed: serviceSeed, plan: plan || undefined, ...(calmServices ? { holdChance: 0 } : {}) } });
     safe('temp boards', () => { if (infra && infra.addTempBoard && simulation.plan) simulation.plan.tsr.forEach((r) => infra.addTempBoard(r.s0, r.kmh, r.s1)); });
     const nightish = environment.hour < 6.3 || environment.hour > 19.3;
     if (abortIf && abortIf()) {   // the menu backdrop is no longer wanted (a service started meanwhile): drop it without touching the global world
       disposePieces({ passengers, cabin, cab, model, infra, landscape });
       return null;
     }
+    const alreadyDriven = ['rail', 'tram'].some(id => save[id].services > 0 || save[id].lifetime > 0);
+    const driver = resumeWorld && resume.driver ? resume.driver : {
+      rushed: [], connection: -1,
+      decision: !sim && !demo && !resume && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
+    };
     world = {
       routeId, trainId, routeDef, cfg, track, landscape, infra, obstacleRoots, model, cab, passengers, cabin, sim: simulation, env: environment,
-      state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
+      driver, state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
       aspects: new Map(), crossingClosed: new Map(), wheelAngle: 0, lights: nightish || environment.weather !== 'clear', 
       lightMode: null, lightLevel: 0, darkK: 0, tunnelK: 0, wipe: { cycles: 0, wet: 0 }, endTimer: -1, finished: false, departedAt: new Map(), announcedFor: -1, lastDoorSent: -1, lastDoorSide: '', lastBeacon: 0,
       stopLog: [], stops: {}, carFrames: [], platformCam: null, tracksideCam: null, welcomed: false, liveCash: 0, lastTod: environment.hour, spawnedFor: -1,
@@ -1293,27 +1300,36 @@
       boarding = Math.min(plan.boarding, room);
       alightingTotal = alighting; boardingTotal = boarding;
     }
-    if (w.spawnedFor !== i) spawnWaiting(i);
-    w.exch = { index: i, side: e.side, startedAt: w.sim.now.t, finalized: false, boardedFinal: 0, alightedFinal: 0, alighting, boarding, base, alightingTotal, boardingTotal, reopen: !!rec };
-    const doors = doorsWorld(e.side);
-    if (!alighting && !boarding) w.exch.fixed = true;
-    else if (w.passengers && w.passengers.startExchange) safe('startExchange', () => w.passengers.startExchange({ doorsWorld: doors, boarding, alighting }));
-    else w.exch.simulated = { t: 0 };
+    w.exch = { index: i, side: e.side, finalized: false, boardedFinal: 0, alightedFinal: 0, alighting, boarding, base, alightingTotal, boardingTotal, reopen: !!rec };
+    startPlatformExchange(w, w.exch);
     if (e.terminus) { if (w.endTimer < 0) w.endTimer = 0; toast(t('evTerminus'), 'info', 3600); sfx('gong'); playAnnouncement('end', st, t('annTerminus', { name: st.name }), null); }
   }
-  /* counts of the current door phase only */
+  function startPlatformExchange(w, ex) {
+    if (w.spawnedFor !== ex.index) spawnWaiting(ex.index);
+    const boarding = ex.boarding - (ex.carried?.boarded || 0);
+    const alighting = ex.alighting - (ex.carried?.alighted || 0);
+    ex.doors = doorsWorld(ex.side);
+    ex.startedAt = w.sim.now.t;
+    ex.fixed = !alighting && !boarding;
+    ex.simulated = !ex.fixed && !w.passengers?.startExchange;
+    const runner = !ex.reopen && !ex.carried && w.driver.connection === ex.index;
+    if (!ex.fixed && !ex.simulated) safe('startExchange', () => w.passengers.startExchange({ doorsWorld: ex.doors, boarding, alighting, runner }));
+  }
+  /* Counts in the current door cycle, including anyone who boarded before a quality rebuild. */
   function phaseCounts() {
     const w = world, ex = w.exch;
     if (!ex) return null;
     if (ex.finalized) return { alighted: ex.alightedFinal, boarded: ex.boardedFinal, done: true };
-    if (ex.fixed) return { alighted: 0, boarded: 0, done: true };
+    const priorA = ex.carried?.alighted || 0, priorB = ex.carried?.boarded || 0;
+    if (ex.fixed) return { alighted: priorA, boarded: priorB, done: true };
     if (ex.simulated) {
       const dt = w.sim.now.t - ex.startedAt;
-      const alighted = Math.min(ex.alighting, Math.floor(dt / 0.6)), boarded = dt > 3 ? Math.min(ex.boarding, Math.floor((dt - 3) / 0.7)) : 0;
+      const alighted = Math.min(ex.alighting, priorA + Math.floor(dt / 0.6));
+      const boarded = Math.min(ex.boarding, priorB + (dt > 3 ? Math.floor((dt - 3) / 0.7) : 0));
       return { alighted, boarded, done: alighted >= ex.alighting && boarded >= ex.boarding };
     }
     const s = exchangeStats();
-    return { alighted: Math.min(s.alighted, ex.alighting), boarded: Math.min(s.boarded, ex.boarding), done: !!s.done };
+    return { alighted: Math.min(priorA + s.alighted, ex.alighting), boarded: Math.min(priorB + s.boarded, ex.boarding), done: !!s.done };
   }
   /* cumulative counts for this station stop (what the HUD shows) */
   function currentExchangeCounts() {
@@ -1343,6 +1359,13 @@
       stopLog: w.stopLog.some((l) => l.index === ex.index) ? w.stopLog.map((l) => (l.index === ex.index ? entry : l)) : [...w.stopLog, entry],
     };
   }
+  function checkClosingRunner() {
+    const w = world, ex = w.exch;
+    if (!ex || w.driver.rushed.includes(ex.index) || !w.passengers?.monitorPeople?.()?.runner) return;
+    w.driver.rushed.push(ex.index);
+    toast(t('doorRunnerPenalty'), 'bad', 5000, 'door-close');
+  }
+
   function finalizeExchange() {
     const w = world, ex = w && w.exch;
     if (!ex || ex.finalized) return;
@@ -1393,7 +1416,7 @@
       case 'doorsOpening': sfx('doorOpen'); break;
       case 'doorsOpened': beginExchange(e); toast(t('evDoorsOpened'), 'info', 1400); break;
       case 'doorWarning': sfx('doorChime'); toast(t('evDoorsClosing'), 'info', 2200); break;
-      case 'doorsClosing': finalizeExchange(); sfx('doorClose'); break;
+      case 'doorsClosing': checkClosingRunner(); finalizeExchange(); world.passengers?.releaseDoorHolder?.(); sfx('doorClose'); break;
       case 'doorsClosed': toast(t('evDoorsClosed'), 'info', 1800); break;
       case 'stopRated': stopToast(e); refreshLiveCash(); break;
       case 'departed': w.pendingAnn = { at: w.sim.now.t + 3.5, index: e.stationIndex + 1 }; refreshLiveCash(); break;
@@ -1413,10 +1436,20 @@
       case 'reverseBlocked': toast(t(e.reason === 'signal' ? 'evReverseSignal' : 'evReverseStart'), 'bad', 2600, 'reverser'); break;
       case 'reverseFine': toast(t('evReverseFine', { n: e.fine }), 'bad', 2600); break;
       case 'parkingBlocked': toast(t('evParkingBlocked'), 'bad', 2600, 'parking'); break;
-      case 'doorsHeld': toast(t('evDoorsHeld'), 'info', 3200); break;
+      case 'doorsHeld':
+        world.heldDoorsUntil = world.state.t + e.seconds;
+        world.passengers?.holdDoor?.(e.seconds, world.exch?.doors);
+        toast(t('evDoorsHeld'), 'info', 3200);
+        break;
       case 'tsrAhead': toast(t('evTsrAhead', { n: e.kmh }), 'info', 3600); break;
       case 'crowdAhead': { const inc = (w.sim.plan.incidents || []).find((x) => x.kind === 'crowd' && x.station === e.stationIndex); const st = stationsOf()[e.stationIndex]; if (st) toast(t('evCrowd' + (inc ? inc.reason : 0), { name: st.name }), 'info', 4200); break; }
-      case 'signalHeld': toast(t(e.reason === 'connection' ? 'evConnection' : 'evTraffic'), 'info', 3600); break;
+      case 'signalHeld':
+        if (e.reason === 'connection') {
+          const signal = world.sim.signals.find(s => s.index === e.signalIndex);
+          if (signal) world.driver.connection = stationsOf().findIndex((stop, i) => stop.s > signal.s && !world.sim.isPass(i));
+        }
+        toast(t(e.reason === 'connection' ? 'evConnection' : 'evTraffic'), 'info', 3600);
+        break;
       default: break;
     }
   }
@@ -1520,6 +1553,8 @@
     accum += dt;
     let n = 0;
     while (accum >= SIM_STEP && n < MAX_SIM_STEPS) {
+      const limit = TS.decisions?.brakeLimit(w.driver.decision, w.state?.v || 0);
+      if (limit != null) input.lever = Math.min(input.lever, limit);
       const st = w.sim.step(SIM_STEP, { lever: input.lever, doorPress: input.doorPress, parkingToggle: input.parkingToggle, reverseToggle: input.reverseToggle, passengers: w.onboard });
       input.doorPress = false; input.parkingToggle = false; input.reverseToggle = false;
       w.state = st;
@@ -1669,9 +1704,127 @@
     }
     if (w.pendingAnn && w.sim.now.t >= w.pendingAnn.at) { const p = w.pendingAnn; w.pendingAnn = null; if (p.index < stationsOf().length) announceNext(true); }
   }
+  function reportDecision(incident) {
+    const rule = TS.decisions.CASES[incident.variant];
+    const message = incident.choice === 'timeout' ? t('decisionExpired')
+      : t(incident.correct ? 'decisionRight' : 'decisionWrong', { reason: t(rule.reason) });
+    toast(message, incident.correct ? 'good' : 'bad', 7400, 'decision');
+    if (incident.action === 'stop') events.push('incidentBrake');
+    snapshotDue = true;
+  }
+  function answerDecision(choice) {
+    const w = world;
+    if (phase !== 'running' || paused || !w?.state) return;
+    const prev = w.driver.decision;
+    const next = TS.decisions.answer(prev, choice, w.state.t);
+    if (next === prev) return;
+    w.driver.decision = next;
+    reportDecision(next);
+    $('decisionCard').hidden = true;
+    document.body.classList.remove('deciding');
+  }
+  function tickDecision(w, st) {
+    if (!st || !w.driver.decision || w.driver.decision.complete) return;
+    const rules = TS.decisions, incident = w.driver.decision;
+    const next = st.nextStationIndex;
+    const length = trainLength();
+    const exposed = [w.track.tunnels, w.track.bridges].some(list => list?.some(part => st.s >= part.s0 && st.s - length <= part.s1));
+    const marker = w.track.stations[incident.platform];
+    let updated = rules.encounter(incident, {
+      t: st.t, s: st.s, speed: st.v, doorsClosed: st.doorPhase === 'closed', reverse: st.reverse,
+      emergency: st.spadActive || input.lever === LEVER_EB,
+      exposed, platform: next, distance: st.distanceToStop,
+      accessible: st.signalAspect !== 'red' || st.nextSignalDistance > st.distanceToStop,
+    });
+    if (updated.variant && !incident.variant) sfx('gong');
+    if (updated.variant && !updated.choice && st.t >= updated.deadline) {
+      updated = rules.answer(updated, 'timeout', st.t);
+      reportDecision(updated);
+    }
+    const handling = rules.advance(updated, {
+      t: st.t, speed: st.v, platformHere: st.platformIndex,
+      passedPlatform: !!marker && st.s > marker.s + 35 && st.platformIndex !== updated.platform,
+    });
+    if (handling !== incident) {
+      w.driver.decision = handling;
+      snapshotDue = true;
+      if (handling.platformMissed && !incident.platformMissed) toast(t('decisionMissed'), 'bad', 5000, 'decision-action');
+      if (handling.complete && !incident.complete) {
+        if (input.lever < 0 && input.lever > LEVER_EB) input.lever = 0;
+        toast(t('decisionReleased'), 'info', 4000, 'decision-action');
+      }
+    }
+  }
+  function updateDecisionCard() {
+    const incident = world?.driver?.decision, card = $('decisionCard');
+    const active = phase === 'running' && !paused && !rebuilding && incident?.variant && !incident.choice;
+    const show = !!active;
+    card.hidden = !show;
+    document.body.classList.toggle('deciding', show);
+    if (!show) return;
+    const text = t(TS.decisions.CASES[incident.variant].prompt);
+    if ($('decisionPrompt').textContent !== text) $('decisionPrompt').textContent = text;
+    const time = Math.max(0, Math.ceil(incident.deadline - world.state.t)) + ' s';
+    if ($('decisionClock').textContent !== time) $('decisionClock').textContent = time;
+  }
+
+  let doorMonitor = null, monitorExchange = null, monitorCount = 0;
+  let showedDoorMonitorGuide = readStore('ts_door_monitor_seen') === '1';
+  function updateDoorMonitor(now) {
+    const w = world, state = w?.state, ex = w?.exch, panel = $('doorMonitor');
+    const show = !!(phase === 'running' && !paused && !rebuilding && ex?.doors?.length &&
+      ['open', 'warning'].includes(state?.doorPhase) && !ex.finalized);
+    const changed = panel.hidden === show;
+    if (changed) {
+      panel.hidden = !show;
+      document.body.classList.toggle('monitoring-doors', show);
+    }
+    if (!show) {
+      if (changed) monitorExchange = null;
+      return;
+    }
+    if (!doorMonitor) doorMonitor = TS.doorMonitor.create($('doorMonitorCanvas'));
+    if (!doorMonitor) return;
+    if (monitorExchange !== ex) {
+      monitorExchange = ex;
+      doorMonitor.reset();
+      $('doorMonitorGuide').hidden = showedDoorMonitorGuide;
+      if (!showedDoorMonitorGuide) {
+        showedDoorMonitorGuide = true;
+        writeStore('ts_door_monitor_seen', '1');
+      }
+    }
+    const people = w.passengers?.monitorPeople?.() || {};
+    const holding = w.heldDoorsUntil > state.t;
+    const label = holding ? 'doorMonitorHeld' : w.driver.connection === ex.index ? 'doorMonitorConnection'
+      : people.runner ? 'doorMonitorRunner'
+      : w.sim.plan.incidents.some(incident => incident.kind === 'crowd' && incident.station === ex.index) ? 'doorMonitorCrowd' : '';
+    const status = label ? t(label) : '';
+    if ($('doorMonitorStatus').textContent !== status) $('doorMonitorStatus').textContent = status;
+
+    const feed = doorMonitor.draw(now, renderer, scene, {
+      doors: ex.doors, forward: w.carFrames[0].fwd,
+      allowed: [w.model.group, w.passengers?.group, w.infra?.stationObjects?.[ex.index]?.group,
+        w.landscape?.hemi, w.landscape?.sun, w.landscape?.sun?.target, w.landscape?.moon, w.landscape?.moon?.target],
+      hidden: [w.cab?.group], person: holding ? people.held || people.runner : people.runner,
+      low: quality === 'low',
+    });
+    if (!feed) return;
+    w.monitorFeed = feed;
+    if (feed.viewCount !== monitorCount) {
+      monitorCount = feed.viewCount;
+      const labels = $('doorMonitorLabels');
+      labels.style.setProperty('--door-views', String(monitorCount));
+      labels.replaceChildren(...Array.from({ length: monitorCount }, (_, index) =>
+        Object.assign(document.createElement('span'), { textContent: t('doorCamera', { n: index + 1 }) })));
+      $('doorMonitorCanvas').setAttribute('aria-label', t('doorMonitors'));
+    }
+  }
+
   function tickService(dt) {
     const w = world;
     leverRepeat(performance.now());
+    tickDecision(w, w.state);
     simulate(dt);
     const st = w.state;
     if (!st) return;
@@ -1746,6 +1899,10 @@
   /* short contextual coach (save.hints): the same steps as the plain hints, but with the why */
   function hintFor(state) {
     const w = world, st = state.nextStation, coach = !!save.hints;
+    const decision = w.driver.decision;
+    if (decision?.action && !decision.complete && state.doorPhase === 'closed') {
+      return t(decision.action === 'platform' && decision.releaseAt === undefined ? 'decisionTakeCare' : 'decisionBrakeActive');
+    }
     if (!st) return '';
     const atPlatform = state.platformIndex >= 0 && state.v < 0.3;
     const vis = state.doorPhase;
@@ -2284,7 +2441,8 @@
     if (rebuilding || !world) return;
     rebuilding = true;
     const w = world, wasPaused = paused, wasRunning = phase === 'running';
-    const keep = { warmS: w.state ? w.state.s : 0, plans: w.plans, onboard: w.onboard, delivered: w.delivered, boardedTotal: w.boardedTotal, passengerKm: w.passengerKm, riders: w.riders, stopLog: w.stopLog, stops: w.stops, welcomed: true, liveCash: w.liveCash, pendingAnn: w.pendingAnn, clockShift: w.clockShift || 0 };
+    const keep = { driver: w.driver, endTimer: w.endTimer, heldDoorsUntil: w.heldDoorsUntil, warmS: w.state ? w.state.s : 0, plans: w.plans, onboard: w.onboard, delivered: w.delivered, boardedTotal: w.boardedTotal, passengerKm: w.passengerKm, riders: w.riders, stopLog: w.stopLog, stops: w.stops, welcomed: true, liveCash: w.liveCash, pendingAnn: w.pendingAnn, clockShift: w.clockShift || 0 };
+    const exchange = w.exch && !w.exch.finalized ? { ...w.exch, carried: phaseCounts() } : null;
     const demo = w.demo;
     if (wasRunning) paused = true;
     disposeWorld();
@@ -2293,6 +2451,12 @@
       world.state = w.state; world.lights = null;
       safe('pantograph', () => world.model && world.model.setPantograph && world.model.setPantograph(world.cfg.sound === 'diesel' ? 0 : 1));
       if (world.state) placeTrain(world.state.s);
+      if (exchange && world.state?.doorsReleased) {
+        world.exch = exchange;
+        startPlatformExchange(world, exchange);
+        const held = (world.heldDoorsUntil || 0) - world.state.t;
+        if (held > 0) world.passengers?.holdDoor?.(held, exchange.doors);
+      }
       setCamera(camMode);
     } catch (error) { warn('rebuild failed', error); }
     hideLoading();
@@ -2502,6 +2666,11 @@
     }
     if (phase === 'menu' && (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ')) return;
     if (phase === 'running' && camMode === 'platform' && platKey(e, true)) { e.preventDefault(); return; }
+    if (!$('decisionCard').hidden && (normKey(e) === 'j' || normKey(e) === 'k')) {
+      e.preventDefault();
+      if (!e.repeat) answerDecision(normKey(e) === 'j' ? 'stop' : 'platform');
+      return;
+    }
     if (handleKey(normKey(e), e.repeat)) e.preventDefault();
   }
   /* camera 3: arrow left / right walk along the platform, Shift + arrow up / down towards / away from the track (plain up / down stay the lever) */
@@ -2528,6 +2697,8 @@
         else if (world.state) { updateVisuals(dt, world.state, false); demoCamera(dt); }
       }
       if (testMode) trackSettle();
+      updateDecisionCard();
+      safe('door monitors', () => updateDoorMonitor(now));
       renderer.render(scene, camera);
     } catch (error) {
       errorsSeen += 1;
@@ -2770,6 +2941,8 @@
     $('btnFast').addEventListener('click', () => toggleFast());
     $('btnRev').addEventListener('click', () => { if (phase === 'running' && !paused) input.reverseToggle = true; });
     $('btnHelp').addEventListener('click', () => toggleHelp());
+    $('decisionStop').addEventListener('click', () => answerDecision('stop'));
+    $('decisionPlatform').addEventListener('click', () => answerDecision('platform'));
     $('btnOptions').addEventListener('click', () => setDriveOptions($('driveOptions').hidden));
     document.addEventListener('pointerdown', (event) => {
       if (!$('driveOptions').hidden && !event.target.closest('.hud-util')) setDriveOptions(false);

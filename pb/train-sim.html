@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>Zuchsimulator Lëtzebuerg 🚆 – Arcade</title>
-<link rel="stylesheet" href="/pb/train-sim.css?v=33">
+<link rel="stylesheet" href="/pb/train-sim.css?v=34">
 <script src="/pb/train-sim/lock.js?v=2"></script><!-- career lock (rail | tram) before arcade-kit: it may retitle the page, and arcade-kit reads the title -->
 <script src="/pb/arcade-kit.js?v=60" data-arcade-id="train-sim"></script>
 <script src="/pb/bar-name.js?v=1"></script>
@@ -66,6 +66,27 @@
         <div id="wxPop" class="glass wxpop" role="dialog" aria-label="Wieder / Dageszäit" hidden></div>
       </div>
     </div>
+    <section id="decisionCard" aria-labelledby="decisionTitle" hidden>
+      <div>
+        <div class="decision-heading"><b id="decisionTitle" data-t="decisionTitle"></b><span id="decisionClock"></span></div>
+        <p id="decisionPrompt"></p>
+      </div>
+      <div class="decision-actions">
+        <button id="decisionStop" type="button" class="glass chipbtn"><span data-t="decisionStop"></span><kbd>J</kbd></button>
+        <button id="decisionPlatform" type="button" class="glass chipbtn"><span data-t="decisionPlatform"></span><kbd>K</kbd></button>
+      </div>
+    </section>
+    <section id="doorMonitor" aria-labelledby="doorMonitorTitle" hidden>
+      <div class="door-monitor-info">
+        <b id="doorMonitorTitle" data-t="doorMonitors"></b>
+        <p id="doorMonitorGuide" data-t="doorMonitorTeach" hidden></p>
+        <span id="doorMonitorStatus" role="status"></span>
+      </div>
+      <figure id="doorMonitorFeeds">
+        <canvas id="doorMonitorCanvas"></canvas>
+        <div id="doorMonitorLabels" aria-hidden="true"></div>
+      </figure>
+    </section>
     <div id="walkPad" class="walkpad" hidden aria-hidden="true"><i id="walkKnob"></i></div>
     <div id="touchBand">
       <div id="touchLever" class="tpad tlever" role="group" aria-labelledby="tlTitle">
@@ -108,7 +129,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script src="/pb/train-sim/config.js?v=16"></script>
-<script src="/pb/train-sim/copy.js?v=17"></script>
+<script src="/pb/train-sim/copy.js?v=18"></script>
 <script src="/pb/train-sim/crossing-roads.js?v=14"></script>
 <script src="/pb/train-sim/overbridges.js?v=3"></script>
 <script src="/pb/train-sim/station-surround.js?v=16"></script>
@@ -164,13 +185,15 @@
 <script src="/pb/lux-tram-model.js?v=1"></script>
 <script src="/pb/train-sim/trains.js?v=23"></script>
 <script src="/pb/train-sim/cab.js?v=23"></script>
-<script src="/pb/train-sim/passengers.js?v=6"></script>
+<script src="/pb/train-sim/passengers.js?v=7"></script>
 <script src="/pb/train-sim/audio.js?v=5"></script>
 <script src="/pb/train-sim/sim.js?v=17"></script>
 <script src="/pb/train-sim/career.js?v=10"></script>
-<script src="/pb/train-sim/resume.js?v=4"></script>
+<script src="/pb/train-sim/decisions.js?v=1"></script>
+<script src="/pb/train-sim/door-monitor.js?v=1"></script>
+<script src="/pb/train-sim/resume.js?v=5"></script>
 <script src="/pb/train-sim/menu.js?v=20"></script>
 <script src="/pb/train-sim/fallback.js?v=3"></script>
-<script src="/pb/train-sim.js?v=44"></script>
+<script src="/pb/train-sim.js?v=45"></script>
 </body>
 </html>

@@ -707,3 +707,43 @@ body.touch.driving #touchBand{
 #hud #touchBand #tbEb{min-width:65px;background:#3a2326;border-color:#b87272}
 #hud #touchBand #tbEb.on{background:#883831}
 body.touch.driving #walkPad{position:absolute;left:12px;bottom:calc(var(--drive-touch) + 10px)}
+
+/* These temporary panels take their own space only while needed. */
+body.driving #game{--drive-decision:0px;--drive-monitor:0px}
+body.driving.deciding #game{--drive-decision:80px}
+body.driving.monitoring-doors #game{--drive-monitor:104px}
+body.driving #world{top:calc(var(--drive-top) + var(--drive-decision));height:calc(100% - var(--drive-top) - var(--drive-touch) - var(--drive-decision) - var(--drive-monitor))}
+body.driving #game #msgStack{top:calc(var(--drive-top) + var(--drive-decision) + 6px)}
+#decisionCard,#doorMonitor{
+  position:absolute;inset-inline:0;color:var(--drive-ink);text-shadow:none;
+  padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
+}
+#decisionCard{
+  top:var(--drive-top);height:var(--drive-decision);display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#242520;border-block-end:1px solid #6f6045;
+}
+.decision-heading{display:flex;align-items:baseline;gap:9px;color:#ffd483;font-size:13px}
+#decisionClock{padding:1px 5px;border:1px solid #816c46;border-radius:4px;font:650 12px var(--mono,monospace)}
+#decisionPrompt{margin:4px 0 0;font-size:13px;line-height:1.2}
+.decision-actions{display:flex;gap:7px;flex-shrink:0;pointer-events:auto}
+#hud .decision-actions button.chipbtn{background:#2c332e;border:1px solid #a79876;border-radius:7px;color:#fff4db;gap:7px;white-space:nowrap;box-shadow:none}
+#hud .decision-actions button.chipbtn:is(:hover,:focus-visible){background:#444c41}
+.decision-actions kbd{font:650 10px var(--mono,monospace);padding:1px 3px;border:1px solid #a79876;border-radius:3px}
+body.touch .decision-actions kbd{display:none}
+#doorMonitor{
+  bottom:var(--drive-touch);height:var(--drive-monitor);display:flex;align-items:center;justify-content:center;gap:12px;
+  border-block:1px solid #41505c;background:#19232c;
+}
+.door-monitor-info{width:181px;max-width:29%;font-size:13px;line-height:1.25}
+.door-monitor-info p{font-size:11px;color:var(--drive-secondary);margin:3px 0}
+#doorMonitorStatus{display:block;color:#ffda8b;font-size:11px;margin-top:3px}
+#doorMonitorFeeds{position:relative;display:grid;place-items:center;height:90px;max-width:70%;margin:0;border:1px solid #667587;overflow:hidden;border-radius:6px;background:#11171d}
+#doorMonitorCanvas{display:block;width:auto;max-width:100%;height:auto;max-height:88px}
+#doorMonitorLabels{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--door-views,4),minmax(0,1fr));align-items:end}
+#doorMonitorLabels span{height:100%;display:flex;align-items:end;padding:4px 6px;background:linear-gradient(transparent 78%,#101921c9);font-size:10px;font-weight:650}
+#doorMonitorLabels span+span{border-left:1px solid #8392a0}
+@media (max-width:900px){
+  #decisionPrompt{font-size:12px}
+  .decision-actions{gap:4px}
+  #hud .decision-actions button.chipbtn{padding-inline:6px;font-size:12px}
+}

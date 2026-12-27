@@ -173,7 +173,7 @@
     const people = [];
     for (let i = 0; i < cap; i++) people.push({ slot: i, active: false });
     let highSlot = -1, colorsDirty = false, rainOn = false, clock = 0;
-    let plat = null, ex = null;
+    let plat = null, ex = null, doorHolder = null;
     let hooks = {};   // { onBoard(door), onAlight(door) }: the saloon (cabin) follows the people who really get on / off
     const fire = (name, door) => { try { if (hooks[name]) hooks[name](door); } catch (e) { console.warn('[Lokféierer] passengers hook ' + name, e); } };
     const counters = { alighted: 0, boarded: 0, alightingTotal: 0, boardingTotal: 0 };
@@ -390,7 +390,7 @@
         slot: idx, active: true, kind, s, o, yOff: 0, segLen: 1, yaw: 0, fs: 0, fo: -1, mode: 'idle', then: 'idle', path: [], pi: 0, door: null,
         sc: kid ? rnd(0.62, 0.76) : rnd(0.93, 1.06), kid, speed: 0, base: rnd(WALK_SPEED[0], WALK_SPEED[1]) * (kid ? 0.85 : 1), run: 0, phase: rnd(0, 6.28), mv: 0, ph: rnd(0, 100),
         idleKind: chance(0.3) ? 1 : chance(0.4) ? 2 : 0, hasCase, hasPack, hasUmb: chance(0.55), hasHat, long, shorts: !kid && chance(0.12), lean: 0,
-        skin: pick(SKIN), hair: pick(HAIR), shirt: pick(SHIRT), trouser: pick(TROUSER), bag: pick(BAG), umbCol: pick(BRIGHT), hatCol: pick(SHIRT),
+        skin: pick(SKIN), hair: pick(HAIR), shirt: (o2 && o2.shirt) || pick(SHIRT), trouser: pick(TROUSER), bag: pick(BAG), umbCol: pick(BRIGHT), hatCol: pick(SHIRT),
       };
       p.speed = p.base;
       if (hasCase) p.base *= 0.92;
@@ -417,7 +417,7 @@
     function clear() {
       for (let i = 0; i < cap; i++) if (people[i].active) freePerson(people[i]);
       highSlot = -1; refreshCounts();
-      ex = null;
+      ex = null; doorHolder = null;
       counters.alighted = counters.boarded = counters.alightingTotal = counters.boardingTotal = 0;
     }
 
@@ -540,7 +540,7 @@
       const alighting = Math.max(0, Math.round(spec.alighting || 0)), boarding = Math.max(0, Math.round(spec.boarding || 0));
       counters.alighted = 0; counters.boarded = 0; counters.alightingTotal = alighting; counters.boardingTotal = boarding;
       // a late runner is a rare treat, not a fixture of every stop (Ian: 'always one passenger ~25 s after the others')
-      const runners = boarding >= 8 && chance(RUNNER_CHANCE) ? 1 : 0;
+      const runners = (boarding > 0 && spec?.runner) || (boarding >= 8 && chance(RUNNER_CHANCE)) ? 1 : 0;
       ex = {
         active: true, stopped: false, doors, t: 0, alightLeft: alighting, runnersLeft: runners, toBoard: boarding - runners, go: false, releaseAt: -1, inflowLeft: 0, inflowT: 0, completed: false,
       };
@@ -596,7 +596,7 @@
       const dist = (e2) => { const en = exitEntry(e2)[plat.tram ? 2 : 1]; return Math.min(...ex.doors.map((d) => Math.abs(d.s - en.s))); };
       const usable = plat.tram ? plat.exits.filter((q) => q.usable) : [], e = (usable.length ? usable : plat.exits).slice().sort((a, b) => dist(a) - dist(b))[0];
       const entry = exitEntry(e);
-      const p = makePerson('runner', entry[0].s, entry[0].o);
+      const p = makePerson('runner', entry[0].s, entry[0].o, { adult: true, shirt: 0xc98b3e });
       const di = nearestDoorIdx(entry[plat.tram ? 2 : 1].s, entry[plat.tram ? 2 : 1].o, 0.2);
       const d = ex.doors[di];
       if (!p) { counters.boarded++; return; }
@@ -604,6 +604,38 @@
       const front = doorPoint(d, 0.7, rnd(-0.3, 0.3)), thr = doorPoint(d, 0.25, 0), inside = doorPoint(d, -0.9, 0);
       setPath(p, entry.slice(1).concat([front, thr, inside]), 'enter', RUN_SPEED);
     }
+    function holdDoor(seconds, rawDoors = []) {
+      if (!plat) return;
+      const doors = ex?.doors || buildDoors(rawDoors);
+      if (!doors.length) return;
+      releaseDoorHolder();
+      const door = doors[Math.floor(doors.length / 2)];
+      const spot = doorPoint(door, 0.6, 0);
+      const person = makePerson('crowd', spot.s, spot.o, { adult: true, shirt: 0x488a96 })
+        || people.find(p => p.active && p.kind === 'crowd');
+      if (!person) return;
+      person.s = spot.s; person.o = spot.o;
+      person.mode = 'idle'; person.idleKind = 0; person.hasUmb = false; person.hasCase = false;
+      person.holdingDoor = true; person.holdUntil = clock + seconds;
+      faceAtDoor(person, door);
+      doorHolder = person;
+    }
+    function releaseDoorHolder() {
+      if (doorHolder?.active) freePerson(doorHolder);
+      doorHolder = null;
+    }
+    function lateRunner() {
+      for (let i = 0; i <= highSlot; i++) {
+        const p = people[i];
+        if (p.active && p.kind === 'runner' && p.entDoor && p.o > p.entDoor.o + 0.35 && Number.isFinite(p.wx)) return p;
+      }
+      return null;
+    }
+    function monitorPeople() {
+      const position = p => p && Number.isFinite(p.wx) ? new THREE.Vector3(p.wx, p.wy, p.wz) : null;
+      return { runner: position(lateRunner()), held: position(doorHolder) };
+    }
+
     function releaseFromQueue(d) {
       const p = d.queue[0];
       if (p && p.mode === 'queue') {
@@ -770,6 +802,7 @@
       if (umbOn) { armR = -0.7; rzR = 0.04; bendR = 0; }
       else if (p.hasCase) { armR = armR * 0.15 - 0.3; bendR = -0.1; }
       if (umbOn && p.hasCase) armL = armL * 0.15 - 0.3;
+      if (p.holdingDoor) { armR = -1.35; bendR = -0.25; }
       // base matrix
       eU.set(lean, p.yaw, 0, 'YXZ');
       qQ.setFromEuler(eU);
@@ -831,7 +864,11 @@
       clock += dt;
       if (!plat) return;
       exchangeStep(dt);
-      for (let i = 0; i <= highSlot; i++) { const p = people[i]; if (p.active) { separate(p, dt); advance(p, dt); } }
+      if (doorHolder && clock >= doorHolder.holdUntil) releaseDoorHolder();
+      for (let i = 0; i <= highSlot; i++) {
+        const p = people[i];
+        if (p.active && !p.holdingDoor) { separate(p, dt); advance(p, dt); }
+      }
       for (let i = 0; i <= highSlot; i++) { const p = people[i]; if (p.active) writePerson(p, clock); }
       if (colorsDirty) { MESHES.forEach((m) => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); colorsDirty = false; }
       refreshCounts();
@@ -1076,7 +1113,7 @@
     }
     if (isCabin) return buildCabinApi();
 
-    return { spawnPlatform, startExchange, stopExchange, update, stats, clear, dispose, setRain, kinds, feet, platformInfo, setCabinHooks: (h) => { hooks = h || {}; }, get visible() { return activeCount(); }, get capacity() { return cap; } };
+    return { group, spawnPlatform, startExchange, stopExchange, holdDoor, releaseDoorHolder, monitorPeople, update, stats, clear, dispose, setRain, kinds, feet, platformInfo, setCabinHooks: (h) => { hooks = h || {}; }, get visible() { return activeCount(); }, get capacity() { return cap; } };
   }
 
   TS.passengers = { create };

@@ -148,6 +148,11 @@
     if (!out.sim) return reject('sim');
     out.world = normalizeWorld(raw.w, out.tt.length);
     if (!out.world) return reject('world');
+    const driver = isObj(raw.dr) ? raw.dr : {};
+    const maxStop = out.tt.length - 1;
+    const rushed = Array.isArray(driver.rushed) ? driver.rushed.filter(i => Number.isInteger(i) && i >= 0 && i <= maxStop) : [];
+    out.driver = { rushed: [...new Set(rushed)].slice(0, out.tt.length), connection: int(driver.connection, -1, maxStop, -1),
+      decision: TS.decisions?.restore(driver.decision) || null };
     return { snap: out };
   }
 
