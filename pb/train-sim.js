@@ -1875,16 +1875,13 @@
       showDriveMessage();
     }
     pointAtLessonControl(step);
-    document.querySelectorAll('.lesson-focus').forEach(el => {
-      if (!LESSON_TARGETS[step]?.includes(el.id)) el.classList.remove('lesson-focus');
-    });
+    const key = step ? 'lesson' + step + (touchUi && ['Doors', 'Close', 'Power', 'Brake', 'Arrival', 'Timetable'].includes(step) ? 'Touch' : '') : '';
+    if (panel.dataset.key === key) return;
+    panel.dataset.key = key;
+    document.querySelectorAll('.lesson-focus').forEach(el => el.classList.remove('lesson-focus'));
     if (!step) return;
     for (const id of LESSON_TARGETS[step]) $(id).classList.add('lesson-focus');
-    const key = 'lesson' + step + (touchUi && ['Doors', 'Close', 'Power', 'Brake', 'Arrival', 'Timetable'].includes(step) ? 'Touch' : '');
-    if (panel.dataset.key !== key) {
-      panel.dataset.key = key;
-      $('lessonLine').textContent = t(key);
-    }
+    $('lessonLine').textContent = t(key);
   }
 
   function tickService(dt) {
