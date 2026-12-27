@@ -96,8 +96,7 @@
   /* ------------------------------------------------------------ state */
   const isTouch = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer:coarse)').matches;
   /* touch controls (lever + buttons) and the touch wording of the hints: on while the main pointer is a finger (iPad), or after the first real touch */
-  const phonePreview = new URLSearchParams(location.search).get('phone') === '1';
-  let touchUi = phonePreview || matchMedia('(pointer:coarse)').matches;
+  let touchUi = matchMedia('(pointer:coarse)').matches;
   let touchHintShown = false;
   /* Graphics level: the shared Arcade setting (pb/gfx-quality.js, "Grafik": auto = low on iPads). The old per-game choice (Q key) moves over once. */
   const GFX = window.ArcadeGfx || null;
@@ -149,9 +148,7 @@
     return screenSide < PHONE_MIN_SIDE || (isTouch && Math.min(innerWidth, innerHeight) < PHONE_MIN_VIEW);
   }
   function checkDevice() {
-    const preview = phonePreview && isPhone();
-    document.body.classList.toggle('phone-preview', preview);
-    const phone = !preview && isPhone();
+    const phone = isPhone();
     $('phoneBlock').hidden = !phone;
     if (phone && phase === 'running') pauseGame(true);
     if (phone) return;
