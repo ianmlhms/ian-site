@@ -747,3 +747,8 @@ body.touch .decision-actions kbd{display:none}
   .decision-actions{gap:4px}
   #hud .decision-actions button.chipbtn{padding-inline:6px;font-size:12px}
 }
+#lessonPanel{position:absolute;top:calc(var(--drive-top) + 32px);left:12px;max-width:min(520px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:7px 10px;background:#172539f5;border:1px solid #84aec9;border-radius:8px;color:#fff;font-size:13px}
+#lessonPanel button{pointer-events:auto;white-space:nowrap}
+#hud .lesson-focus{outline:2px solid #ffd483;outline-offset:3px}
+#driveFeedback h3{margin:0 0 2px}
+#driveScoreTotal{font-weight:750;margin-bottom:8px}

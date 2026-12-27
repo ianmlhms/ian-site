@@ -621,6 +621,7 @@
           h('span', { class: 'go', 'aria-hidden': 'true', text: '▶' }), h('b', { text: t('modeCareer') }), h('small', { text: t(ctx.career === 'tram' ? 'modeCareerDescTram' : 'modeCareerDesc') }), h('span', { class: 'sub', text: careerSub })),
         h('button', { type: 'button', class: 'ts-menu__mode ts-menu__mode--endless', disabled: !endlessList.length, 'data-fid': 'mode-endless', 'data-test': 'mode-endless', on: { click: () => doStart('endless') } },
           h('span', { class: 'go', 'aria-hidden': 'true', text: '∞' }), h('b', { text: t('modeEndless') }), h('small', { text: t(ctx.career === 'tram' ? 'modeEndlessDescTram' : 'modeEndlessDesc') }), h('span', { class: 'sub', text: pick(train.name) + ' · ×' + C.economy.endlessMultiplier }))),
+      h('button', { type: 'button', class: 'ts-menu__btn', 'data-test': 'mode-lesson', on: { click: () => callHost('onStart', 'lesson') } }, t('lessonTitle')),
       h('div', { class: 'ts-menu__order', 'aria-label': t(endlessRoutesKey) }, h('span', { text: t(endlessRoutesKey) }),
         endlessList.map((id, i) => h('span', { class: 'chip' }, (i ? '→ ' : '') + chipLabel(id)))),
     ];

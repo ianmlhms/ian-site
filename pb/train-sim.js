@@ -262,11 +262,13 @@
     else if (window.__pbSaveNow) safe('save to arcade', () => window.__pbSaveNow(clean));   // also arrives while the page closes
     else postToHost({ __pbSave: 1, data: clean });
   }
+  let seenCareerSave = false;
   function mergeIncoming(data) {
     if (ARCADE_TEST) return;   // never mix a real save into the unlocked test state
     if (!data || typeof data !== 'object' || Array.isArray(data)) return;
     const merged = safe('career merge', () => TS.career.merge(save, data), null);
     if (!merged) return;
+    seenCareerSave = true;
     save = safe('career lock', () => TS.career.applyLock(merged), merged);   // a cloud save may have been left on the other career
     if (phase === 'menu') renderMenu();
   }
@@ -346,7 +348,7 @@
 
   function snapshotReady() {
     const w = world;
-    return !!(TS.resume && w && !w.demo && !w.finished && w.state && phase === 'running' && !rebuilding && snapshotArmed);
+    return !!(TS.resume && w && !w.demo && !w.finished && w.state && phase === 'running' && !rebuilding && snapshotArmed && !w.lesson);
   }
   function buildSnapshot() {
     const w = world;
@@ -524,7 +526,7 @@
     if (resume.plan.pass.some((i) => i <= 0 || i >= n - 1) || resume.plan.incidents.some((x) => x.station !== undefined && x.station >= n)) throw resumeInvalid('plan');
   }
 
-  async function buildWorld({ routeId, trainId, sim = null, env = null, demo = false, keepState = null, resume = null, abortIf = null }) {
+  async function buildWorld({ routeId, trainId, sim = null, env = null, demo = false, keepState = null, resume = null, lesson = false, abortIf = null }) {
     const routeDef = routeDefOf(routeId);
     if (!routeDef) throw new Error('Unknown route ' + routeId);
     const cfg = effectiveTrain(trainId);
@@ -540,8 +542,14 @@
     if (!isLux && TS.realLine && TS.realLine.preload) await safe('real line preload', () => TS.realLine.preload(routeDef), Promise.resolve());   // scenery data of the Mosel line (rivers, relief, land, roads)
     if (!isLux && TS.stationSurround && TS.stationSurround.preload) await safe('station surround preload', () => TS.stationSurround.preload(routeDef.stations, routeDef.id), Promise.resolve());   // real surroundings of stations (patch data), before the track is built
     if (abortIf && abortIf()) return null;
-    const track = build('track', 'build', [routeDef]);
+    let track = build('track', 'build', [routeDef]);
     if (!track) throw new Error('Track build failed');
+    if (lesson || keepState?.lesson) {
+      const stations = track.stations.slice(0, track.kind === 'tram' ? 3 : 2);
+      const end = stations.at(-1).platformEnd;
+      track = { ...track, stations, passFixed: [], signals: track.signals.filter(signal => signal.s <= end) };
+    }
+
     // the scenery half of the first station patch (about 150 kB gzip): waited for at most 6 s, the rest streams in ahead of the train (station-surround.js)
     if (!isLux && TS.stationSurround && TS.stationSurround.heavyNear) {
       const s0 = resume ? resume.sim.s : keepState && keepState.warmS !== undefined ? keepState.warmS : track.stations && track.stations[0] ? track.stations[0].s : 0;
@@ -589,10 +597,10 @@
     safe('landscape warm', () => landscape && landscape.warm && landscape.warm(warmS));
     if (waitTiles) await waitForStartTiles(landscape, warmS, 0.52, 0.96);
     const clockStart = resume ? resume.clock0 : Math.floor(environment.hour * 4) * 900;
-    const plan = sim ? sim.plan : demo ? null : resume ? resume.plan : (forcedPlan || safe('planService', () => TS.sim.planService(track, cfg, { services: careerState(trainId).services || 0, rng: rand, varied: !calmServices }), null));
+    const plan = sim ? sim.plan : demo ? null : lesson ? { pattern: 'RB', pass: [], tsr: [], incidents: [] } : resume ? resume.plan : (forcedPlan || safe('planService', () => TS.sim.planService(track, cfg, { services: careerState(trainId).services || 0, rng: rand, varied: !calmServices }), null));
     forcedPlan = null;
     const serviceSeed = sim || resumeSim ? null : Math.floor(rand() * 1e9);
-    const simulation = sim || resumeSim || TS.sim.create({ train: cfg, track, options: { clockStart, seed: serviceSeed, plan: plan || undefined, ...(calmServices ? { holdChance: 0 } : {}) } });
+    const simulation = sim || resumeSim || TS.sim.create({ train: cfg, track, options: { clockStart, seed: serviceSeed, plan: plan || undefined, ...((calmServices || lesson) ? { holdChance: 0 } : {}) } });
     safe('temp boards', () => { if (infra && infra.addTempBoard && simulation.plan) simulation.plan.tsr.forEach((r) => infra.addTempBoard(r.s0, r.kmh, r.s1)); });
     const nightish = environment.hour < 6.3 || environment.hour > 19.3;
     if (abortIf && abortIf()) {   // the menu backdrop is no longer wanted (a service started meanwhile): drop it without touching the global world
@@ -602,11 +610,11 @@
     const alreadyDriven = ['rail', 'tram'].some(id => save[id].services > 0 || save[id].lifetime > 0);
     const driver = resumeWorld && resume.driver ? resume.driver : {
       rushed: [], connection: -1,
-      decision: !sim && !demo && !resume && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
+      decision: !sim && !demo && !resume && !lesson && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
     };
     world = {
       routeId, trainId, routeDef, cfg, track, landscape, infra, obstacleRoots, model, cab, passengers, cabin, sim: simulation, env: environment,
-      driver, state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
+      lesson: lesson ? { step: 0 } : null, driver, state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
       aspects: new Map(), crossingClosed: new Map(), wheelAngle: 0, lights: nightish || environment.weather !== 'clear', 
       lightMode: null, lightLevel: 0, darkK: 0, tunnelK: 0, wipe: { cycles: 0, wet: 0 }, endTimer: -1, finished: false, departedAt: new Map(), announcedFor: -1, lastDoorSent: -1, lastDoorSide: '', lastBeacon: 0,
       stopLog: [], stops: {}, carFrames: [], platformCam: null, tracksideCam: null, welcomed: false, liveCash: 0, lastTod: environment.hour, spawnedFor: -1,
@@ -1822,6 +1830,42 @@
     }
   }
 
+  const LESSON_STEPS = ['Doors', 'Close', 'Power', 'Limit', 'Signal', 'Brake', 'Marker', 'Arrival', 'Timetable'];
+  function advanceLesson(w, st) {
+    const lesson = w.lesson;
+    if (!lesson || lesson.skipped) return;
+    const checks = [
+      () => st.doorPhase === 'open',
+      () => st.doorPhase === 'closed',
+      () => st.v > 2,
+      () => st.v > 6 && !st.overspeed,
+      () => st.nextSignalDistance > 50 || st.signalAspect !== 'red',
+      () => st.distanceToStop < 450 && (st.lever < 0 || st.v < 0.1),
+      () => st.platformIndex > 0 && st.v < 0.3,
+      () => st.platformIndex > 0 && st.doorPhase === 'open',
+    ];
+    if (checks[lesson.step]?.()) lesson.step++;
+  }
+  function renderLesson() {
+    const lesson = world?.lesson, panel = $('lessonPanel');
+    const step = lesson && !lesson.skipped && phase === 'running' && !paused ? LESSON_STEPS[lesson.step] : null;
+    panel.hidden = !step;
+    const targets = {
+      Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail'], Limit: ['limitSign'],
+      Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['tbTimetable'],
+    };
+    document.querySelectorAll('.lesson-focus').forEach(el => {
+      if (!targets[step]?.includes(el.id)) el.classList.remove('lesson-focus');
+    });
+    if (!step) return;
+    for (const id of targets[step]) $(id).classList.add('lesson-focus');
+    const key = 'lesson' + step + (touchUi && ['Doors', 'Close', 'Power', 'Brake', 'Arrival', 'Timetable'].includes(step) ? 'Touch' : '');
+    if (panel.dataset.key !== key) {
+      panel.dataset.key = key;
+      $('lessonLine').textContent = t(key);
+    }
+  }
+
   function tickService(dt) {
     const w = world;
     leverRepeat(performance.now());
@@ -1833,7 +1877,8 @@
     armSnapshot(st);
     if (snapshotDue) { snapshotDue = false; saveSnapshotNow(); }
     managePlatformPeople(st);
-    if (w.endTimer >= 0 && !w.finished) {
+    advanceLesson(w, st);
+    if (w.endTimer >= 0 && !w.finished && (!w.lesson || w.lesson.skipped || w.lesson.step >= 9)) {
       w.endTimer += dt;
       const c = currentExchangeCounts();
       if (w.endTimer > END_EXCHANGE_MIN_S && ((c && c.done) || w.endTimer > END_EXCHANGE_MAX_S)) finishService();
@@ -2106,6 +2151,7 @@
     });
     $('ttBody').replaceChildren(table);
     box.hidden = false;
+    if (world.lesson?.step === 8) world.lesson.step = 9;
   }
   function pauseGame(silent, byHelp) {
     if (phase !== 'running' || paused) return;
@@ -2179,6 +2225,11 @@
     w.finished = true;
     finalizeExchange();
     const res = buildResult();
+    if (w.lesson) {
+      phase = 'summary';
+      showSummary(res, { cash: 0, points: 0, breakdown: [] }, -1, save.career);
+      return;
+    }
     let reward = null, rankUp = -1, careerPlayed = save.career;
     const done = safe('completeService', () => TS.career.completeService(save, res, mode), null);
     if (done) { save = done.save; reward = done.reward; rankUp = done.rankUp; careerPlayed = done.career || careerPlayed; }
@@ -2216,7 +2267,7 @@
     closeWxPop();
     disposeWorld();
     try {
-      await buildWorld({ routeId, trainId, resume: opts.resume || null });
+      await buildWorld({ routeId, trainId, resume: opts.resume || null, lesson: !!opts.lesson });
     } catch (error) {
       if (opts.resume && error && error.resumeInvalid) {   // a broken or tampered snapshot: gone, quietly
         console.warn('[Lokféierer] saved service discarded: ' + error.message);
@@ -2246,6 +2297,7 @@
     safe('Arcade.startRun', () => window.Arcade.startRun());
     serviceStartedAt = performance.now();
     phase = 'running';
+    if (world.lesson && !ARCADE_TEST) writeStore('ts_lesson_seen', '1');
     updateHud(true);
     if (opts.resume) {
       snapshotArmed = true;
@@ -2340,6 +2392,11 @@
   /* ------------------------------------------------------------ menu glue */
   function startFromMenu(modeIn, routeId, trainId) {
     if (phase !== 'menu') return;
+    if (modeIn === 'lesson' || (!testMode && !ARCADE_TEST && !seenCareerSave && !readStore('ts_lesson_seen'))) {
+      const tram = save.career === 'tram';
+      startService(tram ? 'luxtram-stad' : 'west', tram ? 'tram' : 'emu', 'career', { lesson: true });
+      return;
+    }
     const m = /endl/i.test(String(modeIn)) ? 'endless' : 'career';
     const current = save[save.career] || EMPTY_CAREER;
     const tid = trainId || current.train, rid = routeId || current.route;
@@ -2460,7 +2517,7 @@
     if (rebuilding || !world) return;
     rebuilding = true;
     const w = world, wasPaused = paused, wasRunning = phase === 'running';
-    const keep = { driver: w.driver, endTimer: w.endTimer, heldDoorsUntil: w.heldDoorsUntil, warmS: w.state ? w.state.s : 0, plans: w.plans, onboard: w.onboard, delivered: w.delivered, boardedTotal: w.boardedTotal, passengerKm: w.passengerKm, riders: w.riders, stopLog: w.stopLog, stops: w.stops, welcomed: true, liveCash: w.liveCash, pendingAnn: w.pendingAnn, clockShift: w.clockShift || 0 };
+    const keep = { lesson: w.lesson, driver: w.driver, endTimer: w.endTimer, heldDoorsUntil: w.heldDoorsUntil, warmS: w.state ? w.state.s : 0, plans: w.plans, onboard: w.onboard, delivered: w.delivered, boardedTotal: w.boardedTotal, passengerKm: w.passengerKm, riders: w.riders, stopLog: w.stopLog, stops: w.stops, welcomed: true, liveCash: w.liveCash, pendingAnn: w.pendingAnn, clockShift: w.clockShift || 0 };
     const exchange = w.exch && !w.exch.finalized ? { ...w.exch, carried: phaseCounts() } : null;
     const demo = w.demo;
     if (wasRunning) paused = true;
@@ -2716,6 +2773,7 @@
         else if (world.state) { updateVisuals(dt, world.state, false); demoCamera(dt); }
       }
       if (testMode) trackSettle();
+      renderLesson();
       updateDecisionCard();
       safe('door monitors', () => updateDoorMonitor(now));
       renderer.render(scene, camera);
@@ -2960,6 +3018,10 @@
     $('btnFast').addEventListener('click', () => toggleFast());
     $('btnRev').addEventListener('click', () => { if (phase === 'running' && !paused) input.reverseToggle = true; });
     $('btnHelp').addEventListener('click', () => toggleHelp());
+    $('skipLesson').addEventListener('click', () => {
+      if (world?.lesson) world.lesson.skipped = true;
+      renderLesson();
+    });
     $('decisionStop').addEventListener('click', () => answerDecision('stop'));
     $('decisionPlatform').addEventListener('click', () => answerDecision('platform'));
     $('btnOptions').addEventListener('click', () => setDriveOptions($('driveOptions').hidden));
@@ -2981,7 +3043,7 @@
       pad.addEventListener('pointerup', stop); pad.addEventListener('pointercancel', stop); pad.addEventListener('lostpointercapture', stop); }
     $('btnInside').addEventListener('click', (e) => { pressInside(); if (e.detail !== 0) $('btnInside').blur(); });
     $('sumMenu').addEventListener('click', returnToMenu);
-    $('sumAgain').addEventListener('click', () => { if (phase === 'summary' && world && !world.demo) startService(world.routeId, world.trainId, mode); });
+    $('sumAgain').addEventListener('click', () => { if (phase === 'summary' && world && !world.demo) startService(world.routeId, world.trainId, mode, { lesson: !!world.lesson }); });
     $('ttClose').addEventListener('click', () => { $('ttScreen').hidden = true; });
     $('btnMenu').addEventListener('click', (e) => { setDriveOptions(false); if (phase === 'running' && !paused) pauseGame(); if (e.detail !== 0) $('btnMenu').blur(); });
     try { window.Arcade.onMute((value) => applyMute(value)); window.Arcade.onRestart(() => { if (world && !world.demo && (phase === 'running' || phase === 'summary')) startService(world.routeId, world.trainId, mode); else if (phase === 'menu') { renderMenu(); refreshDemoSoon(); } }); }
