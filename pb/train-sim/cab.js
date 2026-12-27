@@ -580,6 +580,18 @@
       buckets[bucket].push(g);
     };
     const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+    const bevelBox = (w, h, d, edge) => {
+      const x = w / 2 - edge, z = d / 2 - edge, depth = h - 2 * edge;
+      const shape = new T.Shape();
+      shape.moveTo(-x, -z);
+      shape.lineTo(x, -z);
+      shape.lineTo(x, z);
+      shape.lineTo(-x, z);
+      shape.closePath();
+      return new T.ExtrudeGeometry(shape, {
+        depth, bevelEnabled: true, bevelSize: edge, bevelThickness: edge, bevelSegments: 1,
+      }).translate(0, 0, -depth / 2).rotateX(-Math.PI / 2);
+    };
     const cyl = (rt, rb, h, seg) => new T.CylinderGeometry(rt, rb, h, seg || 20);
     const compose = (px, py, pz, rx, ry, rz) => new T.Matrix4().compose(
       new T.Vector3(px, py, pz), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0, 'XYZ')), new T.Vector3(1, 1, 1));
@@ -748,7 +760,11 @@
     }
 
     /* side blocks of the real consoles (speaker / junction boxes at the corners of the desk) */
-    for (const b of S.blocks || []) deskBox('matte', b.w, b.h, b.d, clamp(b.x, -hw - 0.02, hw + 0.02), b.u, b.color, 0);
+    for (const b of S.blocks || []) {
+      const x = clamp(b.x, -hw - 0.02, hw + 0.02);
+      const shadow = new T.Color(b.color).multiplyScalar(0.55);
+      addTo('matte', bevelBox(b.w, b.h, b.d, 0.009), deskM(x, b.u, b.h / 2), b.color, '#' + shadow.getHexString());
+    }
 
     /* ---- speedometer dials ------------------------------------------------------------------ */
     const dialCanvasSize = isLow ? 256 : 512;
@@ -1037,12 +1053,13 @@
 
     // door buttons (square, lit)
     const doorMats = {}, doorMeshes = {};
+    const doorGeometry = geo(S.hood ? box(0.054, 0.016, 0.044) : bevelBox(0.054, 0.016, 0.044, 0.003));
     for (const side of ['left', 'right']) {
       const x = side === 'left' ? doorLX : doorX;
       deskBox('matte', 0.074, 0.01, 0.062, x, btnU, S.trim, 0);
       const m = hoverMat(side === 'left' ? 'doorLeft' : 'doorRight', mat(new T.MeshStandardMaterial({ color: '#2a8a4c', emissive: '#55ff8a', emissiveIntensity: 0.05, roughness: 0.3 })));
       doorMats[side] = m;
-      const lens = new T.Mesh(geo(box(0.054, 0.016, 0.044)), m);
+      const lens = new T.Mesh(doorGeometry, m);
       lens.position.set(x, 0.018, btnU);
       deskGroup.add(lens);
       deskSticker(STK.door, x, stickerU, 0.0025);
@@ -1141,7 +1158,7 @@
     deskSticker(STK.parking, parkingX, stickerU);
     const announceMat = hoverMat('announce', mat(new T.MeshStandardMaterial({ color: '#2a5fa8', emissive: '#5aa8ff', emissiveIntensity: 0.05, roughness: 0.3 })), 0.7);
     deskBox('matte', 0.07, 0.01, 0.06, announceX, btnU, S.trim, 0);
-    const announceLens = new T.Mesh(geo(box(0.05, 0.016, 0.042)), announceMat);
+    const announceLens = new T.Mesh(geo(S.hood ? box(0.05, 0.016, 0.042) : bevelBox(0.05, 0.016, 0.042, 0.003)), announceMat);
     announceLens.position.set(announceX, 0.018, btnU);
     deskGroup.add(announceLens);
     deskSticker(STK.announce, announceX, stickerU);
