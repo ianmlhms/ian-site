@@ -752,3 +752,4 @@ body.touch .decision-actions kbd{display:none}
 #hud .lesson-focus{outline:2px solid #ffd483;outline-offset:3px}
 #driveFeedback h3{margin:0 0 2px}
 #driveScoreTotal{font-weight:750;margin-bottom:8px}
+#lessonTarget{position:absolute;width:32px;height:26px;transform:translate(-50%,-50%);border:2px solid #ffd483;border-radius:8px;box-shadow:0 0 0 2px #172539ad}

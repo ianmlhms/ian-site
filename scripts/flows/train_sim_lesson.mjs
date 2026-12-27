@@ -1,0 +1,57 @@
+import { runIfMain } from './lib.mjs';
+import { simOnPage } from '../zuch/zlib.mjs';
+
+export const flow = {
+  name: 'train-sim-lesson',
+  fullChromium: true,
+  viewport: { width: 1440, height: 820 },
+  async run(h) {
+    const { page, errors } = await simOnPage(h.page, h.origin, { quality: 'low' });
+    const step = n => page.waitForFunction(n => __tsTest.internals().world?.lesson?.step === n, n);
+    const shot = async name => {
+      if (process.env.FLOW_SHOTS_DIR) await page.screenshot({path: process.env.FLOW_SHOTS_DIR + '/step3-' + name + '.jpg', type: 'jpeg'});
+    };
+    await page.locator('[data-test="mode-lesson"]').click();
+    await step(0);
+    h.eq(await page.evaluate(() => __tsTest.internals().world.track.stations.length), 2, 'the practice train has a single leg');
+    await shot('instructor');
+    await page.keyboard.press('d');
+    await step(1);
+    await page.keyboard.press('d');
+    await step(2);
+    await page.keyboard.press('w');
+    await page.waitForFunction(() => __tsTest.internals().world.state.v > 2);
+    await step(3);
+    await page.evaluate(() => {
+      const w = __tsTest.internals().world;
+      __tsTest.placeAt(w.track.stations[0].s + 450, 37);
+    });
+    await step(5);
+    await page.evaluate(() => {
+      const w = __tsTest.internals().world;
+      __tsTest.placeAt(w.track.stations[1].s - 180, 28);
+    });
+    await page.keyboard.press('x');
+    await step(6);
+    await page.evaluate(() => { __tsTest.teleport(1); __tsTest.stopAtMarker(-0.15); });
+    await step(7);
+    await page.keyboard.press('d');
+    await step(8);
+    await page.keyboard.press('t');
+    await step(9);
+    h.expect(await page.locator('#ttScreen').isVisible(), 'the timetable opens at the final instruction');
+    await page.locator('#ttClose').click();
+    await page.locator('#summary').waitFor({ state: 'visible', timeout: 90000 });
+    const score = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#driveScoreRows tr')].map(tr => tr.cells[1].textContent.split('/').map(Number));
+      return { rows, heading: document.getElementById('driveScoreTotal').textContent, submitted: __tsTest.state().scorePosted };
+    });
+    h.eq(score.rows.length, 6, 'all six score categories appear');
+    h.eq(score.rows.reduce((total, [, max]) => total + max, 0), 1000, 'the category maxima sum to 1000');
+    h.expect(score.heading.startsWith(score.rows.reduce((total, [points]) => total + points, 0) + ' / 1000'), 'the displayed total matches the categories');
+    h.eq(score.submitted, 0, 'practice does not submit a leaderboard score');
+    await shot('points');
+    h.eq(errors.filter(error => !/404|favicon/.test(error)), [], 'no playthrough errors');
+  },
+};
+runIfMain(import.meta.url, flow);

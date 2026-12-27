@@ -1846,19 +1846,36 @@
     ];
     if (checks[lesson.step]?.()) lesson.step++;
   }
+  const LESSON_TARGETS = {
+    Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail'], Limit: ['limitSign'],
+    Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['tbTimetable'],
+  };
+  function pointAtLessonControl(step) {
+    const target = $('lessonTarget'), w = world;
+    const doorStep = ['Doors', 'Close', 'Arrival'].includes(step);
+    const leverStep = step === 'Power' || step === 'Brake';
+    target.hidden = true;
+    if (touchUi || camMode !== 'cab' || (!doorStep && !leverStep) || !w?.cab || !camera) return;
+    const side = w.state.nextStation?.side === 'left' ? 'doorLeft' : 'doorRight';
+    const point = w.cab.getControlWorldPoint(doorStep ? side : 'lever', doorStep ? undefined : 0);
+    if (!point) return;
+    point.project(camera);
+    if (Math.abs(point.x) >= 1 || Math.abs(point.y) >= 1 || Math.abs(point.z) >= 1) return;
+    const canvas = $('world').getBoundingClientRect(), game = $('game').getBoundingClientRect();
+    target.style.left = (canvas.left - game.left + (point.x + 1) * canvas.width / 2) + 'px';
+    target.style.top = (canvas.top - game.top + (1 - point.y) * canvas.height / 2) + 'px';
+    target.hidden = false;
+  }
   function renderLesson() {
     const lesson = world?.lesson, panel = $('lessonPanel');
     const step = lesson && !lesson.skipped && phase === 'running' && !paused ? LESSON_STEPS[lesson.step] : null;
     panel.hidden = !step;
-    const targets = {
-      Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail'], Limit: ['limitSign'],
-      Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['tbTimetable'],
-    };
+    pointAtLessonControl(step);
     document.querySelectorAll('.lesson-focus').forEach(el => {
-      if (!targets[step]?.includes(el.id)) el.classList.remove('lesson-focus');
+      if (!LESSON_TARGETS[step]?.includes(el.id)) el.classList.remove('lesson-focus');
     });
     if (!step) return;
-    for (const id of targets[step]) $(id).classList.add('lesson-focus');
+    for (const id of LESSON_TARGETS[step]) $(id).classList.add('lesson-focus');
     const key = 'lesson' + step + (touchUi && ['Doors', 'Close', 'Power', 'Brake', 'Arrival', 'Timetable'].includes(step) ? 'Touch' : '');
     if (panel.dataset.key !== key) {
       panel.dataset.key = key;
@@ -2226,6 +2243,7 @@
     finalizeExchange();
     const res = buildResult();
     if (w.lesson) {
+      $('ttScreen').hidden = true;
       phase = 'summary';
       showSummary(res, { cash: 0, points: 0, breakdown: [] }, -1, save.career);
       return;
