@@ -753,3 +753,7 @@ body.touch .decision-actions kbd{display:none}
 #driveFeedback h3{margin:0 0 2px}
 #driveScoreTotal{font-weight:750;margin-bottom:8px}
 #lessonTarget{position:absolute;width:32px;height:26px;transform:translate(-50%,-50%);border:2px solid #ffd483;border-radius:8px;box-shadow:0 0 0 2px #172539ad}
+#driveScoreRows td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums;padding-inline:8px}
+#driveScoreRows td:nth-child(3){font-size:13px}
+body.driving #game:has(#lessonPanel:not([hidden])) #msgStack{top:calc(var(--drive-top) + 52px)}
+#lessonPanel{top:calc(var(--drive-top) + 6px)}

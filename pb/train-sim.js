@@ -218,8 +218,9 @@
     const urgentGuide = !guide.hidden && guide.classList.contains('eb') ? guide : null;
     const brakeGuide = !guide.hidden && guide.matches('.brake,.late') ? guide : null;
     const decision = messages.find(message => message.dataset.group === 'decision');
-    const active = [urgentGuide, decision, $('banner'), warning, $('aheadLoad'), brakeGuide,
-      $('xchg'), messages[0], $('hint'), guide, $('camHint')].find(message => message && !message.hidden);
+    const coaching = !$('lessonPanel').hidden;
+    const active = [urgentGuide, decision, warning, $('aheadLoad'), coaching ? null : $('banner'),
+      coaching ? null : brakeGuide, $('xchg'), coaching ? null : messages[0], coaching ? null : $('hint'), coaching ? null : guide, $('camHint')].find(message => message && !message.hidden);
     stack.querySelectorAll('.drive-message,#guide,.toast').forEach(message => {
       const shown = message === active || (message.id === 'toasts' && active?.parentElement === message);
       if (shown) message.dataset.activeMessage = '';
@@ -1869,7 +1870,10 @@
   function renderLesson() {
     const lesson = world?.lesson, panel = $('lessonPanel');
     const step = lesson && !lesson.skipped && phase === 'running' && !paused ? LESSON_STEPS[lesson.step] : null;
-    panel.hidden = !step;
+    if (panel.hidden === !!step) {
+      panel.hidden = !step;
+      showDriveMessage();
+    }
     pointAtLessonControl(step);
     document.querySelectorAll('.lesson-focus').forEach(el => {
       if (!LESSON_TARGETS[step]?.includes(el.id)) el.classList.remove('lesson-focus');
@@ -2186,7 +2190,7 @@
   }
   function showDriveScore(res) {
     const score = TS.driveScore.score(res, world.stops, world.driver);
-    const key = 'ts_drive_best_' + res.routeId + '_' + res.trainId;
+    const key = 'ts_drive_best_' + (world.lesson ? 'lesson_' : '') + res.routeId + '_' + res.trainId;
     const previous = Number(readStore(key)) || 0;
     const best = Math.max(previous, score.total);
     if (!ARCADE_TEST && best > previous) writeStore(key, String(best));
@@ -2211,7 +2215,9 @@
     };
     showDriveScore(res);
     $('sumTitle').textContent = t('sumTitle');
-    $('sumRoute').textContent = nameOf(world.routeDef.name) + ' · ' + nameOf(world.cfg.name || world.trainId);
+    const route = world.lesson ? world.track.stations[0].name + ' – ' + world.track.stations.at(-1).name : nameOf(world.routeDef.name);
+    $('sumRoute').textContent = route + ' · ' + nameOf(world.cfg.name || world.trainId);
+    $('sumCash').parentElement.hidden = !!world.lesson;
     const g = reward.metrics && reward.metrics.grade;
     $('sumGrade').replaceChildren(document.createTextNode(g || ''));
     if (g) { const sm = document.createElement('small'); sm.textContent = t('grade' + g); $('sumGrade').appendChild(sm); }
