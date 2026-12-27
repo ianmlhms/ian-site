@@ -674,3 +674,10 @@ body[data-cam="cab"] #hud .limit-sign{text-shadow:none}
 body[data-cam="cab"] #hud .sched .pill b{white-space:nowrap}
 body.touch.driving[data-cam="cab"] #hud .tb-eb .lb{overflow-wrap:normal;font-size:10px}
 #msgStack .aheadload{max-width:100%;padding:0 4px;white-space:normal;text-align:center}
+@media (max-width:900px){
+  body[data-cam="cab"] #hud .nextbox{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "side" "times" "departure"}
+  body[data-cam="cab"] #hud .nextbox .row{flex-wrap:nowrap;white-space:nowrap}
+  body[data-cam="cab"] #hud .nextbox .pill{flex-direction:row;align-items:baseline;gap:3px;padding:0}
+  body[data-cam="cab"] #hud .nextbox .pill b{font-size:12px}
+  body[data-cam="cab"] #hud .nextbox .depbadge b{font-size:12px}
+}
