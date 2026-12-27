@@ -453,14 +453,14 @@ async function luxtramSaloonChecks(h, frame) {
   await key(h, '5'); q = await S(frame); h.eq(q.insidePos, 2, 'and again: rear viewpoint');
   await key(h, '5'); q = await S(frame); h.eq([q.camMode, q.insidePos], ['inside', 0], 'a fourth press cycles back to the front viewpoint');
   const geo = await frame.evaluate(() => { const { world } = __tsTest.internals(); return { cars: world.model.cars.length, interiors: world.model.cars.filter((c) => c.interior && c.interior.seats.length >= 4 && c.interior.screens.length >= 1).length, seatsMid: world.model.cars[2].interior.seats.length, transverse: world.model.cars[2].interior.seats.filter((x) => Math.abs(Math.sin(x.yaw)) < 0.1).length }; });
-  h.expect(geo.cars === 5 && geo.interiors === 5, 'all 5 cars have a saloon (seats, info screens)');
+  h.eq([geo.cars, geo.interiors], [7, 7], 'all seven Luxtram modules have a saloon with seats and screens');
   h.expect(geo.transverse >= geo.seatsMid * 0.8, 'mostly transverse (2+2) seats in the middle car (' + geo.transverse + ' of ' + geo.seatsMid + ')');
   await frame.evaluate(() => { __tsTest.setCamera('cab'); __tsTest.teleport(0); __tsTest.stopAtMarker(-0.5); });
   await waitState(frame, () => window.__tsTest.state().atStationIndex === 0 && window.__tsTest.state().kmh < 0.5);
   await key(h, '5');
   q = await S(frame);
   const empty0 = q.cabin ? q.cabin.total : -1;
-  h.expect(q.cabin && q.cabin.active && q.cabin.cars === 5, 'the saloon people are active in the saloon camera (' + (q.cabin ? q.cabin.cars : 0) + ' cars)');
+  h.expect(q.cabin && q.cabin.active && q.cabin.cars === 7, 'the saloon people are active in the saloon camera (' + (q.cabin ? q.cabin.cars : 0) + ' cars)');
   await key(h, 'd');
   await waitState(frame, () => window.__tsTest.state().doorPhase === 'open');
   let walkedIn = 0, maxTotal = 0, seatedAny = 0;

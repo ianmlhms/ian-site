@@ -23,7 +23,7 @@
    * slack; the old fixed 30 - 45 s (and 75 s at the origin) was far longer than that for small stops and shorter for big ones. EARLY_OK_S: the lever may go to power this many seconds before the
    * scheduled departure time without an early-departure fine (EARLY_FINE); the HUD's "clear to depart" comes at the same moment. */
   const EARLY_OK_S = 10, DEPART_FREE_BEFORE_S = EARLY_OK_S;
-  const OPEN_LAG_S = 1.5, CLOSE_LAG_S = 1.5, DEPART_SLACK_S = 1, EXCHANGE_MARGIN = 1.05, DWELL_MIN_S = 18, DWELL_JITTER_S = 2;
+  const OPEN_LAG_S = 1.5, CLOSE_LAG_S = 1.5, DEPART_SLACK_S = 1, EXCHANGE_MARGIN = 1.05, DWELL_MIN_S = 18, TRAM_DWELL_MIN_S = 20, DWELL_JITTER_S = 2;
   const FIRST_DEPARTURE_MIN_S = 40, FIRST_DEPARTURE_MIN_TRAM_S = 37, FIRST_INTRO_S = 5;   // the tram fills through eight doors: with 40 s its driver only waits
   /* The passenger model shared with train-sim.js (planFor / beginExchange draw the real counts from it): boarding by station size x sqrt(capacity / 90), alighting 22 - 55 % of the people on board */
   const PAX_BOARD_BASE = Object.freeze({ 1: 9, 2: 20, 3: 36 }), PAX_ALIGHT_RANGE = Object.freeze([0.22, 0.55]), PAX_SIZE_ALIGHT = Object.freeze({ 1: 0.8, 2: 1, 3: 1.2 });
@@ -191,7 +191,8 @@
       const arr = clock + travel + (options.legOverhead ?? (noseRule ? TIMETABLE_LEG_OVERHEAD_TRAM_S : TIMETABLE_LEG_OVERHEAD_S)), isLast = i === lastIdx;
       const ex = expectedExchange(train, st, aboard, { last: isLast, crowdFactor: crowdAt(i) });
       aboard = ex.onboard;
-      const dwell = isLast ? 0 : dwellFor(train, ex.alighting, ex.boarding) + jitter();
+      const variation = isLast ? 0 : dwellFor(train, ex.alighting, ex.boarding) + jitter();
+      const dwell = !isLast && noseRule ? Math.max(TRAM_DWELL_MIN_S, variation) : variation;
       stops[i].arr = Math.round(arr); stops[i].dep = Math.round(arr + dwell);
       for (let j = last + 1; j < i; j++) {                      // passed stations: interpolate by distance
         const f = (stations[j].s - prev.s) / Math.max(1, st.s - prev.s);
