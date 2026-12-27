@@ -2120,6 +2120,23 @@
     $('pauseScreen').hidden = true; $('helpScreen').hidden = true;
     safe('audio resume', () => audio && audio.setMuted(muted));
   }
+  function showDriveScore(res) {
+    const score = TS.driveScore.score(res, world.stops, world.driver);
+    const key = 'ts_drive_best_' + res.routeId + '_' + res.trainId;
+    const previous = Number(readStore(key)) || 0;
+    const best = Math.max(previous, score.total);
+    if (!ARCADE_TEST && best > previous) writeStore(key, String(best));
+    $('driveScoreTotal').textContent = t('driveScoreTotal', { total: score.total, best });
+    $('driveScoreRows').replaceChildren(...score.rows.map(row => {
+      const tr = document.createElement('tr');
+      for (const value of [t('driveScore' + row.id), row.points + ' / ' + row.max, t('driveHint' + row.id)]) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        tr.append(cell);
+      }
+      return tr;
+    }));
+  }
   function showSummary(res, reward, rankUp, careerPlayed) {
     const rows = $('sumRows');
     rows.replaceChildren();
@@ -2128,6 +2145,7 @@
       a.textContent = label; b.textContent = value; b.className = cls || '';
       tr.append(a, b); rows.appendChild(tr);
     };
+    showDriveScore(res);
     $('sumTitle').textContent = t('sumTitle');
     $('sumRoute').textContent = nameOf(world.routeDef.name) + ' · ' + nameOf(world.cfg.name || world.trainId);
     const g = reward.metrics && reward.metrics.grade;
