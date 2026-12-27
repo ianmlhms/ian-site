@@ -508,6 +508,7 @@
     disposePieces(w);
   }
   function disposePieces(w) {
+    clearDecisionBranch(w);
     safe('passengers dispose', () => w.passengers && w.passengers.dispose && w.passengers.dispose());
     safe('cabin dispose', () => w.cabin && w.cabin.dispose && w.cabin.dispose());
     safe('tram dwell detach', () => TS.tramDwell && TS.tramDwell.detach && w.track && w.track.kind === 'tram' && TS.tramDwell.detach());
@@ -1731,22 +1732,26 @@
     w.driver.decision = next;
     reportDecision(next);
     $('decisionCard').hidden = true;
-    document.body.classList.remove('deciding');
   }
   function tickDecision(w, st) {
-    if (!st || !w.driver.decision || w.driver.decision.complete) return;
+    if (!st || !w.driver.decision || w.driver.decision.complete) { clearDecisionBranch(w); return; }
     const rules = TS.decisions, incident = w.driver.decision;
     const next = st.nextStationIndex;
     const length = trainLength();
     const exposed = [w.track.tunnels, w.track.bridges].some(list => list?.some(part => st.s >= part.s0 && st.s - length <= part.s1));
     const marker = w.track.stations[incident.platform];
+    const branchAt = incident.kind === 'obstruction' && (incident.branchAt ??
+      rules.branchPosition(st.s, st.v, w.cfg.brake, w.track.length));
     let updated = rules.encounter(incident, {
       t: st.t, s: st.s, speed: st.v, doorsClosed: st.doorPhase === 'closed', reverse: st.reverse,
       emergency: st.spadActive || input.lever === LEVER_EB,
-      exposed, platform: next, distance: st.distanceToStop,
+      exposed, branchAt, platform: next, distance: st.distanceToStop,
       accessible: st.signalAspect !== 'red' || st.nextSignalDistance > st.distanceToStop,
     });
     if (updated.variant && !incident.variant) sfx('gong');
+    if (updated.variant === 'obstruction' && updated.branchAt === undefined && branchAt !== null) {
+      updated = { ...updated, branchAt };
+    }
     if (updated.variant && !updated.choice && st.t >= updated.deadline) {
       updated = rules.answer(updated, 'timeout', st.t);
       reportDecision(updated);
@@ -1764,13 +1769,61 @@
         toast(t('decisionReleased'), 'info', 4000, 'decision-action');
       }
     }
+    syncDecisionBranch(w, handling);
+  }
+
+  function clearDecisionBranch(w) {
+    if (!w.decisionBranch) return;
+    w.decisionBranch.removeFromParent();
+    w.decisionBranch.traverse(mesh => {
+      if (mesh.isMesh) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    });
+    w.decisionBranch = null;
+  }
+
+  function syncDecisionBranch(w, incident) {
+    if (incident.complete || incident.branchAt === undefined) { clearDecisionBranch(w); return; }
+    if (w.decisionBranch) return;
+    const branch = new THREE.Group();
+    branch.name = 'decision-branch';
+    const frame = frameSafe(w.track, incident.branchAt);
+    const across = new THREE.Vector3().crossVectors(frame.tangent, frame.up).normalize();
+    branch.position.copy(frame.pos);
+    const up = across.clone().cross(frame.tangent);
+    branch.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, frame.tangent.clone().negate()));
+    const fork = [0.12, 0.28, 0.06];
+    const pieces = [
+      { from: [-1.48, 0.19, 0.65], to: fork, base: 0.17, tip: 0.11 },
+      { from: fork, to: [1.32, 0.09, -0.5], base: 0.11, tip: 0.04 },
+      { from: fork, to: [0.82, 0.62, 0.88], base: 0.085, tip: 0.025 },
+      { from: [0.49, 0.47, 0.51], to: [1.32, 0.74, 0.81], base: 0.048, tip: 0.018 },
+      { from: [-0.66, 0.23, 0.35], to: [-0.49, 0.48, -0.61], base: 0.066, tip: 0.021 },
+    ];
+    for (const { from, to, base, tip } of pieces) {
+      const start = new THREE.Vector3(...from), end = new THREE.Vector3(...to);
+      const axis = end.clone().sub(start);
+      const wood = new THREE.Mesh(new THREE.CylinderGeometry(tip, base, axis.length(), 7),
+        new THREE.MeshStandardMaterial({ color: '#674831', roughness: 0.96 }));
+      wood.position.copy(start).lerp(end, 0.5);
+      wood.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize());
+      branch.add(wood);
+    }
+    const clusters = [[1.14, 0.66, 0.82], [0.83, 0.53, 0.9], [-0.48, 0.43, -0.5], [-0.33, 0.33, -0.48]];
+    for (const [x, y, z] of clusters) {
+      const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(0.27),
+        new THREE.MeshStandardMaterial({ color: '#667539', roughness: 1 }));
+      leaves.position.set(x, y, z);
+      leaves.scale.set(1.35, 0.75, 0.85);
+      branch.add(leaves);
+    }
+    scene.add(branch);
+    w.decisionBranch = branch;
   }
   function updateDecisionCard() {
     const incident = world?.driver?.decision, card = $('decisionCard');
     const active = phase === 'running' && !paused && !rebuilding && incident?.variant && !incident.choice;
     const show = !!active;
     card.hidden = !show;
-    document.body.classList.toggle('deciding', show);
     if (!show) return;
     const text = t(TS.decisions.CASES[incident.variant].prompt);
     if ($('decisionPrompt').textContent !== text) $('decisionPrompt').textContent = text;
@@ -1778,7 +1831,7 @@
     if ($('decisionClock').textContent !== time) $('decisionClock').textContent = time;
   }
 
-  let doorMonitor = null, monitorExchange = null, monitorCount = 0;
+  let doorMonitor = null, monitorExchange = null, monitorCount = 0, monitorGuideUntil = 0;
   let showedDoorMonitorGuide = readStore('ts_door_monitor_seen') === '1';
   function updateDoorMonitor(now) {
     const w = world, state = w?.state, ex = w?.exch, panel = $('doorMonitor');
@@ -1798,12 +1851,13 @@
     if (monitorExchange !== ex) {
       monitorExchange = ex;
       doorMonitor.reset();
-      $('doorMonitorGuide').hidden = showedDoorMonitorGuide;
+      monitorGuideUntil = showedDoorMonitorGuide ? 0 : now + 5000;
       if (!showedDoorMonitorGuide) {
         showedDoorMonitorGuide = true;
         writeStore('ts_door_monitor_seen', '1');
       }
     }
+    $('doorMonitorGuide').hidden = now >= monitorGuideUntil;
     const people = w.passengers?.monitorPeople?.() || {};
     const holding = w.heldDoorsUntil > state.t;
     const label = holding ? 'doorMonitorHeld' : w.driver.connection === ex.index ? 'doorMonitorConnection'
@@ -1821,13 +1875,16 @@
     });
     if (!feed) return;
     w.monitorFeed = feed;
+    const labels = $('doorMonitorLabels');
     if (feed.viewCount !== monitorCount) {
       monitorCount = feed.viewCount;
-      const labels = $('doorMonitorLabels');
       labels.style.setProperty('--door-views', String(monitorCount));
       labels.replaceChildren(...Array.from({ length: monitorCount }, (_, index) =>
         Object.assign(document.createElement('span'), { textContent: t('doorCamera', { n: index + 1 }) })));
       $('doorMonitorCanvas').setAttribute('aria-label', t('doorMonitors'));
+    }
+    for (let index = 0; index < labels.children.length; index++) {
+      labels.children[index].classList.toggle('attention', index === feed.personTile);
     }
   }
 

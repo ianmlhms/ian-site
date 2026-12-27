@@ -31,6 +31,13 @@
     };
   }
 
+  function branchPosition(s, speed, brake, trackEnd) {
+    // Include time to react, brake build-up and a downhill allowance.
+    const decel = Math.max(0.25, (brake || 0.9) - 0.4);
+    const distance = Math.max(45, 12 + 5 * speed + speed ** 2 / (2 * decel));
+    return distance <= 300 && s + distance < trackEnd ? s + distance : null;
+  }
+
   function encounter(incident, context) {
     if (!incident || incident.variant || context.s < incident.at || context.t < 35 ||
         context.speed < 3 || !context.doorsClosed || context.reverse || context.emergency) return incident;
@@ -40,9 +47,11 @@
       if (context.exposed && !platformNear) return incident;
       variant = context.exposed ? 'alarmNear' : 'alarmClear';
     } else if (incident.kind === 'medical' && !platformNear) return incident;
+    else if (incident.kind === 'obstruction' && !Number.isFinite(context.branchAt)) return incident;
     return {
       ...incident, variant, platform: platformNear ? context.platform : -1,
       deadline: context.t + incident.seconds,
+      ...(variant === 'obstruction' ? { branchAt: context.branchAt } : {}),
     };
   }
 
@@ -93,6 +102,7 @@
         !Number.isInteger(raw.platform) || !within(raw.platform, -1, 200) ||
         (CASES[raw.variant].best === 'platform' && raw.platform < 0)) return null;
     Object.assign(value, { variant: raw.variant, platform: raw.platform, deadline: raw.deadline });
+    if (value.variant === 'obstruction' && within(raw.branchAt, raw.at, MAX_LOCATION)) value.branchAt = raw.branchAt;
     if (!raw.choice) return value;
     if (!CHOICES.includes(raw.choice)) return null;
     const correct = CASES[value.variant].best === raw.choice;
@@ -108,5 +118,5 @@
     return value;
   }
 
-  TS.decisions = Object.freeze({ plan, encounter, answer, advance, brakeLimit, restore, CASES });
+  TS.decisions = Object.freeze({ plan, encounter, answer, advance, brakeLimit, branchPosition, restore, CASES });
 })();

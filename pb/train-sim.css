@@ -708,19 +708,19 @@ body.touch.driving #touchBand{
 #hud #touchBand #tbEb.on{background:#883831}
 body.touch.driving #walkPad{position:absolute;left:12px;bottom:calc(var(--drive-touch) + 10px)}
 
-/* These temporary panels take their own space only while needed. */
-body.driving #game{--drive-decision:0px;--drive-monitor:0px}
-body.driving.deciding #game{--drive-decision:80px}
-body.driving.monitoring-doors #game{--drive-monitor:104px}
-body.driving #world{top:calc(var(--drive-top) + var(--drive-decision));height:calc(100% - var(--drive-top) - var(--drive-touch) - var(--drive-decision) - var(--drive-monitor))}
-body.driving #game #msgStack{top:calc(var(--drive-top) + var(--drive-decision) + 6px)}
+/* Keep the door feeds above the touch controls and the decision in the windscreen. */
+body.driving #game{--drive-monitor:0px}
+body.driving.monitoring-doors #game{--drive-monitor:140px}
+body.driving #world{height:calc(100% - var(--drive-top) - var(--drive-touch) - var(--drive-monitor))}
+body.driving #game:has(#decisionCard:not([hidden])) #msgStack{visibility:hidden}
 #decisionCard,#doorMonitor{
-  position:absolute;inset-inline:0;color:var(--drive-ink);text-shadow:none;
+  position:absolute;color:var(--drive-ink);text-shadow:none;
   padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
 }
 #decisionCard{
-  top:var(--drive-top);height:var(--drive-decision);display:flex;align-items:center;justify-content:space-between;gap:12px;
-  background:#242520;border-block-end:1px solid #6f6045;
+  inset-inline:0;margin-inline:auto;max-width:min(720px,calc(100% - 24px));
+  top:calc(var(--drive-top) + 6px);display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-block:8px;background:#242520f5;border:1px solid #a79876;border-radius:8px;
 }
 .decision-heading{display:flex;align-items:baseline;gap:9px;color:#ffd483;font-size:13px}
 #decisionClock{padding:1px 5px;border:1px solid #816c46;border-radius:4px;font:650 12px var(--mono,monospace)}
@@ -731,17 +731,24 @@ body.driving #game #msgStack{top:calc(var(--drive-top) + var(--drive-decision) +
 .decision-actions kbd{font:650 10px var(--mono,monospace);padding:1px 3px;border:1px solid #a79876;border-radius:3px}
 body.touch .decision-actions kbd{display:none}
 #doorMonitor{
-  bottom:var(--drive-touch);height:var(--drive-monitor);display:flex;align-items:center;justify-content:center;gap:12px;
+  inset-inline:0;bottom:var(--drive-touch);height:var(--drive-monitor);
+  display:grid;grid-template-rows:17px minmax(0,1fr);gap:3px;padding-block:4px;
   border-block:1px solid #41505c;background:#19232c;
 }
-.door-monitor-info{width:181px;max-width:29%;font-size:13px;line-height:1.25}
-.door-monitor-info p{font-size:11px;color:var(--drive-secondary);margin:3px 0}
-#doorMonitorStatus{display:block;color:#ffda8b;font-size:11px;margin-top:3px}
-#doorMonitorFeeds{position:relative;display:grid;place-items:center;height:90px;max-width:70%;margin:0;border:1px solid #667587;overflow:hidden;border-radius:6px;background:#11171d}
-#doorMonitorCanvas{display:block;width:auto;max-width:100%;height:auto;max-height:88px}
+.door-monitor-info{display:flex;align-items:center;gap:10px;font-size:12px;line-height:1}
+.door-monitor-info p{margin:0;color:var(--drive-secondary)}
+#doorMonitorStatus{color:#ffda8b}
+.door-monitor-info:has(#doorMonitorGuide:not([hidden])) #doorMonitorStatus{display:none}
+.door-monitor-info:has(#doorMonitorGuide[hidden]):has(#doorMonitorStatus:not(:empty)) b{display:none}
+#doorMonitorFeeds{position:relative;margin:0;border:1px solid #667587;overflow:hidden;border-radius:6px;background:#11171d}
+#doorMonitorCanvas{display:block;width:100%;height:100%}
 #doorMonitorLabels{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--door-views,4),minmax(0,1fr));align-items:end}
 #doorMonitorLabels span{height:100%;display:flex;align-items:end;padding:4px 6px;background:linear-gradient(transparent 78%,#101921c9);font-size:10px;font-weight:650}
 #doorMonitorLabels span+span{border-left:1px solid #8392a0}
+#doorMonitorLabels span.attention{box-shadow:inset 0 0 0 2px #ffc166}
+@media (max-width:900px) and (orientation:portrait){
+  body.driving.monitoring-doors #game{--drive-monitor:108px}
+}
 @media (max-width:900px){
   #decisionPrompt{font-size:12px}
   .decision-actions{gap:4px}

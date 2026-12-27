@@ -3,12 +3,12 @@
 (function () {
   'use strict';
   const TS = window.TS = window.TS || {};
-  const VIEW_WIDTH = 160, VIEW_HEIGHT = 90, PERIOD_MS = 250;
+  const PERIOD_MS = 250;
 
   function create(canvas) {
     const context = canvas.getContext('2d', { alpha: false });
     if (!context) return null;
-    const camera = new THREE.PerspectiveCamera(58, VIEW_WIDTH / VIEW_HEIGHT, 0.1, 42);
+    const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 42);
     const viewport = new THREE.Vector4(), scissor = new THREE.Vector4();
     const up = new THREE.Vector3(0, 1, 0);
     const anchor = new THREE.Vector3(), outward = new THREE.Vector3(), along = new THREE.Vector3();
@@ -19,11 +19,14 @@
       if (!doors.length || now - last < PERIOD_MS) return null;
       last = now;
       const viewCount = low ? 2 : 4;
-      const width = Math.min(VIEW_WIDTH, Math.floor(renderer.domElement.clientWidth / viewCount));
-      const height = Math.round(width * VIEW_HEIGHT / VIEW_WIDTH);
+      const aspect = canvas.clientWidth / viewCount / Math.max(1, canvas.clientHeight);
+      const width = Math.min(low ? 160 : 280, Math.floor(renderer.domElement.clientWidth / viewCount));
+      const height = Math.round(width / aspect);
       if (width < 2 || height < 2 || renderer.domElement.clientHeight < height) return null;
-      if (canvas.width !== VIEW_WIDTH * viewCount) canvas.width = VIEW_WIDTH * viewCount;
-      if (canvas.height !== VIEW_HEIGHT) canvas.height = VIEW_HEIGHT;
+      if (canvas.width !== width * viewCount) canvas.width = width * viewCount;
+      if (canvas.height !== height) canvas.height = height;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
 
       const keep = new Set(allowed.filter(Boolean));
       const parents = new Set();
@@ -77,7 +80,7 @@
           camera.position.copy(look).addScaledVector(outward, 5.3).addScaledVector(up, 2.45).addScaledVector(along, direction * 3);
           camera.lookAt(look);
           camera.updateMatrixWorld(true);
-          if (person) {
+          if (i === personTile) {
             projection.copy(person).addScaledVector(up, 0.85).project(camera);
             if (Math.abs(projection.x) < 0.97 && Math.abs(projection.y) < 0.97 && Math.abs(projection.z) < 1) personVisible = true;
           }
@@ -97,7 +100,7 @@
         renderer.shadowMap.autoUpdate = shadowAuto;
         renderer.shadowMap.needsUpdate = shadowUpdate;
       }
-      return { viewCount, personVisible, drawCalls };
+      return { viewCount, personVisible, personTile: personVisible ? personTile : -1, drawCalls };
     }
 
     return { draw, reset() { last = -Infinity; } };

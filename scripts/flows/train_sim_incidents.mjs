@@ -32,7 +32,7 @@ export const flow = {
       for (const [device, width, touch] of [['mac', 1440, false], ['ipad', 1180, true]]) {
         await p.setViewportSize({ width, height: 820 });
         await p.evaluate(touch => __tsTest.setTouchUi(touch), touch);
-        await p.screenshot({ path: `${out}/step2-${name}-${device}.jpg`, type: 'jpeg', quality: 90 });
+        await p.screenshot({ path: `${out}/final-${name}-${device}.jpg`, type: 'jpeg', quality: 90 });
       }
       await p.evaluate(() => __tsTest.setTouchUi(false));
     };
@@ -79,6 +79,11 @@ export const flow = {
     await p.waitForFunction(() => __tsTest.state().events.includes('doorsHeld') &&
       __tsTest.internals().world.passengers.monitorPeople().held && __tsTest.internals().world.monitorFeed.personVisible);
     h.eq((await driver()).rushed, [], 'the door interlock reopening did not count as a rushed close');
+    const marked = await p.locator('#doorMonitorLabels .attention').count();
+    h.eq(marked, 1, 'one camera marks the person holding the door');
+    await p.setViewportSize({ width: 1440, height: 820 });
+    const tile = await p.locator('#doorMonitorLabels span').first().boundingBox();
+    h.expect(tile.width >= 280 && tile.height <= 130, 'each Mac feed is wide enough without taking over the cab');
     await capture('held-door');
     await p.evaluate(() => __tsTest.setQuality('low'));
     await waitFeed(2);
@@ -112,6 +117,7 @@ export const flow = {
 
     const arm = async (kind, seconds = 12) => {
       await start();
+      const bounds = await p.locator('#world').boundingBox();
       await p.evaluate(({ kind, seconds }) => {
         __tsTest.forceSimStep(38, 0);
         const w = __tsTest.internals().world;
@@ -120,15 +126,32 @@ export const flow = {
       }, { kind, seconds });
       await p.locator('#decisionCard').waitFor({ state: 'visible', timeout: 8000 });
       h.expect(!(await p.evaluate(() => __tsTest.state().paused)), 'the decision card leaves the driving simulation live');
+      h.eq(await p.locator('#world').boundingBox(), bounds, 'the decision card does not move or resize the 3D view');
     };
     h.step('stop now applies the brake, and an expired card also intervenes');
     await arm('obstruction');
+    h.expect(await p.evaluate(() => {
+      const w = __tsTest.internals().world;
+      return w.decisionBranch?.parent && w.driver.decision.branchAt > w.state.s;
+    }), 'the branch is rendered on the track ahead');
     await capture('decision-card');
     await p.locator('#decisionStop').click();
     await p.waitForFunction(() => __tsTest.state().lever <= -5);
     h.eq((await driver()).decision.choice, 'stop', 'stop choice saved in the service');
     await p.locator('#toasts [data-group=decision][data-active-message]').waitFor({ state: 'visible' });
     await capture('decision-result');
+    await p.waitForFunction(() => {
+      const w = __tsTest.internals().world;
+      return w.state.v < 0.1 && w.driver.decision.releaseAt !== undefined;
+    });
+    h.expect(await p.evaluate(() => {
+      const w = __tsTest.internals().world;
+      return w.state.s < w.driver.decision.branchAt;
+    }), 'the train comes to rest before the branch');
+    await p.waitForFunction(() => {
+      const w = __tsTest.internals().world;
+      return w.driver.decision.complete && !w.decisionBranch;
+    });
     await arm('door', 4);
     await p.waitForFunction(() => __tsTest.internals().world.driver.decision.choice === 'timeout');
     h.expect((await driver()).decision.penalty > 0, 'timeout has a consequence');
