@@ -14,6 +14,7 @@ export const flow = {
     await page.locator('[data-test="mode-lesson"]').click();
     await step(0);
     h.eq(await page.evaluate(() => __tsTest.internals().world.track.stations.length), 2, 'the practice train has a single leg');
+    h.expect(await page.locator('#lessonTarget').isVisible(), 'keyboard coaching highlights the door control in the cab');
     await shot('instructor');
     await page.keyboard.press('d');
     await step(1);
