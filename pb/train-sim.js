@@ -1845,7 +1845,8 @@
       () => st.v > 6 && !st.overspeed,
       () => st.nextSignalDistance > 50 || st.signalAspect !== 'red',
       () => st.distanceToStop < 450 && (st.lever < 0 || st.v < 0.1),
-      () => st.platformIndex > 0 && st.v < 0.3,
+      () => st.platformIndex > 0 && st.v <= TS.sim.constants.DOOR_MAX_SPEED &&
+        Math.abs(st.stoppedAtMarkerError) <= 10,
       () => st.platformIndex > 0 && st.doorPhase === 'open',
     ];
     if (checks[lesson.step]?.()) {
