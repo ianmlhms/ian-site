@@ -84,7 +84,7 @@ export const flow = {
       const { world } = __tsTest.internals();
       const hold = world.sim.signals.find(signal => signal.hold);
       if (!hold) return -1;
-      __tsTest.placeAt(hold.s - 150, 20);
+      world.sim.place(hold.s - 150, 20 / 3.6);
       return world.track.stations.findIndex((st, i) => st.s > hold.s && !world.sim.isPass(i));
     });
     h.expect(stopIndex > 0, 'the connection generated a signal hold on this service');
