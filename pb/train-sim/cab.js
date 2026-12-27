@@ -61,8 +61,8 @@
       leverX: -0.3, joystick: false, seat: 'modern', pal: 'amber',
       pupitre: { w: 0.4, h: 0.06, color: '#3a3733', top: '#4b463f', lever2: 0.2 }, stk: '#d8d2bc', layout: { announce: -0.76, light: -0.62, wiper: -0.48, eb: 0.04, park: 0.18, horn: 0.32, doorL: 0.5, doorR: 0.7 },
       ceil: '#d6dbe0', blind: false, extras: ['extinguisher', 'lantern'], seatCol: ['#6d6a86', '#5f5c78'],
-      dials: [{ kind: 'gauge', x: -0.4, r: 0.042, idx: 0, v: 0.06 }, { kind: 'gauge', x: -0.31, r: 0.042, idx: 1, v: 0.06 }, { kind: 'gauge', x: -0.355, r: 0.042, idx: 2, v: 0.15 }, { kind: 'speedo', x: -0.12, r: 0.078 }],
-      mfds: [{ x: 0.16, w: 0.27, h: 0.17, role: 'main' }, { x: 0.45, w: 0.14, h: 0.1, role: 'diag' }],
+      dials: [{ kind: 'gauge', x: -0.4, r: 0.042, idx: 0, v: 0.06 }, { kind: 'gauge', x: -0.31, r: 0.042, idx: 1, v: 0.06 }, { kind: 'gauge', x: -0.355, r: 0.042, idx: 2, v: 0.15 }, { kind: 'speedo', x: 0.005, r: 0.067 }],
+      mfds: [{ x: 0.24, w: 0.27, h: 0.17, role: 'main' }, { x: 0.51, w: 0.14, h: 0.1, role: 'diag' }],
       blocks: [{ x: -0.8, u: 0.08, w: 0.16, d: 0.12, h: 0.11, color: '#7d8a96' }],
     },
     /* CFL 2200 (Alstom Coradia Duplex = Z 24500 desk): charcoal console, light grey-white walls with speaker blocks, two small screens + four gauges left, a big display right. */

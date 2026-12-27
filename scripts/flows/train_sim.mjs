@@ -639,6 +639,7 @@ async function weatherChecks(h, frame) {
   h.eq(s.weather, 'rain', 'the service starts in the rain');
   h.expect(Math.abs(s.hour - 8) < 0.01 && s.shownClock.startsWith('08:'), 'and in the morning (hour ' + s.hour + ', clock ' + s.shownClock + ')');
   h.expect(await frame.evaluate(() => __tsTest.internals().world.landscape.getWeather() === 'rain'), 'the landscape shows rain');
+  await frame.locator('#btnOptions').click();
   await frame.locator('#btnWx').click();
   h.expect(await frame.locator('#wxPop').isVisible(), 'the HUD button opens the popover');
   const small = await frame.evaluate(() => [...document.querySelectorAll('#wxPop .wxopt')].filter((b) => b.getBoundingClientRect().height < 43.5).length);

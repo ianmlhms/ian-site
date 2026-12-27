@@ -2059,6 +2059,7 @@
     if (rankUp >= 0) notes.push(t('sumRankUp', { name: t('rank_' + (TS.config && TS.config.careers && TS.config.careers[careerPlayed || 'rail'] ? TS.config.careers[careerPlayed || 'rail'].rankIds[rankUp] : '')) }));
     $('sumNote').textContent = notes.join(' · ');
     $('summary').hidden = false;
+    setDriveOptions(false);
     document.body.classList.remove('driving');
     $('hud').hidden = true;
   }
@@ -2188,6 +2189,7 @@
     phase = 'menu';
     endless.active = false;
     paused = false;
+    setDriveOptions(false);
     document.body.classList.remove('driving');
     $('hud').hidden = true; $('summary').hidden = true; $('pauseScreen').hidden = true; $('helpScreen').hidden = true; $('ttScreen').hidden = true;
     $('fade').classList.remove('on'); hideLoading();
@@ -2792,6 +2794,12 @@
     $('bootStatus').textContent = '';
   }
 
+  function setDriveOptions(open) {
+    $('driveOptions').hidden = !open;
+    $('btnOptions').setAttribute('aria-expanded', String(open));
+    if (!open) closeWxPop();
+  }
+
   function init() {
     document.documentElement.lang = lang;
     safe('TS.setLang', () => TS.setLang && TS.setLang(lang));
@@ -2828,6 +2836,10 @@
     $('btnFast').addEventListener('click', () => toggleFast());
     $('btnRev').addEventListener('click', () => { if (phase === 'running' && !paused) input.reverseToggle = true; });
     $('btnHelp').addEventListener('click', () => toggleHelp());
+    $('btnOptions').addEventListener('click', () => setDriveOptions($('driveOptions').hidden));
+    document.addEventListener('pointerdown', (event) => {
+      if (!$('driveOptions').hidden && !event.target.closest('.hud-util')) setDriveOptions(false);
+    }, true);
     $('btnWx').addEventListener('click', (e) => { toggleWxPop(e.detail === 0); if (e.detail !== 0 && $('wxPop').hidden) $('btnWx').blur(); });
     document.addEventListener('pointerdown', (e) => { if (!$('wxPop').hidden && !e.target.closest('#wxPop,#btnWx')) closeWxPop(); }, true);
     $('helpClose').addEventListener('click', () => toggleHelp(false));

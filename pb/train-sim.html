@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>Zuchsimulator Lëtzebuerg 🚆 – Arcade</title>
-<link rel="stylesheet" href="/pb/train-sim.css?v=25">
+<link rel="stylesheet" href="/pb/train-sim.css?v=26">
 <script src="/pb/train-sim/lock.js?v=2"></script><!-- career lock (rail | tram) before arcade-kit: it may retitle the page, and arcade-kit reads the title -->
 <script src="/pb/arcade-kit.js?v=60" data-arcade-id="train-sim"></script>
 <script src="/pb/bar-name.js?v=1"></script>
@@ -39,14 +39,17 @@
       </div>
     <div class="hud-util">
       <div id="aheadLoad" class="glass aheadload" role="status" hidden></div>
-      <span id="camName" class="glass chipbtn"></span>
-      <button id="btnInside" class="glass chipbtn" type="button" hidden data-test="btn-inside">5</button>
-      <button id="btnQuality" class="glass chipbtn" type="button"></button>
       <button id="btnRev" class="glass chipbtn" type="button" aria-pressed="false">R</button>
-      <button id="btnWx" class="glass chipbtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="wxPop" data-test="btn-wx">☀️</button>
-      <button id="btnFast" class="glass chipbtn" type="button" aria-pressed="false">2×</button>
       <button id="btnPause" class="glass chipbtn" type="button">P</button>
-      <button id="btnHelp" class="glass chipbtn" type="button">?</button>
+      <button id="btnOptions" class="glass chipbtn" type="button" aria-expanded="false" aria-controls="driveOptions" data-t="driveOptions"></button>
+      <div id="driveOptions" hidden>
+        <button type="button" id="camName" class="glass chipbtn"></button>
+        <button id="btnInside" class="glass chipbtn" type="button" hidden data-test="btn-inside">5</button>
+        <button id="btnQuality" class="glass chipbtn" type="button"></button>
+        <button id="btnWx" class="glass chipbtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="wxPop" data-test="btn-wx">☀️</button>
+        <button id="btnFast" class="glass chipbtn" type="button" aria-pressed="false">2×</button>
+        <button id="btnHelp" class="glass chipbtn" type="button">?</button>
+      </div>
       <div id="wxPop" class="glass wxpop" role="dialog" aria-label="Wieder / Dageszäit" hidden></div>
     </div>
     </div>
@@ -100,7 +103,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script src="/pb/train-sim/config.js?v=16"></script>
-<script src="/pb/train-sim/copy.js?v=15"></script>
+<script src="/pb/train-sim/copy.js?v=16"></script>
 <script src="/pb/train-sim/crossing-roads.js?v=14"></script>
 <script src="/pb/train-sim/overbridges.js?v=3"></script>
 <script src="/pb/train-sim/station-surround.js?v=16"></script>
@@ -155,7 +158,7 @@
 <script src="/pb/train-sim/luxtram.js?v=10"></script><!-- LUXTRAM -->
 <script src="/pb/lux-tram-model.js?v=1"></script>
 <script src="/pb/train-sim/trains.js?v=22"></script>
-<script src="/pb/train-sim/cab.js?v=20"></script>
+<script src="/pb/train-sim/cab.js?v=21"></script>
 <script src="/pb/train-sim/passengers.js?v=6"></script>
 <script src="/pb/train-sim/audio.js?v=5"></script>
 <script src="/pb/train-sim/sim.js?v=16"></script>
@@ -163,6 +166,6 @@
 <script src="/pb/train-sim/resume.js?v=4"></script>
 <script src="/pb/train-sim/menu.js?v=20"></script>
 <script src="/pb/train-sim/fallback.js?v=3"></script>
-<script src="/pb/train-sim.js?v=40"></script>
+<script src="/pb/train-sim.js?v=41"></script>
 </body>
 </html>

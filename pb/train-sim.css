@@ -634,3 +634,41 @@ body.touch.driving[data-cam="cab"] #hud .tbtns{grid-column:3/-1;justify-self:end
   body.touch.driving[data-cam="cab"] #hud .tbtns{grid-column:2/-1;grid-template-columns:repeat(3,minmax(60px,88px));margin-bottom:0}
   body.touch.driving[data-cam="cab"] #hud .tbtn{min-height:60px}
 }
+
+#driveOptions{position:absolute;top:calc(100% + 6px);right:0;display:grid;grid-template-columns:repeat(2,max-content);gap:5px;padding:8px;background:#1a222b;border:1px solid #808a96;box-shadow:0 6px 16px #0006;z-index:7}
+#driveOptions[hidden]{display:none}
+body.touch[data-cam="cab"] #driveOptions>#btnQuality{display:inline-flex}
+.hud-util:has(#driveOptions:not([hidden])) .wxpop{top:calc(100% + 164px)}
+
+/* The cab HUD keeps the running information above the windscreen. */
+body.driving[data-cam="cab"] #game{background:#161b22}
+body.driving[data-cam="cab"] #world{top:104px;height:calc(100% - 104px)}
+body.touch.driving[data-cam="cab"] #world{height:calc(100% - 104px - 158px)}
+body[data-cam="cab"] #hud{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,2fr) auto auto;grid-template-rows:44px 40px auto minmax(0,1fr) auto}
+body[data-cam="cab"] #hud .hud-left{display:contents}
+body[data-cam="cab"] #hud .nextbox{grid-column:1/3;grid-row:1;display:flex;flex-wrap:wrap;align-content:start;align-items:center;gap:3px 8px;min-width:0;max-width:none;padding:0}
+body[data-cam="cab"] #hud .nextbox b{margin:0;font-size:15px}
+body[data-cam="cab"] #hud .nextbox .sched,
+body[data-cam="cab"] #hud .nextbox .depbadge{margin:0;padding:0;border:0}
+body[data-cam="cab"] #hud .nextbox .pill{padding:0 4px}
+body[data-cam="cab"] #hud #btnMenu{grid-column:5;grid-row:2;justify-self:end}
+body[data-cam="cab"] #hud .strip{grid-column:3;grid-row:1}
+body[data-cam="cab"] #hud .statsbox{grid-column:4/6;grid-row:1;align-self:start;min-width:0;padding:0}
+body[data-cam="cab"] #hud .clockrow b{font-size:21px}
+body[data-cam="cab"] #hud :is(.statline,#svcLabel,.delayword){display:none}
+body[data-cam="cab"] #hud .hud-util{grid-column:4;justify-self:end}
+body[data-cam="cab"] #hud .speedbox{grid-column:3;grid-row:2;justify-self:start}
+body[data-cam="cab"] #hud .signalbox{grid-column:2;grid-row:2;justify-self:end}
+body[data-cam="cab"] #hud :is(.speedbox,.signalbox){display:flex;min-width:0;gap:4px;padding:0;align-self:center}
+body[data-cam="cab"] #hud .speed b{font-size:19px}
+body[data-cam="cab"] #hud .limit-sign{width:24px;height:24px;border-width:2px;font-size:12px}
+body[data-cam="cab"] #hud .nextlimit{display:none}
+body[data-cam="cab"] #hud .sig{flex-direction:row;gap:2px;padding:3px}
+body[data-cam="cab"] #hud .sig i{width:6px;height:6px}
+body[data-cam="cab"] #hud .sigtext b{font-size:11px}
+body[data-cam="cab"] #hud .centerbox{grid-column:2/5;grid-row:3;align-self:start;padding:0;border:0}
+body[data-cam="cab"] #hud .hud-slot{grid-column:2/5;grid-row:4}
+body[data-cam="cab"] #hud .signalbox{grid-column:1/3;justify-self:start}
+body[data-cam="cab"] #hud .nextbox #nextName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-cam="cab"] #hud .nextbox .depbadge small{display:none}
+body[data-cam="cab"] #hud .nextbox .lbl{display:none}

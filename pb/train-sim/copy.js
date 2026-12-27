@@ -440,6 +440,7 @@
     ['keyWeather', 'Wieder wiesselen (Sonneg, Reen, Niwwel, Schnéi)', 'Wetter wechseln (sonnig, Regen, Nebel, Schnee)', 'Change the weather (sunny, rain, fog, snow)'],
     ['evWeather', 'Wieder: {name}', 'Wetter: {name}', 'Weather: {name}'],
     ['evTimeOfDay', 'Dageszäit: {name}', 'Tageszeit: {name}', 'Time of day: {name}'],
+    ['driveOptions', 'Optiounen', 'Optionen', 'Options'],
     ['welcomeHint', 'W = fueren · D = Dieren · F1 = Hëllef', 'W = fahren · D = Türen · F1 = Hilfe', 'W = drive · D = doors · F1 = help'],
   ];
 
