@@ -13,6 +13,7 @@
   const EYE_ABOVE_FLOOR = 1.22;
   const EYE_BEHIND_FACE = 1.15;
   const DESK_Y = -0.4;                  // desk top below the eye
+  const LIP_Y = -0.13;                  // edge of the dashboard hood: any lower and it hides the instruments
   const GRAIN_PER_M = 2.2;
   const SIDE_VIEW_M = 5;                // metres of line-side per turn of the side window picture
   const LEVER_PIVOT = 0.16;             // the lever turns this far below its notch plate
@@ -92,7 +93,7 @@
     const faceShade = [];                                        // [bag, from, to, frame]: parts of the instrument face, darkened under the hood afterwards
 
     /* ---- the console */
-    const lean = S.lean || 0.1, over = S.over || 0.05, lipY = S.lipY == null ? Math.min(-0.13, ((win.y0 + 0.01) / -glassZ(win.y0)) * 1.04) : S.lipY;
+    const lean = S.lean || 0.1, over = S.over || 0.05, lipY = LIP_Y;
     const cs = isLow ? 4 : 8, R = S.radius || 0.07;
     const foot = S.foot, topPath = offsetPath(foot, -lean), lipPath = offsetPath(foot, -lean + over);
     const facets = foot.slice(1).map((b, i) => {
@@ -475,10 +476,13 @@
       return basis(X, Y, Z, vec(s < 0 ? wallL(z) : wallR(z), y, z).addScaledVector(Z, out || 0.004));
     };
 
-    /* panel frame on the corner between windscreen and side wall (y = height from the eye) */
+    /* panel frame on the lining between windscreen and side wall, t = 0 (windscreen) .. 1 (wall); it leans with the windscreen (y = height from the eye) */
     const cornerPanel = (s, t) => {
-      const z1 = Math.max(glassZ(win.y0) + 0.34, glassZ(win.y1) + 0.16), a = vec(s < 0 ? win.x0 - 0.09 : win.x1 + 0.09, 0, glassZ((win.y0 + win.y1) / 2) + 0.05), b = vec(s < 0 ? wallL(z1) : wallR(z1), 0, z1), X = (s < 0 ? a.clone().sub(b) : b.clone().sub(a)).normalize(), Y = vec(0, 1, 0), Z = X.clone().cross(Y);
-      return basis(X, Y, Z, a.lerp(b, t).addScaledVector(Z, 0.006));
+      const inset = S.topInset == null ? 0.05 : S.topInset, z1 = Math.max(glassZ((win.y0 + win.y1) / 2) + 0.34, glassZ(win.y1) + 0.16);
+      const p = (u, y) => { const xs = (s < 0 ? win.x0 - 0.07 : win.x1 + 0.07) - s * inset * ((y - win.y0) / (win.y1 - win.y0)); return vec(lerp(xs, s < 0 ? wallL(z1) : wallR(z1), u), y, lerp(glassZ(y) + 0.05, z1, u)); };
+      const o = p(t, 0), Y = p(t, 1).sub(o).normalize(), X = p(1, 0.3).sub(p(0, 0.3)).multiplyScalar(s).normalize(); X.addScaledVector(Y, -X.dot(Y)).normalize();
+      const Z = X.clone().cross(Y);
+      return basis(X, Y, Z, o.addScaledVector(Z, 0.008));
     };
 
     /* ---------------------------------------------------------------- the layout of this type */
