@@ -1776,8 +1776,10 @@
           if (dz + e * (S.doorW / 2 + 0.6) < wzA || dz + e * (S.doorW / 2 + 0.6) > wzB) continue;
           for (const sd of [-1, 1]) holds.push([sd * 0.40, dz + e * (S.doorW / 2 + 0.48), sd * 0.62, dz + e * (S.doorW / 2 + 0.18)]);   // the person stands 0.37 m from the pole: the bent right arm reaches it at chest height
         }
-        for (const dz of carDoors) {
-          const zc = dz + (dz < (wzA + wzB) / 2 ? 1 : -1) * (S.doorW / 2 + 0.95);
+        const screenPositions = carDoors.length
+          ? carDoors.map(dz => dz + (dz < (wzA + wzB) / 2 ? 1 : -1) * (S.doorW / 2 + 0.95))
+          : [(zStart + zEnd) / 2];
+        for (const zc of screenPositions) {
           B.box('trim', 0.52, 0.31, 0.07, 0, hd - 0.38, zc, '#d8dcdf');                       // ceiling screen housing
           B.cyl('steel', 0.012, 0.012, ceilY - (hd - 0.225), 0, (ceilY + hd - 0.225) / 2, zc, steelC, null, 6);
           screens.push([zc, hd - 0.38]);
