@@ -620,3 +620,39 @@ html[data-theme="dark"] .ts-menu__resumeBtns .go{background:var(--green);border-
 html[data-theme="dark"] .ts-menu__stage{background:#f1f1ee}
 html[data-theme="dark"] .ts-menu__toast{background:#f6f6f3;color:#16171a}
 html[data-theme="dark"] .ts-menu__heroTrain svg{filter:none}
+
+/* Phone preview keeps the simulator canvas and touch controls in separate regions. */
+body.phone-preview.driving #game{background:#161b22}
+body.phone-preview #hud{padding:6px;gap:6px}
+body.phone-preview #strip,body.phone-preview #svcLabel,body.phone-preview .statline{display:none}
+body.phone-preview .nextbox{min-width:0}
+body.phone-preview .nextbox #nextName{font-size:16px}
+body.phone-preview .clockrow b{font-size:20px}
+body.phone-preview .hud-util{flex-wrap:wrap}
+body.phone-preview #hud .tlever{width:62px}
+body.phone-preview .tbtns{grid-template-columns:repeat(2,minmax(54px,1fr));gap:4px}
+body.phone-preview .tbtn,body.phone-preview .tbtn.tb-main{min-height:44px}
+body.phone-preview .tl-thumb{width:52px;margin-left:-26px}
+body.phone-preview .tl-rail{height:133px}
+body.phone-preview .speed b{font-size:27px}
+@media (orientation:portrait){
+  body.phone-preview.driving #world{height:calc(100% - 225px)}
+  body.phone-preview #hud{grid-template-rows:auto auto auto minmax(0,1fr) 196px 25px}
+  body.phone-preview #hud .tlever,body.phone-preview #hud .tbtns{align-self:center}
+}
+@media (orientation:landscape){
+  body.phone-preview.driving #world{inset-inline:72px 122px;width:calc(100% - 194px)}
+  body.phone-preview .tbtns{width:112px}
+}
+body.phone-preview #hud .speedbox,body.phone-preview #hud .signalbox{display:flex;min-width:0}
+body.phone-preview #hud .speed b{font-size:24px}
+body.phone-preview #hud .tlever{width:68px}
+@media (orientation:portrait){
+  body.phone-preview.driving #world{height:calc(100% - 238px)}
+  body.phone-preview #hud .speedbox,body.phone-preview #hud .signalbox{grid-column:2;grid-row:5;justify-self:center}
+  body.phone-preview #hud .speedbox{align-self:start;flex-wrap:wrap;gap:4px;padding-top:12px}
+  body.phone-preview #hud .signalbox{align-self:center;flex-wrap:wrap;gap:4px}
+}
+@media (orientation:landscape){
+  body.phone-preview #hud .speedbox,body.phone-preview #hud .signalbox{grid-row:3;align-self:start}
+}

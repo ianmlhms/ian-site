@@ -96,7 +96,8 @@
   /* ------------------------------------------------------------ state */
   const isTouch = (navigator.maxTouchPoints || 0) > 0 || matchMedia('(pointer:coarse)').matches;
   /* touch controls (lever + buttons) and the touch wording of the hints: on while the main pointer is a finger (iPad), or after the first real touch */
-  let touchUi = matchMedia('(pointer:coarse)').matches;
+  const phonePreview = new URLSearchParams(location.search).get('phone') === '1';
+  let touchUi = phonePreview || matchMedia('(pointer:coarse)').matches;
   let touchHintShown = false;
   /* Graphics level: the shared Arcade setting (pb/gfx-quality.js, "Grafik": auto = low on iPads). The old per-game choice (Q key) moves over once. */
   const GFX = window.ArcadeGfx || null;
@@ -148,7 +149,9 @@
     return screenSide < PHONE_MIN_SIDE || (isTouch && Math.min(innerWidth, innerHeight) < PHONE_MIN_VIEW);
   }
   function checkDevice() {
-    const phone = isPhone();
+    const preview = phonePreview && isPhone();
+    document.body.classList.toggle('phone-preview', preview);
+    const phone = !preview && isPhone();
     $('phoneBlock').hidden = !phone;
     if (phone && phase === 'running') pauseGame(true);
     if (phone) return;
@@ -178,7 +181,7 @@
     clock = new THREE.Clock();
     applyQuality();
     resize();
-    new ResizeObserver(resize).observe($('game'));
+    new ResizeObserver(resize).observe($('world'));
     return true;
   }
   /* Cab view: in portrait the vertical FOV grows so the whole desk (lever gate and both door buttons) stays in frame. */
@@ -201,7 +204,7 @@
   }
   function resize() {
     if (!renderer) return;
-    const box = $('game').getBoundingClientRect();
+    const box = $('world').getBoundingClientRect();
     const w = Math.max(2, Math.floor(box.width)), h = Math.max(2, Math.floor(box.height));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
@@ -2059,6 +2062,7 @@
     if (rankUp >= 0) notes.push(t('sumRankUp', { name: t('rank_' + (TS.config && TS.config.careers && TS.config.careers[careerPlayed || 'rail'] ? TS.config.careers[careerPlayed || 'rail'].rankIds[rankUp] : '')) }));
     $('sumNote').textContent = notes.join(' · ');
     $('summary').hidden = false;
+    document.body.classList.remove('driving');
     $('hud').hidden = true;
   }
 
@@ -2136,6 +2140,7 @@
     hideLoading(true);
     $('fade').classList.remove('on');
     $('hud').hidden = false;
+    document.body.classList.add('driving');
     safe('Arcade.startRun', () => window.Arcade.startRun());
     serviceStartedAt = performance.now();
     phase = 'running';
@@ -2186,6 +2191,7 @@
     phase = 'menu';
     endless.active = false;
     paused = false;
+    document.body.classList.remove('driving');
     $('hud').hidden = true; $('summary').hidden = true; $('pauseScreen').hidden = true; $('helpScreen').hidden = true; $('ttScreen').hidden = true;
     $('fade').classList.remove('on'); hideLoading();
     safe('audio idle', () => audio && audio.setMuted(muted));

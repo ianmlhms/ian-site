@@ -485,15 +485,17 @@
   const STK = { lever: 0, door: 1, horn: 2, lights: 3, eb: 4, parking: 5, announce: 6 };
   const STICKER_CELL = 128;
 
-  function drawStickerAtlas(canvas, cell) {
+  function drawStickerAtlas(canvas, cell, tram) {
     const ctx = canvas.getContext('2d'), k = cell / STICKER_CELL;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     STICKER_LABELS.forEach((label, i) => {
       const x = i * cell;
-      roundRect(ctx, x + 4 * k, 18 * k, 120 * k, 92 * k, 18 * k);
-      ctx.fillStyle = '#f6f2e6'; ctx.fill();
-      ctx.lineWidth = 6 * k; ctx.strokeStyle = '#15171b'; ctx.stroke();
-      ctx.fillStyle = '#101216'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (tram) {
+        roundRect(ctx, x + 4 * k, 18 * k, 120 * k, 92 * k, 18 * k);
+        ctx.fillStyle = '#f6f2e6'; ctx.fill();
+        ctx.lineWidth = 6 * k; ctx.strokeStyle = '#15171b'; ctx.stroke();
+      }
+      ctx.fillStyle = tram ? '#101216' : '#f1ead7'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = '800 ' + Math.round((label.length > 1 ? 52 : 70) * k) + 'px ' + FONT;
       ctx.fillText(label, x + 64 * k, 66 * k);
     });
@@ -655,7 +657,11 @@
       const g = new T.ExtrudeGeometry(shape, { depth: xb - xa, bevelEnabled: false });
       g.rotateY(Math.PI / 2);
       g.translate(xa, 0, 0);
-      addTo('matte', g, new T.Matrix4(), hex);
+      if (S.hood) addTo('matte', g, new T.Matrix4(), hex);
+      else {
+        const shadow = new T.Color(hex).multiplyScalar(0.52);
+        addTo('matte', g, new T.Matrix4(), hex, '#' + shadow.getHexString());
+      }
     };
     const rampProfile = [
       [cowlZ, floor + 0.02], [cowlZ, cowlY], [zF + DESK_FRONT_U + rampTopU, rampTopY],
@@ -726,13 +732,20 @@
     for (const [xa, xb] of S.hood ? [] : rampSpans) {
       const xm = (xa + xb) / 2;
       addTo('matte', box(xb - xa, rampLen, 0.008), panelM(xm, rampLen / 2, 0.0), S.ramp);
+      // The soft instrument brow shades the upper edge of the fascia.
+      const brow = new T.CylinderGeometry(0.022, 0.022, xb - xa, 10).rotateZ(Math.PI / 2);
+      addTo('matte', brow, panelM(xm, rampLen + 0.006, 0.004), S.trim, '#111317');
       const z0 = cowlZ, y0 = cowlY, z1 = zF + DESK_FRONT_U + rampTopU, y1 = rampTopY;
       const len = Math.hypot(z1 - z0, y1 - y0), ang = Math.atan2(y1 - y0, z1 - z0);
       addTo('matte', box(xb - xa, 0.012, len), compose(xm, (y0 + y1) / 2 + 0.004, (z0 + z1) / 2, -ang, 0, 0), '#14171a');
     }
     // front rubber/metal trim along the desk rear edge and a thin chrome nose strip
     deskBox('metal', hw * 2, 0.012, 0.016, 0, DESK_DEPTH - 0.006, S.metal, -0.004);
-    deskBox('matte', hw * 2, 0.02, 0.05, 0, DESK_DEPTH + 0.024, S.trim, -0.03);
+    if (S.hood) deskBox('matte', hw * 2, 0.02, 0.05, 0, DESK_DEPTH + 0.024, S.trim, -0.03);
+    else {
+      const lip = new T.CylinderGeometry(0.027, 0.027, hw * 2, 12).rotateZ(Math.PI / 2);
+      addTo('matte', lip, deskM(0, DESK_DEPTH + 0.01, -0.026), S.top, S.trim);
+    }
 
     /* side blocks of the real consoles (speaker / junction boxes at the corners of the desk) */
     for (const b of S.blocks || []) deskBox('matte', b.w, b.h, b.d, clamp(b.x, -hw - 0.02, hw + 0.02), b.u, b.color, 0);
@@ -878,7 +891,7 @@
     const cellPx = isLow ? 64 : STICKER_CELL;
     const stickerCanvas = makeCanvas(cellPx * STICKER_LABELS.length, cellPx);
     const stickerTex = tex(canvasTexture(stickerCanvas, aniso));
-    drawStickerAtlas(stickerCanvas, cellPx);
+    drawStickerAtlas(stickerCanvas, cellPx, S.hood);
     stickerTex.needsUpdate = true;
     const matSticker = mat(new T.MeshStandardMaterial({
       map: stickerTex, emissiveMap: stickerTex, emissive: '#ffffff', emissiveIntensity: 0.38, roughness: 0.6,
@@ -894,7 +907,8 @@
     /* flat sticker on the desk surface, text readable from the driver */
     const deskSticker = (cell, x, u, lift, scaleK) => {
       const k = scaleK || 1;
-      const g = stickerGeo(cell, STICKER_W * k, STICKER_W * k * (128 / 120)).rotateX(-Math.PI / 2);
+      const labelScale = S.hood ? 1 : 0.72;
+      const g = stickerGeo(cell, STICKER_W * k * labelScale, STICKER_W * k * labelScale * (128 / 120)).rotateX(-Math.PI / 2);
       addTo('sticker', g, deskM(x, u, lift == null ? 0.0025 : lift), S.stk || '#ffffff');
     };
 
@@ -964,6 +978,7 @@
     let lever2 = null;
     const leverPivot = new T.Group();
     leverPivot.position.set(leverX, 0.03 + PUP_H, leverU);
+    leverPivot.scale.y = S.hood ? 1 : 0.62;
     deskGroup.add(leverPivot);
     {
       const parts = [];
@@ -990,6 +1005,7 @@
       leverPivot.add(new T.Mesh(leverGeo, metalOwn('lever', 0.16)));
       if (S.pupitre && S.pupitre.lever2 !== undefined) {   // two-lever desks (traction + brake handle): the second lever is the brake handle, it follows the brake notches while the first one follows the power notches
         lever2 = new T.Group(); lever2.position.set(leverX + S.pupitre.lever2, 0.03 + PUP_H, leverU); deskGroup.add(lever2);
+        lever2.scale.y = leverPivot.scale.y;
         lever2.add(new T.Mesh(leverGeo, metalOwn('lever', 0.16)));
         deskCyl('matte', 0.034, 0.04, 0.022, leverX + S.pupitre.lever2, leverU, S.trim, PUP_H, 20);
       }
