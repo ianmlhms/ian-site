@@ -46,7 +46,7 @@
   }
 
   function build(cfg, quality, fr) {
-    const isLow = quality === 'low', isHigh = quality === 'high';
+    const isLow = quality === 'low';
     const S = STYLES[fr.type], C = S.colors;
     const seg = isLow ? 1 : 3;                                   // corner segments of small rounded parts
     const round = (n) => (isLow ? Math.max(8, Math.round(n * 0.6)) : n);
@@ -90,7 +90,7 @@
     const basis = (X, Y, Z, o) => new T.Matrix4().makeBasis(X, Y, Z).setPosition(o);
     const vec = (x, y, z) => new T.Vector3(x, y, z);
     const deskM = basis(vec(1, 0, 0), vec(0, 0, -1), vec(0, 1, 0), vec(0, DESK_Y, 0));   // desk panel: x, distance ahead of the driver
-    const faceShade = [];                                        // [bag, from, to, frame]: parts of the instrument face, darkened under the hood afterwards
+
 
     /* ---- the console */
     const lean = S.lean || 0.1, over = S.over || 0.05, lipY = LIP_Y;
@@ -102,7 +102,7 @@
       const h = up.length(); up.normalize();
       return { M: basis(X, up, X.clone().cross(up), o), w, h };
     });
-    const faceH = facets[0].h;
+
     {
       const ring = (path, y, r) => roundPath(path, r == null ? R : r, cs).map((p) => [p[0], typeof y === 'function' ? y(p) : y, p[1]]);
       const last = foot.length - 1, gz = glassZ(lipY) + 0.05;
@@ -150,11 +150,6 @@
     const print = (M, x, y, w, h, cell, k, color, bag) => quad(bags[bag || 'print'], at(M, x, y, 0.0009), w, h, atlas.uv[cell], color, k);
     const label = (M, x, y, w) => { labelNo = (labelNo * 5 + 3) % STRIP_TEXTS.length; print(M, x, y, w || 0.034, (w || 0.034) * 0.21, 'strip' + labelNo, 0.9); };
     let labelNo = S.labelSeed || 1;
-    const cap = (M, x, y, w, h, color, d, lit) => {   // small square push button in its black collar
-      const P = at(M, x, y, 0);
-      turned(bags.matte, P, rrect(w + 0.005, h + 0.005, 0.002, 1), [[0, 0, 0.5], [-0.0008, 0.003, 0.9]], '#121315', 0.4);
-      turned(bags.matte, at(P, 0, 0, 0.003), rrect(w, h, 0.002, 1), [[0, 0, 0.55], [-0.001, d || 0.005, 1.25, true]], color, lit ? 1.25 : 1);
-    };
     const button = (M, x, y, r, color, ring) => {   // round push button with a metal ring
       const P = at(M, x, y, 0), n = round(18);
       shadow(bags.shadow, at(P, 0.001, -0.003, 0.0012), r * 2, r * 2, 0.007, 0.45);
@@ -442,7 +437,7 @@
       const back = rings[rings.length - 1], bM = bags.matte, b0 = bM.count, wc = TS.cabParts.rgb(C.wall);
       for (const p of back) bM.vert(p[0], p[1], p[2], 0, 0, -1, 0, 0, wc, 0.55, 1);
       for (let i = 1; i < back.length - 1; i++) bM.idx.push(b0, b0 + i, b0 + i + 1);
-      const fl = vec(0, floorY + 0.004, -0.4); turned(bags.matte, basis(vec(1, 0, 0), vec(0, 0, -1), vec(0, 1, 0), fl), rrect(3.2, 3, 0.01, 1), [[0, 0, 1]], C.floor || '#2b2d30', 0.7);
+      const fl = vec(0, floorY + 0.004, -0.4); turned(bags.matte, basis(vec(1, 0, 0), vec(0, 0, -1), vec(0, 1, 0), fl), rrect(5, 3, 0.01, 1), [[0, 0, 1]], C.floor || '#2b2d30', 0.7);
 
       if (fr.twin) {   // the pillar between the two windscreens, seen from inside: padded, darker than the wall, rubber on both sides
         const px = (fr.divX !== undefined ? fr.divX : fr.windHW * 0.52) - eye.x, ya = y0 - 0.05, yb = y1 + 0.06, dir = vec(0, yb - ya, glassZ(yb) - glassZ(ya)), len = dir.length(); dir.normalize();
@@ -471,11 +466,6 @@
         turned(bags.metal, at(P, 0, -0.027 - drop, 0.008), rrect(w + 0.01, 0.014, 0.005, 1), [[0, 0, 0.5], [0, 0.006, 0.9], [-0.002, 0.01, 1.4]], '#8e9398', 1);
       }
     }
-    const wallPoint = (s, z, y, out) => {   // panel frame on a side wall (x along it, y up)
-      const a = vec(s < 0 ? wallL(z - 0.05) : wallR(z - 0.05), 0, z - 0.05), b = vec(s < 0 ? wallL(z + 0.05) : wallR(z + 0.05), 0, z + 0.05), X = (s < 0 ? a.clone().sub(b) : b.clone().sub(a)).normalize(), Y = vec(0, 1, 0), Z = X.clone().cross(Y);
-      return basis(X, Y, Z, vec(s < 0 ? wallL(z) : wallR(z), y, z).addScaledVector(Z, out || 0.004));
-    };
-
     /* panel frame on the lining between windscreen and side wall, t = 0 (windscreen) .. 1 (wall); it leans with the windscreen (y = height from the eye) */
     const cornerPanel = (s, t) => {
       const inset = S.topInset == null ? 0.05 : S.topInset, z1 = Math.max(glassZ((win.y0 + win.y1) / 2) + 0.34, glassZ(win.y1) + 0.16);
@@ -486,7 +476,7 @@
     };
 
     /* ---------------------------------------------------------------- the layout of this type */
-    const kit = { C, S, fr, bags, at, basis, vec, deskM, facets, faceH, lipY, win, glassZ, wallL, wallR, wallPoint, cornerPanel, ceilY, isLow, isHigh, round, seg, plate, screw, print, label, cap, button, toggle, knob, gauge, screen, speedo, handset, gooseneck, paper, extinguisher, rail, make, lamp, lampRow, wedge, turned, rrect, circle, tube, quad, shadow, grid, atlas, DESK_Y, floorY };
+    const kit = { C, at, bags, button, cornerPanel, deskM, extinguisher, facets, gauge, gooseneck, handset, knob, label, lampRow, lipY, make, paper, plate, print, rail, rrect, screen, speedo, toggle, turned, wedge, win };
     const mark = () => Object.fromEntries(['matte', 'metal', 'print'].map((k) => [k, bags[k].count]));
     const before = mark();
     S.face(kit);

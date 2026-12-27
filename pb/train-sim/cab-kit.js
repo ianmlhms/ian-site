@@ -287,29 +287,6 @@
     ctx.fillText('km/h', c, c + R * 0.42);
   }
 
-  function drawGaugeAtlas(canvas, old) {
-    const ctx = canvas.getContext('2d'), s = canvas.height;
-    ctx.clearRect(0, 0, canvas.width, s);
-    const faces = [{ max: 10, major: 2, red: 8, unit: 'bar' }, { max: 120, major: 20, red: 100, unit: '°C' }, { max: 30, major: 5, red: 27, unit: 'kV' }, { max: 1000, major: 200, red: 850, unit: 'A' }];
-    faces.forEach((f, i) => {
-      const c = s / 2, R = c * 0.96, ox = i * s;
-      ctx.beginPath(); ctx.arc(ox + c, c, R, 0, Math.PI * 2); ctx.fillStyle = old ? '#e9e2c9' : '#0b0d11'; ctx.fill();
-      const ink = old ? '#1d1a14' : '#f4f6f8';
-      for (let v = 0; v <= f.max + 0.01; v += f.major / 2) {
-        const ang = (-135 + 270 * v / f.max) * DEG, isMajor = Math.abs(v / f.major - Math.round(v / f.major)) < 0.01;
-        const a = [ox + c + R * 0.94 * Math.sin(ang), c - R * 0.94 * Math.cos(ang)];
-        const b = [ox + c + R * (isMajor ? 0.76 : 0.84) * Math.sin(ang), c - R * (isMajor ? 0.76 : 0.84) * Math.cos(ang)];
-        ctx.strokeStyle = v >= f.red ? '#c0281f' : ink; ctx.lineWidth = s * 0.02;
-        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-        if (isMajor) {
-          ctx.fillStyle = ink; ctx.font = '700 ' + Math.round(s * 0.1) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText(String(Math.round(v)), ox + c + R * 0.58 * Math.sin(ang), c - R * 0.58 * Math.cos(ang));
-        }
-      }
-      ctx.fillStyle = ink; ctx.font = '700 ' + Math.round(s * 0.09) + 'px ' + FONT; ctx.textAlign = 'center';
-      ctx.fillText(f.unit, ox + c, c + R * 0.42);
-    });
-  }
 
   /* ---------------------------------------------------------------- gate plate (notch labels) */
   function notchLabel(n) { return n === NOTCH_EB ? 'EB' : n < 0 ? 'B' + (-n) : n === 0 ? '0' : 'P' + n; }
@@ -318,6 +295,6 @@
     DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, FONT, HOVER_TINT, HOVER_EMISSIVE, SIGNAL_ORDER, PALS,
     clamp, num, pick, colorize, colorizeV, mergeGeos, roundRect, makeCanvas, canvasTexture,
     pad2, formatDelay, formatDistance, fitText, drawSignal, drawDoorIcon, drawPowerBar, drawMain, drawAux, drawDiag,
-    dialScale, dialAngle, drawDialFace, drawGaugeAtlas, notchLabel,
+    dialScale, dialAngle, drawDialFace, notchLabel,
   };
 })();
