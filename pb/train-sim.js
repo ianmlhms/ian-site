@@ -2574,7 +2574,7 @@
     translateStatic();
     if (phase === 'menu') {
       renderMenu();
-      if (wantsDemo()) { if (!world || !world.demo) buildDemo(); else rebuildWorld(); } else if (world) { disposeWorld(); showCanvas(false); }
+      buildDemo();
     } else if (world && phase === 'running') rebuildWorld();
   }
   function showCanvas(on) { const c = $('world'); if (c) c.style.visibility = on ? '' : 'hidden'; }
