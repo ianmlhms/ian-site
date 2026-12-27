@@ -173,7 +173,7 @@
 
   /* CFL 4000 (Bombardier TRAXX): pale blue-grey moulded console, black screens with soft keys all round, black lever plate, open timetable, gooseneck microphone, switch strip on the wall. */
   const dosto = {
-    eyeX: -0.55, plate: ['CFL 4009', 'V MAX 140 km/h'], pal: 'light', seat: '#45437f', radius: 0.09, edgeRadius: 0.16, joints: false, foot: emu.foot, edge: emu.edge,
+    eyeX: -0.55, topInset: 0.13, plate: ['CFL 4009', 'V MAX 140 km/h'], pal: 'light', seat: '#45437f', radius: 0.09, edgeRadius: 0.16, joints: false, foot: emu.foot, edge: emu.edge,
     colors: { hood: '#a3b3c0', face: '#7f8f9d', desk: '#a9bac8', low: '#b4c3cf', wall: '#b9c9d6', plate: '#15171a', screen: '#0c0d0f', bezel: '#1d1f22', metal: '#d3d8dc', accent: '#d02a35', blind: '#5c6670', cassette: '#a3b2bf', frame: '#1f2225', pillar: '#a3b2bf' },
     lever: { x: 0.3, d: 0.635, tilt: 22, h: 0.018, grip: 'stick', reach: 0.085, labels: 'left' },
     face(k) {

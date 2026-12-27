@@ -442,7 +442,7 @@
       if (fr.twin) {   // the pillar between the two windscreens, seen from inside: padded, darker than the wall, rubber on both sides
         const px = (fr.divX !== undefined ? fr.divX : fr.windHW * 0.52) - eye.x, ya = y0 - 0.05, yb = y1 + 0.06, dir = vec(0, yb - ya, glassZ(yb) - glassZ(ya)), len = dir.length(); dir.normalize();
         const X = vec(-1, 0, 0), Z = dir, Y = Z.clone().cross(X), P = basis(X, Y, Z, vec(px, ya, glassZ(ya) + 0.025));
-        turned(bags.matte, P, rrect(0.088, 0.11, 0.01, 1), [[0, 0, 0.8], [0, len, 0.8]], '#0b0c0e', null);
+        turned(bags.matte, P, rrect(0.15, 0.11, 0.01, 1), [[0, 0, 0.8], [0, len, 0.8]], '#0b0c0e', null);
         turned(bags.matte, at(P, 0, Y.z > 0 ? 0.055 : -0.055, 0), rrect(0.062, 0.05, 0.016, isLow ? 2 : 4), [[0, 0, 0.7], [0, len * 0.5, 1.05], [0, len, 0.8]], C.pillar || C.wall, null);
       }
 
