@@ -208,35 +208,24 @@
     applyCabFov();
     checkDevice();
   }
-  /* The camera hint, banner and toasts share one stack (#msgStack). While the HUD is up it is parked over #hudSlot, the free area of the HUD grid
-     (between the route strip / util row / cab info strip and the controls), so a toast never lands on a button or a box; in the menu CSS hangs it at the top centre. */
-  const MSG_STACK_MAX_W = 560;
-  let msgStackParked = false;
-  function parkMessages() {
-    const stack = $('msgStack'), hud = $('hud');
-    if (!stack) return;
-    if (hud.hidden) { if (msgStackParked) { stack.style.cssText = ''; stack.classList.remove('tight', 'tighter', 'tightest'); msgStackParked = false; } return; }
-    const slot = $('hudSlot').getBoundingClientRect(), game = $('game').getBoundingClientRect();
-    if (slot.width < 40) return;
-    // landscape: the centre column of the foot row is only as tall as the centre box, the rest of it above is free too
-    let bottom = slot.bottom;
-    if (camMode !== 'cab' && matchMedia('(min-aspect-ratio: 5/4)').matches) {
-      const cb = $('centerBox'), cs = getComputedStyle(cb);
-      const hs = getComputedStyle(hud);
-      bottom = cs.display !== 'none' && cb.getBoundingClientRect().height > 0 && camMode !== 'cab' ? cb.getBoundingClientRect().top - 8 : game.bottom - parseFloat(hs.paddingBottom);
-    }
-    const w = Math.min(slot.width, MSG_STACK_MAX_W);
-    stack.style.cssText = `left:${Math.round(slot.left - game.left + (slot.width - w) / 2)}px;top:${Math.round(slot.top - game.top)}px;width:${Math.round(w)}px;transform:none`;
-    const toasts = [...$('toasts').children], tooTall = () => stack.offsetHeight > bottom - slot.top;
-    stack.classList.remove('tight', 'tighter', 'tightest');
-    for (const toast of toasts) toast.hidden = false;
-    for (const step of ['tight', 'tighter', 'tightest']) if (tooTall()) stack.classList.add(step);
-    for (const toast of toasts) if (tooTall()) toast.hidden = true;   // still no room: the oldest messages give way, never the controls
-    msgStackParked = true;
+  // The status chip has one slot. Live safety guidance outranks transient updates,
+  // and passenger counts stay visible throughout the exchange.
+  function showDriveMessage() {
+    const stack = $('msgStack');
+    const messages = [...stack.querySelectorAll('.toast:not(.out)')].reverse();
+    const warning = messages.find(message => message.classList.contains('bad'));
+    const guide = $('guide');
+    const urgentGuide = !guide.hidden && guide.classList.contains('eb') ? guide : null;
+    const brakeGuide = !guide.hidden && guide.matches('.brake,.late') ? guide : null;
+    const active = [urgentGuide, $('banner'), warning, $('aheadLoad'), brakeGuide,
+      $('xchg'), messages[0], $('hint'), guide, $('camHint')].find(message => message && !message.hidden);
+    stack.querySelectorAll('.drive-message,#guide,.toast').forEach(message => {
+      const shown = message === active || (message.id === 'toasts' && active?.parentElement === message);
+      if (shown) message.dataset.activeMessage = '';
+      else delete message.dataset.activeMessage;
+    });
   }
-  setInterval(parkMessages, 160);
-  window.addEventListener('resize', parkMessages);
-  window.addEventListener('resize', () => { if (world) layoutStripLabels(); });
+
   function showError(text) { $('errorText').textContent = text; $('errorScreen').hidden = false; }
 
   /* ------------------------------------------------------------ module access (all guarded) */
@@ -1157,7 +1146,7 @@
     const slot = LEVER_MAX - clamp(n, LEVER_BRAKE_MAX, LEVER_MAX);
     const label = TS.sim && TS.sim.leverLabel ? TS.sim.leverLabel(n) : String(n);
     const thumb = $('tlThumb');
-    thumb.style.top = ((slot + 0.5) / LEVER_SLOTS * 100) + '%';
+    thumb.style.top = 'clamp(10px, ' + ((slot + 0.5) / LEVER_SLOTS * 100) + '%, calc(100% - 10px))';
     thumb.className = 'tl-thumb' + (eb ? ' eb' : n === 0 ? ' neutral' : n < 0 ? ' brake' : '');
     $('tlLabel').textContent = label;
     const rail = $('tlRail');
@@ -1710,19 +1699,6 @@
   }
 
   /* ------------------------------------------------------------ HUD */
-  function buildLeverBar() {
-    const bar = $('leverBar');
-    bar.replaceChildren();
-    for (let n = LEVER_MIN; n <= LEVER_MAX; n++) {
-      const i = document.createElement('i');
-      i.dataset.n = String(n);
-      i.className = n === 0 ? 'zero' : n > 0 ? 'p' : n === LEVER_EB ? 'e' : 'b';
-      bar.appendChild(i);
-    }
-  }
-  /* short routes (the abroad TGV / IC lines) name every stop on the strip; long ones (17 stops) only the ends + the next stop */
-  const STRIP_LABEL_ALL_MAX = 8;
-  const stripLabelsAll = (stations) => stations.length <= STRIP_LABEL_ALL_MAX;
   function buildStrip() {
     const stations = stationsOf(), dots = $('stripDots');
     dots.replaceChildren();
@@ -1734,45 +1710,8 @@
       const dot = document.createElement('i');
       dot.style.left = x + '%'; dot.dataset.i = String(i); dot.title = st.name + (passIndices().includes(i) ? ' · ' + t('ttPass') : '');
       dots.appendChild(dot);
-      const isEnd = i === 0 || i === stations.length - 1;
-      if (isEnd || stripLabelsAll(stations)) {
-        const label = document.createElement('span');
-        label.style.left = x + '%'; label.textContent = st.name; label.dataset.i = String(i);
-        // the end names stay inside the strip; middle names are placed below / above the line by layoutStripLabels
-        label.className = i === 0 ? 'first' : i === stations.length - 1 ? 'last' : 'mid' + (passIndices().includes(i) ? ' pass' : '');
-        dots.appendChild(label);
-      }
     });
     buildStripTsr();
-    layoutStripLabels();
-  }
-  /* middle names: below the line where they fit, else above it, else hidden (the dot keeps the name as its tooltip). Measured, so long names
-     (Bertrange-Strassen) and narrow strips (iPad portrait) never overlap or get cut. Widths are taken in bold: the next stop is drawn bold. */
-  const STRIP_LABEL_GAP_PX = 4;
-  function layoutStripLabels(tries = 0) {
-    const dots = $('stripDots');
-    const spans = [...dots.querySelectorAll('span.first, span.last, span.mid')];
-    const mids = spans.filter((sp) => sp.classList.contains('mid'));
-    if (!mids.length) return;
-    const width = dots.clientWidth;
-    if (!width) { if (tries < 120) requestAnimationFrame(() => layoutStripLabels(tries + 1)); return; }   // not laid out yet (loading screen); a hidden strip (phones) gives up after ~2 s, resize retries
-    const box = (sp) => {
-      const w = sp.offsetWidth, x = (parseFloat(sp.style.left) / 100) * width;
-      if (sp.classList.contains('first')) return [x - 5, x - 5 + w];
-      if (sp.classList.contains('last')) return [x + 5 - w, x + 5];
-      return [x - w / 2, x + w / 2];
-    };
-    const rows = { down: spans.filter((sp) => !sp.classList.contains('mid')).map(box), up: [] };
-    const free = (row, b) => b[0] >= -18 && b[1] <= width + 18 && rows[row].every((o) => b[1] + STRIP_LABEL_GAP_PX <= o[0] || b[0] >= o[1] + STRIP_LABEL_GAP_PX);
-    mids.forEach((sp) => { sp.hidden = false; sp.classList.remove('up'); sp.style.fontWeight = '700'; });
-    mids.forEach((sp) => {
-      const b = box(sp);
-      const row = free('down', b) ? 'down' : free('up', b) ? 'up' : null;
-      sp.style.fontWeight = '';
-      if (!row) { sp.hidden = true; return; }
-      rows[row].push(b);
-      sp.classList.toggle('up', row === 'up');
-    });
   }
   function buildStripTsr() {
     const w = world, dots = $('stripDots'), stations = stationsOf();
@@ -1792,8 +1731,7 @@
     const stations = stationsOf();
     if (!stations.length) return;
     const s0 = stations[0].s, span = Math.max(1, stations[stations.length - 1].s - s0);
-    // same frame as the dots: #stripDots is inset 18 px on both sides of .strip, the marker is positioned in .strip itself
-    $('stripTrain').style.left = 'calc(18px + (100% - 36px) * ' + clamp((state.s - s0) / span, 0, 1).toFixed(4) + ')';
+    $('stripTrain').style.left = (clamp((state.s - s0) / span, 0, 1) * 100).toFixed(2) + '%';
     const heading = state.headingIndex ?? state.nextStationIndex;
     if (lastStripNext !== heading) {
       lastStripNext = heading;
@@ -1801,14 +1739,6 @@
         const i = Number(dot.dataset.i);
         dot.className = (i < heading ? 'done' : i === heading ? 'next' : '') + (passIndices().includes(i) ? ' pass' : '');
       });
-      // the stop the box names gets its name under its dot (the ends already carry theirs)
-      let lbl = $('stripNextLbl');
-      if (!lbl) { lbl = document.createElement('span'); lbl.id = 'stripNextLbl'; $('stripDots').appendChild(lbl); }
-      const hs = stations[heading];
-      $('stripDots').querySelectorAll('span.mid').forEach((sp) => sp.classList.toggle('next', Number(sp.dataset.i) === heading));
-      const shown = [...$('stripDots').querySelectorAll('span.mid')].some((sp) => Number(sp.dataset.i) === heading && !sp.hidden);   // its own name is on the strip already
-      lbl.hidden = !hs || heading <= 0 || heading >= stations.length - 1 || shown;
-      if (hs) { lbl.textContent = hs.name; lbl.style.left = clamp(((hs.s - s0) / span) * 100, 12, 88) + '%'; }
     }
   }
   const fmtDist = (m) => (m >= 1000 ? t('distanceKm', { n: (m / 1000).toFixed(1) }) : t('distanceM', { n: Math.max(0, Math.round(m / 10) * 10) }));
@@ -1829,7 +1759,7 @@
     if (atPlatform && state.nextStationIndex === state.platformIndex) {
       const visited = (w.stopLog || []).some((l) => l.index === state.platformIndex) || (w.exch && w.exch.index === state.platformIndex && w.exch.finalized);
       if (!visited) return coach ? t('coachOpen') : kbd('D') + ' ' + t('hintOpen');
-      if (state.departFreeSec > 0) return (coach ? t('coachWait') + ' ' : '') + t('hudWaitDepart', { time: shownClock(state.clockSec + state.departureWaitSec) });
+      if (state.departFreeSec > 0) return '';
       if (state.signalAspect === 'red' && state.nextSignalDistance < 300) return t('hintSignalRed');
       return coach ? t('coachDepart') : kbd('W') + ' ' + t('hintDepart');
     }
@@ -1837,7 +1767,6 @@
     if (state.distanceToStop < 500 && state.distanceToStop > -20) return (coach ? t(state.distanceToStop < 120 ? 'coachStopHere' : 'coachStopSoon') : t('hintStop')) + ' · ' + fmtDist(state.distanceToStop);
     if (state.distanceToStop < -3 && state.distanceToStop > -160 && state.v < 1 && !state.reverse) return t('hintReverse');
     if (state.t < 25 && state.v < 1) return t('welcomeHint');
-    if (coach && state.v > 1) return t('coachCruise');
     return '';
   }
   function guideView(s) {
@@ -1943,16 +1872,14 @@
     const dw = $('delayWord');
     dw.textContent = dv < -DELAY_EARLY_S ? t('hudEarly') : isLate ? t('hudDelay') : t('hudOnTime');
     dw.className = 'delayword' + (isLate ? ' late' : '');
-    $('onboard').textContent = String(liveOnboard());
-    $('cashHud').textContent = fmtInt(w.liveCash || 0);
-    $('svcLabel').textContent = (mode === 'endless' ? t('endlessLine', { n: endless.index + 1, total: endless.order.length }) : nameOf(w.routeDef.name)) + ' · ' + patternText();
+    const routeLabel = (mode === 'endless' ? t('endlessLine', { n: endless.index + 1, total: endless.order.length }) : nameOf(w.routeDef.name));
+    const pattern = patternText();
+    $('svcLabel').textContent = routeLabel + ' · ' + pattern;
+    $('progressLabel').textContent = pattern;
+    $('strip').title = routeLabel;
     const lab = $('leverLabel');
     lab.textContent = TS.sim.leverLabel(s.lever);
     lab.className = s.lever === 0 ? 'neutral' : s.lever > 0 ? '' : s.lever <= LEVER_EB ? 'eb' : 'brake';
-    $('leverBar').querySelectorAll('i').forEach((i) => i.classList.toggle('on', Number(i.dataset.n) === s.lever));
-    const ds = $('doorState');
-    ds.textContent = s.doorsOpen01 > 0.02 || s.doorsReleased ? (s.doorsOpen01 > 0.98 ? t('hudDoorsOpen') : t('hudDoorsReleased')) : t('hudDoorsClosed');
-    ds.classList.toggle('open', s.doorsOpen01 > 0.02 || s.doorsReleased);
     $('sigLight').className = 'sig ' + (s.signalAspect === 'red' ? 'r' : s.signalAspect === 'yellow' ? 'y' : 'g');
     const aspectText = t(s.signalAspect === 'red' ? 'hudSignalRed' : s.signalAspect === 'yellow' ? 'hudSignalYellow' : 'hudSignalGreen');
     $('sigText').replaceChildren();
@@ -1967,16 +1894,17 @@
     }
     $('revLamp').hidden = !s.reverse;
     $('btnRev').classList.toggle('on', !!s.reverse);
+    $('btnRev').setAttribute('aria-pressed', String(!!s.reverse));
     const pk = $('parkLamp');
     pk.hidden = !s.parkingBrake;
     if (s.parkingBrake) pk.textContent = 'B · ' + t('hudParking');
     const hintHtml = String(hintFor(s) || '').trim(), gv = guideView(s), gEl = $('guide');
     $('hint').innerHTML = hintHtml;
+    $('hint').hidden = !hintHtml;
     syncTouchPad(s);
     $('hint').classList.toggle('coach', !!save.hints && !!hintHtml);
     gEl.hidden = !gv;
-    if (gv) { gEl.className = 'guide ' + gv.cls; gEl.textContent = gv.text; }
-    $('centerBox').classList.toggle('empty', !hintHtml && xc.hidden && !gv && !s.reverse);
+    if (gv) { gEl.className = 'guide drive-message ' + gv.cls; gEl.textContent = gv.text; }
     updateStrip(s);
   }
 
@@ -2150,7 +2078,6 @@
       return true;
     }
     if (touchUi && !touchHintShown) { touchHintShown = true; setTimeout(() => { if (phase === 'running' && world && !world.demo) toast(t('touchHint'), 'info', 6000, 'touch'); }, 4200); }
-    banner(nameOf(route.name), patternText() + ' · ' + (mode === 'endless' ? t('endlessLine', { n: endless.index + 1, total: endless.order.length }) : nameOf(world.cfg.name || trainId)), 3600);
     return true;
   }
   async function advanceEndless(reward) {
@@ -2481,6 +2408,7 @@
     btn.title = t('envTitle'); btn.setAttribute('aria-label', t('envTitle'));
   }
   function openWxPop(viaKeyboard) {
+    setDriveOptions(false);
     const pop = $('wxPop');
     syncWxPop();
     pop.hidden = false;
@@ -2565,6 +2493,12 @@
       const r = wxPopKey(e);
       if (r === 'native') return;
       if (r) { e.preventDefault(); return; }
+    }
+    if (!$('driveOptions').hidden && e.key === 'Escape') {
+      e.preventDefault();
+      setDriveOptions(false);
+      $('btnOptions').focus();
+      return;
     }
     if (phase === 'menu' && (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ')) return;
     if (phase === 'running' && camMode === 'platform' && platKey(e, true)) { e.preventDefault(); return; }
@@ -2804,7 +2738,7 @@
     document.documentElement.lang = lang;
     safe('TS.setLang', () => TS.setLang && TS.setLang(lang));
     TS.lang = lang;
-    buildLeverBar();
+    new MutationObserver(showDriveMessage).observe($('msgStack'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     translateStatic();
     // Merge BOTH the save the arcade injected at open time and the newer local copy: after an in-frame reload the injected one is stale.
     try { mergeIncoming(window.__pbSave); } catch (error) { warn('restore injected save', error); }
@@ -2857,7 +2791,7 @@
     $('sumMenu').addEventListener('click', returnToMenu);
     $('sumAgain').addEventListener('click', () => { if (phase === 'summary' && world && !world.demo) startService(world.routeId, world.trainId, mode); });
     $('ttClose').addEventListener('click', () => { $('ttScreen').hidden = true; });
-    $('btnMenu').addEventListener('click', (e) => { if (phase === 'running' && !paused) pauseGame(); if (e.detail !== 0) $('btnMenu').blur(); });
+    $('btnMenu').addEventListener('click', (e) => { setDriveOptions(false); if (phase === 'running' && !paused) pauseGame(); if (e.detail !== 0) $('btnMenu').blur(); });
     try { window.Arcade.onMute((value) => applyMute(value)); window.Arcade.onRestart(() => { if (world && !world.demo && (phase === 'running' || phase === 'summary')) startService(world.routeId, world.trainId, mode); else if (phase === 'menu') { renderMenu(); refreshDemoSoon(); } }); }
     catch (error) { warn('Arcade kit hooks', error); }
     if (!ARCADE_TEST) { postToHost({ __pbWantSave: 1 }); postToHost({ __pbWantResume: 1 }); }

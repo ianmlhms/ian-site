@@ -82,7 +82,7 @@ async function layoutProblems(frame, avoidSel) {
     return out;
   }, avoidSel);
 }
-const AVOID = '#strip,.statsbox,.nextbox,#btnMenu,.hud-util > *,.speedbox,.signalbox,#centerBox:not(.empty)';
+const AVOID = '#strip,.statsbox,.nextbox,#btnMenu,.hud-util > *,.speedbox,.signalbox,#msgStack [data-active-message]';
 
 /* Touch autopilot for one leg: speed up, coast, brake and creep to the marker with finger drags on the lever only. */
 async function driveLegByTouch(h, frame, kit, stopIndex, seconds = 150) {
@@ -191,10 +191,10 @@ export const flow = {
     h.eq((await S(frame)).paused, true, 'pause by touch');
     await kit.tap(frame.locator('#resume'));
     h.eq((await S(frame)).paused, false, 'resume by touch');
-    await kit.tap(frame.locator('#btnRev'));
+    await tapOption('#btnRev');
     await waitState(frame, () => window.__tsTest.state().reverse === true, null, 5000).catch(() => {});
     h.eq((await S(frame)).reverse, true, 'reverse on by touch');
-    await kit.tap(frame.locator('#btnRev'));
+    await tapOption('#btnRev');
     await waitState(frame, () => window.__tsTest.state().reverse === false, null, 5000).catch(() => {});
     h.eq((await S(frame)).reverse, false, 'reverse off by touch');
 

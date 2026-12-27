@@ -131,10 +131,8 @@ async function stressFill(frame, { camera }) {
     dep.querySelector('b').textContent = [TS.t('hudDepLate', { t: '+12:08' }), TS.t('hudDepFreeIn', { t: '12:08' }), TS.t('hudDepIn', { t: '12:08' })].sort((a, b) => b.length - a.length)[0];
     $('clock').textContent = '23:59'; $('clockSec').textContent = ':59'; $('delay').textContent = '+12:08'; $('delay').className = 'delay late';
     $('delayWord').textContent = TS.t('hudDelay'); $('delayWord').className = 'delayword late';
-    $('onboard').textContent = '888'; $('cashHud').textContent = '88 888 888';
-    $('svcLabel').textContent = TS.t('endlessLine', { n: 88, total: 88 }) + ' · ' + (names[0] || '') + ' – ' + (names[names.length - 1] || '') + ' · RB';
+    $('progressLabel').textContent = 'RE · ' + TS.t('stationsN', { n: 88 });
     $('speedNum').textContent = '888'; $('limitSign').textContent = '888'; $('nextLimit').textContent = '⚠ 888 · 88,8 km';
-    $('doorState').textContent = TS.t('hudDoorsReleased');
     $('sigText').replaceChildren(Object.assign(document.createElement('b'), { textContent: TS.t('hudSignalYellow') }), document.createTextNode('88,8 km'));
     const x = $('xchg'); x.hidden = false;
     $('xchgOut').textContent = '↓ ' + TS.t('exchangeOut') + ' 88/88'; $('xchgIn').textContent = '↑ ' + TS.t('exchangeIn') + ' 88/88'; $('xchgOn').textContent = TS.t('hudOnBoard', { n: 888 });
@@ -142,7 +140,6 @@ async function stressFill(frame, { camera }) {
     const pk = $('parkLamp'); pk.hidden = false; pk.textContent = 'B · ' + TS.t('hudParking');
     const g = $('guide'); g.hidden = false; g.className = 'guide late'; g.textContent = TS.t('guideLate');
     $('hint').innerHTML = longest(/^coach|^hudWaitDepart$/, 1)[0] || '';   // incl. "Du bass fréi do: waart op d'Ofaartszäit hh:mm:ss" $('hint').classList.add('coach');
-    $('centerBox').classList.remove('empty');
     const al = $('aheadLoad'); al.hidden = false; al.textContent = TS.t('loadingAhead', { n: 88, pct: 88 });
     const toasts = $('toasts'); toasts.replaceChildren();
     longest(/^ev/, 2).forEach((txt, i) => { const d = document.createElement('div'); d.className = 'toast ' + ['bad', 'info', 'good'][i % 3]; d.textContent = txt; toasts.appendChild(d); });

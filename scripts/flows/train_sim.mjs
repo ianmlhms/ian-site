@@ -681,7 +681,9 @@ async function backNavChecks(h, frame) {
   await frame.locator('[data-test="career-rail"]').click();
   await frame.locator('[data-test="mode-career"]').click();
   await waitState(frame, () => window.__tsTest.state().phase === 'running', null, 90000);
-  h.expect(await vis('#btnMenu'), 'the ‹ Menü button is shown while driving');
+  h.expect(!(await vis('#btnMenu')), 'the menu action starts inside collapsed Options');
+  await frame.locator('#btnOptions').click();
+  h.expect(await vis('#btnMenu'), 'the ‹ Menü button is reachable while driving');
   const box = await frame.locator('#btnMenu').boundingBox();
   h.expect(box.height >= 29, 'and it is a real button (' + Math.round(box.height) + ' px high; 44 on touch screens)');
   await frame.locator('#btnMenu').click();
@@ -715,6 +717,7 @@ async function backNavChecks(h, frame) {
   h.expect(true, 'Esc on the summary goes back to the menu');
   await frame.locator('[data-test="mode-career"]').click();
   await waitState(frame, () => window.__tsTest.state().phase === 'running', null, 90000);
+  await frame.locator('#btnOptions').click();
   await frame.locator('#btnMenu').click();
   await frame.locator('#quit').click();
   await waitState(frame, () => window.__tsTest.state().phase === 'menu');

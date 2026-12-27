@@ -27,24 +27,44 @@ export const flow = {
     });
     h.eq(results.filter(([, expected, hit]) => hit !== expected), [], 'all stock button centres and representative notches can be picked from the driver position');
 
-    await h.page.setViewportSize({ width: 1440, height: 900 });
+    await h.page.setViewportSize({ width: 1440, height: 820 });
     await h.page.locator('[data-test="mode-career"]:not([disabled])').click({ timeout: 60000 });
     await h.page.waitForFunction(() => window.__tsTest.state().phase === 'running', null, { timeout: 90000 });
-    for (const [width, height, touch] of [[1440, 900, false], [1180, 820, true], [820, 1180, true]]) {
+    await h.page.evaluate(() => {
+      const area = document.getElementById('toasts');
+      for (const [kind, key] of [['info', 'evDoorsOpened'], ['bad', 'evSpad']]) {
+        const message = document.createElement('div');
+        message.className = 'toast ' + kind;
+        message.textContent = TS.t(key);
+        area.appendChild(message);
+      }
+    });
+    for (const [width, height, touch] of [[1440, 820, false], [1180, 820, true], [820, 1180, true]]) {
       await h.page.setViewportSize({ width, height });
-      const problems = await h.page.evaluate(async (touch) => {
+      const layout = await h.page.evaluate(async (touch) => {
         __tsTest.setTouchUi(touch);
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const canvas = document.getElementById('world').getBoundingClientRect();
-        const below = (id) => document.getElementById(id).getBoundingClientRect().top >= canvas.bottom;
-        const above = (id) => document.getElementById(id).getBoundingClientRect().bottom <= canvas.top;
-        const problems = ['nextName', 'sched', 'delay', 'limitSign', 'sigLight', 'btnOptions'].filter(id => !above(id));
+        const bounds = id => document.getElementById(id).getBoundingClientRect();
+        const canvas = bounds('world'), game = bounds('game'), strip = bounds('driveStrip');
+        const above = id => bounds(id).bottom <= canvas.top + 0.5;
+        const below = id => bounds(id).top >= canvas.bottom - 0.5;
+        const problems = ['nextName', 'sched', 'delay', 'limitSign', 'sigLight', 'btnOptions', 'btnPause'].filter(id => !above(id));
         if (touch) problems.push(...['tlRail', 'tbEb', 'touchBtns'].filter(id => !below(id)));
-        return problems;
+        const messages = [...document.querySelectorAll('#msgStack [data-active-message]:not(#toasts)')].filter(el => el.checkVisibility());
+        return {
+          problems, header: strip.height, foot: game.bottom - canvas.bottom,
+          statusInView: messages.every(el => {
+            const box = el.getBoundingClientRect();
+            return box.top >= canvas.top && box.bottom < canvas.top + 38 && box.left < 25;
+          }),
+          messages: messages.length, leverWidth: bounds('tlRail').width,
+        };
       }, touch);
-      h.eq(problems, [], `${width} × ${height}: running information and touch controls sit outside the cab view`);
+      h.eq(layout.problems, [], `${width} × ${height}: running information and touch controls sit outside the cab view`);
+      h.expect(layout.header <= (width > height ? 64 : 104), `slim driving strip (${layout.header} px)`);
+      h.expect(layout.statusInView && layout.messages === 1, 'competing messages share one chip at the upper left of the view');
+      if (touch) h.expect(layout.foot <= 120 && layout.leverWidth >= 100, `touch band ${layout.foot} px with a ${layout.leverWidth.toFixed(0)} px lever`);
     }
-
   },
 };
 runIfMain(import.meta.url, flow);

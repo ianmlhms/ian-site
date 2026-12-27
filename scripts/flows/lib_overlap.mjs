@@ -157,7 +157,7 @@ function inPageScan(cfg) {
     gameRoots.push(wxPop, gameDoc.getElementById('btnWx'));
     // an overlay that is only a sheet behind the HUD (none today) would be listed here
   } else {
-    for (const sel of ['#hud', '#toasts', '#banner']) { const e = gameDoc.querySelector(sel); if (e && !e.hidden) gameRoots.push(e); }
+    for (const sel of ['#hud', '#msgStack']) { const e = gameDoc.querySelector(sel); if (e && !e.hidden) gameRoots.push(e); }
   }
   // standalone page: the arcade bar and the fixed chrome live in the same document
   const chromeRoots = [];

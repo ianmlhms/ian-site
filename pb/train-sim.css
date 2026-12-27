@@ -9,13 +9,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
 /* ---------- HUD ---------- */
-/* One grid lays out the whole HUD (boxes, util row, touch controls), so nothing is placed by a pixel guess and nothing can overlap:
-   landscape = 5 columns (lever | speed | centre | signal | buttons), top zone = left stack (next stop + menu) | route strip | clock, util row under it;
-   portrait (below) = 3 columns and two foot rows (controls, then speed | centre | signal). #hudSlot is the free area the toasts / banner are parked over. */
-#hud{position:absolute;inset:0;pointer-events:none;z-index:5;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));display:grid;gap:8px 10px;grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;font-variant-numeric:tabular-nums}
-.hud-top,.hud-bottom,.running-status{display:contents}
-.hud-left{grid-column:1/3;grid-row:1/5;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
-.hud-slot{grid-column:3;grid-row:4;min-width:0;min-height:0}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
 .nextbox{padding:9px 14px;min-width:236px;max-width:300px}
 .nextbox .lbl{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft)}
 .nextbox b{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;margin:1px 0 3px;line-height:1.15;overflow-wrap:anywhere}
@@ -43,7 +37,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .delayword{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--green);margin-top:1px}
 .delayword.late{color:var(--red)}
 #stripNextLbl{position:absolute;top:30px;font-size:10px;font-weight:700;color:var(--amber);transform:translateX(-50%);white-space:nowrap;padding:0 5px;border-radius:5px;background:rgba(12,16,22,.72);z-index:2}
-.strip{grid-column:3;grid-row:1;justify-self:center;width:100%;max-width:520px;height:46px;position:relative;padding:0 18px}
+.strip{width:100%;max-width:520px;height:46px;position:relative;padding:0 18px}
 .strip .line{position:absolute;left:18px;right:18px;top:23px;height:2px;background:rgba(255,255,255,.28);border-radius:2px}
 #stripDots{position:absolute;left:18px;right:18px;top:0;bottom:0}
 #stripDots i{position:absolute;top:18px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#2b3440;border:2px solid rgba(255,255,255,.7)}
@@ -53,7 +47,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #stripDots span.first{transform:translateX(-5px)}#stripDots span.last{transform:translateX(calc(-100% + 5px))}
 #stripDots span.mid{max-width:none}#stripDots span.mid.up{top:3px}#stripDots span.mid.pass{opacity:.6;font-style:italic}#stripDots span.mid.next{color:var(--amber);font-weight:700;opacity:1}
 #stripTrain{position:absolute;top:7px;width:0;height:0;margin-left:-6px;border-left:6px solid transparent;border-right:6px solid transparent;border-top:9px solid #fff;filter:drop-shadow(0 1px 2px #000)}
-.statsbox{grid-column:4/6;grid-row:1;justify-self:end;min-width:150px;max-width:100%;padding:8px 14px;text-align:right}
+.statsbox{min-width:150px;max-width:100%;padding:8px 14px;text-align:right}
 .statsbox small{overflow-wrap:anywhere}
 .clockrow{display:flex;gap:10px;align-items:baseline;justify-content:flex-end}
 .clockrow b{font-size:24px;font-weight:700;letter-spacing:.02em;margin-right:-6px}
@@ -90,7 +84,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sig.r .r{background:var(--red);box-shadow:0 0 10px var(--red)}.sig.y .y{background:var(--yellow);box-shadow:0 0 10px var(--yellow)}.sig.g .g{background:var(--green);box-shadow:0 0 10px var(--green)}
 .sigtext{font-size:12px;color:var(--soft);line-height:1.35;overflow-wrap:anywhere}
 .sigtext b{display:block;color:var(--ink);font-size:15px}
-.hud-util{grid-column:3/6;grid-row:2;justify-self:end;position:relative;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:100%;pointer-events:none}
+.hud-util{position:relative;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;max-width:100%;pointer-events:none}
 .hud-util>*{pointer-events:auto}
 .chipbtn{padding:5px 11px;font-size:12px;border-radius:99px;color:var(--soft);min-height:30px;display:inline-flex;align-items:center}
 /* a finger needs 44 px: every HUD chip button grows on a touch screen (the row wraps instead of overlapping) */
@@ -101,13 +95,9 @@ button.chipbtn.on{color:#ffd36a;background:rgba(255,196,58,.22);box-shadow:inset
 .revlamp{background:rgba(255,196,58,.28);color:#ffd36a;font-weight:800;letter-spacing:.04em;box-shadow:inset 0 0 0 1px rgba(255,196,58,.7)}
 .revlamp[hidden]{display:none}
 .revlamp{display:inline-block;flex:none;margin:0;font-size:12px;padding:2px 6px}
-/* camera hint + banner + toasts: one stack. In the menu it hangs at the top centre; while driving the shell parks it over #hudSlot (the free area of the HUD grid) */
+/* Notifications before a service starts. Active driving uses the status chip below. */
 .msgstack{position:absolute;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 12px);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:6;pointer-events:none;width:min(560px,92vw)}
-#hud[hidden]~.msgstack .camhint{display:none}
-.msgstack.tight{gap:4px}.msgstack.tight .camhint{display:none}.msgstack.tight .toast{padding:5px 12px;font-size:12.5px}.msgstack.tight #banner{padding:7px 14px;font-size:17px}.msgstack.tight #banner small{font-size:12px;margin-top:2px}
-.msgstack.tighter{gap:3px}.msgstack.tighter .toast{padding:3px 10px;font-size:12px;border-radius:9px}.msgstack.tighter #banner{padding:4px 12px;font-size:15px;border-radius:12px}.msgstack.tighter #banner small{font-size:11px;margin-top:0}
-/* no room even then: the banner keeps its headline only */
-.msgstack.tightest #banner small{display:none}
+body:not(.driving) .msgstack>:not(#toasts):not(#banner){display:none}
 #toasts{display:flex;flex-direction:column;gap:6px;align-items:center;width:100%}
 .toast{padding:9px 16px;border-radius:12px;background:var(--glass-strong);border:1px solid var(--line);font-size:14px;font-weight:600;animation:toast .25s ease-out;text-align:center}
 .toast.bad{border-color:rgba(255,90,77,.6);color:#ffb3ab}.toast.good{border-color:rgba(61,220,132,.55);color:#a7f0c6}.toast.info{color:var(--ink)}
@@ -186,19 +176,7 @@ button.primary:hover{background:#ffd070}
 @keyframes blink{50%{opacity:.45}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes toast{from{transform:translateY(-8px);opacity:0}}
-@media(max-width:900px){
-  .strip{display:none}.nextbox{min-width:0;max-width:232px}.speed b{font-size:44px}.centerbox{max-width:none}.signalbox{min-width:0}
-}
-@media(max-height:700px){.statsbox{padding:6px 12px}.clockrow b{font-size:21px}.statline{margin-top:0}}
-@media(max-height:640px){.speed b{font-size:38px}.speedbox{padding:6px 12px}.nextbox{padding:7px 12px}.toast{padding:6px 12px;font-size:13px}#banner{font-size:19px;padding:9px 16px}}
 @media(prefers-reduced-motion:reduce){.loadbar i::after{animation:none}.loadbar i{transition:none}.spinner{animation-duration:2.4s}.toast{animation:none}#fade{transition-duration:.01s}}
-
-/* ---------- cab view: the desk already shows speed, limit and signal, so only a slim info strip stays (the centre box, moved under the util row) ---------- */
-body[data-cam="cab"] .speedbox,body[data-cam="cab"] .signalbox,body[data-cam="cab"] .lever-row{display:none}
-body[data-cam="cab"] .centerbox{grid-column:3;grid-row:3;align-self:start;max-width:520px;padding:6px 12px;background:rgba(12,16,22,.42);box-shadow:none}
-body[data-cam="cab"] .centerbox.empty{display:none}
-body[data-cam="cab"] .xchg{margin-bottom:4px;padding-bottom:4px;font-size:15px}
-body[data-cam="cab"] .hint{margin-top:0;font-size:12px}
 
 /* ---------- weather + time of day button and popover ---------- */
 body.wx-open #hud{z-index:10}
@@ -224,15 +202,15 @@ body.wx-open #hud{z-index:10}
 .walkpad i{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(255,255,255,.28);border:1px solid var(--line)}
 
 /* standalone page: the arcade bar above the game already clears the status bar, so the game does not add the top inset a second time */
-.arcade-bar~#game #hud{padding-top:10px}
+.arcade-bar~#game #driveStrip{padding-top:4px}
 .arcade-bar~#game .menu-scroll{padding-top:18px}
 .arcade-bar~#game .msgstack{top:12px}
 
 /* ---------- touch controls (iPad without a keyboard): lever on the left, buttons on the right, thumb-sized, below the route strip and clear of the speed / clock boxes ---------- */
 .tpad{display:none;position:relative;pointer-events:auto;z-index:4;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
 body.touch .tpad{display:flex}
-.tlever{grid-column:1;grid-row:5;align-self:end;width:84px;flex-direction:column;gap:8px}
-.tbtns{grid-column:5;grid-row:5;align-self:end;display:none;grid-template-columns:repeat(2,84px);gap:8px}
+.tlever{width:84px;flex-direction:column;gap:8px}
+.tbtns{display:none;grid-template-columns:repeat(2,84px);gap:8px}
 body.touch .tbtns{display:grid}
 .tl-rail{position:relative;height:clamp(130px,31vh,330px);border-radius:20px;touch-action:none;cursor:ns-resize}
 @media(max-height:700px){.tl-rail{height:clamp(104px,24vh,330px)}}
@@ -257,26 +235,6 @@ body.touch .tbtns{display:grid}
   .tl-rail{height:96px}
 }
 /* the cab info strip keeps the HUD buttons of the touch screen: only the quality switch hides in the cab view */
-
-/* ---------- portrait / near-square (iPad upright): 3 columns, the foot has two rows: controls, then speed | centre | signal ---------- */
-@media(max-aspect-ratio:5/4){
-  #hud{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto auto minmax(0,1fr) auto auto}
-  .hud-left{grid-column:1;grid-row:1/3}
-  .strip{grid-column:2;grid-row:1}
-  .statsbox{grid-column:3;grid-row:1}
-  .hud-util{grid-column:2/4;grid-row:2;align-self:start}
-  .hud-slot{grid-column:1/4;grid-row:4}
-  .tlever{grid-column:1;grid-row:5}
-  .tbtns{grid-column:3;grid-row:5}
-  .walkpad{grid-column:2;grid-row:5}
-  .speedbox{grid-column:1;grid-row:6}
-  .centerbox{grid-column:2/4;grid-row:6}
-  .signalbox{grid-column:2;grid-row:5;min-width:0}
-  .walkpad{align-self:start}
-  body[data-cam="cab"] .centerbox{grid-column:1/4;grid-row:3;justify-self:center}
-  .tl-rail{height:clamp(110px,20vh,300px)}
-}
-@media(max-aspect-ratio:5/4) and (max-width:900px){.statsbox{grid-column:2/4}}
 
 /* ======================================================================================================
    GITTER (Nov 2026): paper #f6f6f3 / ink #16171a / one green #1f7a4d, hairline borders, radius 0, Geist.
@@ -572,15 +530,6 @@ html[data-skin="c"] .tl-thumb.eb{background:var(--hud-bad)}
 html[data-skin="c"] #hud .tbtn{background:none;color:var(--hud-t)}html[data-skin="c"] #hud .tbtn .lb{color:var(--hud-t2)}
 html[data-skin="c"] #hud .tbtn.on{background:none;border-color:var(--hud-go);color:var(--hud-go)}html[data-skin="c"] #hud .tbtn.on .lb{color:var(--hud-go)}
 html[data-skin="c"] #hud .tbtn.tb-eb{border-color:var(--hud-bad)}
-/* phone: only what matters (next stop, departure countdown, clock, speed); secondary lines go */
-@media(max-width:700px){
-  html[data-skin="c"] .nextbox .row,html[data-skin="c"] .depbadge small,html[data-skin="c"] .statsbox small,html[data-skin="c"] .statline,html[data-skin="c"] .sched,html[data-skin="c"] #camName,html[data-skin="c"] #btnQuality,html[data-skin="c"] #btnRev,html[data-skin="c"] #btnFast,html[data-skin="c"] #btnHelp,html[data-skin="c"] #btnInside,html[data-skin="c"] .camhint{display:none!important}
-  html[data-skin="c"] .nextbox b{font-size:22px}
-  html[data-skin="c"] .nextbox .depbadge b{font-size:24px}
-  html[data-skin="c"] .clockrow b{font-size:34px}
-  html[data-skin="c"] .speed b{font-size:60px}
-  html[data-skin="c"] #banner{font-size:19px}
-}
 /* phones: the game does not start (train-sim.js isPhone); a calm paper screen with a way back */
 #phoneBlock .card{width:min(360px,100%);align-items:flex-start;text-align:left;padding:28px 24px}
 #phoneBlock h2{font-size:34px}
@@ -619,65 +568,142 @@ html[data-theme="dark"] .ts-menu__stage{background:#f1f1ee}
 html[data-theme="dark"] .ts-menu__toast{background:#f6f6f3;color:#16171a}
 html[data-theme="dark"] .ts-menu__heroTrain svg{filter:none}
 
-/* Tablet controls sit below the view so the side consoles stay visible. */
-body.touch.driving[data-cam="cab"] #game{background:#161b22}
-body.touch.driving[data-cam="cab"] #world{height:calc(100% - var(--touch-band, 158px))}
-body.touch.driving[data-cam="cab"] #hud .tlever,
-body.touch.driving[data-cam="cab"] #hud .tbtns{grid-row:-2;align-self:end}
-body.touch.driving[data-cam="cab"] #hud .tlever{grid-column:1;flex-direction:row;width:146px;align-items:center}
-body.touch.driving[data-cam="cab"] #hud .tl-rail{width:78px;height:130px}
-body.touch.driving[data-cam="cab"] #hud .tb-eb{width:60px}
-body.touch.driving[data-cam="cab"] #hud .tbtns{grid-column:3/-1;justify-self:end;grid-template-columns:repeat(6, minmax(60px,84px));align-self:end;margin-bottom:32px}
-@media (max-aspect-ratio:5/4){
-  body.touch.driving[data-cam="cab"] #hud .tbtns{grid-column:2/-1;grid-template-columns:repeat(3,minmax(60px,88px));margin-bottom:0}
-  body.touch.driving[data-cam="cab"] #hud .tbtn{min-height:60px}
+/* Running layout. The viewport and controls use the same band dimensions. */
+body.driving #game{
+  --drive-top:62px;
+  --drive-touch:0px;
+  --drive-panel:#151c24;
+  --drive-edge:#42505d;
+  --drive-ink:#f3f5f7;
+  --drive-secondary:#bcc8d4;
+  background:var(--drive-panel);
 }
-
-#driveOptions{position:absolute;top:calc(100% + 6px);right:0;display:grid;grid-template-columns:repeat(2,max-content);gap:5px;padding:8px;background:#1a222b;border:1px solid #808a96;box-shadow:0 6px 16px #0006;z-index:7}
+body.touch.driving #game{--drive-touch:112px}
+body.driving #world{top:var(--drive-top);height:calc(100% - var(--drive-top) - var(--drive-touch))}
+#driveStrip{
+  height:var(--drive-top);width:100%;display:grid;align-items:center;gap:0 12px;
+  grid-template-columns:minmax(0,1.25fr) minmax(158px,1fr) minmax(158px,.95fr) minmax(80px,.85fr) max-content max-content;
+  padding:max(4px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left));
+  border-bottom:1px solid var(--drive-edge);color:var(--drive-ink);text-shadow:none;
+}
+#driveStrip>.nextbox,#driveStrip>.service-times,#driveStrip>.running-status,#driveStrip>.strip,#driveStrip>.statsbox{
+  min-width:0;max-width:none;margin:0;padding:0 12px 0 0;
+  border:0;border-right:1px solid var(--drive-edge);background:none;
+}
+#driveStrip :is(.visually-hidden,#delayWord){position:absolute;width:0;height:0;overflow:hidden;white-space:nowrap;clip-path:inset(100%)}
+#driveStrip #nextLbl{display:none}
+#driveStrip #nextName{margin:0 0 2px;font:700 15px/1.1 var(--font);overflow-wrap:anywhere}
+#driveStrip .row{flex-wrap:nowrap;gap:8px;font-size:12px;line-height:1.2;color:var(--drive-secondary);white-space:nowrap}
+#driveStrip #nextSide{border:0;padding:0;color:inherit;font-size:inherit}
+#driveStrip .sched{gap:7px;margin:0;padding:0;border:0}
+#driveStrip .pill{flex:0 0 auto;gap:2px;margin:0;padding:0;border:0;background:none;color:var(--drive-secondary)}
+#driveStrip .pill small{color:inherit;font:600 9px/1 var(--font);text-transform:uppercase;letter-spacing:.04em}
+#driveStrip .pill b{font:650 13px/1.1 var(--mono,monospace);white-space:nowrap;margin:0}
+#driveStrip .pill b i{font-size:.86em;font-style:normal}
+#driveStrip .pill.now{color:#8ce5b5}
+#driveStrip .pill.now :is(b,small){color:inherit}
+#driveStrip .depbadge{margin:3px 0 0;padding:0;border:0;background:none;color:#f8cc80}
+#driveStrip .depbadge b{font:650 11px/1.1 var(--font);white-space:normal;margin:0}
+#driveStrip .depbadge.go{color:#8ce5b5}
+#driveStrip .depbadge.late{color:#ffaaa1}
+#driveStrip .depbadge small{display:none}
+#driveStrip .running-status{display:flex;gap:14px;justify-content:start;align-items:center}
+#driveStrip .speedbox,#driveStrip .signalbox{display:flex;gap:6px;min-width:0;border:0;padding:0;align-items:center}
+#driveStrip .speed{gap:4px}
+#driveStrip .speed b{font:700 19px/1 var(--mono,monospace);min-width:0}
+#driveStrip .speed small,#driveStrip .sigtext{font-size:10px;white-space:nowrap;color:var(--drive-secondary)}
+#driveStrip .limit-sign{width:26px;height:26px;border-width:2px;font-size:12px;text-shadow:none}
+#driveStrip .nextlimit{display:none}
+#driveStrip .sig{gap:2px;padding:3px;border-radius:4px;background:#080e13}
+#driveStrip .sig i{width:5px;height:5px}
+#driveStrip .sigtext b{font-size:11px;line-height:1.1}
+#driveStrip .strip{display:flex;flex-direction:column;gap:5px;align-items:stretch;width:100%;height:auto}
+#routeProgress{position:relative;margin:0 3px;height:8px}
+#driveStrip .strip .line,#driveStrip #stripDots{inset-inline:0}
+#driveStrip .strip .line{top:4px;height:1px;background:#8394a3;filter:none}
+#driveStrip #stripDots i{width:4px;height:4px;top:2.5px;margin-left:-2px;border:0;background:#a0aeb9;filter:none}
+#driveStrip #stripDots i.pass{opacity:.5}
+#driveStrip #stripDots i.done,#driveStrip #stripDots i.next{background:#75d7a2}
+#driveStrip #stripDots b.tsr{top:3px;height:2px}
+#driveStrip #stripTrain{top:0;width:8px;height:8px;margin-left:-4px;border:1px solid #16281f;border-radius:50%;background:#75d7a2;filter:none}
+#progressLabel{font-size:11px;line-height:1.1;white-space:nowrap;color:var(--drive-secondary)}
+#driveStrip .statsbox{text-align:left;justify-self:stretch}
+#driveStrip .clockrow{flex-wrap:nowrap;justify-content:start;gap:4px;white-space:nowrap;line-height:1}
+#driveStrip .clockrow b{font:700 16px/1 var(--mono,monospace);margin:0}
+#driveStrip .clockrow #clockSec{font:600 10px/1 var(--mono,monospace);margin:0;color:var(--drive-secondary)}
+#driveStrip .delay{margin-left:3px;font:650 12px/1 var(--mono,monospace);color:#8ce5b5}
+#driveStrip .delay.late{color:#ffaaa1}
+#driveStrip .indicators{display:flex;gap:5px;align-items:center;color:var(--drive-secondary)}
+#driveStrip .indicators:has(#revLamp:not([hidden]),#parkLamp:not([hidden])){margin-top:4px}
+body.touch #driveStrip #parkLamp{display:none}
+#driveStrip .parklamp{font-size:9px;padding:1px 4px;line-height:1.1}
+#driveStrip #leverLabel{display:none;font:650 11px/1 var(--mono,monospace);width:auto}
+body:not(.touch):not([data-cam="cab"]) #driveStrip #leverLabel{display:inline}
+#driveStrip .hud-util{display:flex;align-items:center;flex-wrap:nowrap;gap:6px}
+#hud #driveStrip .chipbtn{color:var(--drive-ink);border:1px solid #5b6b7b;border-radius:7px;padding:4px 9px;white-space:nowrap;background:#25323e}
+#hud #driveStrip .chipbtn:hover,#hud #driveStrip .chipbtn:focus-visible{background:#354a5a}
+#hud #driveStrip .chipbtn.on,#hud #driveStrip #btnOptions[aria-expanded="true"]{color:#a1ecc2;border-color:#82cda5}
+#driveOptions{position:absolute;top:calc(100% + 5px);right:0;display:grid;grid-template-columns:repeat(2,max-content);gap:5px;padding:8px;border:1px solid #5b6b7b;border-radius:8px;background:#151c24;box-shadow:0 5px 16px #0006;z-index:8}
 #driveOptions[hidden]{display:none}
-.hud-util:has(#driveOptions:not([hidden])) .wxpop{top:calc(100% + 164px)}
-
-/* The cab HUD keeps the running information above the windscreen. */
-body.driving[data-cam="cab"] #game{background:#161b22}
-body.driving[data-cam="cab"] #world{top:154px;height:calc(100% - 154px)}
-body.touch.driving[data-cam="cab"] #world{height:calc(100% - 154px - 158px)}
-body[data-cam="cab"] #hud{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(170px,2fr) auto auto;grid-template-rows:44px 40px 42px minmax(0,1fr) auto}
-body[data-cam="cab"] #hud .hud-left{display:contents}
-body[data-cam="cab"] #hud .nextbox{grid-column:1/3;grid-row:1/3;display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);grid-template-areas:"name side" "times times" "departure departure";align-content:start;align-items:center;gap:3px 8px;min-width:0;max-width:none;padding:0}
-body[data-cam="cab"] #hud .nextbox b{margin:0;font-size:15px}
-body[data-cam="cab"] #hud .nextbox .sched,
-body[data-cam="cab"] #hud .nextbox .depbadge{margin:0;padding:0;border:0}
-body[data-cam="cab"] #hud .nextbox .pill{flex:0 0 auto;padding:0 4px}
-body[data-cam="cab"] #hud .nextbox #nextName{grid-area:name;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body[data-cam="cab"] #hud .nextbox .row{grid-area:side;gap:3px 5px}
-body[data-cam="cab"] #hud .nextbox .sched{grid-area:times;justify-content:start}
-body[data-cam="cab"] #hud .nextbox .depbadge{grid-area:departure}
-body[data-cam="cab"] #hud #btnMenu{grid-column:5;grid-row:2;justify-self:end}
-body[data-cam="cab"] #hud .strip{grid-column:3;grid-row:1}
-body[data-cam="cab"] #hud .statsbox{grid-column:4/6;grid-row:1;align-self:start;min-width:0;padding:0}
-body[data-cam="cab"] #hud .clockrow b{font-size:21px}
-body[data-cam="cab"] #hud :is(.statline,#svcLabel,.delayword){display:none}
-body[data-cam="cab"] #hud .hud-util{grid-column:4;justify-self:end}
-body[data-cam="cab"] #hud .running-status{grid-column:3;grid-row:2;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
-body[data-cam="cab"] #hud :is(.speedbox,.signalbox){display:flex;min-width:0;gap:4px;padding:0;align-self:center}
-body[data-cam="cab"] #hud .speed b{font-size:19px}
-body[data-cam="cab"] #hud .limit-sign{width:24px;height:24px;border-width:2px;font-size:12px}
-body[data-cam="cab"] #hud .nextlimit{display:none}
-body[data-cam="cab"] #hud .sig{flex-direction:row;gap:2px;padding:3px}
-body[data-cam="cab"] #hud .sig i{width:6px;height:6px}
-body[data-cam="cab"] #hud .sigtext b{font-size:11px}
-body[data-cam="cab"] #hud .centerbox{grid-column:1/4;grid-row:3;align-self:start;padding:0;border:0}
-body[data-cam="cab"] #hud .hud-slot{grid-column:4/6;grid-row:3}
-body[data-cam="cab"] #hud .nextbox .depbadge small{display:none}
-body[data-cam="cab"] #hud .nextbox .lbl{display:none}
-body[data-cam="cab"] #hud .limit-sign{text-shadow:none}
-body[data-cam="cab"] #hud .sched .pill b{white-space:nowrap}
-body.touch.driving[data-cam="cab"] #hud .tb-eb .lb{overflow-wrap:normal;font-size:10px}
-#msgStack .aheadload{max-width:100%;padding:0 4px;white-space:normal;text-align:center}
-@media (max-width:900px){
-  body[data-cam="cab"] #hud .nextbox{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "side" "times" "departure"}
-  body[data-cam="cab"] #hud .nextbox .row{flex-wrap:nowrap;white-space:nowrap}
-  body[data-cam="cab"] #hud .nextbox .pill{flex-direction:row;align-items:baseline;gap:3px;padding:0}
-  body[data-cam="cab"] #hud .nextbox .pill b{font-size:12px}
-  body[data-cam="cab"] #hud .nextbox .depbadge b{font-size:12px}
+@media (max-aspect-ratio:5/4) and (max-width:980px){
+  body.driving #game{--drive-top:100px}
+  #driveStrip{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) max-content;
+    grid-template-areas:"stop times status" "progress clock controls";
+    grid-template-rows:minmax(0,1fr) minmax(44px,1fr);
+  }
+  #driveStrip .nextbox{grid-area:stop}
+  #driveStrip .service-times{grid-area:times}
+  #driveStrip .running-status{grid-area:status;border:0;padding:0}
+  #driveStrip .strip{grid-area:progress}
+  #driveStrip .statsbox{grid-area:clock}
+  #driveStrip .hud-util{grid-area:controls}
 }
+
+/* Messages share one transient chip in the upper left of the view. */
+body.driving #game #msgStack{top:calc(var(--drive-top) + 6px);left:max(12px,env(safe-area-inset-left));width:auto;max-width:calc(100% - 24px);transform:none;display:block;text-shadow:none}
+body.driving #msgStack :is(.drive-message,#guide,.toast):not([data-active-message]){display:none}
+body.driving #msgStack :is(.drive-message,#guide)[data-active-message]{display:flex}
+body.driving #msgStack #toasts{padding:0;background:none;border:0}
+body.driving #game #msgStack :is(.toast,#banner,#aheadLoad,#camHint,#hint,#guide,#xchg){
+  width:max-content;max-width:100%;align-items:center;justify-content:start;gap:7px;
+  padding:5px 9px;margin:0;border:1px solid #627384;border-radius:7px;background:#101921ed;
+  color:#f3f5f7;font:650 12px/1.2 var(--font);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  animation:none;box-shadow:none;
+}
+body.driving #game #msgStack #banner small{display:inline;margin:0;color:#d0dbe5;font:500 11px/1.2 var(--font)}
+body.driving #game #msgStack :is(.toast.bad,#guide.late,#guide.eb){border-color:#dc8179;color:#ffb4ad}
+body.driving #game #msgStack .guide.brake{border-color:#d6a959;color:#ffd483}
+body.driving #game #msgStack #guide.ok,.driving #game #msgStack .toast.good{color:#a1ecc2}
+body.driving #game #msgStack .hint kbd{padding:0 3px;color:#c7e9f9;border-color:#7691a4}
+@media (max-width:900px){body.driving #game #msgStack #banner small{display:none}}
+
+/* Wide vertical lever, emergency brake and six equal touch buttons. */
+#touchBand{display:none}
+body.touch.driving #touchBand{
+  position:absolute;inset:auto 0 0;height:var(--drive-touch);display:grid;
+  grid-template-columns:minmax(200px,1.7fr) minmax(0,5fr);gap:8px;align-items:stretch;
+  padding:7px max(12px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  border-top:1px solid var(--drive-edge);
+}
+#touchBand #touchLever{display:flex;align-items:stretch;flex-direction:row;width:auto;gap:7px}
+#hud #touchBand #tlRail{flex:1;height:auto;min-width:100px;border-radius:9px;background:#1e2b37}
+#touchBand #tlTicks{inset:5px 0;gap:2px;align-items:start;padding-left:9px}
+#touchBand #tlTicks i{width:32%;border-radius:1px}
+#hud #touchBand #tlThumb{
+  left:52%;margin:0;transform:translate(-5%,-50%);height:20px;width:42%;
+  border-radius:4px;background:#8ce5b5;border:1px solid #d5f3e5;
+}
+#hud #touchBand #tlThumb.neutral{background:#576777}
+#hud #touchBand #tlThumb.brake{background:#d7ac74}
+#hud #touchBand #tlThumb.eb{background:#ad4843}
+#hud #touchBand #tlThumb b{font-size:13px;color:#112018}
+#hud #touchBand #tlThumb.neutral b,#hud #touchBand #tlThumb.eb b{color:#fff}
+#touchBand #touchBtns{width:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+#hud #touchBand .tbtn{min-height:44px;background:#25323e;border:1px solid #5b6b7b;border-radius:9px;padding:3px;box-shadow:none}
+#hud #touchBand .tbtn .ic{font-size:19px}
+#hud #touchBand .tbtn .lb{overflow-wrap:normal;font-size:11px}
+#hud #touchBand .tbtn.on{background:#284737;color:#a1ecc2;border-color:#82cda5}
+#hud #touchBand #tbEb{min-width:65px;background:#3a2326;border-color:#b87272}
+#hud #touchBand #tbEb.on{background:#883831}
+body.touch.driving #walkPad{position:absolute;left:12px;bottom:calc(var(--drive-touch) + 10px)}
