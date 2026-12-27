@@ -8,9 +8,9 @@
   /* CFL Z 2 (class 2000, the Z 6400 family desk): olive-grey painted steel, round gauges, the black speed recorder on the right, a box with a sloping lid in the middle, pale blue walls. */
   const emu = {
     eyeX: -0.5, plate: ['CFL 2018', 'V MAX 160 km/h'], pal: 'amber', seat: '#6d6a86',
-    colors: { hood: '#59605a', face: '#4d534c', desk: '#454a45', low: '#cfc8a8', wall: '#c2d0dc', plate: '#3a3f3a', screen: '#141513', bezel: '#a9adac', metal: '#a3a7a6', accent: '#b32d2d', blind: '#d9d4c0', cassette: '#8fa1b0', frame: '#8ea2b4', pillar: '#7f909f' },
-    foot: [[-0.8, -0.4], [-0.62, -0.72], [-0.35, -0.96], [0.35, -0.98], [0.68, -0.74], [0.86, -0.4]],
-    edge: [[-0.62, -0.26], [-0.46, -0.5], [-0.27, -0.655], [0.27, -0.66], [0.5, -0.5], [0.66, -0.26]],
+    colors: { hood: '#656c69', face: '#575d59', desk: '#4c5250', low: '#cfc8a8', wall: '#c2d0dc', plate: '#3a3f3a', screen: '#141513', bezel: '#a9adac', metal: '#a3a7a6', accent: '#b32d2d', blind: '#d9d4c0', cassette: '#8fa1b0', frame: '#8ea2b4', pillar: '#7f909f' },
+    foot: [[-0.82, -0.12], [-0.62, -0.72], [-0.35, -0.96], [0.35, -0.98], [0.68, -0.74], [0.9, -0.12]],
+    edge: [[-0.6, -0.1], [-0.46, -0.5], [-0.27, -0.655], [0.27, -0.66], [0.5, -0.5], [0.66, -0.1]],
     lever: { x: 0.245, d: 0.655, tilt: 25, h: 0.03, grip: 'ball', reach: 0.075, labels: 'left' },
     face(k) {
       const [f0, f1, f2, f3, f4] = k.facets;
@@ -30,10 +30,10 @@
       k.gauge(p1, -0.05, 0.045, 0.042, 2); k.gauge(p1, 0.05, 0.045, 0.042, 3);
       for (let i = 0; i < 5; i++) { k.toggle(p1, -0.078 + i * 0.039, -0.045, i % 3 !== 1); k.label(p1, -0.078 + i * 0.039, -0.08, 0.034); }
       // wings: switch panel left, train radio and telephone right
-      const p0 = k.plate(f0.M, 0.075, 0.14, 0.15, 0.225, { screws: true, color: '#33373a' });
+      const p0 = k.plate(f0.M, 0.205, 0.14, 0.15, 0.225, { screws: true, color: '#33373a' });
       k.button(p0, -0.035, 0.075, 0.012, '#e0301f'); k.button(p0, 0.035, 0.075, 0.012, '#e0301f'); k.button(p0, -0.035, -0.07, 0.012, '#c0322a'); k.button(p0, 0.035, -0.07, 0.012, '#30343a');
       k.knob(k.bags.matte, k.plate(p0, 0, 0.005, 0.12, 0.05, { color: '#d9dbd6' }), 0.018);
-      k.print(k.plate(f4.M, -0.08, 0.135, 0.15, 0.215, { screws: true, color: '#b9bdbb' }), 0, 0, 0.134, 0.196, 'keypad', 0.95); k.handset(f4.M, 0.07, 0.14);
+      k.print(k.plate(f4.M, -0.215, 0.135, 0.15, 0.215, { screws: true, color: '#b9bdbb' }), 0, 0, 0.134, 0.196, 'keypad', 0.95); k.handset(f4.M, -0.07, 0.14);
     },
     desk(k) {
       const lid = k.wedge(k.deskM, { x: 0, d: 0.645, w: 0.35, len: 0.215, h0: 0.03, h1: 0.066, color: '#4b514b', lid: '#565c56' });
@@ -44,9 +44,13 @@
       k.make.horn(r, -0.1, -0.012); k.make.parking(r, -0.005, -0.012); k.make.door('right', r, 0.095, -0.012);
       k.make.eb(k.deskM, -0.238, 0.86, { key: [0.06, 0.03] });
     },
-    around(k) {
-      const w = k.wallPoint(-1, -0.86, k.win.y0 + 0.42);
-      if (w) k.print(w, 0, -0.1, 0.09, 0.028, 'plate', 0.9);
+    around(k) {   // the blue steel box with its small screen, the extinguisher and the grab rail on the left
+      const w = k.cornerPanel(-1, 0.45);
+      const box = k.plate(w, -0.005, k.win.y0 + 0.27, 0.24, 0.2, { d: 0.09, r: 0.012, color: k.C.cassette });
+      k.print(k.plate(box, 0, 0.005, 0.15, 0.115, { d: 0.003, color: '#0e1012' }), 0, 0, 0.14, 0.105, 'sheen', 1);
+      k.print(box, 0.0, -0.08, 0.07, 0.022, 'plate', 0.9);
+      k.extinguisher(w, 0.0, k.win.y0 + 0.45);
+      k.rail(w, -0.18, k.win.y0 + 0.5, 0.42);
     },
   };
 

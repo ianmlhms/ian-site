@@ -176,6 +176,7 @@
       shadow(bags.shadow, at(P, 0, -0.004, 0.0008), r * 2, r * 2, 0.012, 0.5);
       turned(bags.metal, P, circle(r * 1.1, n), [[0, 0, 0.45], [0, 0.005, 0.85], [-r * 0.05, 0.008, 1.4], [-r * 0.13, 0.007, 0.9], [-r * 0.15, 0.002, 0.25]], C.bezel, null);
       quad(bags.glow, at(P, 0, 0, 0.0022), r * 1.94, r * 1.94, atlas.uv['gauge' + i]);
+      quad(bags.glow, at(P, 0, 0, 0.0045), r * 1.3, r * 1.3, atlas.uv.sheen);
     };
     const mfdList = [];
     const screen = (M, x, y, w, h, role, o) => {   // a display sunk into its bezel, soft keys around it
@@ -191,6 +192,7 @@
         mfdList.push({ canvas, texture, sig: '', pal, draw: role === 'main' ? (c, v, p) => drawDmi(c, v, p, scale) : drawTrainPage });
       }
       quad(bags.spill, at(P, 0, -h * 0.35, 0.001), W * 1.9, H * 2.1, [0, 0, 1, 1], q.pal === 'amber' || S.pal === 'amber' ? '#8a5a1c' : '#39577c');
+      quad(bags.glow, at(face, 0, 0, 0.002), w, h, atlas.uv.sheen);
       /* keys: l r t b sides */
       const ks = Math.min(0.0135, b * 0.62), put = (kx, ky, i) => {
         if (isLow) quad(bags.print, at(P, kx, ky, d + 0.0008), ks, ks, atlas.uv.white, '#4a4e54'); else turned(bags.matte, at(P, kx, ky, d), rrect(ks, ks, 0.002, 1), [[0, 0, 0.4], [-0.0008, 0.002, 1.3, true]], q.keyColor || '#3a3e44', 0.95);
@@ -221,6 +223,7 @@
       grid(nb, [[[-r * 0.035, -r * 0.18, 0.002], [r * 0.035, -r * 0.18, 0.002]], [[-r * 0.012, r * 0.84, 0.002], [r * 0.012, r * 0.84, 0.002]]], { color: ink, k: 1 });
       turned(nb, id, circle(r * 0.1, 14), [[0, 0.001, 0.6], [-r * 0.02, 0.006, 1.2]], '#3a3d41', 0.9);
       needlePivot = new T.Group(); needlePivot.add(new T.Mesh(geo(nb.build()), mat(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false })))); needlePivot.position.z = 0.002; host.add(needlePivot);
+      quad(bags.glow, at(F, 0, 0, 0.0125), r * 1.34, r * 1.34, atlas.uv.sheen);
     };
 
     const handset = (M, x, y, rot) => {   // telephone handset in its cradle with the coiled cord
@@ -247,6 +250,23 @@
       shadow(bags.shadow, at(P, 0.002, -0.002, 0.0008), w, h, 0.007, 0.5);
       print(P, 0, 0, w, h, 'paper', 0.92);
       if (clip !== false) turned(bags.metal, at(P, 0, h / 2 - 0.004, 0.001), rrect(w * 0.5, 0.014, 0.003, 1), [[0, 0, 0.5], [-0.001, 0.005, 1.4]], '#a9afb4', 1);
+    };
+
+    const extinguisher = (P, x, y) => {   // red extinguisher in its strap on a wall panel
+      const B = at(P, x, y, 0.055).multiply(new T.Matrix4().makeRotationX(-Math.PI / 2)), n = round(18);
+      shadow(bags.shadow, at(P, x + 0.01, y + 0.14, 0.001), 0.1, 0.34, 0.03, 0.55);
+      turned(bags.matte, B, circle(0.045, n), [[-0.044, 0, 0.3], [-0.012, 0, 0.35], [0, 0.01, 0.6], [0.003, 0.025, 0.9], [0.003, 0.24, 1.1], [-0.01, 0.275, 1.35], [-0.03, 0.295, 1.1]], '#c9271d', 0.8);
+      turned(bags.matte, B, circle(0.05, n), [[0, 0.1, 0.8], [0.0005, 0.103, 1.3], [0.0005, 0.122, 1], [0, 0.125, 0.6]], '#1a1b1d', null);
+      turned(bags.matte, at(B, 0, 0, 0.29), rrect(0.026, 0.05, 0.006, 1), [[0, 0, 0.7], [0, 0.03, 1.2]], '#17181a', 1);
+      const e = (q) => { const v = vec(...q).applyMatrix4(B); return [v.x, v.y, v.z]; };
+      tube(bags.matte, [e([0, -0.02, 0.31]), e([0.045, -0.045, 0.27]), e([0.058, -0.03, 0.17]), e([0.055, -0.02, 0.08])], 0.007, 8, isLow ? 5 : 7, '#141517', 1);
+      print(at(P, x, y + 0.055, 0.1035), 0, 0, 0.05, 0.05, 'white', 0.85, '#e8e4d8');
+    };
+    const rail = (P, x, y, len) => {   // grab rail on two feet
+      const e = (q) => { const v = vec(...q).applyMatrix4(P); return [v.x, v.y, v.z]; }, a = y - len / 2, b = y + len / 2;
+      shadow(bags.shadow, at(P, x + 0.012, y, 0.001), 0.012, len, 0.02, 0.4);
+      tube(bags.metal, [e([x, a, 0]), e([x, a + 0.006, 0.035]), e([x, a + 0.05, 0.05]), e([x, b - 0.05, 0.05]), e([x, b - 0.006, 0.035]), e([x, b, 0])], 0.0095, isLow ? 9 : 18, isLow ? 6 : 9, S.railColor || '#c7ccd0', 1);
+      for (const q of [a, b]) turned(bags.metal, at(P, x, q, 0), circle(0.02, round(14)), [[0, 0, 0.6], [-0.001, 0.005, 1.2]], S.railColor || '#aeb4b9', 0.95);
     };
 
     /* ---------------------------------------------------------------- controls: own meshes with their own (hoverable) materials, hit boxes, key plates */
@@ -276,7 +296,7 @@
         const id = side === 'left' ? 'doorLeft' : 'doorRight', h = control(id, M, x, y, o), P = at(M, x, y, 0);
         shadow(bags.shadow, at(P, 0.001, -0.005, 0.0012), 0.05, 0.05, 0.012, 0.5);
         turned(bags.metal, P, rrect(0.054, 0.054, 0.007, seg), [[0, 0, 0.5], [0, 0.005, 0.9], [-0.002, 0.007, 1.4], [-0.006, 0.0065, 0.7], [-0.007, 0.003, 0.2]], C.metal, 0.2);
-        const m = lit(id, '#2f9a55', '#55ff8a', 0.05);
+        const m = lit(id, '#2f9a55', '#23b85a', 0.05);
         parts[side] = m;
         dyn(h, (b, Z) => {
           turned(b, at(Z, 0, 0, 0.003), rrect(0.039, 0.039, 0.005, seg), [[0, 0, 0.5], [0, 0.007, 0.9], [-0.002, 0.0095, 1.5, true]], '#ffffff', 1);
@@ -288,7 +308,7 @@
       announce(M, x, y, o) {
         const h = control('announce', M, x, y, o), P = at(M, x, y, 0);
         turned(bags.metal, P, rrect(0.044, 0.044, 0.006, seg), [[0, 0, 0.5], [0, 0.004, 0.9], [-0.002, 0.006, 1.4], [-0.006, 0.0055, 0.6]], C.metal, 0.2);
-        parts.announce = lit('announce', '#2f6cc0', '#5aa8ff', 0.05);
+        parts.announce = lit('announce', '#2f6cc0', '#2f7fe0', 0.05);
         dyn(h, (b, Z) => {
           turned(b, at(Z, 0, 0, 0.003), rrect(0.031, 0.031, 0.004, seg), [[0, 0, 0.5], [0, 0.006, 0.9], [-0.002, 0.008, 1.5, true]], '#ffffff', 1);
           turned(b, at(Z, -0.003, 0, 0.0112), rrect(0.006, 0.008, 0.001, 1), [[0, 0, 1]], '#ffffff', 1.6);   // loudspeaker sign
@@ -306,7 +326,7 @@
       parking(M, x, y, o) {
         const h = control('parking', M, x, y, o), P = at(M, x, y, 0), n = round(24);
         turned(bags.metal, P, circle(0.025, n), [[0, 0, 0.5], [0, 0.005, 0.9], [-0.002, 0.007, 1.4], [-0.006, 0.0065, 0.7]], C.metal, 0.2);
-        parts.parking = lit('parking', '#c23a24', '#ff5a2a', 0.05);
+        parts.parking = lit('parking', '#c23a24', '#e03a14', 0.05);
         dyn(h, (b, Z) => { turned(b, at(Z, 0, 0, 0.004), circle(0.018, n), [[0, 0, 0.6], [0, 0.006, 0.9], [-0.002, 0.0085, 1.5]], '#ffffff', 1); turned(b, at(Z, 0, 0, 0.0128), circle(0.0095, n), [[0, 0, 1.6], [-0.0025, 0, 1.6]], '#ffffff', null); }, parts.parking);
       },
       eb(M, x, y, o) {   // red mushroom in its yellow collar
@@ -410,13 +430,14 @@
         return [cx + dx * best, cy + dy * best];
       };
       const zg = glassZ((y0 + y1) / 2), flat = (d, dz) => outline.map((p) => { const x = p[0] + p[2] * d, y = p[1] + p[3] * d; return [x, y, glassZ(y) + dz]; });
-      const blendTo = (t, dz, z) => outline.map((p) => { const q = onSection(p, z), a = [p[0] + p[2] * 0.05, p[1] + p[3] * 0.05]; const x = lerp(a[0], q[0], t), y = lerp(a[1], q[1], t); return [x, y, lerp(glassZ(y) + dz, z, t)]; });
+      const low = (y, z) => lerp(z, Math.min(z, glassZ(y0) + 0.08), 1 - smooth(y0 - 0.25, y0 - 0.02, y));   // below the sill the front wall stays flat behind the desk
+      const blendTo = (t, dz, z) => outline.map((p) => { const q = onSection(p, z), x = lerp(p[0] + p[2] * 0.09, q[0], t), y = lerp(p[1] + p[3] * 0.09, q[1], t); return [x, y, low(y, lerp(glassZ(y) + dz, z, t))]; });
       grid(bags.matte, [flat(-0.004, 0.012), flat(-0.008, 0.024), flat(0.006, 0.034), flat(0.022, 0.032), flat(0.026, 0.02)], { closed: true, color: '#0b0c0e', k: [0.5, 1.2, 2, 1.1, 0.4] });
-      const zc = Math.max(zg + 0.34, glassZ(y1) + 0.16), byY = (k) => (i, j) => k[i] * (0.5 + 0.5 * smooth(floorY, DESK_Y + 0.1, rings[i][j][1])), rings = [flat(0.024, 0.024), flat(0.03, 0.05), flat(0.05, 0.07), blendTo(0.5, 0.09, zc), blendTo(0.86, 0.1, zc), outline.map((p) => { const q = onSection(p, zc + 0.02); return [q[0], q[1], zc + 0.02]; })];
+      const zc = Math.max(zg + 0.34, glassZ(y1) + 0.16), byY = (k) => (i, j) => k[i] * (0.5 + 0.5 * smooth(floorY, DESK_Y + 0.1, rings[i][j][1])), rings = [flat(0.024, 0.024), flat(0.03, 0.052), flat(0.04, 0.06), flat(0.082, 0.064), flat(0.088, 0.058), flat(0.09, 0.044), blendTo(0.12, 0.05, zc), blendTo(0.5, 0.05, zc), blendTo(0.9, 0.02, zc), outline.map((p) => { const q = onSection(p, zc + 0.02); return [q[0], q[1], low(q[1], zc + 0.02)]; })];
       const stations = [zc + 0.08, zc + 0.35, zc + 0.8, zBack];
       for (const z of stations) rings.push(outline.map((p) => { const q = onSection(p, z); return [q[0], q[1], z]; }));
       const lift = (v) => { if (v.y < -0.35) v.set(v.x * 0.5, 0.25, 0.85).normalize(); };   // the ceiling takes the light of the windscreen, not of the dark floor
-      grid(bags.matte, rings, { closed: true, color: C.wall, k: byY([0.6, 1.25, 1.1, 1, 0.9, 0.7, 0.86, 1, 0.95, 0.8]), face: lift });
+      grid(bags.matte, rings, { closed: true, color: C.wall, k: byY([0.6, 1.25, 1.2, 1.1, 1.3, 0.5, 0.88, 0.95, 0.88, 0.68, 0.84, 1, 0.95, 0.8]), crease: [2, 3], face: lift, uv: (x, y, z) => [y + 0.5 * x, z + Math.abs(x - cx)] });
       const back = rings[rings.length - 1], bM = bags.matte, b0 = bM.count, wc = TS.cabParts.rgb(C.wall);
       for (const p of back) bM.vert(p[0], p[1], p[2], 0, 0, -1, 0, 0, wc, 0.55, 1);
       for (let i = 1; i < back.length - 1; i++) bM.idx.push(b0, b0 + i, b0 + i + 1);
@@ -424,9 +445,9 @@
 
       if (fr.twin) {   // the pillar between the two windscreens, seen from inside: padded, darker than the wall, rubber on both sides
         const px = (fr.divX !== undefined ? fr.divX : fr.windHW * 0.52) - eye.x, ya = y0 - 0.05, yb = y1 + 0.06, dir = vec(0, yb - ya, glassZ(yb) - glassZ(ya)), len = dir.length(); dir.normalize();
-        const X = vec(-1, 0, 0), Z = dir, Y = Z.clone().cross(X), P = basis(X, Y, Z, vec(px, ya, glassZ(ya) + 0.055));
-        turned(bags.matte, P, rrect(0.082, 0.05, 0.008, 1), [[0, 0, 0.8], [0, len, 0.8]], '#0b0c0e', null);
-        turned(bags.matte, at(P, 0, Y.z > 0 ? 0.03 : -0.03, 0), rrect(0.06, 0.05, 0.016, isLow ? 2 : 4), [[0, 0, 0.7], [0, len * 0.5, 1.05], [0, len, 0.8]], C.pillar || C.wall, null);
+        const X = vec(-1, 0, 0), Z = dir, Y = Z.clone().cross(X), P = basis(X, Y, Z, vec(px, ya, glassZ(ya) + 0.025));
+        turned(bags.matte, P, rrect(0.088, 0.11, 0.01, 1), [[0, 0, 0.8], [0, len, 0.8]], '#0b0c0e', null);
+        turned(bags.matte, at(P, 0, Y.z > 0 ? 0.055 : -0.055, 0), rrect(0.062, 0.05, 0.016, isLow ? 2 : 4), [[0, 0, 0.7], [0, len * 0.5, 1.05], [0, len, 0.8]], C.pillar || C.wall, null);
       }
 
       /* side windows: rubber seal, frame, the blurred line-side behind the pane */
@@ -454,8 +475,14 @@
       return basis(X, Y, Z, vec(s < 0 ? wallL(z) : wallR(z), y, z).addScaledVector(Z, out || 0.004));
     };
 
+    /* panel frame on the corner between windscreen and side wall (y = height from the eye) */
+    const cornerPanel = (s, t) => {
+      const z1 = Math.max(glassZ(win.y0) + 0.34, glassZ(win.y1) + 0.16), a = vec(s < 0 ? win.x0 - 0.09 : win.x1 + 0.09, 0, glassZ((win.y0 + win.y1) / 2) + 0.05), b = vec(s < 0 ? wallL(z1) : wallR(z1), 0, z1), X = (s < 0 ? a.clone().sub(b) : b.clone().sub(a)).normalize(), Y = vec(0, 1, 0), Z = X.clone().cross(Y);
+      return basis(X, Y, Z, a.lerp(b, t).addScaledVector(Z, 0.006));
+    };
+
     /* ---------------------------------------------------------------- the layout of this type */
-    const kit = { C, S, fr, bags, at, basis, vec, deskM, facets, faceH, lipY, win, glassZ, wallL, wallR, wallPoint, ceilY, isLow, isHigh, round, seg, plate, screw, print, label, cap, button, toggle, knob, gauge, screen, speedo, handset, gooseneck, paper, make, lamp, lampRow, wedge, turned, rrect, circle, tube, quad, shadow, grid, atlas, DESK_Y, floorY };
+    const kit = { C, S, fr, bags, at, basis, vec, deskM, facets, faceH, lipY, win, glassZ, wallL, wallR, wallPoint, cornerPanel, ceilY, isLow, isHigh, round, seg, plate, screw, print, label, cap, button, toggle, knob, gauge, screen, speedo, handset, gooseneck, paper, extinguisher, rail, make, lamp, lampRow, wedge, turned, rrect, circle, tube, quad, shadow, grid, atlas, DESK_Y, floorY };
     const mark = () => Object.fromEntries(['matte', 'metal', 'print'].map((k) => [k, bags[k].count]));
     const before = mark();
     S.face(kit);
@@ -474,6 +501,13 @@
       turned(bags.matte, P, rrect(0.5, 0.5, 0.1, isLow ? 2 : 5), [[-0.02, 0, 0.4], [0, 0.03, 0.75], [0, 0.07, 1], [-0.03, 0.1, 1.15], [-0.08, 0.105, 1]], S.seat, 0.95);
       turned(bags.matte, basis(vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1), vec(0, floorY + 0.86, 0.46)), rrect(0.48, 0.72, 0.1, isLow ? 2 : 5), [[0, 0, 0.7], [0, 0.08, 0.6]], S.seat, 0.6);
       turned(bags.matte, at(P, 0, 0, -0.42), circle(0.05, 10), [[0.05, 0, 0.5], [0, 0.06, 0.6], [0, 0.42, 0.4]], '#1b1c1f', null);
+    }
+
+    {   // footrest and dead man's pedal in the footwell
+      const F = basis(vec(1, 0, 0), vec(0, 0.45, -0.89).normalize(), vec(0, 0.89, 0.45).normalize(), vec(0, floorY + 0.14, -0.82));
+      turned(bags.metal, F, rrect(0.46, 0.3, 0.01, 1), [[0, 0, 0.5], [0, 0.015, 0.8], [-0.004, 0.018, 1.2]], '#6a7076', 0.7);
+      turned(bags.matte, at(F, 0.08, 0, 0.018), rrect(0.13, 0.22, 0.012, seg), [[0, 0, 0.5], [0, 0.02, 0.9], [-0.004, 0.024, 1.4]], '#1c1d20', 0.9);
+      for (let i = 0; i < 5; i++) quad(bags.print, at(F, 0.08, -0.08 + i * 0.04, 0.0428), 0.1, 0.012, atlas.uv.white, '#0c0d0e', 1);
     }
 
     /* ---------------------------------------------------------------- bake */

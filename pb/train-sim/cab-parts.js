@@ -43,7 +43,7 @@
   const V = new T.Vector3(), N3 = new T.Matrix3();
 
   /* Lofted surface through rings of [x, y, z] points (all of the same length); uv = metres along the surface (the grain tiles over it). opts:
-     color (hex or one per ring), k (shade per ring, or f(ring, point)), M (matrix), closed (ring wraps round), crease (ring indices with a hard edge), flip, face (f(normal) may bend the normal) */
+     color (hex or one per ring), k (shade per ring, or f(ring, point)), M (matrix), closed (ring wraps round), crease (ring indices with a hard edge), flip, face (f(normal) may bend the normal), uv (f(x, y, z)) */
   function grid(bag, rings, opts) {
     const o = opts || {}, n = rings[0].length, crease = o.crease || [], M = o.M || null;
     if (M) N3.getNormalMatrix(M);
@@ -78,7 +78,7 @@
         if (M) { V.applyMatrix3(N3); const e = M.elements, X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13]; z = e[2] * x + e[6] * y + e[10] * z + e[14]; x = X; y = Y; }
         V.normalize();
         if (o.face) o.face(V);
-        bag.vert(x, y, z, V.x, V.y, V.z, u, vs[j], colOf(start + r), shadeOf(start + r, j % n), 1);
+        bag.vert(x, y, z, V.x, V.y, V.z, o.uv ? o.uv(x, y, z)[0] : u, o.uv ? o.uv(x, y, z)[1] : vs[j], colOf(start + r), shadeOf(start + r, j % n), 1);
       }
       for (const t of tris) bag.idx.push(base + t);
       start = end;
@@ -216,7 +216,7 @@
     speedo: [0, 0, 256, 256], gauge0: [256, 0, 128, 128], gauge1: [384, 0, 128, 128], gauge2: [256, 128, 128, 128], gauge3: [384, 128, 128, 128],
     paper: [512, 0, 192, 256], diag0: [704, 0, 224, 140], diag1: [704, 140, 224, 140], gate: [928, 0, 96, 460],
     keypad: [0, 256, 128, 192], breakers: [128, 256, 256, 96], radio: [512, 256, 192, 90], recorder: [704, 280, 224, 96],
-    speaker: [384, 256, 128, 128], plate: [512, 346, 192, 60], vent: [128, 352, 256, 64], warn: [704, 376, 64, 64], white: [770, 380, 24, 24],
+    speaker: [384, 256, 128, 128], plate: [512, 346, 192, 60], sheen: [512, 512, 128, 128], vent: [128, 352, 256, 64], warn: [704, 376, 64, 64], white: [770, 380, 24, 24],
   };
   const KEY_LABELS = ['W/S', 'D', 'H', 'L', 'X', 'B', 'A'];
   const KEY_OF = { lever: 0, doorLeft: 1, doorRight: 1, horn: 2, lights: 3, eb: 4, parking: 5, announce: 6 };
@@ -322,6 +322,7 @@
     cell('plate', (x, w, h) => { roundRect(x, 1, 1, w - 2, h - 2, 7); x.fillStyle = '#d9d5c4'; x.fill(); x.strokeStyle = '#7a7668'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#1c1e20'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 28px ${FONT}`; x.fillText(info.plate[0], w / 2, 21); x.font = `700 16px ${FONT}`; x.fillText(info.plate[1], w / 2, 46); });
     cell('warn', (x, w) => { x.beginPath(); x.moveTo(w / 2, 4); x.lineTo(w - 3, w - 7); x.lineTo(3, w - 7); x.closePath(); x.fillStyle = '#f0c419'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#17181a'; x.stroke(); x.fillStyle = '#17181a'; x.beginPath(); x.moveTo(36, 18); x.lineTo(24, 38); x.lineTo(31, 38); x.lineTo(27, 52); x.lineTo(41, 32); x.lineTo(33, 32); x.closePath(); x.fill(); });
     cell('white', (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); });
+    cell('sheen', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,0.16)'); g.addColorStop(0.34, 'rgba(255,255,255,0.07)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(0.56, 'rgba(255,255,255,0.06)'); g.addColorStop(0.7, 'rgba(255,255,255,0.03)'); g.addColorStop(0.71, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });   // light reflection on glass
     KEY_LABELS.forEach((label, i) => cell('key' + i, (x, w, h) => {   // small engraved plate: dark, light letter
       roundRect(x, 2, 2, w - 4, h - 4, 8); x.fillStyle = '#1b1d20'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#8d9296'; x.stroke();
       x.fillStyle = '#f4f1e4'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${label.length > 1 ? 24 : 32}px ${FONT}`; x.fillText(label, w / 2, h / 2 + 2);
