@@ -52,7 +52,11 @@ export const flow = {
     h.expect(score.heading.startsWith(score.rows.reduce((total, [points]) => total + points, 0) + ' / 1000'), 'the displayed total matches the categories');
     h.eq(score.submitted, 0, 'practice does not submit a leaderboard score');
     await shot('points');
-    await page.locator('#sumMenu').click();
+    await page.locator('#sumAgain').click();
+    await page.waitForFunction(() => __tsTest.internals().world?.lesson === null && !document.getElementById('hud').hidden);
+    h.eq(await page.evaluate(() => __tsTest.internals().world.track.stations.length > 2), true, 'the button after the lesson starts the real service');
+    await page.reload();
+    await page.locator('[data-test="mode-lesson"]').waitFor();
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.evaluate(() => __tsTest.setTouchUi(true));
     await page.locator('[data-test="mode-lesson"]').click();

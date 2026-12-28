@@ -1912,7 +1912,7 @@
     }
   }
   const LESSON_TARGETS = {
-    Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail'], Limit: ['limitSign'],
+    Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail', 'depBadge'], Limit: ['limitSign'],
     Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['tbTimetable'],
   };
   function pointAtLessonControl(step) {
@@ -2251,6 +2251,7 @@
     safe('audio resume', () => audio && audio.setMuted(muted));
   }
   function showDriveScore(res) {
+    $('sumAgain').textContent = t(world.lesson ? 'sumFirstReal' : 'sumAgain');
     const score = TS.driveScore.score(res, world.stops, world.driver);
     const key = 'ts_drive_best_' + (world.lesson ? 'lesson_' : '') + res.routeId + '_' + res.trainId;
     const previous = Number(readStore(key)) || 0;
@@ -3129,7 +3130,7 @@
       pad.addEventListener('pointerup', stop); pad.addEventListener('pointercancel', stop); pad.addEventListener('lostpointercapture', stop); }
     $('btnInside').addEventListener('click', (e) => { pressInside(); if (e.detail !== 0) $('btnInside').blur(); });
     $('sumMenu').addEventListener('click', returnToMenu);
-    $('sumAgain').addEventListener('click', () => { if (phase === 'summary' && world && !world.demo) startService(world.routeId, world.trainId, mode, { lesson: !!world.lesson }); });
+    $('sumAgain').addEventListener('click', () => { if (phase === 'summary' && world && !world.demo) startService(world.routeId, world.trainId, mode, {}); });
     $('ttClose').addEventListener('click', () => { $('ttScreen').hidden = true; });
     $('btnMenu').addEventListener('click', (e) => { setDriveOptions(false); if (phase === 'running' && !paused) pauseGame(); if (e.detail !== 0) $('btnMenu').blur(); });
     try { window.Arcade.onMute((value) => applyMute(value)); window.Arcade.onRestart(() => { if (world && !world.demo && (phase === 'running' || phase === 'summary')) startService(world.routeId, world.trainId, mode); else if (phase === 'menu') { renderMenu(); refreshDemoSoon(); } }); }
