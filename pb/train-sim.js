@@ -1945,6 +1945,7 @@
     document.querySelectorAll('.lesson-focus').forEach(el => el.classList.remove('lesson-focus'));
     if (!step) return;
     for (const id of LESSON_TARGETS[step]) $(id).classList.add('lesson-focus');
+    $('lessonStep').textContent = LESSON_STEPS.indexOf(step) + 1 + '/' + LESSON_STEPS.length;
     $('lessonLine').textContent = t(key);
   }
 
@@ -2258,7 +2259,7 @@
     $('driveScoreTotal').textContent = t('driveScoreTotal', { total: score.total, best });
     $('driveScoreRows').replaceChildren(...score.rows.map(row => {
       const tr = document.createElement('tr');
-      for (const value of [t('driveScore' + row.id), row.points + ' / ' + row.max, t('driveHint' + row.id)]) {
+      for (const value of [t('driveScore' + row.id), row.points + ' / ' + row.max, row.points === row.max ? t('drivePerfect') : t('driveHint' + row.id)]) {
         const cell = document.createElement('td');
         cell.textContent = value;
         tr.append(cell);

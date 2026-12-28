@@ -754,13 +754,15 @@ body.touch .decision-actions kbd{display:none}
   .decision-actions{gap:4px}
   #hud .decision-actions button.chipbtn{padding-inline:6px;font-size:12px}
 }
-#lessonPanel{position:absolute;top:calc(var(--drive-top) + 32px);left:12px;max-width:min(520px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:7px 10px;background:#172539f5;border:1px solid #84aec9;border-radius:8px;color:#fff;font-size:13px}
+#lessonPanel{position:absolute;top:calc(var(--drive-top) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(680px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:10px 14px;background:#172539f5;border:2px solid #ffd483;border-radius:10px;color:#fff;font-size:17px;line-height:1.3;font-weight:650}
+#lessonStep{color:#ffd483;font-size:14px;font-variant-numeric:tabular-nums}
 #lessonPanel button{pointer-events:auto;white-space:nowrap}
-#hud .lesson-focus{outline:2px solid #ffd483;outline-offset:3px}
+#hud .lesson-focus{outline:4px solid #ffd483;outline-offset:3px}
 #driveFeedback h3{margin:0 0 2px}
 #driveScoreTotal{font-weight:750;margin-bottom:8px}
-#lessonTarget{position:absolute;width:32px;height:26px;transform:translate(-50%,-50%);border:2px solid #ffd483;border-radius:8px;box-shadow:0 0 0 2px #172539ad}
+#lessonTarget{position:absolute;width:76px;height:58px;transform:translate(-50%,-50%);border:4px solid #ffd483;border-radius:14px;box-shadow:0 0 0 2px #172539ad,0 0 18px #ffd483a8;animation:lesson-pulse 1.2s ease-in-out infinite}
+@keyframes lesson-pulse{50%{transform:translate(-50%,-50%) scale(1.14)}}
+@media(prefers-reduced-motion:reduce){#lessonTarget{animation:none}}
 #driveScoreRows td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums;padding-inline:8px}
 #driveScoreRows td:nth-child(3){font-size:13px}
-body.driving #game:has(#lessonPanel:not([hidden])) #msgStack{top:calc(var(--drive-top) + 52px)}
-#lessonPanel{top:calc(var(--drive-top) + 6px)}
+body.driving #game:has(#lessonPanel:not([hidden])) #msgStack{top:calc(var(--drive-top) + 76px)}
