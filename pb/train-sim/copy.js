@@ -186,7 +186,7 @@
     ['backBtn', '‹ Zréck', '‹ Zurück', '‹ Back'],
     ['sumFirstReal', 'Elo déi éischt richteg Faart', 'Jetzt die erste echte Fahrt', 'Now the first real trip'],
     ['sumAgain', 'Nach eng Faart', 'Noch eine Fahrt', 'Another service'],
-    ['quitConfirm', 'Fuert ofbriechen? Den Fortschrëtt vun dëser Fuert geet verluer.', 'Fahrt abbrechen? Der Fortschritt dieser Fahrt geht verloren.', 'Quit this service? Progress of this run is lost.'],
+    ['quitConfirm', 'Faart ofbriechen? De Fortschrëtt vun dëser Faart geet verluer.', 'Fahrt abbrechen? Der Fortschritt dieser Fahrt geht verloren.', 'Quit this service? Progress of this run is lost.'],
     // ---- controls help
     ['helpTitle', 'Steierung', 'Steuerung', 'Controls'],
     ['helpHint', 'Mat F1 oder ? ass dës Hëllef erëm do.', 'Mit F1 oder ? erscheint diese Hilfe wieder.', 'Press F1 or ? to see this help again.'],
@@ -301,7 +301,7 @@
     ['sumPoints', 'Punkten', 'Punkte', 'Points'],
     ['sumTotal', 'Total', 'Gesamt', 'Total'],
     ['sumRankUp', 'Neie Rang: {name}!', 'Neuer Rang: {name}!', 'New rank: {name}!'],
-    ['sumNextService', 'Nächste Fuert', 'Nächste Fahrt', 'Next service'],
+    ['sumNextService', 'Nächst Faart', 'Nächste Fahrt', 'Next service'],
     ['sumEndlessNote', 'Endlos-Modus: 60 % Verdéngscht', 'Endlos-Modus: 60 % Verdienst', 'Endless mode: 60 % earnings'],
     ['sumNew', 'Nei', 'Neu', 'New'],
     ['sumBest', 'Rekord', 'Rekord', 'Best'],
