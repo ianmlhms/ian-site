@@ -8,10 +8,11 @@
 <style>
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-/* top padding keeps the board clear of the HUD pills */
-.arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
-.arcade-hud b{text-transform:none}
+.arcade-stage{background:#4f8f46}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;display:block;touch-action:none}
+/* level and time on two little wooden signs */
+.arcade-hud .arcade-pill{color:#f7e6c4;background:linear-gradient(#8a5a32,#62391c);border:1px solid #3d2210;border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,235,200,.35),0 4px 8px rgba(0,0,0,.35);min-height:34px}
+.arcade-hud .arcade-pill b{text-transform:none;color:#fff}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
@@ -39,17 +40,11 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
     </div>
   </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
 const GAME_ID='maze',BEST_LOWER=true;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
 const $=id=>document.getElementById(id);
-const ROOT_STYLE=getComputedStyle(document.documentElement);
-const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
-const FONT=cssVar('--font','system-ui,sans-serif');
-const COLOR={bg:cssVar('--bg','#0d0d1a'),bg2:cssVar('--bg2','#11111f'),card:cssVar('--card','#161625'),card2:cssVar('--card2','#1e1e35'),
-  border:cssVar('--border','#2a2a4a'),text:cssVar('--text','#e8e8f0'),muted:cssVar('--muted','#8888aa'),accent:cssVar('--accent','#6ea8fe'),
-  cyan:cssVar('--cyan','#4de8ff'),amber:cssVar('--amber','#f5b942'),danger:cssVar('--danger','#ff6685'),good:cssVar('--good','#4ade80'),
-  violet:cssVar('--violet','#b48cff')};
 const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
 const BEST_KEY='arcade_best_'+GAME_ID;
@@ -98,27 +93,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 const stage=$('stage'),C=$('c'),X=C.getContext('2d');
-let W=224,H=224;   // logical size, set per level from the maze dimensions
-/* ---------- canvas: fit the logical W x H board into the stage, crisp on retina ---------- */
-const MAX_DPR=3,MIN_SCALE=.1;
-const fitArea=$('fitArea')||stage;
-function fitCanvas(){
-  const cs=getComputedStyle(fitArea);
-  const availW=fitArea.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const availH=fitArea.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const scale=Math.max(MIN_SCALE,Math.min(availW/W,availH/H));
-  const cssW=Math.floor(W*scale),cssH=Math.floor(H*scale),dpr=Math.min(window.devicePixelRatio||1,MAX_DPR);
-  C.style.width=cssW+'px';C.style.height=cssH+'px';
-  C.width=Math.round(cssW*dpr);C.height=Math.round(cssH*dpr);
-  X.setTransform(C.width/W,0,0,C.height/H,0,0);
-  if(typeof onResize==='function')onResize();
-}
-function toBoard(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-new ResizeObserver(fitCanvas).observe(fitArea);
-window.addEventListener('resize',fitCanvas);
-
-
-const CELL=32,MAX_COLS=25,MAX_ROWS=19,BASE_SIZE=7,SIZE_PER_LEVEL=2,TICK_MS=1000,DRAG_CELL_FRACTION=0.8;
+const MAX_COLS=25,MAX_ROWS=19,BASE_SIZE=7,SIZE_PER_LEVEL=2,TICK_MS=1000,DRAG_CELL_FRACTION=0.8;
 let maze,mazeW,mazeH,player,goal,trail=new Set(),level=1,seconds=0,timerInt=0,state='ready';
 
 function stopTimer(){if(timerInt)clearInterval(timerInt);timerInt=0}
@@ -126,7 +101,6 @@ function startTimer(){stopTimer();timerInt=setInterval(()=>{if(state==='playing'
 function buildMaze(lv){
   level=lv;
   mazeW=Math.min(BASE_SIZE+lv*SIZE_PER_LEVEL,MAX_COLS);mazeH=Math.min(BASE_SIZE+lv*SIZE_PER_LEVEL,MAX_ROWS);
-  W=mazeW*CELL;H=mazeH*CELL;
   maze=Array.from({length:mazeH},()=>Array.from({length:mazeW},()=>({top:true,right:true,bottom:true,left:true,visited:false})));
   let stack=[[0,0]];maze[0][0].visited=true;
   while(stack.length){
@@ -144,14 +118,15 @@ function buildMaze(lv){
   }
   player={x:0,y:0};goal={x:mazeW-1,y:mazeH-1};trail=new Set(['0,0']);
   seconds=0;$('tm').textContent=0;$('lv').textContent=level;
+  clearTimeout(winTimer);shown={x:0,y:0};heading=0;bits=[];
   fitCanvas();
 }
 function startLevel(lv){hidePanel();buildMaze(lv);state='playing';startTimer()}
 function startGame(){Arcade.startRun();startLevel(1)}
 function nextLevel(){startLevel(level+1)}
 function winLevel(){
-  state='won';stopTimer();Arcade.gameOver(seconds);
-  showPanel({title:'Level '+level+L(' gepackt',' complete'),big:seconds+'s',body:L('Prett fir e méi grousse Labyrinth?','Ready for a bigger maze?'),label:L('Nächste Level','Next level'),action:nextLevel});
+  state='won';stopTimer();stopRepeat();Arcade.gameOver(seconds);sound.win();celebrate();
+  winTimer=setTimeout(()=>showPanel({title:'Level '+level+L(' gepackt',' complete'),big:seconds+'s',body:L('Prett fir e méi grousse Labyrinth?','Ready for a bigger maze?'),label:L('Nächste Level','Next level'),action:nextLevel}),REDUCED?0:700);
 }
 function pauseGame(){
   if(state!=='playing')return;
@@ -160,36 +135,161 @@ function pauseGame(){
 }
 function move(dx,dy){
   if(state!=='playing')return;
-  let c=maze[player.y][player.x];
+  let c=maze[player.y][player.x];const c0={...player};
   if(dx===0&&dy===-1&&!c.top){player.y--}
   else if(dx===1&&dy===0&&!c.right){player.x++}
   else if(dx===0&&dy===1&&!c.bottom){player.y++}
   else if(dx===-1&&dy===0&&!c.left){player.x--}
   trail.add(player.x+','+player.y);
-  draw();
+  heading=Math.atan2(dy,dx);
+  if(player.x===c0.x&&player.y===c0.y)sound.bump();else sound.step();
   if(player.x===goal.x&&player.y===goal.y)winLevel();
 }
-function draw(){
-  X.fillStyle=COLOR.bg;X.fillRect(0,0,W,H);
-  X.fillStyle=COLOR.cyan;X.globalAlpha=.16; // breadcrumb trail: the cells you already walked
-  for(const key of trail){const[tx,ty]=key.split(',');X.fillRect(tx*CELL+3,ty*CELL+3,CELL-6,CELL-6)}
-  X.globalAlpha=1;
-  X.strokeStyle=COLOR.muted;X.lineWidth=2;X.lineCap='round';
-  X.beginPath();
-  for(let y=0;y<mazeH;y++)for(let x=0;x<mazeW;x++){
-    let cx=x*CELL,cy=y*CELL,c=maze[y][x];
-    if(c.top){X.moveTo(cx,cy);X.lineTo(cx+CELL,cy)}
-    if(c.right){X.moveTo(cx+CELL,cy);X.lineTo(cx+CELL,cy+CELL)}
-    if(c.bottom){X.moveTo(cx,cy+CELL);X.lineTo(cx+CELL,cy+CELL)}
-    if(c.left){X.moveTo(cx,cy);X.lineTo(cx,cy+CELL)}
-  }
-  X.stroke();
-  X.fillStyle=COLOR.amber;
-  X.beginPath();X.arc(goal.x*CELL+CELL/2,goal.y*CELL+CELL/2,CELL/3,0,Math.PI*2);X.fill();
-  X.fillStyle=COLOR.cyan;
-  X.beginPath();X.arc(player.x*CELL+CELL/2,player.y*CELL+CELL/2,CELL/3,0,Math.PI*2);X.fill();
+/* ---------- a garden seen from above: it changes every two levels ---------- */
+const THEMES=[
+  // hedge garden with gravel paths
+  {ground:['#5d9c4c','#447f3a'],path:'#eadcb4',grit:['#cdb884','#f8efd2','#b9a372'],side:'#1d4a26',top:'#2f7a37',leaf:['#3f9444','#276a31','#55a84c'],trail:'rgba(186,96,28,.72)',plants:'tree',dots:['#fff','#ffd84a','#ff8fb0']},
+  // winter: dark firs on trodden snow
+  {ground:['#e9f1fb','#c3d4ea'],path:'#f4f8ff',grit:['#d3e0f2','#ffffff','#bfd0ea'],side:'#0f2f33',top:'#1f5450',leaf:['#2f6e64','#286058','#3a7c72','#2f6e64','#e4f2ff'],trail:'rgba(52,108,190,.5)',plants:'fir',dots:['#fff','#dcecff','#fff'],air:'snow'},
+  // desert ruin: sandstone blocks on sand
+  {ground:['#e2b56c','#c48d48'],path:'#f6e2b0',grit:['#e2c78a','#fff1c8','#cfac6c'],side:'#6e3820',top:'#a95c34',stone:true,leaf:['#c47648','#8c4826'],trail:'rgba(146,74,30,.7)',plants:'cactus',dots:['#c9995a','#f4d9a0','#a8773e']},
+  // the garden at night, with lanterns
+  {ground:['#17273f','#0b1428'],path:'#9aa3c4',grit:['#848db0','#b6bedb','#737ca2'],side:'#071a1c',top:'#123b35',leaf:['#1d5146','#0c2b29','#2b6a55'],trail:'rgba(62,36,128,.75)',plants:'tree',dots:['#ffe9a0','#cfe4ff','#ffe9a0'],night:true,air:'firefly'},
+];
+const HUD_H=50,STEP_EASE_MS=45,MARK_MIN=22;   // flag and glow stay findable in tiny cells
+const still=document.createElement('canvas'),hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+let SW=300,SH=300,dpr=1,cell=32,ox=0,oy=0,theme=THEMES[0];
+let shown={x:0,y:0},heading=0,bits=[],winTimer=0,clock=0,last=0;
+function fitCanvas(){
+  if(!maze)return;
+  SW=Math.max(1,stage.clientWidth);SH=Math.max(1,stage.clientHeight);dpr=ArcadeGfx.pixelRatio();
+  C.width=Math.round(SW*dpr);C.height=Math.round(SH*dpr);
+  const edge=SW<520?5:10;
+  cell=Math.max(4,Math.min((SW-edge*2)/mazeW,(SH-HUD_H-edge)/mazeH));
+  ox=(SW-cell*mazeW)/2;oy=HUD_H+(SH-HUD_H-edge-cell*mazeH)/2;
+  paintStill();draw();
 }
-function onResize(){if(maze)draw()}
+const wallPx=()=>Math.max(3,Math.min(13,cell*.24));
+const ellipse=(g,x,y,rx,ry,c,a=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()};
+function plant(g,x,y,r,i){
+  ellipse(g,x+r*.35,y+r*.45,r,r*.85,'rgba(0,0,20,.28)');
+  if(theme.plants==='cactus'){
+    if(i%3===0){ellipse(g,x,y,r*.8,r*.6,'#9c6a3c');ellipse(g,x-r*.2,y-r*.15,r*.45,r*.3,'#c99360');return}
+    g.strokeStyle='#3f7f46';g.lineCap='round';g.lineWidth=r*.45;g.beginPath();g.moveTo(x-r*.7,y);g.lineTo(x+r*.7,y);g.moveTo(x,y-r*.7);g.lineTo(x,y+r*.7);g.stroke();ellipse(g,x,y,r*.38,r*.38,'#5aa45a');ellipse(g,x,y,r*.14,r*.14,'#ff7a9a');return}
+  if(theme.plants==='fir'){
+    for(const[k,c]of[[1,'#1d4c48'],[.68,'#2a6660'],[.36,'#e8f4ff']]){g.fillStyle=c;g.beginPath();for(let n=0;n<14;n++){const a=n/14*6.283+i,q=r*k*(n%2?.62:1.05);g[n?'lineTo':'moveTo'](x+Math.cos(a)*q,y+Math.sin(a)*q)}g.fill()}return}
+  const c=theme.night?['#0f332e','#184a3e','#23604e']:['#2f7034','#418c40','#5aa84e'];
+  for(let n=0;n<7;n++)ellipse(g,x+Math.cos(n*.9+i)*r*.55,y+Math.sin(n*.9+i)*r*.55,r*.55,r*.55,c[0]);
+  ellipse(g,x,y,r*.75,r*.75,c[1]);ellipse(g,x-r*.25,y-r*.28,r*.4,r*.4,c[2]);
+}
+/** ground, paths and walls: painted once per level and size */
+function paintStill(){
+  theme=THEMES[Math.floor((level-1)/2)%THEMES.length];
+  still.width=C.width;still.height=C.height;
+  const g=still.getContext('2d'),mw=cell*mazeW,mh=cell*mazeH,t=wallPx(),rim=t/2+3;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const sky=g.createRadialGradient(SW/2,SH/2,0,SW/2,SH/2,Math.max(SW,SH)*.7);sky.addColorStop(0,theme.ground[0]);sky.addColorStop(1,theme.ground[1]);g.fillStyle=sky;g.fillRect(0,0,SW,SH);
+  const n=Math.min(1600,SW*SH/420);
+  for(let i=0;i<n;i++){const x=hash(i*1.3)*SW,y=hash(i*2.9)*SH;if(i%9)ellipse(g,x,y,1+hash(i)*2.2,.8+hash(i)*1.2,i%2?'rgba(255,255,255,.12)':'rgba(0,0,0,.09)');else{ellipse(g,x,y,2.2,2.2,theme.dots[i%3]);ellipse(g,x,y,.8,.8,'#e8a317')}}
+  // trees, rocks and lanterns only outside the maze
+  let i=0;
+  for(let y=26;y<SH+20;y+=52)for(let x=20;x<SW+20;x+=54){i++;const px=x+(hash(i*5)-.5)*34,py=y+(hash(i*7)-.5)*32,r=11+hash(i*3)*15;
+    if(hash(i*11)<.3||(px+r>ox-rim-4&&px-r<ox+mw+rim+4&&py+r>oy-rim-4&&py-r<oy+mh+rim+4))continue;plant(g,px,py,r,i)}
+  g.save();g.shadowColor='rgba(0,0,15,.45)';g.shadowBlur=18*dpr;g.shadowOffsetY=6*dpr;g.fillStyle=theme.path;g.beginPath();g.roundRect(ox-rim,oy-rim,mw+rim*2,mh+rim*2,8);g.fill();g.restore();
+  const grit=Math.min(5200,mw*mh/70);
+  for(let k=0;k<grit;k++){const r=.6+hash(k*3)*1.3;ellipse(g,ox+hash(k*1.7)*mw,oy+hash(k*2.3)*mh,r,r*.8,theme.grit[k%3])}
+  // every wall once, as straight segments
+  const segs=[];
+  for(let y=0;y<mazeH;y++)for(let x=0;x<mazeW;x++){const c=maze[y][x],l=ox+x*cell,u=oy+y*cell;
+    if(c.top)segs.push([l,u,l+cell,u]);if(c.left)segs.push([l,u,l,u+cell]);
+    if(y===mazeH-1&&c.bottom)segs.push([l,u+cell,l+cell,u+cell]);if(x===mazeW-1&&c.right)segs.push([l+cell,u,l+cell,u+cell])}
+  const walls=new Path2D();for(const[a,b,c,d]of segs){walls.moveTo(a,b);walls.lineTo(c,d)}
+  const stroke=(dx,dy,w,colour)=>{g.save();g.translate(dx,dy);g.lineWidth=w;g.strokeStyle=colour;g.stroke(walls);g.restore()};
+  g.lineCap='round';g.lineJoin='round';
+  const h=t*.42;
+  stroke(h*1.1,h*1.5,t,'rgba(20,14,30,.28)');   // cast shadow
+  stroke(0,h*.55,t,theme.side);stroke(0,0,t,theme.side);
+  stroke(0,-h*.45,t,theme.top);
+  segs.forEach(([a,b,c,d],k)=>{
+    const vert=a===c,lift=h*.45;
+    if(theme.stone){   // blocks with joints and a lit edge
+      g.fillStyle=theme.leaf[0];if(vert)g.fillRect(a-t*.36,b-lift,t*.34,cell);else g.fillRect(a,b-lift-t*.36,cell,t*.34);
+      g.strokeStyle=theme.side;g.lineWidth=1;const off=.3+hash(k)*.4;g.beginPath();if(vert){g.moveTo(a-t/2,b+cell*off-lift);g.lineTo(a+t/2,b+cell*off-lift)}else{g.moveTo(a+cell*off,b-lift-t/2);g.lineTo(a+cell*off,b-lift+t/2)}g.stroke();return}
+    const count=Math.max(3,Math.round(cell/Math.max(3,t*.55)));
+    for(let j=0;j<count;j++){const f=(j+.5)/count,q=hash(k*13+j),x=a+(c-a)*f+(hash(k*7+j)-.5)*t*.5,y=b+(d-b)*f-lift+(q-.5)*t*.5;
+      ellipse(g,x,y,t*(.18+q*.14),t*(.16+q*.12),theme.leaf[Math.floor(hash(k*3+j*5)*theme.leaf.length)],q*3)}
+  });
+  if(theme.night)for(let k=0;k<Math.max(5,mazeW*mazeH/22);k++){   // lanterns light up bits of path
+    const x=ox+(Math.floor(hash(k*5.3)*(mazeW-1))+1)*cell,y=oy+(Math.floor(hash(k*8.9)*(mazeH-1))+1)*cell,a=g.createRadialGradient(x,y,0,x,y,cell*1.7);
+    a.addColorStop(0,'rgba(255,208,110,.45)');a.addColorStop(1,'rgba(255,208,110,0)');g.fillStyle=a;g.fillRect(x-cell*2,y-cell*2,cell*4,cell*4);
+    ellipse(g,x,y-h,t*.6,t*.6,'#3a2a14');ellipse(g,x,y-h,t*.38,t*.38,'#ffe9a0')}
+}
+function draw(){
+  if(!maze)return;
+  X.setTransform(1,0,0,1,0,0);X.drawImage(still,0,0);X.setTransform(dpr,0,0,dpr,0,0);
+  const t=REDUCED?0:clock/1000,mid=k=>[ox+(k.x+.5)*cell,oy+(k.y+.5)*cell];
+  // where you have been: a line of footsteps through the open ways
+  X.strokeStyle=theme.trail;X.fillStyle=theme.trail;X.lineWidth=Math.max(2.4,cell*.15);X.lineCap='round';X.setLineDash([.1,Math.max(4,cell*.25)]);X.beginPath();
+  for(const key of trail){const[x,y]=key.split(',').map(Number),c=maze[y][x],[px,py]=mid({x,y});
+    if(!c.right&&trail.has((x+1)+','+y)){X.moveTo(px,py);X.lineTo(px+cell,py)}
+    if(!c.bottom&&trail.has(x+','+(y+1))){X.moveTo(px,py);X.lineTo(px,py+cell)}}
+  X.stroke();X.setLineDash([]);
+  // the goal: a golden ball on a stone ring, with a flag
+  const[gx,gy]=mid(goal),pulse=.5+.5*Math.sin(t*3.2),r=cell*.27,m=Math.max(cell,MARK_MIN);
+  const glow=X.createRadialGradient(gx,gy,0,gx,gy,m*(.9+pulse*.35));glow.addColorStop(0,'rgba(255,214,60,.85)');glow.addColorStop(1,'rgba(255,214,60,0)');X.fillStyle=glow;X.fillRect(gx-m*1.3,gy-m*1.3,m*2.6,m*2.6);
+  ellipse(X,gx+r*.25,gy+r*.4,r,r*.8,'rgba(30,15,0,.35)');
+  const gold=X.createRadialGradient(gx-r*.35,gy-r*.4,r*.1,gx,gy,r);gold.addColorStop(0,'#fffbe0');gold.addColorStop(.45,'#ffd23a');gold.addColorStop(1,'#c07a06');ellipse(X,gx,gy,r,r,gold);
+  X.strokeStyle='#4a2c10';X.lineWidth=Math.max(1.5,m*.07);X.beginPath();X.moveTo(gx+cell*.2,gy);X.lineTo(gx+cell*.2,gy-m*.85);X.stroke();
+  X.fillStyle='#e8323c';X.beginPath();X.moveTo(gx+cell*.2,gy-m*.85);X.lineTo(gx+cell*.2+m*.52,gy-m*(.68+Math.sin(t*5)*.04));X.lineTo(gx+cell*.2,gy-m*.5);X.fill();
+  // the player: a ladybird that faces the way it walks
+  const[px,py]=mid(shown),s=Math.max(5.5,cell*.34),walking=Math.abs(shown.x-player.x)+Math.abs(shown.y-player.y)>.04;
+  ellipse(X,px+s*.3,py+s*.5,s*1.05,s*.85,'rgba(10,5,20,.38)');
+  X.save();X.translate(px,py);X.rotate(heading);
+  X.strokeStyle='#1a1216';X.lineWidth=Math.max(1,s*.16);X.beginPath();
+  for(const i of[-1,0,1]){const w=walking?Math.sin(clock/35+i*2)*s*.18:0;for(const k of[-1,1]){X.moveTo(i*s*.45,k*s*.5);X.lineTo(i*s*.7+w*k,k*s*1.12)}}
+  X.moveTo(s*.8,-s*.2);X.lineTo(s*1.35,-s*.55);X.moveTo(s*.8,s*.2);X.lineTo(s*1.35,s*.55);X.stroke();
+  ellipse(X,s*.65,0,s*.48,s*.52,'#1a1216');
+  const red=X.createRadialGradient(-s*.2,-s*.35,s*.1,0,0,s*1.1);red.addColorStop(0,'#ff8f7a');red.addColorStop(.45,'#e42b2b');red.addColorStop(1,'#9c0f18');ellipse(X,-s*.1,0,s*.95,s*.85,red);
+  X.strokeStyle='#1a1216';X.lineWidth=Math.max(1,s*.1);X.beginPath();X.moveTo(-s*1.05,0);X.lineTo(s*.55,0);X.stroke();
+  for(const[a,b]of[[-.55,-.42],[-.55,.42],[.15,-.45],[.15,.45]])ellipse(X,a*s,b*s,s*.18,s*.18,'#1a1216');
+  X.restore();
+  if(theme.air&&!REDUCED)for(let i=0;i<30;i++){
+    let x=hash(i*1.7)*SW,y=hash(i*3.1)*SH,a=.9,rad=1.2+hash(i*5)*1.4;
+    if(theme.air==='snow'){y=(y+t*(16+hash(i)*24))%SH;x+=Math.sin(t*.8+i)*14}else{x+=Math.sin(t*.5+i*2)*26;y+=Math.cos(t*.7+i)*18;a=.25+.75*Math.abs(Math.sin(t+i));rad=1.6}
+    X.globalAlpha=a;ellipse(X,x,y,rad,rad,theme.air==='snow'?'#fff':'#e9ff8a')}
+  for(const q of bits){X.globalAlpha=Math.min(1,q.t*2);ellipse(X,q.x,q.y,q.s,q.s*.6,q.c,q.a)}
+  X.globalAlpha=1;
+}
+function celebrate(){
+  if(REDUCED)return;
+  const x=ox+(goal.x+.5)*cell,y=oy+(goal.y+.5)*cell;
+  bits=Array.from({length:60},(_,i)=>{const a=Math.random()*6.283,v=60+Math.random()*200;return{x,y,vx:Math.cos(a)*v-50,vy:Math.sin(a)*v-160,a,s:2+Math.random()*3,c:['#ffd23a','#ff5a6a','#5ad1ff','#8ee86a','#fff'][i%5],t:1}});
+}
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=Math.min(50,ts-last);last=ts;
+  if(state!=='paused')clock+=dt;
+  const k=REDUCED?1:1-Math.exp(-dt/STEP_EASE_MS);
+  shown={x:shown.x+(player.x-shown.x)*k,y:shown.y+(player.y-shown.y)*k};
+  bits=bits.map(q=>({...q,x:q.x+q.vx*dt/1000,y:q.y+q.vy*dt/1000,vy:q.vy+dt*.45,a:q.a+dt*.008,t:q.t-dt/1100})).filter(q=>q.t>0);
+  draw();
+}
+new ResizeObserver(fitCanvas).observe(stage);
+ArcadeGfx.onChange(fitCanvas);
+
+/* ---------- sound ---------- */
+let AC=null,muted=false,stepAt=0;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type='sine',wait=0){
+  if(muted)return;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}
+  catch(error){console.warn('[Maze] no sound',error);muted=true}
+}
+const throttled=fn=>()=>{const n=performance.now();if(n-stepAt>70){stepAt=n;fn()}};
+const sound={
+  step:throttled(()=>tone(420+Math.random()*80,300,.045,.022,'triangle')),
+  bump:throttled(()=>tone(120,80,.08,.05)),
+  win:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.22,.06,'triangle',i*.09)),
+};
 
 const KEY_MOVES={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
 /* hold a key (or the on-screen D-pad, which sends one keydown per press) to keep walking */
@@ -215,7 +315,7 @@ let drag=null;
 C.addEventListener('pointerdown',e=>{if(e.button!==0)return;C.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
 C.addEventListener('pointermove',e=>{
   if(!drag||e.pointerId!==drag.id)return;
-  const step=C.getBoundingClientRect().width/mazeW*DRAG_CELL_FRACTION;
+  const step=cell*C.getBoundingClientRect().width/SW*DRAG_CELL_FRACTION;
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   if(Math.max(Math.abs(dx),Math.abs(dy))<step)return;
   if(Math.abs(dx)>Math.abs(dy))move(dx<0?-1:1,0);else move(0,dy<0?-1:1);
@@ -226,6 +326,7 @@ C.addEventListener('pointerup',endDrag);
 C.addEventListener('pointercancel',endDrag);
 Arcade.onRestart(startGame);
 buildMaze(1);
+requestAnimationFrame(frame);
 showPanel({title:L('Labyrinth','Maze Escape'),body:L('Komm op de gëllene Punkt. Huel d\'Pfeiltasten (oder WASD) oder zéi mam Fanger duerch de Labyrinth. All Level gëtt méi grouss.','Reach the gold dot. Use the arrow keys (or WASD), or drag across the maze with your finger. Each level is bigger.'),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
