@@ -16,7 +16,7 @@ body{display:flex;flex-direction:column}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
-<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="maze" data-arcade-title="Labyrinth" data-arcade-lower-is-better></script>
+<script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="maze" data-arcade-title="Labyrinth"></script>
 <script src="/pb/bar-name.js?v=1" data-lb="Labyrinth" data-en="Maze"></script>
 </head>
 <body>
@@ -42,7 +42,7 @@ body{display:flex;flex-direction:column}
 </main>
 <script src="/pb/gfx-quality.js?v=3"></script>
 <script>
-const GAME_ID='maze',BEST_LOWER=true;
+const GAME_ID='maze',BEST_LOWER=false;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
 const $=id=>document.getElementById(id);
 const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -125,7 +125,7 @@ function startLevel(lv){hidePanel();buildMaze(lv);state='playing';startTimer()}
 function startGame(){Arcade.startRun();startLevel(1)}
 function nextLevel(){startLevel(level+1)}
 function winLevel(){
-  state='won';stopTimer();stopRepeat();Arcade.gameOver(seconds);sound.win();celebrate();
+  state='won';stopTimer();stopRepeat();Arcade.score(level);sound.win();celebrate();
   winTimer=setTimeout(()=>showPanel({title:'Level '+level+L(' gepackt',' complete'),big:seconds+'s',body:L('Prett fir e méi grousse Labyrinth?','Ready for a bigger maze?'),label:L('Nächste Level','Next level'),action:nextLevel}),REDUCED?0:700);
 }
 function pauseGame(){
@@ -324,10 +324,11 @@ C.addEventListener('pointermove',e=>{
 const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
 C.addEventListener('pointerup',endDrag);
 C.addEventListener('pointercancel',endDrag);
+Arcade.setBoard({id:'maze-level',name:L('Labyrinth','Maze Escape')});   // highest level finished; the old board 'maze' held times (lower was better)
 Arcade.onRestart(startGame);
 buildMaze(1);
 requestAnimationFrame(frame);
-showPanel({title:L('Labyrinth','Maze Escape'),body:L('Komm op de gëllene Punkt. Huel d\'Pfeiltasten (oder WASD) oder zéi mam Fanger duerch de Labyrinth. All Level gëtt méi grouss.','Reach the gold dot. Use the arrow keys (or WASD), or drag across the maze with your finger. Each level is bigger.'),label:L('Spillen','Play'),action:startGame});
+showPanel({title:L('Labyrinth','Maze Escape'),body:L('Komm op de gëllene Punkt. Huel d\'Pfeiltasten (oder WASD) oder zéi mam Fanger duerch de Labyrinth. All Level gëtt méi grouss. Däin héchste Level zielt.','Reach the gold dot. Use the arrow keys (or WASD), or drag across the maze with your finger. Each level is bigger. Your highest level counts.'),label:L('Spillen','Play'),action:startGame});
 </script>
 </body>
 </html>
