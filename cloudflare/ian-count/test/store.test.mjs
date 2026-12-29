@@ -132,3 +132,56 @@ test('the write counter is saved by views and stays near the truth', () => {
   const real = sql.db.prepare('SELECT COUNT(*) n FROM hits').get().n + sql.db.prepare('SELECT COUNT(*) n FROM sessions').get().n;
   assert.ok(Number(saved) >= real && Number(saved) < real * 3, `${saved} vs ${real}`);
 });
+
+const seen = (over = {}) => ({ week: false, month: false, isNew: false, signed: false, ...over });
+const devicesOf = (store, today = '2026-11-25') => store.stats(today, today, today).devices;
+
+test('the live database of before (rows in it, no device table) gets the table and keeps its rows', () => {
+  const sql = makeSql();
+  const old = SCHEMA.slice(0, SCHEMA.indexOf('-- Devices per day'));
+  assert.equal(old.includes('device_days'), false);
+  const before = new Store(sql, { now: () => T0 });
+  before.init(old);
+  sql.exec("INSERT INTO days (day, hit_from, sess_from) VALUES (?, 1, 1)", '2026-11-25');
+  sql.exec("INSERT INTO sessions (sid, day, first_ts, last_ts, views) VALUES (?, ?, ?, ?, 1)", 'old-sid-aaaa', '2026-11-25', T0, T0);
+  const store = new Store(sql, { now: () => T0 });
+  store.init(SCHEMA);
+  store.init(SCHEMA);                                                              // every wake of the object runs it again
+  assert.equal(sql.db.prepare('SELECT COUNT(*) n FROM sessions').get().n, 1);
+  assert.deepEqual(devicesOf(store), { since: null, days: [] });
+  store.record(hit({ sid: 'new-sid-aaaa', seen: seen({ isNew: true }) }));
+  assert.equal(devicesOf(store).since, '2026-11-25');
+});
+
+test('device flags add up to day totals, split by signed in; one row write, nothing per device', () => {
+  const { store, sql } = make();
+  store.record(hit({ sid: 'dev-new-aaaa', seen: seen({ week: true, month: true, isNew: true }) }));
+  store.record(hit({ sid: 'dev-back-aaa', seen: seen({ week: true, signed: true }) }));
+  store.record(hit({ sid: 'dev-back-bbb', seen: seen() }));
+  store.record(hit({ sid: 'dev-again-aa' }));                                      // second view of a day: no flags
+  store.record(hit({ sid: 'test-devicex', seen: seen({ isNew: true }) }));         // test traffic is not counted
+  assert.deepEqual(devicesOf(store).days, [{ day: '2026-11-25', d_in: 1, w_in: 1, m_in: 0, n_in: 0, d_out: 2, w_out: 1, m_out: 1, n_out: 1 }]);
+  store.writes = 0;
+  store.countDevice('2026-11-25', seen());
+  assert.equal(store.writes, 1);
+  const columns = sql.db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name);
+  assert.equal(columns.some((c) => /seen|device_|new/.test(c)), false, 'the flags are not kept with the session');
+});
+
+test('device totals stay when raw rows are purged, and stats reach back to the 1st of a 31-day month', () => {
+  const { store, clock } = make({ rawDays: 1 });
+  store.record(hit({ sid: 'first-of-mon', ts: Date.parse('2026-12-01T10:00:00Z'), seen: seen({ isNew: true }) }));
+  clock.now = Date.parse('2026-12-31T10:00:00Z');
+  store.record(hit({ sid: 'last-of-mont', ts: clock.now, seen: seen() }));
+  store.purge('2026-12-31');
+  assert.deepEqual(store.stats('2026-12-02', '2026-12-31', '2026-12-31').devices.days.map((d) => d.day), ['2026-12-01', '2026-12-31']);
+});
+
+test('a capped day counts no device either; only=live has no device part', () => {
+  const { store, sql } = make({ cap: 12 });
+  for (let i = 0; i < 10; i += 1) store.record(hit({ sid: `capd-${i}aaaaaa`, seen: seen() }));
+  const counted = sql.db.prepare('SELECT d_out FROM device_days').get().d_out;
+  assert.equal(counted, sql.db.prepare('SELECT COUNT(*) n FROM hits').get().n);
+  assert.ok(counted < 10);
+  assert.equal(store.stats('2026-11-25', '2026-11-25', '2026-11-25', 'live').devices, undefined);
+});

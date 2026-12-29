@@ -8,10 +8,7 @@
 <style>
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-/* top padding keeps the board clear of the HUD pills */
-.arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
-.arcade-hud b{text-transform:none}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
@@ -20,10 +17,6 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 <body>
 <main class="arcade-stage" id="stage">
   <canvas id="c" role="img" aria-label="Gravity-Switch-Spill" data-en-aria="Gravity Switch arcade game"></canvas>
-  <div class="arcade-hud">
-    <span class="arcade-pill"><span data-en="Level">Level</span> <b id="level">1</b></span>
-    <span class="arcade-pill"><span data-en="Gravity">Schwéierkraaft</span> <b id="grav">↓</b></span>
-  </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
       <h2 id="panelTitle"></h2>
@@ -38,6 +31,7 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
     </div>
   </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
 const GAME_ID='gravity-ball',BEST_LOWER=false;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
@@ -45,11 +39,6 @@ const $=id=>document.getElementById(id);
 const ROOT_STYLE=getComputedStyle(document.documentElement);
 const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
 const FONT=cssVar('--font','system-ui,sans-serif');
-const COLOR={bg:cssVar('--bg','#0d0d1a'),bg2:cssVar('--bg2','#11111f'),card:cssVar('--card','#161625'),card2:cssVar('--card2','#1e1e35'),
-  border:cssVar('--border','#2a2a4a'),text:cssVar('--text','#e8e8f0'),muted:cssVar('--muted','#8888aa'),accent:cssVar('--accent','#6ea8fe'),
-  cyan:cssVar('--cyan','#4de8ff'),amber:cssVar('--amber','#f5b942'),danger:cssVar('--danger','#ff6685'),good:cssVar('--good','#4ade80'),
-  violet:cssVar('--violet','#b48cff')};
-const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
 const BEST_KEY='arcade_best_'+GAME_ID;
 const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
@@ -97,90 +86,67 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 const stage=$('stage'),C=$('c'),X=C.getContext('2d');
-const W=600,H=500;
-/* ---------- canvas: fit the logical W x H board into the stage, crisp on retina ---------- */
-const MAX_DPR=3,MIN_SCALE=.1;
-const fitArea=$('fitArea')||stage;
+let W=600,H=500;
+const MARGIN=14;let FRAME=30,tall=false,SC=1,VW=W,VH=H,OX=0,OY=0;      // the wooden tray sits in the middle of the table
 function fitCanvas(){
-  const cs=getComputedStyle(fitArea);
-  const availW=fitArea.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const availH=fitArea.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const scale=Math.max(MIN_SCALE,Math.min(availW/W,availH/H));
-  const cssW=Math.floor(W*scale),cssH=Math.floor(H*scale),dpr=Math.min(window.devicePixelRatio||1,MAX_DPR);
-  C.style.width=cssW+'px';C.style.height=cssH+'px';
-  C.width=Math.round(cssW*dpr);C.height=Math.round(cssH*dpr);
-  X.setTransform(C.width/W,0,0,C.height/H,0,0);
-  if(typeof onResize==='function')onResize();
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio();C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);
+  const small=w<600,upright=h>w;FRAME=small?22:30;if(upright!==tall){tall=upright;W=tall?500:600;H=tall?600:500;if(state==='paused'||state==='playing'||state==='ready')initLevel(level)}
+  const m=small?FRAME+9:FRAME+MARGIN+24;SC=Math.min(C.width/(W+2*m),C.height/(H+2*m));VW=C.width/SC;VH=C.height/SC;OX=(VW-W)/2;OY=(VH-H)/2;boardKey='';
 }
-function toBoard(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-new ResizeObserver(fitCanvas).observe(fitArea);
-window.addEventListener('resize',fitCanvas);
-
-/* ---------- fixed 60 Hz stepping: same speed on 60 / 120 / 144 Hz displays ---------- */
-const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
 let frameAcc=FRAME_MS,lastTs=0;
 function tick(ts){
   requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  do{frameAcc-=FRAME_MS;runFrame();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  do{frameAcc-=FRAME_MS;runFrame()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
-
-
-const GRAVITY_PULL=0.3,DRAG=0.98,BOUNCE=-0.5,GOAL_REACH=25,GRID_STEP=30;
+const GRAVITY_PULL=0.3,DRAG=0.98,BOUNCE=-0.5,GOAL_REACH=25,HOLE_REACH=13;
+// every level is checked by scripts/rules/levels-check.mjs: a solver rolls the same physics, so none can be a dead end
 const LEVELS=[
   {walls:[{x:200,y:200,w:200,h:15},{x:100,y:350,w:250,h:15}],start:{x:50,y:100},end:{x:550,y:450}},
   {walls:[{x:0,y:250,w:400,h:15},{x:200,y:150,w:400,h:15},{x:0,y:380,w:350,h:15}],start:{x:50,y:50},end:{x:550,y:450}},
   {walls:[{x:150,y:100,w:15,h:200},{x:300,y:200,w:15,h:200},{x:450,y:50,w:15,h:200},{x:100,y:350,w:400,h:15}],start:{x:50,y:50},end:{x:550,y:450}},
   {walls:[{x:0,y:200,w:250,h:15},{x:350,y:200,w:250,h:15},{x:200,y:300,w:200,h:15},{x:100,y:100,w:15,h:200},{x:500,y:100,w:15,h:200}],start:{x:50,y:450},end:{x:550,y:50}},
-  {walls:[{x:100,y:150,w:400,h:12},{x:100,y:250,w:400,h:12},{x:100,y:350,w:400,h:12},{x:100,y:150,w:12,h:100},{x:500,y:250,w:12,h:100}],start:{x:50,y:50},end:{x:550,y:450}},  // 6-8: each one was checked with a solver bot that rolls the same physics, so none can be a dead end
+  {walls:[{x:100,y:150,w:400,h:12},{x:100,y:250,w:400,h:12},{x:100,y:350,w:400,h:12},{x:100,y:150,w:12,h:100},{x:500,y:250,w:12,h:100}],start:{x:50,y:50},end:{x:550,y:450}},
   {walls:[{x:0,y:120,w:450,h:14},{x:150,y:240,w:450,h:14},{x:0,y:360,w:450,h:14}],start:{x:50,y:50},end:{x:550,y:470}},
   {walls:[{x:120,y:0,w:14,h:380},{x:260,y:120,w:14,h:380},{x:400,y:0,w:14,h:380}],start:{x:50,y:50},end:{x:550,y:470}},
   {walls:[{x:0,y:150,w:500,h:14},{x:100,y:300,w:500,h:14},{x:300,y:150,w:14,h:100},{x:300,y:380,w:14,h:120}],start:{x:50,y:50},end:{x:50,y:450}},
+  {walls:[{x:93,y:0,w:14,h:107},{x:193,y:93,w:14,h:114},{x:193,y:393,w:14,h:107},{x:293,y:93,w:14,h:114},{x:93,y:93,w:114,h:14},{x:193,y:193,w:114,h:14},{x:93,y:293,w:214,h:14},{x:393,y:293,w:114,h:14},{x:293,y:393,w:114,h:14}],start:{x:550,y:50},end:{x:50,y:450},holes:[{x:50,y:124}]},
+  {walls:[{x:193,y:93,w:14,h:114},{x:393,y:293,w:14,h:114},{x:493,y:0,w:14,h:107},{x:493,y:293,w:14,h:207},{x:193,y:93,w:214,h:14},{x:93,y:193,w:114,h:14},{x:293,y:193,w:114,h:14},{x:193,y:293,w:114,h:14},{x:93,y:393,w:114,h:14}],start:{x:550,y:50},end:{x:50,y:450},holes:[{x:250,y:76},{x:150,y:450}]},
+  {walls:[{x:193,y:93,w:14,h:114},{x:193,y:293,w:14,h:114},{x:293,y:0,w:14,h:207},{x:293,y:393,w:14,h:107},{x:393,y:293,w:14,h:114},{x:0,y:293,w:107,h:14},{x:493,y:293,w:107,h:14},{x:393,y:393,w:114,h:14}],start:{x:550,y:50},end:{x:50,y:150},holes:[{x:350,y:176},{x:350,y:276}]},
+  {walls:[{x:93,y:93,w:14,h:114},{x:193,y:193,w:14,h:114},{x:293,y:0,w:14,h:107},{x:193,y:93,w:114,h:14},{x:493,y:93,w:107,h:14},{x:93,y:193,w:414,h:14},{x:393,y:293,w:114,h:14},{x:193,y:393,w:214,h:14}],start:{x:550,y:450},end:{x:50,y:50},holes:[{x:150,y:76},{x:150,y:176},{x:250,y:476}]},
+  {walls:[{x:93,y:93,w:14,h:114},{x:193,y:0,w:14,h:207},{x:293,y:93,w:14,h:314},{x:0,y:93,w:107,h:14},{x:393,y:93,w:114,h:14},{x:393,y:193,w:207,h:14},{x:93,y:293,w:114,h:14},{x:293,y:293,w:114,h:14},{x:193,y:393,w:114,h:14}],start:{x:50,y:450},end:{x:550,y:50},holes:[{x:250,y:376},{x:350,y:450},{x:476,y:50}]},
+  {walls:[{x:93,y:0,w:14,h:107},{x:93,y:293,w:14,h:114},{x:193,y:93,w:14,h:114},{x:293,y:193,w:14,h:114},{x:393,y:293,w:14,h:114},{x:493,y:93,w:14,h:214},{x:93,y:93,w:114,h:14},{x:393,y:93,w:114,h:14},{x:0,y:193,w:107,h:14},{x:93,y:393,w:314,h:14}],start:{x:550,y:450},end:{x:50,y:50},holes:[{x:150,y:176},{x:324,y:250},{x:476,y:250},{x:276,y:250}]},
+  {walls:[{x:93,y:0,w:14,h:107},{x:93,y:393,w:14,h:107},{x:193,y:93,w:14,h:114},{x:293,y:93,w:14,h:114},{x:393,y:0,w:14,h:107},{x:393,y:193,w:14,h:214},{x:293,y:193,w:214,h:14},{x:93,y:293,w:214,h:14},{x:493,y:293,w:107,h:14},{x:393,y:393,w:114,h:14}],start:{x:50,y:450},end:{x:550,y:50},holes:[{x:50,y:24},{x:576,y:150},{x:350,y:76},{x:476,y:350}]},
+  {walls:[{x:493,y:93,w:14,h:114},{x:493,y:393,w:14,h:107},{x:93,y:93,w:314,h:14},{x:293,y:193,w:307,h:14},{x:93,y:293,w:114,h:14},{x:0,y:393,w:107,h:14}],start:{x:50,y:450},end:{x:550,y:50},holes:[{x:350,y:450},{x:150,y:376},{x:550,y:424},{x:50,y:124},{x:224,y:450}]},
+  {walls:[{x:193,y:0,w:14,h:307},{x:293,y:93,w:14,h:214},{x:393,y:0,w:14,h:407},{x:493,y:293,w:14,h:114},{x:0,y:93,w:107,h:14},{x:93,y:193,w:114,h:14},{x:0,y:293,w:107,h:14},{x:393,y:393,w:114,h:14}],start:{x:50,y:50},end:{x:550,y:250},holes:[{x:50,y:450},{x:150,y:476},{x:150,y:276},{x:350,y:376},{x:450,y:376},{x:224,y:150}]},
+  {walls:[{x:93,y:93,w:14,h:214},{x:293,y:193,w:14,h:214},{x:393,y:0,w:14,h:207},{x:393,y:393,w:14,h:107},{x:493,y:193,w:14,h:114},{x:0,y:93,w:307,h:14},{x:393,y:93,w:114,h:14},{x:293,y:193,w:114,h:14},{x:93,y:293,w:114,h:14},{x:93,y:393,w:214,h:14}],start:{x:50,y:50},end:{x:550,y:150},holes:[{x:424,y:250},{x:24,y:250},{x:376,y:450},{x:176,y:250},{x:276,y:50},{x:524,y:250}]},
 ];
 const DIRS={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
-let ball,goal,walls,gravDir=DIRS.down,level=0,particles=[],state='ready',keys={};
-
-const gravArrow=()=>gravDir.y<0?'↑':gravDir.y>0?'↓':gravDir.x<0?'←':'→';
-function updateHud(){
-  $('level').textContent=level+1;
-  $('grav').textContent=gravArrow();
-}
-function addP(x,y,c){
-  if(REDUCED)return;
-  for(let i=0;i<10;i++){let a=Math.random()*Math.PI*2,s=1+Math.random()*3;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:20,color:c})}
-}
-function initLevel(n){
-  level=n%LEVELS.length;
-  let l=LEVELS[level];
-  ball={x:l.start.x,y:l.start.y,vx:0,vy:0,r:10};
-  goal=l.end;walls=l.walls;gravDir=DIRS.down;particles=[];keys={};
-  updateHud();
-}
-function startGame(){Arcade.startRun();hidePanel();initLevel(0);state='playing'}
+let ball,goal,start,walls,holes=[],gravDir=DIRS.down,level=0,state='ready',keys={},frame=0,falls=0,sink=0,sinkAt=null,bits=[],tilt={x:0,y:0};
+const turned=p=>tall?{x:p.y,y:p.x,w:p.h,h:p.w}:p;      // an upright screen turns the whole level on its side
+function initLevel(n){level=n;const l=LEVELS[level];start=turned(l.start);ball={x:start.x,y:start.y,vx:0,vy:0,r:10,spin:0};goal=turned(l.end);walls=l.walls.map(turned);holes=(l.holes||[]).map(turned);gravDir=DIRS.down;keys={};sink=0;boardKey=''}
+function startGame(from=0){Arcade.startRun();hidePanel();bits=[];initLevel(from);state='playing'}
+const continueLevel=()=>best!==null&&best>0&&best<LEVELS.length?best:0;      // the best score is the number of levels cleared
 function nextLevel(){hidePanel();initLevel(level+1);state='playing'}
-function pauseGame(){
-  if(state!=='playing')return;
-  state='paused';keys={};
-  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
-}
+function pauseGame(){if(state!=='playing')return;state='paused';keys={};showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
 function winLevel(){
-  state='won';
-  Arcade.score(level+1);Arcade.gameOver(level+1);addP(goal.x,goal.y,COLOR.amber);
-  if(level>=LEVELS.length-1){showPanel({title:L('All Level gepackt','All levels cleared'),big:LEVELS.length,body:L('Du bass duerch all Level gerullt. Nach eng Kéier vu vir?','You rolled through every level. Play again from the start?'),label:L('Nach eng Kéier','Play again'),action:startGame});return}
-  showPanel({title:L('Level gepackt','Level complete'),body:'Level '+(level+1)+L(' fäerdeg. Prett fir deen nächsten?',' done. Ready for the next one?'),label:L('Nächste Level','Next level'),action:nextLevel});
+  state='won';sink=1;sinkAt=goal;sound.win();Arcade.score(level+1);Arcade.gameOver(level+1);recordBest(level+1);
+  for(let i=0;i<34;i++){const a=Math.random()*6.283,s=1+Math.random()*4;bits.push({x:goal.x,y:goal.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,s:2+Math.random()*3,c:['#ffd75e','#fff2b8','#ff9d3c'][i%3]})}
+  setTimeout(()=>{if(state!=='won')return;
+    if(level>=LEVELS.length-1)showPanel({title:L('All Level gepackt','All levels cleared'),big:LEVELS.length,label:L('Nach eng Kéier','Play again'),action:()=>startGame()});
+    else showPanel({title:'Level '+(level+1)+L(' gepackt',' complete'),label:L('Nächste Level','Next level'),action:nextLevel})},700);
 }
-
+function fallIn(h){state='falling';sink=1;sinkAt=h;falls=0;sound.fall()}
+function wallHit(v){if(Math.abs(v)>1.2)sound.hit(Math.abs(v))}
 function update(){
-  if(state==='paused')return;
-  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;if(p.life<=0)particles.splice(i,1)}
   if(state!=='playing')return;
   if(keys['ArrowUp']||keys['w'])gravDir=DIRS.up;
   if(keys['ArrowDown']||keys['s'])gravDir=DIRS.down;
   if(keys['ArrowLeft']||keys['a'])gravDir=DIRS.left;
   if(keys['ArrowRight']||keys['d'])gravDir=DIRS.right;
-  if($('grav').textContent!==gravArrow())updateHud();
-
   ball.vx+=gravDir.x*GRAVITY_PULL;ball.vy+=gravDir.y*GRAVITY_PULL;
   ball.vx*=DRAG;ball.vy*=DRAG;
   ball.x+=ball.vx;ball.y+=ball.vy;
@@ -190,54 +156,90 @@ function update(){
       let overlapY=Math.min(ball.y+ball.r-w.y,w.y+w.h-(ball.y-ball.r));
       if(overlapX<overlapY){
         if(ball.x<w.x+w.w/2){ball.x=w.x-ball.r}else{ball.x=w.x+w.w+ball.r}
-        ball.vx*=BOUNCE;
+        wallHit(ball.vx);ball.vx*=BOUNCE;
       }else{
         if(ball.y<w.y+w.h/2){ball.y=w.y-ball.r}else{ball.y=w.y+w.h+ball.r}
-        ball.vy*=BOUNCE;
+        wallHit(ball.vy);ball.vy*=BOUNCE;
       }
     }
   }
-  if(ball.x<ball.r){ball.x=ball.r;ball.vx*=BOUNCE}
-  if(ball.x>W-ball.r){ball.x=W-ball.r;ball.vx*=BOUNCE}
-  if(ball.y<ball.r){ball.y=ball.r;ball.vy*=BOUNCE}
-  if(ball.y>H-ball.r){ball.y=H-ball.r;ball.vy*=BOUNCE}
-  if(Math.hypot(ball.x-goal.x,ball.y-goal.y)<GOAL_REACH)winLevel();
+  if(ball.x<ball.r){ball.x=ball.r;wallHit(ball.vx);ball.vx*=BOUNCE}
+  if(ball.x>W-ball.r){ball.x=W-ball.r;wallHit(ball.vx);ball.vx*=BOUNCE}
+  if(ball.y<ball.r){ball.y=ball.r;wallHit(ball.vy);ball.vy*=BOUNCE}
+  if(ball.y>H-ball.r){ball.y=H-ball.r;wallHit(ball.vy);ball.vy*=BOUNCE}
+  if(Math.hypot(ball.x-goal.x,ball.y-goal.y)<GOAL_REACH){winLevel();return}
+  for(const h of holes)if(Math.hypot(ball.x-h.x,ball.y-h.y)<HOLE_REACH){fallIn(h);return}
+}
+const CALM=matchMedia('(prefers-reduced-motion: reduce)');
+function runFrame(){
+  if(state==='paused')return;frame++;update();bits=bits.map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,vx:b.vx*.96,vy:b.vy*.96,life:b.life-.02})).filter(b=>b.life>0);
+  const on=state==='playing'||state==='falling'?1:0;tilt={x:tilt.x+(gravDir.x*on-tilt.x)*.09,y:tilt.y+(gravDir.y*on-tilt.y)*.09};ball.spin+=(ball.vx+ball.vy)*.08;
+  if(sink>0){sink=Math.max(0,sink-.045);ball.x+=(sinkAt.x-ball.x)*.3;ball.y+=(sinkAt.y-ball.y)*.3}
+  if(state==='falling'&&++falls>34){initLevel(level);state='playing'}
 }
 
+/* ---------- the tray: floor, holes and frame are painted once per level, the walls move with the tilt ---------- */
+const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+const WOODS=[['#ecc78e','#b9803f','#7a4a20'],['#e2b27c','#8f5730','#55301a'],['#d8c3a4','#6d5a48','#3b2f26'],['#c98f62','#7d3f28','#471f14']];
+let board=null,boardKey='';
+function grain(g,x,y,w,h,base,dark,seed,along){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle=base;g.fillRect(x,y,w,h);g.strokeStyle=dark;const n=Math.round((along?h:w)/3.2);for(let i=0;i<n;i++){const o=(i+hash(seed+i))*3.2,a=hash(seed*3+i)*5,f=.006+hash(seed+i*7)*.006;g.globalAlpha=.05+hash(seed+i*5)*.16;g.lineWidth=.5+hash(i+seed)*1.3;g.beginPath();for(let t=0;t<=(along?w:h);t+=16){const k=o+Math.sin(t*f+seed+i*.08)*a;along?g.lineTo(x+t,y+k):g.lineTo(x+k,y+t)}g.stroke()}g.restore();g.globalAlpha=1}
+function paintBoard(){
+  const key=level+':'+C.width+':'+C.height;if(key===boardKey)return;boardKey=key;board=board||document.createElement('canvas');board.width=C.width;board.height=C.height;const g=board.getContext('2d'),[light,mid,dark]=WOODS[Math.floor(level/5)%WOODS.length],F=FRAME;g.setTransform(SC,0,0,SC,OX*SC,OY*SC);
+  g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=(FRAME<30?9:30)*SC;g.shadowOffsetY=(FRAME<30?7:16)*SC;g.fillStyle=dark;g.beginPath();g.roundRect(-F,-F,W+2*F,H+2*F,12);g.fill();g.shadowColor='transparent';
+  g.save();g.beginPath();g.roundRect(-F,-F,W+2*F,H+2*F,12);g.clip();for(const[pts,al,s]of[[[[-F,-F],[W+F,-F],[W,0],[0,0]],1,1],[[[-F,H+F],[W+F,H+F],[W,H],[0,H]],1,2],[[[-F,-F],[0,0],[0,H],[-F,H+F]],0,3],[[[W+F,-F],[W,0],[W,H],[W+F,H+F]],0,4]]){g.save();g.beginPath();pts.forEach(p=>g.lineTo(...p));g.closePath();g.clip();grain(g,-F,-F,W+2*F,H+2*F,mid,dark,s*13+level,al);const k=s===1?'rgba(255,240,210,.28)':s===2?'rgba(20,8,0,.26)':s===3?'rgba(255,240,210,.12)':'rgba(20,8,0,.14)';g.fillStyle=k;g.fillRect(-F,-F,W+2*F,H+2*F);g.restore();g.strokeStyle='rgba(30,12,0,.5)';g.lineWidth=1;g.beginPath();g.moveTo(...pts[0]);g.lineTo(...(s>2?pts[1]:pts[3]));g.stroke()}g.restore();
+  g.strokeStyle='rgba(255,240,215,.45)';g.lineWidth=1.5;g.beginPath();g.roundRect(-F+1.5,-F+1.5,W+2*F-3,H+2*F-3,11);g.stroke();
+  grain(g,0,0,W,H,light,mid,level*7+5,1);for(let i=1;i*100<H;i++){g.fillStyle='rgba(60,28,4,.16)';g.fillRect(0,i*100-.6,W,1.2)}
+  const v=g.createRadialGradient(W*.42,H*.34,60,W*.5,H*.5,430);v.addColorStop(0,'rgba(255,250,228,.32)');v.addColorStop(.6,'rgba(255,240,210,0)');v.addColorStop(1,'rgba(50,20,0,.3)');g.fillStyle=v;g.fillRect(0,0,W,H);
+  for(const[x,y,w,h,x1,y1]of[[0,0,W,26,0,1],[0,0,20,H,1,0]]){const s=g.createLinearGradient(x,y,x+x1*w,y+y1*h);s.addColorStop(0,'rgba(40,16,0,.5)');s.addColorStop(1,'rgba(40,16,0,0)');g.fillStyle=s;g.fillRect(x,y,w,h)}
+  g.strokeStyle='rgba(70,34,8,.55)';g.lineWidth=2;g.setLineDash([5,5]);g.beginPath();g.arc(start.x,start.y,17,0,7);g.stroke();g.setLineDash([]);
+  for(const h of holes){const q=g.createRadialGradient(h.x,h.y+5,2,h.x,h.y,17);q.addColorStop(0,'#0c0502');q.addColorStop(.8,'#1c0d05');q.addColorStop(1,'#3a1c0a');g.fillStyle=q;g.beginPath();g.arc(h.x,h.y,16.5,0,7);g.fill();g.strokeStyle='rgba(50,22,4,.8)';g.lineWidth=1.6;g.stroke();g.strokeStyle='rgba(255,236,200,.75)';g.beginPath();g.arc(h.x,h.y,17.6,.35,2.8);g.stroke()}
+  const e=goal,q=g.createLinearGradient(e.x-20,e.y-20,e.x+20,e.y+20);q.addColorStop(0,'#fff3b8');q.addColorStop(.5,'#e8ab25');q.addColorStop(1,'#8f5b08');g.fillStyle=q;g.beginPath();g.arc(e.x,e.y,20,0,7);g.fill();g.strokeStyle='rgba(70,34,0,.7)';g.lineWidth=1.2;g.stroke();const d=g.createRadialGradient(e.x,e.y+4,1,e.x,e.y,14.5);d.addColorStop(0,'#ffcf4a');d.addColorStop(.55,'#a9660c');d.addColorStop(1,'#4a2703');g.fillStyle=d;g.beginPath();g.arc(e.x,e.y,14.5,0,7);g.fill();
+  const label=t=>{g.font='800 17px '+FONT;g.textBaseline='middle';g.fillStyle='rgba(255,236,205,.35)';g.fillText(t,W/2,H+F/2+1.2);g.fillStyle='rgba(34,14,2,.85)';g.fillText(t,W/2,H+F/2)};g.textAlign='center';label('LEVEL '+(level+1)+' / '+LEVELS.length);
+}
+/** A wooden bar standing on the floor: the top moves with the tilt, so you see its sides. */
+function drawWall(w,[light,mid,dark]){
+  const z=9,dx=-tilt.x*5,dy=-tilt.y*5-3,x=w.x,y=w.y,a=w.w,b=w.h;X.fillStyle='rgba(45,18,0,.33)';X.beginPath();X.roundRect(x+4+tilt.x*3,y+6+tilt.y*3,a,b,3);X.fill();
+  X.fillStyle=dark;X.beginPath();for(const[u,v]of[[x,y],[x+a,y],[x+a,y+b],[x,y+b]])X.lineTo(u,v);X.fill();
+  const side=(p,q,c)=>{X.fillStyle=c;X.beginPath();X.moveTo(...p);X.lineTo(...q);X.lineTo(q[0]+dx,q[1]+dy);X.lineTo(p[0]+dx,p[1]+dy);X.fill()};if(dy<0)side([x,y+b],[x+a,y+b],dark);else side([x,y],[x+a,y],mid);if(dx<0)side([x+a,y],[x+a,y+b],dark);else side([x,y],[x,y+b],mid);
+  const hz=a>b,g=hz?X.createLinearGradient(0,y+dy,0,y+b+dy):X.createLinearGradient(x+dx,0,x+a+dx,0);g.addColorStop(0,light);g.addColorStop(.35,mid);g.addColorStop(1,mid);X.fillStyle=g;X.fillRect(x+dx,y+dy,a,b);X.strokeStyle='rgba(255,244,220,.5)';X.lineWidth=1;X.strokeRect(x+dx+.8,y+dy+.8,a-1.6,b-1.6);
+  X.strokeStyle='rgba(50,22,4,.22)';for(let k=0;k<2;k++){const o=(k+1)/3;X.beginPath();if(hz){X.moveTo(x+dx+4,y+dy+b*o);X.lineTo(x+dx+a-4,y+dy+b*o+1)}else{X.moveTo(x+dx+a*o,y+dy+4);X.lineTo(x+dx+a*o+1,y+dy+b-4)}X.stroke()}
+}
+function drawBall(){
+  if(sinkAt&&sink<=0&&(state==='falling'||state==='won'))return;const k=state==='falling'||state==='won'?.35+.65*sink:1,r=ball.r*k,x=ball.x,y=ball.y-(k===1?2:0);X.fillStyle='rgba(40,14,0,'+.4*k+')';X.beginPath();X.ellipse(x+4+tilt.x*3,y+7+tilt.y*3,r*1.02,r*.92,0,0,7);X.fill();
+  const g=X.createRadialGradient(x-r*.35,y-r*.42,r*.08,x,y,r*1.02);g.addColorStop(0,'#ffffff');g.addColorStop(.28,'#cfe6ff');g.addColorStop(.62,'#3f7fd6');g.addColorStop(1,'#0e2a63');X.fillStyle=g;X.globalAlpha=k<1?.4+.6*sink:1;X.beginPath();X.arc(x,y,r,0,7);X.fill();
+  X.save();X.beginPath();X.arc(x,y,r*.93,0,7);X.clip();X.translate(x,y);X.rotate(ball.spin);X.strokeStyle='rgba(255,196,70,.85)';X.lineWidth=r*.26;X.beginPath();X.moveTo(-r,-r*.2);X.bezierCurveTo(-r*.3,-r*.95,r*.3,r*.95,r,r*.2);X.stroke();X.strokeStyle='rgba(255,255,255,.7)';X.lineWidth=r*.12;X.beginPath();X.moveTo(-r,r*.12);X.bezierCurveTo(-r*.3,-r*.6,r*.3,r*1.2,r,r*.5);X.stroke();X.restore();
+  X.fillStyle='rgba(255,255,255,.9)';X.beginPath();X.ellipse(x-r*.36,y-r*.44,r*.27,r*.18,-.6,0,7);X.fill();X.globalAlpha=1;
+}
 function draw(){
-  X.fillStyle=COLOR.bg;X.fillRect(0,0,W,H);
-  X.strokeStyle='rgba(232,232,240,0.04)';X.lineWidth=1;
-  for(let i=0;i<W;i+=GRID_STEP){X.beginPath();X.moveTo(i,0);X.lineTo(i,H);X.stroke()}
-  for(let i=0;i<H;i+=GRID_STEP){X.beginPath();X.moveTo(0,i);X.lineTo(W,i);X.stroke()}
-  X.fillStyle=COLOR.card2;X.strokeStyle=COLOR.violet;X.lineWidth=1.5;
-  for(let w of walls){X.beginPath();X.roundRect(w.x,w.y,w.w,w.h,4);X.fill();X.stroke()}
-  X.fillStyle=COLOR.amber;
-  X.beginPath();X.arc(goal.x,goal.y,12+(REDUCED?0:Math.sin(Date.now()/300)*3),0,Math.PI*2);X.fill();
-  X.fillStyle=COLOR.violet;
-  X.beginPath();X.arc(ball.x,ball.y,ball.r,0,Math.PI*2);X.fill();
-  X.fillStyle='rgba(255,255,255,0.3)';X.beginPath();X.arc(ball.x-3,ball.y-3,4,0,Math.PI*2);X.fill();
-  for(let p of particles){X.globalAlpha=Math.max(0,p.life/20);X.fillStyle=p.color;X.fillRect(p.x-2,p.y-2,4,4)}
-  X.globalAlpha=1;
+  paintBoard();const calm=CALM.matches,a=calm?0:7;C.style.transform=`perspective(1500px) rotateX(${(-tilt.y*a).toFixed(2)}deg) rotateY(${(tilt.x*a).toFixed(2)}deg)`;
+  X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,C.width,C.height);X.drawImage(board,0,0);X.setTransform(SC,0,0,SC,OX*SC,OY*SC);
+  const p=.5+.5*Math.sin(frame*.07);X.globalCompositeOperation='lighter';const g=X.createRadialGradient(goal.x,goal.y,4,goal.x,goal.y,40);g.addColorStop(0,'rgba(255,205,80,'+(.4+.25*p)+')');g.addColorStop(1,'rgba(255,190,60,0)');X.fillStyle=g;X.fillRect(goal.x-40,goal.y-40,80,80);X.globalCompositeOperation='source-over';
+  X.save();X.beginPath();X.rect(0,0,W,H);X.clip();
+  /* three small arrows on the floor show which way is down */
+  if(state==='playing'){const d=gravDir;for(let k=0;k<3;k++){const o=24+((frame*.7+k*14)%42),f=Math.sin((o-24)/42*Math.PI)*.75,x=ball.x+d.x*o,y=ball.y+d.y*o;X.strokeStyle=`rgba(92,44,8,${f})`;X.lineWidth=3;X.lineCap=X.lineJoin='round';X.beginPath();X.moveTo(x-d.x*5-d.y*7,y-d.y*5-d.x*7);X.lineTo(x,y);X.lineTo(x-d.x*5+d.y*7,y-d.y*5+d.x*7);X.stroke()}}
+  drawBall();const wood=WOODS[(Math.floor(level/5)+1)%WOODS.length];for(const w of walls)drawWall(w,wood);X.restore();
+  for(const b of bits){X.globalAlpha=b.life;X.fillStyle=b.c;X.beginPath();X.arc(b.x,b.y,b.s,0,7);X.fill()}X.globalAlpha=1;
 }
-function runFrame(){update();draw()}
 
-const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']);
-const KEY_DIRS={ArrowUp:DIRS.up,w:DIRS.up,ArrowDown:DIRS.down,s:DIRS.down,ArrowLeft:DIRS.left,a:DIRS.left,ArrowRight:DIRS.right,d:DIRS.right};
-document.addEventListener('keydown',e=>{
-  keys[e.key]=true;if(GAME_KEYS.has(e.key))e.preventDefault();
-  if(state==='playing'&&KEY_DIRS[e.key])gravDir=KEY_DIRS[e.key];   // act at once, even if the key is released within one frame
-});
-document.addEventListener('keyup',e=>{keys[e.key]=false});
-/* touch / mouse: tap where gravity should pull, relative to the ball */
-C.addEventListener('pointerdown',e=>{
-  if(state!=='playing'||e.button!==0)return;
-  const p=toBoard(e),dx=p.x-ball.x,dy=p.y-ball.y;
-  gravDir=Math.abs(dx)>Math.abs(dy)?(dx<0?DIRS.left:DIRS.right):(dy<0?DIRS.up:DIRS.down);
-});
-Arcade.onRestart(startGame);
-initLevel(0);
-fitCanvas();
-showPanel({title:'Gravity Switch',body:L('Dréi d\'Schwéierkraaft mat de Pfeiltasten (oder WASD) ëm, oder tipp op déi Säit vum Ball, wou e soll hifalen. Rull an dat gëllent Zil.','Flip gravity with the arrow keys (or WASD), or tap the side of the ball you want to fall toward. Roll into the gold goal.'),label:L('Spillen','Play'),action:startGame});
+/* ---------- sound ---------- */
+let AC=null,muted=false,lastHit=0;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type='triangle',wait=0){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const sound={hit:v=>{if(frame-lastHit<4)return;lastHit=frame;const k=Math.min(1,v/9);tone(210+k*80,120,.07,.03+.08*k,'triangle');tone(900,500,.02,.02*k,'square')},turn:()=>tone(170,210,.06,.025,'sine'),fall:()=>tone(420,60,.45,.08),win:()=>[659,784,988,1319].forEach((f,i)=>tone(f,f,.2,.05,'sine',i*.08))};
+
+function turn(d){if(state!=='playing')return;if(d!==gravDir)sound.turn();gravDir=d}
+const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']),KEY_DIRS={ArrowUp:DIRS.up,w:DIRS.up,ArrowDown:DIRS.down,s:DIRS.down,ArrowLeft:DIRS.left,a:DIRS.left,ArrowRight:DIRS.right,d:DIRS.right},keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}const k=keyName(e);keys[k]=true;if(GAME_KEYS.has(e.key)&&state==='playing')e.preventDefault();if(KEY_DIRS[k])turn(KEY_DIRS[k])});
+document.addEventListener('keyup',e=>{keys[keyName(e)]=false});
+window.addEventListener('blur',()=>{keys={}});
+/* finger or mouse: swipe the way the ball should fall (you can keep the finger down and swipe again), or tap that side of the ball */
+let swipe=null;const SWIPE_PX=16,side=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?(dx<0?DIRS.left:DIRS.right):(dy<0?DIRS.up:DIRS.down);
+stage.addEventListener('pointerdown',e=>{if(state!=='playing'||e.button!==0||swipe)return;swipe={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false}});
+window.addEventListener('pointermove',e=>{if(!swipe||e.pointerId!==swipe.id)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(Math.hypot(dx,dy)<SWIPE_PX)return;turn(side(dx,dy));swipe={...swipe,x:e.clientX,y:e.clientY,moved:true}});
+window.addEventListener('pointerup',e=>{if(!swipe||e.pointerId!==swipe.id)return;if(!swipe.moved){const r=stage.getBoundingClientRect();turn(side((e.clientX-r.left)/r.width*VW-OX-ball.x,(e.clientY-r.top)/r.height*VH-OY-ball.y))}swipe=null});
+window.addEventListener('pointercancel',()=>{swipe=null});
+Arcade.onRestart(()=>startGame());
+initLevel(0);new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);fitCanvas();
+{const k=continueLevel();showPanel({title:'Gravity Switch',body:L("Wësch an déi Richtung, wou d'Kugel rulle soll, oder huel d'Pfeiltasten. Rull an dat gëllent Zil a pass op d'Lächer op.",'Swipe the way the marble should roll, or use the arrow keys. Reach the golden goal and watch out for the holes.'),label:k?L('Weider mat Level ','Continue with level ')+(k+1):L('Spillen','Play'),action:()=>startGame(k),label2:k?L('Vu vir ufänken','Start over'):'',action2:k?()=>startGame():null})}
 requestAnimationFrame(tick);
 </script>
 </body>

@@ -2,175 +2,252 @@
 <html lang="lb">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-en="Tower Stack - Arcade">Tuerm stapelen - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
-:root{--hud-h:54px;--pad:10px;--pad-b:36px}
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-.arcade-stage{padding:var(--hud-h) var(--pad) var(--pad-b)}
-#c{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border);cursor:pointer}
-.arcade-hud{inset:5px 14px auto;align-items:center;justify-content:center}
-.arcade-pill{font-size:15px}
-.arcade-btn:focus-visible{outline-offset:3px}
-.arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
+.height{position:absolute;left:0;right:0;top:14px;text-align:center;font:800 clamp(44px,9vmin,76px)/1 var(--font);color:#fff;text-shadow:0 2px 14px rgba(20,40,70,.45);pointer-events:none;transition:opacity .4s}
+.note,.hint{position:absolute;left:0;right:0;text-align:center;font:700 20px/1.2 var(--font);color:#fff;text-shadow:0 1px 8px rgba(20,40,70,.6);pointer-events:none}
+.note{top:calc(24px + clamp(44px,9vmin,76px))}
+.hint{bottom:34px}
+.arcade-panel p:empty{display:none}
+#panelExtra:not(:empty){margin:14px 0 2px}
 </style>
 <script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="tower-stack" data-arcade-title="Tuerm stapelen"></script>
 <script src="/pb/bar-name.js?v=1" data-lb="Tuerm stapelen" data-en="Tower Stack"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <canvas id="c" role="img" aria-label="Tuerm stapelen. Tipp oder dréck Space, da fält de Block." data-en-aria="Tower stacking game. Tap or press Space to drop the moving block."></canvas>
-  <div class="arcade-hud"><span class="arcade-pill" role="status"><span data-en="Height">Héicht</span> <b id="hgt">0</b></span><span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span></div>
-  <div class="arcade-hint" id="hint" data-en="Tap or press Space to stack">Tipp oder dréck Space fir ze stapelen</div>
-
-  <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
-    <h2 id="startOvT" data-en="Tower Stacking">Tuerm stapelen</h2>
-    <p data-en="Drop each sliding block onto the tower. Whatever hangs over is cut off, so time it well. Tap the board or press Space; on touch the D-pad's A button works too.">Looss all Block op den Tuerm falen. Wat iwwersteet, gëtt ofgeschnidden, also pass de gudde Moment of. Tipp op d'Spillfeld oder dréck Space; um Touchscreen geet och den A-Knäppchen.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="Your tower is waiting.">Däin Tuerm waart.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT" data-en="Tower collapsed">Den Tuerm ass ëmgefall</h2>
-    <span class="arcade-big" id="overBig">0</span>
-    <p><span data-en="blocks high · Best">Bléck héich · Rekord</span> <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
-  </div></div>
+  <canvas id="c" role="img" aria-label="Tuerm stapelen. Tipp oder dréck Space, da fält de Stack." data-en-aria="Tower stacking game. Tap or press Space to drop the moving floor."></canvas>
+  <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div class="arcade-panel">
+      <h2 id="panelTitle"></h2>
+      <span class="arcade-big" id="panelBig" hidden></span>
+      <p id="panelBest" hidden></p>
+      <p id="panelBody" hidden></p>
+      <div id="panelExtra"></div>
+      <div class="arcade-actions">
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
+      </div>
+    </div>
+  </div>
 </main>
+<script src="/assets/vendor/three/three-0.160.0.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"></script>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
-const C=document.getElementById('c'),X=C.getContext('2d'),stage=document.getElementById('stage');
-const GW=400,GH=600,DPR_CAP=2,BLOCK_H=30,BLOCK_DRAW_H=28,START_W=100,BEST_KEY='pb_best_tower_stack';
-const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+const GAME_ID='tower-stack',BEST_LOWER=false;
+/* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
 const $=id=>document.getElementById(id);
-function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.outline='none';p.focus({preventScroll:true})}
-const ROOT=getComputedStyle(document.documentElement),tok=n=>ROOT.getPropertyValue(n).trim();
-const PAL={bgTop:tok('--bg'),bgBottom:tok('--card'),text:tok('--text')};
-const COLORS=[tok('--cyan'),tok('--accent'),tok('--violet'),tok('--amber'),tok('--good'),tok('--danger')];
-const REDUCED_MOTION=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const RESTART_LOCK_MS=600,PERFECT_PX=4,CAMERA_EASE=0.15,PERFECT_NOTE_MS=700,HINT_TEXT=L('Tipp oder dréck Space fir ze stapelen','Tap or press Space to stack');
-let blocks,current,score,gameOver,speed,cameraY,camOff=0,overAt=0,perfectTimer=0;
-let state='idle',paused=false,best=loadBest();
+const ROOT_STYLE=getComputedStyle(document.documentElement);
+const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
+const FONT=cssVar('--font','system-ui,sans-serif');
+const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
+const BEST_KEY='pb_best_tower_stack';
+const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+function readBest(){if(TEST_MODE)return null;try{const v=parseFloat(localStorage.getItem(BEST_KEY));return Number.isFinite(v)?v:null}catch(err){console.warn('[Arcade] best score unavailable',err);return null}}
+function writeBest(v){if(TEST_MODE)return;try{localStorage.setItem(BEST_KEY,String(v))}catch(err){console.warn('[Arcade] best score not saved',err)}}
+let best=readBest();
+/** Stores `score` when it beats the best; returns true for a new best. */
+function recordBest(score){
+  // a first-ever score of 0 is not worth celebrating
+  const better=best===null?(BEST_LOWER||score>0):(BEST_LOWER?score<best:score>best);
+  if(better){best=score;writeBest(score)}
+  return better;
+}
+const bestText=()=>best===null?'-':String(best);
+const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
+  panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
+let panelAction=null,panelAction2=null,overlayAt=0;
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
+  panelTitle.textContent=title;
+  panelBody.textContent=body;panelBody.hidden=!body;
+  panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
+  panelBest.textContent=bestLine;panelBest.hidden=!bestLine;
+  panelExtra.replaceChildren(...(extra?[extra]:[]));
+  primary.textContent=label;primary.hidden=!action;panelAction=action;
+  secondary.textContent=label2;secondary.hidden=!action2;panelAction2=action2;
+  overlayAt=performance.now();
+  overlay.classList.add('show');
+}
+function hidePanel(){
+  overlay.classList.remove('show');panelAction=null;panelAction2=null;
+  if(overlay.contains(document.activeElement))document.activeElement.blur();
+}
+const panelReady=()=>overlay.classList.contains('show')&&performance.now()-overlayAt>=OVERLAY_INPUT_DELAY_MS;
+function runPanel(which){
+  if(!panelReady())return;
+  const run=which===2?panelAction2:panelAction;
+  if(!run)return;
+  hidePanel();run();
+}
+primary.addEventListener('click',()=>runPanel(1));
+secondary.addEventListener('click',()=>runPanel(2));
+document.addEventListener('keydown',e=>{
+  if((e.key===' '||e.key==='Enter')&&!e.repeat&&panelAction&&panelReady()){e.preventDefault();runPanel(1)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
-function loadBest(){
-  if(TEST_MODE)return 0;
-  try{return Number(localStorage.getItem(BEST_KEY))||0}
-  catch(error){console.warn('[Tower Stacking] could not read best score',error);return 0}
-}
-function saveBest(value){
-  if(TEST_MODE)return;
-  try{localStorage.setItem(BEST_KEY,String(value))}
-  catch(error){console.warn('[Tower Stacking] could not save best score',error)}
-}
-function fit(){ // size the canvas to the stage, backing store at device resolution
-  const cs=getComputedStyle(stage);
-  const aw=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const ah=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const k=Math.max(0.1,Math.min(aw/GW,ah/GH));
-  const dpr=Math.min(window.devicePixelRatio||1,DPR_CAP);
-  C.style.width=Math.floor(GW*k)+'px';C.style.height=Math.floor(GH*k)+'px';
-  C.width=Math.round(GW*k*dpr);C.height=Math.round(GH*k*dpr);
-}
-new ResizeObserver(fit).observe(stage);fit();
-
-function reset(){
-  blocks=[{x:150,y:550,w:START_W}];current={x:0,y:0,w:START_W,dir:1};
-  score=0;gameOver=false;speed=2;cameraY=0;camOff=0;$('hgt').textContent=0;$('bestHud').textContent=best;
-}
+const stage=$('stage'),C=$('c');
+/* ---------- rules. The floors slide in from two sides in turn; a start width of 60 then gives the same heights as the old one-way game with 100 ---------- */
+const TRACK=400,START_W=60,PERFECT_PX=4,U=.1,FLOOR_H=2.7,HINT_FLOORS=2;
+let floors=[],current=null,score=0,state='ready',streak=0,frame=0,overAt=0;
+const speed=()=>Math.min(5,2+score*.1);
+function newFloor(){const top=floors[floors.length-1],axis=floors.length%2?'x':'z',w=axis==='x'?top.w:top.d,side=Math.random()<.5?-1:1;return{x:top.x,z:top.z,w:top.w,d:top.d,[axis]:side*(TRACK-w)/2,axis,dir:-side}}
+function startGame(){Arcade.startRun();hidePanel();resetWorld();floors=[{x:0,z:0,w:START_W,d:START_W}];score=0;streak=0;state='playing';Arcade.score(0);addFloor(floors[0],0);current=newFloor();showCurrent()}
 function place(){
-  let top=blocks[blocks.length-1];
-  let cx=current.x,cw=current.w;
-  let overlap=Math.min(cx+cw,top.x+top.w)-Math.max(cx,top.x);
-  if(overlap<=0){gameOver=true;Arcade.gameOver(score);finish();return}
-  let nx=Math.max(cx,top.x);
-  if(Math.abs(cx-top.x)<=PERFECT_PX&&Math.abs(cw-top.w)<=PERFECT_PX){   // a near-perfect drop snaps on and keeps the full width
-    nx=top.x;overlap=top.w;
-    $('hint').hidden=false;$('hint').textContent=L('Perfekt!','Perfect!');clearTimeout(perfectTimer);
-    perfectTimer=setTimeout(()=>{$('hint').textContent=HINT_TEXT},PERFECT_NOTE_MS);
-  }
-  blocks.push({x:nx,y:top.y-BLOCK_H,w:overlap});
-  current.w=overlap;current.x=0;
-  score++;Arcade.score(score);speed=Math.min(5,2+score*0.1);
-  $('hgt').textContent=score;$('bestHud').textContent=Math.max(best,score);
+  if(state!=='playing')return;
+  const top=floors[floors.length-1],a=current.axis,size=a==='x'?'w':'d',off=current[a]-top[a],left=top[size]-Math.abs(off);
+  if(left<=0){dropPiece(current,floors.length,Math.sign(off),a);current=null;state='over';showCurrent();endGame();return}
+  let next;
+  if(Math.abs(off)<=PERFECT_PX){next={x:top.x,z:top.z,w:top.w,d:top.d};streak++;perfect(next,floors.length);sound.perfect(streak)}   // a near-perfect drop snaps on and keeps the full width
+  else{streak=0;next={x:top.x,z:top.z,w:top.w,d:top.d,[size]:left,[a]:top[a]+off/2};dropPiece({x:next.x,z:next.z,w:next.w,d:next.d,[size]:Math.abs(off),[a]:next[a]+Math.sign(off)*(left+Math.abs(off))/2},floors.length,Math.sign(off),a);sound.place()}
+  addFloor(next,floors.length);floors.push(next);score++;window.score=score;Arcade.score(score);current=newFloor();showCurrent();
 }
-/* ---------- fixed 60 Hz stepping: same speed on 60 / 120 / 144 Hz displays ---------- */
-const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;
+function endGame(){
+  overAt=performance.now();sound.fall();Arcade.gameOver(score);const isBest=recordBest(score);
+  setTimeout(()=>{if(state==='over')showPanel({title:L('Den Tuerm ass fäerdeg','The tower is finished'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('Stäck héich','floors high'),label:L('Nach eng Kéier','Play again'),action:startGame})},1500);
+}
+function pauseGame(){if(state!=='playing')return;state='paused';showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
 let frameAcc=FRAME_MS,lastTs=0;
-function frame(ts){
-  requestAnimationFrame(frame);
+function tick(ts){
+  requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  do{frameAcc-=FRAME_MS;update();draw();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  do{frameAcc-=FRAME_MS;update()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
-function update(){
-  if(state==='playing'&&!paused&&!gameOver){
-    current.x+=current.dir*speed;
-    if(current.x>GW-current.w){current.x=GW-current.w;current.dir=-1}
-    else if(current.x<0){current.x=0;current.dir=1}
+
+/* ---------- the 3D world: one unit is ten steps of the rules ---------- */
+const T=THREE,renderer=new T.WebGLRenderer({canvas:C,antialias:true,alpha:true,powerPreference:'high-performance'});
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(26,1,2,1500);scene.fog=new T.Fog(0xcfe6f2,95,230);
+const hemi=new T.HemisphereLight(0xe6f3ff,0x8a8f7a,1.5),sun=new T.DirectionalLight(0xfff0d6,2.6),aimAt=new T.Object3D();sun.target=aimAt;sun.castShadow=true;scene.add(hemi,sun,aimAt);
+sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:150});sun.shadow.bias=-.0006;sun.shadow.normalBias=.05;
+const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+/** One strip of facade: `lit` paints only the windows that shine at night. */
+function facade(kind,lit){
+  const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle=lit?'#000':'#fff';g.fillRect(0,0,512,128);
+  for(let i=0;i<4;i++){const x=i*128,on=hash(i*3+kind*7)<.68,glow=['#ffd58a','#ffe7b8','#ffc46a'][i%3];
+    if(kind===0){if(lit){if(on){g.fillStyle=glow;g.fillRect(x+30,30,68,64)}}else{g.fillStyle='rgba(0,0,0,.16)';g.fillRect(x+22,98,84,9);g.fillStyle='#f7f7f2';g.fillRect(x+24,24,80,76);const w=g.createLinearGradient(0,30,0,94);w.addColorStop(0,'#8fc0dc');w.addColorStop(1,'#33536e');g.fillStyle=w;g.fillRect(x+30,30,68,64);g.fillStyle='#f7f7f2';g.fillRect(x+61,30,6,64);g.fillRect(x+30,52,68,5);g.fillStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(x+34,90);g.lineTo(x+56,34);g.lineTo(x+48,34);g.lineTo(x+32,72);g.fill()}}
+    else if(lit){if(on){g.fillStyle=glow;g.fillRect(x+4,26,120,72)}}else{const w=g.createLinearGradient(0,22,0,102);w.addColorStop(0,'#a9d3ea');w.addColorStop(1,'#2f5878');g.fillStyle=w;g.fillRect(x+3,24,122,76);g.fillStyle='rgba(255,255,255,.22)';g.fillRect(x+12+i*7,24,22,76);g.fillStyle='rgba(20,30,40,.35)';g.fillRect(x+63,24,3,76)}}
+  if(!lit){g.fillStyle='rgba(0,0,0,.22)';g.fillRect(0,118,512,10);g.fillStyle='rgba(255,255,255,.55)';g.fillRect(0,0,512,7);g.fillStyle='rgba(0,0,0,.12)';g.fillRect(0,7,512,4)}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t;
+}
+const FACADES=[0,1].map(k=>({map:facade(k,false),lit:facade(k,true)})),sideMats=new Map(),topMats=new Map();
+const hue=i=>new T.Color().setHSL(((205+i*9.5)%360)/360,.58,.62);
+function mats(i,kind){
+  const key=(i%38)*2+kind;
+  if(!sideMats.has(key)){sideMats.set(key,new T.MeshLambertMaterial({color:hue(i),map:FACADES[kind].map,emissive:0xffffff,emissiveMap:FACADES[kind].lit,emissiveIntensity:0}));topMats.set(key,new T.MeshLambertMaterial({color:hue(i).lerp(new T.Color(1,1,1),.42)}))}
+  const s=sideMats.get(key),t=topMats.get(key);return[s,s,t,t,s,s];
+}
+/** A floor of the house; windows keep their size however narrow it gets. */
+function floorGeometry(w,h,d){
+  const g=new T.BoxGeometry(w,h,d),uv=g.attributes.uv;
+  for(let v=0;v<24;v++){const f=v>>2;if(f===2||f===3)continue;const len=f<2?d:w,n=Math.max(1,Math.round(len/1.5));uv.setX(v,uv.getX(v)*n/4)}
+  return g;
+}
+const tower=new T.Group();scene.add(tower);let pieces=[],rings=[],sliding=null,zoom=0,camY=0;
+const kindOf=i=>Math.floor(i/10)%2;
+function floorMesh(f,i){const m=new T.Mesh(floorGeometry(f.w*U,FLOOR_H,f.d*U),mats(i,kindOf(i)));m.position.set(f.x*U,(i+.5)*FLOOR_H,f.z*U);m.castShadow=m.receiveShadow=true;m.userData.bump=0;return m}
+function addFloor(f,i){const m=floorMesh(f,i);m.userData.bump=1;tower.add(m)}
+function showCurrent(){if(sliding){scene.remove(sliding);sliding.geometry.dispose();sliding=null}if(current){sliding=floorMesh(current,floors.length);scene.add(sliding)}}
+function dropPiece(f,i,side,axis){const m=floorMesh(f,i);scene.add(m);pieces.push({m,vy:0,vx:axis==='x'?side*.09:0,vz:axis==='z'?side*.09:0,rx:axis==='z'?side*.035:0,rz:axis==='x'?-side*.035:0})}
+function perfect(f,i){
+  const w=f.w*U+.5,d=f.d*U+.5,shape=new T.Shape([[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(p=>new T.Vector2(...p))),b=.34;shape.holes.push(new T.Path([[-w/2+b,-d/2+b],[w/2-b,-d/2+b],[w/2-b,d/2-b],[-w/2+b,d/2-b]].map(p=>new T.Vector2(...p))));
+  const m=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0xffffff,transparent:true,side:T.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(f.x*U,i*FLOOR_H+.05,f.z*U);scene.add(m);rings.push({m,life:1});
+}
+function resetWorld(){for(const m of [...tower.children]){tower.remove(m);m.geometry.dispose()}for(const p of pieces){scene.remove(p.m);p.m.geometry.dispose()}for(const r of rings){scene.remove(r.m);r.m.geometry.dispose();r.m.material.dispose()}pieces=[];rings=[];zoom=0}
+
+/* the town around the tower: streets, trees, houses and a few office towers */
+const town=new T.Group();scene.add(town);const lamps=[];let townLit;
+(function buildTown(){
+  const mat=c=>new T.MeshLambertMaterial({color:c}),add=(g,m,x,y,z,s=true)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=s;o.receiveShadow=true;town.add(o);return o};
+  const ground=add(new T.CircleGeometry(1100,48),mat(0x8db873),0,-.06,0,false);ground.rotation.x=-Math.PI/2;
+  const BLOCK=26,ROAD=7,road=mat(0x5d626b),line=mat(0xf0f0ea),pave=mat(0xc9c5b8);
+  for(let i=-7;i<=7;i++){const p=(i+.5)*BLOCK;for(const v of [0,1]){const r=add(new T.PlaneGeometry(v?ROAD:460,v?460:ROAD),road,v?p:0,v?.0:.01,v?0:p,false);r.rotation.x=-Math.PI/2}}
+  const dash=new T.InstancedMesh(new T.BoxGeometry(1,1,1),line,2000),o=new T.Object3D();let n=0;for(let i=-4;i<=4;i++)for(let k=-22;k<=22;k++)for(const v of [0,1]){const p=(i+.5)*BLOCK,q=k*5.2;if(Math.abs(((q/BLOCK+.5)%1+1)%1)<.16||Math.abs(((q/BLOCK+.5)%1+1)%1)>.84)continue;o.position.set(v?p:q,.03,v?q:p);o.scale.set(v?.28:2.2,.03,v?2.2:.28);o.updateMatrix();dash.setMatrixAt(n++,o.matrix)}dash.count=n;town.add(dash);
+  add(new T.BoxGeometry(15.5,.5,15.5),pave,0,-.02,0);
+  townLit=[0,1].map(k=>new T.MeshLambertMaterial({map:FACADES[k].map,emissive:0xffffff,emissiveMap:FACADES[k].lit,emissiveIntensity:0,vertexColors:true}));
+  const walls=[[],[]],roofs=[],flats=[],trunks=[],crowns=[],cars=[];let s=1;
+  for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){
+    if(!i&&!j)continue;const cx=i*BLOCK,cz=j*BLOCK,far=Math.max(Math.abs(i),Math.abs(j)),park=hash(i*7+j*13)<.16;
+    for(let q=0;q<4;q++){s++;const x=cx+(q%2?4.6:-4.6),z=cz+(q>1?4.6:-4.6);
+      if(park||hash(s*1.9)<.1){for(let t=0;t<3;t++){const tx=x+(hash(s+t)-.5)*7,tz=z+(hash(s+t+.5)-.5)*7,h=1.3+hash(s*3+t)*1.3;trunks.push([tx,h*.45,tz,.3,h*.9,.3]);crowns.push([tx,h*1.5,tz,h*1.15,h*1.35,h*1.15,hash(s+t)])}continue}
+      const near=i>=0&&j>=0&&far<3,tall=!near&&hash(s*2.3)<(far<4?.13:.2),w=6.4+hash(s)*1.8,d=6.4+hash(s+.3)*1.8,fl=tall?6+Math.floor(hash(s*5)*8):near?1+Math.floor(hash(s*4)*2):2+Math.floor(hash(s*4)*3),h=fl*2.2;
+      walls[tall?1:0].push([x,h/2,z,w,h,d,fl,s]);if(tall||hash(s*8)<.3)flats.push([x,h+.12,z,w+.3,.35,d+.3]);else roofs.push([x,h,z,w+.7,2.3,d+.7,s]);
+    }
   }
-  const target=Math.max(0,(blocks.length-12)*BLOCK_H);   // the view follows the tower up smoothly
-  camOff+=(target-camOff)*CAMERA_EASE;if(Math.abs(target-camOff)<.1)camOff=target;
+  const WALL=[0xf6ead2,0xf2d8b0,0xe9c39a,0xf7f3e8,0xe8b7a0,0xd9e2e6,0xf3dfa2],ROOF=[0x5a5f6b,0x6b4a42,0x8c4a38,0x4a525e];
+  const merge=(list,make,material,shadow=true)=>{const pos=[],nor=[],uv=[],col=[],idx=[];for(const e of list){const{g,c}=make(e),b=pos.length/3,P=g.attributes.position,N=g.attributes.normal,V=g.attributes.uv;for(let v=0;v<P.count;v++){pos.push(P.getX(v),P.getY(v),P.getZ(v));nor.push(N.getX(v),N.getY(v),N.getZ(v));uv.push(V?V.getX(v):0,V?V.getY(v):0);col.push(c.r,c.g,c.b)}if(g.index)for(const k of g.index.array)idx.push(k+b);else for(let v=0;v<P.count;v++)idx.push(b+v)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);const m=new T.Mesh(g,material);m.castShadow=shadow;m.receiveShadow=true;town.add(m)};
+  walls.forEach((l,k)=>merge(l,([x,y,z,w,h,d,fl,q])=>{const g=new T.BoxGeometry(w,h,d),u=g.attributes.uv;for(let v=0;v<24;v++){const f=v>>2,top=f===2||f===3;u.setXY(v,top?.02:u.getX(v)*Math.round((f<2?d:w)/1.7)/4+(q%4)/4,top?.97:u.getY(v)*fl)}g.translate(x,y,z);return{g,c:new T.Color(k?[0xdfe8ee,0xc8d6de,0xe6ded0][q%3]:WALL[q%WALL.length])}},townLit[k]));
+  const plain=new T.MeshLambertMaterial({vertexColors:true});
+  merge(roofs,([x,y,z,w,h,d,q])=>{const a=w/2,b=d/2,along=q%2,P=along?[[-a,0,b],[a,0,b],[a*.8,h,0],[-a*.8,h,0],[a,0,-b],[-a,0,-b],[-a*.8,h,0],[a*.8,h,0],[a,0,b],[a,0,-b],[a*.8,h,0],[-a,0,-b],[-a,0,b],[-a*.8,h,0]]:[[a,0,b],[a,0,-b],[0,h,-b*.8],[0,h,b*.8],[-a,0,-b],[-a,0,b],[0,h,b*.8],[0,h,-b*.8],[-a,0,b],[a,0,b],[0,h,b*.8],[a,0,-b],[-a,0,-b],[0,h,-b*.8]],g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P.flat(),3));g.setIndex([0,1,2,0,2,3,4,5,6,4,6,7,8,9,10,11,12,13]);g.computeVertexNormals();g.translate(x,y,z);return{g,c:new T.Color(ROOF[q%ROOF.length])}},plain);
+  merge(flats,([x,y,z,w,h,d])=>({g:new T.BoxGeometry(w,h,d).translate(x,y,z),c:new T.Color(0xb9bcc0)}),plain);
+  merge(trunks,([x,y,z,w,h,d])=>({g:new T.BoxGeometry(w,h,d).translate(x,y,z),c:new T.Color(0x6b4a30)}),plain,false);
+  merge(crowns,([x,y,z,w,h,d,r])=>({g:new T.IcosahedronGeometry(.62,1).scale(w,h,d).translate(x,y,z),c:new T.Color().setHSL(.27+r*.07,.42,.36+r*.1)}),plain);
+  for(let k=0;k<26;k++){const v=k%2,lane=(Math.floor(hash(k*3)*6)-3+.5)*BLOCK,dir=hash(k*5)<.5?-1:1,g=new T.Group(),c=mat([0xd8402f,0x2f6fb8,0xf2f2ee,0x2a2d33,0xe8b53a][k%5]);const a=new T.Mesh(new T.BoxGeometry(2.6,.7,1.25),c),b=new T.Mesh(new T.BoxGeometry(1.4,.55,1.1),mat(0x2b3947));a.position.y=.6;b.position.y=1.2;a.castShadow=true;g.add(a,b);town.add(g);cars.push({g,v,lane:lane+dir*(v?1.7:-1.7)*(v?-1:-1),dir,at:hash(k)*200-100,sp:.09+hash(k*7)*.07})}
+  town.userData.cars=cars;
+})();
+/* clouds, balloons and stars on the way up */
+const sky=new T.Group();scene.add(sky);const cloudMat=new T.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.92,emissive:0x8090a8,emissiveIntensity:.35}),puffG=new T.IcosahedronGeometry(1,2),clouds=[];
+for(let i=0;i<34;i++){const g=new T.Group(),big=2.4+hash(i)*2.6;for(let k=0;k<6;k++){const p=new T.Mesh(puffG,cloudMat);p.position.set((k-2.5)*big*.62,hash(i*7+k)*big*.35,(hash(i*3+k)-.5)*big);p.scale.setScalar(big*(.55+.35*Math.sin((k+.5)/6*Math.PI)));p.scale.y*=.62;g.add(p)}const a=hash(i*2.7)*6.28,r=30+hash(i*4.1)*34;g.position.set(Math.cos(a)*r,34+i*9+hash(i*9)*6,Math.sin(a)*r);if(g.position.x+g.position.z>6){g.position.x-=54;g.position.z-=54}sky.add(g);clouds.push(g)}
+const starG=new T.BufferGeometry(),starP=[];for(let i=0;i<700;i++){starP.push((hash(i)-.5)*420-90,(hash(i+.3)-.62)*340,(hash(i+.7)-.5)*420-90)}starG.setAttribute('position',new T.Float32BufferAttribute(starP,3));
+const stars=new T.Points(starG,new T.PointsMaterial({color:0xffffff,size:1.1,transparent:true,opacity:0,fog:false,depthWrite:false}));scene.add(stars);
+
+/* the time of day follows the height: morning, evening from floor 15, night from 28, a new morning at 50 */
+const SKY=[[0,'#6db7e6','#e3f2f4',1.5,2.6,'#fff0d6',0],[11,'#5aa6e0','#e8f1ea',1.5,2.6,'#fff0d6',0],[19,'#5a6fb8','#ffb489',1.1,2.3,'#ffab70',.45],[27,'#1b2354','#5b4a86',.75,.8,'#a9b8ff',1],[42,'#0a0f2e','#28306a',.7,.8,'#a9b8ff',1],[46,'#2c3f86','#8f86c8',.95,1.2,'#d9c4ff',.8],[50,'#6a8fd4','#ffd0b4',1.1,2.1,'#ffc08a',.4],[58,'#6db7e6','#e3f2f4',1.5,2.6,'#fff0d6',0]];
+/** Where the horizon is on the screen, in percent from the top: the sky ends there in the colour of the haze. */
+const far=new T.Vector3(),horizon=()=>{camera.updateMatrixWorld();far.set(-900,0,-900).project(camera);return Math.max(1,Math.min(100,(1-far.y)*50)).toFixed(1)};
+const cA=new T.Color(),cB=new T.Color();
+function daylight(h){
+  h%=58;let i=1;while(SKY[i][0]<h)i++;const a=SKY[i-1],b=SKY[i],k=(h-a[0])/(b[0]-a[0]),num=n=>a[n]+(b[n]-a[n])*k,mix=(o,n)=>o.set(a[n]).lerp(cB.set(b[n]),k),night=num(6);
+  const top='#'+mix(cA,1).getHexString(),low='#'+mix(cA,2).getHexString();stage.style.background=`linear-gradient(${top},${low} ${horizon()}%)`;scene.fog.color.set(low);mix(sun.color,5);hemi.intensity=num(3);sun.intensity=num(4);
+  for(const m of sideMats.values())m.emissiveIntensity=night*.95;for(const m of townLit)m.emissiveIntensity=night*.9;stars.material.opacity=Math.max(0,night-.35)*1.4;cloudMat.opacity=.92-night*.45;cloudMat.emissiveIntensity=.35-night*.3;
+}
+
+function fitCanvas(){const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);renderer.setPixelRatio(ArcadeGfx.pixelRatio());renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=2*Math.atan(Math.max(.232,.262/camera.aspect))*180/Math.PI;camera.updateProjectionMatrix()}
+function update(){
+  if(state==='paused')return;
+  frame++;
+  if(state==='playing'&&current){const a=current.axis,w=a==='x'?current.w:current.d,lim=(TRACK-w)/2;current[a]+=current.dir*speed();if(current[a]>lim){current[a]=lim;current.dir=-1}else if(current[a]<-lim){current[a]=-lim;current.dir=1}}
+  for(const p of pieces){p.vy-=.018;p.m.position.x+=p.vx;p.m.position.y+=p.vy;p.m.position.z+=p.vz;p.m.rotation.x+=p.rx;p.m.rotation.z+=p.rz;if(p.m.position.y<-4){scene.remove(p.m);p.m.geometry.dispose();p.gone=true}}pieces=pieces.filter(p=>!p.gone);
+  for(const r of rings){r.life-=.035;r.m.scale.setScalar(1+(1-r.life)*.45);r.m.material.opacity=Math.max(0,r.life);if(r.life<=0){scene.remove(r.m);r.m.geometry.dispose();r.m.material.dispose()}}rings=rings.filter(r=>r.life>0);
+  for(const m of tower.children)if(m.userData.bump>.01){m.userData.bump*=.8;const b=m.userData.bump*.09;m.scale.set(1+b,1-b*1.4,1+b)}
+  for(const c of town.userData.cars){c.at+=c.dir*c.sp;if(Math.abs(c.at)>120)c.at=-c.dir*120;c.g.position.set(c.v?c.lane:c.at,0,c.v?c.at:c.lane);c.g.rotation.y=c.v?Math.PI/2:0}
+  clouds.forEach((g,i)=>{g.position.x+=Math.sin(frame*.0016+i)*.008});
+  zoom+=((state==='over'&&performance.now()-overAt>350?1:0)-zoom)*.045;camY+=(Math.max(0,floors.length-1)*FLOOR_H-camY)*.09;
 }
 function draw(){
-  X.setTransform(C.width/GW,0,0,C.height/GH,0,0);
-  let bg=X.createLinearGradient(0,0,0,GH);
-  bg.addColorStop(0,PAL.bgTop);bg.addColorStop(1,PAL.bgBottom);
-  X.fillStyle=bg;X.fillRect(0,0,GW,GH);
-  // Stars
-  X.fillStyle=PAL.text;for(let i=0;i<40;i++){
-    X.globalAlpha=REDUCED_MOTION?0.12:0.1+Math.sin(Date.now()/600+i)*0.1;
-    X.fillRect((i*97)%GW,(i*53)%GH,1.5,1.5)}X.globalAlpha=1;
+  if(sliding&&current)sliding.position.set(current.x*U,(floors.length+.5)*FLOOR_H,current.z*U);
+  const h=floors.length*FLOOR_H,look=camY+1.5-zoom*camY*.5,dist=74+zoom*Math.min(330,Math.max(20,h*(camera.aspect>1?2.1:1.3)-30)),e=.62-zoom*.2,a=Math.PI/4+(state==='ready'?Math.sin(frame*.002)*.25:0)+zoom*.25;
+  camera.position.set(Math.cos(a)*Math.cos(e)*dist,look+Math.sin(e)*dist,Math.sin(a)*Math.cos(e)*dist);camera.lookAt(0,look,0);
+  aimAt.position.set(0,camY-6,0);sun.position.set(-26,camY+54,34);stars.position.y=camY;scene.fog.near=dist+22;scene.fog.far=dist+165;town.visible=camY<230||zoom>.02;
+  daylight(Math.max(0,floors.length-1));renderer.render(scene,camera);
+  hud.textContent=state==='ready'?'':score;hud.style.opacity=state==='over'&&zoom>.15?0:1;hint.hidden=!(state==='playing'&&score<HINT_FLOORS);note.style.opacity=rings.length&&state!=='over'?Math.min(1,rings[rings.length-1].life*1.6):0;if(streak>0)note.textContent=streak>1?L('Perfekt × ','Perfect × ')+streak:L('Perfekt!','Perfect!');
+}
+const label=cls=>{const d=document.createElement('div');d.className=cls;stage.insertBefore(d,overlay);return d},hud=label('height'),note=label('note'),hint=label('hint');hint.textContent=L('Tipp oder dréck Space','Tap or press Space');
 
-  const offy=camOff;
-  if(!gameOver){
-    let cy=blocks[blocks.length-1].y-BLOCK_H+offy;
-    X.fillStyle=COLORS[(blocks.length)%COLORS.length]; // same colour the block keeps once placed
-    X.beginPath();X.roundRect(current.x,cy,current.w,BLOCK_DRAW_H,4);X.fill();
-  }
-  // Draw blocks
-  for(let i=0;i<blocks.length;i++){
-    let b=blocks[i],by=b.y+offy;
-    if(by>GH+30||by<-30)continue;
-    X.fillStyle=COLORS[i%COLORS.length];
-    X.beginPath();X.roundRect(b.x,by,b.w,BLOCK_DRAW_H,4);X.fill();
-    X.fillStyle='rgba(255,255,255,0.15)';X.fillRect(b.x+2,by+2,b.w-4,10);
-  }
-}
-function start(){Arcade.startRun();
-  reset();state='playing';paused=false;
-  ['startOv','overOv','pauseOv'].forEach(id=>$(id).classList.remove('show'));
-  $('hint').hidden=false;$('hint').textContent=HINT_TEXT;
-}
-function finish(){
-  state='over';overAt=performance.now();
-  if(score>best){best=score;saveBest(best)}$('bestHud').textContent=best;
-  $('overBig').textContent=score;$('overBest').textContent=best;
-  $('overOv').classList.add('show');$('hint').hidden=true;focusDialog('overOv');
-}
-function setPaused(v){
-  if(v===paused||(v&&state!=='playing'))return;
-  paused=v;$('pauseOv').classList.toggle('show',v);
-  if(v)focusDialog('pauseOv');
-}
-function act(){if(state==='playing'&&!paused)place()}
+/* ---------- sound ---------- */
+let AC=null,muted=false,noise=null;Arcade.onMute(m=>{muted=m});
+function audio(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function tone(f,dur,vol,type='triangle',wait=0){if(muted)return;try{audio();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+function thud(dur,vol,f){if(muted)return;try{audio();if(!noise){noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=noise;b.type='lowpass';b.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(b);b.connect(g);g.connect(AC.destination);s.start();s.stop(t+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const SCALE=[0,2,4,7,9,12,14,16,19,21,24],sound={place:()=>{thud(.16,.4,420);tone(130,.12,.07,'sine')},perfect:n=>{thud(.1,.2,600);const f=392*2**(SCALE[Math.min(n-1,SCALE.length-1)]/12);tone(f,.5,.08,'sine');tone(f*2,.35,.03,'sine')},fall:()=>{[330,262,208].forEach((f,i)=>tone(f,.28,.06,'triangle',i*.16));thud(.5,.3,240)}};
+
 document.addEventListener('keydown',e=>{
-  if(e.target.closest&&e.target.closest('button'))return;
-  if(e.key!==' '&&e.key!=='Enter')return;
-  e.preventDefault();
-  if(e.repeat)return; // holding the key must not drop several blocks
-  if(state==='playing')act();else if(performance.now()-overAt>RESTART_LOCK_MS)start();   // a double tap at the end must not skip the result
-});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='playing'||paused)setPaused(!paused)}});
-// the whole stage is the tap target, but not the buttons or panels
-stage.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,.arcade-overlay.show'))return;act()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true)});
-$('playBtn').onclick=start;$('againBtn').onclick=start;$('resumeBtn').onclick=()=>setPaused(false);
-reset();requestAnimationFrame(frame);focusDialog('startOv');
+  if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}
+  if((e.key===' '||e.key==='Enter')&&state==='playing'){e.preventDefault();if(!e.repeat&&!(e.target.closest&&e.target.closest('button')))place()}});
+C.addEventListener('pointerdown',e=>{if(e.button===0)place()});
+Arcade.onRestart(startGame);
+new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);
+fitCanvas();floors=Array.from({length:7},(_,i)=>({x:0,z:0,w:START_W,d:START_W}));floors.forEach((f,i)=>addFloor(f,i));camY=6*FLOOR_H;
+showPanel({title:L('Tuerm stapelen','Tower Stack'),body:L('Looss all Stack genee op den Tuerm falen. Wat iwwersteet, gëtt ofgeschnidden.','Drop every floor right onto the tower. Whatever hangs over is cut off.'),label:L('Spillen','Play'),action:startGame});
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>

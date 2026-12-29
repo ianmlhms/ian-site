@@ -1,10 +1,13 @@
 /* ian.lu's own visitor counter (the Worker in cloudflare/ian-count). One small request per page view plus a few "still here" pings,
  * so the traffic page can show visits, pages and time on page. What it sends: a random id that lives in sessionStorage (it ends
  * with the tab and is never stored anywhere permanent), the page path (no query, except the arcade's game id and Ski Alpen's resort id), the referrer's
- * host (or, when the link carried one, a short campaign tag like ?via=ski from a promo post), screen size, language and time zone. No cookies, no localStorage, no fingerprint; the server does not keep the address.
+ * host (or, when the link carried one, a short campaign tag like ?via=ski from a promo post), screen size, language and time zone. No cookies, no permanent id, no fingerprint; the server does not keep the address.
+ * To count devices, localStorage 'ic_last' holds ONLY the Luxembourg date of this browser's last counted visit. The first view of a
+ * day sends yes/no flags (first today / this week / this month / no date stored, and whether somebody is signed in here: only that the
+ * Supabase auth token exists, its contents are never read). The date itself is never sent.
  * Off with Do Not Track / Global Privacy Control, in automated browsers, on local copies and inside game frames, and in the site
  * owner's own browsers: localStorage 'ic_skip' = '1' (set automatically when the admin traffic page loads, or by opening any ian.lu
- * page with ?nocount=1; ?nocount=0 removes it). It is only that flag, nothing else is stored; it is not sent anywhere.
+ * page with ?nocount=1; ?nocount=0 removes it). That flag is not sent anywhere.
  * Plain ES5 on purpose: it has to run on old school iPads, and it must never throw or slow a page. Loaded with defer. */
 (function () {
   'use strict';
@@ -65,14 +68,42 @@
     // A promo post links to ian.lu/?via=<tag> (e.g. ?via=ski): the first view of the visit sends the tag, so the traffic page can tell
     // which post brought people. Only a short lowercase tag, nothing else from the address.
     var via = /(?:^\?|&)via=([a-z0-9-]{1,20})(?:&|$)/.exec(loc.search || '');
+    // Checked on every view, not only the tab's first one: a tab that stays open for days must still count on each day.
+    // shortcut: read+write of ic_last is not locked across tabs; they are adjacent, so two tabs would have to run them in the same microseconds.
+    var LAST_KEY = 'ic_last';
+    function luxToday() {
+      var p = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Luxembourg', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).match(/\d+/g);
+      return p[2] + '-' + p[0] + '-' + p[1];
+    }
+    function monday(day) {                                                       // start of the ISO week, right across a new year
+      var d = new Date(day + 'T00:00:00Z');
+      return d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000;
+    }
+    function deviceFlags() {                                                     // null: counted today already, or no storage
+      try {
+        var today = luxToday(), last = localStorage.getItem(LAST_KEY) || '';
+        if (last === today) return null;
+        localStorage.setItem(LAST_KEY, today);
+        var known = /^\d{4}-\d{2}-\d{2}$/.test(last), signed = 0;
+        for (var i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i))) signed = 1;
+        return {
+          nd: 1, nw: known && monday(last) === monday(today) ? 0 : 1, nm: known && last.slice(0, 7) === today.slice(0, 7) ? 0 : 1,
+          nn: known ? 0 : 1, a: signed
+        };
+      } catch (error) { return null; }
+    }
+
     function view(path, title, isFirst) {
       var ref = '';
       try { ref = doc.referrer || ''; } catch (error) { ref = ''; }
-      send({
+      var data = {
         sid: sid, kind: 'view', path: path, title: String(title || '').slice(0, 100), ref: isFirst ? ref : '', via: isFirst && via ? via[1] : '',
         w: win.screen ? win.screen.width : 0, h: win.screen ? win.screen.height : 0, dpr: win.devicePixelRatio || 1,
         lang: nav.language || '', tz: tz(), tp: nav.maxTouchPoints || 0, f: isFirst ? 1 : 0
-      });
+      };
+      var flags = deviceFlags();
+      for (var key in flags) data[key] = flags[key];
+      send(data);
     }
     function tz() {
       try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (error) { return ''; }

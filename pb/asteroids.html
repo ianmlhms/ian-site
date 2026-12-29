@@ -8,24 +8,15 @@
 <style>
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-/* top padding keeps the board clear of the HUD pills */
-.arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
-.arcade-hud b{text-transform:none}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
-.lives b{color:var(--danger);letter-spacing:.12em}
 </style>
 <script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="asteroids" data-arcade-title="Asteroids"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
   <canvas id="c" aria-label="Asteroids-Spill" data-en-aria="Asteroids arcade game"></canvas>
-  <div class="arcade-hud">
-    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
-    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
-    <span class="arcade-pill lives"><span data-en="Lives">Liewen</span> <b id="lives">♥♥♥</b></span>
-  </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
       <h2 id="panelTitle"></h2>
@@ -40,6 +31,7 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
     </div>
   </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
 const GAME_ID='asteroids',BEST_LOWER=false;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
@@ -47,11 +39,6 @@ const $=id=>document.getElementById(id);
 const ROOT_STYLE=getComputedStyle(document.documentElement);
 const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
 const FONT=cssVar('--font','system-ui,sans-serif');
-const COLOR={bg:cssVar('--bg','#0d0d1a'),bg2:cssVar('--bg2','#11111f'),card:cssVar('--card','#161625'),card2:cssVar('--card2','#1e1e35'),
-  border:cssVar('--border','#2a2a4a'),text:cssVar('--text','#e8e8f0'),muted:cssVar('--muted','#8888aa'),accent:cssVar('--accent','#6ea8fe'),
-  cyan:cssVar('--cyan','#4de8ff'),amber:cssVar('--amber','#f5b942'),danger:cssVar('--danger','#ff6685'),good:cssVar('--good','#4ade80'),
-  violet:cssVar('--violet','#b48cff')};
-const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
 const BEST_KEY='arcade_best_'+GAME_ID;
 const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
@@ -99,167 +86,148 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 const stage=$('stage'),C=$('c'),X=C.getContext('2d');
-const W=700,H=500;
-/* ---------- canvas: fit the logical W x H board into the stage, crisp on retina ---------- */
-const MAX_DPR=3,MIN_SCALE=.1;
-const fitArea=$('fitArea')||stage;
+const AREA=700*500;let W=700,H=500,SC=1;      // the field fills the screen but always has the same area, so a round is equally full everywhere
 function fitCanvas(){
-  const cs=getComputedStyle(fitArea);
-  const availW=fitArea.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const availH=fitArea.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const scale=Math.max(MIN_SCALE,Math.min(availW/W,availH/H));
-  const cssW=Math.floor(W*scale),cssH=Math.floor(H*scale),dpr=Math.min(window.devicePixelRatio||1,MAX_DPR);
-  C.style.width=cssW+'px';C.style.height=cssH+'px';
-  C.width=Math.round(cssW*dpr);C.height=Math.round(cssH*dpr);
-  X.setTransform(C.width/W,0,0,C.height/H,0,0);
-  if(typeof onResize==='function')onResize();
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio(),k=Math.sqrt(AREA/(w*h)),ow=W,oh=H;
+  C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);W=w*k;H=h*k;SC=C.width/W;for(const o of [...rocks,...(ship?[ship]:[])]){o.x*=W/ow;o.y*=H/oh}paintSpace();
 }
-function toBoard(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-new ResizeObserver(fitCanvas).observe(fitArea);
-window.addEventListener('resize',fitCanvas);
-
-/* ---------- fixed 60 Hz stepping: same speed on 60 / 120 / 144 Hz displays ---------- */
-const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
 let frameAcc=FRAME_MS,lastTs=0;
 function tick(ts){
   requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  do{frameAcc-=FRAME_MS;runFrame();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  do{frameAcc-=FRAME_MS;update()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
 
-
-const SAFE_SPAWN_DIST=140,TURN_RATE=0.05,THRUST=0.12,DRAG=0.99,BULLET_SPEED=7,FIRE_EVERY=8,BULLET_LIFE=50;
-const START_LIVES=3,INVULN_START=60,INVULN_HIT=90,STAR_COUNT=50,STAR_ALPHA=0.18;
-const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']);
-let ship,asteroids=[],bullets=[],particles=[],score=0,lives=START_LIVES,state='ready',keys={},frame=0;
-
-function updateHud(){
-  $('score').textContent=score;$('bestHud').textContent=Math.max(best===null?0:best,score);
-  $('lives').textContent=lives>0?'♥'.repeat(lives):'-';
+const SAFE_SPAWN_DIST=140,TURN_RATE=.05,TOUCH_TURN=.11,THRUST=.12,DRAG=.99,BULLET_SPEED=7,FIRE_EVERY=8,BULLET_LIFE=50,START_LIVES=3,MAX_LIVES=5,INVULN_START=60,INVULN_HIT=110,GIFT_CHANCE=.055,GIFT_FRAMES=600,STICK_THRUST=26;
+const POINTS={3:20,2:50,1:100},GIFTS={triple:['#5fe08a','Dräifachschoss','Triple shot'],shield:['#6cc7ff','Schutzschëld','Shield'],life:['#ff6b8a','Extra Liewen','Extra life']};
+let ship=null,rocks=[],bullets=[],rays=[],bits=[],gifts=[],texts=[],rings=[],ufo=null,score=0,lives=START_LIVES,wave=1,state='ready',keys={},stick=null,frame=0,shake=0,intro=0;
+const wrap=o=>{o.x=(o.x+W)%W;o.y=(o.y+H)%H},gap=(a,b)=>{let dx=Math.abs(a.x-b.x),dy=Math.abs(a.y-b.y);dx=Math.min(dx,W-dx);dy=Math.min(dy,H-dy);return Math.hypot(dx,dy)};
+const newShip=()=>({x:W/2,y:H/2,angle:-Math.PI/2,vx:0,vy:0,invuln:INVULN_START,shield:false,triple:0,burn:0});
+function addRock(size,x,y){
+  if(x===undefined)for(let t=0;t<30;t++){x=Math.random()*W;y=Math.random()*H;if(!ship||gap({x,y},ship)>=SAFE_SPAWN_DIST)break}   // a fresh rock keeps its distance from the ship
+  const a=Math.random()*6.283,s=.5+Math.random()*1.5;rocks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size,look:Math.floor(Math.random()*ROCKS.length),rot:Math.random()*6,rv:(Math.random()-.5)*.03});
 }
-function resetWorld(){
-  ship={x:W/2,y:H/2,angle:0,vx:0,vy:0,invuln:INVULN_START};
-  asteroids=[];bullets=[];particles=[];score=0;lives=START_LIVES;
-  for(let i=0;i<5;i++)spawnAsteroid(3);
-  updateHud();Arcade.score(score);
-}
-function spawnAsteroid(size,x,y){
-  if(x===undefined){   // a fresh rock keeps its distance from the ship; fragments appear where their parent was
-    for(let tries=0;tries<12;tries++){x=Math.random()*W;y=Math.random()*H;if(Math.hypot(x-ship.x,y-ship.y)>=SAFE_SPAWN_DIST)break}
-  }
-  let a=Math.random()*Math.PI*2,s=0.5+Math.random()*1.5;
-  let verts=[];for(let i=0;i<8;i++){let ang=i/8*Math.PI*2;verts.push({r:size*12+Math.random()*size*8,a:ang})}
-  asteroids.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,size,verts,rot:0,rv:(Math.random()-0.5)*0.02});
-}
-function addP(x,y,c,n){
-  if(REDUCED)return;
-  for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,s=1+Math.random()*3;
-    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:15+Math.random()*10,color:c})}
-}
-
-function startGame(){Arcade.startRun();
-  resetWorld();keys={};state='playing';
-}
+function startWave(n){wave=n;intro=70;for(let i=0;i<5+Math.floor(score/500);i++)addRock(3);if(state==='playing')sound.wave()}
+function startGame(){Arcade.startRun();hidePanel();ship=newShip();rocks=[];bullets=[];rays=[];bits=[];gifts=[];texts=[];rings=[];ufo=null;score=0;lives=START_LIVES;keys={};stick=null;state='playing';Arcade.score(0);startWave(1)}
+function add(n,x,y,c){score+=n;window.score=score;Arcade.score(score);texts.push({x,y,text:'+'+n,life:1,colour:c||'#fff'})}
+function boom(x,y,n,colours,v=4){for(let i=0;i<n;i++){const a=Math.random()*6.283,s=Math.random()*v;bits.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,fade:.02+Math.random()*.025,s:1+Math.random()*2.6,colour:colours[i%colours.length]})}rings.push({x,y,life:1,r:n*1.1,colour:colours[0]})}
 function endGame(){
-  state='over';Arcade.gameOver(score);
-  const isBest=recordBest(score);updateHud();
-  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
+  state='dying';const mine=ship;sound.lose();setTimeout(()=>{if(state!=='dying'||ship!==mine)return;state='over';Arcade.gameOver(score);const isBest=recordBest(score);
+    showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('Well ','Wave ')+wave,label:L('Nach eng Kéier','Play again'),action:startGame})},1200);
 }
-function pauseGame(){
-  if(state!=='playing')return;
-  state='paused';keys={};
-  showPanel({title:L('Paus','Paused'),body:L('Däi Schëff waart.','Your ship is waiting.'),label:L('Weider','Resume'),action:()=>{state='playing'}});
+function pauseGame(){if(state!=='playing')return;state='paused';keys={};stick=null;showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
+function hurt(){
+  if(ship.invuln>0||state!=='playing')return;
+  if(ship.shield){ship.shield=false;ship.invuln=60;sound.shield();rings.push({x:ship.x,y:ship.y,life:1,r:46,colour:'#6cc7ff'});return}
+  lives--;shake=1;boom(ship.x,ship.y,46,['#ff8a5c','#ffd34d','#fff'],6);sound.boom(3);ship.invuln=INVULN_HIT;ship.triple=0;if(lives<=0)endGame();
 }
+function split(r){
+  add(POINTS[r.size],r.x,r.y);boom(r.x,r.y,8+r.size*8,['#c9b49a','#8d7a66','#ffd9a0'],2+r.size);shake=Math.max(shake,r.size*.12);sound.boom(r.size);
+  if(r.size>1)for(let i=0;i<2;i++)addRock(r.size-1,r.x,r.y);
+  if(Math.random()<GIFT_CHANCE)gift(r.x,r.y);
+}
+function gift(x,y){const list=['triple','shield'].concat(lives<MAX_LIVES?['life']:[]);gifts.push({x,y,vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8,kind:list[Math.floor(Math.random()*list.length*.999)],life:540})}
 
-function updateShip(){
-  if(keys['ArrowLeft']||keys['a'])ship.angle-=TURN_RATE;
-  if(keys['ArrowRight']||keys['d'])ship.angle+=TURN_RATE;
-  if(keys['ArrowUp']||keys['w']){ship.vx+=Math.cos(ship.angle)*THRUST;ship.vy+=Math.sin(ship.angle)*THRUST;
-    addP(ship.x-Math.cos(ship.angle)*15,ship.y-Math.sin(ship.angle)*15,COLOR.amber,1)}
-  if(keys[' ']&&frame%FIRE_EVERY===0)bullets.push({x:ship.x+Math.cos(ship.angle)*18,y:ship.y+Math.sin(ship.angle)*18,
-    vx:Math.cos(ship.angle)*BULLET_SPEED,vy:Math.sin(ship.angle)*BULLET_SPEED,life:BULLET_LIFE});
-  ship.vx*=DRAG;ship.vy*=DRAG;ship.x=(ship.x+ship.vx+W)%W;ship.y=(ship.y+ship.vy+H)%H;
-  if(ship.invuln>0)ship.invuln--;
-}
-function updateBullets(){
-  for(let i=bullets.length-1;i>=0;i--){
-    let b=bullets[i];b.x+=b.vx;b.y+=b.vy;b.life--;
-    if(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H){bullets.splice(i,1);continue}
-    for(let j=asteroids.length-1;j>=0;j--){
-      let a=asteroids[j];
-      if(Math.hypot(b.x-a.x,b.y-a.y)<a.size*14){
-        addP(a.x,a.y,COLOR.amber,10);
-        score+=a.size===3?20:a.size===2?50:100;Arcade.score(score);updateHud();
-        if(a.size>1){spawnAsteroid(a.size-1,a.x,a.y);spawnAsteroid(a.size-1,a.x,a.y)}
-        asteroids.splice(j,1);bullets.splice(i,1);break;
-      }
-    }
-  }
-}
-function checkShipHit(){
-  if(ship.invuln>0)return;
-  for(let a of asteroids){
-    if(Math.hypot(ship.x-a.x,ship.y-a.y)<a.size*12+10){
-      lives--;addP(ship.x,ship.y,COLOR.danger,20);ship.invuln=INVULN_HIT;updateHud();
-      if(lives<=0)endGame();
-      break;
-    }
-  }
-}
 function update(){
   if(state==='paused')return;
-  frame++;
-  if(state==='playing')updateShip();
-  for(let a of asteroids){a.x=(a.x+a.vx+W)%W;a.y=(a.y+a.vy+H)%H;a.rot+=a.rv}
-  if(state==='playing'){
-    updateBullets();
-    checkShipHit();
-    if(state==='playing'&&asteroids.length===0)for(let i=0;i<5+Math.floor(score/500);i++)spawnAsteroid(3);
-  }
-  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx;p.y+=p.vy;p.life--;if(p.life<=0)particles.splice(i,1)}
+  frame++;shake*=.9;for(const r of rocks){r.x+=r.vx;r.y+=r.vy;wrap(r);r.rot+=r.rv}
+  bits=bits.map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,life:b.life-b.fade})).filter(b=>b.life>0);texts=texts.map(t=>({...t,y:t.y-.5,life:t.life-.022})).filter(t=>t.life>0);rings=rings.map(r=>({...r,life:r.life-.045})).filter(r=>r.life>0);
+  if(state!=='playing')return;
+  if(intro>0)intro--;const s=ship,left=keys['ArrowLeft']||keys['a'],right=keys['ArrowRight']||keys['d'];let gas=keys['ArrowUp']||keys['w'],fire=keys[' '];
+  if(left)s.angle-=TURN_RATE;if(right)s.angle+=TURN_RATE;
+  if(stick){const dx=stick.x-stick.x0,dy=stick.y-stick.y0,d=Math.hypot(dx,dy);fire=true;if(d>8){let t=Math.atan2(dy,dx)-s.angle;t=Math.atan2(Math.sin(t),Math.cos(t));s.angle+=Math.max(-TOUCH_TURN,Math.min(TOUCH_TURN,t));if(d>STICK_THRUST)gas=true}}
+  s.burn+=((gas?1:0)-s.burn)*.25;
+  if(gas){s.vx+=Math.cos(s.angle)*THRUST;s.vy+=Math.sin(s.angle)*THRUST;if(frame%2)bits.push({x:s.x-Math.cos(s.angle)*15,y:s.y-Math.sin(s.angle)*15,vx:-Math.cos(s.angle)*2+(Math.random()-.5),vy:-Math.sin(s.angle)*2+(Math.random()-.5),life:.7,fade:.04,s:2.4,colour:'#ffb04d'});if(frame%9===0)sound.gas()}
+  if(fire&&frame%FIRE_EVERY===0){for(const o of s.triple>0?[-.16,0,.16]:[0])bullets.push({x:s.x+Math.cos(s.angle)*18,y:s.y+Math.sin(s.angle)*18,vx:Math.cos(s.angle+o)*BULLET_SPEED,vy:Math.sin(s.angle+o)*BULLET_SPEED,life:BULLET_LIFE});sound.shot()}
+  s.vx*=DRAG;s.vy*=DRAG;s.x+=s.vx;s.y+=s.vy;wrap(s);s.invuln--;s.triple--;
+  /* now and then a saucer crosses the field and shoots at the ship */
+  if(!ufo&&score>800&&Math.random()<.0013){const d=Math.random()<.5?1:-1;ufo={x:d>0?-30:W+30,y:H*(.15+Math.random()*.7),vx:d*1.4,t:0}}
+  if(ufo){ufo.t++;ufo.x+=ufo.vx;ufo.y+=Math.sin(ufo.t*.04)*.9;if(ufo.t%14===0)sound.ufo();if(ufo.t%95===0){const a=Math.atan2(s.y-ufo.y,s.x-ufo.x)+(Math.random()-.5)*.4;rays.push({x:ufo.x,y:ufo.y,vx:Math.cos(a)*3,vy:Math.sin(a)*3,life:150})}if(ufo.x<-50||ufo.x>W+50)ufo=null}
+  bullets=bullets.filter(b=>{
+    b.x+=b.vx;b.y+=b.vy;if(--b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)return false;
+    const r=rocks.find(q=>Math.hypot(b.x-q.x,b.y-q.y)<q.size*14);if(r){rocks=rocks.filter(q=>q!==r);split(r);return false}
+    if(ufo&&Math.hypot(b.x-ufo.x,b.y-ufo.y)<24){add(200,ufo.x,ufo.y,'#ffd34d');boom(ufo.x,ufo.y,44,['#c98cff','#ffd34d','#fff'],6);gift(ufo.x,ufo.y);ufo=null;sound.boom(3);return false}
+    return true});
+  rays=rays.filter(b=>{b.x+=b.vx;b.y+=b.vy;if(--b.life<=0)return false;if(Math.hypot(b.x-s.x,b.y-s.y)<13){hurt();return false}return true});
+  gifts=gifts.filter(g=>{g.x+=g.vx;g.y+=g.vy;wrap(g);if(gap(g,s)<26){const k=GIFTS[g.kind];if(g.kind==='shield')s.shield=true;else if(g.kind==='life')lives=Math.min(MAX_LIVES,lives+1);else s.triple=GIFT_FRAMES;texts.push({x:s.x,y:s.y-26,text:L(k[1],k[2]),life:1.6,colour:k[0]});sound.gift();return false}return--g.life>0});
+  if(s.invuln<=0&&rocks.some(r=>Math.hypot(s.x-r.x,s.y-r.y)<r.size*12+10))hurt();
+  if(state==='playing'&&!rocks.length)startWave(wave+1);
 }
 
-function drawStars(){
-  X.fillStyle=COLOR.text;X.globalAlpha=STAR_ALPHA;
-  for(let i=0;i<STAR_COUNT;i++)X.fillRect((i*137)%W,(i*97)%H,1,1);
-  X.globalAlpha=1;
+/* ---------- rocks: small pictures, every pixel lit like a bumpy stone; the shadow side is added on top so it never turns with the rock ---------- */
+const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+function rockPicture(seed){
+  const N=150,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),img=g.createImageData(N,N),craters=Array.from({length:9},(_,i)=>{const a=hash(seed*9+i)*6.283,r=Math.sqrt(hash(seed*5+i))*.75;return[Math.cos(a)*r,Math.sin(a)*r,.09+hash(seed*3+i)*.19]}),tone=[[176,156,132],[150,142,136],[186,146,110],[140,132,146]][seed%4];
+  const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,f=t=>t*t*(3-2*t),n=(a,b)=>hash(a*57.3+b*131.7+seed*17);return(n(i,j)*(1-f(u))+n(i+1,j)*f(u))*(1-f(v))+(n(i,j+1)*(1-f(u))+n(i+1,j+1)*f(u))*f(v)};
+  const edge=a=>.8+.1*Math.sin(a*2+seed)+.07*Math.sin(a*3+seed*2.3)+.035*Math.sin(a*7+seed*5),height=(x,y)=>{let h=Math.sqrt(Math.max(0,1-(x*x+y*y)/Math.pow(edge(Math.atan2(y,x)),2)))*.9+noise(x*4+9,y*4+9)*.17+noise(x*10+30,y*10+30)*.07;for(const[cx,cy,r]of craters){const d=Math.hypot(x-cx,y-cy)/r;if(d<1.25)h+=d<1?(d*d-1)*r*.75:(1.25-d)*r*.6}return h};
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i-N/2)/(N/2),y=(j-N/2)/(N/2),r=Math.hypot(x,y),e=edge(Math.atan2(y,x)),k=(j*N+i)*4;if(r>e)continue;const q=.02,h=height(x,y),nx=(h-height(x+q,y))/q,ny=(h-height(x,y+q))/q,l=1/Math.hypot(nx,ny,1),light=.5+.42*l+(Math.abs(nx)+Math.abs(ny))*-.07+(-nx*.16-ny*.2)*l,b=Math.max(.25,Math.min(1.25,light))*(.86+noise(x*7,y*7)*.28);for(let t=0;t<3;t++)img.data[k+t]=Math.min(255,tone[t]*b*1.12);img.data[k+3]=Math.min(1,(e-r)*42)*255}
+  g.putImageData(img,0,0);return c;
 }
+const ROCKS=Array.from({length:8},(_,i)=>rockPicture(i+1));
+const shadeCanvas=document.createElement('canvas');shadeCanvas.width=shadeCanvas.height=170;const SG=shadeCanvas.getContext('2d');
+/** One rock, turned, with the light always from the top left. */
+function drawRock(r){
+  const R=r.size*18.5,P=170;SG.setTransform(1,0,0,1,0,0);SG.globalCompositeOperation='source-over';SG.clearRect(0,0,P,P);SG.translate(P/2,P/2);SG.rotate(r.rot);SG.drawImage(ROCKS[r.look],-P/2,-P/2,P,P);SG.setTransform(1,0,0,1,0,0);SG.globalCompositeOperation='source-atop';SG.drawImage(LIGHT,0,0);
+  for(const dx of [0,r.x<R?W:r.x>W-R?-W:null])for(const dy of [0,r.y<R?H:r.y>H-R?-H:null])if(dx!==null&&dy!==null)X.drawImage(shadeCanvas,r.x+dx-R,r.y+dy-R,R*2,R*2);
+}
+const LIGHT=(()=>{const c=document.createElement('canvas');c.width=c.height=170;const g=c.getContext('2d'),a=g.createRadialGradient(52,46,8,85,85,86);a.addColorStop(0,'rgba(255,240,210,.34)');a.addColorStop(.42,'rgba(40,30,50,.05)');a.addColorStop(1,'rgba(8,8,30,.82)');g.fillStyle=a;g.fillRect(0,0,170,170);return c})();
+const SKIES=[['#050716','#101a44','#3b2a80'],['#04100f','#0b3340','#1f7a70'],['#12050f','#3a1238','#9a3a58'],['#0a0906','#33260f','#9a6a2a']];
+let space=null,spaceKey='';
+function paintSpace(){
+  const n=Math.floor((wave-1)/2)%SKIES.length,key=n+':'+C.width+':'+C.height;if(key===spaceKey)return;spaceKey=key;space=space||document.createElement('canvas');space.width=C.width;space.height=C.height;const g=space.getContext('2d'),P=SKIES[n];g.setTransform(SC,0,0,SC,0,0);let seed=91+n*37;const r=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+  g.fillStyle=P[0];g.fillRect(0,0,W,H);for(let i=0;i<44;i++){const x=r()*W,y=H*(.15+.7*r())+(x-W/2)*.25,q=60+r()*160,h=g.createRadialGradient(x,y,0,x,y,q);h.addColorStop(0,P[1+i%2]+(i%2?'30':'5c'));h.addColorStop(1,P[1+i%2]+'00');g.fillStyle=h;g.fillRect(x-q,y-q,q*2,q*2)}
+  for(let i=0;i<260;i++){g.globalAlpha=.25+r()*.7;g.fillStyle=i%9?'#fff':['#ffd9a0','#a8d8ff'][i%2];g.beginPath();g.arc(r()*W,r()*H,i%19?.35+r()*.5:1.5,0,7);g.fill()}g.globalAlpha=1;
+  const R=Math.min(W,H)*.2,px=W*[.82,.17,.8,.2][n],py=H*[.8,.76,.2,.22][n],b=g.createRadialGradient(px-R*.4,py-R*.4,R*.05,px,py,R);b.addColorStop(0,['#a8c8ff','#c8f5e4','#ffc0a8','#ffe6b0'][n]);b.addColorStop(.55,['#3f63b0','#2f8f86','#a8445a','#b07a34'][n]);b.addColorStop(1,P[0]);g.fillStyle=b;g.beginPath();g.arc(px,py,R,0,7);g.fill();g.save();g.clip();g.globalAlpha=.13;g.fillStyle='#fff';for(let k=-4;k<5;k++){g.beginPath();g.ellipse(px+Math.sin(k*2)*R*.3,py+k*R*.24,R*1.1,R*(.03+r()*.06),-.25,0,7);g.fill()}g.restore();g.globalAlpha=1;g.fillStyle='rgba(3,4,16,.34)';g.fillRect(0,0,W,H);
+}
+const poly=(g,pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+/** The ship points to the right. */
+function drawShip(x,y,a,s,burn){
+  X.save();X.translate(x,y);X.rotate(a);X.scale(s,s);
+  if(burn>.05)for(const k of [-4.5,4.5]){const l=(9+Math.random()*12)*burn,f=X.createLinearGradient(-12,0,-12-l,0);f.addColorStop(0,'#fff3b0');f.addColorStop(.4,'#ff9a3c');f.addColorStop(1,'rgba(255,80,40,0)');X.fillStyle=f;X.beginPath();X.ellipse(-12-l/2,k,l/2+2,2.6,0,0,7);X.fill()}
+  poly(X,[[4,-5],[-9,-15],[-14,-15],[-10,-4]],'#e2483d');poly(X,[[4,5],[-9,15],[-14,15],[-10,4]],'#a82c22');X.fillStyle='#d8deea';X.fillRect(-15,-16,12,2);X.fillRect(-15,14,12,2);
+  const g=X.createLinearGradient(0,-8,0,8);g.addColorStop(0,'#ffffff');g.addColorStop(.5,'#cfd6e4');g.addColorStop(1,'#7c879f');X.fillStyle=g;X.beginPath();X.moveTo(19,0);X.quadraticCurveTo(8,-8,-12,-7);X.lineTo(-12,7);X.quadraticCurveTo(8,8,19,0);X.fill();X.fillStyle='#1d3a66';X.beginPath();X.ellipse(4,0,6.5,3.6,0,0,7);X.fill();X.fillStyle='#7fd0ff';X.beginPath();X.ellipse(5.5,-1,3.6,1.6,0,0,7);X.fill();X.restore();
+}
+function saucer(x,y){X.save();X.translate(x,y);X.scale(.8,.8);X.fillStyle='rgba(150,230,255,.75)';X.beginPath();X.ellipse(0,-6,13,14,0,Math.PI,0);X.fill();X.fillStyle='#2f7a4a';X.beginPath();X.arc(0,-9,5.5,0,7);X.fill();X.fillStyle='#fff';for(const k of [-2.3,2.3]){X.beginPath();X.arc(k,-10,1.7,0,7);X.fill()}const g=X.createLinearGradient(0,-8,0,14);g.addColorStop(0,'#f0d9ff');g.addColorStop(.5,'#9a6ad8');g.addColorStop(1,'#4a2a88');X.fillStyle=g;X.beginPath();X.ellipse(0,1,31,9,0,0,7);X.fill();for(let k=-2;k<=2;k++){X.fillStyle=(Math.floor(frame/7)+k)%3===0?'#fff':'#ffd34d';X.beginPath();X.arc(k*11,4-Math.abs(k)*1.2,2.3,0,7);X.fill()}X.restore()}
+function giftIcon(k){X.strokeStyle=X.fillStyle='#10131f';X.lineWidth=2.2;if(k==='triple')for(const a of [-5,0,5])X.fillRect(a-1.2,-5+Math.abs(a)*.3,2.4,10);else if(k==='shield'){X.beginPath();X.moveTo(0,-7);X.lineTo(6,-4);X.quadraticCurveTo(6,4,0,8);X.quadraticCurveTo(-6,4,-6,-4);X.closePath();X.stroke()}else{X.beginPath();X.moveTo(0,7);X.bezierCurveTo(-12,-2,-5,-9,0,-3);X.bezierCurveTo(5,-9,12,-2,0,7);X.fill()}}
+const word=(t,x,y,size,align='left',c='#fff')=>{X.font='800 '+size+'px '+FONT;X.textAlign=align;X.lineWidth=size*.18;X.lineJoin='round';X.strokeStyle='rgba(5,8,24,.75)';X.strokeText(t,x,y);X.fillStyle=c;X.fillText(t,x,y)};
 function draw(){
-  X.fillStyle=COLOR.bg;X.fillRect(0,0,W,H);
-  drawStars();
-  X.strokeStyle=COLOR.muted;X.lineWidth=1.5;X.lineJoin='round';
-  for(let a of asteroids){
-    X.beginPath();
-    for(let j=0;j<a.verts.length;j++){
-      let v=a.verts[j],px=a.x+Math.cos(v.a+a.rot)*v.r,py=a.y+Math.sin(v.a+a.rot)*v.r;
-      j===0?X.moveTo(px,py):X.lineTo(px,py);
-    }
-    X.closePath();X.stroke();
-  }
-  X.fillStyle=COLOR.cyan;
-  for(let b of bullets){X.beginPath();X.arc(b.x,b.y,2.5,0,Math.PI*2);X.fill()}
-  if((state==='playing'||state==='paused')&&(ship.invuln<=0||frame%4<2)){
-    X.save();X.translate(ship.x,ship.y);X.rotate(ship.angle);
-    X.strokeStyle=COLOR.cyan;X.lineWidth=2;X.lineJoin='round';
-    X.beginPath();X.moveTo(18,0);X.lineTo(-12,-10);X.lineTo(-8,0);X.lineTo(-12,10);X.closePath();X.stroke();
-    X.restore();
-  }
-  for(let p of particles){X.globalAlpha=Math.max(0,p.life/25);X.fillStyle=p.color;X.fillRect(p.x-1.5,p.y-1.5,3,3)}
-  X.globalAlpha=1;
+  paintSpace();const q=shake*7;X.setTransform(1,0,0,1,0,0);X.drawImage(space,0,0);X.setTransform(SC,0,0,SC,(Math.random()-.5)*q*SC,(Math.random()-.5)*q*SC);
+  for(const r of rocks)drawRock(r);if(ufo)saucer(ufo.x,ufo.y);
+  for(const g of gifts){if(g.life<120&&g.life%16<8)continue;X.save();X.translate(g.x,g.y);X.rotate(Math.sin(frame*.06)*.15);X.fillStyle='rgba(5,8,24,.6)';X.beginPath();X.roundRect(-14,-13,28,26,7);X.fill();X.fillStyle=GIFTS[g.kind][0];X.beginPath();X.roundRect(-12,-11,24,22,5);X.fill();giftIcon(g.kind);X.restore()}
+  X.globalCompositeOperation='lighter';for(const b of bullets){const a=Math.atan2(b.vy,b.vx);X.strokeStyle='rgba(90,220,255,.4)';X.lineWidth=6;X.lineCap='round';X.beginPath();X.moveTo(b.x,b.y);X.lineTo(b.x-Math.cos(a)*9,b.y-Math.sin(a)*9);X.stroke();X.strokeStyle='#e4fbff';X.lineWidth=2.2;X.stroke()}
+  for(const b of rays){X.fillStyle='rgba(255,120,90,.4)';X.beginPath();X.arc(b.x,b.y,7,0,7);X.fill();X.fillStyle='#ffe3c8';X.beginPath();X.arc(b.x,b.y,3,0,7);X.fill()}
+  for(const r of rings){X.globalAlpha=r.life*.6;X.strokeStyle=r.colour;X.lineWidth=3*r.life;X.beginPath();X.arc(r.x,r.y,r.r*(1.3-r.life),0,7);X.stroke()}X.globalCompositeOperation='source-over';
+  for(const b of bits){X.globalAlpha=Math.min(1,b.life*1.6);X.fillStyle=b.colour;X.beginPath();X.arc(b.x,b.y,b.s,0,7);X.fill()}X.globalAlpha=1;
+  const s=ship;if(s&&(state==='playing'||state==='paused')&&(s.invuln<=0||frame%10<6)){drawShip(s.x,s.y,s.angle,1,s.burn);if(s.shield){X.strokeStyle='rgba(120,210,255,'+(.6+.3*Math.sin(frame*.15))+')';X.fillStyle='rgba(120,210,255,.13)';X.lineWidth=2;X.beginPath();X.arc(s.x,s.y,25,0,7);X.fill();X.stroke()}}
+  for(const t of texts){X.globalAlpha=Math.min(1,t.life*2);word(t.text,Math.max(60,Math.min(W-60,t.x)),t.y,14,'center',t.colour)}X.globalAlpha=1;
+  if(s&&state!=='over'&&state!=='ready'){word(score,14,34,26);for(let i=0;i<lives;i++)drawShip(W-20-i*24,24,-Math.PI/2,.62,0);if(s.triple>0){X.fillStyle='rgba(5,8,24,.6)';X.fillRect(14,44,70,5);X.fillStyle=GIFTS.triple[0];X.fillRect(14,44,70*s.triple/GIFT_FRAMES,5)}}
+  if(intro>0&&state==='playing'){X.globalAlpha=Math.min(1,intro/20);word(L('Well ','Wave ')+wave,W/2,H*.3,34,'center');X.globalAlpha=1}
+  if(stick){X.globalAlpha=.45;X.strokeStyle='#fff';X.lineWidth=2;X.beginPath();X.arc(stick.x0,stick.y0,34,0,7);X.stroke();const dx=stick.x-stick.x0,dy=stick.y-stick.y0,d=Math.hypot(dx,dy)||1,m=Math.min(34,d);X.fillStyle='#fff';X.beginPath();X.arc(stick.x0+dx/d*m,stick.y0+dy/d*m,13,0,7);X.fill();X.globalAlpha=1}
 }
-function runFrame(){update();draw()}
 
+/* ---------- sound ---------- */
+let AC=null,muted=false,noise=null;Arcade.onMute(m=>{muted=m});
+function audio(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function tone(f0,f1,dur,vol,type='square',wait=0){if(muted)return;try{audio();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+function hiss(dur,vol,f){if(muted)return;try{audio();if(!noise){noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=noise;b.type='lowpass';b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(70,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(b);b.connect(g);g.connect(AC.destination);s.start(t,Math.random()*.4);s.stop(t+Math.min(dur,.55))}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const sound={shot:()=>tone(900,260,.1,.022),gas:()=>hiss(.2,.05,340),boom:n=>hiss(.16+n*.12,.13+n*.06,1900/n),shield:()=>tone(700,1400,.18,.06,'sine'),gift:()=>[660,880,1320].forEach((f,i)=>tone(f,f,.09,.04,'square',i*.07)),wave:()=>[392,523,659].forEach((f,i)=>tone(f,f,.12,.035,'triangle',i*.09)),ufo:()=>tone(880,1100,.1,.016,'sine'),lose:()=>[330,262,196,131].forEach((f,i)=>tone(f,f*.94,.24,.06,'triangle',i*.18))};
+
+const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']);
 const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;   // Caps Lock must not break A, D and W
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}
-  keys[keyName(e)]=true;if(GAME_KEYS.has(e.key))e.preventDefault()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}keys[keyName(e)]=true;if(GAME_KEYS.has(e.key)&&state==='playing')e.preventDefault()});
 document.addEventListener('keyup',e=>{keys[keyName(e)]=false});
-window.addEventListener('blur',()=>{keys={}});
+window.addEventListener('blur',()=>{keys={};stick=null});
+/* finger (or mouse): put it down anywhere and pull; the ship turns that way, flies when pulled further, and shoots by itself */
+const at=e=>{const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}};
+C.addEventListener('pointerdown',e=>{if(state!=='playing'||stick)return;const p=at(e);stick={id:e.pointerId,x0:p.x,y0:p.y,...p};C.setPointerCapture?.(e.pointerId)});
+C.addEventListener('pointermove',e=>{if(!stick||e.pointerId!==stick.id)return;Object.assign(stick,at(e))});
+for(const t of ['pointerup','pointercancel'])C.addEventListener(t,e=>{if(stick&&e.pointerId===stick.id)stick=null});
 Arcade.onRestart(startGame);
-resetWorld();
-fitCanvas();
-showPanel({title:'Asteroids',body:L('Dréi mat ← → (oder A D), gëff Gas mat ↑, schéiss mat Space. Um Touchscreen huel d\'Knäppercher um Ecran: A schéisst.','Turn with ← → (or A D), thrust with ↑, fire with Space. On touch, use the on-screen pad: A fires.'),label:L('Spillen','Play'),action:startGame});
+for(let i=0;i<6;i++)addRock(3);new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);fitCanvas();
+showPanel({title:'Asteroids',body:L("Dréi mat ← →, gëff Gas mat ↑, schéiss mat Space. Um Ecran lee de Fanger drop an zéi: d'Schëff flitt dohin a schéisst eleng.",'Turn with ← →, thrust with ↑, fire with Space. On a touchscreen put a finger down and pull: the ship flies that way and fires by itself.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
