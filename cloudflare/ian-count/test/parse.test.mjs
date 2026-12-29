@@ -81,3 +81,13 @@ test('origins: the site, plus test origins only when the variable names them', (
   assert.equal(allowedOrigins({ ALLOWED_ORIGINS: 'https://ian.lu', TEST_ORIGINS: 'http://localhost:8123' }).has('http://localhost:8123'), true);
 });
 test('screen classes', () => { assert.deepEqual([0, 390, 820, 1920].map(screenClass), ['?', 'phone', 'tablet / small laptop', 'desktop']); });
+
+test('device flags: only strict 0/1 next to nd = 1, only on views', () => {
+  const body = (over) => JSON.stringify({ sid: 'abcdef123456', path: '/', kind: 'view', nd: 1, nw: 1, nm: 0, nn: 0, a: 1, ...over });
+  assert.deepEqual(parseHit(body({})).seen, { week: true, month: false, isNew: false, signed: true });
+  for (const bad of [{ nd: 0 }, { nd: true }, { nd: undefined }, { nw: 2 }, { nm: '1' }, { nn: null }, { a: undefined }]) {
+    assert.equal(parseHit(body(bad)).seen, null, JSON.stringify(bad));
+    assert.equal(parseHit(body(bad)).path, '/', 'the view itself is still counted');
+  }
+  assert.equal(parseHit(body({ kind: 'event', name: 'win' })).seen, null);
+});

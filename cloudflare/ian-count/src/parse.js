@@ -1,7 +1,7 @@
 // Everything that turns a request into clean, bounded facts. Pure functions (tested in test/parse.test.mjs).
 // Nothing here keeps an address, a full user agent or a query string (except the arcade's `g` and Ski Alpen's `r`).
 
-export const MAX_BODY = 900;
+export const MAX_BODY = 1000;
 export const MAX_PATH = 160;
 export const TEST_SID = /^test-/;
 const SID = /^[A-Za-z0-9_-]{8,40}$/;
@@ -14,6 +14,12 @@ const SKI = '/pb/ski.html';
 const SKI_RESORT = /^[a-z0-9_-]{1,20}$/;
 const GAME_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const VIA = /^[a-z0-9-]{1,20}$/;                 // a promo post's campaign tag (?via=ski), stored as the referrer 'via:ski'
+
+/** A browser's first view of a day (count.js): four strict 0/1 flags next to nd = 1, else null. */
+function seenFlags(body) {
+  if (body.nd !== 1 || !['nw', 'nm', 'nn', 'a'].every((k) => body[k] === 0 || body[k] === 1)) return null;
+  return { week: body.nw === 1, month: body.nm === 1, isNew: body.nn === 1, signed: body.a === 1 };
+}
 
 const clean = (value, max) =>
   String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -74,6 +80,7 @@ export function parseHit(text) {
     tz: typeof body.tz === 'string' && TZ.test(body.tz) ? body.tz : '',
     tp: int(body.tp, 50),
     first: body.f === 1 || body.f === true,
+    seen: kind === 'view' ? seenFlags(body) : null,
   };
 }
 

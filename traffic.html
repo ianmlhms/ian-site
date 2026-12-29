@@ -583,6 +583,46 @@
         </section>
       </div>
 
+      <div id="devicesBlock" hidden>
+        <div class="traffic-intro accounts-intro">
+          <div>
+            <h2>Wéi vill Apparater</h2>
+            <p id="devicesNote"></p>
+          </div>
+        </div>
+        <section class="summary-grid" aria-label="Zesummefassung vun den Apparater">
+          <article class="metric-card">
+            <span class="metric-label">Haut</span>
+            <strong id="devDay" class="metric-primary">0</strong>
+            <span class="metric-kind">Apparater</span>
+            <p id="devDaySplit" class="metric-secondary"></p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Dës Woch</span>
+            <strong id="devWeek" class="metric-primary">0</strong>
+            <span class="metric-kind">Apparater</span>
+            <p id="devWeekSplit" class="metric-secondary"></p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Dëse Mount</span>
+            <strong id="devMonth" class="metric-primary">0</strong>
+            <span class="metric-kind">Apparater</span>
+            <p id="devMonthSplit" class="metric-secondary"></p>
+          </article>
+        </section>
+        <div class="dashboard-grid">
+          <section class="panel panel-wide" aria-labelledby="devicesChartTitle">
+            <div class="panel-heading">
+              <div>
+                <span class="eyebrow">Lescht 30 Deeg</span>
+                <h3 id="devicesChartTitle">Apparater pro Dag</h3>
+              </div>
+            </div>
+            <div id="devicesChart" class="chart-wrap"></div>
+          </section>
+        </div>
+      </div>
+
       <div class="traffic-intro accounts-intro">
         <div>
           <h2>Alles am Detail</h2>
@@ -1068,6 +1108,38 @@
       byId("freshness").textContent = `Aktualiséiert ${formatted}`;
     }
 
+    // Calendar week and month are sums of the "first this week / month" flags, never of the daily device counts.
+    function renderDevices(own) {
+      const block = byId("devicesBlock");
+      const devices = own?.devices;
+      block.hidden = !Array.isArray(devices?.days);
+      if (block.hidden) return;                                   // Worker down or still the old one
+      const today = luxDay(0);
+      const weekStart = dateKey(new Date(parseDateKey(today).getTime() - ((parseDateKey(today).getUTCDay() + 6) % 7) * DAY_MS));
+      const periods = [["Day", "d", today], ["Week", "w", weekStart], ["Month", "m", `${today.slice(0, 7)}-01`]];
+      periods.forEach(([name, key, from]) => {
+        const rows = devices.days.filter((row) => row.day >= from);
+        const sum = (column) => rows.reduce((total, row) => total + (isCount(row[column]) ? row[column] : 0), 0);
+        const signed = sum(`${key}_in`), unsigned = sum(`${key}_out`), fresh = sum("n_in") + sum("n_out");
+        byId(`dev${name}`).textContent = formatInteger(signed + unsigned);
+        byId(`dev${name}Split`).replaceChildren(
+          `${formatInteger(fresh)} nei · ${formatInteger(Math.max(0, signed + unsigned - fresh))} erëm do`, document.createElement("br"),
+          `${formatInteger(signed)} ugemellt · ${formatInteger(unsigned)} net ugemellt`);
+      });
+      const byDay = new Map(devices.days.map((row) => [row.day, row.d_in + row.d_out]));
+      renderLineChart(byId("devicesChart"), dateKeysEndingAt(today, VISIBLE_DAY_COUNT).map((day) => ({ day, devices: byDay.get(day) ?? 0 })), {
+        lines: [{ key: "devices", className: "pageviews" }],
+        table: [{ label: "Apparater", key: "devices" }],
+        ariaLabel: "Linnendiagramm vun den Apparater pro Dag vun de leschte 30 Deeg",
+        titleText: "Apparater pro Dag iwwer déi lescht 30 Deeg",
+        descText: "All Punkt ass d'Zuel vun den Apparater, déi un deem Dag do waren.",
+        evenMax: true,
+      });
+      byId("devicesNote").textContent = "Gezielt ginn Apparater, net Leit (e gedeelten iPad ass een), "
+        + (devices.since ? `zënter dem ${formatShortDay(devices.since)}` : "vun elo un")
+        + "; Safari kann den Datum no 7 Deeg ouni Visitt vergiessen, dofir kënnen «nei» an d'Woche- a Mounts-Zuelen e bëssen ze héich sinn.";
+    }
+
     function renderDashboard(rows) {
       const currentDay = todayKey();
       const monthDays = dateKeysEndingAt(currentDay, VISIBLE_DAY_COUNT);
@@ -1189,6 +1261,7 @@
         return;
       }
       renderDashboard(rows);
+      renderDevices(own);
       await Promise.all([loadAccountStats(supabase), showTrafficDetails(byId("trafficDetails"), supabase)]);
     }
 

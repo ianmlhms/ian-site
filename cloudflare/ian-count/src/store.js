@@ -1,11 +1,12 @@
 // The counter's database logic, written against the Durable Object's `sql.exec` so tests can run it on node:sqlite.
 // Write budget (free plan: 100k rows/day for the whole account, shared with ianlu-inbox):
 //   a view = hits row (1) + session insert (2: row + unique index) or update (1); a ping = 1 session update, no hits row.
+//   A browser's first view of a day adds 1 row write in device_days.
 //   Only today's rows are ever scanned; finished days are rolled into `daily` once and read from there.
 import { aggregateDay } from './agg.js';
 import { addDays, luxHour, TEST_SID } from './parse.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const PING_ALLOWANCE = 2;       // rows counted extra per view for the pings that follow it
 export const PURGE_BATCH = 4000;
 export const TEST_MAX_AGE_MS = 10 * 60_000;
@@ -107,10 +108,21 @@ export class Store {
         hit.w && hit.h ? `${hit.w}x${hit.h}` : '', hit.dpr ?? 0, hit.lang ?? '', hit.tz ?? '', hit.ref ?? '');
       this.run('INSERT INTO hits (ts, day, hour, sid, path, title, kind, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         hit.ts, hit.day, hit.hour, hit.sid, hit.path, hit.title ?? '', hit.kind, hit.name ?? '');
+      if (hit.seen && !TEST_SID.test(hit.sid)) this.countDevice(hit.day, hit.seen);
     }
     this.todayCache = null;
     this.account(hit.day, hit.kind === 'ping');
     return 'ok';
+  }
+
+  /** Adds one browser to the day's totals. Only totals: no row per device, and nothing that ties these flags to the session. */
+  countDevice(day, seen) {
+    const flags = [1, Number(seen.week), Number(seen.month), Number(seen.isNew)];
+    this.run(`INSERT INTO device_days (day, d_in, w_in, m_in, n_in, d_out, w_out, m_out, n_out) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT (day) DO UPDATE SET d_in = d_in + excluded.d_in, w_in = w_in + excluded.w_in, m_in = m_in + excluded.m_in,
+                n_in = n_in + excluded.n_in, d_out = d_out + excluded.d_out, w_out = w_out + excluded.w_out, m_out = m_out + excluded.m_out,
+                n_out = n_out + excluded.n_out`,
+    day, ...flags.map((f) => (seen.signed ? f : 0)), ...flags.map((f) => (seen.signed ? 0 : f)));
   }
 
   recordBot(day) {
@@ -216,6 +228,12 @@ export class Store {
       if (current) days.push(current);
     }
     out.days = days;
+    // at least 31 days back, whatever was asked: "this month" needs the 1st even on the 31st
+    const deviceFrom = [from, addDays(today, -31)].sort()[0];
+    out.devices = {
+      since: this.run('SELECT MIN(day) AS d FROM device_days')[0]?.d ?? null,
+      days: this.run('SELECT * FROM device_days WHERE day >= ? AND day <= ? ORDER BY day', deviceFrom, today),
+    };
     out.first_day = this.run('SELECT MIN(day) AS d FROM days')[0]?.d ?? null;
     return out;
   }
