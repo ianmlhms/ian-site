@@ -2,157 +2,222 @@
 <html lang="lb">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-en="Whack-a-Mole - Arcade">Whack-a-Mole - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
-:root{--hole:clamp(84px,min(27vw,24vh),190px)}
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-.arcade-stage{padding:64px 14px 14px}
-.arcade-hud{inset:5px 14px auto;align-items:center;justify-content:center;gap:8px}
-#board{display:grid;grid-template-columns:repeat(3,var(--hole));gap:calc(var(--hole)*.14)}
-.hole{width:var(--hole);height:calc(var(--hole)*.82);position:relative;overflow:hidden;cursor:pointer;border-radius:50%;
-  border:2px solid var(--border);background:radial-gradient(ellipse at center,var(--bg) 0%,var(--card2) 100%);
-  touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.hole:active{filter:brightness(1.25)}
-.mole{position:absolute;bottom:calc(var(--hole)*-.5);left:50%;transform:translateX(-50%);font-size:calc(var(--hole)*.42);line-height:1;
-  transition:bottom .15s var(--spring);pointer-events:none}
-.mole.up{bottom:calc(var(--hole)*.08)}
-.mole.hit{bottom:calc(var(--hole)*.08);filter:grayscale(1)}
-.arcade-btn:focus-visible{outline-offset:3px}
-.arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
-@media (prefers-reduced-motion:reduce){.mole{transition:none}}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
+.arcade-panel p:empty{display:none}
+#panelExtra:not(:empty){margin:14px 0 2px}
 </style>
 <script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="whack-a-mole" data-arcade-title="Whack-a-Mole"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
-  <div class="arcade-hud" role="group" aria-label="Punkten, Zäit a Combo" data-en-aria="Score, time and combo">
-    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
-    <span class="arcade-pill"><span data-en="Time">Zäit</span> <b><span id="timer">30</span> s</b></span>
-    <span class="arcade-pill">Combo <b><span id="combo">0</span>x</b></span>
+  <canvas id="c" role="img" aria-label="Gaart mat néng Lächer. Tipp op e Maulef." data-en-aria="Garden with nine holes. Tap a mole to whack it."></canvas>
+  <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div class="arcade-panel">
+      <h2 id="panelTitle"></h2>
+      <span class="arcade-big" id="panelBig" hidden></span>
+      <p id="panelBest" hidden></p>
+      <p id="panelBody" hidden></p>
+      <div id="panelExtra"></div>
+      <div class="arcade-actions">
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
+      </div>
+    </div>
   </div>
-  <div id="board" role="group" aria-label="Lächer. Tipp oder klick op en Déierchen." data-en-aria="Mole holes. Tap or click a mole to whack it."></div>
-
-  <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startOvT"><div class="arcade-panel">
-    <h2 id="startOvT">Whack-a-Mole</h2>
-    <p data-en="Tap or click the moles as they pop up (or use the number keys like a keypad). Stars are worth 5, and a streak multiplies your points. You have 30 seconds.">Tipp oder klick op d'Déiercher, wann se eraus kucken (oder huel d'Zuelentasten wéi en Tasteblock). Stäre bréngen 5 Punkten, an eng Serie multiplizéiert deng Punkten. Du hues 30 Sekonnen.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseOvT"><div class="arcade-panel">
-    <h2 id="pauseOvT" data-en="Paused">Paus</h2><p data-en="The moles are holding still.">D'Déiercher halen an.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overOvT"><div class="arcade-panel">
-    <h2 id="overOvT" data-en="Time's up">D'Zäit ass ofgelaf</h2>
-    <span class="arcade-big" id="overBig">0</span>
-    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong></p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
-  </div></div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
-const ROUND_SECONDS=30,HOLES=9,POPUP_MS=800,LATE_POPUP_MS=650,LATE_PHASE_SECONDS=15;
-const DOUBLE_CHANCE=0.3,STAR_CHANCE=0.1,STAR_POINTS=5,MAX_COMBO=5,HIT_LINGER_MS=200,BEST_KEY='pb_best_whack_a_mole';
-const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+const GAME_ID='whack-a-mole',BEST_LOWER=false;
+/* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
 const $=id=>document.getElementById(id);
-function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.outline='none';p.focus({preventScroll:true})}
-let score=0,timeLeft=ROUND_SECONDS,combo=0,moles=[],interval=0,timerInt=0,active=false,roundId=0;
-let state='idle',paused=false,best=loadBest();
+const ROOT_STYLE=getComputedStyle(document.documentElement);
+const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
+const FONT=cssVar('--font','system-ui,sans-serif');
+const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
+const BEST_KEY='pb_best_whack_a_mole';
+const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+function readBest(){if(TEST_MODE)return null;try{const v=parseFloat(localStorage.getItem(BEST_KEY));return Number.isFinite(v)?v:null}catch(err){console.warn('[Arcade] best score unavailable',err);return null}}
+function writeBest(v){if(TEST_MODE)return;try{localStorage.setItem(BEST_KEY,String(v))}catch(err){console.warn('[Arcade] best score not saved',err)}}
+let best=readBest();
+/** Stores `score` when it beats the best; returns true for a new best. */
+function recordBest(score){
+  // a first-ever score of 0 is not worth celebrating
+  const better=best===null?(BEST_LOWER||score>0):(BEST_LOWER?score<best:score>best);
+  if(better){best=score;writeBest(score)}
+  return better;
+}
+const bestText=()=>best===null?'-':String(best);
+const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
+  panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
+let panelAction=null,panelAction2=null,overlayAt=0;
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
+  panelTitle.textContent=title;
+  panelBody.textContent=body;panelBody.hidden=!body;
+  panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
+  panelBest.textContent=bestLine;panelBest.hidden=!bestLine;
+  panelExtra.replaceChildren(...(extra?[extra]:[]));
+  primary.textContent=label;primary.hidden=!action;panelAction=action;
+  secondary.textContent=label2;secondary.hidden=!action2;panelAction2=action2;
+  overlayAt=performance.now();
+  overlay.classList.add('show');
+}
+function hidePanel(){
+  overlay.classList.remove('show');panelAction=null;panelAction2=null;
+  if(overlay.contains(document.activeElement))document.activeElement.blur();
+}
+const panelReady=()=>overlay.classList.contains('show')&&performance.now()-overlayAt>=OVERLAY_INPUT_DELAY_MS;
+function runPanel(which){
+  if(!panelReady())return;
+  const run=which===2?panelAction2:panelAction;
+  if(!run)return;
+  hidePanel();run();
+}
+primary.addEventListener('click',()=>runPanel(1));
+secondary.addEventListener('click',()=>runPanel(2));
+document.addEventListener('keydown',e=>{
+  if((e.key===' '||e.key==='Enter')&&!e.repeat&&panelAction&&panelReady()){e.preventDefault();runPanel(1)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
-function loadBest(){
-  if(TEST_MODE)return 0;
-  try{return Number(localStorage.getItem(BEST_KEY))||0}
-  catch(error){console.warn('[Whack-a-Mole] could not read best score',error);return 0}
-}
-function saveBest(value){
-  if(TEST_MODE)return;
-  try{localStorage.setItem(BEST_KEY,String(value))}
-  catch(error){console.warn('[Whack-a-Mole] could not save best score',error)}
-}
-function init(){
-  let b=$('board');b.innerHTML='';
-  moles=[];
-  for(let i=0;i<HOLES;i++){
-    let h=document.createElement('div');h.className='hole';
-    let m=document.createElement('div');m.className='mole';m.setAttribute('aria-hidden','true');m.textContent='🐹';
-    h.appendChild(m);h.addEventListener('pointerdown',e=>{e.preventDefault();whack(i)});
-    b.appendChild(h);moles.push({el:m,up:false,hit:false});
-  }
-}
-function showCombo(){$('combo').textContent=combo}
-function startGame(){
-  Arcade.startRun();roundId++;
-  init();score=0;timeLeft=ROUND_SECONDS;combo=0;active=true;paused=false;state='playing';
-  $('score').textContent=0;
-  $('timer').textContent=ROUND_SECONDS;
-  showCombo();
-  ['startOv','overOv','pauseOv'].forEach(id=>$(id).classList.remove('show'));
-  clearTimeout(interval);
-  if(timerInt)clearInterval(timerInt);
-  schedulePopup();
-  timerInt=setInterval(tick,1000);
-}
-// the next mole comes a little faster in the second half of the round
-function schedulePopup(){
-  interval=setTimeout(()=>{popup();if(active)schedulePopup()},timeLeft<LATE_PHASE_SECONDS?LATE_POPUP_MS:POPUP_MS);
-}
-function tick(){
-  if(paused)return;
-  timeLeft--;$('timer').textContent=timeLeft;
-  if(timeLeft<=0)endGame();
-}
+const stage=$('stage'),C=$('c'),X=C.getContext('2d');
+/* ---------- rules ---------- */
+const ROUND_SECONDS=30,HOLES=9,POPUP_FRAMES=48,LATE_POPUP_FRAMES=39,LATE_PHASE_SECONDS=15,DOUBLE_CHANCE=.3,STAR_CHANCE=.1,STAR_POINTS=5,MAX_COMBO=5,HIT_FRAMES=12;
+let score=0,timeLeft=ROUND_SECONDS,combo=0,popIn=0,second=60,state='ready',frame=0,moles=[],bits=[],texts=[],hammer=null,shake=0;
+const HATS=['none','none','straw','cap','helmet','glasses','bow'];
+const freshMoles=()=>Array.from({length:HOLES},(_,i)=>({i,up:false,hit:0,star:false,h:0,hat:'none',blink:i*17}));
+function startGame(){Arcade.startRun();hidePanel();moles=freshMoles();bits=[];texts=[];hammer=null;score=0;timeLeft=ROUND_SECONDS;combo=0;popIn=POPUP_FRAMES;second=60;state='playing';Arcade.score(0)}
 function endGame(){
-  clearTimeout(interval);clearInterval(timerInt);active=false;state='over';
-  Arcade.gameOver(score);
-  if(score>best){best=score;saveBest(best)}
-  $('overBig').textContent=score;$('overBest').textContent=best;
-  $('overOv').classList.add('show');focusDialog('overOv');
+  state='over';for(const m of moles)m.up=false;sound.end();Arcade.gameOver(score);const isBest=recordBest(score);
+  setTimeout(()=>{if(state==='over')showPanel({title:L("D'Zäit ass ofgelaf","Time's up"),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame})},700);
 }
+function pauseGame(){if(state!=='playing')return;state='paused';showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
 function popup(){
-  if(paused)return;
-  // moles that are still up were not whacked in time: that ends the streak
-  if(moles.some(m=>m.up&&!m.hit)){combo=0;showCombo()}
-  moles.forEach(m=>{m.el.className='mole';m.up=false;m.hit=false});
-  // Show 1-2 moles
-  let count=Math.random()<DOUBLE_CHANCE?2:1;
-  let indices=[];
-  while(indices.length<count){let i=Math.floor(Math.random()*HOLES);if(!indices.includes(i))indices.push(i)}
-  for(let i of indices){moles[i].up=true;moles[i].el.className='mole up';
-    // Golden mole
-    moles[i].el.textContent=Math.random()<STAR_CHANCE?'⭐':'🐹';
-  }
+  if(moles.some(m=>m.up&&!m.hit))combo=0;                // moles that were not whacked in time end the streak
+  for(const m of moles){m.up=false;m.hit=0}
+  const count=Math.random()<DOUBLE_CHANCE?2:1,chosen=[];
+  while(chosen.length<count){const i=Math.floor(Math.random()*HOLES);if(!chosen.includes(i))chosen.push(i)}
+  for(const i of chosen){const m=moles[i];m.up=true;m.h=Math.min(m.h,.15);m.star=Math.random()<STAR_CHANCE;m.hat=HATS[Math.floor(Math.random()*HATS.length)];const s=spot(i);dirt(s.x,s.y,7,s.s)}
+  sound.pop();
 }
 function whack(i){
-  if(!active||paused||!moles[i].up||moles[i].hit)return;
-  moles[i].hit=true;moles[i].el.className='mole hit';
-  let pts=moles[i].el.textContent==='⭐'?STAR_POINTS:1;
-  combo++;pts*=Math.min(combo,MAX_COMBO);
-  score+=pts;Arcade.score(score);
-  $('score').textContent=score;
-  showCombo();
-  moles[i].el.textContent='💫';
-  const id=roundId;
-  setTimeout(()=>{if(id!==roundId)return;moles[i].el.className='mole';moles[i].up=false},HIT_LINGER_MS);
+  if(state!=='playing')return;
+  const m=moles[i],s=spot(i);hammer={x:s.x,y:s.y-46*s.s,s:s.s,t:0};
+  if(!m.up||m.hit){sound.miss();return}
+  m.hit=HIT_FRAMES;combo++;const pts=(m.star?STAR_POINTS:1)*Math.min(combo,MAX_COMBO);score+=pts;window.score=score;Arcade.score(score);shake=1;
+  texts.push({x:s.x,y:s.y-100*s.s,text:'+'+pts,life:1,colour:m.star?'#ffe14d':'#fff',size:(m.star?42:32)*s.s});
+  for(let k=0;k<(m.star?26:10);k++){const a=Math.random()*6.28,v=2+Math.random()*5;bits.push({x:s.x,y:s.y-60*s.s,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2,life:1,s:4+Math.random()*4,star:true,colour:k%2?'#ffe14d':'#fff'})}
+  m.star?sound.star():sound.hit(combo);
 }
-function setPaused(v){
-  if(v===paused||(v&&state!=='playing'))return;
-  paused=v;$('pauseOv').classList.toggle('show',v);
-  if(v)focusDialog('pauseOv');
+function dirt(x,y,n,s){for(let k=0;k<n;k++)bits.push({x:x+(Math.random()-.5)*60*s,y:y-4,vx:(Math.random()-.5)*4,vy:-2-Math.random()*3.5,life:1,s:(3+Math.random()*4)*s,colour:k%2?'#6b4426':'#8a5c36'})}
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
+let frameAcc=FRAME_MS,lastTs=0;
+function tick(ts){
+  requestAnimationFrame(tick);
+  frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
+  if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
+  do{frameAcc-=FRAME_MS;update()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
-// number keys work like a keypad: 7 8 9 on the top row, 1 2 3 at the bottom
+function update(){
+  if(state==='paused')return;
+  frame++;shake*=.8;if(hammer&&++hammer.t>16)hammer=null;
+  for(const m of moles){m.h+=((m.up?1:0)-m.h)*(m.up?.3:.24);if(m.hit>0&&--m.hit===0)m.up=false}
+  bits=bits.map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,vy:b.vy+.22,life:b.life-.034})).filter(b=>b.life>0);texts=texts.map(t=>({...t,y:t.y-1,life:t.life-.022})).filter(t=>t.life>0);
+  if(state==='ready'){if(frame%70===1){for(const m of moles)m.up=false;const m=moles[Math.floor(Math.random()*HOLES)];m.up=true;m.hat=HATS[Math.floor(Math.random()*HATS.length)];m.star=false}return}
+  if(state!=='playing')return;
+  if(--popIn<=0){popup();popIn=timeLeft<LATE_PHASE_SECONDS?LATE_POPUP_FRAMES:POPUP_FRAMES}   // a little faster in the second half
+  if(--second<=0){second=60;timeLeft--;if(timeLeft<=0)endGame();else if(timeLeft<=5)sound.tick()}
+}
+
+/* ---------- the garden. Logical size: 600 wide, height as the screen allows ---------- */
+let SC=1,VW=600,VH=600,garden=null;const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+const lawnTop=()=>Math.max(120,VH*.23);
+/** Middle of a hole; the rows get bigger towards the front. */
+function spot(i){const r=Math.floor(i/3),c=i%3-1,top=lawnTop(),room=VH-top,s=[.86,1,1.16][r]*Math.min(1.28,VW/600*.98,room/440),y=top+room*[.27,.57,.9][r]-(room>700?room*.05:0);return{x:VW/2+c*Math.min(VW*.325,235*s),y,s}}
+function fitCanvas(){
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio();C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);
+  const k=Math.max(600/w,560/h);VW=w*k;VH=h*k;SC=C.width/VW;paintGarden();
+}
+function paintGarden(){
+  garden=garden||document.createElement('canvas');garden.width=C.width;garden.height=C.height;const g=garden.getContext('2d');g.setTransform(SC,0,0,SC,0,0);const top=lawnTop(),el=(x,y,a,b,c,r=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,r,0,7);g.fill()};
+  const sky=g.createLinearGradient(0,0,0,top);sky.addColorStop(0,'#69bdea');sky.addColorStop(1,'#d9f1f2');g.fillStyle=sky;g.fillRect(0,0,VW,top);
+  el(VW*.86,top*.3,24,24,'#fff3b0');g.globalAlpha=.3;el(VW*.86,top*.3,42,42,'#fff3b0');g.globalAlpha=.9;for(const [x,y,s] of [[.16,.3,1],[.47,.2,.75],[.7,.42,.6]])for(const [dx,dy,r] of [[-26,0,15],[0,-9,22],[25,0,16]])el(VW*x+dx*s,top*y+dy*s,r*s*1.2,r*s*.8,'#fff');g.globalAlpha=1;
+  for(const [n,base,h,c] of [[5,.86,50,'#a9d3a8'],[7,.98,42,'#86bf7e']]){g.fillStyle=c;g.beginPath();g.moveTo(0,top);for(let x=0;x<=VW+10;x+=10)g.lineTo(x,top*base-h*(.5+.5*Math.sin(x*n*.0021+n)));g.lineTo(VW,top);g.fill()}
+  for(let i=0;i<Math.ceil(VW/150);i++){const x=i*150+40+hash(i)*70,h=52+hash(i*3)*22;g.fillStyle='#6b4a30';g.fillRect(x-4,top-h*.6,8,h*.6);for(const [dx,dy,r] of [[-15,-.72,19],[13,-.8,20],[0,-1.02,22]]){el(x+dx,top+dy*h,r,r*.9,'#4f9a44');el(x+dx-5,top+dy*h-6,r*.55,r*.42,'#74bd58')}for(let k=0;k<5;k++)el(x-20+hash(i*7+k)*40,top-h*(.62+hash(i*5+k)*.5),3.4,3.4,'#e2483d')}
+  const lawn=g.createLinearGradient(0,top,0,VH);lawn.addColorStop(0,'#8ed05c');lawn.addColorStop(1,'#4f9d38');g.fillStyle=lawn;g.fillRect(0,top,VW,VH-top);
+  for(let k=0;k<9;k+=2){const y0=top+(VH-top)*(k/9)**1.35,y1=top+(VH-top)*((k+1)/9)**1.35;g.fillStyle='rgba(255,255,200,.1)';g.fillRect(0,y0,VW,y1-y0)}
+  for(let x=-6;x<VW+20;x+=26){const h=46;g.fillStyle='rgba(20,50,20,.18)';g.fillRect(x+4,top+4,18,7);g.fillStyle='#fbfaf4';g.beginPath();g.moveTo(x,top+6);g.lineTo(x,top-h+10);g.lineTo(x+9,top-h);g.lineTo(x+18,top-h+10);g.lineTo(x+18,top+6);g.fill();g.fillStyle='rgba(120,130,150,.25)';g.fillRect(x+13,top-h+8,5,h-2)}
+  for(const y of [-34,-13]){g.fillStyle='#ece9dd';g.fillRect(0,top+y,VW,7);g.fillStyle='rgba(120,130,150,.25)';g.fillRect(0,top+y+5,VW,2)}
+  const clear=(x,y)=>moles.every((_,i)=>{const s=spot(i);return Math.abs(x-s.x)>92*s.s||Math.abs(y-s.y+6)>46*s.s});
+  for(let k=0;k<VW*(VH-top)/900;k++){const x=hash(k)*VW,y=top+12+hash(k+.5)*(VH-top),s=.6+(y-top)/(VH-top)*.9;g.strokeStyle=k%2?'rgba(40,110,30,.45)':'rgba(190,235,120,.55)';g.lineWidth=1.6*s;g.beginPath();g.moveTo(x-4*s,y);g.lineTo(x-6*s,y-8*s);g.moveTo(x,y);g.lineTo(x,y-11*s);g.moveTo(x+4*s,y);g.lineTo(x+6*s,y-8*s);g.stroke()}
+  for(let k=0;k<60;k++){const x=hash(k*1.7)*VW,y=top+20+hash(k*2.9)*(VH-top-30),s=.6+(y-top)/(VH-top)*.8;if(!clear(x,y))continue;const c=['#fff','#ffd34d','#ff8fb0','#c79bff'][k%4];g.strokeStyle='#3c7f2c';g.lineWidth=2*s;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-11*s);g.stroke();for(let p=0;p<5;p++){const a=p*1.257;el(x+Math.cos(a)*4*s,y-14*s+Math.sin(a)*4*s,3.2*s,3.2*s,c)}el(x,y-14*s,2.5*s,2.5*s,'#f2a21c')}
+  for(let i=0;i<HOLES;i++){const {x,y,s}=spot(i);el(x+5*s,y+13*s,92*s,33*s,'rgba(20,60,15,.3)');for(const [a,b,c,dy] of [[90,32,'#6e4728',8],[84,29,'#8f6038',3],[76,25,'#a87546',-1]])el(x,y+dy*s,a*s,b*s,c);for(let k=0;k<34;k++){const a=hash(i*40+k)*6.28,r=.8+hash(i*50+k)*.22;el(x+Math.cos(a)*86*s*r,y+5*s+Math.sin(a)*29*s*r,(3+hash(k)*5)*s,(2+hash(k+3)*3)*s,['#5e3b20','#b98652','#7d5230'][k%3])}el(x,y,58*s,19*s,'#2a170b');el(x,y+3*s,53*s,15*s,'#150a04')}
+}
+function mole(m,s){
+  /* the feet stand in the hole: 0 = hidden, 1 = fully up. Drawn around the middle of the hole */
+  const hurt=m.hit>0,gold=m.star,body=gold?['#ffeaa0','#f2b81f','#b97a08']:['#a1795a','#74523a','#4a3222'],up=(1-m.h)*118;X.save();X.beginPath();X.rect(-90,-190,180,192);X.ellipse(0,0,57,18,0,0,Math.PI);X.clip();X.translate(0,up);if(hurt)X.scale(1.13,.8);
+  X.lineWidth=3;X.strokeStyle=gold?'#8a5a06':'#2f1e13';const g=X.createRadialGradient(-14,-74,8,0,-44,70);g.addColorStop(0,body[0]);g.addColorStop(.55,body[1]);g.addColorStop(1,body[2]);X.fillStyle=g;X.beginPath();X.moveTo(-44,34);X.bezierCurveTo(-52,-34,-42,-100,0,-102);X.bezierCurveTo(42,-100,52,-34,44,34);X.fill();X.stroke();
+  const el=(x,y,a,b,c,r=0,line=false)=>{X.fillStyle=c;X.beginPath();X.ellipse(x,y,a,b,r,0,7);X.fill();if(line)X.stroke()};
+  el(0,-14,29,34,gold?'#fff4c8':'#d8b590');el(0,-51,27,19,gold?'#fff4c8':'#e3c4a2');
+  if(hurt){X.lineWidth=4;for(const e of [-17,17]){X.beginPath();X.moveTo(e-7,-81);X.lineTo(e+7,-69);X.moveTo(e+7,-81);X.lineTo(e-7,-69);X.stroke()}el(0,-40,8,9,'#5e1f22',0,true)}
+  else{const shut=(frame+m.blink)%150<6;for(const e of [-17,17]){if(shut){X.lineWidth=3;X.beginPath();X.moveTo(e-7,-74);X.lineTo(e+7,-74);X.stroke()}else{el(e,-75,9,10.5,'#fff');el(e+1,-74,5,6.4,'#17120e');el(e+3,-77,1.9,1.9,'#fff')}}X.fillStyle='#fff';X.strokeStyle='#6b4a3a';X.lineWidth=1.5;X.beginPath();X.roundRect(-7,-44,14,11,2);X.fill();X.stroke();X.beginPath();X.moveTo(0,-44);X.lineTo(0,-33);X.stroke();X.lineWidth=2.6;X.beginPath();X.moveTo(-15,-48);X.quadraticCurveTo(0,-38,15,-48);X.stroke()}
+  el(0,-60,10,7.4,'#ff8f9e');el(-3,-62.5,3,2,'rgba(255,255,255,.8)');X.strokeStyle='rgba(40,25,15,.6)';X.lineWidth=1.4;for(const e of [-1,1])for(const d of [-4,2,8]){X.beginPath();X.moveTo(e*19,-52+d*.5);X.lineTo(e*41,-54+d*1.5);X.stroke()}
+  X.strokeStyle=gold?'#8a5a06':'#2f1e13';X.lineWidth=2.5;
+  if(!hurt||m.hat!=='none')hat(gold?'star':m.hat);
+  X.restore();
+  /* paws on the edge of the hole */
+  if(m.h>.55){X.lineWidth=2.4;X.strokeStyle=gold?'#8a5a06':'#2f1e13';for(const e of [-1,1]){el(e*41,3,14,9,body[1],e*.2,true);for(const k of [-7,0,7]){X.fillStyle='#ffe3cf';X.beginPath();X.ellipse(e*41+k,10,3,4.6,0,0,7);X.fill()}}}
+}
+function hat(k){
+  const el=(x,y,a,b,c,r=0)=>{X.fillStyle=c;X.beginPath();X.ellipse(x,y,a,b,r,0,7);X.fill();X.stroke()};
+  if(k==='straw'){el(0,-92,46,10,'#e8c25a');X.fillStyle='#f3d57a';X.beginPath();X.moveTo(-25,-94);X.quadraticCurveTo(-22,-124,0,-124);X.quadraticCurveTo(22,-124,25,-94);X.fill();X.stroke();X.fillStyle='#d8402f';X.fillRect(-25,-101,50,7)}
+  if(k==='cap'){X.fillStyle='#2f7fd0';X.beginPath();X.arc(0,-92,31,Math.PI,0);X.fill();X.stroke();el(22,-92,26,6,'#1f5a9c');el(0,-122,4,3,'#1f5a9c')}
+  if(k==='helmet'){X.fillStyle='#ffb31a';X.beginPath();X.arc(0,-91,34,Math.PI,0);X.fill();X.stroke();el(0,-91,41,6,'#f09a00');X.fillStyle='#ffd36b';X.fillRect(-5,-124,10,30);el(0,-104,9,9,'#fff8d0')}
+  if(k==='glasses'){X.fillStyle='rgba(20,24,34,.92)';for(const e of [-17,17]){X.beginPath();X.roundRect(e-14,-85,28,20,7);X.fill();X.stroke()}X.beginPath();X.moveTo(-4,-78);X.lineTo(4,-78);X.stroke();X.fillStyle='rgba(255,255,255,.5)';X.fillRect(-26,-82,7,4);X.fillRect(8,-82,7,4)}
+  if(k==='bow'){X.fillStyle='#ff5f93';for(const e of [-1,1]){X.beginPath();X.moveTo(0,-102);X.lineTo(e*25,-117);X.lineTo(e*25,-90);X.closePath();X.fill();X.stroke()}el(0,-102,6,6,'#d83a6f')}
+  if(k==='star'){X.fillStyle='#ffd21f';X.beginPath();X.moveTo(-27,-93);X.lineTo(-31,-122);X.lineTo(-14,-107);X.lineTo(0,-128);X.lineTo(14,-107);X.lineTo(31,-122);X.lineTo(27,-93);X.closePath();X.fill();X.stroke();for(const [x,c] of [[-14,'#e2483d'],[0,'#3a86d8'],[14,'#e2483d']])el(x,-99,3.6,3.6,c)}
+}
+function drawHammer(h){
+  const k=h.t<5?h.t/5:1,a=h.t<5?-1.15+k*1.15:0,out=h.t>10?1-(h.t-10)/6:1;X.save();X.globalAlpha=out;X.translate(h.x+104*h.s,h.y-52*h.s);X.scale(h.s,h.s);X.rotate(-a*-1);X.lineWidth=3;X.strokeStyle='#3a1a12';
+  X.fillStyle='#e0b06a';X.beginPath();X.roundRect(-92,-9,118,15,6);X.fill();X.stroke();X.fillStyle='#d9372b';X.beginPath();X.roundRect(-122,-48,46,92,10);X.fill();X.stroke();X.fillStyle='#ffce3a';X.fillRect(-122,-36,46,11);X.fillRect(-122,21,46,11);X.fillStyle='rgba(255,255,255,.35)';X.fillRect(-115,-22,8,40);X.restore();
+}
+function starShape(x,y,r,a){X.beginPath();for(let k=0;k<10;k++){const q=k%2?r*.45:r,t=a+k*.628;X.lineTo(x+Math.cos(t)*q,y+Math.sin(t)*q)}X.closePath();X.fill()}
+const word=(t,x,y,size,align='left',c='#fff')=>{X.font='800 '+size+'px '+FONT;X.textAlign=align;X.lineWidth=size*.18;X.lineJoin='round';X.strokeStyle='rgba(24,60,26,.85)';X.strokeText(t,x,y);X.fillStyle=c;X.fillText(t,x,y)};
+function draw(){
+  X.setTransform(1,0,0,1,0,0);X.drawImage(garden,0,0);const q=shake*5;X.setTransform(SC,0,0,SC,(Math.random()-.5)*q*SC,(Math.random()-.5)*q*SC);
+  for(const m of moles)if(m.h>.03){const s=spot(m.i);X.save();X.translate(s.x,s.y);X.scale(s.s,s.s);mole(m,s);X.restore()}
+  if(hammer)drawHammer(hammer);
+  for(const b of bits){X.globalAlpha=Math.min(1,b.life*1.8);X.fillStyle=b.colour;if(b.star)starShape(b.x,b.y,b.s,b.life*5);else{X.beginPath();X.arc(b.x,b.y,b.s,0,7);X.fill()}}X.globalAlpha=1;
+  for(const t of texts){X.globalAlpha=Math.min(1,t.life*2);word(t.text,t.x,t.y,t.size,'center',t.colour)}X.globalAlpha=1;
+  if(state==='playing'||state==='paused'){word(score,18,46,38);word(timeLeft+' s',VW-18,44,30,'right',timeLeft<=5?'#ffb0a0':'#fff');if(combo>1)word('× '+Math.min(combo,MAX_COMBO),VW/2,46,combo>=MAX_COMBO?38:30,'center','#ffe14d')}
+}
+
+/* ---------- sound ---------- */
+let AC=null,muted=false,noise=null;Arcade.onMute(m=>{muted=m});
+function audio(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function tone(f0,f1,dur,vol,type='triangle',wait=0){if(muted)return;try{audio();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+function thud(dur,vol,f){if(muted)return;try{audio();if(!noise){noise=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=noise;b.type='lowpass';b.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(b);b.connect(g);g.connect(AC.destination);s.start();s.stop(t+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const sound={pop:()=>tone(260,520,.09,.035,'sine'),hit:n=>{thud(.12,.45,700);tone(300+Math.min(n,5)*70,170,.13,.09,'square')},star:()=>{thud(.12,.45,700);[784,988,1319].forEach((f,i)=>tone(f,f,.13,.05,'square',i*.07))},miss:()=>thud(.09,.2,300),tick:()=>tone(880,870,.06,.04,'sine'),end:()=>[523,392,523].forEach((f,i)=>tone(f,f,.16,.06,'triangle',i*.14))};
+
+/* number keys work like a keypad: 7 8 9 on the top row, 1 2 3 at the bottom */
 const KEY_HOLE={7:0,8:1,9:2,4:3,5:4,6:5,1:6,2:7,3:8};
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='playing')setPaused(!paused);return}
-  if(state==='playing'&&!e.repeat&&e.key in KEY_HOLE&&e.key.length===1){whack(KEY_HOLE[e.key]);return}
-  if(e.target.closest&&e.target.closest('button'))return;
-  if((e.key===' '||e.key==='Enter')&&state!=='playing'&&!e.repeat){e.preventDefault();startGame()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}if(!e.repeat&&e.key.length===1&&e.key in KEY_HOLE)whack(KEY_HOLE[e.key])});
+C.addEventListener('pointerdown',e=>{
+  const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*VW,y=(e.clientY-r.top)/r.height*VH;
+  /* the nearest hole counts; front rows first, because a mole there stands in front of the hole behind it */
+  const near=moles.map(m=>{const s=spot(m.i);return{m,dx:Math.abs(x-s.x)/s.s,dy:(y-s.y)/s.s}}).filter(o=>o.dx<92&&o.dy>-128&&o.dy<44);
+  const best=near.filter(o=>o.m.up&&!o.m.hit).sort((a,b)=>b.m.i-a.m.i)[0]||near.sort((a,b)=>Math.abs(a.dy)-Math.abs(b.dy))[0];if(best)whack(best.m.i);
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true)});
-$('playBtn').onclick=startGame;$('againBtn').onclick=startGame;$('resumeBtn').onclick=()=>setPaused(false);
-init();focusDialog('startOv');
+Arcade.onRestart(startGame);
+moles=freshMoles();new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);fitCanvas();
+showPanel({title:'Whack-a-Mole',body:L("Tipp op d'Maulefen, wann se eraus kucken (oder huel d'Zuelentasten). De gëllenen zielt 5, an eng Serie multiplizéiert deng Punkten. Du hues 30 Sekonnen.",'Tap the moles as they pop up (or use the number keys like a keypad). The golden one is worth 5, and a streak multiplies your points. You have 30 seconds.'),label:L('Spillen','Play'),action:startGame});
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>
