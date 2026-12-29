@@ -310,3 +310,13 @@ Result (step 100): 815 render poses + 6144 rays clean on `luxtram`; flow (step 2
 * `real-line.js`: the relief of two consecutive records (a leg and the 290 m block of its station) differed by 1 - 2 m at 220 m beside the line (end rows smoothed differently); the mismatch is split and faded over 40 m (`joins`).
 
 **Other**: tunnel portal wing walls (`infra.js addPortalWings`: retaining walls that leave the portal face at 45 degrees, top follows the ground + 0.5 m, foot under the formation; were two 12.8 m tall tilted slabs); station-patch crossing lanes follow `track.terrainHeightAt` (the drawn road does) instead of the base terrain (`crossing-traffic.js groundAt`, `PATCH_ARM_MAX_GRADE` 0.45): the 0.7 - 1.0 m offsets are gone; station trees: crown radius cut to the distance of the nearest building footprint instead of a fixed 7 m keep-out (`station-surround-mesh.js`); brussels / paris (k 8 - 21): the tidy drops minor perpendicular roads whose far end touches nothing and thins the rest to 70 m spacing (`HI_K`).
+
+## Express services
+
+`brussels-x`, `paris-x` and `london` (routes.js, `express: true`) run fast over long stretches. Stations that are not in the stop list are passed (`passNames`);
+limits come from the route's own `speeds` table (station-relative boards) instead of the generic ones, so the local lines keep theirs. No temporary restrictions and
+no decision events; `callouts` announce borders and the Channel Tunnel; `passing-trains.js` sends trains the other way.
+
+`london` = the Luxembourg-Brussels real geometry (sceneryId `brussels`) plus two **authored** legs to Lille-Europe and London St Pancras (no OSM data for northern
+France / Kent in the pipeline). On those legs the generic biome scenery and hills are used (`real.covers(s)` is false there). Fare scales are set so that no express
+pays more per minute than the local lines (`scripts/zuch/career_probe.mjs`).

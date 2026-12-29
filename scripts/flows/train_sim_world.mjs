@@ -12,7 +12,7 @@ import { simOnPage } from '../zuch/zlib.mjs';
 import { scanRoute } from '../zuch/hole_lib.mjs';
 import { checkAll as checkPatchGeometry } from '../zuch/patch_geometry_check.mjs';
 
-const RAIL_ROUTES = ['west', 'south', 'east', 'wittlich', 'north', 'trier', 'metz', 'brussels', 'paris'];
+const RAIL_ROUTES = ['west', 'south', 'east', 'wittlich', 'north', 'trier', 'metz', 'brussels', 'paris', 'london'];
 const MIN_PATCH_ROAD_REACH_M = 30;  // a crossing inside a station patch (Munsbach, Rue de Beyren) lies on the REAL road of the patch: it runs as far as the real road does (here a T-junction with Rue Principale after 69 m)
 const MIN_ROAD_REACH_M = 120;       // the road continues at least this far (along the road) beyond the crossing on both sides
 const PATCH_GRADE_RUN_M = 60;        // the grade of a patch road is checked over the first metres from the crossing (where vehicles wait and drive on)

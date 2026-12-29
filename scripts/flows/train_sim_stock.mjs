@@ -92,7 +92,7 @@ export const flow = {
     h.expect(mig.unchanged, 'the input save object is not mutated');
     h.eq(mig.tb, [250000, 250000, 240000, 10000], 'tb (and both lifetimes) unchanged by the migration');
     h.eq([mig.wallet, mig.tramWallet], [mig.expected, 2500], `rail wallet = old wallet + ${mig.refund} € refund for the levels that could not be carried over; tram wallet untouched`);
-    h.eq([mig.owned, mig.routes, mig.train, mig.route], [ROSTER, 9, 'c2400', 'metz'], 'owns the whole roster and every line; the selected KISS became the Regionalzuch');
+    h.eq([mig.owned, mig.routes, mig.train, mig.route], [ROSTER, 12, 'c2400', 'metz'], 'owns the whole roster and every line; the selected KISS became the Regionalzuch');
     h.eq([mig.services, mig.best, mig.endlessBest], [31, { west: 300, metz: 900 }, 77], 'services and records kept');
     h.eq(mig.ids, ROSTER, 'upgrades are kept for the roster only');
     h.eq([mig.up.emu.motor, mig.up.emu.paint, mig.up.c2400.capacity, mig.up.c2400.motor, mig.up.c2400.brakes, mig.up.dosto.comfort, mig.up.hst.motor, mig.up.hst.capacity],

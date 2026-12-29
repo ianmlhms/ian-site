@@ -7,10 +7,10 @@ import { openSim } from './zlib.mjs';
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const root = flag('root', undefined); const trainFlag = flag('train', '');
-const TRAIN_FOR = { trier: 'c2400', metz: 'c2400', brussels: 'c2400', paris: 'hst', 'luxtram-kierchbierg': 'tram', 'luxtram-stad': 'tram', 'luxtram-sud': 'tram', luxtram: 'tram' };   // a train the route accepts (config.js routeRules.needs); the others take the Lokalzuch (emu)
+const TRAIN_FOR = { trier: 'c2400', metz: 'c2400', brussels: 'c2400', paris: 'hst', 'brussels-x': 'c2400', 'paris-x': 'hst', london: 'hst', 'luxtram-kierchbierg': 'tram', 'luxtram-stad': 'tram', 'luxtram-sud': 'tram', luxtram: 'tram' };   // a train the route accepts (config.js routeRules.needs); the others take the Lokalzuch (emu)
 const BOARD_BASE = { 1: 9, 2: 20, 3: 36 }; const ALIGHT = [0.22, 0.55];
 const sim = await openSim({ quality: 'low', root });
-const routes = args.length ? args : ['west', 'south', 'east', 'wittlich', 'north', 'trier', 'metz', 'brussels', 'paris', 'luxtram-kierchbierg', 'luxtram-stad', 'luxtram-sud', 'luxtram'];
+const routes = args.length ? args : ['west', 'south', 'east', 'wittlich', 'north', 'trier', 'metz', 'brussels', 'paris', 'brussels-x', 'paris-x', 'london', 'luxtram-kierchbierg', 'luxtram-stad', 'luxtram-sud', 'luxtram'];
 const rows = [];
 try {
   for (const id of routes) {
@@ -19,7 +19,7 @@ try {
     const d = await sim.page.evaluate(() => {
       const w = __tsTest.internals().world; const t = w.track;
       const rule = (window.TS.config.routeRules || {})[w.routeId] || {};
-      return { stops: t.stations.map((s) => ({ s: s.s, size: s.size })), len: t.length, cap: w.cfg.capacity || 90, minutes: w.sim.timetable.total / 60, fareBase: rule.fareBase, fareScale: rule.fareScale ?? 1, price: rule.price, needs: rule.needs };
+      return { stops: t.stations.filter((_, i) => !(t.passFixed || []).includes(i)).map((s) => ({ s: s.s, size: s.size })), len: t.length, cap: w.cfg.capacity || 90, minutes: w.sim.timetable.total / 60, fareBase: rule.fareBase, fareScale: rule.fareScale ?? 1, price: rule.price, needs: rule.needs };
     });
     // Monte Carlo of the passenger model
     let seed = 12345; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
