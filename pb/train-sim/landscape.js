@@ -764,7 +764,7 @@ window.TS = window.TS || {};
       else if (info.biome === 'city') { if (a < 25) c.lerp(COL.yard, smooth(26, 20, a) * 0.95); if (a > 21 && a < 25) c.lerp(COL.side, 0.35); }
       c.multiplyScalar(b);
       if (info.biome === 'tramcity') { if (a < 3.4) c.lerp(PAVED, smooth(4.2, 3.0, a)); }
-      else if (a < 6.5) c.lerp(COL.bed, smooth(6.5, 3.4, a));
+      else if (a < 6.5 && !(track.express && inTunnel(info.s, 0))) c.lerp(COL.bed, smooth(6.5, 3.4, a));   // (no ballast stripe over the Channel Tunnel hill)
       return c;
     }
 

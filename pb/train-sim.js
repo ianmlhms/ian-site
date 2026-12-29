@@ -515,6 +515,7 @@
     safe('cab dispose', () => { if (w.cab) { if (w.cab.group && w.cab.group.parent) w.cab.group.parent.remove(w.cab.group); w.cab.dispose && w.cab.dispose(); } });
     safe('train dispose', () => { if (w.model) { scene.remove(w.model.group); w.model.dispose && w.model.dispose(); } });
     safe('infra dispose', () => w.infra && w.infra.dispose && w.infra.dispose());
+    safe('passing trains dispose', () => w.passing && w.passing.dispose());
     safe('landscape dispose', () => w.landscape && w.landscape.dispose && w.landscape.dispose());
     safe('renderer cleanup', () => renderer && renderer.renderLists && renderer.renderLists.dispose());
   }
@@ -619,6 +620,7 @@
       lesson: lesson ? { step: 0 } : null, driver, state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
       aspects: new Map(), crossingClosed: new Map(), wheelAngle: 0, lights: nightish || environment.weather !== 'clear', 
       lightMode: null, lightLevel: 0, darkK: 0, tunnelK: 0, wipe: { cycles: 0, wet: 0 }, endTimer: -1, finished: false, departedAt: new Map(), announcedFor: -1, lastDoorSent: -1, lastDoorSide: '', lastBeacon: 0,
+      passing: !demo && track.express && TS.passingTrains ? safe('passing trains', () => TS.passingTrains.create(scene, track), null) : null,
       stopLog: [], stops: {}, carFrames: [], platformCam: null, tracksideCam: null, welcomed: false, liveCash: 0, lastTod: environment.hour, spawnedFor: -1,
     };
     if (keepState) Object.assign(world, keepState);
@@ -1649,6 +1651,7 @@
       updateSignals(state);
       updateCrossings(state);
       updateCallouts(state);
+      safe('passing trains', () => w.passing && w.passing.update(state.s, state.v, dt));
       safe('passengers.update', () => w.passengers && w.passengers.update && w.passengers.update(dt, camera));
       if (TS.tramDwell && w.track.kind === 'tram') safe('tram dwell update', () => TS.tramDwell.update(dt, camera));
       if (w.cabin) {
