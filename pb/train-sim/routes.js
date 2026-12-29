@@ -264,7 +264,7 @@
    * Tunnel, the Kent hills, the Medway viaduct, under the Thames and through the London tunnels to St Pancras. */
   const midiLille = leg(16500, 's400:bcity r1800/300 s300:bsuburb l2500/400 s500 r5000/700:bhighspeed s*:bfarmland l6000/900 s1200:g0.4 r7000/800:g-0.4 s*:bhighspeed l5000/700 s300:Bv,14 s900:bfarmland r5000/600 s*:bhighspeed l3000/500:bsuburb s500:bcity');
   const lilleLondon = leg(22500, 's300:bcity s300:bsuburb r3000/500:bhighspeed s900:bfarmland l5000/600 s400:bindustrial '
-    + 's500:T:g-0.8 l9000/1200:T s1900:T r9000/900:T s400:T:g0.8 s300:bfarmland:g0.6 r6000/600:g0.6 s600:bforest l7000/700:bfarmland:g-0.5 s*:bforest:g0.5 r7000/600:bfarmland:g-0.8 s600 s900:Bv,28,w:briver s400:bforest '
+    + 's500:T:g-0.8 l9000/1200:T s1900:T r9000/900:T s400:T:g0.8 s300:bfarmland:g0.6 r6000/600:g0.6 s600:bardennes l7000/700:bfarmland:g-0.5 s*:bardennes:g0.5 r7000/600:bfarmland:g-0.8 s600 s900:Bv,28,w:briver s400:bforest '
     + 'l6000/500:bfarmland s*:bfarmland r6000/500:bindustrial s700:T s600:bindustrial s600:T:bsuburb s300:bsuburb l1800/300:bcity s500:bcity');
   const london = express(
     {
