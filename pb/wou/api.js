@@ -57,7 +57,7 @@ function hubRpc(fn, args) {
 let clientPromise = null;
 function standaloneClient() {
   if (!clientPromise) {
-    clientPromise = import('/auth.js?v=51').then((auth) => auth.client()).catch((error) => { clientPromise = null; throw error; });
+    clientPromise = import('/auth.js?v=52').then((auth) => auth.client()).catch((error) => { clientPromise = null; throw error; });
   }
   return clientPromise;
 }

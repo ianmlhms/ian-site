@@ -236,6 +236,17 @@ export const flow = {
     h.eq(pinLogin, { action: "login", identifier: ME_NAME, pin: PIN }, "auth-pin login sent");
     await signOut();
 
+    h.step("arcade: the same dialog, the PIN signs in there too");
+    await goto("/pixelbreak.html");
+    await page.click("#pbAcct");
+    await page.waitForSelector(".auth-modal.open #authPinHost .pin-box", { timeout: 8000 });
+    h.expect(!(await page.$("#pbPass")), "no old password window");
+    h.eq(await page.evaluate(() => getComputedStyle(document.querySelector(".auth-box")).borderRadius), "0px", "sharp corners");
+    await page.fill("#authIdentifier", ME_NAME);
+    await typePin(PIN);
+    await page.waitForFunction((name) => document.getElementById("pbAcct")?.textContent === name, ME_NAME, { timeout: 8000 });
+    await signOut();
+
     h.step("passkey: «Face ID aschalten» asks for the PIN first; a wrong PIN registers nothing");
     await page.evaluate(() => { delete navigator.credentials.get; });
     await cdp.send("WebAuthn.setUserVerified", { authenticatorId, isUserVerified: true });

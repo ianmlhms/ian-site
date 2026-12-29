@@ -9,7 +9,7 @@
  * The page calls: PB.chooseMode(game) (owner prompt: true = test, false = normal, null = cancelled),
  * PB.onOpenGame(game, {testMode}), PB.instrument(html), PB.onCloseGame().
  */
-import * as auth from "./auth.js?v=51";
+import * as auth from "./auth.js?v=52";
 import { loadTags, tagsHtml } from "./leaderboard-tags.js?v=15";
 
 import { compactScore, scoreHtml, scoreKeyHtml, arcadeText } from "./score-format.js?v=14";
@@ -1156,14 +1156,8 @@ function css() {
   .pb-modal.open{display:flex}
   .pb-box{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:26px 24px;width:340px;max-width:100%;font-family:'Nunito',sans-serif}
   .pb-box h3{margin:0 0 4px;font-family:'Fredoka',sans-serif;font-size:20px}
-  .pb-tabs{display:flex;gap:8px;margin:14px 0}
-  .pb-tab{flex:1;padding:8px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-weight:700;font-size:13px}
-  .pb-tab.active{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground,#fff)}
-  .pb-box input{width:100%;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 12px;font-size:14px;margin-bottom:10px;font-family:'Nunito',sans-serif}
   .pb-go{width:100%;background:var(--accent);color:var(--accent-foreground,#fff);border:none;border-radius:10px;padding:12px;font-size:15px;font-weight:800;cursor:pointer}
   .pb-go:hover{filter:brightness(1.08)}
-  .pb-msg{font-size:12.5px;margin-top:10px;min-height:16px}
-  .pb-msg.err{color:#ff6b6b}.pb-msg.ok{color:var(--accent4)}
   .pb-x{float:right;background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;line-height:1}
   .pb-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
   .pb-row .r{width:26px;flex:none;color:var(--text2)}.pb-row .pb-name{min-width:0;flex:1;overflow-wrap:anywhere}.pb-row b{flex:none;margin-left:6px;color:var(--accent3);text-align:right;font-variant-numeric:tabular-nums;max-width:45%;min-width:0}
@@ -1194,7 +1188,7 @@ function modal(html) {
   return m;
 }
 
-let authModal, boardModal;
+let boardModal;
 /* Two-language text (lang.js): L("Luxembourgish", "English") answers in the active language. */
 const L = (lb, en) => (window.SiteLang?.get() === "en" ? en : lb);
 function renderAccount() {
@@ -1212,58 +1206,8 @@ function renderAccount() {
 
 document.addEventListener("i18n:change", () => { try { renderAccount(); } catch (error) { console.warn("[Arcade] account button", error); } });
 
-function openAuth() {
-  if (session) {
-    authModal.querySelector(".pb-box").innerHTML =
-      `<button class="pb-x">&times;</button><h3>${L("Ugemellt", "Signed in")}</h3>
-       <p style="color:var(--text2);font-size:13px">${L("als", "as")} <b>${esc(username)}</b></p>
-       <button class="pb-go" id="pbOut">${L("Ofmellen", "Sign out")}</button>`;
-    authModal.querySelector(".pb-x").onclick = () => authModal.classList.remove("open");
-    authModal.querySelector("#pbOut").onclick = async () => { await sb.auth.signOut(); authModal.classList.remove("open"); };
-    authModal.classList.add("open");
-    return;
-  }
-  let mode = "in";
-  const draw = () => {
-    authModal.querySelector(".pb-box").innerHTML = `
-      <button class="pb-x">&times;</button>
-      <h3>Arcade</h3>
-      <div class="pb-tabs">
-        <button class="pb-tab ${mode==='in'?'active':''}" data-m="in">${L("Umellen", "Sign in")}</button>
-        <button class="pb-tab ${mode==='up'?'active':''}" data-m="up">${L("Kont erstellen", "Create account")}</button>
-      </div>
-      ${mode==='up'?'<input id="pbUser" placeholder="${L("Benotzernumm", "Username")}" maxlength="24" autocomplete="username">':''}
-      <input id="pbEmail" type="email" placeholder="${L("E-Mail", "Email")}" autocomplete="email">
-      <input id="pbPass" type="password" placeholder="${L("Passwuert (mindestens 6)", "Password (at least 6)")}" autocomplete="current-password">
-      <button class="pb-go">${mode==='up'?L("Kont erstellen", "Create account"):L("Umellen", "Sign in")}</button>
-      <div class="pb-msg" id="pbMsg"></div>`;
-    const box = authModal.querySelector(".pb-box");
-    box.querySelector(".pb-x").onclick = () => authModal.classList.remove("open");
-    box.querySelectorAll(".pb-tab").forEach((t) => t.onclick = () => { mode = t.dataset.m; draw(); });
-    box.querySelector(".pb-go").onclick = submit;
-  };
-  const submit = async () => {
-    const msg = document.getElementById("pbMsg");
-    const email = val("pbEmail"), pass = val("pbPass");
-    msg.className = "pb-msg";
-    if (!email || pass.length < 6) { msg.className = "pb-msg err"; msg.textContent = L("Gëff eng E-Mail an e Passwuert mat mindestens 6 Zeechen an.", "Enter an email and a password with at least 6 characters."); return; }
-    msg.textContent = "…";
-    try {
-      if (mode === "up") {
-        const uname = val("pbUser") || email.split("@")[0];
-        const { data, error } = await sb.auth.signUp({ email, password: pass, options: { data: { username: uname } } });
-        if (error) throw error;
-        if (!data.session) { msg.className = "pb-msg ok"; msg.textContent = L("Kont erstallt. Bestätegt deng E-Mail, dann mell dech un.", "Account created. Confirm your email, then sign in."); return; }
-      } else {
-        const { error } = await sb.auth.signInWithPassword({ email, password: pass });
-        if (error) throw error;
-      }
-      authModal.classList.remove("open");
-    } catch (e) { msg.className = "pb-msg err"; msg.textContent = e.message || L("Et ass eppes schifgaangen.", "Something went wrong."); }
-  };
-  draw();
-  authModal.classList.add("open");
-}
+/* The site's own sign-in dialog (PIN, Face ID, account), the same one as on the homepage. */
+function openAuth() { auth.openAuthModal(); }
 
 /* Shared in-game bar: back, title, best, leaderboard, restart, mute. */
 let mountedGameBar = null;
@@ -1583,10 +1527,8 @@ function boardRowHtml(g, row, index, tagData) {
 
 
 const esc = (s) => (s || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const val = (id) => (document.getElementById(id)?.value || "").trim();
 
 /* ---------------- boot ---------------- */
 css();
-authModal = modal("");
 boardModal = modal("");
 if (cloudEnabled) initCloud().catch((e) => console.warn("[PB] cloud init failed", e));

@@ -1,4 +1,4 @@
-import { validateDeck } from "./ppt-ai.js?v=41";
+import { validateDeck } from "./ppt-ai.js?v=42";
 
 const DEFAULT_LAYOUT = "bullets";
 const LAYOUTS = new Set([

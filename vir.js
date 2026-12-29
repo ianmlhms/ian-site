@@ -1,5 +1,5 @@
 /* vir.html: who sits in front. Data: front_seat_* tables (scripts/front-seat-v1.sql), RLS keeps it to two accounts. */
-import * as auth from "./auth.js?v=51";
+import * as auth from "./auth.js?v=52";
 import { balance, counts, lastFront, reversed, suggest, tripDelta } from "./vir-fair.js?v=1";
 
 const MAX_LEGS = 12;

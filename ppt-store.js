@@ -1,5 +1,5 @@
-import * as auth from "./auth.js?v=51";
-import { validateDeck } from "./ppt-ai.js?v=41";
+import * as auth from "./auth.js?v=52";
+import { validateDeck } from "./ppt-ai.js?v=42";
 
 const TABLE = "decks";
 const DEFAULT_ENGINE = "api";

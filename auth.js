@@ -168,7 +168,7 @@ function startAccountCheck() {
   // Checked accounts skip the module (27 KB) and its two requests on every page.
   if (accountCheckedToday()) return;
   if (!_g.accountCheckModule) {
-    _g.accountCheckModule = import("./account-check.js?v=22");
+    _g.accountCheckModule = import("./account-check.js?v=23");
   }
   void _g.accountCheckModule
     .then(({ startAccountCheck: start }) => start(_g.sb, () => _g.session))
@@ -740,7 +740,7 @@ function injectCss() {
   link.id = "auth-css";
   link.rel = "stylesheet";
   // resolved against this module, not the page: a relative "auth.css" 404s on /pb/… (and any other sub-path) pages
-  link.href = new URL("auth.css?v=4", import.meta.url).href;
+  link.href = new URL("auth.css?v=5", import.meta.url).href;
   document.head.appendChild(link);
 }
 

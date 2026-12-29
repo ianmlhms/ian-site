@@ -1,5 +1,5 @@
-import { reviseDeck, rewriteSlide, translateDeck } from "./ppt-ai.js?v=41";
-import { updateSlide } from "./ppt-deck-ops.js?v=39";
+import { reviseDeck, rewriteSlide, translateDeck } from "./ppt-ai.js?v=42";
+import { updateSlide } from "./ppt-deck-ops.js?v=40";
 
 const LANGUAGE_NAMES = Object.freeze({ lb: "Lëtzebuergesch", de: "Deutsch", en: "English", fr: "Français" });
 

@@ -2,7 +2,7 @@
  * RLS on montecarlo_games is the real gate (scripts/montecarlo-v1.sql); the check here only spares others a request.
  * Views by hash: "" = home, "#new" = choose players, "#g=<id>" = one game. State is replaced by update(), render() redraws.
  * Every change goes to localStorage first and leaves it once the server has it, so a dead connection loses nothing. */
-import * as auth from "./auth.js?v=51";
+import * as auth from "./auth.js?v=52";
 import * as R from "./montecarlo-rules.js?v=1";
 
 const PLAYERS_ALLOWED = ["a40ba59a-3460-4ef2-a8e8-3db0c91eac66", "5761a2c5-d0fe-48b2-8f75-04bebcff641e"];

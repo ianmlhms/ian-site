@@ -1,5 +1,5 @@
 /* Findel test phase: only the owner gets through to the game. */
-import * as auth from "./auth.js?v=51";
+import * as auth from "./auth.js?v=52";
 const OWNER = "konto@ian.lu", KEY = "findel_tester", wrap = document.getElementById("wrap");
 function show(html) { wrap.innerHTML = `<div role="status">${html}</div>`; }
 async function check() {
