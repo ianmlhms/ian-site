@@ -221,7 +221,8 @@
       pass.sort((a, b) => a - b);
     }
     const tsr = [];
-    const wanted = rng() < 0.25 ? 0 : rng() < 0.7 ? 1 : 2;
+    const drawn = rng() < 0.25 ? 0 : rng() < 0.7 ? 1 : 2;
+    const wanted = track.express ? 0 : drawn;   // an express: no temporary restriction in the middle of a long fast stretch
     for (let attempt = 0; attempt < 14 && tsr.length < wanted; attempt++) {
       const leg = Math.floor(rng() * (n - 1)), a = stations[leg], b = stations[leg + 1];
       const len = Math.round((TSR_MIN_LEN + rng() * (TSR_MAX_LEN - TSR_MIN_LEN)) / 10) * 10;
@@ -278,7 +279,7 @@
     const signals = (track.signals || []).map((sg, i) => ({ srcIndex: i, s: sg.s, kind: sg.kind || 'main', hold: false, revealedAt: -1, clearAfter: 0, cleared: false, passed: false }))
       .filter(sg => Number.isFinite(sg.s)).sort((a, b) => a.s - b.s).map((sg, i) => ({ ...sg, index: i }));
     signals.forEach(sg => {
-      const nearStation = stations.some(st => st.s - sg.s > 20 && st.s - sg.s < SIGNAL_NEAR_STATION_M);
+      const nearStation = stations.some((st, i) => !(track.express && isPass(i)) && st.s - sg.s > 20 && st.s - sg.s < SIGNAL_NEAR_STATION_M);
       sg.hold = nearStation && sg.s > 700 && rng() < (options.holdChance ?? HOLD_CHANCE);
       sg.clearAfter = HOLD_MIN_S + rng() * (HOLD_MAX_S - HOLD_MIN_S);
     });

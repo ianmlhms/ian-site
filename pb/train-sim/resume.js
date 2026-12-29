@@ -116,8 +116,10 @@
     if (mode === 'endless') {
       const e = raw.en;
       if (!isObj(e) || !Array.isArray(e.order) || e.order.length < 1 || e.order.length > 60) return reject('endless context');
-      const order = K.endlessOrder(train);
-      if (e.order.length !== order.length || e.order.some((id, i) => id !== order[i])) return reject('endless order changed');
+      /* the saved round is driven as it was saved, also when the game has gained lines since (the express services): every entry must still be drivable */
+      const known = new Set(K.endlessOrder(train));
+      if (new Set(e.order).size !== e.order.length || e.order.some((id) => !known.has(id))) return reject('endless order changed');
+      const order = e.order;
       const i = int(e.i, 0, order.length - 1, -1);
       if (i < 0 || order[i] !== route) return reject('endless index');
       const loops = int(e.loops, 0, MAX_LOOPS), played = loops * order.length + i;

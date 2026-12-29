@@ -764,7 +764,7 @@ window.TS = window.TS || {};
       else if (info.biome === 'city') { if (a < 25) c.lerp(COL.yard, smooth(26, 20, a) * 0.95); if (a > 21 && a < 25) c.lerp(COL.side, 0.35); }
       c.multiplyScalar(b);
       if (info.biome === 'tramcity') { if (a < 3.4) c.lerp(PAVED, smooth(4.2, 3.0, a)); }
-      else if (a < 6.5) c.lerp(COL.bed, smooth(6.5, 3.4, a));
+      else if (a < 6.5 && !(track.express && inTunnel(info.s, 0))) c.lerp(COL.bed, smooth(6.5, 3.4, a));   // (no ballast stripe over the Channel Tunnel hill)
       return c;
     }
 
@@ -999,7 +999,7 @@ window.TS = window.TS || {};
         return chunkRoads[chunkRoads.length - 1];
       };
 
-      const realMode = !!(track.real && TS.realScenery);   // Mosel line: villages, fields, woods, roads and trees come from the real data (real-scenery.js)
+      const realMode = !!(track.real && TS.realScenery && (!track.express || track.real.covers((s0 + s1) / 2)));   // Mosel line: villages, fields, woods, roads and trees come from the real data (real-scenery.js)
 
       /* ---- villages ---- */
       const vp = (VILLAGE_P[bMid] || 0) * Q.houses;
@@ -1075,7 +1075,9 @@ window.TS = window.TS || {};
         }
         if (tram) for (const side of [-1, 1]) { const r = addRoadRibbon(() => side * 6.4, s0, s1, 2.2); r.city = true; r.lane = true; }
       }
-      function nearStationBlock(s, l) { return l < 20 && nearStation(s, 6) && !tramLike(); }
+      function nearStationBlock(s, l) { return (l < 20 && nearStation(s, 6) && !tramLike()) || (l < 60 && bigHall(s)); }
+      /* the two big station models of the London express stand in an open square: no first row of city blocks in front of them */
+      function bigHall(sm) { return !!track.express && stations.some(st => (st.name === 'Lille-Europe' || st.name === 'London St Pancras') && sm > st.platformStart - 90 && sm < st.platformEnd + (st.terminus ? 260 : 90)); }
       function tramLike() { return bMid === 'tramcity'; }
 
       /* ---- industry ---- */

@@ -478,7 +478,12 @@
 
     /* ---- stations / signals / limits */
     const stations = comp.stations;
-    const limits = buildLimits(comp.limitsRaw, kind, length, comp.stations);
+    /* an express posts its own boards (routes.js `speeds`), the others are derived from curves and map speeds */
+    const sOf = (name, off) => { const st = stations.find((x) => x.name === name); return st ? clamp(st.s + off, 0, length) : null; };
+    const limits = def.speeds
+      ? def.speeds.map(([name, off, kmh]) => ({ s: sOf(name, off), kmh })).filter((z) => z.s !== null).map((z, i) => (i ? z : { s: 0, kmh: z.kmh }))
+      : buildLimits(comp.limitsRaw, kind, length, comp.stations);
+    const callouts = (def.callouts || []).map(([name, off, key, back]) => ({ s: sOf(name, off), key, back })).filter((c) => c.s !== null).sort((a, b) => a.s - b.s);
     const signals = buildSignals(stations, comp.tunnels, comp.bridges, kind, length);
 
     const bridges = comp.bridges.map((b) => {
@@ -526,7 +531,9 @@
       valRaw[i] = r.valley;
       widRaw[i] = r.width;
       riverRaw[i] = !real && biome === 'river' ? 1 : 0;
-      if (real) {
+      /* express only: on legs without real data the biome's own hills (an existing line keeps what it has) */
+      if (real && def.express && !real.covers(i * STEP)) { valLRaw[i] = r.valley; valRRaw[i] = r.valley; }
+      else if (real) {
         const rel = real.reliefAt(i * STEP);
         valLRaw[i] = rel.l * REAL_RELIEF_GAIN;
         valRRaw[i] = rel.r * REAL_RELIEF_GAIN;
@@ -921,6 +928,8 @@
       id: def.id,
       sceneryId: def.sceneryId || def.id,
       passFixed,
+      express: !!def.express,
+      callouts,
       kind,
       def,
       length,
@@ -1065,6 +1074,7 @@
     const out = Object.assign({}, base, {
       id: o.id || base.id, def: o.def || base.def, base, reverse: true, passFixed: (base.passFixed || []).map((i) => n - 1 - i).sort((a, b) => a - b), baseS: (s) => L - s, frameAt, stations, signals, tunnels, bridges, crossings, inTunnel, bridgeAt, stationAt,
       limits: mirrorLimits(base.limits, L, base.kind, o.minLenAt), platformInfo,
+      callouts: (base.callouts || []).map((c) => ({ s: L - c.s, key: c.back, back: c.key })).sort((a, b) => a.s - b.s),
       biomeAt: (s) => base.biomeAt(L - s),
       real: base.real ? base.real.mirror(L) : null,
       nearest, nearestS: (x, z) => nearest(x, z).s, distanceToTrack: (x, z) => nearest(x, z).d,

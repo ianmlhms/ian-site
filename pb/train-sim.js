@@ -1,6 +1,7 @@
 /* Lokféierer: game shell. Plain script, THREE global, modules on window.TS. Every module call is guarded. */
 (function () {
   'use strict';
+  const EXPRESS_PULL = 1.7;   // the express legs are shortened: a TGV with its real pull would reach 300 only just before it has to brake
   const TS = (window.TS = window.TS || {});
   const SAVE_KEY = 'pb_save_train-sim';
   /* Arcade-wide test mode: the arcade injects window.__pbTestMode = true before the game scripts run. Everything is unlocked
@@ -515,6 +516,7 @@
     safe('cab dispose', () => { if (w.cab) { if (w.cab.group && w.cab.group.parent) w.cab.group.parent.remove(w.cab.group); w.cab.dispose && w.cab.dispose(); } });
     safe('train dispose', () => { if (w.model) { scene.remove(w.model.group); w.model.dispose && w.model.dispose(); } });
     safe('infra dispose', () => w.infra && w.infra.dispose && w.infra.dispose());
+    safe('passing trains dispose', () => w.passing && w.passing.dispose());
     safe('landscape dispose', () => w.landscape && w.landscape.dispose && w.landscape.dispose());
     safe('renderer cleanup', () => renderer && renderer.renderLists && renderer.renderLists.dispose());
   }
@@ -531,7 +533,8 @@
   async function buildWorld({ routeId, trainId, sim = null, env = null, demo = false, keepState = null, resume = null, lesson = false, abortIf = null }) {
     const routeDef = routeDefOf(routeId);
     if (!routeDef) throw new Error('Unknown route ' + routeId);
-    const cfg = effectiveTrain(trainId);
+    const own = effectiveTrain(trainId);
+    const cfg = trainId === 'hst' && (TS.routes.get(routeId) || {}).express ? { ...own, accel: own.accel * EXPRESS_PULL } : own;
     const environment = env || (resume ? { ...resume.env } : pickEnvironment());
     const isLux = /^luxtram/.test(routeId);
     const waitTiles = isLux && !demo && !keepState;   // the menu demo and quality rebuilds do not hold the screen for tiles
@@ -542,7 +545,7 @@
     if (isLux && TS.luxtram && TS.luxtram.preload) await safe('luxtram preload', () => TS.luxtram.preload((f) => loaderSet(f * 0.14)), Promise.resolve());   // track, world and landmark data: real byte progress
     loaderSet(isLux ? 0.16 : 0.15);
     if (!isLux && TS.realLine && TS.realLine.preload) await safe('real line preload', () => TS.realLine.preload(routeDef), Promise.resolve());   // scenery data of the Mosel line (rivers, relief, land, roads)
-    if (!isLux && TS.stationSurround && TS.stationSurround.preload) await safe('station surround preload', () => TS.stationSurround.preload(routeDef.stations, routeDef.id), Promise.resolve());   // real surroundings of stations (patch data), before the track is built
+    if (!isLux && TS.stationSurround && TS.stationSurround.preload) await safe('station surround preload', () => TS.stationSurround.preload(routeDef.stations, routeDef.patchRoute || routeDef.id), Promise.resolve());   // real surroundings of stations (patch data), before the track is built
     if (abortIf && abortIf()) return null;
     let track = build('track', 'build', [routeDef]);
     if (!track) throw new Error('Track build failed');
@@ -612,13 +615,14 @@
     const alreadyDriven = ['rail', 'tram'].some(id => save[id].services > 0 || save[id].lifetime > 0);
     const driver = resumeWorld && resume.driver ? resume.driver : {
       rushed: [], connection: -1,
-      decision: !sim && !demo && !resume && !lesson && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
+      decision: !sim && !demo && !resume && !lesson && !track.express && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
     };
     world = {
       routeId, trainId, routeDef, cfg, track, landscape, infra, obstacleRoots, model, cab, passengers, cabin, sim: simulation, env: environment,
       lesson: lesson ? { step: 0 } : null, driver, state: null, demo, exch: null, plans: {}, spawned: new Set(), onboard: 0, delivered: 0, boardedTotal: 0, passengerKm: 0,
       aspects: new Map(), crossingClosed: new Map(), wheelAngle: 0, lights: nightish || environment.weather !== 'clear', 
       lightMode: null, lightLevel: 0, darkK: 0, tunnelK: 0, wipe: { cycles: 0, wet: 0 }, endTimer: -1, finished: false, departedAt: new Map(), announcedFor: -1, lastDoorSent: -1, lastDoorSide: '', lastBeacon: 0,
+      passing: !demo && track.express && TS.passingTrains ? safe('passing trains', () => TS.passingTrains.create(scene, track), null) : null,
       stopLog: [], stops: {}, carFrames: [], platformCam: null, tracksideCam: null, welcomed: false, liveCash: 0, lastTod: environment.hour, spawnedFor: -1,
     };
     if (keepState) Object.assign(world, keepState);
@@ -1615,6 +1619,16 @@
     }
     safe('wipers', () => m.setWipers && m.setWipers(wp.cycles, wp.wet, wx === 'snow'));
   }
+  function updateCallouts(state) {
+    const w = world, from = w.calloutS ?? state.s;   // a resumed or restarted run does not replay the ones behind it
+    w.calloutS = state.s;
+    for (const c of w.track.callouts || []) {
+      if (c.s <= from || c.s > state.s) continue;
+      sfx('gong');
+      playAnnouncement('callout', null, t(c.key), null);
+      toast(t(c.key), 'info', 4200);
+    }
+  }
   function updateVisuals(dt, state, running) {
     const w = world;
     placeTrain(state.s);
@@ -1638,6 +1652,8 @@
     if (running) {
       updateSignals(state);
       updateCrossings(state);
+      updateCallouts(state);
+      safe('passing trains', () => w.passing && w.passing.update(state.s, state.v, dt));
       safe('passengers.update', () => w.passengers && w.passengers.update && w.passengers.update(dt, camera));
       if (TS.tramDwell && w.track.kind === 'tram') safe('tram dwell update', () => TS.tramDwell.update(dt, camera));
       if (w.cabin) {

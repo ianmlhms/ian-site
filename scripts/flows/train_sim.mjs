@@ -1488,11 +1488,11 @@ export const flow = {
     const allIds = await frame.evaluate(() => ({ railTrains: TS.career.trainIdsOf('rail'), railRoutes: TS.career.routeIdsOf('rail'), tramRoutes: TS.career.routeIdsOf('tram') }));
     h.eq([s.careers.rail.owned, s.careers.rail.routes, s.saveTrain], [allIds.railTrains, allIds.railRoutes, 'emu'], 'Zuch career: every train and every line from the start, the Lokalzuch selected');
     h.eq([s.careers.tram.owned, s.careers.tram.routes], [['tram'], allIds.tramRoutes], 'Tram career: the Luxtram + every Luxtram section from the start');
-    h.expect(allIds.railRoutes.length === 9 && allIds.tramRoutes.length === 4, 'all 9 rail lines and 4 Luxtram sections');
+    h.expect(allIds.railRoutes.length === 12 && allIds.tramRoutes.length === 4, 'all 12 rail lines and 4 Luxtram sections');
     const lockUi = await frame.evaluate(() => ({ buy: document.querySelectorAll('[data-test^="buy-train-"],[data-test^="buy-route-"]').length, lock: (document.querySelector('.ts-menu').innerText.match(/🔒|Gespaart|Fräischalten/g) || []).length,
       picks: [...document.querySelectorAll('[data-test^="route-"]')].filter((b) => !b.disabled).length, selects: document.querySelectorAll('[data-test^="select-"]').length, blurbs: document.querySelectorAll('[data-test^="blurb-"]').length,
       ups: document.querySelectorAll('[data-test^="up-"]').length }));
-    h.eq(lockUi, { buy: 0, lock: 0, picks: 9, selects: 5, blurbs: 5, ups: 5 }, 'menu: no buy / lock / price UI for trains and lines; 9 pickable lines, 5 trains with a description, the upgrade shop (5 kinds)');
+    h.eq(lockUi, { buy: 0, lock: 0, picks: 12, selects: 5, blurbs: 5, ups: 5 }, 'menu: no buy / lock / price UI for trains and lines; 12 pickable lines, 5 trains with a description, the upgrade shop (5 kinds)');
     h.eq([s.careers.rail.wallet, s.careers.tram.wallet, s.tb], [0, 0, 0], 'both wallets and tb start at 0');
     h.expect(await frame.locator('[data-test="career-rail"]').isVisible() && await frame.locator('[data-test="career-tram"]').isVisible(), 'career switch (Zuch | Tram) shown at the top');
     h.expect(await frame.evaluate(() => !TS.routes.get('tram') && !TS.config.routeRules.tram && !TS.config.routeOrder.includes('tram')), 'the fictional tram line is gone');
@@ -1912,7 +1912,7 @@ export const flow = {
       return { m, again: K.normalize(m), withTram, mergeAB: K.merge(a, b).tb, mergeBA: K.merge(b, a).tb, tie: K.merge(a, { ...a, savedAt: a.savedAt + 5 }).savedAt === a.savedAt + 5 };
     }, OLD_SAVE);
     h.eq([pure.m.rail.lifetime, pure.m.rail.wallet, pure.m.tb], [6800, 3300, 6800], 'rail keeps lifetime 6800 / wallet 3300; tb stays 6800');
-    h.eq([pure.m.rail.owned, pure.m.rail.routes.length, pure.m.rail.train, pure.m.rail.services, pure.m.rail.best], [['emu', 'c2400', 'dosto', 'ic', 'hst'], 9, 'emu', 4, { west: 292 }], 'rail keeps services and bests; every train and line is owned now, the old Schinnebus became the Lokalzuch');
+    h.eq([pure.m.rail.owned, pure.m.rail.routes.length, pure.m.rail.train, pure.m.rail.services, pure.m.rail.best], [['emu', 'c2400', 'dosto', 'ic', 'hst'], 12, 'emu', 4, { west: 292 }], 'rail keeps services and bests; every train and line is owned now, the old Schinnebus became the Lokalzuch');
     h.eq(pure.m.rail.upgrades.emu, OLD_SAVE.upgrades.railcar, 'the Schinnebus upgrades moved to the Lokalzuch');
     h.eq([pure.m.tram.lifetime, pure.m.tram.wallet, pure.m.tram.services, pure.m.tram.owned, pure.m.tram.routes], [0, 0, 0, ['tram'], TRAM_ROUTES], 'tram starts fresh (with every section open)');
     h.eq(pure.again, pure.m, 'normalizing twice changes nothing');

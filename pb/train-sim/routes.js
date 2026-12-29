@@ -228,7 +228,63 @@
     lastAsTerminus(realLineBody('paris'))
   );
 
-  const list = [west, south, east, wittlich, north, trier, metz, brussels, paris];
+  /* ------------------------------------------------------------ express services (REAL-LINES.md "Express services")
+   * The same ground as the local line (sceneryId), only the listed stops, and their own speed boards: `speeds` = [station, metres after its stop marker (negative = before), km/h],
+   * one steady zone for as long as the curves allow, instead of the board-by-board limits of the local line.  `callouts` = [station, metres, message, message when driven the other way].
+   * `express` also switches off what would stop the train in open line (temporary restrictions, holds at passed stations, incidents) and adds trains on the other track. */
+  const express = (def, body) => {
+    const passed = body.filter((it) => it.t === 'station' && !def.stops.includes(it.name)).map((it) => it.name);
+    return makeRoute(Object.assign({ express: true, passNames: passed }, def), body);
+  };
+  /* Luxembourg - Brussels: one steady 160 from the Luxembourg throat to Namur, 120 through the bends out of Namur, 100 into the Brussels north-south tunnel */
+  const BRUSSELS_SPEEDS = [
+    ['Lëtzebuerg', 0, 100], ['Lëtzebuerg', 450, 160], ['Namur', -600, 100], ['Namur', 500, 120], ['Namur', 1100, 160], ['Bruxelles-Luxembourg', -500, 100],
+  ];
+  const brusselsX = express(
+    {
+      id: 'brussels-x', kind: 'rail', region: 'Belsch', cruise: 160, biomes: brussels.biomes, sceneryId: 'brussels', patchRoute: 'brussels', stops: ['Lëtzebuerg', 'Namur', 'Bruxelles-Midi'],
+      speeds: BRUSSELS_SPEEDS, callouts: [['Arlon', -700, 'coBelgium', 'coLuxembourg']],
+      name: { lb: 'Express: Lëtzebuerg – Bréissel', de: 'Express: Luxemburg – Brüssel', en: 'Express: Luxembourg – Brussels' },
+    },
+    lastAsTerminus(realLineBody('brussels'))
+  );
+  const parisX = express(
+    {
+      id: 'paris-x', kind: 'hst', region: 'Frankräich', cruise: 320, biomes: paris.biomes, sceneryId: 'paris', patchRoute: 'paris', stops: ['Lëtzebuerg', 'Metz-Ville', 'Paris-Est'],
+      speeds: [
+        ['Lëtzebuerg', 0, 100], ['Lëtzebuerg', 560, 160], ['Metz-Ville', -700, 100], ['Metz-Ville', 500, 160], ['Metz-Ville', 3100, 300],
+        ['Champagne-Ardenne TGV', 7300, 220], ['Champagne-Ardenne TGV', 9000, 160], ['Champagne-Ardenne TGV', 10400, 100],
+      ],
+      callouts: [['Thionville', -1700, 'coFrance', 'coLuxembourg'], ['Metz-Ville', 3200, 'coHighSpeed', 'coSlower']],
+      name: { lb: 'Express: Lëtzebuerg – Paräis', de: 'Express: Luxemburg – Paris', en: 'Express: Luxembourg – Paris' },
+    },
+    lastAsTerminus(realLineBody('paris'))
+  );
+  /* Lëtzebuerg - London: the real Brussels line to Midi, then authored legs in the order of the real landscape: the high-speed line to Lille, northern France, the Channel
+   * Tunnel, the Kent hills, the Medway viaduct, under the Thames and through the London tunnels to St Pancras. */
+  const midiLille = leg(22000, 's400:bcity r1800/300 s300:bsuburb l2500/400 s500 r5000/700:bhighspeed s*:bfarmland l6000/900 s1200:g0.4 r7000/800:g-0.4 s*:bhighspeed l5000/700 s300:Bv,14 s900:bfarmland r5000/600 s*:bhighspeed l3000/500:bsuburb s500:bcity');
+  const lilleLondon = leg(31500, 's300:bcity s300:bsuburb r3000/500:bhighspeed s900:bfarmland l5000/600 s400:bindustrial '
+    + 's500:T:g-0.8 l9000/1200:T s1900:T r9000/900:T s400:T:g0.8 s300:bfarmland:g0.6 r6000/600:g0.6 s600:bardennes l7000/700:bfarmland:g-0.5 s*:bardennes:g0.5 r7000/600:bfarmland:g-0.8 s600 s900:Bv,28,w:briver s400:bforest '
+    + 'l6000/500:bfarmland s*:bfarmland r6000/500:bindustrial s700:T s600:bindustrial s600:T:bsuburb s300:bsuburb l1800/300:bcity s500:bcity');
+  const london = express(
+    {
+      id: 'london', kind: 'rail', region: 'Groussbritannien', cruise: 300, biomes: brussels.biomes, sceneryId: 'brussels', patchRoute: 'brussels', stops: ['Lëtzebuerg', 'Bruxelles-Midi', 'Lille-Europe', 'London St Pancras'],
+      speeds: BRUSSELS_SPEEDS.concat([
+        ['Bruxelles-Midi', -600, 100], ['Bruxelles-Midi', 900, 200], ['Bruxelles-Midi', 2200, 300], ['Lille-Europe', -900, 160], ['Lille-Europe', -350, 100],
+        ['Lille-Europe', 700, 200], ['Lille-Europe', 2900, 160], ['Lille-Europe', 8100, 300], ['London St Pancras', -3300, 200], ['London St Pancras', -1100, 100],
+      ]),
+      callouts: [['Arlon', -700, 'coBelgium', 'coLuxembourg'], ['Lille-Europe', -3500, 'coFrance', 'coBelgium'], ['Lille-Europe', 3050, 'coTunnelIn', 'coTunnelOutFr'], ['Lille-Europe', 7950, 'coTunnelOutGb', 'coTunnelIn']],
+      name: { lb: 'Express: Lëtzebuerg – London', de: 'Express: Luxemburg – London', en: 'Express: Luxembourg – London' },
+    },
+    realLineBody('brussels').concat(
+      midiLille.map((x) => Object.assign({}, x, { limit: undefined })),
+      [station('Lille-Europe', 3, 'left', 'city')],
+      lilleLondon,
+      [station('London St Pancras', 3, 'left', 'city', true)]
+    )
+  );
+
+  const list = [west, south, east, wittlich, north, trier, metz, brussels, paris, brusselsX, parisX, london];
 
   /* Return direction: every route can also be driven the other way. The id of that direction is `<routeId>~r`; it is derived here (same
      ownership / price / career as the forward route, see TS.routeDir). TS.track.build(def) understands def.reverse + def.base. */

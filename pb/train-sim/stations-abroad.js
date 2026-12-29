@@ -1,6 +1,6 @@
 /* Zuchsimulator Lëtzebuerg: photo-modelled stations (abroad). Registers into TS.realStations (stations-real.js).
  * Trier Hbf, Schweich, Wittlich, Cochem, Koblenz Hbf, Thionville, Metz-Ville, Pont-à-Mousson, Nancy-Ville, Arlon, Libramont, Namur,
- * Bruxelles-Midi, Champagne-Ardenne TGV, Paris-Est.
+ * Bruxelles-Midi, Champagne-Ardenne TGV, Paris-Est, Lille-Europe, London St Pancras.
  * Local frame: x = right of the driving direction, +y up, the train drives towards -z. Everything is built with a lateral distance `d`
  * from the track centre on the platform side (x = pf(d)), so one builder serves both mirrored directions. */
 (function () {
@@ -1062,6 +1062,151 @@
     k.track(-4.6, -L * 0.5, L * 0.5);
   }
 
+  /* ------------------------------------------------------------------ LILLE-EUROPE */
+  /* 1994, the TGV / Eurostar station of Euralille: a long open hall with tall glass walls, slender teal arches and a wave-shaped roof; two towers stand on top of it, the
+     boot-shaped Credit Lyonnais tower (a slab that leans out over a long horizontal block) and the darker grid of the Lilleurope tower. */
+  function buildLilleEurope(api) {
+    const k = kit(api);
+    const { T, X, vc, glow, texB, colB, glassB, box, quadO, wallD, wallZ, ctex, col, WHITE, FORM_Y, H, W, edge, L } = k;
+    const d0 = -13, d1 = edge + W + 4, dm = (d0 + d1) / 2, half = L / 2;
+    const steel = colB('le-steel', { roughness: 0.45, metalness: 0.5 });
+    const teal = col('#4f8f8a'), white = col('#e8eaeb');
+    const roof = colB('le-roof', { roughness: 0.6, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x4a4d50) });
+    const wave = (z) => 11.4 + 1.5 * Math.sin(z / 17);
+    const across = (d) => 2.2 * Math.sin((Math.PI * (d - d0)) / (d1 - d0));
+    const gl = glassB();
+    for (let z = -half; z < half - 0.1; z += 7) {
+      const z1 = Math.min(half, z + 7);
+      for (let i = 0; i < 8; i++) {
+        const a = d0 + ((d1 - d0) * i) / 8, b = d0 + ((d1 - d0) * (i + 1)) / 8;
+        const p = [[X(a), wave(z) + across(a), z], [X(b), wave(z) + across(b), z], [X(b), wave(z1) + across(b), z1], [X(a), wave(z1) + across(a), z1]];
+        if (i === 3) gl.quad(p[0], p[1], p[2], p[3], [0, 1, 0], WHITE); else quadO(roof, [X(dm), 0, z], p, col('#c7cbce'));
+      }
+    }
+    for (let z = -half; z <= half + 0.1; z += 14) {
+      for (let i = 0; i < 12; i++) {
+        const a = d0 + ((d1 - d0) * i) / 12, b = d0 + ((d1 - d0) * (i + 1)) / 12;
+        steel.between([X(a), wave(z) + across(a) - 0.3, z], [X(b), wave(z) + across(b) - 0.3, z], 0.22, teal, 0.3);
+      }
+      [d0, d1].forEach((d) => steel.cyl(X(d), (FORM_Y + wave(z)) / 2, z, 0.16, wave(z) - FORM_Y, teal));
+      glow.box(X(edge + W * 0.5), wave(z) - 0.2, z + 7, 0.8, 0.1, 1.8, col('#fff3d8'));
+    }
+    /* the two glass walls: mullions every 3.5 m, transoms, glass between */
+    [d0 - 0.2, d1 + 0.2].forEach((d) => {
+      for (let z = -half; z <= half + 0.1; z += 3.5) steel.box(X(d), (FORM_Y + wave(z)) / 2, z, 0.08, wave(z) - FORM_Y, 0.08, white);
+      [2.6, 5.8, 9].forEach((y) => steel.box(X(d), y, 0, 0.08, 0.1, L, white));
+      gl.quad([X(d), FORM_Y, -half], [X(d), FORM_Y, half], [X(d), 9.8, half], [X(d), 9.8, -half], [1, 0, 0], WHITE);
+    });
+    /* towers */
+    const glassTex = (key, base, line, lit) => texB(key, () => ctex('ab-' + key, 128, 128, (c, w, h) => {
+      const r = rng(lit); c.fillStyle = base; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) { c.fillStyle = 'rgba(255,255,255,' + (r() * 0.18).toFixed(2) + ')'; c.fillRect(x, y, 15, 15); }
+      c.fillStyle = line; for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 1.5, h);
+    }), {}, false);
+    const boot = glassTex('le-boot', '#7fa9ab', '#dfeeed', 61), grid = glassTex('le-grid', '#3f5668', '#aab9c4', 62), pale = glassTex('le-pale', '#b9c4c9', '#eef2f3', 63);
+    const block = (mat, a0, a1, z0, z1, y0, y1) => {
+      wallD(mat, a0, z0, z1, y0, y1, -1, (z1 - z0) / 9, (y1 - y0) / 9); wallD(mat, a1, z0, z1, y0, y1, 1, (z1 - z0) / 9, (y1 - y0) / 9);
+      wallZ(mat, z0, a0, a1, y0, y1, -1, (a1 - a0) / 9, (y1 - y0) / 9); wallZ(mat, z1, a0, a1, y0, y1, 1, (a1 - a0) / 9, (y1 - y0) / 9);
+      box(vc, a0, a1, z0, z1, y1 - 0.3, y1 + 0.2, col('#d7dde0'));
+    };
+    const tx = d1 + 6;
+    block(pale, tx, tx + 18, -18, 34, 17, 34);                       // the long foot of the boot, held over the hall on piers
+    [-12, 4].forEach((z) => box(vc, tx + 7, tx + 10, z, z + 2, FORM_Y, 17, col('#9aa3a8')));
+    quadO(boot, [X(tx + 9), 60, 43], [[X(tx), 17, 34], [X(tx), 17, 46], [X(tx), 92, 56], [X(tx), 78, 30]], WHITE, [[0, 0], [1.3, 0], [2.9, 8], [-0.4, 7]]);   // the leaning slab, both faces + edges
+    quadO(boot, [X(tx + 9), 60, 43], [[X(tx + 16), 17, 34], [X(tx + 16), 17, 46], [X(tx + 16), 92, 56], [X(tx + 16), 78, 30]], WHITE, [[0, 0], [1.3, 0], [2.9, 8], [-0.4, 7]]);
+    [[[17, 34], [78, 30]], [[78, 30], [92, 56]], [[92, 56], [17, 46]]].forEach(([a, b]) => quadO(boot, [X(tx + 8), 55, 42], [[X(tx), a[0], a[1]], [X(tx + 16), a[0], a[1]], [X(tx + 16), b[0], b[1]], [X(tx), b[0], b[1]]], WHITE, [[0, 0], [2, 0], [2, 7], [0, 7]]));
+    block(grid, tx + 2, tx + 18, -82, -48, FORM_Y, 88);              // the Lilleurope tower
+    box(vc, tx + 1.8, tx + 18.2, -82.2, -47.8, 36, 40, col('#2c3a46'));
+    k.furnish(-half * 0.8, half * 0.8, edge + W - 0.7, edge + W * 0.55, 22, 30);
+    [-4.6, -10.4].forEach((d) => k.track(d, -half, half));
+  }
+
+  /* ------------------------------------------------------------------ LONDON ST PANCRAS */
+  /* The terminus: W H Barlow's single-span pointed arch of pale blue iron and glass (1868), brick walls with arches, the glass screen with the big clock at the head, and in front
+     of it Scott's red brick Midland Grand Hotel with its steep slate roofs, pinnacles and the clock tower. */
+  function buildStPancras(api) {
+    const k = kit(api);
+    const { T, sets, X, vc, glow, texB, colB, glassB, box, wallD, wallZ, frustum, ctex, col, WHITE, FORM_Y, sx, H, W, edge, L, helpers } = k;
+    const term = api.idx === 0 ? 1 : -1;
+    const zBuf = term * (L / 2 + (api.idx === 0 ? 42.5 : 28));
+    const zEnd = zBuf + term * 4;
+    const zOpen = zEnd - term * (L + 44);
+    const zLo = Math.min(zEnd, zOpen), zHi = Math.max(zEnd, zOpen), len = zHi - zLo;
+    const a = 18, spring = 5, rise = 19, segs = 20;
+    const curve = (d) => spring + rise * (1 - Math.pow(Math.abs(d / a), 1.7));   // pointed: it comes to a soft ridge
+    const arch = [];
+    for (let i = 0; i <= segs; i++) { const d = -a * Math.cos((i / segs) * Math.PI); arch.push([d, curve(d)]); }
+    const steel = colB('sp-steel', { roughness: 0.45, metalness: 0.45 });
+    const blue = col('#8fbcd6');
+    const n = Math.round(len / 9);
+    for (let r = 0; r <= n; r++) {
+      const z = zLo + (len * r) / n;
+      for (let i = 0; i < segs; i++) steel.between([X(arch[i][0]), arch[i][1] - 0.25, z], [X(arch[i + 1][0]), arch[i + 1][1] - 0.25, z], 0.34, blue, 0.7);
+      [-a, a].forEach((d) => steel.box(X(d * 0.985), (FORM_Y + spring) / 2 + 0.6, z, 0.5, spring - FORM_Y + 1.2, 0.45, blue));
+    }
+    [2, 5, 8, 10, 12, 15, 18].forEach((i) => steel.box(X(arch[i][0]), arch[i][1] - 0.15, (zLo + zHi) / 2, 0.14, 0.14, len, blue));   // purlins
+    const slate = colB('sp-slate', { roughness: 0.7, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x2c3238) });
+    const gl = glassB();
+    for (let i = 0; i < segs; i++) {
+      const p = arch[i], q = arch[i + 1], glazed = i >= 6 && i <= 13;
+      (glazed ? gl : slate).quad([X(p[0]), p[1], zLo], [X(q[0]), q[1], zLo], [X(q[0]), q[1], zHi], [X(p[0]), p[1], zHi], [0, 1, 0], glazed ? WHITE : col('#515d68'));
+    }
+    for (let z = zLo + 10; z < zHi; z += 24) glow.box(X(edge + W * 0.5), 6.2, z, 0.6, 0.1, 1.6, col('#fff2cc'));
+    const brickBase = (c, w, h, seed) => {
+      const r = rng(seed); c.fillStyle = '#a4513a'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : -8; x < w; x += 16) { const v = Math.floor(r() * 34 - 17); c.fillStyle = 'rgb(' + (164 + v) + ',' + (81 + v) + ',' + (58 + v) + ')'; c.fillRect(x + 1, y + 1, 15, 5); }
+    };
+    const gothic = (c, x, y, w, h, fill) => { c.fillStyle = '#e4d3b0'; c.beginPath(); c.moveTo(x - 4, y + h); c.lineTo(x - 4, y + w * 0.5); c.quadraticCurveTo(x - 4, y - 4, x + w / 2, y - 12); c.quadraticCurveTo(x + w + 4, y - 4, x + w + 4, y + w * 0.5); c.lineTo(x + w + 4, y + h); c.fill();
+      c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w * 0.5); c.quadraticCurveTo(x, y, x + w / 2, y - 6); c.quadraticCurveTo(x + w, y, x + w, y + w * 0.5); c.lineTo(x + w, y + h); c.fill();
+      c.fillStyle = '#e4d3b0'; c.fillRect(x + w / 2 - 1, y, 2, h); };
+    const side = texB('sp-side', () => ctex('ab-sp-side', 128, 128, (c, w, h) => { brickBase(c, w, h, 71); gothic(c, 30, 40, 68, 88, '#3a3f45'); }));
+    [[-a - 0.2, 1], [a + 0.2, -1]].forEach(([d, f]) => { wallD(side, d, zLo, zHi, FORM_Y, spring + 0.6, f, len / 7, 1); wallD(side, d - f * 0.5, zLo, zHi, FORM_Y, spring + 0.6, -f, len / 7, 1); });
+    /* the glass screen at the head of the shed: a lattice of pale blue iron, the clock in the middle; transparent above, solid brick arcade below */
+    for (let d = -a + 2; d < a; d += 2.4) steel.box(X(d), (6 + curve(d)) / 2, zEnd, 0.14, curve(d) - 6, 0.14, blue);
+    [9, 13, 17, 21].forEach((y) => { const reach = a * Math.pow(Math.max(0, 1 - (y - spring) / rise), 1 / 1.7); steel.box(X(0), y, zEnd, 2 * reach, 0.16, 0.14, blue); });
+    for (let i = 0; i < segs; i++) gl.quad([X(arch[i][0]), 6, zEnd + term * 0.05], [X(arch[i + 1][0]), 6, zEnd + term * 0.05], [X(arch[i + 1][0]), arch[i + 1][1], zEnd + term * 0.05], [X(arch[i][0]), arch[i][1], zEnd + term * 0.05], [0, 0, -term], WHITE);
+    wallZ(side, zEnd, -a - 0.4, a + 0.4, FORM_Y, 6, -term, (2 * a) / 7, 1);
+    const clock = sets.get('clock', helpers.clockMat);
+    const face = (d, y, z, s, f) => helpers.textQuad(clock, [X(d), y, z], s, s, [0, 0, f], [f * sx > 0 ? sx : -sx, 0, 0], [0, 1, 0]);
+    face(0, 15, zEnd - term * 0.15, 5.2, -term);
+    /* the hotel in front, seen from the street: five storeys of pointed windows, steep slate roofs, gables and pinnacles, the clock tower at one end */
+    const hz0 = zEnd + term * 5, hz1 = zEnd + term * 19, za = Math.min(hz0, hz1), zb = Math.max(hz0, hz1), street = term > 0 ? zb : za;
+    const front = texB('sp-front', () => ctex('ab-sp-front', 128, 512, (c, w, h) => {
+      brickBase(c, w, h, 72);
+      for (let row = 0; row < 5; row++) { const y = 22 + row * 100; gothic(c, 18, y, 36, 70, '#3b4650'); gothic(c, 74, y, 36, 70, '#3b4650'); c.fillStyle = '#e4d3b0'; c.fillRect(0, y + 80, w, 5); }
+    }));
+    const slateRoof = colB('sp-roof', { roughness: 0.65, metalness: 0.2 });
+    const stone = col('#d9c7a2'), dark = col('#47515b');
+    const wing = (a0, a1, top) => {
+      wallZ(front, za, a0, a1, FORM_Y, top, -1, (a1 - a0) / 5, 1); wallZ(front, zb, a0, a1, FORM_Y, top, 1, (a1 - a0) / 5, 1);
+      wallD(front, a0, za, zb, FORM_Y, top, -1, (zb - za) / 5, 1); wallD(front, a1, za, zb, FORM_Y, top, 1, (zb - za) / 5, 1);
+      box(vc, a0 - 0.3, a1 + 0.3, za - 0.3, zb + 0.3, top, top + 0.5, stone);
+      frustum(slateRoof, a0, a1, za, zb, top + 0.5, top + 8, 2, 6, dark);
+      for (let d = a0 + 3; d < a1 - 2; d += 6) {   // pointed dormers and pinnacles along the street edge
+        frustum(slateRoof, d - 1.6, d + 1.6, street - 0.7, street + 0.7, top + 0.5, top + 5.5, 1.55, 0.6, dark);
+        box(vc, d + 2.6, d + 3.2, street - 0.3, street + 0.3, top, top + 4.5, stone);
+      }
+    };
+    wing(-34, 12, 20); wing(12, 24, 24);
+    const tower = (d, y1, w, spire) => {
+      const z = street - term * w * 0.5;
+      wallZ(front, z - w / 2, d - w / 2, d + w / 2, FORM_Y, y1, -1, 1, 1.6); wallZ(front, z + w / 2, d - w / 2, d + w / 2, FORM_Y, y1, 1, 1, 1.6);
+      wallD(front, d - w / 2, z - w / 2, z + w / 2, FORM_Y, y1, -1, 1, 1.6); wallD(front, d + w / 2, z - w / 2, z + w / 2, FORM_Y, y1, 1, 1, 1.6);
+      box(vc, d - w / 2 - 0.4, d + w / 2 + 0.4, z - w / 2 - 0.4, z + w / 2 + 0.4, y1, y1 + 0.8, stone);
+      [-1, 1].forEach((i) => [-1, 1].forEach((j) => { box(vc, d + i * w / 2 - 0.4, d + i * w / 2 + 0.4, z + j * w / 2 - 0.4, z + j * w / 2 + 0.4, y1, y1 + 4.5, stone); frustum(slateRoof, d + i * w / 2 - 0.5, d + i * w / 2 + 0.5, z + j * w / 2 - 0.5, z + j * w / 2 + 0.5, y1 + 4.5, y1 + 7, 0.48, 0.48, dark); }));
+      frustum(slateRoof, d - w / 2, d + w / 2, z - w / 2, z + w / 2, y1 + 0.8, y1 + 0.8 + spire, w / 2 - 0.15, w / 2 - 0.15, dark);
+    };
+    tower(30, 46, 9, 18);          // the clock tower
+    face(30, 40, street + term * 0.15, 4.6, term);
+    tower(-34, 30, 6, 11);
+    /* the platform roofs end in the hall; numbered signs and furniture */
+    k.furnish(-L * 0.4, L * 0.4, edge + W - 0.7, edge + W * 0.55, 22, 30);
+    [-4.6, -10.4, edge + W + 2.3].forEach((d) => k.track(d, Math.min(zBuf, zOpen), Math.max(zBuf, zOpen)));
+    const plat = colB('sp-plat', { roughness: 0.9, metalness: 0.02 }, false);
+    box(plat, -a, a, zLo, zEnd, -0.62, -0.46, col('#8a8884'));
+    box(plat, -44, 40, Math.min(zEnd, zEnd + term * 46), Math.max(zEnd, zEnd + term * 46), -0.64, -0.48, col('#8d8a80'));   // Euston Road forecourt
+  }
+
   function helpers_bench(api, x, y, z) {
     api.helpers.addBench(api.sets.get('vc', api.M.vc, true), x, y, z);
   }
@@ -1096,4 +1241,6 @@
   reg('Pont-à-Mousson', buildPontAMousson);
   reg('Arlon', buildArlon);
   reg('Libramont', buildLibramont);
+  reg('Lille-Europe', buildLilleEurope);
+  reg('London St Pancras', buildStPancras);
 })();
