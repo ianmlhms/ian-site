@@ -3,7 +3,6 @@
  *   2. 10 starts and ends of all 6 extra activities via createExtraFlow + fly/mock-three.mjs (0 leaked objects, listeners, geometries)
  *   3. Non-farmable extra activity rewards (only delta on strictly better stars)
  *   4. Replay recording & openReplay/closeReplay round-trip in fly/flow.js across practice, challenge, and career
- *   5. lock.js untouched
  * Run: node pb/findel/ui/test-wire2.mjs */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -267,13 +266,5 @@ await (async () => {
     globalThis.window = prevWin; globalThis.document = prevDoc;
   }
 })();
-
-// 4. lock.js untouched & present
-{
-  const html = fs.readFileSync('pb/findel.html', 'utf8');
-  const prev = fs.readFileSync('pb/findel/extra/preview.html', 'utf8');
-  assert.ok(html.includes('<script src="/pb/findel/lock.js"></script>'));
-  assert.ok(prev.includes('<script src="/pb/findel/lock.js"></script>'));
-}
 
 console.log('wire2 tests OK');

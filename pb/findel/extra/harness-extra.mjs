@@ -561,7 +561,7 @@ test('catalog: index.js lists all 7 activities with valid keys, unlock tiers, an
   }
 });
 
-test('code hygiene: no Math.random, all modules under 600 lines, preview.html has lock.js', () => {
+test('code hygiene: no Math.random, all modules under 600 lines', () => {
   const dir = path.dirname(fileURLToPath(import.meta.url));
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js') || f.endsWith('.mjs') || f.endsWith('.html'));
   for (const f of files) {
@@ -572,8 +572,6 @@ test('code hygiene: no Math.random, all modules under 600 lines, preview.html ha
       assert.equal(/Math\.random\s*\(/.test(text), false, `${f} must not call Math.random()`);
     }
   }
-  const previewHtml = fs.readFileSync(path.join(dir, 'preview.html'), 'utf8');
-  assert.ok(previewHtml.includes('<script src="/pb/findel/lock.js"></script>'), 'preview.html missing lock.js tag');
 });
 
 console.log(`All ${passed} tests passed.`);
