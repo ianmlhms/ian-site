@@ -14,7 +14,7 @@
   const ROWS = [
     // ---- general / menu
     ['title', TITLE, TITLE, TITLE],   // the game's name, the same in every language
-        ['tagline', 'Vu Lëtzebuerg bis op Paräis.', 'Von Luxemburg bis nach Paris.', 'From Luxembourg all the way to Paris.'],
+        ['tagline', 'Vu Lëtzebuerg bis op London.', 'Von Luxemburg bis nach London.', 'From Luxembourg all the way to London.'],
     ['language', 'Sprooch', 'Sprache', 'Language'],
     ['taglineTram', 'Mat der Luxtram vum Findel bis an de Stadion.', 'Mit der Luxtram vom Findel bis zum Stadion.', 'By Luxtram from Findel to the Stadium.'],
     ['careerSwitch', 'Karriär wielen', 'Karriere wählen', 'Choose career'],
