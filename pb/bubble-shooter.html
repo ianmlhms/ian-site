@@ -8,10 +8,7 @@
 <style>
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-/* top padding keeps the board clear of the HUD pills */
-.arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
-.arcade-hud b{text-transform:none}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 </style>
@@ -20,11 +17,6 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
 <body>
 <main class="arcade-stage" id="stage">
   <canvas id="c" aria-label="Bubble-Shooter-Spill" data-en-aria="Bubble Shooter arcade game"></canvas>
-  <div class="arcade-hud">
-    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
-    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
-    <span class="arcade-pill"><span data-en="New row in">Nei Rei an</span> <b id="rowIn">6</b></span>
-  </div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
       <h2 id="panelTitle"></h2>
@@ -39,6 +31,7 @@ canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48p
     </div>
   </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
 const GAME_ID='bubble-shooter',BEST_LOWER=false;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
@@ -46,11 +39,6 @@ const $=id=>document.getElementById(id);
 const ROOT_STYLE=getComputedStyle(document.documentElement);
 const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
 const FONT=cssVar('--font','system-ui,sans-serif');
-const COLOR={bg:cssVar('--bg','#0d0d1a'),bg2:cssVar('--bg2','#11111f'),card:cssVar('--card','#161625'),card2:cssVar('--card2','#1e1e35'),
-  border:cssVar('--border','#2a2a4a'),text:cssVar('--text','#e8e8f0'),muted:cssVar('--muted','#8888aa'),accent:cssVar('--accent','#6ea8fe'),
-  cyan:cssVar('--cyan','#4de8ff'),amber:cssVar('--amber','#f5b942'),danger:cssVar('--danger','#ff6685'),good:cssVar('--good','#4ade80'),
-  violet:cssVar('--violet','#b48cff')};
-const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
 const BEST_KEY='arcade_best_'+GAME_ID;
 const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
@@ -98,248 +86,150 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 const stage=$('stage'),C=$('c'),X=C.getContext('2d');
-const W=480,H=600;
-/* ---------- canvas: fit the logical W x H board into the stage, crisp on retina ---------- */
-const MAX_DPR=3,MIN_SCALE=.1;
-const fitArea=$('fitArea')||stage;
+const W=478,H=640;let SC=1,VW=W,VH=H,OX=0,OY=0;
 function fitCanvas(){
-  const cs=getComputedStyle(fitArea);
-  const availW=fitArea.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const availH=fitArea.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const scale=Math.max(MIN_SCALE,Math.min(availW/W,availH/H));
-  const cssW=Math.floor(W*scale),cssH=Math.floor(H*scale),dpr=Math.min(window.devicePixelRatio||1,MAX_DPR);
-  C.style.width=cssW+'px';C.style.height=cssH+'px';
-  C.width=Math.round(cssW*dpr);C.height=Math.round(cssH*dpr);
-  X.setTransform(C.width/W,0,0,C.height/H,0,0);
-  if(typeof onResize==='function')onResize();
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio();C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);
+  SC=Math.min(C.width/(W+8),C.height/(H+46));VW=C.width/SC;VH=C.height/SC;OX=(VW-W)/2;OY=Math.max(44,(VH-H)*.55);sea=null;
 }
-function toBoard(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-new ResizeObserver(fitCanvas).observe(fitArea);
-window.addEventListener('resize',fitCanvas);
-
-/* ---------- fixed 60 Hz stepping: same speed on 60 / 120 / 144 Hz displays ---------- */
-const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
 let frameAcc=FRAME_MS,lastTs=0;
 function tick(ts){
   requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  do{frameAcc-=FRAME_MS;runFrame();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  do{frameAcc-=FRAME_MS;runFrame()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
-
-
-const R=18,COLS=13,MAX_ROWS=20,START_ROWS=5,SHOT_SPEED=10,AIM_LIMIT=0.15,AIM_KEY_STEP=0.04;
+const R=18,COLS=13,MAX_ROWS=20,START_ROWS=5,SHOT_SPEED=10,AIM_LIMIT=.15,AIM_KEY_STEP=.04,ROW_H=R*1.73;
 const LOSE_ROW=14;   // a bubble settling this low ends the round (the shooter sits around row 17)
-const SHOOTER_Y=H-40;
-const COLORS=[COLOR.danger,COLOR.accent,COLOR.good,COLOR.amber,COLOR.violet,'#ff9a5c'];
-let grid=[],shooter,nextColor,score=0,state='ready',aimAngle=-Math.PI/2,flying=null,parity=0,misses=0;
-const MISS_LIMIT=6;   // shots in a row that pop nothing, then a new row pushes in from the top
+const SHOOTER_Y=H-40,MISS_LIMIT=6;   // shots in a row that pop nothing, then a new row pushes in from the top
+const COLOURS=[null,['#ffb0b4','#ee3547','#8f0f22'],['#ffd2a0','#fb8a1e','#a34a00'],['#fff4a6','#f7cd1a','#a57a00'],['#c2f5b4','#3cb54a','#12692a'],['#b4e2ff','#2b8fe8','#0b4794'],['#e6c4ff','#a14be4','#541a92']],ALL=[1,2,3,4,5,6];
+let grid=[],shooter=null,nextColor=1,score=0,state='ready',aimAngle=-Math.PI/2,flying=null,parity=0,misses=0,frame=0,slide=0,recoil=0,swap=0;
+let pops=[],drops=[],bits=[],texts=[],nudges=[];
 
-const isLongRow=row=>(row+parity)%2===0;
-const rowCols=row=>isLongRow(row)?COLS:COLS-1;
+const isLongRow=row=>(row+parity)%2===0,rowCols=row=>isLongRow(row)?COLS:COLS-1;
 /** Only colours that are still on the board, so the shooter never hands out a colour that cannot be matched. */
-function randomColor(){
-  const present=COLORS.filter(col=>grid.some(row=>row&&row.includes(col)));
-  const pool=present.length?present:COLORS;
-  return pool[Math.floor(Math.random()*pool.length)];
-}
-function updateHud(){
-  $('score').textContent=score;$('rowIn').textContent=Math.max(0,MISS_LIMIT-misses);
-  $('bestHud').textContent=best===null||score>best?score:best;
-}
-function randomRow(row){
-  const cells=[];
-  for(let c=0;c<rowCols(row);c++)cells[c]=COLORS[Math.floor(Math.random()*COLORS.length)];
-  return cells;
-}
-function fillRows(){
-  for(let row=0;row<START_ROWS;row++)grid[row]=randomRow(row);
-}
+function randomColor(){const present=ALL.filter(c=>grid.some(row=>row&&row.includes(c))),pool=present.length?present:ALL;return pool[Math.floor(Math.random()*pool.length)]}
+const randomRow=row=>Array.from({length:rowCols(row)},()=>1+Math.floor(Math.random()*6));
+function fillRows(){for(let row=0;row<START_ROWS;row++)grid[row]=randomRow(row);slide=START_ROWS*ROW_H}
 /** Pushes one fresh row in at the top; flipping the parity keeps every old bubble in its place on the hex grid. */
-function pushRow(){
-  parity=1-parity;
-  grid.unshift(randomRow(0));
-  if(grid.length>MAX_ROWS+1)grid.length=MAX_ROWS+1;
-  misses=0;
-}
-function init(){
-  grid=[];score=0;flying=null;aimAngle=-Math.PI/2;parity=0;misses=0;
-  fillRows();
-  nextColor=randomColor();
-  shooter={color:randomColor()};
-  updateHud();Arcade.score(score);
-}
+function pushRow(){parity=1-parity;grid.unshift(randomRow(0));if(grid.length>MAX_ROWS+1)grid.length=MAX_ROWS+1;misses=0;slide=ROW_H;sound.row()}
+function init(){grid=[];score=0;flying=null;aimAngle=-Math.PI/2;parity=0;misses=0;pops=[];drops=[];bits=[];texts=[];nudges=[];fillRows();nextColor=randomColor();shooter={color:randomColor()};Arcade.score(0)}
 function startGame(){Arcade.startRun();hidePanel();init();state='playing'}
 function endGame(){
-  state='over';flying=null;Arcade.gameOver(score);
-  const isBest=recordBest(score);
-  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L('D\'Bulle sinn ënnen ukomm.','The bubbles reached the bottom.'),label:L('Nach eng Kéier','Play again'),action:startGame});
+  state='over';flying=null;sound.lose();Arcade.gameOver(score);const isBest=recordBest(score);
+  setTimeout(()=>{if(state==='over')showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),body:L("D'Bulle sinn ënnen ukomm.",'The bubbles reached the bottom.'),label:L('Nach eng Kéier','Play again'),action:startGame})},700);
 }
-function pauseGame(){
-  if(state!=='playing')return;
-  state='paused';
-  showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}});
-}
-
-function getPos(row,col){
-  let x=col*R*2+R+(isLongRow(row)?0:R);
-  let y=row*R*1.73+R+20;
-  return{x,y};
-}
+function pauseGame(){if(state!=='playing')return;state='paused';showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
+const getPos=(row,col)=>({x:col*R*2+R+(isLongRow(row)?0:R)+(W-COLS*R*2)/2,y:row*ROW_H+R+20});
 /** Nearest EMPTY cell, so a shot never overwrites a bubble that is already there. */
-function snap(x,y){
-  let bestR=0,bestC=0,bestD=Infinity;
-  for(let row=0;row<MAX_ROWS;row++){
-    for(let c=0;c<rowCols(row);c++){
-      if(grid[row]&&grid[row][c])continue;
-      let p=getPos(row,c);
-      let d=Math.hypot(x-p.x,y-p.y);
-      if(d<bestD){bestD=d;bestR=row;bestC=c}
-    }
-  }
-  return{row:bestR,col:bestC};
-}
-function getNeighbors(row,col){
-  let n=[];
-  let even=isLongRow(row);
-  let dirs=even?[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]]:[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]];
-  for(let[dr,dc]of dirs){
-    let r=row+dr,c=col+dc;
-    if(r>=0&&r<MAX_ROWS&&c>=0&&c<rowCols(r))n.push({row:r,col:c});
-  }
+function snap(x,y){let best={row:0,col:0},bestD=Infinity;for(let row=0;row<MAX_ROWS;row++)for(let c=0;c<rowCols(row);c++){if(grid[row]&&grid[row][c])continue;const p=getPos(row,c),d=Math.hypot(x-p.x,y-p.y);if(d<bestD){bestD=d;best={row,col:c}}}return best}
+function getNeighbors(row,col){const dirs=isLongRow(row)?[[-1,-1],[-1,0],[0,-1],[0,1],[1,-1],[1,0]]:[[-1,0],[-1,1],[0,-1],[0,1],[1,0],[1,1]];return dirs.map(([dr,dc])=>({row:row+dr,col:col+dc})).filter(n=>n.row>=0&&n.row<MAX_ROWS&&n.col>=0&&n.col<rowCols(n.row))}
+/** All cells reachable from `from` over cells that pass `ok`. */
+function flood(from,ok){const seen=new Set(),out=[],stack=[...from];while(stack.length){const n=stack.pop(),key=n.row+','+n.col;if(seen.has(key))continue;seen.add(key);if(!grid[n.row]||!ok(grid[n.row][n.col]))continue;out.push(n);stack.push(...getNeighbors(n.row,n.col))}return out}
+function dropFloating(){
+  const held=new Set(flood(Array.from({length:COLS},(_,col)=>({row:0,col})),Boolean).map(n=>n.row+','+n.col));let n=0;
+  for(let r=0;r<MAX_ROWS;r++)if(grid[r])for(let c=0;c<rowCols(r);c++)if(grid[r][c]&&!held.has(r+','+c)){const p=getPos(r,c);drops.push({...p,vx:(Math.random()-.5)*2.4,vy:-1-Math.random()*1.5,c:grid[r][c]});grid[r][c]=null;n++}
   return n;
 }
-function findCluster(row,col,color){
-  let visited=new Set(),cluster=[];
-  let stack=[{row,col}];
-  while(stack.length){
-    let{row:r,col:c}=stack.pop();
-    let key=r+','+c;
-    if(visited.has(key))continue;visited.add(key);
-    if(!grid[r]||grid[r][c]!==color)continue;
-    cluster.push({row:r,col:c});
-    for(let n of getNeighbors(r,c))stack.push(n);
-  }
-  return cluster;
-}
-function removeFloating(){
-  let connected=new Set();
-  for(let c=0;c<COLS;c++){
-    if(!grid[0]||!grid[0][c])continue;
-    let stack=[{row:0,col:c}];
-    while(stack.length){
-      let{row:r,col:cc}=stack.pop();
-      let key=r+','+cc;
-      if(connected.has(key))continue;connected.add(key);
-      if(!grid[r]||!grid[r][cc])continue;
-      for(let n of getNeighbors(r,cc))stack.push(n);
-    }
-  }
-  let removed=0;
-  for(let r=0;r<MAX_ROWS;r++){if(!grid[r])continue;
-    for(let c=0;c<rowCols(r);c++){
-      if(grid[r][c]&&!connected.has(r+','+c)){grid[r][c]=null;removed++}
-    }
-  }
-  return removed;
-}
 const boardEmpty=()=>grid.every(row=>!row||row.every(cell=>!cell));
-
 /** Lands the flying bubble, pops clusters, then checks for a cleared or lost board. */
 function settle(){
-  const s=snap(flying.x,flying.y);
-  if(!grid[s.row])grid[s.row]=[];
-  grid[s.row][s.col]=flying.color;
-  const cluster=findCluster(s.row,s.col,flying.color);
+  const s=snap(flying.x,flying.y);if(!grid[s.row])grid[s.row]=[];grid[s.row][s.col]=flying.color;const at=getPos(s.row,s.col);nudges=[{x:at.x,y:at.y,t:1}];
+  const cluster=flood([s],c=>c===flying.color);
   if(cluster.length>=3){
-    for(const c of cluster)grid[c.row][c.col]=null;
-    score+=cluster.length*10;
-    score+=removeFloating()*15;
-    Arcade.score(score);misses=0;
-  }else misses++;
+    cluster.map(c=>({...c,...getPos(c.row,c.col)})).sort((a,b)=>Math.hypot(a.x-at.x,a.y-at.y)-Math.hypot(b.x-at.x,b.y-at.y)).forEach((c,i)=>{grid[c.row][c.col]=null;pops.push({x:c.x,y:c.y,c:flying.color,t:-i*2.2,done:false});sound.pop(i)});
+    const loose=dropFloating(),gain=cluster.length*10+loose*15;score+=gain;window.score=score;Arcade.score(score);misses=0;texts.push({x:Math.max(60,Math.min(W-60,at.x)),y:at.y,text:'+'+gain,life:1.2,big:gain>=100});if(loose)sound.drop();
+  }else{misses++;sound.stick()}
   flying=null;
-  if(boardEmpty()){fillRows();misses=0;score+=100;Arcade.score(score);updateHud();return}   // cleared: fresh wave plus a bonus
-  if(misses>=MISS_LIMIT)pushRow();
-  {
-    const stale=col=>!grid.some(row=>row&&row.includes(col));
-    if(stale(shooter.color))shooter.color=randomColor();
-    if(stale(nextColor))nextColor=randomColor();
-  }
-  updateHud();
+  if(boardEmpty()){fillRows();misses=0;score+=100;Arcade.score(score);texts.push({x:W/2,y:H*.45,text:L('Alles ewech! +100','All clear! +100'),life:1.8,big:true});sound.clear()}   // cleared: fresh wave plus a bonus
+  else if(misses>=MISS_LIMIT)pushRow();
+  const stale=c=>!grid.some(row=>row&&row.includes(c));if(stale(shooter.color))shooter.color=randomColor();if(stale(nextColor))nextColor=randomColor();
   if(grid.some((row,r)=>r>=LOSE_ROW&&row&&row.some(Boolean)))endGame();
 }
-
-function shoot(){
-  if(flying||state!=='playing')return;
-  flying={x:W/2,y:SHOOTER_Y,vx:Math.cos(aimAngle)*SHOT_SPEED,vy:Math.sin(aimAngle)*SHOT_SPEED,color:shooter.color};
-  shooter.color=nextColor;
-  nextColor=randomColor();
+function shoot(){if(flying||state!=='playing')return;flying={x:W/2,y:SHOOTER_Y,vx:Math.cos(aimAngle)*SHOT_SPEED,vy:Math.sin(aimAngle)*SHOT_SPEED,color:shooter.color};shooter.color=nextColor;nextColor=randomColor();recoil=1;swap=1;sound.shoot()}
+/** One step of a flying bubble; true when it touches the top or another bubble. */
+function fly(b){
+  b.x+=b.vx;b.y+=b.vy;if(b.x<R){b.x=2*R-b.x;b.vx=Math.abs(b.vx)}if(b.x>W-R){b.x=2*(W-R)-b.x;b.vx=-Math.abs(b.vx)}if(b.y<R)return true;
+  for(let r=0;r<MAX_ROWS;r++)if(grid[r])for(let c=0;c<rowCols(r);c++)if(grid[r][c]){const p=getPos(r,c);if(Math.hypot(b.x-p.x,b.y-p.y)<R*2-2)return true}
+  return false;
 }
-function update(){
-  if(state!=='playing'||!flying)return;
-  flying.x+=flying.vx;flying.y+=flying.vy;
-  if(flying.x<R||flying.x>W-R)flying.vx*=-1;
-  if(flying.y<R){settle();return}
-  for(let r=0;r<MAX_ROWS;r++){if(!grid[r])continue;
-    for(let c=0;c<rowCols(r);c++){
-      if(!grid[r][c])continue;
-      let p=getPos(r,c);
-      if(Math.hypot(flying.x-p.x,flying.y-p.y)<R*2-2){settle();return}
-    }
-  }
+function runFrame(){
+  if(state==='paused')return;frame++;slide*=.86;if(slide<.3)slide=0;recoil*=.8;swap*=.82;
+  if(state==='playing'&&flying&&fly(flying))settle();
+  pops=pops.map(p=>({...p,t:p.t+1}));for(const p of pops)if(p.t>=0&&!p.done){p.done=true;for(let i=0;i<8;i++){const a=i*.785+Math.random()*.5,s=1.4+Math.random()*2.2;bits.push({x:p.x,y:p.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,s:1.6+Math.random()*2.6,c:p.c})}}pops=pops.filter(p=>p.t<11);
+  drops=drops.map(d=>({...d,x:d.x+d.vx,y:d.y+d.vy,vy:d.vy+.32})).filter(d=>d.y<VH);
+  bits=bits.map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,vx:b.vx*.95,vy:b.vy*.95-.03,life:b.life-.035})).filter(b=>b.life>0);
+  texts=texts.map(t=>({...t,y:t.y-.6,life:t.life-.018})).filter(t=>t.life>0);nudges=nudges.map(n=>({...n,t:n.t*.84})).filter(n=>n.t>.03);
 }
 
-function drawBubble(x,y,color,radius){
-  X.fillStyle=color;
-  X.beginPath();X.arc(x,y,radius,0,Math.PI*2);X.fill();
-  X.fillStyle='rgba(255,255,255,0.22)';
-  X.beginPath();X.arc(x-radius*0.25,y-radius*0.25,radius/3,0,Math.PI*2);X.fill();
+/* ---------- the reef: painted once ---------- */
+const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+let sea=null;
+function paintSea(){
+  sea=document.createElement('canvas');sea.width=C.width;sea.height=C.height;const g=sea.getContext('2d');g.setTransform(SC,0,0,SC,0,0);
+  const f=g.createLinearGradient(0,0,0,VH);f.addColorStop(0,'#35b6d8');f.addColorStop(.35,'#1583b8');f.addColorStop(.75,'#0c4f8a');f.addColorStop(1,'#0a3566');g.fillStyle=f;g.fillRect(0,0,VW,VH);
+  g.globalCompositeOperation='lighter';for(let i=0;i<9;i++){const x=(hash(i*3)*1.3-.15)*VW,w=30+hash(i)*70,l=VH*(.6+hash(i*7)*.35),q=g.createLinearGradient(0,0,0,l);q.addColorStop(0,'rgba(190,245,255,.2)');q.addColorStop(1,'rgba(190,245,255,0)');g.fillStyle=q;g.beginPath();g.moveTo(x,0);g.lineTo(x+w,0);g.lineTo(x+w*1.9-90,l);g.lineTo(x-110,l);g.fill()}g.globalCompositeOperation='source-over';
+  const rock=(base,amp,c,k)=>{g.fillStyle=c;g.beginPath();g.moveTo(0,VH);for(let x=0;x<=VW+8;x+=8)g.lineTo(x,VH-base-(.5+.5*Math.sin(x*.011+k))*amp-Math.sin(x*.037+k*2)*amp*.18);g.lineTo(VW,VH);g.fill()};rock(110,110,'rgba(10,66,116,.75)',1.2);rock(66,70,'rgba(8,50,96,.9)',4);
+  const sand=g.createLinearGradient(0,VH-60,0,VH);sand.addColorStop(0,'#d9c08a');sand.addColorStop(1,'#8d7a5c');g.fillStyle=sand;g.beginPath();g.moveTo(0,VH);for(let x=0;x<=VW+8;x+=8)g.lineTo(x,VH-40-Math.sin(x*.017)*8-Math.sin(x*.05)*2);g.lineTo(VW,VH);g.fill();
+  const coral=(x,y,s,c)=>{const br=(x,y,a,l,w,n)=>{const X2=x+Math.cos(a)*l,Y2=y+Math.sin(a)*l;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X2,Y2);g.stroke();if(n)for(const d of[-.45,.1,.55])br(X2,Y2,a+d,l*.72,w*.74,n-1)};g.lineCap='round';g.strokeStyle='rgba(0,20,50,.28)';br(x+3,y+2,-1.57,26*s,8*s,3);g.strokeStyle=c;br(x,y,-1.57,26*s,8*s,3)};
+  const weed=(x,y,h,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x-6,y);for(let t=0;t<=1;t+=.1)g.lineTo(x-6*(1-t)+Math.sin(t*7+x)*9*t,y-h*t);for(let t=1;t>=0;t-=.1)g.lineTo(x+6*(1-t)+Math.sin(t*7+x)*9*t+1,y-h*t);g.fill()};
+  const n=Math.ceil(VW/62);for(let i=0;i<=n;i++){const x=i*62+hash(i)*36,y=VH-30-hash(i*3)*8;if(Math.abs(x-VW/2)<80)continue;const k=hash(i*5);if(k<.42)coral(x,y,.75+hash(i*2)*.65,['#ff6f7d','#ff9f4a','#d65fd0','#ffc94d'][i%4]);else for(let j=0;j<3;j++)weed(x+j*13-13,y+4,60+hash(i*7+j)*90,['#2f9e62','#1f7d55','#57b85a'][j])}
+  for(let i=0;i<VW/26;i++){const x=hash(i*11)*VW,y=VH-20+hash(i*13)*14,r=2+hash(i*17)*4;g.fillStyle=['#efe0b8','#a99271','#c9b48a'][i%3];g.beginPath();g.ellipse(x,y,r*1.5,r,0,0,7);g.fill()}
+  /* the board: a clear pane of water between two posts of light */
+  g.translate(OX,OY);g.fillStyle='rgba(3,26,62,.34)';g.beginPath();g.roundRect(-3,-VH,W+6,VH+H+4,14);g.fill();g.strokeStyle='rgba(200,240,255,.38)';g.lineWidth=2;g.stroke();
+}
+const bubblePics=COLOURS.map(c=>{if(!c)return null;const k=4,s=R+3,q=document.createElement('canvas');q.width=q.height=s*2*k;const g=q.getContext('2d');g.scale(k,k);g.translate(s,s);const r=R-.7;
+  const f=g.createRadialGradient(-r*.3,-r*.35,r*.1,0,0,r);f.addColorStop(0,c[0]);f.addColorStop(.42,c[1]);f.addColorStop(.86,c[1]);f.addColorStop(1,c[2]);g.fillStyle=f;g.beginPath();g.arc(0,0,r,0,7);g.fill();
+  const b=g.createRadialGradient(r*.2,r*.55,1,r*.1,r*.4,r*.75);b.addColorStop(0,c[0]);b.addColorStop(1,c[0]+'00');g.globalAlpha=.75;g.fillStyle=b;g.beginPath();g.arc(0,0,r*.95,0,7);g.fill();g.globalAlpha=1;
+  const h=g.createLinearGradient(0,-r*.9,0,-r*.05);h.addColorStop(0,'rgba(255,255,255,.95)');h.addColorStop(1,'rgba(255,255,255,.05)');g.fillStyle=h;g.beginPath();g.ellipse(-r*.12,-r*.5,r*.58,r*.36,-.25,0,7);g.fill();g.fillStyle='rgba(255,255,255,.85)';g.beginPath();g.arc(r*.46,r*.44,r*.09,0,7);g.fill();g.strokeStyle=c[2];g.globalAlpha=.55;g.lineWidth=.9;g.beginPath();g.arc(0,0,r,0,7);g.stroke();return q});
+const bubble=(x,y,c,k=1)=>{const s=(R+3)*k;X.drawImage(bubblePics[c],x-s,y-s,s*2,s*2)};
+const word=(t,x,y,size,align='left',c='#fff')=>{X.font='800 '+size+'px '+FONT;X.textAlign=align;X.lineWidth=size*.18;X.lineJoin='round';X.strokeStyle='rgba(3,24,58,.75)';X.strokeText(t,x,y);X.fillStyle=c;X.fillText(t,x,y)};
+const FISH=[0,1,2,3,4].map(i=>({y:.16+hash(i*3)*.6,v:.35+hash(i*5)*.5,s:.7+hash(i*7)*.7,d:i%2?1:-1,c:['#ffb03a','#ff6f61','#f7e05a','#7de0d2','#ff9ad5'][i],o:hash(i*9)*900}));
+function drawFish(f){const span=VW+160,p=((frame*f.v+f.o)%span),x=f.d>0?p-80:span-p-80,y=VH*f.y+Math.sin(frame*.02+f.o)*8,w=Math.sin(frame*.16+f.o)*.35;X.save();X.translate(x,y);X.scale(f.d*f.s,f.s);X.globalAlpha=.8;X.fillStyle=f.c;X.beginPath();X.moveTo(-15,0);X.lineTo(-27,-9+w*8);X.lineTo(-24,w*4);X.lineTo(-27,9+w*8);X.fill();X.beginPath();X.ellipse(0,0,18,9.5,0,0,7);X.fill();X.fillStyle='rgba(255,255,255,.6)';X.fillRect(1,-8.6,3.4,17.2);X.fillStyle='#fff';X.beginPath();X.arc(11,-2,3,0,7);X.fill();X.fillStyle='#10233f';X.beginPath();X.arc(11.8,-2,1.6,0,7);X.fill();X.restore()}
+/** The way the shot will go, also after a wall. */
+function drawAim(){
+  if(flying||state!=='playing')return;const b={x:W/2,y:SHOOTER_Y,vx:Math.cos(aimAngle)*SHOT_SPEED,vy:Math.sin(aimAngle)*SHOT_SPEED},off=(frame*.12)%3;for(let i=0;i<130;i++){const hit=fly(b);if(i>3&&(i+3-Math.floor(off))%3===0){X.fillStyle=`rgba(255,255,255,${Math.max(.18,.85-i*.012)})`;X.beginPath();X.arc(b.x,b.y,2.6,0,7);X.fill()}if(hit){const s=snap(b.x,b.y),p=getPos(s.row,s.col);X.strokeStyle='rgba(255,255,255,.75)';X.lineWidth=1.8;X.beginPath();X.arc(p.x,p.y,R-2,0,7);X.stroke();break}}
 }
 function draw(){
-  X.fillStyle=COLOR.bg;X.fillRect(0,0,W,H);
-  // danger line
-  const lineY=getPos(LOSE_ROW,0).y-R;
-  X.strokeStyle=COLOR.border;X.lineWidth=1;X.setLineDash([6,6]);
-  X.beginPath();X.moveTo(0,lineY);X.lineTo(W,lineY);X.stroke();X.setLineDash([]);
-  for(let r=0;r<MAX_ROWS;r++){if(!grid[r])continue;
-    for(let c=0;c<rowCols(r);c++){
-      if(!grid[r][c])continue;
-      let p=getPos(r,c);
-      drawBubble(p.x,p.y,grid[r][c],R-1);
-    }
-  }
-  if(flying)drawBubble(flying.x,flying.y,flying.color,R-1);
-  // aim line
-  X.strokeStyle='rgba(232,232,240,0.28)';X.setLineDash([5,5]);X.lineWidth=1.5;
-  X.beginPath();X.moveTo(W/2,SHOOTER_Y);
-  X.lineTo(W/2+Math.cos(aimAngle)*150,SHOOTER_Y+Math.sin(aimAngle)*150);X.stroke();
-  X.setLineDash([]);
-  drawBubble(W/2,SHOOTER_Y,shooter.color,R);
-  drawBubble(W/2+50,SHOOTER_Y+5,nextColor,R*0.7);
-  X.fillStyle=COLOR.muted;X.font='700 11px '+FONT;X.textAlign='center';
-  X.fillText(L('NÄCHST','NEXT'),W/2+50,SHOOTER_Y+25);
+  if(!sea)paintSea();X.setTransform(1,0,0,1,0,0);X.drawImage(sea,0,0);X.setTransform(SC,0,0,SC,0,0);for(const f of FISH)drawFish(f);X.fillStyle='rgba(220,245,255,.35)';for(let i=0;i<16;i++){const y=VH-((frame*(.4+hash(i)*.5)+hash(i*3)*VH)%VH);X.beginPath();X.arc(hash(i*5)*VW+Math.sin(frame*.03+i)*6,y,1.5+hash(i*7)*3,0,7);X.fill()}
+  X.setTransform(SC,0,0,SC,OX*SC,OY*SC);const line=getPos(LOSE_ROW,0).y-R,low=grid.reduce((m,row,r)=>row&&row.some(Boolean)?r:m,0),near=Math.max(0,Math.min(1,(low-LOSE_ROW+4)/3));
+  X.strokeStyle=`rgba(255,${200-near*110|0},${200-near*100|0},${.35+near*.4+(near?Math.sin(frame*.12)*.2:0)})`;X.lineWidth=2;X.setLineDash([7,8]);X.beginPath();X.moveTo(6,line);X.lineTo(W-6,line);X.stroke();X.setLineDash([]);
+  drawAim();
+  X.save();X.beginPath();X.rect(-3,-OY,W+6,VH);X.clip();for(let r=0;r<MAX_ROWS;r++)if(grid[r])for(let c=0;c<rowCols(r);c++)if(grid[r][c]){const p=getPos(r,c);let dx=0,dy=-slide;for(const n of nudges){const a=p.x-n.x,b=p.y-n.y,d=Math.hypot(a,b);if(d>1&&d<95){const k=n.t*(1-d/95)*7/d;dx+=a*k;dy+=b*k}}bubble(p.x+dx,p.y+dy,grid[r][c])}X.restore();
+  for(const d of drops)bubble(d.x,d.y,d.c);for(const p of pops){if(p.t<0){bubble(p.x,p.y,p.c);continue}const k=p.t/11;X.globalAlpha=1-k;bubble(p.x,p.y,p.c,1+k*.55);X.strokeStyle='#fff';X.lineWidth=2.4*(1-k);X.beginPath();X.arc(p.x,p.y,R*(1+k*.9),0,7);X.stroke();X.globalAlpha=1}
+  for(const b of bits){X.globalAlpha=b.life;X.fillStyle=COLOURS[b.c][0];X.beginPath();X.arc(b.x,b.y,b.s,0,7);X.fill()}X.globalAlpha=1;
+  if(flying)bubble(flying.x,flying.y,flying.color);
+  /* the shooter: a brass tube in a shell */
+  const x=W/2,y=SHOOTER_Y;X.fillStyle='rgba(0,16,44,.35)';X.beginPath();X.ellipse(x,y+27,58,9,0,0,7);X.fill();X.save();X.translate(x,y);X.rotate(aimAngle+Math.PI/2);X.translate(0,recoil*7);const b=X.createLinearGradient(-22,0,22,0);b.addColorStop(0,'#8a5a12');b.addColorStop(.3,'#ffe08a');b.addColorStop(.6,'#d99a2b');b.addColorStop(1,'#7a4a0c');X.fillStyle=b;X.beginPath();X.roundRect(-20,-40,8,50,3);X.roundRect(12,-40,8,50,3);X.fill();X.beginPath();X.roundRect(-23,-44,12,9,3);X.roundRect(11,-44,12,9,3);X.fill();X.restore();
+  if(!flying||swap<.9)bubble(x,y,shooter.color,1-swap*.4);
+  const s=X.createRadialGradient(x,y+40,6,x,y+24,58);s.addColorStop(0,'#fff0e4');s.addColorStop(.6,'#ff9f8f');s.addColorStop(1,'#c8505c');X.fillStyle=s;X.beginPath();X.moveTo(x-48,y+8);for(let i=0;i<=8;i++){const a=Math.PI-i*Math.PI/8;X.quadraticCurveTo(x+Math.cos(a+.2)*56,y+12+Math.sin(a+.2)*29,x+Math.cos(a)*50,y+10+Math.sin(a)*24)}X.quadraticCurveTo(x,y+27,x-48,y+8);X.fill();X.strokeStyle='rgba(140,40,56,.5)';X.lineWidth=1.4;for(let i=1;i<8;i++){const a=Math.PI-i*Math.PI/8;X.beginPath();X.moveTo(x+Math.cos(a)*24,y+17+Math.sin(a)*3);X.lineTo(x+Math.cos(a)*50,y+10+Math.sin(a)*24);X.stroke()}
+  bubble(x+84-swap*30,y+10,nextColor,.72);X.font='700 11px '+FONT;X.textAlign='center';X.fillStyle='rgba(255,255,255,.9)';X.fillText(L('Nächst','Next'),x+84,y+34);
+  /* one lamp per miss that is left before a new row comes */
+  for(let i=0;i<MISS_LIMIT;i++){const on=i<MISS_LIMIT-misses,a=x-132+i*13;X.fillStyle=on?'#fff3b0':'rgba(255,255,255,.18)';X.beginPath();X.arc(a,y+10,4.4,0,7);X.fill()}X.fillStyle='rgba(255,255,255,.9)';X.fillText(L('Nei Rei','New row'),x-99.5,y+34);
+  for(const t of texts){X.globalAlpha=Math.min(1,t.life*2);word(t.text,t.x,t.y,t.big?30:20,'center',t.big?'#fff3a0':'#fff')}X.globalAlpha=1;if(state!=='ready')word(score,8,-12,28);
 }
-function runFrame(){update();draw()}
 
-function aimAt(e){
-  const p=toBoard(e);
-  aimAngle=Math.atan2(p.y-SHOOTER_Y,p.x-W/2);
-  aimAngle=Math.max(-Math.PI+AIM_LIMIT,Math.min(-AIM_LIMIT,aimAngle));
-}
-C.addEventListener('pointermove',aimAt);
-C.addEventListener('pointerdown',e=>{if(e.button!==0)return;aimAt(e);shoot()});
+/* ---------- sound ---------- */
+let AC=null,muted=false;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type='sine',wait=0){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const sound={shoot:()=>tone(240,520,.12,.06),stick:()=>tone(300,220,.06,.05),pop:i=>tone(420+Math.min(i,12)*60,900+Math.min(i,12)*70,.08,.07,'sine',i*.036),drop:()=>tone(700,160,.45,.05,'sine',.1),row:()=>tone(150,90,.25,.07,'triangle'),clear:()=>[523,659,784,1047].forEach((f,i)=>tone(f,f,.18,.05,'triangle',i*.09)),lose:()=>[330,262,196].forEach((f,i)=>tone(f,f*.94,.26,.06,'triangle',i*.2))};
+
+/* finger: hold to aim, let go to shoot. Mouse: move to aim, click to shoot */
+function aimAt(e){const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*VW-OX-W/2,y=(e.clientY-r.top)/r.height*VH-OY-SHOOTER_Y,a=Math.atan2(Math.min(y,-1),x);aimAngle=Math.max(-Math.PI+AIM_LIMIT,Math.min(-AIM_LIMIT,a))}
+let held=null;
+C.addEventListener('pointermove',e=>{if(held===null?e.pointerType==='mouse':e.pointerId===held)aimAt(e)});
+C.addEventListener('pointerdown',e=>{if(e.button!==0||held!==null||state!=='playing')return;held=e.pointerId;C.setPointerCapture?.(e.pointerId);aimAt(e)});
+C.addEventListener('pointerup',e=>{if(e.pointerId!==held)return;held=null;aimAt(e);shoot()});
+C.addEventListener('pointercancel',()=>{held=null});
 const GAME_KEYS=new Set([' ','ArrowLeft','ArrowRight']);
 document.addEventListener('keydown',e=>{
-  if(GAME_KEYS.has(e.key))e.preventDefault();
-  if(state!=='playing')return;
-  if(e.key===' ')shoot();
-  if(e.key==='ArrowLeft'||e.key==='a')aimAngle=Math.max(-Math.PI+AIM_LIMIT,aimAngle-AIM_KEY_STEP);
-  if(e.key==='ArrowRight'||e.key==='d')aimAngle=Math.min(-AIM_LIMIT,aimAngle+AIM_KEY_STEP);
+  if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}if(state!=='playing')return;if(GAME_KEYS.has(e.key))e.preventDefault();const k=e.key.toLowerCase();
+  if(e.key===' ')shoot();if(e.key==='ArrowLeft'||k==='a')aimAngle=Math.max(-Math.PI+AIM_LIMIT,aimAngle-AIM_KEY_STEP);if(e.key==='ArrowRight'||k==='d')aimAngle=Math.min(-AIM_LIMIT,aimAngle+AIM_KEY_STEP);
 });
 Arcade.onRestart(startGame);
-init();
-fitCanvas();
-showPanel({title:'Bubble Shooter',body:L('Tipp oder klick fir ze zilen a schéissen, oder lenk mat ← → a schéiss mat Space. Setz dräi oder méi vun enger Faarf zesummen, da platzen se.','Tap or click to aim and shoot, or steer with ← → and fire with Space. Match three or more of a colour to pop them.'),label:L('Spillen','Play'),action:startGame});
+init();new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);fitCanvas();
+showPanel({title:'Bubble Shooter',body:L("Hal de Fanger drop fir ze zilen a looss lass fir ze schéissen. Mat der Maus klicks du, op der Tastatur huels du ← → a Space. Dräi Bulle vun enger Faarf platzen.",'Hold your finger down to aim and let go to shoot. With a mouse just click, on a keyboard use ← → and Space. Three bubbles of one colour pop.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
 </body>
