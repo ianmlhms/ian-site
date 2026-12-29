@@ -72,7 +72,7 @@ const GAMES = [
   { name: "reaction", url: "/pb/reaction.html", lb: "Reaktiounszäit", en: "Reaction Time", full: true },
   { name: "word-scramble", url: "/pb/word-scramble.html", lb: "Wierder sortéieren", en: "Word Unscramble", full: true, sentence: true,
     after: async (page) => { await page.click("#playBtn"); await page.waitForTimeout(300); return visibleText(page); } },
-  { name: "chill-drive", url: "/pb/chill-drive.html", lb: "VERKÉIER", en: "TRAFFIC", wait: 3000 },
+  { name: "chill-drive", url: "/pb/chill-drive.html", lb: "Zen, ouni Verkéier", en: "Zen, no traffic", wait: 3000 },
   { name: "drive-mad", url: "/pb/drive-mad.html", lb: "STUNT-FOERER", en: "STUNT DRIVER", wait: 3000, full: true },
   { name: "towerdefense", url: "/pb/towerdefense.html", lb: "Schluechtfelder", en: "Battlefields", wait: 2500, full: true },
   { name: "cookie-clicker", url: "/pb/cookie-clicker.html", lb: "Kichelcher", en: "cookies", wait: 2000, full: true },

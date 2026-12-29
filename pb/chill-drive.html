@@ -5,81 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>3D Cruiser - Arcade</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%}
-body{background:#1a2a3a;font-family:'Segoe UI',sans-serif;overflow:hidden}
-canvas{display:block;width:100vw;height:100vh}
-#hud{position:absolute;top:12px;left:0;right:0;display:flex;justify-content:center;gap:22px;color:#fff;z-index:10;text-align:center;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-#hud .v{font-size:24px;font-weight:bold;color:#66ccff}
-#hud .l{font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:1px}
-#hud .v.st{color:#ffcc66}
-#hud .v.lv{color:#ff8888;letter-spacing:2px}
-#mm{position:absolute;top:10px;left:12px;z-index:11;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:17px;width:44px;height:44px;border-radius:10px;cursor:pointer}
-#mute{position:absolute;top:10px;right:12px;z-index:11;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:17px;width:44px;height:44px;border-radius:10px;cursor:pointer}
-#pop{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:min(5vw,30px);font-weight:bold;z-index:12;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.5);transition:opacity .2s}
-#flash{position:absolute;inset:0;background:#ff5050;opacity:0;z-index:9;pointer-events:none}
-#ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:rgba(8,14,26,.82);z-index:20;color:#fff;text-align:center;padding:16px;overflow-y:auto}
-#ov h1{font-size:min(10vw,40px);color:#66ccff;margin-bottom:8px}
-#ov .sub{font-size:15px;opacity:.85;margin-bottom:16px;line-height:1.55}
-#modes,#gfxRow{display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap;align-items:center}
-#gfxRow .gl{color:#fff;font-size:13px;opacity:.8}
-#gfxRow .mode{min-height:40px;padding:6px 14px;font-size:13px;font-weight:bold;border-radius:24px;cursor:pointer;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);color:#fff}
-#gfxRow .mode.on{background:#9be89b;color:#0e1a2a;border-color:transparent}
-#modes .mode{min-height:44px;padding:9px 20px;font-size:14px;font-weight:bold;border-radius:24px;cursor:pointer;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);color:#fff}
-#modes .mode.on{background:#9be89b;color:#0e1a2a;border-color:transparent}
-#envs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
-#envs button,#ov button.big{padding:13px 24px;font-size:16px;border:none;border-radius:10px;cursor:pointer;font-weight:bold;color:#0e1a2a}
-#envs button:active,#ov button.big:active{transform:scale(.96)}
-#e0{background:#8fd67a}#e1{background:#ffb37a}#e2{background:#7ab8ff}
-#ov button.big{font-size:19px;background:#66ccff}
-#lvlt{font-size:13px;opacity:.7;margin:20px 0 10px}
-#lvls{display:grid;grid-template-columns:repeat(5,52px);gap:8px}
-#lvls button{width:52px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:bold;cursor:pointer}
-#lvls button.done{background:rgba(102,204,255,.28);border-color:#66ccff}
-#lvls button:disabled{opacity:.3;cursor:default}
-.hidden{display:none!important}
-button{touch-action:manipulation}
-#ov button:focus-visible,#mm:focus-visible,#mute:focus-visible{outline:3px solid #fff;outline-offset:2px}
-/* standalone: the shared top bar covers the top 57px, so keep the HUD and its buttons below it and let the canvas fill the whole screen */
-.arcade-bar ~ canvas{position:fixed;top:0;left:0}
-.arcade-bar ~ #hud{top:69px}
-.arcade-bar ~ #mm,.arcade-bar ~ #mute{top:67px}
-/* tokenized: light + dark (Gitter-dark, Nov 2026) */
+/* Gitter look: paper / ink / ONE green, hairlines, radius 0, Geist. On the 3D road: white with a dark outline. */
 :root{--g-paper:#f6f6f3;--g-white:#fcfcfa;--g-ink:#16171a;--g-muted:#62656a;--g-green:#1f7a4d;--g-danger:#a32121;--g-board:#fbfbf8;--g-s1:#e9e9e3;--g-s2:#dfdfd8;--g-s3:#f4f4ef;--g-soft:rgba(22,23,26,.14);--g-soft2:rgba(22,23,26,.3);--g-veil:rgba(246,246,243,.95);--g-on-green:#fff;}
 html[data-theme="dark"]{--g-paper:#121314;--g-white:#1a1b1d;--g-ink:#ececea;--g-muted:#9a9b98;--g-green:#3fae76;--g-danger:#e5645f;--g-board:#17181a;--g-s1:#26272b;--g-s2:#2e2f33;--g-s3:#1d1e21;--g-soft:rgba(236,236,234,.14);--g-soft2:rgba(236,236,234,.3);--g-tint:rgba(236,236,234,.05);--g-veil:rgba(18,19,20,.95);--g-on-green:#07140d;color-scheme:dark}
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]){--g-paper:#121314;--g-white:#1a1b1d;--g-ink:#ececea;--g-muted:#9a9b98;--g-green:#3fae76;--g-danger:#e5645f;--g-board:#17181a;--g-s1:#26272b;--g-s2:#2e2f33;--g-s3:#1d1e21;--g-soft:rgba(236,236,234,.14);--g-soft2:rgba(236,236,234,.3);--g-tint:rgba(236,236,234,.05);--g-veil:rgba(18,19,20,.95);--g-on-green:#07140d;color-scheme:dark}}
-/* Gitter look (Nov 2026): paper / ink / ONE green, hairlines, radius 0, Geist. HUD on the 3D road = white with a dark outline. */
 @font-face{font-family:"Geist";font-style:normal;font-weight:400 800;font-display:swap;src:url("/assets/fonts/geist-latin.woff2") format("woff2")}
 @font-face{font-family:"Geist Mono";font-style:normal;font-weight:500;font-display:swap;src:url("/assets/fonts/geist-mono-500-latin.woff2") format("woff2")}
 :root{--g-tint:rgba(22,23,26,.05);--halo:0 0 2px #000,0 0 3px #000a,0 1px 5px #0009}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%}
 body,button{font-family:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-body{background:var(--g-paper)}
-#hud{text-shadow:var(--halo)}
-/* on the 3D scene: always white with the dark outline (--g-on-green turns near-black in dark mode and vanished into the halo) */
-#hud .v,#hud .v.st,#hud .v.lv{color:#fff;font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-weight:500;letter-spacing:0}
-#hud .l{opacity:.95;font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-weight:500;letter-spacing:.06em}
-#mm,#mute{background:var(--g-white);border:1px solid var(--g-ink);color:var(--g-ink);border-radius:0}
-#mm:hover,#mute:hover{border-color:var(--g-green);color:var(--g-green)}
-#pop{text-shadow:var(--halo);color:#fff}
-#ov{background:var(--g-veil);color:var(--g-ink)}
-#ov h1{color:var(--g-ink);font-weight:800;letter-spacing:-.04em}
-#ov .sub{color:var(--g-muted);opacity:1}
-#modes .mode,#gfxRow .mode{border-radius:0;background:var(--g-white);border:1px solid var(--g-soft);color:var(--g-ink);font-weight:600}
-#gfxRow .gl{color:var(--g-muted)}
-#modes .mode:hover,#gfxRow .mode:hover{border-color:var(--g-ink)}
-#modes .mode.on,#gfxRow .mode.on{background:var(--g-ink);color:var(--g-paper);border-color:var(--g-ink)}
-#envs button,#ov button.big{border-radius:0;font-weight:700;color:var(--g-ink);background:var(--g-white);border:1px solid var(--g-ink)}
-#e0,#e1,#e2{background:var(--g-white)}
-#envs button:hover,#ov button.big:hover{border-color:var(--g-green);color:var(--g-green)}
-#ov button.big{background:var(--g-green);border-color:var(--g-green);color:var(--g-on-green);font-size:18px}
-#ov button.big:hover{background:var(--g-ink);border-color:var(--g-ink);color:var(--g-paper)}
-#goMenu{background:var(--g-white)!important;color:var(--g-ink)!important;border:1px solid var(--g-ink)!important}
-#goMenu:hover{border-color:var(--g-green)!important;color:var(--g-green)!important}
-#lvlt{color:var(--g-muted);opacity:1;font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-weight:500}
-#lvls button{border-radius:0;background:var(--g-white);border:1px solid var(--g-soft);color:var(--g-ink)}
-#lvls button.done{background:var(--g-tint);border-color:var(--g-green);color:var(--g-green)}
-#ov button:focus-visible,#mm:focus-visible,#mute:focus-visible{outline:2px solid var(--g-green)}
-#ov{justify-content:flex-start}#ov>*{flex-shrink:0}#ov>:first-child{margin-top:auto}#ov>:last-child{margin-bottom:auto} /* centred, but the top stays reachable when the menu is taller than the screen */
+body{background:var(--g-paper);overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+button{touch-action:manipulation;cursor:pointer;border-radius:0;color:var(--g-ink);background:var(--g-white);border:1px solid var(--g-soft2)}
+button:hover{border-color:var(--g-ink)}
+button:focus-visible{outline:2px solid var(--g-green);outline-offset:2px}
+.hidden{display:none!important}
+#hud{position:absolute;top:12px;left:64px;right:64px;display:flex;justify-content:center;align-items:flex-start;gap:clamp(16px,3.4vw,40px);color:#fff;z-index:10;text-align:center;pointer-events:none;text-shadow:var(--halo)}
+#hud .v{font:500 24px/1.1 "Geist Mono",ui-monospace,Menlo,monospace;white-space:nowrap}
+#hud .l{font:500 11px/1.4 "Geist Mono",ui-monospace,Menlo,monospace;white-space:nowrap}
+#hud .dots{letter-spacing:2px;font-size:19px;line-height:1.39}
+.speed{min-width:148px;text-align:left}
+.speed .v{display:inline-block;min-width:3ch;text-align:right;font-size:34px!important;line-height:.9!important}
+.speed .unit{font-size:12px;margin:0 10px 0 5px}
+.speed .gear{font:500 20px/1 "Geist Mono",ui-monospace,Menlo,monospace}
+.revs{height:4px;margin-top:6px;background:rgba(0,0,0,.4)}
+.revs i{display:block;height:100%;background:#fff;transform-origin:0 50%;transform:scaleX(.1)}
+#bend{position:absolute;top:76px;left:50%;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;background:#f7c531;color:#16171a;pointer-events:none}
+#bend b{font:500 24px/1 "Geist Mono",ui-monospace,Menlo,monospace}
+#bend.left svg{transform:scaleX(-1)}
+#mm{position:absolute;top:10px;left:12px;z-index:11;width:44px;height:44px;border-color:var(--g-ink);display:grid;place-items:center}
+#mm:hover{border-color:var(--g-green);color:var(--g-green)}
+#pop{position:absolute;top:27%;left:0;right:0;text-align:center;font-size:min(5vw,28px);font-weight:700;z-index:12;pointer-events:none;text-shadow:var(--halo);color:#fff;opacity:0}
+#flash{position:absolute;inset:0;background:#ff5050;opacity:0;z-index:9;pointer-events:none}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:14px;background:var(--g-veil);z-index:20;color:var(--g-ink);text-align:center;padding:16px;overflow-y:auto}
+#ov>*{flex-shrink:0}
+#ov h1{font-size:min(10vw,44px);font-weight:800;letter-spacing:-.04em;line-height:1.05}
+#ov .sub{font-size:15px;color:var(--g-muted);line-height:1.55;max-width:62ch;text-wrap:balance}
+#ov .sub b{color:var(--g-ink)}
+.stars{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;font-size:17px}.stars .ok{color:var(--g-ink);font-weight:600}
+#modes,#gfxRow{display:flex;justify-content:center;flex-wrap:wrap;align-items:center}
+#modes .mode,#gfxRow .mode{min-height:44px;padding:8px 18px;font-size:14px;font-weight:600;margin-left:-1px}
+#gfxRow .mode{min-height:40px;padding:6px 14px;font-size:13px}
+#gfxRow .gl{color:var(--g-muted);font-size:13px;margin-right:12px}
+.mode.on{background:var(--g-ink);color:var(--g-paper);border-color:var(--g-ink)}
+#envs{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:12px;width:100%;justify-content:center}
+#envs button{padding:0;font-size:16px;font-weight:700;text-align:left;border-color:var(--g-ink)}
+#envs img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;border-bottom:1px solid var(--g-ink)}
+#envs span{display:block;padding:10px 12px}
+#envs button:hover{border-color:var(--g-green);color:var(--g-green)}
+#go{padding:13px 28px;font-size:18px;font-weight:700;background:var(--g-green);border-color:var(--g-green);color:var(--g-on-green)}
+#go:hover{background:var(--g-ink);border-color:var(--g-ink);color:var(--g-paper)}
+#goMenu{padding:12px 24px;font-size:16px;font-weight:600;border-color:var(--g-ink)}
+#lvlt{color:var(--g-muted);font-size:14px;margin-top:4px}
+#lvls{display:grid;grid-template-columns:repeat(10,52px);gap:6px}
+#lvls button{height:48px;font-size:15px;font-weight:700;line-height:1.1}
+#lvls small{display:block;height:12px;font-size:11px;font-weight:500;color:var(--g-green)}
+#lvls button:disabled{opacity:.38;cursor:default;border-color:var(--g-soft)}
+@media(max-width:620px){#lvls{grid-template-columns:repeat(5,52px)}#envs span{padding:8px;font-size:14px}#hud{left:10px;right:10px;top:62px;gap:0;justify-content:space-between}.speed{min-width:108px}#hud .v{font-size:17px}#hud .l{font-size:10px}#hud .dots{font-size:14px;letter-spacing:1px;line-height:1.35}.speed .v{font-size:27px!important}.speed .unit{margin:0 6px 0 3px}#gfxRow .mode{padding:6px 9px}#gfxRow .gl{margin-right:8px}#bend{top:124px}}
+@media(max-height:560px){#ov{gap:9px}#envs{grid-template-columns:repeat(3,minmax(0,150px))}}
+/* standalone: the shared top bar covers the top 57px, so the numbers and buttons sit below it and the picture fills the whole screen */
+.arcade-bar ~ canvas{position:fixed;top:0;left:0}
+.arcade-bar ~ #hud{top:69px}.arcade-bar ~ #bend{top:134px}
+.arcade-bar ~ #mm{top:67px}
+.arcade-bar ~ #ov{padding-top:73px}
+@media(max-width:620px){.arcade-bar ~ #hud{top:120px}.arcade-bar ~ #bend{top:184px}}
 </style>
 <script src="/lang.js"></script>
 <script src="/pb/arcade-kit.js?v=61" data-arcade-id="chill-drive" data-arcade-title="3D Cruiser"></script>
@@ -87,189 +77,106 @@ body{background:var(--g-paper)}
 </head>
 <body>
 <canvas id="c" role="img" aria-label="3D-Cruiser-Spillansiicht" data-en-aria="3D Cruiser game view"></canvas>
-<div id="hud">
-<div><div class="v" id="spd">0</div><div class="l">km/h</div></div>
-<div><div class="v" id="dist">0</div><div class="l" data-en="Metres">Meter</div></div>
-<div><div class="v st" id="style">0</div><div class="l" data-en="Style">Stil</div></div>
-<div><div class="v lv" id="lives">♥♥♥♥♥</div><div class="l" data-en="Crashes">Onfäll</div></div>
-<div><div class="v" id="prog">—</div><div class="l" id="progl" data-en="Mode">Modus</div></div>
+<div id="hud" class="hidden">
+<div class="speed"><div><span class="v" id="spd">0</span><span class="unit">km/h</span><span class="gear" id="gear" title="Gank" data-en-title="Gear">N</span></div><div class="revs"><i id="rev"></i></div></div>
+<div><div class="v" id="pts">0</div><div class="l" data-en="Points">Punkten</div></div>
+<div id="livesBox"><div class="v dots" id="lives">●●●●●</div><div class="l" data-en="Crashes left">Onfäll iwwreg</div></div>
+<div id="progBox"><div class="v" id="prog">0 %</div><div class="l" id="progl">Level</div></div>
 </div>
+<div id="bend" class="hidden" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M7 21v-8a5 5 0 0 1 5-5h6M14 3.5 18.5 8 14 12.5" fill="none" stroke="currentColor" stroke-width="3"/></svg><b id="bendV">120</b></div>
 <div id="pop"></div><div id="flash"></div>
-<button id="mute" class="hidden" type="button" aria-label="Toun aus" data-en-aria="Sound off">🔊</button>
-<button id="mm" class="hidden" type="button" title="Menü" aria-label="Menü" data-en-title="Menu" data-en-aria="Menu">☰</button>
+<button id="mm" class="hidden" type="button" title="Menü" aria-label="Menü" data-en-title="Menu" data-en-aria="Menu"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 <div id="ov" role="dialog" aria-modal="true" aria-labelledby="ovh">
-<h1 id="ovh">🛣️ 3D Cruiser</h1>
-<div class="sub" id="ovp">Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Knapp Iwwerhuele ginn Stilpunkten. Feiler: ↑↓ Tempo · ←→ lenken</div>
+<h1 id="ovh">3D Cruiser</h1>
+<div class="sub" id="ovp"></div>
 <div id="modes">
-<button id="mTraffic" class="mode on" type="button" aria-pressed="true"><span aria-hidden="true">🚗</span> <span data-en="TRAFFIC">VERKÉIER</span></button>
-<button id="mZen" class="mode" type="button" aria-pressed="false"><span aria-hidden="true">🧘</span> <span data-en="ZEN — no traffic">ZEN — ouni Verkéier</span></button>
+<button id="mTraffic" class="mode on" type="button" aria-pressed="true" data-en="Traffic">Verkéier</button>
+<button id="mZen" class="mode" type="button" aria-pressed="false" data-en="Zen, no traffic">Zen, ouni Verkéier</button>
 </div>
 <div id="envs">
-<button id="e0" type="button"><span aria-hidden="true">🌄</span> <span data-en="MEADOWS">WIESEN</span></button>
-<button id="e1" type="button"><span aria-hidden="true">🏜️</span> <span data-en="DESERT">WÜÜST</span></button>
-<button id="e2" type="button"><span aria-hidden="true">🌃</span> <span data-en="NEON NIGHT">NEON-NUECHT</span></button>
+<button id="e0" type="button"><img src="/pb/thumbs/cruise-meadow.webp" width="320" height="200" alt=""><span data-en="Meadows">Wiesen</span></button>
+<button id="e1" type="button"><img src="/pb/thumbs/cruise-desert.webp" width="320" height="200" alt=""><span data-en="Desert">Wüüst</span></button>
+<button id="e2" type="button"><img src="/pb/thumbs/cruise-night.webp" width="320" height="200" alt=""><span data-en="Neon night">Neon-Nuecht</span></button>
 </div>
-<button class="big" id="go" type="button" style="display:none">Nach eng Kéier</button>
-<button class="big" id="goMenu" type="button" style="margin-top:10px;background:rgba(255,255,255,.18);color:#fff"><span aria-hidden="true">🏠</span> <span data-en="MAIN MENU">HAAPTMENÜ</span></button>
-<div id="gfxRow" role="group" aria-label="Grafik" data-en-aria="Graphics"></div>
-<div id="lvlt" data-en="— or try 20 levels (reach the finish, max. 5 crashes) —">— oder probéier 20 Level (komm ant Zil, max. 5 Onfäll) —</div>
+<button class="big hidden" id="go" type="button">Nach eng Kéier</button>
+<button class="hidden" id="goMenu" type="button" data-en="Main menu">Haaptmenü</button>
+<div id="lvlt" data-en="20 levels: reach the finish and collect 3 stars">20 Level: fuer bis an d'Zil a sammel 3 Stären</div>
 <div id="lvls"></div>
+<div id="gfxRow" role="group" aria-label="Grafik" data-en-aria="Graphics"></div>
 </div>
 <script src="/assets/vendor/three/three-0.160.0.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"><\/script>')</script>
 <script src="/pb/lang-dom.js?v=3"></script>
+<script src="/pb/chill-drive-sim.js?v=1"></script>
 <script src="/pb/chill-drive-look.js?v=1"></script>
 <script>
 "use strict";
 const $=(id)=>document.getElementById(id);
 const EN=()=>!!window.SiteLang&&SiteLang.get()==='en';
 const T=(lb,en)=>EN()?en:lb;
-if(!window.THREE||!window.CruiseLook){
+if(!window.THREE||!window.CruiseLook||!window.CruiseSim){
   $('ovp').innerHTML=T('Den 3D-Moteur konnt net gelueden ginn — kuck deng Verbindung a lued d\'Säit nei.','The 3D engine could not load. Check your connection and reload the page.');
-  $('envs').style.display='none';$('modes').style.display='none';$('lvlt').style.display='none';
+  for(const id of ['envs','modes','lvlt'])$(id).classList.add('hidden');
   throw new Error('three.js failed to load');
 }
 
-/* ---------- world tuning (same simulation as the classic Chill Drive) ---------- */
-const SEGL=200, DRAW=90;
+/* ---------- settings: the rules of driving are in chill-drive-sim.js, everything one sees in chill-drive-look.js ---------- */
+const S=CruiseSim, SEG=S.SEG, CHUNK=128, KMH=3.6, MAX_CRASH=5, N_LEVELS=20, CRASH_PAUSE=1.5, WALL_CRASH=6.6;
+const PLAYER_COL=0xe0561f, CAR_COLS=[0xb3262b,0x2f6fb0,0xd9a441,0x5b6470,0x3f7d56,0xe9e9e6,0x23262b,0x9fb4c4];
+const PASS_GAP=2.6, CLOSE_GAP=0.95, PASS_PTS=25, JUMP_MIN=0.55, JUMP_PTS=60, PAR_SPEED=46;   // gaps in m between the two cars, times in s, par in m/s
 /* Grafik: the shared level (pb/gfx-quality.js; auto = low on iPads). The frame-time watchdog may drop it one step, never above the player's choice. */
 const GFX_ORDER=['low','medium','high'];
 let wdCap=null;
 const gfx=()=>{const l=window.ArcadeGfx?ArcadeGfx.level():'high';return wdCap&&GFX_ORDER.indexOf(wdCap)<GFX_ORDER.indexOf(l)?wdCap:l;};
 const gfxLow=()=>gfx()==='low';
 const gfxPR=()=>{const r=window.ArcadeGfx?ArcadeGfx.pixelRatio():Math.min(devicePixelRatio||1,2);const l=gfx();return Math.min(r,l==='low'?1:l==='medium'?1.5:2);};
-const MAXV=320, ACCEL=0.8, BRAKE=3.5, COAST=0.985, GRASS_CAP=55, GRASS_DRAG=0.95;
-const STEER_F=0.013, CENTRI=0.19, KMH=1.25, METER=50, GRADE_F=1.4, DOWN_MAX=1.12;
-const CAR_W=0.34, NEAR_W=0.8, INVULN=150, CAR_LEN=230, MAX_CRASH=5, N_LEVELS=20;
-const LANE_X=[-0.55,0,0.55], CAR_COLS=[0xb3262b,0x2f6fb0,0xd9a441,0x5b6470,0x3f7d56,0xe9e9e6,0x23262b,0x9fb4c4];
-/* 3D world scale: one segment = 4 m of road. TS slows simulation time so the
- * classic arcade numbers translate to a believable, controllable 3D speed. */
-const SEG_WLD=4, RH=7.6, CURVE_K=0.0075, Y_K=0.009, CHUNK=128, TS=0.22, MAX_HEADING=1.2, EXTEND_AT=700;
 
-/* ---------- the 3 endless worlds (their look: LOOKS in chill-drive-look.js, same order) ---------- */
-const ENVS=[
- {name:'Wiesen',traffic:10,vmin:55,vspan:55},
- {name:'Wüüst',traffic:12,vmin:60,vspan:60},
- {name:'Neon-Nuecht',traffic:14,vmin:65,vspan:60},
+/* ---------- the 3 worlds (same order as LOOKS in chill-drive-look.js); speeds of the traffic in m/s ---------- */
+const WORLDS=[
+ {lb:'Wiesen',en:'Meadows',traffic:10,vmin:15,vspan:14},
+ {lb:'Wüüst',en:'Desert',traffic:12,vmin:16,vspan:16},
+ {lb:'Neon-Nuecht',en:'Neon night',traffic:14,vmin:17,vspan:16},
 ];
-let ENV=ENVS[0];
-const ENV_EN={'Wiesen':'Meadows','Wüüst':'Desert','Neon-Nuecht':'Neon night'};
-const envName=(e)=>EN()?ENV_EN[e.name]||e.name:e.name;
+const CITY=2, worldName=(i)=>T(WORLDS[i].lb,WORLDS[i].en);
+const newSeed=()=>1+Math.floor(Math.random()*1e9);
+const endlessCfg=(w,seed)=>({...WORLDS[w],rand:S.rngFor(seed),curveMul:1,hillMul:1,city:w===CITY});
+const levelCfg=(n)=>({rand:S.rngFor(1234567+n*777),curveMul:1+n*0.025,hillMul:1+n*0.07,lenSegs:900+n*60,city:(n-1)%3===CITY,traffic:6+Math.floor(n*0.38),vmin:15+n*0.1,vspan:13});
 
-/* ---------- road generation (identical seeds/shape as before) ---------- */
-let segs=[],courseEnd=Infinity;
-const rngFor=(seed)=>{let s=seed>>>0;return ()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};};
-let genR=null,genCy=0;
-function addSec(n,curve,dh){
-  const base=segs.length,y0=genCy;
-  for(let i=0;i<n;i++){
-    const t=(i+1)/n;
-    segs.push({curve:curve*Math.sin(Math.PI*Math.min(1,(i/n)*1.15)),
-      y:y0+dh*(t*t*(3-2*t)),i:base+i});
-  }
-  genCy=y0+dh;
-}
-function pickSec(cm,hm){
-  const R=genR;
-  const r=R();
-  const dir=R()<0.5?-1:1, cdir=R()<0.5?-1:1;
-  if(r<0.24)addSec(60+R()*40|0,0,dir*R()*900*hm);
-  else if(r<0.46)addSec(45+R()*25|0,cdir*(1.6+R()*1.6)*cm,dir*R()*700*hm);
-  else if(r<0.62)addSec(40+R()*18|0,cdir*(3.4+R()*1.4)*cm,0);
-  else if(r<0.78)addSec(50+R()*30|0,cdir*R()*1.2*cm,(1800+R()*2200)*hm);
-  else if(r<0.92)addSec(50+R()*30|0,cdir*R()*1.2*cm,-(1800+R()*2200)*hm);
-  else {addSec(30+R()*10|0,0,(1400+R()*1200)*hm);addSec(26+R()*10|0,cdir*1.4*cm,-(1600+R()*1400)*hm);}
-}
-function genRoad(cfg){
-  segs=[];genR=cfg.rand;genCy=0;
-  addSec(30,0,0);
-  const target=cfg.lenSegs||1400;
-  while(segs.length<target)pickSec(cfg.curveMul,Math.min(cfg.hillMul,1.9));
-  if(cfg.loop)addSec(50,0,0);            // endless: run-out, extended forever below
-  else addSec(50,0,0);                   // level: run-out past the finish
-  courseEnd=cfg.loop?Infinity:(target-8)*SEGL;
-  buildCenterline(0);
-}
-function extendRoad(){
-  const from=segs.length;
-  while(segs.length<from+400)pickSec(cfgNow.curveMul,Math.min(cfgNow.hillMul,1.9));
-  buildCenterline(from);
-}
-function segAt(z){
-  return segs[Math.max(0,Math.min(segs.length-1,Math.floor(z/SEGL)))];
-}
-
-/* ---------- centerline: game segments -> 3D world path ---------- */
-let cl=[];
-function buildCenterline(from){
-  if(from===0)cl=[{x:0,z:0,y:0,h:0,turn:0}];
-  let p=cl[cl.length-1];
-  for(let i=cl.length-1;i<segs.length;i++){
-    // the turn fades out again and the heading stays below 70°: z always grows, so the road never crosses itself (the hills rely on it)
-    const turn=p.turn*0.994-segs[i].curve*CURVE_K,h=MAX_HEADING*Math.tanh(turn/MAX_HEADING);
-    p={x:p.x+Math.sin(h)*SEG_WLD,z:p.z+Math.cos(h)*SEG_WLD,y:segs[i].y*Y_K,h,turn};
-    cl.push(p);
-  }
-}
-function pointAt(s,lat){
-  const f=Math.max(0,s/SEGL), i=Math.min(cl.length-2,Math.floor(f)), t=f-i;
-  const a=cl[i],b=cl[i+1];
-  const h=a.h+(b.h-a.h)*t;
-  const x=a.x+(b.x-a.x)*t-Math.cos(h)*lat*RH;
-  const z=a.z+(b.z-a.z)*t+Math.sin(h)*lat*RH;
-  return {x:x,y:a.y+(b.y-a.y)*t,z:z,h:h};
-}
-
-/* ---------- modes ---------- */
-const TEST_MODE=window.__pbTestMode===true; // arcade test mode: all 20 levels open, pb_cd_lvl never touched
+/* ---------- progress: open levels and stars, also in the cloud save ---------- */
+const TEST_MODE=window.__pbTestMode===true; // arcade test mode: all 20 levels open, the saved progress is never touched
 const unlocked=()=>TEST_MODE?N_LEVELS:+(localStorage.getItem('pb_cd_lvl')||1);
-function cdApply(sv){if(!TEST_MODE&&sv&&sv.v===1&&(sv.lvl||0)>unlocked())localStorage.setItem('pb_cd_lvl',Math.min(sv.lvl,N_LEVELS));}
-function cdPush(){try{parent.postMessage({__pbSave:1,data:{v:1,lvl:unlocked()}},'*')}catch(e){}}
-cdApply(window.__pbSave);
-window.addEventListener('message',e=>{const d=e.data;if(e.source===parent&&d&&d.__pbLoadSave===1)cdApply(d.data)});
-try{parent.postMessage({__pbWantSave:1},'*')}catch(e){}
-function endlessCfg(env){
-  return {rand:rngFor((Math.random()*1e9)|0),curveMul:1,hillMul:1,loop:true,
-    traffic:env.traffic,vmin:env.vmin,vspan:env.vspan};
+function readStars(){try{const a=JSON.parse(localStorage.getItem('pb_cd_stars')||'[]');return Array.from({length:N_LEVELS},(_,i)=>Math.max(0,Math.min(3,a[i]|0)));}catch(e){console.warn('[cruiser] stars unreadable, starting empty',e);return Array(N_LEVELS).fill(0);}}
+function saveStars(list){const now=readStars();localStorage.setItem('pb_cd_stars',JSON.stringify(now.map((v,i)=>Math.max(v,Math.min(3,list[i]|0)))));}
+function cdApply(sv){
+  if(TEST_MODE||!sv||sv.v!==1)return;
+  if((sv.lvl||0)>unlocked())localStorage.setItem('pb_cd_lvl',Math.min(sv.lvl,N_LEVELS));
+  if(Array.isArray(sv.stars))saveStars(sv.stars);
+  if(typeof state!=='undefined'&&state==='menu')menu();
 }
-function levelCfg(n){
-  return {rand:rngFor(1234567+n*777),curveMul:1+n*0.025,hillMul:1+n*0.07,loop:false,
-    lenSegs:900+n*60,traffic:6+Math.floor(n*0.38),vmin:46-Math.floor(n*0.5),vspan:50};
-}
+function cdPush(){try{parent.postMessage({__pbSave:1,data:{v:1,lvl:unlocked(),stars:readStars()}},'*')}catch(e){console.warn('[cruiser] cloud save not sent',e)}}
 
 /* ---------- state ---------- */
-let keys={},speed=0,pos=0,playerX=0,time=0,steerS=0;
-let cars=[],stylePts=0,combo=0,invuln=0,shake=0,muted=false;
-let state='menu',mode='endless',lvl=0,crashes=0,cfgNow=null,zen=false,envIdx=0;
-function spawnCar(ahead){
-  return {z:pos+ahead,x:LANE_X[Math.floor(Math.random()*3)],v:cfgNow.vmin+Math.random()*cfgNow.vspan,
-    col:CAR_COLS[Math.floor(Math.random()*CAR_COLS.length)],passed:false,mesh:null};
-}
-function initCars(){
-  for(const c of cars)if(c.mesh)look.dropCar(c.mesh);
-  cars=[];
-  for(let i=0;i<cfgNow.traffic;i++){
-    const c=spawnCar(2600+i*2100+Math.random()*900);
-    c.mesh=look.makeCar(c.col,false,i);
-    cars.push(c);
-  }
-}
+let state='boot',mode='endless',lvl=0,world=0,zen=false,seed=1,cfg=null,road=null;
+let keys={},car=S.newCar(),cars=[],bodies=[],style=0,combo=0,crashes=0,quiet=0,shake=0,clock=0,raceTime=0,bend=null,bendT=0;
+const points=()=>Math.floor(car.s)+style, par=()=>Math.round(road.finish/PAR_SPEED), viewDist=()=>gfxLow()?450:620;
 
-/* ---------- audio (unchanged) ---------- */
-let AC=null,eng=null,engG=null,padG=null;
+/* ---------- sound ---------- */
+let AC=null,snd=null,muted=false,padG=null;
 function audio(){
-  if(AC)return;
+  if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
-    eng=AC.createOscillator();eng.type='sawtooth';
-    engG=AC.createGain();engG.gain.value=0;
-    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=320;
-    eng.connect(lp);lp.connect(engG);engG.connect(AC.destination);eng.start();
-    padG=AC.createGain();padG.gain.value=0.05;padG.connect(AC.destination);
+    const out=AC.createGain();out.connect(AC.destination);
+    const noise=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    const hiss=(type,f,q)=>{const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;s.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;s.connect(b);b.connect(g);g.connect(out);s.start();return {b,g};};
+    const lp=AC.createBiquadFilter(),eg=AC.createGain();lp.type='lowpass';lp.Q.value=1.2;eg.gain.value=0;lp.connect(eg);eg.connect(out);
+    const osc=[[1,'sawtooth',0.5],[0.5,'square',0.34],[2.01,'triangle',0.3]].map(([mul,type,vol])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;g.gain.value=vol;o.connect(g);g.connect(lp);o.start();return {o,mul};});
+    snd={out,lp,eg,osc,wind:hiss('bandpass',700,0.5),tyre:hiss('bandpass',1500,5),dirt:hiss('lowpass',260,0.7),noise};
+    padG=AC.createGain();padG.gain.value=0.05;padG.connect(out);
     const CHORDS=[[220,261.6,329.6,392],[174.6,220,261.6,349.2],[196,246.9,293.7,392],[164.8,220,261.6,329.6]];
     let ci=0;
     const playChord=()=>{
-      if(!AC||muted)return;
+      if(!AC||muted||document.hidden)return;
       for(const f of CHORDS[ci%CHORDS.length]){
         const o=AC.createOscillator(),g=AC.createGain();
         o.type='sine';o.frequency.value=f;
@@ -281,34 +188,43 @@ function audio(){
       ci++;
     };
     playChord();setInterval(playChord,4200);
-    $('mute').classList.remove('hidden');
-  }catch(e){AC=null;}
+    setMuted(muted);
+  }catch(e){console.warn('[cruiser] no sound',e);AC=null;snd=null;}
+}
+function engineSound(){
+  if(!snd)return;const t=AC.currentTime,on=state==='play'?1:0,to=(p,v,k)=>p.setTargetAtTime(v,t,k||0.05),load=keys.up&&car.shift===0?1:0.35;
+  for(const {o,mul} of snd.osc)to(o.frequency,(42+car.rpm*128)*mul,0.03);
+  to(snd.lp.frequency,220+car.rpm*900*load+load*160);to(snd.eg.gain,on*(0.03+0.05*load*(0.5+car.rpm*0.5)));
+  to(snd.wind.g.gain,on*Math.min(0.09,(car.v/80)**2*0.1));to(snd.wind.b.frequency,500+car.v*12);
+  to(snd.tyre.g.gain,on*(car.air>0?0:Math.min(0.16,car.slide*0.4+(car.braking&&car.v>18?0.03:0))),0.03);to(snd.dirt.g.gain,on*(car.grass&&car.air===0?Math.min(0.5,car.v*0.02):0),0.04);
 }
 function blip(freq,dur,vol,type){
   if(!AC||muted)return;
-  try{
-    const o=AC.createOscillator(),g=AC.createGain();
-    o.type=type||'triangle';o.frequency.setValueAtTime(freq,AC.currentTime);
-    o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*0.5),AC.currentTime+dur);
-    g.gain.setValueAtTime(vol,AC.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
-    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
-  }catch(e){}
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'triangle';o.frequency.setValueAtTime(freq,AC.currentTime);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,freq*0.5),AC.currentTime+dur);
+  g.gain.setValueAtTime(vol,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
+}
+/** A burst of noise: a passing car (it moves from the front to the side), a bang, a landing. */
+function burst(f0,f1,dur,vol,pan){
+  if(!snd||muted)return;
+  const s=AC.createBufferSource(),b=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=snd.noise;s.loop=true;b.type='bandpass';b.Q.value=0.8;b.frequency.setValueAtTime(f0,t);b.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(vol,t+dur*0.25);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(b);b.connect(g);
+  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=pan||0;g.connect(p);p.connect(snd.out);}else g.connect(snd.out);
+  s.start(t,Math.random());s.stop(t+dur);
 }
 const sfx={
-  whoosh:()=>blip(900,0.25,0.1,'sine'),
-  crash:()=>{blip(110,0.5,0.3,'sawtooth');blip(60,0.6,0.25,'square');},
+  pass:(pan)=>burst(1300,380,0.4,0.22,pan),
+  crash:(k)=>{burst(900,120,0.45,0.35+0.3*k);blip(90,0.4,0.22,'square');},
+  land:(k)=>burst(320,90,0.24,0.2+0.3*k),
   win:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>blip(f,0.22,0.14,'triangle'),i*110));},
   lose:()=>{[392,330,262,196].forEach((f,i)=>setTimeout(()=>blip(f,0.3,0.14,'triangle'),i*140));},
 };
-function setMuted(next,save){
-  muted=next;$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?T('Toun un','Sound on'):T('Toun aus','Sound off'));
-  if(engG)engG.gain.value=0;if(padG)padG.gain.value=muted?0:0.05;
-  if(save){try{localStorage.setItem('pb_muted',muted?'1':'0')}catch(e){}}
-}
-$('mute').onclick=()=>setMuted(!muted,true);
+function setMuted(next){muted=next;if(snd)snd.out.gain.value=muted?0:1;}
 // follow the arcade's sound switch (and what the player chose last time)
-if(window.Arcade&&Arcade.onMute)Arcade.onMute((m)=>setMuted(m,false));
+if(window.Arcade&&Arcade.onMute)Arcade.onMute(setMuted);
 
 /* ---------- three.js scene ---------- */
 const C=$('c');
@@ -319,268 +235,194 @@ const camera=new THREE.PerspectiveCamera(62,1,0.5,1100);
 let W=innerWidth,H=innerHeight;
 function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
-const look=CruiseLook.create({scene,renderer,camera,level:gfx,path:()=>cl,segs:()=>segs,SEG:SEG_WLD,CHUNK});
+const look=CruiseLook.create({scene,renderer,camera,level:gfx,path:()=>road.path,segs:()=>road.segs,SEG,CHUNK});
 
 /* road + landscape in stretches of 512 m, built on demand and freed behind */
 const chunks=new Map();
 function ensureChunks(all){   // one new stretch per frame while driving, so building never stops the picture
-  const kNow=Math.floor(pos/SEGL/CHUNK);
+  const kNow=Math.floor(car.s/SEG/CHUNK);
   const want=gfxLow()?[kNow,kNow+1]:[kNow,kNow+1,kNow+2];
-  if(pos/SEGL-kNow*CHUNK<12)want.push(kNow-1);
+  if(car.s/SEG-kNow*CHUNK<12)want.push(kNow-1);
   for(const k of want){
-    if(k<0||k*CHUNK>=segs.length-1||chunks.has(k))continue;
+    if(k<0||k*CHUNK>=road.segs.length-1||chunks.has(k))continue;
     const g=look.buildChunk(k);scene.add(g);chunks.set(k,g);
     if(!all)break;
   }
   for(const [k,g] of chunks)if(!want.includes(k)){look.dropChunk(g);chunks.delete(k);}
 }
-function clearChunks(){
-  for(const g of chunks.values())look.dropChunk(g);
-  chunks.clear();
-}
+function clearChunks(){for(const g of chunks.values())look.dropChunk(g);chunks.clear();}
 
 let player=null,finish=null;
 function makeFinish(){
-  const g=new THREE.Group(),rw=RH;
-  const pm=new THREE.MeshLambertMaterial({color:0xcccccc});
-  for(const s of [-1,1]){
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,7,8),pm);
-    post.position.set(s*rw*1.1,3.5,0);g.add(post);
+  const g=new THREE.Group(),half=8.4,pm=new THREE.MeshLambertMaterial({color:0xcccccc});
+  for(const s of [-1,1]){const post=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,7.4,8),pm);post.position.set(s*half,3.5,0);g.add(post);}
+  for(let q=0;q<14;q++)for(let r=0;r<3;r++){
+    const b=new THREE.Mesh(new THREE.BoxGeometry(half/7,0.5,0.12),new THREE.MeshBasicMaterial({color:(q+r)%2?0x111111:0xffffff}));
+    b.position.set(-half+half/7*(q+0.5),6.9-r*0.5,0);g.add(b);
   }
-  for(let q=0;q<10;q++)for(let r=0;r<2;r++){
-    const b=new THREE.Mesh(new THREE.BoxGeometry(rw*2.2/10,0.55,0.12),
-      new THREE.MeshBasicMaterial({color:(q+r)%2?0x111111:0xffffff}));
-    b.position.set(-rw*1.1+rw*2.2/10*(q+0.5),6.6-r*0.55,0);g.add(b);
-  }
-  const p=pointAt(courseEnd,0);
-  g.position.set(p.x,p.y,p.z);g.rotation.y=p.h;
-  return g;
+  const p=road.at(road.finish,0);g.position.set(p.x,p.y,p.z);g.rotation.y=p.h;return g;
 }
-
-/* ---------- world (re)build for a run ---------- */
+function dropFinish(){if(!finish)return;scene.remove(finish);finish.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose();}});finish=null;}
+/** Draw everything for the current road again: at the start of a drive and after a change of the graphics level. */
 function buildWorld(){
-  camInit=false;prevPX=playerX;
-  clearChunks();
-  if(player){look.dropCar(player);player=null;}
-  if(finish){scene.remove(finish);finish=null;}
-  look.setEnv(envIdx);
-  player=look.makeCar(0xe0561f,true,0);
+  clearChunks();if(player)look.dropCar(player);bodies.forEach(look.dropCar);dropFinish();
+  look.setEnv(world,seed);
+  player=look.makeCar(PLAYER_COL,true);
+  bodies=cars.map((c,i)=>look.makeCar(CAR_COLS[(i*3+seed)%CAR_COLS.length],false,c.kind));
   if(mode==='level'){finish=makeFinish();scene.add(finish);}
-  initCars();
-  ensureChunks(true);
-}
-
-/* new graphics level: same drive, same cars, drawn again */
-function buildWorldLook(){
-  clearChunks();look.setEnv(envIdx);
-  if(player){look.dropCar(player);player=look.makeCar(0xe0561f,true,0);}
-  cars.forEach((c,i)=>{look.dropCar(c.mesh);c.mesh=look.makeCar(c.col,false,i);});
   ensureChunks(true);
 }
 
 /* ---------- flow ---------- */
-function resetRun(){speed=0;pos=0;playerX=0;stylePts=0;combo=0;invuln=0;crashes=0;shake=0;steerS=0;yawS=0;camInit=false;}
-function startEndless(e,z){
-  mode='endless';zen=!!z;envIdx=e;ENV=ENVS[e];cfgNow=endlessCfg(ENV);
-  if(zen)cfgNow.traffic=0;
-  genRoad(cfgNow);resetRun();buildWorld();
-  state='play';$('ov').classList.add('hidden');$('mm').classList.remove('hidden');
-  $('progl').textContent=(zen?'Zen · ':'')+envName(ENV).toLowerCase();$('prog').textContent='∞';
-  audio();
+function startRun(nextMode,w,runCfg,runSeed,traffic){
+  mode=nextMode;world=w;seed=runSeed;cfg=runCfg;
+  // on a bridge the wall is the parapet: the look file knows where the bridges are
+  const plain=S.createRoad(cfg);road={...plain,wall:(s,side)=>look.parapet(s/SEG)?{lat:7.0,hard:true}:plain.wall(s,side)};
+  car=S.newCar();cars=S.newTraffic(traffic,cfg,Math.random);
+  style=0;combo=0;crashes=0;quiet=0;shake=0;raceTime=0;bend=null;bendT=0;camReady=false;keys={...keys};
+  buildWorld();
 }
-function startLevel(n){
-  mode='level';lvl=n;envIdx=(n-1)%3;ENV=ENVS[envIdx];cfgNow=levelCfg(n);
-  genRoad(cfgNow);resetRun();buildWorld();
-  state='play';$('ov').classList.add('hidden');$('mm').classList.remove('hidden');
-  $('progl').textContent='Level '+n;
-  audio();
+function showDrive(){
+  state='play';$('ov').classList.add('hidden');$('mm').classList.remove('hidden');$('hud').classList.remove('hidden');
+  $('livesBox').classList.toggle('hidden',zen);$('progBox').classList.toggle('hidden',mode!=='level');
+  audio();paintHud(true);
 }
+function startEndless(w,z){zen=!!z;const s=newSeed(),c=endlessCfg(w,s);startRun('endless',w,c,s,zen?0:c.traffic);showDrive();}
+function startLevel(n){zen=false;lvl=n;const c=levelCfg(n);startRun('level',(n-1)%3,c,n,c.traffic);showDrive();}
+const timeText=(t)=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function overlay(h,p,btn,menuMode){
-  $('gfxRow').style.display=menuMode?'':'none';
   $('ovh').textContent=h;$('ovp').innerHTML=p;
-  $('envs').style.display=menuMode?'':'none';
-  $('go').style.display=menuMode?'none':'';
+  for(const id of ['envs','modes','gfxRow','lvlt','lvls'])$(id).classList.toggle('hidden',!menuMode);
+  for(const id of ['go','goMenu'])$(id).classList.toggle('hidden',menuMode);
   if(btn)$('go').textContent=btn;
-  $('modes').style.display=menuMode?'':'none';
-  $('goMenu').style.display=menuMode?'none':'';
-  $('mm').classList.add('hidden');
-  $('ov').classList.remove('hidden');
+  $('mm').classList.add('hidden');$('hud').classList.add('hidden');$('bend').classList.add('hidden');
+  $('ov').classList.remove('hidden');$('ov').scrollTop=0;
 }
 function menu(){
-  state='menu';
-  paintZen();
-  overlay('🛣️ 3D Cruiser',
-    T('Cruis, iwwerhuel, iwwerlief — 5 Onfäll beendegen deng Fuert.<br>Wiel deng Endlos-Welt · knapp Iwwerhuele ginn Stil · Feiler: ↑↓ Tempo · ←→ lenken','Cruise, overtake, keep going — 5 crashes end your drive.<br>Pick your endless world · close overtakes earn style · Arrows: ↑↓ speed · ←→ steer'),
-    null,true);
-  $('lvlt').style.display='';$('lvls').style.display='';
-  const u=unlocked(), box=$('lvls');
-  let html='';
-  for(let i=1;i<=N_LEVELS;i++)
-    html+=`<button type="button" data-l="${i}" aria-label="Level ${i}" ${i>u?'disabled':''} class="${!TEST_MODE&&i<u?'done':''}">${i}</button>`;
-  box.innerHTML=html;
+  state='menu';paintZen();
+  overlay('3D Cruiser',
+    T('Brems virun de Kéieren, spréng iwwer d\'Hiwwelen an iwwerhuel esou knapp wéi s de kanns.<br>Feiler: ↑ Gas · ↓ Brems · ←→ lenken','Brake for the bends, jump the hilltops and overtake as closely as you can.<br>Arrows: ↑ throttle · ↓ brake · ←→ steer'),null,true);
+  const u=unlocked(),stars=readStars();
+  $('lvls').innerHTML=Array.from({length:N_LEVELS},(_,k)=>k+1).map(i=>`<button type="button" data-l="${i}" aria-label="Level ${i}, ${stars[i-1]} ${T('vun 3 Stären','of 3 stars')}" ${i>u?'disabled':''} class="${stars[i-1]?'done':''}">${i}<small aria-hidden="true">${stars[i-1]?'★'.repeat(stars[i-1]):i<u?'✓':''}</small></button>`).join('');
 }
+function starsFor(){return 1+(crashes<=1?1:0)+(raceTime<=par()?1:0);}
 function endRun(won){
-  state='over';
-  Arcade.gameOver(Math.floor(pos/METER)+stylePts);
-  $('lvlt').style.display='none';$('lvls').style.display='none';
-  if(mode==='endless'){
-    sfx.lose();
-    overlay(T('🔚 Fuert eriwwer!','🔚 Drive over!'),
-      T(`Fënnef Onfäll — d\'Fuert ass eriwwer.<br>Distanz <b>${Math.floor(pos/METER)} m</b> · Stil <b>${stylePts}</b> · Score <b>${Math.floor(pos/METER)+stylePts}</b>`,`Five crashes — the drive is over.<br>Distance <b>${Math.floor(pos/METER)} m</b> · Style <b>${stylePts}</b> · Score <b>${Math.floor(pos/METER)+stylePts}</b>`),
-      T('Nach eng Kéier','Play again'));
-  }else if(won){
-    sfx.win();
-    if(!TEST_MODE&&lvl+1>unlocked()&&lvl<N_LEVELS){localStorage.setItem('pb_cd_lvl',lvl+1);cdPush();}
-    overlay(T('🏁 Level '+lvl+' gepackt!','🏁 Level '+lvl+' complete!'),
-      T(`Onfäll: <b>${crashes}/${MAX_CRASH}</b> · Stil <b>${stylePts}</b>`,`Crashes: <b>${crashes}/${MAX_CRASH}</b> · Style <b>${stylePts}</b>`),
-      lvl<N_LEVELS?T('NÄCHST LEVEL ▶','NEXT LEVEL ▶'):T('ZRÉCK AT MENÜ','BACK TO MENU'));
-    state='won';
-  }else{
-    sfx.lose();
-    overlay(T('💥 Totalschued!','💥 Wrecked!'),
-      T(`Fënnef Onfäll virum Zil vum Level ${lvl}.`,`Five crashes before the finish of level ${lvl}.`),
-      T('LEVEL NEI PROBÉIEREN','TRY LEVEL AGAIN'));
-    state='failed';
+  state='over';Arcade.gameOver(points());$('flash').style.opacity=0;
+  const line=T(`Distanz <b>${Math.floor(car.s)} m</b> · Stil <b>${style}</b> · Score <b>${points()}</b>`,`Distance <b>${Math.floor(car.s)} m</b> · Style <b>${style}</b> · Score <b>${points()}</b>`);
+  if(won){
+    sfx.win();const n=starsFor(),tick=(ok,text)=>`<span class="${ok?'ok':''}">${ok?'★':'☆'} ${text}</span>`;
+    if(!TEST_MODE){const list=Array(N_LEVELS).fill(0);list[lvl-1]=n;saveStars(list);if(lvl+1>unlocked()&&lvl<N_LEVELS)localStorage.setItem('pb_cd_lvl',lvl+1);cdPush();}
+    overlay(T(`Level ${lvl} gepackt`,`Level ${lvl} complete`),`<span class="stars">${tick(true,T('Zil erreecht','Finished'))}${tick(crashes<=1,T('héchstens 1 Onfall','1 crash at most'))}${tick(raceTime<=par(),T(`ënner ${timeText(par())} (du: ${timeText(raceTime)})`,`under ${timeText(par())} (you: ${timeText(raceTime)})`))}</span>${line}`,
+      lvl<N_LEVELS?T('Nächst Level','Next level'):T('Zréck an de Menü','Back to menu'),false);
+    state='won';return;
   }
+  sfx.lose();
+  if(mode==='level'){overlay(T('Totalschued','Wrecked'),T(`Fënnef Onfäll virum Zil vum Level ${lvl}.`,`Five crashes before the finish of level ${lvl}.`),T('Level nei probéieren','Try level again'),false);state='failed';}
+  else overlay(T('Fuert eriwwer','Drive over'),T('Fënnef Onfäll.<br>','Five crashes.<br>')+line,T('Nach eng Kéier','Play again'),false);
 }
 $('go').onclick=()=>{
   if(state==='won')lvl<N_LEVELS?startLevel(lvl+1):menu();
   else if(state==='failed')startLevel(lvl);
-  else startEndless(envIdx,zen);
+  else startEndless(world,zen);
 };
 let zenSel=false;
-function paintZen(){
-  $('mTraffic').classList.toggle('on',!zenSel);
-  $('mZen').classList.toggle('on',zenSel);
-  $('mTraffic').setAttribute('aria-pressed',String(!zenSel));
-  $('mZen').setAttribute('aria-pressed',String(zenSel));
-}
+function paintZen(){for(const [id,on] of [['mTraffic',!zenSel],['mZen',zenSel]]){$(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));}}
 $('mTraffic').onclick=()=>{zenSel=false;paintZen();};
 $('mZen').onclick=()=>{zenSel=true;paintZen();};
 $('goMenu').onclick=()=>menu();
 $('mm').onclick=()=>menu();
-$('e0').onclick=()=>startEndless(0,zenSel);
-$('e1').onclick=()=>startEndless(1,zenSel);
-$('e2').onclick=()=>startEndless(2,zenSel);
-$('lvls').addEventListener('click',(e)=>{
-  const l=e.target&&e.target.dataset?e.target.dataset.l:null;
-  if(l)startLevel(+l);
-});
+[0,1,2].forEach(i=>{$('e'+i).onclick=()=>startEndless(i,zenSel);});
+$('lvls').addEventListener('click',(e)=>{const b=e.target.closest('[data-l]');if(b&&!b.disabled)startLevel(+b.dataset.l);});
 
 /* ---------- input ---------- */
 const KEY={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
 const keyName=(e)=>e.key.length===1?e.key.toLowerCase():e.key;   // Caps Lock must not break W A S D
 document.addEventListener('keydown',(e)=>{
   if(KEY[keyName(e)])keys[KEY[keyName(e)]]=true;
-  if((e.key===' '||e.key==='Enter')&&state!=='play'&&state!=='menu')$('go').click();
-  if(e.key==='Escape'&&state==='play'){menu();return;}
+  if((e.key===' '||e.key==='Enter')&&state!=='play'&&state!=='menu'&&!e.repeat)$('go').click();
+  if(e.key==='Escape'&&state!=='menu'){menu();return;}
   // menus stay operable by keyboard: Tab, and Enter/Space on a focused button
   const native=state!=='play'&&(e.key==='Tab'||(state==='menu'&&(e.key==='Enter'||e.key===' ')));
-  if(e.key!=='Escape'&&!native)e.preventDefault();
+  if(e.key!=='Escape'&&!native&&!e.metaKey&&!e.ctrlKey)e.preventDefault();
 });
 document.addEventListener('keyup',(e)=>{if(KEY[keyName(e)])keys[KEY[keyName(e)]]=false;});
 // a key released while the page was in the background never sends its keyup: do not keep driving
 window.addEventListener('blur',()=>{keys={};});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)keys={};});
 
-/* ---------- simulation (identical rules to the classic version) ---------- */
+/* ---------- one step of the game ---------- */
 let popT=0;
-function pop(txt,col){$('pop').textContent=txt;$('pop').style.color=col;$('pop').style.opacity=1;popT=70;}
-function update(){
-  if(state!=='play')return;
-  time++;
-  const grade=Math.max(-0.9,Math.min(0.9,(segAt(pos+400).y-segAt(pos).y)/400));
-  if(keys.up)speed=Math.min(speed+ACCEL,MAXV);
-  else if(keys.down)speed=Math.max(speed-BRAKE,0);
-  else speed*=COAST;
-  speed=Math.max(0,Math.min(speed-grade*GRADE_F,MAXV*DOWN_MAX));
-  const sp=speed/MAXV;
-  const steerT=(keys.right?1:0)-(keys.left?1:0);
-  steerS+=(steerT-steerS)*0.14;
-  playerX+=STEER_F*sp*3.6*steerS;
-  playerX=Math.max(-2.4,Math.min(2.4,playerX));
-  const offRoad=Math.abs(playerX)>1.05;
-  if(offRoad){
-    if(speed>GRASS_CAP)speed*=GRASS_DRAG;
-    shake=Math.max(shake,Math.min(5,sp*8));
-    combo=0;
+function pop(txt,col){$('pop').textContent=txt;$('pop').style.color=col;popT=1.2;}
+function hurt(hit){   // a real crash: counts, shakes, ends the drive after the fifth
+  shake=Math.min(14,5+hit*0.35);$('flash').style.opacity=0.3;sfx.crash(Math.min(1,hit/30));combo=0;
+  if(quiet>0||zen)return;
+  quiet=CRASH_PAUSE;crashes++;pop(crashes>=MAX_CRASH?T('Totalschued!','Wrecked!'):T('Onfall!','Crash!'),'#ff7a6b');
+  if(crashes>=MAX_CRASH)endRun(false);
+}
+function sparks(side){const p=road.at(car.s+1,car.lat+side*1.1);for(let i=0;i<3;i++)look.fx.puff({x:p.x,y:p.y+0.6,z:p.z},[Math.sin(p.h)*car.v*0.7+(Math.random()-0.5)*5,2+Math.random()*3,Math.cos(p.h)*car.v*0.7],0xffc46a,0.9,0.3);}
+function step(dt){
+  let ev,hits;raceTime+=dt;quiet=Math.max(0,quiet-dt);
+  [car,ev]=S.stepCar(car,keys,road,dt);
+  cars=S.stepTraffic(cars,car,cfg,viewDist(),Math.random,dt);
+  [car,cars,hits]=S.collide(car,cars,dt);
+  road.grow(car.s);
+  if(car.grass)combo=0;
+  for(const e of [...ev,...hits]){
+    if(e.type==='wall'){sparks(e.side);if(e.hit>WALL_CRASH&&car.air===0)hurt(e.hit);else{shake=Math.max(shake,1.5+e.hit*0.5);if(e.hit>1.5)sfx.land(0.4);}}
+    else if(e.type==='hit'){if(e.crash)hurt(e.hit);else{shake=Math.max(shake,3);combo=0;sfx.land(0.8);sparks(Math.sign(car.psi)||1);}}
+    else if(e.type==='pass'){
+      sfx.pass(0);
+      if(e.gap<PASS_GAP&&!car.grass&&quiet===0){combo++;const near=e.gap<CLOSE_GAP,pts=PASS_PTS*combo*(near?2:1);style+=pts;pop((near?T('Knapp! ','Close! '):'')+'+'+pts+(combo>1?'  ×'+combo:''),near?'#ffe08a':'#ffcc66');}
+    }else if(e.type==='land'){
+      const k=Math.min(1,e.hit/14);shake=Math.max(shake,2+k*6);sfx.land(k);
+      if(e.air>JUMP_MIN&&!car.grass){const pts=Math.round(JUMP_PTS*e.air/10)*10;style+=pts;pop(T('Sprong ','Jump ')+e.air.toFixed(1)+' s  +'+pts,'#9fe3ff');}
+      dustAt(6,0.35);
+    }
+    if(state!=='play')return;
   }
-  pos+=speed*TS;
-  if(mode==='endless'&&pos/SEGL>segs.length-EXTEND_AT)extendRoad();
-  if(invuln>0)invuln--;
-  for(const car of cars){
-    car.z+=car.v*TS;
-    if(car.z<pos-3000||car.z>pos+SEGL*DRAW*1.6){
-      const m=car.mesh;
-      Object.assign(car,spawnCar(0));car.mesh=m;
-      car.z=pos+SEGL*DRAW+Math.random()*SEGL*DRAW*0.5;
-      for(let tries=0;tries<8&&cars.some(o=>o!==car&&Math.abs(o.z-car.z)<1700);tries++)
-        car.z+=1400+Math.random()*900;
-      if(car.mesh.userData.body)car.mesh.userData.body.material.color.set(car.col);
-    }
-    const ahead=car.z-pos;
-    if(!car.passed&&ahead<0){
-      car.passed=true;
-      const gap=Math.abs(car.x-playerX);
-      if(gap<NEAR_W&&speed>118&&!offRoad&&invuln===0){
-        combo++;const pts=25*combo;stylePts+=pts;
-        pop('+'+pts+(combo>1?'  x'+combo:''),'#ffcc66');
-        sfx.whoosh();
-      }
-    }
-    if(car.passed&&ahead>SEGL)car.passed=false;
-    if(invuln===0&&ahead>0&&ahead<CAR_LEN&&Math.abs(car.x-playerX)<CAR_W){
-      speed=Math.min(speed,18);car.v=Math.max(car.v,80);
-      invuln=INVULN;combo=0;shake=12;
-      $('flash').style.opacity=0.35;
-      sfx.crash();
-      crashes++;
-      pop(crashes>=MAX_CRASH?T('TOTALSCHUED!','WRECKED!'):T('ONFALL!','CRASH!'),'#ff6b6b');
-      if(crashes>=MAX_CRASH){endRun(false);break;}
-    }
-  }
-  if(state==='play'&&mode==='level'&&pos>=courseEnd)endRun(true);
-  window.score=Math.max(window.score||0,Math.floor(pos/METER)+stylePts);
-  $('spd').textContent=Math.floor(speed*KMH);
-  $('dist').textContent=Math.floor(pos/METER);
-  $('style').textContent=stylePts;
-  const left=Math.max(0,MAX_CRASH-crashes);
-  $('lives').textContent=zen?'∞':'♥'.repeat(left)+'♡'.repeat(MAX_CRASH-left);
-  if(mode==='level')$('prog').textContent=Math.min(100,Math.floor(pos/courseEnd*100))+'%';
+  bendT-=dt;if(bendT<=0){bendT=0.12;bend=S.bendAhead(road,car);}
+  if(mode==='level'&&car.s>=road.finish)endRun(true);
+  window.score=Math.max(window.score||0,points());
+}
+function dustAt(n,alpha){for(let i=0;i<n;i++){const side=i%2?1:-1,p=road.at(Math.max(0,car.s-1.5),car.lat+side*0.9),onRoad=Math.abs(car.lat)<8.3;look.fx.puff({x:p.x,y:car.y+0.25,z:p.z},[(Math.random()-0.5)*3+Math.sin(p.h)*car.v*0.25,0.8+Math.random()*1.6,(Math.random()-0.5)*3+Math.cos(p.h)*car.v*0.25],onRoad?0xd8dade:look.dust(),alpha,0.5+Math.random()*0.5);}}
+
+/* ---------- the numbers on the screen ---------- */
+const shown={};
+const put=(id,v)=>{if(shown[id]!==v){shown[id]=v;$(id).textContent=v;}};
+function paintHud(force){
+  if(force)for(const k in shown)delete shown[k];
+  put('spd',Math.round(car.v*KMH));put('gear',car.v<0.5?'N':car.gear+1);$('rev').style.transform=`scaleX(${car.rpm.toFixed(2)})`;
+  put('pts',points());put('lives','●'.repeat(MAX_CRASH-crashes)+'○'.repeat(crashes));
+  if(mode==='level'){put('prog',Math.min(100,Math.floor(car.s/road.finish*100))+' %');put('progl',`Level ${lvl} · ${timeText(raceTime)}`);}
+  $('bend').classList.toggle('hidden',!bend);if(bend){put('bendV',Math.round(bend.speed*KMH/10)*10);$('bend').classList.toggle('left',bend.side<0);}
 }
 
-/* ---------- 3D frame sync ---------- */
+/* ---------- drawing ---------- */
 const camPos=new THREE.Vector3(0,6,-14),camLook=new THREE.Vector3();
-let camInit=false,prevPX=0,yawS=0;
-const CAM_BACK=430;   // 8.6 m behind the car
-const slopeAt=(s)=>(pointAt(s+60,0).y-pointAt(Math.max(0,s-60),0).y)/((Math.min(s,60)+60)/METER);   // metres up per metre
-function sync(f=1){   // f = frames of 1/60 s since the last drawing (0.5 on a 120 Hz screen)
+let camReady=false,skidOn=false,smokeT=0;
+const CAM_BACK=8.4,CAM_UP=3.25;
+function draw(dt){
   ensureChunks();
-  const lean=steerS, sp=speed/MAXV;
-  const pp=pointAt(pos,playerX);
-  const dPX=playerX-prevPX;prevPX=playerX;
-  if(player){
-    yawS+=(Math.max(-0.42,Math.min(0.42,-dPX*9))-yawS)*(1-Math.pow(0.78,f));
-    look.placeCar(player,pp,slopeAt(pos),yawS,lean*0.05*sp,lean*0.32,pos/METER);
-    player.visible=!(invuln>0&&Math.floor(time/5)%2===1);
-  }
-  for(const car of cars)if(car.mesh)look.placeCar(car.mesh,pointAt(car.z,car.x),slopeAt(car.z),0,0,0,car.z/METER);
-  const back=pointAt(Math.max(0,pos-CAM_BACK),playerX*0.85),short=Math.max(0,CAM_BACK-pos)/METER;   // at the very start there is no road behind
-  const tx=back.x-Math.sin(back.h)*short,ty=Math.max(back.y,pp.y-1.2)+3.35,tz=back.z-Math.cos(back.h)*short;
-  if(!camInit){camPos.set(tx,ty,tz);camInit=true;}
-  camPos.lerp(new THREE.Vector3(tx,ty,tz),1-Math.pow(0.5,f));
-  let sx=0,sy=0;
-  if(shake>0.3){sx=(Math.random()-0.5)*shake*0.09;sy=(Math.random()-0.5)*shake*0.09;shake*=Math.pow(0.86,f);}
+  const v01=Math.min(1,car.v/78),p=road.at(car.s,car.lat),blink=Math.floor(clock*3)%2===0,angle=-car.psi-Math.sign(car.psi+car.steer*0.2)*car.slide*0.16;
+  look.placeCar(player,{...p,y:car.y},{pitch:car.pitch,slope:car.slope,yaw:angle,roll:car.roll,steer:car.steer*0.34*(1-0.6*v01),way:car.s,brake:car.braking&&state==='play',signal:0,blink:false,air:car.air>0.05});
+  cars.forEach((c,i)=>look.placeCar(bodies[i],road.at(c.s,c.lat),{pitch:c.braking?-0.02:0,slope:road.slope(c.s),yaw:c.signal===0&&c.shock<=0?-(S.LANES[c.lane]-c.lat)*0.03:-c.push*0.03,roll:0,steer:0,way:c.s,brake:c.braking||c.shock>1.2,signal:c.shock>0?(blink?1:-1):Math.sign(c.signal),blink:blink||c.shock>0,air:false}));
+  /* tyre marks and smoke */
+  const sliding=state==='play'&&car.air===0&&!car.grass&&(car.slide>0.12||(car.braking&&car.v>24));
+  if(sliding){const w=[-0.85,0.85].map(o=>{const q=road.at(Math.max(0,car.s-1.4),car.lat+o);return {x:q.x,y:q.y+0.05,z:q.z};});look.fx.skid(w);}else if(skidOn)look.fx.skid(null);skidOn=sliding;
+  smokeT-=dt;if(smokeT<=0&&state==='play'){smokeT=0.035;if(car.slide>0.12&&car.air===0)dustAt(2,0.22+car.slide*0.3);else if(car.grass&&car.v>8&&car.air===0)dustAt(2,0.4);}
+  look.fx.step(dt);
+  /* camera: behind the car, a little further back when fast; before the start line there is no road, so it goes straight back */
+  const back=CAM_BACK+v01*1.6,b=road.at(Math.max(0,car.s-back),car.lat*0.86),short=Math.max(0,back-car.s);
+  const tx=b.x-Math.sin(b.h)*short,ty=Math.max(b.y,car.y-1.6)+CAM_UP,tz=b.z-Math.cos(b.h)*short;
+  if(!camReady){camPos.set(tx,ty,tz);camReady=true;}
+  const k=1-Math.exp(-dt*26),ky=1-Math.exp(-dt*11);camPos.set(camPos.x+(tx-camPos.x)*k,camPos.y+(ty-camPos.y)*ky,camPos.z+(tz-camPos.z)*k);
+  let sx=0,sy=0;const rumble=car.grass&&car.air===0?Math.min(3,car.v*0.12):0,sh=Math.max(shake,rumble);if(sh>0.2){sx=(Math.random()-0.5)*sh*0.07;sy=(Math.random()-0.5)*sh*0.07;}shake*=Math.exp(-dt*8);
   camera.position.set(camPos.x+sx,camPos.y+sy,camPos.z);
-  const ahead=pointAt(pos+500,playerX*0.6);
-  camLook.set(ahead.x,ahead.y+1.5,ahead.z);
-  camera.lookAt(camLook);
-  camera.fov=(W<H?74:60)+sp*12;camera.updateProjectionMatrix();
-  look.frame(time,pp);
-  for(const g of chunks.values())look.animate(g,f/60);
-  const fl=parseFloat($('flash').style.opacity)||0;
-  if(fl>0.01)$('flash').style.opacity=fl*Math.pow(0.88,f);else $('flash').style.opacity=0;
-  if(popT>0){popT=Math.max(0,popT-f);$('pop').style.opacity=Math.min(1,popT/35);}
+  const a=road.at(car.s+11+v01*7,car.lat*0.62);camLook.set(a.x,a.y*0.55+car.y*0.45+1.45,a.z);camera.lookAt(camLook);camera.rotateZ(car.roll*0.35);
+  camera.fov=(W<H?74:59)+v01*15;camera.updateProjectionMatrix();
+  look.frame(clock*60,{...p,y:car.y});for(const g of chunks.values())look.animate(g,dt);
+  const fl=parseFloat($('flash').style.opacity)||0;$('flash').style.opacity=fl>0.01?fl*Math.exp(-dt*8):0;
+  popT=Math.max(0,popT-dt);$('pop').style.opacity=state==='play'?Math.min(1,popT/0.5):0;
 }
 
 /* ---------- Grafik control + watchdog ---------- */
@@ -589,54 +431,40 @@ function paintGfx(){
   const cur=ArcadeGfx.choice(),L=ArcadeGfx.LABELS;
   box.innerHTML='<span class="gl">'+L.title+'</span>'+['auto','low','medium','high'].map(c=>`<button type="button" class="mode${c===cur?' on':''}" data-g="${c}" aria-pressed="${c===cur}">${L[c]}</button>`).join('');
 }
-function applyGfx(){
-  renderer.setPixelRatio(gfxPR());resize();
-  buildWorldLook();
-}
+function applyGfx(){renderer.setPixelRatio(gfxPR());resize();buildWorld();}
 if(window.ArcadeGfx){
   $('gfxRow').addEventListener('click',(e)=>{const g=e.target&&e.target.dataset?e.target.dataset.g:null;if(g)ArcadeGfx.set(g);});
   ArcadeGfx.onChange(()=>{wdCap=null;paintGfx();applyGfx();});
 }
-paintGfx();
-let wdN=0,wdSum=0,wdLast=0;
-function watchdog(){
-  const t=performance.now(),dt=t-wdLast;wdLast=t;
-  if(state!=='play'||dt>250){wdN=0;wdSum=0;return;}
+let wdN=0,wdSum=0;
+function watchdog(ms){
+  if(state!=='play'||ms>250){wdN=0;wdSum=0;return;}
   if(++wdN<=30)return;   /* settle first */
-  wdSum+=dt;
+  wdSum+=ms;
   if(wdN>=150){
     if(wdSum/120>34&&gfx()!=='low'){wdCap=GFX_ORDER[GFX_ORDER.indexOf(gfx())-1];applyGfx();}
     wdN=0;wdSum=0;
   }
 }
 
-/* ---------- loop ---------- */
-/* The rules run in fixed steps of 1/60 s, whatever the screen's refresh rate (a 120 Hz iPad or phone used to drive twice as fast,
- * a slow one half as fast). 0.9 of a step is enough, so 60 Hz screens get exactly one step per frame despite timing jitter. */
-const STEP_MS=1000/60,MAX_STEPS=4;
-let lastLoop=0,stepAcc=0;
+/* ---------- loop: the game moves by the time that really passed (in steps of 1/60 s at most), so every screen drives equally fast ---------- */
+const MAX_STEP=1/60,MAX_FRAME=0.1;
+let last=0;
 function loop(now){
-  requestAnimationFrame(loop);watchdog();
-  const t=typeof now==='number'?now:performance.now();
-  const dt=lastLoop?Math.min(100,t-lastLoop):STEP_MS;lastLoop=t;
-  stepAcc=Math.max(-STEP_MS,stepAcc+dt);
-  let steps=0;
-  while(stepAcc>=STEP_MS*0.9&&steps<MAX_STEPS){
-    stepAcc-=STEP_MS;steps++;
-    if(state==='play')update();
-    else if(state==='menu'){pos+=3.2;time++;if(pos/SEGL>segs.length-EXTEND_AT)extendRoad();}
-  }
-  if(steps===MAX_STEPS)stepAcc=0;
-  sync(dt/STEP_MS);
-  renderer.render(scene,camera);
-  if(AC&&engG&&!muted)engG.gain.value=state==='play'?0.018+(speed/MAXV)*0.03:0;
-  if(AC&&eng)eng.frequency.value=50+(speed/MAXV)*175;
+  requestAnimationFrame(loop);
+  const t=typeof now==='number'?now:performance.now(),ms=last?t-last:16.7;last=t;watchdog(ms);
+  const dt=Math.min(MAX_FRAME,Math.max(0.001,ms/1000)),n=Math.max(1,Math.ceil(dt/MAX_STEP-0.05));clock+=dt;
+  if(state==='play'){for(let i=0;i<n&&state==='play';i++)step(dt/n);if(state==='play')paintHud();}
+  else if(state==='menu'){[car]=S.stepCar(car,{up:car.v<17},road,Math.min(dt,MAX_STEP));road.grow(car.s);}
+  draw(dt);renderer.render(scene,camera);engineSound();
 }
 window.score=0;
-/* menu backdrop: a slow meadow cruise behind the overlay */
-mode='endless';ENV=ENVS[0];cfgNow=endlessCfg(ENV);cfgNow.traffic=0;
-genRoad(cfgNow);resetRun();buildWorld();
-menu();loop();
+cdApply(window.__pbSave);
+window.addEventListener('message',e=>{const d=e.data;if(e.source===parent&&d&&d.__pbLoadSave===1)cdApply(d.data)});
+try{parent.postMessage({__pbWantSave:1},'*')}catch(e){console.warn('[cruiser] cloud save not asked for',e)}
+/* menu backdrop: a slow drive through the meadows behind the menu */
+{const s=newSeed();startRun('endless',0,endlessCfg(0,s),s,0);}
+paintGfx();menu();loop();
 if(window.SiteLang)SiteLang.onChange(()=>{if(state==='menu')menu();paintGfx();});
 </script>
 </body>
