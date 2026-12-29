@@ -82,7 +82,7 @@ var GAMES=[
 {id:"bubble-shooter",name:"Bubble Shooter",emoji:"🫧",group:"puzzle",thumb:"pb/thumbs/bubble-shooter.webp",desc:"Shoot and match bubbles",cats:["puzzle"],tags:[],src:"pb/bubble-shooter.html"},
 {id:"space-invaders",name:"Space Invaders",emoji:"👾",group:"action",thumb:"pb/thumbs/space-invaders.webp",desc:"Defend Earth from descending alien waves",cats:["action"],tags:[],src:"pb/space-invaders.html"},
 {id:"breakout",name:"Brick Breaker",emoji:"🧱",group:"action",thumb:"pb/thumbs/breakout.webp",desc:"Bounce the ball to break every brick",cats:["action"],tags:[],src:"pb/breakout.html"},
-{id:"asteroids",pad:true,name:"Asteroids",emoji:"☄️",group:"action",thumb:"pb/thumbs/asteroids.webp",desc:"Pilot a ship and blast incoming asteroids",cats:["action"],tags:[],src:"pb/asteroids.html"},
+{id:"asteroids",name:"Asteroids",emoji:"☄️",group:"action",thumb:"pb/thumbs/asteroids.webp",desc:"Pilot a ship and blast incoming asteroids",cats:["action"],tags:[],src:"pb/asteroids.html"},
 {id:"minesweeper",name:"Minesweeper",emoji:"💣",group:"puzzle",thumb:"pb/thumbs/minesweeper.webp",desc:"Flag the mines and clear the board — Easy, Medium or Hard, faster is better",cats:["puzzle"],tags:[],src:"pb/minesweeper.html"},
 {id:"memory",name:"Memory",emoji:"🃏",group:"puzzle",thumb:"pb/thumbs/memory.webp",lowerIsBetter:true,desc:"Match every pair in as few moves as possible",cats:["puzzle"],tags:[],src:"pb/memory.html"},
 {id:"maze",pad:true,name:"Labyrinth",emoji:"🏁",group:"puzzle",thumb:"pb/thumbs/maze.webp",lowerIsBetter:true,desc:"Escape each procedural maze against the clock",cats:["puzzle"],tags:[],src:"pb/maze.html"},
