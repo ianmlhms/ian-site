@@ -254,13 +254,40 @@ function resetBall(dir){
 }
 function addP(x,y,c,n){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,s=1+Math.random()*4;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:20+Math.random()*10,color:c})}}
 
+/* ---------- an air hockey table, painted into one picture ---------- */
+let table=null,tableK=0;
+function paintTable(){
+  const k=C.width/GW;if(k===tableK)return;tableK=k;table=table||document.createElement('canvas');table.width=C.width;table.height=C.height;const g=table.getContext('2d');g.setTransform(k,0,0,k,0,0);
+  const f=g.createRadialGradient(GW*.4,GH*.3,40,GW/2,GH/2,560);f.addColorStop(0,'#ffffff');f.addColorStop(.6,'#e6f0f8');f.addColorStop(1,'#bcd0e2');g.fillStyle=f;g.fillRect(0,0,GW,GH);
+  for(const[x,c]of[[0,'20,146,176'],[GW,'224,149,26']]){const q=g.createLinearGradient(x,0,x?GW-190:190,0);q.addColorStop(0,`rgba(${c},.3)`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(x?GW-190:0,0,190,GH)}
+  g.lineWidth=5;g.strokeStyle='rgba(214,58,70,.75)';g.beginPath();g.moveTo(GW/2,0);g.lineTo(GW/2,GH);g.stroke();g.beginPath();g.arc(GW/2,GH/2,74,0,7);g.stroke();g.fillStyle='rgba(214,58,70,.85)';g.beginPath();g.arc(GW/2,GH/2,8,0,7);g.fill();
+  g.strokeStyle='rgba(40,110,200,.6)';g.lineWidth=4;for(const x of[262,538]){g.beginPath();g.moveTo(x,0);g.lineTo(x,GH);g.stroke()}
+  g.lineWidth=3;g.strokeStyle='rgba(214,58,70,.5)';for(const x of[150,650])for(const y of[125,375]){g.beginPath();g.arc(x,y,42,0,7);g.stroke();g.fillStyle='rgba(214,58,70,.6)';g.beginPath();g.arc(x,y,5,0,7);g.fill()}
+  g.fillStyle='rgba(60,90,120,.3)';for(let x=20;x<GW;x+=20)for(let y=20;y<GH;y+=20){g.beginPath();g.arc(x,y,1.1,0,7);g.fill()}
+  g.globalAlpha=.5;const s=g.createLinearGradient(0,0,GW,GH);for(const[o,a]of[[0,0],[.28,0],[.34,.6],[.4,0],[.46,.35],[.5,0],[1,0]])s.addColorStop(o,`rgba(255,255,255,${a})`);g.fillStyle=s;g.fillRect(0,0,GW,GH);g.globalAlpha=1;
+  for(const y of[0,GH]){const q=g.createLinearGradient(0,y,0,y?GH-3:3);q.addColorStop(0,'#2d3a52');q.addColorStop(.6,'#8fa0bd');q.addColorStop(1,'#3b4963');g.fillStyle=q;g.fillRect(0,y?GH-3:0,GW,3);const h=g.createLinearGradient(0,y?GH-3:3,0,y?GH-20:20);h.addColorStop(0,'rgba(20,34,60,.28)');h.addColorStop(1,'rgba(20,34,60,0)');g.fillStyle=h;g.fillRect(0,y?GH-20:3,GW,17)}
+}
+const look={vx:0,vy:0,x:400,flash:0,s:0};let AC=null,muted=false;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+/** Hears the puck: a new direction is a knock, a new score a goal. Taken from positions, so online guests hear it too. */
+function watchPuck(){
+  const n=ball.trail.length;if(!running||n<2)return;const a=ball.trail[n-2],b=ball.trail[n-1],vx=b.x-a.x,vy=b.y-a.y,s=p1.score+p2.score;
+  if(s!==look.s){if(s>look.s)tone(520,130,.45,.09,'sawtooth');look.s=s}else if(Math.abs(vx)<60){if(vx*look.vx<0){tone(620,240,.07,.09,'square');look.flash=1}else if(vy*look.vy<0&&Math.abs(vy)>.4)tone(420,260,.05,.05,'triangle')}
+  look.vx=vx;look.vy=vy;look.flash*=.86;
+}
+function drawPuck(){
+  const{x,y}=ball;X.fillStyle='rgba(20,34,60,.3)';X.beginPath();X.ellipse(x+3,y+5,10,8.6,0,0,7);X.fill();X.fillStyle='#7c1420';X.beginPath();X.arc(x,y+1.6,9.6,0,7);X.fill();const g=X.createRadialGradient(x-3,y-4,1,x,y,10);g.addColorStop(0,'#ff9a9f');g.addColorStop(.5,'#e8313f');g.addColorStop(1,'#a81826');X.fillStyle=g;X.beginPath();X.arc(x,y,9.4,0,7);X.fill();X.strokeStyle='rgba(255,255,255,.55)';X.lineWidth=1.4;X.beginPath();X.arc(x,y,5.6,0,7);X.stroke();
+  if(look.flash>.1){X.strokeStyle=`rgba(255,255,255,${look.flash})`;X.lineWidth=3;X.beginPath();X.arc(x,y,12+(1-look.flash)*20,0,7);X.stroke()}
+}
+function drawPaddle(x,p,[lt,md,dk]){
+  const y=p.y-p.h/2;X.fillStyle='rgba(20,34,60,.3)';X.beginPath();X.roundRect(x+4,y+6,PW,p.h,6);X.fill();const g=X.createLinearGradient(x,0,x+PW,0);g.addColorStop(0,lt);g.addColorStop(.5,md);g.addColorStop(1,dk);X.fillStyle=g;X.beginPath();X.roundRect(x-1,y,PW+2,p.h,7);X.fill();X.strokeStyle=dk;X.lineWidth=1.2;X.stroke();X.fillStyle='rgba(255,255,255,.65)';X.beginPath();X.roundRect(x+2,y+6,2.6,p.h-12,1.3);X.fill();
+  X.fillStyle=dk;X.beginPath();X.arc(x+PW/2,p.y+1.5,9.5,0,7);X.fill();const q=X.createRadialGradient(x+PW/2-3,p.y-4,1,x+PW/2,p.y,9.5);q.addColorStop(0,'#fff');q.addColorStop(.35,lt);q.addColorStop(1,md);X.fillStyle=q;X.beginPath();X.arc(x+PW/2,p.y,8.6,0,7);X.fill();
+}
 function loop(ts){
   requestAnimationFrame(loop);
   const m=lastT?Math.min(2.5,Math.max(0.4,(ts-lastT)/16.667)):1;lastT=ts;
   X.setTransform(C.width/GW,0,0,C.height/GH,0,0);
-  X.fillStyle=PAL.bg;X.fillRect(0,0,GW,GH);
-  X.setLineDash([10,12]);X.strokeStyle=PAL.line;X.lineWidth=2;
-  X.beginPath();X.moveTo(GW/2,0);X.lineTo(GW/2,GH);X.stroke();X.setLineDash([]);
+  paintTable();X.drawImage(table,0,0,GW,GH);
 
   const over=p1.score>=WIN_SCORE||p2.score>=WIN_SCORE;
   if(running&&!over&&!paused){
@@ -296,7 +323,7 @@ function loop(ts){
       }
       ball.trail.push({x:ball.x,y:ball.y});if(ball.trail.length>15)ball.trail.shift();
       ball.x+=ball.vx*m;ball.y+=ball.vy*m;
-      if(ball.y<8||ball.y>GH-8){ball.vy*=-1;ball.y=Math.max(8,Math.min(GH-8,ball.y));addP(ball.x,ball.y,PAL.text,5)}
+      if(ball.y<8||ball.y>GH-8){ball.vy*=-1;ball.y=Math.max(8,Math.min(GH-8,ball.y));addP(ball.x,ball.y,'#8fb4d8',6)}
       if(ball.x-8<PX1+PW&&ball.y>p1.y-p1.h/2&&ball.y<p1.y+p1.h/2&&ball.vx<0){
         ball.vx=Math.min(MAX_VX,Math.abs(ball.vx)*1.05);ball.vy=clampVy(ball.vy+(ball.y-p1.y)*0.1);addP(ball.x,ball.y,PAL.p1,10);
       }
@@ -311,20 +338,12 @@ function loop(ts){
     }
   }
 
-  for(let i=0;i<ball.trail.length;i++){
-    X.globalAlpha=i/ball.trail.length*0.25;X.fillStyle=PAL.p1;
-    X.beginPath();X.arc(ball.trail[i].x,ball.trail[i].y,6,0,Math.PI*2);X.fill();
-  }
-  X.globalAlpha=1;
-  X.fillStyle=PAL.text;
-  X.beginPath();X.arc(ball.x,ball.y,8,0,Math.PI*2);X.fill();
-  X.fillStyle=PAL.p1;
-  X.beginPath();X.roundRect(PX1,p1.y-p1.h/2,PW,p1.h,6);X.fill();
-  X.fillStyle=PAL.p2;
-  X.beginPath();X.roundRect(PX2,p2.y-p2.h/2,PW,p2.h,6);X.fill();
+  watchPuck();
+  for(let i=1;i<ball.trail.length;i++){const a=ball.trail[i-1],b=ball.trail[i],k=i/ball.trail.length;if(Math.abs(a.x-b.x)>120)continue;X.strokeStyle=`rgba(226,60,72,${k*.3})`;X.lineWidth=3+k*12;X.lineCap='round';X.beginPath();X.moveTo(a.x,a.y);X.lineTo(b.x,b.y);X.stroke()}
+  drawPaddle(PX1,p1,['#7fe3f7','#1694b3','#0a4c62']);drawPaddle(PX2,p2,['#ffd98f','#e0951a','#7d4a05']);drawPuck();
   for(let i=particles.length-1;i>=0;i--){let p=particles[i];if(!paused){p.x+=p.vx;p.y+=p.vy;p.life--}
     if(p.life<=0){particles.splice(i,1);continue}X.globalAlpha=p.life/30;X.fillStyle=p.color;
-    X.fillRect(p.x-2,p.y-2,4,4);X.globalAlpha=1}
+    X.beginPath();X.arc(p.x,p.y,2.2,0,7);X.fill();X.globalAlpha=1}
   syncHud(over);
   if(running&&over&&!paused&&mode!=='guest'&&(keys[' ']||(mode==='host'&&remoteKeys.sp)))rematch();
 }
