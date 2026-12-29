@@ -114,7 +114,7 @@
         return [base[0] * k, base[1] * k, base[2] * k];
       });
       const line = key === "desert" ? "#f3dfae" : key === "night" ? "#8f9ac8" : "#eef0ee";
-      g.strokeStyle = "rgba(20,20,24,.28)"; g.lineWidth = 1.4;                                              // repaired cracks
+      g.strokeStyle = "rgba(20,20,24,.15)"; g.lineWidth = 1.3;                                              // repaired cracks
       for (let c = 0; c < 5; c++) { let x = hash(c + 5) * w, y = hash(c + 15) * h * 0.6; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 6; s++) { x += (hash(c * 9 + s) - 0.5) * 34; y += 12 + hash(c * 7 + s) * 16; g.lineTo(x, y); } g.stroke(); }
       g.fillStyle = line; g.globalAlpha = 0.92;
       for (const s of [-1, 1]) { g.fillRect(m(s * SIDE_LINE - 0.1), 0, m(0.2) - m(0), h); g.fillRect(m(s * LANE_EDGE - 0.08), 0, m(0.16) - m(0), h * 0.4); }
@@ -252,12 +252,12 @@
       screen([B.ws[0], B.ws[1] - 0.06], [mix(B.ws[0], B.rf[0], 0.62), mix(B.ws[1], B.rf[1], 0.7)], B.rf, 0.16, 0.95, true);
       screen([B.rw[0], B.rw[1] - 0.06], [mix(B.rr[0], B.rw[0], 0.45), mix(B.rr[1], B.rw[1], 0.32)], B.rr, 0.2, 0.92, false);
       /* rear: bumper, diffuser, plate, lamps — the side one always sees */
-      const T = B.tail, hw = half * 0.86; trim.box(B.w * 0.62, 0.17, 0.1, 0, 0.36, T + 0.04, dark).box(B.w * 0.5, 0.05, 0.05, 0, 0.47, T + 0.0, 0x30343b).box(0.56, 0.13, 0.03, 0, B.spoiler ? 0.56 : 0.6, T - 0.02, 0x0c0d10).box(0.52, 0.11, 0.03, 0, B.spoiler ? 0.56 : 0.6, T - 0.03, 0xf2c230).box(0.05, 0.11, 0.032, 0.235, B.spoiler ? 0.56 : 0.6, T - 0.031, 0x2446a8);
+      const T = B.tail, hw = half * 0.86; trim.box(B.w * 0.74, 0.14, 0.12, 0, 0.35, T + 0.09, dark).box(0.56, 0.13, 0.03, 0, B.spoiler ? 0.56 : 0.6, T - 0.02, 0x0c0d10).box(0.52, 0.11, 0.03, 0, B.spoiler ? 0.56 : 0.6, T - 0.03, 0xf2c230).box(0.05, 0.11, 0.032, 0.235, B.spoiler ? 0.56 : 0.6, T - 0.031, 0x2446a8);
       const ly = B.deck - 0.2;
       for (const s of [-1, 1]) {
         lamps.box(B.blind ? 0.14 : 0.4, B.blind ? 0.42 : 0.12, 0.08, s * (hw - (B.blind ? 0.07 : 0.2)), ly, T + 0.005, 0xff2a20); trim.box(B.blind ? 0.18 : 0.45, B.blind ? 0.47 : 0.17, 0.07, s * (hw - (B.blind ? 0.07 : 0.2)), ly, T + 0.02, 0x2a0a0c);
         lamps.box(0.4, 0.13, 0.1, s * (half * 0.66), B.hood - 0.13, B.nose - 0.08, 0xfff4d8); trim.box(0.46, 0.18, 0.09, s * (half * 0.66), B.hood - 0.13, B.nose - 0.09, dark);
-        if (B.spoiler) trim.add(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10), 0x9aa0a8, at(s * 0.52, 0.3, T - 0.01, Math.PI / 2));
+        if (B.spoiler) trim.add(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10), 0x9aa0a8, at(s * 0.52, 0.34, T + 0.0, Math.PI / 2));
       }
       if (B.spoiler) { lamps.box(hw * 1.2, 0.035, 0.06, 0, ly + 0.02, T + 0.0, 0xff2a20); trim.box(B.w * 0.78, 0.035, 0.26, 0, B.deck + 0.1, T + 0.2, dark).box(0.04, 0.1, 0.12, 0.55, B.deck + 0.04, T + 0.22, dark).box(0.04, 0.1, 0.12, -0.55, B.deck + 0.04, T + 0.22, dark); }
       trim.box(B.w * 0.6, 0.2, 0.06, 0, 0.42, B.nose - 0.02, dark).box(B.w * 0.8, 0.1, 0.08, 0, low + 0.03, B.nose - 0.09, dark).box(B.w * 0.8, 0.3, B.nose - B.tail - 0.4, 0, 0.42, 0, 0x08090b);   // grille, lip, and a dark inside behind the wheel arches
@@ -345,7 +345,7 @@
       tuft.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;"); };      // both sides of a blade get the light from above
       return { ground, tuft,
         road: night ? new THREE.MeshPhongMaterial({ map: roadTex(L.key, aniso), envMap: env, reflectivity: 0.34, shininess: 60, specular: 0x333344 }) : new THREE.MeshLambertMaterial({ map: roadTex(L.key, aniso) }),
-        solid: new THREE.MeshLambertMaterial({ vertexColors: true }), metal: new THREE.MeshPhongMaterial({ color: 0xb9c0c6, envMap: env, reflectivity: 0.35, side: THREE.DoubleSide }),
+        solid: new THREE.MeshLambertMaterial({ vertexColors: true }), metal: new THREE.MeshPhongMaterial({ color: L.key === "night" ? 0x8a90b0 : 0xdfe4e8, envMap: env, reflectivity: 0.2, side: THREE.DoubleSide }),
         wire: new THREE.LineBasicMaterial({ color: 0x3a2a2a }),
         glass: new THREE.MeshPhongMaterial({ color: night ? 0x10131f : 0x1b242e, envMap: env, reflectivity: 0.42, shininess: 120, specular: 0x888888 }), trim: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 40, specular: 0x222222 }), lamps: new THREE.MeshBasicMaterial({ vertexColors: true, color: night ? 0xffffff : 0xd4c8c8 }),
         shadow: new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false, opacity: night ? 0.5 : low() ? 0.62 : 0.42, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -388,8 +388,8 @@
       const m = new THREE.Mesh(g, material); m.receiveShadow = true; return m;
     }
     function instances(group, geometry, material, list, shadow) {      // list: {x, y, z, s, ry, tint?, sy?, rx?}
-      if (!list.length) return; const m = new THREE.InstancedMesh(geometry, material, list.length), o = new THREE.Object3D(), c = new THREE.Color(); o.rotation.order = "YXZ";
-      list.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.rotation.set(q.rx || 0, q.ry || 0, 0); o.scale.set(q.s || 1, (q.s || 1) * (q.sy || 1), q.s || 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (q.tint) m.setColorAt(i, c.setRGB(...q.tint)); }); m.castShadow = !!shadow; group.add(m); return m;
+      if (!list.length) return; const m = new THREE.InstancedMesh(geometry, material, list.length), o = new THREE.Object3D(), c = new THREE.Color(), tinted = list.some((q) => q.tint); o.rotation.order = "YXZ";
+      list.forEach((q, i) => { o.position.set(q.x, q.y, q.z); o.rotation.set(q.rx || 0, q.ry || 0, 0); o.scale.set(q.s || 1, (q.s || 1) * (q.sy || 1), q.s || 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (tinted) m.setColorAt(i, q.tint ? c.setRGB(...q.tint) : c.setRGB(1, 1, 1)); }); m.castShadow = !!shadow; group.add(m); return m;
     }
     function strip(group, i0, i1, lats, height, material, colour) {      // a band along the road between two sideways distances (own heights over the road)
       const pos = [], col = [], uv = [], idx = [], c = colour ? lin(colour) : [1, 1, 1];
@@ -402,12 +402,19 @@
       g.add(grid(rows, DX.length, (r, c) => { const q = wide(at0(Math.min(i0 + r * STEP, r < rows - 1 ? 1e9 : i1 + (r === rows ? STEP : 0))), DX[c]); return [q.x, q.y - 2.6 * (1 - smooth(23, 36, q.d)), q.z]; }, () => white, 1 / GROUND_M, M.ground));
       const VR = Math.ceil((i1 - i0) / 2) + 1;
       for (const s of [-1, 1]) g.add(grid(VR, VERGE.length, (r, c) => { const f = at0(Math.min(i0 + r * 2, r < VR ? i1 : i1 + 2)), lat = VERGE[c], q = beside(Math.min(f, cl.length - 1.01), s * lat); return [q.x, c === 0 ? roadY(f) - 0.01 : c === VERGE.length - 1 ? q.y - 1.7 : q.y, q.z]; }, (r, c) => (c < 2 ? gravel : warm), 1 / GROUND_M, M.ground, s < 0));
+      if (k === 0) {      // 60 m of road and land behind the start line
+        const RUN = 60, z = (r) => (r - 1) * RUN;
+        g.add(grid(2, DX.length, (r, c) => { const q = wide(0, DX[c]); return [q.x, q.y - 2.6 * (1 - smooth(23, 36, q.d)), z(r)]; }, () => white, 1 / GROUND_M, M.ground));
+        for (const s of [-1, 1]) g.add(grid(2, VERGE.length, (r, c) => { const q = beside(0, s * VERGE[c]); return [q.x, c === 0 ? -0.01 : c === VERGE.length - 1 ? q.y - 1.7 : q.y, z(r)]; }, (r, c) => (c < 2 ? gravel : warm), 1 / GROUND_M, M.ground, s < 0));
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * ROAD_HALF, RUN), M.road), uv = m.geometry.attributes.uv; for (let i = 0; i < 4; i++) uv.setY(i, uv.getY(i) * RUN / ROAD_LEN); m.rotation.set(-Math.PI / 2, 0, Math.PI); m.position.set(0, 0.02, -RUN / 2); m.receiveShadow = true; g.add(m);
+      }
       /* the road */
       { const pos = [], nor = [], uv = [], idx = []; for (let i = i0; i <= i1; i++) { const p = cl[i], cs = Math.cos(p.h), sn = Math.sin(p.h), v = (i - i0) * SEG / ROAD_LEN; pos.push(p.x + cs * ROAD_HALF, p.y, p.z - sn * ROAD_HALF, p.x - cs * ROAD_HALF, p.y, p.z + sn * ROAD_HALF); nor.push(0, 1, 0, 0, 1, 0); uv.push(0, v, 1, v); if (i < i1) { const q = (i - i0) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
         const b = new THREE.BufferGeometry(); b.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); b.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); b.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); b.setIndex(idx); b.computeVertexNormals(); const m = new THREE.Mesh(b, M.road); m.receiveShadow = true; m.position.y = 0.02; g.add(m); }
       /* guard rails and arrows on the outside of the bends */
-      const arrows = []; for (let i = i0, from = -1, side = 0; i <= i1; i++) { const cv = segs[Math.min(i, segs.length - 1)].curve, s = Math.abs(cv) > 1.5 ? (cv > 0 ? -1 : 1) : 0; if (s !== side || i === i1) { if (side && i - from > 1) strip(g, from, i, [side * 8.75, side * 8.82, side * 8.75], [0.36, 0.55, 0.74], M.metal); from = i; side = s; } if (Math.abs(cv) > 3 && i % 9 === 0) { const q = beside(i, s * 9.8); arrows.push({ x: q.x, y: q.y, z: q.z, ry: q.h, rx: 0, flip: s }); } }
+      const arrows = [], railPosts = []; for (let i = i0, from = -1, side = 0; i <= i1; i++) { const cv = segs[Math.min(i, segs.length - 1)].curve, s = Math.abs(cv) > 1.5 ? (cv > 0 ? -1 : 1) : 0; if (s !== side || i === i1) { if (side && i - from > 1) { strip(g, from, i, [side * 8.75, side * 8.66, side * 8.72, side * 8.66, side * 8.75], [0.46, 0.53, 0.6, 0.67, 0.74], M.metal); for (let j = from; j < i; j++) { const q = beside(j, side * 8.82); railPosts.push({ x: q.x, y: roadY(j) + 0.25, z: q.z, ry: q.h }); } } from = i; side = s; } if (Math.abs(cv) > 3 && i % 9 === 0) { const q = beside(i, s * 9.8); arrows.push({ x: q.x, y: q.y, z: q.z, ry: q.h, rx: 0, flip: s }); } }
       for (const s of [-1, 1]) { const list = arrows.filter((a) => a.flip === s); if (s > 0) { instances(g, chevron(), M.solid, list.map((a) => ({ ...a, ry: a.ry })), true); } else if (list.length) instances(g, once("chevron-left", () => { const c = chevron().clone(); c.applyMatrix4(new THREE.Matrix4().makeScale(-1, 1, 1)); const p = c.attributes.position, n = c.attributes.normal, col = c.attributes.color; for (const b of [p, n, col]) for (let i = 0; i < b.count; i += 3) { const t = [b.getX(i + 1), b.getY(i + 1), b.getZ(i + 1)]; b.setXYZ(i + 1, b.getX(i + 2), b.getY(i + 2), b.getZ(i + 2)); b.setXYZ(i + 2, ...t); } return c; }), M.solid, list, true); }
+      instances(g, once("railpost", () => new Parts().box(0.09, 0.95, 0.14, 0, 0, 0, 0x8b9298).geometry()), M.solid, railPosts);
       const posts = []; for (let i = i0; i < i1; i++) if (i % 12 === 0) for (const s of [-1, 1]) { const q = beside(i, s * 8.5); posts.push({ x: q.x, y: roadY(i) - 0.1, z: q.z, ry: q.h }); }
       if (L.key !== "night") instances(g, post(), M.solid, posts);
       (L.key === "meadow" ? meadow : L.key === "desert" ? desert : city)(g, i0, i1);
