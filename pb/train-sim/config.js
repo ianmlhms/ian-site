@@ -143,8 +143,8 @@
     brussels: Object.freeze({ price: 0, needs: LONG_LINE, fareBase: 65, fareScale: 0.74 }),
     paris: Object.freeze({ price: 0, needs: Object.freeze(['hst']), fareBase: 120, fareScale: 0.8 }),
     'brussels-x': Object.freeze({ price: 0, needs: LONG_LINE, fareBase: 65, fareScale: 0.69 }),
-    'paris-x': Object.freeze({ price: 0, needs: Object.freeze(['hst']), fareBase: 120, fareScale: 0.68 }),
-    london: Object.freeze({ price: 0, needs: Object.freeze(['hst']), fareBase: 130, fareScale: 0.75 }),
+    'paris-x': Object.freeze({ price: 0, needs: Object.freeze(['hst']), fareBase: 120, fareScale: 0.66 }),
+    london: Object.freeze({ price: 0, needs: Object.freeze(['hst']), fareBase: 130, fareScale: 0.72 }),
   });
   /* Fallback order if TS.routes isn't loaded. The Luxtram routes are appended by luxtram.js (tram career). */
   const routeOrder = Object.freeze(['west', 'south', 'east', 'wittlich', 'north', 'trier', 'metz', 'brussels', 'paris', 'brussels-x', 'paris-x', 'london']);

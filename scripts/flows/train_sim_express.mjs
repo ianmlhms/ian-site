@@ -6,7 +6,7 @@ import { simOnPage } from '../zuch/zlib.mjs';
 const LINES = [
   { id: 'brussels-x', train: 'ic', stops: ['Lëtzebuerg', 'Namur', 'Bruxelles-Midi'], top: 160, topM: 8000 },
   { id: 'paris-x', train: 'hst', stops: ['Lëtzebuerg', 'Metz-Ville', 'Paris-Est'], top: 300, topM: 12000 },
-  { id: 'london', train: 'hst', stops: ['Lëtzebuerg', 'Bruxelles-Midi', 'Lille-Europe', 'London St Pancras'], top: 300, topM: 8000 },
+  { id: 'london', train: 'hst', stops: ['Lëtzebuerg', 'Bruxelles-Midi', 'Lille-Europe', 'London St Pancras'], top: 300, topM: 16000 },
 ];
 
 export const flow = {
@@ -51,14 +51,14 @@ export const flow = {
     const front = await page.evaluate(() => new Promise((res) => {
       let n = 0;
       const tick = () => {
-        __tsTest.placeAt(46000, 80);
+        __tsTest.placeAt(56000, 280);
         const p = __tsTest.internals().world.passing;
         if (p.front !== null || ++n > 120) return res(p.front);
         requestAnimationFrame(tick);
       };
       tick();
     }));
-    h.expect(front !== null && front > 46000, 'a train ahead of the player: ' + front);
+    h.expect(front !== null && front > 56000, 'a train ahead of the player: ' + front);
     h.eq(sim.errors.filter((e) => !/status of 404/.test(e)).join(' | '), '', 'no page errors');
   },
 };

@@ -1,6 +1,7 @@
 /* Lokféierer: game shell. Plain script, THREE global, modules on window.TS. Every module call is guarded. */
 (function () {
   'use strict';
+  const EXPRESS_PULL = 1.7;   // the express legs are shortened: a TGV with its real pull would reach 300 only just before it has to brake
   const TS = (window.TS = window.TS || {});
   const SAVE_KEY = 'pb_save_train-sim';
   /* Arcade-wide test mode: the arcade injects window.__pbTestMode = true before the game scripts run. Everything is unlocked
@@ -532,7 +533,8 @@
   async function buildWorld({ routeId, trainId, sim = null, env = null, demo = false, keepState = null, resume = null, lesson = false, abortIf = null }) {
     const routeDef = routeDefOf(routeId);
     if (!routeDef) throw new Error('Unknown route ' + routeId);
-    const cfg = effectiveTrain(trainId);
+    const own = effectiveTrain(trainId);
+    const cfg = trainId === 'hst' && (TS.routes.get(routeId) || {}).express ? { ...own, accel: own.accel * EXPRESS_PULL } : own;
     const environment = env || (resume ? { ...resume.env } : pickEnvironment());
     const isLux = /^luxtram/.test(routeId);
     const waitTiles = isLux && !demo && !keepState;   // the menu demo and quality rebuilds do not hold the screen for tiles

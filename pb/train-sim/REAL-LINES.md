@@ -317,6 +317,8 @@ Result (step 100): 815 render poses + 6144 rays clean on `luxtram`; flow (step 2
 limits come from the route's own `speeds` table (station-relative boards) instead of the generic ones, so the local lines keep theirs. No temporary restrictions and
 no decision events; `callouts` announce borders and the Channel Tunnel; `passing-trains.js` sends trains the other way.
 
+On the express legs the TGV pulls 1.7 times as hard (`EXPRESS_PULL` in train-sim.js), because the legs are shortened.
+
 `london` = the Luxembourg-Brussels real geometry (sceneryId `brussels`) plus two **authored** legs to Lille-Europe and London St Pancras (no OSM data for northern
 France / Kent in the pipeline). On those legs the generic biome scenery and hills are used (`real.covers(s)` is false there). Fare scales are set so that no express
 pays more per minute than the local lines (`scripts/zuch/career_probe.mjs`).
