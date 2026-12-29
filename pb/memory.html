@@ -10,26 +10,35 @@ body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
 /* top padding keeps the board clear of the HUD pills */
 .arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
 .arcade-hud b{text-transform:none}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 .arcade-stage{container-type:size}
-#board{display:grid;gap:clamp(6px,1.6cqmin,10px);grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);
-  width:min(100cqw,calc(100cqh * var(--ratio)),620px);aspect-ratio:var(--ratio);touch-action:manipulation}
-.card{position:relative;min-width:0;min-height:0;padding:0;border:0;background:none;cursor:pointer;perspective:600px;font:inherit;color:inherit}
-.card:focus-visible{outline:2px solid var(--g-green);outline-offset:2px}
-.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border:1px solid var(--g-ink);border-radius:0;
-  backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .32s var(--spring),border-color .2s ease,opacity .2s ease}
-.back{background:var(--g-sunk)}
-.card:hover .back{border-color:var(--g-green);box-shadow:inset 0 0 0 1px var(--g-green)}
-.front{background:var(--g-white);transform:rotateY(180deg);font-size:clamp(20px,calc(min(100cqw / var(--cols),100cqh / var(--rows)) * .45),60px);line-height:1}
+#stage{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27160%27%20height%3D%27160%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.9%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200%20%200%200%200%200%200%20%200%200%200%200%200%20%200%200%200%20.5%200%27/%3E%3C/filter%3E%3Crect%20width%3D%27160%27%20height%3D%27160%27%20filter%3D%27url%28%2523n%29%27%20opacity%3D%27.45%27/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 40%,#2f8a5b,#16563a 60%,#0c3524);box-shadow:inset 0 0 0 9px #6b4226,inset 0 0 0 11px #a8743f,inset 0 0 34px 10px rgba(0,0,0,.45)}
+.arcade-stage{padding:58px 18px 20px}
+#board{display:grid;gap:clamp(7px,1.8cqmin,14px);grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);
+  width:min(100cqw,calc(100cqh * var(--ratio)),760px);aspect-ratio:var(--ratio);margin:auto;touch-action:manipulation}
+.card{position:relative;min-width:0;min-height:0;padding:0;border:0;border-radius:9%/7.5%;background:none;cursor:pointer;perspective:700px;font:inherit;color:inherit;
+  transform:rotate(var(--tilt,0deg));transition:transform .18s ease}
+.card:hover:not(.matched):not(.flipped){transform:translateY(-3px) rotate(var(--tilt,0deg))}
+.card:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+.face{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;border:3px solid #fbf5e6;
+  box-shadow:0 1px 0 #cfc4a8,0 4px 7px rgba(0,0,0,.38);backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .38s var(--spring),box-shadow .2s ease}
+.back{background:#8e2430 url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%20120%27%20preserveAspectRatio%3D%27none%27%3E%3Crect%20width%3D%27100%27%20height%3D%27120%27%20fill%3D%27%238e2430%27/%3E%3Cpath%20d%3D%27M0%200L100%20120M100%200L0%20120M50%200L100%2060L50%20120L0%2060Z%27%20fill%3D%27none%27%20stroke%3D%27%23c8545a%27%20stroke-width%3D%271.5%27/%3E%3Crect%20x%3D%277%27%20y%3D%277%27%20width%3D%2786%27%20height%3D%27106%27%20rx%3D%276%27%20fill%3D%27none%27%20stroke%3D%27%23f0d58c%27%20stroke-width%3D%272%27/%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2760%27%20r%3D%2720%27%20fill%3D%27%237a1d29%27%20stroke%3D%27%23f0d58c%27%20stroke-width%3D%272.5%27/%3E%3Cpath%20d%3D%27M50%2045L54%2056L65%2060L54%2064L50%2075L46%2064L35%2060L46%2056Z%27%20fill%3D%27%23f0d58c%27/%3E%3C/svg%3E") center/100% 100%}
+.front{background:radial-gradient(circle at 35% 25%,#fffefa,#f1e8d2);transform:rotateY(180deg);visibility:hidden;
+  /* some WebKit paths ignore backface-visibility: the face also hides itself half way through the turn */
+  transition:transform .38s var(--spring),box-shadow .2s ease,visibility 0s .15s}
+.front svg{width:80%;height:80%;overflow:visible}
 .card.flipped .back,.card.matched .back{transform:rotateY(-180deg)}
-.card.flipped .front,.card.matched .front{transform:none}
-.card.flipped .front{border-color:var(--g-green);box-shadow:inset 0 0 0 1px var(--g-green)}
-.card.matched .front{border-color:var(--g-green);background:color-mix(in srgb,var(--g-green) 12%,transparent);opacity:1}
-@media (prefers-reduced-motion:reduce){.face{transition:opacity .15s ease,border-color .15s ease}
-  .card .front{transform:none;opacity:0}.card .back{transform:none}.card.flipped .front,.card.matched .front{opacity:1}
+.card.flipped .front,.card.matched .front{transform:none;visibility:visible}
+.card.flipped .face{box-shadow:0 1px 0 #cfc4a8,0 11px 16px rgba(0,0,0,.34)}
+.card.matched .front{border-color:#f4c542;box-shadow:0 0 0 2px #f4c542,0 0 18px 3px rgba(255,214,90,.55)}
+.card.matched{animation:pair .6s ease}
+@keyframes pair{40%{transform:scale(1.11) rotate(var(--tilt,0deg))}}
+.spark{position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-5px;background:#ffe27a;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%);pointer-events:none;z-index:2;animation:spark .7s ease-out forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.3) rotate(90deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.face,.front{transition:opacity .15s ease,visibility 0s .15s}.card,.card.matched{transition:none;animation:none}
+  .card .front{transform:none;opacity:0}.card .back{transform:none}.card.flipped .front,.card.matched .front{opacity:1;transition:opacity .15s ease}
   .card.flipped .back,.card.matched .back{transform:none;opacity:0}}
 </style>
 <script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="memory" data-arcade-title="Memory" data-arcade-lower-is-better></script>
@@ -117,7 +126,33 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 
-const EMOJIS=['🍎','🍋','🍇','🌸','🔥','⚡','🎮','🎵','🌙','🍕','🎯','🐱','🦊','🐸','🌈'];
+/* the 15 pictures, drawn as SVG (64 x 64); order = which ones the small boards use */
+const PICS=[
+ ['Apel','apple','<path d="M32 20C22 11 8 17 10 33c2 15 12 26 22 21 10 5 20-6 22-21 2-16-12-22-22-13z" fill="#d7322f"/><path d="M32 20q0-9 5-13" stroke="#6b4423" stroke-width="3.5" fill="none"/><path d="M35 13q8-10 17-5-7 10-17 5z" fill="#4a9e3f"/><ellipse cx="20" cy="28" rx="4" ry="7" fill="#fff" opacity=".45" transform="rotate(25 20 28)"/>'],
+ ['Zitroun','lemon','<path d="M6 36q3-18 22-23 20-4 27 9l5 3q-2 4-3 6-2 18-22 22-18 3-25-9l-6-3z" fill="#f7d02c" stroke="#d9a90f" stroke-width="2"/><ellipse cx="24" cy="26" rx="9" ry="4" fill="#fff" opacity=".55" transform="rotate(-25 24 26)"/>'],
+ ['Drauf','grapes','<path d="M32 17V6" stroke="#6b4423" stroke-width="4"/><path d="M34 10q10-9 19-1-9 10-19 1z" fill="#4a9e3f"/><g fill="#7b3fa8" stroke="#55267a" stroke-width="1.5"><circle cx="20" cy="22" r="8"/><circle cx="33" cy="21" r="8"/><circle cx="45" cy="23" r="8"/><circle cx="26" cy="34" r="8"/><circle cx="39" cy="34" r="8"/><circle cx="32" cy="47" r="8"/></g>'],
+ ['Blumm','flower','<path d="M32 36v24" stroke="#3d8a3a" stroke-width="4"/><path d="M32 54q-14 2-16-10 14-2 16 10z" fill="#4a9e3f"/><g fill="#f0699a"><circle cx="32" cy="12" r="10"/><circle cx="46" cy="22" r="10"/><circle cx="41" cy="38" r="10"/><circle cx="23" cy="38" r="10"/><circle cx="18" cy="22" r="10"/></g><circle cx="32" cy="26" r="8" fill="#ffd23f"/>'],
+ ['Feier','fire','<path d="M34 4q4 14 14 22t6 20q-5 15-22 15-20-1-22-19 0-11 8-19 0 8 7 10-4-18 9-29z" fill="#ee5a1f"/><path d="M32 30q14 12 10 22-3 8-11 8-10-1-10-11 1-7 6-10 0 5 4 5-3-7 1-14z" fill="#ffc832"/>'],
+ ['Blëtz','lightning','<path d="M36 3L12 37h15l-5 24 30-37H35l9-21z" fill="#ffd21f" stroke="#d98a0b" stroke-width="2.5" stroke-linejoin="round"/>'],
+ ['Fësch','fish','<path d="M8 32q18-26 40 0-22 26-40 0z" fill="#2f9fd6"/><path d="M45 32l16-15v30z" fill="#1f78ad"/><path d="M26 20q8-10 16-3l-4 6z" fill="#1f78ad"/><circle cx="19" cy="28" r="4.5" fill="#fff"/><circle cx="18" cy="28" r="2.2" fill="#13202b"/><path d="M29 24q7 8 0 17" stroke="#bfe8f8" stroke-width="2.5" fill="none"/>'],
+ ['Musek','music note','<g fill="#25304a"><ellipse cx="18" cy="50" rx="11" ry="8" transform="rotate(-18 18 50)"/><ellipse cx="46" cy="43" rx="11" ry="8" transform="rotate(-18 46 43)"/><path d="M25 49V13l32-8v37h-5V17l-22 6v26z"/></g>'],
+ ['Mound','moon','<circle cx="32" cy="32" r="29" fill="#22325c"/><path d="M38 9q-18 5-16 24 3 19 24 18-12 10-26 2Q7 43 11 28 17 10 38 9z" fill="#ffe27a"/><g fill="#fff"><circle cx="46" cy="18" r="2"/><circle cx="50" cy="33" r="1.5"/><circle cx="37" cy="27" r="1.2"/></g>'],
+ ['Pizza','pizza','<path d="M5 16q27-14 54 0L32 61z" fill="#f4bd45"/><path d="M5 16q27-14 54 0l-3 6q-24-11-48 0z" fill="#b8722c"/><g fill="#c53a28"><circle cx="22" cy="25" r="6"/><circle cx="41" cy="27" r="6"/><circle cx="31" cy="42" r="5.5"/></g><g fill="#3d7a32"><circle cx="33" cy="20" r="2.5"/><circle cx="24" cy="37" r="2.5"/></g>'],
+ ['Zilscheif','target','<circle cx="30" cy="34" r="28" fill="#d7322f"/><circle cx="30" cy="34" r="20" fill="#fff"/><circle cx="30" cy="34" r="12" fill="#d7322f"/><circle cx="30" cy="34" r="4.5" fill="#fff"/><path d="M30 34L55 9" stroke="#6b4423" stroke-width="4"/><path d="M50 14V4l10 0-1 10z" fill="#2f9fd6"/>'],
+ ['Kaz','cat','<path d="M9 30L11 5l17 12h8L53 5l2 25q4 29-23 30Q5 59 9 30z" fill="#8b8f99"/><path d="M14 13l1 12 9-6zM50 13l-1 12-9-6z" fill="#f4a7b4"/><g fill="#b6e04a"><ellipse cx="22" cy="33" rx="5.5" ry="6"/><ellipse cx="42" cy="33" rx="5.5" ry="6"/></g><path d="M22 28v10M42 28v10" stroke="#1d2127" stroke-width="3"/><path d="M28 43h8l-4 4z" fill="#e5798c"/><path d="M4 41l17 4M4 50l17-2M60 41l-17 4M60 50l-17-2" stroke="#4a4e57" stroke-width="1.5"/>'],
+ ['Fuuss','fox','<path d="M6 8l19 11h14L58 8l-3 26-23 27L9 34z" fill="#e8701f"/><path d="M9 34q14-2 23 14 9-16 23-14L32 61z" fill="#fff6ea"/><path d="M11 15l3 13 8-7zM53 15l-3 13-8-7z" fill="#5a2a12"/><g fill="#1d1a19"><circle cx="22" cy="33" r="3.5"/><circle cx="42" cy="33" r="3.5"/><circle cx="32" cy="56" r="5"/></g>'],
+ ['Fräsch','frog','<ellipse cx="32" cy="39" rx="28" ry="21" fill="#4fae42"/><circle cx="17" cy="18" r="12" fill="#4fae42"/><circle cx="47" cy="18" r="12" fill="#4fae42"/><g fill="#fff"><circle cx="17" cy="17" r="8"/><circle cx="47" cy="17" r="8"/></g><g fill="#14240f"><circle cx="18" cy="18" r="4"/><circle cx="46" cy="18" r="4"/></g><path d="M14 42q18 14 36 0" stroke="#1f5a1a" stroke-width="3.5" fill="none" stroke-linecap="round"/><g fill="#f28c8c" opacity=".7"><circle cx="11" cy="39" r="4"/><circle cx="53" cy="39" r="4"/></g>'],
+ ['Reebou','rainbow','<g fill="none" stroke-width="5.5"><path d="M4 48a28 28 0 0156 0" stroke="#d7322f"/><path d="M9.500 48a22.500 22.500 0 0145 0" stroke="#f59a23"/><path d="M15 48a17 17 0 0134 0" stroke="#f7d02c"/><path d="M20.500 48a11.500 11.500 0 0123 0" stroke="#4a9e3f"/><path d="M26 48a6 6 0 0112 0" stroke="#2f7fd6"/></g><g fill="#cfe4f5"><circle cx="9" cy="50" r="7"/><circle cx="17" cy="52" r="6"/><circle cx="55" cy="50" r="7"/><circle cx="47" cy="52" r="6"/></g>']
+];
+const picName=k=>L(PICS[k][0],PICS[k][1]);
+/* soft card sounds, synthesised */
+let AC=null,muted=false;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,wait=0){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+function sparkle(el){
+  if(REDUCED)return;
+  for(let i=0;i<8;i++){const p=document.createElement('span'),a=i*Math.PI/4,r=el.clientWidth*.75;p.className='spark';
+    p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');el.appendChild(p);setTimeout(()=>p.remove(),750)}
+}
 const SIZES=[{label:'4 x 4',cols:4,rows:4},{label:'5 x 4',cols:5,rows:4},{label:'6 x 5',cols:6,rows:5}];
 const CARD_ASPECT=5/6,MISMATCH_DELAY_MS=700,TICK_MS=1000;
 let sizeIdx=0,cards=[],flipped=[],matched=new Set(),moves=0,pairs=0,total=8,locked=false,seconds=0,timerInt=0,state='ready';
@@ -143,11 +178,11 @@ function buildBoard(){
   const board=$('board');
   board.style.setProperty('--cols',cols);board.style.setProperty('--rows',rows);
   board.style.setProperty('--ratio',(cols*CARD_ASPECT/rows).toFixed(4));
-  board.replaceChildren(...cards.map((emoji,i)=>{
+  board.replaceChildren(...cards.map((pic,i)=>{
     const b=document.createElement('button');
-    b.type='button';b.className='card';b.dataset.i=i;b.setAttribute('aria-label',L('Kaart ','Card ')+(i+1)+L(', zou',', face down'));
+    b.type='button';b.className='card';b.dataset.i=i;b.style.setProperty('--tilt',((i*37%7)-3)*.45+'deg');b.setAttribute('aria-label',L('Kaart ','Card ')+(i+1)+L(', zou',', face down'));
     const back=document.createElement('span');back.className='face back';
-    const front=document.createElement('span');front.className='face front';front.textContent=emoji;
+    const front=document.createElement('span');front.className='face front';front.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true">'+PICS[pic][2]+'</svg>';
     b.append(back,front);
     return b;
   }));
@@ -161,7 +196,7 @@ function startGame(){
   hidePanel();
   const {cols,rows}=SIZES[sizeIdx];
   total=cols*rows/2;
-  const icons=EMOJIS.slice(0,total);
+  const icons=[...PICS.keys()].slice(0,total);
   cards=shuffled([...icons,...icons]);
   flipped=[];matched=new Set();moves=0;pairs=0;locked=false;seconds=0;state='playing';
   buildBoard();updateHud();startTimer();
@@ -169,19 +204,20 @@ function startGame(){
 function cardEl(i){return $('board').children[i]}
 function labelCard(i){
   const el=cardEl(i),n=L('Kaart ','Card ')+(i+1);
-  el.setAttribute('aria-label',matched.has(i)?n+', '+cards[i]+', matched':el.classList.contains('flipped')?n+', '+cards[i]:n+L(', zou',', face down'));
+  el.setAttribute('aria-label',matched.has(i)?n+', '+picName(cards[i])+L(', fonnt',', matched'):el.classList.contains('flipped')?n+', '+picName(cards[i]):n+L(', zou',', face down'));
 }
 function flip(i){
   if(state!=='playing'||locked||flipped.includes(i)||matched.has(i))return;
-  flipped.push(i);cardEl(i).classList.add('flipped');labelCard(i);
+  flipped.push(i);cardEl(i).classList.add('flipped');labelCard(i);tone(520,260,.07,.05);
   if(flipped.length<2)return;
   moves++;$('moves').textContent=moves;locked=true;
   setTimeout(()=>{
     const [a,b]=flipped;
     if(cards[a]===cards[b]){
       matched.add(a);matched.add(b);pairs++;
-      [a,b].forEach(k=>{cardEl(k).classList.remove('flipped');cardEl(k).classList.add('matched');labelCard(k)});
+      [a,b].forEach(k=>{cardEl(k).classList.remove('flipped');cardEl(k).classList.add('matched');labelCard(k);sparkle(cardEl(k))});
       $('pairs').textContent=pairs;
+      [660,880,1320].forEach((f,n)=>tone(f,f,.22,.06,n*.08));
       if(pairs===total){finish();return}
     }else{
       [a,b].forEach(k=>{cardEl(k).classList.remove('flipped');labelCard(k)});
@@ -205,7 +241,7 @@ $('board').addEventListener('click',e=>{
   if(card)flip(+card.dataset.i);
 });
 Arcade.onRestart(startGame);
-cards=[...EMOJIS.slice(0,8),...EMOJIS.slice(0,8)];
+cards=[0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7];
 buildBoard();updateHud();
 showPanel({title:'Memory Match',body:L('Tipp op zwou Kaarten, fir se ëmzedréinen, a fann all Puer mat esou wéineg Zich wéi méiglech.','Tap two cards to flip them and find every pair in as few moves as you can.'),extra:sizePicker(),label:L('Spillen','Play'),action:startGame});
 </script>
