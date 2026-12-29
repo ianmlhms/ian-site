@@ -49,7 +49,7 @@ const GAMES = [
   { name: "maze", url: "/pb/maze.html", lb: "Spillen", en: "Play", full: true },
   { name: "dino", url: "/pb/dino.html", lb: "Kakteeën", en: "Jump over the cacti", full: true },
   { name: "fruit-slash", url: "/pb/fruit-slash.html", lb: "Spillen", en: "Play", full: true },
-  { name: "tower-stack", url: "/pb/tower-stack.html", lb: "Tuerm stapelen", en: "Tower Stacking", full: true },
+  { name: "tower-stack", url: "/pb/tower-stack.html", lb: "Tuerm stapelen", en: "Tower Stack", full: true },
   { name: "tictactoe", url: "/pb/tictactoe.html", lb: "Du bass drun", en: "Your turn", full: true },
   { name: "pixel-painter", url: "/pb/pixel-painter.html", lb: "Pinsel", en: "Brush size", full: true },
   { name: "breakout", url: "/pb/breakout.html", lb: "Spillen", en: "Play", full: true },
