@@ -542,7 +542,7 @@
     if (isLux && TS.luxtram && TS.luxtram.preload) await safe('luxtram preload', () => TS.luxtram.preload((f) => loaderSet(f * 0.14)), Promise.resolve());   // track, world and landmark data: real byte progress
     loaderSet(isLux ? 0.16 : 0.15);
     if (!isLux && TS.realLine && TS.realLine.preload) await safe('real line preload', () => TS.realLine.preload(routeDef), Promise.resolve());   // scenery data of the Mosel line (rivers, relief, land, roads)
-    if (!isLux && TS.stationSurround && TS.stationSurround.preload) await safe('station surround preload', () => TS.stationSurround.preload(routeDef.stations, routeDef.id), Promise.resolve());   // real surroundings of stations (patch data), before the track is built
+    if (!isLux && TS.stationSurround && TS.stationSurround.preload) await safe('station surround preload', () => TS.stationSurround.preload(routeDef.stations, routeDef.patchRoute || routeDef.id), Promise.resolve());   // real surroundings of stations (patch data), before the track is built
     if (abortIf && abortIf()) return null;
     let track = build('track', 'build', [routeDef]);
     if (!track) throw new Error('Track build failed');
@@ -612,7 +612,7 @@
     const alreadyDriven = ['rail', 'tram'].some(id => save[id].services > 0 || save[id].lifetime > 0);
     const driver = resumeWorld && resume.driver ? resume.driver : {
       rushed: [], connection: -1,
-      decision: !sim && !demo && !resume && !lesson && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
+      decision: !sim && !demo && !resume && !lesson && !track.express && TS.decisions?.plan(serviceSeed, alreadyDriven && !calmServices, track.stations[0]?.s, track.stations.at(-1)?.s) || null,
     };
     world = {
       routeId, trainId, routeDef, cfg, track, landscape, infra, obstacleRoots, model, cab, passengers, cabin, sim: simulation, env: environment,
@@ -1615,6 +1615,16 @@
     }
     safe('wipers', () => m.setWipers && m.setWipers(wp.cycles, wp.wet, wx === 'snow'));
   }
+  function updateCallouts(state) {
+    const w = world, from = w.calloutS ?? state.s;   // a resumed or restarted run does not replay the ones behind it
+    w.calloutS = state.s;
+    for (const c of w.track.callouts || []) {
+      if (c.s <= from || c.s > state.s) continue;
+      sfx('gong');
+      playAnnouncement('callout', null, t(c.key), null);
+      toast(t(c.key), 'info', 4200);
+    }
+  }
   function updateVisuals(dt, state, running) {
     const w = world;
     placeTrain(state.s);
@@ -1638,6 +1648,7 @@
     if (running) {
       updateSignals(state);
       updateCrossings(state);
+      updateCallouts(state);
       safe('passengers.update', () => w.passengers && w.passengers.update && w.passengers.update(dt, camera));
       if (TS.tramDwell && w.track.kind === 'tram') safe('tram dwell update', () => TS.tramDwell.update(dt, camera));
       if (w.cabin) {

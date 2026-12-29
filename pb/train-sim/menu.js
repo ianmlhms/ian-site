@@ -230,6 +230,9 @@
     metz: { name: { lb: 'Lëtzebuerg – Metz – Nancy', de: 'Luxemburg – Metz – Nancy', en: 'Luxembourg – Metz – Nancy' }, n: 12, km: 119, kind: 'rail' },
     brussels: { name: { lb: 'Lëtzebuerg – Arlon – Bréissel', de: 'Luxemburg – Arlon – Brüssel', en: 'Luxembourg – Arlon – Brussels' }, n: 12, km: 230, kind: 'rail' },
     paris: { name: { lb: 'TGV Lëtzebuerg – Paris-Est', de: 'TGV Luxemburg – Paris-Est', en: 'TGV Luxembourg – Paris-Est' }, n: 5, km: 376, kind: 'hst' },
+    'brussels-x': { name: { lb: 'Express: Lëtzebuerg – Bréissel', de: 'Express: Luxemburg – Brüssel', en: 'Express: Luxembourg – Brussels' }, n: 3, km: 230, kind: 'rail' },
+    'paris-x': { name: { lb: 'Express: Lëtzebuerg – Paräis', de: 'Express: Luxemburg – Paris', en: 'Express: Luxembourg – Paris' }, n: 3, km: 376, kind: 'hst' },
+    london: { name: { lb: 'Express: Lëtzebuerg – London', de: 'Express: Luxemburg – London', en: 'Express: Luxembourg – London' }, n: 4, km: 690, kind: 'hst' },
   };
   function routeInfo(id) {
     const live = TS.routes && typeof TS.routes.get === 'function' ? safeGet(id) : null;
@@ -242,7 +245,7 @@
       name: live && live.name ? pick(live.name) : pick(fb.name),
       stops: live && Number.isFinite(live.stopCount) ? live.stopCount : live && Array.isArray(live.stations) ? live.stations.length : fb.n,
       km: km === null ? null : km,
-      kind: live && live.kind ? live.kind : kindFromRule,
+      kind: kindFromRule === 'hst' ? 'hst' : live && live.kind ? live.kind : kindFromRule,
     };
   }
   function safeGet(id) {

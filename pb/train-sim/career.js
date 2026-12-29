@@ -300,7 +300,9 @@
     const all = routeOrder().filter((id) => trainDrivesClass(train, routeClass(id)));
     // a route that is only a stretch of a longer one (Luxtram Kierchbierg / Stad / Süd inside the whole line) is left out:
     // endless then drives Findel -> Stadion in one go instead of stopping at Rout Bréck and the Gare
-    const ids = all.filter((id) => !all.some((other) => other !== id && isStretchOf(id, other)));
+    // an express runs over the stations of a local line without replacing it: it swallows none
+    const isExpress = (id) => !!((TS.routes && TS.routes.get && TS.routes.get(id)) || {}).express;
+    const ids = all.filter((id) => !all.some((other) => other !== id && !isExpress(other) && isStretchOf(id, other)));
     return chainRoutes(ids.flatMap((id) => [id, id + REV]));
   }
   function stationsOf(routeId) {

@@ -172,6 +172,8 @@
     const api = {
       water, roads, places, crossings, industry, overbridges, reliefAt, landAt, farAt, rowsIn, CLASS, lat0: doc.lat0, col: doc.col, cols: doc.cols,
       crossingHints: (index) => crossings[index] || null,
+      /* is there real data at s?  (an express can run on from the real legs onto authored ones) */
+      covers: (s) => !!find(relief, s),
       /* the industrial objects whose centre lies in [s0, s1) */
       industryIn: (s0, s1) => industry.filter((o) => o.s >= s0 && o.s < s1),
       /* W5: a real road that runs beside the line over [s - span, s + span] on side sd (+1 right / -1 left) at a lateral distance within [lo, hi] and without drifting more than
@@ -204,6 +206,7 @@
     };
     api.mirror = (L) => Object.assign({}, api, {
       mirrored: true, L,
+      covers: (s) => !!find(relief, L - s),
       water: water.map((w) => ({ s0: L - w.s1, s1: L - w.s0, side: -w.side, off: w.off, half: w.half, name: w.name, kind: w.kind })).sort((a, b) => a.s0 - b.s0),
       roads: roads.map((r) => Object.assign({}, r, { p: r.p.map(([s, lat]) => [L - s, -lat]) })),
       places: places.map((p) => Object.assign({}, p, { s: L - p.s, lat: -p.lat })),
