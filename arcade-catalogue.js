@@ -86,7 +86,7 @@ var GAMES=[
 {id:"minesweeper",name:"Minesweeper",emoji:"💣",group:"puzzle",thumb:"pb/thumbs/minesweeper.webp",desc:"Flag the mines and clear the board — Easy, Medium or Hard, faster is better",cats:["puzzle"],tags:[],src:"pb/minesweeper.html"},
 {id:"memory",name:"Memory",emoji:"🃏",group:"puzzle",thumb:"pb/thumbs/memory.webp",lowerIsBetter:true,desc:"Match every pair in as few moves as possible",cats:["puzzle"],tags:[],src:"pb/memory.html"},
 {id:"maze",pad:true,name:"Labyrinth",emoji:"🏁",group:"puzzle",thumb:"pb/thumbs/maze.webp",lowerIsBetter:true,desc:"Escape each procedural maze against the clock",cats:["puzzle"],tags:[],src:"pb/maze.html"},
-{id:"gravity-ball",pad:true,name:"Gravity Switch",emoji:"🔮",group:"puzzle",thumb:"pb/thumbs/gravity-ball.webp",desc:"Change gravity to guide the ball to each goal",cats:["puzzle"],tags:[],src:"pb/gravity-ball.html"},
+{id:"gravity-ball",name:"Gravity Switch",emoji:"🔮",group:"puzzle",thumb:"pb/thumbs/gravity-ball.webp",desc:"Change gravity to guide the ball to each goal",cats:["puzzle"],tags:[],src:"pb/gravity-ball.html"},
 {id:"tower-stack",name:"Tuerm stapelen",emoji:"🏗️",group:"action",thumb:"pb/thumbs/tower-stack.webp",desc:"Stack blocks as high as you can",cats:["action"],tags:[],src:"pb/tower-stack.html"},
 {id:"fruit-slash",name:"Fruit Slicer",emoji:"🍉",group:"action",thumb:"pb/thumbs/fruit-slash.webp",desc:"Slice fruit and avoid bombs",cats:["action"],tags:[],src:"pb/fruit-slash.html"},
 {id:"reaction",name:"Reaktiounszäit",emoji:"⚡",group:"action",thumb:"pb/thumbs/reaction.webp",lowerIsBetter:true,desc:"Measure your fastest reaction in milliseconds",cats:["action"],tags:[],src:"pb/reaction.html"},
