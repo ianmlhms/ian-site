@@ -1,13 +1,13 @@
 /* Lokféierer: building kit of the train cabs (TS.cabParts). Everything a driver's desk is made of, procedural and without assets:
    - Bag: growing vertex arrays; one bag per material becomes ONE mesh, so a whole cab costs a handful of draw calls,
    - grid / turned: lofted surfaces and bevelled shapes with a painted shade per ring (light bevels, dark feet), the "painted 3D" look,
-   - soft contact shadows (a 9-slice decal), a print atlas (labels, paper, keypads, dial faces) and small tiling textures.
+   - soft contact shadows (a 9-slice decal), a print atlas (the lever's notch plate, labels, paper, keypads, dial faces) and small tiling textures.
    Panel frame used by all parts: x right, y up the panel (on the desk: away from the driver), z out of the panel. */
 (function () {
   'use strict';
   const TS = (window.TS = window.TS || {});
   const T = THREE;
-  const { DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, FONT, SIGNAL_ORDER, clamp, roundRect, makeCanvas, canvasTexture, pad2, formatDelay, formatDistance, fitText, drawSignal, drawDoorIcon, drawPowerBar, drawDiag, drawDialFace, notchLabel } = TS.cabKit;
+  const { DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, FONT, clamp, roundRect, makeCanvas, canvasTexture, notchLabel } = TS.cabKit;
 
   /* ---------------------------------------------------------------- colours */
   const colorCache = new Map();
@@ -213,34 +213,12 @@
   /* ---------------------------------------------------------------- print atlas (1024 units wide, drawn at half size on low) */
   const ATLAS = 1024;
   const CELLS = {
-    speedo: [0, 0, 256, 256], gauge0: [256, 0, 128, 128], gauge1: [384, 0, 128, 128], gauge2: [256, 128, 128, 128], gauge3: [384, 128, 128, 128],
-    paper: [512, 0, 192, 256], diag0: [704, 0, 224, 140], diag1: [704, 140, 224, 140], gate: [928, 0, 96, 460],
-    keypad: [0, 256, 128, 192], breakers: [128, 256, 256, 96], radio: [512, 256, 192, 90], recorder: [704, 280, 224, 96],
-    speaker: [384, 256, 128, 128], plate: [512, 346, 192, 60], sheen: [512, 512, 128, 128], vent: [128, 352, 256, 64], warn: [704, 376, 64, 64], white: [770, 380, 24, 24],
+    gauge0: [0, 0, 160, 160], gauge1: [160, 0, 160, 160], gauge2: [320, 0, 160, 160], gauge3: [0, 160, 160, 160], gate: [928, 0, 96, 460],
+    paper: [512, 0, 192, 256], keypad: [704, 0, 128, 192], breakers: [160, 160, 256, 96], radio: [512, 256, 192, 90], plate: [704, 256, 192, 60], speaker: [160, 256, 128, 128],
+    sheen: [512, 512, 128, 128], white: [840, 0, 24, 24], key_lever: [704, 330, 160, 44], key_doors: [704, 376, 160, 44], key_horn: [704, 422, 160, 44], key_eb: [704, 468, 160, 44],
   };
-  const KEY_LABELS = ['W/S', 'D', 'H', 'L', 'X', 'B', 'A'];
-  const KEY_OF = { lever: 0, doorLeft: 1, doorRight: 1, horn: 2, lights: 3, eb: 4, parking: 5, announce: 6 };
-  KEY_LABELS.forEach((_, i) => { CELLS['key' + i] = [i * 64, 450, 64, 44]; });
-  const LAMP_ICONS = ['traction', 'brake', 'eb', 'head', 'door', 'wiper', 'parking', 'blank'];
-  LAMP_ICONS.forEach((k, i) => { CELLS['lamp_' + k] = [512 + i * 48, 440 + 12, 48, 48]; });
-  const SOFT_KEYS = 16;
-  for (let i = 0; i < SOFT_KEYS; i++) CELLS['soft' + i] = [(i % 8) * 32, 512 + Math.floor(i / 8) * 32, 32, 32];
   const STRIP_TEXTS = ['TRACTION', 'FREIN', 'PANTO', 'DJ', 'KLIMA', 'RADIO', 'PZB', 'ETCS', 'ECLAIRAGE', 'ESSUIE-GL.', 'URGENCE', 'PORTES', 'CHAUFF.', 'SABLAGE', 'VEILLE', 'BP PN'];
   STRIP_TEXTS.forEach((_, i) => { CELLS['strip' + i] = [(i % 4) * 128, 580 + Math.floor(i / 4) * 26, 128, 26]; });
-
-  function icon(ctx, name, x, y, s) {   // white line icons on lamp tiles and soft keys, in a box of s
-    ctx.save(); ctx.translate(x + s / 2, y + s / 2); ctx.scale(s / 48, s / 48);
-    ctx.strokeStyle = ctx.fillStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const line = (...p) => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.stroke(); };
-    const text = (t, size) => { ctx.font = `800 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, 0, 1); };
-    if (name === 'traction') { ctx.beginPath(); ctx.moveTo(4, -15); ctx.lineTo(-9, 3); ctx.lineTo(-1, 3); ctx.lineTo(-4, 15); ctx.lineTo(9, -4); ctx.lineTo(1, -4); ctx.closePath(); ctx.fill(); }
-    else if (name === 'brake' || name === 'parking') { ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 16, 2.4, 3.9); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 16, -0.75, 0.75); ctx.stroke(); text(name === 'parking' ? 'P' : '!', 15); }
-    else if (name === 'eb') text('STOP', 15);
-    else if (name === 'head') { ctx.beginPath(); ctx.arc(-3, 0, 10, 1.57, 4.71); ctx.closePath(); ctx.fill(); for (const d of [-8, 0, 8]) line(3, d, 15, d); }
-    else if (name === 'door') { ctx.strokeRect(-12, -14, 24, 28); line(0, -14, 0, 14); }
-    else if (name === 'wiper') { ctx.beginPath(); ctx.arc(0, 12, 22, 3.6, 5.8); ctx.stroke(); line(0, 12, 10, -8); }
-    ctx.restore();
-  }
 
   /* the notch plate: ticks on the slot side (right), every notch a tick, every second one a number */
   function drawGate(ctx, w, h, uOf, slotLeft) {
@@ -265,7 +243,7 @@
       const y = 40 + i * 15;
       ctx.fillStyle = i % 2 ? '#f4f1e6' : '#e6e1d0'; ctx.fillRect(8, y - 11, w - 16, 15);
       ctx.fillStyle = '#33383e'; ctx.fillRect(12, y - 7, 46 + rnd() * 46, 5);
-      min += 2 + Math.floor(rnd() * 5); ctx.font = `600 11px ${FONT}`; ctx.fillText('13.' + pad2(min % 60), 126, y);
+      min += 2 + Math.floor(rnd() * 5); ctx.font = `600 11px ${FONT}`; ctx.fillText('13.' + String(min % 60).padStart(2, '0'), 126, y);
       ctx.fillStyle = i === 4 || i === 9 ? '#c0281f' : '#8a8f94'; ctx.fillRect(166, y - 7, 12, 5);
     }
     ctx.strokeStyle = '#9a958a'; ctx.lineWidth = 1; for (const x of [118, 160]) { ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(x, h - 12); ctx.stroke(); }
@@ -300,45 +278,24 @@
     ctx.beginPath(); ctx.arc(156, 27, 17, 0, Math.PI * 2); ctx.fillStyle = '#2d3136'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#6a7077'; ctx.stroke(); ctx.beginPath(); ctx.moveTo(156, 27); ctx.lineTo(166, 15); ctx.strokeStyle = '#f2f4f5'; ctx.stroke();
   }
 
-  function drawRecorder(ctx, w, h) {   // LED bars / counters of an older instrument insert
-    ctx.fillStyle = '#0e0f11'; ctx.fillRect(0, 0, w, h);
-    for (let c = 0; c < 3; c++) { const x = 18 + c * 34; ctx.fillStyle = '#e9e6da'; ctx.fillRect(x, 10, 20, h - 20); ctx.fillStyle = '#1a1b1d'; for (let i = 0; i < 9; i++) ctx.fillRect(x, 13 + i * 8.4, i % 2 ? 6 : 10, 1.8); ctx.fillStyle = ['#d23a2a', '#e09a20', '#3aa05c'][c]; ctx.fillRect(x + 12, h * (0.35 + c * 0.13), 6, h - 12 - h * (0.35 + c * 0.13)); }
-    ctx.fillStyle = '#2a0d08'; ctx.fillRect(126, 14, 84, 32); ctx.fillStyle = '#ff6a3a'; ctx.font = `700 26px ${FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText('0341', 204, 31);
-    ctx.fillStyle = '#c9ccce'; ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('km  TELOC', 128, 64); ctx.fillStyle = '#41464b'; ctx.fillRect(126, 74, 84, 8);
-  }
-
-  /* Draws every cell the cabs use. info: { scale, old, gateU, slotLeft, plate: [line 1, line 2], pal } */
+  /* Draws every cell the cabs use. info: { gateU, slotLeft, plate: [line 1, line 2], labels: { lever, doors, horn, eb } } */
   function makeAtlas(size, info, aniso) {
     const canvas = makeCanvas(size, size), ctx = canvas.getContext('2d'), k = size / ATLAS;
     const cell = (name, fn) => { const [x, y, w, h] = CELLS[name]; ctx.save(); ctx.setTransform(k, 0, 0, k, x * k, y * k); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); fn(ctx, w, h); ctx.restore(); };
-    const sub = (name, w, h, fn) => { const c = makeCanvas(w, h); fn(c); const r = CELLS[name]; ctx.drawImage(c, 0, 0, w, h, r[0] * k, r[1] * k, r[2] * k, r[3] * k); };
-    sub('speedo', 256, 256, (c) => drawDialFace(c, info.scale, info.old));
-    for (let i = 0; i < 4; i++) cell('gauge' + i, (x, w) => drawGauge(x, w, i, info.old));
-    cell('paper', drawPaper); cell('keypad', drawKeypad); cell('breakers', drawBreakers); cell('radio', drawRadio); cell('recorder', drawRecorder);
     cell('gate', (x, w, h) => drawGate(x, w, h, info.gateU, info.slotLeft));
-    for (let i = 0; i < 2; i++) sub('diag' + i, 512, 320, (c) => drawDiag(c.getContext('2d'), info.pal, i + 1));
+    for (let i = 0; i < 4; i++) cell('gauge' + i, (x, w) => drawGauge(x, w, i));
+    cell('paper', drawPaper); cell('keypad', drawKeypad); cell('breakers', drawBreakers); cell('radio', drawRadio);
     cell('speaker', (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#4a4c4e'; for (let r = 0; r < 12; r++) for (let c = 0; c < 12; c++) { x.beginPath(); x.arc(8 + c * 10.2, 8 + r * 10.2, 2.5, 0, Math.PI * 2); x.fill(); } });
-    cell('vent', (x, w, h) => { for (let i = 0; i < 16; i++) { x.fillStyle = '#050607'; roundRect(x, 6 + i * 15.4, 6, 8, h - 12, 4); x.fill(); } });
     cell('plate', (x, w, h) => { roundRect(x, 1, 1, w - 2, h - 2, 7); x.fillStyle = '#d9d5c4'; x.fill(); x.strokeStyle = '#7a7668'; x.lineWidth = 2; x.stroke(); x.fillStyle = '#1c1e20'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 28px ${FONT}`; x.fillText(info.plate[0], w / 2, 21); x.font = `700 16px ${FONT}`; x.fillText(info.plate[1], w / 2, 46); });
-    cell('warn', (x, w) => { x.beginPath(); x.moveTo(w / 2, 4); x.lineTo(w - 3, w - 7); x.lineTo(3, w - 7); x.closePath(); x.fillStyle = '#f0c419'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#17181a'; x.stroke(); x.fillStyle = '#17181a'; x.beginPath(); x.moveTo(36, 18); x.lineTo(24, 38); x.lineTo(31, 38); x.lineTo(27, 52); x.lineTo(41, 32); x.lineTo(33, 32); x.closePath(); x.fill(); });
-    cell('white', (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); });
-    cell('sheen', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,0.16)'); g.addColorStop(0.34, 'rgba(255,255,255,0.07)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(0.56, 'rgba(255,255,255,0.06)'); g.addColorStop(0.7, 'rgba(255,255,255,0.03)'); g.addColorStop(0.71, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });   // light reflection on glass
-    KEY_LABELS.forEach((label, i) => cell('key' + i, (x, w, h) => {   // small engraved plate: dark, light letter
-      roundRect(x, 2, 2, w - 4, h - 4, 8); x.fillStyle = '#1b1d20'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#8d9296'; x.stroke();
-      x.fillStyle = '#f4f1e4'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `800 ${label.length > 1 ? 24 : 32}px ${FONT}`; x.fillText(label, w / 2, h / 2 + 2);
-    }));
-    LAMP_ICONS.forEach((name) => cell('lamp_' + name, (x, w) => { x.fillStyle = '#9a9a9a'; roundRect(x, 1, 1, w - 2, w - 2, 5); x.fill(); icon(x, name, 0, 0, w); }));
-    for (let i = 0; i < SOFT_KEYS; i++) cell('soft' + i, (x, w) => {
-      x.strokeStyle = x.fillStyle = '#ffffff'; x.lineWidth = 2.4;
-      if (i < 10) { x.font = `800 21px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i), w / 2, w / 2 + 1); }
-      else if (i === 10) { x.beginPath(); x.moveTo(8, 20); x.lineTo(16, 10); x.lineTo(24, 20); x.stroke(); }
-      else if (i === 11) { x.beginPath(); x.moveTo(8, 12); x.lineTo(16, 22); x.lineTo(24, 12); x.stroke(); }
-      else if (i === 12) { x.beginPath(); x.arc(16, 16, 7, 0, 6.3); x.stroke(); }
-      else if (i === 13) { x.beginPath(); x.moveTo(8, 16); x.lineTo(24, 16); x.stroke(); }
-      else if (i === 14) x.strokeRect(9, 9, 14, 14);
-      else { x.beginPath(); x.moveTo(9, 9); x.lineTo(23, 23); x.moveTo(23, 9); x.lineTo(9, 23); x.stroke(); }
-    });
     STRIP_TEXTS.forEach((text, i) => cell('strip' + i, (x, w, h) => { x.fillStyle = '#d6d4c8'; roundRect(x, 1, 2, w - 2, h - 4, 3); x.fill(); x.fillStyle = '#1d1f21'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 17px ${FONT}`; x.fillText(text, w / 2, h / 2 + 1); }));
+    cell('white', (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); });
+    cell('sheen', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,0.1)'); g.addColorStop(0.34, 'rgba(255,255,255,0.04)'); g.addColorStop(0.35, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+    for (const [id, label] of Object.entries(info.labels)) if (label) cell('key_' + id, (x, w, h) => {   // the name of a control, engraved light on dark
+      x.font = `700 ${label.length > 1 ? 27 : 32}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      const pw = Math.min(w - 4, Math.max(44, x.measureText(label).width + 24));
+      roundRect(x, (w - pw) / 2, 2, pw, h - 4, 6); x.fillStyle = '#15171a'; x.fill();
+      x.fillStyle = '#f4f1e4'; x.fillText(label, w / 2, h / 2 + 2, w - 12);
+    });
     const texture = canvasTexture(canvas, aniso);
     const uv = {};
     for (const name of Object.keys(CELLS)) { const [x, y, w, h] = CELLS[name], e = 0.75 / k; uv[name] = [(x + e) / ATLAS, 1 - (y + h - e) / ATLAS, (x + w - e) / ATLAS, 1 - (y + e) / ATLAS]; }
@@ -346,10 +303,10 @@
   }
 
   const GAUGES = [{ max: 10, major: 2, red: 8, unit: 'bar', at: 0.52 }, { max: 120, major: 20, red: 100, unit: '°C', at: 0.58 }, { max: 30, major: 5, red: 27, unit: 'kV', at: 0.82 }, { max: 1000, major: 200, red: 850, unit: 'A', at: 0.35 }];
-  function drawGauge(ctx, s, i, old) {   // small round gauge with its needle at rest
-    const f = GAUGES[i], c = s / 2, R = c * 0.97, ink = old ? '#1d1a14' : '#f4f6f8', at = (a, r) => [c + r * R * Math.sin(a), c - r * R * Math.cos(a)];
-    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fillStyle = old ? '#e9e2c9' : '#0d0f12'; ctx.fill();
-    if (!old && i < 2) { ctx.beginPath(); ctx.arc(c, c, R * 0.4, 0, Math.PI * 2); ctx.fillStyle = '#5fb4d8'; ctx.fill(); }   // the pale blue centre of the French brake gauges
+  function drawGauge(ctx, s, i) {   // small round gauge with its needle at rest
+    const f = GAUGES[i], c = s / 2, R = c * 0.97, ink = '#f4f6f8', at = (a, r) => [c + r * R * Math.sin(a), c - r * R * Math.cos(a)];
+    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.fillStyle = '#0d0f12'; ctx.fill();
+    if (i < 2) { ctx.beginPath(); ctx.arc(c, c, R * 0.4, 0, Math.PI * 2); ctx.fillStyle = '#5fb4d8'; ctx.fill(); }   // the pale blue centre of the French brake gauges
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (let v = 0; v <= f.max + 0.01; v += f.major / 2) {
       const a = (-135 + (270 * v) / f.max) * DEG, major = Math.abs(v / f.major - Math.round(v / f.major)) < 0.01, p = at(a, 0.95), q = at(a, major ? 0.76 : 0.85);
@@ -358,53 +315,9 @@
     }
     ctx.fillStyle = ink; ctx.font = `700 ${Math.round(s * 0.11)}px ${FONT}`; ctx.fillText(f.unit, c, c + R * 0.62);
     const a = (-135 + 270 * f.at) * DEG, tip = at(a, 0.82), tail = at(a, -0.18);
-    ctx.strokeStyle = old ? '#14110c' : i < 2 ? '#ffffff' : '#ff7a1a'; ctx.lineWidth = s * 0.035; ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+    ctx.strokeStyle = i < 2 ? '#ffffff' : '#ff7a1a'; ctx.lineWidth = s * 0.035; ctx.beginPath(); ctx.moveTo(tail[0], tail[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
     ctx.beginPath(); ctx.arc(c, c, s * 0.055, 0, Math.PI * 2); ctx.fillStyle = '#c8ccd2'; ctx.fill();
   }
 
-  /* ---------------------------------------------------------------- the main display of the trains: a round digital speedometer, limit, signal, next stop */
-  function drawDmi(ctx, v, pal, scale) {
-    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 512, 320);
-    const cx = 134, cy = 142, R = 122, at = (kmh) => (-225 + 270 * clamp(kmh / scale.scaleMax, 0, 1)) * DEG, col = v.over ? pal.bad : pal.fg;
-    ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.arc(cx, cy, R - 6, at(0), at(scale.scaleMax)); ctx.lineWidth = 12; ctx.strokeStyle = pal.panel; ctx.stroke();
-    if (v.limit > 0) { ctx.beginPath(); ctx.arc(cx, cy, R - 6, at(0), at(v.limit)); ctx.strokeStyle = pal.line; ctx.stroke(); }
-    ctx.beginPath(); ctx.arc(cx, cy, R - 6, at(0), at(v.speed)); ctx.strokeStyle = v.over ? pal.bad : pal.ok; ctx.stroke();
-    ctx.strokeStyle = pal.fg; ctx.lineWidth = 3;
-    for (let k = 0; k <= scale.scaleMax; k += scale.major) { const a = at(k); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R - 16), cy + Math.sin(a) * (R - 16)); ctx.lineTo(cx + Math.cos(a) * (R - 28), cy + Math.sin(a) * (R - 28)); ctx.stroke(); }
-    if (v.limit > 0) { const a = at(v.limit); ctx.lineWidth = 8; ctx.strokeStyle = pal.bad; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R + 2), cy + Math.sin(a) * (R + 2)); ctx.lineTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)); ctx.stroke(); }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = col; ctx.font = `800 ${v.speed >= 100 ? 92 : 104}px ${FONT}`; ctx.fillText(String(v.speed), cx, cy + 34);
-    ctx.fillStyle = pal.dim; ctx.font = `700 26px ${FONT}`; ctx.fillText('km/h', cx, cy + 72);
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.fg; ctx.font = `700 36px ${FONT}`; ctx.fillText(v.clock, 276, 40);
-    ctx.textAlign = 'right'; ctx.fillStyle = Math.abs(v.delay) < 60 ? pal.ok : Math.abs(v.delay) < 180 ? pal.warn : pal.bad; ctx.font = `700 32px ${FONT}`; ctx.fillText(formatDelay(v.delay), 500, 39);
-    ctx.beginPath(); ctx.arc(326, 118, 52, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 12; ctx.strokeStyle = '#e0261f'; ctx.stroke();
-    ctx.fillStyle = '#10131a'; ctx.textAlign = 'center'; ctx.font = `800 ${v.limit >= 100 ? 46 : 56}px ${FONT}`; ctx.fillText(v.limit > 0 ? String(v.limit) : '--', 326, 137);
-    drawSignal(ctx, 456, 66, v.aspect, pal, 19);
-    if (v.target > 0 && v.target !== v.limit) { ctx.fillStyle = pal.blue; ctx.font = `800 34px ${FONT}`; ctx.fillText('▸ ' + v.target, 322, 212); }
-    drawDoorIcon(ctx, 424, 186, 58, 36, v.doorPhase, v.doorSide, pal);
-    drawPowerBar(ctx, 272, 232, 226, 18, v.brake01, v.power01, pal);
-    ctx.fillStyle = pal.panel; ctx.fillRect(0, 264, 512, 56);
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.fg; fitText(ctx, v.station || '--', 310, 38, '700'); ctx.fillText(v.station || '--', 16, 305);
-    ctx.textAlign = 'right'; ctx.fillStyle = pal.warn; ctx.font = `800 40px ${FONT}`; ctx.fillText(formatDistance(v.dist), 500, 306);
-  }
-
-  /* second display: the brake and traction bars, the clock, the doors of the train */
-  function drawTrainPage(ctx, v, pal) {
-    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 512, 320);
-    ctx.fillStyle = pal.panel; ctx.fillRect(0, 0, 512, 52);
-    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillStyle = pal.fg; ctx.font = `800 40px ${FONT}`; ctx.fillText(v.clock, 16, 41);
-    ctx.textAlign = 'right'; ctx.fillStyle = Math.abs(v.delay) < 60 ? pal.ok : Math.abs(v.delay) < 180 ? pal.warn : pal.bad; ctx.fillText(formatDelay(v.delay), 498, 41);
-    [[36, v.power01, pal.ok], [112, v.brake01, pal.warn]].forEach(([x, f, col], i) => {
-      ctx.fillStyle = pal.panel; ctx.fillRect(x, 72, 44, 170); ctx.fillStyle = col; ctx.fillRect(x, 242 - 170 * f, 44, 170 * f);
-      ctx.strokeStyle = pal.line; ctx.lineWidth = 3; ctx.strokeRect(x, 72, 44, 170);
-      icon(ctx, i ? 'brake' : 'traction', x - 1, 250, 46);
-    });
-    ctx.strokeStyle = pal.fg; ctx.lineWidth = 4; roundRect(ctx, 190, 92, 306, 74, 14); ctx.stroke();   // the train from the side, its doors
-    for (let i = 0; i < 4; i++) { ctx.fillStyle = v.doorPhase === 'closed' ? pal.ok : pal.warn; ctx.fillRect(212 + i * 72, 108, 34, 46); }
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.dim; ctx.font = `700 26px ${FONT}`; ctx.fillText('▸', 190, 214);
-    ctx.fillStyle = pal.fg; fitText(ctx, v.station || '--', 270, 34, '700'); ctx.fillText(v.station || '--', 220, 214);
-    ctx.fillStyle = pal.warn; ctx.font = `800 46px ${FONT}`; ctx.fillText(formatDistance(v.dist), 220, 276);
-  }
-
-  TS.cabParts = { Bag, rgb, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, sideViewTexture, makeAtlas, KEY_OF, drawDmi, drawTrainPage, STRIP_TEXTS, SOFT_KEYS };
+  TS.cabParts = { Bag, rgb, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, sideViewTexture, makeAtlas, STRIP_TEXTS };
 })();

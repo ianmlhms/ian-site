@@ -6,7 +6,7 @@
  *   - upgrades can still be bought (wallet of the train's career), maxed capacity adds a coach to the locomotive-hauled sets only
  *   - snapshots: a saved service of any old train id resumes as its successor; an unknown id is rejected cleanly
  *   - models: every train builds (3D + cab) at medium quality inside the draw / triangle budgets, with the car count and length of the real set
- *   - cabs: every desk keeps its 9 controls reachable (lever gate, doors, horn, lights, EB, parking brake, announcement, wipers)
+ *   - cabs: every desk has the same four controls (lever, doors, horn, EB)
  *   - service: a service starts and runs a few seconds with each train
  * Standalone game page, about two minutes. */
 import { runIfMain } from './lib.mjs';
@@ -25,7 +25,7 @@ const RETIRED = { railcar: 'emu', z2200: 'c2400', kiss: 'c2400', c2450: 'dosto' 
 const MAX_MESHES_PER_CAR = 75;      // draw calls of one car at medium (the old KISS car: 66)
 const MAX_TRIS_PER_CAR = 42000;     // the old KISS car: 36 k
 const MAX_MESHES_TRAIN = 560;
-const CAB_CONTROLS = ['lever', 'doorLeft', 'doorRight', 'horn', 'lights', 'eb', 'parking', 'wipers', 'announce'];
+const CAB_CONTROLS = ['lever', 'doors', 'horn', 'eb'];
 
 export const flow = {
   name: 'train-sim-stock', fullChromium: true,
@@ -130,7 +130,7 @@ export const flow = {
         model.group.traverse((o) => { if (!(o.isMesh || o.isSprite)) return; for (let p = o; p; p = p.parent) if (!p.visible) return; meshes += Array.isArray(o.material) ? o.material.length : 1; const g = o.geometry; if (g) tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); });
         const cab = TS.cab.create(def, { quality: 'medium' });
         model.cars[0].group.add(cab.group); model.cars[0].group.updateMatrixWorld(true);
-        cab.update({ lever: 3, speedKmh: 90, limitKmh: 120, targetKmh: 80, clock: '14:32', delaySec: 12, nextStationName: 'Wasserbillig', distanceToStopM: 1500, signalAspect: 'green', brakePct: 0, powerKw: 900 });
+        cab.update({ lever: 3, speedKmh: 90, limitKmh: 120, signalAspect: 'green', brakePct: 0, powerKw: 900 });
         const pts = controls.map((c) => { const v = cab.getControlWorldPoint(c, c === 'lever' ? 2 : undefined); return v && [v.x, v.y, v.z].every(Number.isFinite); });
         const eye = cab.group.userData.eye;
         const lenM = model.totalLength;
@@ -144,7 +144,7 @@ export const flow = {
       const f = FLEET[r.id];
       h.expect(r.cars === f.cars && r.lenM >= f.lengthM[0] && r.lenM <= f.lengthM[1], `${r.id}: ${r.cars} cars, ${r.lenM} m (real ${f.lengthM.join(' - ')})`);
       h.expect(r.perCarMeshes <= MAX_MESHES_PER_CAR && r.meshes <= MAX_MESHES_TRAIN && r.perCarTris <= MAX_TRIS_PER_CAR, `${r.id}: ${r.meshes} draw calls (${r.perCarMeshes} / car), ${(r.tris / 1000).toFixed(0)} k triangles (${(r.perCarTris / 1000).toFixed(1)} k / car)`);
-      h.expect(r.ctrls === 9 && r.pts && r.eyeOk, `${r.id}: cab "${r.frame}" keeps its 9 controls, the eye is in the cab`);
+      h.expect(r.ctrls === 4 && r.pts && r.eyeOk, `${r.id}: cab "${r.frame}" has its 4 controls, the eye is in the cab`);
     }
 
     h.step('service: each train starts a service and runs');

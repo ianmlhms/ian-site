@@ -1,4 +1,4 @@
-/* Lokféierer: shared helpers of the driver's cabs (TS.cabKit): small maths, merged geometry, canvas drawings of screens and dials.
+/* Lokféierer: shared helpers of the driver's cabs (TS.cabKit): small maths, merged geometry, the display all cabs share.
    Used by cab.js (runtime + the Luxtram cab), cab-parts.js and cab-train.js. Loaded before them. */
 (function () {
   'use strict';
@@ -103,23 +103,8 @@
   const PAL_AMBER = { bg: '#0b0905', panel: '#1d1608', fg: '#ffd27a', dim: '#a07c36', ok: '#ffcf5a', warn: '#ffb02e', bad: '#ff6a3d', blue: '#ffcf5a', line: '#5a4310' };
   const PAL_LIGHT = { bg: '#e9ecef', panel: '#c9d0d7', fg: '#10151b', dim: '#5c6772', ok: '#168a47', warn: '#b87500', bad: '#c9261c', blue: '#1c5fb8', line: '#9aa6b0' };
   const PAL_TGV = { bg: '#04070c', panel: '#0b1a2c', fg: '#e8f1ff', dim: '#6f87a8', ok: '#3df08f', warn: '#ffc233', bad: '#ff4b4b', blue: '#4fd0ff', line: '#1f3a5c' };
-  const PAL_RETRO = { bg: '#040b06', panel: '#0a1c0f', fg: '#9bff9b', dim: '#3f9a45', ok: '#9bff9b', warn: '#ffd24a', bad: '#ff7050', blue: '#9bff9b', line: '#1f5a27' };
 
-  const PALS = { modern: PAL_MODERN, retro: PAL_RETRO, amber: PAL_AMBER, light: PAL_LIGHT, tgv: PAL_TGV };
-
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
-
-  function formatDelay(sec) {
-    const s = Math.round(Math.abs(sec));
-    return (sec < 0 ? '-' : '+') + pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
-  }
-
-  function formatDistance(m) {
-    if (!(m >= 0)) return '-- m';
-    if (m >= 1000) return (m / 1000).toFixed(1) + ' km';
-    if (m < 200) return Math.round(m) + ' m';
-    return Math.round(m / 10) * 10 + ' m';
-  }
+  const PALS = { modern: PAL_MODERN, amber: PAL_AMBER, light: PAL_LIGHT, tgv: PAL_TGV };
 
   function fitText(ctx, text, maxW, size, weight) {
     let s = size;
@@ -143,23 +128,6 @@
     });
   }
 
-  function drawDoorIcon(ctx, x, y, w, h, phase, side, pal) {
-    const col = phase === 'open' ? pal.warn : phase === 'released' ? pal.warn : pal.ok;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 4;
-    roundRect(ctx, x, y, w, h, 5); ctx.stroke();
-    const gap = phase === 'open' ? w * 0.34 : phase === 'released' ? w * 0.12 : 0;
-    const pw = (w - 8 - gap) / 2;
-    ctx.fillRect(x + 4, y + 4, pw, h - 8);
-    ctx.fillRect(x + 4 + pw + gap, y + 4, pw, h - 8);
-    if (side === 'left' || side === 'right') {
-      const dir = side === 'left' ? -1 : 1;
-      const ax = x + w / 2 + dir * (w / 2 + 16);
-      ctx.beginPath();
-      ctx.moveTo(ax + dir * 10, y + h / 2); ctx.lineTo(ax - dir * 8, y + h / 2 - 11); ctx.lineTo(ax - dir * 8, y + h / 2 + 11);
-      ctx.closePath(); ctx.fill();
-    }
-  }
-
   function drawPowerBar(ctx, x, y, w, h, brake01, power01, pal) {
     ctx.fillStyle = '#0d1424'; roundRect(ctx, x, y, w, h, h / 2); ctx.fill();
     ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.stroke();
@@ -169,124 +137,48 @@
     ctx.fillStyle = pal.fg; ctx.fillRect(mid - 1.5, y - 3, 3, h + 6);
   }
 
-  function drawMain(ctx, v, pal) {
-    ctx.clearRect(0, 0, 512, 320);
-    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 512, 320);
-    ctx.fillStyle = pal.panel; ctx.fillRect(0, 0, 512, 48);
-    ctx.textBaseline = 'alphabetic';
-    // clock + delay
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.fg; ctx.font = '700 36px ' + FONT;
-    ctx.fillText(v.clock, 16, 36);
-    ctx.textAlign = 'right';
-    const late = v.delay;
-    ctx.fillStyle = Math.abs(late) < 60 ? pal.ok : Math.abs(late) < 180 ? pal.warn : pal.bad;
-    ctx.font = '700 36px ' + FONT;
-    ctx.fillText(formatDelay(late), 496, 36);
-    // speed
-    ctx.textAlign = 'left'; ctx.fillStyle = v.over ? pal.bad : pal.fg; ctx.font = '700 132px ' + FONT;
-    ctx.fillText(String(v.speed), 16, 178);
-    ctx.fillStyle = pal.dim; ctx.font = '600 26px ' + FONT; ctx.fillText('km/h', 20, 210);
-    // limit sign
-    ctx.beginPath(); ctx.arc(320, 118, 54, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
-    ctx.lineWidth = 12; ctx.strokeStyle = '#e0261f'; ctx.stroke();
-    ctx.fillStyle = '#10131a'; ctx.textAlign = 'center'; ctx.font = '700 ' + (v.limit >= 100 ? 46 : 54) + 'px ' + FONT;
-    ctx.fillText(v.limit > 0 ? String(v.limit) : '--', 320, 136);
-    // target
-    ctx.beginPath(); ctx.arc(320, 204, 24, 0, Math.PI * 2); ctx.fillStyle = pal.panel; ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = pal.blue; ctx.stroke();
-    ctx.fillStyle = pal.fg; ctx.font = '700 ' + (v.target >= 100 ? 21 : 25) + 'px ' + FONT;
-    ctx.fillText(v.target > 0 ? String(v.target) : '--', 320, 213);
-    // signal repeater
-    drawSignal(ctx, 448, 62, v.aspect, pal, 19);
-    // door icon
-    drawDoorIcon(ctx, 396, 206, 58, 34, v.doorPhase, v.doorSide, pal);
-    // power / brake
-    drawPowerBar(ctx, 16, 232, 330, 22, v.brake01, v.power01, pal);
-    // station + distance
-    ctx.fillStyle = pal.panel; ctx.fillRect(0, 266, 512, 54);
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.fg;
-    fitText(ctx, v.station || '--', 290, 36, '700');
-    ctx.fillText(v.station || '--', 16, 304);
-    ctx.textAlign = 'right'; ctx.fillStyle = pal.warn; ctx.font = '700 40px ' + FONT;
-    ctx.fillText(formatDistance(v.dist), 498, 304);
-  }
-
-  function drawAux(ctx, v, pal) {
-    ctx.clearRect(0, 0, 512, 320);
-    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 512, 320);
-    ctx.textAlign = 'center'; ctx.fillStyle = pal.fg; ctx.font = '700 120px ' + FONT;
-    ctx.fillText(v.clock, 256, 120);
-    const late = v.delay;
-    ctx.fillStyle = Math.abs(late) < 60 ? pal.ok : Math.abs(late) < 180 ? pal.warn : pal.bad;
-    ctx.font = '700 72px ' + FONT; ctx.fillText(formatDelay(late), 256, 205);
-    drawSignal(ctx, 62, 100, v.aspect, pal, 17);
-    drawDoorIcon(ctx, 400, 118, 70, 42, v.doorPhase, v.doorSide, pal);
-    ctx.textAlign = 'left'; ctx.fillStyle = pal.fg; fitText(ctx, v.station || '--', 300, 34, '700');
-    ctx.fillText(v.station || '--', 16, 302);
-    ctx.textAlign = 'right'; ctx.fillStyle = pal.warn; ctx.font = '700 36px ' + FONT;
-    ctx.fillText(formatDistance(v.dist), 498, 302);
-    drawPowerBar(ctx, 16, 238, 480, 20, v.brake01, v.power01, pal);
-  }
-
-  /* A static diagnostics screen (list of subsystems with status lamps): the extra displays of the real desks, drawn once. */
-  function drawDiag(ctx, pal, seed) {
-    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 512, 320);
-    ctx.fillStyle = pal.panel; ctx.fillRect(0, 0, 512, 44);
-    ctx.fillStyle = pal.fg; ctx.font = '700 28px ' + FONT; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText(['TRAIN', 'DIAG', 'ETCS', 'AUX'][seed % 4], 14, 32);
-    const rows = 7, rowH = 38;
-    for (let i = 0; i < rows; i++) {
-      const y = 62 + i * rowH, ok = (i * 5 + seed * 3) % 7 !== 3;
-      ctx.fillStyle = pal.line; ctx.fillRect(14, y + 22, 484, 2);
-      ctx.fillStyle = pal.dim; ctx.fillRect(14, y + 4, 90 + ((i * 53 + seed * 29) % 170), 14);
-      ctx.beginPath(); ctx.arc(470, y + 11, 10, 0, Math.PI * 2); ctx.fillStyle = ok ? pal.ok : pal.warn; ctx.fill();
+  /* The two displays of every cab. Nothing is shown twice: the speed, the limit and the signal are only on the first one. */
+  const CAM_H = 276;
+  function drawDrive(ctx, v, pal) {   // round speedometer, limit, signal
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 460, 320);
+    const cx = 158, cy = 166, R = 144, step = v.maxKmh > 200 ? 50 : v.maxKmh > 80 ? 20 : 10, top = Math.ceil(v.maxKmh / step) * step;
+    const at = (kmh) => (-225 + 270 * clamp(kmh / top, 0, 1)) * DEG, ring = (from, to, color) => { ctx.beginPath(); ctx.arc(cx, cy, R - 6, at(from), at(to)); ctx.strokeStyle = color; ctx.stroke(); };
+    const tick = (kmh, r0, r1, w, color) => { const a = at(kmh); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.lineWidth = w; ctx.strokeStyle = color; ctx.stroke(); };
+    ctx.lineCap = 'butt'; ctx.lineWidth = 12; ring(0, top, pal.panel); if (v.limit > 0) ring(0, v.limit, pal.line);
+    if (v.speed > 0) ring(0, v.speed, v.over ? pal.bad : pal.ok);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = pal.dim; ctx.font = '600 20px ' + FONT;
+    for (let k = 0; k <= top; k += step / 2) {
+      const major = k % step === 0; tick(k, R - 16, R - (major ? 32 : 24), major ? 4 : 2, pal.fg);
+      if (major && (top / step < 9 || k % (step * 2) === 0)) ctx.fillText(String(k), cx + Math.cos(at(k)) * (R - 49), cy + Math.sin(at(k)) * (R - 49));
     }
+    if (v.limit > 0) tick(v.limit, R + 2, R - 24, 8, pal.bad);
+    tick(v.speed, 66, R - 20, 7, pal.fg);
+    ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.fillStyle = pal.panel; ctx.fill();
+    ctx.fillStyle = v.over ? pal.bad : pal.fg; ctx.font = '700 ' + (v.speed >= 100 ? 74 : 94) + 'px ' + FONT; ctx.fillText(String(v.speed), cx, cy + 3);
+    ctx.fillStyle = pal.dim; ctx.font = '600 24px ' + FONT; ctx.fillText('km/h', cx, cy + 110);
+    ctx.beginPath(); ctx.arc(388, 78, 52, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 12; ctx.strokeStyle = '#e0261f'; ctx.stroke();
+    ctx.fillStyle = '#10131a'; ctx.font = '700 ' + (v.limit >= 100 ? 46 : 56) + 'px ' + FONT; ctx.fillText(v.limit > 0 ? String(v.limit) : '--', 388, 81);
+    drawSignal(ctx, 388, 168, v.aspect, pal, 20);
   }
-
-  /* ---------------------------------------------------------------- speedometer face */
-  function dialScale(maxKmh) {
-    const major = maxKmh <= 100 ? 10 : maxKmh <= 200 ? 20 : 40;
-    const minor = major / 2;
-    const scaleMax = Math.ceil(maxKmh / major) * major;
-    return { major, minor, scaleMax };
-  }
-
-  function dialAngle(scale, kmh) { return (-135 + 270 * clamp(kmh / scale.scaleMax, 0, 1.04)) * DEG; }
-
-  function drawDialFace(canvas, scale, old) {
-    const s = canvas.width, c = s / 2, R = c * 0.97, ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, s, s);
-    ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2);
-    ctx.fillStyle = old ? '#e9e2c9' : '#0b0d11'; ctx.fill();
-    const ink = old ? '#1d1a14' : '#f4f6f8';
-    const at = (ang, r) => [c + r * Math.sin(ang), c - r * Math.cos(ang)];
-    /* numbers: every major tick that has room; the labels sit on a circle, so on a dense scale (0..360 in steps of 40) neighbours would run together ("160200"):
-       take every k-th major until the chord between two labels is wider than the widest label (+ margin) */
-    const labelFont = Math.round(s * (scale.scaleMax >= 300 ? 0.095 : 0.11)), labelR = R * 0.6;
-    ctx.font = '700 ' + labelFont + 'px ' + FONT;
-    const widest = ctx.measureText(String(Math.round(scale.scaleMax))).width;
-    const majorAngle = 270 * scale.major / scale.scaleMax * DEG;
-    let labelEvery = 1;
-    while (labelEvery < 6 && 2 * labelR * Math.sin(majorAngle * labelEvery / 2) < widest * 1.35) labelEvery++;
-    for (let v = 0; v <= scale.scaleMax + 0.01; v += scale.minor) {
-      const ang = (-135 + 270 * v / scale.scaleMax) * DEG;
-      const majorIdx = v / scale.major;
-      const isMajor = Math.abs(majorIdx - Math.round(majorIdx)) < 0.01;
-      const a = at(ang, R * 0.94), b = at(ang, R * (isMajor ? 0.78 : 0.86));
-      ctx.strokeStyle = ink; ctx.lineWidth = s * (isMajor ? 0.018 : 0.01);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-      if (isMajor && Math.round(majorIdx) % labelEvery === 0) {
-        const p = at(ang, labelR);
-        ctx.fillStyle = ink; ctx.font = '700 ' + labelFont + 'px ' + FONT;
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(String(Math.round(v)), p[0], p[1]);
-      }
+  function drawTrain(ctx, v, pal) {   // the door cameras while the doors are open, else the train with its doors and the pull / brake bar
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, 640, 320);
+    if (v.cams) {
+      ctx.drawImage(v.cams.canvas, 0, 0, 640, CAM_H);
+      ctx.fillStyle = pal.bg; ctx.fillRect(317, 0, 6, CAM_H);
+      if (v.cams.tile >= 0) { ctx.lineWidth = 10; ctx.strokeStyle = '#ffb02e'; ctx.strokeRect(v.cams.tile * 320 + 5, 5, 310, CAM_H - 10); }
+      ctx.fillStyle = v.cams.alert ? pal.warn : pal.fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      fitText(ctx, v.cams.text, 604, 34, '700'); ctx.fillText(v.cams.text, 18, 300);
+      return;
     }
-    ctx.fillStyle = old ? '#4a3d26' : '#9aa5b3'; ctx.font = '700 ' + Math.round(s * 0.075) + 'px ' + FONT;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('km/h', c, c + R * 0.42);
+    const door = v.doorPhase === 'closed' ? pal.dim : pal.warn;
+    ctx.strokeStyle = pal.fg; ctx.lineWidth = 4; roundRect(ctx, 40, 62, 560, 100, 18); ctx.stroke();
+    ctx.fillStyle = pal.line; for (let i = 0; i < 4; i++) ctx.fillRect(66 + i * 132 + 66, 82, 46, 32);
+    ctx.fillStyle = door; for (let i = 0; i < 4; i++) for (const d of [0, 23]) ctx.fillRect(68 + i * 132 + d, 78, 20, 80);
+    if (v.doorPhase !== 'closed' && v.doorSide) { const s = v.doorSide === 'left' ? -1 : 1, x = 320 + s * 306; ctx.beginPath(); ctx.moveTo(x + s * 10, 112); ctx.lineTo(x - s * 8, 98); ctx.lineTo(x - s * 8, 126); ctx.closePath(); ctx.fill(); }
+    drawPowerBar(ctx, 40, 232, 440, 34, v.brake01, v.power01, pal);
+    ctx.fillStyle = v.notch < 0 ? pal.warn : v.notch > 0 ? pal.ok : pal.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 54px ' + FONT; ctx.fillText(notchLabel(v.notch), 546, 251);
   }
-
+  const DISPLAYS = { drive: { w: 460, h: 320, draw: drawDrive, limit: [388, 78], signal: [388, 218] }, train: { w: 640, h: 320, draw: drawTrain } };
 
   /* ---------------------------------------------------------------- gate plate (notch labels) */
   function notchLabel(n) { return n === NOTCH_EB ? 'EB' : n < 0 ? 'B' + (-n) : n === 0 ? '0' : 'P' + n; }
@@ -294,7 +186,6 @@
   TS.cabKit = {
     DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, FONT, HOVER_TINT, HOVER_EMISSIVE, SIGNAL_ORDER, PALS,
     clamp, num, pick, colorize, colorizeV, mergeGeos, roundRect, makeCanvas, canvasTexture,
-    pad2, formatDelay, formatDistance, fitText, drawSignal, drawDoorIcon, drawPowerBar, drawMain, drawAux, drawDiag,
-    dialScale, dialAngle, drawDialFace, notchLabel,
+    DISPLAYS, CAM_ASPECT: DISPLAYS.train.w / CAM_H, notchLabel,
   };
 })();

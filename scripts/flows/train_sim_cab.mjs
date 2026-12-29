@@ -39,31 +39,29 @@ export const flow = {
         area.appendChild(message);
       }
     });
-    for (const [width, height, touch] of [[1440, 820, false], [1180, 820, true], [820, 1180, true]]) {
+    for (const [width, height, touch] of [[1440, 820, false], [1000, 684, true], [820, 1180, true]]) {
       await h.page.setViewportSize({ width, height });
       const layout = await h.page.evaluate(async (touch) => {
         __tsTest.setTouchUi(touch);
-        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const bounds = id => document.getElementById(id).getBoundingClientRect();
-        const canvas = bounds('world'), game = bounds('game'), strip = bounds('driveStrip');
-        const above = id => bounds(id).bottom <= canvas.top + 0.5;
-        const below = id => bounds(id).top >= canvas.bottom - 0.5;
-        const problems = ['nextName', 'sched', 'delay', 'limitSign', 'sigLight', 'btnOptions', 'btnPause'].filter(id => !above(id));
-        if (touch) problems.push(...['tlRail', 'tbEb', 'touchBtns'].filter(id => !below(id)));
+        await new Promise(resolve => setTimeout(resolve, 400));
+        const $ = id => document.getElementById(id), bounds = id => $(id).getBoundingClientRect();
+        const shown = id => $(id).checkVisibility({ opacityProperty: true });
+        const canvas = bounds('world'), game = bounds('game');
         const messages = [...document.querySelectorAll('#msgStack [data-active-message]:not(#toasts)')].filter(el => el.checkVisibility());
+        const box = messages[0]?.getBoundingClientRect();
         return {
-          problems, header: strip.height, foot: game.bottom - canvas.bottom,
-          statusInView: messages.every(el => {
-            const box = el.getBoundingClientRect();
-            return box.top >= canvas.top && box.bottom < canvas.top + 38 && box.left < 25;
-          }),
-          messages: messages.length, leverWidth: bounds('tlRail').width,
+          full: Math.abs(canvas.height - game.height) < 1 && Math.abs(canvas.width - game.width) < 1, header: bounds('driveStrip').height,
+          floating: ['touchLever', 'touchBtns', 'speedNum'].filter(shown),
+          desk: ['lever', 'eb', 'horn', 'doors'].map(id => __tsTest.findCab(id)).filter(p => p && p.x > canvas.left + 22 && p.x < canvas.right - 22 && p.y < canvas.bottom - 22),
+          messages: messages.length, centred: !!box && Math.abs(box.left + box.right - canvas.left - canvas.right) < 4 && box.top < canvas.top + 90,
         };
       }, touch);
-      h.eq(layout.problems, [], `${width} × ${height}: running information and touch controls sit outside the cab view`);
-      h.expect(layout.header <= (width > height ? 64 : 104), `slim driving strip (${layout.header} px)`);
-      h.expect(layout.statusInView && layout.messages === 1, 'competing messages share one chip at the upper left of the view');
-      if (touch) h.expect(layout.foot <= 120 && layout.leverWidth >= 100, `touch band ${layout.foot} px with a ${layout.leverWidth.toFixed(0)} px lever`);
+      const size = `${width} × ${height}`;
+      h.expect(layout.full && layout.header <= 64, `${size}: the view fills the game under one slim line (${layout.header} px)`);
+      h.eq(layout.floating, [], `${size}: one lever and one speed, both on the desk`);
+      const gaps = layout.desk.flatMap((a, i) => layout.desk.slice(i + 1).map(b => Math.hypot(a.x - b.x, a.y - b.y)));
+      h.expect(layout.desk.length === 4 && Math.min(...gaps) >= 60, `${size}: lever, emergency brake, horn and doors are in reach and apart (${Math.round(Math.min(...gaps))} px)`);
+      h.expect(layout.messages === 1 && layout.centred, `${size}: competing messages share one line below the top`);
     }
   },
 };

@@ -52,10 +52,19 @@ const railY = async (frame, n) => {
   const b = await frame.locator('#tlRail').boundingBox();
   return { x: b.x + b.width / 2, y: b.y + ((LEVER_MAX - n + 0.5) / SLOTS) * b.height };
 };
-/* the lever by finger: start on the thumb (or the rail), drag to the notch */
+/* a control on the 3D desk, in page coordinates */
+async function desk(h, frame, id) {
+  const p = await frame.evaluate((id) => __tsTest.findCab(id), id), f = await h.page.locator('#gf').boundingBox();
+  if (!p) throw new Error('not on the desk: ' + id);
+  return { x: f.x + p.x, y: f.y + p.y };
+}
+const tapAt = async (h, kit, p) => { await kit.down([p]); await h.pause(40); await kit.up(); };
+/* the lever by finger: on the desk 18 px per notch from where it stands, in the other cameras on the rail */
 async function dragLever(h, frame, kit, notch) {
-  const cur = Math.max(-7, (await S(frame)).leverTarget);
-  const a = await railY(frame, cur), z = await railY(frame, notch);
+  const s = await S(frame);
+  let a, z;
+  if (s.camMode === 'cab') { a = await desk(h, frame, 'lever'); z = { x: a.x, y: a.y - (notch - s.leverTarget) * 18 }; }
+  else { a = await railY(frame, Math.max(-7, s.leverTarget)); z = await railY(frame, notch); }
   await kit.down([a]);
   for (let i = 1; i <= 4; i++) await kit.move([{ x: a.x, y: a.y + ((z.y - a.y) * i) / 4 }]);
   await kit.up();
@@ -82,7 +91,7 @@ async function layoutProblems(frame, avoidSel) {
     return out;
   }, avoidSel);
 }
-const AVOID = '#strip,.statsbox,.nextbox,#btnMenu,.hud-util > *,.speedbox,.signalbox,#msgStack [data-active-message]';
+const AVOID = '.service-times,.nextbox,#btnOptions,#btnPause,.running-status,#msgStack [data-active-message]';
 
 /* Touch autopilot for one leg: speed up, coast, brake and creep to the marker with finger drags on the lever only. */
 async function driveLegByTouch(h, frame, kit, stopIndex, seconds = 150) {
@@ -105,11 +114,10 @@ async function driveLegByTouch(h, frame, kit, stopIndex, seconds = 150) {
 
 /* Doors by touch: open, wait for the exchange, close. */
 async function serveByTouch(h, frame, kit) {
-  await kit.tap(frame.locator('#tbDoors'));
+  await tapAt(h, kit, await desk(h, frame, 'doors'));
   await waitState(frame, () => window.__tsTest.state().doorPhase === 'open', null, 20000);
-  h.expect(await frame.locator('#tbDoors').evaluate((b) => b.classList.contains('on')), 'the doors button lights up while the doors are open');
   await waitState(frame, () => { const e = window.__tsTest.state().exchange; return e && e.done; }, null, 90000);
-  await kit.tap(frame.locator('#tbDoors'));
+  await tapAt(h, kit, await desk(h, frame, 'doors'));
   await waitState(frame, () => window.__tsTest.state().doorPhase === 'closed', null, 30000);
 }
 
@@ -125,6 +133,7 @@ export const flow = {
       if (await frame.locator('#driveOptions').isHidden()) await kit.tap(frame.locator('#btnOptions'));
       await kit.tap(frame.locator(selector));
     };
+    const closeOptions = async () => { if (await frame.locator('#driveOptions').isVisible()) await kit.tap(frame.locator('#btnOptions')); };
     await h.page.evaluate(() => { window.__keysSeen = 0; window.addEventListener('keydown', () => { window.__keysSeen++; }, true); });
     await frame.evaluate(() => { window.__keysSeen = 0; window.addEventListener('keydown', () => { window.__keysSeen++; }, true); });
 
@@ -145,9 +154,10 @@ export const flow = {
     let s = await S(frame);
     h.eq([s.routeId.startsWith('luxtram'), s.camMode], [true, 'cab'], 'the Luxtram runs in the cab view (' + s.routeId + ')');
 
-    h.step('portrait: the lever and the buttons sit on the screen, thumb-sized, clear of the HUD');
+    h.step('portrait: in the cab the desk itself has the lever and the buttons, nothing floats on top');
     let lay = await layoutProblems(frame, AVOID);
-    h.eq(lay.count, 8, 'lever rail, EB and six buttons are shown');
+    h.eq(lay.count, 0, 'no floating lever or buttons in the cab');
+    for (const id of ['lever', 'eb', 'horn', 'doors']) await desk(h, frame, id);
     h.eq([lay.outside, lay.small, lay.overlap], [[], [], []], 'portrait cab: inside the screen, >= 44 px, no overlap with the HUD: ' + JSON.stringify(lay));
     h.expect(await frame.locator('#driveOptions').isHidden(), 'secondary controls start collapsed');
     await kit.tap(frame.locator('#btnOptions'));
@@ -179,7 +189,7 @@ export const flow = {
     h.eq((await S(frame)).weather, 'rain', 'weather changed to rain from the popover');
     await tapOption('#btnWx');
     await h.pause(200);
-    await kit.tap(frame.locator('#tbTimetable'));
+    await tapOption('#tbTimetable');
     h.expect(await frame.locator('#ttScreen').isVisible() && (await frame.locator('#ttBody tr').count()) > 3, 'the timetable opens by touch with its rows');
     await h.shot('timetable-portrait');
     await kit.tap(frame.locator('#ttClose'));
@@ -200,19 +210,20 @@ export const flow = {
 
     h.step('buttons: lights, announcement, parking brake, horn (held), emergency brake');
     const lightBefore = (await S(frame)).lightLevel;
-    await kit.tap(frame.locator('#tbLights'));
+    await tapOption('#tbLights');
     await waitState(frame, (b) => window.__tsTest.state().lightLevel !== b, lightBefore, 5000);
     h.expect((await S(frame)).lightLevel !== lightBefore, 'lights change');
-    await kit.tap(frame.locator('#tbAnnounce'));
-    h.expect(/🔔/.test(await frame.locator('#toasts').innerText()), 'the announcement toast appears');
-    await kit.tap(frame.locator('#tbPark'));
+    await tapOption('#tbAnnounce');
+    h.expect(/🔔/.test(await frame.locator('#toasts').textContent()), 'the announcement is made');   // its message may wait behind a more urgent one
+    await tapOption('#tbPark');
     await waitState(frame, () => window.__tsTest.state().parkingBrake === true, null, 5000);
     await frame.waitForFunction(() => document.getElementById('tbPark').classList.contains('on'), null, { timeout: 5000 }).catch(() => {});
     h.expect(await frame.locator('#tbPark').evaluate((b) => b.classList.contains('on')), 'parking brake on, the button lights up');
-    await kit.tap(frame.locator('#tbPark'));
+    await tapOption('#tbPark');
     await waitState(frame, () => window.__tsTest.state().parkingBrake === false, null, 5000);
     await frame.waitForFunction(() => !document.getElementById('tbPark').classList.contains('on'), null, { timeout: 5000 }).catch(() => {});
-    const hornPos = await kit.centre(frame.locator('#tbHorn'));
+    await closeOptions();
+    const hornPos = await desk(h, frame, 'horn');
     await kit.down([hornPos]);
     await h.pause(150);
     h.eq((await S(frame)).hornHeld, true, 'the horn sounds while the finger is down');
@@ -221,19 +232,19 @@ export const flow = {
     h.eq((await S(frame)).hornHeld, false, 'and stops when the finger lifts');
 
     h.step('lever by finger: drag up = power, down = brake, EB button, two fingers at once (parking brake on, so the tram stays at the platform)');
-    await kit.tap(frame.locator('#tbPark'));
+    await tapOption('#tbPark');
     await waitState(frame, () => window.__tsTest.state().parkingBrake === true, null, 5000);
+    await closeOptions();
     await dragLever(h, frame, kit, 3);
     h.eq((await S(frame)).leverTarget, 3, 'drag to P3');
     await dragLever(h, frame, kit, -4);
     h.eq((await S(frame)).leverTarget, -4, 'drag to B4');
-    h.eq(await frame.locator('#tlLabel').innerText(), 'B4', 'the thumb shows B4');
-    await kit.tap(frame.locator('#tbEb'));
-    h.eq((await S(frame)).leverTarget, -8, 'EB button = emergency brake');
+    await tapAt(h, kit, await desk(h, frame, 'eb'));
+    h.eq((await S(frame)).leverTarget, -8, 'the red button = emergency brake');
     await dragLever(h, frame, kit, 0);
     h.eq((await S(frame)).leverTarget, 0, 'dragging the lever up releases the emergency brake and goes to 0');
     // left thumb on the lever, right thumb on the horn
-    const thumb = await railY(frame, 0), up = await railY(frame, 2);
+    const thumb = await desk(h, frame, 'lever'), up = { x: thumb.x, y: thumb.y - 36 };
     await kit.down([{ ...thumb, id: 1 }, { ...hornPos, id: 2 }]);
     await kit.move([{ ...up, id: 1 }, { ...hornPos, id: 2 }]);
     await h.pause(100);
@@ -241,7 +252,8 @@ export const flow = {
     h.eq([s.leverTarget, s.hornHeld], [2, true], 'two fingers: lever to P2 and the horn at the same time');
     await kit.up();
     await dragLever(h, frame, kit, 0);
-    await kit.tap(frame.locator('#tbPark'));
+    await tapOption('#tbPark');
+    await closeOptions();
     await waitState(frame, () => window.__tsTest.state().parkingBrake === false && window.__tsTest.state().atStationIndex === 0, null, 5000);
 
     h.step('landscape: the same controls, route strip and clocks stay free');
@@ -250,12 +262,13 @@ export const flow = {
     for (const cam of ['cab', 'chase']) {
       if (cam === 'chase') { await tapOption('#camName'); await h.pause(500); }
       lay = await layoutProblems(frame, AVOID);
-      h.eq([lay.count, lay.outside, lay.small, lay.overlap], [8, [], [], []], 'landscape ' + cam + ': inside the screen, >= 44 px, no overlap with the HUD: ' + JSON.stringify(lay));
+      h.eq([lay.count, lay.outside, lay.small, lay.overlap], [cam === 'cab' ? 0 : 4, [], [], []], 'landscape ' + cam + ': inside the screen, >= 44 px, no overlap with the HUD: ' + JSON.stringify(lay));
       h.expect(await frame.locator('#strip').isVisible(), 'the route strip is visible in landscape ' + cam);
       await h.shot('landscape-' + cam);
     }
     await tapOption('#camName'); await tapOption('#camName'); await tapOption('#camName'); await tapOption('#camName');
     h.eq((await S(frame)).camMode, 'cab', 'landscape: back in the cab');
+    await closeOptions();
 
     h.step('a Luxtram leg stop to stop by touch: doors, depart, speed, brake to the marker, doors');
     const stops = (await S(frame)).stations;
@@ -286,6 +299,7 @@ export const flow = {
     h.eq([s.routeId, s.trainId], ['west', 'emu'], 'the west line with the Lokalzuch');
     await tapOption('#btnFast');
     if (!(await S(frame)).fast) await tapOption('#btnFast');
+    await closeOptions();
     await serveByTouch(h, frame, kit);
     await waitState(frame, () => { const x = window.__tsTest.state(); return x.readyToDepart && x.departureWaitSec <= 0; }, null, 120000);
     await dragLever(h, frame, kit, 4);

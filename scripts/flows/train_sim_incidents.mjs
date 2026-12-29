@@ -61,13 +61,13 @@ export const flow = {
     await start({ incidents: [{ kind: 'crowd', station: 1, factor: 1.8 }, { kind: 'doorsHeld', station: 1 }] });
     h.eq((await driver()).decision, null, 'the first real service has no automatic decision');
     await stop(1);
-    await waitFeed(4);
+    await waitFeed(2);
     h.expect(await p.locator('#doorMonitorGuide').isVisible(), 'the first monitor opening explains the runner trade-off');
-    h.expect((await feed()).drawCalls > 0, 'four cameras actually draw the station and train');
+    h.expect((await feed()).drawCalls > 0, 'two cameras actually draw the station and train');
     const views = await p.locator('#doorMonitorCanvas').evaluate(canvas => {
       const ctx = canvas.getContext('2d'), colors = [];
-      for (let view = 0; view < 4; view++) {
-        const pixels = ctx.getImageData(view * canvas.width / 4, 0, canvas.width / 4, canvas.height).data;
+      for (let view = 0; view < 2; view++) {
+        const pixels = ctx.getImageData(view * canvas.width / 2, 0, canvas.width / 2, canvas.height).data;
         const samples = new Set();
         for (let i = 0; i < pixels.length; i += 28) samples.add(pixels[i] + ',' + pixels[i + 1] + ',' + pixels[i + 2]);
         colors.push(samples.size);
@@ -82,12 +82,18 @@ export const flow = {
     const marked = await p.locator('#doorMonitorLabels .attention').count();
     h.eq(marked, 1, 'one camera marks the person holding the door');
     await p.setViewportSize({ width: 1440, height: 820 });
+    const overlay = () => p.locator('#doorMonitor').evaluate(el => getComputedStyle(el).opacity);
+    h.eq(await overlay(), '0', 'in the cab the cameras are on the desk display, not on top of the view');
+    await p.keyboard.press('2');
+    await p.waitForFunction(() => !document.body.classList.contains('cockpit'));
     const tile = await p.locator('#doorMonitorLabels span').first().boundingBox();
-    h.expect(tile.width >= 280 && tile.height <= 130, 'each Mac feed is wide enough without taking over the cab');
+    h.expect(await overlay() === '1' && tile.width >= 150 && tile.height <= 150, 'outside the cab they sit in the corner');
+    await p.keyboard.press('1');
+    await p.waitForFunction(() => document.body.classList.contains('cockpit'));
     await capture('held-door');
     await p.evaluate(() => __tsTest.setQuality('low'));
     await waitFeed(2);
-    h.expect(await p.locator('#doorMonitor').isVisible(), 'switching to low keeps the open exchange and shows two cameras');
+    h.expect(await p.locator('#doorMonitor').isVisible(), 'switching to low keeps the open exchange and shows the cameras');
     await h.shot('door-cameras-low');
     await p.waitForFunction(() => __tsTest.internals().world.heldDoorsUntil <= __tsTest.state().simT);
     await p.keyboard.press('d');

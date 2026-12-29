@@ -1,9 +1,9 @@
-/* Capture four small platform views in the main WebGL renderer's scissor,
+/* Capture two small platform views in the main WebGL renderer's scissor,
  * then copy them into the monitor before the regular frame is drawn. */
 (function () {
   'use strict';
   const TS = window.TS = window.TS || {};
-  const PERIOD_MS = 250;
+  const PERIOD_MS = 250, viewCount = 2;
 
   function create(canvas) {
     const context = canvas.getContext('2d', { alpha: false });
@@ -15,12 +15,11 @@
     const look = new THREE.Vector3(), projection = new THREE.Vector3();
     let last = -Infinity;
 
-    function draw(now, renderer, scene, { doors, forward, allowed, hidden, person, low }) {
+    function draw(now, renderer, scene, { doors, forward, allowed, hidden, person, aspect: whole }) {
       if (!doors.length || now - last < PERIOD_MS) return null;
       last = now;
-      const viewCount = low ? 2 : 4;
-      const aspect = canvas.clientWidth / viewCount / Math.max(1, canvas.clientHeight);
-      const width = Math.min(low ? 160 : 280, Math.floor(renderer.domElement.clientWidth / viewCount));
+      const aspect = whole / viewCount;
+      const width = Math.min(280, Math.floor(renderer.domElement.clientWidth / viewCount));
       const height = Math.round(width / aspect);
       if (width < 2 || height < 2 || renderer.domElement.clientHeight < height) return null;
       if (canvas.width !== width * viewCount) canvas.width = width * viewCount;
@@ -75,7 +74,7 @@
           look.copy(anchor).addScaledVector(outward, 1.2).addScaledVector(up, 0.75);
           if (i === personTile) {
             projection.copy(person).addScaledVector(up, 0.85);
-            look.lerp(projection, 0.55);
+            look.copy(projection);   // only two views: this one goes to the person, wherever along the train they are
           }
           camera.position.copy(look).addScaledVector(outward, 5.3).addScaledVector(up, 2.45).addScaledVector(along, direction * 3);
           camera.lookAt(look);

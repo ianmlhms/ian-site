@@ -20,7 +20,7 @@
   const { BOARD_BASE, ALIGHT_RANGE } = TS.sim.paxModel;   // one passenger model for the shell and for the timetable's dwell (sim.js)
   const CHASE_UP = 3.9, CHASE_SIDE = 3.4;
   const DEMO_ORBIT_RATE = 0.12;
-  const TOAST_MAX = 2, CAB_FOV = 66, CAB_FOV_PORTRAIT_MAX = 100, CAB_FOV_FIT_HALF_DEG = 44, CAB_EYE_BACK_PORTRAIT_M = 0.18, CAB_PITCH_PORTRAIT = -0.2, CAB_DRAG_PX_PER_NOTCH = 18, SPAD_TOAST_COOLDOWN_MS = 1200;
+  const TOAST_MAX = 2, CAB_FOV = 66, CAB_FOV_PORTRAIT_MAX = 100, CAB_FOV_FIT_HALF_DEG = 44, CAB_EYE_BACK_PORTRAIT_M = 0.18, CAB_PITCH_PORTRAIT = -0.2, CAB_DRAG_PX_PER_NOTCH = 18, CAB_TOUCH_SLOP_PX = 40, DOOR_MONITOR_ASPECT = 3.2, COCKPIT_MIN_PX = 480, SPAD_TOAST_COOLDOWN_MS = 1200;
   const GUIDE_KIND_KEYS = { stop: 'guideStop', limit: 'guideLimit', signal: 'guideSignal' };
 
   /* ------------------------------------------------------------ helpers */
@@ -83,7 +83,7 @@
     $('phoneHint').textContent = t('devicePhoneHint');
     $('phoneBack').addEventListener('click', () => { /* in the arcade the back button belongs to the page around this frame: loading the arcade here would nest it */ const a = document.querySelector('.arcade-bar__back') || window.parent.document.querySelector('.arcade-bar__back'); if (a) a.click(); else location.href = '/pixelbreak.html'; });
     $('pauseQuality').textContent = gfxTitle() + ': ' + qualityName();
-    $('btnQuality').textContent = 'Q · ' + (GFX ? GFX.LABELS[quality] : qualityName());   // the HUD chip stays as short as before (the pause screen shows "Automatesch (Niddreg)")
+    $('btnQuality').textContent = gfxTitle() + ' · ' + (GFX ? GFX.LABELS[quality] : qualityName());   // the HUD chip stays as short as before (the pause screen shows "Automatesch (Niddreg)")
     $('btnFast').title = t('fastTitle'); $('btnRev').title = t('reverseTitle');
     buildHelp();
     buildWxPop();
@@ -214,13 +214,13 @@
     const stack = $('msgStack');
     const messages = [...stack.querySelectorAll('.toast:not(.out)')].reverse();
     const warning = messages.find(message => message.classList.contains('bad'));
-    const guide = $('guide');
+    const guide = $('guide'), advice = guide.matches('.ok') ? null : guide;   // "all fine" needs no message
     const urgentGuide = !guide.hidden && guide.classList.contains('eb') ? guide : null;
     const brakeGuide = !guide.hidden && guide.matches('.brake,.late') ? guide : null;
     const decision = messages.find(message => message.dataset.group === 'decision');
     const coaching = !$('lessonPanel').hidden;
     const active = [urgentGuide, decision, warning, $('aheadLoad'), coaching ? null : $('banner'),
-      coaching ? null : brakeGuide, $('xchg'), coaching ? null : messages[0], coaching ? null : $('hint'), coaching ? null : guide, $('camHint')].find(message => message && !message.hidden);
+      coaching ? null : brakeGuide, coaching ? null : messages[0], coaching ? null : $('hint'), coaching ? null : advice, $('camHint')].find(message => message && !message.hidden);
     stack.querySelectorAll('.drive-message,#guide,.toast').forEach(message => {
       const shown = message === active || (message.id === 'toasts' && active?.parentElement === message);
       if (shown) message.dataset.activeMessage = '';
@@ -581,7 +581,7 @@
     const model = build('trains', 'create', [cfg, { quality, livery: cfg.livery, upgrades: cfg.upgradeLevels || {}, headlight: true }]);
     safe('destination', () => { const last = track.stations && track.stations[track.stations.length - 1]; if (model && model.setDestination && last) model.setDestination(typeof last.name === 'string' ? last.name : nameOf(last.name)); });   // terminus on the front display
     if (model) { model.group.userData.noRainOcc = true; scene.add(model.group); }   // the train does not shelter the rain
-    const cab = demo ? null : build('cab', 'create', [cfg, { quality }]);
+    const cab = demo ? null : build('cab', 'create', [cfg, { quality, labels: touchUi ? { doors: t('touchDoors'), horn: t('touchHorn') } : undefined }]);
     if (cab && model && model.cars[0]) model.cars[0].group.add(cab.group);
     const passengers = build('passengers', 'create', [scene, { quality }]);
     safe('passengers rain', () => passengers && passengers.setRain && passengers.setRain(environment.weather === 'rain'));
@@ -974,12 +974,8 @@
     const sNow = w && w.state ? w.state.s : 0;
     const inTunnel = safe('chase tunnel', () => !!(w.track && w.track.inTunnel && w.track.inTunnel(sNow)), false);
     if (inTunnel) { p.copy(f0.pos).addScaledVector(f0.fwd, CHASE_TUNNEL_AHEAD).addScaledVector(f0.up, 2.4); return; }   // ahead of the nose, looking back along the bore
-    const gy = safe('chase ground', () => {
-      if (w.landscape && typeof w.landscape.groundAt === 'function') return w.landscape.groundAt(p.x, p.z);
-      if (w.track && typeof w.track.terrainHeightAt === 'function') return w.track.terrainHeightAt(p.x, p.z);
-      return NaN;
-    }, NaN);
-    const sideGround = safe('chase cutting', () => Math.max(...[-8, 8].map((lat) => w.landscape.groundAt(f0.pos.x + f0.right.x * lat, f0.pos.z + f0.right.z * lat))), NaN);
+    const ground = (x, z) => safe('chase ground', () => w.track.terrainHeightAt(x, z), NaN), gy = ground(p.x, p.z);
+    const sideGround = Math.max(...[-8, 8].map((lat) => ground(f0.pos.x + f0.right.x * lat, f0.pos.z + f0.right.z * lat)));
     if (Number.isFinite(sideGround) && sideGround - f0.pos.y > CHASE_CUTTING_DEPTH) {   // deep cutting: side spots sit in the slope and behind may be a tunnel, so look down from above
       p.copy(f0.pos).addScaledVector(f0.fwd, -carLen * 0.4).addScaledVector(f0.up, sideGround - f0.pos.y + 9);
       return;
@@ -1042,7 +1038,7 @@
   let dragging = false, dragX = 0, dragY = 0;
   const pinch = new Map(); let pinchRef = 0;
   const pinchDist = () => { const p = [...pinch.values()]; return p.length < 2 ? 0 : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-  let cabPress = null, cabHover = null;           // { id, y0, n0 } while a control is held / the id under the cursor
+  const cabPress = new Map(); let cabHover = null;   // pointer -> { id, y0, n0 } while it holds a control (two thumbs: lever and horn) / the id under the cursor
   const cabRay = new THREE.Raycaster(), cabNdc = new THREE.Vector2();
   function cabHit(e) {
     const w = world;
@@ -1052,7 +1048,19 @@
     cabNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     camera.updateMatrixWorld(true);
     cabRay.setFromCamera(cabNdc, camera);
-    return safe('cab.hitTest', () => w.cab.hitTest(cabRay), null) || null;
+    const hit = safe('cab.hitTest', () => w.cab.hitTest(cabRay), null);
+    if (hit || e.pointerType !== 'touch' || !cockpit()) return hit || null;
+    let near = null, best = CAB_TOUCH_SLOP_PX;                        // a finger beside a control still means that control
+    for (const id of w.cab.controlIds) {
+      const p = w.cab.getControlWorldPoint(id).project(camera), d = Math.hypot((p.x - cabNdc.x) * rect.width, (p.y - cabNdc.y) * rect.height) / 2;
+      if (d < best) { best = d; near = { id }; }
+    }
+    return near;
+  }
+  /* The desk is the interface: its displays (speed, doors with their cameras), one lever and the buttons. A view too small for that keeps the floating controls. */
+  function cockpit() {
+    const el = $('world');
+    return camMode === 'cab' && phase === 'running' && !!world?.cab && Math.min(el.clientWidth, el.clientHeight) >= COCKPIT_MIN_PX;
   }
   /* nearest notch along the lever gate for dragging (keeps working outside the hit mesh) */
   function cabPickNotch(e) {
@@ -1068,22 +1076,20 @@
     safe('cab.setHover', () => world && world.cab && world.cab.setHover && world.cab.setHover(id));
     $('world').style.cursor = id ? 'pointer' : '';
   }
-  function cabDown(hit) {
-    cabPress = { id: hit.id, y0: 0, n0: input.lever };
+  function cabDown(hit, e) {
+    const touch = e.pointerType === 'touch';
     switch (hit.id) {
-      case 'lever': if (Number.isFinite(hit.notch)) setLeverNotch(hit.notch); break;
-      case 'doorLeft': case 'doorRight': case 'doors': input.doorPress = true; break;
+      case 'lever': if (!touch && Number.isFinite(hit.notch)) setLeverNotch(hit.notch); break;   // a finger drags the lever from where it stands
+      case 'doors': input.doorPress = true; break;
       case 'horn': if (!input.hornHeld) { input.hornHeld = true; sfx('horn', true); } break;
-      case 'lights': toggleLights(); break;
       case 'eb': input.lever = LEVER_EB; break;
-      case 'parking': input.parkingToggle = true; break;
-      case 'announce': announceNext(false); break;
       default: break;
     }
+    cabPress.set(e.pointerId, { id: hit.id, y0: e.clientY, n0: input.lever });
   }
-  function cabRelease() {
-    if (cabPress && cabPress.id === 'horn' && input.hornHeld) { input.hornHeld = false; sfx('horn', false); }
-    cabPress = null;
+  function cabRelease(pointerId) {
+    if (cabPress.get(pointerId)?.id === 'horn' && input.hornHeld) { input.hornHeld = false; sfx('horn', false); }
+    return cabPress.delete(pointerId);
   }
   function bindPointer() {
     const el = $('world');
@@ -1091,8 +1097,7 @@
       if (phase !== 'running') return;
       const hit = cabHit(e);
       if (hit && hit.id) {
-        cabDown(hit);
-        cabPress.y0 = e.clientY; cabPress.n0 = input.lever;
+        cabDown(hit, e);
         try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
         e.preventDefault();
         return;
@@ -1100,15 +1105,16 @@
       dragging = true; dragX = e.clientX; dragY = e.clientY;
       try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     });
-    const end = () => { dragging = false; cabRelease(); };
+    const end = (e) => { if (!cabRelease(e.pointerId)) dragging = false; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
     el.addEventListener('pointerleave', () => setCabHover(null));
     el.addEventListener('pointermove', (e) => {
-      if (cabPress) {
-        if (cabPress.id === 'lever') {
-          const picked = cabPickNotch(e);
+      const press = cabPress.get(e.pointerId);
+      if (press) {
+        if (press.id === 'lever') {
+          const picked = e.pointerType === 'touch' ? null : cabPickNotch(e);
           if (Number.isFinite(picked)) setLeverNotch(picked);
-          else setLeverNotch(cabPress.n0 + Math.round((cabPress.y0 - e.clientY) / CAB_DRAG_PX_PER_NOTCH));
+          else setLeverNotch(Math.max(Math.min(press.n0, LEVER_BRAKE_MAX), press.n0 + Math.round((press.y0 - e.clientY) / CAB_DRAG_PX_PER_NOTCH)));
         }
         return;
       }
@@ -1203,7 +1209,7 @@
     press('tbPark', () => { input.parkingToggle = true; });
     press('tbLights', () => toggleLights());
     press('tbAnnounce', () => announceNext(false));
-    $('tbTimetable').addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase === 'running') toggleTimetable(); });
+    for (const id of ['tbTimetable', 'driveTimes']) $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); if (phase === 'running') { setDriveOptions(false); toggleTimetable(); } });
     // horn: sounds while the finger is down
     const horn = $('tbHorn');
     const hornOff = (e) => { if (input.hornHeld) { input.hornHeld = false; sfx('horn', false); } horn.classList.remove('down'); if (e && e.pointerId !== undefined) { try { horn.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ } } };
@@ -1639,6 +1645,7 @@
         safe('cabin.update', () => w.cabin.update(dt, camera, { accel: clamp(a, -2.5, 2.5) }));
         cabinTick(dt);
       }
+      document.body.classList.toggle('cockpit', cockpit());
       safe('cab.update', () => w.cab && w.cab.update && w.cab.update(cabInfo(state)));
       updateAudio(state);
     }
@@ -1664,10 +1671,10 @@
   function cabInfo(state) {
     const w = world, st = state.headingStation || state.nextStation;
     return {
-      lever: state.lever, speedKmh: state.v * 3.6, limitKmh: state.limitKmh, targetKmh: state.nextLimit && state.nextLimit.distance < 400 ? Math.min(state.limitKmh, state.nextLimit.kmh) : state.limitKmh,
+      lever: state.lever, speedKmh: state.v * 3.6, limitKmh: state.limitKmh,
       signalAspect: state.signalAspect, doorsOpen01: state.doorsOpen01, doorsReleased: state.doorsReleased, doorSide: state.doorSide || (st && st.side) || 'right',
-      headlights: w.lightLevel, night: w.darkK, horn: input.hornHeld, parkingBrake: !!state.parkingBrake, nextStationName: st ? st.name : '', distanceToStopM: state.distanceToHeading ?? state.distanceToStop, delaySec: safe('cab delay', () => scheduleView(state, state.headingIndex ?? state.nextStationIndex).delay, state.delaySec),   // (the same delay as the HUD: in a stop it is measured against the departure)
-      clock: shownClock(state.clockSec), powerKw: state.powerKw, brakePct: Math.round(state.brakePct * 100), wiper: w.env.weather === 'rain' || w.env.weather === 'snow',
+      night: w.darkK, horn: input.hornHeld,
+      cams: camFeed, powerKw: state.powerKw, brakePct: Math.round(state.brakePct * 100),
     };
   }
   function updateAudio(state) {
@@ -1831,7 +1838,7 @@
     if ($('decisionClock').textContent !== time) $('decisionClock').textContent = time;
   }
 
-  let doorMonitor = null, monitorExchange = null, monitorCount = 0, monitorGuideUntil = 0;
+  let doorMonitor = null, camFeed = null, monitorExchange = null, monitorCount = 0, monitorGuideUntil = 0;
   let showedDoorMonitorGuide = readStore('ts_door_monitor_seen') === '1';
   function updateDoorMonitor(now) {
     const w = world, state = w?.state, ex = w?.exch, panel = $('doorMonitor');
@@ -1843,7 +1850,7 @@
       document.body.classList.toggle('monitoring-doors', show);
     }
     if (!show) {
-      if (changed) monitorExchange = null;
+      if (changed) monitorExchange = camFeed = null;
       return;
     }
     if (!doorMonitor) doorMonitor = TS.doorMonitor.create($('doorMonitorCanvas'));
@@ -1855,6 +1862,7 @@
       if (!showedDoorMonitorGuide) {
         showedDoorMonitorGuide = true;
         writeStore('ts_door_monitor_seen', '1');
+        if (cockpit()) toast(t('doorMonitorTeach'), 'info', 5000);
       }
     }
     $('doorMonitorGuide').hidden = now >= monitorGuideUntil;
@@ -1871,16 +1879,19 @@
       allowed: [w.model.group, w.passengers?.group, w.infra?.stationObjects?.[ex.index]?.group,
         w.landscape?.hemi, w.landscape?.sun, w.landscape?.sun?.target, w.landscape?.moon, w.landscape?.moon?.target],
       hidden: [w.cab?.group], person: holding ? people.held || people.runner : people.runner,
-      low: quality === 'low',
+      aspect: cockpit() ? TS.cabKit.CAM_ASPECT : DOOR_MONITOR_ASPECT,
     });
+    if (camFeed || feed) {
+      const text = status || [$('xchgOut'), $('xchgIn')].filter(el => !el.hidden).map(el => el.textContent).join('   ');
+      camFeed = { canvas: $('doorMonitorCanvas'), text, alert: !!status, tile: feed ? feed.personTile : camFeed.tile, version: (camFeed ? camFeed.version : 0) + (feed ? 1 : 0) };
+    }
     if (!feed) return;
     w.monitorFeed = feed;
     const labels = $('doorMonitorLabels');
     if (feed.viewCount !== monitorCount) {
       monitorCount = feed.viewCount;
       labels.style.setProperty('--door-views', String(monitorCount));
-      labels.replaceChildren(...Array.from({ length: monitorCount }, (_, index) =>
-        Object.assign(document.createElement('span'), { textContent: t('doorCamera', { n: index + 1 }) })));
+      labels.replaceChildren(...Array.from({ length: monitorCount }, () => document.createElement('span')));
       $('doorMonitorCanvas').setAttribute('aria-label', t('doorMonitors'));
     }
     for (let index = 0; index < labels.children.length; index++) {
@@ -1913,17 +1924,18 @@
   }
   const LESSON_TARGETS = {
     Doors: ['tbDoors'], Close: ['tbDoors'], Power: ['tlRail', 'depBadge'], Limit: ['limitSign'],
-    Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['tbTimetable'],
+    Signal: ['sigLight'], Brake: ['tlRail', 'nextDist'], Marker: ['nextDist'], Arrival: ['tbDoors'], Timetable: ['driveTimes'],
   };
   function pointAtLessonControl(step) {
     const target = $('lessonTarget'), w = world;
     const doorStep = ['Doors', 'Close', 'Arrival'].includes(step);
     const leverStep = step === 'Power' || step === 'Brake';
     target.hidden = true;
-    if (touchUi || camMode !== 'cab' || (!doorStep && !leverStep) || !w?.cab || !camera) return;
-    const side = w.state.nextStation?.side === 'left' ? 'doorLeft' : 'doorRight';
-    const point = w.cab.getControlWorldPoint(doorStep ? side : 'lever', doorStep ? undefined : 0);
+    const control = doorStep ? 'doors' : leverStep ? 'lever' : { Limit: 'limit', Signal: 'signal' }[step];
+    if ((touchUi && !cockpit()) || camMode !== 'cab' || !control || !w?.cab || !camera) return;
+    const point = w.cab.getControlWorldPoint(control, leverStep ? 0 : undefined);
     if (!point) return;
+    camera.updateMatrixWorld(true);   // the cab has already moved on with the train in this frame
     point.project(camera);
     if (Math.abs(point.x) >= 1 || Math.abs(point.y) >= 1 || Math.abs(point.z) >= 1) return;
     const canvas = $('world').getBoundingClientRect(), game = $('game').getBoundingClientRect();
@@ -2176,13 +2188,14 @@
     if (counts) {
       $('xchgOut').textContent = '↓ ' + t('exchangeOut') + ' ' + counts.alighted + '/' + counts.alightingTotal;
       $('xchgIn').textContent = '↑ ' + t('exchangeIn') + ' ' + counts.boarded + '/' + counts.boardingTotal;
-      $('xchgOn').textContent = t('hudOnBoard', { n: liveOnboard() });
+      $('xchgOut').hidden = !counts.alightingTotal;
     }
     $('revLamp').hidden = !s.reverse;
     $('btnRev').classList.toggle('on', !!s.reverse);
     $('btnRev').setAttribute('aria-pressed', String(!!s.reverse));
     const pk = $('parkLamp');
     pk.hidden = !s.parkingBrake;
+    pk.classList.toggle('auto', !!s.parkingAuto);   // set and released by itself at every stop: nothing to tell
     if (s.parkingBrake) pk.textContent = 'B · ' + t('hudParking');
     const hintHtml = String(hintFor(s) || '').trim(), gv = guideView(s), gEl = $('guide');
     $('hint').innerHTML = hintHtml;
@@ -2731,7 +2744,6 @@
     if (!pop) return;
     pop.querySelectorAll('.wxopt').forEach((b) => b.setAttribute('aria-checked', String((b.dataset.kind === 'weather' ? wxPref : todPref) === b.dataset.id)));
     const btn = $('btnWx');
-    btn.textContent = weatherIcon(world ? world.env.weather : 'clear');
     btn.title = t('envTitle'); btn.setAttribute('aria-label', t('envTitle'));
   }
   function openWxPop(viaKeyboard) {
@@ -2844,7 +2856,7 @@
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && (e.shiftKey || (!down && (k.in || k.out)))) { if (e.key === 'ArrowUp') k.out = down; else k.in = down; return true; }
     return false;
   }
-  function releaseAll() { input.held.up = input.held.down = false; platView.keys.left = platView.keys.right = platView.keys.in = platView.keys.out = false; cabPress = null; if (input.hornHeld) { input.hornHeld = false; sfx('horn', false); } }
+  function releaseAll() { input.held.up = input.held.down = false; platView.keys.left = platView.keys.right = platView.keys.in = platView.keys.out = false; cabPress.clear(); if (input.hornHeld) { input.hornHeld = false; sfx('horn', false); } }
 
   /* ------------------------------------------------------------ main loop */
   function frame(now) {

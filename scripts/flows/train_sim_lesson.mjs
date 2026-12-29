@@ -28,6 +28,12 @@ export const flow = {
       __tsTest.placeAt(w.track.stations[0].s + 450, 37);
     });
     await step(5);
+    const off = await page.evaluate(async () => {   // the marker must stay on the lever while the train moves
+      await new Promise(requestAnimationFrame);
+      const box = document.getElementById('lessonTarget').getBoundingClientRect(), lever = __tsTest.findCab('lever', 0);
+      return { speed: __tsTest.state().kmh, px: Math.hypot(box.left + box.width / 2 - lever.x, box.top + box.height / 2 - lever.y) };
+    });
+    h.expect(off.speed > 5 && off.px < 40, `at ${Math.round(off.speed)} km/h the marker sits on the lever (${Math.round(off.px)} px off)`);
     await page.evaluate(() => {
       const w = __tsTest.internals().world;
       __tsTest.placeAt(w.track.stations[1].s - 180, 28);

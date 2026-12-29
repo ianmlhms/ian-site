@@ -1569,7 +1569,7 @@ export const flow = {
     await h.pause(3500);
     const exchangeB = (await S(frame)).exchange;
     h.expect(exchangeB && exchangeA && (exchangeB.boarded + exchangeB.alighted) > (exchangeA.boarded + exchangeA.alighted) || (exchangeB && exchangeB.done && exchangeB.boarded + exchangeB.alighted > 0), 'passenger counters change over time');
-    h.expect(await frame.locator('#xchg').isVisible(), 'HUD shows the boarding/alighting counter');
+    h.expect(await frame.locator('#xchg').evaluate((el) => !el.hidden && /\d+\/\d+/.test(el.textContent)), 'the boarding/alighting counter runs (in the cab it is written on the desk display)');
     await key(h, 'w');
     await h.pause(1200);
     h.expect((await S(frame)).v === 0, 'no traction while the doors are open');
@@ -1651,7 +1651,7 @@ export const flow = {
     await key(h, '1');
     h.eq((await S(frame)).camMode, 'cab', '1 = cab');
 
-    h.step('clicking the cab controls (lever, parking brake) with the mouse');
+    h.step('clicking the cab controls (lever, emergency brake) with the mouse');
     await frame.evaluate(() => { __tsTest.setSpeed(0); __tsTest.forceSimStep(0.1, 0); });
     h.expect((await S(frame)).cabHitTest, 'cab exposes hitTest');
     const lever = await cabPoint(h, frame, 'lever', 3);
@@ -1669,14 +1669,11 @@ export const flow = {
     await h.page.mouse.click(brake.px, brake.py);
     await waitState(frame, (n) => window.__tsTest.state().leverTarget === n, brake.notch, 3000).catch(() => {});
     h.eq((await S(frame)).leverTarget, brake.notch, 'clicking lower on the gate brakes (B' + (-brake.notch) + ')');
-    await frame.evaluate(() => { __tsTest.forceSimStep(0.1, 0); __tsTest.setSpeed(0); });   // lever back to 0 before the parking-brake button
-    const park = await cabPoint(h, frame, 'parking');
-    h.expect(!!park, 'the parking-brake button is found on screen');
-    await h.page.mouse.click(park.px, park.py);
-    await waitState(frame, () => window.__tsTest.state().parkingBrake === true, null, 5000);
-    await h.page.mouse.click(park.px, park.py);
-    await waitState(frame, () => window.__tsTest.state().parkingBrake === false, null, 5000);
-    h.expect(true, 'clicking the parking-brake button toggles it');
+    const eb = await cabPoint(h, frame, 'eb');
+    h.expect(!!eb, 'the emergency brake is found on screen');
+    await h.page.mouse.click(eb.px, eb.py);
+    await waitState(frame, () => window.__tsTest.state().leverTarget === -8, null, 5000);
+    h.expect(true, 'clicking the red button is the emergency brake');
     await h.page.mouse.move(2, 2);
     await key(h, 'x');
 

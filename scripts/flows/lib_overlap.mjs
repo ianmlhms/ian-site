@@ -62,6 +62,7 @@ function inPageScan(cfg) {
     if (el.matches('button,a[href],input,select,textarea,summary,[role="button"],[role="slider"],[role="radio"],[role="tab"],[role="switch"],.chipbtn,.tbtn,.walkpad,.tl-rail')) return true;
     return false;
   };
+  const forScreenReaders = (el, win) => { for (let p = el; p; p = p.parentElement) if (win.getComputedStyle(p).clipPath === 'inset(50%)') return true; return false; };   // hidden from the eye on purpose
   const ownText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim());
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const p = m[1].split(',').map((x) => parseFloat(x)); return p.length > 3 ? p[3] : 1; };
   const isPanel = (cs, r) => {
@@ -116,6 +117,7 @@ function inPageScan(cfg) {
         if (typeof el.checkVisibility === 'function' && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
         const cs = win.getComputedStyle(el);
         if (cs.display === 'none') continue;
+        if (forScreenReaders(el, win)) continue;
         const r = el.getBoundingClientRect();
         if (r.width < 1 || r.height < 1) continue;
         const interactive = isInteractive(el, cs);

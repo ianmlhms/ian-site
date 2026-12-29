@@ -135,7 +135,7 @@ async function stressFill(frame, { camera }) {
     $('speedNum').textContent = '888'; $('limitSign').textContent = '888'; $('nextLimit').textContent = '⚠ 888 · 88,8 km';
     $('sigText').replaceChildren(Object.assign(document.createElement('b'), { textContent: TS.t('hudSignalYellow') }), document.createTextNode('88,8 km'));
     const x = $('xchg'); x.hidden = false;
-    $('xchgOut').textContent = '↓ ' + TS.t('exchangeOut') + ' 88/88'; $('xchgIn').textContent = '↑ ' + TS.t('exchangeIn') + ' 88/88'; $('xchgOn').textContent = TS.t('hudOnBoard', { n: 888 });
+    $('xchgOut').textContent = '↓ ' + TS.t('exchangeOut') + ' 88/88'; $('xchgIn').textContent = '↑ ' + TS.t('exchangeIn') + ' 88/88';
     $('revLamp').hidden = false;
     const pk = $('parkLamp'); pk.hidden = false; pk.textContent = 'B · ' + TS.t('hudParking');
     const g = $('guide'); g.hidden = false; g.className = 'guide late'; g.textContent = TS.t('guideLate');

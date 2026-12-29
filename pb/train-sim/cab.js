@@ -10,15 +10,13 @@
   const T = THREE;
   const {
     DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, FONT, HOVER_TINT, HOVER_EMISSIVE, PALS,
-    clamp, num, pick, colorize, colorizeV, mergeGeos, roundRect, makeCanvas, canvasTexture, drawMain, drawAux,
-    dialScale, dialAngle, drawDialFace, notchLabel,
+    clamp, num, pick, colorize, colorizeV, mergeGeos, roundRect, makeCanvas, canvasTexture, DISPLAYS, notchLabel,
   } = TS.cabKit;
 
   const MFD_INTERVAL_MS = 100;          // MFD canvases redraw at most 10x per second
   const BLINK_PERIOD_MS = 500;          // door-ready buttons blink at 2 Hz
   const LEVER_RATE = 16;                // 1/s smoothing rate of the lever
-  const NEEDLE_RATE = 9;                // 1/s smoothing rate of the speedometer needle
-  const CONTROL_IDS = ['lever', 'doorLeft', 'doorRight', 'horn', 'lights', 'eb', 'parking', 'wipers', 'announce'];
+  const CONTROL_IDS = ['lever', 'doors', 'horn', 'eb'];
 
   /* ---- the Luxtram cab */
   const DESK_FRONT_MIN = 0.35;          // desk front edge: min metres behind the cap plane
@@ -29,28 +27,20 @@
   const HOOD_FACE_L = 0.36, HOOD_ALPHA = 55 * DEG;   // length of its face (m, along the slope) and slope
   const NIGHT_MATTE0 = new T.Color('#171a1f'), NIGHT_METAL0 = new T.Color('#0d0f12'), NIGHT_METAL1 = new T.Color('#1c2430');
   const NIGHT_MATTE_WARM = new T.Color('#2e2e30');   // at night the white panelling takes the warm light of the cab lamp
-  const NIGHT_DIAL = new T.Color('#ffe7c2'), NIGHT_ONE = new T.Color(1, 1, 1);
-  const HIT_W = 0.092;                   // width of a button hit box (m), a bit larger than the button + sticker
 
   /* Fallback geometry per model when TS.trains.specs is not there. */
   const FALLBACK = {
-    railcar: { frontL: 22.0, floor: 1.05, W: 2.85, windHW: 1.05, windY0: 1.95, windY1: 3.15 },
     emu: { frontL: 25.0, floor: 1.00, W: 2.88, windHW: 0.95, windY0: 1.85, windY1: 3.15 },
-    kiss: { frontL: 25.0, floor: 1.00, W: 2.80, windHW: 0.95, windY0: 1.85, windY1: 3.15 },
     tram: { frontL: 8.8, floor: 0.62, W: 2.40, windHW: 0.95, windY0: 1.40, windY1: 2.75 },
     ic: { frontL: 19.0, floor: 1.35, W: 3.0, windHW: 0.98, windY0: 2.2, windY1: 3.5 },
     dosto: { frontL: 18.9, floor: 1.35, W: 2.97, windHW: 1.1, windY0: 2.3, windY1: 3.45 },
-    z2200: { frontL: 27.0, floor: 1.00, W: 2.81, windHW: 0.9, windY0: 1.95, windY1: 3.15 },
     coradia: { frontL: 27.3, floor: 0.95, W: 2.9, windHW: 0.95, windY0: 1.95, windY1: 3.3 },
     hst: { frontL: 22.0, floor: 1.45, W: 2.9, windHW: 0.82, windY0: 2.3, windY1: 3.35 },
   };
 
   const TRAM_STYLE = {
     hw: 0.8, top: '#33373d', body: '#22252a', ramp: '#14171a', metal: '#aab1b8', trim: '#101215', accent: '#19a9c4',
-    leverX: -0.52, joystick: true, seat: 'modern', low: true,
-    dials: [{ kind: 'speedo', x: -0.28, r: 0.064, v: 0.2 }],
-    mfds: [{ x: -0.065, w: 0.32, h: 0.2, v: 0.205, role: 'main' }, { x: 0.225, w: 0.2, h: 0.125, v: 0.215, role: 'aux' }],
-    hood: true,
+    leverX: -0.52,
   };
 
   /* Lever geometry: angles in degrees toward the driver (+), per notch step. */
@@ -59,9 +49,9 @@
   const LOCO_CABS = ['ic', 'dosto'];   // cab types whose front car is a locomotive (its own spec block TS.trains.specs[model].loco)
 
   const NOSE_FALLBACK = {
-    railcar: { yb: 0.6, rake: 0.05, capSx: 0.88 }, emu: { yb: 0.6, rake: 0.2, capSx: 0.78 }, kiss: { yb: 0.6, rake: 0.12, capSx: 0.8 },
+    emu: { yb: 0.6, rake: 0.2, capSx: 0.78 },
     tram: { yb: 0.3, rake: 0.1, capSx: 0.86 }, ic: { yb: 0.75, rake: 0.1, capSx: 0.8 }, hst: { yb: 0.62, rake: 0, capSx: 0.4 },
-    dosto: { yb: 0.75, rake: 0.03, capSx: 0.97 }, z2200: { yb: 0.6, rake: 0.32, capSx: 0.88 }, coradia: { yb: 0.6, rake: 0.85, capSx: 0.78 },
+    dosto: { yb: 0.75, rake: 0.03, capSx: 0.97 }, coradia: { yb: 0.6, rake: 0.85, capSx: 0.78 },
   };
 
   /* Geometry of the cab opening: from TS.trains.specs when present, else the fallback tables. */
@@ -101,25 +91,6 @@
     return k.neutral + 7 * k.bStep + (-v - 7) * k.ebGap;
   }
 
-  /* ---------------------------------------------------------------- sticker atlas (key labels) */
-  const STICKER_LABELS = ['W/S', 'D', 'H', 'L', 'X', 'B', 'A'];
-  const STK = { lever: 0, door: 1, horn: 2, lights: 3, eb: 4, parking: 5, announce: 6 };
-  const STICKER_CELL = 128;
-
-  function drawStickerAtlas(canvas, cell) {
-    const ctx = canvas.getContext('2d'), k = cell / STICKER_CELL;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    STICKER_LABELS.forEach((label, i) => {
-      const x = i * cell;
-      roundRect(ctx, x + 4 * k, 18 * k, 120 * k, 92 * k, 18 * k);
-      ctx.fillStyle = '#f6f2e6'; ctx.fill();
-      ctx.lineWidth = 6 * k; ctx.strokeStyle = '#15171b'; ctx.stroke();
-      ctx.fillStyle = '#101216'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = '800 ' + Math.round((label.length > 1 ? 52 : 70) * k) + 'px ' + FONT;
-      ctx.fillText(label, x + 64 * k, 66 * k);
-    });
-  }
-
   /* ---------------------------------------------------------------- gate plate (notch labels) */
   function drawGatePlate(canvas, uOf, uMin, uMax) {
     const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
@@ -132,6 +103,7 @@
       const col = eb ? '#ff4a3d' : power ? '#4df08f' : zero ? '#ffffff' : '#ffb347';
       const tickW = w * (zero ? 0.2 : 0.14);
       ctx.fillStyle = col; ctx.fillRect(w * 0.96 - tickW, y - 2, tickW, 4);   // the ticks sit on the side of the slot
+      if (n % 2 === 0 && !eb && !zero) continue;   // every second notch has its number
       ctx.font = '800 ' + Math.round(w * (eb ? 0.27 : 0.24)) + 'px ' + FONT;
       ctx.fillText(notchLabel(n), w * 0.08, y);
     }
@@ -140,7 +112,7 @@
 
   /* ---------------------------------------------------------------- the Luxtram cab */
   /* The Luxtram cab (CAF Urbos). Returns the rig the runtime in create() drives. */
-  function buildTram(cfg, quality, fr) {
+  function buildTram(quality, fr, labels) {
     const isLow = quality === 'low';
     const S = TRAM_STYLE;
     const zF = -fr.frontL / 2;
@@ -150,8 +122,6 @@
     const eyeY = floor + 1.22, eyeZ = zF + Math.max(1.55, deskFrontEarly + 1.15);
     const eyeX = 0;
     const eyeDz = eyeZ - zF;
-    const maxKmh = num(cfg.maxKmh, 140);
-    const scale = dialScale(maxKmh);
     const aniso = isLow ? 1 : 4;
 
     const own = { geos: [], mats: [], texs: [] };
@@ -171,14 +141,7 @@
     const matMetal = mat(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.75, emissive: '#0d0f12' }));
     const matGlass = mat(new T.MeshStandardMaterial({ color: '#9fb8c4', roughness: 0.1, metalness: 0.1, transparent: true, opacity: GLASS_OPACITY, depthWrite: false }));
     const matLed = mat(new T.MeshStandardMaterial({ vertexColors: true, color: '#ffffff', emissive: '#fff4dc', emissiveIntensity: 0.25, roughness: 0.5 }));   // cab ceiling LED strip + backlit parts (lit at night)
-    const matLens = mat(new T.MeshBasicMaterial({ vertexColors: true, color: '#ffffff', toneMapped: false }));   // coloured button lenses: unlit, brighter when it is dark
-    const lampDefs = {
-      green: { color: '#1d6a3a', emissive: '#4dff91' }, amber: { color: '#7a5a12', emissive: '#ffbf33' },
-      red: { color: '#7a1a14', emissive: '#ff4636' }, blue: { color: '#1b4a8a', emissive: '#5aa8ff' },
-      white: { color: '#8a8f94', emissive: '#f4f8ff' },
-    };
-    const lampMat = (name, intensity) => mat(new T.MeshStandardMaterial({ color: lampDefs[name].color, emissive: lampDefs[name].emissive, emissiveIntensity: intensity, roughness: 0.35, metalness: 0.1 }));
-
+    const matLens = mat(new T.MeshBasicMaterial({ vertexColors: true, color: '#ffffff', toneMapped: false }));   // the small lit buttons
     /* ---- hover highlight: per control id the materials that glow (their own materials, never shared ones) */
     const hoverable = {};
     const hoverFloor = new Map();
@@ -187,7 +150,7 @@
     const metalOwn = (id, floor) => hoverMat(id, mat(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.75, emissive: HOVER_TINT, emissiveIntensity: 0 })), floor);
 
     /* ---- buckets of static geometry */
-    const buckets = { matte: [], metal: [], glass: [], sticker: [], led: [], lens: [] };
+    const buckets = { matte: [], metal: [], glass: [], led: [], lens: [] };
     const addTo = (bucket, g, matrix, hex, hexBottom) => {
       g.applyMatrix4(matrix);
       if (hexBottom) colorizeV(g, hex || '#ffffff', hexBottom); else colorize(g, hex || '#ffffff');
@@ -226,7 +189,6 @@
 
     /* ---- ramp that carries the instruments (rises away from the driver, below the sight line) */
     const rampBottomU = 0.3 * LK;
-    const dials = S.dials, mfds = S.mfds;
     const rampLen = HOOD_FACE_L, rampAlpha = HOOD_ALPHA;
     const rampTopU = rampBottomU - rampLen * Math.cos(rampAlpha);
     const rampTopY = deskY(rampBottomU) + rampLen * Math.sin(rampAlpha);
@@ -262,13 +224,13 @@
     const flatProfile = [
       [cowlZ, floor + 0.02], [cowlZ, cowlY - 0.004], [zF + DESK_FRONT_U, yFront - 0.004], [rearZ, deskY(DESK_DEPTH) - 0.004], [rearZ, floor + 0.02],
     ];
-    /* tram console: a lofted fascia (smooth along x, crisp across): tall over the screens, sweeping down toward the right-hand end. Profile ring per x:
+    /* tram console: a lofted fascia (smooth along x, crisp across): tall behind the display, sweeping down toward the right-hand end. Profile ring per x:
        cowl foot, cowl top, top rim front, top rim rear, base of the face, desk rear, desk rear foot. */
     const fasciaL = (x) => {
       const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-      if (x < HOOD_X0 + 0.11) return 0.1 + (HOOD_FACE_L - 0.1) * sm((x - HOOD_X0) / 0.11);
-      if (x < 0.2) return HOOD_FACE_L;
-      return HOOD_FACE_L - (HOOD_FACE_L - 0.07) * sm((x - 0.2) / (rx1 - 0.2));
+      if (x < HOOD_X0 + 0.04) return 0.1 + (HOOD_FACE_L - 0.1) * sm((x - HOOD_X0) / 0.04);
+      if (x < 0.36) return HOOD_FACE_L;
+      return HOOD_FACE_L - (HOOD_FACE_L - 0.07) * sm((x - 0.36) / (rx1 - 0.36));
     };
     const loftFascia = (hexTop, hexBot) => {
       const N = 40, xs = [];
@@ -316,146 +278,22 @@
     deskBox('metal', hw * 2, 0.012, 0.016, 0, DESK_DEPTH - 0.006, S.metal, -0.004);
     deskBox('matte', hw * 2, 0.02, 0.05, 0, DESK_DEPTH + 0.024, S.trim, -0.03);
 
-    /* ---- speedometer dials ------------------------------------------------------------------ */
-    const dialCanvasSize = isLow ? 256 : 512;
-    const dialFaceTex = tex(canvasTexture(makeCanvas(dialCanvasSize, dialCanvasSize), aniso));
-    drawDialFace(dialFaceTex.image, scale, false);
-    const needleParts = [];
-    const markerGroups = [];
-    let needlePivot = null, limitPivot = null, targetPivot = null;
-    const dialFaceMat = mat(new T.MeshBasicMaterial({ map: dialFaceTex, toneMapped: true }));
-    const dialGroup = new T.Group();
-    dialGroup.name = 'dials';
-    interior.add(dialGroup);
-    const bezelHex = '#20242a';
-
-    for (const d of dials) {
-      const cy = d.v != null ? d.v : rampLen / 2;
-      const M = panelM(d.x, cy, 0.006);
-      // bezel ring + back can
-      const ringG = new T.TorusGeometry(d.r * 1.0, d.r * 0.075, 8, isLow ? 20 : 36);
-      addTo('metal', ringG, M.clone().multiply(compose(0, 0, d.r * 0.04)), bezelHex);
-      addTo('matte', cyl(d.r * 1.05, d.r * 1.05, 0.02, isLow ? 20 : 32).rotateX(Math.PI / 2), M.clone().multiply(compose(0, 0, -0.016)), '#15171a');
-      {
-        const face = new T.Mesh(geo(new T.CircleGeometry(d.r * 0.98, isLow ? 24 : 40)), dialFaceMat);
-        face.applyMatrix4(M.clone().multiply(compose(0, 0, 0.0)));
-        dialGroup.add(face);
-        // needle pivot + markers live in the same frame
-        const pivotHost = new T.Group();
-        pivotHost.applyMatrix4(M.clone().multiply(compose(0, 0, 0.004)));
-        dialGroup.add(pivotHost);
-        needlePivot = new T.Group(); pivotHost.add(needlePivot);
-        const nl = d.r * 0.86;
-        needleParts.push(colorize(box(d.r * 0.045, nl, d.r * 0.012).translate(0, nl / 2 - d.r * 0.08, 0.002), '#ff7a1a'));
-        needleParts.push(colorize(cyl(d.r * 0.09, d.r * 0.09, d.r * 0.03, 14).rotateX(Math.PI / 2).translate(0, 0, 0.004), '#c8ccd2'));
-        const needleMesh = new T.Mesh(geo(mergeGeos(needleParts)), matMetal);
-        needlePivot.add(needleMesh);
-        // red limit marker (outer rim) and target marker (inner)
-        limitPivot = new T.Group(); pivotHost.add(limitPivot);
-        const lim = new T.Mesh(geo(new T.PlaneGeometry(d.r * 0.07, d.r * 0.2)), mat(new T.MeshBasicMaterial({ color: '#e0261f' })));
-        lim.position.set(0, d.r * 0.88, 0.003); limitPivot.add(lim);
-        const limTip = new T.Mesh(geo(new T.CircleGeometry(d.r * 0.07, 3)), lim.material);
-        limTip.position.set(0, d.r * 0.74, 0.003); limitPivot.add(limTip);
-        targetPivot = new T.Group(); pivotHost.add(targetPivot);
-        const tgtShape = new T.Shape(); tgtShape.moveTo(0, d.r * 0.69); tgtShape.lineTo(-d.r * 0.06, d.r * 0.56); tgtShape.lineTo(d.r * 0.06, d.r * 0.56); tgtShape.closePath();
-        const tgt = new T.Mesh(geo(new T.ShapeGeometry(tgtShape)), mat(new T.MeshBasicMaterial({ color: '#35c8ff', side: T.DoubleSide })));
-        tgt.position.z = 0.003; targetPivot.add(tgt);
-        markerGroups.push(limitPivot, targetPivot);
-      }
+    /* ---- the two displays, a row of small lit buttons under them ------------------------------- */
+    const mfdList = [], points = {};
+    for (const [name, x] of [['drive', -0.205], ['train', 0.14]]) {
+      const q = DISPLAYS[name], h = 0.19, w = h * q.w / q.h, k = isLow ? 0.6 : 1.2, canvas = makeCanvas(q.w * k, q.h * k), texture = tex(canvasTexture(canvas, aniso)), M = panelM(x, 0.205, 0.009);
+      const m = new T.Mesh(geo(new T.PlaneGeometry(w, h)), mat(new T.MeshBasicMaterial({ map: texture, toneMapped: false })));
+      m.applyMatrix4(M); interior.add(m);
+      addTo('matte', box(w + 0.03, h + 0.03, 0.02), panelM(x, 0.205, -0.003), '#0a0b0d');
+      addTo('metal', box(w + 0.034, 0.004, 0.008), panelM(x, 0.205 + (h + 0.03) / 2, 0.008), S.metal);
+      mfdList.push({ canvas, texture, sig: '', pal: PALS.modern, scale: k, draw: q.draw });
+      for (const id of ['limit', 'signal']) if (q[id]) points[id] = new T.Vector3((q[id][0] / q.w - 0.5) * w, (0.5 - q[id][1] / q.h) * h, 0).applyMatrix4(M);
     }
-
-    /* ---- MFD screens -------------------------------------------------------------------------- */
-    const mfdW = isLow ? 320 : 512;
-    const mfdList = [];
-    const mfdGroup = new T.Group();
-    mfdGroup.name = 'mfd';
-    interior.add(mfdGroup);
-    for (const m of mfds) {
-      const canvas = makeCanvas(mfdW, Math.round(mfdW * 0.625));
-      const texture = tex(canvasTexture(canvas, aniso));
-      const material = mat(new T.MeshBasicMaterial({ map: texture, toneMapped: false }));
-      const M = panelM(m.x, m.v != null ? m.v : rampLen / 2, 0.009);
-      const screen = new T.Mesh(geo(new T.PlaneGeometry(m.w, m.h)), material);
-      screen.applyMatrix4(M);
-      mfdGroup.add(screen);
-      addTo('matte', box(m.w + 0.03, m.h + 0.03, 0.02), panelM(m.x, m.v != null ? m.v : rampLen / 2, -0.004), '#0a0b0d');
-      addTo('metal', box(m.w + 0.034, 0.004, 0.008), panelM(m.x, (m.v != null ? m.v : rampLen / 2) + (m.h + 0.03) / 2, 0.008), S.metal);
-      const entry = { canvas, texture, role: m.role, sig: '', pal: PALS.modern, draw: m.role === 'aux' ? drawAux : drawMain };
-      mfdList.push(entry);
-    }
-    // Urbos console: framed screens + glass sheen + round backlit buttons along the lower edge of the panel + the radio / door-key block on the right
-    {
-      const sheenCanvas = makeCanvas(64, 64);
-      { const c = sheenCanvas.getContext('2d'); const g = c.createLinearGradient(0, 0, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.35, 'rgba(255,255,255,0.0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.13)'); g.addColorStop(0.62, 'rgba(255,255,255,0.0)'); g.addColorStop(1, 'rgba(255,255,255,0.05)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }
-      const sheenMat = mat(new T.MeshBasicMaterial({ map: tex(canvasTexture(sheenCanvas, 1)), transparent: true, depthWrite: false, toneMapped: false }));
-      for (const m of mfds) {
-        const fm = panelM(m.x, m.v != null ? m.v : rampLen / 2, 0.0);
-        const bw = m.w + 0.03, bh = m.h + 0.03;
-        // frame: four bars standing 6 mm proud of the panel, inner lip lighter
-        for (const [w, hh, x, y] of [[bw + 0.016, 0.012, 0, bh / 2 + 0.002], [bw + 0.016, 0.012, 0, -bh / 2 - 0.002], [0.012, bh, -bw / 2 - 0.002, 0], [0.012, bh, bw / 2 + 0.002, 0]]) {
-          addTo('matte', box(w, hh, 0.014), fm.clone().multiply(compose(x, y, 0.006)), '#191c20', '#101215');
-        }
-        for (const [w, hh, x, y] of [[m.w + 0.004, 0.003, 0, m.h / 2 + 0.001], [m.w + 0.004, 0.003, 0, -m.h / 2 - 0.001]]) addTo('metal', box(w, hh, 0.004), fm.clone().multiply(compose(x, y, 0.0105)), '#3a4047');
-        const sheen = new T.Mesh(geo(new T.PlaneGeometry(m.w, m.h)), sheenMat);
-        sheen.applyMatrix4(panelM(m.x, m.v != null ? m.v : rampLen / 2, 0.0105));
-        mfdGroup.add(sheen);
-      }
-      // dial: sheen + a black screw-down bezel ring
-      for (const d of dials) {
-        const sheen = new T.Mesh(geo(new T.CircleGeometry(d.r * 0.97, 28)), sheenMat);
-        sheen.applyMatrix4(panelM(d.x, d.v != null ? d.v : rampLen / 2, 0.0105));
-        dialGroup.add(sheen);
-        addTo('matte', new T.TorusGeometry(d.r * 1.12, d.r * 0.07, 6, 28), panelM(d.x, d.v != null ? d.v : rampLen / 2, 0.003), '#16181c');
-      }
-      // round backlit buttons: two short rows under the aux screen + a column at the far left of the panel
-      const C = { w: '#e8e6de', g: '#2c9a58', a: '#e8b23a', r: '#d23a2a', b: '#2f6fd0' };
-      const rows = [   // x0, v (along the face from its foot), n, dx, colours: a long row under the main screen, a short one under the aux screen, two switch groups on the right wing
-        { x0: -0.345, y: 0.042, n: 8, dx: 0.046, cols: [C.w, C.g, C.a, C.r, C.g, C.b, C.a, C.w] },
-        { x0: 0.045, y: 0.042, n: 6, dx: 0.046, cols: [C.g, C.r, C.b, C.a, C.w, C.g] },
-        { x0: 0.36, y: 0.042, n: 7, dx: 0.062, cols: [C.a, C.w, C.b, C.r, C.g, C.a, C.w] },
-        { x0: 0.4, y: 0.09, n: 3, dx: 0.062, cols: [C.b, C.g, C.r] },
-      ];
-      {   // slim camera / side monitor standing on the right wing of the console, tilted back to the driver
-        const mx = 0.63, L = fasciaL(mx), zT = zF + DESK_FRONT_U + rampBottomU - L * Math.cos(rampAlpha), yT = deskY(rampBottomU) + L * Math.sin(rampAlpha), tilt = -0.42;
-        const my = yT + 0.1, mz = zT + 0.02;
-        boxAt('matte', 0.13, 0.215, 0.035, mx, my, mz, '#14161a', tilt);
-        boxAt('matte', 0.05, 0.03, 0.06, mx, yT + 0.01, mz - 0.01, '#14161a');
-        const face = compose(mx, my, mz, tilt).multiply(compose(0, 0.004, 0.0185));
-        addTo('lens', new T.PlaneGeometry(0.108, 0.17), face, '#1d4a66');
-        addTo('lens', new T.PlaneGeometry(0.1, 0.012), face.clone().multiply(compose(0, 0.07, 0.001)), '#8fd4ff');
-        addTo('lens', new T.PlaneGeometry(0.06, 0.012), face.clone().multiply(compose(-0.02, 0.045, 0.001)), '#5aa8d8');
-        addTo('lens', new T.PlaneGeometry(0.075, 0.07), face.clone().multiply(compose(0, -0.012, 0.001)), '#2b6f8f');
-      }
-      for (const row of rows) for (let i = 0; i < row.n; i++) {
-        const x = row.x0 + i * row.dx, col = row.cols[i];
-        addTo('matte', cyl(0.015, 0.016, 0.01, 16).rotateX(Math.PI / 2), panelM(x, row.y, 0.005), '#25282d');
-        addTo('lens', cyl(0.0105, 0.0105, 0.008, 16).rotateX(Math.PI / 2), panelM(x, row.y, 0.011), col);
-      }
-    }
-
-    /* ---- sticker atlas material (key labels) ------------------------------------------------- */
-    const cellPx = isLow ? 64 : STICKER_CELL;
-    const stickerCanvas = makeCanvas(cellPx * STICKER_LABELS.length, cellPx);
-    const stickerTex = tex(canvasTexture(stickerCanvas, aniso));
-    drawStickerAtlas(stickerCanvas, cellPx);
-    stickerTex.needsUpdate = true;
-    const matSticker = mat(new T.MeshStandardMaterial({
-      map: stickerTex, emissiveMap: stickerTex, emissive: '#ffffff', emissiveIntensity: 0.38, roughness: 0.6,
-      transparent: true, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true,
-    }));
-    const stickerGeo = (cell, w, h) => {
-      const g = new T.PlaneGeometry(w, h);
-      const uv = g.attributes.uv, n = STICKER_LABELS.length;
-      for (let i = 0; i < uv.count; i++) uv.setX(i, (cell + uv.getX(i)) / n);
-      return g;
-    };
-    const STICKER_W = 0.066, STICKER_H = STICKER_W * (92 / 120) * 1.0;
-    /* flat sticker on the desk surface, text readable from the driver */
-    const deskSticker = (cell, x, u, lift, scaleK) => {
-      const k = scaleK || 1;
-      const g = stickerGeo(cell, STICKER_W * k, STICKER_W * k * (128 / 120)).rotateX(-Math.PI / 2);
-      addTo('sticker', g, deskM(x, u, lift == null ? 0.0025 : lift), '#ffffff');
-    };
+    ['#e8e6de', '#e8e6de', '#2f6fd0', '#e8e6de', '#e8b23a', '#e8e6de', '#e8e6de', '#2c9a58', '#e8e6de', '#2f6fd0', '#e8e6de', '#e8e6de'].forEach((color, i) => {
+      const x = -0.3 + i * 0.054;
+      addTo('matte', cyl(0.015, 0.016, 0.01, 16).rotateX(Math.PI / 2), panelM(x, 0.05, 0.005), '#25282d');
+      addTo('lens', cyl(0.0105, 0.0105, 0.008, 16).rotateX(Math.PI / 2), panelM(x, 0.05, 0.011), color);
+    });
 
     /* ---- gate plate + lever -------------------------------------------------------------------- */
     const gateCanvas = makeCanvas(isLow ? 96 : 160, Math.round((isLow ? 96 : 160) * (plateU1 - plateU0) / plateW));
@@ -502,144 +340,43 @@
       }
       const leverGeo = geo(mergeGeos(parts));
       leverPivot.add(new T.Mesh(leverGeo, metalOwn('lever', 0.16)));
-      // W/S sticker on the grip face toward the driver
-      const gripY = L - 0.012;
-      const gripZ = 0.034;
-      const stk = new T.Mesh(geo(stickerGeo(0, 0.056, 0.04)), matSticker);
-      const stkCol = new Float32Array(4 * 3).fill(1);
-      stk.geometry.setAttribute('color', new T.BufferAttribute(stkCol, 3));
-      stk.position.set(0, gripY, gripZ);
-      stk.rotation.x = -0.15;
-      leverPivot.add(stk);
     }
 
-    /* ---- buttons, switches, lamps ------------------------------------------------------------ */
-    const btnU = 0.4 * LK;
-    const stickerU = 0.465 * LK;
-    const doorX = Math.min(hw - 0.2, 0.6);
-    const narrow = hw < 0.8 || -doorX < plateX + 0.09;
-    const doorLX = narrow ? plateX + 0.125 : -doorX;
-    const ebX = narrow ? doorLX + 0.14 : leverX + 0.27;
-    const lightX = ebX + 0.2;
-    const hornX = lightX + 0.28;
-    const wiperX = hornX + 0.14;
-    const parkingX = (ebX + lightX) / 2;
-    const announceX = (lightX + hornX) / 2;
-
-    // door buttons (square, lit)
-    const doorMats = {}, doorMeshes = {};
-    const doorGeometry = geo(box(0.054, 0.016, 0.044));
-    for (const side of ['left', 'right']) {
-      const x = side === 'left' ? doorLX : doorX;
-      deskBox('matte', 0.074, 0.01, 0.062, x, btnU, S.trim, 0);
-      const m = hoverMat(side === 'left' ? 'doorLeft' : 'doorRight', mat(new T.MeshStandardMaterial({ color: '#2a8a4c', emissive: '#55ff8a', emissiveIntensity: 0.05, roughness: 0.3 })));
-      doorMats[side] = m;
-      const lens = new T.Mesh(doorGeometry, m);
-      lens.position.set(x, 0.018, btnU);
-      deskGroup.add(lens);
-      deskSticker(STK.door, x, stickerU, 0.0025);
-      // direction arrow marker: small triangle on the plate edge
-      const dir = side === 'left' ? -1 : 1;
-      const tri = new T.CircleGeometry(0.012, 3).rotateZ(side === 'left' ? Math.PI : 0).rotateX(-Math.PI / 2);
-      addTo('metal', tri, deskM(x + dir * 0.045, btnU, 0.002), '#e8e8e0');
+    /* ---- buttons ------------------------------------------------------------------------------ */
+    const btnU = 0.4 * LK, ctrlAt = {};                 // id -> desk-local point { x, y, u } (centre of the control)
+    for (const [id, x] of [['eb', -0.24], ['horn', 0.26], ['doors', 0.43]]) ctrlAt[id] = { x, y: 0.03, u: btnU };
+    for (const id of Object.keys(ctrlAt)) if (labels[id]) {   // the name of the control, on the desk in front of it
+      const c = makeCanvas(160, 44), x = c.getContext('2d');
+      x.fillStyle = '#f4f1e4'; x.font = `700 ${labels[id].length > 1 ? 29 : 34}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(labels[id], 80, 24, 156);
+      const m = new T.Mesh(geo(new T.PlaneGeometry(0.12, 0.045).rotateX(-Math.PI / 2)), mat(new T.MeshBasicMaterial({ map: tex(canvasTexture(c, aniso)), transparent: true, depthWrite: false })));
+      m.position.set(ctrlAt[id].x, 0.004, btnU + 0.066); deskGroup.add(m);
     }
 
-    // horn (round, black with ring)
-    deskCyl('metal', 0.038, 0.04, 0.008, hornX, btnU, S.metal, 0, 24);
-    const hornMat = hoverMat('horn', mat(new T.MeshStandardMaterial({ color: '#202428', emissive: '#ffb347', emissiveIntensity: 0, roughness: 0.4 })));
-    const hornCap = new T.Mesh(geo(cyl(0.029, 0.033, 0.016, 24)), hornMat);
-    hornCap.position.set(hornX, 0.016, btnU);
+    // doors: one big lit button
+    deskBox('matte', 0.104, 0.01, 0.092, ctrlAt.doors.x, btnU, S.trim, 0);
+    const doorMat = hoverMat('doors', mat(new T.MeshStandardMaterial({ color: '#2a8a4c', emissive: '#55ff8a', emissiveIntensity: 0.05, roughness: 0.3 })));
+    {
+      const lens = new T.Mesh(geo(box(0.082, 0.018, 0.07)), doorMat);
+      lens.position.set(ctrlAt.doors.x, 0.018, btnU); deskGroup.add(lens);
+      for (const d of [-1, 1]) deskBox('matte', 0.017, 0.002, 0.042, ctrlAt.doors.x + d * 0.012, btnU, '#0f3a20', 0.027);
+    }
+
+    // horn (round, yellow, with a ring)
+    deskCyl('metal', 0.048, 0.05, 0.008, ctrlAt.horn.x, btnU, S.metal, 0, 28);
+    const hornMat = hoverMat('horn', mat(new T.MeshStandardMaterial({ color: '#e3b020', emissive: '#ffb347', emissiveIntensity: 0, roughness: 0.4 })));
+    const hornCap = new T.Mesh(geo(cyl(0.037, 0.041, 0.018, 28)), hornMat);
+    hornCap.position.set(ctrlAt.horn.x, 0.016, btnU);
     deskGroup.add(hornCap);
-    deskSticker(STK.horn, hornX, stickerU);
-
-    // light switch: rotary knob + indicator
-    deskCyl('metal', 0.03, 0.03, 0.006, lightX, btnU, S.metal, 0, 20);
-    const knobMat = metalOwn('lights', 0.4);
-    const knobGeo = geo(mergeGeos([
-      colorize(cyl(0.021, 0.024, 0.02, 18).translate(0, 0.01, 0), '#1c1f24'),
-      colorize(box(0.006, 0.004, 0.022).translate(0, 0.021, -0.008), '#f4f4ee'),
-    ]));
-    const lightKnob = new T.Mesh(knobGeo, knobMat);
-    lightKnob.position.set(lightX, 0.006, btnU);
-    deskGroup.add(lightKnob);
-    deskSticker(STK.lights, lightX, stickerU);
 
     // emergency brake mushroom
-    deskCyl('matte', 0.044, 0.046, 0.012, ebX, btnU, '#e6b800', 0, 28);
-    deskCyl('matte', 0.038, 0.038, 0.012, ebX, btnU, '#1a1a1a', 0.012, 28);
+    deskCyl('matte', 0.052, 0.054, 0.012, ctrlAt.eb.x, btnU, '#e6b800', 0, 32);
+    deskCyl('matte', 0.044, 0.044, 0.012, ctrlAt.eb.x, btnU, '#1a1a1a', 0.012, 32);
     const ebMat = hoverMat('eb', mat(new T.MeshStandardMaterial({ color: '#b4160f', emissive: '#ff2a1a', emissiveIntensity: 0.12, roughness: 0.28, metalness: 0.1 })), 0.7);
-    const ebCap = new T.Mesh(geo(new T.SphereGeometry(0.036, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1)), ebMat);
-    ebCap.position.set(ebX, 0.024, btnU);
+    const ebCap = new T.Mesh(geo(new T.SphereGeometry(0.043, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1)), ebMat);
+    ebCap.position.set(ctrlAt.eb.x, 0.024, btnU);
     deskGroup.add(ebCap);
-    {
-      const g = stickerGeo(STK.eb, 0.05, 0.05 * (128 / 120)).rotateX(-Math.PI / 2);
-      addTo('sticker', g, deskM(ebX, btnU, 0.0505), '#ffffff');
-    }
-
-    // wiper rotary + extra dummy switches (non-low only)
-    deskCyl('metal', 0.022, 0.022, 0.005, wiperX, btnU, S.metal, 0, 16);
-    const wiperKnob = new T.Mesh(geo(mergeGeos([
-      colorize(cyl(0.016, 0.018, 0.016, 14).translate(0, 0.008, 0), '#1c1f24'),
-      colorize(box(0.004, 0.003, 0.016).translate(0, 0.0165, -0.006), '#f4f4ee'),
-    ])), metalOwn('wipers', 0.4));
-    wiperKnob.position.set(wiperX, 0.005, btnU);
-    deskGroup.add(wiperKnob);
-    if (!isLow) {
-      for (let i = 0; i < 4; i++) {
-        const x = lightX + 0.1 + i * 0.045;
-        if (x > hornX - 0.07) break;
-        if (Math.abs(x - announceX) < 0.065) continue;
-        deskBox('matte', 0.026, 0.008, 0.022, x, btnU - 0.02, S.trim, 0);
-        deskBox('metal', 0.012, 0.016, 0.006, x, btnU - 0.02, i % 2 ? '#d8d8d0' : '#9aa2ac', 0.004);
-      }
-      for (let i = 0; i < 3; i++) {
-        const x = leverX + 0.19 + i * 0.05;
-        deskCyl('matte', 0.012, 0.014, 0.014, x, btnU - 0.075, i === 1 ? '#7a1a14' : '#262a30', 0, 12);
-      }
-      // ticket tray (right) and paper holder (left)
-      const trayX = hw - 0.17;
-      deskBox('matte', 0.2, 0.022, 0.1, trayX, 0.27, '#1a1c20', 0);
-      deskBox('matte', 0.18, 0.004, 0.08, trayX, 0.27, '#0c0d0f', 0.022);
-      addTo('matte', box(0.17, 0.01, 0.1), deskM(trayX, 0.1, 0.045, 0, 0.55), '#9ea4a8');
-      addTo('metal', box(0.17, 0.012, 0.01), deskM(trayX, 0.13, 0.03, 0, 0.55), S.metal);
-    }
-
-    // indicator lamps (cluster behind the buttons)
-    const lampU = 0.345 * LK;
-    const lampX0 = ebX - 0.04;
-    const lampStep = 0.05;
-    const dynLamps = {};
-    const lampSlots = [['green', 'traction'], ['amber', 'brake'], ['red', 'eb'], ['blue', 'head'], ['white', 'door'], ['blue', 'wiper'], ['amber', null], ['green', null], ['red', 'parking']];
-    deskBox('matte', lampSlots.length * lampStep + 0.02, 0.008, 0.045, lampX0 + (lampSlots.length - 1) * lampStep / 2, lampU, S.trim, 0);
-    lampSlots.forEach(([color, role], i) => {
-      const x = lampX0 + i * lampStep;
-      if (role) {
-        const m = lampMat(color, 0.04);
-        const lamp = new T.Mesh(geo(cyl(0.014, 0.016, 0.012, 14)), m);
-        lamp.position.set(x, 0.014, lampU);
-        deskGroup.add(lamp);
-        dynLamps[role] = m;
-      } else if (!isLow) {
-        deskCyl('matte', 0.014, 0.016, 0.012, x, lampU, i === 6 ? '#4a3a12' : i === 7 ? '#14402a' : '#4a1612', 0.0, 14);
-      }
-    });
-
-    /* ---- parking brake + announcement buttons ------------------------------------------------- */
-    const parkMat = hoverMat('parking', mat(new T.MeshStandardMaterial({ color: '#8a2a1a', emissive: '#ff5a2a', emissiveIntensity: 0.05, roughness: 0.3 })), 0.7);
-    deskCyl('metal', 0.036, 0.038, 0.008, parkingX, btnU, S.metal, 0, 24);
-    const parkCap = new T.Mesh(geo(cyl(0.027, 0.03, 0.016, 22)), parkMat);
-    parkCap.position.set(parkingX, 0.016, btnU);
-    deskGroup.add(parkCap);
-    deskSticker(STK.parking, parkingX, stickerU);
-    const announceMat = hoverMat('announce', mat(new T.MeshStandardMaterial({ color: '#2a5fa8', emissive: '#5aa8ff', emissiveIntensity: 0.05, roughness: 0.3 })), 0.7);
-    deskBox('matte', 0.07, 0.01, 0.06, announceX, btnU, S.trim, 0);
-    const announceLens = new T.Mesh(geo(box(0.05, 0.016, 0.042)), announceMat);
-    announceLens.position.set(announceX, 0.018, btnU);
-    deskGroup.add(announceLens);
-    deskSticker(STK.announce, announceX, stickerU);
 
     /* ---- clickable controls: invisible hit meshes (a bit larger than the controls) + hover halos --- */
-    const ctrlAt = {};                 // id -> desk-local point { x, y, u } (centre of the control)
     const hitMeshes = [];
     const halos = {};
     const hitMat = mat(new T.MeshBasicMaterial({ visible: false }));
@@ -672,14 +409,9 @@
       deskGroup.add(m);
       halos[id] = m;
     };
-    const btnHitU = (btnU + stickerU) / 2, btnHitD = stickerU - btnU + 0.075;
-    const buttonCtl = [['doorLeft', doorLX], ['doorRight', doorX], ['horn', hornX], ['lights', lightX], ['eb', ebX], ['parking', parkingX], ['announce', announceX], ['wipers', wiperX]];
-    for (const [id, x] of buttonCtl) {
-      const withSticker = id !== 'wipers';
-      const uC = withSticker ? btnHitU : btnU, d = withSticker ? btnHitD : 0.075;
-      addHit(id, HIT_W, 0.07, d, x, 0.035, uC);
-      addHalo(id, 0.09, d + 0.012, x, 0.012, uC);
-      ctrlAt[id] = { x, y: 0.03, u: btnU };
+    for (const id of Object.keys(ctrlAt)) {
+      addHit(id, 0.12, 0.07, 0.12, ctrlAt[id].x, 0.035, btnU);
+      addHalo(id, 0.13, 0.13, ctrlAt[id].x, 0.012, btnU);
     }
     // the gate (notch plate + slot) and the lever grip: one control, picks a notch
     {
@@ -810,7 +542,6 @@
     addMerged('metal', matMetal);
     addMerged('led', matLed);
     addMerged('lens', matLens);
-    addMerged('sticker', matSticker);
     addMerged('glass', matGlass);
 
     group.userData.eye = new T.Vector3(eyeX, eyeY, eyeZ);
@@ -821,16 +552,14 @@
     };
 
     return {
-      group, own, scale, mfdList, needlePivot, limitPivot, targetPivot, doorMats, ebMat, hornMat, parkMat, announceMat, lightKnob, wiperKnob,
+      group, own, mfdList, doorMat, ebMat, hornMat,
       hoverable, halos, hitMeshes, baseEm,
       setLever(notch) { leverPivot.rotation.x = leverAngleDeg(notch) * DEG; marker.position.z = tipU(notch); },
       pressHorn(on) { hornCap.position.y = on ? 0.011 : 0.016; },
-      setLamp(role, v, setEmissive) { setEmissive(dynLamps[role], v); },
       setNight(night) {   // instrument glow: the desk, labels and dial faces pick up a dim cool backlight when it is dark
         matMatte.emissive.copy(NIGHT_MATTE0).lerp(NIGHT_MATTE_WARM, night); matMetal.emissive.copy(NIGHT_METAL0).lerp(NIGHT_METAL1, night);
-        matSticker.emissiveIntensity = 0.38 + 0.7 * night; gateMat.emissiveIntensity = 0.4 + 0.6 * night;
+        gateMat.emissiveIntensity = 0.4 + 0.6 * night;
         matLed.emissiveIntensity = 0.25 + 1.5 * night; matLens.color.setScalar(0.62 + 0.38 * night);
-        dialFaceMat.color.setScalar(1 - 0.22 * night).multiply(NIGHT_DIAL.clone().lerp(NIGHT_ONE, 1 - night));
       },
       /* the gate plate: the ray's spot on it -> notch, and back */
       notchOnPlate(raycaster) {
@@ -841,6 +570,7 @@
         return p ? notchAtU(deskGroup.worldToLocal(tmpA).z) : null;
       },
       controlPoint(id, notch) {
+        if (points[id]) return interior.localToWorld(points[id].clone());
         const c = ctrlAt[id];
         return c ? deskGroup.localToWorld(new T.Vector3(c.x, c.y, id === 'lever' && notch != null ? tipU(notch) : c.u)) : null;
       },
@@ -854,13 +584,14 @@
     const cfg = trainConfig || {};
     const quality = (opts && opts.quality) || 'high';
     const fr = resolveFrame(cfg);
-    const rig = fr.type === 'tram' ? buildTram(cfg, quality, fr) : TS.cabTrain.build(cfg, quality, fr);
-    const { group, own, scale, mfdList, needlePivot, limitPivot, targetPivot, doorMats, ebMat, hornMat, parkMat, announceMat, lightKnob, wiperKnob, hoverable, halos, hitMeshes, baseEm } = rig;
+    const labels = (opts && opts.labels) || { lever: 'W/S', doors: 'D', horn: 'H', eb: 'X' };   // what is written beside the controls
+    const rig = fr.type === 'tram' ? buildTram(quality, fr, labels) : TS.cabTrain.build(cfg, quality, fr, labels);
+    const { group, own, mfdList, doorMat, ebMat, hornMat, hoverable, halos, hitMeshes, baseEm } = rig;
     const hoverFloor = new Map();
 
     /* ---------------------------------------------------------------- update */
     const rt = {
-      last: 0, leverDisp: 0, needle: 0, mfdAt: 0, snapNext: true, hornLit: 0, powerMax: 500,
+      last: 0, leverDisp: 0, mfdAt: 0, snapNext: true, powerMax: 500,
       night: -1,
     };
 
@@ -873,17 +604,15 @@
     function snapshotForMfd(state) {
       const speed = Math.round(Math.max(0, num(state.speedKmh, 0)));
       const limit = Math.round(num(state.limitKmh, 0));
-      const target = Math.round(num(state.targetKmh, 0));
       const releasedPhase = state.doorsOpen01 > 0.5 ? 'open' : state.doorsReleased ? 'released' : 'closed';
       const brake01 = clamp(num(state.brakePct, 0) / 100, 0, 1);
       const pk = Math.max(0, num(state.powerKw, 0));
       if (pk > rt.powerMax) rt.powerMax = pk;
       const power01 = clamp(pk / rt.powerMax, 0, 1);
       return {
-        speed, limit, target, over: limit > 0 && speed > limit + 1,
+        speed, limit, maxKmh: num(cfg.maxKmh, 160), over: limit > 0 && speed > limit + 1,
         aspect: state.signalAspect === 'red' || state.signalAspect === 'yellow' || state.signalAspect === 'green' ? state.signalAspect : 'green',
-        delay: Math.round(num(state.delaySec, 0)), clock: typeof state.clock === 'string' ? state.clock : '--:--',
-        dist: Math.round(num(state.distanceToStopM, -1)), station: typeof state.nextStationName === 'string' ? state.nextStationName : '',
+        notch: clamp(Math.round(num(state.lever, 0)), LEVER_MIN, LEVER_MAX), cams: state.cams || null,
         brake01: Math.round(brake01 * 40) / 40, power01: Math.round(power01 * 40) / 40,
         doorPhase: releasedPhase, doorSide: state.doorSide === 'left' || state.doorSide === 'right' ? state.doorSide : null,
       };
@@ -894,28 +623,20 @@
       if (!force && now - rt.mfdAt < MFD_INTERVAL_MS) return;
       rt.mfdAt = now;
       const v = snapshotForMfd(state);
-      const sigMain = [v.speed, v.limit, v.target, v.aspect, v.delay, v.clock, v.dist, v.station, v.brake01, v.power01, v.doorPhase, v.doorSide].join('|');
+      const sigMain = [v.speed, v.limit, v.aspect, v.brake01, v.power01, v.notch, v.doorPhase, v.doorSide, v.cams && v.cams.version, v.cams && v.cams.text].join('|');
       for (const m of mfdList) {
         if (m.sig === sigMain) continue;
         m.sig = sigMain;
         const ctx = m.canvas.getContext('2d');
-        ctx.setTransform(m.canvas.width / 512, 0, 0, m.canvas.width / 512, 0, 0);
+        ctx.setTransform(m.scale, 0, 0, m.scale, 0, 0);
         m.draw(ctx, v, m.pal);
         m.texture.needsUpdate = true;
       }
     }
 
-    function applyDoorLamps(state, now) {
-      const blinkOn = Math.floor(now / (BLINK_PERIOD_MS / 2)) % 2 === 0;
-      const released = !!state.doorsReleased;
-      const open = num(state.doorsOpen01, 0) > 0.5;
-      for (const side of ['left', 'right']) {
-        const active = state.doorSide === side || (!state.doorSide && (released || open));
-        let v = 0.04;
-        if (active && open) v = 1.9;
-        else if (active && released) v = blinkOn ? 1.9 : 0.1;
-        setEmissive(doorMats[side], v);
-      }
+    function applyDoorLamp(state, now) {
+      const open = num(state.doorsOpen01, 0) > 0.5, blinkOn = Math.floor(now / (BLINK_PERIOD_MS / 2)) % 2 === 0;
+      setEmissive(doorMat, open ? 1.9 : state.doorsReleased ? (blinkOn ? 1.9 : 0.1) : 0.05);
     }
 
     function update(state) {
@@ -933,37 +654,14 @@
       if (Math.abs(target - rt.leverDisp) < 0.002) rt.leverDisp = target;
       rig.setLever(rt.leverDisp);
 
-      // speedo
-      const speed = Math.max(0, num(s.speedKmh, 0));
-      rt.needle += (speed - rt.needle) * (snap ? 1 : 1 - Math.exp(-dt * NEEDLE_RATE));
-      if (rig.roll) rig.roll((speed / 3.6) * dt);
-      if (needlePivot) {
-        needlePivot.rotation.z = -dialAngle(scale, rt.needle);
-        const lim = num(s.limitKmh, 0), tgt = num(s.targetKmh, 0);
-        limitPivot.visible = lim > 0;
-        if (lim > 0) limitPivot.rotation.z = -dialAngle(scale, lim);
-        targetPivot.visible = tgt > 0;
-        if (tgt > 0) targetPivot.rotation.z = -dialAngle(scale, tgt);
-      }
+      if (rig.roll) rig.roll((Math.max(0, num(s.speedKmh, 0)) / 3.6) * dt);
 
-      // buttons / lamps
-      applyDoorLamps(s, now);
+      // buttons
+      applyDoorLamp(s, now);
       setEmissive(ebMat, target <= NOTCH_EB ? 1.7 : 0.12);
-      const hl = s.headlights === true ? 2 : clamp(Math.round(num(s.headlights, 0)), 0, 2);   // 0 off, 1 dipped, 2 full beam
-      lightKnob.rotation.y = -0.45 * hl;
       const night = Math.round(clamp(num(s.night, 0), 0, 1) * 50) / 50;
       if (night !== rt.night) { rt.night = night; rig.setNight(night); }
-      rig.setLamp('eb', target <= NOTCH_EB ? 1.9 : 0.04, setEmissive);
-      rig.setLamp('traction', target > 0 ? 1.6 : 0.04, setEmissive);
-      rig.setLamp('brake', target < 0 && target > NOTCH_EB ? 1.6 : 0.04, setEmissive);
-      rig.setLamp('head', hl === 2 ? 1.7 : hl === 1 ? 0.75 : 0.04, setEmissive);
-      rig.setLamp('door', num(s.doorsOpen01, 0) < 0.02 && !s.doorsReleased ? 1.6 : 0.04, setEmissive);
-      rig.setLamp('wiper', s.wiper ? 1.6 : 0.04, setEmissive);
       setEmissive(hornMat, s.horn ? 1.3 : 0);
-      setEmissive(parkMat, s.parkingBrake ? 1.8 : 0.05);
-      rig.setLamp('parking', s.parkingBrake ? 1.9 : 0.04, setEmissive);
-      setEmissive(announceMat, s.announce ? 1.6 : 0.05);
-      wiperKnob.rotation.y = s.wiper ? -0.9 : 0;
       rig.pressHorn(!!s.horn);
 
       refreshMfds(s, now, snap);
