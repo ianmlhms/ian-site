@@ -30,8 +30,8 @@ export const flow = {
     await h.pause(300);
     await page.click(".pb-save-hint__go");
     await h.pause(800);
-    h.expect(await page.isVisible(".pb-modal.open"), "Umellen opens the sign-in dialog");
-    await page.evaluate(() => document.querySelector(".pb-modal.open")?.classList.remove("open"));
+    h.expect(await page.isVisible(".auth-modal.open"), "Umellen opens the sign-in dialog");
+    await page.evaluate(() => document.querySelector(".auth-modal.open")?.classList.remove("open"));
     await page.click(".pb-save-hint__x");
     h.expect(!(await page.$("#pbSaveHint")), "× hides the hint");
     await h.pause(200);
