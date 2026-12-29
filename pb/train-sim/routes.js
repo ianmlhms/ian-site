@@ -252,7 +252,7 @@
     {
       id: 'paris-x', kind: 'hst', region: 'Frankräich', cruise: 320, biomes: paris.biomes, sceneryId: 'paris', patchRoute: 'paris', stops: ['Lëtzebuerg', 'Metz-Ville', 'Paris-Est'],
       speeds: [
-        ['Lëtzebuerg', 0, 100], ['Lëtzebuerg', 500, 160], ['Metz-Ville', -700, 100], ['Metz-Ville', 500, 160], ['Metz-Ville', 3100, 300],
+        ['Lëtzebuerg', 0, 100], ['Lëtzebuerg', 560, 160], ['Metz-Ville', -700, 100], ['Metz-Ville', 500, 160], ['Metz-Ville', 3100, 300],
         ['Champagne-Ardenne TGV', 7300, 220], ['Champagne-Ardenne TGV', 9000, 160], ['Champagne-Ardenne TGV', 10400, 100],
       ],
       callouts: [['Thionville', -1700, 'coFrance', 'coLuxembourg'], ['Metz-Ville', 3200, 'coHighSpeed', 'coSlower']],
