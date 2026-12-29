@@ -2,223 +2,216 @@
 <html lang="lb">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title data-en="Space Tunnel Runner - Arcade">Space Tunnel Runner - Arcade</title>
 <link rel="stylesheet" href="/pb/arcade-ui.css?v=10">
 <style>
-:root{--hud-h:54px;--pad:10px;--pad-b:10px}
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-.arcade-stage{padding:var(--hud-h) var(--pad) var(--pad-b)}
-#c{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border)}
-.arcade-hud{inset:5px 14px auto;align-items:center;justify-content:center}
-.arcade-pill{font-size:15px}
-.arcade-btn.play{min-width:min(220px,100%);min-height:52px;font-size:17px}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
+.arcade-panel p:empty{display:none}
+#panelExtra:not(:empty){margin:14px 0 2px}
 </style>
 <script src="/lang.js"></script><script src="/pb/lang-dom.js?v=3"></script><script src="/pb/arcade-kit.js?v=61" data-arcade-id="run-3" data-arcade-title="Space Tunnel Runner"></script>
 </head>
 <body>
 <main class="arcade-stage" id="stage">
   <canvas id="c" role="img" aria-label="Spillfeld Tunnel" data-en-aria="Space tunnel runner playfield"></canvas>
-  <div class="arcade-hud"><span class="arcade-pill"><span data-en="Distance">Distanz</span> <b><span id="dist">0</span> m</b></span><span class="arcade-pill"><span data-en="Best">Rekord</span> <b><span id="bestHud">0</span> m</b></span></div>
-
-  <div class="arcade-overlay show" id="startOv" role="dialog" aria-modal="true" aria-labelledby="startTitle"><div class="arcade-panel">
-    <h2 id="startTitle">Space Tunnel Runner</h2>
-    <p data-en="Run along the tunnel platforms and don't fall off. Left / right move, up or Space jumps. On touch use the D-pad and the A button.">Laf iwwer d'Plattformen am Tunnel a fal net erof. Lénks a riets réckelen, erop oder Space sprangen. Um Touchscreen huel d'Feiler an den A-Knäppchen.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="playBtn" type="button" data-en="Play">Spillen</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="pauseOv" role="dialog" aria-modal="true" aria-labelledby="pauseTitle"><div class="arcade-panel">
-    <h2 id="pauseTitle" data-en="Paused">Paus</h2><p data-en="The tunnel waits for you.">Den Tunnel waart op dech.</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="resumeBtn" type="button" data-en="Resume">Weider</button></div>
-  </div></div>
-
-  <div class="arcade-overlay" id="overOv" role="dialog" aria-modal="true" aria-labelledby="overTitle"><div class="arcade-panel">
-    <h2 id="overTitle" data-en="You fell">Du bass gefall</h2>
-    <span class="arcade-big"><span id="overBig">0</span> m</span>
-    <p><span data-en="Best">Rekord</span> <strong id="overBest">0</strong> m</p>
-    <div class="arcade-actions"><button class="arcade-btn play" id="againBtn" type="button" data-en="Play again">Nach eng Kéier</button></div>
-  </div></div>
+  <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div class="arcade-panel">
+      <h2 id="panelTitle"></h2>
+      <span class="arcade-big" id="panelBig" hidden></span>
+      <p id="panelBest" hidden></p>
+      <p id="panelBody" hidden></p>
+      <div id="panelExtra"></div>
+      <div class="arcade-actions">
+        <button class="arcade-btn" id="primary" type="button" data-en="Play">Spillen</button>
+        <button class="arcade-btn secondary" id="secondary" type="button" hidden data-en="Menu">Menü</button>
+      </div>
+    </div>
+  </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
-const C=document.getElementById('c'),X=C.getContext('2d'),stage=document.getElementById('stage');
-const GW=800,GH=500,DPR_CAP=2,BEST_KEY='pb_best_run_3';
-const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+const GAME_ID='run-3',BEST_LOWER=false;
+/* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
 const $=id=>document.getElementById(id);
-function focusDialog(id){const p=$(id).firstElementChild;p.tabIndex=-1;p.style.outline='none';p.focus({preventScroll:true})}
-const ROOT=getComputedStyle(document.documentElement),tok=n=>ROOT.getPropertyValue(n).trim();
-const PAL={bg:tok('--bg2'),text:tok('--text'),body:tok('--accent'),head:tok('--cyan'),legs:tok('--violet'),
-  plat:tok('--card2'),platTop:tok('--border'),platAccent:tok('--violet'),platAccentTop:tok('--danger')};
-let state='idle',paused=false,best=loadBest();
-function loadBest(){
-  if(TEST_MODE)return 0;
-  try{return Number(localStorage.getItem(BEST_KEY))||0}
-  catch(error){console.warn('[Space Tunnel Runner] could not read best distance',error);return 0}
+const ROOT_STYLE=getComputedStyle(document.documentElement);
+const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
+const FONT=cssVar('--font','system-ui,sans-serif');
+const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
+const BEST_KEY='pb_best_run_3';
+const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
+function readBest(){if(TEST_MODE)return null;try{const v=parseFloat(localStorage.getItem(BEST_KEY));return Number.isFinite(v)?v:null}catch(err){console.warn('[Arcade] best score unavailable',err);return null}}
+function writeBest(v){if(TEST_MODE)return;try{localStorage.setItem(BEST_KEY,String(v))}catch(err){console.warn('[Arcade] best score not saved',err)}}
+let best=readBest();
+/** Stores `score` when it beats the best; returns true for a new best. */
+function recordBest(score){
+  // a first-ever score of 0 is not worth celebrating
+  const better=best===null?(BEST_LOWER||score>0):(BEST_LOWER?score<best:score>best);
+  if(better){best=score;writeBest(score)}
+  return better;
 }
-function saveBest(value){
-  if(TEST_MODE)return;
-  try{localStorage.setItem(BEST_KEY,String(value))}
-  catch(error){console.warn('[Space Tunnel Runner] could not save best distance',error)}
+const bestText=()=>best===null?'-':String(best);
+const overlay=$('overlay'),panelTitle=$('panelTitle'),panelBody=$('panelBody'),panelBig=$('panelBig'),panelBest=$('panelBest'),
+  panelExtra=$('panelExtra'),primary=$('primary'),secondary=$('secondary');
+let panelAction=null,panelAction2=null,overlayAt=0;
+function showPanel({title,body='',big=null,bestLine='',extra=null,label=L('Spillen','Play'),action=null,label2='',action2=null}){
+  panelTitle.textContent=title;
+  panelBody.textContent=body;panelBody.hidden=!body;
+  panelBig.textContent=big===null?'':String(big);panelBig.hidden=big===null;
+  panelBest.textContent=bestLine;panelBest.hidden=!bestLine;
+  panelExtra.replaceChildren(...(extra?[extra]:[]));
+  primary.textContent=label;primary.hidden=!action;panelAction=action;
+  secondary.textContent=label2;secondary.hidden=!action2;panelAction2=action2;
+  overlayAt=performance.now();
+  overlay.classList.add('show');
 }
-function fit(){ // size the canvas to the stage, backing store at device resolution
-  const cs=getComputedStyle(stage);
-  const aw=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const ah=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const k=Math.max(0.1,Math.min(aw/GW,ah/GH));
-  const dpr=Math.min(window.devicePixelRatio||1,DPR_CAP);
-  C.style.width=Math.floor(GW*k)+'px';C.style.height=Math.floor(GH*k)+'px';
-  C.width=Math.round(GW*k*dpr);C.height=Math.round(GH*k*dpr);
+function hidePanel(){
+  overlay.classList.remove('show');panelAction=null;panelAction2=null;
+  if(overlay.contains(document.activeElement))document.activeElement.blur();
 }
-new ResizeObserver(fit).observe(stage);fit();
-const RESTART_LOCK_MS=600,PLATFORM_COUNT=6000,LEAD_IN=1000;   // px of flat floor before the track; it is not scored, so old records stay comparable
-let player,platforms,speed,dist,gameOver,overAt=0,touchJump=false,started=false,keys={},gravity;
-
-class Player{
-  constructor(){this.x=200;this.y=300;this.vx=0;this.vy=0;this.w=20;this.h=30;this.onGround=false;this.wall=0;this.jumping=false}
-  update(m){
-    if(keys['ArrowLeft']||keys['a'])this.vx=-4;
-    else if(keys['ArrowRight']||keys['d'])this.vx=4;
-    else this.vx*=Math.pow(0.8,m);
-    if((keys['ArrowUp']||keys[' ']||keys['w']||touchJump)&&(this.onGround)){this.vy=-10;this.jumping=true}
-    this.vy+=0.45*m;
-    this.x+=this.vx*m;
-    this.y+=this.vy*m;
-    if(this.x<0)this.x=0;
-    if(this.x>GW-this.w)this.x=GW-this.w;
-    this.onGround=false;
-    for(let p of platforms){
-      let px=p.x-cameraX;
-      if(this.x+this.w>px&&this.x<px+p.w&&this.y+this.h>p.y&&this.y+this.h<p.y+Math.max(20,this.vy*m+1)&&this.vy>=0){   // a long frame falls further than 20 px
-        this.y=p.y-this.h;this.vy=0;this.onGround=true;this.jumping=false;
-      }
-    }
-    if(this.y>GH+50){gameOver=true;Arcade.gameOver(dist);finish()}
-  }
-  draw(){
-    // Body
-    X.fillStyle=PAL.body;
-    X.fillRect(this.x,this.y,this.w,this.h);
-    // Head
-    X.fillStyle=PAL.head;
-    X.beginPath();X.arc(this.x+this.w/2,this.y-2,this.w/2,0,Math.PI*2);X.fill();
-    // Eyes
-    X.fillStyle=PAL.bg;
-    X.fillRect(this.x+4,this.y-5,5,4);
-    X.fillRect(this.x+12,this.y-5,5,4);
-    // Legs animation
-    let legOff=Math.sin(Date.now()/80)*4;
-    X.fillStyle=PAL.legs;
-    X.fillRect(this.x+3,this.y+this.h,5,8+legOff);
-    X.fillRect(this.x+12,this.y+this.h,5,8-legOff);
-  }
+const panelReady=()=>overlay.classList.contains('show')&&performance.now()-overlayAt>=OVERLAY_INPUT_DELAY_MS;
+function runPanel(which){
+  if(!panelReady())return;
+  const run=which===2?panelAction2:panelAction;
+  if(!run)return;
+  hidePanel();run();
 }
-
-let cameraX=0;
-
-function generatePlatforms(){
-  platforms=[];
-  let x=0;
-  for(let i=0;i<PLATFORM_COUNT;i++){
-    let w=60+Math.random()*120;
-    let gap=30+Math.random()*60+Math.min(i*0.5,40);
-    let y=300+Math.sin(i*0.3)*80+(Math.random()-0.5)*60;
-    y=Math.max(200,Math.min(420,y));
-    if(i===0)w+=LEAD_IN;
-    platforms.push({x,y,w,gap:false,accent:i%10===0});
-    // Add gaps
-    if(i>5&&Math.random()<0.3){
-      x+=w+gap;
-    } else {
-      x+=w+2;
-    }
-  }
-}
-
-function drawStars(){
-  X.fillStyle=PAL.text;
-  for(let i=0;i<80;i++){
-    let sx=(i*173+cameraX*0.1*(1+(i%3)*0.5))%GW;
-    let sy=(i*91)%GH;
-    X.globalAlpha=0.2+Math.sin(Date.now()/500+i)*0.2;
-    X.fillRect(sx,sy,1.5,1.5);
-  }
-  X.globalAlpha=1;
-}
-
-function resetRun(){
-  player=new Player();speed=3;dist=0;gameOver=false;cameraX=0;
-  generatePlatforms();player.y=platforms[0].y-player.h;$('dist').textContent=0;$('bestHud').textContent=best;touchJump=false;
-}
-function startGame(){Arcade.startRun();
-  resetRun();started=true;state='playing';paused=false;
-  ['startOv','overOv','pauseOv'].forEach(id=>$(id).classList.remove('show'));
-}
-function finish(){
-  state='over';overAt=performance.now();keys={};touchJump=false;
-  if(dist>best){best=dist;saveBest(best)}$('bestHud').textContent=best;
-  $('overBig').textContent=dist;$('overBest').textContent=best;
-  $('overOv').classList.add('show');
-  focusDialog('overOv');
-}
-function setPaused(v){
-  if(v===paused||(v&&state!=='playing'))return;
-  paused=v;lastT=0;$('pauseOv').classList.toggle('show',v);
-  if(v)focusDialog('pauseOv');
-}
-
-let lastT=0;
-function loop(ts){
-  requestAnimationFrame(loop);   // single persistent loop — never stack on retry
-  // delta-time: the game runs at the same real speed on 30/60/120 Hz screens
-  const m=lastT?Math.min(2.5,Math.max(0.4,(ts-lastT)/16.667)):1;
-  lastT=ts;
-  X.setTransform(C.width/GW,0,0,C.height/GH,0,0);
-  X.fillStyle=PAL.bg;X.fillRect(0,0,GW,GH);
-  drawStars();
-
-  if(state==='playing'&&!paused&&!gameOver){
-    cameraX+=speed*m;
-    speed=4.2+Math.min(dist/1200,5.5);
-    dist=Math.max(0,Math.floor((cameraX-LEAD_IN)/10));
-    $('dist').textContent=dist;
-    window.score=dist;Arcade.score(dist);
-    player.update(m);
-  }
-  
-  // Draw platforms
-  for(let p of platforms){
-    let px=p.x-cameraX;
-    if(px+p.w<0||px>GW+100)continue;
-    X.fillStyle=p.accent?PAL.platAccent:PAL.plat;
-    X.fillRect(px,p.y,p.w,15);
-    X.fillStyle=p.accent?PAL.platAccentTop:PAL.platTop;
-    X.fillRect(px,p.y,p.w,5);
-    // Grid lines
-    X.strokeStyle='rgba(255,255,255,0.1)';X.lineWidth=1;
-    for(let gx=px;gx<px+p.w;gx+=20){X.beginPath();X.moveTo(gx,p.y);X.lineTo(gx,p.y+15);X.stroke()}
-  }
-  
-  player.draw();
-  
-}
-
-const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter']);
-const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;   // Caps Lock must not break A, D and W
+primary.addEventListener('click',()=>runPanel(1));
+secondary.addEventListener('click',()=>runPanel(2));
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'||e.key==='p'||e.key==='P'){if(state==='playing'||paused)setPaused(!paused);return}
-  keys[keyName(e)]=true;
-  if(e.target.closest&&e.target.closest('button'))return;
-  // Space also jumps, so a tap that was still going when the run ended must not start the next one
-  if((e.key===' '||e.key==='Enter')&&state!=='playing'&&!e.repeat&&performance.now()-overAt>RESTART_LOCK_MS)startGame();
-  if(GAME_KEYS.has(e.key))e.preventDefault()});
+  if((e.key===' '||e.key==='Enter')&&!e.repeat&&panelAction&&panelReady()){e.preventDefault();runPanel(1)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
+
+const stage=$('stage'),C=$('c'),X=C.getContext('2d');
+/* ---------- rules: the same track, speed and jump as before. The field is 800 x 500; a tall screen shows more tunnel above and below ---------- */
+const GW=800,GH=500,PLATFORM_COUNT=6000,LEAD_IN=1000,GRAVITY=.45,JUMP=-10,WALK=4;      // LEAD_IN: flat floor before the track, not scored
+let SC=1,VW=GW,OY=0,VH=GH;
+function fitCanvas(){
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio();C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);
+  const tall=h>w;SC=tall?Math.min(C.width/560,C.height/780):Math.max(C.width/GW,C.height/640);VW=C.width/SC;VH=C.height/SC;OY=(VH-GH)*(tall?.6:.5);if(player)player.x=Math.min(player.x,VW-player.w);
+}
+const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;      // fixed 60 Hz stepping: same speed on every display
+let frameAcc=FRAME_MS,lastTs=0;
+function tick(ts){
+  requestAnimationFrame(tick);
+  frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
+  if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
+  do{frameAcc-=FRAME_MS;update()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
+}
+let player=null,platforms=[],first=0,cameraX=0,dist=0,score=0,state='ready',keys={},touch=null,frame=0,bits=[],stars=[],flash=0,nextMark=250,note=null;
+function generatePlatforms(){
+  platforms=[];first=0;let x=0;
+  for(let i=0;i<PLATFORM_COUNT;i++){
+    let w=60+Math.random()*120;const gap=30+Math.random()*60+Math.min(i*.5,40),y=Math.max(200,Math.min(420,300+Math.sin(i*.3)*80+(Math.random()-.5)*60));if(i===0)w+=LEAD_IN;
+    platforms.push({x,y,w,accent:i%10===0,dip:0,look:Math.random()});x+=i>5&&Math.random()<.3?w+gap:w+2;
+  }
+}
+function resetRun(){generatePlatforms();player={x:VW<700?110:200,y:platforms[0].y-30,vx:0,vy:0,w:20,h:30,ground:true,air:0,step:0,land:0,lean:0};cameraX=0;dist=0;score=0;bits=[];nextMark=250;note=null;keys={};touch=null}
+function startGame(){Arcade.startRun();hidePanel();resetRun();state='playing';Arcade.score(0)}
+function endGame(){
+  state='over';sound.fall();Arcade.gameOver(dist);const isBest=recordBest(dist);
+  setTimeout(()=>{if(state==='over')showPanel({title:L('Du bass gefall','You fell'),big:dist+' m',bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText()+' m',label:L('Nach eng Kéier','Play again'),action:startGame})},450);
+}
+function pauseGame(){if(state!=='playing')return;state='paused';keys={};touch=null;showPanel({title:L('Paus','Paused'),label:L('Weider','Resume'),action:()=>{state='playing'}})}
+const speedNow=()=>4.2+Math.min(dist/1200,5.5);
+function update(){
+  if(state==='paused')return;
+  frame++;flash*=.93;bits=bits.map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,vy:b.vy+(b.g||0),life:b.life-.035})).filter(b=>b.life>0);if(note&&(note.life-=.012)<=0)note=null;for(let i=first;i<first+30&&i<platforms.length;i++)platforms[i].dip*=.88;
+  const p=player;if(state==='over'){p.vy+=GRAVITY;p.y+=p.vy;return}
+  if(state==='ready'){cameraX+=2.4;if(cameraX>LEAD_IN-300)cameraX=0;p.step+=.16;return}
+  if(state!=='playing')return;
+  cameraX+=speedNow();dist=Math.max(0,Math.floor((cameraX-LEAD_IN)/10));score=dist;window.score=dist;Arcade.score(dist);
+  const left=keys['ArrowLeft']||keys['a']||touch?.dir<0,right=keys['ArrowRight']||keys['d']||touch?.dir>0,jump=keys['ArrowUp']||keys[' ']||keys['w']||touch?.jump;
+  if(left)p.vx=-WALK;else if(right)p.vx=WALK;else p.vx*=.8;
+  if(jump&&p.ground){p.vy=JUMP;sound.jump();puff(p.x+cameraX+10,p.y+30,5)}
+  p.vy+=GRAVITY;p.x=Math.max(0,Math.min(Math.min(GW,VW)-p.w,p.x+p.vx));p.y+=p.vy;const was=p.ground,fallV=p.vy;p.ground=false;
+  while(platforms[first].x+platforms[first].w<cameraX-60)first++;
+  for(let i=first;i<platforms.length&&platforms[i].x<cameraX+GW;i++){const q=platforms[i],px=q.x-cameraX;
+    if(p.x+p.w>px&&p.x<px+q.w&&p.y+p.h>q.y&&p.y+p.h<q.y+Math.max(20,p.vy+1)&&p.vy>=0){p.y=q.y-p.h;p.vy=0;p.ground=true;if(!was&&fallV>3){q.dip=Math.min(7,fallV*.55);p.land=1;sound.land();puff(p.x+cameraX+10,q.y,6)}}}
+  p.air=p.ground?0:p.air+1;p.land*=.8;p.step+=p.ground?(speedNow()+p.vx*.6)*.052:0;p.lean+=((p.vx*.03)-p.lean)*.2;
+  if(dist>=nextMark){note={text:nextMark+' m',life:1};flash=1;nextMark+=250;sound.mark()}
+  if(p.y>GH+50+Math.max(0,VH-GH-OY)*.5)endGame();
+}
+function puff(x,y,n){for(let i=0;i<n;i++)bits.push({x:x+(Math.random()-.5)*14,y,vx:(Math.random()-.5)*2.4-1,vy:-Math.random()*1.4,life:.8,s:2+Math.random()*3,colour:'rgba(220,235,255,.8)'})}
+
+/* ---------- the tunnel: rings that come towards you, with windows into space. The colours change every 250 m ---------- */
+const hash=n=>{const s=Math.sin(n*127.1+3.7)*43758.5453;return s-Math.floor(s)};
+const ZONES=[['#0a1030','#1d2f78','#5fd0ff','#8a6bff'],['#1a0a2c','#5a1f78','#ff7ad0','#ffb35f'],['#04201f','#0f5a55','#5fffc4','#c8ff6b'],['#240a0a','#7a2a1c','#ffb04d','#ff5f6b'],['#0c0c16','#34384e','#ffffff','#6bb8ff']];
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mix=(a,b,k)=>{const p=rgb(a),q=rgb(b);return'#'+p.map((v,i)=>Math.round(v+(q[i]-v)*k).toString(16).padStart(2,'0')).join('')};
+function zone(){const z=dist/250,i=Math.floor(z),k=Math.max(0,Math.min(1,(z-i-.9)*10)),a=ZONES[i%ZONES.length],b=ZONES[(i+1)%ZONES.length];return a.map((c,n)=>k?mix(c,b[n],k):c)}
+const RINGS=15,SIDES=10;
+function tunnel(Z){
+  const cx=VW*.5,cy=GH*.46,depth=cameraX*.0021,g=X.createRadialGradient(cx,cy,4,cx,cy,Math.hypot(VW,VH)*.62);g.addColorStop(0,'#fff');g.addColorStop(.025,Z[2]);g.addColorStop(.12,Z[1]);g.addColorStop(.75,Z[0]);g.addColorStop(1,'#020308');X.fillStyle=g;X.fillRect(0,-OY,VW,VH);
+  const off=depth%1,base=Math.floor(depth),big=Math.max(VW*.62,VH*.78),ring=i=>{const z=i+1-off,r=big*1.5/(z*.62+.12);return r},pt=(r,s,t)=>{const a=(s+.5)/SIDES*6.283+t;return[cx+Math.cos(a)*r*1.12,cy+Math.sin(a)*r*.88]};
+  const turn=Math.sin(depth*.35)*.22;
+  for(let i=RINGS-1;i>=0;i--){
+    const r0=ring(i),r1=ring(i+1),n=base+i,fog=Math.max(0,1-i/RINGS),near=Math.min(1,Math.max(0,(i+1-off)*1.1-.25));if(near<=0)continue;
+    for(let s=0;s<SIDES;s++){
+      const a=pt(r0,s,turn),b=pt(r0,s+1,turn),c=pt(r1,s+1,turn),d=pt(r1,s,turn),h=hash(n*17+s*3.3),win=h<.3;X.globalAlpha=near;
+      X.beginPath();X.moveTo(...a);X.lineTo(...b);X.lineTo(...c);X.lineTo(...d);X.closePath();
+      if(win){X.fillStyle='rgba(4,6,20,'+(.35+.45*fog)+')';X.fill();const mx=(a[0]+b[0]+c[0]+d[0])/4,my=(a[1]+b[1]+c[1]+d[1])/4,q=r0-r1;X.fillStyle='#fff';for(let k=0;k<4;k++){const u=(hash(n*5+s+k)-.5)*.55,v=(hash(n*9+s*2+k)-.5)*.55;X.globalAlpha=near*(.3+.6*hash(k+n));X.fillRect(mx+(b[0]-a[0])*u+(d[0]-a[0])*v,my+(b[1]-a[1])*u+(d[1]-a[1])*v,1+q*.006,1+q*.006)}X.globalAlpha=near}
+      else{X.fillStyle=`rgba(${h>.65?'255,255,255':'0,0,10'},${(h>.65?.05:.16)+.05*fog})`;X.fill()}
+      X.strokeStyle=Z[1];X.globalAlpha=near*.6*fog;X.lineWidth=1.2;X.stroke();
+    }
+    X.globalAlpha=near*(.2+.75*fog);X.strokeStyle=n%4===0?Z[3]:Z[2];X.lineWidth=(n%4===0?4.5:1.8)*Math.min(3,r0/260+.35);X.beginPath();for(let s=0;s<=SIDES;s++){const q=pt(r0,s,turn);s?X.lineTo(...q):X.moveTo(...q)}X.stroke();if(n%4===0){X.globalAlpha*=.25;X.lineWidth*=3.4;X.stroke()}
+  }
+  X.globalAlpha=1;X.fillStyle='rgba(3,5,16,.3)';X.fillRect(0,-OY,VW,VH);
+}
+function drawPlatform(q,Z,next){
+  const x=q.x-cameraX,y=q.y+q.dip,w=q.w,c=q.accent?Z[3]:Z[2],D=11,V=(VW*.5-(x+w/2))*.035;
+  X.fillStyle='rgba(0,0,10,.35)';X.fillRect(x+5,y+26,w-10,5);
+  const t=X.createLinearGradient(0,y-D,0,y+2);t.addColorStop(0,'#66718f');t.addColorStop(1,'#c4cde0');X.fillStyle=t;X.beginPath();X.moveTo(x,y);X.lineTo(x+w,y);X.lineTo(x+w-7+V*.2,y-D);X.lineTo(x+7+V*.2,y-D);X.closePath();X.fill();
+  X.strokeStyle='rgba(20,28,60,.35)';X.lineWidth=1;for(let k=20;k<w-6;k+=24){X.beginPath();X.moveTo(x+k,y);X.lineTo(x+7+(w-14)*k/w,y-D);X.stroke()}
+  const f=X.createLinearGradient(0,y,0,y+20);f.addColorStop(0,'#7985a8');f.addColorStop(.25,'#454f72');f.addColorStop(1,'#1d2340');X.fillStyle=f;X.beginPath();X.moveTo(x,y);X.lineTo(x+w,y);X.lineTo(x+w-4,y+15);X.lineTo(x+w-13,y+20);X.lineTo(x+13,y+20);X.lineTo(x+4,y+15);X.closePath();X.fill();
+  X.fillStyle=c;X.fillRect(x+3,y+4,w-6,3.4);X.globalAlpha=.28;X.fillRect(x+1,y+1,w-2,9);X.globalAlpha=1;for(let k=16;k<w-14;k+=30){X.fillStyle='rgba(10,14,34,.75)';X.fillRect(x+k,y+11,14,4)}
+  X.globalAlpha=.55+.25*Math.sin(frame*.2+q.look*9);for(const k of w>90?[.22,.78]:[.5]){const fx=x+w*k,l=15+Math.sin(frame*.5+q.look*20)*4,e=X.createLinearGradient(0,y+20,0,y+20+l);e.addColorStop(0,c);e.addColorStop(1,'rgba(0,0,0,0)');X.fillStyle=e;X.beginPath();X.moveTo(fx-7,y+20);X.lineTo(fx+7,y+20);X.lineTo(fx+2,y+20+l);X.lineTo(fx-2,y+20+l);X.closePath();X.fill()}X.globalAlpha=1;
+}
+/** The astronaut, 30 high plus the helmet, running to the right. */
+function astronaut(p,Z){
+  const s=p.step*6.283*.5,run=p.air>2?null:s,sq=p.land;X.save();X.translate(p.x+p.w/2,p.y+p.h);X.scale(1+sq*.14,1-sq*.16);X.rotate(p.lean+(state==='over'?p.vy*.03:.06));X.lineCap='round';X.lineJoin='round';
+  const limb=(x0,y0,a,b,l1,l2,w,c)=>{const x1=x0+Math.sin(a)*l1,y1=y0+Math.cos(a)*l1,x2=x1+Math.sin(b)*l2,y2=y1+Math.cos(b)*l2;for(const[ww,cc]of[[w+2.6,'#1c2440'],[w,c]]){X.strokeStyle=cc;X.lineWidth=ww;X.beginPath();X.moveTo(x0,y0);X.lineTo(x1,y1);X.lineTo(x2,y2);X.stroke()}return[x2,y2]};
+  const leg=(ph,c)=>{const a=run===null?(ph?-.75:.95):Math.sin(s+ph)*.95,b=run===null?(ph?-1.5:.1):a-Math.max(0,Math.cos(s+ph))*1.25-.12,f=limb(0,-13,a,b,6.5,6.5,5.6,c);X.fillStyle='#e2483d';X.strokeStyle='#1c2440';X.lineWidth=1.2;X.beginPath();X.ellipse(f[0]+1.6,f[1],4.4,2.7,b*.3,0,7);X.fill();X.stroke()};
+  const arm=(ph,c)=>{const a=run===null?(ph?-2.2:2.3):Math.sin(s+ph)*.95;limb(0,-24,a,a+.95,5.5,5.5,4.4,c)};
+  leg(Math.PI,'#b8c2d8');arm(0,'#b8c2d8');
+  X.strokeStyle='#1c2440';X.lineWidth=1.4;X.fillStyle='#8f9ab4';X.beginPath();X.roundRect(-11.5,-29,8,15,3);X.fill();X.stroke();X.fillStyle=Z[3];X.fillRect(-10,-26,3,3);
+  const g=X.createLinearGradient(-7,0,8,0);g.addColorStop(0,'#cfd8ea');g.addColorStop(1,'#ffffff');X.fillStyle=g;X.beginPath();X.roundRect(-6.5,-30,13.5,19,5.5);X.fill();X.stroke();X.fillStyle='#e2483d';X.fillRect(-6,-16.6,12.6,2.4);X.fillStyle='#3a86d8';X.beginPath();X.roundRect(1,-26,4.6,4.4,1.2);X.fill();
+  leg(0,'#eef2fa');X.strokeStyle='#1c2440';X.lineWidth=1.5;X.fillStyle='#f7f9fd';X.beginPath();X.arc(1.5,-36,10.2,0,7);X.fill();X.stroke();const v=X.createLinearGradient(0,-43,8,-29);v.addColorStop(0,Z[2]);v.addColorStop(.5,'#274a86');v.addColorStop(1,'#101a3c');X.fillStyle=v;X.beginPath();X.ellipse(5,-36,6.8,6.4,0,0,7);X.fill();X.stroke();X.fillStyle='rgba(255,255,255,.8)';X.beginPath();X.ellipse(3.2,-39,2.2,1.1,-.5,0,7);X.fill();
+  arm(Math.PI,'#eef2fa');X.restore();
+}
+const word=(t,x,y,size,align='left',c='#fff')=>{X.font='800 '+size+'px '+FONT;X.textAlign=align;X.lineWidth=size*.18;X.lineJoin='round';X.strokeStyle='rgba(5,8,24,.7)';X.strokeText(t,x,y);X.fillStyle=c;X.fillText(t,x,y)};
+function draw(){
+  X.setTransform(SC,0,0,SC,0,OY*SC);const Z=zone();tunnel(Z);
+  const p=player,floor=platforms.slice(first,first+40).find(q=>q.x-cameraX<p.x+p.w&&q.x-cameraX+q.w>p.x&&q.y>=p.y+p.h-2);
+  for(let i=Math.max(0,first-1);i<platforms.length&&platforms[i].x<cameraX+VW+40;i++)drawPlatform(platforms[i],Z);
+  if(floor){const d=Math.min(1,(floor.y-p.y-p.h)/160);X.fillStyle='rgba(5,8,26,'+(.42*(1-d))+')';X.beginPath();X.ellipse(p.x+10,floor.y+floor.dip-4,12-d*5,3.4,0,0,7);X.fill()}
+  for(const b of bits){X.globalAlpha=b.life;X.fillStyle=b.colour;X.beginPath();X.arc(b.x-cameraX,b.y,b.s*(1.6-b.life*.6),0,7);X.fill()}X.globalAlpha=1;
+  astronaut(p,Z);
+  const v=speedNow();if(state==='playing'&&v>5.5){X.strokeStyle='rgba(255,255,255,'+Math.min(.3,(v-5.5)*.07)+')';X.lineWidth=1.4;for(let k=0;k<12;k++){const x=VW-((frame*v*3.2+k*173)%(VW+300)),y=-OY+hash(k*3.7)*VH;X.beginPath();X.moveTo(x,y);X.lineTo(x+60+v*9,y);X.stroke()}}
+  if(flash>.02){X.globalAlpha=flash*.22;X.fillStyle=Z[2];X.fillRect(0,-OY,VW,VH);X.globalAlpha=1}
+  if(state==='playing'||state==='paused')word(dist+' m',16,42-OY,32);if(note){X.globalAlpha=Math.min(1,note.life*2.5);word(note.text,VW/2,120-OY*.5,44,'center',Z[2]);X.globalAlpha=1}
+}
+
+/* ---------- sound ---------- */
+let AC=null,muted=false;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type='triangle',wait=0){if(muted)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}}
+const sound={jump:()=>tone(280,620,.16,.05),land:()=>tone(130,70,.09,.07,'sine'),mark:()=>[523,659,784].forEach((f,i)=>tone(f,f,.12,.045,'triangle',i*.08)),fall:()=>tone(520,70,.7,.07)};
+
+const GAME_KEYS=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']),keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;   // Caps Lock must not break A, D and W
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){pauseGame();return}keys[keyName(e)]=true;if(GAME_KEYS.has(e.key)&&state==='playing')e.preventDefault()});
 document.addEventListener('keyup',e=>{keys[keyName(e)]=false});
-window.addEventListener('blur',()=>{keys={};touchJump=false});
-// touch / mouse: press anywhere on the board to jump (the D-pad still steers)
-stage.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('button,.arcade-overlay.show'))return;touchJump=true});
-['pointerup','pointercancel'].forEach(t=>window.addEventListener(t,()=>{touchJump=false}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)setPaused(true)});
-$('playBtn').onclick=startGame;$('againBtn').onclick=startGame;$('resumeBtn').onclick=()=>setPaused(false);
-resetRun();loop();
+window.addEventListener('blur',()=>{keys={};touch=null});
+/* finger or mouse: press to jump, pull left or right while holding to steer */
+C.addEventListener('pointerdown',e=>{if(e.button!==0||state!=='playing')return;touch={id:e.pointerId,x:e.clientX,dir:0,jump:true};C.setPointerCapture?.(e.pointerId)});
+C.addEventListener('pointermove',e=>{if(!touch||e.pointerId!==touch.id)return;const d=e.clientX-touch.x;touch.dir=Math.abs(d)<16?0:Math.sign(d)});
+for(const t of ['pointerup','pointercancel'])C.addEventListener(t,e=>{if(touch&&e.pointerId===touch.id)touch=null});
+Arcade.onRestart(startGame);
+fitCanvas();resetRun();new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);
+showPanel({title:'Space Tunnel Runner',body:L("Sprang mat Space oder ↑ vu Plattform zu Plattform, a réckel mat ← →. Um Ecran tipp fir ze sprangen an zéi lénks oder riets fir ze lenken.",'Jump from platform to platform with Space or ↑, and move with ← →. On a touchscreen tap to jump and pull left or right to steer.'),label:L('Spillen','Play'),action:startGame});
+requestAnimationFrame(tick);
 </script>
 </body>
 </html>

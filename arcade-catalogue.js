@@ -72,7 +72,7 @@ var GAMES=[
 {id:"doodle-jump",name:"Plattform-Sprénger",emoji:"🐸",group:"action",thumb:"pb/thumbs/doodle-jump.webp",desc:"Jump upward from platform to platform",cats:["action"],tags:[],src:"pb/doodle-jump.html"},
 {id:"color-clash",name:"Colour Word Match",emoji:"🎨",group:"puzzle",thumb:"pb/thumbs/color-clash.webp",desc:"Match colour words against the clock",cats:["puzzle"],tags:[],src:"pb/color-clash.html"},
 {id:"whack-a-mole",name:"Whack-a-Mole",emoji:"🐹",group:"action",thumb:"pb/thumbs/whack-a-mole.webp",desc:"Whack moles for points!",cats:["action"],tags:[],src:"pb/whack-a-mole.html"},
-{id:"run-3",pad:true,name:"Space Tunnel Runner",emoji:"🚀",short:"Space Tunnel",group:"action",thumb:"pb/thumbs/run-3.webp",desc:"Run through a rotating space tunnel",cats:["action"],tags:[],src:"pb/run-3.html"},
+{id:"run-3",name:"Space Tunnel Runner",emoji:"🚀",short:"Space Tunnel",group:"action",thumb:"pb/thumbs/run-3.webp",desc:"Run through a rotating space tunnel",cats:["action"],tags:[],src:"pb/run-3.html"},
 {id:"tetris",pad:true,name:"Tetris",emoji:"🧱",group:"puzzle",thumb:"pb/thumbs/tetris.webp",desc:"Clear lines in a falling-block puzzle",cats:["puzzle"],tags:[],src:"pb/tetris.html"},
 {id:"2048",name:"2048",emoji:"🔢",group:"puzzle",thumb:"pb/thumbs/2048.webp",desc:"Slide and merge numbers",cats:["puzzle"],tags:[],src:"pb/2048.html"},
 {id:"snake",pad:true,name:"Snake",emoji:"🐍",group:"action",thumb:"pb/thumbs/snake.webp",desc:"Eat apples and grow — choose the speed, board size and mode: Classic, Walls, Portal or Borderless",cats:["action"],tags:[],src:"pb/snake.html"},
