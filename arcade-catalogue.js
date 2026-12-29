@@ -69,7 +69,7 @@ var GAMES=[
 {id:"flappy",name:"Flappy Bird",emoji:"🐤",group:"action",thumb:"pb/thumbs/flappy.webp",desc:"Tap to fly through pipes",cats:["action"],tags:[],src:"pb/flappy.html"},
 {id:"wou",name:"Wou ass dat?",emoji:"📍",group:"puzzle",thumb:"pb/thumbs/wou.webp",desc:"Real street pictures from all over Luxembourg: look around, walk along the road, then drop your pin on the map. The closer, the more points. Five rounds, a daily challenge that is the same for everyone, and three modes from walking to one single view",cats:["puzzle"],tags:[],src:"pb/wou.html"},
 {id:"typing",name:"Tipp-Test",emoji:"⌨️",group:"puzzle",thumb:"pb/thumbs/typing.webp",desc:"Test how many words you can type per minute",cats:["action"],tags:[],src:"pb/typing.html"},
-{id:"doodle-jump",pad:true,name:"Plattform-Sprénger",emoji:"🐸",group:"action",thumb:"pb/thumbs/doodle-jump.webp",desc:"Jump upward from platform to platform",cats:["action"],tags:[],src:"pb/doodle-jump.html"},
+{id:"doodle-jump",name:"Plattform-Sprénger",emoji:"🐸",group:"action",thumb:"pb/thumbs/doodle-jump.webp",desc:"Jump upward from platform to platform",cats:["action"],tags:[],src:"pb/doodle-jump.html"},
 {id:"color-clash",name:"Colour Word Match",emoji:"🎨",group:"puzzle",thumb:"pb/thumbs/color-clash.webp",desc:"Match colour words against the clock",cats:["puzzle"],tags:[],src:"pb/color-clash.html"},
 {id:"whack-a-mole",name:"Whack-a-Mole",emoji:"🐹",group:"action",thumb:"pb/thumbs/whack-a-mole.webp",desc:"Whack moles for points!",cats:["action"],tags:[],src:"pb/whack-a-mole.html"},
 {id:"run-3",pad:true,name:"Space Tunnel Runner",emoji:"🚀",short:"Space Tunnel",group:"action",thumb:"pb/thumbs/run-3.webp",desc:"Run through a rotating space tunnel",cats:["action"],tags:[],src:"pb/run-3.html"},

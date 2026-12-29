@@ -8,14 +8,13 @@
 <style>
 body{display:flex;flex-direction:column}
 [hidden]{display:none!important}
-/* top padding keeps the board clear of the HUD pills */
-.arcade-stage{padding:52px 10px 12px}
-canvas{border-radius:var(--radius);box-shadow:0 0 0 1px var(--border),0 18px 48px rgba(0,0,0,.35)}
-.arcade-hud b{text-transform:none}
+.arcade-stage canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;touch-action:none;display:block}
+.medal{display:inline-flex;align-items:center;gap:8px;font:700 16px/1 var(--font);color:var(--g-ink)}
+.medal i{width:22px;height:22px;border-radius:50%;border:2px solid rgba(22,23,26,.55);box-shadow:inset 0 0 0 3px rgba(255,255,255,.4)}
 .arcade-panel p:empty{display:none}
 #panelExtra:not(:empty){margin:14px 0 2px}
 canvas{cursor:pointer}
-.arcade-hint{transition:opacity .2s ease}
+.arcade-hint{transition:opacity .2s ease;padding:8px 12px;border:1px solid var(--g-ink);background:var(--g-white);color:var(--g-ink)}
 .arcade-hint.off{opacity:0}
 @media (prefers-reduced-motion:reduce){.arcade-hint{transition:none}}
 </style>
@@ -24,10 +23,6 @@ canvas{cursor:pointer}
 <body>
 <main class="arcade-stage" id="stage">
   <canvas id="c" role="img" aria-label="Flappy-Bird-Spill" data-en-aria="Flappy Bird arcade game"></canvas>
-  <div class="arcade-hud">
-    <span class="arcade-pill"><span data-en="Score">Punkten</span> <b id="score">0</b></span>
-    <span class="arcade-pill"><span data-en="Best">Rekord</span> <b id="bestHud">0</b></span>
-  </div>
   <div class="arcade-hint off" style="white-space:normal;width:max-content;max-width:94%;text-align:center;line-height:1.5" id="hint" data-en="Tap or press Space to flap">Tipp oder dréck Space fir ze fléien</div>
   <div class="arcade-overlay show" id="overlay" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
     <div class="arcade-panel">
@@ -43,6 +38,7 @@ canvas{cursor:pointer}
     </div>
   </div>
 </main>
+<script src="/pb/gfx-quality.js?v=3"></script>
 <script>
 const GAME_ID='flappy',BEST_LOWER=false;
 /* ---------- arcade shell: shared palette, best score, start / pause / game-over panel ---------- */
@@ -50,11 +46,6 @@ const $=id=>document.getElementById(id);
 const ROOT_STYLE=getComputedStyle(document.documentElement);
 const cssVar=(name,fallback)=>ROOT_STYLE.getPropertyValue(name).trim()||fallback;
 const FONT=cssVar('--font','system-ui,sans-serif');
-const COLOR={bg:cssVar('--bg','#0d0d1a'),bg2:cssVar('--bg2','#11111f'),card:cssVar('--card','#161625'),card2:cssVar('--card2','#1e1e35'),
-  border:cssVar('--border','#2a2a4a'),text:cssVar('--text','#e8e8f0'),muted:cssVar('--muted','#8888aa'),accent:cssVar('--accent','#6ea8fe'),
-  cyan:cssVar('--cyan','#4de8ff'),amber:cssVar('--amber','#f5b942'),danger:cssVar('--danger','#ff6685'),good:cssVar('--good','#4ade80'),
-  violet:cssVar('--violet','#b48cff')};
-const REDUCED=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const OVERLAY_INPUT_DELAY_MS=500;   // ignores the tap / held key that was still going when the panel appeared
 const BEST_KEY='arcade_best_'+GAME_ID;
 const TEST_MODE=window.__pbTestMode===true; // arcade test mode: local best is neither read nor written
@@ -102,24 +93,14 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&typeof pauseGame==='function')pauseGame()});
 
 const stage=$('stage'),C=$('c'),X=C.getContext('2d');
-const W=400,H=600;
-/* ---------- canvas: fit the logical W x H board into the stage, crisp on retina ---------- */
-const MAX_DPR=3,MIN_SCALE=.1;
-const fitArea=$('fitArea')||stage;
+let W=400,SC=1;const H=600;
+/* ---------- the picture fills the whole stage: 600 units high, as wide as the screen allows ---------- */
 function fitCanvas(){
-  const cs=getComputedStyle(fitArea);
-  const availW=fitArea.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-  const availH=fitArea.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const scale=Math.max(MIN_SCALE,Math.min(availW/W,availH/H));
-  const cssW=Math.floor(W*scale),cssH=Math.floor(H*scale),dpr=Math.min(window.devicePixelRatio||1,MAX_DPR);
-  C.style.width=cssW+'px';C.style.height=cssH+'px';
-  C.width=Math.round(cssW*dpr);C.height=Math.round(cssH*dpr);
-  X.setTransform(C.width/W,0,0,C.height/H,0,0);
-  if(typeof onResize==='function')onResize();
+  const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight),dpr=ArcadeGfx.pixelRatio();
+  C.width=Math.round(w*dpr);C.height=Math.round(h*dpr);SC=C.height/H;W=C.width/SC;
+  if(bird)bird.x=birdX();
 }
-function toBoard(e){const r=C.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
-new ResizeObserver(fitCanvas).observe(fitArea);
-window.addEventListener('resize',fitCanvas);
+const birdX=()=>Math.max(90,Math.min(W*.3,300));
 
 /* ---------- fixed 60 Hz stepping: same speed on 60 / 120 / 144 Hz displays ---------- */
 const FRAME_MS=1000/60,FRAME_SLACK_MS=2,MAX_CATCHUP_MS=FRAME_MS*2;
@@ -128,37 +109,36 @@ function tick(ts){
   requestAnimationFrame(tick);
   frameAcc=Math.min(frameAcc+(lastTs?ts-lastTs:FRAME_MS),MAX_CATCHUP_MS);lastTs=ts;
   if(frameAcc<FRAME_MS-FRAME_SLACK_MS)return;
-  do{frameAcc-=FRAME_MS;runFrame();}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  do{frameAcc-=FRAME_MS;update()}while(frameAcc>=FRAME_MS-FRAME_SLACK_MS);   // 30 Hz needs two steps a frame
+  draw();
 }
 
-
-const GRAVITY=0.4,FLAP_VY=-7,BIRD_X=80,BIRD_R=15,PIPE_W=50,GROUND_H=40,BASE_PIPE_SPEED=2.5,BASE_GAP=150;
-const ASSIST_HINT_FROM=2;
-const PIPE_GREEN='#2f9e6b',PIPE_CAP='#277f58';
-let bird,pipes=[],score=0,state='ready',started=false,frame=0,nextPipe=0,fails=0;
+const GRAVITY=0.4,FLAP_VY=-7,BIRD_R=15,PIPE_W=56,PIPE_EVERY=225,GROUND_H=58,BASE_PIPE_SPEED=2.5,BASE_GAP=150,THEME_EVERY=10,FALL_FRAMES=45;
+const ASSIST_HINT_FROM=2,MEDALS=[[50,'#8fd3e8','Platin','Platinum'],[30,'#f0b92e','Gold','Gold'],[20,'#b9c0c7','Sëlwer','Silver'],[10,'#c98247','Bronze','Bronze']];
+let bird=null,pipes=[],bits=[],score=0,state='ready',started=false,frame=0,way=0,nextAt=0,fails=0,flash=0,shake=0,popT=0;
 const assist=()=>Math.min(fails,10);   // dies stack up -> the game quietly gets easier
 
-function updateHud(){
-  $('score').textContent=score;
-  $('bestHud').textContent=best===null?0:best;
-}
 function resetWorld(){
-  bird={x:BIRD_X,y:H/2,vy:0,rot:0};pipes=[];score=0;started=false;frame=0;nextPipe=0;
-  updateHud();Arcade.score(score);
+  bird={x:birdX(),y:H*.45,vy:0,rot:0,wing:0};pipes=[];bits=[];score=0;started=false;nextAt=way+230;flash=0;shake=0;
+  Arcade.score(score);
   $('hint').classList.remove('off');$('hint').textContent=L('Tipp oder dréck Space fir ze fléien','Tap or press Space to flap');
 }
 function startGame(){Arcade.startRun();hidePanel();resetWorld();state='playing'}
 function addPipe(){
-  let gap=BASE_GAP-Math.min(score*2,40)+assist()*7;
-  let top=60+Math.random()*(H-gap-120);
-  pipes.push({x:W,top,bot:top+gap,scored:false});
+  const gap=BASE_GAP-Math.min(score*2,40)+assist()*7,top=50+Math.random()*(H-GROUND_H-gap-100);
+  pipes.push({x:W+20,top,bot:top+gap,scored:false});
+}
+function crash(){
+  state='falling';frame=0;flash=1;shake=1;sound.hit();$('hint').classList.add('off');
+  for(let i=0;i<14;i++){const a=Math.random()*6.28,s=1+Math.random()*4;bits.push({x:bird.x,y:bird.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,r:a,life:1})}
+  bird={...bird,vy:-5};
 }
 function endGame(){
   state='over';Arcade.gameOver(score);
   if(score>=8)fails=Math.max(0,fails-2);else fails++;
-  const isBest=recordBest(score);updateHud();
-  $('hint').classList.add('off');
-  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),label:L('Nach eng Kéier','Play again'),action:startGame});
+  const isBest=recordBest(score),medal=MEDALS.find(m=>score>=m[0]);let extra=null;
+  if(medal){extra=document.createElement('div');extra.className='medal';const i=document.createElement('i');i.style.background=medal[1];extra.append(i,L(medal[2],medal[3]))}
+  showPanel({title:L('Spill eriwwer','Game over'),big:score,bestLine:isBest?L('Neie Rekord!','New best!'):L('Rekord ','Best ')+bestText(),extra,label:L('Nach eng Kéier','Play again'),action:startGame});
 }
 function pauseGame(){
   if(state!=='playing')return;
@@ -167,48 +147,143 @@ function pauseGame(){
 }
 
 function update(){
-  if(state==='ready'||(state==='playing'&&!started)){bird.y=H/2+Math.sin(frame*0.08)*6;frame++;return}
-  if(state!=='playing')return;
-  frame++;
-  bird.vy+=GRAVITY;bird.y+=bird.vy;bird.rot=Math.min(bird.vy*3,90);
-  if(frame>=nextPipe){addPipe();nextPipe=frame+90+assist()*5}
-  const pv=BASE_PIPE_SPEED-Math.min(assist()*0.08,0.7);
-  let dead=false;
-  for(let p of pipes){
+  if(state==='paused')return;
+  frame++;flash*=.9;shake*=.88;popT=Math.max(0,popT-.06);bird.wing+=bird.vy<0?.55:.2;
+  bits=bits.filter(b=>b.life>0).map(b=>({...b,x:b.x+b.vx,y:b.y+b.vy,vx:b.vx*.97,vy:b.vy*.97+.08,r:b.r+.1,life:b.life-.022}));
+  const ground=H-GROUND_H-BIRD_R,pv=BASE_PIPE_SPEED-Math.min(assist()*.08,.7);
+  if(state==='falling'){
+    bird.vy=Math.min(14,bird.vy+GRAVITY*1.3);bird.y=Math.min(ground,bird.y+bird.vy);bird.rot=Math.min(90,bird.rot+8);
+    if(frame>FALL_FRAMES)endGame();
+    return;
+  }
+  if(state==='over')return;
+  way+=pv;
+  if(state==='ready'||!started){bird.y=H*.45+Math.sin(frame*.08)*6;bird.rot=0;nextAt=way+230;return}
+  bird.vy+=GRAVITY;bird.y+=bird.vy;bird.rot=Math.max(-22,Math.min(bird.vy*5-10,90));
+  if(bird.y<BIRD_R){bird.y=BIRD_R;bird.vy=Math.max(0,bird.vy)}
+  if(way>=nextAt){addPipe();nextAt=way+PIPE_EVERY+assist()*5*pv}
+  let dead=bird.y>ground;
+  for(const p of pipes){
     p.x-=pv;
-    if(!p.scored&&p.x+PIPE_W<bird.x){p.scored=true;score++;window.score=Math.max(window.score||0,score);Arcade.score(score);updateHud()}
+    if(!p.scored&&p.x+PIPE_W<bird.x){p.scored=true;score++;popT=1;sound.point();window.score=Math.max(window.score||0,score);Arcade.score(score)}
     if(bird.x+BIRD_R>p.x&&bird.x-BIRD_R<p.x+PIPE_W&&(bird.y-BIRD_R<p.top||bird.y+BIRD_R>p.bot))dead=true;
   }
-  pipes=pipes.filter(p=>p.x>-60);
-  if(bird.y>H-GROUND_H-15||bird.y<0)dead=true;
-  if(dead)endGame();
+  pipes=pipes.filter(p=>p.x>-90);
+  if(dead)crash();
 }
 
-function draw(){
-  const g=X.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,COLOR.bg2);g.addColorStop(1,COLOR.card2);
-  X.fillStyle=g;X.fillRect(0,0,W,H);
-  X.fillStyle='rgba(22,23,26,0.05)';
-  for(let i=0;i<4;i++){
-    let cx2=(i*120+frame*0.3)%500-50;
-    X.beginPath();X.ellipse(cx2,70+i*45,50,15,0,0,Math.PI*2);X.fill();
-  }
-  X.fillStyle=COLOR.card;X.fillRect(0,H-GROUND_H,W,GROUND_H);
-  X.fillStyle=COLOR.border;X.fillRect(0,H-GROUND_H,W,3);
-  for(let p of pipes){
-    X.fillStyle=PIPE_GREEN;X.fillRect(p.x,0,PIPE_W,p.top);X.fillRect(p.x,p.bot,PIPE_W,H-p.bot);
-    X.fillStyle=PIPE_CAP;X.fillRect(p.x-3,p.top-20,PIPE_W+6,20);X.fillRect(p.x-3,p.bot,PIPE_W+6,20);
-  }
-  X.save();X.translate(bird.x,bird.y);X.rotate(bird.rot*Math.PI/180);
-  X.fillStyle=COLOR.amber;X.beginPath();X.ellipse(0,0,18,14,0,0,Math.PI*2);X.fill();
-  X.fillStyle='#ff9a5c';X.beginPath();X.moveTo(12,-3);X.lineTo(22,0);X.lineTo(12,4);X.fill();
-  X.fillStyle='#fff';X.beginPath();X.arc(6,-4,6,0,Math.PI*2);X.fill();
-  X.fillStyle=COLOR.text;X.beginPath();X.arc(8,-4,3,0,Math.PI*2);X.fill();
-  let wingY=Math.sin(frame*0.3)*4;
-  X.fillStyle='#d79b2b';X.beginPath();X.ellipse(-5,5+wingY,12,6,-0.3,0,Math.PI*2);X.fill();
-  X.restore();
+/* ---------- the painted world: each landscape is drawn once into wide tiles, then only pushed along ---------- */
+const TILE=1500,THEMES=[
+  {sky:['#3f9fe0','#8ccdf2','#e4f4ee'],cloud:'#ffffff',far:['#9fcbdc','#86bad0'],rock:['#d9b98a','#b98f63'],wall:['#f3e6cc','#e8d3ae','#f5dfc6'],roof:['#51606f','#6a5148','#46535f'],win:'#6d7f8c',hill:['#79b85a','#4f9444'],leaf:['#5fae49','#3c8637'],ground:['#8fcf5a','#5c9c3c','#c79a62','#a97c4a'],pipe:['#a7e07a','#4aa84c','#246b35'],sun:['#fff6c9',.78,95,30]},
+  {sky:['#4a4a8c','#e0788a','#ffd08a'],cloud:'#ffc9b0',far:['#a76f94','#8c5b88'],rock:['#a8674f','#7a4648'],wall:['#e9a983','#d98f78','#f0bb8e'],roof:['#4d3a52','#5f3d4d','#433450'],win:'#ffe09a',hill:['#6f6a55','#4b4a4b'],leaf:['#7b6a45','#4c4540'],ground:['#a98f52','#6f6340','#8a5f4c','#6b4840'],pipe:['#d3c67c','#7f9a52','#3f5a3c'],sun:['#fff0c0',.62,330,42]},
+  {sky:['#0b1233','#1c2c63','#4a5590'],cloud:'#2f3d78',far:['#28376f','#212d5e'],rock:['#4a4a72','#33345a'],wall:['#5a5e8c','#4d517d','#666a98'],roof:['#242848','#2c2a4c','#1f2342'],win:'#ffd873',hill:['#24405a','#1a2e48'],leaf:['#28506a','#1a3650'],ground:['#3a6a5e','#274b4a','#4a4660','#38364e'],pipe:['#6fc0a0','#2f7a70','#174048'],sun:['#eef2ff',.75,100,26],stars:true},
+  {sky:['#8fb4d4','#c9dcec','#f4f4f2'],cloud:'#ffffff',far:['#c4d5e3','#afc5d8'],rock:['#b9b3b4','#8f8b94'],wall:['#eadfce','#dccfbe','#f0e6da'],roof:['#ffffff','#f4f8fc','#ffffff'],win:'#8495a4',hill:['#eef4f9','#cfdde9'],leaf:['#5b8a7c','#3e6b63'],ground:['#ffffff','#d5e2ec','#b7a99c','#998b82'],pipe:['#b9e0c4','#4f9e7c','#2a6657'],sun:['#ffffff',.72,120,28],snow:true},
+];
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return seed/2147483647}}
+/** A canvas tile of the given height (units); paint() draws it three times side by side, so the edges fit together. */
+function tile(height,paint){
+  const s=Math.min(1.6,Math.max(1,SC)),c=document.createElement('canvas');c.width=Math.round(TILE*s);c.height=Math.round(height*s);const g=c.getContext('2d');
+  for(const o of [-TILE,0,TILE]){g.setTransform(s,0,0,s,o*s,0);paint(g)}
+  return {c,height};
 }
-function runFrame(){update();draw()}
+const wave=(x,a,b,c,p)=>a*Math.sin(x/TILE*6.2832*2+p)+b*Math.sin(x/TILE*6.2832*5+p*2.3)+c*Math.sin(x/TILE*6.2832*11+p*4.1);
+function ridge(g,height,base,p,amp,colours){const f=g.createLinearGradient(0,base-amp*2,0,height);f.addColorStop(0,colours[0]);f.addColorStop(1,colours[1]);g.fillStyle=f;g.beginPath();g.moveTo(0,height);for(let x=0;x<=TILE;x+=10)g.lineTo(x,base-wave(x,amp,amp*.5,amp*.16,p));g.lineTo(TILE,height);g.fill()}
+const poly=(g,pts,fill)=>{g.fillStyle=fill;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+function house(g,T,r,x,y,w,h){
+  const wall=T.wall[Math.floor(r()*3)],roof=T.roof[Math.floor(r()*3)],rh=w*.42+r()*10;
+  g.fillStyle=wall;g.fillRect(x,y-h,w,h);g.fillStyle='rgba(40,30,60,.13)';g.fillRect(x+w*.62,y-h,w*.38,h);
+  poly(g,[[x-2,y-h],[x+w*.14,y-h-rh],[x+w*.86,y-h-rh],[x+w+2,y-h]],roof);g.fillStyle='rgba(20,20,50,.16)';g.fillRect(x-2,y-h,w+4,2.5);
+  const n=Math.max(2,Math.floor(w/11));for(let i=0;i<n;i++)for(let k=0;k<Math.floor(h/15);k++){if(T.stars&&r()<.4)continue;g.fillStyle=T.win;g.fillRect(x+(i+.5)*w/n-2.2,y-h+7+k*15,4.4,7)}
+}
+function spire(g,T,x,y,w,h,tip){
+  g.fillStyle=T.wall[0];g.fillRect(x-w/2,y-h,w,h);g.fillStyle='rgba(40,30,60,.16)';g.fillRect(x+w*.1,y-h,w*.4,h);
+  poly(g,[[x-w*.62,y-h],[x,y-h-tip],[x+w*.62,y-h]],T.roof[0]);g.fillStyle=T.win;g.fillRect(x-2,y-h+8,4,10);
+}
+/** Luxembourg City on its rock: old town with the cathedral, the Bock with its casemates, the Adolphe Bridge, the towers of Kirchberg. */
+function city(g,T){
+  const r=rng(4242),B=300;
+  const rock=(x0,x1,top)=>{const pts=[[x0-26,B]];for(let x=x0;x<=x1;x+=16)pts.push([x,top+(r()-.5)*7]);pts.push([x1+26,B]);const f=g.createLinearGradient(0,top,0,B);f.addColorStop(0,T.rock[0]);f.addColorStop(1,T.rock[1]);poly(g,pts,f);g.fillStyle='rgba(50,30,50,.13)';for(let i=0;i<(x1-x0)/26;i++){const x=x0+r()*(x1-x0);g.fillRect(x,top+8+r()*30,3+r()*5,B-top)}if(T.snow){g.fillStyle='#fff';g.fillRect(x0-2,top-3,x1-x0+4,7)}};
+  rock(40,560,196);for(let x=48;x<545;){const w=26+r()*20;house(g,T,r,x,198,w,26+r()*26);x+=w+r()*5}
+  spire(g,T,226,176,17,62,58);spire(g,T,262,176,13,54,48);spire(g,T,292,176,17,62,58);spire(g,T,452,180,16,46,40);
+  /* bridge */
+  const by=190;g.fillStyle=T.rock[0];g.fillRect(560,by,360,15);g.fillStyle='rgba(40,30,60,.14)';g.fillRect(560,by+10,360,5);
+  g.strokeStyle=T.rock[0];g.lineWidth=15;g.beginPath();g.ellipse(740,B+6,112,104,0,Math.PI,0);g.stroke();g.lineWidth=9;for(const x of [590,890]){g.beginPath();g.ellipse(x,B-32,26,58,0,Math.PI,0);g.stroke()}
+  g.fillStyle=T.rock[0];for(let x=640;x<=840;x+=20){const y=B+6-104*Math.sqrt(Math.max(0,1-((x-740)/112)**2));g.fillRect(x-3,by+12,6,Math.max(0,y-by-14))}
+  /* the Bock */
+  rock(930,1120,172);g.fillStyle='rgba(30,20,40,.42)';for(let k=0;k<2;k++)for(let x=948;x<1108;x+=27){g.beginPath();g.arc(x+6,206+k*34,7,Math.PI,0);g.rect(x-1,206+k*34,14,11);g.fill()}
+  g.fillStyle=T.rock[0];g.fillRect(928,160,194,14);for(let x=928;x<1118;x+=15)g.fillRect(x,152,8,9);spire(g,T,1022,162,24,34,26);
+  /* Kirchberg */
+  rock(1170,1440,214);for(const [x,w,h] of [[1186,34,58],[1232,26,104],[1264,26,112],[1306,54,48],[1372,30,84],[1410,24,62]]){g.fillStyle=T.stars?'#3c4678':T.snow?'#b7c6d6':T.wall[1];g.globalAlpha=1;g.fillRect(x,216-h,w,h);const f=g.createLinearGradient(x,0,x+w,0);f.addColorStop(0,'rgba(120,170,210,.55)');f.addColorStop(1,'rgba(60,90,140,.45)');g.fillStyle=f;g.fillRect(x+2,218-h,w-4,h-2);g.fillStyle=T.stars?T.win:'rgba(255,255,255,.4)';for(let y=222-h;y<212;y+=8)for(let k=x+5;k<x+w-5;k+=7)if(r()<(T.stars?.45:.7))g.fillRect(k,y,3.4,3.4)}
+}
+function trees(g,T,height,base,p){
+  const r=rng(77);
+  for(let i=0;i<46;i++){const x=(i+r()*.8)*TILE/46,y=base-wave(x,14,8,2.5,p)+5,s=15+r()*15;
+    if(r()<.42||T.snow){for(let k=0;k<3;k++){const w=s*(1-.25*k),t=y-10-k*s*.62;poly(g,[[x-w,t],[x,t-s*1.15],[x+w,t]],T.leaf[k%2]);poly(g,[[x,t],[x,t-s*1.15],[x+w,t]],'rgba(10,30,40,.16)');if(T.snow)poly(g,[[x-w*.5,t-s*.6],[x,t-s*1.15],[x+w*.5,t-s*.6]],'#fff')}}
+    else{g.fillStyle='rgba(70,45,30,.85)';g.fillRect(x-2,y-14,4,16);for(const [dx,dy,q] of [[-.5,-.9,.72],[.5,-.95,.7],[0,-1.45,.8]]){g.fillStyle=T.leaf[1];g.beginPath();g.arc(x+dx*s,y+dy*s-4,q*s,0,7);g.fill()}for(const [dx,dy,q] of [[-.6,-1.05,.5],[.32,-1.15,.44],[-.12,-1.65,.56]]){g.fillStyle=T.leaf[0];g.beginPath();g.arc(x+dx*s,y+dy*s-4,q*s,0,7);g.fill()}}}
+}
+const cache=new Map();
+function layers(i){
+  const key=i+':'+Math.min(1.6,Math.max(1,SC)).toFixed(1);if(cache.has(key))return cache.get(key);
+  if(cache.size>2)cache.delete(cache.keys().next().value);
+  const T=THEMES[i],set={
+    far:tile(250,g=>ridge(g,250,70,1.1,24,T.far)),city:tile(300,g=>city(g,T)),
+    near:tile(230,g=>{ridge(g,230,134,2.7,14,T.hill);trees(g,T,230,134,2.7)}),
+    ground:tile(GROUND_H,g=>{g.fillStyle=T.ground[2];g.fillRect(0,0,TILE,GROUND_H);g.fillStyle=T.ground[3];const r=rng(9);for(let k=0;k<110;k++)g.fillRect(r()*TILE,22+r()*36,5+r()*12,3);g.fillStyle=T.ground[1];g.fillRect(0,0,TILE,17);g.fillStyle=T.ground[0];g.fillRect(0,0,TILE,11);for(let x=0;x<TILE;x+=25)poly(g,[[x,0],[x+12.5,0],[x+6,11],[x-6.5,11]],'rgba(255,255,255,.2)');g.fillStyle='rgba(20,40,20,.35)';g.fillRect(0,0,TILE,2)}),
+  };
+  cache.set(key,set);return set;
+}
+function push(t,y,offset){const x0=-(((offset%TILE)+TILE)%TILE);for(let x=x0;x<W;x+=TILE)X.drawImage(t.c,x,y,TILE+.8,t.height)}
+const CLOUDS=Array.from({length:7},(_,i)=>{const r=rng(i*91+13);return{x:r()*1900,y:36+r()*190,s:.55+r()*.75,v:.12+r()*.14}});
+function backdrop(i){
+  const T=THEMES[i],Ls=layers(i),g=X.createLinearGradient(0,0,0,H*.86);T.sky.forEach((c,k)=>g.addColorStop(k/2,c));X.fillStyle=g;X.fillRect(0,0,W,H);
+  if(T.stars)for(let k=0;k<70;k++){const x=(k*157.3)%Math.max(W,900),y=(k*83.7)%300;X.fillStyle='rgba(255,255,255,'+(.35+.4*Math.abs(Math.sin(frame*.02+k)))+')';X.fillRect(x,y,k%5?1.6:2.6,k%5?1.6:2.6)}
+  const [c,fx,sy,sr]=T.sun,sx=W*fx,q=X.createRadialGradient(sx,sy,sr*.6,sx,sy,sr*5);q.addColorStop(0,c);q.addColorStop(.16,c+'66');q.addColorStop(1,c+'00');X.fillStyle=q;X.fillRect(sx-sr*5,sy-sr*5,sr*10,sr*10);X.fillStyle=c;X.beginPath();X.arc(sx,sy,sr,0,7);X.fill();
+  if(T.stars){X.fillStyle='rgba(150,165,205,.5)';for(const [dx,dy,q] of [[-8,-6,6],[7,3,8],[-5,11,4],[10,-12,3.5]]){X.beginPath();X.arc(sx+dx,sy+dy,q,0,7);X.fill()}}
+  for(const k of CLOUDS){const x=((k.x-way*k.v)%1900+1900)%1900-200;if(x>W+160)continue;X.fillStyle=T.cloud;for(const [dx,dy,w,h] of [[0,0,74,15],[-26,-11,28,20],[8,-20,36,28],[38,-8,26,17]]){X.beginPath();X.ellipse(x+dx*k.s,k.y+dy*k.s,w*k.s,h*k.s,0,0,7);X.fill()}}
+  push(Ls.far,H-GROUND_H-245,way*.12);push(Ls.city,H-GROUND_H-318,way*.26);push(Ls.near,H-GROUND_H-180,way*.55);
+}
+function pipe(p,T){
+  const x=p.x,g=X.createLinearGradient(x,0,x+PIPE_W,0);g.addColorStop(0,T.pipe[1]);g.addColorStop(.2,T.pipe[0]);g.addColorStop(.42,T.pipe[1]);g.addColorStop(1,T.pipe[2]);
+  const ground=H-GROUND_H;X.lineWidth=2.4;X.strokeStyle='rgba(12,40,24,.72)';X.fillStyle=g;
+  for(const [y,h] of [[-10,p.top+10-24],[p.bot+24,ground-p.bot-24]])if(h>0){X.fillRect(x+3,y,PIPE_W-6,h);X.strokeRect(x+3,y,PIPE_W-6,h)}
+  X.fillStyle='rgba(10,40,20,.28)';X.fillRect(x+4,p.bot+25,PIPE_W-8,7);if(p.top>34)X.fillRect(x+4,p.top-31,PIPE_W-8,6);
+  X.fillStyle=g;for(const y of [p.top-24,p.bot]){X.beginPath();X.roundRect(x-3,y,PIPE_W+6,24,4);X.fill();X.stroke()}
+  X.fillStyle='rgba(255,255,255,.4)';X.fillRect(x+6,p.top-19,4,14);X.fillRect(x+6,p.bot+5,4,14);
+  if(T.snow){X.fillStyle='#fff';X.beginPath();X.roundRect(x-5,p.bot-5,PIPE_W+10,10,5);X.fill()}
+}
+function drawBird(){
+  const b=bird,dead=state==='falling'||state==='over';X.save();X.translate(b.x,b.y);X.rotate(b.rot*Math.PI/180);X.scale(1.12,1.12);
+  X.lineWidth=1.7;X.strokeStyle='#5a3310';X.lineJoin='round';
+  X.fillStyle='#e8952a';X.beginPath();X.moveTo(-13,-2);X.lineTo(-25,-8);X.lineTo(-21,0);X.lineTo(-25,6);X.lineTo(-12,5);X.closePath();X.fill();X.stroke();
+  const g=X.createRadialGradient(-3,-8,2,0,0,20);g.addColorStop(0,'#fff0a0');g.addColorStop(.5,'#ffce3a');g.addColorStop(1,'#f09a22');X.fillStyle=g;X.beginPath();X.ellipse(0,0,17.5,14.5,0,0,7);X.fill();X.stroke();
+  X.fillStyle='rgba(255,250,225,.9)';X.beginPath();X.ellipse(2,7,10.5,5.6,0,0,7);X.fill();
+  X.fillStyle='#ff7a30';X.beginPath();X.moveTo(13,-3);X.quadraticCurveTo(24,-3,26,2);X.quadraticCurveTo(20,4,13,3.4);X.closePath();X.fill();X.stroke();X.fillStyle='#e0561f';X.beginPath();X.moveTo(13,3);X.quadraticCurveTo(20,4,22,4.6);X.quadraticCurveTo(18,8.5,12,7);X.closePath();X.fill();X.stroke();
+  X.fillStyle='#fff';X.beginPath();X.arc(7.5,-5.5,6,0,7);X.fill();X.stroke();X.fillStyle='#1b1c1f';
+  if(dead){X.lineWidth=2;X.beginPath();X.moveTo(5,-8);X.lineTo(10,-3);X.moveTo(10,-8);X.lineTo(5,-3);X.stroke();X.lineWidth=1.7}else{X.beginPath();X.arc(9.4,-5.3,2.7,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(10.3,-6.3,.9,0,7);X.fill()}
+  X.save();X.translate(-5,1);X.rotate(dead?.5:Math.sin(b.wing)*.75);X.fillStyle='#ffdf73';X.beginPath();X.moveTo(5,-3);X.quadraticCurveTo(-8,-8,-15,-1);X.quadraticCurveTo(-12,1,-13,4);X.quadraticCurveTo(-8,4,-8,8);X.quadraticCurveTo(3,8,5,-3);X.closePath();X.fill();X.stroke();X.restore();X.restore();
+}
+const themeOf=s=>Math.floor(s/THEME_EVERY)%THEMES.length;
+let shownTheme=0,fade=1,before=0;
+function draw(){
+  const want=themeOf(score);if(want!==shownTheme){before=shownTheme;shownTheme=want;fade=0}
+  fade=Math.min(1,fade+.012);const s=shake*9;X.setTransform(SC,0,0,SC,(Math.random()-.5)*s*SC,(Math.random()-.5)*s*SC);
+  if(fade<1){backdrop(before);X.globalAlpha=fade;backdrop(shownTheme);X.globalAlpha=1}else backdrop(shownTheme);
+  const T=THEMES[shownTheme];for(const p of pipes)pipe(p,T);
+  push(layers(shownTheme).ground,H-GROUND_H,way);X.fillStyle='rgba(0,0,0,.14)';X.beginPath();X.ellipse(bird.x,H-GROUND_H+6,15-(H-bird.y)*.014,3.4,0,0,7);X.fill();
+  if(T.snow){X.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<60;i++){const x=((i*97.3-way*(.7+i%3*.2)+Math.sin(frame*.02+i)*12)%W+W)%W,y=(i*61.7+frame*(.8+i%4*.3))%(H-GROUND_H);X.beginPath();X.arc(x,y,1.2+i%3*.7,0,7);X.fill()}}
+  for(const b of bits){X.save();X.translate(b.x,b.y);X.rotate(b.r);X.globalAlpha=Math.min(1,b.life*2);X.fillStyle='#ffd95c';X.beginPath();X.ellipse(0,0,6,2.6,0,0,7);X.fill();X.restore()}
+  drawBird();
+  if(state==='playing'||state==='falling'){const k=1+popT*.22;X.save();X.translate(W/2,84);X.scale(k,k);X.font='800 58px '+FONT;X.textAlign='center';X.lineWidth=8;X.lineJoin='round';X.strokeStyle='rgba(15,25,40,.78)';X.strokeText(score,0,0);X.fillStyle='#fff';X.fillText(score,0,0);X.restore()}
+  if(flash>.02){X.setTransform(1,0,0,1,0,0);X.fillStyle='rgba(255,255,255,'+flash*.7+')';X.fillRect(0,0,C.width,C.height)}
+}
+
+/* ---------- sound ---------- */
+let AC=null,muted=false;Arcade.onMute(m=>{muted=m});
+function tone(f0,f1,dur,vol,type='triangle',wait=0){
+  if(muted)return;
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const s=AC.currentTime+wait,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,s);o.frequency.exponentialRampToValueAtTime(f1,s+dur);g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.0008,s+dur);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+dur)}catch(err){console.warn('[Arcade] no sound',err);muted=true}
+}
+const sound={flap:()=>tone(300,620,.09,.05),point:()=>{tone(880,880,.07,.05);tone(1320,1320,.13,.05,'triangle',.07)},hit:()=>{tone(200,60,.18,.12,'square');tone(700,130,.45,.05,'sawtooth',.1)}};
 
 function flap(){
   if(state!=='playing')return;
@@ -217,9 +292,9 @@ function flap(){
     $('hint').textContent=L('Hëllef un: et gëtt erëm méi schwéier, wann s du besser gëss','Assist on - it gets harder again as you improve');
     $('hint').classList.toggle('off',assist()<=ASSIST_HINT_FROM);
   }
-  bird.vy=FLAP_VY;
+  bird.vy=FLAP_VY;sound.flap();
 }
-// the whole stage is the tap target (on an iPad the board is narrower than the screen), but not the buttons or panels
+// the whole stage is the tap target, but not the buttons or panels
 stage.addEventListener('pointerdown',e=>{
   if(e.button!==0||e.target.closest('button,.arcade-overlay.show'))return;
   flap();
@@ -232,8 +307,8 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat)flap();
 });
 Arcade.onRestart(startGame);
-resetWorld();
-fitCanvas();
+new ResizeObserver(fitCanvas).observe(stage);ArcadeGfx.onChange(fitCanvas);
+fitCanvas();resetWorld();
 showPanel({title:'Flappy Bird',body:L('Tipp, klick oder dréck Space fir ze fléien. Fléi duerch d\'Lächer, ouni e Rouer ze beréieren.','Tap, click or press Space to flap. Slip through the gaps without touching a pipe.'),label:L('Spillen','Play'),action:startGame});
 requestAnimationFrame(tick);
 </script>
