@@ -242,3 +242,13 @@ Open, paused on 23 December 2026:
 - Ehnen, passage at 55795, 75911: a 20 cm lip in the road. Kaesfurt, 33205, 21312: hairpin close to a house.
 - Small gaps or jags in the kerb where a side street or a wider road begins (for example 46346, 70348).
 - People on the pavement.
+
+## Round 6
+
+- Season, time of day and weather are the player's choice, in the menu and on the road (sun button or T). Random is the default for all three, "like today" takes the season from the date. Before, every drive was a clear morning. The choice is stored and never changes fines or points.
+- Spring: light green and blossom on some trees. Autumn: every broadleaf tree has its own yellow, orange or rust, leaves lie at the verges. Winter: bare trees with real branches (`buildBare` in `tree-models.js`), dull grass, bare vines, beech hedges with dry leaves. Conifers stay green.
+- Snow is a weather and belongs to winter: choosing it sets winter, leaving winter ends it. It lies on whatever faces up (`light-glsl.js`). A main road has clear wheel lanes, a small one keeps more snow, a bank lies along the edge (`ground.js`).
+- Tyre tracks (`snow.js`): the last 16,384 strokes are drawn into one texture around the car and the ground reads it. They follow every bump, cannot flicker and never grow. Grip on snow is 86 %.
+- Every material follows the light now, also the ground, trees and traffic. At night street lamps throw pools of light on the ground.
+- The summer fair stands on the Glacis on its real dates with "like today", otherwise all summer and in no other season.
+- The material switches with uniforms. Only the bare trees change their shared geometry, so switching keeps no memory (`snow.cjs`).

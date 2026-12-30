@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
             body: file.subarray(a, z + 1),
           });
         });
-      const url = (process.argv[2] || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test';
+      const url = (process.argv[2] || process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test';
       const r = await p.goto(url);
       assert.equal(r.status(), 200);
       await p.click('#go', { timeout: 45000 });
