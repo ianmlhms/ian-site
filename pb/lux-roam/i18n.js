@@ -1,5 +1,4 @@
-export const lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'lb';
-export const t = {
+const TEXTS = {
   lb: {
     from: 'Depart',
     to: 'Zil',
@@ -136,4 +135,18 @@ export const t = {
     time: 'Time of day',
     weather: 'Weather',
   },
-}[lang];
+};
+export const t = {}; // the texts of the active language, always read as t.key
+const labels = [];
+// Fixed labels: fn writes them now and again on every switch (lang.js: the arcade's button, ?lang=, or the browser).
+export function onLanguage(fn) {
+  labels.push(fn);
+  fn();
+}
+function speak(lang) {
+  Object.assign(t, TEXTS[lang] || TEXTS.lb);
+  document.documentElement.lang = lang;
+  for (const fn of labels) fn();
+}
+if (window.SiteLang) window.SiteLang.onChange(speak);
+else speak('lb');

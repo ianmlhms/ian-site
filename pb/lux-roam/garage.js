@@ -1,7 +1,7 @@
 // The three selector portraits use the actual car meshes and the same
 // paint material as the road. No image files or second WebGL context.
 import { CAR_DESIGN_IDS } from './car-designs.js';
-import { t } from './i18n.js';
+import { onLanguage, t } from './i18n.js';
 export function garage(renderer, day, model, select) {
   const camera = new THREE.PerspectiveCamera(20, 2.12, 0.1, 80);
   camera.position.set(4.4, 2.6, 6.1);
@@ -29,7 +29,7 @@ export function garage(renderer, day, model, select) {
     b.dataset.car = id;
     c.width = 352;
     c.height = 166;
-    name.textContent = t[id];
+    onLanguage(() => (name.textContent = t[id]));
     b.append(c, name);
     choices.appendChild(b);
     b.onclick = () => choose(id);

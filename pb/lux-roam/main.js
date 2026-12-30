@@ -16,32 +16,33 @@ import { createSnow } from './snow.js';
 import { skyMenu } from './sky-menu.js';
 import { navigation } from './navigation.js';
 import { departure, pose } from './departures.js';
-import { lang, t } from './i18n.js';
+import { onLanguage, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
-document.documentElement.lang = lang;
-for (const [id, k] of Object.entries({
-  from: 'from',
-  to: 'to',
-  hint: 'hint',
-  resume: 'resume',
-  routeMode: 'trip',
-  freeMode: 'free',
-  carLabel: 'car',
-  drive: 'loading',
-}))
-  $(id).textContent = t[k];
-for (const [id, k] of Object.entries({
-  reset: 'reset',
-  pause: 'pause',
-  audio: 'sound',
-  cam: 'camera',
-  map: 'map',
-  swap: 'swap',
-  sky: 'weather',
-})) {
-  $(id).title = t[k];
-  $(id).setAttribute('aria-label', t[k]);
-}
+$('drive').textContent = t.loading;
+onLanguage(() => {
+  for (const [id, k] of Object.entries({
+    from: 'from',
+    to: 'to',
+    hint: 'hint',
+    resume: 'resume',
+    routeMode: 'trip',
+    freeMode: 'free',
+    carLabel: 'car',
+  }))
+    $(id).textContent = t[k];
+  for (const [id, k] of Object.entries({
+    reset: 'reset',
+    pause: 'pause',
+    audio: 'sound',
+    cam: 'camera',
+    map: 'map',
+    swap: 'swap',
+    sky: 'weather',
+  })) {
+    $(id).title = t[k];
+    $(id).setAttribute('aria-label', t[k]);
+  }
+});
 const T = THREE;
 const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: false, alpha: true });
 const scene = new T.Scene(),
@@ -218,6 +219,7 @@ function action(key) {
   }
 }
 const input = createInput({ root: document.body, onAction: action, labels: t });
+onLanguage(() => input.setLabels(t));
 $('pause').onclick = () => pause(true);
 $('resume').onclick = () => pause(false);
 $('map').onclick = () => action('map');
@@ -320,7 +322,8 @@ $('swap').onclick = () => {
   $('start').value = x;
   preview();
 };
-$('trip').onsubmit = (e) => {
+// The arcade's frame blocks form submission, so the button starts the drive itself (Enter in a field clicks it too).
+$('go').onclick = $('trip').onsubmit = (e) => {
   e.preventDefault();
   const nodes = chosen();
   $('result').classList.toggle('error', !nodes);
@@ -608,8 +611,11 @@ spawn(initial[0], initial[1], initial.spawn);
 await rest();
 render(0);
 previewReady = true;
-$('drive').textContent = t.go;
 $('go').disabled = false;
+onLanguage(() => {
+  $('drive').textContent = nav.path.length ? t.again : t.go;
+  preview();
+});
 if (new URLSearchParams(location.search).has('test')) {
   window.roam = {
     world,

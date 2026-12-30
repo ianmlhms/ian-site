@@ -26,8 +26,8 @@ if __name__ == "__main__":
     text, count = modules.BLOCK.subn(lambda _: block, page.read_text())
     assert count == 1
     text = re.sub(
-        r'href="(lux-roam/\w+\.css)(?:\?v=\w+)?"',
-        lambda m: f'href="{m[1]}?v={modules.hash_file("pb/" + m[1])}"',
+        r'href="/pb/(lux-roam/\w+\.css)(?:\?v=\w+)?"',
+        lambda m: f'href="/pb/{m[1]}?v={modules.hash_file("pb/" + m[1])}"',
         text,
     )
     page.write_text(text)

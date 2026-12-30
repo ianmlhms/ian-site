@@ -14,7 +14,7 @@ const url = (process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?t
   });
   const errors = [];
   try {
-    const p = await b.newPage({ viewport: { width: 1180, height: 820 } });
+    const p = await b.newPage({ locale: 'lb-LU', viewport: { width: 1180, height: 820 } });
     p.on('pageerror', (e) => {
       errors.push(e.message);
       console.error(e.stack);

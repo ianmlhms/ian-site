@@ -1,7 +1,7 @@
 // Season, time of day and weather. One set of lists serves the menu and the drive:
 // it moves into the panel under the sky button and back.
 import { SEASON_IDS, TIME_PRESETS, WEATHER_IDS } from './env.js';
-import { t } from './i18n.js';
+import { onLanguage, t } from './i18n.js';
 const LISTS = {
   season: ['random', 'today', ...SEASON_IDS],
   time: ['random', ...Object.keys(TIME_PRESETS)],
@@ -18,9 +18,12 @@ export function skyMenu(env, onChange) {
     const label = document.createElement('label'),
       name = document.createElement('span'),
       list = document.createElement('select');
-    name.textContent = t[what];
     list.id = what;
-    list.append(...ids.map((id) => new Option(t.sky[id], id)));
+    list.append(...ids.map((id) => new Option('', id)));
+    onLanguage(() => {
+      name.textContent = t[what];
+      for (const option of list.options) option.text = t.sky[option.value];
+    });
     list.onchange = () => {
       set[what](list.value);
       show();
