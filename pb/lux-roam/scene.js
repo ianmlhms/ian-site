@@ -11,7 +11,7 @@ import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
 import { city, trees, shrubs } from './city.js';
-import { HEDGE_SIDE, HEDGE_TOP, canopy, clip, corner, landClass, paintCell, scatter, slopeLight, spruceStand, vines } from './landcover.js';
+import { HEDGE_SIDE, HEDGE_TOP, canopy, clip, corner, landClass, paintCell, scatter, slopeLight, vines } from './landcover.js';
 const T = THREE;
 const surfaces = new Map([
   [0x505963, 1],
@@ -180,9 +180,9 @@ export function landscape(scene, world, day) {
   function forestAt(X, Z) {
     const ix = Math.floor(X / 1000), iz = Math.floor(Z / 1000);
     const grid = tiles.get(ix * 100 + iz)?.buildings.forest;
-    if (!grid) return null;
+    if (!grid) return 0;
     const i = 2 * (Math.floor((X - ix * 1000) / 100) * 10 + Math.floor((Z - iz * 1000) / 100));
-    return grid[i] ? [grid[i] / 4, grid[i + 1] / 255] : null;
+    return grid[i] | (grid[i + 1] << 8);
   }
   function ground(x, z, detail, mask) {
     const surveyed = Boolean(tiles.get(Math.floor(x / 1000) * 100 + Math.floor(z / 1000))?.buildings.forest);
@@ -278,7 +278,7 @@ export function landscape(scene, world, day) {
         if (c === 4 && grow < 0.45)
           bushes.push([tx, world.bed(tx, tz) - 0.1, tz, grow * 14, 2 + grow * 2, 1.7 + grow, 2]);
         else if (!surveyed)
-          (c === 1 && spruceStand(tx, tz) ? spruces : points).push([
+          points.push([
             tx,
             world.bed(tx, tz),
             tz,

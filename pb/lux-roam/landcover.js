@@ -1,6 +1,6 @@
 // The painted land between the roads: soft borders between fields, smooth
-// shores, slope light, closed forest and gardens. Everything derives from the
-// 10 m land-use mask, so it costs no extra download.
+// shores, slope light, closed forest and gardens. The 10 m mask locates the
+// forest and the survey grid supplies its height and conifer share.
 const PALETTE = [
   0x9db978, 0x4c7845, 0x6ab6cf, 0xcac37d, 0x97b06f, 0xb0aea4, 0xb0b9a2, 0x829e4b, 0x83a962, 0x86a664,
 ].map((c) => [c >> 16, (c >> 8) & 255, c & 255]);
@@ -22,13 +22,6 @@ export function scatter(x, z) {
   k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
   return (k ^ (k >>> 16)) >>> 0;
 }
-// Spruce is planted in whole stands, mostly in the Éislek north of Ettelbruck.
-export function spruceStand(x, z) {
-  const share = z < 48000 ? 45 : 14;
-  return scatter(Math.floor(x / 90), Math.floor(z / 90)) % 100 < share;
-}
-const lit = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
-
 export function landClass(tiles) {
   return (x, z) => {
     const mask = tiles.get(Math.floor(x / 1000) * 100 + Math.floor(z / 1000))?.mask;
@@ -111,7 +104,7 @@ export function slopeLight(world, x, z) {
   };
 }
 // The closed roof of a forest, away from roads. Single trees stand in front.
-export function canopy(batch, classAt, world, x, z, roads, light, forestAt = () => null) {
+export function canopy(batch, classAt, world, x, z, roads, light, forestAt = () => 0) {
   const cache = new Map();
   // A hill of less than 16 m over a tunnel is too thin for the feet of the roof.
   const segments = roads.filter((e) => !e.tube || world.elevation(e.a.x, e.a.z) < e.a.y + 16);
@@ -148,7 +141,7 @@ export function canopy(batch, classAt, world, x, z, roads, light, forestAt = () 
       pz = Z + (((seed >>> 8) & 255) / 255 - 0.5) * 6;
     const measured = forestAt(X, Z);
     const inside = inner(i, j);
-    const h = inside ? (measured?.[0] ?? ROOF) : RIM;
+    const h = inside ? ((measured & 255) / 4 || ROOF) : RIM;
     return [px, world.elevation(X, Z) + h + ((seed >>> 16) & 255) / (inside ? 80 : 170), pz];
   };
   // Light on the lumps of the roof, per point, so that it runs on without edges.
@@ -160,7 +153,7 @@ export function canopy(batch, classAt, world, x, z, roads, light, forestAt = () 
         nx = (w[1] - e[1]) / (2 * CANOPY),
         nz = (m[1] - o[1]) / (2 * CANOPY),
         steep = (nx * 0.9 + nz * 0.42) / Math.hypot(nx, 1, nz);
-      const share = forestAt(x + i * CANOPY, z + j * CANOPY)?.[1] || 0;
+      const share = (forestAt(x + i * CANOPY, z + j * CANOPY) >>> 8) / 255;
       const leaves = share ? [78 - 17 * share, 108 - 15 * share, 54 + 5 * share] : LEAVES;
       tints.set(k, lit(leaves, light(x + i * CANOPY, z + j * CANOPY) * Math.max(0.74, 0.94 + 0.75 * steep)));
     }
