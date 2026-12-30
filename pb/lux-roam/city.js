@@ -95,6 +95,7 @@ export function shrubs(points) {
 export function trees(points, spruce = false) {
   const mesh = new T.InstancedMesh(spruce ? spruceGeo : treeGeo, treeMat, points.length);
   const matrix = new T.Matrix4(),
+    scale = new T.Vector3(),
     tint = new T.Color();
   points.forEach(([x, y, z, h, width], i) => {
     const seed = Math.abs(Math.sin(x * 873.3 + z * 976.4));
@@ -102,7 +103,7 @@ export function trees(points, spruce = false) {
     const lateral = width && width / (spruce ? 0.43 : 0.65);
     matrix
       .makeRotationY(x + z)
-      .scale(new T.Vector3(lateral || height * (0.7 + seed * 0.4), height, lateral || height * 0.88))
+      .scale(scale.set(lateral || height * (0.7 + seed * 0.4), height, lateral || height * 0.88))
       .setPosition(x, y - 0.2, z);
     mesh.setMatrixAt(i, matrix);
     mesh.setColorAt(i, spruce ? tint.setRGB(0.77 + seed * 0.15, 0.81 + seed * 0.13, 0.78 + seed * 0.15)
@@ -265,7 +266,7 @@ export function wallDistance(pts, x, z) {
 export function city(scene, world, day, hidden) {
   const places = resolvePlaces({ landmarks: world.quarters });
   const all = new Set();
-  function drop(c) {
+  function drop(c, keepTrees = false) {
     if (c.mesh) {
       scene.remove(c.mesh);
       discard(c.mesh);
@@ -276,11 +277,13 @@ export function city(scene, world, day, hidden) {
       discard(c.spire);
       c.spire = null;
     }
-    for (const mesh of c.grove || []) {
-      scene.remove(mesh);
-      discard(mesh);
+    if (!keepTrees) {
+      for (const mesh of c.grove || []) {
+        scene.remove(mesh);
+        discard(mesh);
+      }
+      c.grove = null;
     }
-    c.grove = null;
     c.level = 0;
   }
   function load(buf, x, z) {
@@ -323,7 +326,7 @@ export function city(scene, world, day, hidden) {
     return Math.max(0, roof + 2.5 - base - b.eave);
   }
   function build(c, level) {
-    drop(c);
+    drop(c, Boolean(level));
     c.level = level;
     if (!level) return;
     const m = createBuildingMesh(),
@@ -365,7 +368,7 @@ export function city(scene, world, day, hidden) {
       c.mesh = new T.Mesh(houseGeometry(m), day.material);
       scene.add(c.mesh);
     }
-    if (c.trees.length) {
+    if (!c.grove && c.trees.length) {
       const points = [], spruces = [];
       for (const [X, Z, h, width, conifer] of c.trees) {
         (conifer ? spruces : points).push([X, world.bed(X, Z), Z, h, width]);

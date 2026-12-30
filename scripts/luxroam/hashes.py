@@ -14,7 +14,8 @@ if __name__ == "__main__":
     print(
         len(files), "files,", sum(sizes.values()), "bytes, largest", max(sizes.values())
     )
-    assert max(sizes.values()) <= 1_500_000
+    assert max(sizes.values()) < 1_500_000
+    assert len(files) <= 110 and sum(sizes.values()) <= 68_000_000
     Path(game.manifest_path("lux-roam")).write_text(game.render(files))
     page = Path("pb/lux-roam.html")
     modules.PAGES[str(page)] = (("pb/lux-roam",), "pb/lux-roam/main.js")

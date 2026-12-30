@@ -18,8 +18,8 @@ TABLE = 'act2024_lidar_trees_points'
 SURVEY = 0x8000
 GRID_BYTES = 200
 COMPACT = 0x4000
-CELL_LIMIT = 40
-OPEN_LIMIT = 24
+CELL_LIMIT = 38
+OPEN_LIMIT = 14
 
 
 def source(db, bounds):

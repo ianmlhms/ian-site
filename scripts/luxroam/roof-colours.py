@@ -160,16 +160,23 @@ def apply(results):
             for ordinal, value in roofs.items():
                 tile.setdefault(int(ordinal), paint_colour(value))
     data = streams(world)
-    for key, roofs in choice.items():
-        raw = gzip.decompress(data[key])
+    for key, stream in data.items():
+        roofs = choice.get(key)
+        raw = gzip.decompress(stream)
         count, = struct.unpack_from('<H', raw, 10002)
         end = 0
         for _, _, end in buildings(raw):
             pass
-        if not end or len(raw) not in (end, end + 2 * count):
+        if not count:
+            continue
+        if len(raw) not in (end, end + 2 * count):
             raise ValueError(f'Unexpected tile length for {key}')
-        previous = struct.unpack_from(f'<{count}H', raw, end) if len(raw) > end else (0,) * count
-        colours = struct.pack(f'<{count}H', *(roofs.get(i, v) for i, v in enumerate(previous)))
+        if roofs:
+            colours = struct.pack(f'<{count}H', *(roofs.get(i, 0) for i in range(count)))
+        elif len(raw) != end:
+            colours = b''
+        else:
+            continue
         data[key] = gzip.compress(raw[:end] + colours, compresslevel=6, mtime=0)
     pack(world, data)
     print(sum(map(len, choice.values())), 'measured roofs')

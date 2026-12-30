@@ -6,7 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 
 OUT = Path('pb/lux-roam/data')
-MAX_BYTES = 1_500_000
+MAX_BYTES = 1_499_999
 
 
 def pack(manifest, tiles):
