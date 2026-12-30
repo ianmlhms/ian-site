@@ -83,9 +83,8 @@ export function solids(world, land, ai) {
           add(x, z, X, Z, 0.035, y, top, 'building');
         }
       }
-      for (const [x, z, h] of c.trees) {
-        const q = world.near(x, z);
-        if (q && q.dist <= q.e.w + 0.35) continue;
+      for (const [x, z, h, , , roadside] of c.trees) {
+        if (!roadside) continue;
         const y = world.bed(x, z);
         add(x, z, x, z, 0.14, y - 0.25, y + h, 'tree');
       }

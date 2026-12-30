@@ -17,7 +17,9 @@ from setbacks import surface_roads
 TABLE = 'act2024_lidar_trees_points'
 SURVEY = 0x8000
 GRID_BYTES = 200
-CELL_LIMIT = 7
+COMPACT = 0x4000
+CELL_LIMIT = 40
+OPEN_LIMIT = 24
 
 
 def source(db, bounds):
@@ -68,6 +70,7 @@ def bake(db, commune, stage):
                           transform=Affine.scale(10), all_touched=True, dtype='uint8')
     from scipy.ndimage import maximum_filter
     verge = maximum_filter(near_road, size=7).T
+    near_driver = maximum_filter(near_road, size=15).T
     forest = masks == 1
     from scipy.ndimage import minimum_filter
     interior = minimum_filter(forest, size=5) & (verge == 0)
@@ -79,7 +82,7 @@ def bake(db, commune, stage):
     bounds = (82000, 89000, 77000, 83000) if commune else None
     for east, north, height, radius, mean, kind in source(db, bounds):
         types[kind] += 1
-        if kind not in ('conifer', 'deciduous_green', 'deciduous_red'):
+        if kind not in ('conifer', 'deciduous_green', 'deciduous_red', 'other'):
             continue
         try:
             x, z = float(east) - 40000, 150000 - float(north)
@@ -88,6 +91,8 @@ def bake(db, commune, stage):
             continue
         if not (0 <= x < 80000 and 0 <= z < 100000 and 2.8 <= h <= 55 and
                 0.8 <= average <= w <= 35 and w >= h * 0.15):
+            continue
+        if kind == 'other' and (h < 3.5 or w < 1.8 or average < 1.1 or w < h * 0.23):
             continue
         ix, iz = int(x // 1000), int(z // 1000)
         key = ix * 100 + iz
@@ -105,22 +110,29 @@ def bake(db, commune, stage):
         elif masks[mx, mz] == 2:
             continue
         local_x, local_z = x % 1000, z % 1000
-        clump = int(local_x // 8) * 125 + int(local_z // 8)
-        row = (h, local_x, local_z, min(w, average * 1.65), conifer)
-        old = candidates[key].get(clump)
-        if old is None or row > old:
-            candidates[key][clump] = row
+        clump = int(local_x // 3) * 334 + int(local_z // 3)
+        visible = bool(near_driver[mx, mz] or masks[mx, mz] in (5, 6, 8, 9))
+        # Keep road-facing and open specimen trees ahead of crowded interiors.
+        row = (visible, h, local_x, local_z, min(w, average * 1.65), conifer)
+        local = candidates[key].setdefault(clump, [])
+        for i, old in enumerate(local):
+            if (local_x - old[2])**2 + (local_z - old[3])**2 < (0.39 * min(row[4], old[4]))**2:
+                if row > old:
+                    local[i] = row
+                break
+        else:
+            local.append(row)
 
     count = 0
     for key in sorted(covered):
         raw = gzip.decompress(streams[key])
         x, z = (p * 1000 for p in divmod(key, 100))
         old, = struct.unpack_from('<H', raw, 10000)
-        tree_bytes = (old & ~SURVEY) * (6 if old & SURVEY else 5) + (GRID_BYTES if old & SURVEY else 0)
-        rows = list(candidates[key].values())
+        tree_bytes = (old & 0x3fff) * (6 if old & SURVEY and not old & COMPACT else 5) + (GRID_BYTES if old & SURVEY else 0)
+        rows = [row for local in candidates[key].values() for row in local]
         kept = bytearray()
         if rows:
-            points = sh.points([(x + r[1], z + r[2]) for r in rows])
+            points = sh.points([(x + r[2], z + r[3]) for r in rows])
             blocked = set()
             i, j = road_tree.query(points, predicate='dwithin', distance=30)
             hit = sh.distance(points[i], road_tree.geometries[j]) <= widths[j] + 0.75
@@ -130,22 +142,30 @@ def bake(db, commune, stage):
                 i, _ = sh.STRtree(shapes).query(points, predicate='dwithin', distance=0.65)
                 blocked.update(i)
             caps = Counter()
+            crowns = defaultdict(list)
             for i in sorted(range(len(rows)), key=rows.__getitem__, reverse=True):
                 if i in blocked:
                     continue
-                h, xx, zz, w, conifer = rows[i]
+                visible, h, xx, zz, w, conifer = rows[i]
                 cell = int(xx // 125), int(zz // 125)
-                if caps[cell] >= CELL_LIMIT:
+                if caps[cell] >= (CELL_LIMIT if visible else OPEN_LIMIT):
                     continue
+                gx, gz = int(xx // 10), int(zz // 10)
+                if any((xx - ax)**2 + (zz - az)**2 < (0.39 * min(w, aw))**2
+                       for dx in (-1, 0, 1) for dz in (-1, 0, 1)
+                       for ax, az, aw in crowns.get((gx + dx, gz + dz), ())):
+                    continue
+                crowns[gx, gz].append((xx, zz, w))
                 caps[cell] += 1
-                kept.extend(struct.pack('<HHBB', min(9999, round(xx * 10)), min(9999, round(zz * 10)),
-                                        round(h * 4), min(127, round(w * 4)) | (128 if conifer else 0)))
-        n = len(kept) // 6
+                word = (min(7999, round(xx * 8)) | min(7999, round(zz * 8)) << 13 |
+                        round(h * 2) << 26 | min(63, round(w * 2)) << 33 | int(conifer) << 39)
+                kept.extend(word.to_bytes(5, 'little'))
+        n = len(kept) // 5
         count += n
         grid = stats[key]
         samples = np.maximum(1, grid[:, 0])
         forest_data = np.column_stack((grid[:, 1] / samples * 4, grid[:, 2] / samples * 255))
-        streams[key] = gzip.compress(raw[:10000] + struct.pack('<H', SURVEY | n) +
+        streams[key] = gzip.compress(raw[:10000] + struct.pack('<H', SURVEY | COMPACT | n) +
                                     raw[10002:10004] + kept + np.rint(forest_data).astype('u1').tobytes() +
                                     raw[10004 + tree_bytes:], compresslevel=6, mtime=0)
     print(dict(types), count, 'individual trees in', len(covered), 'tiles', flush=True)

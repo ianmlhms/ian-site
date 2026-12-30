@@ -2,6 +2,7 @@
 import argparse
 import gzip
 import json
+import os
 import shutil
 import subprocess
 import struct
@@ -15,6 +16,11 @@ import shapely as sh
 
 from bundles import OUT, pack
 
+# The national JP2s are single-tile images. Avoid a threaded decode spike
+# and decode each overview only once.
+os.environ.setdefault('OPJ_NUM_THREADS', '2')
+os.environ.setdefault('GDAL_NUM_THREADS', '1')
+
 CATALOGUE = ('https://data.public.lu/api/1/datasets/'
              'orthophoto-officielle-du-grand-duche-de-luxembourg-edition-ete-2025/')
 
@@ -22,8 +28,9 @@ CATALOGUE = ('https://data.public.lu/api/1/datasets/'
 def buildings(raw):
     trees, count = struct.unpack_from('<HH', raw, 10000)
     surveyed = bool(trees & 32768)
-    trees &= 32767
-    pos = 10004 + trees * (6 if surveyed else 5) + (200 if surveyed else 0)
+    compact = bool(trees & 16384)
+    trees &= 16383
+    pos = 10004 + trees * (6 if surveyed and not compact else 5) + (200 if surveyed else 0)
     for _ in range(count):
         flags, _, _, _, size, faces = struct.unpack_from('<BBHHHH', raw, pos)
         pos += 10
@@ -47,26 +54,34 @@ def colour(pixels):
     rgb = pixels.astype(np.float32)
     light = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
     r, g, b = rgb.T
-    keep = (light >= 34) & (light <= 244)
-    keep &= ~((g > r * 1.08) & (g > b * 1.12))
-    keep &= ~((b > r * 1.23) & (light < 105))
-    if keep.sum() < 7 or keep.mean() < 0.35:
-        return 0
+    keep = (light >= 19) & (light <= 247)
+    keep &= ~((g > r * 1.09) & (g > b * 1.13))
+    keep &= ~((b > r * 1.32) & (light < 100))
+    if keep.sum() < 12 or keep.mean() < 0.35:
+        return None
     rgb, light = rgb[keep], light[keep]
-    # Fit a local mode in colour space. The brightest half of the mode
-    # reduces shadow bias while retaining its hue.
-    probe = rgb[np.argsort(light)[len(rgb) // 4:]]
-    buckets = np.unique((probe / 20).astype(int), axis=0)
-    candidates = buckets * 20 + 10
-    distance = np.max(np.abs(candidates[:, None] - rgb[None, :]), axis=2)
-    cluster = distance[np.argmax((distance <= 22).sum(axis=1))] <= 22
-    if cluster.sum() < max(7, len(rgb) * 0.28):
-        return 0
-    in_light = light[cluster]
-    rgb = np.median(rgb[cluster][in_light >= np.median(in_light)], axis=0) / 255
-    # Match the painted roof palette's range using lifted shadows and restrained chroma.
+    # The dominant material votes in chromaticity space, where the sunlit
+    # and shaded planes of one gable can support the same roof material.
+    chroma = rgb / np.maximum(1, rgb.sum(axis=1, keepdims=True))
+    bins = np.unique(np.rint(chroma * 32).astype(int), axis=0)
+    probe = chroma[::max(1, len(chroma) // 4096)]
+    support = (np.max(np.abs(bins[:, None] / 32 - probe[None, :]), axis=2) <= 0.045).sum(axis=1)
+    cluster = np.max(np.abs(chroma - bins[support.argmax()] / 32), axis=1) <= 0.045
+    group = rgb[cluster]
+    if len(group) < max(12, len(rgb) * 0.45):
+        return None
+    median = np.rint(np.median(group, axis=0)).astype(int)
+    spread = np.rint(np.percentile(group, 90, axis=0) - np.percentile(group, 10, axis=0)).astype(int)
+    return [int(median @ [65536, 256, 1]), len(group), *spread.tolist()]
+
+
+def paint_colour(measurement):
+    # Palette calibration happens here, after the raw measurements are saved.
+    value, _, *_ = measurement
+    rgb = np.array([value >> 16, (value >> 8) & 255, value & 255]) / 255
     grey = rgb @ [0.2126, 0.7152, 0.0722]
-    paint = np.clip(0.13 + 0.56 * grey + 0.48 * (rgb - grey), 0.11, 0.63)
+    neutral = np.interp(grey, [0, 0.10, 0.24, 0.42, 0.66, 1], [0.075, 0.13, 0.23, 0.35, 0.52, 0.72])
+    paint = np.clip(neutral + 1.05 * (rgb - grey), 0.055, 0.78)
     r, g, b = np.rint(paint * [31, 63, 31]).astype(int)
     return int(r << 11 | g << 5 | b)
 
@@ -82,10 +97,11 @@ def streams(world):
 def measure(image, destination):
     world = json.loads((OUT / 'world.json').read_text())
     result = {}
-    with rasterio.open(image, overview_level=2) as photo:
+    with rasterio.open(image, overview_level=1) as photo:
         if photo.crs.to_epsg() != 2169 and not photo.crs.to_wkt().startswith('PROJCS["LUREF / Luxembourg TM"'):
             raise ValueError(f'Unexpected photo CRS {photo.crs}')
         bounds = sh.box(*photo.bounds)
+        overview = photo.read((1, 2, 3)).transpose(1, 2, 0)
         for key, packed in streams(world).items():
             x, z = (np.array(divmod(key, 100)) * 1000)
             tile = sh.box(40000 + x - 80, 149000 - z - 80, 41000 + x + 80, 150000 - z + 80)
@@ -104,7 +120,7 @@ def measure(image, destination):
             width, height = right - left, bottom - top
             if width <= 0 or height <= 0:
                 continue
-            raster = photo.read((1, 2, 3), window=window, out_shape=(3, height, width)).transpose(1, 2, 0)
+            raster = overview[top:bottom, left:right]
             affine = photo.window_transform(window)
             inverse = ~affine
             found = {}
@@ -142,7 +158,7 @@ def apply(results):
         for key, roofs in json.loads(path.read_text()).items():
             tile = choice.setdefault(int(key), {})
             for ordinal, value in roofs.items():
-                tile.setdefault(int(ordinal), value)
+                tile.setdefault(int(ordinal), paint_colour(value))
     data = streams(world)
     for key, roofs in choice.items():
         raw = gzip.decompress(data[key])

@@ -105,13 +105,16 @@ python3 -B scripts/luxroam/hashes.py
 ```
 
 Pass commune slugs after the work directory to limit the download and measurement
-pass. It keeps one JP2 at a time and skips completed results. To stage the tree bake
+pass. It samples the 40 cm overview and stores raw median RGB, support and
+channel spread. Applying the results calibrates the colours and quantizes them.
+The download keeps one JP2 at a time and skips completed results. To stage the tree bake
 while reviewing the current game, use `--stage path`, then `--apply path` in a
 second invocation before changing the packed world.
 
 A surveyed kilometre tile sets the high bit of the tree count. Each of its
-trees uses two local decimetre coordinates, a quarter-metre height, and a
-quarter-metre crown width with the conifer bit in the high position. The
+trees uses two local eighth-metre coordinates, a half-metre height, a
+half-metre crown width and a conifer bit in five bytes. Bit 14 of the header
+identifies this encoding. The
 following 200 bytes store height and conifer share for 100 m forest cells.
 After the standard building records, a tile with roof measurements adds one
 little-endian RGB565 value per building. Zero selects the existing roof paint.

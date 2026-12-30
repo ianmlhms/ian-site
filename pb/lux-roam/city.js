@@ -68,9 +68,10 @@ function houseGeometry(m) {
 }
 
 const treeGeo = geometry(buildRound(4)),
+  midGeo = geometry(buildRound(4, false, true)),
   farGeo = geometry(buildRound(4, true)),
   spruceGeo = geometry(buildSpruce(2));
-const FAR = 90; // m
+const NEAR = 97, FAR = 205; // metres to the centre of a 125 m cell
 const bushGeo = geometry(buildBush(42));
 export function shrubs(points) {
   const mesh = new T.InstancedMesh(bushGeo, treeMat, points.length);
@@ -104,13 +105,15 @@ export function trees(points, spruce = false) {
       .scale(new T.Vector3(lateral || height * (0.7 + seed * 0.4), height, lateral || height * 0.88))
       .setPosition(x, y - 0.2, z);
     mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, tint.setRGB(0.9 + seed * 0.4, 0.94 + seed * 0.16, 0.95 + seed * 0.2));
+    mesh.setColorAt(i, spruce ? tint.setRGB(0.77 + seed * 0.15, 0.81 + seed * 0.13, 0.78 + seed * 0.15)
+      : tint.setRGB(0.9 + seed * 0.23, 0.94 + seed * 0.14, 0.95 + seed * 0.17));
   });
   mesh.computeBoundingSphere();
   if (!spruce)
     mesh.onBeforeRender = (renderer, scene, camera) => {
-      const { center, radius } = mesh.boundingSphere;
-      mesh.geometry = center.distanceTo(camera.position) - radius > FAR ? farGeo : treeGeo;
+      const { center } = mesh.boundingSphere;
+      const distance = center.distanceToSquared(camera.position);
+      mesh.geometry = distance < NEAR * NEAR ? treeGeo : distance < FAR * FAR ? midGeo : farGeo;
     };
   return mesh;
 }
@@ -140,9 +143,18 @@ function readCellData(buf, x, z, places) {
   };
   const treeHeader = u16(),
     surveyed = Boolean(treeHeader & 32768),
-    nTrees = treeHeader & 32767,
+    compact = Boolean(treeHeader & 16384),
+    nTrees = treeHeader & 16383,
     nBuildings = u16();
   for (let n = 0; n < nTrees; n++) {
+    if (compact) {
+      const word = d.getUint32(i, true), high = d.getUint8(i + 4);
+      i += 5;
+      const X = x + (word & 8191) / 8, Z = z + ((word >>> 13) & 8191) / 8;
+      cell(X, Z).trees.push([X, Z, ((word >>> 26) | ((high & 1) << 6)) / 2,
+        ((high >>> 1) & 63) / 2, Boolean(high & 128)]);
+      continue;
+    }
     const X = x + u16() / 10,
       Z = z + u16() / 10;
     const h = u8();
@@ -275,9 +287,11 @@ export function city(scene, world, day, hidden) {
     const data = readCellData(buf, x, z, places);
     for (const c of data.cells.values()) {
       c.items = c.items.filter((b) => !hidden(b.cx, b.cz, b));
-      c.trees = c.trees.filter(([x, z]) => {
+      c.trees = c.trees.filter((tree) => {
+        const [x, z] = tree;
         if (hidden(x, z) || world.inTube(x, z)) return false;
         const q = world.near(x, z);
+        tree[5] = Boolean(q && q.dist <= q.e.w + 48);
         return !q || q.dist > q.e.w + 0.35;
       });
       c.planes = data.planes;

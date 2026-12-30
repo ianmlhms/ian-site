@@ -26,9 +26,10 @@ for k, (i, p, n) in m["tiles"].items():
         origin = np.array(divmod(int(k), 100)) * 1000
         shapes = []
     surveyed = bool(trees & 32768)
-    trees &= 32767
+    compact = bool(trees & 16384)
+    trees &= 16383
     t["trees"] += trees
-    p = 10004 + trees * (6 if surveyed else 5) + (200 if surveyed else 0)
+    p = 10004 + trees * (6 if surveyed and not compact else 5) + (200 if surveyed else 0)
     for _ in range(count):
         flags, levels, eave, ridge, verts, faces = struct.unpack_from("<BBHHHH", raw, p)
         assert levels and verts >= 3 and 0 < eave <= ridge <= 2500, (k, eave, ridge)
