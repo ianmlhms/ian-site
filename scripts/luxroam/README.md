@@ -107,7 +107,9 @@ python3 -B scripts/luxroam/hashes.py
 Pass commune slugs after the work directory to limit the download and measurement
 pass. It samples the 40 cm overview and stores raw median RGB, support and
 channel spread. Applying the results calibrates the colours and quantizes them.
-The download keeps one JP2 at a time and skips completed results. To stage the tree bake
+The download keeps one JP2 at a time and skips completed results. Install
+OpenJPEG’s `opj_decompress` for the largest images. It decodes only the areas
+with buildings and limits peak memory on the shared Mac. To stage the tree bake
 while reviewing the current game, use `--stage path`, then `--apply path` in a
 second invocation before changing the packed world.
 

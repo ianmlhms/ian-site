@@ -1,10 +1,12 @@
 """Measure compact roof colours from one local ACT summer RGB orthophoto."""
 import argparse
+from collections import defaultdict
 import gzip
 import json
 import os
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 import struct
 from pathlib import Path
 from urllib.request import urlretrieve
@@ -98,6 +100,92 @@ def packed_world():
     return streams(json.loads((OUT / 'world.json').read_text()))
 
 
+def tile_windows(photo, packed_tiles):
+    bounds = sh.box(*photo.bounds)
+    for key, packed in packed_tiles.items():
+        x, z = np.array(divmod(key, 100)) * 1000
+        tile = sh.box(40000 + x - 80, 149000 - z - 80, 41000 + x + 80, 150000 - z + 80)
+        if not bounds.intersects(tile):
+            continue
+        roofs = list(footprints(gzip.decompress(packed), (x, z)))
+        windows = [p for p in roofs if p is not None and not p.is_empty and bounds.intersects(p)]
+        if not windows:
+            continue
+        window = photo.window(*sh.total_bounds(windows))
+        left = max(0, int(np.floor(window.col_off)))
+        top = max(0, int(np.floor(window.row_off)))
+        right = min(photo.width, int(np.ceil(window.col_off + window.width)))
+        bottom = min(photo.height, int(np.ceil(window.row_off + window.height)))
+        if left < right and top < bottom:
+            yield key, roofs, (left, top, right, bottom)
+
+
+def measure_tile(photo, roofs, window, raster):
+    left, top, right, bottom = window
+    affine = photo.window_transform(Window(left, top, right - left, bottom - top))
+    inverse = ~affine
+    height, width = raster.shape[:2]
+    found = {}
+    for i, roof in enumerate(roofs):
+        if roof is None or roof.is_empty:
+            continue
+        west, south, east, north = roof.bounds
+        u, v = inverse * (west, north)
+        U, V = inverse * (east, south)
+        cols = np.arange(max(0, int(np.floor(u))), min(width, int(np.ceil(U))))
+        rows = np.arange(max(0, int(np.floor(v))), min(height, int(np.ceil(V))))
+        c, r = np.meshgrid(cols, rows)
+        X, Y = affine * (c + 0.5, r + 0.5)
+        pixels = raster[r, c][sh.contains_xy(roof, X, Y)]
+        pixels = pixels[np.any(pixels != 0, axis=1)]
+        if len(pixels) < 12:
+            continue
+        value = colour(pixels)
+        if value:
+            found[i] = value
+    return found
+
+
+def measure_large(image, photo, tiles, result):
+    # A single JPEG2000 tile can cover more than a billion overview pixels.
+    # Decode only the groups of kilometre windows that contain buildings.
+    native = rasterio.open(image)
+    groups = defaultdict(list)
+    for key, roofs, bounds in tiles:
+        groups[(bounds[0] // 7500, bounds[1] // 7500)].append((key, roofs, bounds))
+    with native, TemporaryDirectory(prefix='jp2-roof-', dir=image.parent) as temp:
+        dest = Path(temp) / 'region.ppm'
+        for windows in groups.values():
+            l = min(box[0] for _, _, box in windows)
+            t = min(box[1] for _, _, box in windows)
+            r = max(box[2] for _, _, box in windows)
+            b = max(box[3] for _, _, box in windows)
+            if shutil.disk_usage(image.parent).free < 25_000_000_000 + 3 * (r - l) * (b - t):
+                raise RuntimeError(f'Insufficient disk space for the overview of {image.name}')
+            area = f'{l * 4},{t * 4},{min(r * 4, native.width)},{min(b * 4, native.height)}'
+            subprocess.run(['opj_decompress', '-quiet', '-threads', '1', '-r', '2',
+                            '-d', area, '-i', str(image), '-o', str(dest)], check=True)
+            with dest.open('rb') as ppm:
+                if ppm.readline().strip() != b'P6':
+                    raise ValueError(f'Unexpected OpenJPEG raster in {dest}')
+                dimensions = ppm.readline()
+                while dimensions.startswith(b'#'):
+                    dimensions = ppm.readline()
+                width, height = map(int, dimensions.split())
+                if ppm.readline().strip() != b'255':
+                    raise ValueError(f'Unexpected OpenJPEG sample depth in {dest}')
+                raster = np.memmap(ppm, 'u1', mode='r', offset=ppm.tell(), shape=(height, width, 3))
+            if (width, height) != (r - l, b - t):
+                raise ValueError(f'OpenJPEG crop size mismatch for {image.name}')
+            for key, roofs, window in windows:
+                x, y, X, Y = window
+                found = measure_tile(photo, roofs, window, raster[y - t:Y - t, x - l:X - l])
+                if found:
+                    result[key] = found
+            del raster
+            dest.unlink()
+
+
 def measure(image, destination, packed_tiles=None):
     if packed_tiles is None:
         packed_tiles = packed_world()
@@ -105,49 +193,16 @@ def measure(image, destination, packed_tiles=None):
     with rasterio.open(image, overview_level=1) as photo:
         if photo.crs.to_epsg() != 2169 and not photo.crs.to_wkt().startswith('PROJCS["LUREF / Luxembourg TM"'):
             raise ValueError(f'Unexpected photo CRS {photo.crs}')
-        bounds = sh.box(*photo.bounds)
-        overview = photo.read((1, 2, 3)).transpose(1, 2, 0)
-        for key, packed in packed_tiles.items():
-            x, z = (np.array(divmod(key, 100)) * 1000)
-            tile = sh.box(40000 + x - 80, 149000 - z - 80, 41000 + x + 80, 150000 - z + 80)
-            if not bounds.intersects(tile):
-                continue
-            roofs = list(footprints(gzip.decompress(packed), (x, z)))
-            windows = [p for p in roofs if p is not None and not p.is_empty and bounds.intersects(p)]
-            if not windows:
-                continue
-            window = photo.window(*sh.total_bounds(windows))
-            left = max(0, int(np.floor(window.col_off)))
-            top = max(0, int(np.floor(window.row_off)))
-            right = min(photo.width, int(np.ceil(window.col_off + window.width)))
-            bottom = min(photo.height, int(np.ceil(window.row_off + window.height)))
-            window = Window(left, top, right - left, bottom - top)
-            width, height = right - left, bottom - top
-            if width <= 0 or height <= 0:
-                continue
-            raster = overview[top:bottom, left:right]
-            affine = photo.window_transform(window)
-            inverse = ~affine
-            found = {}
-            for i, roof in enumerate(roofs):
-                if roof is None or roof.is_empty or not bounds.intersects(roof):
-                    continue
-                west, south, east, north = roof.bounds
-                u, v = inverse * (west, north)
-                U, V = inverse * (east, south)
-                cols = np.arange(max(0, int(np.floor(u))), min(width, int(np.ceil(U))))
-                rows = np.arange(max(0, int(np.floor(v))), min(height, int(np.ceil(V))))
-                c, r = np.meshgrid(cols, rows)
-                X, Y = affine * (c + 0.5, r + 0.5)
-                pixels = raster[r, c][sh.contains_xy(roof, X, Y)]
-                pixels = pixels[np.any(pixels != 0, axis=1)]
-                if len(pixels) < 10:
-                    continue
-                value = colour(pixels)
-                if value:
-                    found[i] = value
-            if found:
-                result[key] = found
+        tiles = tile_windows(photo, packed_tiles)
+        if photo.width * photo.height > 540_000_000 and shutil.which('opj_decompress'):
+            measure_large(image, photo, tiles, result)
+        else:
+            overview = photo.read((1, 2, 3)).transpose(1, 2, 0)
+            for key, roofs, window in tiles:
+                x, y, X, Y = window
+                found = measure_tile(photo, roofs, window, overview[y:Y, x:X])
+                if found:
+                    result[key] = found
     tmp = destination.with_suffix('.tmp')
     tmp.write_text(json.dumps(result, separators=(',', ':')))
     tmp.replace(destination)
