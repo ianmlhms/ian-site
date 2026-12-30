@@ -383,7 +383,7 @@ export const pickType = (rng, cls) => {
         ;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vGlow;\nvarying vec3 vUp;\nuniform float uNight, uSnow, uWhite;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n{ float lie = smoothstep(0.45, 0.8, vUp.x + 0.12 * sin(vUp.y * 5.0) * sin(vUp.z * 7.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.80, 0.90), lie * uSnow * uWhite); }')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n{ float lie = smoothstep(0.45, 0.8, vUp.x + 0.12 * sin(vUp.y * 5.0) * sin(vUp.z * 7.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.95, 1.0), lie * uSnow * uWhite); }')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * max(uNight, 0.18) * 1.5;');
     };
     mat.customProgramCacheKey = () => 'luxtraffic-v3';

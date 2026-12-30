@@ -28,7 +28,7 @@ const KEYS = [
   { h: 13, el: 56, sun: c(1.0, 0.96, 0.86), i: 1.05, top: c(0.34, 0.52, 0.78), hor: c(0.72, 0.83, 0.92), amb: c(0.54, 0.66, 0.82), gnd: c(0.36, 0.32, 0.26), fog: c(0.7, 0.82, 0.93), dens: 0.00035, stars: 0, glow: 0.0, moon: 0 },
   { h: 17, el: 32, sun: c(1.0, 0.86, 0.62), i: 1.0, top: c(0.36, 0.5, 0.74), hor: c(0.9, 0.84, 0.76), amb: c(0.5, 0.57, 0.7), gnd: c(0.36, 0.3, 0.22), fog: c(0.86, 0.8, 0.7), dens: 0.0004, stars: 0, glow: 0.3, moon: 0 },
   { h: 18.8, el: 9, sun: c(1.0, 0.64, 0.3), i: 0.92, top: c(0.2, 0.34, 0.64), hor: c(1.0, 0.68, 0.42), amb: c(0.62, 0.58, 0.7), gnd: c(0.46, 0.34, 0.26), fog: c(0.94, 0.7, 0.5), dens: 0.0005, stars: 0, glow: 1.0, moon: 0 },
-  { h: 20.4, el: 1.5, sun: c(1.0, 0.34, 0.26), i: 0.5, top: c(0.12, 0.13, 0.4), hor: c(1.0, 0.46, 0.38), amb: c(0.52, 0.46, 0.7), gnd: c(0.3, 0.22, 0.3), fog: c(0.72, 0.42, 0.5), dens: 0.00055, stars: 0.35, glow: 1.0, moon: 0.2 },
+  { h: 20.4, el: 1.5, sun: c(1.0, 0.44, 0.28), i: 0.5, top: c(0.15, 0.2, 0.46), hor: c(1.0, 0.58, 0.42), amb: c(0.5, 0.5, 0.66), gnd: c(0.3, 0.25, 0.27), fog: c(0.74, 0.52, 0.52), dens: 0.00055, stars: 0.35, glow: 1.0, moon: 0.2 },
   { h: 21.8, el: -12, sun: c(0.6, 0.3, 0.4), i: 0.0, top: c(0.05, 0.07, 0.2), hor: c(0.3, 0.26, 0.44), amb: c(0.2, 0.22, 0.3), gnd: c(0.09, 0.09, 0.13), fog: c(0.13, 0.13, 0.22), dens: 0.0006, stars: 0.8, glow: 0.3, moon: 0.9 },
   { h: 23, el: -22, sun: c(0.4, 0.46, 0.6), i: 0.0, top: c(0.025, 0.035, 0.08), hor: c(0.08, 0.09, 0.15), amb: c(0.17, 0.19, 0.25), gnd: c(0.07, 0.08, 0.1), fog: c(0.07, 0.08, 0.12), dens: 0.0007, stars: 1, glow: 0.0, moon: 1 },
   { h: 29, el: -9, sun: c(0.45, 0.35, 0.5), i: 0.0, top: c(0.025, 0.035, 0.08), hor: c(0.08, 0.09, 0.15), amb: c(0.17, 0.19, 0.25), gnd: c(0.07, 0.08, 0.1), fog: c(0.07, 0.08, 0.12), dens: 0.0007, stars: 1, glow: 0.0, moon: 1 },
@@ -98,7 +98,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.3) }, uSunColor: { value: V() },
     uSkyTop: { value: V() }, uSkyHorizon: { value: V() }, uAmbSky: { value: V() }, uAmbGround: { value: V() },
     uFogColor: { value: V() }, uFogDensity: { value: 0.0004 }, uFogBase: { value: 0 }, uFogHD: { value: 0 }, uFogHF: { value: 0.045 },
-    uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 },
+    uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 }, uMilk: { value: 0 },
     uYear: { value: V() }, uSnow: { value: 0 }, uDay: { value: V() }, uShade: { value: 1 }, uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uTracks: { value: null }, uTrail: { value: V() }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
     uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
   };
@@ -135,13 +135,13 @@ export function createEnv({ noiseTexture, params = {} }) {
     u.uFogDensity.value = kf.dens * cur.fog;
     u.uFogHD.value = cur.hd * (night > 0.5 ? 0.6 : 1); u.uFogHF.value = 0.05;
     u.uCloud.value = cur.cloud; u.uWet.value = cur.wet; u.uRain.value = cur.rain; u.uStars.value = kf.stars * (1 - cur.cloud * 0.9);
-    u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey;
+    u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey; u.uMilk.value = Math.min(1, cur.milk * 1.6);
     u.uYear.value.set(Number(seasonId === 'spring'), Number(seasonId === 'autumn'), Number(seasonId === 'winter'));
     u.uSnow.value = Number(weatherId === 'snow');
     // The ground, the leaves and the grass are painted for a clear morning. This is the light of now in terms of that one.
     const now = ['x', 'y', 'z'].map((k) => u.uAmbSky.value[k] * 0.8 + u.uSunColor.value[k] * 0.42);
     morning = morning || now;
-    u.uDay.value.set(...now.map((v, k) => v / morning[k]));
+    u.uDay.value.set(...grey(now.map((v, k) => v / morning[k]), 0.4));       // the painted ground takes only part of the colour
     u.uShade.value = Math.min(1, (sunS + moonS) * 1.2);
     const far = lerp3(hor, fog, 0.4);
     morningFar = morningFar || far;
@@ -157,7 +157,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
-      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uSnow; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
+      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uMilk; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -197,7 +197,7 @@ export function createEnv({ noiseTexture, params = {} }) {
           vec3 cloudCol = pc * mix(vec3(0.5, 0.55, 0.7), vec3(1.0, 0.98, 0.94) * (0.7 + 0.45 * clamp(uSunDir.y * 2.2, 0.0, 1.0)), lit * 0.8 * (1.0 - uNight));
           cloudCol = mix(cloudCol, cloudCol * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.75 * uNight);
           cloudCol = mix(cloudCol, uSkyHorizon * (0.6 - 0.18 * uRain), uOvercast * 0.65);
-          cloudCol = mix(cloudCol, uSkyHorizon * (0.9 + 0.12 * pc.r), 0.8 * uSnow);      // snow clouds: one pale blanket
+          cloudCol = mix(cloudCol, uSkyHorizon * (0.9 + 0.12 * pc.r), uMilk);      // fog and snow clouds: one pale blanket
           col = mix(col, cloudCol, cl * (0.95 - 0.2 * uCloud) * (1.0 - smoothstep(0.35, 0.0, d.y) * 0.5));
         }
         // stars

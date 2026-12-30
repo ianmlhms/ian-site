@@ -80,8 +80,8 @@ void main(){
    float rows=.5+.5*sin(dot(P,vec2(.80,.60))*7.4);
    rows=mix(rows,.5,smoothstep(30.,90.,dist));
    if(spring>.5) c=mix(c*vec3(.95,1.02,.80),mix(vec3(.52,.70,.33),vec3(.93,.84,.22),smoothstep(.5,.56,broad.b)),corn*.85);
-   if(autumn>.5) c=mix(c*vec3(1.05,.97,.80),vec3(.58,.45,.31)*(.86+.24*rows),corn);
-   if(winter>.5) c=mix(mix(c,light*vec3(1.06,1.03,.80),.55)*.93,vec3(.50,.41,.32)*(.84+.26*rows),corn);
+   if(autumn>.5) c=mix(mix(c*vec3(1.05,.97,.80),light*vec3(1.12,1.06,.66),.3),vec3(.58,.45,.31)*(.86+.24*rows),corn);
+   if(winter>.5) c=mix(mix(c,light*vec3(1.08,1.01,.80),.66)*.93,vec3(.50,.41,.32)*(.84+.26*rows),corn);
    if(wood>0.&&!spruceStand(P)){
      float who=hash(floor(P/9.+broad.rg)),k=light/.41;
      if(spring>.5) c*=mix(vec3(1.),vec3(1.2,1.15,.9),wood*who);
@@ -136,7 +136,8 @@ void main(){
  } else if(kind==11.) {
    // Vines: leaves in summer, gold in autumn, bare shoots on the wires in winter.
    if(spring>.5) c*=vec3(1.1,1.15,.8);
-   if(autumn>.5) c=light*mix(vec3(1.75,1.15,.32),vec3(1.7,.72,.28),step(.7,hash(floor(P/21.))));
+   if(autumn>.5) c=light*mix(vec3(1.75,1.15,.32),vec3(1.7,.72,.28),step(.7,hash(floor(P/21.))))
+     *mix(.55+.8*texture2D(uLeaves,vec2(P.x+P.y,vWorld.y*1.3)*.3).r,.92,smoothstep(30.,110.,dist));
    if(winter>.5){
      float along=(P.x+P.y)*3.1+vWorld.y*1.7;
      if(abs(fract(along)-.5)>.17&&abs(fract(vWorld.y*2.6)-.5)>.06&&dist<90.) discard;
