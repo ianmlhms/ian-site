@@ -253,5 +253,5 @@ Open, paused on 23 December 2026:
 - The summer fair stands on the Glacis on its real dates with "like today", otherwise all summer and in no other season.
 - The material switches with uniforms. Only the bare trees change their shared geometry, so switching keeps no memory (`snow.cjs`).
 - Trees: 2.5 million real ones from the national LiDAR 2024 tree survey (`tree-survey.py`), with height, crown and kind, most of them along roads and in villages. The forest roof takes its height and share of conifers from the same survey. Trees over 13 m have a crown that starts low (`buildRound(…, tall)`), so the edge of a wood is not a row of poles.
-- Roofs: colours measured from the summer 2025 orthophoto (`roof-colours.py`), commune by commune. The rest keeps the painted palette until it is measured. Walls cannot be measured from above: trial in three places failed, they keep the palette.
+- Roofs: colours measured from the summer 2025 orthophoto (`roof-colours.py`), all 100 communes: 234,268 of 244,146 buildings (96 %). The rest, the landmarks and the church roofs keep the painted palette. A roof full of solar panels can come out dark. Walls cannot be measured from above: trial in three places failed, they keep the palette.
 - `starts.cjs` stops at a road grade of 0.149 (limit 0.135). The same before round 6.
