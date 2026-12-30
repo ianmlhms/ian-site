@@ -78,6 +78,10 @@ body.gt #themeFab, body.gt #themePop { display: none !important; }
 html.auth-in .gt .only-out, html:not(.auth-in) .gt .only-in { display: none !important; }
 
 .gt-page { max-width: 1240px; margin: 0 auto; padding: 24px var(--gutter) 56px; }
+/* Large monitors: the whole page grows, and only where it still fits in the height. */
+@media (min-width: 2300px) and (min-height: 1870px) { .gt-page { zoom: 1.2; } }
+@media (min-width: 2900px) and (min-height: 2030px) { .gt-page { zoom: 1.3; } }
+@media (min-width: 3300px) and (min-height: 2180px) { .gt-page { zoom: 1.4; } }
 .gt-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
