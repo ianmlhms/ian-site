@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 import gzip
 import json
+import pickle
 from pathlib import Path
 import sqlite3
 import struct
@@ -44,7 +45,7 @@ def houses(raw, x, z, tree_bytes):
             pos += 2 + vertices * 6
 
 
-def bake(db, commune):
+def bake(db, commune, stage):
     world = json.loads((OUT / 'world.json').read_text())
     bundles = [(OUT / name).read_bytes() for name in world['bundles']]
     streams = {int(k): bundles[i][p:p + n] for k, (i, p, n) in world['tiles'].items()}
@@ -148,12 +149,27 @@ def bake(db, commune):
                                     raw[10002:10004] + kept + np.rint(forest_data).astype('u1').tobytes() +
                                     raw[10004 + tree_bytes:], compresslevel=6, mtime=0)
     print(dict(types), count, 'individual trees in', len(covered), 'tiles', flush=True)
-    pack(world, streams)
+    if stage:
+        temporary = stage.with_suffix('.tmp')
+        temporary.write_bytes(pickle.dumps((world, streams), protocol=5))
+        temporary.replace(stage)
+    else:
+        pack(world, streams)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('gpkg', type=Path)
+    parser.add_argument('gpkg', type=Path, nargs='?')
+    parser.add_argument('--stage', type=Path)
+    parser.add_argument('--apply', type=Path)
     parser.add_argument('--niederanven', action='store_true')
     args = parser.parse_args()
-    bake(args.gpkg, args.niederanven)
+    if args.apply:
+        world, streams = pickle.loads(args.apply.read_bytes())
+        if world != json.loads((OUT / 'world.json').read_text()):
+            raise ValueError('The packed world changed after staging the tree survey')
+        pack(world, streams)
+    elif args.gpkg:
+        bake(args.gpkg, args.niederanven, args.stage)
+    else:
+        parser.error('Supply a GeoPackage or a staged bake with --apply')

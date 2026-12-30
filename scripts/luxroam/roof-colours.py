@@ -137,6 +137,8 @@ def apply(results):
     world = json.loads((OUT / 'world.json').read_text())
     choice = {}
     for path in results:
+        if path.name == 'ortho.json':
+            continue
         for key, roofs in json.loads(path.read_text()).items():
             tile = choice.setdefault(int(key), {})
             for ordinal, value in roofs.items():
