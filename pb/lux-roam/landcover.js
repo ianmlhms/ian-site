@@ -22,6 +22,8 @@ export function scatter(x, z) {
   k = Math.imul(k ^ (k >>> 15), 0x846ca68b);
   return (k ^ (k >>> 16)) >>> 0;
 }
+const lit = (c, k) => c.map((v) => Math.max(0, Math.min(255, v * k)));
+
 export function landClass(tiles) {
   return (x, z) => {
     const mask = tiles.get(Math.floor(x / 1000) * 100 + Math.floor(z / 1000))?.mask;
