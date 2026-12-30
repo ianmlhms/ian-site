@@ -139,7 +139,7 @@ export function buildBush(seed = 1) {
 }
 
 /** A full round crown that starts low on the trunk, as an oak or a lime beside a road. Far away 32 faces do. */
-export function buildRound(seed = 1, far = false, middle = false) {
+export function buildRound(seed = 1, far = false) {
   const rng = rngOf(seed * 6151 + 3);
   const m = createTreeMesh();
   addTrunk(m, 0.55, 0.03, 0.02, 0.013, 0.01, 0.01, rng, far ? 3 : 5);
@@ -153,7 +153,25 @@ export function buildRound(seed = 1, far = false, middle = false) {
     const k = 0.64 + 0.36 * near ** 2, r = (0.35 - 0.05 * d[1]) * k;      // egg shaped: narrow at the top, a flat underside
     return [d[0] * r, d[1] * (d[1] < 0 ? 0.3 : 0.35) * k, d[2] * r];
   };
-  addCrown(m, { cy: 0.63, sprays: far ? 0 : middle ? 6 : 22, size: 0.125, rng, reach, far });
+  addCrown(m, { cy: 0.63, sprays: far ? 0 : 22, size: 0.125, rng, reach, far });
+  return m;
+}
+
+/** The distant round crown uses the same painted leaf spray across three planes. */
+export function buildRoundImpostor(seed = 1) {
+  const m = createTreeMesh();
+  addTrunk(m, 0.55, 0.03, 0.02, 0.013, 0.01, 0.01, rngOf(seed * 6151 + 3), 3);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let i = 0; i < 3; i++) {
+    const angle = i * Math.PI / 3;
+    const points = corners.map(([u, v]) => [u * 0.42 * Math.cos(angle), 0.63 + v * 0.41, u * 0.42 * Math.sin(angle)]);
+    addFace(m, points, {
+      colour: LEAF,
+      at: ([x, y, z]) => unit([x, y - 0.60, z]),
+      k: ([, y]) => Math.max(0.66, Math.min(1.16, 0.91 + (y - 0.63) * 0.65)),
+      leaf: (j) => [corners[j][0] * 0.5 + 0.5, corners[j][1] * 0.5 + 0.5, SPRAY],
+    });
+  }
   return m;
 }
 

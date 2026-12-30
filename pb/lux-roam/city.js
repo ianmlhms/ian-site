@@ -7,7 +7,7 @@ import { createSolidMaterial } from './solid-material.js';
 import { createBuildingMaterial } from './building-material.js';
 import { addBuilding, colourOf, createBuildingMesh, STYLE } from './building-mesh.js';
 import { placeAt, resolvePlaces, styleFor } from './quarters.js';
-import { buildBush, buildRound, buildSpruce } from './tree-models.js';
+import { buildBush, buildRound, buildRoundImpostor, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 import { createFoliage } from './foliage.js';
@@ -68,10 +68,10 @@ function houseGeometry(m) {
 }
 
 const treeGeo = geometry(buildRound(4)),
-  midGeo = geometry(buildRound(4, false, true)),
-  farGeo = geometry(buildRound(4, true)),
+  midGeo = geometry(buildRound(4, true)),
+  farGeo = geometry(buildRoundImpostor(4)),
   spruceGeo = geometry(buildSpruce(2));
-const NEAR = 97, FAR = 205; // metres to the centre of a 125 m cell
+const NEAR = 118, FAR = 280; // metres to the centre of a 125 m cell
 const bushGeo = geometry(buildBush(42));
 export function shrubs(points) {
   const mesh = new T.InstancedMesh(bushGeo, treeMat, points.length);
