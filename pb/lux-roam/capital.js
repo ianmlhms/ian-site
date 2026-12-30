@@ -134,7 +134,9 @@ export function capital(scene, world, day) {
     if (e.bridge && e.name === 'N 1') e.landmark = 'wasserbillig';
   }
   const models = [...meta.models, ...world.sites];
-  if (fairSeason()) models.push({ id: 'fouer', x: 36793, z: 74204, radius: 157 });
+  models.push({ id: 'fouer', x: 36793, z: 74204, radius: 157 });
+  // The fair belongs to the summer. "Like today" keeps to its real dates.
+  const fairOpen = ({ seasonId, seasonMode }) => (seasonMode === 'today' ? fairSeason() : seasonId === 'summer');
   // ACT 2023 includes the train station and museum, absent in the older survey.
   const extra = [
     [37976, 74192, 23],
@@ -181,7 +183,7 @@ export function capital(scene, world, day) {
   }
   function update(s) {
     for (const m of models) {
-      const dist = Math.hypot(s.x - m.x, s.z - m.z) - m.radius;
+      const dist = m.id === 'fouer' && !fairOpen(day.env.state) ? Infinity : Math.hypot(s.x - m.x, s.z - m.z) - m.radius;
       const mesh = active.get(m.id);
       if (dist < (m.bridge ? 730 : 560)) {
         wanted.add(m.id);

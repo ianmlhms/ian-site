@@ -21,7 +21,7 @@ const HEDGES = [0x4f7a41, 0x5b8447, 0x456f43, 0x6b8a48],
   RAILS = [0x3d4346, 0x5b6468, 0x2f4a3b],
   BLOSSOMS = [0xc93a4b, 0xdd86a6, 0xe5b93b, 0xe9e4da],
   LIDS = [0x2c5f9e, 0x3f7a42, 0x7a4f32, 0x2d2f31];
-export const KIND = Object.freeze({ plain: 0, leaves: 7, flowers: 8, masonry: 9 });
+export const KIND = Object.freeze({ plain: 0, leaves: 10, flowers: 8, masonry: 9 });
 const channels = (tint) => [tint >> 16, (tint >> 8) & 255, tint & 255];
 const footway = (e) => (e.flags & 3 ? (e.kind <= 4 ? 1.85 : 1.43) + 0.75 : 0.7);
 

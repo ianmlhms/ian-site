@@ -103,6 +103,9 @@
       <symbol id="i-sound" viewBox="0 0 24 24">
         <path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14" />
       </symbol>
+      <symbol id="i-sky" viewBox="0 0 24 24">
+        <path d="M7 19a4 4 0 1 1 .6-8A5.5 5.5 0 0 1 18 12.5a3.3 3.3 0 0 1-.5 6.5ZM12.5 3v1.5M6 5.5l1 1M19 5.5l-1 1" />
+      </symbol>
       <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6" /></symbol>
       <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m4-4-4 4-4-4" /></symbol>
       <symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
@@ -138,6 +141,7 @@
         <datalist id="places"></datalist>
         <div class="sub"><span id="carLabel"></span><span id="length"></span></div>
         <div id="cars" role="group" aria-labelledby="carLabel"></div>
+        <div><div id="skies"></div></div>
         <div class="actions">
           <button type="button" id="resume" hidden></button>
           <button type="submit" id="go" disabled>
@@ -166,6 +170,9 @@
         <button id="cam">
           <svg><use href="#i-camera" /></svg>
         </button>
+        <button id="sky" aria-expanded="false" aria-controls="skyPanel">
+          <svg><use href="#i-sky" /></svg>
+        </button>
         <button id="audio">
           <svg><use href="#i-sound" /></svg>
         </button>
@@ -173,6 +180,7 @@
           <svg><use href="#i-pause" /></svg>
         </button>
       </div>
+      <div class="glass" id="skyPanel" hidden></div>
       <canvas id="map" role="button" tabindex="0" width="520" height="520"></canvas>
       <div class="glass" id="speed">
         <div id="signal" role="img" hidden>

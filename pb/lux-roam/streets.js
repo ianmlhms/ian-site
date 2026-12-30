@@ -348,6 +348,20 @@ function nextFootway(world, e, n, side, detail) {
   if (!clear(world, ...at(u, next.w + wide), next) || !clear(world, ...at(u, next.w + 0.36), next, -0.06)) return null;
   return { e: next, wide, end: (v, y) => at(first ? 0 : next.len, next.w + v, y) };
 }
+// The shader knows the colour of a road. Its corners carry the lane they lie in (red, 32 to a lane),
+// the way across (green) and how much traffic clears the snow (blue).
+const CLEARED = [250, 240, 220, 175, 150, 95, 60, 40, 60, 25],
+  NARROW = 3.3; // m, half of a road on which everybody drives in the middle
+function carriageway(e) {
+  const marks = e.w > NARROW || e.one ? lines(e).map((l) => l.o) : [],
+    lanes = marks.length || e.one ? Math.max(e.one ? 1 : 2, e.lanes) : 1;
+  let left = Math.min(...marks),
+    right = Math.max(...marks);
+  if (!(right - left > 2)) [left, right] = lanes > 1 || e.one ? [-e.w, e.w] : [-1.6, 1.6];
+  const wide = (right - left) / lanes,
+    place = (v) => Math.max(0, Math.min(255, 32 * ((v - left) / wide + 1)));
+  return { lanes: [[place(-e.w), 0, CLEARED[e.kind]], [place(e.w), 255, CLEARED[e.kind]]], kind: e.flags & 128 ? 13 : 12 };
+}
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
   const f = frame(e, detail);
@@ -368,6 +382,13 @@ export function street(batch, tube, world, e, detail) {
   function loft(l, r, tint, start, end) {
     if (end - start <= 0.025) return;
     const cut = split(start, end);
+    if (!cut && tint.lanes) {
+      const p = [at(start, l[0]), at(start, r[0]), at(end, r[0]), at(end, l[0])],
+        [left, right] = tint.lanes;
+      batch.blend([p[0], p[1], p[2]], [left, right, right], tint.kind);
+      batch.blend([p[0], p[2], p[3]], [left, right, left], tint.kind);
+      return;
+    }
     if (!cut) {
       batch.quad(at(start, l[0], l[1]), at(start, r[0], r[1]), at(end, r[0], r[2]), at(end, l[0], l[2]), tint);
       return;
@@ -438,8 +459,7 @@ export function street(batch, tube, world, e, detail) {
     tube.add(e, f, world, shared);
     return;
   }
-  const asphalt = e.flags & 128 ? 0x877f79 : ASPHALT;
-  strip(-w, w, asphalt);
+  strip(-w, w, carriageway(e));
   if (!detail) return;
   const leftCut = a.degree > 2 ? Math.min(len * 0.5, a.w + 1) : 0,
     rightCut = b.degree > 2 ? Math.min(len * 0.5, b.w + 1) : 0;

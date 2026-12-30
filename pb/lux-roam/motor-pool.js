@@ -371,28 +371,30 @@ export const pickType = (rng, cls) => {
   };
   const paintPool = (type) => (type === 'van' || type === 'truck' ? PAINT_VAN : type === 'taxi' ? PAINT_TAXI : type === 'rgtr' ? PAINT_RGTR : type === 'avl' ? PAINT_WHITE : PAINT);
 
-  function makeMaterial(nightU) {
+  function makeMaterial(uniforms, white) {
     const mat = new T.MeshLambertMaterial({ vertexColors: true });
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uNight = nightU;
+      Object.assign(sh.uniforms, { uNight: uniforms.uNight, uSnow: uniforms.uSnow, uWhite: { value: white } });
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nattribute vec3 iBody;\nattribute vec4 iSus;\nattribute vec2 iDim;\nvarying float vGlow;')
-        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * mix(vec3(1.0), iBody, aMark.x);\nvGlow = aMark.y;')
+        .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nattribute vec3 iBody;\nattribute vec4 iSus;\nattribute vec2 iDim;\nvarying float vGlow;\nvarying vec3 vUp;')
+        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * mix(vec3(1.0), iBody, aMark.x);\nvGlow = aMark.y;\nvUp = vec3(normalize(normal).y, position.xz);')
         /* suspension: the body is warped by the vertical offsets of its four wheels (front left / right, rear left / right) so every wheel rests on the road even where the surface is not one plane (a rigid body cannot) */
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float su = clamp(position.x / iDim.x * 0.5 + 0.5, 0.0, 1.0); float sv = clamp(position.z / iDim.y * 0.5 + 0.5, 0.0, 1.0); transformed.y += mix(mix(iSus.x, iSus.y, su), mix(iSus.z, iSus.w, su), sv); }')
         ;
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uNight * 1.5;');
+        .replace('#include <common>', '#include <common>\nvarying float vGlow;\nvarying vec3 vUp;\nuniform float uNight, uSnow, uWhite;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n{ float lie = smoothstep(0.45, 0.8, vUp.x + 0.12 * sin(vUp.y * 5.0) * sin(vUp.z * 7.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.80, 0.90), lie * uSnow * uWhite); }')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * max(uNight, 0.18) * 1.5;');
     };
-    mat.customProgramCacheKey = () => 'luxtraffic-v2';
+    mat.customProgramCacheKey = () => 'luxtraffic-v3';
     return mat;
   }
 
 // Give each body type its own small instance buffer. A bus never pays
 // the vertex cost of rendering all the other models.
-export function trafficModels(scene,capacity){
- const types=new Map(),material=makeMaterial({value:.18});
+/** `white`: how much of the snow stays on the roofs, all of it on parked cars. */
+export function trafficModels(scene,capacity,uniforms,white){
+ const types=new Map(),material=makeMaterial(uniforms,white);
  const dummy=new T.Object3D();
  const shadow=new T.InstancedMesh(new T.CircleGeometry(1,14),new T.MeshBasicMaterial({color:0x151d27,opacity:.38,transparent:true,depthWrite:false}),capacity);
  shadow.frustumCulled=false;shadow.count=0;scene.add(shadow);

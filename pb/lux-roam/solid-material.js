@@ -9,8 +9,9 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float; varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist;
   ${PAINT_LIGHT_GLSL}
-  void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 c = paintLightW(vC * (1.0 - 0.2 * uWet), N, mix(1.0, 0.8, uCloud * 0.6), 1.15, vWorld); gl_FragColor = vec4(applyFogW(pow(c, vec3(0.97)), vDist, vWorld.y), 1.0); }
+  void main(){ vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 c = paintLightW(snowCoat(vC * (1.0 - 0.2 * uWet), N, vWorld), N, mix(1.0, 0.8, uCloud * 0.6), 1.15, vWorld); gl_FragColor = vec4(applyFogW(pow(c, vec3(0.97)), vDist, vWorld.y), 1.0); }
 `;
-export function createSolidMaterial(env) {
-  return new THREE.ShaderMaterial({ uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
+/** `clean`: snow never lies on it (a car that is driven). */
+export function createSolidMaterial(env, clean = false) {
+  return new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, ...(clean && { uSnow: { value: 0 } }) }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
 }

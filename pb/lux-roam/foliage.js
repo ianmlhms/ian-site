@@ -1,12 +1,15 @@
 // Leaves for the trees, bushes and the forest roof: painted dabs on the crown,
 // a ragged outline instead of straight facets, and light that shines through.
+// The season and the snow are uniforms, only the bare wood of winter has its own models.
 import { createRng } from './noise.js';
+import { COMMON_UNIFORMS_GLSL, LAMP_GLSL } from './light-glsl.js';
 const T = THREE;
 const SIZE = 256;
 
-function sheet(renderer, draw, wrap) {
+function sheet(renderer, draw, wrap, width = SIZE) {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = SIZE;
+  cv.width = width;
+  cv.height = SIZE;
   draw(cv.getContext('2d'));
   const t = new T.CanvasTexture(cv);
   t.wrapS = t.wrapT = wrap;
@@ -60,31 +63,119 @@ const spray = (g) => {
   }
 };
 
+// Bare wood for the winter, two pictures side by side: a branch with its twigs, growing up from the
+// middle of the lower edge, and a whole tree for far away. Red is the light, green the snow on top.
+const twigs = (g) => {
+  const rng = createRng(12);
+  const strokes = [];
+  function grow(x, y, angle, length, width, depth) {
+    const bend = (rng() - 0.5) * 0.35,
+      mx = x + Math.cos(angle) * length * 0.5,
+      my = y - Math.sin(angle) * length * 0.5,
+      X = mx + Math.cos(angle + bend) * length * 0.5,
+      Y = my - Math.sin(angle + bend) * length * 0.5;
+    strokes.push([x, y, mx, my, X, Y, width]);
+    if (!depth) return;
+    const n = depth > 1 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const side = i === 2 ? 0.12 : i ? -1 : 1,
+        from = i === 2 ? 1 : 0.45 + 0.4 * rng();
+      grow(x + (X - x) * from, y + (Y - y) * from, angle + bend + side * (0.42 + 0.3 * rng()), length * (0.6 + 0.16 * rng()), Math.max(1.5, width * 0.64), depth - 1);
+    }
+  }
+  function print(left, right) {
+    g.save();
+    g.beginPath();
+    g.rect(left, 0, right - left, SIZE);
+    g.clip();
+    g.lineCap = 'round';
+    for (const [paint, k, up] of [[(w) => `rgb(${100 + (w < 3 ? 50 : 0)},0,0)`, 1, 0], [() => 'rgb(150,255,0)', 0.62, 0.3]])
+      for (const [x, y, mx, my, X, Y, w] of strokes) {
+        // Snow only stays on wood that lies.
+        if (up && Math.abs(X - x) < 0.35 * Math.abs(Y - y)) continue;
+        g.strokeStyle = paint(w);
+        g.lineWidth = w * k;
+        g.beginPath();
+        g.moveTo(left + x, y - up * w);
+        g.quadraticCurveTo(left + mx, my - up * w, left + X, Y - up * w);
+        g.stroke();
+      }
+    g.restore();
+    strokes.length = 0;
+  }
+  g.clearRect(0, 0, 2 * SIZE, SIZE);
+  grow(SIZE / 2, SIZE, Math.PI / 2, SIZE * 0.34, 6, 4);
+  print(0, SIZE);
+  // The whole tree: a trunk and limbs that rise and spread.
+  strokes.push([128, 256, 128, 200, 129, 150, 9], [129, 150, 129, 110, 131, 66, 5]);
+  for (let i = 0; i < 11; i++) {
+    const y = 176 - i * 10.5,
+      side = i % 2 ? 1 : -1,
+      steep = 0.42 + i * 0.075;
+    grow(129, y, side > 0 ? steep : Math.PI - steep, 50 - i * 2, 4.4, 3);
+  }
+  print(SIZE, 2 * SIZE);
+};
+
 const VERTEX = `
 attribute vec3 color; attribute vec3 aLeaf;
-varying vec3 vN,vC,vTint,vView; varying vec3 vLeaf; varying float vFog;
+varying vec3 vN,vC,vTint,vView,vGlow; varying vec3 vLeaf; varying float vFog;
 uniform float uFogDensity;
+uniform vec3 uYear;
+float hash(vec2 p){ return fract(sin(dot(fract(p*.0137),vec2(127.1,311.7)))*4375.85); }
 void main(){
   mat4 M=modelMatrix*instanceMatrix;
   vec3 size=vec3(length(M[0].xyz),length(M[1].xyz),length(M[2].xyz));
-  vec4 wp=M*vec4(position,1.);
-  vN=normalize(mat3(M)*(normal/(size*size)));
+  vec3 p=position;
   vC=color; vLeaf=aLeaf;
   vTint=instanceColor;
+  vGlow=vec3(.24,.33,.06);
+  // One tree is not like the next: who it is decides about blossom, colour and bare wood.
+  float who=hash(M[3].xz),tone=hash(M[3].zx+31.);
+  bool bush=size.y<3.;
+  if(aLeaf.z>.5&&aLeaf.z<2.5){
+    vec3 leaf=vec3(.27,.42,.16);
+    if(uYear.x>.5){
+      leaf=mix(vec3(.33,.50,.15),vec3(.43,.55,.21),tone);
+      if(bush?who<.16:who<.17&&size.y<11.) leaf=bush?vec3(.74,.64,.12):tone<.5?vec3(.76,.68,.67):vec3(.74,.52,.58);
+    }else if(uYear.y>.5){
+      leaf=who<.16?vec3(.36,.42,.14):who<.45?vec3(.60,.49,.15):who<.72?vec3(.60,.35,.12):who<.88?vec3(.50,.21,.10):vec3(.43,.29,.15);
+      leaf*=.88+.24*tone;
+      // The top turns first.
+      leaf=mix(leaf,vec3(.40,.43,.14),(1.-smoothstep(.45,.85,p.y+.25*tone))*.45);
+      if(bush&&who<.4) leaf=vec3(.27,.37,.16);
+    }else if(uYear.z>.5){
+      // Only evergreen bushes keep a crown.
+      leaf=vec3(.20,.31,.16);
+      if(who>.42) p=vec3(0.);
+    }
+    vC=color/vec3(.27,.42,.16)*leaf;
+    vGlow=leaf*vec3(.6,.55,.28);
+  }else if(aLeaf.z>3.5&&aLeaf.z<4.5&&bush&&who<=.42) p=vec3(0.);
+  else if(aLeaf.z>2.5&&aLeaf.z<3.5&&uYear.z>.5) vC*=vec3(.84,.90,.98);
+  vec4 wp=M*vec4(p,1.);
+  vN=normalize(mat3(M)*(normal/(size*size)));
   vView=cameraPosition-wp.xyz;
   vec4 mv=viewMatrix*wp;
   vFog=1.-exp2(-1.4427*uFogDensity*uFogDensity*dot(mv.xyz,mv.xyz));
   gl_Position=projectionMatrix*mv;
 }`;
 const FRAGMENT = `
-uniform sampler2D uCover,uSpray;
-uniform vec3 uFogColor,uSunDir;
-varying vec3 vN,vC,vTint,vView; varying vec3 vLeaf; varying float vFog;
+uniform sampler2D uCover,uSpray,uTwigs;
+varying vec3 vN,vC,vTint,vView,vGlow; varying vec3 vLeaf; varying float vFog;
+${COMMON_UNIFORMS_GLSL}
+${LAMP_GLSL}
 void main(){
   vec3 N=normalize(vN),V=normalize(vView),c=vC;
-  float far=smoothstep(35.,130.,length(vView));
+  float far=smoothstep(35.,130.,length(vView)),snow=0.;
   if(vLeaf.z<.5){
     c*=.62+.5*max(0.,dot(N,uSunDir));
+    snow=.4*smoothstep(.3,.9,N.x)+smoothstep(.4,.7,N.y);
+  }else if(vLeaf.z>3.5){
+    vec4 s=texture2D(uTwigs,vLeaf.xy);
+    if(s.a<mix(.5,.22,far)) discard;
+    c*=(.55+1.05*s.r)*(.82+.38*smoothstep(-.5,.9,dot(N,uSunDir)));
+    snow=smoothstep(.2,.6,s.g/max(s.a,.01))*.95+.22*far;
   }else{
     float tone;
     if(vLeaf.z<1.5){
@@ -102,30 +193,34 @@ void main(){
       float comb=abs(fract(vLeaf.x)-.5)*2.,fine=abs(fract(vLeaf.x*4.3+vLeaf.y*2.)-.5)*2.;
       if(vLeaf.y<mix(.2*comb+.09*fine,.1,far)) discard;
       tone=mix(.36+.3*fine+.22*(1.-comb)*(1.-vLeaf.y),.58,far);
+      // Snow bends the branches: white along each of them, green in between.
+      snow=smoothstep(.30,.62,(1.-comb)*.62+.35*(1.-vLeaf.y)+.14*fine);
     }
     float sun=dot(N,uSunDir);
     float lit=smoothstep(-.35,.95,sun);
     // Leaves with the sun behind them glow.
-    float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35;
+    float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35*uShade;
     vec3 shade=vec3(.80,.94,1.04),light=vec3(1.58,1.54,1.26);
     c*=mix(shade,light,lit)*(.62+.72*tone)*vTint;
-    c+=vec3(.24,.33,.06)*through*tone;
+    c+=vGlow*through*tone;
+    if(vLeaf.z<2.5) snow=smoothstep(.25,.75,N.y+(tone-.5)*.9);
+    snow*=.80+.2*lit;
   }
+  if(uSnow>0.) c=mix(c,vec3(.82,.86,.92)*(.80+.24*smoothstep(-.4,.9,dot(N,uSunDir))),clamp(snow,0.,1.)*uSnow*.92);
+  c=c*uDay+c*lampLight(cameraPosition-vView,N);
   gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
 }`;
 
 export function createFoliage(renderer, env) {
-  const { uFogColor, uFogDensity, uSunDir } = env.uniforms;
   const leaves = sheet(renderer, cover, T.RepeatWrapping);
   return {
     leaves,
     material: new T.ShaderMaterial({
       uniforms: {
-        uFogColor,
-        uFogDensity,
-        uSunDir,
+        ...env.uniforms,
         uCover: { value: leaves },
         uSpray: { value: sheet(renderer, spray, T.ClampToEdgeWrapping) },
+        uTwigs: { value: sheet(renderer, twigs, T.ClampToEdgeWrapping, 2 * SIZE) },
       },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,

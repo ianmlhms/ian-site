@@ -12,6 +12,8 @@ import { createSound } from './sound.js';
 import { drawMap } from './map.js';
 import { garage } from './garage.js';
 import { solids } from './collisions.js';
+import { createSnow } from './snow.js';
+import { skyMenu } from './sky-menu.js';
 import { navigation } from './navigation.js';
 import { departure, pose } from './departures.js';
 import { lang, t } from './i18n.js';
@@ -35,6 +37,7 @@ for (const [id, k] of Object.entries({
   cam: 'camera',
   map: 'map',
   swap: 'swap',
+  sky: 'weather',
 })) {
   $(id).title = t[k];
   $(id).setAttribute('aria-label', t[k]);
@@ -45,7 +48,8 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(62, 1, 0.21, 1350);
 scene.background = new T.Color(0xbde2ef);
 scene.fog = new T.FogExp2(0xcbe3ec, 0.0021);
-scene.add(new T.HemisphereLight(0xfffaf0, 0xcac1b2, 1.8));
+const dome = new T.HemisphereLight(0xfffaf0, 0xcac1b2, 1.8);
+scene.add(dome);
 const sun = new T.DirectionalLight(0xffedd5, 2.1);
 sun.position.set(45, 70, 25);
 scene.add(sun);
@@ -70,7 +74,7 @@ const day = paintedDay(scene, renderer);
 await rest();
 const land = landscape(scene, world, day);
 await rest();
-const ai = traffic(scene, world, land.transport);
+const ai = traffic(scene, world, land.transport, day.env);
 const collider = solids(world, land, ai);
 const nav = navigation(world);
 const sound = createSound();
@@ -127,8 +131,10 @@ const car = createCar({
   },
 });
 const s = car.state,
-  model = createCarModel({ material: day.solid, groundAt: (x, z) => ground.height(x, z) + 0.07 });
+  model = createCarModel({ material: day.bodywork, groundAt: (x, z) => ground.height(x, z) + 0.07 });
 scene.add(model.group);
+const snow = createSnow(scene, day.env, model);
+const skies = skyMenu(day.env, () => paint(0));
 const chase = createChaseCamera(
   ground,
   (x, z, r, y) => collider.solid(x, z, r, y) || ai.collide(x, z, r, y, true),
@@ -162,6 +168,7 @@ function spawn(a, b, point) {
 }
 function pause(value) {
   playing = !value;
+  skies.close();
   input.setBlocked(value);
   $('menu').hidden = !value;
   $('hud').hidden = value;
@@ -185,6 +192,7 @@ function action(key) {
     $('map').classList.toggle('big');
     mapTime = 0;
   }
+  if (key === 'time' || key === 'weather') skies.toggle();
   if (key === 'camera') {
     mode = (mode + 1) % 3;
     chase.snap(s);
@@ -458,6 +466,9 @@ function display(dt, draw = true) {
     mapTime = elapsed + 0.085;
   }
 }
+const tint = new T.Color();
+// A road with enough traffic to keep the snow off its lanes.
+const cleared = () => s.onRoad && previousRoad?.kind < 5;
 function paint(dt) {
   const menu = !$('menu').hidden;
   if (menu && innerWidth > 720 && innerHeight > 560)
@@ -512,7 +523,16 @@ function paint(dt) {
     camera.updateProjectionMatrix();
   }
   day.update(camera, elapsed, quality);
-  model.apply(s, dt, { head: Number(world.tunnelRoof(s.x, s.z) > s.y + 2), night: 0 });
+  // The things with the plain Three.js light follow the hour as well.
+  const { uDay, uShade, uLampPos, uLampDir, uLampOn } = day.env.uniforms;
+  dome.color.setHex(0xfffaf0).multiply(tint.setRGB(...uDay.value));
+  dome.groundColor.setHex(0xcac1b2).multiply(tint);
+  sun.color.setHex(0xffedd5).multiply(tint).multiplyScalar(uShade.value);
+  if (day.env.state.night > 0.05) land.furniture.light(camera.position, day.env.uniforms.uPools.value);
+  const covered = world.tunnelRoof(s.x, s.z) > s.y + 2;
+  model.apply(s, dt, { head: covered ? 1 : uLampOn.value, night: 0 });
+  model.headlight(s, uLampPos.value, uLampDir.value);
+  snow.update(renderer, camera, s, dt, { deep: cleared() ? 0.35 : 1, covered });
   ai.draw(elapsed);
   renderer.render(scene, camera);
 }
@@ -528,7 +548,7 @@ function render(dt) {
 }
 function advance(dt, draw = true) {
   if (!playing) return;
-  const drive = input.read(),
+  const drive = { ...input.read(), gripScale: day.env.gripScale(cleared()) },
     hits = s.hits;
   reference = s.y - 0.42;
   bearing = s.heading;
@@ -568,7 +588,7 @@ function frame(now) {
       if (fps < 42 && quality > 0.7) {
         quality = Math.max(0.7, quality * 0.8);
         camera.far = quality < 0.85 ? 610 : 850;
-        scene.fog.density = quality < 0.85 ? 0.0035 : 0.0026;
+        day.haze = quality < 0.85 ? 0.0035 : 0.0026;
         resize();
       }
       stamp = now;
@@ -598,6 +618,7 @@ if (new URLSearchParams(location.search).has('test')) {
     camera,
     renderer,
     day,
+    snow,
     car,
     model,
     ai,

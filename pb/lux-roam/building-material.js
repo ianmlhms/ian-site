@@ -256,6 +256,7 @@ const FRAGMENT = `
           float plants = step(-0.02, fly) * step(fly, 0.2 + 0.12 * h1(floor(vInfo.x * 11.0) + row));
           vec2 dot2 = floor(vec2(vInfo.x, v) * 15.0);
           vec3 bloom = h2(dot2) > 0.52 ? (k1 < 0.5 ? vec3(0.83, 0.13, 0.17) : k1 < 0.8 ? vec3(0.90, 0.42, 0.58) : vec3(0.95, 0.90, 0.88)) : vec3(0.23, 0.42, 0.17);
+          if (uYear.z > 0.5) bloom = vec3(0.24, 0.32, 0.22);              // heather, not geraniums
           albedo = mix(albedo, bloom, box * plants);
           albedo = mix(albedo, vec3(0.42, 0.27, 0.18), box * step(-0.17, fly) * step(fly, -0.02));
           float lit = step(0.55, h2(vec2(fi + row * 3.0, seed * 7.0)));
@@ -310,6 +311,13 @@ const FRAGMENT = `
       albedo = mix(albedo, vec3(0.2, 0.3, 0.14), smoothstep(0.55, 0.85, grain) * 0.3 * (1.0 - N.y));
     } else {                                                        // the flat roof: tar and gravel
       albedo = vC * (0.8 + 0.4 * grain);
+    }
+    if (uSnow > 0.01 && kind > 0.5) {
+      // A thick blanket on every roof. Close by the rows of the tiles show in it, and here and there a thin place.
+      N.y = abs(N.y);
+      float rows = step(kind, 1.5) * (1.0 - smoothstep(20.0, 70.0, vDist)) * (0.5 + 0.5 * sin(vInfo.y * 29.9));
+      float thin = 0.45 * smoothstep(0.56, 0.74, grain * 0.6 + grain2 * 0.4);
+      albedo = mix(albedo, SNOW * (0.96 + 0.08 * grain2 - 0.05 * rows), snowCover(N, P) * (1.0 - thin));
     }
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
     vec3 col = paintLightW(albedo * (1.0 - 0.2 * uWet), N, sunMul, 1.15, P);

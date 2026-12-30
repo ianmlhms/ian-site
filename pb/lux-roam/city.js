@@ -7,7 +7,7 @@ import { createSolidMaterial } from './solid-material.js';
 import { createBuildingMaterial } from './building-material.js';
 import { addBuilding, colourOf, createBuildingMesh, STYLE } from './building-mesh.js';
 import { placeAt, resolvePlaces, styleFor } from './quarters.js';
-import { buildBush, buildRound, buildSpruce } from './tree-models.js';
+import { buildBare, buildBareBush, buildBush, buildRound, buildSpruce } from './tree-models.js';
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 import { createFoliage } from './foliage.js';
@@ -17,7 +17,7 @@ const T = THREE;
 let treeMat; // one material for all trees, made with the light of the day
 export function paintedDay(scene, renderer) {
   const textures = createPaintTextures(renderer, 'low');
-  const env = createEnv({ noiseTexture: textures.noise, params: { time: 'morning', weather: 'clear' } });
+  const env = createEnv({ noiseTexture: textures.noise, params: Object.fromEntries(new URLSearchParams(location.search)) });
   env.uniforms.uSkyPaint.value = textures.sky;
   scene.add(env.sky);
   const material = createBuildingMaterial(env, textures.noise);
@@ -25,14 +25,16 @@ export function paintedDay(scene, renderer) {
   treeMat = foliage.material;
   return {
     solid: createSolidMaterial(env),
+    bodywork: createSolidMaterial(env, true),
+    haze: scene.fog.density, // on a clear day
     material,
     textures,
     leaves: foliage.leaves,
     env,
     update(camera, t, quality) {
       env.update(0, camera, t);
-      env.uniforms.uFogDensity.value = scene.fog.density;
-      env.uniforms.uFogColor.value.set(0.8, 0.89, 0.92);
+      env.setHaze(scene.fog, this.haze);
+      dress(env.state.seasonId === 'winter');
       material.uniforms.uDetail.value = quality < 0.8 ? 0.5 : 1;
     },
   };
@@ -72,6 +74,22 @@ const treeGeo = geometry(buildRound(4)),
   spruceGeo = geometry(buildSpruce(2));
 const FAR = 90; // m
 const bushGeo = geometry(buildBush(42));
+// All trees share these models. In winter the models lose their leaves, not the trees.
+const wardrobe = [
+  [treeGeo, buildRound(4), buildBare(4)],
+  [farGeo, buildRound(4, true), buildBare(4, true)],
+  [bushGeo, buildBush(42), buildBareBush(42)],
+].map(([shown, ...models]) => [shown, ...models.map(geometry)]);
+let isBare = false;
+function dress(bare) {
+  if (bare === isBare) return;
+  isBare = bare;
+  for (const [shown, leafy, wood] of wardrobe) {
+    const { attributes, index } = bare ? wood : leafy;
+    for (const [name, values] of Object.entries(attributes)) shown.setAttribute(name, values);
+    shown.setIndex(index);
+  }
+}
 export function shrubs(points) {
   const mesh = new T.InstancedMesh(bushGeo, treeMat, points.length);
   const m = new T.Matrix4(),

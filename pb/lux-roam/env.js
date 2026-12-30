@@ -1,17 +1,22 @@
 /* Sky, sun / moon, fog and weather: one set of shared uniforms that every material reads, a sky dome with animated clouds, a moon and stars, the car's
- * headlight, and the player-choosable time of day and weather (menu + in-game keys; Random is the default and the choice is stored). The weather only
- * changes how the world LOOKS and how much grip the road gives.
+ * headlight, and the player-choosable season, time of day and weather (menu + in the game; Random is the default and the choice is stored). They only
+ * change how the world LOOKS and how much grip the road gives.
+ *   seasons:  spring, summer, autumn, winter, or the one of today's date
  *   times:    dawn, morning, noon, evening, dusk (a low red sun, violet sky: NOT dark), night (moonlight + stars + the headlights)
- *   weather:  clear, cloudy, fog (milky valley mist), rain (slate sky, wet tarmac)
- * Adapted from the MTB engine (pb/mtb/env.js): the season is gone (Luxembourg has one look the whole year round) and the bike lamp became the
- * headlight of the car. */
+ *   weather:  clear, cloudy, fog (milky valley mist), rain (slate sky, wet tarmac), snow (falls and lies, only in winter)
+ * Adapted from the MTB engine (pb/mtb/env.js): the bike lamp became the headlight of the car. */
 const THREE = window.THREE;
 
 export const TIME_PRESETS = Object.freeze({ dawn: 6.5, morning: 9, noon: 13, evening: 18.8, dusk: 20.4, night: 23 });
-export const WEATHER_IDS = Object.freeze(['clear', 'cloudy', 'fog', 'rain']);
-const STORE = Object.freeze({ time: 'pb_luxroam_time', weather: 'pb_luxroam_weather' });
+export const WEATHER_IDS = Object.freeze(['clear', 'cloudy', 'fog', 'rain', 'snow']);
+export const SEASON_IDS = Object.freeze(['spring', 'summer', 'autumn', 'winter']);
+const STORE = Object.freeze({ season: 'pb_luxroam_season', time: 'pb_luxroam_time', weather: 'pb_luxroam_weather' });
 const RANDOM_TIMES = ['morning', 'noon', 'noon', 'evening', 'dawn', 'dusk'];             // night is choosable but not random
 const RANDOM_WEATHER = ['clear', 'clear', 'clear', 'cloudy', 'fog', 'rain'];
+const RANDOM_WINTER = ['snow', 'snow', 'snow', 'clear', 'cloudy', 'fog'];
+const PLAIN = Object.freeze({ season: 'summer', time: 'morning', weather: 'clear' });      // ?test: the same picture every time
+const GRIP = Object.freeze({ rain: 0.9, snow: 0.86 });
+const SNOW_LANE = 0.8;                                                                  // grip on a small road or off the road, where more snow lies
 const MOON_DIR = Object.freeze({ az: Math.PI * 0.8, el: 42 });
 const MOON_COLOR = Object.freeze([0.4, 0.46, 0.6]);     // pale blue-grey moonlight, not saturated blue (reviewer: night was too blue)
 
@@ -34,7 +39,18 @@ const WEATHER = Object.freeze({
   cloudy: { cloud: 1, sun: 0.14, fog: 0.55, grey: 0.62, dim: 0.95, wet: 0.08, rain: 0, amb: 1.75, hd: 0, milk: 0 },           // clear air, a flat grey-white sky, soft shadows: no haze at all
   fog: { cloud: 0.8, sun: 0.1, fog: 48, grey: 0.75, dim: 0.97, wet: 0.35, rain: 0, amb: 1.7, hd: 0.03, milk: 0.9 },       // soft white volume between the trunks: near things crisp, each tree row paler, the far ones gone
   rain: { cloud: 1, sun: 0.12, fog: 4.2, grey: 0.82, dim: 0.6, wet: 1, rain: 1, amb: 1.45, hd: 0.0012, milk: 0.1 },
+  snow: { cloud: 0.6, sun: 0.72, fog: 1, grey: 0.3, dim: 1, wet: 0.2, rain: 0, amb: 1.25, hd: 0, milk: 0.5 },       // a pale sun through thin clouds: the snow keeps soft blue shadows
 });
+
+/* How much thicker than on a clear day the haze over the land is. */
+const HAZE = Object.freeze({ clear: 1, cloudy: 1, fog: 4.2, rain: 1.7, snow: 1.5 });
+const CLEAR_HAZE = [0.8, 0.89, 0.92];
+
+/** The season of a date in Luxembourg, also for a player abroad. */
+export function seasonOf(date = new Date()) {
+  const month = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Luxembourg', month: 'numeric' }).format(date));
+  return SEASON_IDS[Math.floor(((month + 9) % 12) / 3)];
+}
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -55,7 +71,7 @@ function keyAt(hour) {
 }
 
 function readChoice(key, ids, fallback) {
-  try { const v = localStorage.getItem(key); if (v === 'random' || ids.includes(v)) return v; } catch (error) { console.warn('[luxdrive] storage blocked', error); }
+  try { const v = localStorage.getItem(key); if (ids.includes(v)) return v; } catch (error) { console.warn('[luxdrive] storage blocked', error); }
   return fallback;
 }
 function writeChoice(key, value) {
@@ -63,13 +79,18 @@ function writeChoice(key, value) {
 }
 
 export function createEnv({ noiseTexture, params = {} }) {
-  const timeIds = Object.keys(TIME_PRESETS);
-  const choose = (param, ids, key, fallback) => (param && (param === 'random' || ids.includes(param)) ? param : readChoice(key, ids, fallback));
-  let timeMode = choose(params.time, timeIds, STORE.time, 'random');
-  let weatherMode = choose(params.weather, WEATHER_IDS, STORE.weather, 'random');
+  const CHOICES = { season: ['random', 'today', ...SEASON_IDS], time: ['random', ...Object.keys(TIME_PRESETS)], weather: ['random', ...WEATHER_IDS] };
+  const choose = (what) => {
+    if (CHOICES[what].includes(params[what])) return params[what];
+    return 'test' in params ? PLAIN[what] : readChoice(STORE[what], CHOICES[what], 'random');
+  };
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  let timeMode = choose('time'), weatherMode = choose('weather'), seasonMode = weatherMode === 'snow' ? 'winter' : choose('season');
+  const pickSeason = () => (seasonMode === 'random' ? pick(SEASON_IDS) : seasonMode === 'today' ? seasonOf() : seasonMode);
+  const pickWeather = () => (weatherMode === 'random' ? pick(seasonId === 'winter' ? RANDOM_WINTER : RANDOM_WEATHER) : weatherMode);
   let timeId = timeMode === 'random' ? pick(RANDOM_TIMES) : timeMode;
-  let weatherId = weatherMode === 'random' ? pick(RANDOM_WEATHER) : weatherMode;
+  let seasonId = pickSeason();
+  let weatherId = pickWeather();
   let hour = TIME_PRESETS[timeId];
 
   const V = () => new THREE.Vector3();
@@ -78,12 +99,13 @@ export function createEnv({ noiseTexture, params = {} }) {
     uSkyTop: { value: V() }, uSkyHorizon: { value: V() }, uAmbSky: { value: V() }, uAmbGround: { value: V() },
     uFogColor: { value: V() }, uFogDensity: { value: 0.0004 }, uFogBase: { value: 0 }, uFogHD: { value: 0 }, uFogHF: { value: 0.045 },
     uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 },
-    uSeason: { value: 0 }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
+    uYear: { value: V() }, uSnow: { value: 0 }, uDay: { value: V() }, uShade: { value: 1 }, uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uTracks: { value: null }, uTrail: { value: V() }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
     uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
   };
   const cur = { cloud: 0.3, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0 };
   let target = WEATHER[weatherId];
-  const state = { hour, timeId, weatherId, rain: 0, night: 0, lamp: 0 };
+  const state = { hour, timeId, weatherId, seasonId, seasonMode, rain: 0, night: 0, lamp: 0 };
+  let morning = null, morningFar = null, haze = CLEAR_HAZE;
   const sunTmp = new THREE.Vector3(), moonTmp = new THREE.Vector3();
 
   function apply(dt, snap) {
@@ -91,11 +113,11 @@ export function createEnv({ noiseTexture, params = {} }) {
     for (const key of Object.keys(target)) cur[key] = lerp(cur[key], target[key], k);
     const kf = keyAt(hour);
     const grey = (col, g, dim = 1) => { const m = (col[0] + col[1] + col[2]) / 3; return [lerp(col[0], m * 0.92, g) * dim, lerp(col[1], m * 0.95, g) * dim, lerp(col[2], m, g) * dim]; };
-    const milk = (col, t) => lerp3(col, [0.82, 0.85, 0.86].map((v) => v * (0.35 + 0.65 * smooth(-12, 12, kf.el))), t);
     const night = smooth(4, -12, kf.el);
+    const milk = (col, t) => lerp3(col, lerp3([0.82, 0.85, 0.86], [0.2, 0.24, 0.34], smooth(12, -12, kf.el)), t);
     const dim = lerp(1, cur.dim, 1 - night * 0.5);
-    const sky = grey(kf.top, cur.grey, dim * (cur.rain > 0.5 ? 0.9 : 1)), hor = grey(kf.hor, cur.grey * 0.85, dim);
-    const fog = milk(grey(kf.fog, cur.grey * 0.8, dim), cur.milk), amb = grey(kf.amb, cur.grey * 0.5, 1), gnd = grey(kf.gnd, cur.grey * 0.3);
+    const sky = milk(grey(kf.top, cur.grey, dim * (cur.rain > 0.5 ? 0.9 : 1)), cur.milk * 0.75), hor = milk(grey(kf.hor, cur.grey * 0.85, dim), cur.milk * 0.75);
+    const fog = milk(grey(kf.fog, cur.grey * 0.8, dim), cur.milk), amb = grey(kf.amb, cur.grey * 0.5, 1), gnd = grey(kf.gnd, cur.grey * 0.3).map((v, k) => (weatherId === 'snow' ? lerp(v, amb[k] * 1.1, 0.75) : v));       // snow throws the light up at the walls
     u.uSkyTop.value.set(...sky); u.uSkyHorizon.value.set(...hor); u.uFogColor.value.set(...fog);
     u.uAmbSky.value.set(amb[0] * cur.amb * (0.78 + 0.22 * dim), amb[1] * cur.amb * (0.78 + 0.22 * dim), amb[2] * cur.amb * (0.78 + 0.22 * dim)); u.uAmbGround.value.set(...gnd);
     // sun and moon, blended: the sun fades with its strength, the moon takes over
@@ -113,7 +135,17 @@ export function createEnv({ noiseTexture, params = {} }) {
     u.uFogDensity.value = kf.dens * cur.fog;
     u.uFogHD.value = cur.hd * (night > 0.5 ? 0.6 : 1); u.uFogHF.value = 0.05;
     u.uCloud.value = cur.cloud; u.uWet.value = cur.wet; u.uRain.value = cur.rain; u.uStars.value = kf.stars * (1 - cur.cloud * 0.9);
-    u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey; u.uSeason.value = 0;
+    u.uNight.value = night; u.uGlow.value = kf.glow * (1 - cur.grey * 0.7); u.uOvercast.value = cur.cloud * cur.grey;
+    u.uYear.value.set(Number(seasonId === 'spring'), Number(seasonId === 'autumn'), Number(seasonId === 'winter'));
+    u.uSnow.value = Number(weatherId === 'snow');
+    // The ground, the leaves and the grass are painted for a clear morning. This is the light of now in terms of that one.
+    const now = ['x', 'y', 'z'].map((k) => u.uAmbSky.value[k] * 0.8 + u.uSunColor.value[k] * 0.42);
+    morning = morning || now;
+    u.uDay.value.set(...now.map((v, k) => v / morning[k]));
+    u.uShade.value = Math.min(1, (sunS + moonS) * 1.2);
+    const far = lerp3(hor, fog, 0.4);
+    morningFar = morningFar || far;
+    haze = CLEAR_HAZE.map((v, k) => Math.min(1, (v * far[k]) / morningFar[k]));
     // the headlights: on from dusk, at night, and a little in thick fog or heavy rain
     const lamp = Math.max(smooth(0.45, -1, kf.el) * 0.9 + night * 0.1, (cur.fog > 6 || cur.rain > 0.5) ? 0.3 * (1 - smooth(10, 40, kf.el) * 0.7) : 0);
     u.uLampOn.value = Math.min(1, lamp);
@@ -125,7 +157,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
-      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
+      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uSnow; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -165,6 +197,7 @@ export function createEnv({ noiseTexture, params = {} }) {
           vec3 cloudCol = pc * mix(vec3(0.5, 0.55, 0.7), vec3(1.0, 0.98, 0.94) * (0.7 + 0.45 * clamp(uSunDir.y * 2.2, 0.0, 1.0)), lit * 0.8 * (1.0 - uNight));
           cloudCol = mix(cloudCol, cloudCol * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.75 * uNight);
           cloudCol = mix(cloudCol, uSkyHorizon * (0.6 - 0.18 * uRain), uOvercast * 0.65);
+          cloudCol = mix(cloudCol, uSkyHorizon * (0.9 + 0.12 * pc.r), 0.8 * uSnow);      // snow clouds: one pale blanket
           col = mix(col, cloudCol, cl * (0.95 - 0.2 * uCloud) * (1.0 - smoothstep(0.35, 0.0, d.y) * 0.5));
         }
         // stars
@@ -180,6 +213,10 @@ export function createEnv({ noiseTexture, params = {} }) {
   sky.frustumCulled = false;
   sky.name = 'luxdrive-sky';
 
+  // First the clear morning everything is measured against, then the choice of the player.
+  hour = TIME_PRESETS.morning; target = WEATHER.clear;
+  apply(0, true);
+  hour = TIME_PRESETS[timeId]; target = WEATHER[weatherId];
   apply(0, true);
 
   return {
@@ -193,18 +230,35 @@ export function createEnv({ noiseTexture, params = {} }) {
     setTime(id) {
       timeMode = id; writeChoice(STORE.time, id);
       timeId = id === 'random' ? pick(RANDOM_TIMES) : id; hour = TIME_PRESETS[timeId]; state.timeId = timeId; state.hour = hour;
+      apply(0, true);
     },
+    /** Snow needs winter, so choosing it changes the season as well. */
     setWeather(id) {
+      if (id === 'snow' && seasonId !== 'winter') this.setSeason('winter');
       weatherMode = id; writeChoice(STORE.weather, id);
-      weatherId = id === 'random' ? pick(RANDOM_WEATHER) : id; target = WEATHER[weatherId]; state.weatherId = weatherId;
+      weatherId = pickWeather(); target = WEATHER[weatherId]; state.weatherId = weatherId;
+      apply(0, true);
+    },
+    /** Leaving winter ends the snow. Random weather is drawn again for the new season. */
+    setSeason(id) {
+      seasonMode = id; writeChoice(STORE.season, id);
+      seasonId = pickSeason(); state.seasonId = seasonId; state.seasonMode = id;
+      this.setWeather(weatherMode === 'snow' && seasonId !== 'winter' ? 'random' : weatherMode);
+    },
+    /** The haze over the land: `clear` is its density on a clear day. The fog of the scene follows. */
+    setHaze(fog, clear) {
+      fog.density = clear * HAZE[weatherId];
+      fog.color.setRGB(...haze);
+      u.uFogDensity.value = fog.density;
+      u.uFogColor.value.set(...haze);
     },
     setHour(h) { hour = h; state.hour = h; },
     /** The height fog pools below this level (set every frame to the ground under the camera): valleys are misty, the rim stays clear. */
     setFogBase(y) { u.uFogBase.value = y - 3; },
     /** The headlight of the car: the world position and the direction of the beam (from the car model). */
     setLamp(pos, dir) { u.uLampPos.value.copy(pos); u.uLampDir.value.copy(dir); },
-    getChoice: () => ({ timeMode, weatherMode, timeId, weatherId, hour }),
-    /** Grip multiplier of the weather (rain and fog make the ground slick; never affects rewards). */
-    gripScale: () => 1 - 0.28 * cur.wet,
+    getChoice: () => ({ season: seasonMode, time: timeMode, weather: weatherMode, seasonId, timeId, weatherId }),
+    /** Grip multiplier of the weather (never affects fines or scores). `cleared`: a road the plough and the traffic keep open. */
+    gripScale: (cleared) => (weatherId === 'snow' && !cleared ? SNOW_LANE : GRIP[weatherId] || 1),
   };
 }

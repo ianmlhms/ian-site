@@ -23,7 +23,7 @@ const BARK_DARK = [0.30, 0.27, 0.23];
 const LEAF = [0.27, 0.42, 0.16];         // the green of a crown
 const NEEDLE = [0.15, 0.29, 0.17];
 const LEAVES = 1.9;                      // sheets of leaves over the height of a tree
-const BARE = 0, CROWN = 1, SPRAY = 2, SKIRT = 3;      // kinds of surface
+const BARE = 0, CROWN = 1, SPRAY = 2, SKIRT = 3, TWIG = 4;      // kinds of surface
 
 function createTreeMesh() {
   return { pos: [], nor: [], col: [], leaf: [], idx: [] };
@@ -128,6 +128,69 @@ function addCrown(m, { cy, reach, sprays, size, rng, far }) {
       colour: LEAF, at: () => at(middle), k: () => k(middle) * 1.04, leaf: (j) => [corners[j][0] * 0.5 + 0.5, corners[j][1] * 0.5 + 0.5, SPRAY],
     });
   }
+}
+
+/** A limb: a three-sided stick from a over b to c. */
+function addLimb(m, points, radii) {
+  const rings = points.map((p, i) => {
+    const along = unit(points[Math.min(i + 1, 2)].map((v, k) => v - points[Math.max(i - 1, 0)][k]));
+    const u = unit(cross(along, [0.31, 0.2, 0.93])), v = cross(along, u);
+    return [0, 1, 2].map((k) => {
+      const a = (k * Math.PI * 2) / 3, [c, s] = [Math.cos(a), Math.sin(a)], out = u.map((w, j) => w * c + v[j] * s);
+      return { p: p.map((w, j) => w + out[j] * radii[i]), out };
+    });
+  });
+  for (let i = 0; i < 2; i++)
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [rings[i][k], rings[i][(k + 1) % 3]], [c, d] = [rings[i + 1][(k + 1) % 3], rings[i + 1][k]];
+      const n = unit(a.out.map((v, j) => v + b.out[j]));
+      addFace(m, [a.p, b.p, c.p, d.p], { colour: BARK, at: () => n, k: () => 0.95, leaf: () => [0, 0, BARE] });
+    }
+}
+/** A card with a painted branch that grows from p towards d. half 0: the branch, 1: the whole tree. */
+function addTwig(m, p, d, length, wide, turn, half = 0) {
+  const side0 = unit(cross(d, [0.12, 0.05, 1])), up0 = cross(d, side0), [c, s] = [Math.cos(turn), Math.sin(turn)];
+  const side = side0.map((v, i) => v * c + up0[i] * s), n = unit([d[0], d[1] + 0.4, d[2]]);
+  addFace(m, [[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([u, v]) => p.map((w, i) => w + side[i] * u * wide + d[i] * v * length)), {
+    colour: BARK, at: () => n, k: () => 1, leaf: (i) => [half * 0.5 + (i === 1 || i === 2 ? 0.497 : 0.003), i > 1 ? 1 : 0, TWIG],
+  });
+}
+/** The round tree in winter: trunk, limbs and twigs. Far away two pictures of it cross. */
+export function buildBare(seed = 1, far = false) {
+  const rng = rngOf(seed * 5113 + 21);
+  const m = createTreeMesh();
+  if (far) {
+    for (const turn of [0.3, 0.3 + Math.PI / 2]) addTwig(m, [0, 0, 0], [0, 1, 0], 1, 0.5, turn, 1);
+    return m;
+  }
+  const lean = 0.012;
+  addTrunk(m, 0.8, 0.03, 0.019, 0.005, lean, lean, rng, 5);
+  const LIMBS = 10;
+  for (let i = 0; i < LIMBS; i++) {
+    const h = 0.26 + i * 0.046, a = i * 2.39996 + rng() * 0.6, steep = 0.3 + (i / LIMBS) * 0.75;
+    const length = (0.38 - 0.16 * (i / LIMBS)) * (0.88 + 0.24 * rng());
+    const out = [Math.cos(a) * Math.cos(steep), Math.sin(steep), Math.sin(a) * Math.cos(steep)];
+    const start = [lean * h * h, h, lean * h * h];
+    const mid = start.map((v, k) => v + out[k] * length * 0.5), tip = mid.map((v, k) => v + (out[k] + (k === 1 ? 0.35 : 0)) * length * 0.5);
+    addLimb(m, [start, mid, tip], [0.013 - 0.0006 * i, 0.008, 0.003]);
+    const towards = (spread, rise) => unit([out[0] + spread * out[2], out[1] + rise, out[2] - spread * out[0]]);
+    const at = (t) => (t < 0.5 ? start.map((v, k) => v + (mid[k] - v) * 2 * t) : mid.map((v, k) => v + (tip[k] - v) * (2 * t - 1)));
+    addTwig(m, at(0.42), towards(0.75, 0.25), 0.2 + 0.06 * rng(), 0.12, rng() * 3);
+    addTwig(m, at(0.66), towards(-0.75, 0.3), 0.2 + 0.05 * rng(), 0.12, rng() * 3);
+    addTwig(m, at(0.92), towards(0.05, 0.3), 0.2 + 0.05 * rng(), 0.13, rng() * 3);
+  }
+  addTwig(m, [lean * 0.4, 0.68, lean * 0.4], unit([0.06, 1, 0.03]), 0.32, 0.15, 0.4);
+  addTwig(m, [lean * 0.4, 0.66, lean * 0.4], unit([-0.08, 1, -0.05]), 0.31, 0.15, 1.9);
+  return m;
+}
+/** A bush in winter: twigs from the ground up, and the crown for the evergreen ones (foliage.js shows one of the two). */
+export function buildBareBush(seed = 1) {
+  const m = buildBush(seed), rng = rngOf(seed * 97 + 3);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.39996, lean = 0.25 + 0.6 * (i / 9), d = unit([Math.cos(a) * lean, 1, Math.sin(a) * lean]);
+    addTwig(m, [Math.cos(a) * 0.12, 0.02, Math.sin(a) * 0.12], d, 0.62 + 0.16 * rng(), 0.27, rng() * 3);
+  }
+  return m;
 }
 
 /** A bush: one low crown on the ground (the hedges and the shrubs of the parks). */

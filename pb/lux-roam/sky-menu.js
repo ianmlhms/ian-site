@@ -1,0 +1,48 @@
+// Season, time of day and weather. One set of lists serves the menu and the drive:
+// it moves into the panel under the sky button and back.
+import { SEASON_IDS, TIME_PRESETS, WEATHER_IDS } from './env.js';
+import { t } from './i18n.js';
+const LISTS = {
+  season: ['random', 'today', ...SEASON_IDS],
+  time: ['random', ...Object.keys(TIME_PRESETS)],
+  weather: ['random', ...WEATHER_IDS],
+};
+export function skyMenu(env, onChange) {
+  const box = document.getElementById('skies'),
+    home = box.parentElement,
+    panel = document.getElementById('skyPanel'),
+    button = document.getElementById('sky'),
+    lists = {};
+  const set = { season: (v) => env.setSeason(v), time: (v) => env.setTime(v), weather: (v) => env.setWeather(v) };
+  for (const [what, ids] of Object.entries(LISTS)) {
+    const label = document.createElement('label'),
+      name = document.createElement('span'),
+      list = document.createElement('select');
+    name.textContent = t[what];
+    list.id = what;
+    list.append(...ids.map((id) => new Option(t.sky[id], id)));
+    list.onchange = () => {
+      set[what](list.value);
+      show();
+      list.blur(); // the arrow keys steer again
+      onChange();
+    };
+    label.append(name, list);
+    box.append(label);
+    lists[what] = list;
+  }
+  // Snow brings winter along, so one list can change another.
+  function show() {
+    const choice = env.getChoice();
+    for (const [what, list] of Object.entries(lists)) list.value = choice[what];
+  }
+  function toggle(open = panel.hidden) {
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    if (open) panel.append(box);
+    else home.append(box);
+  }
+  button.onclick = () => toggle();
+  show();
+  return { close: () => toggle(false), toggle };
+}

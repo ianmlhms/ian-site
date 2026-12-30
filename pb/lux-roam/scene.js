@@ -20,8 +20,12 @@ const surfaces = new Map([
   [0x877f79, 6],
   [0x7d9e50, 4],
   [0x97b06f, 4],
-  [HEDGE_TOP, 7],
-  [HEDGE_SIDE, 7],
+  [HEDGE_TOP, 10],
+  [HEDGE_SIDE, 10],
+  [0x6a9637, 11], // vines
+  [0x4c772e, 11],
+  [0xf5f2e3, 14], // lines on the road
+  [0x91ac73, 4],
 ]);
 const pool = [],
   SPARE = 10; // blocks kept for reuse, up to 2 MB each
@@ -153,7 +157,7 @@ export function landscape(scene, world, day) {
     tiles = new Map(),
     classAt = landClass(tiles),
     tufts = grass(scene, world, day, classAt, tiles, bare, material.uniforms),
-    life = streetLife(scene, day, blocks, trafficModels(scene, 72)),
+    life = streetLife(scene, day, blocks, trafficModels(scene, 72, day.env.uniforms, 1)),
     pending = new Map(); // tile -> when it was asked for
   let queue = [],
     last = '',

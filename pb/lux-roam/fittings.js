@@ -131,7 +131,7 @@ const N = 96,
   rows = 12,
   W = 320,
   H = 128;
-function signBatch(scene) {
+function signBatch(scene, { uDay }) {
   const canvas = document.createElement('canvas');
   canvas.width = columns * W;
   canvas.height = rows * H;
@@ -146,10 +146,13 @@ function signBatch(scene) {
   geometry.setIndex(Array.from({ length: N }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => k + i * 4)).flat());
   const mat = new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.49, side: THREE.DoubleSide });
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    // Signs throw the light back, so they stay readable at night.
+    shader.uniforms.uDay = uDay;
+    shader.fragmentShader = 'uniform vec3 uDay;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
-    if(!gl_FrontFacing)diffuseColor.rgb=vec3(.26,.29,.31);`,
+    if(!gl_FrontFacing)diffuseColor.rgb=vec3(.26,.29,.31);
+    diffuseColor.rgb*=mix(vec3(1.),min(vec3(1.),uDay),.45);`,
     );
   };
   const mesh = new THREE.Mesh(geometry, mat);
@@ -219,7 +222,7 @@ export function fittings(scene, world, day, transport) {
     new THREE.MeshLambertMaterial({ color: 0x848887 }),
     N * 3,
   );
-  const signs = signBatch(scene);
+  const signs = signBatch(scene, day.env.uniforms);
   function instance(mesh, x, y, z, yaw, w = 1, h = w, d = w) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
     mat
@@ -324,8 +327,26 @@ export function fittings(scene, world, day, transport) {
       mesh.visible = mesh.count > 0;
     }
   }
+  // The pools of light on the ground (ground.js): the lit heads around the camera, dimmed towards the last one.
+  const head = new THREE.Vector3(),
+    around = [];
+  function light(eye, pools) {
+    around.length = 0;
+    for (let i = 0; i < lamps.count; i++) {
+      lamps.getMatrixAt(i, mat);
+      head.set(0, 5.9, 1.3).applyMatrix4(mat).sub(eye);
+      around.push([head.length(), head.x, head.y, head.z]);
+    }
+    around.sort((a, b) => a[0] - b[0]);
+    const reach = Math.min(130, around[pools.length]?.[0] || Infinity);
+    pools.forEach((pool, i) => {
+      const [d, x, y, z] = around[i] || [Infinity, 0, 0, 0];
+      pool.set(x, y, z, d < reach ? 1.5 * Math.min(1, (reach - d) / (0.3 * reach)) : 0);
+    });
+  }
   return {
     update,
+    light,
     lamps,
     seats,
     signs,

@@ -166,8 +166,8 @@ function isStub(e, n) {
   }
   return n.degree === 1 && metres < STUB;
 }
-export function traffic(scene, world, transport) {
-  const pool = trafficModels(scene, COUNT),
+export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }) {
+  const pool = trafficModels(scene, COUNT, uniforms, 0.45),
     drawLights = signals(scene);
   const cars = Array.from({ length: COUNT }, (_, i) => ({ id: i, e: null, v: 0, plan: [] }));
   let origin = { x: -1e4, z: -1e4 },

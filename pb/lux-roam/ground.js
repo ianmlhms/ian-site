@@ -1,69 +1,150 @@
 // Adapted from Lux Drive's ground-shader and paint-textures. The geometry
 // supplies the surface class. One local mask projects house and tree shade
 // onto pavements, paint and asphalt without a second 3D rendering pass.
+// The seasons and the snow are painted here as well: only uniforms change.
+import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const T = THREE;
 const vertex = `
 attribute vec4 paint;
 varying vec4 vPaint;
-varying vec3 vWorld;
+varying vec3 vWorld,vRel;
 varying float vFog;
 uniform float uFogDensity;
 void main(){
  vWorld=position;
+ vRel=position-cameraPosition;
  vec4 mv=viewMatrix*vec4(position,1.);
  vFog=1.-exp2(-1.4427*uFogDensity*uFogDensity*dot(mv.xyz,mv.xyz));
  vPaint=paint;
  gl_Position=projectionMatrix*mv;
 }`;
 const fragment = `
-uniform sampler2D uAsphalt,uPavement,uCobble,uGround,uNoise,uMask,uLeaves;
+uniform sampler2D uAsphalt,uPavement,uCobble,uGround,uNoise,uMask,uLeaves,uTracks;
 uniform sampler2D uCampus;
 uniform vec4 uBounds;
+uniform vec3 uTrail;      // m from the middle of the track mask to the camera, and 1 / its width (snow.js)
 uniform vec2 uCentre;
-uniform vec3 uFogColor;
+uniform vec4 uPools[12];  // street lamps against the camera, and how bright
 varying vec4 vPaint;
-varying vec3 vWorld;
+varying vec3 vWorld,vRel;
 varying float vFog;
+${PAINT_LIGHT_GLSL}
+const vec3 ASPHALT=vec3(.3137,.3490,.3882),SETTS=vec3(.5294,.4980,.4745);
+float hash(vec2 p){ return fract(sin(dot(mod(p,311.),vec2(12.99,78.23)))*43758.5); }
+// The stands of spruce of landcover.js, the same whole numbers.
+bool spruceStand(vec2 P){
+ ivec2 c=ivec2(floor(P/90.));
+ int k=(c.x*73856093)^(c.y*19349663);
+ k=(k^int(uint(k)>>16))*0x7feb352d;
+ k=(k^int(uint(k)>>15))*int(0x846ca68bu);
+ return int(uint(k^int(uint(k)>>16))%100u)<(P.y<48000.?45:14);
+}
+// Fallen leaves, one here and there. How many of them lie at P.
+vec3 litter(vec3 c,vec2 P,float many,float dist){
+ vec2 q=P*7.5,cell=floor(q),f=fract(q)-.5;
+ float h=hash(cell),t=hash(cell+7.);
+ f-=(vec2(h,t)-.5)*.5;
+ float on=step(h,many)*step(length(f*vec2(1.,1.5+t)),.36);
+ vec3 leaf=t<.4?vec3(.80,.50,.16):t<.75?vec3(.72,.33,.13):vec3(.86,.69,.24);
+ return mix(c,mix(leaf*(.8+.4*h),mix(c,vec3(.72,.46,.18),many*.55),smoothstep(14.,40.,dist)),mix(on,1.,smoothstep(14.,40.,dist)));
+}
 void main(){
  vec2 P=vWorld.xz;
  vec3 c=vPaint.rgb;
- float kind=floor(vPaint.a*255.+.5);
+ float kind=floor(vPaint.a*255.+.5),dist=length(vRel);
+ vec3 lane=vPaint.rgb;
+ bool ribbon=kind==12.||kind==13.;
+ if(ribbon){ c=kind==12.?ASPHALT:SETTS; kind=kind==12.?1.:6.; }
  vec2 m=(P-uCentre)/224.;
  float w=1.-smoothstep(.38,.5,max(abs(m.x),abs(m.y)));
  vec3 mask=texture2D(uMask,m+.5).rgb;
+ float spring=uYear.x,autumn=uYear.y,winter=uYear.z;
+ vec3 N=vec3(0.,1.,0.);
+ float wood=0.;
+ if(uSnow>.0||kind>=7.){ N=normalize(cross(dFdx(vRel),dFdy(vRel))); if(N.y<0.) N=-N; }
+ float light=dot(c,vec3(.3,.59,.11));
+ float close=1.-smoothstep(8.,30.,dist);
  // Each surface uses the same world coordinates in neighbouring cells.
  if (kind==1.) {
    c *= .47 + texture2D(uAsphalt,P*.285).rgb*vec3(2.15,2.1,2.04);
  } else if (kind==2. || kind==3.) {
    c *= .49 + .84*texture2D(uPavement,P*.28).rgb;
+   if(autumn>.5) c=litter(c,P,.07*smoothstep(.35,.7,texture2D(uNoise,P*.021).r),dist);
  } else if(kind==4.) {
+   // Fields of corn are yellower than any meadow.
+   float corn=smoothstep(.0,.025,c.r-c.g)*smoothstep(.14,.24,c.r-c.b);
    vec3 mid=texture2D(uNoise,P*.019).rgb;
    vec3 broad=texture2D(uNoise,P*.0037).rgb;
+   // The floor of a wood, and far away the wood itself.
+   wood=1.-smoothstep(.66,.76,c.r/c.g);
+   float rows=.5+.5*sin(dot(P,vec2(.80,.60))*7.4);
+   rows=mix(rows,.5,smoothstep(30.,90.,dist));
+   if(spring>.5) c=mix(c*vec3(.95,1.02,.80),mix(vec3(.52,.70,.33),vec3(.93,.84,.22),smoothstep(.5,.56,broad.b)),corn*.85);
+   if(autumn>.5) c=mix(c*vec3(1.05,.97,.80),vec3(.58,.45,.31)*(.86+.24*rows),corn);
+   if(winter>.5) c=mix(mix(c,light*vec3(1.06,1.03,.80),.55)*.93,vec3(.50,.41,.32)*(.84+.26*rows),corn);
+   if(wood>0.&&!spruceStand(P)){
+     float who=hash(floor(P/9.+broad.rg)),k=light/.41;
+     if(spring>.5) c*=mix(vec3(1.),vec3(1.2,1.15,.9),wood*who);
+     if(autumn>.5) c=mix(c,k*(who<.3?vec3(.44,.46,.20):who<.6?vec3(.68,.50,.18):vec3(.62,.34,.15)),wood);
+     if(winter>.5) c=mix(c,k*vec3(.45,.37,.31)*(.85+.3*who),wood);
+   }
    c *= (.38 + texture2D(uGround,P*.085).rgb*vec3(1.,.98,1.16))*(.80+.40*mid.r);
    // Meadows are never one green: dry and lush patches, and blades close by.
    c *= mix(vec3(1.04,.99,.88),vec3(.92,1.,.90),smoothstep(.35,.65,broad.g));
-   float close=1.-smoothstep(8.,30.,distance(cameraPosition,vWorld));
    c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.15;
+   if(autumn>.5) c=litter(c,P,.05+.30*mask.r*w+.16*smoothstep(.45,.75,mid.g),dist);
    c=mix(c,vec3(.69,.67,.61),mask.g*w*.9);
  } else if(kind==5.) {
    vec3 n=texture2D(uNoise,P*vec2(.01,.048)).rgb;
    c *= .91 + .18*n.b;
+   c=mix(c,vec3(.36,.46,.51)*(.88+.24*n.b),winter*.85);
  } else if(kind==6.) {
    c *= .5+texture2D(uCobble,P*.36).rgb;
- } else if(kind==7.) {
-   // Hedges and the roof of the forest: leaves, projected along the steepest axis.
-   vec3 n=abs(cross(dFdx(vWorld),dFdy(vWorld)));
-   vec2 uv=n.y>=max(n.x,n.z)?P:n.x>n.z?vWorld.zy:vWorld.xy;
+ } else if(kind==7.||kind==10.) {
+   // Hedges (10) and the roof of the forest: leaves, projected along the steepest axis.
+   vec2 uv=N.y>=max(abs(N.x),abs(N.z))?P:abs(N.x)>abs(N.z)?vWorld.zy:vWorld.xy;
    float near=texture2D(uLeaves,uv*.26).r,clump=texture2D(uLeaves,uv*.047).r;
-   c *= .42+.6*mix(near,.55,smoothstep(40.,140.,distance(cameraPosition,vWorld)))+.5*clump;
+   float leaves=.42+.6*mix(near,.55,smoothstep(40.,140.,dist))+.5*clump;
+   if(kind==7.){
+     vec2 crown=P/8.+vec2(clump,near)*.5;
+     float who=mix(hash(floor(crown)),texture2D(uNoise,P*.006).g,.35);
+     if(!spruceStand(P)){
+       float k=light/.36;
+       if(spring>.5) c*=mix(vec3(1.18,1.22,.72),vec3(1.40,1.32,.92),who);
+       if(autumn>.5) c=k*(who<.3?vec3(.40,.44,.17):who<.55?vec3(.70,.52,.17):who<.8?vec3(.66,.36,.14):vec3(.50,.25,.13));
+       // Bare crowns from outside: a brown-grey mist of twigs with dark gaps.
+       if(winter>.5){ c=k*mix(vec3(.40,.35,.31),vec3(.49,.41,.37),who); leaves=.34+.95*near*near+.55*clump; }
+     } else if(winter>.5) c*=vec3(.62,.78,.86);
+   } else {
+     float who=hash(floor(P/13.));
+     if(spring>.5) c*=vec3(1.12,1.14,.80);
+     if(autumn>.5) c=mix(c,light*(who<.5?vec3(1.5,.95,.36):vec3(1.25,1.0,.5)),step(.35,who)*.75);
+     // Beech keeps its dry leaves, box and laurel stay green.
+     if(winter>.5) c=mix(c*vec3(.80,.84,.86),light*vec3(1.35,.92,.62),step(.45,who)*.85);
+   }
+   c*=leaves;
+   if(uSnow>0.){
+     // The crowns of a wood stay dark from the side, only their tops are dusted.
+     float lie=kind==7.?(.16+.42*smoothstep(.45,.75,mix(near,clump,smoothstep(40.,160.,dist))))*smoothstep(.2,.8,N.y):smoothstep(.45,.75,N.y+(near-.5)*.5)*.95+.18*smoothstep(.6,.75,near);
+     c=mix(c,vec3(.84,.87,.90)*(.80+.26*near),lie);
+   }
+ } else if(kind==11.) {
+   // Vines: leaves in summer, gold in autumn, bare shoots on the wires in winter.
+   if(spring>.5) c*=vec3(1.1,1.15,.8);
+   if(autumn>.5) c=light*mix(vec3(1.75,1.15,.32),vec3(1.7,.72,.28),step(.7,hash(floor(P/21.))));
+   if(winter>.5){
+     float along=(P.x+P.y)*3.1+vWorld.y*1.7;
+     if(abs(fract(along)-.5)>.17&&abs(fract(vWorld.y*2.6)-.5)>.06&&dist<90.) discard;
+     c=mix(vec3(.38,.30,.24),vec3(.84,.87,.90),uSnow*.45*step(.5,fract(along*.5)));
+   }
  } else if(kind==8.||kind==9.) {
    // A flower bed, or the stones of an old garden wall.
-   vec3 n=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
-   float close=1.-smoothstep(25.,60.,distance(cameraPosition,vWorld));
-   vec2 uv=abs(n.y)>.6?P:vec2(dot(P,normalize(vec2(n.z,-n.x)+1e-4)),vWorld.y);
+   float close=1.-smoothstep(25.,60.,dist);
+   vec2 uv=abs(N.y)>.6?P:vec2(dot(P,normalize(vec2(N.z,-N.x)+1e-4)),vWorld.y);
    if(kind==8.){
-     float bloom=step(.52,fract(sin(dot(floor(uv*11.),vec2(12.99,78.23)))*43758.5));
-     c=mix(vec3(.27,.43,.18)*(.7+.6*texture2D(uLeaves,uv*.4).r),c,mix(.5,bloom,close));
+     float bloom=step(.52+.3*autumn+winter,hash(floor(uv*11.)));
+     vec3 bed=mix(vec3(.27,.43,.18),vec3(.36,.29,.22),max(winter,autumn*.5));
+     c=mix(bed*(.7+.6*texture2D(uLeaves,uv*.4).r),c,mix(.5*(1.-winter),bloom,close));
    } else {
      float row=floor(uv.y/.21);
      vec2 cell=vec2(uv.x/.46+fract(row*.37)*3.,uv.y/.21),f=fract(cell);
@@ -82,7 +163,65 @@ void main(){
      }
    }
  }
- c *= 1.-mask.r*w*vec3(.35,.31,.215);
+ if(uWet>.5&&(kind==1.||kind==6.||kind==2.)) c*=.74;
+ if(uSnow>0.&&kind!=5.&&kind!=7.&&kind!=10.&&kind!=11.){
+   vec3 n1=texture2D(uNoise,P*.043).rgb,n2=texture2D(uNoise,P*.31).rgb;
+   float grain=mix(n2.r,.5,smoothstep(20.,60.,dist));
+   vec3 snow=vec3(.86,.885,.90)*(.91+.12*n1.g+.08*grain);
+   float deep=1.,slush=0.;
+   if(kind==4.){
+     // Dry stalks look through, the edge of a field shows, a wood keeps some snow off its floor.
+     float stalks=texture2D(uLeaves,P*.83).r;
+     deep=1.-smoothstep(.70,.86,stalks)*close*(.25+.5*n1.b);
+     deep*=1.-wood*mix(.25+.4*n2.g,.62,smoothstep(40.,160.,dist));
+     float path=mask.g*w;
+     snow=mix(snow,vec3(.72,.76,.82),path*.5); deep-=path*.22*smoothstep(.4,.7,n2.g);
+   } else if(kind==1.||kind==6.){
+     if(ribbon){
+       float across=lane.r*7.97+.12*(texture2D(uNoise,P*.013).g-.5),x=abs(abs(fract(across)-.5)-.235);
+       float blur=clamp(fwidth(across)*1.4,0.,1.),main=lane.b;
+       float wide=mix(.06,.135,main)+.07*(n1.r-.5)+.05*(n2.b-.5)*close;
+       float rut=mix(1.-smoothstep(wide-.02,wide+.06,x),4.*wide,smoothstep(.15,.6,blur));
+       // Along the edge the plough leaves a bank.
+       float bank=1.-smoothstep(.02,.075,min(lane.g,1.-lane.g)+.06*(n1.g-.5));
+       deep=mix(1.,mix(.95,.42,smoothstep(.2,.95,main)),1.-bank);
+       deep*=.55+.9*mix(n2.g,n1.g,.35);
+       deep*=1.-rut*mix(.60,.93,main);
+       slush=main*(1.-bank)*.8+.1;
+     } else { deep=.25+.5*smoothstep(.3,.7,n1.g*.6+n2.g*.4); slush=.55; }
+     c*=.80;
+   } else if(kind==14.){
+     if(n2.g*.5+n1.r*.5>.56) discard;
+     deep=.12;
+   } else if(kind==2.||kind==3.){
+     c*=vec3(.84,.89,.97); deep=.95-.4*smoothstep(.52,.74,n1.r*.45+n2.r*.55); slush=.15;
+   } else {
+     deep=snowCover(N,vWorld);
+     c=mix(c,c*.93,1.-deep);
+   }
+   // The tracks of the player: pressed snow, or the road under it.
+   vec2 tr=(vRel.xz+uTrail.xy)*uTrail.z;
+   if(uTrail.z>0.&&max(abs(tr.x),abs(tr.y))<.49&&(kind==1.||kind==2.||kind==3.||kind==4.||kind==6.||kind==14.)){
+     float here=texture2D(uTracks,tr+.5).r;
+     vec2 e=vec2(.09*uTrail.z,0.);
+     vec2 slope=vec2(texture2D(uTracks,tr+.5+e).r-here,texture2D(uTracks,tr+.5+e.yx).r-here);
+     float groove=smoothstep(.22,.55,here);
+     snow*=1.+dot(slope,uSunDir.xz)*.42*uShade;
+     snow=mix(snow,kind==4.?vec3(.55,.60,.69):vec3(.52,.55,.60),groove*.85);
+     deep*=1.-groove*(kind==4.?.22:.55);
+   }
+   snow=mix(snow,vec3(.62,.63,.65),clamp(slush,0.,1.)*.75);
+   c=mix(c,snow,clamp(deep,0.,1.));
+ }
+ vec3 dark=c;
+ c *= 1.-mask.r*w*uShade*vec3(.35,.31,.215);
+ vec3 lamps=lampLight(vWorld,N);
+ // The pools of light under the street lamps.
+ if(uNight>.05) for(int i=0;i<12;i++){
+   vec3 d=(uPools[i].xyz-vRel)*vec3(1.,.6,1.);
+   lamps+=vec3(1.,.72,.40)*uPools[i].w*uNight/(1.+dot(d,d)*dot(d,d)*.0011);
+ }
+ c = c*uDay+dark*lamps;
  gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
 }`;
 

@@ -2,6 +2,7 @@
 // keeps its place in the instance list and is only filled again when it comes round.
 import { scatter } from './landcover.js';
 import { createRng } from './noise.js';
+import { COMMON_UNIFORMS_GLSL, LAMP_GLSL } from './light-glsl.js';
 const T = THREE;
 const CELL = 1.15, // m
   SIDE = 44, // cells
@@ -36,7 +37,9 @@ function tuft() {
 }
 const VERTEX = `
 attribute float tip; attribute vec4 place; attribute vec4 hue;
-uniform vec3 uCar; uniform float uTime; uniform sampler2D uMask; uniform vec2 uCentre;
+uniform vec3 uCar,uTrail; uniform sampler2D uMask,uTracks; uniform vec2 uCentre;
+${COMMON_UNIFORMS_GLSL}
+${LAMP_GLSL}
 varying vec3 vHue;
 void main(){
   float far=distance(place.xz,uCar.xz);
@@ -44,12 +47,25 @@ void main(){
   // Paths and paving are painted on the ground (ground.js).
   vec3 paint=texture2D(uMask,(place.xz-uCentre)/224.+.5).rgb;
   grow*=step(max(paint.g,paint.b),.12);
+  if(uSnow>0.){
+    // The snow bends most of it down, a wheel all of it.
+    vec2 tr=(place.xz-cameraPosition.xz+uTrail.xy)*uTrail.z;
+    float pressed=max(abs(tr.x),abs(tr.y))<.49?texture2D(uTracks,tr+.5).r:0.;
+    grow*=fract(place.x*3.7+place.z*5.3)<.34?.8*(1.-step(.2,pressed)):0.;
+  }
   float a=place.x*7.+place.z*3.;
   mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
   vec3 p=vec3(turn*position.xz,position.y*grow).xzy;
   p.x+=tip*.05*sin(uTime*1.7+place.x*.6+place.z*.4);
   if(grow<.02) p=vec3(0.,-9.,0.);
-  vHue=hue.rgb*(tip*.26+.80);
+  vec3 h=hue.rgb;
+  float l=dot(h,vec3(.3,.59,.11));
+  if(uYear.x>.5) h*=vec3(.94,1.06,.78);
+  if(uYear.y>.5) h=mix(h,l*vec3(1.22,1.02,.60),.45);
+  if(uYear.z>.5) h=mix(h,l*vec3(1.12,1.04,.76),.7);
+  if(uSnow>0.) h=mix(vec3(.72,.78,.86),vec3(.66,.58,.42),smoothstep(.1,.9,tip));
+  vHue=h*(tip*.26+.80);
+  vHue=vHue*uDay+vHue*lampLight(place.xyz,vec3(0.,1.,0.));
   gl_Position=projectionMatrix*viewMatrix*vec4(p+place.xyz,1.);
 }`;
 const FRAGMENT = `varying vec3 vHue; void main(){ gl_FragColor=vec4(vHue,1.); }`;
@@ -66,7 +82,7 @@ export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre 
   const mesh = new T.Mesh(
     g,
     new T.ShaderMaterial({
-      uniforms: { uCar, uMask, uCentre, uTime: day.env.uniforms.uTime },
+      uniforms: { ...day.env.uniforms, uCar, uMask, uCentre },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: T.DoubleSide,

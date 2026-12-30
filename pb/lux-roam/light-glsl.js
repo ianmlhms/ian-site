@@ -5,11 +5,43 @@
  * The chunk declares the uniforms every material shares (they all come from env.js), so a material must NOT declare them again. */
 export const COMMON_UNIFORMS_GLSL = `
   uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor, uLampPos, uLampDir, uLampColor;
-  uniform float uFogDensity, uFogBase, uFogHD, uFogHF, uLampOn, uWet, uCloud, uSeason, uNight, uTime, uRain;
+  uniform float uFogDensity, uFogBase, uFogHD, uFogHF, uLampOn, uWet, uCloud, uNight, uTime, uRain, uSnow, uShade;
+  uniform vec3 uYear, uDay;      // spring, autumn, winter (none: summer) and the light of now against a clear morning
+`;
+
+/* The headlight of the car, for vertex and fragment shaders. */
+export const LAMP_GLSL = `
+  // a spot cone along the car plus a soft warm glow around it
+  vec3 lampLight(vec3 P, vec3 N){
+    if (uLampOn < 0.01) return vec3(0.0);
+    vec3 d = uLampPos - P;
+    float dist = length(d);
+    vec3 L = d / max(dist, 0.001);
+    float cone = dot(-L, normalize(uLampDir));
+    float spot = smoothstep(0.80, 0.955, cone);
+    float atten = 1.0 / (1.0 + 0.012 * dist * dist);
+    float ndl = clamp(dot(N, L) * 0.75 + 0.25, 0.0, 1.0);
+    float glow = 0.22 / (1.0 + 0.5 * dist * dist);
+    return uLampColor * uLampOn * (spot * atten * 2.4 * ndl + glow);
+  }
+`;
+
+/* Snow lies where a surface looks up. Its edge wanders a little, so that it does not follow the facets. */
+export const SNOW_GLSL = `
+  const vec3 SNOW = vec3(1.22, 1.24, 1.26);      // the tone mapping takes the edge off
+  float snowCover(vec3 N, vec3 P){
+    float ragged = sin(P.x * 1.9 + 2.0 * sin(P.z * 1.3)) * sin(P.z * 2.3 + P.y * 1.7);
+    return uSnow * smoothstep(0.26, 0.50, N.y + 0.08 * ragged);
+  }
+  vec3 snowCoat(vec3 albedo, vec3 N, vec3 P){
+    return uSnow < 0.01 ? albedo : mix(albedo, SNOW, snowCover(N, P));
+  }
 `;
 
 export const PAINT_LIGHT_GLSL = `
   ${COMMON_UNIFORMS_GLSL}
+  ${LAMP_GLSL}
+  ${SNOW_GLSL}
   // filmic tone mapping (an ACES fit) with a little saturation back: sunlit leaves roll off and glow instead of clipping to neon, shade stays rich instead of muddy
   vec3 tonemapPaint(vec3 c){
     vec3 x = c * 0.8;
@@ -26,19 +58,6 @@ export const PAINT_LIGHT_GLSL = `
     vec3 light = amb * shade * 0.8 + uSunColor * diff * sunMul * 0.7;
     vec3 c = albedo * light;
     return tonemapPaint(c);
-  }
-  // the rider's lamp: a spot cone along the bars plus a soft warm glow around the rider
-  vec3 lampLight(vec3 P, vec3 N){
-    if (uLampOn < 0.01) return vec3(0.0);
-    vec3 d = uLampPos - P;
-    float dist = length(d);
-    vec3 L = d / max(dist, 0.001);
-    float cone = dot(-L, normalize(uLampDir));
-    float spot = smoothstep(0.80, 0.955, cone);
-    float atten = 1.0 / (1.0 + 0.012 * dist * dist);
-    float ndl = clamp(dot(N, L) * 0.75 + 0.25, 0.0, 1.0);
-    float glow = 0.22 / (1.0 + 0.5 * dist * dist);
-    return uLampColor * uLampOn * (spot * atten * 2.4 * ndl + glow);
   }
   vec3 paintLightW(vec3 albedo, vec3 N, float sunMul, float shade, vec3 P){
     return paintLight(albedo, N, sunMul, shade) + albedo * lampLight(P, N);
