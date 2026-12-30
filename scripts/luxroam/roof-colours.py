@@ -94,15 +94,20 @@ def streams(world):
     }
 
 
-def measure(image, destination):
-    world = json.loads((OUT / 'world.json').read_text())
+def packed_world():
+    return streams(json.loads((OUT / 'world.json').read_text()))
+
+
+def measure(image, destination, packed_tiles=None):
+    if packed_tiles is None:
+        packed_tiles = packed_world()
     result = {}
     with rasterio.open(image, overview_level=1) as photo:
         if photo.crs.to_epsg() != 2169 and not photo.crs.to_wkt().startswith('PROJCS["LUREF / Luxembourg TM"'):
             raise ValueError(f'Unexpected photo CRS {photo.crs}')
         bounds = sh.box(*photo.bounds)
         overview = photo.read((1, 2, 3)).transpose(1, 2, 0)
-        for key, packed in streams(world).items():
+        for key, packed in packed_tiles.items():
             x, z = (np.array(divmod(key, 100)) * 1000)
             tile = sh.box(40000 + x - 80, 149000 - z - 80, 41000 + x + 80, 150000 - z + 80)
             if not bounds.intersects(tile):
@@ -157,8 +162,10 @@ def apply(results):
             continue
         for key, roofs in json.loads(path.read_text()).items():
             tile = choice.setdefault(int(key), {})
-            for ordinal, value in roofs.items():
-                tile.setdefault(int(ordinal), paint_colour(value))
+            for ordinal, sample in roofs.items():
+                ordinal = int(ordinal)
+                if ordinal not in tile or sample[1] > tile[ordinal][1]:
+                    tile[ordinal] = sample
     data = streams(world)
     for key, stream in data.items():
         roofs = choice.get(key)
@@ -172,7 +179,7 @@ def apply(results):
         if len(raw) not in (end, end + 2 * count):
             raise ValueError(f'Unexpected tile length for {key}')
         if roofs:
-            colours = struct.pack(f'<{count}H', *(roofs.get(i, 0) for i in range(count)))
+            colours = struct.pack(f'<{count}H', *(paint_colour(roofs[i]) if i in roofs else 0 for i in range(count)))
         elif len(raw) != end:
             colours = b''
         else:
@@ -192,6 +199,7 @@ def communes(work, only):
         raise ValueError('Unexpected orthophoto licence')
     resources = sorted((r for r in sources['resources'] if '-rgb-' in r['title']),
                        key=lambda r: r['title'])
+    packed_tiles = packed_world()
     for resource in resources:
         name = Path(resource['title']).stem.split('-rgb-', 1)[1]
         if only and name not in only:
@@ -211,7 +219,7 @@ def communes(work, only):
                             '--output', str(image)], check=True)
             if image.stat().st_size != expected:
                 raise ValueError(f'Unexpected file size for {name}')
-        measure(image, result)
+        measure(image, result, packed_tiles)
         image.unlink()
 
 
