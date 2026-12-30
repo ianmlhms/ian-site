@@ -6,7 +6,13 @@ const { chromium } = require('playwright');
     args: ['--use-angle=metal', '--enable-gpu'],
   });
   try {
-    for (const summer of [false, true]) {
+    // The fair follows the date with "like today", otherwise the season the player chose.
+    for (const [date, season, open] of [
+      ['2026-12-01', 'today', false],
+      ['2026-08-31', 'today', true],
+      ['2026-12-01', 'summer', true],
+      ['2026-08-31', 'winter', false],
+    ]) {
       const p = await b.newPage({ viewport: { width: 1180, height: 820 } });
       const errors = [];
       let visits = 0;
@@ -17,8 +23,8 @@ const { chromium } = require('playwright');
       p.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
       });
-      await p.clock.setFixedTime(new Date(summer ? '2026-08-31T12:00Z' : '2026-12-01T12:00Z'));
-      await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
+      await p.clock.setFixedTime(new Date(date + 'T12:00Z'));
+      await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test&season=' + season);
       await p.waitForFunction(() => window.roam);
       await p.evaluate(() => {
         roam.setManual?.(true);
@@ -41,13 +47,11 @@ const { chromium } = require('playwright');
         renderer.render(scene, camera);
         return land.places.active.get('fouer')?.userData.walls.length || 0;
       });
-      console.log(summer ? 'summer' : 'winter', { visits, visible, errors });
-      assert.equal(visits, +summer);
-      assert.equal(visible, summer ? 136 : 0);
+      console.log(date, season, { visits, visible, errors });
+      assert.equal(visits, +open);
+      assert.equal(visible, open ? 136 : 0);
       assert.deepEqual(errors, []);
-      await p.screenshot({
-        path: process.env.C + '/shots-r2/streets/' + (summer ? 'fouer' : 'glacis') + '.png',
-      });
+      await p.screenshot({ path: `${process.env.C}/fair-${date}-${season}.png` });
       await p.close();
     }
   } finally {

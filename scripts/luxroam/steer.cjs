@@ -28,7 +28,7 @@ fs.mkdirSync(dir, { recursive: true });
     p.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
-    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
+    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam);
     console.log(cases.join(' | '), ' | q');
     async function press(keys) {

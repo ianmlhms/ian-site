@@ -105,7 +105,7 @@ async function suite(engine, label) {
       if (m.type() === 'error') errors.push(m.text());
     });
     const boot = performance.now();
-    await p.goto(host + '/pb/lux-roam.html?test');
+    await p.goto(host + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam);
     const info = await p.evaluate(() => {
       const gl = roam.renderer.getContext(),

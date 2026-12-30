@@ -263,7 +263,7 @@ async function setup() {
       if (m.type() === 'error') errors.push(m.text());
     });
     p.on('pageerror', (e) => errors.push(e.message));
-    await p.goto(host + '/pb/lux-roam.html?test');
+    await p.goto(host + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam);
     const all = await p.evaluate(setup);
     for (const name of names.length ? names : all) {

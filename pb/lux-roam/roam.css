@@ -269,12 +269,25 @@ input {
 #skies label:before {
   content: none;
 }
+#skies label:after {
+  content: '';
+  position: absolute;
+  right: 9px;
+  bottom: 14px;
+  width: 5px;
+  height: 5px;
+  border: solid #5b7683;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  pointer-events: none;
+}
 select {
+  appearance: none;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px; /* less and an iPhone zooms in */
   width: 100%;
   min-width: 0;
-  padding: 0;
+  padding: 0 12px 0 0;
   border: none;
   background: none;
   color: #15394a;
@@ -291,9 +304,6 @@ select {
 #skyPanel #skies {
   grid-template-columns: 1fr;
   margin: 0;
-}
-#skyPanel select {
-  font-size: 16px;
 }
 .actions {
   gap: 9px;
@@ -607,7 +617,7 @@ footer {
   #tools {
     flex-wrap: wrap;
     justify-content: flex-end;
-    width: 125px;
+    width: 136px;
   }
   #tools #reset,
   #tools #audio {
@@ -626,6 +636,9 @@ footer {
   }
   #cars {
     min-height: 69px;
+  }
+  #skyPanel {
+    top: calc(108px + env(safe-area-inset-top, 0px));
   }
 }
 @media (max-height: 560px) and (min-width: 620px) {
@@ -671,6 +684,12 @@ footer {
   }
   #hint {
     display: none;
+  }
+  #skyPanel {
+    width: 430px;
+  }
+  #skyPanel #skies {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #speed {
     bottom: 14px;

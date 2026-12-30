@@ -18,7 +18,7 @@ const pages = () => {
   const browser = await webkit.launch({ executablePath: process.env.WEBKIT });
   try {
     const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-    await page.goto(host + '/pb/lux-roam.html?test');
+    await page.goto(host + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await page.waitForFunction(() => window.roam);
     const [pid] = pages().filter((id) => !others.has(id));
     const megabytes = () => Number(execSync('footprint -p ' + pid).toString().match(/Footprint: (\d+) MB/)[1]);

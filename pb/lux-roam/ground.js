@@ -184,7 +184,7 @@ void main(){
      snow=mix(snow,vec3(.72,.76,.82),path*.5); deep-=path*.22*smoothstep(.4,.7,n2.g);
    } else if(kind==1.||kind==6.){
      if(ribbon){
-       float across=lane.r*7.97+.12*(texture2D(uNoise,P*.013).g-.5),x=abs(abs(fract(across)-.5)-.235);
+       float across=lane.r*7.97+.07*(texture2D(uNoise,P*.013).g-.5),x=abs(abs(fract(across)-.5)-.235);
        float blur=clamp(fwidth(across)*1.4,0.,1.),main=lane.b;
        float wide=mix(.06,.135,main)+.07*(n1.r-.5)+.05*(n2.b-.5)*close;
        float rut=mix(1.-smoothstep(wide-.02,wide+.06,x),4.*wide,smoothstep(.15,.6,blur));

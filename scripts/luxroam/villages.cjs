@@ -9,7 +9,7 @@ const PLACES = ['Niederanven', 'Remerschen', 'Hosingen', 'Bech', 'Beaufort', 'Eh
     const p = await b.newPage({ viewport: { width: 1180, height: 820 } });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
-    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
+    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam);
     const found = await p.evaluate(async (names) => {
       const { bays } = await import(new URL('lux-roam/fronts.js', location.href).href);

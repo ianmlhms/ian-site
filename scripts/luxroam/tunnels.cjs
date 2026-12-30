@@ -10,7 +10,7 @@ const ALLOWED = 20; // of 39,000 rays: slivers a hand below the ceiling
   });
   try {
     const p = await b.newPage({ viewport: { width: 600, height: 400 } });
-    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
+    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam, null, { timeout: 60000 });
     const out = await p.evaluate(async () => {
       const { world, car, land, scene } = roam;

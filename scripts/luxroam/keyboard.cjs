@@ -330,7 +330,7 @@ async function journey(name) {
       if (m.type() === 'error') errors.push(m.text());
       if (m.type() === 'log' || m.type() === 'error') console.log(m.text().slice(-300));
     });
-    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test');
+    await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test' + (process.env.SKY || ''));
     await p.waitForFunction(() => window.roam);
     await p.addScriptTag({ path: join(__dirname, 'driver.js') });
     const summary = [];
