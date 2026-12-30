@@ -201,8 +201,9 @@ export function buildBush(seed = 1) {
   return m;
 }
 
-/** A full round crown that starts low on the trunk, as an oak or a lime beside a road. Far away 32 faces do. */
-export function buildRound(seed = 1, far = false) {
+/** A full round crown that starts low on the trunk, as an oak or a lime beside a road. Far away 32 faces do.
+ *  tall: the trees at the edge of a wood carry leaves nearly down to the ground, not a ball on a pole. */
+export function buildRound(seed = 1, far = false, middle = false, tall = false) {
   const rng = rngOf(seed * 6151 + 3);
   const m = createTreeMesh();
   addTrunk(m, 0.55, 0.03, 0.02, 0.013, 0.01, 0.01, rng, far ? 3 : 5);
@@ -214,9 +215,9 @@ export function buildRound(seed = 1, far = false) {
   const reach = (d) => {
     const near = Math.max(...limbs.map((q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]));
     const k = 0.64 + 0.36 * near ** 2, r = (0.35 - 0.05 * d[1]) * k;      // egg shaped: narrow at the top, a flat underside
-    return [d[0] * r, d[1] * (d[1] < 0 ? 0.3 : 0.35) * k, d[2] * r];
+    return [d[0] * r, d[1] * (d[1] < 0 ? (tall ? 0.5 : 0.3) : tall ? 0.42 : 0.35) * k, d[2] * r];
   };
-  addCrown(m, { cy: 0.63, sprays: far ? 0 : 22, size: 0.125, rng, reach, far });
+  addCrown(m, { cy: tall ? 0.57 : 0.63, sprays: far ? 0 : middle ? 6 : 22, size: 0.125, rng, reach, far });
   return m;
 }
 

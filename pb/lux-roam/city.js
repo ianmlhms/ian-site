@@ -70,14 +70,24 @@ function houseGeometry(m) {
 }
 
 const treeGeo = geometry(buildRound(4)),
+  midGeo = geometry(buildRound(4, false, true)),
   farGeo = geometry(buildRound(4, true)),
+  tallGeo = geometry(buildRound(9, false, false, true)),
+  tallMidGeo = geometry(buildRound(9, false, true, true)),
+  tallFarGeo = geometry(buildRound(9, true, false, true)),
   spruceGeo = geometry(buildSpruce(2));
-const FAR = 90; // m
+const TALL = 13; // m, from here on a tree has the full crown of a wood's edge
+const SLIM = 0.52; // the least width of a crown for its height
+const NEAR = 97, FAR = 205; // metres to the centre of a 125 m cell
 const bushGeo = geometry(buildBush(42));
 // All trees share these models. In winter the models lose their leaves, not the trees.
 const wardrobe = [
   [treeGeo, buildRound(4), buildBare(4)],
+  [midGeo, buildRound(4, false, true), buildBare(4)],
   [farGeo, buildRound(4, true), buildBare(4, true)],
+  [tallGeo, buildRound(9, false, false, true), buildBare(9)],
+  [tallMidGeo, buildRound(9, false, true, true), buildBare(9)],
+  [tallFarGeo, buildRound(9, true, false, true), buildBare(9, true)],
   [bushGeo, buildBush(42), buildBareBush(42)],
 ].map(([shown, ...models]) => [shown, ...models.map(geometry)]);
 let isBare = false;
@@ -109,25 +119,30 @@ export function shrubs(points) {
   mesh.computeBoundingSphere();
   return mesh;
 }
-export function trees(points, spruce = false) {
-  const mesh = new T.InstancedMesh(spruce ? spruceGeo : treeGeo, treeMat, points.length);
+export function trees(points, spruce = false, tall = false) {
+  const [near, middle, far] = tall ? [tallGeo, tallMidGeo, tallFarGeo] : [treeGeo, midGeo, farGeo];
+  const mesh = new T.InstancedMesh(spruce ? spruceGeo : near, treeMat, points.length);
   const matrix = new T.Matrix4(),
+    scale = new T.Vector3(),
     tint = new T.Color();
-  points.forEach(([x, y, z, h], i) => {
+  points.forEach(([x, y, z, h, width], i) => {
     const seed = Math.abs(Math.sin(x * 873.3 + z * 976.4));
     const height = h || 6 + 5 * seed;
+    const lateral = width && Math.max(width / (spruce ? 0.43 : 0.65), height * SLIM * (0.85 + 0.3 * seed));
     matrix
       .makeRotationY(x + z)
-      .scale(new T.Vector3(height * (0.7 + seed * 0.4), height, height * 0.88))
+      .scale(scale.set(lateral || height * (0.7 + seed * 0.4), height, lateral || height * 0.88))
       .setPosition(x, y - 0.2, z);
     mesh.setMatrixAt(i, matrix);
-    mesh.setColorAt(i, tint.setRGB(0.9 + seed * 0.4, 0.94 + seed * 0.16, 0.95 + seed * 0.2));
+    mesh.setColorAt(i, spruce ? tint.setRGB(0.77 + seed * 0.15, 0.81 + seed * 0.13, 0.78 + seed * 0.15)
+      : tint.setRGB(0.9 + seed * 0.23, 0.94 + seed * 0.14, 0.95 + seed * 0.17));
   });
   mesh.computeBoundingSphere();
   if (!spruce)
     mesh.onBeforeRender = (renderer, scene, camera) => {
-      const { center, radius } = mesh.boundingSphere;
-      mesh.geometry = center.distanceTo(camera.position) - radius > FAR ? farGeo : treeGeo;
+      const { center } = mesh.boundingSphere;
+      const distance = center.distanceToSquared(camera.position);
+      mesh.geometry = distance < NEAR * NEAR ? near : distance < FAR * FAR ? middle : far;
     };
   return mesh;
 }
@@ -155,13 +170,31 @@ function readCellData(buf, x, z, places) {
       cells.set(id, { x: a * 125 + 62.5, z: b * 125 + 62.5, items: [], trees: [], level: 0 });
     return cells.get(id);
   };
-  const nTrees = u16(),
+  const treeHeader = u16(),
+    surveyed = Boolean(treeHeader & 32768),
+    compact = Boolean(treeHeader & 16384),
+    nTrees = treeHeader & 16383,
     nBuildings = u16();
   for (let n = 0; n < nTrees; n++) {
+    if (compact) {
+      const word = d.getUint32(i, true), high = d.getUint8(i + 4);
+      i += 5;
+      const X = x + (word & 8191) / 8, Z = z + ((word >>> 13) & 8191) / 8;
+      cell(X, Z).trees.push([X, Z, ((word >>> 26) | ((high & 1) << 6)) / 2,
+        ((high >>> 1) & 63) / 2, Boolean(high & 128)]);
+      continue;
+    }
     const X = x + u16() / 10,
       Z = z + u16() / 10;
-    cell(X, Z).trees.push([X, Z, u8() / 10]);
+    const h = u8();
+    if (surveyed) {
+      const crown = u8();
+      cell(X, Z).trees.push([X, Z, h / 4, (crown & 127) / 4, Boolean(crown & 128)]);
+    } else cell(X, Z).trees.push([X, Z, h / 10]);
   }
+  const forest = surveyed ? new Uint8Array(buf, i, 200) : null;
+  if (forest) i += forest.length;
+  const buildings = [];
   for (let n = 0; n < nBuildings; n++) {
     const flags = u8(),
       levels = u8(),
@@ -215,9 +248,17 @@ function readCellData(buf, x, z, places) {
       b.style = STYLE.office;
     Object.assign(b, styleFor(b, district));
     cell(cx, cz).items.push(b);
+    buildings.push(b);
     for (let j = 0; j < count; j++) {
       const vertices = u16();
       i += vertices * 6;
+    }
+  }
+  if (nBuildings && i + 2 * nBuildings === buf.byteLength) {
+    for (const b of buildings) {
+      const colour = u16();
+      if (colour && !(b.flags & 48))
+        b.measuredRoof = [(colour >>> 11) / 31, ((colour >>> 5) & 63) / 63, (colour & 31) / 31];
     }
   }
   if (i !== buf.byteLength) throw Error('Incorrect building stream length ' + x + ',' + z);
@@ -232,7 +273,7 @@ function readCellData(buf, x, z, places) {
     }
     return faces;
   }
-  return { cells, planes };
+  return { cells, planes, forest };
 }
 
 // Zero inside the footprint.
@@ -253,7 +294,7 @@ export function wallDistance(pts, x, z) {
 export function city(scene, world, day, hidden) {
   const places = resolvePlaces({ landmarks: world.quarters });
   const all = new Set();
-  function drop(c) {
+  function drop(c, keepTrees = false) {
     if (c.mesh) {
       scene.remove(c.mesh);
       discard(c.mesh);
@@ -264,9 +305,11 @@ export function city(scene, world, day, hidden) {
       discard(c.spire);
       c.spire = null;
     }
-    if (c.grove) {
-      scene.remove(c.grove);
-      discard(c.grove);
+    if (!keepTrees) {
+      for (const mesh of c.grove || []) {
+        scene.remove(mesh);
+        discard(mesh);
+      }
       c.grove = null;
     }
     c.level = 0;
@@ -275,12 +318,19 @@ export function city(scene, world, day, hidden) {
     const data = readCellData(buf, x, z, places);
     for (const c of data.cells.values()) {
       c.items = c.items.filter((b) => !hidden(b.cx, b.cz, b));
-      c.trees = c.trees.filter(([x, z]) => !hidden(x, z) && !world.inTube(x, z));
+      c.trees = c.trees.filter((tree) => {
+        const [x, z] = tree;
+        if (hidden(x, z) || world.inTube(x, z)) return false;
+        const q = world.near(x, z);
+        tree[5] = Boolean(q && q.dist <= q.e.w + 48);
+        return !q || q.dist > q.e.w + 0.35;
+      });
       c.planes = data.planes;
       all.add(c);
     }
     return {
       cells: data.cells,
+      forest: data.forest,
       dispose() {
         for (const c of data.cells.values()) {
           drop(c);
@@ -304,7 +354,7 @@ export function city(scene, world, day, hidden) {
     return Math.max(0, roof + 2.5 - base - b.eave);
   }
   function build(c, level) {
-    drop(c);
+    drop(c, Boolean(level));
     c.level = level;
     if (!level) return;
     const m = createBuildingMesh(),
@@ -324,7 +374,9 @@ export function city(scene, world, day, hidden) {
           : stepped
             ? { ...b, eave: b.ridge - 2, roof: 0 }
             : b;
-      const paint = b.flags & 16 ? { wall: [0.65, 0.32, 0.21], roof: [0.27, 0.26, 0.25] } : null;
+      const paint = b.flags & 16
+        ? { wall: [0.65, 0.32, 0.21], roof: [0.27, 0.26, 0.25] }
+        : b.measuredRoof ? { roof: b.measuredRoof } : null;
       addBuilding(
         m,
         item,
@@ -344,14 +396,18 @@ export function city(scene, world, day, hidden) {
       c.mesh = new T.Mesh(houseGeometry(m), day.material);
       scene.add(c.mesh);
     }
-    const pts = [];
-    for (const [X, Z, h] of c.trees) {
-      const q = world.near(X, Z);
-      if (!q || q.dist > q.e.w + 0.35) pts.push([X, world.bed(X, Z), Z, h]);
-    }
-    if (pts.length) {
-      c.grove = trees(pts);
-      scene.add(c.grove);
+    if (!c.grove && c.trees.length) {
+      const points = [], high = [], spruces = [];
+      for (const [X, Z, h, width, conifer] of c.trees) {
+        (conifer ? spruces : h > TALL ? high : points).push([X, world.bed(X, Z), Z, h, width]);
+      }
+      c.grove = [];
+      for (const [list, conifer, tall] of [[points], [high, false, true], [spruces, true]]) {
+        if (!list.length) continue;
+        const mesh = trees(list, conifer, tall);
+        c.grove.push(mesh);
+        scene.add(mesh);
+      }
     }
   }
   function update(s) {

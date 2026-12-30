@@ -283,10 +283,10 @@ export function groundPaint(day, world) {
       g.lineWidth = width;
       g.stroke();
     }
-    function crown(x, z, h) {
+    function crown(x, z, h, width) {
       if (Math.abs(x - centre.x) > 122 || Math.abs(z - centre.y) > 122) return;
       g.beginPath();
-      g.ellipse(x - h * 0.29, z - h * 0.13, h * 0.34, h * 0.25, 0.45, 0, Math.PI * 2);
+      g.ellipse(x - h * 0.29, z - h * 0.13, width ? width * 0.5 : h * 0.34, width ? width * 0.37 : h * 0.25, 0.45, 0, Math.PI * 2);
       g.fillStyle = '#bd0000';
       g.fill();
       line('#780000', 0.72);

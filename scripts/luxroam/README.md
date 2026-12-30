@@ -89,3 +89,36 @@ Run the following scripts with the same Playwright environment, one at a time. S
 - `keyboard.cjs` repeats all six trips with driver.js. This separate feedback driver reads the route, signals, nearby cars and current motion to decide W/A/S/D/Space events at 25 Hz. It leaves the player transform, velocity and physics untouched. It runs simulation time faster than real time and samples ground meshes every eight metres, including tunnel floors. It records missing tiles, air time, stops, hits and fines. Set ENGINE=webkit to check the second engine.
 - `memory.cjs` measures the real memory of the page in WebKit on a long drive (macOS only) and fails at 550 MB. Arguments: trip, minutes, host. Run it after changes to loading, ground, houses or gardens.
 - `performance.cjs` measures wall-clock animation frames during driving at the six starts. The default run covers both engines at 1180 × 820 DPR 2 and 1440 × 900 DPR 1. SECONDS_PER_PLACE defaults to 12. ENGINE and DEVICE can limit runs to chromium or webkit and tablet or desktop. Each JSON includes the browser, viewport, GPU and frame intervals. DPR is the browser setting. The game's render scale starts at up to 1.25 and can decrease under load.
+
+## Surveyed roof colours and vegetation
+
+The orthophoto and tree inputs come from ACT (CC0). Keep the JP2s, GeoPackage,
+per-commune results and bake logs in the work cache. Measure roofs after the
+footprint and setback bake because each result refers to the building's ordinal
+in its kilometre tile. A new footprint bake requires fresh colour measurements.
+
+```sh
+W="$C/lux-real"
+nice "$C/env/bin/python" -B scripts/luxroam/roof-colours.py communes "$W/communes"
+nice "$C/env/bin/python" -B scripts/luxroam/tree-survey.py "$W/ACT2024_LiDAR_Trees_points.gpkg"
+"$C/env/bin/python" -B scripts/luxroam/roof-colours.py apply "$W/communes/"*.json
+"$C/env/bin/python" -B scripts/luxroam/audit.py --clearance
+python3 -B scripts/luxroam/hashes.py
+```
+
+Pass commune slugs after the work directory to limit the download and measurement
+pass. It samples the 40 cm overview and stores raw median RGB, support and
+channel spread. Applying the results calibrates the colours and quantizes them.
+The download keeps one JP2 at a time and skips completed results. Install
+OpenJPEG’s `opj_decompress` for the largest images. It decodes only the areas
+with buildings and limits peak memory on the shared Mac. To stage the tree bake
+while reviewing the current game, use `--stage path`, then `--apply path` in a
+second invocation before changing the packed world.
+
+A surveyed kilometre tile sets the high bit of the tree count. Each of its
+trees uses two local eighth-metre coordinates, a half-metre height, a
+half-metre crown width and a conifer bit in five bytes. Bit 14 of the header
+identifies this encoding. The
+following 200 bytes store height and conifer share for 100 m forest cells.
+After the standard building records, a tile with roof measurements adds one
+little-endian RGB565 value per building. Zero selects the existing roof paint.

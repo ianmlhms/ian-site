@@ -25,8 +25,11 @@ for k, (i, p, n) in m["tiles"].items():
     if clearance:
         origin = np.array(divmod(int(k), 100)) * 1000
         shapes = []
+    surveyed = bool(trees & 32768)
+    compact = bool(trees & 16384)
+    trees &= 16383
     t["trees"] += trees
-    p = 10004 + trees * 5
+    p = 10004 + trees * (6 if surveyed and not compact else 5) + (200 if surveyed else 0)
     for _ in range(count):
         flags, levels, eave, ridge, verts, faces = struct.unpack_from("<BBHHHH", raw, p)
         assert levels and verts >= 3 and 0 < eave <= ridge <= 2500, (k, eave, ridge)
@@ -47,6 +50,9 @@ for k, (i, p, n) in m["tiles"].items():
             size = struct.unpack_from("<H", raw, p)[0]
             assert size >= 3
             p += 2 + size * 6
+    if count and len(raw) - p == 2 * count:
+        t["measured roofs"] += sum(bool(value) for value, in struct.iter_unpack("<H", raw[p:]))
+        p = len(raw)
     assert p == len(raw), (k, p, len(raw))
     if clearance and shapes:
         shapes = np.array(shapes)
