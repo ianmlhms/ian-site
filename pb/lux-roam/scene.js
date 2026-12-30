@@ -177,7 +177,15 @@ export function landscape(scene, world, day) {
       places.hidden(X, Z)
     );
   }
+  function forestAt(X, Z) {
+    const ix = Math.floor(X / 1000), iz = Math.floor(Z / 1000);
+    const grid = tiles.get(ix * 100 + iz)?.buildings.forest;
+    if (!grid) return null;
+    const i = 2 * (Math.floor((X - ix * 1000) / 100) * 10 + Math.floor((Z - iz * 1000) / 100));
+    return grid[i] ? [grid[i] / 4, grid[i + 1] / 255] : null;
+  }
   function ground(x, z, detail, mask) {
+    const surveyed = Boolean(tiles.get(Math.floor(x / 1000) * 100 + Math.floor(z / 1000))?.buildings.forest);
     const batch = new Batch(),
       points = [],
       spruces = [],
@@ -239,7 +247,7 @@ export function landscape(scene, world, day) {
       const roofs = bored ? PROBES.map((t) => world.tunnelRoof(x + (X - x) * t, z + (Z - z) * t)) : [];
       return [x, Math.min(y, Math.max(y - 50, ...roofs)), z];
     };
-    const roofed = mask ? canopy(batch, classAt, world, x, z, around, light) : () => false;
+    const roofed = mask ? canopy(batch, classAt, world, x, z, around, light, forestAt) : () => false;
     for (let j = 1; j <= n; j++)
       for (let i = 1; i <= n; i++) {
         const X = x + i * step,
@@ -269,7 +277,7 @@ export function landscape(scene, world, day) {
         const grow = (seed >>> 24) / 255;
         if (c === 4 && grow < 0.45)
           bushes.push([tx, world.bed(tx, tz) - 0.1, tz, grow * 14, 2 + grow * 2, 1.7 + grow, 2]);
-        else
+        else if (!surveyed)
           (c === 1 && spruceStand(tx, tz) ? spruces : points).push([
             tx,
             world.bed(tx, tz),
@@ -301,7 +309,7 @@ export function landscape(scene, world, day) {
     }
     const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     const trunks = [...town.all].filter((c) => Math.abs(c.x - x - 125) < 190 && Math.abs(c.z - z - 125) < 190).flatMap((c) => c.trees);
-    const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces }) : null;
+    const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces, surveyed }) : null;
     const mesh = batch.mesh(material);
     scene.add(mesh);
     const result = [mesh];

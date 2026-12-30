@@ -1,0 +1,210 @@
+"""Measure compact roof colours from one local ACT summer RGB orthophoto."""
+import argparse
+import gzip
+import json
+import shutil
+import subprocess
+import struct
+from pathlib import Path
+from urllib.request import urlretrieve
+
+import numpy as np
+import rasterio
+from rasterio.windows import Window
+import shapely as sh
+
+from bundles import OUT, pack
+
+CATALOGUE = ('https://data.public.lu/api/1/datasets/'
+             'orthophoto-officielle-du-grand-duche-de-luxembourg-edition-ete-2025/')
+
+
+def buildings(raw):
+    trees, count = struct.unpack_from('<HH', raw, 10000)
+    surveyed = bool(trees & 32768)
+    trees &= 32767
+    pos = 10004 + trees * (6 if surveyed else 5) + (200 if surveyed else 0)
+    for _ in range(count):
+        flags, _, _, _, size, faces = struct.unpack_from('<BBHHHH', raw, pos)
+        pos += 10
+        points = np.frombuffer(raw, '<i2', count=2 * size, offset=pos).reshape(-1, 2)
+        pos += 4 * size
+        for _ in range(faces):
+            vertices, = struct.unpack_from('<H', raw, pos)
+            pos += 2 + 6 * vertices
+        yield flags, points, pos
+
+
+def footprints(raw, origin):
+    for flags, points, _ in buildings(raw):
+        xy = points / 10 + origin
+        xy[:, 1] = 150000 - xy[:, 1]
+        xy[:, 0] += 40000
+        yield None if flags & 48 else sh.Polygon(xy).buffer(0).buffer(-0.9)
+
+
+def colour(pixels):
+    rgb = pixels.astype(np.float32)
+    light = rgb @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    r, g, b = rgb.T
+    keep = (light >= 34) & (light <= 244)
+    keep &= ~((g > r * 1.08) & (g > b * 1.12))
+    keep &= ~((b > r * 1.23) & (light < 105))
+    if keep.sum() < 7 or keep.mean() < 0.35:
+        return 0
+    rgb, light = rgb[keep], light[keep]
+    # Fit a local mode in colour space. The brightest half of the mode
+    # reduces shadow bias while retaining its hue.
+    probe = rgb[np.argsort(light)[len(rgb) // 4:]]
+    buckets = np.unique((probe / 20).astype(int), axis=0)
+    candidates = buckets * 20 + 10
+    distance = np.max(np.abs(candidates[:, None] - rgb[None, :]), axis=2)
+    cluster = distance[np.argmax((distance <= 22).sum(axis=1))] <= 22
+    if cluster.sum() < max(7, len(rgb) * 0.28):
+        return 0
+    in_light = light[cluster]
+    rgb = np.median(rgb[cluster][in_light >= np.median(in_light)], axis=0) / 255
+    # Match the painted roof palette's range using lifted shadows and restrained chroma.
+    grey = rgb @ [0.2126, 0.7152, 0.0722]
+    paint = np.clip(0.13 + 0.56 * grey + 0.48 * (rgb - grey), 0.11, 0.63)
+    r, g, b = np.rint(paint * [31, 63, 31]).astype(int)
+    return int(r << 11 | g << 5 | b)
+
+
+def streams(world):
+    bundles = [(OUT / name).read_bytes() for name in world['bundles']]
+    return {
+        int(key): bundles[file][start:start + size]
+        for key, (file, start, size) in world['tiles'].items()
+    }
+
+
+def measure(image, destination):
+    world = json.loads((OUT / 'world.json').read_text())
+    result = {}
+    with rasterio.open(image, overview_level=2) as photo:
+        if photo.crs.to_epsg() != 2169 and not photo.crs.to_wkt().startswith('PROJCS["LUREF / Luxembourg TM"'):
+            raise ValueError(f'Unexpected photo CRS {photo.crs}')
+        bounds = sh.box(*photo.bounds)
+        for key, packed in streams(world).items():
+            x, z = (np.array(divmod(key, 100)) * 1000)
+            tile = sh.box(40000 + x - 80, 149000 - z - 80, 41000 + x + 80, 150000 - z + 80)
+            if not bounds.intersects(tile):
+                continue
+            roofs = list(footprints(gzip.decompress(packed), (x, z)))
+            windows = [p for p in roofs if p is not None and not p.is_empty and bounds.intersects(p)]
+            if not windows:
+                continue
+            window = photo.window(*sh.total_bounds(windows))
+            left = max(0, int(np.floor(window.col_off)))
+            top = max(0, int(np.floor(window.row_off)))
+            right = min(photo.width, int(np.ceil(window.col_off + window.width)))
+            bottom = min(photo.height, int(np.ceil(window.row_off + window.height)))
+            window = Window(left, top, right - left, bottom - top)
+            width, height = right - left, bottom - top
+            if width <= 0 or height <= 0:
+                continue
+            raster = photo.read((1, 2, 3), window=window, out_shape=(3, height, width)).transpose(1, 2, 0)
+            affine = photo.window_transform(window)
+            inverse = ~affine
+            found = {}
+            for i, roof in enumerate(roofs):
+                if roof is None or roof.is_empty or not bounds.intersects(roof):
+                    continue
+                west, south, east, north = roof.bounds
+                u, v = inverse * (west, north)
+                U, V = inverse * (east, south)
+                cols = np.arange(max(0, int(np.floor(u))), min(width, int(np.ceil(U))))
+                rows = np.arange(max(0, int(np.floor(v))), min(height, int(np.ceil(V))))
+                c, r = np.meshgrid(cols, rows)
+                X, Y = affine * (c + 0.5, r + 0.5)
+                pixels = raster[r, c][sh.contains_xy(roof, X, Y)]
+                pixels = pixels[np.any(pixels != 0, axis=1)]
+                if len(pixels) < 10:
+                    continue
+                value = colour(pixels)
+                if value:
+                    found[i] = value
+            if found:
+                result[key] = found
+    tmp = destination.with_suffix('.tmp')
+    tmp.write_text(json.dumps(result, separators=(',', ':')))
+    tmp.replace(destination)
+    print(image.name, sum(map(len, result.values())), 'roofs', flush=True)
+
+
+def apply(results):
+    world = json.loads((OUT / 'world.json').read_text())
+    choice = {}
+    for path in results:
+        for key, roofs in json.loads(path.read_text()).items():
+            tile = choice.setdefault(int(key), {})
+            for ordinal, value in roofs.items():
+                tile.setdefault(int(ordinal), value)
+    data = streams(world)
+    for key, roofs in choice.items():
+        raw = gzip.decompress(data[key])
+        count, = struct.unpack_from('<H', raw, 10002)
+        end = 0
+        for _, _, end in buildings(raw):
+            pass
+        if not end or len(raw) not in (end, end + 2 * count):
+            raise ValueError(f'Unexpected tile length for {key}')
+        previous = struct.unpack_from(f'<{count}H', raw, end) if len(raw) > end else (0,) * count
+        colours = struct.pack(f'<{count}H', *(roofs.get(i, v) for i, v in enumerate(previous)))
+        data[key] = gzip.compress(raw[:end] + colours, compresslevel=6, mtime=0)
+    pack(world, data)
+    print(sum(map(len, choice.values())), 'measured roofs')
+
+
+def communes(work, only):
+    work.mkdir(parents=True, exist_ok=True)
+    metadata = work / 'ortho.json'
+    if not metadata.exists():
+        urlretrieve(CATALOGUE, metadata)
+    sources = json.loads(metadata.read_text())
+    if sources['license'] != 'cc-zero':
+        raise ValueError('Unexpected orthophoto licence')
+    resources = sorted((r for r in sources['resources'] if '-rgb-' in r['title']),
+                       key=lambda r: r['title'])
+    for resource in resources:
+        name = Path(resource['title']).stem.split('-rgb-', 1)[1]
+        if only and name not in only:
+            continue
+        result = work / (name + '.json')
+        image = result.with_suffix('.jp2')
+        if result.exists():
+            continue
+        expected = resource['filesize']
+        present = image.stat().st_size if image.exists() else 0
+        if present != expected:
+            if shutil.disk_usage(work).free < 25_000_000_000 + expected:
+                raise RuntimeError(f'Insufficient disk space for {name}')
+            print('Downloading', name, expected, 'bytes', flush=True)
+            subprocess.run(['curl', '--fail', '--location', '--silent', '--show-error',
+                            '--retry', '3', '--continue-at', '-', resource['url'],
+                            '--output', str(image)], check=True)
+            if image.stat().st_size != expected:
+                raise ValueError(f'Unexpected file size for {name}')
+        measure(image, result)
+        image.unlink()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest='mode', required=True)
+    sample = modes.add_parser('measure')
+    sample.add_argument('image', type=Path)
+    sample.add_argument('result', type=Path)
+    install = modes.add_parser('apply')
+    install.add_argument('results', nargs='+', type=Path)
+    batch = modes.add_parser('communes')
+    batch.add_argument('work', type=Path)
+    batch.add_argument('names', nargs='*')
+    args = parser.parse_args()
+    if args.mode == 'measure':
+        measure(args.image, args.result)
+    elif args.mode == 'apply':
+        apply(sorted(args.results))
+    else:
+        communes(args.work, set(args.names))

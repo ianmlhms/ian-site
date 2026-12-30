@@ -1,0 +1,159 @@
+"""Pack ACT 2024 LiDAR tree positions and forest statistics into game tiles."""
+import argparse
+from collections import Counter, defaultdict
+import gzip
+import json
+from pathlib import Path
+import sqlite3
+import struct
+
+import numpy as np
+import shapely as sh
+
+from bundles import OUT, pack
+from setbacks import surface_roads
+
+TABLE = 'act2024_lidar_trees_points'
+SURVEY = 0x8000
+GRID_BYTES = 200
+CELL_LIMIT = 7
+
+
+def source(db, bounds):
+    columns = 'luref_x, luref_y, tree_height, crown_max, crown_mean, tree_type'
+    with sqlite3.connect(db.resolve().as_uri() + '?mode=ro', uri=True) as conn:
+        if bounds:
+            sql = (f'SELECT {columns} FROM rtree_{TABLE}_geom AS r JOIN {TABLE} AS t ON t.id=r.id '
+                   'WHERE r.maxx>=? AND r.minx<=? AND r.maxy>=? AND r.miny<=?')
+            yield from conn.execute(sql, bounds)
+        else:
+            yield from conn.execute(f'SELECT {columns} FROM {TABLE}')
+
+
+def houses(raw, x, z, tree_bytes):
+    _, count = struct.unpack_from('<HH', raw, 10000)
+    pos = 10004 + tree_bytes
+    for _ in range(count):
+        size, faces = struct.unpack_from('<HH', raw, pos + 6)
+        pos += 10
+        points = np.frombuffer(raw, '<i2', count=size * 2, offset=pos).reshape(-1, 2)
+        yield sh.Polygon(points / 10 + (x, z))
+        pos += size * 4
+        for _ in range(faces):
+            vertices, = struct.unpack_from('<H', raw, pos)
+            pos += 2 + vertices * 6
+
+
+def bake(db, commune):
+    world = json.loads((OUT / 'world.json').read_text())
+    bundles = [(OUT / name).read_bytes() for name in world['bundles']]
+    streams = {int(k): bundles[i][p:p + n] for k, (i, p, n) in world['tiles'].items()}
+    masks = np.zeros((8000, 10000), dtype=np.uint8)
+    covered = set()
+    for key, packed in streams.items():
+        ix, iz = divmod(key, 100)
+        if commune and not (42 <= ix <= 48 and 67 <= iz <= 72):
+            continue
+        masks[ix * 100:(ix + 1) * 100, iz * 100:(iz + 1) * 100] = np.frombuffer(
+            gzip.decompress(packed), 'u1', 10000).reshape(100, 100).T
+        covered.add(key)
+
+    road_tree, widths = surface_roads(world)
+    # Reserve road verges and forest rims for individual measured trees.
+    from rasterio.features import rasterize
+    from rasterio import Affine
+    lines = road_tree.geometries[widths >= 1.7]
+    near_road = rasterize(((p, 1) for p in lines), out_shape=(10000, 8000),
+                          transform=Affine.scale(10), all_touched=True, dtype='uint8')
+    from scipy.ndimage import maximum_filter
+    verge = maximum_filter(near_road, size=7).T
+    forest = masks == 1
+    from scipy.ndimage import minimum_filter
+    interior = minimum_filter(forest, size=5) & (verge == 0)
+    del verge, near_road, forest
+
+    stats = defaultdict(lambda: np.zeros((100, 3), dtype=np.float64))
+    candidates = defaultdict(dict)
+    types = Counter()
+    bounds = (82000, 89000, 77000, 83000) if commune else None
+    for east, north, height, radius, mean, kind in source(db, bounds):
+        types[kind] += 1
+        if kind not in ('conifer', 'deciduous_green', 'deciduous_red'):
+            continue
+        try:
+            x, z = float(east) - 40000, 150000 - float(north)
+            h, w, average = float(height), float(radius), float(mean)
+        except (ValueError, TypeError):
+            continue
+        if not (0 <= x < 80000 and 0 <= z < 100000 and 2.8 <= h <= 55 and
+                0.8 <= average <= w <= 35 and w >= h * 0.15):
+            continue
+        ix, iz = int(x // 1000), int(z // 1000)
+        key = ix * 100 + iz
+        if key not in covered:
+            continue
+        mx, mz = int(x // 10), int(z // 10)
+        conifer = kind == 'conifer'
+        if masks[mx, mz] == 1:
+            sample = stats[key][int(x % 1000 // 100) * 10 + int(z % 1000 // 100)]
+            sample[0] += 1
+            sample[1] += h
+            sample[2] += conifer
+            if interior[mx, mz]:
+                continue
+        elif masks[mx, mz] == 2:
+            continue
+        local_x, local_z = x % 1000, z % 1000
+        clump = int(local_x // 8) * 125 + int(local_z // 8)
+        row = (h, local_x, local_z, min(w, average * 1.65), conifer)
+        old = candidates[key].get(clump)
+        if old is None or row > old:
+            candidates[key][clump] = row
+
+    count = 0
+    for key in sorted(covered):
+        raw = gzip.decompress(streams[key])
+        x, z = (p * 1000 for p in divmod(key, 100))
+        old, = struct.unpack_from('<H', raw, 10000)
+        tree_bytes = (old & ~SURVEY) * (6 if old & SURVEY else 5) + (GRID_BYTES if old & SURVEY else 0)
+        rows = list(candidates[key].values())
+        kept = bytearray()
+        if rows:
+            points = sh.points([(x + r[1], z + r[2]) for r in rows])
+            blocked = set()
+            i, j = road_tree.query(points, predicate='dwithin', distance=30)
+            hit = sh.distance(points[i], road_tree.geometries[j]) <= widths[j] + 0.75
+            blocked.update(i[hit])
+            shapes = list(houses(raw, x, z, tree_bytes))
+            if shapes:
+                i, _ = sh.STRtree(shapes).query(points, predicate='dwithin', distance=0.65)
+                blocked.update(i)
+            caps = Counter()
+            for i in sorted(range(len(rows)), key=rows.__getitem__, reverse=True):
+                if i in blocked:
+                    continue
+                h, xx, zz, w, conifer = rows[i]
+                cell = int(xx // 125), int(zz // 125)
+                if caps[cell] >= CELL_LIMIT:
+                    continue
+                caps[cell] += 1
+                kept.extend(struct.pack('<HHBB', min(9999, round(xx * 10)), min(9999, round(zz * 10)),
+                                        round(h * 4), min(127, round(w * 4)) | (128 if conifer else 0)))
+        n = len(kept) // 6
+        count += n
+        grid = stats[key]
+        samples = np.maximum(1, grid[:, 0])
+        forest_data = np.column_stack((grid[:, 1] / samples * 4, grid[:, 2] / samples * 255))
+        streams[key] = gzip.compress(raw[:10000] + struct.pack('<H', SURVEY | n) +
+                                    raw[10002:10004] + kept + np.rint(forest_data).astype('u1').tobytes() +
+                                    raw[10004 + tree_bytes:], compresslevel=6, mtime=0)
+    print(dict(types), count, 'individual trees in', len(covered), 'tiles', flush=True)
+    pack(world, streams)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('gpkg', type=Path)
+    parser.add_argument('--niederanven', action='store_true')
+    args = parser.parse_args()
+    bake(args.gpkg, args.niederanven)

@@ -111,7 +111,7 @@ export function slopeLight(world, x, z) {
   };
 }
 // The closed roof of a forest, away from roads. Single trees stand in front.
-export function canopy(batch, classAt, world, x, z, roads, light) {
+export function canopy(batch, classAt, world, x, z, roads, light, forestAt = () => null) {
   const cache = new Map();
   // A hill of less than 16 m over a tunnel is too thin for the feet of the roof.
   const segments = roads.filter((e) => !e.tube || world.elevation(e.a.x, e.a.z) < e.a.y + 16);
@@ -146,7 +146,10 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
       seed = scatter(Math.round(X * 2), Math.round(Z * 2)),
       px = X + ((seed & 255) / 255 - 0.5) * 6,
       pz = Z + (((seed >>> 8) & 255) / 255 - 0.5) * 6;
-    return [px, world.elevation(X, Z) + (inner(i, j) ? ROOF : RIM) + ((seed >>> 16) & 255) / (inner(i, j) ? 42 : 170), pz];
+    const measured = forestAt(X, Z);
+    const inside = inner(i, j);
+    const h = inside ? (measured?.[0] ?? ROOF) : RIM;
+    return [px, world.elevation(X, Z) + h + ((seed >>> 16) & 255) / (inside ? 80 : 170), pz];
   };
   // Light on the lumps of the roof, per point, so that it runs on without edges.
   const tints = new Map();
@@ -157,7 +160,9 @@ export function canopy(batch, classAt, world, x, z, roads, light) {
         nx = (w[1] - e[1]) / (2 * CANOPY),
         nz = (m[1] - o[1]) / (2 * CANOPY),
         steep = (nx * 0.9 + nz * 0.42) / Math.hypot(nx, 1, nz);
-      tints.set(k, lit(LEAVES, light(x + i * CANOPY, z + j * CANOPY) * Math.max(0.74, 0.94 + 0.75 * steep)));
+      const share = forestAt(x + i * CANOPY, z + j * CANOPY)?.[1] || 0;
+      const leaves = share ? [78 - 17 * share, 108 - 15 * share, 54 + 5 * share] : LEAVES;
+      tints.set(k, lit(leaves, light(x + i * CANOPY, z + j * CANOPY) * Math.max(0.74, 0.94 + 0.75 * steep)));
     }
     return tints.get(k);
   };

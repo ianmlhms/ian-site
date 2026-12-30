@@ -114,7 +114,7 @@ function depthAt(world, f, u) {
   return v;
 }
 
-export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bushes, points, spruces }) {
+export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bushes, points, spruces, surveyed }) {
   const older = walls.length,
     cars = [],
     things = [],
@@ -414,7 +414,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
           p = place(u, 1.4 + rng() * (depth - 2.6)),
           size = rng();
         if (!open(u, 0.9) || !clear(p, 0.7)) continue;
-        if (depth > 6 && size > 0.86) points.push([p.x, p.y, p.z, 4 + rng() * 2.5]);
+        if (!surveyed && depth > 6 && size > 0.86) points.push([p.x, p.y, p.z, 4 + rng() * 2.5]);
         else if (depth > 5 && size > 0.68) spruces.push([p.x, p.y, p.z, 2.6 + rng() * 3]);
         else bushes.push([p.x, p.y, p.z, rng() * 6, 1.3 + size, 1.2 + rng() * 0.9, 1.2 + rng() * 0.7]);
       }
