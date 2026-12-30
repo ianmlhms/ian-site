@@ -194,7 +194,7 @@ void main(){
       if(vLeaf.y<mix(.2*comb+.09*fine,.1,far)) discard;
       tone=mix(.36+.3*fine+.22*(1.-comb)*(1.-vLeaf.y),.58,far);
       // Snow bends the branches: white along each of them, green in between.
-      snow=smoothstep(.30,.62,(1.-comb)*.62+.35*(1.-vLeaf.y)+.14*fine);
+      snow=.86*smoothstep(.40,.74,(1.-comb)*.62+.35*(1.-vLeaf.y)+.14*fine);
     }
     float sun=dot(N,uSunDir);
     float lit=smoothstep(-.35,.95,sun);

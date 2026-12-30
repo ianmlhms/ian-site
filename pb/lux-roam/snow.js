@@ -20,7 +20,7 @@ const STROKES = 16384,
   RECENTRE = 22, // m
   LONGEST = 5, // m of one stroke
   STRAIGHT = 0.9998, // cosine up to which a stroke grows on
-  JUMP = 4, // m in one frame: the car was put somewhere else
+  JUMP = 0.35, // m further in one frame than the car drives: it was put somewhere else
   TYRE = 0.125; // m, half of its width
 const PUFFS = 90,
   PUFF_LIFE = 0.75; // s
@@ -140,8 +140,8 @@ void main(){
   vUv=vec2(corner.x,corner.y*2.-1.);
   vec3 p=(start.xyz-cameraPosition)+speed.xyz*age-vec3(0.,3.4*age*age,0.);
   vec3 v=mat3(viewMatrix)*p;
-  v.xy+=vUv*speed.w*(.35+1.5*life);
-  vColour=vec4(vec3(.90,.94,.99)*min(vec3(1.),uDay+.06),.55*(1.-life)*smoothstep(1.,2.5,-v.z));
+  v.xy+=vUv*speed.w*(.5+2.2*life);
+  vColour=vec4(vec3(.90,.94,.99)*min(vec3(1.),uDay+.06),.8*(1.-life)*smoothstep(1.,2.5,-v.z));
   gl_Position=life<1.?projectionMatrix*vec4(v,1.):vec4(0.,0.,2.,1.);
 }`,
       fragmentShader: `
@@ -180,15 +180,16 @@ export function createSnow(scene, env, model) {
     highest = Math.max(highest, slot);
   }
   /** Four tyres draw. A stroke grows as long as the wheel rolls straight on. */
-  function roll(s, lies) {
-    const c = Math.cos(s.heading),
+  function roll(s, lies, dt) {
+    const far = JUMP + Math.hypot(s.vx, s.vz) * dt * 1.6,
+      c = Math.cos(s.heading),
       d = Math.sin(s.heading);
     model.wheels.forEach(({ pivot }, i) => {
       const { x: u, z: v } = pivot.position,
         x = s.x + c * u - d * v,
         z = s.z + d * u + c * v,
         w = wheels[i];
-      if (!lies || !w || Math.hypot(x - w.x, z - w.z) > JUMP) {
+      if (!lies || !w || Math.hypot(x - w.x, z - w.z) > far) {
         wheels[i] = lies ? { x, z, slot: -1 } : null;
         return;
       }
@@ -258,7 +259,7 @@ export function createSnow(scene, env, model) {
         total = 0;
         stale = true;
       }
-      roll(s, lies && s.grounded);
+      roll(s, lies && s.grounded, dt);
       drawTracks(renderer, s);
       uniforms.uTrail.value.set(camera.position.x - middle.x, camera.position.z - middle.z, state.weatherId === 'snow' ? 1 / WIDTH : 0);
       puffs.mesh.visible = lies;

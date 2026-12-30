@@ -113,7 +113,12 @@ void main(){
        if(spring>.5) c*=mix(vec3(1.18,1.22,.72),vec3(1.40,1.32,.92),who);
        if(autumn>.5) c=k*(who<.3?vec3(.40,.44,.17):who<.55?vec3(.70,.52,.17):who<.8?vec3(.66,.36,.14):vec3(.50,.25,.13));
        // Bare crowns from outside: a brown-grey mist of twigs with dark gaps.
-       if(winter>.5){ c=k*mix(vec3(.40,.35,.31),vec3(.49,.41,.37),who); leaves=.34+.95*near*near+.55*clump; }
+       if(winter>.5){
+         // Upright stems on the sides, a fine net of twigs on top.
+         vec2 st=abs(N.y)<.35?uv*vec2(.62,.03):uv*vec2(.71,.53);
+         near=mix(smoothstep(.36,.66,texture2D(uNoise,st).g*.65+texture2D(uNoise,st*3.1).r*.35),.5,smoothstep(40.,140.,dist));
+         c=k*mix(vec3(.43,.385,.35),vec3(.50,.43,.39),who); leaves=.45+.6*near+.35*clump;
+       }
      } else if(winter>.5) c*=vec3(.62,.78,.86);
    } else {
      float who=hash(floor(P/13.));
@@ -173,7 +178,8 @@ void main(){
      // Dry stalks look through, the edge of a field shows, a wood keeps some snow off its floor.
      float stalks=texture2D(uLeaves,P*.83).r;
      deep=1.-smoothstep(.70,.86,stalks)*close*(.25+.5*n1.b);
-     deep*=1.-wood*mix(.25+.4*n2.g,.62,smoothstep(40.,160.,dist));
+     c=mix(c,vec3(.40,.36,.33),wood*.7);
+     deep*=1.-wood*mix(.55*smoothstep(.42,.75,n2.g*.6+n1.g*.4),.55,smoothstep(40.,160.,dist));
      float path=mask.g*w;
      snow=mix(snow,vec3(.72,.76,.82),path*.5); deep-=path*.22*smoothstep(.4,.7,n2.g);
    } else if(kind==1.||kind==6.){
@@ -207,8 +213,8 @@ void main(){
      vec2 slope=vec2(texture2D(uTracks,tr+.5+e).r-here,texture2D(uTracks,tr+.5+e.yx).r-here);
      float groove=smoothstep(.22,.55,here);
      snow*=1.+dot(slope,uSunDir.xz)*.42*uShade;
-     snow=mix(snow,kind==4.?vec3(.55,.60,.69):vec3(.52,.55,.60),groove*.85);
-     deep*=1.-groove*(kind==4.?.22:.55);
+     snow=mix(snow,kind==4.?vec3(.60,.65,.76):vec3(.52,.55,.61),groove*.85);
+     deep*=1.-groove*(kind==4.?.1:.55);
    }
    snow=mix(snow,vec3(.62,.63,.65),clamp(slush,0.,1.)*.75);
    c=mix(c,snow,clamp(deep,0.,1.));
