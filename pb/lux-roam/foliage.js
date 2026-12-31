@@ -224,6 +224,8 @@ void main(){
     // The crown hides the sun from its own far side, a house or the next tree from all of it.
     float seen=sunShadowAt(-vView+uSunDir*.9,N);
     float lit=smoothstep(-.30,.90,sun)*mix(.25,1.,seen);
+    // Under clouds the light comes from everywhere above.
+    lit=mix(.50+.25*N.y,lit,min(1.,uShade*1.5));
     // Leaves with the sun behind them glow.
     float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35*uShade*seen;
     vec3 shade=vec3(.66,.76,.84),light=vec3(1.52,1.40,1.12);

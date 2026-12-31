@@ -405,7 +405,7 @@ const FRAGMENT = `
       float wash = texture2D(uNoise, gp * vec2(0.13, 0.09)).r, runs = texture2D(uNoise, gp * vec2(1.7, 0.06)).g;
       float solid = 1.0 - step(0.01, gGlass);
       albedo *= mix(1.0, 0.90 + 0.20 * wash, solid);
-      albedo *= 1.0 - solid * 0.12 * smoothstep(0.52, 0.80, runs) * smoothstep(0.0, 3.0, v);
+      albedo *= 1.0 - solid * 0.08 * smoothstep(0.50, 0.85, runs) * smoothstep(0.0, 3.0, v);
       albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.70), solid * (1.0 - smoothstep(0.0, 0.9, v + 0.6 * (grain - 0.5))) * 0.6);
       gSky = (0.80 + 0.20 * smoothstep(-0.2, 2.6, v)) * (gable ? 1.0 : 1.0 - 0.18 * smoothstep(eave - 1.0, eave, v));
     } else if (kind < 1.5) {                                        // the slate and tile roofs in staggered rows

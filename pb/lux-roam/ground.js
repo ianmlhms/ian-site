@@ -58,7 +58,7 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
   vec3 wide=texture2D(uNoise,P*.0097).rgb,mid=texture2D(uNoise,P*.083).rgb;
   float close=1.-smoothstep(25.,75.,dist);
   c*=.90+.20*wide.r+.10*(mid.g-.5);
-  c*=mix(vec3(1.03,1.,.95),vec3(.97,1.,1.04),smoothstep(.35,.65,wide.g));
+  c*=mix(vec3(1.03,1.,.96),vec3(1.0,1.,1.0),smoothstep(.35,.65,wide.g));
   if(ribbon){
     float across=lane.r*7.97,x=abs(abs(fract(across)-.5)-.235),main=lane.b;
     float blur=clamp(fwidth(across)*1.4,0.,1.);
@@ -258,13 +258,13 @@ void main(){
    // Wet stone is darker and holds the sky, most of all in the hollows.
    float pool=smoothstep(.45,.70,texture2D(uNoise,P*.061).r*.6+texture2D(uNoise,P*.19).g*.4);
    float low=1.-clamp(-vRel.y/dist,0.,1.);
-   wetness=uWet*(.35+.65*pool)*(.10+.90*pow(low,4.))*(kind==1.?1.:.55);
-   c*=1.-.34*uWet;
+   wetness=uWet*(.25+.75*pool)*(.14+.86*pow(low,3.))*(kind==1.?1.:.55);
+   c*=1.-.48*uWet;
  }
  if(uSnow>0.&&kind!=5.&&kind!=7.&&kind!=10.&&kind!=11.){
    vec3 n1=texture2D(uNoise,P*.043).rgb,n2=texture2D(uNoise,P*.31).rgb;
    float grain=mix(n2.r,.5,smoothstep(20.,60.,dist));
-   vec3 snow=vec3(.86,.885,.90)*(.91+.12*n1.g+.08*grain);
+   vec3 snow=vec3(.775,.81,.845)*(.91+.12*n1.g+.08*grain);
    float deep=1.,slush=0.;
    if(kind==4.){
      // Dry stalks look through, the edge of a field shows, a wood keeps some snow off its floor.
@@ -326,7 +326,7 @@ void main(){
  }
  c=c*mix(uShadeDay*open*mix(1.,.86,steep),uDay*mix(1.,open,.35),sunny);
  c=mix(c,mix(uSkyHorizon,uSkyTop,.25)*.95,wetness);
- if(kind==5.) c=dark*mix(.72,1.,sunny);
+ if(kind==5.) c=dark;
  c=grade(c)+dark*lamps;
  gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
 }`;

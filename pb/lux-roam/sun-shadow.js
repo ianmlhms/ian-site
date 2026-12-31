@@ -96,7 +96,8 @@ export function sunShadow(scene, renderer, env, foliage) {
     if (mesh.material?.userData.casts && !(mesh.layers.mask & (1 << MOVING))) mesh.layers.enable(STILL);
   }
   function update(camera, size) {
-    const strength = env.state.sunUp ? 1 - env.state.night : 0;
+    // A low sun leaves whole streets in the shade: let some of its glow through.
+    const strength = env.state.sunUp ? (1 - env.state.night) * (0.66 + 0.34 * Math.min(1, Math.max(0, (u.uSunDir.value.y - 0.1) / 0.3))) : 0;
     u.uSunAt.value.z = strength;
     if (strength < 0.02) return;
     sun.copy(u.uSunDir.value);

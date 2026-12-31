@@ -51,7 +51,7 @@ export const LAMP_GLSL = `
 
 /* Snow lies where a surface looks up. Its edge wanders a little, so that it does not follow the facets. */
 export const SNOW_GLSL = `
-  const vec3 SNOW = vec3(1.22, 1.24, 1.26);      // the tone mapping takes the edge off
+  const vec3 SNOW = vec3(0.98, 1.02, 1.06);      // the tone mapping takes the edge off
   float snowCover(vec3 N, vec3 P){
     float ragged = sin(P.x * 1.9 + 2.0 * sin(P.z * 1.3)) * sin(P.z * 2.3 + P.y * 1.7);
     return uSnow * smoothstep(0.26, 0.50, N.y + 0.08 * ragged);
