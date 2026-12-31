@@ -3,11 +3,13 @@
  *
  * One skin texture per design (car-body.js): where it is clear the body colour shows, everything else (glass, lamps, shut lines, trim) is painted on it.
  *   aMat = (gloss of what is not body paint, glass, lamp, body paint of a plain face)
- *   lamp: 1 the rear of the car (red glows as tail and brake light, white as reversing lamp), 2 the front, 3 a lit sign
+ *   lamp: 1 the rear of the car (red glows as tail and brake light, white as reversing lamp), 2 the front, 3 a lit sign, 4 a plate
  *   uv.x < 0: a plain face in its vertex colour, no texture */
 import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 
 const THREE = window.THREE;
+// The shadows in the sun come from light-glsl.js where it has them.
+const SHADOW = PAINT_LIGHT_GLSL.includes('float sunShadow(') ? 'sunShadow(vWorld, N)' : '1.0';
 const VERTEX = `
   attribute vec3 color; attribute vec4 aMat;
   #ifdef USE_INSTANCING
@@ -44,7 +46,7 @@ const FRAGMENT = `
     #ifdef PLAYER
       if (R.y > 0.0) {
         float cloud = texture2D(uSkyPaint, R.xz / (R.y + 0.22) * 0.42 + uWind * uTime * 0.006).r;
-        sky = mix(sky, uSkyHorizon * 1.12, smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, cloud) * 0.8 * (1.0 - uNight));
+        sky = mix(sky, uSkyHorizon * 1.12, smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, cloud) * 0.6 * smoothstep(0.05, 0.4, R.y) * (1.0 - uNight));
       }
     #endif
     vec3 road = vec3(0.17, 0.18, 0.2) * day;
@@ -63,21 +65,25 @@ const FRAGMENT = `
     vec3 trim = skin.rgb;                                  // already times its cover (premultiplied)
     float glass = vMat.y * (1.0 - paint);
     // the lower half of the body gets less light: a painted ramp
-    vec3 body = vBody * mix(0.66, 1.0, smoothstep(0.12, 0.85, vHigh));
+    vec3 body = vBody * mix(0.68, 1.06, smoothstep(0.12, 0.85, vHigh));
     vec3 albedo = vUv.x < 0.0 ? mix(vC, vC * body, paint) : body * paint + trim;
     vec3 V = normalize(cameraPosition - vWorld);
     float facing = clamp(dot(N, V), 0.0, 1.0);
     float cover = uSnow * uWhite > 0.01 ? snowCover(N, vWorld) * uWhite : 0.0;
-    vec3 lit = paintLightW(mix(albedo, SNOW, cover), N, mix(1.0, 0.8, uCloud * 0.6) * uOpen, 1.12, vWorld);
+    // the light of paintLightW without its steps, which would show as stripes on a curved body
+    float shadow = ${SHADOW};
+    float diff = smoothstep(-0.12, 0.85, dot(N, normalize(uSunDir))) * shadow * uOpen * mix(1.0, 0.8, uCloud * 0.6);
+    vec3 coat = mix(albedo, SNOW, cover);
+    vec3 lit = tonemapPaint(coat * (mix(uAmbGround, uAmbSky, N.y * 0.5 + 0.5) * 0.9 + uSunColor * diff * 0.7)) + coat * lampLight(vWorld, N);
 
     float gloss = mix(vMat.x, 1.0, paint) * (1.0 - cover);
     float f = 1.0 - facing;
-    float fresnel = mix(0.055 + 0.62 * f * f * f * f, 0.16 + 0.70 * f * f * f, glass) * gloss * (1.0 + 0.35 * uWet);
+    float fresnel = mix(0.085 + 0.62 * f * f * f, 0.24 + 0.66 * f * f * f, glass) * gloss * (1.0 + 0.35 * uWet);
     vec3 R = reflect(-V, N);
     vec3 world = mirrored(R, vWorld);
     vec3 c = lit * (1.0 - fresnel) + world * fresnel;
     float sun = max(dot(R, normalize(uSunDir)), 0.0);
-    c += uSunColor * uOpen * gloss * (1.0 - uOvercast * 0.9) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12);
+    c += uSunColor * shadow * uOpen * gloss * (1.0 - uOvercast * 0.9) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12 * (1.0 - 0.8 * uNight));
     #ifdef PLAYER
       // the street lamps slide over the car at night
       if (uNight > 0.05) for (int i = 0; i < 12; i++) {
@@ -92,7 +98,8 @@ const FRAGMENT = `
         c += trim * vec3(1.15, 0.75, 0.75) * red * vLights.x;
         c = mix(c, vec3(1.0, 0.98, 0.92), pale * vLights.y);
       } else if (vMat.z < 2.5) c = mix(c, vec3(1.0, 0.97, 0.86), clamp(pale * vLights.z, 0.0, 1.0));
-      else c = max(c, trim * uNight * 1.15);
+      else if (vMat.z < 3.5) c = max(c, trim * uNight * 1.15);
+      else c = max(c, trim * (0.8 - 0.4 * uNight));      // a plate throws the light back
     }
     gl_FragColor = vec4(applyFogW(c, vDist, vWorld.y), 1.0);
   }

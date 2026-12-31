@@ -10,7 +10,7 @@
 const THREE = window.THREE;
 const BULGE = 2.4;             // the exponent of the crown of lids
 const EPS = 0.004;
-const SKIN = Object.freeze({ width: 2048, height: 704, lower: [0, 352], cabin: [356, 186], lid: [546, 158], lidWidth: 1590, plate: [1600, 546, 440, 92], sign: [1600, 642, 440, 60] });
+const SKIN = Object.freeze({ width: 2048, height: 704, lower: [0, 352], cabin: [356, 186], lid: [550, 154], lidWidth: 1590, plate: [1600, 546, 440, 92], sign: [1600, 642, 440, 60] });
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
@@ -99,19 +99,20 @@ function skinMap(shape) {
   };
   const low = table(lower, 0.6), high = table(cabin, 0.4);
   const y0 = 0.1, y1 = Math.max(...[0, 0.5, 1, 1.5, 2, 2.5, 3].map((s) => lower(s, 1)[1])) + 0.05;
-  const px = (u) => 3 + u * (SKIN.width - 6);
+  // what reaches the middle of the car runs on past the edge of the skin, so that both halves meet without a notch
+  const px = (u) => (u < 1e-5 ? -25 : u > 1 - 1e-5 ? SKIN.width + 25 : 3 + u * (SKIN.width - 6));
   // the corner parameter at which the band is z from the middle
   const find = (surface, t, z, from, to) => { let a = from, b = to; for (let k = 0; k < 24; k++) { const m = (a + b) / 2; if (surface(m, t)[2] < z) a = m; else b = m; } return (a + b) / 2; };
   return {
     lower: (s, y) => [px(low(s)), SKIN.lower[0] + SKIN.lower[1] * (1 - (y - y0) / (y1 - y0))],
     cabin: (s, t) => [px(high(s)), SKIN.cabin[0] + 3 + (SKIN.cabin[1] - 6) * (1 - t)],
-    lid: (x, z) => [3 + ((x - L.rear + 0.05) / (L.front - L.rear + 0.1)) * (SKIN.lidWidth - 6), SKIN.lid[0] + 2 + (Math.abs(z) / 1.05) * (SKIN.lid[1] - 4)],
+    lid: (x, z) => [3 + ((x - L.rear + 0.05) / (L.front - L.rear + 0.1)) * (SKIN.lidWidth - 6), z ? SKIN.lid[0] + 6 + (Math.abs(z) / 1.05) * (SKIN.lid[1] - 8) : SKIN.lid[0]],
     points: {
       r: (z, y) => [find(lower, 0.6, z, 0, 1), y, 'lower'], f: (z, y) => [find(lower, 0.6, z, 3, 2), y, 'lower'], s: (x, y) => [1 + (x - xA) / (xB - xA), y, 'lower'],
       cr: (f, t) => [f, t, 'cabin'], cf: (f, t) => [3 - f, t, 'cabin'],
       cs: (x, t) => {
         const a = lerp(C.base.rear + C.base.corner[0], C.roof.rear + C.roof.corner[0], t), b = lerp(C.base.front - C.base.corner[1], C.roof.front - C.roof.corner[1], t);
-        return [1 + (x - a) / (b - a), t, 'cabin'];
+        return [1 + clamp01((x - a) / (b - a)), t, 'cabin'];      // never past the pillars
       },
       t: (x, z) => [x, z, 'lid'],
     },
@@ -152,19 +153,19 @@ function painter(ctx, map, scale) {
     rim(points, colour, width, round) { trace(points, round); ctx.strokeStyle = colour; ctx.lineWidth = width * scale; ctx.stroke(); return brush; },
     line(points, colour, width) { trace(points, 0, false); ctx.strokeStyle = colour; ctx.lineWidth = width * scale; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(); return brush; },
     /** A shut line: a dark gap with the light on its lower edge. */
-    gap(points) { brush.line(points.map(([w, a, b]) => [w, a - 0.006, b - 0.006]), 'rgba(255,255,255,.22)', 2.2); return brush.line(points, 'rgba(8,8,12,.86)', 3.2); },
+    gap(points) { brush.line(points.map(([w, a, b]) => [w, a - (w === 's' ? 0.006 : 0), b - 0.006]), 'rgba(255,255,255,.22)', 2.2); return brush.line(points, 'rgba(8,8,12,.86)', 3.2); },
     dot(where, a, b, r, colour) { const [x, y] = pixel(map.points[where](a, b)); ctx.beginPath(); ctx.arc(x, y, r * scale, 0, 7); ctx.fillStyle = colour; ctx.fill(); return brush; },
     /** Paint only inside a shape. */
     inside(points, round, draw) { ctx.save(); trace(points, round); ctx.clip(); draw(brush); ctx.restore(); return brush; },
     glass(points, round = 14) { return brush.rim(points, '#0b0c0f', 9, round).fill(points, ['#1b232b', '#11161c', '#0a0d11'], round); },
     /** A lamp of the tail: a dark housing, the red lens with ribs, a light strip. */
     tail(points, strips, round = 8) {
-      brush.rim(points, '#120507', 6, round).fill(points, ['#57090d', '#8f1218', '#5d0a0e'], round);
+      brush.rim(points, '#120507', 6, round).fill(points, ['#3a0508', '#7d0e14', '#43070a'], round);
       brush.inside(points, round, () => {
         const xs = trace(points, round).map((p) => p[0]), ys = trace(points, round).map((p) => p[1]);
         ctx.fillStyle = 'rgba(20,0,2,.3)';
         for (let x = Math.min(...xs); x < Math.max(...xs); x += 9 * scale) ctx.fillRect(x, Math.min(...ys), 2.4 * scale, 400);
-        for (const s of strips) { brush.line(s, '#c21f24', 13); brush.line(s, '#ff6456', 6); }
+        for (const s of strips) { brush.line(s, '#b81b20', 14); brush.line(s, '#ff7a68', 6.5); }
         ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(Math.min(...xs), Math.min(...ys), 900, 4 * scale);
       });
       return brush;
@@ -289,7 +290,7 @@ const tangent = (surface, s, t) => {
 /** The body of a design. `fine`: the player's car; the traffic takes fewer slices. */
 export function buildBody(design, fine = true) {
   const shape = shapeOf(design), map = skinMap(shape), parts = new Parts(), { L, C, xA, xB, archR, arch, lower, cabin, lidY, roofY } = shape;
-  const uvOf = ([x, y]) => [x / SKIN.width, 1 - y / SKIN.height];
+  const uvOf = ([x, y]) => [Math.min(SKIN.width - 3, Math.max(3, x)) / SKIN.width, 1 - y / SKIN.height];
   const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
   const ends = fine ? 12 : 5, archSteps = fine ? 16 : 7;
   // the columns round the car: the corners, the side, the two edges of each wheel arch twice (whole and cut)
@@ -313,7 +314,8 @@ export function buildBody(design, fine = true) {
           return parts.vertex(flip(p), flip(tangent(surface, s, u)), look(s, u, p));
         });
       });
-      for (let i = 0; i + 1 < grid.length; i++) if (cols[i + 1].s - cols[i].s > 1e-7) for (let j = 0; j + 1 < levels.length; j++) parts.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]);
+      // (the two columns at the edge of an arch lie on one line: the slivers between them close the seam)
+      for (let i = 0; i + 1 < grid.length; i++) for (let j = 0; j + 1 < levels.length; j++) parts.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]);
       return grid;
     };
     const lid = (cols, surface, heightAt, look) => {
@@ -328,7 +330,7 @@ export function buildBody(design, fine = true) {
       for (let i = 0; i + 1 < grid.length; i++) if (cols[i + 1].s - cols[i].s > 1e-7) for (let j = 0; j + 1 < across.length; j++) parts.quad(grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]);
     };
     band(columns, rows, lower, (s, t, p) => ({ uv: uvOf(map.lower(s, p[1])), mat: [0.55, 0, s < 1.12 ? 1 : s > 1.9 ? 2 : 0, 0] }));
-    const onLid = (x, z) => ({ uv: uvOf(map.lid(x, z)), mat: [0.8, 0, 0, 0] });
+    const onLid = (x, z) => ({ uv: uvOf(map.lid(x, z || 1e-4)), mat: [0.8, 0, 0, 0] });
     // the outermost line of the body decides the height of the lid, so that it meets the band
     const shift = (s) => { const [x, y, z] = lower(s, 1); return y - lidY(x, z); };
     lid(columns.filter((c, i) => !i || c.s - columns[i - 1].s > 1e-7), lower, (s, x, z) => lidY(x, z) + shift(s), onLid);
@@ -358,10 +360,11 @@ export function buildBody(design, fine = true) {
   }
   // the plates, a thumb off the body
   for (const [end, y] of [[0, design.plates[0]], [3, design.plates[1]]]) {
-    const low = lower(end, 0), high = lower(end, 1), x = lower(end, clamp01((y - low[1]) / (high[1] - low[1])))[0] + (end ? 0.022 : -0.022), sign = end ? 1 : -1;
+    const low = lower(end, 0), high = lower(end, 1), sign = end ? 1 : -1;
+    const x = sign * (Math.max(...[-0.06, 0, 0.06].map((d) => sign * lower(end, clamp01((y + d - low[1]) / (high[1] - low[1])))[0])) + 0.022);
     const [px, py, w, h] = SKIN.plate, uvs = [[px, py + h], [px + w, py + h], [px + w, py], [px, py]].map(uvOf);
     // read from outside: left is +z at the nose and -z at the tail
-    parts.flat([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x, y + b * 0.056, -sign * a * 0.26]), [sign, 0, 0], { uvs, mat: [0.3, 0, 0, 0] });
+    parts.flat([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x, y + b * 0.056, -sign * a * 0.26]), [sign, 0, 0], { uvs, mat: [0.3, 0, 4, 0] });
     parts.box([x - sign * 0.022, y, 0], [0.018, 0.062, 0.268], LOOK.black);
   }
   if (design.sign) {

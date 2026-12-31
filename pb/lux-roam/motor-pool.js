@@ -1,4 +1,8 @@
 // Adapted from Lokféierer, luxtram-traffic.js. Pool one draw per body type.
+// The cars and the van are bodies of car-body.js like the player's; the lorry and the buses are built from plain faces here.
+import { LOOK, Parts, buildBody, createSkin } from './car-body.js';
+import { trafficDesigns } from './car-designs.js';
+import { contactShadow, createCarMaterial } from './car-material.js';
 const T=THREE,clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),lerp=(a,b,t)=>a+(b-a)*t;
 export function mulberry(seed) {
     let a = seed | 0;
@@ -11,22 +15,25 @@ export function mulberry(seed) {
   }
 
   /* ================================================================ vehicle models
-   * One merged geometry holds every type; each vertex carries its type id, the instance picks its type (the other types collapse outside the clip volume).
-   * Local frame: forward = -Z, right = +X, y = 0 on the road, z = 0 mid-wheelbase.
-   * Vertex data: colour (fixed), aMark = (paint, glow): paint 1 = multiplied by the instance's body colour, glow 1 = lamp that lights up at night. */
+   * Local frame: forward = -Z, right = +X, y = 0 on the road, z = 0 in the middle.
+   * A plain face has a colour, paint 1 = multiplied by the instance's body colour, glow 1 = a lamp. */
   const TYPES = ['hatch', 'sedan', 'estate', 'suv', 'van', 'truck', 'taxi', 'avl', 'rgtr'];
-  const TID = {}; TYPES.forEach((n, i) => { TID[n] = i; });
   const GLASS = [0.1, 0.14, 0.18];
   const GLASS_FRONT = [0.16, 0.21, 0.26];
   const DARK = [0.06, 0.06, 0.07];
   const UNDER = [0.05, 0.05, 0.055];
+  const BUS_GLASS = [0.08, 0.12, 0.19];
   const WHITE = [1, 1, 1];
   const LAMP_HEAD = [1, 0.96, 0.82];
-  const LAMP_TAIL = [0.85, 0.05, 0.04];
-  const CHROME = [0.62, 0.64, 0.66];
+  const LAMP_TAIL = [0.62, 0.05, 0.05];
+  // what car-material.js needs to know of a face: gloss, glass, lamp, paint
+  const matOf = (col, paint, glow) => {
+    const glass = col === GLASS || col === GLASS_FRONT || col === BUS_GLASS;
+    return [glass || paint ? 1 : 0.35, glass ? 1 : 0, !glow ? 0 : col === LAMP_TAIL ? 1 : col === LAMP_HEAD ? 2 : 3, paint];
+  };
 
   class Mesher {
-    constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.t = []; this.i = []; this.type = 0; }
+    constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.i = []; }
     quadOut(a, b, c, d, col, paint, glow, hint) {
       // flat quad, normal from the points, flipped to face `hint` (a vector pointing out of the solid)
       const ux = b[0] - a[0]; const uy = b[1] - a[1]; const uz = b[2] - a[2];
@@ -40,7 +47,7 @@ export function mulberry(seed) {
       const base = this.p.length / 3;
       for (let k = 0; k < 4; k++) {
         this.p.push(pts[k][0], pts[k][1], pts[k][2]); this.n.push(nx, ny, nz);
-        this.c.push(col[0], col[1], col[2]); this.m.push(paint, glow); this.t.push(this.type);
+        this.c.push(col[0], col[1], col[2]); this.m.push(...matOf(col, paint, glow));
       }
       this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -56,7 +63,7 @@ export function mulberry(seed) {
       const base = this.p.length / 3;
       for (let k = 0; k < 3; k++) {
         this.p.push(pts[k][0], pts[k][1], pts[k][2]); this.n.push(nx, ny, nz);
-        this.c.push(col[0], col[1], col[2]); this.m.push(paint, glow); this.t.push(this.type);
+        this.c.push(col[0], col[1], col[2]); this.m.push(...matOf(col, paint, glow));
       }
       this.i.push(base, base + 1, base + 2);
     }
@@ -144,85 +151,6 @@ export function mulberry(seed) {
     });
   }
 
-  /* passenger car family: hatch, sedan, estate, suv (+ taxi = sedan with a roof sign).  p = proportions */
-  function passenger(m, p) {
-    const L = p.L; const W = p.W; const hw = W / 2; const zf = -L / 2; const zr = L / 2;
-    const belt = p.belt; const roof = p.roof;
-    const hood = belt - 0.1;
-    const body = [
-      { z: zf, y0: p.sill + 0.08, y1: belt - 0.28, w0: hw * 0.9, w1: hw * 0.88 },
-      { z: zf + 0.16, y0: p.sill, y1: hood - 0.08, w0: hw * 0.97, w1: hw * 0.94 },
-      { z: zf + p.hoodLen, y0: p.sill, y1: hood, w0: hw, w1: hw * 0.95 },
-      { z: zr - p.tail, y0: p.sill, y1: p.deck, w0: hw, w1: hw * 0.95 },
-      { z: zr - 0.1, y0: p.sill + 0.04, y1: p.deck - 0.04, w0: hw * 0.97, w1: hw * 0.92 },
-      { z: zr, y0: p.sill + 0.1, y1: p.deck - 0.2, w0: hw * 0.9, w1: hw * 0.86 },
-    ];
-    hull(m, body, (face) => (face === 'b' ? [UNDER, 0] : face === 'f' ? [DARK, 0] : [WHITE, 1]));
-    // greenhouse
-    const g0 = zf + p.hoodLen; const g1 = g0 + p.wsLen; const g2 = zr - p.tail - p.rwLen + (p.cabinShift || 0) - 0.0; const g3 = zr - p.tail;
-    const gz = [g0, g1, Math.max(g1 + 0.4, g2 - 0.0), Math.max(g1 + 0.8, g3 + (p.rearBase || 0))];
-    const gy = belt - 0.04;
-    const gh = [
-      { z: gz[0], y0: gy, y1: belt + 0.02, w0: hw * 0.93, w1: hw * 0.86 },
-      { z: gz[1], y0: gy, y1: roof, w0: hw * 0.92, w1: hw * 0.8 },
-      { z: gz[2], y0: gy, y1: roof, w0: hw * 0.92, w1: hw * 0.8 },
-      { z: gz[3], y0: gy, y1: p.deck + 0.02, w0: hw * 0.93, w1: hw * 0.86 },
-    ];
-    hull(m, gh, (face, seg) => {
-      if (face === 'b' || face === 'f' || face === 'k') return null;
-      if (face === 't') return seg === 1 ? [WHITE, 1] : [GLASS_FRONT, 0];
-      return [GLASS, 0];
-    });
-    // pillars (body colour) between the side windows
-    [-1, 1].forEach((sd) => {
-      const px = (w) => sd * (w + 0.004);
-      box(m, px(hw * 0.92 - 0.02), (belt + roof) / 2 - 0.02, (gz[1] + gz[2]) / 2, 0.05, roof - belt, 0.09, WHITE, 1, 0);
-      box(m, px(hw * 0.915 - 0.02), (belt + roof) / 2 - 0.04, gz[2] + 0.05, 0.05, roof - belt - 0.05, 0.14, WHITE, 1, 0);
-      // door lines + mirror
-      box(m, sd * (hw + 0.005), (p.sill + belt) / 2, (gz[0] + gz[2]) / 2, 0.012, belt - p.sill - 0.18, 0.012, DARK, 0, 0);
-      box(m, sd * (hw + 0.07), belt + 0.02, g0 + 0.08, 0.14, 0.1, 0.1, WHITE, 1, 0);
-    });
-    // bumpers, grille, plates, lamps
-    box(m, 0, p.sill + 0.12, zf - 0.015, W * 0.9, 0.17, 0.05, DARK, 0, 0);
-    box(m, 0, p.sill + 0.12, zr + 0.015, W * 0.9, 0.17, 0.05, DARK, 0, 0);
-    box(m, 0, p.sill + 0.3, zf - 0.012, W * 0.32, 0.12, 0.05, CHROME, 0, 0);
-    box(m, 0, p.sill + 0.12, zf - 0.045, 0.5, 0.11, 0.02, [0.92, 0.92, 0.9], 0, 0);
-    box(m, 0, p.sill + 0.26, zr + 0.045, 0.5, 0.11, 0.02, [0.92, 0.92, 0.9], 0, 0);
-    lamps(m, zf, zr, hw, hood - 0.12, p.deck - 0.16, 0.11);
-    if (p.sign) box(m, 0, roof + 0.07, (gz[1] + gz[2]) / 2, 0.55, 0.14, 0.18, [1, 0.88, 0.45], 0, 1);
-    wheels(m, p);
-  }
-
-  function van(m, p) {
-    const L = p.L; const W = p.W; const hw = W / 2; const zf = -L / 2; const zr = L / 2;
-    const body = [
-      { z: zf, y0: 0.42, y1: 0.95, w0: hw * 0.9, w1: hw * 0.88 },
-      { z: zf + 0.25, y0: 0.32, y1: 1.08, w0: hw * 0.97, w1: hw * 0.95 },
-      { z: zf + 1.15, y0: 0.32, y1: 1.22, w0: hw, w1: hw * 0.97 },
-      { z: zf + 1.75, y0: 0.32, y1: 2.0, w0: hw, w1: hw * 0.96 },
-      { z: zf + 2.35, y0: 0.32, y1: p.H, w0: hw, w1: hw * 0.94 },
-      { z: zr - 0.05, y0: 0.32, y1: p.H - 0.04, w0: hw, w1: hw * 0.94 },
-      { z: zr, y0: 0.36, y1: p.H - 0.1, w0: hw * 0.97, w1: hw * 0.92 },
-    ];
-    hull(m, body, (face, seg) => {
-      if (face === 'b') return [UNDER, 0];
-      if (face === 'f') return [DARK, 0];
-      if (face === 't' && seg === 2) return [GLASS_FRONT, 0];     // windscreen
-      return [WHITE, 1];
-    });
-    [-1, 1].forEach((sd) => {
-      box(m, sd * (hw + 0.006), 1.55, zf + 1.35, 0.012, 0.5, 1.15, GLASS, 0, 0);          // cab window
-      box(m, sd * (hw + 0.006), 1.0, zf + 1.4, 0.012, 0.9, 0.012, DARK, 0, 0);            // door line
-      box(m, sd * (hw + 0.1), 1.45, zf + 1.1, 0.16, 0.26, 0.1, DARK, 0, 0);              // mirror
-    });
-    box(m, 0, 0.5, zf - 0.02, W * 0.92, 0.2, 0.06, DARK, 0, 0);
-    box(m, 0, 0.5, zr + 0.02, W * 0.92, 0.2, 0.06, DARK, 0, 0);
-    box(m, 0, 0.62, zf - 0.04, 0.5, 0.11, 0.02, [0.92, 0.92, 0.9], 0, 0);
-    box(m, 0, 0.62, zr + 0.04, 0.5, 0.11, 0.02, [0.92, 0.92, 0.9], 0, 0);
-    lamps(m, zf, zr, hw, 0.82, 0.78, 0.12);
-    wheels(m, p);
-  }
-
   function lorry(m, p) {
     const L = p.L; const W = p.W; const hw = W / 2; const zf = -L / 2; const zr = L / 2;
     // chassis, cab, box body
@@ -271,8 +199,7 @@ export function mulberry(seed) {
       { z: zr - 0.3, y0: winY0, y1: winY1, w0: hw * 1.0, w1: hw * 0.97 },
       { z: zr - 0.02, y0: winY0, y1: winY1, w0: hw * 0.985, w1: hw * 0.96 },
     ];
-    const BUS_GLASS = [0.08, 0.12, 0.19];
-    hull(m, win, (face) => (face === 'b' || face === 't' ? null : face === 'f' ? [[0.24, 0.31, 0.38], 0] : [BUS_GLASS, 0]));
+    hull(m, win, (face) => (face === 'b' || face === 't' ? null : face === 'f' ? [GLASS_FRONT, 0] : [BUS_GLASS, 0]));
     const roofSecs = [
       { z: zf + 0.02, y0: winY1, y1: 2.88, w0: hw * 0.96, w1: hw * 0.86 },
       { z: zf + 0.7, y0: winY1, y1: 3.0, w0: hw * 0.97, w1: hw * 0.88 },
@@ -310,46 +237,60 @@ export function mulberry(seed) {
 
   /* per-type physical size: L, W, wb (wheelbase), tw (track between wheel centres), wr (wheel radius), vmax range (m/s) */
 export const SPEC = {
-    hatch: { L: 4.25, W: 1.8, wb: 2.6, wr: 0.31, sill: 0.2, belt: 0.93, roof: 1.47, deck: 0.97, hoodLen: 1.05, wsLen: 0.95, rwLen: 0.5, tail: 0.22, rearBase: 0.0, dual: false },
-    sedan: { L: 4.7, W: 1.82, wb: 2.75, wr: 0.32, sill: 0.2, belt: 0.95, roof: 1.45, deck: 0.98, hoodLen: 1.25, wsLen: 1.0, rwLen: 0.85, tail: 1.0, rearBase: 0.15, dual: false },
-    estate: { L: 4.72, W: 1.83, wb: 2.8, wr: 0.32, sill: 0.2, belt: 0.95, roof: 1.5, deck: 1.0, hoodLen: 1.2, wsLen: 1.0, rwLen: 0.28, tail: 0.1, rearBase: 0.0, dual: false },
-    suv: { L: 4.55, W: 1.92, wb: 2.75, wr: 0.38, sill: 0.3, belt: 1.15, roof: 1.72, deck: 1.18, hoodLen: 1.15, wsLen: 0.9, rwLen: 0.3, tail: 0.12, rearBase: 0.0, dual: false },
-    taxi: { L: 4.7, W: 1.82, wb: 2.75, wr: 0.32, sill: 0.2, belt: 0.95, roof: 1.45, deck: 0.98, hoodLen: 1.25, wsLen: 1.0, rwLen: 0.85, tail: 1.0, rearBase: 0.15, dual: false, sign: true },
-    van: { L: 5.4, W: 2.0, wb: 3.4, wr: 0.36, H: 2.4, ww: 0.24, dual: true },
+    hatch: { L: 4.25, W: 1.8, wb: 2.6, wr: 0.31, roof: 1.47 },
+    sedan: { L: 4.7, W: 1.82, wb: 2.75, wr: 0.32, roof: 1.45 },
+    estate: { L: 4.72, W: 1.83, wb: 2.8, wr: 0.32, roof: 1.5 },
+    suv: { L: 4.55, W: 1.92, wb: 2.75, wr: 0.38, roof: 1.72 },
+    taxi: { L: 4.7, W: 1.82, wb: 2.75, wr: 0.32, roof: 1.45, sign: true },
+    van: { L: 5.4, W: 2.0, wb: 3.4, wr: 0.36, H: 2.4, ww: 0.24 },
     truck: { L: 7.0, W: 2.4, wb: 4.1, wr: 0.46, ww: 0.3, dual: true },
     avl: { L: 12.0, W: 2.55, wb: 5.9, wr: 0.5, ww: 0.3, dual: true },
     rgtr: { L: 12.0, W: 2.55, wb: 5.9, wr: 0.5, ww: 0.3, dual: true },
   };
-  SPEC.van.dual = false;   // single rear wheels: keeps the geometry small (twin tyres only matter on the lorry / bus)
   Object.keys(SPEC).forEach((k) => { const q = SPEC[k]; q.ww = q.ww || 0.22; q.tw = q.W + 0.04 - q.ww; });   // wheel centres: the tyre pokes 2 cm out of the body side
 
-  function buildVehicleGeometry(name) {
-    const m = new Mesher();
-    m.type = TID[name];
-    const p = SPEC[name];
-    if (name === 'van') van(m, p);
-    else if (name === 'truck') lorry(m, p);
-    else if (name === 'avl') bus(m, p, true);
-    else if (name === 'rgtr') bus(m, p, false);
-    else passenger(m, p);
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(m.p, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(m.n, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(m.c, 3));
-    g.setAttribute('aMark', new T.Float32BufferAttribute(m.m, 2));
-    g.setIndex(new T.Uint16BufferAttribute(m.i, 1));
-    g.computeBoundingSphere();
-    return g;
+  const DESIGNS = trafficDesigns(SPEC);
+  const RIM = { colour: [0.5, 0.52, 0.56], mat: [1.3, 0, 0, 0] }, DISH = { colour: [0.09, 0.09, 0.1], mat: [0.3, 0, 0, 0] };
+  function carWheels(b, { r, halfWidth: w, x, z }) {
+    for (const ax of x) for (const s of [-1, 1]) {
+      const at = [ax, r, s * z], rim = r * 0.7;
+      b.turned(at, 'z', [[-s * w, r * 0.95], [s * w * 0.9, r, LOOK.rubber], [s * w, r * 0.9, LOOK.rubber], [s * w, rim, LOOK.rubber], [s * w * 0.95, rim - 0.02, RIM], [s * w * 0.6, 0, DISH]], 14);
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * 2 * Math.PI, c = Math.cos(a), n = Math.sin(a), p = (along, side) => [ax + c * along - n * side, r + n * along + c * side, s * (z + w * 0.93)];
+        b.flat([p(0.03, -0.05), p(rim, -0.03), p(rim, 0.03), p(0.03, 0.05)], [0, 0, s], RIM);
+      }
+    }
+  }
+  const built = new Map();        // both pools (moving and parked) share the bodies and their skins
+  function vehicle(name) {
+    if (built.has(name)) return built.get(name);
+    let geometry, skin = null;
+    const design = DESIGNS[name];
+    if (design) {
+      const b = buildBody(design, false);
+      carWheels(b, design.wheel);
+      geometry = b.geometry(true);
+      skin = createSkin(design, 0.4);
+    } else {
+      const m = new Mesher(), p = SPEC[name];
+      if (name === 'truck') lorry(m, p); else bus(m, p, name === 'avl');
+      geometry = new T.BufferGeometry();
+      for (const [key, values, size] of [['position', m.p, 3], ['normal', m.n, 3], ['color', m.c, 3], ['aMat', m.m, 4], ['uv', new Array((m.p.length / 3) * 2).fill(-1), 2]])
+        geometry.setAttribute(key, new T.Float32BufferAttribute(values, size));
+      geometry.setIndex(m.i);
+    }
+    built.set(name, { geometry, skin });
+    return built.get(name);
   }
 
   /* colour pools (body paint, multiplied by lighting) */
   const PAINT = [
     { w: 22, c: [0.9, 0.9, 0.9] }, { w: 22, c: [0.06, 0.06, 0.07] }, { w: 17, c: [0.62, 0.64, 0.66] }, { w: 17, c: [0.33, 0.35, 0.38] },
     { w: 6, c: [0.12, 0.22, 0.46] }, { w: 5, c: [0.55, 0.08, 0.08] }, { w: 3, c: [0.42, 0.36, 0.28] }, { w: 2, c: [0.1, 0.3, 0.18] },
-    { w: 3, c: [0.45, 0.58, 0.7] }, { w: 2, c: [0.85, 0.6, 0.12] }, { w: 1, c: [0.5, 0.52, 0.45] },
+    { w: 3, c: [0.45, 0.58, 0.7] }, { w: 2, c: [0.1, 0.25, 0.31] }, { w: 1, c: [0.5, 0.52, 0.45] },
   ];
   const PAINT_VAN = [{ w: 60, c: [0.92, 0.92, 0.92] }, { w: 14, c: [0.65, 0.67, 0.7] }, { w: 10, c: [0.3, 0.32, 0.35] }, { w: 8, c: [0.15, 0.25, 0.5] }, { w: 5, c: [0.6, 0.1, 0.1] }, { w: 3, c: [0.95, 0.75, 0.1] }];
-  const PAINT_TAXI = [{ w: 55, c: [0.92, 0.92, 0.9] }, { w: 25, c: [0.07, 0.07, 0.08] }, { w: 20, c: [0.95, 0.45, 0.1] }];
+  const PAINT_TAXI = [{ w: 55, c: [0.92, 0.92, 0.9] }, { w: 25, c: [0.07, 0.07, 0.08] }, { w: 20, c: [0.62, 0.64, 0.66] }];
   const PAINT_RGTR = [{ w: 5, c: [0.72, 0.1, 0.1] }, { w: 3, c: [0.1, 0.12, 0.14] }, { w: 2, c: [0.1, 0.5, 0.25] }];
   const PAINT_WHITE = [{ w: 1, c: [0.93, 0.93, 0.93] }];
   const pick = (rng, pool) => {
@@ -371,53 +312,44 @@ export const pickType = (rng, cls) => {
   };
   const paintPool = (type) => (type === 'van' || type === 'truck' ? PAINT_VAN : type === 'taxi' ? PAINT_TAXI : type === 'rgtr' ? PAINT_RGTR : type === 'avl' ? PAINT_WHITE : PAINT);
 
-  function makeMaterial(uniforms, white) {
-    const mat = new T.MeshLambertMaterial({ vertexColors: true });
-    mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uNight: uniforms.uNight, uSnow: uniforms.uSnow, uWhite: { value: white } });
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nattribute vec3 iBody;\nattribute vec4 iSus;\nattribute vec2 iDim;\nvarying float vGlow;\nvarying vec3 vUp;')
-        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * mix(vec3(1.0), iBody, aMark.x);\nvGlow = aMark.y;\nvUp = vec3(normalize(normal).y, position.xz);')
-        /* suspension: the body is warped by the vertical offsets of its four wheels (front left / right, rear left / right) so every wheel rests on the road even where the surface is not one plane (a rigid body cannot) */
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float su = clamp(position.x / iDim.x * 0.5 + 0.5, 0.0, 1.0); float sv = clamp(position.z / iDim.y * 0.5 + 0.5, 0.0, 1.0); transformed.y += mix(mix(iSus.x, iSus.y, su), mix(iSus.z, iSus.w, su), sv); }')
-        ;
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vGlow;\nvarying vec3 vUp;\nuniform float uNight, uSnow, uWhite;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n{ float lie = smoothstep(0.45, 0.8, vUp.x + 0.12 * sin(vUp.y * 5.0) * sin(vUp.z * 7.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.95, 1.0), lie * uSnow * uWhite); }')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * max(uNight, 0.18) * 1.5;');
-    };
-    mat.customProgramCacheKey = () => 'luxtraffic-v3';
-    return mat;
-  }
-
 // Give each body type its own small instance buffer. A bus never pays
 // the vertex cost of rendering all the other models.
 /** `white`: how much of the snow stays on the roofs, all of it on parked cars. */
 export function trafficModels(scene,capacity,uniforms,white){
- const types=new Map(),material=makeMaterial(uniforms,white);
+ const types=new Map(),speeds=new WeakMap(),parked=white===1;
  const dummy=new T.Object3D();
- const shadow=new T.InstancedMesh(new T.CircleGeometry(1,14),new T.MeshBasicMaterial({color:0x151d27,opacity:.38,transparent:true,depthWrite:false}),capacity);
+ const shadow=new T.InstancedMesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({map:contactShadow(),color:0x000000,opacity:.7,transparent:true,depthWrite:false}),capacity);
  shadow.frustumCulled=false;shadow.count=0;scene.add(shadow);
  function batch(type){
   if(types.has(type))return types.get(type);
-  const g=buildVehicleGeometry(type);
-  for(const [name,n] of [['iBody',3],['iDim',2],['iSus',4]])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(n*capacity),n));
-  const mesh=new T.InstancedMesh(g,material,capacity);
+  const {geometry,skin}=vehicle(type),g=new T.BufferGeometry();
+  for(const [name,values] of Object.entries(geometry.attributes))g.setAttribute(name,values);
+  g.setIndex(geometry.index);
+  for(const name of ['iBody','iLights'])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(3*capacity),3));
+  const mesh=new T.InstancedMesh(g,createCarMaterial(uniforms,{skin,snow:white}),capacity);
   mesh.count=0;
   mesh.frustumCulled=false;
+  mesh.layers.enable(2);        // it throws a shadow in the sun
   scene.add(mesh);types.set(type,mesh);return mesh;
  }
  function paint(type,rng){return pick(rng,paintPool(type))}
+ // The brake lights: on while a car slows down or stands, off once it pulls away.
+ function braking(c){
+  const last=speeds.get(c)||{v:c.v,on:false},change=c.v-last.v;
+  const on=c.v<.4||change<-.004||(change<.004&&last.on);
+  speeds.set(c,{v:c.v,on});
+  return on;
+ }
  function draw(cars){
   for(const mesh of types.values())mesh.count=0;
   shadow.count=0;
+  const night=parked?0:uniforms.uLampOn?.value??0;
   for(const c of cars){
     if(!c.e)continue;
-    const mesh=batch(c.type),i=mesh.count++,spec=SPEC[c.type];
-    const {iDim,iSus,iBody}=mesh.geometry.attributes;
-    iDim.setXY(i,spec.tw,spec.wb);
-    iSus.setXYZW(i,0,0,0,0);
+    const mesh=batch(c.type),i=mesh.count++;
+    const {iBody,iLights}=mesh.geometry.attributes;
     iBody.setXYZ(i,...c.paint);
+    iLights.setXYZ(i,parked?0:braking(c)?1.5:night*.62,0,night);
     dummy.rotation.set(c.pitch,-c.h-Math.PI/2,0,'YXZ');
     dummy.position.set(c.x,c.y+.085,c.z);
     dummy.scale.set(1,1,1);
@@ -425,7 +357,7 @@ export function trafficModels(scene,capacity,uniforms,white){
     mesh.setMatrixAt(i,dummy.matrix);
     dummy.position.y+=.037;
     dummy.rotation.x-=Math.PI/2;
-    dummy.scale.set(c.width*.67,c.length*.61,1);
+    dummy.scale.set(c.width*.5+.32,c.length*.5+.32,1);
     dummy.updateMatrix();shadow.setMatrixAt(shadow.count++,dummy.matrix);
   }
   shadow.instanceMatrix.needsUpdate=true;
@@ -433,8 +365,8 @@ export function trafficModels(scene,capacity,uniforms,white){
     mesh.visible=mesh.count>0;
     if(!mesh.visible)continue;
     mesh.instanceMatrix.needsUpdate=true;
-    const {iDim,iSus,iBody}=mesh.geometry.attributes;
-    iDim.needsUpdate=iSus.needsUpdate=iBody.needsUpdate=true;
+    const {iBody,iLights}=mesh.geometry.attributes;
+    iBody.needsUpdate=iLights.needsUpdate=true;
   }
  }
  return {draw,paint,types,capacity}

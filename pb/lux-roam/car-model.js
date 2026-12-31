@@ -25,7 +25,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 25
 /** A wheel with its axle along z and its face towards +z: the tyre, the rim with its spokes, the brake disc behind them. */
 function buildWheel({ wheel: { r, halfWidth: w, spokes, rim } }) {
   const b = new Parts(), dark = rim === 'dark', segments = 36;
-  const metal = { colour: dark ? [0.17, 0.175, 0.19] : [0.62, 0.64, 0.68], mat: [1.6, 0, 0, 0] }, lip = { colour: dark ? [0.5, 0.52, 0.55] : [0.8, 0.82, 0.85], mat: [2, 0, 0, 0] };
+  const metal = { colour: dark ? [0.25, 0.26, 0.285] : [0.62, 0.64, 0.68], mat: [1.6, 0, 0, 0] }, lip = { colour: dark ? [0.5, 0.52, 0.55] : [0.8, 0.82, 0.85], mat: [2, 0, 0, 0] };
   const { rubber, under, steel, black } = LOOK, wall = { colour: [0.085, 0.085, 0.092], mat: [0.25, 0, 0, 0] };
   const rimR = r * 0.745, face = w * 0.9;
   b.turned([0, 0, 0], 'z', [[-w * 0.8, r * 0.6], [-w, r * 0.86, rubber, 0.3], [-w * 0.72, r * 0.985, rubber, 0.3], [0, r, rubber], [w * 0.72, r * 0.985, rubber], [w * 0.97, r * 0.9, rubber, 0.35], [w, r * 0.82, wall, 0.2], [w * 0.93, rimR, wall, 0.2]], segments);
@@ -53,7 +53,7 @@ function buildGlow(design) {
   const at = [], uv = [], index = [];
   const quad = (points) => { const n = at.length / 3; at.push(...points.flat()); uv.push(0, 0, 1, 0, 1, 1, 0, 1); index.push(n, n + 1, n + 2, n, n + 2, n + 3); };
   for (const s of [-1, 1]) quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x - 0.09, y + b * 0.26, s * z + a * 0.42]));
-  quad([[x + 0.3, 0.09, -1.35], [x + 0.3, 0.09, 1.35], [x - 2.6, 0.09, 1.35], [x - 2.6, 0.09, -1.35]]);
+  quad([[x + 0.8, 0.09, -1.35], [x + 0.8, 0.09, 1.35], [x - 1.9, 0.09, 1.35], [x - 1.9, 0.09, -1.35]]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
   return g;
@@ -86,6 +86,7 @@ export function createCarModel({ colourId = null, designId = DEFAULT_CAR_DESIGN,
   const tilt = new THREE.Group();
   const glow = new THREE.Mesh(buildGlow(design), glowMaterial());
   glow.name = 'car-glow';
+  glow.visible = false;
   glow.renderOrder = 11;            // after the sky
   tilt.add(body, glow);
   group.add(tilt);
