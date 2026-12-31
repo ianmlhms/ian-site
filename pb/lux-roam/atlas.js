@@ -145,6 +145,7 @@ export function createAtlas(world) {
     g.stroke();
   }
   function paint() {
+    if (!width || !height) return;
     if (!drawn) redraw();
     const ratio = Math.min(2, devicePixelRatio),
       k = view.s / drawn.s;
@@ -181,6 +182,7 @@ export function createAtlas(world) {
     if (picked) dot(picked, 10, '#e05b39');
   }
   function show() {
+    if (!width || !height) return;
     view.s = Math.min(CLOSEST, Math.max(least, view.s));
     // The whole country sits in the middle, closer up the map may move as far as its edge.
     const free = (from, to, size, at) => {
@@ -250,7 +252,7 @@ export function createAtlas(world) {
     return { u: e.clientX - r.left, v: e.clientY - r.top };
   };
   canvas.onpointerdown = (e) => {
-    if (!fingers.size) moved = 0;
+    moved = fingers.size ? Infinity : 0;
     fingers.set(e.pointerId, spot(e));
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -271,7 +273,7 @@ export function createAtlas(world) {
         after = Math.hypot(now.u - other.u, now.v - other.v);
       view.x -= (now.u - was.u) / 2 / view.s;
       view.z -= (now.v - was.v) / 2 / view.s;
-      zoom(after / Math.max(1, before), (now.u + other.u) / 2, (now.v + other.v) / 2);
+      zoom(Math.max(1, after) / Math.max(1, before), (now.u + other.u) / 2, (now.v + other.v) / 2);
     } else if (moved > 7) {
       view.x -= (now.u - was.u) / view.s;
       view.z -= (now.v - was.v) / view.s;
