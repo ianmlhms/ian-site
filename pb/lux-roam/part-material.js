@@ -36,8 +36,10 @@ const FRAGMENT = `
 
 /** options.offset: a polygon offset (negative pulls the surface towards the camera: a track bed over the ground). */
 export function createPartMaterial(env, { offset = 0 } = {}) {
-  return new THREE.ShaderMaterial({
+  const material = new THREE.ShaderMaterial({
     uniforms: { ...env.uniforms }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide,
     polygonOffset: offset !== 0, polygonOffsetFactor: offset, polygonOffsetUnits: offset,
   });
+  material.userData.casts = !offset;
+  return material;
 }

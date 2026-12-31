@@ -360,8 +360,15 @@ function carriageway(e) {
   if (!(right - left > 2)) [left, right] = lanes > 1 || e.one ? [-e.w, e.w] : [-1.6, 1.6];
   const wide = (right - left) / lanes,
     place = (v) => Math.max(0, Math.min(255, 32 * ((v - left) / wide + 1)));
-  return { lanes: [[place(-e.w), 0, CLEARED[e.kind]], [place(e.w), 255, CLEARED[e.kind]]], kind: e.flags & 128 ? 13 : 12 };
+  // The kind also carries the direction of the road: asphalt from 64, setts from 160.
+  return { lanes: [[place(-e.w), 0, CLEARED[e.kind]], [place(e.w), 255, CLEARED[e.kind]]], kind: (e.flags & 128 ? 160 : 64) + (compass(e, 90) % 90) };
 }
+const compass = (e, steps) => Math.round((((e.h % Math.PI) + Math.PI) % Math.PI) * (steps / Math.PI));
+// Slabs and kerb stones lie along the road: direction (red), the way across (green) and how wide (blue, 5 cm).
+const stones = (e, kind, wide) => {
+  const turn = compass(e, 255), b = Math.round(wide * 20);
+  return { lanes: [[turn, 0, b], [turn, 255, b]], kind };
+};
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
   const f = frame(e, detail);
@@ -529,6 +536,7 @@ export function street(batch, tube, world, e, detail) {
     up(v, e.bridge ? -0.86 : -1.25, 0, e.bridge ? 0x777e81 : 0x837f70);
     support(v, -1.25, 0x766f64);
     const guard = e.bridge || (e.kind === 0 && !e.round);
+    const kerb = stones(e, 16, 0.19), slabs = stones(e, 15, hw - 0.19);
     if (!hw && !guard) continue;
     const open = guard && !e.bridge && !hw;
     const lo = guard ? Math.max(leftCut, open ? mouth(a, e) : 0) : 0,
@@ -572,8 +580,8 @@ export function street(batch, tube, world, e, detail) {
           outer = v + side * hw;
         loft([v, -0.55, -0.55], [v, y0, y1], 0x8e8f8b, left, right);
         strip(v - side * 0.19, v, 0x3e474e, 0.014, left, right);
-        loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], KERB, left, right);
-        loft([v + side * 0.19, y0, y1], [outer, y0, y1], SLAB, left, right);
+        loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], kerb, left, right);
+        loft([v + side * 0.19, y0, y1], [outer, y0, y1], slabs, left, right);
         if (e.bridge) up(outer, -1, top, 0x949087, left, right);
         else {
           if (before && left === 0) wedge(before, 0, top);
@@ -581,9 +589,6 @@ export function street(batch, tube, world, e, detail) {
           loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
           support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
         }
-        if (left > from && right < to)
-          for (let u = left + ((3 - ((left + e.along) % 3)) % 3); u < right; u += 3)
-            strip(v + side * 0.19, outer, 0x9f9e98, top + 0.008, u, Math.min(right, u + 0.045));
       }
       if (guard) {
         const r = v + side * (hw || 0.45);

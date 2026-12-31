@@ -99,7 +99,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uSkyTop: { value: V() }, uSkyHorizon: { value: V() }, uAmbSky: { value: V() }, uAmbGround: { value: V() },
     uFogColor: { value: V() }, uFogDensity: { value: 0.0004 }, uFogBase: { value: 0 }, uFogHD: { value: 0 }, uFogHF: { value: 0.045 },
     uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 }, uMilk: { value: 0 },
-    uYear: { value: V() }, uSnow: { value: 0 }, uDay: { value: V() }, uShade: { value: 1 }, uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uTracks: { value: null }, uTrail: { value: V() }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
+    uYear: { value: V() }, uSnow: { value: 0 }, uDay: { value: V() }, uShadeDay: { value: V() }, uSunMap: { value: null }, uSunMatrix: { value: new THREE.Matrix4() }, uSunAt: { value: new THREE.Vector4(0, 0, 0, 1) }, uShade: { value: 1 }, uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uTracks: { value: null }, uTrail: { value: V() }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
     uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
   };
   const cur = { cloud: 0.3, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0 };
@@ -142,6 +142,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     const now = ['x', 'y', 'z'].map((k) => u.uAmbSky.value[k] * 0.8 + u.uSunColor.value[k] * 0.42);
     morning = morning || now;
     u.uDay.value.set(...grey(now.map((v, k) => v / morning[k]), 0.4));       // the painted ground takes only part of the colour
+    ['x', 'y', 'z'].forEach((k, i) => { u.uShadeDay.value[k] = (u.uDay.value[k] * u.uAmbSky.value[k] * 0.8) / now[i]; });
     u.uShade.value = Math.min(1, (sunS + moonS) * 1.2);
     const far = lerp3(hor, fog, 0.4);
     morningFar = morningFar || far;

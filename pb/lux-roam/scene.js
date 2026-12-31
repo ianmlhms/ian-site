@@ -422,7 +422,7 @@ export function landscape(scene, world, day) {
       blocks.set(b.k, b);
     }
     life.update(car);
-    shade(car, town, furniture, blocks, places.active.get('campus-ground'));
+    shade(car, town, blocks, places.active.get('campus-ground'));
   }
   return {
     update,

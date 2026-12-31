@@ -6,7 +6,30 @@
 export const COMMON_UNIFORMS_GLSL = `
   uniform vec3 uSunDir, uSunColor, uAmbSky, uAmbGround, uFogColor, uLampPos, uLampDir, uLampColor;
   uniform float uFogDensity, uFogBase, uFogHD, uFogHF, uLampOn, uWet, uCloud, uNight, uTime, uRain, uSnow, uShade;
-  uniform vec3 uYear, uDay;      // spring, autumn, winter (none: summer) and the light of now against a clear morning
+  uniform vec3 uYear, uDay, uShadeDay;      // spring, autumn, winter (none: summer), the light of now against a clear morning, and what is left of it in the shade
+`;
+
+/* 1 in the sun, 0 behind a house, a tree or a car (sun-shadow.js), for vertex and fragment shaders. */
+export const SUN_SHADOW_GLSL = `
+  uniform highp sampler2DShadow uSunMap;
+  uniform highp mat4 uSunMatrix;
+  uniform vec4 uSunAt;           // the middle of the map (x, z from the camera), how much of it shows, the reach of the soft edge in texels
+  float sunShadowAt(vec3 rel, vec3 N){          // rel: from the camera
+    if (uSunAt.z < 0.02) return 1.0;
+    float away = distance(rel.xz, uSunAt.xy);
+    if (away > 66.0) return 1.0;
+    vec3 q = (uSunMatrix * vec4(rel + N * (0.05 + 0.13 * (1.0 - clamp(dot(N, uSunDir), 0.0, 1.0))), 1.0)).xyz;
+    if (q.z > 1.0 || max(abs(q.x - 0.5), abs(q.y - 0.5)) > 0.497) return 1.0;
+    float s;
+    if (uSunAt.w < 0.1) s = textureLod(uSunMap, q, 0.0);
+    else {
+      float e = uSunAt.w / 1536.0;
+      s = 0.25 * (textureLod(uSunMap, q + vec3(-e, -0.4 * e, 0.0), 0.0) + textureLod(uSunMap, q + vec3(0.4 * e, -e, 0.0), 0.0)
+        + textureLod(uSunMap, q + vec3(e, 0.4 * e, 0.0), 0.0) + textureLod(uSunMap, q + vec3(-0.4 * e, e, 0.0), 0.0));
+    }
+    return mix(1.0, s, uSunAt.z * (1.0 - smoothstep(46.0, 66.0, away)));
+  }
+  float sunShadow(vec3 P, vec3 N){ return sunShadowAt(P - cameraPosition, N); }
 `;
 
 /* The headlight of the car, for vertex and fragment shaders. */
@@ -42,12 +65,20 @@ export const PAINT_LIGHT_GLSL = `
   ${COMMON_UNIFORMS_GLSL}
   ${LAMP_GLSL}
   ${SNOW_GLSL}
+  ${SUN_SHADOW_GLSL}
   // filmic tone mapping (an ACES fit) with a little saturation back: sunlit leaves roll off and glow instead of clipping to neon, shade stays rich instead of muddy
   vec3 tonemapPaint(vec3 c){
     vec3 x = c * 0.8;
     vec3 t = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     float l = dot(t, vec3(0.3, 0.59, 0.11));
     return clamp(mix(vec3(l), t, 1.16), 0.0, 1.0);
+  }
+  // the look of the whole picture: a little more depth in the dark tones, warm lights and cool shade
+  vec3 grade(vec3 c){
+    c = clamp(c, 0.0, 1.2);
+    float l = dot(c, vec3(0.3, 0.59, 0.11));
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.28 * step(l, 1.0));
+    return c * mix(vec3(0.955, 0.985, 1.05), vec3(1.03, 1.0, 0.955), smoothstep(0.12, 0.7, l));
   }
   vec3 paintLight(vec3 albedo, vec3 N, float sunMul, float shade){
     float ndl = dot(N, normalize(uSunDir));
@@ -60,7 +91,8 @@ export const PAINT_LIGHT_GLSL = `
     return tonemapPaint(c);
   }
   vec3 paintLightW(vec3 albedo, vec3 N, float sunMul, float shade, vec3 P){
-    return paintLight(albedo, N, sunMul, shade) + albedo * lampLight(P, N);
+    float sun = dot(N, uSunDir) > -0.1 ? sunShadow(P, N) : 1.0;
+    return paintLight(albedo, N, sunMul * sun, shade) + albedo * lampLight(P, N);
   }
   // bump mapping from the luminance of the painted albedo (screen-space derivatives: no height map files). lum = luminance at this texel, k = strength.
   vec3 bumpNormal(vec3 N, vec3 P, float lum, float k){

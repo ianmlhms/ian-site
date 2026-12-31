@@ -117,12 +117,37 @@ const twigs = (g) => {
   print(SIZE, 2 * SIZE);
 };
 
+const WHO_GLSL = `float hash(vec2 p){ return fract(sin(dot(fract(p*.0137),vec2(127.1,311.7)))*4375.85); }`;
+// The same trees seen from the sun (sun-shadow.js), and everything else that casts a shadow: without leaves aLeaf is 0.
+export const CASTER_VERTEX = `
+attribute vec3 aLeaf; varying vec3 vLeaf; uniform vec3 uYear;
+${WHO_GLSL}
+void main(){
+  mat4 M=modelMatrix;
+  vec3 p=position;
+  #ifdef USE_INSTANCING
+  M=modelMatrix*instanceMatrix;
+  if(uYear.z>.5&&aLeaf.z>.5&&length(M[1].xyz)<3.){
+    bool green=hash(M[3].xz)<=.42;
+    if(aLeaf.z>3.5?green:!green) p=vec3(0.);
+  }
+  #endif
+  vLeaf=aLeaf;
+  gl_Position=projectionMatrix*viewMatrix*M*vec4(p,1.);
+}`;
+export const CASTER_FRAGMENT = `
+uniform sampler2D uSpray,uTwigs; varying vec3 vLeaf;
+void main(){
+  if(vLeaf.z>3.5){ if(texture2D(uTwigs,vLeaf.xy).a<.3) discard; }
+  else if(vLeaf.z>1.5&&vLeaf.z<2.5&&texture2D(uSpray,vLeaf.xy).a<.4) discard;
+  gl_FragColor=vec4(1.);
+}`;
 const VERTEX = `
 attribute vec3 color; attribute vec3 aLeaf;
 varying vec3 vN,vC,vTint,vView,vGlow; varying vec3 vLeaf; varying float vFog;
 uniform float uFogDensity;
 uniform vec3 uYear;
-float hash(vec2 p){ return fract(sin(dot(fract(p*.0137),vec2(127.1,311.7)))*4375.85); }
+${WHO_GLSL}
 void main(){
   mat4 M=modelMatrix*instanceMatrix;
   vec3 size=vec3(length(M[0].xyz),length(M[1].xyz),length(M[2].xyz));

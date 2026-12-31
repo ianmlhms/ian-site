@@ -1,18 +1,21 @@
 // Adapted from Lux Drive's ground-shader and paint-textures. The geometry
-// supplies the surface class. One local mask projects house and tree shade
-// onto pavements, paint and asphalt without a second 3D rendering pass.
+// supplies the surface class. One local mask carries the paths, the paving and
+// the soft shade at the foot of walls and under trees, the sun shadow comes on top.
 // The seasons and the snow are painted here as well: only uniforms change.
 import { PAINT_LIGHT_GLSL } from './light-glsl.js';
+import { STILL } from './sun-shadow.js';
 const T = THREE;
 const vertex = `
 attribute vec4 paint;
 varying vec4 vPaint;
 varying vec3 vWorld,vRel;
+varying vec2 vNear;
 varying float vFog;
 uniform float uFogDensity;
 void main(){
  vWorld=position;
  vRel=position-cameraPosition;
+ vNear=position.xz-floor(cameraPosition.xz/512.)*512.;      // small numbers for the fine joints
  vec4 mv=viewMatrix*vec4(position,1.);
  vFog=1.-exp2(-1.4427*uFogDensity*uFogDensity*dot(mv.xyz,mv.xyz));
  vPaint=paint;
@@ -27,9 +30,11 @@ uniform vec2 uCentre;
 uniform vec4 uPools[12];  // street lamps against the camera, and how bright
 varying vec4 vPaint;
 varying vec3 vWorld,vRel;
+varying vec2 vNear;
 varying float vFog;
+uniform vec3 uSkyTop,uSkyHorizon;
 ${PAINT_LIGHT_GLSL}
-const vec3 ASPHALT=vec3(.3137,.3490,.3882),SETTS=vec3(.5294,.4980,.4745);
+const vec3 ASPHALT=vec3(.335,.328,.318),SETTS=vec3(.50,.475,.445);
 float hash(vec2 p){ return fract(sin(dot(mod(p,311.),vec2(12.99,78.23)))*43758.5); }
 // The stands of spruce of landcover.js, the same whole numbers.
 bool spruceStand(vec2 P){
@@ -48,27 +53,108 @@ vec3 litter(vec3 c,vec2 P,float many,float dist){
  vec3 leaf=t<.4?vec3(.80,.50,.16):t<.75?vec3(.72,.33,.13):vec3(.86,.69,.24);
  return mix(c,mix(leaf*(.8+.4*h),mix(c,vec3(.72,.46,.18),many*.55),smoothstep(14.,40.,dist)),mix(on,1.,smoothstep(14.,40.,dist)));
 }
+// Asphalt with a history: big soft tones, tracks polished by the wheels, repairs with a sealed edge, a dirty gutter.
+vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
+  vec3 wide=texture2D(uNoise,P*.0097).rgb,mid=texture2D(uNoise,P*.083).rgb;
+  float close=1.-smoothstep(25.,75.,dist);
+  c*=.90+.20*wide.r+.10*(mid.g-.5);
+  c*=mix(vec3(1.03,1.,.95),vec3(.97,1.,1.04),smoothstep(.35,.65,wide.g));
+  if(ribbon){
+    float across=lane.r*7.97,x=abs(abs(fract(across)-.5)-.235),main=lane.b;
+    float blur=clamp(fwidth(across)*1.4,0.,1.);
+    float rut=(1.-smoothstep(.03,.16,x+.05*(mid.r-.5)))*(1.-smoothstep(.2,.7,blur));
+    float oil=1.-smoothstep(.0,.14,abs(fract(across)-.5));
+    c*=1.-(.05+.09*main)*rut-.05*oil*main;
+    float along=dot(vNear,dir),edge=min(lane.g,1.-lane.g);
+    if(close>0.){
+      // One stretch of road in five was dug up once.
+      float half2=step(.5,lane.g),cell=floor(along/11.+half2*.37),h=hash(vec2(cell,half2*7.+dir.x*31.));
+      vec2 q=vec2(fract(along/11.+half2*.37)-.5,abs(fract(lane.g*2.)-.5));
+      float reach=.12+.33*hash(vec2(h*91.,3.)),side=.18+.24*hash(vec2(h*57.,9.));
+      vec2 rim=vec2((reach-abs(q.x))*11.,(side-q.y)*6.);
+      float patchy=step(h,.20)*close,inside=step(0.,min(rim.x,rim.y));
+      c*=mix(1.,h<.13?.80:1.10,patchy*inside);
+      c*=1.-.30*patchy*inside*(1.-smoothstep(.03,.07,min(rim.x,rim.y)));
+      // Bitumen in the cracks and the seam down the middle.
+      vec4 vein=texture2D(uNoise,P*.021+vec2(mid.g,mid.b)*.012);
+      c*=1.-.26*close*smoothstep(.975,.995,vein.a)*smoothstep(.45,.6,wide.b);
+      c*=1.-.20*close*(1.-smoothstep(.0015,.004,abs(lane.g-.5+.004*(mid.r-.5))))*step(.35,wide.r);
+    }
+    float dirt=1.-smoothstep(.012,.075,edge+.03*(mid.r-.5));
+    c=mix(c,c*vec3(.74,.70,.62),dirt*.8);
+  }
+  float grain=texture2D(uAsphalt,P*.285).r;
+  return c*(.44+2.25*grain);
+}
+// Stones in rows along the road: q in stones, the tone of each and a dark joint that fades with distance.
+vec3 stonework(vec3 c,vec2 q,vec2 size,float tone,float dist){
+  q.x+=.5*mod(floor(q.y),2.);
+  vec2 f=abs(fract(q)-.5),cell=floor(q);
+  vec2 w=fwidth(q)*.7+.012/size;
+  float joint=max(smoothstep(.5-w.x,.5,f.x)*min(1.,.02/(size.x*w.x)),smoothstep(.5-w.y,.5,f.y)*min(1.,.02/(size.y*w.y)));
+  float h=hash(cell);
+  float seen=1.-smoothstep(18.,60.,dist);
+  c*=1.+seen*tone*(h-.5);
+  return c*(1.-.42*joint*seen);
+}
+// The river: dark and clear below, the sky on top, with slow ripples.
+vec3 river(vec2 P,vec3 V,float dist){
+  vec2 a=texture2D(uNoise,P*.031+vec2(.6,.25)*uTime*.006).gb,b=texture2D(uNoise,P.yx*.083-vec2(.3,.5)*uTime*.011).gb;
+  vec2 tilt=(a+b-1.)*mix(.30,.10,smoothstep(20.,120.,dist));
+  vec3 N=normalize(vec3(tilt.x,1.,tilt.y)),R=reflect(V,N);
+  float up=clamp(R.y,0.,1.),fresnel=.10+.90*pow(1.-clamp(-dot(V,N),0.,1.),3.2);
+  vec3 sky=mix(uSkyHorizon,uSkyTop,pow(up,.55));
+  vec3 bed=mix(vec3(.17,.23,.19),vec3(.25,.30,.23),a.x)*uDay;
+  vec3 glint=uSunColor*pow(max(0.,dot(R,uSunDir)),140.)*1.2;
+  return mix(bed,sky*.86,clamp(fresnel,0.,.85))+glint;
+}
 void main(){
  vec2 P=vWorld.xz;
  vec3 c=vPaint.rgb;
  float kind=floor(vPaint.a*255.+.5),dist=length(vRel);
  vec3 lane=vPaint.rgb;
- bool ribbon=kind==12.||kind==13.;
- if(ribbon){ c=kind==12.?ASPHALT:SETTS; kind=kind==12.?1.:6.; }
+ bool ribbon=kind>=64.,road=ribbon||kind==1.;
+ vec2 dir=vec2(1.,0.);
+ float wide=lane.b*12.75;
+ if(ribbon){
+   float turn=mod(kind-64.,96.)*(3.14159/90.);
+   dir=vec2(cos(turn),sin(turn));
+   c=kind<160.?ASPHALT:SETTS; kind=kind<160.?1.:6.;
+ } else if(kind==15.||kind==16.){
+   float turn=lane.r*3.14159;
+   dir=vec2(cos(turn),sin(turn));
+   c=kind==15.?vec3(.655,.635,.595):vec3(.70,.685,.655);
+ }
  vec2 m=(P-uCentre)/224.;
  float w=1.-smoothstep(.38,.5,max(abs(m.x),abs(m.y)));
  vec3 mask=texture2D(uMask,m+.5).rgb;
  float spring=uYear.x,autumn=uYear.y,winter=uYear.z;
  vec3 N=vec3(0.,1.,0.);
- float wood=0.;
- if(uSnow>.0||kind>=7.){ N=normalize(cross(dFdx(vRel),dFdy(vRel))); if(N.y<0.) N=-N; }
+ float wood=0.,wetness=0.;
+ { N=normalize(cross(dFdx(vRel),dFdy(vRel))); if(N.y<0.) N=-N; }
  float light=dot(c,vec3(.3,.59,.11));
  float close=1.-smoothstep(8.,30.,dist);
  // Each surface uses the same world coordinates in neighbouring cells.
  if (kind==1.) {
-   c *= .47 + texture2D(uAsphalt,P*.285).rgb*vec3(2.15,2.1,2.04);
+   c=asphalt(ASPHALT,P,lane,dir,dist,ribbon);
+ } else if(kind==14.) {
+   // Paint that has been driven over.
+   vec2 worn=vec2(texture2D(uNoise,P*.37).g,texture2D(uAsphalt,P*.285).r);
+   float gone=smoothstep(.50,.78,worn.x+(worn.y-.25)*2.2)*(1.-.6*smoothstep(20.,60.,dist));
+   c=mix(vec3(.83,.82,.77)*(.92+.12*texture2D(uNoise,P*.09).r),ASPHALT*1.12,.12+.62*gone);
+ } else if(kind==15.||kind==16.) {
+   float along=dot(vNear,dir),mid=texture2D(uNoise,P*.11).g,broad=texture2D(uNoise,P*.017).r;
+   c*=.88+.14*broad+.10*mid;
+   if(kind==16.) c=stonework(c,vec2(along,.5),vec2(1.,9.),.10,dist);
+   else {
+     float a=lane.g*wide;
+     c=stonework(c,vec2(along/.6,a/.4),vec2(.6,.4),.13,dist);
+     c=mix(c,c*vec3(.80,.78,.72),.7*smoothstep(.45,.8,mid*.6+broad*.4)*(1.-smoothstep(.0,.5,min(a,wide-a))));
+     if(autumn>.5) c=litter(c,P,.07*smoothstep(.35,.7,texture2D(uNoise,P*.021).r),dist);
+   }
+   c*=.72+1.1*texture2D(uAsphalt,P*.4).r;
  } else if (kind==2. || kind==3.) {
-   c *= .49 + .84*texture2D(uPavement,P*.28).rgb;
+   c *= (.49 + .84*texture2D(uPavement,P*.28).rgb)*(.90+.16*texture2D(uNoise,P*.017).r);
    if(autumn>.5) c=litter(c,P,.07*smoothstep(.35,.7,texture2D(uNoise,P*.021).r),dist);
  } else if(kind==4.) {
    // Fields of corn are yellower than any meadow.
@@ -95,9 +181,7 @@ void main(){
    if(autumn>.5) c=litter(c,P,.05+.30*mask.r*w+.16*smoothstep(.45,.75,mid.g),dist);
    c=mix(c,vec3(.69,.67,.61),mask.g*w*.9);
  } else if(kind==5.) {
-   vec3 n=texture2D(uNoise,P*vec2(.01,.048)).rgb;
-   c *= .91 + .18*n.b;
-   c=mix(c,vec3(.36,.46,.51)*(.88+.24*n.b),winter*.85);
+   c=river(P,vRel/dist,dist);
  } else if(kind==6.) {
    c *= .5+texture2D(uCobble,P*.36).rgb;
  } else if(kind==7.||kind==10.) {
@@ -169,7 +253,13 @@ void main(){
      }
    }
  }
- if(uWet>.5&&(kind==1.||kind==6.||kind==2.)) c*=.74;
+  if(uWet>.3&&(kind==1.||kind==6.||kind==2.||kind>=14.)){
+   // Wet stone is darker and holds the sky, most of all in the hollows.
+   float pool=smoothstep(.45,.70,texture2D(uNoise,P*.061).r*.6+texture2D(uNoise,P*.19).g*.4);
+   float low=1.-clamp(-vRel.y/dist,0.,1.);
+   wetness=uWet*(.35+.65*pool)*(.10+.90*pow(low,4.))*(kind==1.?1.:.55);
+   c*=1.-.34*uWet;
+ }
  if(uSnow>0.&&kind!=5.&&kind!=7.&&kind!=10.&&kind!=11.){
    vec3 n1=texture2D(uNoise,P*.043).rgb,n2=texture2D(uNoise,P*.31).rgb;
    float grain=mix(n2.r,.5,smoothstep(20.,60.,dist));
@@ -200,7 +290,7 @@ void main(){
    } else if(kind==14.){
      if(n2.g*.5+n1.r*.5>.56) discard;
      deep=.12;
-   } else if(kind==2.||kind==3.){
+   } else if(kind==2.||kind==3.||kind>=15.){
      c*=vec3(.84,.89,.97); deep=.95-.4*smoothstep(.52,.74,n1.r*.45+n2.r*.55); slush=.15;
    } else {
      deep=snowCover(N,vWorld);
@@ -208,7 +298,7 @@ void main(){
    }
    // The tracks of the player: pressed snow, or the road under it.
    vec2 tr=(vRel.xz+uTrail.xy)*uTrail.z;
-   if(uTrail.z>0.&&max(abs(tr.x),abs(tr.y))<.49&&(kind==1.||kind==2.||kind==3.||kind==4.||kind==6.||kind==14.)){
+   if(uTrail.z>0.&&max(abs(tr.x),abs(tr.y))<.49&&(kind==1.||kind==2.||kind==3.||kind==4.||kind==6.||kind>=14.)){
      float here=texture2D(uTracks,tr+.5).r;
      vec2 e=vec2(.09*uTrail.z,0.);
      vec2 slope=vec2(texture2D(uTracks,tr+.5+e).r-here,texture2D(uTracks,tr+.5+e.yx).r-here);
@@ -221,14 +311,22 @@ void main(){
    c=mix(c,snow,clamp(deep,0.,1.));
  }
  vec3 dark=c;
- c *= 1.-mask.r*w*uShade*vec3(.35,.31,.215);
+ // The foot of a wall and the ground under a crown get less of the sky.
+ float open=1.-.42*mask.r*w;
+ vec3 up=vec3(0.,1.,0.);
+ float steep=1.-smoothstep(.72,.90,N.y);
+ float sunny=mix(1.,smoothstep(-.1,.75,dot(N,uSunDir)),steep);
+ if(sunny>0.) sunny*=sunShadowAt(vRel,normalize(mix(up,N,steep)));
  vec3 lamps=lampLight(vWorld,N);
  // The pools of light under the street lamps.
  if(uNight>.05) for(int i=0;i<12;i++){
    vec3 d=(uPools[i].xyz-vRel)*vec3(1.,.6,1.);
    lamps+=vec3(1.,.72,.40)*uPools[i].w*uNight/(1.+dot(d,d)*dot(d,d)*.0011);
  }
- c = c*uDay+dark*lamps;
+ c=c*mix(uShadeDay*open*mix(1.,.86,steep),uDay*mix(1.,open,.35),sunny);
+ c=mix(c,mix(uSkyHorizon,uSkyTop,.25)*.95,wetness);
+ if(kind==5.) c=dark*mix(.72,1.,sunny);
+ c=grade(c)+dark*lamps;
  gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
 }`;
 
@@ -260,13 +358,13 @@ export function groundPaint(day, world) {
     vertexShader: vertex,
     fragmentShader: fragment,
   });
-  const M = new T.Matrix4();
   let total = 0;
-  function update(s, town, furniture, blocks, campus) {
+  function update(s, town, blocks, campus) {
     material.uniforms.uCampus.value = campus?.userData.paint || null;
     const bounds = material.uniforms.uBounds.value;
     if (campus) bounds.copy(campus.userData.bounds);
     else bounds.set(0, 0, 0, 0);
+    for (const b of blocks.values()) if (b.detail) b.meshes[0].layers.enable(STILL);
     const known = town.all.size + [...blocks.values()].filter((b) => b.life).length;
     if (total === known && Math.hypot(s.x - centre.x, s.z - centre.y) < 26) return;
     total = known;
@@ -285,16 +383,13 @@ export function groundPaint(day, world) {
     }
     function crown(x, z, h, width) {
       if (Math.abs(x - centre.x) > 122 || Math.abs(z - centre.y) > 122) return;
-      g.beginPath();
-      g.ellipse(x - h * 0.29, z - h * 0.13, width ? width * 0.5 : h * 0.34, width ? width * 0.37 : h * 0.25, 0.45, 0, Math.PI * 2);
-      g.fillStyle = '#bd0000';
-      g.fill();
-      line('#780000', 0.72);
-      line('#370000', 1.45);
-      g.beginPath();
-      g.moveTo(x, z);
-      g.lineTo(x - h * 0.2, z - h * 0.1);
-      line('#ac0000', 0.4);
+      const r = width ? width * 0.5 : h * 0.34;
+      for (const [k, tone] of [[1.25, '#380000'], [1, '#6c0000'], [0.62, '#a00000']]) {
+        g.beginPath();
+        g.arc(x, z, r * k, 0, Math.PI * 2);
+        g.fillStyle = tone;
+        g.fill();
+      }
     }
     // Continue the paving around the clipped ends of footways at junctions.
     for (const e of world.area(s.x, s.z, 120)) {
@@ -308,31 +403,15 @@ export function groundPaint(day, world) {
     for (const c of town.all) {
       if (Math.abs(c.x - centre.x) > 225 || Math.abs(c.z - centre.y) > 225) continue;
       for (const b of c.items) {
-        const p = b.pts,
-          dx = Math.min(18, b.eave * 0.43),
-          dz = dx * 0.53;
+        const p = b.pts;
         g.beginPath();
         for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
         g.closePath();
         line('#005b00', 6.8);
         line('#00ad00', 4.7);
-        line('#a4d400', 1.5);
-        g.beginPath();
-        for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-          const x = p[i],
-            z = p[i + 1],
-            a = p[j],
-            d = p[j + 1];
-          g.moveTo(a, d);
-          g.lineTo(x, z);
-          g.lineTo(x - dx, z - dz);
-          g.lineTo(a - dx, d - dz);
-          g.closePath();
-        }
-        g.fillStyle = '#b90000';
-        g.fill();
-        line('#890000', 0.55);
-        line('#400000', 1.3);
+        line('#40d400', 3);
+        line('#7cd400', 1.7);
+        line('#c4d400', 0.8);
       }
       for (const t of c.trees) crown(...t);
     }
@@ -345,18 +424,6 @@ export function groundPaint(day, world) {
         g.fill();
       }
       for (const [x, y, z, h] of b.grove || []) crown(x, z, h || 8);
-    }
-    for (const mesh of [furniture.lamps, furniture.seats]) {
-      g.beginPath();
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, M);
-        const x = M.elements[12],
-          z = M.elements[14];
-        g.moveTo(x, z);
-        if (mesh === furniture.lamps) g.lineTo(x - 3, z - 1.6);
-        else g.lineTo(x - 0.51, z - 0.24);
-      }
-      line('#bf0000', mesh === furniture.lamps ? 0.27 : 1.04);
     }
     texture.needsUpdate = true;
   }
