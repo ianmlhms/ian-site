@@ -254,7 +254,7 @@ export const SPEC = {
   function carWheels(b, { r, halfWidth: w, x, z }) {
     for (const ax of x) for (const s of [-1, 1]) {
       const at = [ax, r, s * z], rim = r * 0.7;
-      b.turned(at, 'z', [[-s * w, r * 0.95], [s * w * 0.9, r, LOOK.rubber], [s * w, r * 0.9, LOOK.rubber], [s * w, rim, LOOK.rubber], [s * w * 0.95, rim - 0.02, RIM], [s * w * 0.6, 0, DISH]], 14);
+      b.turned(at, 'z', [[-s * w, r * 0.95], [s * w * 0.9, r, LOOK.rubber], [s * w, r * 0.9, LOOK.rubber], [s * w, rim, LOOK.rubber], [s * w * 0.95, rim - 0.02, RIM], [s * w * 0.6, 0, DISH]], 11);
       for (let k = 0; k < 5; k++) {
         const a = (k / 5) * 2 * Math.PI, c = Math.cos(a), n = Math.sin(a), p = (along, side) => [ax + c * along - n * side, r + n * along + c * side, s * (z + w * 0.93)];
         b.flat([p(0.03, -0.05), p(rim, -0.03), p(rim, 0.03), p(0.03, 0.05)], [0, 0, s], RIM);
