@@ -104,7 +104,9 @@ vec3 river(vec2 P,vec3 V,float dist){
   vec3 N=normalize(vec3(tilt.x,1.,tilt.y)),R=reflect(V,N);
   float up=clamp(R.y,0.,1.),fresnel=.16+.84*pow(1.-clamp(-dot(V,N),0.,1.),3.2);
   vec3 sky=mix(uSkyHorizon,uSkyTop,pow(up,.55));
-  vec3 bed=mix(vec3(.17,.23,.19),vec3(.25,.30,.23),a.x)*uDay;
+  // Cooler than the sky: under an orange evening the river would look like bare ground.
+  sky=mix(sky,dot(sky,vec3(.3,.6,.1))*vec3(.62,.98,1.30),.62)*(.86+.9*(a.y-.5)+.5*(b.x-.5));
+  vec3 bed=mix(vec3(.11,.22,.25),vec3(.17,.30,.32),a.x)*uDay;
   vec3 glint=uSunColor*pow(max(0.,dot(R,uSunDir)),140.)*1.2;
   return mix(bed,sky*.86,clamp(fresnel,0.,.85))+glint;
 }
