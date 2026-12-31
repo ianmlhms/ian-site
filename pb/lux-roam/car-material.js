@@ -17,7 +17,7 @@ const VERTEX = `
   #else
     uniform vec3 uBody, uLights;
   #endif
-  varying vec3 vN, vC, vWorld, vBody, vLights; varying vec4 vMat; varying vec2 vUv; varying float vDist, vHigh;
+  varying vec3 vN, vC, vWorld, vRel, vBody, vLights; varying vec4 vMat; varying vec2 vUv; varying float vDist, vHigh;
   void main(){
     mat4 M = modelMatrix;
     #ifdef USE_INSTANCING
@@ -27,13 +27,22 @@ const VERTEX = `
     #endif
     vec4 wp = M * vec4(position, 1.0);
     vN = mat3(M) * normal; vC = color; vMat = aMat; vUv = uv; vWorld = wp.xyz; vHigh = position.y;
-    vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
+    // The country is 80 km wide: world coordinates in the shader are only good to 4-8 mm, enough to push a number plate into the body. So the picture is
+    // worked out from the position against the camera.
+    #ifdef USE_INSTANCING
+      vRel = mat3(M) * position + (M[3].xyz - cameraPosition);
+      vec4 mv = vec4(mat3(viewMatrix) * vRel, 1.0);
+    #else
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vRel = mv.xyz * mat3(viewMatrix);
+    #endif
+    vDist = length(mv.xyz);
     gl_Position = projectionMatrix * mv;
   }
 `;
 const FRAGMENT = `
   precision highp float;
-  varying vec3 vN, vC, vWorld, vBody, vLights; varying vec4 vMat; varying vec2 vUv; varying float vDist, vHigh;
+  varying vec3 vN, vC, vWorld, vRel, vBody, vLights; varying vec4 vMat; varying vec2 vUv; varying float vDist, vHigh;
   uniform vec3 uSkyTop, uSkyHorizon; uniform float uOvercast, uWhite, uOpen; uniform sampler2D uSkin, uSkyPaint; uniform vec2 uWind;
   ${PAINT_LIGHT_GLSL}
   #ifdef PLAYER
@@ -46,7 +55,7 @@ const FRAGMENT = `
     #ifdef PLAYER
       if (R.y > 0.0) {
         float cloud = texture2D(uSkyPaint, R.xz / (R.y + 0.22) * 0.42 + uWind * uTime * 0.006).r;
-        sky = mix(sky, uSkyHorizon * 1.12, smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, cloud) * 0.6 * smoothstep(0.05, 0.4, R.y) * (1.0 - uNight));
+        sky = mix(sky, uSkyHorizon * 1.12, smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, cloud) * 0.36 * smoothstep(0.05, 0.4, R.y) * (1.0 - uNight));
       }
     #endif
     vec3 road = vec3(0.17, 0.18, 0.2) * day;
@@ -67,7 +76,7 @@ const FRAGMENT = `
     // the lower half of the body gets less light: a painted ramp
     vec3 body = vBody * mix(0.68, 1.06, smoothstep(0.12, 0.85, vHigh));
     vec3 albedo = vUv.x < 0.0 ? mix(vC, vC * body, paint) : body * paint + trim;
-    vec3 V = normalize(cameraPosition - vWorld);
+    vec3 V = normalize(-vRel);
     float facing = clamp(dot(N, V), 0.0, 1.0);
     float cover = uSnow * uWhite > 0.01 ? snowCover(N, vWorld) * uWhite : 0.0;
     // the light of paintLightW without its steps, which would show as stripes on a curved body
@@ -83,11 +92,11 @@ const FRAGMENT = `
     vec3 world = mirrored(R, vWorld);
     vec3 c = lit * (1.0 - fresnel) + world * fresnel;
     float sun = max(dot(R, normalize(uSunDir)), 0.0);
-    c += uSunColor * shadow * uOpen * gloss * (1.0 - uOvercast * 0.9) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12 * (1.0 - 0.8 * uNight));
+    c += uSunColor * shadow * uOpen * gloss * (1.0 - uOvercast * 0.9) * (1.0 - 0.8 * uNight) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12);
     #ifdef PLAYER
       // the street lamps slide over the car at night
       if (uNight > 0.05) for (int i = 0; i < 12; i++) {
-        float g = max(dot(R, normalize(uPools[i].xyz - (vWorld - cameraPosition))), 0.0);
+        float g = max(dot(R, normalize(uPools[i].xyz - vRel)), 0.0);
         c += vec3(1.0, 0.76, 0.46) * uPools[i].w * uNight * gloss * uOpen * (pow(g, 260.0) * 0.9 + pow(g, 22.0) * 0.07);
       }
     #endif

@@ -1,6 +1,6 @@
 /* The three cars of the player (hatch, coupe, taxi) and the shapes of the traffic, as numbers for car-body.js.
  *
- * Pure data and paint, no THREE. +x is the front, +y is up, +z the right hand side, the ground is y = 0. An everyday car comes out of family(): a few
+ * +x is the front, +y is up, +z the right hand side, the ground is y = 0. An everyday car comes out of family(): a few
  * lengths and heights. The coupé is drawn by hand. All of them are inventions: no maker's name, badge or face. */
 import { LOOK } from './car-body.js';
 
@@ -84,7 +84,7 @@ function family(d) {
       g.fill([['r', 0, 0.1], ['r', 0.66, 0.1], ['r', 0.6, y(0.42)], ['r', 0, y(0.42)]], ['#26282c', '#101113'], 14);
       g.line([['r', 0.52, y(0.47)], ['r', 0.7, y(0.475)]], '#7d1015', 9);
       g.gap([['r', 0, y(0.535)], ['r', 0.6, y(0.535)], ['r', 0.72, y(0.56)], ['s', rear + design.lower.corner[0] + 0.05, y(0.6)]]);
-      if (d.liftgate !== false) g.gap([['r', 0.6, y(0.55)], ['r', 0.61, d.deck - 0.18]]);
+      if (d.liftgate !== false) g.gap([['r', 0.5, y(0.55)], ['r', 0.5, d.deck - 0.22]]);
       const L = d.lamps;
       g.tail(L.tail, L.strips, L.round ?? 9);
       g.line([['r', L.white[0], L.white[2]], ['r', L.white[1], L.white[2]]], '#e9ebec', 9);

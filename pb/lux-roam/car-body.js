@@ -195,11 +195,11 @@ function drawPlate(ctx, scale, text) {
   ctx.fillStyle = '#15161a'; ctx.font = `700 ${70 * k}px "DIN Condensed", "Arial Narrow", Arial, sans-serif`; ctx.fillText(text, x + 242 * k, y + 50 * k, 350 * k);
 }
 
-/** The skin of a design as a texture. `scale` 1 for the player's car, less for the traffic. */
-export function createSkin(design, scale = 1) {
+/** The skin of a design as a texture. The traffic takes a smaller one. */
+export function createSkin(design, scale = 0.75) {
   const canvas = document.createElement('canvas');
-  canvas.width = SKIN.width * scale; canvas.height = SKIN.height * scale;
-  const ctx = canvas.getContext('2d');
+  canvas.width = Math.round(SKIN.width * scale); canvas.height = Math.round(SKIN.height * scale);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   design.skin(painter(ctx, skinMap(shapeOf(design)), scale), design);
   drawPlate(ctx, scale, design.plate || 'LR 2026');
   if (design.sign) {
@@ -208,8 +208,13 @@ export function createSkin(design, scale = 1) {
     ctx.fillStyle = '#15161a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${h * 0.86}px Arial, sans-serif`;
     ctx.fillText('T A X I', x + w / 2, y + h * 0.54);
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.premultiplyAlpha = true;
+  // keep the plain bytes, not the canvas: a canvas holds its picture several times over in Safari
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  canvas.width = canvas.height = 0;
+  const texture = new THREE.DataTexture(new Uint8Array(data.buffer), width, height);
+  texture.flipY = texture.premultiplyAlpha = texture.generateMipmaps = texture.needsUpdate = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.anisotropy = 4;
   return texture;
 }
@@ -292,7 +297,7 @@ export function buildBody(design, fine = true) {
   const shape = shapeOf(design), map = skinMap(shape), parts = new Parts(), { L, C, xA, xB, archR, arch, lower, cabin, lidY, roofY } = shape;
   const uvOf = ([x, y]) => [Math.min(SKIN.width - 3, Math.max(3, x)) / SKIN.width, 1 - y / SKIN.height];
   const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => lerp(a, b, i / n));
-  const ends = fine ? 12 : 5, archSteps = fine ? 16 : 7;
+  const ends = fine ? 12 : 5, archSteps = fine ? 16 : 6;
   // the columns round the car: the corners, the side, the two edges of each wheel arch twice (whole and cut)
   const columns = [...span(0, 1, ends), ...span(2, 3, ends)].map((s) => ({ s, cut: false }));
   const onSide = (x) => 1 + (x - xA) / (xB - xA);
@@ -301,9 +306,9 @@ export function buildBody(design, fine = true) {
     columns.push({ s, cut: true });
     if (i === 0 || i === archSteps) columns.push({ s, cut: false, order: i ? 1 : -1 });
   }
-  for (const x of span(xA, xB, fine ? 26 : 8).slice(1, -1)) if (arch(x) < 0) columns.push({ s: onSide(x), cut: false });
+  for (const x of span(xA, xB, fine ? 26 : 6).slice(1, -1)) if (arch(x) < 0) columns.push({ s: onSide(x), cut: false });
   columns.sort((a, b) => a.s - b.s || (a.order || 0) - (b.order || 0));
-  const rows = fine ? [...new Set([...L.side, ...L.tail, ...L.nose].map((k) => k[0]).concat(span(0, 1, 14)))].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 0.012) : [0, 0.1, 0.2, 0.42, 0.56, 0.7, 0.8, 0.92, 1];
+  const rows = fine ? [...new Set([...L.side, ...L.tail, ...L.nose].map((k) => k[0]).concat(span(0, 1, 14)))].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 0.012) : [0, 0.12, 0.36, 0.56, 0.7, 0.82, 1];
   for (const side of [1, -1]) {
     const flip = ([x, y, z]) => [x, y, z * side];
     const band = (cols, levels, surface, look) => {
@@ -335,7 +340,7 @@ export function buildBody(design, fine = true) {
     const shift = (s) => { const [x, y, z] = lower(s, 1); return y - lidY(x, z); };
     lid(columns.filter((c, i) => !i || c.s - columns[i - 1].s > 1e-7), lower, (s, x, z) => lidY(x, z) + shift(s), onLid);
     const cabinColumns = [...span(0, 1, fine ? 12 : 5), ...span(1, 2, fine ? 14 : 4).slice(1, -1), ...span(2, 3, fine ? 12 : 5)].map((s) => ({ s }));
-    band(cabinColumns, fine ? [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.82, 0.88, 0.94, 1] : [0, 0.33, 0.7, 0.9, 1], cabin, (s, t) => ({ uv: uvOf(map.cabin(s, t)), mat: [1, 1, 0, 0] }));
+    band(cabinColumns, fine ? [0, 0.12, 0.25, 0.4, 0.55, 0.7, 0.82, 0.88, 0.94, 1] : [0, 0.45, 0.88, 1], cabin, (s, t) => ({ uv: uvOf(map.cabin(s, t)), mat: [1, 1, 0, 0] }));
     const roofShift = (s) => { const [x, y, z] = cabin(s, 1); return y - roofY(x, z); };
     lid(cabinColumns, cabin, (s, x, z) => roofY(x, z) + roofShift(s), onLid);
     // the wheel wells and the floor
@@ -348,7 +353,7 @@ export function buildBody(design, fine = true) {
       parts.flat([flip(p), flip(q), flip([X, q[1], deep]), flip([x, p[1], deep])], [0, -1, 0], LOOK.under);
       parts.flat([flip([x, 0.2, deep]), flip([X, 0.2, deep]), flip([X, q[1], deep]), flip([x, p[1], deep])], [0, 0, side], LOOK.under);
     }
-    const floor = [...span(0, 1, 4), ...span(1, 2, 12), ...span(2, 3, 4)].map((s) => { const p = lower(s, 0); return arch(p[0]) > 0 ? [p[0], p[1], 0.5] : p; });
+    const floor = [...span(0, 1, fine ? 4 : 2), ...span(1, 2, 12), ...span(2, 3, fine ? 4 : 2)].map((s) => { const p = lower(s, 0); return arch(p[0]) > 0 ? [p[0], p[1], 0.5] : p; });
     for (let i = 0; i + 1 < floor.length; i++) parts.flat([flip(floor[i]), flip(floor[i + 1]), [floor[i + 1][0], floor[i + 1][1], 0], [floor[i][0], floor[i][1], 0]], [0, -1, 0], LOOK.under);
     const m = design.mirror;
     if (m) {
@@ -365,13 +370,13 @@ export function buildBody(design, fine = true) {
     const [px, py, w, h] = SKIN.plate, uvs = [[px, py + h], [px + w, py + h], [px + w, py], [px, py]].map(uvOf);
     // read from outside: left is +z at the nose and -z at the tail
     parts.flat([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x, y + b * 0.056, -sign * a * 0.26]), [sign, 0, 0], { uvs, mat: [0.3, 0, 4, 0] });
-    parts.box([x - sign * 0.022, y, 0], [0.018, 0.062, 0.268], LOOK.black);
+    parts.box([x - sign * 0.032, y, 0], [0.018, 0.062, 0.268], LOOK.black);
   }
   if (design.sign) {
     const { x, w, d, h } = design.sign, y = roofY(x, 0) + 0.03, [px, py, pw, ph] = SKIN.sign, uvs = [[px, py + ph], [px + pw, py + ph], [px + pw, py], [px, py]].map(uvOf);
     parts.box([x, y, 0], [d / 2 + 0.01, 0.02, w / 2 + 0.01], LOOK.black);
     parts.box([x, y + h / 2, 0], [d / 2, h / 2, w / 2], { colour: [1, 0.85, 0.41], mat: [0.5, 0, 3, 0] });
-    for (const sign of [1, -1]) parts.flat([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b]) => [x + sign * (d / 2 + 0.004), y + b * h, (-sign * a * w) / 2]), [sign, 0, 0], { uvs, mat: [0.5, 0, 3, 0] });
+    for (const sign of [1, -1]) parts.flat([[-1, 0], [1, 0], [1, 1], [-1, 1]].map(([a, b]) => [x + sign * (d / 2 + 0.012), y + b * h, (-sign * a * w) / 2]), [sign, 0, 0], { uvs, mat: [0.5, 0, 3, 0] });
   }
   design.extras?.(parts, shape, fine);
   return parts;
