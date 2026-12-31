@@ -311,7 +311,7 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
       u += segLen;
     }
   }
-  if (look?.front !== undefined) trimmings(m, b, frame, look, heightAt, seed, sty, gables);
+  if (look?.front !== undefined) trimmings(m, b, frame, look, heightAt, seed, sty, gables, roof);
 
   if (b.planes) {
     addSurveyRoof(m, b, frame, wall, roof, seed, sty, old, [...raised.values()]);
@@ -450,7 +450,8 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
 const ZINC = [0.5, 0.53, 0.55],
   STEP = [0.66, 0.64, 0.59],
   BRICK = [0.5, 0.3, 0.24],
-  GUTTER = 0.13;
+  SOFFIT = [0.62, 0.60, 0.56],
+  EAVES = 0.34; // m, the roof beyond the wall
 // A box on a frame (corner, along, out) with heights: the bottom is never seen.
 function box(m, [x, z], [dx, dz], len, [nx, nz], depth, low, high, colour, seed, sty) {
   const at = (u, v, y) => [x + dx * u + nx * v, y, z + dz * u + nz * v];
@@ -464,7 +465,7 @@ function box(m, [x, z], [dx, dz], len, [nx, nz], depth, low, high, colour, seed,
   }
 }
 // Gutters and a downpipe, chimneys on the ridge and the steps to the door.
-function trimmings(m, b, frame, { front }, heightAt, seed, sty, gables) {
+function trimmings(m, b, frame, { front }, heightAt, seed, sty, gables, roof) {
   const { edges, eaveY, ref, groundY } = frame;
   if (frame.facadeH < 2) return;
   let area = 0;
@@ -482,8 +483,12 @@ function trimmings(m, b, frame, { front }, heightAt, seed, sty, gables) {
         [e.ax + out[0] * reach, high, e.az + out[1] * reach],
       ];
       const uv = [[0, 0], [e.len, 0], [e.len, 1], [0, 1]];
-      faceUp(m, strip(eaveY + 0.02, eaveY + 0.01, GUTTER), ZINC, KIND.flat, seed, uv, e.len, 0, sty);
-      face(m, strip(eaveY - 0.14, eaveY + 0.01, GUTTER), ZINC, KIND.flat, seed, uv, e.len, 0, sty);
+      // The roof reaches over the wall, with the gutter along its edge.
+      faceUp(m, strip(eaveY + 0.05, eaveY - 0.07, EAVES), roof, KIND.roof, seed, uv, e.len, 0, sty);
+      face(m, strip(eaveY - 0.12, eaveY - 0.18, EAVES), SOFFIT, KIND.flat, seed, uv, e.len, 0, sty);
+      const lip = strip(eaveY - 0.18, eaveY - 0.06, EAVES);
+      for (const k of [0, 1]) lip[k] = [lip[k][0] + out[0] * EAVES, lip[k][1], lip[k][2] + out[1] * EAVES];
+      face(m, lip, ZINC, KIND.flat, seed, uv, e.len, 0, sty);
     }
   const ridge = b.roof && ridgeOf(b, groundY);
   if (ridge && (b.style & 7) < 2) {

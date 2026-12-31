@@ -13,5 +13,7 @@ const FRAGMENT = `
 `;
 /** `clean`: snow never lies on it (a car that is driven). */
 export function createSolidMaterial(env, clean = false) {
-  return new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, ...(clean && { uSnow: { value: 0 } }) }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
+  const material = new THREE.ShaderMaterial({ uniforms: { ...env.uniforms, ...(clean && { uSnow: { value: 0 } }) }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.DoubleSide });
+  material.userData.casts = !clean;
+  return material;
 }

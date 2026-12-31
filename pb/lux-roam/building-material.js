@@ -29,11 +29,44 @@ const FRAGMENT = `
   precision highp float;
   uniform float uDetail;                                           // 1 = everything, 0.5 = LITE (low quality): windows and doors, no shutters / sills / lintels / bars / rails
   uniform sampler2D uNoise;
+  uniform vec3 uSkyTop, uSkyHorizon;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
   varying vec2 vStyle; varying vec4 vFront;                        // bays + 256 traits, door + 256 gate, their heights (fronts.js)
   ${PAINT_LIGHT_GLSL}
   float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec3 shopSign(float k){
+    return k < 0.25 ? vec3(0.40, 0.17, 0.15) : k < 0.5 ? vec3(0.17, 0.27, 0.23) : k < 0.75 ? vec3(0.20, 0.23, 0.29) : vec3(0.62, 0.57, 0.48);
+  }
+  // Goods on a shelf behind the pane, seen through the glass.
+  vec3 shopWindow(float u, float v, float bay, float seed){
+    float bi = floor(u / bay), k = h2(vec2(bi, seed * 41.0));
+    vec3 room = mix(vec3(0.13, 0.12, 0.11), vec3(0.25, 0.22, 0.18), smoothstep(1.2, 2.8, v));
+    vec2 q = vec2(u * 2.3, v * 1.9 - k);
+    float thing = step(v, 1.25 + 0.5 * h2(vec2(floor(q.x), bi))) * step(0.25, h2(floor(q)));
+    vec3 goods = mix(vec3(0.42, 0.37, 0.30), vec3(0.30, 0.33, 0.35), h2(floor(q) + 5.0));
+    room = mix(room, goods, thing * 0.7);
+    float bar = max(step(abs(fract(u / bay) - 0.5), 0.012), step(abs(v - 2.45), 0.03));
+    return mix(room, vec3(0.24, 0.25, 0.26), bar);
+  }
+  vec2 gView, gSun;                                                // how far the look and the sun move along the wall per metre into it
+  float gSky = 1.0;                                                // how much of the sky this spot sees
+  float gSunny = 1.0, gGlass = 0.0;                                // the sun on this spot of the wall, and how much of a mirror it is
+  // An opening in the wall: size is half of it, p the place on the wall from its middle. Gives the place on the pane that lies deep
+  // metres in the wall; .z is 1 where the eye meets the reveal instead.
+  vec3 pane3(vec2 p, vec2 size, float deep){
+    vec2 g = p + gView * deep;
+    return vec3(clamp(g, -size, size), 1.0 - step(abs(g.x), size.x) * step(abs(g.y), size.y));
+  }
+  float sunInside(vec2 g, vec2 size, float deep){
+    vec2 e = size - abs(g + gSun * deep);
+    return smoothstep(-0.02, 0.03, min(e.x, e.y));
+  }
+  // The side of the opening the eye meets: dark at the top, light on the sill.
+  float revealTone(vec2 p, vec2 size, float deep){
+    vec2 g = p + gView * deep;
+    return g.y > size.y ? 0.50 : g.y < -size.y ? 0.95 : 0.72;
+  }
   void main(){
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
     vec3 P = vWorld;
@@ -43,6 +76,14 @@ const FRAGMENT = `
     float grain = texture2D(uNoise, gp).g;
     float grain2 = texture2D(uNoise, gp * 0.21 + 0.3).b;
     vec3 albedo = vC;
+    vec3 look = normalize(P - cameraPosition);
+    {
+      vec3 along = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0));
+      along *= sign(dFdx(vInfo.x) * dot(dFdx(P), along) + dFdy(vInfo.x) * dot(dFdy(P), along) + 1e-9);
+      float into = max(0.12, -dot(look, N)), sunN = dot(uSunDir, N);
+      gView = clamp(vec2(dot(look, along), look.y) / into, -5.0, 5.0) * rich;
+      gSun = sunN > 0.03 ? clamp(vec2(dot(uSunDir, along), uSunDir.y) / sunN, -8.0, 8.0) : vec2(0.0);
+    }
     float glow = 0.0;
     // the style of the façade: the kind and the bit "there is a shop on the ground floor"
     float style = mod(floor(vStyle.x+0.5), 8.0);
@@ -71,13 +112,13 @@ const FRAGMENT = `
         float mu = abs(fract(vInfo.x / 1.7) - 0.5) * 1.7;
         float mull = (1.0 - smoothstep(0.05, 0.10, mu)) * glass;
         float frame = (1.0 - smoothstep(0.02, 0.06, min(bf - 0.18, 0.84 - bf))) * glass;
-        vec3 R = reflect(normalize(P - cameraPosition), N);
-        vec3 sky = mix(vec3(0.11,0.22,0.27), vec3(0.52,0.78,0.87), smoothstep(-0.2,0.35,R.y));
-        sky *= 0.76 + 0.30 * h1(seed * 23.0);
-        sky += 0.14 * pow(1.0 - abs(dot(normalize(P-cameraPosition),N)), 3.0);
-        vec3 glassCol = mix(sky * 0.70, sky * 1.12, h2(vec2(floor(vInfo.x / 1.7) + bi * 7.0, seed * 23.0)));
-        albedo = mix(albedo, glassCol, glass * 0.9);
+        float tilt = h2(vec2(floor(vInfo.x / 1.7) + bi * 7.0, seed * 23.0));                       // no two panes hang quite the same
+        vec3 glassCol = mix(vec3(0.10, 0.14, 0.16), vec3(0.20, 0.25, 0.26), tilt);
+        albedo = mix(albedo, glassCol, glass * 0.95);
+        gGlass = glass * (0.40 + 0.22 * tilt);
+        gSunny *= mix(1.0, smoothstep(0.0, 0.05, 0.84 - bf - gSun.y * 0.12 / bandH), glass);
         albedo = mix(albedo, vec3(0.36, 0.38, 0.40), clamp(mull + frame, 0.0, 1.0));
+        gGlass *= 1.0 - clamp(mull + frame, 0.0, 1.0);
         albedo *= 0.94 + 0.10 * grain;
         // the offices are lit at night, one window here and there
         glow = glass * step(0.88, h2(vec2(floor(vInfo.x / 1.7), bi * 3.0 + seed * 31.0))) * (1.0 - mull - frame) * 0.6;
@@ -111,6 +152,7 @@ const FRAGMENT = `
           vec2 lead = vec2(vInfo.x, v) * 2.6;
           vec3 pane = mix(vec3(0.13, 0.16, 0.21), vec3(0.26, 0.30, 0.38), h2(floor(lead) + seed)) * (1.0 - 0.5 * max(step(fract(lead.x), 0.1), step(fract(lead.y), 0.1)));
           albedo = mix(albedo, pane, on * step(dx, ww) * step(low, v) * step(v, arch));
+          gGlass = 0.22 * on * step(dx, ww) * step(low, v) * step(v, arch);
           // the portal
           float dv = v - max(0.0, up), am = abs(mid), portal = float(front) * step(4.0, len) * step(-0.05, dv);
           float head = 2.3 + sqrt(max(0.0, 0.81 - am * am)), hood = 2.3 + sqrt(max(0.0, 1.44 - am * am));
@@ -145,9 +187,10 @@ const FRAGMENT = `
         float cornShadow = step(eave - 0.95, v) * (1.0 - cornice);
         float course = step(ly, 0.13) * step(0.5, row) * (1.0 - cornice);                             // the string course
         albedo = mix(albedo, stoneCol, clamp(cornice + course, 0.0, 1.0));
-        albedo *= 1.0 - 0.2 * cornShadow;
+        albedo *= 1.0 - 0.14 * cornShadow;
+        gSunny *= mix(smoothstep(0.0, 0.05, eave - 0.55 - v - 0.3 * gSun.y), 1.0, cornice);                 // the cornice throws its shade
         albedo = mix(albedo, albedo * vec3(0.8, 0.78, 0.76), 1.0 - smoothstep(0.2, 0.7, v));          // the plinth
-        if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
+        if (uDetail > 0.25 && eave > 2.2 && vDist < 330.0) {
           float cells = max(1.0, floor(len / 2.6 + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
           float fx = abs(dx);
@@ -162,9 +205,16 @@ const FRAGMENT = `
           float surround = step(fx, 0.66) * step(-0.16, wy) * step(wy, winH + 0.22) * (1.0 - inner);
           float lintel = step(winH, wy) * step(wy, winH + 0.22) * step(fx, 0.72);
           albedo = mix(albedo, stoneCol, clamp(surround + lintel, 0.0, 1.0) * hasRow * rich);
-          float bars = (step(abs(fx - 0.25), 0.02) + step(abs(wy - winH * 0.62), 0.03)) * rich;       // the glazing bars
-          vec3 glass = mix(vec3(0.07, 0.1, 0.14), vec3(0.36, 0.46, 0.56), smoothstep(0.0, winH, wy));
-          albedo = mix(albedo, mix(glass, vec3(0.88, 0.88, 0.84), clamp(bars, 0.0, 1.0) * 0.8), inner * hasRow);
+          vec2 hole = vec2(0.5, winH * 0.5), at = vec2(dx, wy - winH * 0.5);
+          vec3 g = pane3(at, hole, 0.2);
+          float gx = abs(g.x), gy = g.y + winH * 0.5;
+          float bars = max(max(step(0.44, gx), step(gx, 0.035)), max(step(abs(gy - winH * 0.68), 0.035), max(step(gy, 0.07), step(winH - 0.06, gy)))) * rich;
+          float who = h2(vec2(fi * 3.0 + row, seed * 5.0));
+          vec3 glass = mix(vec3(0.075, 0.08, 0.09), vec3(0.66, 0.63, 0.57), step(0.4, who) * step(0.14 + 0.2 * who, gx) * 0.62);
+          vec3 pane = mix(mix(glass, vec3(0.86, 0.85, 0.80), clamp(bars, 0.0, 1.0)), stoneCol * revealTone(at, hole, 0.2), g.z);
+          albedo = mix(albedo, pane, inner * hasRow);
+          gGlass = 0.34 * inner * hasRow * (1.0 - clamp(bars + g.z, 0.0, 1.0));
+          gSunny *= mix(1.0, sunInside(g.xy, hole, 0.2), inner * hasRow * rich);
           float lit = step(0.6, h2(vec2(fi + row * 3.0, seed * 7.0)));
           glow = inner * hasRow * lit * (1.0 - clamp(bars, 0.0, 1.0));
           // the wrought-iron rail of the first floor, in front of the tall windows
@@ -184,9 +234,12 @@ const FRAGMENT = `
             float pier = step(bx, 1.0);
             float riser = step(v, 0.7) * pier;
             float sign = step(3.0, v) * step(v, 3.45) * pier;
-            albedo = mix(albedo, vec3(0.12, 0.16, 0.2), pier * step(0.8, v) * step(v, 3.0) * 0.92);
+            float glazed = pier * step(0.7, v) * step(v, 3.0);
+            albedo = mix(albedo, shopWindow(vInfo.x, v, bay, seed), glazed);
+            gGlass = mix(gGlass, 0.30, glazed);
+            gSunny *= 1.0 - glazed * step(3.0 - 0.35 * gSun.y, v);
             albedo = mix(albedo, vec3(0.42, 0.4, 0.36), riser * 0.9);
-            albedo = mix(albedo, mix(vec3(0.55, 0.2, 0.18), vec3(0.14, 0.3, 0.26), step(0.5, h1(seed * 71.0))), sign * 0.85);
+            albedo = mix(albedo, shopSign(h1(seed * 71.0)), sign * 0.85);
             glow += pier * step(0.8, v) * step(v, 3.0) * step(0.55, h2(vec2(floor(vInfo.x / bay), seed * 41.0))) * 0.6;
           }
         }
@@ -203,8 +256,11 @@ const FRAGMENT = `
         float corner = slant ? len - vInfo.x : min(vInfo.x, len - vInfo.x);
         float stones = float(old && isHouse) * step(k2, 0.6) * step(3.0, len) * step(0.5, v) * step(corner, mix(0.24, 0.42, step(0.5, fract(v / 0.62))));
         albedo = mix(albedo, trim * (0.93 + 0.1 * h1(floor(v / 0.31) + seed)), stones);
-        albedo *= 1.0 - 0.26 * smoothstep(eave - 0.55, eave - 0.05, v) * step(v, eave) * float(!gable);                 // the shade under the eaves
-        if (uDetail > 0.25 && eave > 2.2 && vDist < 210.0) {
+        if (!gable) {                                              // the shade under the eaves
+          albedo *= 1.0 - 0.22 * smoothstep(eave - 0.9, eave - 0.05, v) * step(v, eave);
+          gSunny *= smoothstep(0.0, 0.05, eave - 0.1 - v - 0.3 * gSun.y);
+        }
+        if (uDetail > 0.25 && eave > 2.2 && vDist < 330.0) {
           float cells = max(1.0, floor(mod(vFront.x, 256.0) + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
           float rowH = max(2.52, eave / max(levels, ceil(eave / 3.8))), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
@@ -216,32 +272,73 @@ const FRAGMENT = `
           float isDoor = step(abs(fi - doorBay), 0.5) * (1.0 - shopFloor);
           float isGate = step(abs(fi - gateBay), 0.5) * (1.0 - shopFloor);
           float dv = v - max(0.0, (vFront.z - 1000.0) / 100.0), gv = v - (vFront.w - 1000.0) / 100.0;
-          float fx = abs(dx), present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
-          float ww = min(old ? 0.47 : 0.5 + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : 0.62;
+          bool flats = style > 0.5 && style < 1.5;
+          // The windows of a block of flats stand in columns.
+          float fx = abs(dx), present = flats ? step(h2(vec2(fi, seed * 17.0)), len > 7.0 ? 1.0 : 0.6) : step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
+          float ww = min(old ? 0.47 : (flats ? 0.62 : 0.5) + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : flats ? 0.70 : 0.62;
           float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), over = (vFront.z - 1000.0) / 100.0;
           if (upper) vc = max(vc, over + wh + 0.35);                    // clear of the roof below it
           float wy = v - vc, fy = abs(wy);
           float on = hasRow * present * (1.0 - shopFloor) * (1.0 - ground0 * max(isDoor, isGate)) * step(0.3, ww);
           if (upper) on *= step(vc + wh + 0.15, min(eave, (row + 1.0) * rowH + 0.05));
+          // Every third column of a block is a row of balconies cut into the wall.
+          float loggia = float(flats && len > 8.0 && cells > 2.5 && !upper) * step(k2, 0.72) * step(abs(mod(fi + floor(k3 * 3.0), 3.0) - 1.0), 0.5) * step(0.5, row) * hasRow * step(rowH * (row + 1.0), eave + 0.1);
+          on *= 1.0 - loggia;
           float inner = step(fx, ww) * step(fy, wh);
+          vec2 hole = vec2(ww, wh);
+          float deep = old ? 0.2 : 0.14;
+          vec3 g = pane3(vec2(dx, wy), hole, deep);
+          float gx = abs(g.x), gy = g.y;
           float band = old ? 0.15 : 0.08;
           float frame = step(fx, ww + band) * step(fy, wh + band) * (1.0 - inner);
           float sill = step(fx, ww + band + 0.07) * step(abs(wy + wh + 0.07), 0.055);
           float under = step(fx, ww + band + 0.07) * step(abs(wy + wh + 0.17), 0.05) * rich;
-          vec3 glass = mix(vec3(0.10, 0.13, 0.17), vec3(0.40, 0.50, 0.58), smoothstep(-0.7, 0.7, wy + dx * 0.4));
+          vec3 glass = vec3(0.075, 0.08, 0.09);
           float who = h2(vec2(fi * 3.0 + row, seed * 5.0));
-          float curtain = step(0.45, who) * step(ww * (0.35 + 0.4 * who), fx) * rich;
-          glass = mix(glass, vec3(0.80, 0.78, 0.72), curtain * 0.8);
-          float blind = float(!old) * step(who, 0.42) * step(wh - 2.0 * wh * (0.25 + 1.4 * who), wy);
+          float curtain = step(0.45, who) * step(ww * (0.35 + 0.4 * who), gx) * rich;
+          glass = mix(glass, vec3(0.70, 0.68, 0.62) * (0.85 + 0.15 * sin(g.x * 60.0)), curtain * 0.7);
+          float blind = float(!old) * step(who, 0.42) * step(wh - 2.0 * wh * (0.25 + 1.4 * who), gy);
           glass = mix(glass, vec3(0.80, 0.80, 0.78) * (0.9 + 0.1 * step(0.3, fract(v * 9.0))), blind);
-          float bars = max(step(ww - 0.05, fx), step(wh - 0.05, fy));                                      // the casement
-          bars = max(bars, rich * step(fx, old || ww > 0.6 ? 0.035 : 0.0));
-          bars = max(bars, rich * float(old) * step(abs(wy - wh * 0.3), 0.025)) * (1.0 - blind);
+          float bars = max(step(ww - 0.06, gx), step(wh - 0.06, abs(gy)));                                     // the casement
+          bars = max(bars, rich * step(gx, old || ww > 0.6 ? 0.035 : 0.0));
+          bars = max(bars, rich * float(old) * step(abs(gy - wh * 0.3), 0.025)) * (1.0 - blind);
           vec3 pane = mix(glass, k3 < 0.7 ? vec3(0.93, 0.93, 0.9) : vec3(0.34, 0.24, 0.17), bars);
-          pane *= 1.0 - 0.45 * max(step(wh - 0.09, wy), step(dx, 0.07 - ww));                              // the window lies in the wall
+          pane = mix(pane, (old ? trim : albedo) * revealTone(vec2(dx, wy), hole, deep), g.z);             // the window lies in the wall
+          gGlass = 0.34 * inner * on * (1.0 - clamp(bars + g.z + blind, 0.0, 1.0));
+          gSunny *= mix(1.0, sunInside(g.xy, hole, deep), inner * on * rich);
           albedo = mix(albedo, trim, max(frame, sill) * on);
           albedo *= 1.0 - 0.28 * under * on;
           albedo = mix(albedo, pane, inner * on);
+          if (flats) {
+            // The edge of each floor shows as a pale band, the ground floor is a shade darker.
+            float inRow = v - 0.05 - row * rowH;
+            albedo = mix(albedo, vC * 1.05, step(inRow, 0.16) * step(0.5, row) * step(v, eave - 0.2) * (1.0 - inner * on) * step(k1, 0.6));
+            albedo *= 1.0 - 0.13 * ground0 * step(0.5, v) * (1.0 - inner * on);
+          }
+          float porch = 0.0;
+          if (loggia > 0.5) {
+            float floorAt = row * rowH + 0.2;
+            vec2 room = vec2(cw * 0.5 - 0.12, (rowH - 0.3) * 0.5), at = vec2(dx, v - floorAt - room.y);
+            if (abs(at.x) < room.x && abs(at.y) < room.y) {
+              vec3 b = pane3(at, room, 1.15);
+              float up = b.y + room.y, bx = abs(b.x - 0.25);
+              vec3 back = vC * 0.80;
+              float door = step(bx, 0.85) * step(up, 2.05), edge = max(step(0.79, bx), max(step(bx, 0.04), step(1.98, up)));
+              back = mix(back, mix(mix(vec3(0.08, 0.085, 0.095), vec3(0.60, 0.58, 0.53), step(0.5, who) * step(0.3, bx) * 0.6), vec3(0.88), edge), door);
+              back = mix(back, vC * vec3(0.86) * revealTone(at, room, 1.15), b.z);
+              float seen = door * (1.0 - edge) * (1.0 - b.z);
+              gGlass = 0.3 * seen;
+              gSunny *= sunInside(b.xy, room, 1.15);
+              back *= 0.80;
+              // the parapet: bars, a plain panel or frosted glass
+              vec3 railCol = k1 < 0.35 ? vec3(0.30, 0.32, 0.34) : k1 < 0.7 ? vC * 0.94 : vec3(0.52, 0.60, 0.62);
+              float solid = step(v - floorAt, 1.0) * (k1 < 0.35 ? max(step(0.93, v - floorAt), step(fract(vInfo.x * 8.0), 0.22)) : 1.0);
+              albedo = mix(back, railCol, solid);
+              gGlass = mix(gGlass, k1 < 0.7 ? 0.0 : 0.25, solid);
+              gSunny = mix(gSunny, 1.0, solid);
+              porch = seen * step(0.5, h2(vec2(fi + row * 3.0, seed * 7.0))) * (1.0 - solid);
+            }
+          }
           if (old && isHouse && k2 > 0.18) {
             float sw = ww * 0.92, s0 = ww + band + 0.03;
             float leaf = step(s0, fx) * step(fx, s0 + sw) * step(fy, wh + 0.05) * step(s0 + sw + 0.06, cw * 0.5);
@@ -260,7 +357,7 @@ const FRAGMENT = `
           albedo = mix(albedo, bloom, box * plants);
           albedo = mix(albedo, vec3(0.42, 0.27, 0.18), box * step(-0.17, fly) * step(fly, -0.02));
           float lit = step(0.55, h2(vec2(fi + row * 3.0, seed * 7.0)));
-          glow = inner * on * lit * (1.0 - clamp(bars, 0.0, 1.0));
+          glow = max(porch, inner * on * lit * (1.0 - clamp(bars + g.z, 0.0, 1.0)));
           // the front door: frame, leaf with a pane, light above it
           float doorway = isDoor * step(-0.05, dv);
           albedo = mix(albedo, trim, doorway * step(fx, 0.5 + band) * step(dv, 2.45 + band));
@@ -294,21 +391,38 @@ const FRAGMENT = `
             float pier = step(bx, 0.95);
             float riser = step(v, 0.8) * pier;
             float sign = step(2.9, v) * step(v, 3.25) * pier;
-            albedo = mix(albedo, vec3(0.13, 0.17, 0.21), pier * step(0.85, v) * (1.0 - riser) * 0.92);
+            float glazed = pier * step(0.8, v) * step(v, 2.9);
+            albedo = mix(albedo, shopWindow(vInfo.x, v, bay, seed), glazed);
+            gGlass = mix(gGlass, 0.30, glazed);
+            gSunny *= 1.0 - glazed * step(2.9 - 0.3 * gSun.y, v);
             albedo = mix(albedo, vec3(0.45, 0.42, 0.38), riser * 0.85);
-            albedo = mix(albedo, vec3(0.62, 0.26, 0.22), sign * 0.75);
+            albedo = mix(albedo, shopSign(k3), sign * 0.9);
             glow += pier * step(0.85, v) * step(0.72, h2(vec2(floor(vInfo.x / bay), seed * 41.0))) * 0.5;
           }
         }
       }
+      // Render ages: big soft tones, runs under the sills, splashes and damp at the foot, less sky low down.
+      float wash = texture2D(uNoise, gp * vec2(0.13, 0.09)).r, runs = texture2D(uNoise, gp * vec2(1.7, 0.06)).g;
+      float solid = 1.0 - step(0.01, gGlass);
+      albedo *= mix(1.0, 0.90 + 0.20 * wash, solid);
+      albedo *= 1.0 - solid * 0.08 * smoothstep(0.50, 0.85, runs) * smoothstep(0.0, 3.0, v);
+      albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.70), solid * (1.0 - smoothstep(0.0, 0.9, v + 0.6 * (grain - 0.5))) * 0.6);
+      gSky = (0.80 + 0.20 * smoothstep(-0.2, 2.6, v)) * (gable ? 1.0 : 1.0 - 0.18 * smoothstep(eave - 1.0, eave, v));
     } else if (kind < 1.5) {                                        // the slate and tile roofs in staggered rows
-      float rowH2 = 0.21, tw = 0.32;
-      float rr = floor(vInfo.y / rowH2), off = mod(rr, 2.0) * 0.5;
-      float tx = fract(vInfo.x / tw + off), ty = fract(vInfo.y / rowH2);
-      float groove = clamp(step(tx, 0.06) + step(ty, 0.09), 0.0, 1.0);
-      float tint = h2(vec2(rr, floor(vInfo.x / tw + off)));
-      albedo = vC * (0.82 + 0.34 * tint) * (1.0 - 0.38 * groove * step(vDist, 90.0));
-      albedo = mix(albedo, vec3(0.2, 0.3, 0.14), smoothstep(0.55, 0.85, grain) * 0.3 * (1.0 - N.y));
+      // Rows that follow the eaves: along the slope and up it, from where the point lies.
+      vec3 along = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0));
+      vec2 q = vec2(dot(P - floor(cameraPosition / 512.0) * 512.0, along), P.y / max(0.25, sqrt(max(0.0, 1.0 - N.y * N.y))));
+      bool tiled = vC.r > vC.b * 1.35;
+      vec2 size = tiled ? vec2(0.30, 0.34) : vec2(0.30, 0.20);
+      float rr = floor(q.y / size.y), tx = fract(q.x / size.x + mod(rr, 2.0) * 0.5), ty = fract(q.y / size.y);
+      float seen = 1.0 - smoothstep(22.0, 75.0, vDist);
+      float tint = h2(vec2(rr, floor(q.x / size.x + mod(rr, 2.0) * 0.5)));
+      float wide = texture2D(uNoise, q * 0.045).r, fine = texture2D(uNoise, q * 0.31).g;
+      // Slate is grey with a hint of blue, whatever the camera of the survey saw.
+      vec3 base = tiled ? mix(vC, vec3(dot(vC, vec3(0.33))), 0.12) : mix(vC, vec3(dot(vC, vec3(0.33))) * vec3(0.96, 1.0, 1.05), 0.65);
+      albedo = base * (0.70 + 0.24 * wide + 0.10 * (fine - 0.5));
+      albedo *= 1.0 + seen * ((tiled ? 0.16 : 0.20) * (tint - 0.5) - 0.42 * smoothstep(0.16, 0.0, ty) - 0.16 * step(tx, 0.06) + (tiled ? 0.14 * sin(tx * 3.14159) : 0.08 * ty) - 0.04);
+      albedo = mix(albedo, vec3(0.30, 0.34, 0.20), smoothstep(0.58, 0.82, fine * 0.5 + wide * 0.5) * 0.35);
     } else {                                                        // the flat roof: tar and gravel
       albedo = vC * (0.8 + 0.4 * grain);
     }
@@ -320,7 +434,15 @@ const FRAGMENT = `
       albedo = mix(albedo, SNOW * (0.96 + 0.08 * grain2 - 0.05 * rows), snowCover(N, P) * (1.0 - thin));
     }
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
-    vec3 col = paintLightW(albedo * (1.0 - 0.2 * uWet), N, sunMul, 1.15, P);
+    vec3 col = paintLightW(albedo * (1.0 - 0.2 * uWet), N, sunMul * gSunny, 1.15 * gSky, P);
+    if (gGlass > 0.0) {
+      // The pane shows the sky, and the dark street below the horizon.
+      vec3 R = reflect(look, N);
+      vec3 sky = mix(mix(uSkyHorizon, uSkyTop, pow(max(R.y, 0.0), 0.55)), vec3(0.20, 0.20, 0.19) * uDay, smoothstep(0.06, -0.10, R.y + 0.05 * (grain - 0.5)));
+      float grazing = pow(1.0 - abs(dot(look, N)), 3.0);
+      col = mix(col, sky * 0.92, clamp(gGlass + (1.0 - gGlass) * grazing * 0.7, 0.0, 0.9) * (1.0 - 0.6 * glow * uNight));
+      col += uSunColor * pow(max(0.0, dot(R, uSunDir)), 300.0) * 0.8 * gGlass;
+    }
     col += vec3(1.0, 0.76, 0.4) * glow * uNight * 0.9;
     col = pow(col, vec3(0.97));
     gl_FragColor = vec4(applyFogW(col, vDist, P.y), 1.0);

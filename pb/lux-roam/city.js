@@ -11,6 +11,7 @@ import { buildBare, buildBareBush, buildBush, buildRound, buildSpruce } from './
 import { createPaintTextures } from './paint-textures.js';
 import { createEnv } from './env.js';
 import { createFoliage } from './foliage.js';
+import { sunShadow } from './sun-shadow.js';
 import { frontOf, isOld } from './fronts.js';
 
 const T = THREE;
@@ -23,6 +24,8 @@ export function paintedDay(scene, renderer) {
   const material = createBuildingMaterial(env, textures.noise);
   const foliage = createFoliage(renderer, env);
   treeMat = foliage.material;
+  treeMat.userData.casts = material.userData.casts = true;
+  sunShadow(scene, renderer, env, foliage.material);
   return {
     solid: createSolidMaterial(env),
     bodywork: createSolidMaterial(env, true),
@@ -36,6 +39,7 @@ export function paintedDay(scene, renderer) {
       env.setHaze(scene.fog, this.haze);
       dress(env.state.seasonId === 'winter');
       material.uniforms.uDetail.value = quality < 0.8 ? 0.5 : 1;
+      env.uniforms.uSunAt.value.w = quality < 0.8 ? 0 : 1.1;
     },
   };
 }
@@ -140,6 +144,7 @@ export function trees(points, spruce = false, tall = false) {
   mesh.computeBoundingSphere();
   if (!spruce)
     mesh.onBeforeRender = (renderer, scene, camera) => {
+      if (camera.isOrthographicCamera) return; // the sun
       const { center } = mesh.boundingSphere;
       const distance = center.distanceToSquared(camera.position);
       mesh.geometry = distance < NEAR * NEAR ? near : distance < FAR * FAR ? middle : far;

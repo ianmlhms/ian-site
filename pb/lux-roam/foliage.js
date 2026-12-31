@@ -2,7 +2,7 @@
 // a ragged outline instead of straight facets, and light that shines through.
 // The season and the snow are uniforms, only the bare wood of winter has its own models.
 import { createRng } from './noise.js';
-import { COMMON_UNIFORMS_GLSL, LAMP_GLSL } from './light-glsl.js';
+import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const T = THREE;
 const SIZE = 256;
 
@@ -117,24 +117,49 @@ const twigs = (g) => {
   print(SIZE, 2 * SIZE);
 };
 
+const WHO_GLSL = `float hash(vec2 p){ return fract(sin(dot(fract(p*.0137),vec2(127.1,311.7)))*4375.85); }`;
+// The same trees seen from the sun (sun-shadow.js), and everything else that casts a shadow: without leaves aLeaf is 0.
+export const CASTER_VERTEX = `
+attribute vec3 aLeaf; varying vec3 vLeaf; uniform vec3 uYear;
+${WHO_GLSL}
+void main(){
+  mat4 M=modelMatrix;
+  vec3 p=position;
+  #ifdef USE_INSTANCING
+  M=modelMatrix*instanceMatrix;
+  if(uYear.z>.5&&aLeaf.z>.5&&length(M[1].xyz)<3.){
+    bool green=hash(M[3].xz)<=.42;
+    if(aLeaf.z>3.5?green:!green) p=vec3(0.);
+  }
+  #endif
+  vLeaf=aLeaf;
+  gl_Position=projectionMatrix*viewMatrix*M*vec4(p,1.);
+}`;
+export const CASTER_FRAGMENT = `
+uniform sampler2D uSpray,uTwigs; varying vec3 vLeaf;
+void main(){
+  if(vLeaf.z>3.5){ if(texture2D(uTwigs,vLeaf.xy).a<.3) discard; }
+  else if(vLeaf.z>1.5&&vLeaf.z<2.5&&texture2D(uSpray,vLeaf.xy).a<.4) discard;
+  gl_FragColor=vec4(1.);
+}`;
 const VERTEX = `
 attribute vec3 color; attribute vec3 aLeaf;
 varying vec3 vN,vC,vTint,vView,vGlow; varying vec3 vLeaf; varying float vFog;
 uniform float uFogDensity;
 uniform vec3 uYear;
-float hash(vec2 p){ return fract(sin(dot(fract(p*.0137),vec2(127.1,311.7)))*4375.85); }
+${WHO_GLSL}
 void main(){
   mat4 M=modelMatrix*instanceMatrix;
   vec3 size=vec3(length(M[0].xyz),length(M[1].xyz),length(M[2].xyz));
   vec3 p=position;
   vC=color; vLeaf=aLeaf;
   vTint=instanceColor;
-  vGlow=vec3(.24,.33,.06);
+  vGlow=vec3(.20,.24,.06);
   // One tree is not like the next: who it is decides about blossom, colour and bare wood.
   float who=hash(M[3].xz),tone=hash(M[3].zx+31.);
   bool bush=size.y<3.;
   if(aLeaf.z>.5&&aLeaf.z<2.5){
-    vec3 leaf=vec3(.27,.42,.16);
+    vec3 leaf=mix(vec3(.245,.330,.120),mix(vec3(.300,.345,.130),vec3(.205,.300,.135),who),tone);      // lime, oak, beech
     if(uYear.x>.5){
       leaf=mix(vec3(.33,.50,.15),vec3(.43,.55,.21),tone);
       if(bush?who<.16:who<.17&&size.y<11.) leaf=bush?vec3(.74,.64,.12):tone<.5?vec3(.76,.68,.67):vec3(.74,.52,.58);
@@ -163,13 +188,12 @@ void main(){
 const FRAGMENT = `
 uniform sampler2D uCover,uSpray,uTwigs;
 varying vec3 vN,vC,vTint,vView,vGlow; varying vec3 vLeaf; varying float vFog;
-${COMMON_UNIFORMS_GLSL}
-${LAMP_GLSL}
+${PAINT_LIGHT_GLSL}
 void main(){
   vec3 N=normalize(vN),V=normalize(vView),c=vC;
   float far=smoothstep(35.,130.,length(vView)),snow=0.;
   if(vLeaf.z<.5){
-    c*=.62+.5*max(0.,dot(N,uSunDir));
+    c*=.52+.62*max(0.,dot(N,uSunDir))*sunShadowAt(-vView,N);
     snow=.4*smoothstep(.3,.9,N.x)+smoothstep(.4,.7,N.y);
   }else if(vLeaf.z>3.5){
     vec4 s=texture2D(uTwigs,vLeaf.xy);
@@ -197,17 +221,22 @@ void main(){
       snow=.86*smoothstep(.40,.74,(1.-comb)*.62+.35*(1.-vLeaf.y)+.14*fine);
     }
     float sun=dot(N,uSunDir);
-    float lit=smoothstep(-.35,.95,sun);
+    // The crown hides the sun from its own far side, a house or the next tree from all of it.
+    float seen=sunShadowAt(-vView+uSunDir*.9,N);
+    float lit=smoothstep(-.30,.90,sun)*mix(.25,1.,seen);
+    // Under clouds the light comes from everywhere above.
+    lit=mix(.50+.25*N.y,lit,min(1.,uShade*1.5));
     // Leaves with the sun behind them glow.
-    float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35*uShade;
-    vec3 shade=vec3(.80,.94,1.04),light=vec3(1.58,1.54,1.26);
-    c*=mix(shade,light,lit)*(.62+.72*tone)*vTint;
+    float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35*uShade*seen;
+    vec3 shade=vec3(.66,.76,.84),light=vec3(1.52,1.40,1.12);
+    // Deep between the leaves it is dark.
+    c*=mix(shade,light,lit)*(.46+.92*tone)*vTint;
     c+=vGlow*through*tone;
     if(vLeaf.z<2.5) snow=smoothstep(.25,.75,N.y+(tone-.5)*.9);
     snow*=.80+.2*lit;
   }
   if(uSnow>0.) c=mix(c,vec3(.82,.86,.92)*(.80+.24*smoothstep(-.4,.9,dot(N,uSunDir))),clamp(snow,0.,1.)*uSnow*.92);
-  c=c*uDay+c*lampLight(cameraPosition-vView,N);
+  c=grade(c*uDay)+c*lampLight(cameraPosition-vView,N);
   gl_FragColor=vec4(mix(c,uFogColor,vFog),1.);
 }`;
 

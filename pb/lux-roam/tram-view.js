@@ -234,6 +234,7 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
     inst[key] = new THREE.InstancedMesh(geo[key], material, Math.max(1, perTram[key] * sim.trams.length));
     inst[key].frustumCulled = false;                    // a tram is 45 m long and the instances move: three draw calls are cheaper than the maths
     inst[key].count = perTram[key] * sim.trams.length;
+    inst[key].layers.enable(2);                         // moves and casts a sun shadow (sun-shadow.js)
     group.add(inst[key]);
   }
   /** Which instanced mesh draws section k of a vehicle, and which of its instances: [kind, local index]. */

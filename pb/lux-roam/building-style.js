@@ -30,10 +30,10 @@ export const CITY_WALLS = [
 export const SANDSTONE_WALLS = [
   [0.88, 0.74, 0.52], [0.92, 0.80, 0.60], [0.84, 0.68, 0.48], [0.94, 0.86, 0.70], [0.88, 0.76, 0.62], [0.80, 0.70, 0.56],
 ];
-/** The village render, after street photos of Niederanven and Remich: white and cream, but in every row a pink, an orange, a deep red or a dark grey house. */
+/** The village render, after street photos of Niederanven and Remich: white and cream, but in every row an ochre, a faded pink, a brick red or a dark grey house. */
 export const VILLAGE_WALLS = [
-  [0.96, 0.95, 0.91], [0.94, 0.89, 0.76], [0.93, 0.80, 0.55], [0.91, 0.66, 0.56], [0.96, 0.96, 0.94], [0.86, 0.56, 0.32], [0.90, 0.84, 0.72],
-  [0.73, 0.42, 0.40], [0.82, 0.82, 0.80], [0.95, 0.92, 0.84], [0.78, 0.83, 0.86], [0.44, 0.45, 0.47], [0.94, 0.86, 0.66], [0.82, 0.85, 0.72],
+  [0.93, 0.92, 0.88], [0.90, 0.85, 0.73], [0.87, 0.76, 0.56], [0.84, 0.69, 0.60], [0.92, 0.92, 0.90], [0.78, 0.62, 0.46], [0.86, 0.80, 0.70],
+  [0.66, 0.47, 0.43], [0.79, 0.79, 0.77], [0.91, 0.88, 0.81], [0.76, 0.79, 0.81], [0.52, 0.53, 0.54], [0.89, 0.81, 0.64], [0.77, 0.79, 0.69],
 ];
 
 export const SLATE = [0.24, 0.27, 0.33];         // the roof of a house: slate

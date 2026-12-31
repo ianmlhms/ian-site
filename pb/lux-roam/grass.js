@@ -2,7 +2,7 @@
 // keeps its place in the instance list and is only filled again when it comes round.
 import { scatter } from './landcover.js';
 import { createRng } from './noise.js';
-import { COMMON_UNIFORMS_GLSL, LAMP_GLSL } from './light-glsl.js';
+import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 const T = THREE;
 const CELL = 1.15, // m
   SIDE = 44, // cells
@@ -38,8 +38,7 @@ function tuft() {
 const VERTEX = `
 attribute float tip; attribute vec4 place; attribute vec4 hue;
 uniform vec3 uCar,uTrail; uniform sampler2D uMask,uTracks; uniform vec2 uCentre;
-${COMMON_UNIFORMS_GLSL}
-${LAMP_GLSL}
+${PAINT_LIGHT_GLSL}
 varying vec3 vHue;
 void main(){
   float far=distance(place.xz,uCar.xz);
@@ -64,8 +63,8 @@ void main(){
   if(uYear.y>.5) h=mix(h,l*vec3(1.22,1.02,.60),.45);
   if(uYear.z>.5) h=mix(h,l*vec3(1.12,1.04,.76),.7);
   if(uSnow>0.) h=mix(vec3(.72,.78,.86),vec3(.66,.58,.42),smoothstep(.1,.9,tip));
-  vHue=h*(tip*.26+.80);
-  vHue=vHue*uDay+vHue*lampLight(place.xyz,vec3(0.,1.,0.));
+  h=mix(vec3(l),h,.90)*vec3(.80,.73,.72);
+  vHue=grade(h*(tip*.36+.90)*mix(uShadeDay,uDay,sunShadow(place.xyz+vec3(0.,.15,0.),vec3(0.,1.,0.))))+vHue*lampLight(place.xyz,vec3(0.,1.,0.));
   gl_Position=projectionMatrix*viewMatrix*vec4(p+place.xyz,1.);
 }`;
 const FRAGMENT = `varying vec3 vHue; void main(){ gl_FragColor=vec4(vHue,1.); }`;
