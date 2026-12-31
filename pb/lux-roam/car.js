@@ -238,7 +238,7 @@ export function createCar({ ground, roadInfoAt, collide = null, start = null }) 
           // vehicle must be able to clear the player's stationary nose.
           if (hit.vehicle && -into > HIT_SOUND_SPEED) {
             hit.vehicle.v = 0;
-            hit.vehicle.hold = 1.35;
+            hit.vehicle.hold = Math.max(hit.vehicle.hold || 0, 1.35);
           }
           if (-into > CAR.crashSpeed && state.crashTime <= 0) {
             state.crashed = true;
