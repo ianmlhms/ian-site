@@ -166,6 +166,8 @@ const skies = skyMenu(day.env, () => paint(0), {
   set(value) {
     writeChoice(PICTURE, (picture = value));
     choosePicture();
+    stamp = performance.now();
+    frames = 0;
   },
 });
 const chase = createChaseCamera(
@@ -186,7 +188,7 @@ garage(renderer, day, model, {
   },
 });
 function place(a, b) {
-  previousRoad = null;
+  previousRoad = a.e || null;
   graceUntil = elapsed + 3;
   fade = 0;
   vista = null;
@@ -226,6 +228,7 @@ function pause(value) {
   }
 }
 function openAtlas() {
+  if (atlas.isOpen || !previewReady) return;
   const driving = playing;
   playing = false;
   skies.close();
@@ -243,8 +246,11 @@ function action(key) {
     return;
   }
   if (key === 'menu' && nav.path.length && !finished) pause(playing);
+  if (key === 'map') {
+    openAtlas();
+    return;
+  }
   if (!playing) return;
-  if (key === 'map') openAtlas();
   if (key === 'time' || key === 'weather') skies.toggle();
   if (key === 'camera') {
     mode = (mode + 1) % 3;
