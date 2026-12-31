@@ -64,7 +64,7 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
     float blur=clamp(fwidth(across)*1.4,0.,1.);
     float rut=(1.-smoothstep(.03,.16,x+.05*(mid.r-.5)))*(1.-smoothstep(.2,.7,blur));
     float oil=1.-smoothstep(.0,.14,abs(fract(across)-.5));
-    c*=1.-(.05+.09*main)*rut-.05*oil*main;
+    c*=1.-(.04+.07*main)*rut-.05*oil*main;
     float along=dot(vNear,dir),edge=min(lane.g,1.-lane.g);
     if(close>0.){
       // One stretch of road in five was dug up once.
@@ -81,7 +81,7 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
       c*=1.-.20*close*(1.-smoothstep(.0015,.004,abs(lane.g-.5+.004*(mid.r-.5))))*step(.35,wide.r);
     }
     float dirt=1.-smoothstep(.012,.075,edge+.03*(mid.r-.5));
-    c=mix(c,c*vec3(.74,.70,.62),dirt*.8);
+    c=mix(c,c*vec3(.74,.70,.62),dirt*.5);
   }
   float grain=texture2D(uAsphalt,P*.285).r;
   return c*(.44+2.25*grain);
@@ -207,6 +207,7 @@ void main(){
      } else if(winter>.5) c*=vec3(.62,.78,.86);
    } else {
      float who=hash(floor(P/13.));
+     c*=mix(vec3(1.22,1.10,.98),vec3(1.05,1.10,1.),who);
      if(spring>.5) c*=vec3(1.12,1.14,.80);
      if(autumn>.5) c=mix(c,light*(who<.5?vec3(1.5,.95,.36):vec3(1.25,1.0,.5)),step(.35,who)*.75);
      // Beech keeps its dry leaves, box and laurel stay green.

@@ -205,7 +205,9 @@ void main(){
     if(vLeaf.z<1.5){
       tone=texture2D(uCover,vLeaf.xy).r;
       // The outline frays where the crown turns away from the viewer.
-      if(abs(dot(N,V))<(.62-tone)*mix(1.15,.5,far)) discard;
+      if(abs(dot(N,V))<(.66-tone)*mix(1.35,.5,far)) discard;
+      // Gaps between the twigs, more of them low down.
+      if(tone<mix(.27+.07*smoothstep(.2,-.6,N.y),0.,far)) discard;
     }else if(vLeaf.z<2.5){
       vec4 s=texture2D(uSpray,vLeaf.xy);
       // Seen from its edge a spray would smear.
@@ -222,16 +224,16 @@ void main(){
     }
     float sun=dot(N,uSunDir);
     // The crown hides the sun from its own far side, a house or the next tree from all of it.
-    float seen=sunShadowAt(-vView+uSunDir*.9,N);
-    float lit=smoothstep(-.30,.90,sun)*mix(.25,1.,seen);
+    float seen=sunShadowAt(-vView+uSunDir*1.5,N);
+    float lit=smoothstep(-.30,.90,sun)*mix(.40,1.,seen);
     // Under clouds the light comes from everywhere above.
     lit=mix(.50+.25*N.y,lit,min(1.,uShade*1.5));
     // Leaves with the sun behind them glow.
     float through=pow(max(0.,-dot(V,uSunDir)),3.)*.35*uShade*seen;
-    vec3 shade=vec3(.66,.76,.84),light=vec3(1.52,1.40,1.12);
+    vec3 shade=vec3(.84,.94,1.0),light=vec3(1.52,1.40,1.12);
     // Deep between the leaves it is dark.
-    c*=mix(shade,light,lit)*(.46+.92*tone)*vTint;
-    c+=vGlow*through*tone;
+    c*=mix(shade,light,lit)*(.52+.82*tone)*vTint;
+    c+=vGlow*(through+.22*uShade*smoothstep(.15,-.7,N.y))*tone;
     if(vLeaf.z<2.5) snow=smoothstep(.25,.75,N.y+(tone-.5)*.9);
     snow*=.80+.2*lit;
   }

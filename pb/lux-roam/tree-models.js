@@ -103,7 +103,7 @@ function addCrown(m, { cy, reach, sprays, size, rng, far }) {
   const at = ([x, y, z]) => unit([x, (y - cy) * 0.9 + 0.03, z]);
   const top = Math.max(...ICO_VERTICES.map((v) => place(v)[1])), low = Math.min(...ICO_VERTICES.map((v) => place(v)[1]));
   // Dark below and inside, light at the top.
-  const k = ([, y]) => 0.66 + 0.5 * Math.max(0, Math.min(1, (y - low) / (top - low)));
+  const k = ([, y]) => 0.76 + 0.4 * Math.max(0, Math.min(1, (y - low) / (top - low)));
   const half = (a, b) => a.map((v, i) => (v + b[i]) / 2);
   for (const face of ICO_FACES) {
     const [a, b, c] = face.map((i) => ICO_VERTICES[i]);
@@ -208,16 +208,16 @@ export function buildRound(seed = 1, far = false, middle = false, tall = false) 
   const m = createTreeMesh();
   addTrunk(m, 0.55, 0.03, 0.02, 0.013, 0.01, 0.01, rng, far ? 3 : 5);
   // Limbs push the crown out here and there, so that no two sides look the same.
-  const limbs = Array.from({ length: 6 }, (_, i) => {
-    const a = i * 2.4 + rng(), y = -0.45 + i * 0.24, r = Math.sqrt(1 - y * y);
+  const limbs = Array.from({ length: 9 }, (_, i) => {
+    const a = i * 2.4 + rng(), y = -0.5 + i * 0.165, r = Math.sqrt(1 - y * y);
     return [Math.cos(a) * r, y, Math.sin(a) * r];
   });
   const reach = (d) => {
     const near = Math.max(...limbs.map((q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]));
-    const k = 0.64 + 0.36 * near ** 2, r = (0.35 - 0.05 * d[1]) * k;      // egg shaped: narrow at the top, a flat underside
-    return [d[0] * r, d[1] * (d[1] < 0 ? (tall ? 0.5 : 0.3) : tall ? 0.42 : 0.35) * k, d[2] * r];
+    const k = (0.56 + 0.44 * near ** 4) * (0.93 + 0.14 * rng()), r = (0.35 - 0.05 * d[1]) * k;      // egg shaped: narrow at the top, a flat underside
+    return [d[0] * r, d[1] * (d[1] < 0 ? (tall ? 0.5 : 0.36) : tall ? 0.42 : 0.35) * k, d[2] * r];
   };
-  addCrown(m, { cy: tall ? 0.57 : 0.63, sprays: far ? 0 : middle ? 6 : 22, size: 0.125, rng, reach, far });
+  addCrown(m, { cy: tall ? 0.57 : 0.63, sprays: far ? 0 : middle ? 10 : 34, size: 0.135, rng, reach, far });
   return m;
 }
 
