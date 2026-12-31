@@ -25,7 +25,7 @@
 <script src="i18n-dict.js?v=67"></script>
 <script src="i18n.js?v=6"></script>
 <script src="arcade-feature.js?v=5"></script>
-<script src="arcade-catalogue.js?v=17"></script>
+<script src="arcade-catalogue.js?v=18"></script>
 <style>
 .skip{position:absolute;left:12px;top:-60px;z-index:3000;padding:12px 18px;background:var(--ink);color:var(--paper);font-weight:600;text-decoration:none}
 .skip:focus{top:12px}
@@ -319,7 +319,7 @@ artwork and the level design are my own, and none of it is copied from another g
 <script>
 /* The games live in arcade-catalogue.js (shared with the home page): add one there. */
 const GAMES=ArcadeCatalogue.GAMES;
-const BIG_GAME_IDS=new Set(["train-sim","tram-sim","paket-express","kart-letzebuerg","mtb","ski","findel","surf","wou","lux-roam","lux-drive","park","towerdefense","burger","drive-mad","chill-drive","idle-empire","bus-tycoon","cookie-clicker"]);
+const BIG_GAME_IDS=new Set(["train-sim","tram-sim","paket-express","kart-letzebuerg","mtb","ski","findel","surf","wou","lux-roam","park","towerdefense","burger","drive-mad","chill-drive","idle-empire","bus-tycoon","cookie-clicker"]);
 const VALID_GENRES=new Set(["all","webcam"].concat(ArcadeCatalogue.GROUPS.map(function(group){return group.id})));
 // Ranking by real use otherwise buries a game that has only just launched. A pin is an explicit editorial override --
 // better than quietly weighting the sort, because it is obvious and easy to undo.
@@ -520,6 +520,7 @@ if(window.PB&&PB.onCloseGame)PB.onCloseGame();
 }
 window.arcadeGameIndex=gameIdxById;
 function gameIdxById(id){
+if(id==='lux-drive')id='lux-roam'; // merged into Lux Roam: old links and bookmarks still work
 for(var i=0;i<GAMES.length;i++)if(GAMES[i].id===id&&GAMES[i].src)return i;
 return -1;
 }

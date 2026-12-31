@@ -42,7 +42,7 @@ async function loadThree() {
   const page = fs.readFileSync(path.join(REPO, 'pb', 'ski.html'), 'utf8');
   const m = /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/three@[^"]+)" integrity="(sha384-[^"]+)" crossorigin="anonymous"><\/script>/.exec(page);
   ok(!!m, 'M3: pb/ski.html loads three.js with an SRI hash + crossorigin');
-  for (const other of ['mtb.html', 'lux-drive.html', 'train-sim.html']) {
+  for (const other of ['mtb.html', 'train-sim.html']) {
     const html = fs.readFileSync(path.join(REPO, 'pb', other), 'utf8');
     ok(m && html.includes(`<script src="${m[1]}" integrity="${m[2]}" crossorigin="anonymous"></script>`) && !html.includes(`<script src="${m[1]}"></script>`), `M3: pb/${other} loads the same URL with the same SRI hash`);
   }
