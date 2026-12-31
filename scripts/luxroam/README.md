@@ -64,6 +64,7 @@ python3 -B scripts/luxroam/hashes.py
 - `tunnels.cjs` sends rays up from the lanes of every tunnel and fails if a hill, a wall or a house hangs into it. Run it after changes to the ground, the tubes or the street edges.
 - `snow.cjs` checks the choice of season, time and weather, that switching them keeps no memory and that the tyre tracks stay at their fixed size. `season.cjs` checks when the funfair stands on the Glacis.
 - `?test` alone means a clear summer morning, so pictures stay comparable. `&season= &time= &weather=` choose something else without storing it. `SKY='&season=winter&weather=snow'` runs `keyboard.cjs`, `performance.cjs`, `memory.cjs`, `tunnels.cjs`, `starts.cjs`, `steer.cjs` and `villages.cjs` in the snow.
+- `cars.cjs` looks at the number plates of the three cars, front and back, in six towns and fails if the body swallows one. Run it after changes to car-body.js, car-designs.js or car-material.js.
 - `node scripts/luxroam/landcover.mjs` checks the painted land cover (borders, forest roof, vines, hedges).
 
 ## Lane clearance and launches

@@ -195,11 +195,11 @@ function drawPlate(ctx, scale, text) {
   ctx.fillStyle = '#15161a'; ctx.font = `700 ${70 * k}px "DIN Condensed", "Arial Narrow", Arial, sans-serif`; ctx.fillText(text, x + 242 * k, y + 50 * k, 350 * k);
 }
 
-/** The skin of a design as a texture. `scale` 1 for the player's car, less for the traffic. */
-export function createSkin(design, scale = 1) {
+/** The skin of a design as a texture. The traffic takes a smaller one. */
+export function createSkin(design, scale = 0.75) {
   const canvas = document.createElement('canvas');
-  canvas.width = SKIN.width * scale; canvas.height = SKIN.height * scale;
-  const ctx = canvas.getContext('2d');
+  canvas.width = Math.round(SKIN.width * scale); canvas.height = Math.round(SKIN.height * scale);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   design.skin(painter(ctx, skinMap(shapeOf(design)), scale), design);
   drawPlate(ctx, scale, design.plate || 'LR 2026');
   if (design.sign) {
@@ -208,8 +208,13 @@ export function createSkin(design, scale = 1) {
     ctx.fillStyle = '#15161a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${h * 0.86}px Arial, sans-serif`;
     ctx.fillText('T A X I', x + w / 2, y + h * 0.54);
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.premultiplyAlpha = true;
+  // keep the plain bytes, not the canvas: a canvas holds its picture several times over in Safari
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  canvas.width = canvas.height = 0;
+  const texture = new THREE.DataTexture(new Uint8Array(data.buffer), width, height);
+  texture.flipY = texture.premultiplyAlpha = texture.generateMipmaps = texture.needsUpdate = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.anisotropy = 4;
   return texture;
 }
