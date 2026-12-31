@@ -300,9 +300,9 @@ export const SPEC = {
     return pool[0].c;
   };
   /* type weights by road class */
-  const MIX_MAJOR = { hatch: 20, sedan: 14, estate: 12, suv: 18, van: 10, truck: 4, taxi: 5, avl: 9, rgtr: 8 };
-  const MIX_MID = { hatch: 22, sedan: 14, estate: 12, suv: 18, van: 9, truck: 3, taxi: 4, avl: 3, rgtr: 3 };
-  const MIX_MINOR = { hatch: 30, sedan: 16, estate: 14, suv: 20, van: 7, truck: 1, taxi: 2, avl: 0, rgtr: 0 };
+  const MIX_MAJOR = { hatch: 20, sedan: 14, estate: 12, suv: 18, van: 10, truck: 4, taxi: 5, rgtr: 9 };   // no avl: the city buses drive their lines (city-buses.js)
+  const MIX_MID = { hatch: 22, sedan: 14, estate: 12, suv: 18, van: 9, truck: 3, taxi: 4, rgtr: 4 };
+  const MIX_MINOR = { hatch: 30, sedan: 16, estate: 14, suv: 20, van: 7, truck: 1, taxi: 2, rgtr: 0 };
 export const pickType = (rng, cls) => {
     const mix = cls <= 2 ? MIX_MAJOR : cls === 3 ? MIX_MID : MIX_MINOR;
     let tot = 0; TYPES.forEach((n) => { tot += mix[n]; });
