@@ -92,7 +92,7 @@ const FRAGMENT = `
     vec3 world = mirrored(R, vWorld);
     vec3 c = lit * (1.0 - fresnel) + world * fresnel;
     float sun = max(dot(R, normalize(uSunDir)), 0.0);
-    c += uSunColor * shadow * uOpen * gloss * (1.0 - uOvercast * 0.9) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12 * (1.0 - 0.8 * uNight));
+    c += uSunColor * shadow * uOpen * gloss * (1.0 - uOvercast * 0.9) * (1.0 - 0.8 * uNight) * (pow(sun, 420.0) * 1.3 + pow(sun, 28.0) * 0.12);
     #ifdef PLAYER
       // the street lamps slide over the car at night
       if (uNight > 0.05) for (int i = 0; i < 12; i++) {

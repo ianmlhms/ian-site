@@ -60,8 +60,8 @@ function buildGlow(design) {
 }
 const glowMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uPower: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'varying vec2 vUv; uniform float uPower; void main(){ float d = max(0.0, 1.0 - length(vUv)); gl_FragColor = vec4(vec3(1.0, 0.10, 0.06) * d * d * uPower, 1.0); }',
+  vertexShader: 'varying vec2 vUv; varying float vPart; void main(){ vUv = uv * 2.0 - 1.0; vPart = position.y < 0.1 ? 0.5 : 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec2 vUv; varying float vPart; uniform float uPower; void main(){ float d = max(0.0, 1.0 - length(vUv)); gl_FragColor = vec4(vec3(1.0, 0.10, 0.06) * d * d * vPart * uPower, 1.0); }',
 });
 
 const designOf = (id) => CAR_DESIGNS[id] || CAR_DESIGNS[DEFAULT_CAR_DESIGN];

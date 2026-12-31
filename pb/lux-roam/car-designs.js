@@ -1,6 +1,6 @@
 /* The three cars of the player (hatch, coupe, taxi) and the shapes of the traffic, as numbers for car-body.js.
  *
- * Pure data and paint, no THREE. +x is the front, +y is up, +z the right hand side, the ground is y = 0. An everyday car comes out of family(): a few
+ * +x is the front, +y is up, +z the right hand side, the ground is y = 0. An everyday car comes out of family(): a few
  * lengths and heights. The coupé is drawn by hand. All of them are inventions: no maker's name, badge or face. */
 import { LOOK } from './car-body.js';
 
