@@ -734,6 +734,7 @@ footer {
   }
   #result {
     grid-column: 1 / -1;
+    grid-row: 2;
     margin: 0;
   }
   .tabs {
@@ -743,17 +744,29 @@ footer {
   }
   #stops {
     grid-column: 1;
-    grid-row: span 2;
+    grid-row: 3 / span 2;
   }
   .sub {
     grid-column: 2;
+    grid-row: 3;
     margin: 0;
   }
   #cars {
     grid-column: 2;
+    grid-row: 4;
+  }
+  #colours {
+    grid-column: 2;
+    grid-row: 5;
+    margin: 0;
+  }
+  form > :has(> #skies) {
+    grid-column: 1;
+    grid-row: 5 / span 2;
   }
   .actions {
-    grid-column: 1 / -1;
+    grid-column: 2;
+    grid-row: 6;
     margin: 0;
   }
   #hint {
@@ -761,9 +774,6 @@ footer {
   }
   #skyPanel {
     width: 430px;
-  }
-  #skyPanel #skies {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #speed {
     bottom: 14px;
