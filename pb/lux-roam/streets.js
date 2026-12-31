@@ -23,6 +23,8 @@ const MAX_TURN = -0.4;
 const KERB_TOP = 0.145,
   KERB_LOW = 0.038, // at a pedestrian crossing
   RAMP = 1.1,
+  SHOULDER = 0.95, // m, the same beside a road without one
+  ISLAND = 4, // m, the widest gap between two carriageways that is filled
   VERGE = 0.7, // m of grass between the footway and the ground
   GRASS = 0x97b06f;
 
@@ -537,7 +539,32 @@ export function street(batch, tube, world, e, detail) {
     support(v, -1.25, 0x766f64);
     const guard = e.bridge || (e.kind === 0 && !e.round);
     const kerb = stones(e, 16, 0.19), slabs = stones(e, 15, hw - 0.19);
-    if (!hw && !guard) continue;
+    if (!guard) {
+      // Between two carriageways: half of a low kerbed island, the other road builds the rest.
+      // The map may ask for a footway where there is no room for one.
+      const n = Math.ceil(len / 7), widest = hw ? hw + 0.2 : ISLAND;
+      const gap = (u) => {
+        for (let g = 0.5; g <= widest; g += 0.25) if (!clear(world, ...at(u, v + side * g), e, 0)) return g / 2;
+        return 0;
+      };
+      for (let i = 0; i < n; i++) {
+        const l = (len * i) / n, r = (len * (i + 1)) / n;
+        const half = [l + 0.1, (l + r) / 2, r - 0.1].map(detail && e.one ? gap : () => 0);
+        if (half.every((g) => g > 0.3)) {
+          const row = (x, y) => [at(l, v + side * (x < 0 ? half[0] : x), y), at(r, v + side * (x < 0 ? half[2] : x), y)];
+          const rows = [row(0, -0.1), row(0, 0.09), row(0.19, 0.095), row(-1, 0.1)];
+          [0xaeaba3, 0, batch.verge || GRASS].forEach((tint, k) => tint && batch.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1], tint));
+          const [[p, q], [p2, q2]] = [rows[1], rows[2]], [inner, outer] = kerb.lanes;
+          batch.blend([p, p2, q2], [inner, outer, outer], kerb.kind);
+          batch.blend([p, q2, q], [inner, outer, inner], kerb.kind);
+          continue;
+        }
+        // A shoulder of grass instead of a bare edge.
+        if (!hw && [l, (l + r) / 2, r].every((u) => clear(world, ...at(u, v + side * 0.62), e, 0)))
+          loft([v, 0.004, 0.004], [v + side * SHOULDER, -0.36, -0.36], batch.verge || GRASS, l, r);
+      }
+      if (!hw) continue;
+    }
     const open = guard && !e.bridge && !hw;
     const lo = guard ? Math.max(leftCut, open ? mouth(a, e) : 0) : 0,
       hi = guard ? len - Math.max(rightCut, open ? mouth(b, e) : 0) : len;
@@ -578,8 +605,8 @@ export function street(batch, tube, world, e, detail) {
           y0 = left === from && !(before && left === 0) ? 0.02 : top,
           y1 = right === to && !(after && right === len) ? 0.02 : top,
           outer = v + side * hw;
-        loft([v, -0.55, -0.55], [v, y0, y1], 0x8e8f8b, left, right);
-        strip(v - side * 0.19, v, 0x66635c, 0.014, left, right);
+        loft([v, -0.55, -0.55], [v, y0, y1], 0xaeaba3, left, right);
+        strip(v - side * 0.19, v, 0x7f7b73, 0.014, left, right);
         loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], kerb, left, right);
         loft([v + side * 0.19, y0, y1], [outer, y0, y1], slabs, left, right);
         if (e.bridge) up(outer, -1, top, 0x949087, left, right);

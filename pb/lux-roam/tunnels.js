@@ -44,13 +44,28 @@ const C_COPING = [0.78, 0.76, 0.71];
 const C_SHELL = [0.6, 0.59, 0.56];
 
 const INSIDE_VERTEX = `
-  attribute vec3 color; varying vec3 vC; varying vec3 vWorld; varying float vDist;
-  void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vC = color; vWorld = wp.xyz; vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }
+  attribute vec3 color; varying vec3 vC; varying vec3 vWorld, vRel; varying float vDist;
+  void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vC = color; vWorld = wp.xyz; vRel = wp.xyz - cameraPosition; vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv; }
 `;
 const INSIDE_FRAGMENT = `
-  precision highp float; varying vec3 vC; varying vec3 vWorld; varying float vDist;
+  precision highp float; varying vec3 vC; varying vec3 vWorld, vRel; varying float vDist;
   ${PAINT_LIGHT_GLSL}
-  void main(){ gl_FragColor = vec4(applyFogW(vC, vDist, vWorld.y), 1.0); }
+  float cell(vec2 p){ return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+  void main(){
+    vec3 c = vC, P = vWorld - floor(cameraPosition / 64.0) * 64.0, N = normalize(cross(dFdx(vRel), dFdy(vRel)));
+    float lit = max(c.r, max(c.g, c.b)), near = 1.0 - smoothstep(25.0, 70.0, vDist);
+    if (lit < 0.8) {
+      if (abs(N.y) < 0.35) {
+        // Cast concrete: a joint every three metres, each piece a shade apart, soot towards the top.
+        float turn = floor(atan(N.x, N.z) * 40.0 + 0.5) / 40.0;      // the derivatives tremble, whole steps do not
+        float along = dot(P.xz, vec2(cos(turn), -sin(turn))) / 3.0, w = fwidth(along) + 0.004;
+        c *= 0.93 + 0.12 * cell(vec2(floor(along), 3.0));
+        c *= 1.0 - 0.45 * near * (1.0 - smoothstep(w * 0.5, w * 1.5, abs(fract(along) - 0.5)));
+        c *= vec3(1.06, 1.02, 0.95);
+      } else c *= (0.94 + 0.12 * mix(0.5, cell(floor(P.xz * 14.0)), near * 0.7)) * vec3(1.05, 1.01, 0.95);
+    }
+    gl_FragColor = vec4(applyFogW(c, vDist, vWorld.y), 1.0);
+  }
 `;
 
 /** The material of the inside of a tube: its vertex colours lit by the tunnel lights (the same at noon and at night), in the fog of the world. */

@@ -39,7 +39,7 @@ export function paintedDay(scene, renderer) {
       env.setHaze(scene.fog, this.haze);
       dress(env.state.seasonId === 'winter');
       material.uniforms.uDetail.value = quality < 0.8 ? 0.5 : 1;
-      env.uniforms.uSunAt.value.w = quality < 0.8 ? 0 : 1.1;
+      env.uniforms.uSunAt.value.w = quality < 0.8 ? 0 : 1.6;
     },
   };
 }

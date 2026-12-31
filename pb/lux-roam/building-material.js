@@ -35,22 +35,9 @@ const FRAGMENT = `
   ${PAINT_LIGHT_GLSL}
   float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  vec3 shopSign(float k){
-    return k < 0.25 ? vec3(0.40, 0.17, 0.15) : k < 0.5 ? vec3(0.17, 0.27, 0.23) : k < 0.75 ? vec3(0.20, 0.23, 0.29) : vec3(0.62, 0.57, 0.48);
-  }
-  // Goods on a shelf behind the pane, seen through the glass.
-  vec3 shopWindow(float u, float v, float bay, float seed){
-    float bi = floor(u / bay), k = h2(vec2(bi, seed * 41.0));
-    vec3 room = mix(vec3(0.13, 0.12, 0.11), vec3(0.25, 0.22, 0.18), smoothstep(1.2, 2.8, v));
-    vec2 q = vec2(u * 2.3, v * 1.9 - k);
-    float thing = step(v, 1.25 + 0.5 * h2(vec2(floor(q.x), bi))) * step(0.25, h2(floor(q)));
-    vec3 goods = mix(vec3(0.42, 0.37, 0.30), vec3(0.30, 0.33, 0.35), h2(floor(q) + 5.0));
-    room = mix(room, goods, thing * 0.7);
-    float bar = max(step(abs(fract(u / bay) - 0.5), 0.012), step(abs(v - 2.45), 0.03));
-    return mix(room, vec3(0.24, 0.25, 0.26), bar);
-  }
   vec2 gView, gSun;                                                // how far the look and the sun move along the wall per metre into it
   float gSky = 1.0;                                                // how much of the sky this spot sees
+  vec3 gLamp = vec3(0.0);                                          // lamps inside, also by day
   float gSunny = 1.0, gGlass = 0.0;                                // the sun on this spot of the wall, and how much of a mirror it is
   // An opening in the wall: size is half of it, p the place on the wall from its middle. Gives the place on the pane that lies deep
   // metres in the wall; .z is 1 where the eye meets the reveal instead.
@@ -66,6 +53,49 @@ const FRAGMENT = `
   float revealTone(vec2 p, vec2 size, float deep){
     vec2 g = p + gView * deep;
     return g.y > size.y ? 0.50 : g.y < -size.y ? 0.95 : 0.72;
+  }
+  vec3 shopSign(float k){
+    k *= 7.0;
+    return k < 1.0 ? vec3(0.42, 0.19, 0.16) : k < 2.0 ? vec3(0.18, 0.29, 0.24) : k < 3.0 ? vec3(0.20, 0.25, 0.33) : k < 4.0 ? vec3(0.66, 0.60, 0.49) : k < 5.0 ? vec3(0.23, 0.23, 0.24) : k < 6.0 ? vec3(0.62, 0.48, 0.25) : vec3(0.40, 0.45, 0.44);
+  }
+  // A shop behind its pane: the back wall with shelves a good metre inside, goods in the window, a frame in front. .a: how much is glass.
+  vec4 shopWindow(float u, float v, float bay, float seed){
+    float bi = floor(u / bay), shop = floor(bi / 3.0) + seed * 97.0, k = h1(shop), one = h2(vec2(bi, seed * 41.0));
+    vec2 p = vec2((fract(u / bay) - 0.5) * bay, v - 1.75), g = p + gView * 1.5;
+    vec3 wall = k < 0.35 ? vec3(0.78, 0.68, 0.52) : k < 0.7 ? vec3(0.70, 0.70, 0.66) : vec3(0.52, 0.56, 0.54);
+    vec3 room;
+    if (g.y > 1.15) room = vec3(0.62, 0.58, 0.50) + 0.55 * step(abs(fract((p.x + gView.x * 0.9) * 0.9) - 0.5), 0.16) * step(abs(g.y - 1.6), 0.22);      // the ceiling with its lamps
+    else if (g.y < -1.6) room = vec3(0.26, 0.22, 0.18);
+    else {
+      vec2 q = vec2((g.x + bi * bay) * 3.1, g.y * 2.3), c = floor(q), f = fract(q);
+      float thing = step(0.3, h2(c + shop)) * step(f.y, 0.45 + 0.4 * h2(c + 3.0)) * step(0.1, f.x);
+      vec3 goods = mix(mix(vec3(0.50, 0.30, 0.22), vec3(0.27, 0.36, 0.38), h2(c + 7.0)), vec3(0.76, 0.70, 0.56), step(0.55, h2(c + 11.0)));
+      room = mix(wall * 0.85, goods, thing * 0.75) * (1.0 - 0.4 * step(0.93, f.y)) * (0.72 + 0.30 * smoothstep(-1.4, 1.1, g.y));
+    }
+    room *= 0.62;
+    vec2 n = p + gView * 0.3;                                      // what stands in the window itself
+    float stand = step(n.y, -0.62 + 0.55 * h2(vec2(floor((n.x + bi * bay) * 2.4), one))) * step(0.15, fract((n.x + bi * bay) * 2.4));
+    room = mix(room, mix(vec3(0.60, 0.54, 0.44), vec3(0.24, 0.27, 0.30), h2(vec2(floor((n.x + bi * bay) * 2.4), 5.0))), stand * 0.8);
+    bool door = one < 0.3;
+    float bar = max(step(0.90, abs(p.x)), max(step(abs(v - 2.42), 0.035), step(2.92, v)));
+    bar = max(bar, door ? max(step(abs(abs(p.x) - 0.48), 0.05), step(v, 0.95) * step(abs(p.x), 0.48)) : step(abs(p.x), 0.025));
+    vec3 frame = k < 0.5 ? vec3(0.21, 0.22, 0.23) : mix(shopSign(h1(shop * 3.7)), vec3(0.3), 0.3);
+    return vec4(mix(room, frame, bar), 1.0 - bar);
+  }
+  // The board over the window with a line of letters, or a striped awning over it.
+  vec4 shopBoard(float u, float v, float bay, float seed, float low, float high){
+    float bi = floor(u / bay), shop = floor(bi / 3.0) + seed * 97.0, x = (fract(u / bay) - 0.5) * bay;
+    vec3 c = shopSign(h1(shop * 5.3));
+    if (h1(shop * 2.9) < 0.38) {
+      float t = (v - low + 0.35) / (high - low + 0.35);
+      float hem = low - 0.35 + 0.05 * abs(sin(u * 9.4));
+      vec3 cloth = mix(c, vec3(0.84, 0.80, 0.71), step(0.5, fract(u * 1.5))) * (0.80 + 0.28 * t);
+      return vec4(cloth, step(hem, v) * step(v, high) * step(abs(x), bay * 0.5 - 0.1));
+    }
+    float mid = (low + high) * 0.5, word = step(abs(x), 0.35 + 0.35 * h1(shop * 7.7));
+    float letter = word * step(abs(v - mid), 0.085) * step(0.28, fract(u * 5.5)) * step(0.2, h2(vec2(floor(u * 5.5), floor((v - mid) * 24.0))));
+    c = mix(c, dot(c, vec3(0.33)) > 0.42 ? vec3(0.22, 0.20, 0.18) : vec3(0.88, 0.84, 0.74), letter * (1.0 - smoothstep(25.0, 60.0, vDist)));
+    return vec4(c, step(low, v) * step(v, high) * step(abs(x), bay * 0.5 - 0.22));
   }
   void main(){
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
@@ -233,14 +263,15 @@ const FRAGMENT = `
             float bx = abs(fract(vInfo.x / bay) - 0.5) * bay;
             float pier = step(bx, 1.0);
             float riser = step(v, 0.7) * pier;
-            float sign = step(3.0, v) * step(v, 3.45) * pier;
             float glazed = pier * step(0.7, v) * step(v, 3.0);
-            albedo = mix(albedo, shopWindow(vInfo.x, v, bay, seed), glazed);
-            gGlass = mix(gGlass, 0.30, glazed);
-            gSunny *= 1.0 - glazed * step(3.0 - 0.35 * gSun.y, v);
+            vec4 inside = shopWindow(vInfo.x, v, bay, seed), board = shopBoard(vInfo.x, v, bay, seed, 3.0, 3.45);
             albedo = mix(albedo, vec3(0.42, 0.4, 0.36), riser * 0.9);
-            albedo = mix(albedo, shopSign(h1(seed * 71.0)), sign * 0.85);
-            glow += pier * step(0.8, v) * step(v, 3.0) * step(0.55, h2(vec2(floor(vInfo.x / bay), seed * 41.0))) * 0.6;
+            albedo = mix(albedo, inside.rgb, glazed);
+            albedo = mix(albedo, board.rgb, board.a);
+            glazed *= inside.a * (1.0 - board.a);
+            gGlass = mix(gGlass, 0.20, glazed);
+            gSunny *= mix(1.0, 0.35, pier * step(0.7, v) * step(v, 3.0) * (1.0 - board.a));
+            gLamp = inside.rgb * glazed;
           }
         }
       } else {
@@ -352,7 +383,7 @@ const FRAGMENT = `
           float fly = wy + wh;
           float plants = step(-0.02, fly) * step(fly, 0.2 + 0.12 * h1(floor(vInfo.x * 11.0) + row));
           vec2 dot2 = floor(vec2(vInfo.x, v) * 15.0);
-          vec3 bloom = h2(dot2) > 0.52 ? (k1 < 0.5 ? vec3(0.83, 0.13, 0.17) : k1 < 0.8 ? vec3(0.90, 0.42, 0.58) : vec3(0.95, 0.90, 0.88)) : vec3(0.23, 0.42, 0.17);
+          vec3 bloom = h2(dot2) > 0.52 ? (k1 < 0.5 ? vec3(0.72, 0.15, 0.16) : k1 < 0.8 ? vec3(0.78, 0.44, 0.50) : vec3(0.95, 0.90, 0.88)) : vec3(0.23, 0.42, 0.17);
           if (uYear.z > 0.5) bloom = vec3(0.24, 0.32, 0.22);              // heather, not geraniums
           albedo = mix(albedo, bloom, box * plants);
           albedo = mix(albedo, vec3(0.42, 0.27, 0.18), box * step(-0.17, fly) * step(fly, -0.02));
@@ -390,21 +421,31 @@ const FRAGMENT = `
             float bx = abs(fract(vInfo.x / bay) - 0.5) * bay;
             float pier = step(bx, 0.95);
             float riser = step(v, 0.8) * pier;
-            float sign = step(2.9, v) * step(v, 3.25) * pier;
             float glazed = pier * step(0.8, v) * step(v, 2.9);
-            albedo = mix(albedo, shopWindow(vInfo.x, v, bay, seed), glazed);
-            gGlass = mix(gGlass, 0.30, glazed);
-            gSunny *= 1.0 - glazed * step(2.9 - 0.3 * gSun.y, v);
+            vec4 inside = shopWindow(vInfo.x, v, bay, seed), board = shopBoard(vInfo.x, v, bay, seed, 2.9, 3.28);
             albedo = mix(albedo, vec3(0.45, 0.42, 0.38), riser * 0.85);
-            albedo = mix(albedo, shopSign(k3), sign * 0.9);
-            glow += pier * step(0.85, v) * step(0.72, h2(vec2(floor(vInfo.x / bay), seed * 41.0))) * 0.5;
+            albedo = mix(albedo, inside.rgb, glazed);
+            albedo = mix(albedo, board.rgb, board.a);
+            glazed *= inside.a * (1.0 - board.a);
+            gGlass = mix(gGlass, 0.20, glazed);
+            gSunny *= mix(1.0, 0.35, pier * step(0.8, v) * step(v, 2.9) * (1.0 - board.a));
+            gLamp = inside.rgb * glazed;
           }
         }
       }
       // Render ages: big soft tones, runs under the sills, splashes and damp at the foot, less sky low down.
       float wash = texture2D(uNoise, gp * vec2(0.13, 0.09)).r, runs = texture2D(uNoise, gp * vec2(1.7, 0.06)).g;
       float solid = 1.0 - step(0.01, gGlass);
-      albedo *= mix(1.0, 0.90 + 0.20 * wash, solid);
+      if (!gable && !isOffice && !isModern && len > 5.0 && vDist < 120.0) {
+        // The rain comes down in a zinc pipe at one end of the wall.
+        float x = (seed < 0.5 ? vInfo.x : len - vInfo.x) - 0.32, pipe = step(abs(x), 0.05) * step(v, eave - 0.1);
+        float clip = step(abs(fract(v / 2.1) - 0.5), 0.02);
+        albedo *= 1.0 - 0.22 * step(abs(x - 0.085), 0.035) * step(v, eave - 0.1);
+        albedo = mix(albedo, vec3(0.50, 0.52, 0.53) * (0.80 + 0.45 * smoothstep(0.05, -0.03, x)) * (1.0 - 0.3 * clip), pipe * 0.92);
+      }
+      albedo *= mix(1.0, 0.86 + 0.28 * wash, solid);
+      // Where the render was mended the tone is a little off.
+      albedo *= 1.0 + solid * 0.05 * (smoothstep(0.49, 0.51, texture2D(uNoise, gp * 0.31 + 0.6).r + 0.02 * grain) - 0.5);
       albedo *= 1.0 - solid * 0.08 * smoothstep(0.50, 0.85, runs) * smoothstep(0.0, 3.0, v);
       albedo = mix(albedo, albedo * vec3(0.76, 0.74, 0.70), solid * (1.0 - smoothstep(0.0, 0.9, v + 0.6 * (grain - 0.5))) * 0.6);
       gSky = (0.80 + 0.20 * smoothstep(-0.2, 2.6, v)) * (gable ? 1.0 : 1.0 - 0.18 * smoothstep(eave - 1.0, eave, v));
@@ -435,6 +476,7 @@ const FRAGMENT = `
     }
     float sunMul = mix(1.0, 0.8, uCloud * 0.6);
     vec3 col = paintLightW(albedo * (1.0 - 0.2 * uWet), N, sunMul * gSunny, 1.15 * gSky, P);
+    col += gLamp * (0.26 + 2.2 * uNight * step(0.35, h1(seed * 71.0))) * mix(vec3(1.0), vec3(1.15, 0.95, 0.68), uNight);
     if (gGlass > 0.0) {
       // The pane shows the sky, and the dark street below the horizon.
       vec3 R = reflect(look, N);
