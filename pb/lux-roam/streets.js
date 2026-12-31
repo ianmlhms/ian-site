@@ -579,7 +579,7 @@ export function street(batch, tube, world, e, detail) {
           y1 = right === to && !(after && right === len) ? 0.02 : top,
           outer = v + side * hw;
         loft([v, -0.55, -0.55], [v, y0, y1], 0x8e8f8b, left, right);
-        strip(v - side * 0.19, v, 0x3e474e, 0.014, left, right);
+        strip(v - side * 0.19, v, 0x66635c, 0.014, left, right);
         loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], kerb, left, right);
         loft([v + side * 0.19, y0, y1], [outer, y0, y1], slabs, left, right);
         if (e.bridge) up(outer, -1, top, 0x949087, left, right);

@@ -44,6 +44,7 @@ const WEATHER = Object.freeze({
 
 /* How much thicker than on a clear day the haze over the land is. */
 const HAZE = Object.freeze({ clear: 1, cloudy: 1, fog: 4.2, rain: 1.7, snow: 1.5 });
+const SKYLIGHT = [0.96, 0.92, 0.86]; // of the light in the shade: warmer than the sky alone, walls and streets send some back
 const CLEAR_HAZE = [0.8, 0.89, 0.92];
 
 /** The season of a date in Luxembourg, also for a player abroad. */
@@ -142,7 +143,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     const now = ['x', 'y', 'z'].map((k) => u.uAmbSky.value[k] * 0.8 + u.uSunColor.value[k] * 0.42);
     morning = morning || now;
     u.uDay.value.set(...grey(now.map((v, k) => v / morning[k]), 0.4));       // the painted ground takes only part of the colour
-    ['x', 'y', 'z'].forEach((k, i) => { u.uShadeDay.value[k] = (u.uDay.value[k] * u.uAmbSky.value[k] * 0.8) / now[i]; });
+    ['x', 'y', 'z'].forEach((k, i) => { u.uShadeDay.value[k] = (u.uDay.value[k] * u.uAmbSky.value[k] * SKYLIGHT[i]) / now[i]; });
     u.uShade.value = Math.min(1, (sunS + moonS) * 1.2);
     const far = lerp3(hor, fog, 0.4);
     morningFar = morningFar || far;

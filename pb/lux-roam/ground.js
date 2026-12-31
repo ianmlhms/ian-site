@@ -34,7 +34,7 @@ varying vec2 vNear;
 varying float vFog;
 uniform vec3 uSkyTop,uSkyHorizon;
 ${PAINT_LIGHT_GLSL}
-const vec3 ASPHALT=vec3(.335,.328,.318),SETTS=vec3(.50,.475,.445);
+const vec3 ASPHALT=vec3(.445,.436,.425),SETTS=vec3(.50,.475,.445);
 float hash(vec2 p){ return fract(sin(dot(mod(p,311.),vec2(12.99,78.23)))*43758.5); }
 // The stands of spruce of landcover.js, the same whole numbers.
 bool spruceStand(vec2 P){
@@ -72,9 +72,9 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
       vec2 q=vec2(fract(along/11.+half2*.37)-.5,abs(fract(lane.g*2.)-.5));
       float reach=.12+.33*hash(vec2(h*91.,3.)),side=.18+.24*hash(vec2(h*57.,9.));
       vec2 rim=vec2((reach-abs(q.x))*11.,(side-q.y)*6.);
-      float patchy=step(h,.20)*close,inside=step(0.,min(rim.x,rim.y));
-      c*=mix(1.,h<.13?.80:1.10,patchy*inside);
-      c*=1.-.30*patchy*inside*(1.-smoothstep(.03,.07,min(rim.x,rim.y)));
+      float patchy=step(h,.11)*close,inside=step(0.,min(rim.x,rim.y));
+      c*=mix(1.,h<.07?.86:1.08,patchy*inside);
+      c*=1.-.22*patchy*inside*(1.-smoothstep(.03,.07,min(rim.x,rim.y)));
       // Bitumen in the cracks and the seam down the middle.
       vec4 vein=texture2D(uNoise,P*.021+vec2(mid.g,mid.b)*.012);
       c*=1.-.26*close*smoothstep(.975,.995,vein.a)*smoothstep(.45,.6,wide.b);
@@ -95,14 +95,14 @@ vec3 stonework(vec3 c,vec2 q,vec2 size,float tone,float dist){
   float h=hash(cell);
   float seen=1.-smoothstep(18.,60.,dist);
   c*=1.+seen*tone*(h-.5);
-  return c*(1.-.42*joint*seen);
+  return c*(1.-.30*joint*seen);
 }
 // The river: dark and clear below, the sky on top, with slow ripples.
 vec3 river(vec2 P,vec3 V,float dist){
   vec2 a=texture2D(uNoise,P*.031+vec2(.6,.25)*uTime*.006).gb,b=texture2D(uNoise,P.yx*.083-vec2(.3,.5)*uTime*.011).gb;
-  vec2 tilt=(a+b-1.)*mix(.30,.10,smoothstep(20.,120.,dist));
+  vec2 tilt=(a+b-1.)*mix(.16,.05,smoothstep(15.,100.,dist));
   vec3 N=normalize(vec3(tilt.x,1.,tilt.y)),R=reflect(V,N);
-  float up=clamp(R.y,0.,1.),fresnel=.10+.90*pow(1.-clamp(-dot(V,N),0.,1.),3.2);
+  float up=clamp(R.y,0.,1.),fresnel=.16+.84*pow(1.-clamp(-dot(V,N),0.,1.),3.2);
   vec3 sky=mix(uSkyHorizon,uSkyTop,pow(up,.55));
   vec3 bed=mix(vec3(.17,.23,.19),vec3(.25,.30,.23),a.x)*uDay;
   vec3 glint=uSunColor*pow(max(0.,dot(R,uSunDir)),140.)*1.2;
@@ -131,7 +131,7 @@ void main(){
  float spring=uYear.x,autumn=uYear.y,winter=uYear.z;
  vec3 N=vec3(0.,1.,0.);
  float wood=0.,wetness=0.;
- { N=normalize(cross(dFdx(vRel),dFdy(vRel))); if(N.y<0.) N=-N; }
+ { N=normalize(cross(dFdx(vRel),dFdy(vRel))); if(dot(N,vRel)>0.) N=-N; }
  float light=dot(c,vec3(.3,.59,.11));
  float close=1.-smoothstep(8.,30.,dist);
  // Each surface uses the same world coordinates in neighbouring cells.
@@ -139,16 +139,16 @@ void main(){
    c=asphalt(ASPHALT,P,lane,dir,dist,ribbon);
  } else if(kind==14.) {
    // Paint that has been driven over.
-   vec2 worn=vec2(texture2D(uNoise,P*.37).g,texture2D(uAsphalt,P*.285).r);
-   float gone=smoothstep(.50,.78,worn.x+(worn.y-.25)*2.2)*(1.-.6*smoothstep(20.,60.,dist));
-   c=mix(vec3(.83,.82,.77)*(.92+.12*texture2D(uNoise,P*.09).r),ASPHALT*1.12,.12+.62*gone);
+   vec2 worn=vec2(texture2D(uNoise,P*.93).b,texture2D(uAsphalt,P*.285).r);
+   float gone=smoothstep(.46,.80,worn.x*.8+(worn.y-.25)*3.4)*(1.-.6*smoothstep(15.,50.,dist));
+   c=mix(vec3(.83,.82,.77)*(.92+.12*texture2D(uNoise,P*.09).r),ASPHALT*1.12,.08+.42*gone);
  } else if(kind==15.||kind==16.) {
    float along=dot(vNear,dir),mid=texture2D(uNoise,P*.11).g,broad=texture2D(uNoise,P*.017).r;
    c*=.88+.14*broad+.10*mid;
    if(kind==16.) c=stonework(c,vec2(along,.5),vec2(1.,9.),.10,dist);
    else {
      float a=lane.g*wide;
-     c=stonework(c,vec2(along/.6,a/.4),vec2(.6,.4),.13,dist);
+     c=stonework(c,vec2(along/.5,a/.32),vec2(.5,.32),.10,dist);
      c=mix(c,c*vec3(.80,.78,.72),.7*smoothstep(.45,.8,mid*.6+broad*.4)*(1.-smoothstep(.0,.5,min(a,wide-a))));
      if(autumn>.5) c=litter(c,P,.07*smoothstep(.35,.7,texture2D(uNoise,P*.021).r),dist);
    }
@@ -176,6 +176,7 @@ void main(){
    }
    c *= (.38 + texture2D(uGround,P*.085).rgb*vec3(1.,.98,1.16))*(.80+.40*mid.r);
    // Meadows are never one green: dry and lush patches, and blades close by.
+   c = mix(vec3(dot(c,vec3(.3,.59,.11))),c,.90)*vec3(.80,.73,.72);
    c *= mix(vec3(1.04,.99,.88),vec3(.92,1.,.90),smoothstep(.35,.65,broad.g));
    c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.15;
    if(autumn>.5) c=litter(c,P,.05+.30*mask.r*w+.16*smoothstep(.45,.75,mid.g),dist);

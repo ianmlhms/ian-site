@@ -86,22 +86,12 @@ export const PAINT_LIGHT_GLSL = `
     float banded = floor(diff * 4.0 + 0.5) / 4.0;
     diff = mix(diff, banded, 0.22);
     vec3 amb = mix(uAmbGround, uAmbSky, N.y * 0.5 + 0.5);
-    vec3 light = amb * shade * 0.8 + uSunColor * diff * sunMul * 0.7;
-    vec3 c = albedo * light;
-    return tonemapPaint(c);
+    vec3 light = amb * vec3(1.05, 1.0, 0.93) * shade * 0.80 + uSunColor * diff * sunMul * 0.92;
+    return grade(tonemapPaint(albedo * light));
   }
   vec3 paintLightW(vec3 albedo, vec3 N, float sunMul, float shade, vec3 P){
     float sun = dot(N, uSunDir) > -0.1 ? sunShadow(P, N) : 1.0;
     return paintLight(albedo, N, sunMul * sun, shade) + albedo * lampLight(P, N);
-  }
-  // bump mapping from the luminance of the painted albedo (screen-space derivatives: no height map files). lum = luminance at this texel, k = strength.
-  vec3 bumpNormal(vec3 N, vec3 P, float lum, float k){
-    vec3 dpx = dFdx(P), dpy = dFdy(P);
-    float dlx = dFdx(lum), dly = dFdy(lum);
-    vec3 r1 = cross(dpy, N), r2 = cross(N, dpx);
-    float det = dot(dpx, r1);
-    vec3 grad = sign(det) * (dlx * r1 + dly * r2);
-    return normalize(abs(det) * N - k * grad);
   }
   vec3 applyFog(vec3 col, float dist){
     float f = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
