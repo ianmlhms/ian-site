@@ -27,12 +27,16 @@ export function createInput({ root, onAction, labels = {} }) {
   const onKey = (e, isDown) => {
     if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
     const code = e.code;
-    if (Object.values(KEYS).some((list) => list.includes(code))) { e.preventDefault(); usedKeyboard = true; }
-    if (isDown) { if (!down.has(code)) { down.add(code); if (ACTION_KEYS[code]) onAction(ACTION_KEYS[code], e); } } else down.delete(code);
+    if (!blocked && Object.values(KEYS).some((list) => list.includes(code))) { e.preventDefault(); usedKeyboard = true; }
+    if (isDown) {
+      if (e.repeat) return;
+      if (blocked) { if (ACTION_KEYS[code]) onAction(ACTION_KEYS[code], e); return; }
+      if (!down.has(code)) { down.add(code); if (ACTION_KEYS[code]) onAction(ACTION_KEYS[code], e); }
+    } else down.delete(code);
   };
   window.addEventListener('keydown', (e) => onKey(e, true));
   window.addEventListener('keyup', (e) => onKey(e, false));
-  const releaseAll = () => { down.clear(); pointers.clear(); for (const node of ui.querySelectorAll('.on')) node.classList.remove('on'); };
+  const releaseAll = () => { down.clear(); pointers.clear(); knob.style.transform = ''; for (const node of ui.querySelectorAll('.on')) node.classList.remove('on'); };
   window.addEventListener('blur', () => releaseAll());
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 

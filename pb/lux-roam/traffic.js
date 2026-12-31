@@ -44,7 +44,7 @@ function level(p, q, e, spare = 2.8) {
 function unseen(c, player) {
   const ahead = (c.x - player.x) * Math.cos(player.heading) + (c.z - player.z) * Math.sin(player.heading),
     dist = distance(c, player);
-  return dist > 150 || ahead < -14 || (dist > 30 && ahead < dist * 0.4);
+  return dist > (c.bus ? 290 : 150) || ahead < -14 || (dist > 30 && ahead < dist * 0.4);
 }
 const GRIP = 4.5, // m/s2 sideways in a bend
   BEND = 10; // m: a kink between shorter pieces counts as spread over this length
@@ -173,8 +173,8 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
   const { uniforms } = env;
   const pool = trafficModels(scene, COUNT, uniforms, 0.45),
     drawLights = signals(scene);
-  const others = Array.from({ length: COUNT }, (_, i) => ({ id: i, e: null, v: 0, plan: [] })),
-    buses = cityBuses(world, lines).map((bus, i) => ({ id: COUNT + i, e: null, v: 0, plan: [], bus })),
+  const others = Array.from({ length: COUNT }, (_, i) => ({ id: i, e: null, v: 0, hold: 0, plan: [] })),
+    buses = cityBuses(world, lines).map((bus, i) => ({ id: COUNT + i, e: null, v: 0, hold: 0, plan: [], bus })),
     drawBuses = busView(scene, env, buses),
     cars = [...others, ...buses];
   let origin = { x: -1e4, z: -1e4 },
@@ -195,7 +195,19 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       c.hold = 0;
       c.aside = 0;
       c.back = 0;
+      c.wait = 0;
+      c.yielded = false;
+      c.behind = null;
+      c.previous = null;
+      c.round = false;
+      c.passing = false;
+      c.yaw = 0;
+      c.seen = null;
+      c.steer = 0;
+      c.spin = 0;
+      c.halt = Infinity;
       c.junction = null;
+      c.bus?.reset();
     }
   }
   // Preserve the graph direction at every fork and plan far enough ahead
@@ -374,16 +386,18 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       return;
     }
   }
+  function drop(c) {
+    if (c.bus) c.bus.u = c.u;
+    c.e = null;
+  }
   // A city bus runs on along its line while nobody is near, and joins the traffic
   // where the player does not see it come.
   function board(c, player, dt) {
     const { bus } = c;
-    if (c.e) {
-      c.e = null;
-      bus.u = c.u;
-    }
-    bus.roll(dt);
+    if (c.e) drop(c);
+    if (!buses.some((q) => q !== c && q.bus.line === bus.line && bus.behind(q.bus))) bus.roll(dt);
     const { e, a, b } = bus.road(0);
+    if (Math.abs(a.x - player.x) > 550 || Math.abs(a.z - player.z) > 550) return;
     Object.assign(c, { e, a, b, u: bus.u, v: 0, plan: [], previous: bus.road(-1).e, aside: 0, yaw: 0, h: NaN });
     position(c, 0);
     const dist = distance(player, c);
@@ -447,7 +461,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     }
     // A car held up behind another one gives up its turn. Otherwise the two
     // can wait for each other on a slip road for good.
-    const heldUp = (q) => q.wait > 2 && q.reason === 'queue';
+    const heldUp = (q) => q.hold > 0 || (q.wait > 2 && q.reason === 'queue');
     if (owner && owner.until > now && !heldUp(owner.car))
       return owner.car !== c && owner.incoming !== j.incoming;
     const playerDist = distance(n, player);
@@ -476,8 +490,9 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
           (d < Math.max(8, q.v * 2.65) && (n.x - q.x) * Math.cos(q.h) + (n.z - q.z) * Math.sin(q.h) > 0))
       )
         return true;
-      if (q.e === j.incoming || heldUp(q)) continue;
-      if (d < 1.6 + q.length * 0.45 && q.v > 0) return true;
+      if (q.e === j.incoming) continue;
+      if (d < 1.6 + q.length * 0.45 && (q.hold > 0 || (q.v > 0 && !heldUp(q)))) return true;
+      if (heldUp(q)) continue;
       const k = q.junction;
       if (!k || k.node !== n || k.d > Math.max(q.v * 2.8, 14)) continue;
       if (Math.cos(angle(k.from, n) - h) > 0.8) continue;
@@ -529,7 +544,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
   function blocks(c, player, reach = BONNET) {
     const same = Math.cos(c.h - player.heading),
       ahead = (c.x - player.x) * Math.cos(player.heading) + (c.z - player.z) * Math.sin(player.heading);
-    return same < -0.3 || (same < 0.5 && ahead > 0 && distance(c, player) < reach);
+    return ahead > -2 && (same < -0.3 || (same < 0.5 && ahead > 0 && distance(c, player) < reach));
   }
   // The road a car came from, or the straightest one that leads here.
   function cameFrom({ previous, e, a, b, bus }) {
@@ -549,17 +564,18 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     return found;
   }
   // Drive backwards along the lane. A car behind has to back off as well.
-  function reverse(c, dt) {
+  function reverse(c, player, dt) {
     const dx = Math.cos(c.h),
       dz = Math.sin(c.h);
     let room = Infinity;
-    for (const q of cars) {
-      if (q === c || !q.e || Math.abs(q.y - c.y) > 2.5) continue;
+    for (let i = 0; i <= cars.length; i++) {
+      const q = cars[i] || player;
+      if (q === c || (q !== player && !q.e) || Math.abs(q.y - c.y) > 2.5) continue;
       const along = (c.x - q.x) * dx + (c.z - q.z) * dz,
         side = Math.abs((q.z - c.z) * dx - (q.x - c.x) * dz);
-      if (along < 0 || along > 25 || side > (c.width + q.width) / 2 + 0.2) continue;
-      const gap = along - (c.length + q.length) / 2 - 1;
-      if (gap < 1 && q.v < 0.3 && Math.cos(q.h - c.h) > 0.5) q.back = Math.max(q.back || 0, Math.min(c.back, BACK_OFF));
+      if (along < 0 || along > 25 || side > (c.width + (q.width || 1.86)) / 2 + 0.2) continue;
+      const gap = along - (c.length + (q.length || 4.4)) / 2 - 1;
+      if (q !== player && gap < 1 && q.v < 0.3 && Math.cos(q.h - c.h) > 0.5) q.back = Math.max(q.back || 0, Math.min(c.back, BACK_OFF));
       room = Math.min(room, gap);
     }
     const speed = Math.min(BACK_SPEED, Math.sqrt(4 * c.back), Math.sqrt(3 * Math.max(0, room)));
@@ -682,9 +698,12 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       if (!c.e) continue;
       if (c.back > 0 && !(c.hold > 0)) {
         if (!blocks(c, player, Infinity)) c.back = Math.min(c.back, 1);
-        reverse(c, dt);
-        if (unseen(c, player) && c.yielded) c.e = null;
-        else position(c, dt);
+        reverse(c, player, dt);
+        if (unseen(c, player) && c.yielded) drop(c);
+        else {
+          position(c, dt);
+          if (c.bus) c.bus.u = c.u;
+        }
         continue;
       }
       let target = c.target,
@@ -846,14 +865,14 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       if (c.v > 2) c.yielded = false;
       if (c.behind === 'player' && c.wait > PATIENCE && blocks(c, player, c.yielded ? SIGHT : BONNET)) standoff(c, player);
       if (c.wait > LOST && unseen(c, player)) {
-        c.e = null;
+        drop(c);
         continue;
       }
       c.u += Math.min(c.v * dt, Math.max(0, free));
       for (let i = 0; i < 6 && c.e && c.u >= c.e.len; i++) {
         const q = c.plan.shift();
         if (!q) {
-          c.e = null;
+          drop(c);
           break;
         }
         c.u -= c.e.len;
@@ -863,7 +882,10 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         c.b = q.b;
         c.bus?.step(1);
       }
-      if (c.e) position(c, dt);
+      if (c.e) {
+        position(c, dt);
+        if (c.bus) c.bus.u = c.u;
+      }
     }
   }
   function collide(x, z, radius, y, camera = false) {

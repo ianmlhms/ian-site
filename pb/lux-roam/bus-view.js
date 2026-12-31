@@ -112,6 +112,7 @@ export function busView(scene, env, buses) {
     }
     for (const mesh of meshes) {
       mesh.visible = mesh.count > 0;
+      if (!mesh.visible) continue;
       mesh.instanceMatrix.needsUpdate = mesh.geometry.attributes.iState.needsUpdate = mesh.geometry.attributes.iBrake.needsUpdate = true;
     }
   };

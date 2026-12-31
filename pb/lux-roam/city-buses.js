@@ -20,6 +20,7 @@ export function cityBuses(world, lines) {
 
 function bus(line, row, roads, at) {
   const count = roads.length,
+    startAt = at,
     wrap = (i) => ((i % count) + count) % count;
   let served = -1; // the road of the stop it has just been at
   return {
@@ -52,6 +53,18 @@ function bus(line, row, roads, at) {
         this.u -= roads[at].e.len;
         this.step(1);
       }
+    },
+    /** True if this bus is within `limit` m behind `other` along the line. */
+    behind(other, limit = 25) {
+      let d = -this.u;
+      for (let k = 0; k < count && d < limit; d += roads[wrap(at + k)].e.len, k++)
+        if (wrap(at + k) === other.at) return d + other.u >= -2 && d + other.u < limit;
+      return false;
+    },
+    reset() {
+      at = startAt;
+      this.u = 0;
+      served = -1;
     },
     /** Which of its destinations the board shows. */
     board() {

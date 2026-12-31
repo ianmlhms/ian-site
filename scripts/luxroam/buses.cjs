@@ -67,6 +67,103 @@ const { chromium } = require('playwright');
       assert(r.left, where + ': goes on');
       assert(r.jump < 0.8, where + ': no jumps');
     }
+    const extra = await p.evaluate(() => {
+      const { ai, renderer, car } = roam,
+        buses = ai.cars.filter((c) => c.bus);
+      // 1. ai.reset() does not leak bus geometry and resets bus state.
+      ai.reset();
+      const b0 = buses[0],
+        startAt = b0.bus.at;
+      const { e, a, b: bn } = b0.bus.road(0);
+      Object.assign(b0, { e, a, b: bn, u: 5, type: 'avl', width: 2.55, length: 12, ability: 0.86, v: 0, h: e.h, plan: [] });
+      ai.draw(0, { x: a.x, y: a.y, z: a.z });
+      const geom0 = renderer.info.memory.geometries;
+      b0.bus.step(2);
+      ai.reset();
+      ai.draw(0, { x: a.x, y: a.y, z: a.z });
+      const geom1 = renderer.info.memory.geometries;
+      const resetOk = b0.bus.at === startAt && b0.bus.u === 0 && geom0 === geom1;
+
+      // 2. Bus behind player does not reverse after a standoff.
+      ai.reset();
+      while (b0.bus.at !== 157) b0.bus.step(1);
+      const r157 = b0.bus.road(0),
+        h157 = Math.atan2(r157.b.z - r157.a.z, r157.b.x - r157.a.x),
+        dx = Math.cos(h157),
+        dz = Math.sin(h157);
+      Object.assign(b0, { x: r157.a.x + dx * 5, z: r157.a.z + dz * 5, y: r157.a.y, e: r157.e, a: r157.a, b: r157.b, u: 5, type: 'avl', width: 2.55, length: 12, ability: 0.86, v: 0, h: h157, plan: [] });
+      const blocker = { x: r157.a.x + dx * 19, z: r157.a.z + dz * 19, y: r157.a.y, speed: 0, heading: h157 + Math.PI, vx: 0, vz: 0 };
+      let backed = false;
+      for (let i = 0; i < 30 * 8; i++) {
+        ai.move(blocker, 1 / 30, i / 30);
+        backed ||= b0.back > 0;
+      }
+      blocker.x = b0.x - dx * 10;
+      blocker.z = b0.z - dz * 10;
+      for (let i = 30 * 8; i < 30 * 14; i++) {
+        ai.move(blocker, 1 / 30, i / 30);
+        blocker.x = b0.x - dx * 10;
+        blocker.z = b0.z - dz * 10;
+      }
+      const noRevBehind = backed && b0.back === 0 && !b0.yielded;
+
+      // 3. No bus appears or vanishes within 290 m straight ahead of the player.
+      ai.reset();
+      const s0 = b0.bus.line.stops[0];
+      while (b0.bus.at !== s0[0]) b0.bus.step(1);
+      const ra = b0.bus.road(0),
+        watch = { x: ra.a.x + 15, z: ra.a.z + 15, y: ra.a.y, speed: 0, heading: ra.e.h, vx: 0, vz: 0 },
+        prev = new Map();
+      let popInFront = false;
+      for (let step = 0; step < 30 * 120; step++) {
+        const t = step / 30;
+        ai.move(watch, 1 / 30, t);
+        for (const q of buses) {
+          const was = prev.get(q.id),
+            now = !!q.e;
+          if (t > 2 && was !== now) {
+            const ahead = (q.x - watch.x) * Math.cos(watch.heading) + (q.z - watch.z) * Math.sin(watch.heading),
+              d = Math.hypot(q.x - watch.x, q.z - watch.z);
+            if (ahead >= d * 0.4 && d < 290) popInFront = true;
+          }
+          prev.set(q.id, now);
+        }
+      }
+
+      // 4. Two buses of the same line do not roll onto each other.
+      ai.reset();
+      const [ba, bb] = buses.filter((c) => c.bus.line.line === '18');
+      while (ba.bus.at !== 111) ba.bus.step(1);
+      while (bb.bus.at !== 110) bb.bus.step(1);
+      const r111 = ba.bus.road(0);
+      Object.assign(ba, { e: r111.e, a: r111.a, b: r111.b, u: 10, type: 'avl', width: 2.55, length: 12, ability: 0.86, v: 0, h: r111.e.h, plan: [] });
+      ba.bus.u = 10;
+      bb.bus.u = Math.max(0, bb.bus.road(0).e.len - 20);
+      const far = { x: r111.a.x + 2000, z: r111.a.z + 2000, y: r111.a.y, speed: 0, heading: 0, vx: 0, vz: 0 };
+      let overlapped = false;
+      for (let i = 0; i < 30 * 30; i++) {
+        ai.move(far, 1 / 30, i / 30);
+        if (bb.bus.behind(ba.bus, 12)) overlapped = true;
+      }
+
+      // 5. Crashing into a stopped bus preserves its dwell time.
+      ai.reset();
+      while (b0.bus.at !== 111) b0.bus.step(1);
+      Object.assign(b0, { e: r111.e, a: r111.a, b: r111.b, u: 50, hold: 9, v: 0, h: r111.e.h, type: 'avl', width: 2.55, length: 12, ability: 0.86, plan: [] });
+      ai.move({ x: r111.a.x + 100, z: r111.a.z + 100, y: r111.a.y, speed: 0, heading: 0, vx: 0, vz: 0 }, 1 / 30, 0);
+      car.reset(b0.x - Math.cos(b0.h) * 8.1, b0.z - Math.sin(b0.h) * 8.1, b0.h);
+      car.state.vx = Math.cos(b0.h) * 10;
+      car.state.vz = Math.sin(b0.h) * 10;
+      car.state.speed = 10;
+      car.update(1 / 30, { throttle: 1, brake: 0, steer: 0, handbrake: false });
+      const dwellKept = b0.hold > 8;
+      return { resetOk, noRevBehind, popInFront, overlapped, dwellKept };
+    });
+    assert(extra.resetOk, 'ai.reset resets bus state without leaking geometry');
+    assert(extra.noRevBehind, 'bus behind player does not reverse');
+    assert(!extra.popInFront, 'bus does not appear or vanish in front of player');
+    assert(!extra.overlapped, 'two buses of one line stay separated');
+    assert(extra.dwellKept, 'crashing into a stopped bus preserves dwell');
     assert.deepEqual(errors, []);
     console.log('buses ok');
   } finally {
