@@ -256,3 +256,11 @@ Open, paused on 23 December 2026:
 - Roofs: colours measured from the summer 2025 orthophoto (`roof-colours.py`), all 100 communes: 234,268 of 244,146 buildings (96 %). The rest, the landmarks and the church roofs keep the painted palette. A roof full of solar panels can come out dark. Walls cannot be measured from above: trial in three places failed, they keep the palette.
 - `starts.cjs` stops at a road grade of 0.149 (limit 0.135). The same before round 6.
 - In the arcade since 30 Dec 2026 (`pixelbreak.html?g=lux-roam`, flow `luxroam_arcade`). The arcade frame is a srcdoc document in a sandbox: only absolute paths, no form submission. The language comes from `/lang.js` and can change during a drive (`onLanguage` in `i18n.js`).
+
+## Round 7 (merge with Lux Drive)
+
+- The big map (`atlas.js`) replaces the old overview: drag, pinch, wheel or arrow keys, tap a street and start there. It opens from the menu, the small map and M, and the drive waits meanwhile. Woods, water and towns come from `data/atlas.png` (`atlas.mjs`, 50 m per pixel).
+- Eight car colours in the menu; a second tap gives every car its own colour back. The picture can be set to automatic (as before), fast or sharp. All of it is remembered.
+- City buses 18, 2, 21 and 14 on their real lines, taken over from Lux Drive (`buses.mjs` matches the lines to these roads). They are ordinary traffic that follows a route: lights, right of way, 9 s at each stop with open doors, line and destination on the boards. Far from the player they only move along the line, and join the traffic where nobody sees it.
+- `buses.cjs` checks all 17 stops, `atlas.cjs` the map, the colours and the picture at three screen sizes.
+- Lux Drive stays in the arcade until Lux Roam has been tried on a school iPad. `buses.mjs` reads the lines from `pb/lux-drive/`.

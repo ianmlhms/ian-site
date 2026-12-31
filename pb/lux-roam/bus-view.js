@@ -58,6 +58,7 @@ function toMesh(arrays, count, material) {
   g.setIndex(new T.BufferAttribute(arrays.index, 1));
   const mesh = new T.InstancedMesh(g, material, count);
   mesh.frustumCulled = false;
+  mesh.layers.enable(2); // casts a sun shadow (sun-shadow.js)
   mesh.count = 0;
   mesh.visible = false;
   return mesh;
