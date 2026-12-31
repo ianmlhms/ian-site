@@ -1,4 +1,4 @@
-// Season, time of day and weather. One set of lists serves the menu and the drive:
+// Season, time of day, weather and the picture. One set of lists serves the menu and the drive:
 // it moves into the panel under the sky button and back.
 import { SEASON_IDS, TIME_PRESETS, WEATHER_IDS } from './env.js';
 import { onLanguage, t } from './i18n.js';
@@ -7,14 +7,14 @@ const LISTS = {
   time: ['random', ...Object.keys(TIME_PRESETS)],
   weather: ['random', ...WEATHER_IDS],
 };
-export function skyMenu(env, onChange) {
+export function skyMenu(env, onChange, picture) {
   const box = document.getElementById('skies'),
     home = box.parentElement,
     panel = document.getElementById('skyPanel'),
     button = document.getElementById('sky'),
     lists = {};
-  const set = { season: (v) => env.setSeason(v), time: (v) => env.setTime(v), weather: (v) => env.setWeather(v) };
-  for (const [what, ids] of Object.entries(LISTS)) {
+  const set = { season: (v) => env.setSeason(v), time: (v) => env.setTime(v), weather: (v) => env.setWeather(v), picture: picture.set };
+  for (const [what, ids] of Object.entries({ ...LISTS, picture: picture.ids })) {
     const label = document.createElement('label'),
       name = document.createElement('span'),
       list = document.createElement('select');
@@ -36,7 +36,7 @@ export function skyMenu(env, onChange) {
   }
   // Snow brings winter along, so one list can change another.
   function show() {
-    const choice = env.getChoice();
+    const choice = { ...env.getChoice(), picture: picture.get() };
     for (const [what, list] of Object.entries(lists)) list.value = choice[what];
   }
   function toggle(open = panel.hidden) {

@@ -70,11 +70,11 @@ function keyAt(hour) {
   };
 }
 
-function readChoice(key, ids, fallback) {
+export function readChoice(key, ids, fallback) {
   try { const v = localStorage.getItem(key); if (ids.includes(v)) return v; } catch (error) { console.warn('[luxdrive] storage blocked', error); }
   return fallback;
 }
-function writeChoice(key, value) {
+export function writeChoice(key, value) {
   try { localStorage.setItem(key, value); } catch (error) { console.warn('[luxdrive] could not store the choice', error); }
 }
 

@@ -257,9 +257,31 @@ input {
   pointer-events: none;
   aspect-ratio: 2.12;
 }
+#colours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+#colours button {
+  width: 40px;
+  height: 36px;
+}
+#colours button:before {
+  content: '';
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: var(--paint);
+  box-shadow: 0 0 0 1px #16374d33;
+}
+#colours button[aria-pressed='true']:before {
+  box-shadow:
+    0 0 0 3px #fcfbf5,
+    0 0 0 5px #1983b7;
+}
 #skies {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
   margin-top: 14px;
 }
@@ -455,14 +477,6 @@ footer {
   cursor: pointer;
   touch-action: manipulation;
 }
-#map.big {
-  width: min(82vw, 82vh);
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 29;
-  box-shadow: 0 0 0 110vmax #07192695;
-}
 #speed {
   display: flex;
   align-items: center;
@@ -528,8 +542,68 @@ footer {
   padding: 11px 18px;
   font-size: 15px;
 }
+#atlas {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+#atlasView {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#atlasClose,
+#atlasZoom button {
+  width: 48px;
+  height: 48px;
+}
+#atlasClose {
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(16px + var(--safe-r));
+  border-radius: 50%;
+}
+#atlasZoom {
+  right: calc(16px + var(--safe-r));
+  bottom: calc(24px + var(--safe-b));
+}
+#atlasHint,
+#atlasCard {
+  left: 50%;
+  translate: -50%;
+  bottom: calc(24px + var(--safe-b));
+  width: max-content;
+  max-width: calc(100vw - 170px);
+}
+#atlasHint {
+  margin: 0;
+  padding: 13px 20px;
+  pointer-events: none;
+}
+#atlasCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 10px 10px 20px;
+}
+#atlasGo {
+  background: var(--yellow);
+  color: #102d41;
+  padding: 13px 18px;
+  white-space: nowrap;
+  flex: none;
+}
+@media (max-width: 560px) {
+  #atlasCard {
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+}
 @media (pointer: coarse) {
-  #map:not(.big) {
+  #map {
     bottom: auto;
     top: calc(90px + env(safe-area-inset-top, 0px));
     width: min(21vw, 26vh);
@@ -623,7 +697,7 @@ footer {
   #tools #audio {
     order: 1;
   }
-  #map:not(.big) {
+  #map {
     width: 29vw;
     top: 106px;
     right: 10px;

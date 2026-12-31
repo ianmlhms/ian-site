@@ -10,12 +10,15 @@ import { createCarModel } from './car-model.js';
 import { createChaseCamera } from './camera.js';
 import { createSound } from './sound.js';
 import { drawMap } from './map.js';
+import { createAtlas } from './atlas.js';
 import { garage } from './garage.js';
 import { solids } from './collisions.js';
 import { createSnow } from './snow.js';
 import { skyMenu } from './sky-menu.js';
 import { navigation } from './navigation.js';
 import { departure, pose } from './departures.js';
+import { readChoice, writeChoice } from './env.js';
+import { CAR_COLOURS } from './config.js';
 import { onLanguage, t } from './i18n.js';
 const $ = (id) => document.getElementById(id);
 $('drive').textContent = t.loading;
@@ -27,6 +30,7 @@ onLanguage(() => {
     resume: 'resume',
     routeMode: 'trip',
     freeMode: 'free',
+    mapMode: 'map',
     carLabel: 'car',
   }))
     $(id).textContent = t[k];
@@ -54,7 +58,16 @@ scene.add(dome);
 const sun = new T.DirectionalLight(0xffedd5, 2.1);
 sun.position.set(45, 70, 25);
 scene.add(sun);
-let quality = Math.min(1.25, devicePixelRatio);
+// The picture: `auto` starts sharp and gets simpler when the device is too slow for it.
+const PICTURES = ['auto', 'low', 'high'],
+  PICTURE = 'pb_luxroam_picture',
+  COLOUR = 'pb_luxroam_colour',
+  FAR = 1350,
+  LOWEST = 0.7; // pixels per CSS pixel
+let picture = readChoice(PICTURE, PICTURES, 'auto'),
+  quality;
+const sharpest = () => (picture === 'low' ? LOWEST : Math.min(picture === 'high' ? 2 : 1.25, devicePixelRatio));
+quality = sharpest();
 function resize() {
   renderer.setPixelRatio(quality);
   renderer.setSize(innerWidth, innerHeight, false);
@@ -135,16 +148,42 @@ const s = car.state,
   model = createCarModel({ material: day.bodywork, groundAt: (x, z) => ground.height(x, z) + 0.07 });
 scene.add(model.group);
 const snow = createSnow(scene, day.env, model);
-const skies = skyMenu(day.env, () => paint(0));
+function sharpen(value, far = FAR, haze = clearHaze) {
+  quality = value;
+  camera.far = far;
+  day.haze = haze;
+  resize();
+}
+const clearHaze = day.haze;
+function choosePicture() {
+  const far = picture === 'low';
+  sharpen(sharpest(), far ? 610 : FAR, far ? 0.0035 : clearHaze);
+}
+choosePicture();
+const skies = skyMenu(day.env, () => paint(0), {
+  ids: PICTURES,
+  get: () => picture,
+  set(value) {
+    writeChoice(PICTURE, (picture = value));
+    choosePicture();
+  },
+});
 const chase = createChaseCamera(
   ground,
   (x, z, r, y) => collider.solid(x, z, r, y) || ai.collide(x, z, r, y, true),
 );
 await rest();
-garage(renderer, day, model, (id) => {
-  model.setDesign(id, false);
-  car.setDesign(id);
-  if (previewReady) paint(0);
+garage(renderer, day, model, {
+  colours: CAR_COLOURS,
+  colour: readChoice(COLOUR, Object.keys(CAR_COLOURS), ''),
+  select(id) {
+    car.setDesign(id);
+    if (previewReady) paint(0);
+  },
+  repaint(id) {
+    writeChoice(COLOUR, id);
+    if (previewReady) paint(0);
+  },
 });
 function place(a, b) {
   previousRoad = null;
@@ -186,13 +225,26 @@ function pause(value) {
     frames = 0;
   }
 }
+function openAtlas() {
+  const driving = playing;
+  playing = false;
+  skies.close();
+  input.setBlocked(true);
+  input.showTouchUi(false);
+  sound.update(0, s, { throttle: 0 }, 0, false);
+  atlas.open(s, nav.path.length > 1 && !finished ? nav.path.slice(nav.index) : [], (nodes) => {
+    if (nodes) start(nodes);
+    else if (driving) pause(false);
+  });
+}
 function action(key) {
+  if (atlas.isOpen) {
+    if (key === 'menu' || key === 'map') atlas.close();
+    return;
+  }
   if (key === 'menu' && nav.path.length && !finished) pause(playing);
   if (!playing) return;
-  if (key === 'map') {
-    $('map').classList.toggle('big');
-    mapTime = 0;
-  }
+  if (key === 'map') openAtlas();
   if (key === 'time' || key === 'weather') skies.toggle();
   if (key === 'camera') {
     mode = (mode + 1) % 3;
@@ -251,13 +303,13 @@ function start(nodes) {
   ai.reset();
   $('result').textContent = '';
   $('fine').hidden = true;
-  $('map').classList.remove('big');
   pause(false);
   render(0);
   display(0);
 }
 const places = world.places;
 const names = Object.keys(places).sort();
+const atlas = createAtlas(world);
 const openingViews = {
   Echternach: [-0.28, 0.65, 1.5, 13],
   Belval: [0.31, 0.65, 1.45, 14],
@@ -316,6 +368,7 @@ function selectMode(value) {
 }
 $('routeMode').onclick = () => selectMode(false);
 $('freeMode').onclick = () => selectMode(true);
+$('mapMode').onclick = openAtlas;
 $('swap').onclick = () => {
   const x = $('end').value;
   $('end').value = $('start').value;
@@ -536,7 +589,7 @@ function paint(dt) {
   model.apply(s, dt, { head: covered ? 1 : uLampOn.value, night: 0 });
   model.headlight(s, uLampPos.value, uLampDir.value);
   snow.update(renderer, camera, s, dt, { deep: cleared() ? 0.35 : 1, covered });
-  ai.draw(elapsed);
+  ai.draw(elapsed, camera.position);
   renderer.render(scene, camera);
 }
 function surroundings(dt) {
@@ -588,11 +641,9 @@ function frame(now) {
     frames++;
     if (now - stamp > 1500) {
       fps = (frames * 1000) / (now - stamp);
-      if (fps < 42 && quality > 0.7) {
-        quality = Math.max(0.7, quality * 0.8);
-        camera.far = quality < 0.85 ? 610 : 850;
-        day.haze = quality < 0.85 ? 0.0035 : 0.0026;
-        resize();
+      if (picture === 'auto' && fps < 42 && quality > LOWEST) {
+        const next = Math.max(LOWEST, quality * 0.8);
+        sharpen(next, next < 0.85 ? 610 : 850, next < 0.85 ? 0.0035 : 0.0026);
       }
       stamp = now;
       frames = 0;
@@ -628,6 +679,7 @@ if (new URLSearchParams(location.search).has('test')) {
     car,
     model,
     ai,
+    atlas,
     collider,
     chase,
     sound,

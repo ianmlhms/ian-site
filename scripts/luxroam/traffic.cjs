@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
         controls(east, east.second);
       const player = { x: 120, z: 120, y: 0, speed: 0, heading: 0, vx: 0, vz: 0 };
       let under = null; // the road below the player
-      const ai = traffic(new THREE.Scene(), { area: () => [], near: () => under });
+      const ai = traffic(new THREE.Scene(), { area: () => [], near: () => under }, undefined, undefined, []);
       function node(x, z, light = 0) {
         return { x, z, y: 0, i: 0, w: 2, out: [], degree: 0, light };
       }

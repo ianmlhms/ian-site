@@ -4,6 +4,9 @@ import { mulberry, SPEC, pickType, trafficModels } from './motor-pool.js';
 import { contact } from './collisions.js';
 import { laneLayout, stopLine, controls } from './markings.js';
 import { frame, vergePoint } from './streets.js';
+import { BUS_LINES } from './bus-lines.js';
+import { cityBuses, DWELL } from './city-buses.js';
+import { busView } from './bus-view.js';
 
 const T = THREE;
 const COUNT = 18,
@@ -166,10 +169,14 @@ function isStub(e, n) {
   }
   return n.degree === 1 && metres < STUB;
 }
-export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }) {
+export function traffic(scene, world, transport, env = { uniforms: {} }, lines = BUS_LINES) {
+  const { uniforms } = env;
   const pool = trafficModels(scene, COUNT, uniforms, 0.45),
     drawLights = signals(scene);
-  const cars = Array.from({ length: COUNT }, (_, i) => ({ id: i, e: null, v: 0, plan: [] }));
+  const others = Array.from({ length: COUNT }, (_, i) => ({ id: i, e: null, v: 0, plan: [] })),
+    buses = cityBuses(world, lines).map((bus, i) => ({ id: COUNT + i, e: null, v: 0, plan: [], bus })),
+    drawBuses = busView(scene, env, buses),
+    cars = [...others, ...buses];
   let origin = { x: -1e4, z: -1e4 },
     local = [],
     lights = [],
@@ -221,6 +228,7 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
     let target = Math.min((c.e.limit / 3.6) * c.ability, c.length > 6 ? 23 : 36);
     let stop = Infinity,
       junction = null;
+    if (c.bus) c.halt = c.bus.toStop(c.u, reach);
     for (let i = 0; d < reach && i < 32; i++) {
       if (controls(q.b, q.e)) {
         const phase = signal(q.b, now);
@@ -235,7 +243,7 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
       }
       let next = c.plan[i];
       if (!next) {
-        next = choose(q.e, q.a, q.b);
+        next = c.bus ? c.bus.road(i + 1) : choose(q.e, q.a, q.b);
         if (!next) {
           // The end of the road: park there.
           stop = d;
@@ -365,6 +373,31 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
           : Math.min(9, e.limit / 5.6, (e.len - u) * 0.55);
       return;
     }
+  }
+  // A city bus runs on along its line while nobody is near, and joins the traffic
+  // where the player does not see it come.
+  function board(c, player, dt) {
+    const { bus } = c;
+    if (c.e) {
+      c.e = null;
+      bus.u = c.u;
+    }
+    bus.roll(dt);
+    const { e, a, b } = bus.road(0);
+    Object.assign(c, { e, a, b, u: bus.u, v: 0, plan: [], previous: bus.road(-1).e, aside: 0, yaw: 0, h: NaN });
+    position(c, 0);
+    const dist = distance(player, c);
+    if (
+      dist > 320 ||
+      dist < Math.max(60, Math.abs(player.speed) * 3.2) ||
+      (settling <= 0 && !unseen(c, player)) ||
+      cars.some((q) => q !== c && q.e && distance(c, q) < 23)
+    ) {
+      c.e = null;
+      return;
+    }
+    Object.assign(c, { type: 'avl', width: SPEC.avl.W, length: SPEC.avl.L, ability: 0.86, v: Math.min(8, e.limit / 5.6) });
+    Object.assign(c, { hold: 0, back: 0, round: false, passing: false, wait: 0, reason: '', junction: null, yielded: false });
   }
   // A vehicle already on the circle always goes first. At a junction,
   // explicit give-way, road class and then arrival order decide priority.
@@ -499,7 +532,8 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
     return same < -0.3 || (same < 0.5 && ahead > 0 && distance(c, player) < reach);
   }
   // The road a car came from, or the straightest one that leads here.
-  function cameFrom({ previous, e, a, b }) {
+  function cameFrom({ previous, e, a, b, bus }) {
+    if (bus) return bus.road(-1).e;
     if (previous) return previous;
     const h = angle(a, b);
     let best = 0.3,
@@ -542,6 +576,7 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
       return;
     }
     c.plan.unshift({ e: c.e, a: c.a, b: c.b });
+    c.bus?.step(-1);
     c.b = c.a;
     c.a = other(e, c.b);
     c.e = e;
@@ -607,7 +642,7 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
       playerPlace = playerNear && placeOf(player, playerNear);
     for (const [n, o] of owners) if (o.until < now) owners.delete(n);
     for (const c of cars) {
-      if (!c.e || distance(c, player) > 355) spawn(c, player);
+      if (!c.e || distance(c, player) > 355) c.bus ? board(c, player, dt) : spawn(c, player);
       if (!c.e) continue;
       if (!c.type)
         Object.assign(c, {
@@ -625,6 +660,8 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
       let shift = meets ? Math.max(0, c.e.w - c.width / 2 + verge(c.e) - lane(c.e)) : 0,
         rate = 1;
       if (meets) c.target = Math.min(c.target, MEETING_SPEED);
+      // A bus draws up to the kerb at its stop.
+      if (c.bus && (c.halt < 18 || c.hold > 0)) shift = Math.max(shift, Math.min(1.3, c.e.w - c.width / 2 - 0.3 - lane(c.e)));
       if (c.round) {
         const along = (player.x - c.x) * Math.cos(c.h) + (player.z - c.z) * Math.sin(c.h);
         const beside = along > -5 && distance(c, player) < 25 ? detour(c, player) : null;
@@ -670,6 +707,14 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
       ) {
         free = Math.min(free, j.d + j.after.len - c.length * 0.5 - j.exit.w - 1.1);
         reason = 'junction';
+      }
+      if (c.bus && c.halt < free) {
+        free = c.halt;
+        reason = 'stop';
+        if (c.halt < 0.1) {
+          c.hold = DWELL;
+          c.bus.serve();
+        }
       }
       if (yields(c, j, player, playerRoad)) {
         free = Math.min(free, j.d - c.length * 0.5 - j.line);
@@ -816,6 +861,7 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
         c.e = q.e;
         c.a = q.a;
         c.b = q.b;
+        c.bus?.step(1);
       }
       if (c.e) position(c, dt);
     }
@@ -844,13 +890,14 @@ export function traffic(scene, world, transport, { uniforms } = { uniforms: {} }
     }
     return null;
   }
-  function draw(t) {
+  function draw(t, eye) {
     drawLights(lights, t);
-    pool.draw(cars);
+    pool.draw(others);
+    drawBuses(eye);
   }
   function update(player, dt, t) {
     move(player, dt, t);
-    draw(t);
+    draw(t, player);
   }
   return {
     move,
