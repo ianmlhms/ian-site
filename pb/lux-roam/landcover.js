@@ -30,19 +30,28 @@ export function landClass(tiles) {
     return mask ? mask[Math.floor((z % 1000) / 10) * 100 + Math.floor((x % 1000) / 10)] : 0;
   };
 }
-// Land colour and share of water at one corner, from the 20 m around it.
+// Share of water and land colour (times the light `k`) at one corner, from the 20 m around it.
 // Less than that and the shore follows the 10 m squares of the mask like stairs.
-const AROUND = [-7.5, -2.5, 2.5, 7.5];
-export function corner(classAt, x, z) {
-  const sum = [0, 0, 0];
-  let wet = 0;
-  for (const dx of AROUND)
-    for (const dz of AROUND) {
+// Plain numbers on the way: a tile asks 2,600 times, and arrays here were waste.
+export function corner(classAt, x, z, k) {
+  let wet = 0,
+    r = 0,
+    g = 0,
+    b = 0;
+  for (let dx = -7.5; dx < 10; dx += 5)
+    for (let dz = -7.5; dz < 10; dz += 5) {
       const c = classAt(x + dx, z + dz);
       if (c === WATER) wet++;
-      else for (let i = 0; i < 3; i++) sum[i] += PALETTE[c][i];
+      else {
+        const colour = PALETTE[c];
+        r += colour[0];
+        g += colour[1];
+        b += colour[2];
+      }
     }
-  return { wet: wet / 16, land: wet < 16 ? sum.map((v) => v / (16 - wet)) : PALETTE[0] };
+  const dry = 16 - wet,
+    lit = (v, i) => Math.min(255, (dry ? v / dry : PALETTE[0][i]) * k);
+  return { wet: wet / 16, tint: [lit(r, 0), lit(g, 1), lit(b, 2)] };
 }
 // Split a convex ring where one of its values passes a level: the share of water
 // at the shore, the distance to the edge of a paved area

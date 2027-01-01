@@ -164,7 +164,8 @@ export function frame(e, curved = true) {
   return { a, b, c, s, rx, rz, bx, bz, aJoin, bJoin, start, end, cuts };
 }
 // A point on the drawn road, u along and v across.
-const SPOT = [0, 0];
+const SPOT = [0, 0],
+  QUAD = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
 export function roadPoint(e, f, u, v, into = [0, 0]) {
   const { a, b, len } = e,
     t = u / len;
@@ -407,10 +408,13 @@ const stones = (e, kind, wide) => {
 export function street(batch, tube, world, e, detail) {
   const { a, b, w, len } = e;
   const f = frame(e, detail);
-  function at(u, v, y = 0) {
+  function at(u, v, y = 0, into = [0, 0, 0]) {
     const t = u / len;
     roadPoint(e, f, u, e.shoulder ? (v * roadWidth(e, t)) / w : v, SPOT);
-    return [SPOT[0], roadHeight(e, t) + 0.07 + y, SPOT[1]];
+    into[0] = SPOT[0];
+    into[1] = roadHeight(e, t) + 0.07 + y;
+    into[2] = SPOT[1];
+    return into;
   }
   const cuts = [...f.cuts];
   if (e.shoulder) cuts.push(e.shoulder.length, len - e.shoulder.length);
@@ -423,16 +427,26 @@ export function street(batch, tube, world, e, detail) {
   // A quad between two edges [v, height at the start, height at the end].
   function loft(l, r, tint, start, end) {
     if (end - start <= 0.025) return;
+    // The corners are copied into the batch at once: four arrays serve every quad.
     const cut = split(start, end);
     if (!cut && tint.lanes) {
-      const p = [at(start, l[0]), at(start, r[0]), at(end, r[0]), at(end, l[0])],
-        [left, right] = tint.lanes;
-      batch.blend([p[0], p[1], p[2]], [left, right, right], tint.kind);
-      batch.blend([p[0], p[2], p[3]], [left, right, left], tint.kind);
+      const a = at(start, l[0], 0, QUAD[0]),
+        b = at(start, r[0], 0, QUAD[1]),
+        c = at(end, r[0], 0, QUAD[2]),
+        d = at(end, l[0], 0, QUAD[3]),
+        left = tint.lanes[0],
+        right = tint.lanes[1],
+        kind = tint.kind;
+      batch.corner(a, left[0], left[1], left[2], kind);
+      batch.corner(b, right[0], right[1], right[2], kind);
+      batch.corner(c, right[0], right[1], right[2], kind);
+      batch.corner(a, left[0], left[1], left[2], kind);
+      batch.corner(c, right[0], right[1], right[2], kind);
+      batch.corner(d, left[0], left[1], left[2], kind);
       return;
     }
     if (!cut) {
-      batch.quad(at(start, l[0], l[1]), at(start, r[0], r[1]), at(end, r[0], r[2]), at(end, l[0], l[2]), tint);
+      batch.quad(at(start, l[0], l[1], QUAD[0]), at(start, r[0], r[1], QUAD[1]), at(end, r[0], r[2], QUAD[2]), at(end, l[0], l[2], QUAD[3]), tint);
       return;
     }
     const k = (cut - start) / (end - start),

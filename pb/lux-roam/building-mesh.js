@@ -395,8 +395,10 @@ export function roofFaces(b, frame) {
 // ACT rings are in national metres relative to the building's base.
 // Triangulate concave roof planes, then close exposed gables and step walls.
 // Only edges without a neighbour can form an exposed side.
+const samePoint=(p,q)=>p[0]===q[0]&&p[1]===q[1]&&p[2]===q[2];
 function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
-  const edges=new Map();
+  // Points are compared as numbers: strings of them as keys were waste.
+  const edges=[];
   for(const ring of b.planes){
     const points=ring.map(([x,z,h])=>[x,frame.groundY+h,z]);
     const poly=points.map(p=>new THREE.Vector2(p[0],p[2]));
@@ -406,26 +408,27 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
     for(let i=0;i<points.length;i++){
       const p=points[i],q=points[(i+1)%points.length];
       if(Math.max(p[1],q[1])<frame.eaveY+.08)continue;
-      const key=p[0]<q[0]||p[0]===q[0]&&p[2]<q[2]?p+'|'+q:q+'|'+p;
-      if(edges.has(key))edges.delete(key);
-      else edges.set(key,[p,q]);
+      let seen=edges.length-1;
+      while(seen>=0){const [c,d]=edges[seen];if(samePoint(p,c)&&samePoint(q,d)||samePoint(p,d)&&samePoint(q,c))break;seen--;}
+      if(seen>=0)edges.splice(seen,1);
+      else edges.push([p,q]);
     }
   }
   // The window under the point of a gable needs both halves of it, in one plane and without rows of their own.
-  const halves=new Map(),away=([p,q])=>{const l=Math.hypot(q[0]-p[0],q[2]-p[2])||1;return [(q[0]-p[0])/l,(q[2]-p[2])/l];};
+  const halves=[],halvesAt=p=>halves.find(pair=>samePoint(pair[0][0],p)),away=([p,q])=>{const l=Math.hypot(q[0]-p[0],q[2]-p[2])||1;return [(q[0]-p[0])/l,(q[2]-p[2])/l];};
   const falling=([a,b])=>a[1]>b[1]?[a,b]:[b,a];
   const rise=([p,q])=>p[1]-Math.max(q[1],frame.eaveY),rows=q=>q[1]-frame.ref-frame.facadeH>TALL;
-  for(const edge of edges.values()){
-    const half=falling(edge),key=half[0]+'';
-    if(halves.has(key))halves.get(key).push(half);else halves.set(key,[half]);
+  for(const edge of edges){
+    const half=falling(edge),pair=halvesAt(half[0]);
+    if(pair)pair.push(half);else halves.push([half]);
   }
   const hasAttic=(half)=>{
-    const pair=halves.get(half[0]+'');
+    const pair=halvesAt(half[0]);
     if(pair.length!==2||pair.some(h=>rows(h[1])||rise(h)<ATTIC))return false;
     const [s,t]=pair.map(away);
     return s[0]*t[0]+s[1]*t[1]<-0.98;
   };
-  for(const [a,b] of edges.values()){
+  for(const [a,b] of edges){
     const width=Math.hypot(a[0]-b[0],a[2]-b[2]);
     if(width<.05)continue;
     const low=frame.eaveY-.06, bottom=p=>[p[0],low,p[2]];
@@ -517,19 +520,29 @@ function gableWalls(b, { edges, eaveY, groundY, ref }) {
     raised = new Map(),
     found = { gables, raised };
   if (!b.planes) return found;
-  const high = b.planes.flat().filter((p) => groundY + p[2] > eaveY + 0.7);
-  for (const [i, e] of edges.entries()) {
+  // Plain loops: lists and filters for every house and wall were 77 MB of waste on a jump.
+  const high = [];
+  for (const ring of b.planes) for (const p of ring) if (groundY + p[2] > eaveY + 0.7) high.push(p);
+  if (!high.length) return found;
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
     if (e.skip) continue;
     const dx = (e.bx - e.ax) / e.len,
       dz = (e.bz - e.az) / e.len;
-    const over = ([x, z]) => {
-      const u = (x - e.ax) * dx + (z - e.az) * dz;
-      return u > -0.3 && u < e.len + 0.3 && Math.abs((x - e.ax) * dz - (z - e.az) * dx) < 0.45;
-    };
-    if (!high.some(over)) continue;
+    let over = false,
+      at0 = -Infinity,
+      at1 = -Infinity;
+    for (const p of high) {
+      const x = p[0],
+        z = p[1],
+        u = (x - e.ax) * dx + (z - e.az) * dz,
+        rise = groundY + p[2] - ref;
+      over ||= u > -0.3 && u < e.len + 0.3 && Math.abs((x - e.ax) * dz - (z - e.az) * dx) < 0.45;
+      if (Math.hypot(x - e.ax, z - e.az) < NEAR_CORNER) at0 = Math.max(at0, rise);
+      if (Math.hypot(x - e.bx, z - e.bz) < NEAR_CORNER) at1 = Math.max(at1, rise);
+    }
+    if (!over) continue;
     gables.add(i);
-    const [at0, at1] = [[e.ax, e.az], [e.bx, e.bz]].map(([x, z]) =>
-      Math.max(...high.filter((p) => Math.hypot(p[0] - x, p[1] - z) < NEAR_CORNER).map((p) => groundY + p[2] - ref)));
     if (Math.abs(at0 - at1) < 0.5) raised.set(i, { eave: Math.min(at0, at1) });
   }
   return found;

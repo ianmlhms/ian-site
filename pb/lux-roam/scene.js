@@ -230,13 +230,12 @@ export function landscape(scene, world, day) {
         const X = x + i * step,
           Z = z + j * step,
           Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1,
-          { wet, land } = corner(classAt, X, Z),
-          k = light(X, Z),
+          { wet, tint } = corner(classAt, X, Z, light(X, Z)),
           rail = world.rails.near(X, Z);
         // Railway land is only paved level with the track, not down a bank.
         const paved = !detail || (rail && rail.y - Y > 1) ? -1 : pavedDepth(site, X, Z);
         const gravel = rail ? GRAVEL_WIDE - rail.dist : -4;
-        rows[j].push({ p: [X, Y - 0.095, Z], wet, paved, gravel, tint: land.map((v) => Math.min(255, v * k)) });
+        rows[j].push({ p: [X, Y - 0.095, Z], wet, paved, gravel, tint });
       }
     }
     // The slope at a tunnel mouth passes the driving space. Leave a hole there.
@@ -262,26 +261,38 @@ export function landscape(scene, world, day) {
       return [x, Math.min(y, Math.max(y - 50, ...roofs)), z];
     };
     const roofed = mask ? canopy(batch, classAt, world, x, z, around, light, forestAt) : () => false;
+    // One function for all cells of the tile: a new one for each of 2,500 was waste.
+    let oldTown, lot, railside;
+    const paint = (whole) => {
+      const stones = railside ? clip(whole, 'gravel', 0, true) : null,
+        r = stones?.length ? clip(whole, 'gravel', 0, false) : whole;
+      if (stones) for (let k = 2; k < stones.length; k++) batch.tri(stones[0].p, stones[k - 1].p, stones[k].p, GRAVEL);
+      if (!r.length) return;
+      if (oldTown) {
+        for (let k = 2; k < r.length; k++) batch.tri(r[0].p, r[k - 1].p, r[k].p, lot ? CAR_PARK : PAVING);
+        return;
+      }
+      const part = clip(r, 'paved', 0, true);
+      for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, lot ? CAR_PARK : PAVING);
+      paintCell(batch, part.length ? clip(r, 'paved', 0, false) : r);
+    };
     for (let j = 1; j <= n; j++)
       for (let i = 1; i <= n; i++) {
         const X = x + i * step,
           Z = z + j * step,
           c = classAt(X - step / 2, Z - step / 2);
-        const ring = [rows[j - 1][i - 1], rows[j][i - 1], rows[j][i], rows[j - 1][i]],
-          square = ring.reduce((sum, v) => sum + v.paved, 0) > 0;
+        const p = rows[j - 1][i - 1],
+          q = rows[j][i - 1],
+          r = rows[j][i],
+          s = rows[j - 1][i],
+          square = p.paved + q.paved + r.paved + s.paved > 0;
+        const ring = [p, q, r, s];
         // At a river the ground follows the bank, not the squares of the paving.
-        const oldTown = innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet > 0.2);
-        const lot = square && site.paved.some((m) => m.park && insidePoly(m.poly, X - step / 2, Z - step / 2));
-        const railside = ring.some((v) => v.gravel > 0);
-        lay(ring, (whole) => {
-          const stones = railside ? clip(whole, 'gravel', 0, true) : [],
-            r = stones.length ? clip(whole, 'gravel', 0, false) : whole;
-          for (let k = 2; k < stones.length; k++) batch.tri(stones[0].p, stones[k - 1].p, stones[k].p, GRAVEL);
-          if (!r.length) return;
-          const part = oldTown ? r : clip(r, 'paved', 0, true);
-          for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, lot ? CAR_PARK : PAVING);
-          if (!oldTown) paintCell(batch, part.length ? clip(r, 'paved', 0, false) : r);
-        });
+        oldTown = innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !(p.wet > 0.2 || q.wet > 0.2 || r.wet > 0.2 || s.wet > 0.2);
+        lot = false;
+        if (square) for (const m of site.paved) lot ||= m.park && insidePoly(m.poly, X - step / 2, Z - step / 2);
+        railside = p.gravel > 0 || q.gravel > 0 || r.gravel > 0 || s.gravel > 0;
+        lay(ring, paint);
         if (!detail || square || oldTown) continue;
         // Vineyard rows follow the slope of individual OSM parcels.
         if (c === 7) {
