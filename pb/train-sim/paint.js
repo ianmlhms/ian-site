@@ -6,7 +6,8 @@
  *   TS.paint.ground(material)                        painted ground seen from close by: slab joints, asphalt grain, grass, chosen by the colour underneath
  *   TS.paint.mirror(material, share, upOnly)         plain glass and rail heads mirror the sky
  *   TS.paint.house()                                 house fronts from four numbers per vertex (aWall, aHouse): windows with depth, shutters, doors, shops, balconies
- * All of them return the material.  At quality 'low' (TS.paint.setQuality) the additions are left out or cut down. */
+ *   TS.paint.stones(ctx, w, h, seed)                 crushed stone on a canvas (the ballast of every track)
+ * The material functions return the material.  At quality 'low' (TS.paint.setQuality) the additions are left out or cut down. */
 (function () {
   'use strict';
   const TS = (window.TS = window.TS || {});
@@ -52,9 +53,28 @@
     }
     noiseTex = new T.DataTexture(data, n, n, T.RGBAFormat, T.UnsignedByteType);
     noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping;
-    noiseTex.magFilter = T.LinearFilter; noiseTex.minFilter = T.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true; noiseTex.anisotropy = 4;
+    noiseTex.magFilter = T.LinearFilter; noiseTex.minFilter = T.LinearMipmapLinearFilter; noiseTex.generateMipmaps = true;
     noiseTex.needsUpdate = true;
     return noiseTex;
+  }
+
+  /* crushed stone, one stone = 4 to 7 cm (at about 170 px per metre): each with its own grey, a light upper edge and its shade below; drawn again over the border, so the tile has no seam */
+  function stones(ctx, w, h, seed) {
+    const rnd = mulberry(seed);
+    const tones = ['#8f8b84', '#a39e94', '#7b7770', '#989083', '#6b6862', '#b0aa9e', '#877a6b'];
+    ctx.fillStyle = '#5d5953';
+    ctx.fillRect(0, 0, w, h);
+    const step = Math.sqrt(w * h) / 57;
+    for (let gy = 0; gy < h; gy += step) for (let gx = 0; gx < w; gx += step) {
+      const x = gx + rnd() * step; const y = gy + rnd() * step;
+      const rx = step * (0.45 + rnd() * 0.4); const ry = rx * (0.6 + rnd() * 0.35); const turn = rnd() * 3.14;
+      const tone = tones[Math.floor(rnd() * tones.length)];
+      const wrapX = x < 10 ? [0, w] : x > w - 10 ? [0, -w] : [0]; const wrapY = y < 10 ? [0, h] : y > h - 10 ? [0, -h] : [0];
+      wrapX.forEach((ox) => wrapY.forEach((oy) => {
+        const blob = (dx, dy, k, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x + ox + dx, y + oy + dy, rx * k, ry * k, turn, 0, 6.3); ctx.fill(); };
+        blob(1.2, 1.6, 1, 'rgba(24,22,20,0.42)'); blob(0, 0, 1, tone); blob(-0.8, -1, 0.6, 'rgba(255,250,238,0.16)');
+      }));
+    }
   }
 
   /* ---------------------------------------------------------------- shared shader parts */
@@ -95,11 +115,9 @@
     }`;
   const TONE = `
     vec3 paintTone(vec2 q, bool up) {
-      float soft = texture2D(uPaint, q * 0.11).r - 0.5;
-      float wide = texture2D(uPaint, q * 0.021 + 0.3).b - 0.5;
-      float grain = texture2D(uPaint, q * 1.3).g - 0.5;
+      vec4 near = texture2D(uPaint, q * 0.9); vec4 far = texture2D(uPaint, q * 0.023 + 0.3);
       float run = up ? 0.0 : smoothstep(0.5, 0.78, texture2D(uPaint, vec2(q.x * 0.31, q.y * 0.017)).r);
-      return (1.0 + 0.22 * soft + 0.26 * wide + 0.13 * grain - 0.15 * run) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.03), wide + 0.5);
+      return (1.0 + 0.2 * (far.r - 0.5) + 0.26 * (far.b - 0.5) + 0.14 * (near.g - 0.5) + 0.06 * (near.r - 0.5) - 0.15 * run) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.03), far.b);
     }`;
 
   /* the materials of infra.js live as long as the page: a change of quality compiles them again */
@@ -348,5 +366,5 @@
     }, true);
   }
 
-  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house });
+  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house, stones });
 })();

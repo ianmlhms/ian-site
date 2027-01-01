@@ -93,26 +93,8 @@
       ctx.fillRect(rnd() * w, rnd() * h, s, s * (0.5 + rnd()));
     }
   }
-  /* crushed stone, one stone = 4 to 7 cm (512 px = 3 m): each with its own grey, a light upper edge and its shade below; drawn again over the border, so the tile has no seam */
-  function paintStones(ctx, w, h, seed) {
-    const rnd = mulberry(seed);
-    const tones = ['#8f8b84', '#a39e94', '#7b7770', '#989083', '#6b6862', '#b0aa9e', '#877a6b'];
-    ctx.fillStyle = '#4d4944';
-    ctx.fillRect(0, 0, w, h);
-    const step = 9;
-    for (let gy = 0; gy < h; gy += step) for (let gx = 0; gx < w; gx += step) {
-      const x = gx + rnd() * step; const y = gy + rnd() * step;
-      const rx = 4 + rnd() * 3.6; const ry = rx * (0.6 + rnd() * 0.35); const turn = rnd() * 3.14;
-      const tone = tones[Math.floor(rnd() * tones.length)];
-      const wrapX = x < 10 ? [0, w] : x > w - 10 ? [0, -w] : [0]; const wrapY = y < 10 ? [0, h] : y > h - 10 ? [0, -h] : [0];
-      wrapX.forEach((ox) => wrapY.forEach((oy) => {
-        const blob = (dx, dy, k, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x + ox + dx, y + oy + dy, rx * k, ry * k, turn, 0, 6.3); ctx.fill(); };
-        blob(1.2, 1.6, 1, 'rgba(20,18,16,0.6)'); blob(0, 0, 1, tone); blob(-0.8, -1, 0.6, 'rgba(255,250,238,0.22)');
-      }));
-    }
-  }
   const tex = {
-    ballast: () => canvasTex('ballast', 512, 512, (c, w, h) => paintStones(c, w, h, 7)),
+    ballast: () => canvasTex('ballast', 512, 512, (c, w, h) => TS.paint.stones(c, w, h, 7)),
     concrete: () => canvasTex('concrete', 256, 256, (c, w, h) => {
       // one formwork panel: soft stains, a joint round it, the four holes of the ties
       speckle(c, w, h, '#a4a29d', 60, 2600, 2);
@@ -1866,6 +1848,31 @@
     batch.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), nrm, WHITE, uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
 
+  /* left half: departures on the blue information pillars (INFO_UV.screen), right half: the timetable case of a platform (INFO_UV.posters); lines and blocks, no readable text */
+  const INFO_UV = { screen: [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], posters: [[0.5, 0], [1, 0], [1, 1], [0.5, 1]] };
+  const infoScreen = () => M.sign('infoscreen', canvasTex('infoscreen', 256, 256, (c, w2, h) => {
+    const rnd = mulberry(61);
+    const w = w2 / 2;
+    c.fillStyle = '#123a86'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#0c2a66'; c.fillRect(0, 0, w, 40);
+    c.fillStyle = '#f4f6fa'; c.beginPath(); c.arc(20, 20, 11, 0, 6.3); c.fill(); c.fillRect(40, 14, 62, 5); c.fillRect(40, 23, 40, 4);
+    for (let k = 0; k < 9; k++) {
+      const y = 50 + k * 20;
+      c.fillStyle = k % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.13)'; c.fillRect(4, y, w - 8, 18);
+      c.fillStyle = '#f2c94c'; c.fillRect(9, y + 6, 18, 6);
+      c.fillStyle = '#e9eef7'; c.fillRect(34, y + 6, 24 + rnd() * 42, 6); c.fillRect(w - 18, y + 6, 8, 6);
+    }
+    c.strokeStyle = '#8f99a6'; c.lineWidth = 5; c.strokeRect(0, 0, w, h);
+    c.fillStyle = '#1b3c66'; c.fillRect(w, 0, w, h);
+    c.fillStyle = '#f4f6fa'; c.fillRect(w + 12, 12, 70, 8);
+    [[10, 32, '#f3ecd0'], [68, 32, '#f6f5f0'], [10, 142, '#f6f5f0'], [68, 142, '#e7eef2']].forEach(([x, y, paper], n) => {
+      c.fillStyle = paper; c.fillRect(w + x, y, 50, 102);
+      c.fillStyle = ['#c9a227', '#b4232b', '#1d4f94', '#3d7a4a'][n]; c.fillRect(w + x, y, 50, 11);
+      c.fillStyle = 'rgba(40,44,52,0.6)';
+      for (let k = 0; k < 15; k++) { c.fillRect(w + x + 4, y + 17 + k * 5.5, 8, 2); c.fillRect(w + x + 16, y + 17 + k * 5.5, 10 + rnd() * 20, 2); }
+    });
+  }, { clampU: true, clampV: true }));
+
   function clockMat() {
     const t = new Date();
     return mat('clockm' + t.getHours() + ':' + t.getMinutes(), () => new T.MeshStandardMaterial({ map: clockTexture(), alphaTest: 0.5, vertexColors: true, roughness: 0.5 }));
@@ -1989,6 +1996,8 @@
       for (let i = 0; i <= cols; i++) {
         const z = cz - canopyLen / 2 + (i * canopyLen) / cols;
         vc.box(colX, H + (roofH - H) / 2, z, 0.18, roofH - H, 0.18, col('#7f868b'));
+        vc.box(pf(edge + (isTram ? 1.4 : W / 2 + 0.2)), roofH - 0.08, z, roofW - 0.3, 0.22, 0.12, col('#6d757b'), 0, 0, sx * 0.05);       // a beam over every column
+        for (let k = 1; !isTram && k < 4 && i < cols; k++) vc.box(pf(edge + W / 2 + 0.2), roofH - 0.01, z + (k * canopyLen) / cols / 4, roofW - 0.3, 0.09, 0.07, col('#8b9297'), 0, 0, sx * 0.05);
         glow.box(pf(edge + (isTram ? 1.2 : W / 2)), roofH - 0.12, z + canopyLen / cols / 2, 0.6, 0.05, 0.3, col('#fff3d0'));
       }
       if (isTram && pinfo.kind !== 'island') {
@@ -2010,7 +2019,11 @@
     if (!isTram && furniture) {
       for (let z = cz - canopyLen / 2 + 9; z < cz + canopyLen / 2; z += 24) {
         vc.cyl(pf(edge + W - 0.5), H + 0.38, z, 0.22, 0.76, col('#3b5a47'));
-        vc.box(colX, H + 1.5, z + 1.2, 0.04, 1.3, 0.8, col('#1d3555'));
+        // timetable case on two legs
+        const steel = col('#3a4046');
+        [0.75, 1.75].forEach((dz) => vc.box(colX, H + 1.1, z + dz, 0.07, 2.2, 0.07, steel));
+        vc.box(colX, H + 1.5, z + 1.25, 0.08, 1.24, 1.04, steel);
+        [-1, 1].forEach((d) => textQuad(sets.get('infoscreen', infoScreen), [colX + d * 0.045, H + 1.5, z + 1.25], 0.92, 1.12, [d, 0, 0], [0, 0, -d], [0, 1, 0], INFO_UV.posters));
       }
     }
     // clocks (double faced)
@@ -2053,7 +2066,7 @@
           T, THREE: T, sets, M, mat, col, shade, WHITE, FORM_Y, hashStr, q, st, idx, track, isTram, opposite: oppPlat, variant,
           sx, pf, spot, place, curved, H, W, edge, L, sMid, zA, zB, zOf, gapX: edge + W + 3.2, extra, helpers: null,
         };
-        api.helpers = Object.assign({ addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
+        api.helpers = Object.assign({ addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
           isTram ? {} : railHelpers(api), isTram ? {} : bridgeHelpers(api));
         /* A model that is written in the frame of the station PATCH (physical world, forward direction: `physical: true` in its reg()) is built as seen from the forward
            service, then rotated half a turn about the station's vertical axis when the track runs the other way (x -> -x, z -> -z), so it stands where the real thing
@@ -2134,24 +2147,14 @@
   const SECOND_ST_LAT = -4.5;
   const RAIL_LITE = [[-0.034, 0], [0.034, 0], [0.036, -0.03], [0.0095, -0.12], [0.075, -0.17], [-0.075, -0.17], [-0.0095, -0.12], [-0.036, -0.03]];
   const RAIL_LITE_COLORS = ['#d9dadb', '#a08c7a', '#765c48', '#6f5542', '#6a5140', '#6f5542', '#765c48', '#a08c7a'].map(col);
-  const railBedTex = () => canvasTex('railbed2', 256, 256, (c, w, h) => {
-    speckle(c, w, h, '#85837f', 150, 3400, 4);
-    const rnd = mulberry(5);
-    for (let i = 0; i < 380; i++) {
-      c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '40,38,36' : '200,196,188') + ',0.32)';
-      c.beginPath();
-      c.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 1 + rnd() * 2, rnd() * 3, 0, 6.3);
-      c.fill();
-    }
-    // four sleepers per 2.4 m tile (0.6 m pitch), 2.6 m long, centred in a 5.6 m wide tile (plain ballast either side, repeats sideways)
+  const railBedTex = () => canvasTex('railbed2', 512, 256, (c, w, h) => {
+    // a 5.6 m x 2.4 m tile: four sleepers 2.6 m long (0.6 m pitch), plain ballast either side
+    TS.paint.stones(c, w, h, 5);
     for (let k = 0; k < 4; k++) {
-      const y = k * 64 + 18;
-      c.fillStyle = '#6a645c';
-      c.fillRect(w * 0.2679, y, w * 0.4643, 26);
-      c.fillStyle = 'rgba(255,255,255,0.10)';
-      c.fillRect(w * 0.2679, y, w * 0.4643, 3);
-      c.fillStyle = 'rgba(0,0,0,0.25)';
-      c.fillRect(w * 0.2679, y + 23, w * 0.4643, 3);
+      const y = k * 64 + 18; const x = w * 0.2679; const sw = w * 0.4643;
+      c.fillStyle = 'rgba(20,18,16,0.5)'; c.fillRect(x, y, sw, 29);
+      c.fillStyle = ['#8b867c', '#827d73', '#918b80', '#7d786f'][k]; c.fillRect(x, y, sw, 26);
+      c.fillStyle = 'rgba(255,250,240,0.2)'; c.fillRect(x, y, sw, 3);
     }
   });
   const railBedMat = () => mat('railbed2', () => new T.MeshStandardMaterial({ map: railBedTex(), vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }));

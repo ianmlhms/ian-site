@@ -961,7 +961,8 @@
   // CFL blue totem (information pylon) and blue 'Voie' board
   function totem(k, lat, z) {
     k.box(k.vc, lat, k.H + 1.2, z, 0.5, 2.4, 0.3, k.col('#1d4f94'));
-    k.box(k.vc, lat, k.H + 1.6, z, 0.4, 0.9, 0.32, k.col('#0f2547'));
+    const b = k.sets.get('infoscreen', k.helpers.infoScreen);
+    [-1, 1].forEach((d) => k.helpers.textQuad(b, [k.pf(lat), k.H + 1.55, z + d * 0.156], 0.44, 0.88, [0, 0, d], [d, 0, 0], [0, 1, 0], k.helpers.INFO_UV.screen));
     k.box(k.vc, lat, k.H + 2.35, z, 0.5, 0.12, 0.34, k.col('#b4232b'));
   }
   function voieBoard(k, label, lat, z, y) {

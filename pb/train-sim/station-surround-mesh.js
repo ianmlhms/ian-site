@@ -29,6 +29,9 @@
     brick: ['#8f4433', '#9c5340', '#7d3b2e', '#a5604a'],
     hall: ['#b9bdbe', '#a9afb2', '#c6c2b6', '#8f9a9f', '#aeb5a8', '#9fabb5'],
   };
+  const STATION_HALF_W = 8;         // furniture closer to the player's track than this belongs to the platforms
+  const RAIL_CLEAR = 3;
+  const STEPPED_W = 9;
   const MAX_BASEMENT = 0.45;        // a building sunk into a slope: at most this share of its height may lie under the ground line of the facade
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -234,7 +237,7 @@
     }
     return canvasTexture('surf:roof:' + kind, 128, 128, (c, w, h) => {
       const r = mulberry(hashStr(kind));
-      const base = { slate: '#6b7078', tile: '#9a5b45', flat: '#8c8f93', zinc: '#a6adb3' }[kind];
+      const base = { slate: '#6b7078', tile: '#8a5a4a', flat: '#8c8f93', zinc: '#a6adb3' }[kind];
       c.fillStyle = base; c.fillRect(0, 0, w, h);
       if (kind === 'slate' || kind === 'tile') {
         // staggered rows of 0.2 m, every stone its own tone, a dark line where the next row lies on it (the tile is 2.4 m wide)
@@ -387,6 +390,8 @@
       stats.tris += mb.i.length / 3;
     }
 
+    const platformRings = (data.platforms || []).map((pl) => pl.ring).filter((r) => r && r.length > 2);
+    const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; };
     /* ---- buildings */
     {
       const wmb = new WallMB(); const roofs = {};
@@ -398,9 +403,14 @@
       const drawStationBuilding = !!(stationSpec && stationSpec.osm) || !!TS.debugStationLod2;   // TS.debugStationLod2 (scripts/zuch/station_top.mjs): the LOD2 station building next to the photo model, to check its side and position
       /* an OSM platform roof (building=roof / canopy, tagged 'commercial' by the LOD2 pass) lies ON a platform polygon: drawn as a house it is a 250 m long wall of windows along the platform.  The
          stations draw their own canopies (infra.js, the photo models, stations-osm.js), so a building whose centre is inside a platform polygon is not drawn (W2c, 26 Oct 2026). */
-      const platformRings = (data.platforms || []).map((pl) => pl.ring).filter((r) => r && r.length > 2);
-      const inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > z) !== (r[j][1] > z) && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; };
       const onPlatform = (b) => { if (!b.ground || b.ground.length < 3 || !platformRings.length) return false; const mx = b.ground.reduce((a, p) => a + p[0], 0) / b.ground.length; const mz = b.ground.reduce((a, p) => a + p[1], 0) / b.ground.length; return platformRings.some((r) => inRing(r, mx, mz)); };
+      /* the height of the windows of a wall: its lowest upper corner (the eaves), or the top of its main part if only a small part of the wall ends lower */
+      const stepTop = (ring, hx, hz, corners, width) => {
+        const low = Math.min(...corners);
+        if (width < STEPPED_W) return low;
+        const spanAt = (y) => { const cut = []; ring.forEach((a, k) => { const c = ring[(k + 1) % ring.length]; if ((a[1] > y) !== (c[1] > y)) { const t = (y - a[1]) / (c[1] - a[1]); cut.push((a[0] + (c[0] - a[0]) * t) * hx + (a[2] + (c[2] - a[2]) * t) * hz); } }); cut.sort((u, v) => u - v); let sum = 0; for (let k = 0; k + 1 < cut.length; k += 2) sum += cut[k + 1] - cut[k]; return sum; };
+        return corners.reduce((best, y) => (y > best && spanAt(y - 0.2) > width * 0.62 ? y : best), low);
+      };
       (data.buildings || []).forEach((b, bi) => {
         if (b.station) {
           /* the real station building from its LOD2 faces, painted from the station's style (station-building.js); without a style the station model draws it */
@@ -448,7 +458,7 @@
           // a wall that starts on a roof (dormer, tower) counts its storeys from its own foot; a gable has its eaves at its lowest corner
           const upper = ymin > footY + 2.2; const foot = upper ? ymin : footY;
           const corners = ring.filter((p) => p[1] > Math.min(ymax, ymin + 0.6)).map((p) => p[1]);
-          const eave = (corners.length ? Math.min(...corners) : ymax) - foot;
+          const eave = (corners.length ? stepTop(ring, hx, hz, corners, pmax - pmin) : ymax) - foot;
           const ids = ring.map((p) => {
             const w = world(p[0], p[2]);
             const rn = rotN(p[2], nxn, nzn);
@@ -595,14 +605,22 @@
     {
       const mb = new MB();
       const gy = (x, z) => { const w = world(x, z); return { w, y: track.terrainHeightAt(w.x, w.z) }; };
+      /* what stands on a platform or beside the running track is drawn by the station itself: from the patch it would stand on the terrain under the slab, a roof lying on the paving or across the rails */
+      const ofStation = (p) => Math.abs(p.x) < STATION_HALF_W || platformRings.some((r) => inRing(r, p.x, p.z))
+        || (data.rails || []).some((r) => r.pts && r.pts.some((a, i) => { const b = r.pts[i + 1]; if (!b) return false; const dx = b[0] - a[0]; const dz = b[1] - a[1]; const t = clamp(((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(p.x - a[0] - dx * t, p.z - a[1] - dz * t) < RAIL_CLEAR; }));
       (data.poi || []).forEach((p) => {
-        if (Math.abs(p.x) > stripW - 6) return;
+        if (Math.abs(p.x) > stripW - 6 || ofStation(p)) return;
         const { w, y } = gy(p.x, p.z);
-        if (p.t === 'bench') { mb.box(w.x, y + 0.45, w.z, 1.6, 0.08, 0.5, [0.45, 0.32, 0.2]); mb.box(w.x, y + 0.75, w.z - 0.2, 1.6, 0.4, 0.06, [0.45, 0.32, 0.2]); }
+        if (p.t === 'bench') { mb.box(w.x, y + 0.2, w.z, 1.3, 0.42, 0.08, [0.13, 0.15, 0.17]); mb.box(w.x, y + 0.45, w.z, 1.6, 0.08, 0.5, [0.45, 0.32, 0.2]); mb.box(w.x, y + 0.75, w.z - 0.2, 1.6, 0.4, 0.06, [0.45, 0.32, 0.2]); }
         else if (p.t === 'lamp') { mb.box(w.x, y + 2.8, w.z, 0.12, 5.6, 0.12, [0.45, 0.47, 0.5]); mb.box(w.x + 0.4, y + 5.6, w.z, 1.0, 0.1, 0.28, [0.4, 0.42, 0.45]); }
         else if (p.t === 'bin') mb.box(w.x, y + 0.5, w.z, 0.45, 1.0, 0.45, [0.2, 0.32, 0.22]);
         else if (p.t === 'bus_stop') { mb.box(w.x, y + 1.3, w.z, 0.1, 2.6, 0.1, [0.85, 0.8, 0.1]); mb.box(w.x, y + 2.35, w.z, 0.5, 0.5, 0.08, [0.1, 0.45, 0.2]); }
-        else if (p.t === 'shelter') { mb.box(w.x, y + 1.3, w.z, 3.2, 0.12, 1.6, [0.4, 0.43, 0.46]); [[-1.5, -0.7], [1.5, -0.7], [-1.5, 0.7], [1.5, 0.7]].forEach(([dx, dz]) => mb.box(w.x + dx, y + 0.65, w.z + dz, 0.08, 1.3, 0.08, [0.4, 0.43, 0.46])); }
+        else if (p.t === 'shelter') {
+          const steel = [0.13, 0.15, 0.17]; const pane = [0.42, 0.52, 0.56];
+          mb.box(w.x, y + 2.45, w.z, 3.6, 0.12, 1.8, [0.3, 0.33, 0.36]); mb.box(w.x, y + 1.25, w.z - 0.7, 3.1, 1.9, 0.05, pane); mb.box(w.x - 1.55, y + 1.25, w.z - 0.2, 0.05, 1.9, 1.0, pane);
+          [[-1.55, -0.7], [1.55, -0.7], [-1.55, 0.7], [1.55, 0.7]].forEach(([dx, dz]) => mb.box(w.x + dx, y + 1.2, w.z + dz, 0.09, 2.4, 0.09, steel));
+          mb.box(w.x + 0.2, y + 0.48, w.z - 0.42, 2.2, 0.07, 0.4, [0.3, 0.18, 0.1]); mb.box(w.x + 0.2, y + 0.22, w.z - 0.42, 1.8, 0.44, 0.08, steel);
+        }
         else if (p.t === 'bike_parking') mb.box(w.x, y + 0.45, w.z, 2.4, 0.9, 0.3, [0.6, 0.62, 0.65]);
         else if (p.t === 'ticket') mb.box(w.x, y + 1.0, w.z, 0.6, 2.0, 0.5, [0.69, 0.16, 0.43]);
       });

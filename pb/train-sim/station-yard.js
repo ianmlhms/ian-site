@@ -45,16 +45,14 @@
     texCache.set(key, t);
     return t;
   }
-  const ballastTexture = () => canvasTexture('yard:ballast', 128, 128, (c, w, h) => {
-    const r = mulberry(11);
-    c.fillStyle = '#7c7a76'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const v = 90 + r() * 80; c.fillStyle = 'rgba(' + v + ',' + v + ',' + (v - 4) + ',0.55)'; c.fillRect(r() * w, r() * h, 2, 2); }
+  const ballastTexture = () => canvasTexture('yard:ballast', 512, 256, (c, w, h) => {
+    TS.paint.stones(c, w, h, 11);
     // four concrete sleepers across the 2.6 m repeat, 2.6 m long (the strip is 3.5 m wide)
     for (let k = 0; k < 4; k++) {
-      const y = (k + 0.5) * (h / 4) - 5;
-      c.fillStyle = '#9a9892'; c.fillRect(w * 0.13, y, w * 0.74, 10);
-      c.fillStyle = 'rgba(40,40,40,0.35)'; c.fillRect(w * 0.13, y + 8, w * 0.74, 2);
-      c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(w * 0.13, y, w * 0.74, 2);
+      const y = (k + 0.5) * (h / 4) - 12; const x = w * 0.13; const sw = w * 0.74;
+      c.fillStyle = 'rgba(20,18,16,0.5)'; c.fillRect(x, y, sw, 27);
+      c.fillStyle = ['#a19c91', '#98938a', '#a7a196', '#918c83'][k]; c.fillRect(x, y, sw, 24);
+      c.fillStyle = 'rgba(255,250,240,0.2)'; c.fillRect(x, y, sw, 3);
     }
   });
   const paverTexture = () => canvasTexture('yard:pavers', 128, 128, (c, w, h) => {
@@ -156,7 +154,7 @@
     /* ---- tracks */
     {
       const bed = new MB(); const rails = new MB(); const wireLines = [];
-      const BED_COL = [1, 1, 1]; const SHOULDER = [0.7, 0.68, 0.64]; const RAIL_COL = [0.5, 0.46, 0.42]; const RAIL_TOP = [0.62, 0.6, 0.58];
+      const BED_COL = [1, 1, 1]; const SHOULDER = [0.9, 0.88, 0.84]; const RAIL_COL = [0.19, 0.11, 0.065]; const RAIL_TOP = [0.6, 0.58, 0.56];
       let n = 0;
       (data.rails || []).forEach((r, ri) => {
         if (r.kind === 'tram' || !r.pts || r.pts.length < 2) return;
@@ -167,8 +165,8 @@
         const lift = 0.002 * (ri % 8);
         // ballast: flat top with sleepers, shoulders sloping to the ground
         ribbon(bed, rows, BED_HALF_TOP, -BED_HALF_TOP, BED_TOP + lift, BED_TOP + lift, BED_COL, BED_COL, 0, 1, 1);
-        ribbon(bed, rows.map((q) => Object.assign({}, q, { v: 0.5 })), BED_HALF_BASE, BED_HALF_TOP, 0.02, BED_TOP + lift - 0.01, SHOULDER, SHOULDER, 0.5, 0.5, 1);
-        ribbon(bed, rows.map((q) => Object.assign({}, q, { v: 0.5 })), -BED_HALF_TOP, -BED_HALF_BASE, BED_TOP + lift - 0.01, 0.02, SHOULDER, SHOULDER, 0.5, 0.5, 1);
+        ribbon(bed, rows, BED_HALF_BASE, BED_HALF_TOP, 0.02, BED_TOP + lift - 0.01, SHOULDER, SHOULDER, 0, 0.12, 1);
+        ribbon(bed, rows, -BED_HALF_TOP, -BED_HALF_BASE, BED_TOP + lift - 0.01, 0.02, SHOULDER, SHOULDER, 0.12, 0, 1);
         // rails: a head ribbon (top) and the two flanks
         [-GAUGE_HALF, GAUGE_HALF].forEach((side) => {
           const y0 = BED_TOP + lift; const y1 = RAIL_HEAD + lift;
@@ -185,7 +183,7 @@
         const m = mat(new T.MeshLambertMaterial({ map: ballastTexture(), vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         add(new T.Mesh(bed.geometry(), m));
       }
-      if (!rails.empty) add(new T.Mesh(rails.geometry(), mat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))));
+      if (!rails.empty) add(new T.Mesh(rails.geometry(), mat(TS.paint.mirror(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.3, true))));
       if (wireLines.length) {
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(wireLines, 3));
         const l = new T.LineSegments(g, mat(new T.LineBasicMaterial({ color: 0x2c2f33 })));

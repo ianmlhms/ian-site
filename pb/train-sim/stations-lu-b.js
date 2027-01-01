@@ -430,10 +430,10 @@
     }
     // CFL blue passenger info totem (stainless foot + blue screen), faces the track
     function totem(l, z) {
-      const b = sets.get('lubtotemscreen', () => api.mat('lub:totemscreen', () => new T.MeshStandardMaterial({ color: 0x1a3fa6, emissive: new T.Color(0x0d2670), emissiveIntensity: 0.9, roughness: 0.3, vertexColors: true })));
+      const b = sets.get('infoscreen', helpers.infoScreen);
       vc.box(X(l), H + 0.5, z, 0.6, 1.0, 0.9, col('#b9bec2'));
       vc.box(X(l), H + 1.65, z, 0.28, 1.4, 0.8, col('#1d3a8a'));
-      b.box(X(l) - sx * 0.15, H + 1.7, z, 0.04, 1.15, 0.64, WHITE);
+      textQuad(b, [X(l) - sx * 0.16, H + 1.68, z], 0.66, 1.2, [-sx, 0, 0], [0, 0, sx], [0, 1, 0], helpers.INFO_UV.screen);
     }
     function sign(l, z, label, kind) {
       const key = 'lublbl:' + label + ':' + (kind || 'blue');
