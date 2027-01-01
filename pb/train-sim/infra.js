@@ -370,6 +370,7 @@
     steel: () => mat('steel', () => TS.paint.mirror(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), 0.55, true)),
     glow: () => mat('glow', () => new T.MeshBasicMaterial({ vertexColors: true })),
     tex: (key, texture, extra) => mat('tex:' + key, () => new T.MeshStandardMaterial(Object.assign({ map: texture, vertexColors: true, roughness: 0.9, metalness: 0.02 }, extra || {}))),
+    ceiling: () => mat('ceiling', () => TS.paint.soffit(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: new T.Color(0x3c3d3e) }))),
     lining: () => mat('lining', () => new T.MeshStandardMaterial({ vertexColors: true, map: tex.lining(), emissive: new T.Color(0x3a342c), emissiveMap: tex.lining(), roughness: 0.95, metalness: 0 })),
     glass: () => mat('glass', () => new T.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.3, side: T.DoubleSide, depthWrite: false })),
     sign: (key, texture) => mat('signm:' + key, () => new T.MeshStandardMaterial({ map: texture, emissive: new T.Color(0xffffff), emissiveMap: texture, emissiveIntensity: 0.32, roughness: 0.6, vertexColors: true })),
@@ -941,6 +942,8 @@
       steel.box(f.x, f.y, f.z, 0.1, 0.13, 0.34, col('#e9e6da'), yaw); steel.box(r.x, r.y, r.z, 0.1, 0.13, 0.3, col('#9a1f1a'), yaw);
     });
   }
+
+  TS.parkedCar = parkedCar;     // station-parking.js
 
   const PORTAL_STONE = '#ece6d8';
   function addRailPortal(ctx, s, entry, C) {
@@ -1895,6 +1898,66 @@
     return mat('clockm' + t.getHours() + ':' + t.getMinutes(), () => new T.MeshStandardMaterial({ map: clockTexture(), alphaTest: 0.5, vertexColors: true, roughness: 0.5 }));
   }
 
+  /* what stands along the back of a real platform between the things its model already put there: timetable cases, benches, bins, ticket machines, poles with loudspeakers and a clock, section signs.
+     o: { sets, pf, H, edge, W, zA, zB, rich, island }.  A place counts as free if no triangle of the model reaches into the strip there. */
+  const FURNITURE_STEP = 9;
+  const sectionSigns = () => M.sign('sections', canvasTex('sections', 192, 64, (c) => {
+    ['A', 'B', 'C'].forEach((t, i) => { c.fillStyle = '#1d4f94'; c.fillRect(i * 64, 0, 64, 64); c.strokeStyle = '#e9eef7'; c.lineWidth = 3; c.strokeRect(i * 64 + 4, 4, 56, 56); c.fillStyle = '#ffffff'; c.font = 'bold 44px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, i * 64 + 32, 34); });
+  }, { clampU: true, clampV: true }));
+  function furnishPlatform(o) {
+    const { sets, pf, H, zA, zB, rich } = o;
+    const lat = o.island ? o.edge + o.W / 2 : o.edge + o.W - 0.5;
+    const x = pf(lat); const reach = 0.55; const cell = 0.5; const n = Math.ceil((zA - zB) / cell);
+    const taken = new Uint8Array(n);
+    sets.map.forEach((e) => {
+      const { pos, idx } = e.batch;
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i] * 3; const b = idx[i + 1] * 3; const c = idx[i + 2] * 3;
+        if (Math.max(pos[a], pos[b], pos[c]) < x - reach || Math.min(pos[a], pos[b], pos[c]) > x + reach) continue;
+        if (Math.max(pos[a + 1], pos[b + 1], pos[c + 1]) < H + 0.06 || Math.min(pos[a + 1], pos[b + 1], pos[c + 1]) > H + 2.2) continue;
+        const k0 = Math.max(0, Math.floor((Math.min(pos[a + 2], pos[b + 2], pos[c + 2]) - zB) / cell)); const k1 = Math.min(n - 1, Math.floor((Math.max(pos[a + 2], pos[b + 2], pos[c + 2]) - zB) / cell));
+        for (let k = k0; k <= k1; k++) taken[k] = 1;
+      }
+    });
+    const isFree = (z, half) => { for (let k = Math.floor((z - half - zB) / cell); k <= Math.floor((z + half - zB) / cell); k++) if (k < 0 || k >= n || taken[k]) return false; return true; };
+    const vc = sets.get('vc', M.vc, true);
+    const steel = col('#4d555c'); const pale = col('#a9afb2'); const dark = col('#22272c'); const wood = col('#8a6238'); const blue = col('#1d4f94');
+    const box = (dl, y, z, sl, sy, sz, colour) => vc.box(pf(lat + dl), H + y, z, sl, sy, sz, colour);
+    const bench = (z) => {
+      [0.1, -0.05, -0.2].forEach((d) => box(d, 0.46, z, 0.12, 0.04, 1.9, wood)); [0.72, 0.88].forEach((y) => box(0.24, y, z, 0.04, 0.12, 1.9, wood));
+      [-0.75, 0.75].forEach((d) => { box(-0.02, 0.22, z + d, 0.42, 0.44, 0.06, steel); box(0.27, 0.66, z + d, 0.04, 0.6, 0.06, steel); });
+    };
+    const bin = (z) => { box(0, 0.46, z, 0.42, 0.92, 0.44, pale); box(0, 0.95, z, 0.46, 0.07, 0.48, steel); box(-0.02, 0.74, z, 0.42, 0.13, 0.3, dark); };
+    const machine = (z) => {
+      box(0.05, 0.95, z, 0.5, 1.9, 0.82, col('#8b2027')); box(0.05, 1.94, z, 0.56, 0.1, 0.88, steel); box(-0.02, 1.34, z + 0.1, 0.4, 0.42, 0.46, col('#aac4cf')); box(-0.01, 1.34, z + 0.1, 0.39, 0.54, 0.6, dark);
+      box(-0.02, 1.3, z - 0.28, 0.4, 0.3, 0.14, pale); box(-0.02, 0.62, z, 0.4, 0.18, 0.5, dark); box(-0.02, 1.74, z, 0.4, 0.14, 0.66, col('#efe9dc'));
+    };
+    const timetable = (z) => {
+      if (!rich) return bench(z);
+      [-0.56, 0.56].forEach((d) => box(0, 1.1, z + d, 0.07, 2.2, 0.07, steel)); box(0, 1.5, z, 0.08, 1.24, 1.06, steel);
+      [-1, 1].forEach((d) => textQuad(sets.get('infoscreen', infoScreen), [x + d * 0.045, H + 1.5, z], 0.94, 1.12, [d, 0, 0], [0, 0, -d], [0, 1, 0], INFO_UV.posters));
+    };
+    const pole = (z) => {
+      box(0, 1.75, z, 0.1, 3.5, 0.1, steel); box(0, 0.12, z, 0.24, 0.24, 0.24, pale); [-1, 1].forEach((d) => { box(0, 3.25, z + d * 0.2, 0.2, 0.24, 0.26, pale); box(0, 3.25, z + d * 0.34, 0.15, 0.18, 0.03, dark); });
+      if (!rich) return;
+      const cx = pf(lat - 0.45); box(-0.24, 2.86, z, 0.5, 0.05, 0.05, steel); vc.box(cx, H + 2.7, z, 0.66, 0.66, 0.1, dark);
+      [-1, 1].forEach((d) => textQuad(sets.get('clock', clockMat), [cx, H + 2.7, z + d * 0.06], 0.6, 0.6, [0, 0, d], [d, 0, 0], [0, 1, 0]));
+    };
+    let letter = 0;
+    const section = (z) => {
+      if (!rich) return bin(z);
+      box(0, 1.5, z, 0.08, 3.0, 0.08, steel); box(-0.3, 2.62, z, 0.66, 0.66, 0.05, blue);
+      const u = (letter++ % 3) / 3; [-1, 1].forEach((d) => textQuad(sets.get('sections', sectionSigns), [pf(lat - 0.3), H + 2.62, z + d * 0.03], 0.6, 0.6, [0, 0, d], [d, 0, 0], [0, 1, 0], [[u, 0], [u + 1 / 3, 0], [u + 1 / 3, 1], [u, 1]]));
+    };
+    const items = [[timetable, 0.9], [bench, 1.2], [pole, 0.5], [bin, 0.5], [section, 0.5], [bench, 1.2], [machine, 0.7]];
+    for (let z = zA - 7, i = 0; z > zB + 6; z -= FURNITURE_STEP) {
+      const [draw, half] = items[i % items.length];
+      const at = [0, 1.5, -1.5, 3, -3].map((d) => z + d).find((p) => isFree(p, half));
+      if (at !== undefined) { draw(at); i += 1; }
+    }
+
+  }
+
   /* variant = { opposite: true, lat } builds the platform of the OPPOSITE track (side platform on the far left of the double track,
      lat = the opposite track's lateral position at the stop); without it the platform of the player's track (its side = st.side). */
   function buildStation(env, track, idx, variant) {
@@ -2008,6 +2071,7 @@
     const colX = pf(edge + (isTram ? Math.min(2.6, W - 0.4) : W - 0.9));
     if (!gare && !(real && real.canopy === false)) {
       vc.box(pf(edge + (isTram ? 1.4 : W / 2 + 0.2)), roofH + 0.1, cz, roofW, 0.16, canopyLen, col(isTram ? '#2f6b57' : '#c5c9cb'), 0, 0, sx * 0.05);
+      if (!isTram) sets.get('ceiling', M.ceiling, true).box(pf(edge + W / 2 + 0.2), roofH + 0.005, cz, roofW - 0.16, 0.03, canopyLen - 0.1, col('#cfd3d4'), 0, 0, sx * 0.05);
       vc.box(pf(edge + (isTram ? 0.05 : 0.1)), roofH - 0.05, cz, 0.08, 0.34, canopyLen, col(isTram ? '#1e4b3d' : '#17406e'));
       const cols = Math.max(2, Math.round(canopyLen / 9));
       for (let i = 0; i <= cols; i++) {
@@ -2114,6 +2178,8 @@
           });
         }
         if (!isTram) {
+          const lod = window.TS.stationStyles && window.TS.stationStyles.get(st.name);
+          if (!(lod && lod.yard)) try { furnishPlatform({ sets, pf, H, edge, W, zA, zB, rich: q !== QUALITY.low, island: real.fence === false }); } catch (err) { console.warn('[Lokféierer] platform furniture failed', st.name, err); }
           try { finishStationRail(api); } catch (err) { console.warn('[Lokféierer] station tracks failed', st.name, err); }
           extra.bridgeEnds = api.bridges || [];
         }

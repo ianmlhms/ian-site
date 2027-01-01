@@ -9,6 +9,12 @@
   const reg = window.TS.realStations.register;
 
   const PX = 64; // facade texture density: pixels per metre
+  /* a steep grassy bank on a canvas: soft patches, then single blades (the painter of one tile of about 4 m) */
+  const grassBank = (seed, base) => (c, w, h) => {
+    const r = mulb(seed); c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { c.fillStyle = (r() > 0.5 ? 'rgba(40,62,30,' : 'rgba(132,140,88,') + (0.06 + r() * 0.08).toFixed(3) + ')'; c.beginPath(); c.ellipse(20 + r() * (w - 40), 20 + r() * (h - 40), 8 + r() * 12, 6 + r() * 12, r() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 2600; i++) { c.fillStyle = r() > 0.5 ? 'rgba(34,54,26,0.28)' : 'rgba(150,160,96,0.24)'; c.fillRect(r() * w, r() * h, 1, 3 + r() * 5); }
+  };
   const mulb = (seed) => {
     let a = seed >>> 0;
     return () => {
@@ -524,7 +530,7 @@
       const colEvery = o.colEvery || 15;
       for (let z = o.z0 + 4; z < o.z1; z += colEvery) {
         const lf = o.colFoot, lt = o.colTop == null ? o.lA + (o.lB - o.lA) * 0.35 : o.colTop;
-        [-0.5, 0.5].forEach((dz) => k_between([X(lf), H, z + dz * 2.2], [X(lt), yAt(z + dz * 2.2, lt) - 0.1, z + dz * 2.2], 0.2, col(o.colCol || '#2e353b')));
+        [-0.5, 0.5].forEach((dz) => k_between([X(lf), H, z + dz * 2.2], [X(lt), yAt(z + dz * 2.2, lt) - 0.1, z + dz * 2.2], 0.2, col(o.colCol || '#6d767d')));
       }
     }
     function paving(lA, lB, z0, z1, hex) {
@@ -544,11 +550,18 @@
     function stairOpening(l, z, len) {
       const b = sets.get('lubdark', () => api.mat('lub:dark', () => new T.MeshStandardMaterial({ color: 0x15171a, roughness: 1 })));
       b.box(X(l), H + 0.015, z, 2.4, 0.02, len, WHITE);
+      // the flight going down: treads that get darker with the depth, each with its light edge, between two low walls
+      const steps = Math.floor((len - 0.6) / 0.42);
+      for (let i = 0; i < steps; i++) {
+        const t = Math.pow(1 - i / steps, 1.6); const at = z + len / 2 - 0.3 - (i + 0.5) * 0.42;
+        vc.box(X(l), H + 0.022, at, 2.3, 0.02, 0.4, [0.02 + 0.4 * t, 0.02 + 0.39 * t, 0.022 + 0.37 * t]); vc.box(X(l), H + 0.026, at + 0.17, 2.3, 0.02, 0.05, [0.04 + 0.66 * t, 0.04 + 0.63 * t, 0.04 + 0.5 * t]);
+      }
+      [-1.25, 1.25].forEach((d) => vc.box(X(l + d), H + 0.22, z, 0.14, 0.44, len, col('#b9b5ab'))); vc.box(X(l), H + 0.22, z - len / 2, 2.64, 0.44, 0.14, col('#b9b5ab'));
       [-1.25, 1.25].forEach((d) => {
-        vc.box(X(l + d), H + 0.55, z, 0.05, 0.05, len, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z, 0.04, 0.55, 0.04, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z - len / 2, 0.04, 0.55, 0.04, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z + len / 2, 0.04, 0.55, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 1.0, z, 0.05, 0.05, len, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z, 0.04, 1.0, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z - len / 2, 0.04, 1.0, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z + len / 2, 0.04, 1.0, 0.04, col('#9aa0a4'));
       });
     }
 
@@ -744,7 +757,7 @@
       const steel = k.steel();
       // low concrete retaining wall + steel posts behind the platform, wooded rock bank rising above
       k.texBox(conc, lB + 0.05, lB + 0.6, FORM_Y, 1.9, -115, 115, 2.4);
-      const bank = k.tex('lubbank', { w: 64, h: 64, draw: (c, w, h) => { const r = mulb(77); c.fillStyle = '#4f5f3c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '25,45,20' : '110,98,76') + ',0.3)'; c.fillRect(r() * w, r() * h, 2 + r() * 5, 2 + r() * 3); } } });
+      const bank = k.tex('lubbank', { w: 128, h: 128, draw: grassBank(77, '#5c7145') });
       const bz0 = -120, bz1 = 120;
       k.quadO(bank, [X(lB + 0.6), 1.9, bz0], [X(lB + 0.6), 1.9, bz1], [X(lB + 12), 14, bz1], [X(lB + 12), 14, bz0], [X(lB), 0, 0], WHITE, [[0, 0], [60, 0], [60, 6], [0, 6]]);
       // silver folded canopy over the platform (sawtooth in z gives the faceted look), anthracite soffit, LED strips
@@ -1031,7 +1044,7 @@
       const specA = Object.assign({}, sp, { floors: [{ k: 'rect', ww: 1.1, wh: 1.7, sy: 0.9 }] });
       k.house({ l0: lB + 1.0, dep: 6.0, z0: cz + 24, z1: cz + 31, floors: 1, FL: 3.4, spec: specA, specEnd: specA, key: 'kauA', kind: 'gable', rise: 2.2, mat: 'slateb', wall });
       // wooded rock slope right behind the building (the valley side)
-      const bank = k.tex('lubbank2', { w: 64, h: 64, draw: (c, w, h) => { const r = mulb(91); c.fillStyle = '#3f5a33'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '20,48,22' : '100,92,70') + ',0.32)'; c.fillRect(r() * w, r() * h, 2 + r() * 5, 2 + r() * 3); } } });
+      const bank = k.tex('lubbank2', { w: 128, h: 128, draw: grassBank(91, '#4f6c3e') });
       k.quadO(bank, [X(lB + 16), FORM_Y, cz - 60], [X(lB + 16), FORM_Y, cz + 60], [X(lB + 34), 26, cz + 60], [X(lB + 34), 26, cz - 60], [X(lB), 0, 0], WHITE, [[0, 0], [60, 0], [60, 8], [0, 8]]);
       // platform furniture: totem, red bench, lamps, orange bins
       [-60, -22, 26, 54].forEach((z) => k.totem(edge + 1.5, z));

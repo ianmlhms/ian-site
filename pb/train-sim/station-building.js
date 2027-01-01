@@ -12,6 +12,7 @@
  *     TS.stationStyles.register('Roodt-Syr', { wall: '#e9e3cf', ... })
  * style = { wall, trim, plinth: { h, col }, groundY: patch height of the visible ground (default: lowest LOD2 point), band: col | null, roof: 'slate' | 'tile' | 'flat' | 'zinc', fascia: col, floorH, bayM,
  *           win: { w, h, kind: 'rect' | 'arch', frame, shutter, sill, ground: bool }, gableWin: 'round' | null, doors: [{ z (front/back faces) | x (end faces), w, h, col, glass, face: 'front' | 'back' | 'end' }],
+ *           bays: (face) => null | { windows: [z], doors: [door], y, w, h, plinth } (openings at given places of one wall),
  *           skipFaces: (face) => bool, mapWall: (ring) => ring (a wall face moved / reshaped before it is drawn: new array, never mutate), mapGround: ([x, z]) => [x, z] (the same move for the plinth skirt), canopyRoof: (ring, yMean) => bool (a roof face that is a platform canopy: light sheet metal, visible from below), extras: (api) => void, wallFor: (face) => colour | null (own plaster colour of one face, e.g. a white wing of a stone building), hidden: bool (draw nothing: the station model replaces it) } */
 (function () {
   'use strict';
@@ -86,7 +87,8 @@
     const sx = px / w; const sy = py / h;
     const c = document.createElement('canvas'); c.width = px; c.height = py;
     const g = c.getContext('2d');
-    const r = mulberry(seed);
+    let r = mulberry(seed);
+    const bays = st.bays && st.bays(face);           // style.bays(face) -> { windows: [patch z], doors: [door], y, w, h, plinth }: openings at given places instead of the regular rhythm
     const Y = (y) => (face.ymax - y) * sy;                      // patch y -> canvas y
     const copper = st.copperAbove !== undefined && face.ymin > st.copperAbove - 3;
     g.fillStyle = copper ? (st.copperTint || '#5f9d8a') : ((st.wallFor && st.wallFor(face)) || st.wall); g.fillRect(0, 0, px, py);
@@ -95,13 +97,13 @@
     if (st.boards) { for (let x = 0; x < px; x += 0.24 * sx) { g.fillStyle = 'rgba(70,58,40,' + (0.1 + r() * 0.14) + ')'; g.fillRect(x, 0, 1.5, py); } for (let i = 0; i < px * py / 900; i++) { g.fillStyle = 'rgba(60,60,60,' + (0.1 + r() * 0.2) + ')'; g.fillRect(r() * px, r() * py, 2 + r() * 3, 8 + r() * 30); } }
     if (st.stone && !(st.wallFor && st.wallFor(face))) { const ch = 0.32 * sx; for (let y = 0, row = 0; y < py; y += ch, row++) { for (let x = -(row % 2) * ch; x < px; x += ch * (1.4 + r())) { const f = 0.85 + r() * 0.3; g.fillStyle = 'rgba(' + (r() > 0.5 ? '255,235,190' : '60,40,20') + ',' + (0.05 + r() * 0.1) * f + ')'; g.fillRect(x + 1, y + 1, ch * 1.3, ch - 2); } g.fillStyle = 'rgba(60,45,30,0.25)'; g.fillRect(0, y, px, 1); } }
     // what the rain leaves: thin runs that fade out downwards (the large soft patches come from TS.paint.wall)
-    if (st.stain !== false && !st.boards && !(st.stone && !(st.wallFor && st.wallFor(face)))) for (let i = 0; i < Math.round(w * 0.7); i++) {
+    if (!bays && st.stain !== false && !st.boards && !(st.stone && !(st.wallFor && st.wallFor(face)))) for (let i = 0; i < Math.round(w * 0.7); i++) {
       const x = r() * px; const y0 = Y(face.eave); const len = (0.15 + r() * 0.35) * py; const run = g.createLinearGradient(0, y0, 0, y0 + len);
       run.addColorStop(0, 'rgba(74,64,46,' + (0.05 + r() * 0.09).toFixed(3) + ')'); run.addColorStop(1, 'rgba(74,64,46,0)');
       g.fillStyle = run; g.fillRect(x, y0, 2 + r() * 7, len);
     }
     const poly = face.ring.map((p) => [(p[0] * face.hx + p[2] * face.hz - face.pmin) * sx, Y(p[1])]);
-    const plinthH = st.plinth ? st.plinth.h : 0.6;
+    const plinthH = bays ? bays.plinth : st.plinth ? st.plinth.h : 0.6;
     // style.groundY: patch height of the visible ground at the facade; the LOD2 part below it (a building sunk into a slope) is painted as plinth stone
     const base = st.groundY !== undefined ? clamp(st.groundY, face.ymin, face.ymax - 1) : face.ymin;
     const plinthTop = base + plinthH;
@@ -133,7 +135,7 @@
     const wwid = win.w || 1.05; const whgt = win.h || 1.55;
     const bayM = st.bayM || 3.2;
     const nb = Math.max(1, Math.round(w / bayM));
-    const doorList = (doors || []).filter((d) => (d.face || 'front') === face.kind && (d.nz === undefined || Math.sign(face.nz) === d.nz));       // d.nz: only the face looking towards -z (ahead) / +z
+    const doorList = bays ? bays.doors : (doors || []).filter((d) => (d.face || 'front') === face.kind && (d.nz === undefined || Math.sign(face.nz) === d.nz));       // d.nz: only the face looking towards -z (ahead) / +z
     const doorT = (d) => {
       // door centre along the face: the patch z maps to t = z * hz + x * hx (x is constant on a face parallel to the track)
       const t = d.x !== undefined ? d.x * face.hx + face.zc * face.hz : d.z * face.hz + face.xc * face.hx;       // d.x: door of an 'end' face (a wall across the track), positioned by patch x
@@ -163,7 +165,8 @@
       if (win.sill !== false) { g.fillStyle = '#cfc7aa'; g.fillRect(x - 0.18 * sx, y + hpx + 0.1 * sx, wpx + 0.36 * sx, 0.12 * sx); g.fillStyle = 'rgba(24,20,14,0.34)'; g.fillRect(x - 0.15 * sx, y + hpx + 0.22 * sx, wpx + 0.34 * sx, 0.13 * sx); }
     };
     const insidePoly = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every((p) => inside(poly, p[0], p[1]));
-    if (!st.noWindows && (w >= 1.8 && face.kind !== 'end' || (face.kind === 'end' && w >= 3.0 && st.endWindows !== false))) {
+    if (bays) bays.windows.forEach((z) => { const t = doorT({ z }); if (t < -sx || t > px + sx) return; r = mulberry(Math.round(z * 10) + 9000); drawWindow(t, bays.y, 'rect', bays.w, bays.h, false); });
+    else if (!st.noWindows && (w >= 1.8 && face.kind !== 'end' || (face.kind === 'end' && w >= 3.0 && st.endWindows !== false))) {
       for (let f = 0; f < floors; f++) {
         const yb = base + plinthH + f * fh + (fh - whgt) * 0.45;
         for (let b = 0; b < nb; b++) {

@@ -915,28 +915,45 @@
     k.box(vc, lat + depth / 2 - 0.35, H + 0.22, z, 0.08, 0.44, len * 0.55, k.col('#40464b'));
   }
 
-  // flat-roofed platform canopy with columns
+  // flat-roofed platform canopy: panelled ceiling between ribs, gutter and edge line, columns on a stone foot with two brackets under the beam
   function canopy(k, o) {
     const { vc, col, H } = k;
     const roof = col(o.roof || '#c9cdcf');
     const fas = col(o.fascia || '#252a2f');
     const colC = col(o.col || '#2c3136');
-    const n = Math.max(1, Math.round((o.z1 - o.z0) / 2.5));
     const len = o.z1 - o.z0;
     const cz = (o.z0 + o.z1) / 2;
     const lm = (o.lat0 + o.lat1) / 2;
-    const tilt = Math.atan2(o.hIn - o.hOut, Math.abs(o.lat1 - o.lat0)) * (o.lat0 > o.lat1 ? 1 : -1);
-    k.box(vc, lm, (o.hIn + o.hOut) / 2, cz, Math.abs(o.lat1 - o.lat0) + 0.2, 0.18, len, roof, 0, 0, tilt * k.sx);
-    // lighter soffit (lit a little from the platform lights) so the underside does not read as black
-    const soffit = k.sets.get('luA:soffit', () => k.mat('luA:soffit', () => new k.T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: new k.T.Color(0x3a3a3a) })));
-    k.box(soffit, lm, (o.hIn + o.hOut) / 2 - 0.1, cz, Math.abs(o.lat1 - o.lat0) + 0.1, 0.04, len - 0.1, col(o.soffit || '#a8a49c'), 0, 0, tilt * k.sx);
-    k.box(vc, o.lat1, o.hOut - 0.05, cz, 0.1, 0.4, len, fas);
-    for (let z = o.z0 + 2; z <= o.z1 - 1; z += o.spacing || 10) {
-      k.box(vc, o.colLat, H + (o.hOut - H) / 2 - 0.1, z, o.colSize || 0.2, o.hOut - H - 0.2, o.colSize || 0.2, colC);
-      if (o.lights) k.glow.box(k.pf(o.colLat - 0.8), o.hOut - 0.12, z + (o.spacing || 10) / 2, 0.25, 0.05, 2.0, col('#fff3d0'));
+    const wide = Math.abs(o.lat1 - o.lat0);
+    const tilt = Math.atan2(o.hIn - o.hOut, wide) * (o.lat0 > o.lat1 ? 1 : -1);
+    const under = (lat) => o.hOut + ((o.hIn - o.hOut) * (lat - o.lat1)) / (o.lat0 - o.lat1) - 0.12;       // height of the ceiling at a lateral position
+    const spacing = o.spacing || 10;
+    k.box(vc, lm, (o.hIn + o.hOut) / 2, cz, wide + 0.2, 0.18, len, roof, 0, 0, tilt * k.sx);
+    const soffit = k.sets.get('luA:soffit', () => k.mat('luA:soffit', () => window.TS.paint.soffit(new k.T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, emissive: new k.T.Color(0x3d3c3a) }))));
+    k.box(soffit, lm, (o.hIn + o.hOut) / 2 - 0.1, cz, wide + 0.1, 0.04, len - 0.1, col(o.soffit || '#cfcac0'), 0, 0, tilt * k.sx);
+    [o.lat1, o.lat0].forEach((lat, n) => {
+      const out = Math.sign(o.lat1 - o.lat0) * (n ? -1 : 1);
+      k.box(vc, lat, under(lat) + 0.07, cz, 0.1, 0.42, len, fas);
+      k.box(vc, lat + out * 0.06, under(lat) + 0.24, cz, 0.1, 0.1, len + 0.1, col('#a9afb2'));
+      k.box(vc, lat + out * 0.055, under(lat) - 0.08, cz, 0.02, 0.05, len, col('#c9cbc6'));
+    });
+    const foot = col('#8d8a83'); const s = o.colSize || 0.2; const half = Math.min(1.5, wide * 0.32);
+    k.box(vc, o.colLat, under(o.colLat) - 0.1, cz, 0.16, 0.24, len - 0.6, colC);
+    for (let z = o.z0 + 2; z <= o.z1 - 1; z += spacing) {
+      const top = under(o.colLat) - 0.2;
+      k.box(vc, o.colLat, (H + top) / 2, z, s, top - H, s, colC);
+      k.box(vc, o.colLat, H + 0.16, z, s + 0.18, 0.32, s + 0.18, foot);
+      k.box(vc, o.colLat, top - 0.72, z, s + 0.1, 0.08, s + 0.1, colC);
+      [-1, 1].forEach((d) => {
+        const lat = clampLat(o, o.colLat + d * half);
+        k.between(vc, [o.colLat, top - 0.7, z], [lat, under(lat) - 0.08, z], 0.08, colC);
+        k.between(vc, [o.colLat, top - 0.7, z], [o.colLat, top, z + d * 0.75], 0.08, colC);
+      });
+      for (let r = 0; r < 3 && z + (r * spacing) / 3 < o.z1 - 0.3; r++) k.box(vc, lm, (o.hIn + o.hOut) / 2 - (r ? 0.16 : 0.19), z + (r * spacing) / 3, wide, r ? 0.09 : 0.16, r ? 0.07 : 0.12, r ? col('#a7a49c') : colC, 0, 0, tilt * k.sx);
+      if (o.lights) k.glow.box(k.pf(o.colLat - 0.8), under(o.colLat - 0.8) - 0.12, z + spacing / 2, 0.16, 0.06, 1.5, col('#fff3d0'));
     }
-    void n;
   }
+  const clampLat = (o, lat) => Math.max(Math.min(o.lat0, o.lat1) + 0.15, Math.min(Math.max(o.lat0, o.lat1) - 0.15, lat));
 
   // CFL blue totem (information pylon) and blue 'Voie' board
   function totem(k, lat, z) {
@@ -1171,9 +1188,9 @@
     building(k, Object.assign({ lat0: BACK + 2.4, lat1: BACK + 14, floors: 2, floorH: 4.2, cfg: { wall: '#45484b', trim: '#c9672b', frame: '#23272b', arch: false, ww: 0.78, wh: 0.58, plinth: '#2f3236', seed: 22, band: 'rgba(201,103,43,0.9)' }, trim: '#2f3236', roof: { type: 'flat', col: '#7d8286' } }, zs(-92, -42)));
     k.box(k.vc, BACK + 2.35, 4.4, zr * -41.6, 0.4, 9.2, 0.7, k.col('#d6762a'));
     k.box(k.vc, BACK + 2.35, 4.4, zr * -92.4, 0.4, 9.2, 0.7, k.col('#d6762a'));
-    canopy(k, { lat0: BACK + 0.2, lat1: k.edge + 1.2, hIn: 5.4, hOut: 4.5, z0: -96, z1: 96, colLat: k.edge + 4.8, col: '#4a413b', roof: '#d9dcde', fascia: '#5b4b43', spacing: 8, colSize: 0.24, lights: true });
+    canopy(k, { lat0: BACK + 0.2, lat1: k.edge + 1.2, hIn: 5.4, hOut: 4.5, z0: -96, z1: 96, colLat: k.edge + 4.8, col: '#756a60', roof: '#d9dcde', fascia: '#6a574c', spacing: 8, colSize: 0.24, lights: true });
     const op = otherPlatform(k, { width: 6, variant: 'slab', shelter: false });
-    canopy(k, { lat0: op.e1 + 0.4, lat1: op.e0 - 1.0, hIn: 5.0, hOut: 4.4, z0: -90, z1: 90, colLat: (op.e0 + op.e1) / 2, col: '#4a413b', roof: '#d9dcde', fascia: '#5b4b43', spacing: 8, colSize: 0.24 });
+    canopy(k, { lat0: op.e1 + 0.4, lat1: op.e0 - 1.0, hIn: 5.0, hOut: 4.4, z0: -90, z1: 90, colLat: (op.e0 + op.e1) / 2, col: '#756a60', roof: '#d9dcde', fascia: '#6a574c', spacing: 8, colSize: 0.24 });
     yardTracks(k, [-13.9, -18.4, -22.9], k.zB - 40, k.zA + 40);
     footBridge(k, { z: -70, latA: BACK + 2.2, latB: -27, yBot: 6.9, width: 3.2, deck: '#e9ecee' });
     furnish(k, { totems: [-8], voie: [['Voie 1', -60], ['Voie 1', 60]], benches: [-30, 30, 70], bins: [10, -50] });
@@ -1255,9 +1272,9 @@
     const BACK = k.edge + k.W;
     platformSurface(k, 'slab');
     building(k, { lat0: BACK + 5, lat1: BACK + 13.5, z0: -62, z1: -22, floors: 2, floorH: 3.7, cfg: { wall: '#e9e0b0', trim: '#c9b27a', frame: '#e8e2cf', arch: false, ww: 0.34, frameOuter: false, plinth: '#c8b88a', seed: 81, coursing: false }, trim: '#c9b27a', roof: { type: 'hip', h: 3.2, col: '#5e5148', chimney: [-52, -32] } });
-    canopy(k, { lat0: BACK + 0.4, lat1: k.edge + 1.3, hIn: 5.3, hOut: 4.6, z0: -100, z1: 100, colLat: k.edge + 4.4, col: '#2b3035', roof: '#4b5157', fascia: '#22272b', spacing: 9, colSize: 0.18, lights: true });
+    canopy(k, { lat0: BACK + 0.4, lat1: k.edge + 1.3, hIn: 5.3, hOut: 4.6, z0: -100, z1: 100, colLat: k.edge + 4.4, col: '#59626a', roof: '#6b7278', fascia: '#3a4249', spacing: 9, colSize: 0.18, lights: true });
     const op = otherPlatform(k, { width: 6, variant: 'slab', shelter: false });
-    canopy(k, { lat0: op.e1 + 0.4, lat1: op.e0 - 1.0, hIn: 5.0, hOut: 4.5, z0: -90, z1: 90, colLat: (op.e0 + op.e1) / 2, col: '#2b3035', roof: '#4b5157', fascia: '#22272b', spacing: 9, colSize: 0.18 });
+    canopy(k, { lat0: op.e1 + 0.4, lat1: op.e0 - 1.0, hIn: 5.0, hOut: 4.5, z0: -90, z1: 90, colLat: (op.e0 + op.e1) / 2, col: '#59626a', roof: '#6b7278', fascia: '#3a4249', spacing: 9, colSize: 0.18 });
     yardTracks(k, [-13.9, -18.4, -22.9, -27.4], k.zB - 40, k.zA + 40);
     footBridge(k, { z: -40, latA: BACK + 2.5, latB: -17, yBot: 6.9, width: 3.4, deck: '#8d9296', tower: '#a9adb1', fins: '#7a2a2a', roof: '#6b7075' });
     furnish(k, { totems: [-10], voie: [['Voie 1', -70], ['Voie 1', 60]], benches: [-20, 25, 60], bins: [8], bikebox: [[BACK + 3.2, 20]] });
