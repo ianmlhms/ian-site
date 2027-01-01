@@ -192,24 +192,6 @@
     return t;
   }
 
-  /* the blurred line-side seen through the side windows: sky, haze, hedges, ballast. Repeats along x, the cab scrolls it with the speed. */
-  function sideViewTexture() {
-    const w = 256, h = 128, c = makeCanvas(w, h), ctx = c.getContext('2d'), rnd = seeded(99);
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#8db6dc'); g.addColorStop(0.4, '#cddfe9'); g.addColorStop(0.5, '#b5c7b4'); g.addColorStop(0.56, '#6f8a4e'); g.addColorStop(0.8, '#59703d'); g.addColorStop(1, '#7d776a');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    ctx.filter = 'blur(4px)';
-    for (let i = 0; i < 34; i++) {
-      const x = rnd() * w, rx = 8 + rnd() * 26, ry = 4 + rnd() * 13, y = h * 0.55 - ry * 0.3 + rnd() * 6;
-      ctx.fillStyle = ['#4d6a38', '#5d7a42', '#40592f', '#6f8a4e'][i % 4];
-      for (const ox of [-w, 0, w]) { ctx.beginPath(); ctx.ellipse(x + ox, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
-    }
-    ctx.filter = 'none';
-    const t = canvasTexture(c, 1);
-    t.wrapS = T.RepeatWrapping;
-    return t;
-  }
-
   /* ---------------------------------------------------------------- print atlas (1024 units wide, drawn at half size on low) */
   const ATLAS = 1024;
   const CELLS = {
@@ -319,5 +301,5 @@
     ctx.beginPath(); ctx.arc(c, c, s * 0.055, 0, Math.PI * 2); ctx.fillStyle = '#c8ccd2'; ctx.fill();
   }
 
-  TS.cabParts = { Bag, rgb, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, sideViewTexture, makeAtlas, STRIP_TEXTS };
+  TS.cabParts = { Bag, rgb, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, makeAtlas, STRIP_TEXTS };
 })();

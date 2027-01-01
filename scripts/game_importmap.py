@@ -42,6 +42,7 @@ PAGES = {
     "pb/mtb.html": (("pb/mtb", "pb/gfx-ctl"), "pb/mtb/main.js"),
     "pb/surf.html": (("pb/surf", "pb/gfx-ctl"), "pb/surf/main.js"),
     "pb/wou.html": (("pb/wou",), "pb/wou/main.js"),
+    "pb/dagesstreck.html": (("pb/dagesstreck", "pb/lux-roam"), "pb/dagesstreck/main.js"),
     "pb/findel.html": (("pb/findel", "pb/surf", "pb/gfx-ctl", "pb/fouer"), "pb/findel/main.js"),      # the sky of Findel uses the clouds and the noise of Surf Spot
     "pb/fouer.html": (("pb/fouer", "pb/park"), "pb/fouer/main.js"),        # the Schueberfouer imports the frozen v1 kernel in pb/park computed (legacy.js)
     "pb/park.html": (("pb/park",), "pb/park/main.js"),                      # the old Theme Park Tycoon page, same modules

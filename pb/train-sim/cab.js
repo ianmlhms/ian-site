@@ -654,7 +654,6 @@
       if (Math.abs(target - rt.leverDisp) < 0.002) rt.leverDisp = target;
       rig.setLever(rt.leverDisp);
 
-      if (rig.roll) rig.roll((Math.max(0, num(s.speedKmh, 0)) / 3.6) * dt);
 
       // buttons
       applyDoorLamp(s, now);

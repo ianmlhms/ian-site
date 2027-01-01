@@ -48,8 +48,10 @@ window.TS = window.TS || {};
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.setColorAt(0, new T.Color(1, 1, 1));
       mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      mesh.customDepthMaterial = kit.shadowMaterial;
+      mesh.userData.camObstacle = lod < 2;           // the chase camera avoids parking inside a crown
       mesh.frustumCulled = false;                   // culled per instance below
-      mesh.castShadow = shadows && lod < 2 && !(kit.meta[species[si]] || {}).noShadow; mesh.receiveShadow = false;
+      mesh.castShadow = shadows && lod < 2 && !(kit.meta[species[si]] || {}).noShadow; mesh.receiveShadow = !!(kit.meta[species[si]] || {}).noShadow;      // (grass lies in the shade of the trees like the ground it stands on)
       mesh.count = 0; mesh.visible = false;
       mesh.name = 'trees-' + species[si] + '-lod' + lod;
       group.add(mesh);
@@ -142,7 +144,7 @@ window.TS = window.TS || {};
       });
       for (let si = 0; si < n; si++) for (let lod = 0; lod < 3; lod++) {
         const p = pools[si][lod], cnt = out[si][lod].n; counts[si][lod] = cnt;
-        p.mesh.count = cnt; p.mesh.visible = cnt > 0;
+        p.mesh.count = cnt; p.mesh.visible = cnt > 0; p.mesh.boundingSphere = null;      // (the ray test of the chase camera builds it again)
         const im = p.mesh.instanceMatrix, ic = p.mesh.instanceColor;
         if (im.clearUpdateRanges) { im.clearUpdateRanges(); im.addUpdateRange(0, Math.max(1, cnt * 16)); ic.clearUpdateRanges(); ic.addUpdateRange(0, Math.max(1, cnt * 3)); }
         im.needsUpdate = true; ic.needsUpdate = true;
@@ -167,12 +169,18 @@ window.TS = window.TS || {};
       species.forEach((sp, si) => [0, 1, 2].forEach((lod) => { const n = counts[si][lod]; if (!n) return; draws++; inst += n; lods[lod] += n; tris += n * kit.geos[sp][lod].index.count / 3; }));
       return { instances: inst, triangles: Math.round(tris), draws, lods, registered: totals.reduce((a, b) => a + b, 0) };
     }
+    /* every registered trunk [x, z] of the keys that start with prefix (tests) */
+    function trunks(prefix) {
+      const out = [];
+      regs.forEach((per, key) => { if (String(key).startsWith(prefix)) per.forEach((a) => { if (a) for (let b = 0; b < a.length; b += STRIDE) out.push([a[b], a[b + 2]]); }); });
+      return out;
+    }
     function dispose() {
       if (disposed) return; disposed = true;
       pools.forEach((row) => row.forEach((p) => { if (p) { group.remove(p.mesh); p.mesh.dispose(); } }));
       parent.remove(group); regs.clear();
     }
-    return { add, remove, update, refresh, stats, dispose, has: (name) => index[name] !== undefined, group, levels: lv, meta: kit.meta };
+    return { add, remove, update, refresh, stats, trunks, dispose, has: (name) => index[name] !== undefined, group, levels: lv, meta: kit.meta };
   }
 
   TS.treeField = Object.freeze({ create, LEVELS });

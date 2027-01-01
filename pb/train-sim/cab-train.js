@@ -7,7 +7,7 @@
   const TS = (window.TS = window.TS || {});
   const T = THREE;
   const { DEG, LEVER_MIN, LEVER_MAX, NOTCH_EB, HOVER_TINT, HOVER_EMISSIVE, PALS, clamp, num, makeCanvas, canvasTexture, DISPLAYS } = TS.cabKit;
-  const { Bag, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, sideViewTexture, makeAtlas, STRIP_TEXTS } = TS.cabParts;
+  const { Bag, grid, circle, rrect, turned, tube, quad, shadow, softTexture, grainTexture, reflectionTexture, makeAtlas, STRIP_TEXTS } = TS.cabParts;
   const STYLES = TS.cabDesks, LAYOUT = TS.cabLayout;
 
   const EYE_ABOVE_FLOOR = 1.22;
@@ -15,7 +15,6 @@
   const DESK_Y = -0.4;                  // desk top below the eye
   const LIP_Y = -0.13;                  // edge of the dashboard hood: any lower and it hides the instruments
   const GRAIN_PER_M = 2.2;
-  const SIDE_VIEW_M = 5;                // metres of line-side per turn of the side window picture
   const LEVER_PIVOT = 0.16;             // the lever turns this far below its notch plate
   const CONTROL_SCALE = 1.45, LEVER_SCALE = 1.15;   // larger than life: easy to press with a finger
   const GATE_PAD = 0.055, EB_STEP = 1.7;
@@ -78,11 +77,22 @@
     const matGlow = mat(new T.MeshBasicMaterial({ map: atlas.texture, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     const matShadow = mat(new T.MeshBasicMaterial({ map: soft, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     const matSpill = mat(new T.MeshBasicMaterial({ map: soft, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    const matSide = mat(new T.MeshBasicMaterial({ map: tex(sideViewTexture()), vertexColors: true }));
+    /* the lining has real openings for the side windows (sideHole = middle z, middle y, half width, half height in cab space): behind them is the real world */
+    const sideHole = new T.Vector4(0, 0, 0, 0), HOLE_R = '0.06';
+    const matWall = mat(matMatte.clone());
+    matWall.emissive = matMatte.emissive;   // one colour for both: setNight changes it once
+    matWall.onBeforeCompile = (sh) => {
+      matMatte.onBeforeCompile(sh);
+      sh.uniforms.sideHole = { value: sideHole };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHole;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHole = position.zy;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vHole; uniform vec4 sideHole;')
+        .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n{ vec2 q = abs(vHole - sideHole.xy) - sideHole.zw + ${HOLE_R}; if (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) < ${HOLE_R}) discard; }`);
+    };
+    matWall.customProgramCacheKey = () => 'cab-wall';
 
     const group = new T.Group(); group.name = 'cab';
     const interior = new T.Group(); interior.name = 'cabInterior'; interior.position.copy(eye); group.add(interior);
-    const bags = { matte: new Bag(), metal: new Bag(), print: new Bag(), glow: new Bag(), shadow: new Bag(true), spill: new Bag(), side: new Bag() };
+    const bags = { matte: new Bag(), metal: new Bag(), print: new Bag(), glow: new Bag(), shadow: new Bag(true), spill: new Bag(), wall: new Bag() };
 
     /* ---- frames */
     const at = (M, x, y, z, rot) => { const m = M.clone().multiply(new T.Matrix4().makeTranslation(x, y, z || 0)); return rot ? m.multiply(new T.Matrix4().makeRotationZ(rot)) : m; };
@@ -357,7 +367,7 @@
       const stations = [zc + 0.08, zc + 0.35, zc + 0.8, zBack];
       for (const z of stations) rings.push(outline.map((p) => { const q = onSection(p, z); return [q[0], q[1], z]; }));
       const lift = (v) => { if (v.y < -0.35) v.set(v.x * 0.5, 0.25, 0.85).normalize(); };   // the ceiling takes the light of the windscreen, not of the dark floor
-      grid(bags.matte, rings, { closed: true, color: C.wall, k: byY([0.6, 1.25, 1.2, 1.1, 1.3, 0.5, 0.88, 0.95, 0.88, 0.68, 0.84, 1, 0.95, 0.8]), crease: [2, 3], face: lift, uv: (x, y, z) => [y + 0.5 * x, z + Math.abs(x - cx)] });
+      grid(bags.wall, rings, { closed: true, color: C.wall, k: byY([0.6, 1.25, 1.2, 1.1, 1.3, 0.5, 0.88, 0.95, 0.88, 0.68, 0.84, 1, 0.95, 0.8]), crease: [2, 3], face: lift, uv: (x, y, z) => [y + 0.5 * x, z + Math.abs(x - cx)] });
       const back = rings[rings.length - 1], bM = bags.matte, b0 = bM.count, wc = TS.cabParts.rgb(C.wall);
       for (const p of back) bM.vert(p[0], p[1], p[2], 0, 0, -1, 0, 0, wc, 0.55, 1);
       for (let i = 1; i < back.length - 1; i++) bM.idx.push(b0, b0 + i, b0 + i + 1);
@@ -370,15 +380,15 @@
         turned(bags.matte, at(P, 0, Y.z > 0 ? 0.055 : -0.055, 0), rrect(0.062, 0.05, 0.016, isLow ? 2 : 4), [[0, 0, 0.7], [0, len * 0.5, 1.05], [0, len, 0.8]], C.pillar || C.wall, null);
       }
 
-      /* side windows: rubber seal, frame, the blurred line-side behind the pane */
-      const sw = S.sideWindow || {}, zw0 = sw.z0 == null ? zc + 0.2 : sw.z0, zw1 = zw0 + 0.78, wy0 = win.y0 - 0.08, wy1 = Math.min(win.y1 - 0.02, ceilY - 0.32);
+      /* side windows: rubber seal and frame round the opening in the lining */
+      const sw = { gap: 0.2, len: 0.78, ...S.sideWindow }, zw0 = zc + sw.gap, zw1 = zw0 + sw.len, wy0 = win.y0 - 0.08, wy1 = Math.min(win.y1 - 0.02, ceilY - 0.32);
+      sideHole.set((zw0 + zw1) / 2, (wy0 + wy1) / 2, (zw1 - zw0) / 2, (wy1 - wy0) / 2);
       for (const s of [-1, 1]) {
         const a = vec(s < 0 ? wallL(zw0) : wallR(zw0), 0, zw0), b = vec(s < 0 ? wallL(zw1) : wallR(zw1), 0, zw1), X = (s < 0 ? a.clone().sub(b) : b.clone().sub(a)).normalize(), Y = vec(0, 1, 0), Z = X.clone().cross(Y);
         const c = a.clone().add(b).multiplyScalar(0.5); c.y = (wy0 + wy1) / 2;
         const P = basis(X, Y, Z, c.addScaledVector(Z, 0.004)), w = zw1 - zw0, h = wy1 - wy0;
         turned(bags.matte, P, rrect(w + 0.09, h + 0.09, 0.1, isLow ? 3 : 6), [[0, 0, 0.6], [0, 0.012, 0.95], [-0.006, 0.018, 1.35], [-0.028, 0.018, 1.05], [-0.032, 0.012, 0.5]], C.frame || C.wall, null);
         turned(bags.matte, P, rrect(w + 0.028, h + 0.028, 0.075, isLow ? 3 : 6), [[0, 0.012, 0.6], [-0.004, 0.02, 1.9], [-0.016, 0.016, 1], [-0.02, 0.004, 0.4]], '#0c0d0f', null);
-        quad(bags.side, at(P, 0, 0, 0.005), w, h, s < 0 ? [0.42, 0, 0, 1] : [0, 0, 0.42, 1], '#ffffff', 0.92);
         turned(bags.matte, at(P, 0, h * 0.08, 0.004), rrect(0.018, h * 0.98, 0.002, 1), [[0, 0, 0.6], [-0.002, 0.012, 1.6]], '#131416', 1);   // the bar of the sliding pane
         if (S.sideBlind !== false) { turned(bags.matte, at(P, 0, h / 2 - 0.05, 0.022), rrect(w + 0.02, 0.1, 0.004, 1), [[0, 0, 0.5], [0, 0.004, 0.9]], C.blind, 0.85); }
       }
@@ -434,7 +444,7 @@
 
     /* ---------------------------------------------------------------- bake */
     const bake = (name, m, order) => { if (!bags[name].count) return null; const mesh = new T.Mesh(geo(bags[name].build()), m); mesh.name = 'cab-' + name; if (order) mesh.renderOrder = order; interior.add(mesh); return mesh; };
-    bake('matte', matMatte); bake('metal', matMetal); bake('side', matSide); bake('shadow', matShadow, 1);
+    bake('matte', matMatte); bake('metal', matMetal); bake('wall', matWall); bake('shadow', matShadow, 1);
     const spill = bake('spill', matSpill, 2); bake('print', matPrint, 3); bake('glow', matGlow, 3);
 
     group.userData.eye = eye;
@@ -453,10 +463,9 @@
       pressHorn(on) { parts.hornCap.position.y = on ? 0.0005 : 0.004; },
       setNight(k) {
         matMatte.emissive.copy(NIGHT.matte0).lerp(NIGHT.matte1, k); matMetal.emissive.copy(NIGHT.metal0).lerp(NIGHT.metal1, k); matPrint.emissive.copy(NIGHT.print0).lerp(NIGHT.print1, k);
-        matMatte.envMapIntensity = 0.55 * (1 - 0.9 * k); matMetal.envMapIntensity = 1.5 * (1 - 0.88 * k);
-        matGlow.color.setScalar(0.92 - 0.12 * k); matSide.color.setScalar(1 - 0.955 * k); matSpill.opacity = 0.55 * k; spill.visible = k > 0.05;
+        matMatte.envMapIntensity = matWall.envMapIntensity = 0.55 * (1 - 0.9 * k); matMetal.envMapIntensity = 1.5 * (1 - 0.88 * k);
+        matGlow.color.setScalar(0.92 - 0.12 * k); matSpill.opacity = 0.55 * k; spill.visible = k > 0.05;
       },
-      roll(metres) { matSide.map.offset.x = (matSide.map.offset.x + metres / SIDE_VIEW_M) % 1; },
       notchOnPlate(raycaster) {
         tmpA.set(0, 0, 1).transformDirection(gateFrame.matrixWorld);
         tmpB.set(0, 0, 0.002).applyMatrix4(gateFrame.matrixWorld);
