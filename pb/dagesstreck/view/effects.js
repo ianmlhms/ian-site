@@ -12,7 +12,7 @@ export function createEffects(env, look, weather) {
   const puffs = new T.Points(pg, new T.ShaderMaterial({
     uniforms: { ...env.uniforms, uSize: { value: 700 } }, transparent: true, depthWrite: false,
     vertexShader: 'attribute vec4 how; uniform float uSize; varying vec4 vC; varying float vTurn; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vC = vec4(how.rgb, fract(how.a)); vTurn = position.x * 3.0; gl_PointSize = min(260.0, floor(how.a) * 0.01 * uSize / max(-mv.z, 0.5)); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `precision highp float; ${PAINT_LIGHT_GLSL} varying vec4 vC; varying float vTurn; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float d = length(p), edge = 0.82 + 0.16 * sin(atan(p.y, p.x) * 5.0 + vTurn); if (d > edge) discard; vec3 c = paintLight(vC.rgb, normalize(vec3(p.x * 0.5, 1.0 - p.y * 0.6, 0.3)), 0.8, 1.15); gl_FragColor = vec4(c, vC.a * smoothstep(edge, edge * 0.45, d)); }`,
+    fragmentShader: `precision highp float; ${PAINT_LIGHT_GLSL} varying vec4 vC; varying float vTurn; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float d = length(p), edge = 0.92 + 0.07 * sin(atan(p.y, p.x) * 3.0 + vTurn); if (d > edge) discard; vec3 c = paintLight(vC.rgb, normalize(vec3(p.x * 0.5, 1.0 - p.y * 0.6, 0.3)), 0.8, 1.15); gl_FragColor = vec4(c, vC.a * smoothstep(edge, edge * 0.1, d)); }`,
   }));
   puffs.frustumCulled = false; puffs.renderOrder = 14; group.add(puffs);
   let next = 0;

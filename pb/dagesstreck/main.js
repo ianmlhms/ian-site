@@ -102,8 +102,8 @@ function finish() {
   const old = ownBest, medalNow = medalOf(race.ms), had = medalCount(), isBest = !old || race.ms < old.ms;
   keep(found.day, { ms: race.ms, splits: race.splits, log: race.log }, medalNow);
   const has = medalCount(), best = bestOf(found.day), up = MEDALS[MEDALS.findIndex((m) => race.ms <= found.medals[m].ms) - 1] || (medalNow ? null : 'bronze');
-  // compared with the own best before this run; the first time with the medal that was the aim
-  const against = old && old.splits.length === race.splits.length ? 'own' : goal.medal, mine = sections(race.splits), theirs = sections(against === 'own' ? old.splits : found.medals[goal.medal].splits);
+  // compared with the own best before this run; the first time with the next medal
+  const against = old && old.splits.length === race.splits.length ? 'own' : up || 'gold', mine = sections(race.splits), theirs = sections(against === 'own' ? old.splits : found.medals[against].splits);
   const newMedal = medalNow && (!old || !old.medal || MEDALS.indexOf(medalNow) < MEDALS.indexOf(old.medal)) ? medalNow : null;
   if (found.day === today) boardOf(found.day, isBest ? race : null).then(ui.board);
   lastRun = { best }; enter('result'); chime.play(newMedal ? 'medal' : 'finish');

@@ -56,7 +56,7 @@ export const WORLDS = Object.freeze({
   stad: {
     land: waves(6, 210, 2), road: 'asphalt', slick: 'cobble', deck: 'cobble',
     pieces: { bend: 5, fast: 2, chicane: 3, hairpin: 2, jump: 5, bridge: 3, narrow: 4, waves: 1, slick: 2, cross: 5 },
-    cuts: ['roof', 'alley', 'roof', 'jump'], row: 'townhouse', trees: 130, things: 150, mark: [13, 13, 26], lamps: true,
+    cuts: ['roof', 'alley', 'roof', 'jump'], row: 'townhouse', trees: 130, things: 260, mark: [13, 13, 26], lamps: true,
     light: [{ time: 'dusk', weather: 'clear', season: 'summer' }, { time: 'noon', weather: 'cloudy', season: 'spring' }, { time: 'morning', weather: 'rain', season: 'autumn' }],
   },
 });

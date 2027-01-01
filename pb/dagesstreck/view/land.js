@@ -7,7 +7,7 @@ import { landMaterial, plainMaterial, roadMaterial, waterMaterial } from './mate
 const T = window.THREE;
 const BLOCK = 28;                      // cells of ground in one mesh
 /** How bright the street lamps are at a place (baked into the corners). */
-export const lampsAt = (track, x, z) => track.lamps.reduce((sum, l) => { const c = Math.cos(l.a), s = Math.sin(l.a), d = (x - l.x - c * 1.6) ** 2 + (z - l.z - s * 1.6) ** 2; return d < 400 ? sum + 1.25 / (1 + d * d * 0.0008) - 0.004 : sum; }, 0);
+export const lampsAt = (track, x, z) => track.lamps.reduce((sum, l) => { const c = Math.cos(l.a), s = Math.sin(l.a), d = (x - l.x - c * 1.6) ** 2 + (z - l.z - s * 1.6) ** 2; return d < 400 ? sum + 1.25 / (1 + d * d * 0.00035) - 0.008 : sum; }, 0);
 const attr = (a, n) => new T.BufferAttribute(a instanceof Float32Array ? a : new Float32Array(a), n);
 
 /** The land in square blocks (so that what is behind the camera is not drawn). */

@@ -11,9 +11,9 @@ export const LOOKS = Object.freeze({
     far: [c('#6f8a55'), c('#7d9a78')], hills: 120, sign: '#c8334b', trees: [[0.95, 1, 0.9], [1.05, 0.95, 0.8]], haze: 0.00105,
   },
   minett: {
-    land: { a: c('#b8683c'), b: c('#cf8650'), earth: c('#a8492a'), rock: c('#b04a2a'), bare: 0.8, layers: 1 }, water: { colour: c('#2f8f86'), kind: 0 },
-    walls: list('#b98a6a', '#a9745a'), roofs: list('#6b3a30', '#7a4636'), trim: c('#5b4038'), rock: c('#b7512e'), wood: c('#7b5238'), deck: c('#7c6e68'),
-    far: [c('#b56a45'), c('#c48a68')], hills: 70, sign: '#f2b632', trees: [[1, 1.02, 0.8], [1.1, 1, 0.75]], haze: 0.001,
+    land: { a: c('#7f8746'), b: c('#b08350'), earth: c('#a65a40'), rock: c('#a65c44'), bare: 1, layers: 1 }, water: { colour: c('#2f8f86'), kind: 0 },
+    walls: list('#b98a6a', '#a9745a'), roofs: list('#6b3a30', '#7a4636'), trim: c('#5b4038'), rock: c('#a8604a'), wood: c('#7b5238'), deck: c('#7c6e68'),
+    far: [c('#8a7a50'), c('#b08468')], hills: 70, sign: '#f2b632', trees: [[1, 1.02, 0.8], [1.1, 1, 0.75]], haze: 0.001,
   },
   mellerdall: {
     land: { a: c('#4f6a2c'), b: c('#6a8038'), earth: c('#6f5738'), rock: c('#9b8a68'), bare: 0.75, layers: 0.7 }, water: { colour: c('#27473c'), kind: 0 },
@@ -31,7 +31,7 @@ export const LOOKS = Object.freeze({
     far: [c('#a9b6c8'), c('#c3cede')], hills: 260, sign: '#e2483d', trees: [[0.9, 1, 0.95], [0.82, 0.95, 0.95]], haze: 0.0011,
   },
   stad: {
-    land: { a: c('#66803f'), b: c('#7a9050'), earth: c('#b3a48c'), rock: c('#b39a72'), bare: 0.7, layers: 0.6, edge: 17 }, water: { colour: c('#2f5148'), kind: 0 },
+    land: { a: c('#66803f'), b: c('#7a9050'), earth: c('#b3a48c'), rock: c('#b39a72'), bare: 0.7, layers: 0.6, edge: 30 }, water: { colour: c('#2f5148'), kind: 0 },
     walls: list('#f0dfc0', '#e6c9a0', '#e9b9a0', '#d9dcd2', '#f3ecd8', '#cfae8a', '#c9d3cf'), roofs: list('#454b58', '#4f5563', '#3d4350'), trim: c('#f6efe0'), rock: c('#bda47c'), wood: c('#6e5440'), deck: c('#b9a888'),
     far: [c('#6d8560'), c('#7f967f')], hills: 60, sign: '#1f9bd1', trees: [[0.95, 1, 0.9], [1, 1, 0.85]], haze: 0.00115,
   },

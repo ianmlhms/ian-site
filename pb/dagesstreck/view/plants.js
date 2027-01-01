@@ -43,14 +43,15 @@ export function createPlants(track, renderer, env, look, rows, share) {
     }
   };
   const mix = (v) => look.trees[0].map((c, i) => (c + (look.trees[1][i] - c) * v) * (0.9 + 0.2 * rng()));
+  const low = (v) => mix(v).map((c) => c * 0.78);                    // what stands low is darker than the crowns
   // ---- the trees of the track
   const byModel = {};
   for (const t of track.trees) { let v = t.v, k = 0; const list = SPECIES[track.worldId]; while (k < list.length - 1 && v > list[k][1]) { v -= list[k][1]; k++; } const [model, , tall, slim] = list[k]; (byModel[model] = byModel[model] || []).push({ x: t.x, y: t.y - 0.25, z: t.z, h: t.h * tall, slim, a: t.v * 40, tint: mix(rng()) }); }
   for (const [model, list] of Object.entries(byModel)) plant(model, list);
   // ---- soft plants: near the edge of the road, thinner further out
   const scatter = (count, from, reach, make) => { const list = []; for (let n = 0; n < count * share; n++) { const i = Math.floor(rng() * main.n), q = rng(), d = (rng() < 0.5 ? -1 : 1) * (main.hw[i] + from + reach * q * q), x = main.x[i] - main.tz[i] * d + rng() * 3, z = main.z[i] + main.tx[i] * d + rng() * 3; if (near.free(x, z, 9) < from * 0.8 || S.waterAt(x, z) > S.land(x, z) - 0.2) continue; S.land(x, z); if (S.ny < 0.8) continue; const y = S.h; list.push(make(x, y, z)); } return list; };
-  plant('tuft', scatter(TUFTS[track.worldId], 0.9, 14, (x, y, z) => ({ x, y, z, h: (track.worldId === 'mellerdall' ? 0.9 : 0.6) * (0.7 + 0.7 * rng()), slim: 1.1, a: rng() * 6.3, tint: mix(rng()) })));
-  plant('bush', scatter(BUSHES[track.worldId], 3.5, 30, (x, y, z) => ({ x, y: y - 0.1, z, h: 1.1 + 1.3 * rng(), slim: 1.1, a: rng() * 6.3, tint: mix(rng()) })));
+  plant('tuft', scatter(TUFTS[track.worldId], 0.9, 14, (x, y, z) => ({ x, y, z, h: (track.worldId === 'mellerdall' ? 0.9 : 0.6) * (0.7 + 0.7 * rng()), slim: 1.1, a: rng() * 6.3, tint: low(rng()) })));
+  plant('bush', scatter(BUSHES[track.worldId], 3.5, 30, (x, y, z) => ({ x, y: y - 0.1, z, h: 1.1 + 1.3 * rng(), slim: 1.1, a: rng() * 6.3, tint: low(rng()) })));
   // ---- vineyards: fields of rows beside the road
   if (rows) {
     const list = [], [nx, nz] = rows;

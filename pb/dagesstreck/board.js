@@ -3,8 +3,9 @@ import { GEN } from './day.js';
 import { packLog } from './race.js';
 
 export const BOARD_ON = false;
-/* The bridge to the arcade page is the one of Ski Alpen; it is only loaded with the board. */
-const ready = BOARD_ON ? import('../ski/modes/daily-board.js').then(({ createRpc, readBoard }) => ({ bridge: createRpc({ prefix: 'dages' }), readBoard })) : null;
+// shortcut: the bridge of Ski Alpen is loaded without a content hash; add pb/ski/modes to this page's import map when the board is switched on
+const BRIDGE = '/pb/ski/modes/daily-board.js';
+const ready = BOARD_ON ? import(BRIDGE).then(({ createRpc, readBoard }) => ({ bridge: createRpc({ prefix: 'dages' }), readBoard })) : null;
 
 /** The ten best of a day as { rows: [{ rank, name, value, me }], total, me }, or null (off, signed out, offline). Sends `run` first if it is given. */
 export async function boardOf(day, run = null) {

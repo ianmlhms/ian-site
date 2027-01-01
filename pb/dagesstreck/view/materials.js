@@ -76,6 +76,7 @@ export function thingMaterial(env, brush) {
         c = paintLightW(snowCoat(c, N, vWorld), N, mix(1.0, 0.8, uCloud * 0.6), 1.12, vWorld);
         // a lit window: dark glass by day, warm light in the evening; glow above 1 shines at any hour
         float on = glow > 1.5 ? 1.0 : glow * clamp(uNight * 1.2 + uLampOn * 1.3 + uGlow * 0.7, 0.0, 1.0);
+        c += vC * LAMPS * 0.13 * uNight * uLampOn * (0.6 + 0.4 * tone);                              // the town lights its walls a little
         vec3 lit = glow > 1.5 ? vC * 1.15 : vec3(1.0, 0.78, 0.42) * (0.80 + 0.35 * wide);
         c = mix(c, lit, on);
         gl_FragColor = vec4(applyFogW(c, vDist, vWorld.y), 1.0);
@@ -160,7 +161,7 @@ export function roadMaterial(env, tex, brush, look, sign) {
         }
         c *= 1.0 - 0.30 * uWet;
         c = mix(c, SNOW * (0.84 + 0.14 * fine.r), clamp(uSnow * snow * smoothstep(0.35, 0.6, fine.r * 0.5 + mid.g * 0.5 + snow * 0.35), 0.0, 1.0));
-        vec3 lit = paintLightW(c, N, mix(1.0, 0.8, uCloud * 0.6), 1.1, vWorld) + c * LAMPS * vKerb.y * uLampOn;
+        vec3 lit = paintLightW(c, N, mix(1.0, 0.8, uCloud * 0.6), 1.1, vWorld) + c * LAMPS * vKerb.y * uLampOn * 1.7;
         // wet tar and ice give the sky back
         vec3 V = normalize(cameraPosition - vWorld); float f = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0), gloss = max(shine * 0.55, uWet * (0.35 + 0.5 * smoothstep(0.5, 0.62, mid.r)));
         lit = mix(lit, mix(uSkyHorizon, uSkyTop, 0.35), clamp(f * gloss * 1.5 + 0.06 * gloss, 0.0, 0.8));

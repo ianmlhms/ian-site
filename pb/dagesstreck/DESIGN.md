@@ -13,20 +13,23 @@ Everything under **Core** uses only `+ - * /`, `Math.sqrt/floor/round/abs/min/ma
 Core (no DOM, no THREE, run in Node):
 | file | gives |
 |---|---|
-| `dmath.js` | `dsin dcos datan2 rng clamp lerp smooth` |
+| `dmath.js` | `dsin dcos datan2 clamp lerp smooth wrap seedOf` |
 | `worlds.js` | `WORLDS[id]` = landscape numbers, piece weights, light; `worldOf(dayNumber)`: six days, six worlds, never the same twice in a row |
 | `plan.js` | `plan(seed, world)` -> pieces to ribbons: `{ main, alts, gates, ponds, ... }` or null |
 | `track.js` | `build(plan)` -> `track` = plan + `surface` (terrain grid, triangles, solids) + `props` |
 | `surface.js` | `query(x, z, top)` highest ground under `top` -> `.h .nx .ny .nz .mat`; `solidsAt`, `waterAt` |
 | `car.js` | `createCar(track)`, `step(car, input)`, 120 steps a second; `input = { steer -16..16, gas, brake, hop }` |
-| `bot.js` | `botLine(track, useAlts)`, `drive(track, skill)` -> `{ ms, splits, log, falls }` |
-| `race.js` | `createRace(track)`: `.tick(input)`, clock, gates, falls, log; `replay(track, log)`; `packLog / unpackLog` |
+| `bot.js` | `SKILLS`, `drive(track, skill)` -> `{ ms, splits, log, falls }` |
+| `race.js` | `createRace(track)`: `.step(input)`, clock, gates, falls, log; `replay`, `createFollower` (a ghost), `packLog / unpackLog` |
 | `day.js` | `dayOf`, `trackOf(day)`: 30 candidates, scored, the best one that all bots finish; medals |
 
 Frame: x east, z south, y up, metres. Heading h: forward (cos h, sin h), right (-sin h, cos h). A ribbon is arrays every 2 m: `x y z tx tz bank hw mat gap deck`. What is drawn is what is driven: the view builds its meshes from the same triangles and the same terrain grid. Everything that looks solid and can be reached is a solid; bushes, vines and reeds are soft.
 
-View (THREE, may use anything): `view/materials.js`, `view/land.js` (ground, road, water, backdrop), `view/props.js` (houses, rocks, works, gates), `view/cars.js` (player, ghosts, looks), `view/effects.js`, `view/camera.js`, `view/stage.js` = `createStage(canvas, track, light)` -> `{ render(dt, pose, ghosts), dispose }`. Imported, not copied: sky and light `lux-roam/env.js`, `light-glsl.js`, `sun-shadow.js`, trees `foliage.js` `tree-models.js`, cars `car-model.js`, sound `sound.js`, controls `input.js` + `touch.css`.
-Screen: `i18n.js`, `save.js`, `ui.js`, `style.css`, `board.js`. `main.js` owns the loop: fixed steps, drawn in between.
+`../lux-roam/noise.js` (`createRng`, `fbm`, `hash2`) is core as well: a change there changes the tracks.
+
+View (THREE, may use anything), `view/`: `stage.js` = `createStage(canvas, level)` -> `{ load(track, light, car), draw(dt, view), pace(ms), quality, snap, cam }`; `look.js` the colours of the worlds; `materials.js` land, road, things, water; `land.js` their meshes, bridges, rails, far hills; `soup.js` + `things.js` houses, rocks, works, landmarks; `signs.js` gates, arrows, posts; `plants.js`; `cars.js` the player's six looks and the ghosts; `effects.js`; `camera.js`. Imported from `lux-roam/`, not copied: `env.js` `light-glsl.js` `sun-shadow.js` `foliage.js` `tree-models.js` `paint-textures.js` `car-model.js` `sound.js` `input.js` `touch.css`. `env.setTime / setWeather / setSeason` are never called: they write the settings of Lux Roam. A new light builds the stage again.
+Screen: `main.js` (loop: fixed steps, drawn in between), `ui.js`, `i18n.js`, `save.js` (localStorage `pb_dagesstreck`), `chime.js`, `board.js`, `style.css`. After any change: `python3 scripts/game_importmap.py`.
+`?test` opens `window.dagesstreck` and `&day=2027-01-05`.
 
 ## Driving
 Rigid body on four springs, so it leans, lands and tips like a heavy car. In the ground plane it is arcade: steering asks for a turn rate that the tyres can hold, grip has a limit, grass and ice have less. One button: tap = a small hop, hold with steering = slide (turns tighter, costs speed). In the air the wheel turns the car and shifts it a little. No boost: speed comes from the line.
@@ -36,7 +39,7 @@ Light and weather only change the picture, never the grip, so the day stays fair
 Bronze, silver, gold = the bot at three skills; gold takes the short cuts that pay. Six looks of car, all drive the same, opened by medals. Yesterday and the last 7 days can be driven for fun; only today counts for the streak. The result card is plain text.
 
 ## Board of the day (prepared, off)
-`board.js` has `BOARD_ON = false`; while it is false nothing on the screen mentions a board. To switch on: run `scripts/dagesstreck-v1.sql`, add `dagesstreck_submit`, `dagesstreck_board` to the two lists in `pixelbreak-records.js` (like `ski_daily_*`), set `BOARD_ON`, bump hashes. The server knows the floor time of every day (table filled by `scripts/dagesstreck/days.mjs`), takes only today, keeps the best time and the log; `scripts/dagesstreck/verify.mjs` drives a log again and says if the time is true.
+`board.js` has `BOARD_ON = false`; while it is false nothing on the screen mentions a board. To switch on: run `scripts/dagesstreck-v1.sql`, add `dagesstreck_submit`, `dagesstreck_board` to the three lists in `pixelbreak-records.js` (like `ski_daily_*`), set `BOARD_ON`, bump hashes. The server knows the floor time of every day (table filled by `scripts/dagesstreck/days.mjs`), takes only today, keeps the best time and the log; `scripts/dagesstreck/verify.mjs` drives a log again and says if the time is true.
 
 ## Tests
 `node scripts/dagesstreck/check.mjs [from] [days]` generator; `scripts/dagesstreck/same.cjs` Chromium = WebKit = Node; `scripts/dagesstreck/performance.cjs`; flow `scripts/flows/dagesstreck.mjs`.
