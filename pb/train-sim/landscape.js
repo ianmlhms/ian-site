@@ -909,7 +909,7 @@ window.TS = window.TS || {};
       Object.assign(shader.uniforms, waterSky);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTop, uHor;').replace('#include <opaque_fragment>', `
         vec3 toEye = normalize(vViewPosition); float facing = clamp(abs(dot(toEye, normal)), 0.0, 1.0), up = abs(inverseTransformDirection(reflect(-toEye, normal), viewMatrix).y);
-        outgoingLight = mix(outgoingLight, mix(uHor, uTop, 0.7 * smoothstep(0.0, 1.0, sqrt(up))) * vec3(0.72, 0.82, 0.78), 0.12 + 0.7 * pow(1.0 - facing, 3.0));
+        outgoingLight = mix(outgoingLight, mix(uHor, uTop, 0.35 + 0.45 * smoothstep(0.0, 1.0, sqrt(up))) * vec3(0.72, 0.82, 0.78), 0.12 + 0.7 * pow(1.0 - facing, 3.0));
         #include <opaque_fragment>`);
     };
     const mats = [matLamp, matSmoke, matTerrain, matFieldRows, matFieldVines, matFieldMeadow, matHouse, matBlock, matRoof, matRoad, matLeaf, matCar, matWater];
@@ -1662,7 +1662,7 @@ window.TS = window.TS || {};
       if (scene.fog !== ownFog) scene.fog = ownFog;
       ownFog.color.copy(filmic(hor)); ownFog.density = 2.15 / Math.max(Math.min(wx.vis, visCap), 120);
       matHouse.emissiveIntensity = matBlock.emissiveIntensity = Math.max(smooth(0.06, -0.1, sinE), wx.dark * 0.45 * day) * 1.3;
-      SNOW_UNIFORM.value = wx.snowCover;
+      SNOW_UNIFORM.value = track.kind === 'tram' ? 0 : wx.snowCover;      // (the tram's own ground, luxtram-ground.js, has no snow: no white trees on a green lawn)
       matLamp.color.copy(mixColor(C('#8d8e8c'), C('#ffe0a8').multiplyScalar(1.6), Math.max(smooth(0.08, -0.08, sinE), wx.dark * 0.5 * smooth(-0.05, 0.2, sinE))));
       const wet = 1 - 0.32 * wx.dark * (wx.snow > 0.5 ? 0 : 1); [matTerrain, matFieldRows, matFieldVines, matFieldMeadow].forEach(m => m.color.setScalar(wet)); wetFactor = wet;
       const tint = FAR_TINT[currentBiome] || FAR_TINT.farmland; farTintTarget.setRGB(tint[0], tint[1], tint[2]);
