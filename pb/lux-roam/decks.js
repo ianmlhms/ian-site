@@ -163,14 +163,14 @@ function box(batch, p, [dx, dz], along, across, low, high, tint) {
 export function piers(batch, world, at, len, along, half, dir) {
   for (let u = EVERY / 2 - (along % EVERY); u < len; u += EVERY) {
     if (u < 0.5) continue;
-    // Not on a track and not in a road: a little to the front or the back.
+    // Not on a track, not in a road and not in a tunnel under it: a little to the front or the back.
     const clear = (s) => {
       if (s < 0.4 || s > len - 0.4) return false;
       for (const v of [-half * 0.7, 0, half * 0.7]) {
         const [x, y, z] = at(s, v, 0),
           r = world.rails.near(x, z),
           q = world.near(x, z, undefined, true);
-        if ((r && r.dist < 2.4) || (q && q.dist < q.e.w + 1.2) || y - world.bed(x, z) < LOW) return false;
+        if ((r && r.dist < 2.4) || (q && q.dist < q.e.w + 1.2) || world.tunnelRoof(x, z) > -Infinity || y - world.bed(x, z) < LOW) return false;
       }
       return true;
     };
