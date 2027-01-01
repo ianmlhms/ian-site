@@ -14,6 +14,8 @@ const CELL = 2, // m
   CRACK = 0.07; // m to the next try where two meshes leave a gap
 export const WATER = 5; // the kind of a painted triangle (landcover.js)
 
+const first = (a, b, c) => Math.max(0, Math.floor((Math.min(a, b, c) + HALF) / CELL)),
+  last = (a, b, c) => Math.min(N - 1, Math.floor((Math.max(a, b, c) + HALF) / CELL));
 const empty = () => ({ x: 0, z: 0, tris: new Float32Array(9 * 8192), kinds: new Uint8Array(8192), count: 0, start: new Uint32Array(N * N + 1), list: new Uint32Array(16384), ready: false });
 
 export function createFloor(scene) {
@@ -81,7 +83,18 @@ export function createFloor(scene) {
           into.tris = t;
           into.kinds = k;
         }
-        into.tris.set([ax - X, p[a + 1] + dy, az - Z, bx - X, p[b + 1] + dy, bz - Z, cx - X, p[c + 1] + dy, cz - Z], 9 * into.count);
+        // Number by number: lists would leave hundreds of MB of waste while a new place loads.
+        const o = 9 * into.count,
+          t = into.tris;
+        t[o] = ax - X;
+        t[o + 1] = p[a + 1] + dy;
+        t[o + 2] = az - Z;
+        t[o + 3] = bx - X;
+        t[o + 4] = p[b + 1] + dy;
+        t[o + 5] = bz - Z;
+        t[o + 6] = cx - X;
+        t[o + 7] = p[c + 1] + dy;
+        t[o + 8] = cz - Z;
         into.kinds[into.count++] = paint ? paint[4 * a / 3 + 3] : 0;
       }
     }
@@ -91,12 +104,11 @@ export function createFloor(scene) {
     for (const fill of [false, true]) {
       for (let t = 0; t < into.count; t++) {
         const o = 9 * t,
-          lo = (k) => Math.max(0, Math.floor((Math.min(tris[o + k], tris[o + 3 + k], tris[o + 6 + k]) + HALF) / CELL)),
-          hi = (k) => Math.min(N - 1, Math.floor((Math.max(tris[o + k], tris[o + 3 + k], tris[o + 6 + k]) + HALF) / CELL));
-        const i1 = hi(0),
-          j1 = hi(2);
-        for (let i = lo(0); i <= i1; i++)
-          for (let j = lo(2); j <= j1; j++) {
+          i1 = last(tris[o], tris[o + 3], tris[o + 6]),
+          j1 = last(tris[o + 2], tris[o + 5], tris[o + 8]),
+          j0 = first(tris[o + 2], tris[o + 5], tris[o + 8]);
+        for (let i = first(tris[o], tris[o + 3], tris[o + 6]); i <= i1; i++)
+          for (let j = j0; j <= j1; j++) {
             if (fill) into.list[--start[i * N + j]] = t;
             else start[i * N + j]++;
           }
@@ -135,7 +147,8 @@ export function createFloor(scene) {
     return now.ready && i >= 0 && j >= 0 && i < N && j < N ? i * N + j : -1;
   };
   // The height of triangle `o` at a point, NaN beside it. Leaves the normal in `n`.
-  const n = [0, 1, 0];
+  const n = [0, 1, 0],
+    cut = [0, 0, 0, 0];
   function at(o, px, pz) {
     const t = now.tris,
       ux = t[o + 3] - t[o],
@@ -225,17 +238,18 @@ export function createFloor(scene) {
             vz = t[o + 8] - t[o + 2],
             up = Math.abs(uz * vx - ux * vz);
           if (up > STEEP * Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx)) continue;
-          // Where the plane at this height cuts it.
-          const cut = [];
-          for (const [a, b, p, q] of [
-            [0, 3, ya, yb],
-            [3, 6, yb, yc],
-            [6, 0, yc, ya],
-          ])
-            if (p > 0 !== q > 0) {
-              const s = p / (p - q);
-              cut.push(t[o + a] + (t[o + b] - t[o + a]) * s, t[o + a + 2] + (t[o + b + 2] - t[o + a + 2]) * s);
-            }
+          // Where the plane at this height cuts it: two of the three edges.
+          let m = 0;
+          for (let e = 0; e < 3; e++) {
+            const p = e === 0 ? ya : e === 1 ? yb : yc,
+              q = e === 0 ? yb : e === 1 ? yc : ya;
+            if (p > 0 === q > 0) continue;
+            const s = p / (p - q),
+              a = o + 3 * e,
+              b = o + 3 * ((e + 1) % 3);
+            cut[m++] = t[a] + (t[b] - t[a]) * s;
+            cut[m++] = t[a + 2] + (t[b + 2] - t[a + 2]) * s;
+          }
           const h = contact(px, pz, r, cut[0], cut[1], cut[2], cut[3], 0);
           if (h && !(best?.pen >= h.pen)) best = h;
         }

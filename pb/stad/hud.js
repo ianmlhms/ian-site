@@ -106,6 +106,7 @@ export function createHud() {
       $('use').hidden = busy || !near;
       if (near) $('useText').textContent = t[near];
       $('speed').hidden = player.mode !== 'car';
+      $('hud').classList.toggle('driving', player.mode === 'car');
       $('km').textContent = Math.round(Math.abs(speed) * 3.6);
     },
     map(world, player, ai, land, time, car) {
