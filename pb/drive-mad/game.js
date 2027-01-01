@@ -177,7 +177,7 @@ function moveCamera(dt,f){
   const b=sim.car.body,c=b.getPosition(),v=b.getLinearVelocity(),x=lerp(sim.car.px0,c.x,f),y=lerp(sim.car.py0,c.y,f),u=camera.userData,menu=mode==='menu',g=groundBelow(x,y);
   const air=g==null?clamp(Math.abs(v.y)*.3,0,3):clamp(y-g-1.2,0,9),wantD=(menu?(stageRect().narrow?15.5*Math.max(1,innerHeight/560):15.5):(22+clamp(Math.abs(v.x)*.28,0,4.5)+air*1.15)*(level.zoom||1));
   const aspect=camera.aspect,wide=Math.max(wantD,(menu?8.5:13.5)/(2*Math.tan(camera.fov*Math.PI/360)*aspect));
-  const tx=menu?x+(stageRect().narrow?.2:2.6):x+clamp(v.x*.3,-1.5,4.2)+(aspect>1?1.6:.8),ty=(menu?y+.9:Math.max(y,g==null?-99:g+.6)+.9)-(menu?0:air*.25);
+  const tx=menu?x+(stageRect().narrow?.2:aspect<1?1.5:2.6):x+clamp(v.x*.3,-1.5,4.2)+(aspect>1?1.6:.8),ty=(menu?y+.9:Math.max(y,g==null?-99:g+.6)+.9)-(menu?0:air*.25);
   if(!u.ready){u.x=tx;u.y=ty;u.d=wide;u.ready=true;}
   const k=1-Math.exp(-dt*5.5),ky=1-Math.exp(-dt*(Math.abs(ty-u.y)>3.5?6:3.4));u.x+=(tx-u.x)*k;u.y+=(ty-u.y)*ky;u.d+=(wide-u.d)*(1-Math.exp(-dt*1.9));
   shake*=Math.exp(-dt*7);const sx=shake*Math.sin(clock*71),sy=shake*Math.cos(clock*63),yaw=menu?.3+Math.sin(clock*.25)*.07:.15,lift=menu?.16:.2,ex=-Math.sin(yaw)*u.d,ez=Math.cos(yaw)*u.d;
