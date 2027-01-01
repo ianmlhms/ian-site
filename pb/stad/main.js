@@ -30,7 +30,7 @@ const renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: false, alph
   scene = new T.Scene(),
   camera = new T.PerspectiveCamera(60, 1, 0.12, 1350);
 scene.background = new T.Color(0xbde2ef);
-scene.fog = new T.FogExp2(0xcbe3ec, 0.0021);
+scene.fog = new T.FogExp2(0xcbe3ec, 0.00175);
 const dome = new T.HemisphereLight(0xfffaf0, 0xcac1b2, 1.8),
   sun = new T.DirectionalLight(0xffedd5, 2.1);
 sun.position.set(45, 70, 25);

@@ -1,6 +1,7 @@
 import { fairSeason, loadFair } from './fair.js';
 import { tileReader } from './tiles.js';
 import { insidePoly } from './landmark-util.js';
+import { createSolidMaterial } from './solid-material.js';
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -140,7 +141,9 @@ function decode(bytes, m, world, day) {
   g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
   g.computeVertexNormals();
   g.computeBoundingSphere();
-  const mesh = new T.Mesh(g, day.solid);
+  // The red bridge is made of steel plates; the profile of a bridge runs from one end to the other.
+  const [x, z, X, Z] = m.profile || [];
+  const mesh = new T.Mesh(g, m.id === 'pont-rouge' ? createSolidMaterial(day.env, false, [X - x, Z - z]) : day.solid);
   mesh.name = m.id;
   return mesh;
 }

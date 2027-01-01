@@ -15,13 +15,13 @@ const LITE_DETAIL = 0.5;            // uDetail at low quality: see the `rich` sw
 
 const VERTEX = `
   attribute vec3 color; attribute vec4 aInfo; attribute vec2 aGeo; attribute vec2 aStyle; attribute vec4 aFront;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist; varying vec3 vRel;
   varying vec2 vStyle; varying vec4 vFront;
   void main(){
     vFront = aFront;
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vN = normalize(mat3(modelMatrix) * normal); vC = color; vWorld = wp.xyz; vInfo = aInfo; vGeo = aGeo; vStyle = aStyle;
-    vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
+    vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); vRel = wp.xyz - cameraPosition;
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -30,7 +30,7 @@ const FRAGMENT = `
   uniform float uDetail;                                           // 1 = everything, 0.5 = LITE (low quality): windows and doors, no shutters / sills / lintels / bars / rails
   uniform sampler2D uNoise;
   uniform vec3 uSkyTop, uSkyHorizon;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec4 vInfo; varying vec2 vGeo; varying float vDist; varying vec3 vRel;
   varying vec2 vStyle; varying vec4 vFront;                        // bays + 256 traits, door + 256 gate, their heights (fronts.js)
   ${PAINT_LIGHT_GLSL}
   float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
@@ -111,10 +111,10 @@ const FRAGMENT = `
     float grain = texture2D(uNoise, gp).g;
     float grain2 = texture2D(uNoise, gp * 0.21 + 0.3).b;
     vec3 albedo = vC;
-    vec3 look = normalize(P - cameraPosition);
+    vec3 look = normalize(vRel);
     {
       vec3 along = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-5, 0.0, 0.0));
-      along *= sign(dFdx(vInfo.x) * dot(dFdx(P), along) + dFdy(vInfo.x) * dot(dFdy(P), along) + 1e-9);
+      along *= sign(dFdx(vInfo.x) * dot(dFdx(vRel), along) + dFdy(vInfo.x) * dot(dFdy(vRel), along) + 1e-9);      // (vWorld counts in steps of 4 mm: its derivative is noise close up)
       float into = max(0.12, -dot(look, N)), sunN = dot(uSunDir, N);
       gView = clamp(vec2(dot(look, along), look.y) / into, -5.0, 5.0) * rich;
       gSun = sunN > 0.03 ? clamp(vec2(dot(uSunDir, along), uSunDir.y) / sunN, -8.0, 8.0) : vec2(0.0);
@@ -178,7 +178,7 @@ const FRAGMENT = `
         float up = (vFront.z - 1000.0) / 100.0;                     // over the roof of the nave
         float cornice = float(!gable) * step(eave - 0.42, v) * step(v, eave);
         albedo = mix(albedo, trim * (0.92 + 0.12 * h1(floor(v / 0.45) + seed)), max(max(stones, cornice), float(!upper) * step(v, 0.9)));
-        if (vDist < 260.0) {
+        if (vDist < 500.0) {
           float ww = min(0.62, cw * 0.5 - 0.62), low = min(2.3, eave * 0.32), top = eave - 1.15 - ww;
           float arch = top + sqrt(max(0.0, ww * ww - dx * dx));
           float outer = top + sqrt(max(0.0, (ww + 0.2) * (ww + 0.2) - dx * dx));
@@ -225,7 +225,8 @@ const FRAGMENT = `
         albedo *= 1.0 - 0.14 * cornShadow;
         gSunny *= mix(smoothstep(0.0, 0.05, eave - 0.55 - v - 0.3 * gSun.y), 1.0, cornice);                 // the cornice throws its shade
         albedo = mix(albedo, albedo * vec3(0.8, 0.78, 0.76), 1.0 - smoothstep(0.2, 0.7, v));          // the plinth
-        if (uDetail > 0.25 && eave > 2.2 && vDist < 330.0) {
+        if (uDetail > 0.25 && eave > 2.2 && vDist < 720.0) {
+          vec3 plain = albedo;
           float cells = max(1.0, floor(len / 2.6 + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
           float fx = abs(dx);
@@ -278,6 +279,8 @@ const FRAGMENT = `
             gSunny *= mix(1.0, 0.35, pier * step(0.7, v) * step(v, 3.0) * (1.0 - board.a));
             gLamp = inside.rgb * glazed;
           }
+          // Far away the windows melt into the wall, they do not vanish from it.
+          albedo = mix(albedo, plain * 0.80, 0.65 * smoothstep(280.0, 720.0, vDist));
         }
       } else {
         // The house: plinth, corner stones, windows with frame and sill, shutters or blinds, flowers, door, garage or barn door.
@@ -296,7 +299,8 @@ const FRAGMENT = `
           albedo *= 1.0 - 0.22 * smoothstep(eave - 0.9, eave - 0.05, v) * step(v, eave);
           gSunny *= smoothstep(0.0, 0.05, eave - 0.1 - v - 0.3 * gSun.y);
         }
-        if (uDetail > 0.25 && eave > 2.2 && vDist < 330.0) {
+        if (uDetail > 0.25 && eave > 2.2 && vDist < 720.0) {
+          vec3 plain = albedo;
           float cells = max(1.0, floor(mod(vFront.x, 256.0) + 0.5)), cw = len / cells;
           float cu = vInfo.x / cw, fi = floor(cu), dx = (fract(cu) - 0.5) * cw;
           float rowH = max(2.52, eave / max(levels, ceil(eave / 3.8))), row = floor((v - 0.05) / rowH), rows = max(1.0, floor((eave + 0.18) / rowH));
@@ -436,6 +440,8 @@ const FRAGMENT = `
             gSunny *= mix(1.0, 0.35, pier * step(0.8, v) * step(v, 2.9) * (1.0 - board.a));
             gLamp = inside.rgb * glazed;
           }
+          // Far away the windows melt into the wall, they do not vanish from it.
+          albedo = mix(albedo, plain * 0.80, 0.65 * smoothstep(280.0, 720.0, vDist));
         }
       }
       // Render ages: big soft tones, runs under the sills, splashes and damp at the foot, less sky low down.
