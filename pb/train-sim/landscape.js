@@ -601,9 +601,9 @@ window.TS = window.TS || {};
   T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   {
     vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
-    c = mix(c, c * c * (3.0 - 2.0 * c), 0.25) * mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.1, 0.7, l));
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.25) * mix(vec3(0.95, 0.985, 1.06), vec3(0.99, 0.985, 0.975), smoothstep(0.1, 0.7, l));
     // no neon lawns: a strong green or yellow-green is calmed towards olive
-    float neon = smoothstep(0.55, 0.9, (c.g - c.b) / max(c.g, 0.01)) * smoothstep(-0.11, 0.02, c.g - c.r) * smoothstep(0.45, 0.75, c.g);
+    float neon = smoothstep(0.35, 0.75, (c.g - c.b) / max(c.g, 0.01)) * smoothstep(-0.11, 0.02, c.g - c.r) * smoothstep(0.45, 0.75, c.g);
     c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.55) * vec3(0.93, 0.9, 0.92), neon);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, c, smoothstep(4.0, 9.0, vFogDepth));
   }
@@ -1102,7 +1102,7 @@ window.TS = window.TS || {};
       for (const [name, p] of tab) { acc += p; if (r <= acc) return name; }
       return tab[0][0];
     }
-    const PATCH_WOOD_DENSITY = 1 / 45, CLASS_WOOD = 4;      // trees per m2; forest in the class map of station-surround.js
+    const PATCH_WOOD_DENSITY = 1 / 45, PATCH_BUSH_DENSITY = 1 / 70, CLASS_LAWN = 2, CLASS_MEADOW = 3, CLASS_WOOD = 4, CLASS_BARE = 5;      // plants per m2; the class map of station-surround.js
     const MORE_WOOD = 0.6;      // extra trees inside the woods, so that the crowns close
     const SPECIES_SCALE = { oak: [0.7, 1.25], beech: [0.75, 1.3], birch: [0.7, 1.15], spruce: [0.8, 1.6], poplar: [0.8, 1.4], bush: [0.6, 1.3] };
 
@@ -1120,7 +1120,8 @@ window.TS = window.TS || {};
       const r3 = r => { const c = r() < 0.15 ? C('#f2e2a0') : C('#ffffff'); return c.multiplyScalar(0.75 + r() * 0.4); };
       const roadPlanC = track.crossingRoads;
       const obPlanC = track.overbridges;   // W5 roads2: road overbridges (overbridges.js) with their embankments
-      const onRoad = (x, z, m) => (!!roadPlanC && roadPlanC.reserved(x, z, m)) || (!!obPlanC && obPlanC.reserved(x, z, m)) || (!!track.inSurround && track.inSurround(x, z));   // crossing roads (crossing-roads.js) and the real station patches (station-surround.js): nothing generic grows or stands there
+      const onPlannedRoad = (x, z, m) => (!!roadPlanC && roadPlanC.reserved(x, z, m)) || (!!obPlanC && obPlanC.reserved(x, z, m));
+      const onRoad = (x, z, m) => onPlannedRoad(x, z, m) || (!!track.inSurround && track.inSurround(x, z));   // crossing roads (crossing-roads.js) and the real station patches (station-surround.js): nothing generic grows or stands there
       const addTree = (name, x, y, z, sc, r) => {
         if (onRoad(x, z, name === 'bush' ? 1.6 : 3.4)) return;
         const tint = r() < 0.12 ? C('#e6e4a8') : C('#ffffff'); tint.multiplyScalar(0.82 + r() * 0.32);
@@ -1398,16 +1399,25 @@ window.TS = window.TS || {};
         });
       }
 
-      /* ---- woods of the station surroundings abroad: their class map knows where forest is, but there is no LiDAR canopy with the single trees ---- */
+      /* ---- what grows on the painted ground of the station surroundings (station-surround.js): bushes and tall grass on its meadows, and abroad, where there is no
+         LiDAR canopy with the single trees, the woods of its class map ---- */
+      const patchAt = (s, lat) => (track.surroundPatches || []).find((p) => p.meshReady && p.data && p.data.classGrid && p.covers(s, lat));
+      const patchIs = (p, s, lat, m, classes) => [[-m, 0], [m, 0], [0, -m], [0, m]].every(([dl, ds]) => classes.includes(TS.stationSurround.classAt(p.data.classGrid, lat + dl, p.sMid - s - ds)));
       for (const p of track.surroundPatches || []) {
-        const d = p.meshReady && p.data; if (!d || !d.classGrid || (d.trees || []).length) continue;
+        if (!p.meshReady || !p.data || !p.data.classGrid) continue;
         const r = mulberry(k * 104729 + p.index), ext = TS.stationSurround.EXT_Z, a = Math.max(s0, p.sMid - ext), b = Math.min(s1, p.sMid + ext), latMax = Math.min(TS.stationSurround.EXT_X, W) - 6;
         if (b <= a) continue;
-        for (let n = Math.round((b - a) * latMax * 2 * PATCH_WOOD_DENSITY * Q.trees); n > 0; n--) {
-          const s = a + r() * (b - a), lat = (r() * 2 - 1) * latMax, name = pickSpecies('forest', r()), sc = SPECIES_SCALE[name], size = r(), turn = r() * 6.28;
-          if (Math.abs(lat) < TREE_CLEAR_LAT + 3 || inTunnel(s, 15) || [-3, 0, 3].some((m) => TS.stationSurround.classAt(d.classGrid, lat + m, p.sMid - s) !== CLASS_WOOD)) continue;
-          const at = place(s, lat); trees[name].push({ x: at.x, y: at.y - 0.15, z: at.z, rot: turn, sc: lerp(sc[0], sc[1], size), tint: new T.Color().setScalar(0.85 + size * 0.25) });
-        }
+        const grow = (density, clear, classes, name, tint) => {
+          for (let n = Math.round((b - a) * latMax * 2 * density * Q.trees); n > 0; n--) {
+            const s = a + r() * (b - a), lat = (r() * 2 - 1) * latMax, kind = name || pickSpecies('forest', r()), sc = SPECIES_SCALE[kind], size = r(), turn = r() * 6.28;
+            if (Math.abs(lat) < TREE_CLEAR_LAT + 3 || inTunnel(s, 15) || inBridge(s, 15) || !patchIs(p, s, lat, clear, classes)) continue;
+            const at = place(s, lat); if (onPlannedRoad(at.x, at.z, 2)) continue;
+            if (name && fbm(at.x * 0.03, at.z * 0.03) < 0.46) continue;      // bushes stand in groups
+            trees[kind].push({ x: at.x, y: at.y - 0.15, z: at.z, rot: turn, sc: lerp(sc[0], sc[1], size) * (name ? 1.6 : 1), tint: new T.Color().setScalar(tint + size * 0.25) });
+          }
+        };
+        grow(PATCH_BUSH_DENSITY, 2.5, [CLASS_LAWN, CLASS_MEADOW], 'bush', 0.8);
+        if (!(p.data.trees || []).length) grow(PATCH_WOOD_DENSITY, 3, [CLASS_WOOD], '', 0.85);
       }
 
       /* ---- grass tufts on the verge (cab-view texture) ---- */
@@ -1424,13 +1434,14 @@ window.TS = window.TS || {};
       // no cow on the road or in the river
       for (const herd of ['cow', 'sheep']) trees[herd] = trees[herd].filter((t) => { const wat = rowInfo(t.s).wat; return !onChunkRoad(t.x, t.z, 2) && !(wat && Math.abs(t.lat - riverLat(wat)) < wat.halfWidth + 9); });
       for (let n = TUFTS[quality] || 0; n > 0; n--) {
-        const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1, lat = side * (6.4 + Math.pow(rng(), 2) * 24), info = rowInfo(s);
+        const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1, lat = side * (6.4 + Math.pow(rng(), 2) * 30), info = rowInfo(s);
         if (info.biome === 'city' || info.biome === 'tramcity' || info.biome === 'industrial' || inTunnel(s, 10) || riverBridgeAt(s, 40) || nearStation(s, 8) && Math.abs(lat) < 14) continue;
         if (info.wat && Math.abs(lat - riverLat(info.wat)) < info.wat.halfWidth + 4) continue;
         const f = frame(s), x = f.x + f.rx * lat, z = f.z + f.rz * lat;
-        if (onRoad(x, z, 0.8) || onChunkRoad(x, z, 1.2)) continue;      // W5: no grass tuft grows out of the asphalt (real street ribbons, planned crossing roads, station patches)
+        const patch = patchAt(s, lat);
+        if (patch ? onPlannedRoad(x, z, 0.8) || !patchIs(patch, s, lat, 0.7, Math.abs(lat) < 16 ? [CLASS_LAWN, CLASS_MEADOW, CLASS_BARE] : [CLASS_LAWN, CLASS_MEADOW]) : onRoad(x, z, 0.8) || onChunkRoad(x, z, 1.2)) continue;      // W5: no grass tuft grows out of the asphalt (real street ribbons, planned crossing roads, station patches)
         const y = groundY(info, lat, x, z), tint = groundColor(info, x, z, 1, lat, y).multiplyScalar(0.7 + rng() * 0.25).lerp(DRY_TIP, rng() < 0.15 ? 0.25 : 0);      // the grass of its own place, some of it gone to seed
-        trees.tuft.push({ x, y: y - 0.05, z, rot: rng() * 6.28, sc: 0.7 + rng() * 0.9, tint });
+        trees.tuft.push({ x, y: y + (patch ? 0.1 : -0.05), z, rot: rng() * 6.28, sc: 0.7 + rng() * 0.9, tint });
       }
 
       /* ---- water ---- */

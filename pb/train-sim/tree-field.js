@@ -172,7 +172,7 @@ window.TS = window.TS || {};
     /* every registered trunk [x, z] of the keys that start with prefix (tests) */
     function trunks(prefix) {
       const out = [];
-      regs.forEach((per, key) => { if (key.startsWith(prefix)) per.forEach((a) => { if (a) for (let b = 0; b < a.length; b += STRIDE) out.push([a[b], a[b + 2]]); }); });
+      regs.forEach((per, key) => { if (String(key).startsWith(prefix)) per.forEach((a) => { if (a) for (let b = 0; b < a.length; b += STRIDE) out.push([a[b], a[b + 2]]); }); });
       return out;
     }
     function dispose() {
