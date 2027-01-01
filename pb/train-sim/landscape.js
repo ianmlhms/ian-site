@@ -710,8 +710,8 @@ window.TS = window.TS || {};
   }
 
   /* Painted ground: blades close by, clumps, lush and dry patches, rougher growth on the banks; the far land shows its woods as crowns.
-     mode: 'grass' (meadows, banks), 'field' (keeps the crop rows of its own map), 'far' (the distant land) */
-  function withGround(material, mode) {
+     mode: 'grass' (meadows, banks), 'field' (keeps the crop rows of its own map), 'far' (the distant land); plain (quality low): no blades and weeds close by */
+  function withGround(material, mode, plain) {
     const before = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       before(shader, renderer);
@@ -725,14 +725,14 @@ window.TS = window.TS || {};
           vec3 broad = texture2D(uGrass, P * 0.0061).rgb, mid = texture2D(uGrass, vec2(P.y, -P.x) * 0.031 + 0.37).rgb;
           float patchy = broad.g * 0.6 + mid.g * 0.4;
           ${mode === 'field' ? `
-          c *= 0.82 + 0.36 * mid.g; c *= mix(0.9 + 0.2 * texture2D(uGrass, P * 0.23).r, 1.0, smoothstep(30.0, 90.0, dist));` : `
+          c *= 0.82 + 0.36 * mid.g; ${plain ? '' : 'c *= mix(0.9 + 0.2 * texture2D(uGrass, P * 0.23).r, 1.0, smoothstep(30.0, 90.0, dist));'}` : `
           float green = smoothstep(0.0, 0.12, c.g - c.r), grassy = smoothstep(0.25, 0.45, (c.g - c.b) / max(c.g, 0.001)) * smoothstep(-0.12, 0.0, (c.g - c.r) / max(c.g, 0.001)), wood = 1.0 - smoothstep(0.37, 0.45, c.r / max(c.g, 0.001));
           c *= mix(vec3(1.0), mix(vec3(1.28, 1.04, 0.86), vec3(0.72, 0.9, 0.84), smoothstep(0.25, 0.75, patchy)), green);      // dry and lush places
           c *= (0.74 + 0.52 * mix(mid.b, broad.b, 0.35)) * mix(1.0, 0.8, grassy);
-          // from far away a wood is its crowns
+          ${plain ? '' : `// from far away a wood is its crowns
           float crowns = texture2D(uGrass, P * 0.0125).b * 0.6 + texture2D(uGrass, P.yx * 0.021).b * 0.4;
-          c *= mix(vec3(1.0), vec3(1.25, 1.15, 0.8) * (0.4 + 1.25 * smoothstep(0.25, 0.8, crowns)), wood${mode === 'far' ? '' : ' * smoothstep(70.0, 180.0, dist)'});
-          ${mode === 'far' ? '' : `
+          c *= mix(vec3(1.0), vec3(1.25, 1.15, 0.8) * (0.4 + 1.25 * smoothstep(0.25, 0.8, crowns)), wood${mode === 'far' ? '' : ' * smoothstep(70.0, 180.0, dist)'});`}
+          ${mode === 'far' || plain ? '' : `
           float near1 = 1.0 - smoothstep(14.0, 60.0, dist), near2 = 1.0 - smoothstep(60.0, 220.0, dist);
           // on a bank the growth is taller and hangs down the slope
           vec2 down = normalize(vWN.xz + 1e-4), Q = mix(P, vec2(dot(P, vec2(-down.y, down.x)), vGround.y * 1.6), step(0.5, steep));
@@ -748,7 +748,7 @@ window.TS = window.TS || {};
           diffuseColor.rgb = mix(vec3(l), c, 0.86);
         }`);
     };
-    material.customProgramCacheKey = () => 'ls-ground-' + mode;
+    material.customProgramCacheKey = () => 'ls-ground-' + mode + (plain ? '-plain' : '');
     return material;
   }
 
@@ -889,10 +889,10 @@ window.TS = window.TS || {};
 
     /* --- shared materials --- */
     const facadeHouse = makeFacade('fH', 256, 2, 'house'), facadeBlock = makeFacade('fB', 512, 4, 'block');
-    const matTerrain = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true }), 1), 'grass');
-    const matFieldRows = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texRows(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.9), 'field');
+    const matTerrain = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true }), 1), 'grass', quality === 'low');
+    const matFieldRows = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texRows(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.9), 'field', quality === 'low');
     const matFieldVines = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texVines(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.7);
-    const matFieldMeadow = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.95), 'grass');
+    const matFieldMeadow = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.95), 'grass', quality === 'low');
     const matHouse = new T.MeshLambertMaterial({ vertexColors: true, map: facadeHouse.day, emissive: new T.Color('#ffffff'), emissiveMap: facadeHouse.lit, emissiveIntensity: 0 });
     const matBlock = new T.MeshLambertMaterial({ vertexColors: true, map: facadeBlock.day, emissive: new T.Color('#ffffff'), emissiveMap: facadeBlock.lit, emissiveIntensity: 0 });
     const matRoof = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texSlate(), side: T.DoubleSide }), 0.95);
@@ -1543,7 +1543,7 @@ window.TS = window.TS || {};
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
       geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const mat = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: offset }), 1), 'far');
+      const mat = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: offset }), 1), 'far', quality === 'low');
       mats.push(mat);
       const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = false; mesh.renderOrder = -2; root.add(mesh);
       const level = { mesh, mat, last: null, spacing, cells };
