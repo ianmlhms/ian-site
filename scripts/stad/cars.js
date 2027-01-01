@@ -105,6 +105,30 @@ window.carTests = (() => {
       else if (far(d.p, d.car) < 3) more.push('the driver does not walk off');
       return answer(more, `${c.type} stopped ${gap.toFixed(1)} m before the player`);
     },
+    async 'people get out of the way of the player'() {
+      const c = await moving(36900, 74560);
+      if (!c) return answer(['no traffic']);
+      S.put(door(c, -1));
+      c.v = 0;
+      c.hold = 3;
+      await go(0.1);
+      S.use();
+      await go(4);
+      const d = S.drivers.list[0];
+      if (!d || player.mode !== 'car') return answer(['no driver or no car']);
+      const s = vehicles.state;
+      d.p.x = s.x + Math.cos(s.heading) * 9;
+      d.p.z = s.z + Math.sin(s.heading) * 9;
+      let deep = 0,
+        touched = false;
+      for (let k = 0; k < 30; k++) {
+        await go(0.1, GAS);
+        const hit = vehicles.hit(d.p.x, d.p.z, 0.27, player.y);
+        touched ||= d.p.bumped > 0;
+        deep = Math.max(deep, hit?.pen || 0);
+      }
+      return answer([...(deep < 0.35 ? [] : ['drives through somebody ' + deep.toFixed(2)]), ...(touched ? [] : ['nobody met'])], `${(s.speed * 3.6).toFixed(0)} km/h`);
+    },
     async 'a hit is harmless'() {
       const c = await moving(36900, 74560);
       if (!c) return answer(['no traffic']);

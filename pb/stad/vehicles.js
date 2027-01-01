@@ -8,6 +8,7 @@ import { trafficDesigns } from '/pb/lux-roam/car-designs.js';
 import { SPEC, trafficModels, mulberry } from '/pb/lux-roam/motor-pool.js';
 import { gradeAt } from '/pb/lux-roam/profiles.js';
 import { pose } from '/pb/lux-roam/departures.js';
+import { contact } from '/pb/lux-roam/collisions.js';
 import { createDoor } from './door.js';
 const T = THREE,
   DESIGNS = trafficDesigns(SPEC),
@@ -439,6 +440,14 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
         pointer.position.set(ownCar.x, ownCar.y + 2.35 + 0.12 * Math.sin(time * 3), ownCar.z);
         pointer.rotation.y = time * 1.4;
       }
+    },
+    /** The car at the wheel of which the player sits, for people in its way: like `collide` of the traffic. */
+    hit(x, z, r, y) {
+      if (player.mode !== 'car' || Math.abs(y - player.y) > 2) return null;
+      const c = Math.cos(s.heading) * (live.length / 2 - live.width / 2),
+        n = Math.sin(s.heading) * (live.length / 2 - live.width / 2),
+        h = contact(x, z, r, s.x - c, s.z - n, s.x + c, s.z + n, live.width / 2);
+      return h && { ...h, vx: s.vx, vz: s.vz, vehicle: { x: s.x, z: s.z } };
     },
     /** Where the own car stands, for the small map. */
     beacon: () => (player.mode === 'foot' ? ownCar : null),

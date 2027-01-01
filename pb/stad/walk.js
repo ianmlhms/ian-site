@@ -82,27 +82,40 @@ export function createWalk({ floor, solid, moving, inHouse }) {
     return Math.hypot(p.x - from.x, p.z - from.z);
   }
 
+  let waiting = null; // the place where the player shall stand as soon as its ground is there
+  /** Out of whatever stands at a place, in growing circles. False while nothing is drawn there. */
+  function settle({ x, y, z }) {
+    const taken = () => blocked(p.x, p.z, p.y) || moving(p.x, p.z, RADIUS, p.y) || !(stand(p.x, p.z, p.y) > -1e9) || inHouse(p.x, p.z, p.y + KNEE);
+    p.y = y;
+    push.x = push.z = stuck = 0;
+    for (let ring = 0; ring < 90; ring++) {
+      const a = ring * 2.4,
+        r = ring && 0.3 + 1.2 * Math.sqrt(ring),
+        h = floor.ground(x + Math.cos(a) * r, z + Math.sin(a) * r, y + 1.2, y - 4).y;
+      if (h === -Infinity) continue;
+      Object.assign(p, { x: x + Math.cos(a) * r, y: h, z: z + Math.sin(a) * r });
+      if (taken()) continue;
+      Object.assign(good, { x: p.x, y: p.y, z: p.z });
+      return true;
+    }
+    Object.assign(p, { x, y, z });
+    return false;
+  }
+
   return {
     /** Put the player down at a place, on the floor at about that height. */
     enter(player, { x, y, z, heading }) {
       p = player;
-      Object.assign(p, { mode: 'foot', x, z, heading, speed: 0, wish: 0, vx: 0, vz: 0, turn: 0, bumped: 0 });
-      const taken = () => blocked(p.x, p.z, p.y) || moving(p.x, p.z, RADIUS, p.y) || !(stand(p.x, p.z, p.y) > -1e9) || inHouse(p.x, p.z, p.y + KNEE);
-      p.y = y;
-      push.x = push.z = stuck = 0;
-      // Out of whatever stands there, in growing circles.
-      for (let ring = 0; ring < 90; ring++) {
-        const a = ring * 2.4,
-          r = ring && 0.3 + 1.2 * Math.sqrt(ring),
-          h = floor.ground(x + Math.cos(a) * r, z + Math.sin(a) * r, y + 1.2, y - 4).y;
-        if (h === -Infinity) continue;
-        Object.assign(p, { x: x + Math.cos(a) * r, y: h, z: z + Math.sin(a) * r });
-        if (!taken()) break;
-      }
-      Object.assign(good, { x: p.x, y: p.y, z: p.z });
+      Object.assign(p, { mode: 'foot', x, y, z, heading, speed: 0, wish: 0, vx: 0, vz: 0, turn: 0, bumped: 0 });
+      Object.assign(good, { x, y, z });
+      waiting = settle(p) ? null : { x, y, z };
     },
     /** `input`: x (right) and y (ahead) from -1 to 1 as the camera sees it, run. `yaw`: where the camera looks. */
     update(dt, input, yaw) {
+      if (waiting) {
+        if (!settle(waiting)) return;
+        waiting = null;
+      }
       const force = Math.min(1, Math.hypot(input.x, input.y)),
         wanted = force < 0.08 ? 0 : (input.run ? RUN : WALK) * force;
       let speed = p.speed,

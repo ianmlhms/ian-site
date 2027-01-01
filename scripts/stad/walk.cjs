@@ -55,6 +55,30 @@ const CHECKS = {
     });
     return { ok: !wrong.length, text: wrong.join(' | ') };
   },
+  async 'a jump to a place that is not loaded yet'(page) {
+    return page.evaluate(async () => {
+      const wrong = [];
+      for (const [name, x, z] of [['Findel', 43520, 72150], ['Stadion', 35870, 78640], ['Coque', 38990, 73580]]) {
+        stad.put({ x, z, heading: 0 });
+        const { player, floor, orbit } = stad;
+        for (let k = 0; k < 240; k++) {
+          stad.advance(1 / 60, false, { x: 0, y: 0, run: false });
+          await pilot.pause(8);
+        }
+        const from = { x: player.x, z: player.z },
+          off = Math.abs(floor.ground(player.x, player.z, player.y + 0.2, player.y - 3).y - player.y);
+        if (!(off < 0.1)) wrong.push(`${name}: ${off.toFixed(2)} m over the floor`);
+        let most = 0;
+        for (let turn = 0; turn < 4; turn++) {
+          orbit.o.yaw = (turn * Math.PI) / 2;
+          for (let k = 0; k < 60; k++) stad.advance(1 / 30, false, { x: 0, y: 1, run: false });
+          most = Math.max(most, Math.hypot(player.x - from.x, player.z - from.z));
+        }
+        if (most < 1.5) wrong.push(name + ': cannot walk');
+      }
+      return { ok: !wrong.length, text: wrong.join(' | ') };
+    });
+  },
   async 'the end of the city'(page) {
     return page.evaluate(async () => {
       // Out of the commune along the road to Strassen; 45 m after the border it is over.
