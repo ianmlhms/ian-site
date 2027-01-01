@@ -21,6 +21,24 @@ export function createHud() {
   function label() {
     $('play').textContent = !canStart ? t.loading : resume ? t.resume : t.play;
   }
+  // The own car on the small map, at the edge when it is further away. The same numbers as in map.js.
+  function pin(s, car) {
+    const g = $('map').getContext('2d'),
+      scale = 2.72 / (1 + Math.abs(s.speed) * 0.019),
+      u = -Math.sin(s.heading),
+      v = Math.cos(s.heading),
+      dx = car.x - s.x,
+      dz = car.z - s.z,
+      x = Math.max(26, Math.min(494, 260 + (dx * u + dz * v) * scale)),
+      y = Math.max(26, Math.min(494, 331 + (dz * u - dx * v) * scale));
+    g.beginPath();
+    g.arc(x, y, 15, 0, 7);
+    g.fillStyle = '#ffcc53';
+    g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = '#102d41';
+    g.stroke();
+  }
   // What the player has done already needs no explaining any more.
   const done = { walked: 0, ran: 0, drove: 0, rode: false };
   let left = 0,
@@ -90,8 +108,9 @@ export function createHud() {
       $('speed').hidden = player.mode !== 'car';
       $('km').textContent = Math.round(Math.abs(speed) * 3.6);
     },
-    map(world, player, ai, land, time, marks) {
+    map(world, player, ai, land, time, car) {
       drawMap($('map'), world, player, [], 0, ai, land, time);
+      if (car && Math.hypot(car.x - player.x, car.z - player.z) > 9) pin(player, car);
     },
   };
 }

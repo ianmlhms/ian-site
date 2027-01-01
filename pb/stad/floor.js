@@ -27,14 +27,15 @@ export function createFloor(scene) {
 
   function meshes(x, z) {
     const list = [];
-    scene.traverseVisible((m) => {
+    const visit = (m) => {
       const g = m.geometry;
-      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.frustumCulled || m.layers.mask & (1 << MOVING) || m.parent?.userData.moves) return;
+      if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.frustumCulled || m.layers.mask & (1 << MOVING)) return;
       if (!g.attributes.position?.array?.length) return;
       if (!g.boundingSphere) g.computeBoundingSphere();
       const { center: c, radius: r } = g.boundingSphere;
       if (Math.hypot(c.x + m.matrixWorld.elements[12] - x, c.z + m.matrixWorld.elements[14] - z) < r + HALF * 1.5) list.push(m);
-    });
+    };
+    for (const child of scene.children) if (!child.userData.moves) child.traverseVisible(visit);
     return list;
   }
 

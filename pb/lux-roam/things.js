@@ -128,6 +128,10 @@ export function streetLife(scene, day, blocks, pool) {
   }
   return {
     update,
+    /** A car was taken out of a block. */
+    refresh() {
+      size = -1;
+    },
     get parked() {
       return parked;
     },

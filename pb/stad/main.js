@@ -15,6 +15,7 @@ import { createFloor } from './floor.js';
 import { createWalk, createOrbit } from './walk.js';
 import { createPerson, loadPerson } from './person.js';
 import { createVehicles } from './vehicles.js';
+import { createDrivers } from './driver.js';
 import { createControls } from './controls.js';
 import { createArea } from './area.js';
 import { createHud } from './hud.js';
@@ -67,21 +68,23 @@ const ai = traffic(scene, world, land.transport, day.env),
   sound = createSound(),
   floor = createFloor(scene);
 await rest();
-const person = createPerson({
-  scene,
-  env: day.env,
-  body: (await bodies)[0],
-  ground(x, z, most) {
+const [near, far] = await bodies,
+  footing = (x, z, most) => {
     const g = floor.ground(x, z, most, most - 1.2);
     return g.y > -Infinity ? g.y : NaN;
-  },
-});
+  };
+const person = createPerson({ scene, env: day.env, body: near, ground: footing });
 const moving = (x, z, r, y) => {
   const hit = collider.collide(x, z, r, y);
-  return hit && ('vx' in hit || hit.type === 'traffic') ? hit : vehicles.collide(x, z, r, y);
+  return hit && 'vx' in hit ? hit : null;
+};
+// The same for the camera, which may look over a car.
+const inSight = (x, z, r, y) => {
+  const hit = ai.collide(x, z, r, y, true);
+  return (hit && hit.vehicle !== vehicles.live) || land.transport.sim.collide(x, z, r);
 };
 const walk = createWalk({ floor, solid: collider.solid, moving }),
-  orbit = createOrbit({ floor, solid: collider.solid, moving });
+  orbit = createOrbit({ floor, solid: collider.solid, moving: inSight });
 const track = land.transport.network.tracks[0],
   line = Array.from({ length: Math.ceil(track.length / 40) + 1 }, (_, i) => track.at(i * 40, {})).map(({ x, z }) => [x, z]),
   area = createArea(line);
@@ -90,7 +93,8 @@ const track = land.transport.network.tracks[0],
 const player = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, turn: 0, bumped: 0 };
 // Somebody on foot as the traffic and the scenery see them: they look where the camera looks.
 const walker = { foot: true, x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 0.6, length: 0.6, grounded: false };
-const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, camera });
+const drivers = createDrivers({ scene, env: day.env, body: far, ground: footing, floor, solid: collider.solid, moving, world });
+const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, onDriver: drivers.add });
 await rest();
 const snow = createSnow(scene, day.env, vehicles.model);
 
@@ -133,14 +137,34 @@ function surroundings(dt, all = false) {
   land.update(s, dt);
   collider.update(s);
   ai.move(s, dt, elapsed);
-  if (player.mode === 'foot') floor.update(s.x, s.z, all);
+  if (player.mode === 'foot' || player.speed < 9) floor.update(s.x, s.z, all);
 }
 const tint = new T.Color();
+// From one camera to the other in one movement when the player gets in or out.
+const SEEN = ['x', 'y', 'z', 'tx', 'ty', 'tz', 'fov'],
+  GLIDE = 0.9; // s
+let shown = null,
+  way = null;
+function glide(view, dt) {
+  const mode = player.mode;
+  if (shown && mode !== shown.mode) {
+    if (mode === 'foot') orbit.turn(Math.atan2(shown.tz - shown.z, shown.tx - shown.x));
+    way = { from: shown, t: 0 };
+  }
+  if (way && (way.t += dt) < GLIDE) {
+    const k = way.t / GLIDE,
+      e = k * k * (3 - 2 * k);
+    view = Object.fromEntries(SEEN.map((n) => [n, way.from[n] + (view[n] - way.from[n]) * e]));
+  } else way = null;
+  // While gliding the start of the movement stays what was seen at first.
+  shown = way ? { ...way.from, mode } : { ...Object.fromEntries(SEEN.map((n) => [n, view[n]])), mode };
+  return view;
+}
 function paint(dt) {
   const menu = !$('menu').hidden;
   if (menu && innerWidth > 720 && innerHeight > 560) camera.setViewOffset(innerWidth, innerHeight, -Math.min(innerWidth * 0.2, 230), 0, innerWidth, innerHeight);
   else if (camera.view?.enabled) camera.clearViewOffset();
-  const view = vehicles.camera(dt, elapsed) || orbit.update(player, dt);
+  const view = glide(vehicles.camera(dt, elapsed) || orbit.update(player, dt), dt);
   camera.position.set(view.x, view.y, view.z);
   camera.lookAt(view.tx, view.ty, view.tz);
   if (Math.abs(camera.fov - view.fov) > 0.05) {
@@ -227,8 +251,10 @@ function back() {
 /** The player on foot at a place, with everything around it loaded. */
 function put(place) {
   vehicles.stop();
+  drivers.clear();
   Object.assign(player, { mode: 'foot', x: place.x, y: place.y ?? world.height(place.x, place.z), z: place.z, heading: place.heading, speed: 0, vx: 0, vz: 0 });
   orbit.snap(place.heading);
+  shown = way = null;
   // The floor needs the blocks around; the first call makes them.
   for (let k = 0; k < 3; k++) surroundings(0, true);
   walk.enter(player, { ...player });
@@ -281,6 +307,7 @@ function advance(dt, draw = true, hand = null) {
   let drive = null;
   if (player.mode === 'car') {
     drive = vehicles.update(dt, hand || pedals.read(), out, area.hold(out));
+    if (drive.answer) hud.tip(t[drive.answer], 2.4);
   } else {
     const input = hand || controls.read(dt);
     if (!vehicles.step(dt)) {
@@ -294,6 +321,7 @@ function advance(dt, draw = true, hand = null) {
     }
     person.update(dt, player);
   }
+  drivers.update(dt, player);
   surroundings(dt);
   hud.update(dt, { player, out, near: vehicles.near(), touch: controls.touch, road: world.near(player.x, player.z, player.y)?.e.name, speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
   if (mode !== player.mode + vehicles.busy + controls.touch) {
@@ -302,7 +330,7 @@ function advance(dt, draw = true, hand = null) {
   }
   if (!draw) return;
   if (elapsed >= mapTime) {
-    hud.map(world, player, ai, land, elapsed, vehicles.marks(), orbit.o.yaw);
+    hud.map(world, player, ai, land, elapsed, vehicles.beacon(), orbit.o.yaw);
     mapTime = elapsed + 0.085;
   }
   sound.update(dt, vehicles.state, drive || { throttle: 0 }, 0, player.mode === 'car');

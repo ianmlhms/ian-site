@@ -26,6 +26,7 @@ const NARROW = 2.9, // m from the middle to the edge
 // this long (s). Then it backs off and drives around where the road is wide
 // enough. Otherwise it leaves room and, if nothing moves, backs out of sight.
 const PATIENCE = 5,
+  STALLED = 2.5, // the same for a car that somebody left on the road (`stalled`, the city game)
   BONNET = 7, // m between the middles of the two cars
   SIGHT = 30, // m, a car that has made room waits for a player this close
   BACK_OFF = 8, // m
@@ -189,6 +190,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     settling = 1;
     origin = { x: -1e4, z: -1e4 };
     for (const c of cars) {
+      if (c.stalled) continue;
       c.e = null;
       c.plan = [];
       c.v = 0;
@@ -468,7 +470,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     // A left turn crosses the lane of an oncoming player and takes longer.
     const across = signed(exitHeading - h) < -0.48 && Math.cos(player.heading - h) < -0.6;
     const watch = across ? Math.max(20, player.speed * 2.8) : Math.max(8, Math.abs(player.speed) * 1.65);
-    if (playerDist < watch && level(player, n, playerRoad)) {
+    if (!player.foot && playerDist < watch && level(player, n, playerRoad)) {
       const q = world.near(player.x, player.z, player.y);
       const approaching = (n.x - player.x) * player.vx + (n.z - player.z) * player.vz > 0;
       if (
@@ -529,7 +531,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     const dx = Math.cos(c.h),
       dz = Math.sin(c.h);
     return [player, ...cars].some((q) => {
-      if (q === c || (q !== player && !q.e)) return false;
+      if (q === c || (q !== player && !q.e) || q.foot || q.stalled) return false;
       const place = q === player ? playerPlace : q;
       if (place && Math.abs(onRoute(c, place, true)) < MEETING) return true;
       if (!level(q, c, c.e, 4)) return false;
@@ -606,7 +608,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       h = angle(a, b),
       dx = Math.cos(h),
       dz = Math.sin(h),
-      turn = player.heading - h;
+      turn = (player.h ?? player.heading) - h;
     const beside = (player.z - a.z) * dx - (player.x - a.x) * dz,
       need = (c.width + 1.86 * Math.abs(Math.cos(turn)) + 4.4 * Math.abs(Math.sin(turn))) / 2 + ELBOW,
       most = e.w + verge(e) - c.width / 2,
@@ -624,11 +626,22 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     });
     return oncoming ? null : shift;
   }
+  // Metres a car may still roll for somebody on foot who is in front of it or about to step there.
+  function footGap(c, player, dx, dz) {
+    const x = player.x - c.x,
+      z = player.z - c.z,
+      along = x * dx + z * dz;
+    if (along < 0.2 || along > 8 + 2.6 * c.v || !level(player, c, c.e, 1.6)) return Infinity;
+    const side = z * dx - x * dz,
+      reach = c.width / 2 + 0.7,
+      soon = side + (player.vz * dx - player.vx * dz) * Math.min(1.7, along / Math.max(c.v, 2));
+    return Math.abs(side) < reach || Math.abs(soon) < reach || soon * side < 0 ? Math.max(0, along - c.length / 2 - 1.3) : Infinity;
+  }
   // Decide what a car does that the player has kept waiting.
   function standoff(c, player) {
     const shift = detour(c, player);
     if (shift !== null) {
-      c.round = true;
+      c.round = player;
       c.back = BACK_OFF;
     } else c.back = c.yielded ? 400 : BACK_OFF;
     c.yielded = shift === null;
@@ -653,11 +666,12 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         })
         .sort((a, b) => distance(a, player) - distance(b, player));
     }
-    const playerNear = world.near(player.x, player.z, player.y, false, player.heading),
+    const playerNear = player.foot ? null : world.near(player.x, player.z, player.y, false, player.heading),
       playerRoad = playerNear?.e,
       playerPlace = playerNear && placeOf(player, playerNear);
     for (const [n, o] of owners) if (o.until < now) owners.delete(n);
     for (const c of cars) {
+      if (c.stalled) continue;
       if (!c.e || distance(c, player) > 355) c.bus ? board(c, player, dt) : spawn(c, player);
       if (!c.e) continue;
       if (!c.type)
@@ -679,8 +693,9 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       // A bus draws up to the kerb at its stop.
       if (c.bus && (c.halt < 18 || c.hold > 0)) shift = Math.max(shift, Math.min(1.3, c.e.w - c.width / 2 - 0.3 - lane(c.e)));
       if (c.round) {
-        const along = (player.x - c.x) * Math.cos(c.h) + (player.z - c.z) * Math.sin(c.h);
-        const beside = along > -5 && distance(c, player) < 25 ? detour(c, player) : null;
+        const q = c.round;
+        const along = (q.x - c.x) * Math.cos(c.h) + (q.z - c.z) * Math.sin(c.h);
+        const beside = along > -5 && distance(c, q) < 25 ? detour(c, q) : null;
         if (beside === null) c.round = false;
         else {
           shift = beside;
@@ -695,9 +710,9 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       position(c, dt);
     }
     for (const c of cars) {
-      if (!c.e) continue;
+      if (!c.e || c.stalled) continue;
       if (c.back > 0 && !(c.hold > 0)) {
-        if (!blocks(c, player, Infinity)) c.back = Math.min(c.back, 1);
+        if (!c.round?.stalled && !blocks(c, player, Infinity)) c.back = Math.min(c.back, 1);
         reverse(c, player, dt);
         if (unseen(c, player) && c.yielded) drop(c);
         else {
@@ -745,7 +760,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       // separation excludes cars on an overpass or inside a tunnel.
       for (let i = 0; i <= cars.length; i++) {
         const q = cars[i] || player;
-        if (q === c || (q !== player && !q.e)) continue;
+        if (q === c || (q !== player && !q.e) || q.foot) continue;
         const x = q.x - c.x,
           z = q.z - c.z,
           near = Math.abs(c.y - q.y) <= 2.5;
@@ -756,12 +771,12 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         // across the path of a turning car. Project the whole capsule
         // onto the lateral axis when the car has almost stopped.
         const tail =
-          q === player && Math.abs(player.speed) < 2.5 ? 1.35 * Math.abs(Math.sin(c.h - player.heading)) : 0;
+          (q === player && Math.abs(player.speed) < 2.5) || q.stalled ? 1.35 * Math.abs(Math.sin(c.h - (q.h ?? q.heading))) : 0;
         const reach =
           (c.width + (q.width || 1.86)) * 0.5 + tail + (facing > 0.55 && c.length > 6 ? 0.68 : 0.17);
         const side = z * dx - x * dz;
         // Further along its road, round a bend or up a hill?
-        const place = q === player ? playerPlace : { e: q.e, a: q.a, u: q.u, side: lane(q.e, q.passing) },
+        const place = q === player ? playerPlace : { e: q.e, a: q.a, u: q.u, side: q.side ?? lane(q.e, q.passing) },
           sameLane = place && Math.abs(place.side - lane(place.e, c.passing)) < reach,
           ahead = sameLane && (!near || along < 0.1 || Math.abs(side) > reach) ? onRoute(c, place) : Infinity,
           follows = ahead > 0 && ahead < Infinity;
@@ -826,8 +841,8 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         // Right of way at a fork is settled above. Projecting the queue
         // through a bend made stationary cars on crossing streets block
         // each other. Only follow traffic travelling down the same lane.
-        if (q !== player && facing < 0.5) continue;
-        if (q === player && facing < 0.5 && along > c.length * 0.5 + 4) continue;
+        if (q !== player && !q.stalled && facing < 0.5) continue;
+        if ((q === player || q.stalled) && facing < 0.5 && along > c.length * 0.5 + 4) continue;
         const rate = Math.max(0, facing * (q === player ? q.speed : q.v));
         const gap = along - (c.length + (q.length || 4.4)) * 0.5 - 1.15 - 0.68 * rate;
         // Come to a finite stop behind a stationary car. Chasing a
@@ -842,6 +857,13 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
           c.behind = q === player ? 'player' : q.id;
         }
         if (rate < 0.2) free = Math.min(free, Math.max(0, gap - 1.15));
+      }
+      if (player.foot) {
+        const gap = footGap(c, player, dx, dz);
+        if (gap < free) {
+          free = gap;
+          reason = 'foot';
+        }
       }
       if (transport) {
         const tram = transport.sim.collide(c.x + dx * (c.length / 2 + 4), c.z + dz * (c.length / 2 + 4), 2);
@@ -864,6 +886,8 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       c.reason = reason;
       if (c.v > 2) c.yielded = false;
       if (c.behind === 'player' && c.wait > PATIENCE && blocks(c, player, c.yielded ? SIGHT : BONNET)) standoff(c, player);
+      const left = c.wait > STALLED && cars.find((q) => q.stalled && q.id === c.behind);
+      if (left && detour(c, left) !== null) standoff(c, left);
       if (c.wait > LOST && unseen(c, player)) {
         drop(c);
         continue;
@@ -892,7 +916,8 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     for (const c of cars) {
       if (!c.e || Math.abs(x - c.x) + Math.abs(z - c.z) > 13) continue;
       if (camera) {
-        const height = SPEC[c.type].roof ?? SPEC[c.type].H ?? 3.55;
+        const { roof, H } = SPEC[c.type] || SPEC.hatch, // somebody's own car has no entry
+          height = roof ?? H ?? 3.55;
         if (y < c.y - radius || y > c.y + height + radius) continue;
       } else if (Math.abs(c.y - y) > 2.35) continue;
       const dx = Math.cos(c.h),

@@ -10,13 +10,13 @@ details { margin-top: 16px; }
 summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
 #nav { padding: 11px 17px; }
 #tip {
-  left: 50%; translate: -50%; bottom: calc(112px + var(--safe-b)); padding: 12px 20px; max-width: min(560px, 62vw);
+  left: 50%; translate: -50%; top: calc(78px + env(safe-area-inset-top, 0px)); padding: 12px 20px; max-width: min(560px, 62vw);
   font-size: 16px; line-height: 1.4; text-align: center; pointer-events: none;
 }
 #tip b { color: var(--yellow); }
 #tip.alert { background: #a8452c; }
 #use {
-  position: fixed; left: 50%; translate: -50%; bottom: calc(34px + var(--safe-b)); z-index: 26;
+  position: fixed; left: 50%; translate: -50%; bottom: calc(26px + var(--safe-b)); z-index: 26;
   background: var(--yellow); color: #102d41; padding: 15px 24px; gap: 11px; font-size: 18px; border-radius: 30px; box-shadow: 0 6px 22px #0b1e2c66;
 }
 #use kbd { font: inherit; font-size: 14px; border: 2px solid #102d4166; border-radius: 7px; padding: 1px 7px; }
@@ -41,10 +41,9 @@ summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
   #use { bottom: calc(40px + var(--safe-b)); padding: 20px 30px; font-size: 20px; }
   #use kbd { display: none; }
   #speed { right: auto; left: 50%; translate: -50%; }
-  #tip { bottom: calc(128px + var(--safe-b)); }
 }
 @media (max-width: 560px) {
-  #tip { max-width: 88vw; bottom: 230px; font-size: 14px; }
+  #tip { max-width: 60vw; top: 118px; left: 10px; translate: none; text-align: left; font-size: 14px; }
   #use { bottom: 160px; }
   #speed { translate: none; }
 }

@@ -135,5 +135,7 @@ export function solids(world, land, ai) {
     }
     return ai.collide(x, z, r, y);
   }
-  return { update, solid, collide, grid };
+  // Collect everything again with the next update.
+  const refresh = () => (tiles = -1);
+  return { update, solid, collide, grid, refresh };
 }

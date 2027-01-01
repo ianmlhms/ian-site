@@ -194,6 +194,10 @@ export function createOrbit({ floor, solid, moving }) {
       o.yaw = signed(o.yaw + dx);
       o.pitch = Math.max(-0.55, Math.min(1.15, o.pitch + dy));
     },
+    turn(yaw) {
+      o.yaw = signed(yaw);
+      o.share = 0.6;
+    },
     snap(heading) {
       o.yaw = heading;
       o.pitch = 0.16;

@@ -137,8 +137,9 @@ export function createCarModel({ colourId = null, designId = DEFAULT_CAR_DESIGN,
     },
     /** Builds another design (car-designs.js); keepColour = false takes the design's own colour. */
     setDesign(id, keepColour = true) {
-      if (!CAR_DESIGNS[id]) throw new Error(`car-model: unknown design "${id}"`);
-      design = CAR_DESIGNS[id];
+      const next = typeof id === 'object' ? id : CAR_DESIGNS[id]; // or a design of its own, like those of the traffic
+      if (!next) throw new Error(`car-model: unknown design "${id}"`);
+      design = next;
       if (!keepColour) colour = design.defaultColour;
       body.geometry.dispose();
       body.geometry = buildBody(design).geometry();
