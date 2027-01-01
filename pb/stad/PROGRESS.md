@@ -30,15 +30,20 @@ Stage 1: on foot and by car. Stage 2: riding the tram and driving it. Not in the
 
 ## Measured (Mac Mini, WebKit 1180x820, 1 January 2027, `performance.cjs`)
 - 59 to 60 fps on foot, in the car and on the lever of the tram, full sharpness, up to 144 draw calls, up to 384k triangles.
-- Memory is NOT under the limit of 520 MB. Five runs over nine places, a jump every 9 s: usually 470 to 630 MB, on the lever up to 703, and in two of the five runs over 1000 MB after the jump to the Rout Bréck; in one of them it stayed over 850 MB for about a minute. Stage 1 (a79573a4) does the same: three runs, two of them 430 to 625 MB, one up to 1018 and then over 850. So it is not new, and not solved.
-- What it is: after a forced collection 447 to 455 MB are left (stage 1: 390 to 424). The rest is waste of JavaScript that Safari has not collected yet. A jump makes about 650 MB of it (stage 1: 780), 7 s of walking 85 MB (stage 1: 118). One single run says nothing, the spread is too large.
-- Next steps for it: `ground()` in `scene.js` (340 MB of waste per jump), `gableWalls()` in `building-mesh.js` (77 MB); the figure of the player sends 25 MB/s to the graphics card (`person.js`, skinned on the processor).
+- Memory is better but still NOT always under 520 MB. Three runs each (MB, the nine places in the order of the test):
+  - before (1498d8f8): 500 505 539 529 558 596 625 629 703 · 493 500 506 497 571 537 550 582 602 · 630 802 1112 1037 1002 924 857 833 817
+  - after: 444 472 531 498 497 467 472 461 455 · 768 1189 534 504 493 462 471 453 484 · 624 811 1107 523 505 472 468 452 468
+- From the fourth place on it is 450 to 530 (before 500 to 930). The first places after loading can still reach 1100 in some runs.
+- What the spike is: Safari on this Mac lets the JavaScript heap grow to about 800 MB before it collects, with about 320 MB alive (`__XPC_JSC_logGC=1`). A reading lands anywhere on that saw-tooth. An iPad has less RAM and stricter limits; not measured there.
+- What was done: fewer short-lived objects in `street()`, the grid corners and cells of `ground()`, `gableWalls()` and the roof edges. One `ground()` call went from 8.3 to 6.0 MB, a jump from about 420 to 345 MB of waste. The built geometry is byte for byte the same at nine places.
+- How to measure: with `__XPC_JSC_useGC=0` the growth of the footprint over a jump is exactly what it allocates. Chrome's allocation profile misleads here, most of its bytes are numbers that Safari does not allocate.
+- Next steps if needed: the houses (`town.update`, about 100 MB a jump), the ground cells (1.1 MB a block), bridge decks (0.5); a smaller time budget per frame after a jump (2 ms instead of 5 lowered the ceiling from 798 to 687 MB in one single run, not adopted).
 - Tram by itself, whole line both ways: 24 of 24 stops perfect. By the test on the lever from Hamilius to the Stadion: no stop missed, at most 3 km/h too fast.
 - Sound level (RMS): on foot 0.008 to 0.010, car 0.012 standing and 0.028 driving, tram 0.062.
 - 23 walks (bridges, platforms, two tunnels, valley, old town), about 10 km: no hole, no wall passed, not stuck, camera in no wall.
 
 ## Known faults
-- Memory, see above: `performance.cjs` fails on it.
+- Memory, see above: `performance.cjs` can still fail on it.
 - Lux Roam's `keyboard` (one tram contact, Niederanven) and `starts` (grade limit) failed before this work too and were not run again.
 - At the south end of the Pont Buchler road pieces overlap, a faint change of tone can be seen. One open edge at the Rue Millbich (`bridges.mjs`).
 - Lux Roam has no stairs in its data, only steps at houses and monuments.
