@@ -53,6 +53,23 @@ window.TS = window.TS || {};
     const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), at = (i, j) => hash2((xi + i + n) % n + n * 7, (yi + j + m) % m + n);
     return lerp(lerp(at(0, 0), at(1, 0), u), lerp(at(0, 1), at(1, 1), u), v);
   }
+  /* a whole w x h picture of tileNoise: the sum of [cells right, cells down, weight] layers (much faster than asking pixel by pixel) */
+  function noisePicture(w, h, layers) {
+    const out = new Float32Array(w * h);
+    for (const [n, m, weight] of layers) {
+      const grid = Float32Array.from({ length: n * m }, (_, i) => hash2(i % n + n * 7, Math.floor(i / n) + n)), ease = (f) => f * f * (3 - 2 * f);
+      const left = new Uint16Array(w), right = new Uint16Array(w), mix = new Float32Array(w);
+      for (let x = 0; x < w; x++) { const c = x / w * n; left[x] = c; right[x] = (left[x] + 1) % n; mix[x] = ease(c - left[x]); }
+      for (let y = 0, o = 0; y < h; y++) {
+        const c = y / h * m, row = Math.floor(c), top = row * n, low = (row + 1) % m * n, v = ease(c - row);
+        for (let x = 0; x < w; x++, o++) {
+          const a = grid[top + left[x]], b = grid[low + left[x]], t = a + (grid[top + right[x]] - a) * mix[x];
+          out[o] += weight * (t + (b + (grid[low + right[x]] - b) * mix[x] - t) * v);
+        }
+      }
+    }
+    return out;
+  }
   const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.1 + 7, y * 2.1 + 3) * 0.28 + vnoise(x * 4.3 + 1, y * 4.3 + 9) * 0.17;
   const hashString = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const pick = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
@@ -82,15 +99,15 @@ window.TS = window.TS || {};
   const texGrass = () => canvasTexture('grass', 512, 512, (g, w, h) => {
     const r = mulberry(5);
     g.fillStyle = 'rgb(118,0,0)'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
-    for (let i = 0; i < 15000; i++) {
-      const x = r() * w, y = r() * h, l = 4 + r() * 11, lean = (r() - 0.5) * 7, v = 62 + r() * 105 + (i / 15000) * 45;
-      g.strokeStyle = `rgb(${v | 0},0,0)`; g.lineWidth = 0.9 + r() * 1.3;
+    for (let i = 0; i < 9000; i++) {
+      const x = r() * w, y = r() * h, l = 4 + r() * 11, lean = (r() - 0.5) * 7, v = 62 + r() * 105 + (i / 9000) * 45;
+      g.strokeStyle = `rgb(${v | 0},0,0)`; g.lineWidth = 1.1 + r() * 1.6;
       for (const px of [x, x - w]) for (const py of [y, y - h]) { if (px < -16 || py < -16) continue; g.beginPath(); g.moveTo(px, py + l); g.quadraticCurveTo(px, py + l * 0.4, px + lean, py); g.stroke(); }
     }
     const img = g.getImageData(0, 0, w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const o = (y * w + x) * 4, u = x / w, v = y / h, n = (a) => tileNoise(u * a, v * a, a, a);
-      img.data[o + 1] = clamp((n(4) * 0.5 + n(9) * 0.3 + n(21) * 0.2 - 0.5) * 1.5 + 0.5, 0, 1) * 255; img.data[o + 2] = clamp((n(26) * 0.55 + n(61) * 0.45 - 0.5) * 1.5 + 0.5, 0, 1) * 255;
+    const patches = noisePicture(w, h, [[4, 4, 0.5], [9, 9, 0.3], [21, 21, 0.2]]), clumps = noisePicture(w, h, [[26, 26, 0.55], [61, 61, 0.45]]);
+    for (let i = 0; i < w * h; i++) {
+      img.data[i * 4 + 1] = clamp((patches[i] - 0.5) * 1.5 + 0.5, 0, 1) * 255; img.data[i * 4 + 2] = clamp((clumps[i] - 0.5) * 1.5 + 0.5, 0, 1) * 255;
     }
     g.putImageData(img, 0, 0);
   }, { linear: true, anisotropy: 8 });
@@ -148,11 +165,12 @@ window.TS = window.TS || {};
         if (e > F[i]) { F[i] = e; B[i] = up; }
       }
     }
+    const veils = noisePicture(w, h, [[6, 8, 0.55], [15, 26, 0.3], [48, 70, 0.15]]);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 5) * w + (x + w - 4) % w], u = x / w, v = y / h;
+      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 5) * w + (x + w - 4) % w];
       img.data[o] = smooth(0.0, 0.34, f) * 255;
       img.data[o + 1] = clamp(0.22 + 0.62 * smooth(-0.2, 1.0, B[i]) + 0.75 * clamp(f - Math.max(above, -0.3), -0.3, 0.45), 0, 1) * 255;      // the side to the light is bright, creases and the underside are grey
-      img.data[o + 2] = smooth(0.45, 0.95, noise(u, v, 6, 8) * 0.55 + noise(u, v, 15, 26) * 0.3 + noise(u, v, 48, 70) * 0.15) * 255;
+      img.data[o + 2] = smooth(0.45, 0.95, veils[i]) * 255;
       img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
@@ -580,6 +598,9 @@ window.TS = window.TS || {};
   {
     vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.25) * mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.1, 0.7, l));
+    // no neon lawns: a strong green or yellow-green is calmed towards olive
+    float neon = smoothstep(0.55, 0.9, (c.g - c.b) / max(c.g, 0.01)) * smoothstep(-0.11, 0.02, c.g - c.r) * smoothstep(0.12, 0.35, c.g);
+    c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.55) * vec3(0.93, 0.9, 0.92), neon);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, c, smoothstep(4.0, 9.0, vFogDepth));
   }
 #endif
