@@ -413,17 +413,26 @@
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uNight = nightU;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nattribute vec3 iBody;\nattribute vec4 iSus;\nattribute vec2 iDim;\nvarying float vGlow;')
-        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * mix(vec3(1.0), iBody, aMark.x);\nvGlow = aMark.y;')
+        .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nattribute vec3 iBody;\nattribute vec4 iSus;\nattribute vec2 iDim;\nvarying float vGlow;\nvarying vec2 vShine;')
+        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = color.rgb * mix(vec3(1.0), iBody, aMark.x);\nvGlow = aMark.y;\nvShine = vec2(aMark.x, position.y);')
         /* suspension: the body is warped by the vertical offsets of its four wheels (front left / right, rear left / right) so every wheel rests on the road even where the surface is not one plane (a rigid body cannot) */
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float su = clamp(position.x / iDim.x * 0.5 + 0.5, 0.0, 1.0); float sv = clamp(position.z / iDim.y * 0.5 + 0.5, 0.0, 1.0); transformed.y += mix(mix(iSus.x, iSus.y, su), mix(iSus.z, iSus.w, su), sv); }')
         ;
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vGlow;\nuniform float uNight;')
+        .replace('#include <common>', '#include <common>\nvarying float vGlow;\nvarying vec2 vShine;\nuniform float uNight;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.2, 0.8, vShine.y));       // the shade of the road on sills and bumpers
+          #ifdef PAINT_ON
+          {
+            vec3 pn = normalize(vPn); vec3 look = normalize(vPw - cameraPosition); if (dot(pn, look) > 0.0) pn = -pn;
+            float pane = (1.0 - vShine.x) * step(vColor.r * 1.25, vColor.b) * step(vColor.b, 0.3);
+            gPane = paintMirror(look, pn) * max(pane, 0.3 * vShine.x);
+          }
+          #endif`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * uNight * 1.5;');
     };
-    mat.customProgramCacheKey = () => 'luxtraffic-v2';
-    return mat;
+    mat.customProgramCacheKey = () => 'luxtraffic-v3';
+    return TS.paint.tools(mat);
   }
 
 

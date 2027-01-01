@@ -1806,14 +1806,11 @@
 
   // a few parked cars on the forecourt (body + cabin boxes, nose towards the track)
   function btCars(k) {
-    const { vc, col, H, glass } = k;
+    const { col, H, helpers, sets, M, pf } = k;
     const list = [[12.5, 9.0, '#2c4f86'], [15.1, 9.0, '#c9ccd0'], [17.7, 9.2, '#1f2326'], [20.3, 9.0, '#e4e5e6'], [23.0, 9.0, '#8d9196']];
     list.forEach(([u, lat, hex]) => {
       const z = btZ(k, u);
-      k.box(vc, lat, H + 0.62, z, 4.2, 0.62, 1.78, col(hex));
-      k.box(vc, lat + 0.2, H + 1.12, z, 2.2, 0.5, 1.6, col(hex));
-      k.box(glass, lat + 0.2, H + 1.12, z, 2.22, 0.34, 1.62, k.WHITE);
-      k.box(vc, lat, H + 0.22, z, 3.6, 0.3, 1.6, col('#1a1a1c'));
+      helpers.parkedCar(sets.get('steel', M.steel), pf(lat), H, z, pf(1) > 0 ? Math.PI : 0, col(hex));
     });
   }
 

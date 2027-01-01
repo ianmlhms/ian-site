@@ -717,8 +717,7 @@
         const z = z0 + ((z1 - z0) * (i + 0.5)) / n;
         if (r() < 0.2) continue;
         const c = col(palette[Math.floor(r() * palette.length)]);
-        vc.box(X(l), FORM_Y + 0.75, z, 1.7, 0.7, 4.3, c);
-        vc.box(X(l), FORM_Y + 1.35, z - 0.1, 1.5, 0.55, 2.3, col('#26303a'));
+        api.helpers.parkedCar(sets.get('steel', api.M.steel), X(l), FORM_Y + 0.13, z, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2, c);
       }
     }
 

@@ -921,6 +921,27 @@
       concrete.quad(face(e, -1, base[e].foot), face(e, 1, base[e].foot), face(e, 1, base[e].top), face(e, -1, base[e].top), [te[0], 0, te[1]], color);
     });
   }
+  /* a parked car: the silhouette of body and windows pulled across its width (forward = +x), four wheels; steel = the batch of the painted steel (its bonnet and roof shine) */
+  let carParts = null;
+  function parkedCar(steel, x, y, z, yaw, color) {
+    if (!carParts) {
+      const loft = (points, width) => { const s = new T.Shape(points.map((p) => new T.Vector2(p[0], p[1]))); const g = new T.ExtrudeGeometry(s, { depth: width, bevelEnabled: false }); g.translate(0, 0, -width / 2); return g; };
+      carParts = {
+        body: loft([[-2.1, 0.3], [2.1, 0.3], [2.14, 0.62], [1.95, 0.82], [1.0, 0.95], [-1.95, 0.98], [-2.14, 0.72]], 1.78),
+        glass: loft([[1.05, 0.94], [0.3, 1.38], [-1.25, 1.4], [-1.9, 0.96]], 1.5),
+        roof: loft([[0.36, 1.37], [0.2, 1.45], [-1.2, 1.46], [-1.36, 1.39]], 1.42),
+        wheel: new T.CylinderGeometry(0.32, 0.32, 0.2, 10).rotateX(Math.PI / 2),
+      };
+    }
+    const m = new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
+    steel.geom(carParts.body, m, color); steel.geom(carParts.glass, m, col('#33424f')); steel.geom(carParts.roof, m, color);
+    [[-1.3, -0.8], [-1.3, 0.8], [1.3, -0.8], [1.3, 0.8]].forEach(([wx, wz]) => steel.geom(carParts.wheel, new T.Matrix4().makeTranslation(wx, 0.32, wz).premultiply(m), col('#1b1b1e')));
+    [-0.62, 0.62].forEach((wz) => {
+      const f = new T.Vector3(2.11, 0.68, wz).applyMatrix4(m); const r = new T.Vector3(-2.12, 0.78, wz).applyMatrix4(m);
+      steel.box(f.x, f.y, f.z, 0.1, 0.13, 0.34, col('#e9e6da'), yaw); steel.box(r.x, r.y, r.z, 0.1, 0.13, 0.3, col('#9a1f1a'), yaw);
+    });
+  }
+
   const PORTAL_STONE = '#ece6d8';
   function addRailPortal(ctx, s, entry, C) {
     const { track, sets, env } = ctx;
@@ -1960,7 +1981,7 @@
       const ang = Math.atan2(yA - yB, rampLen);
       const tc = (rampLen - ov) / 2;
       const rp = spot(z + dir * tc, edge + W / 2);
-      concrete.box(rp.x, yA + (yB - yA) * (tc / rampLen) - 0.125, rp.z, W, 0.25, Math.hypot(rampLen, yA - yB) + ov, col('#b2afa8'), rp.yaw, dir * ang);
+      concrete.box(rp.x, yA + (yB - yA) * (tc / rampLen) - 0.125, rp.z, W, 0.25, Math.hypot(rampLen, yA - yB) + ov, col('#d4d4d2'), rp.yaw, dir * ang);
     });
     // stop marker
     const zm = zOf(st.s);
@@ -2072,7 +2093,7 @@
             from += step;
           }
         };
-        api.helpers = Object.assign({ platformTop, addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
+        api.helpers = Object.assign({ platformTop, parkedCar, addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
           isTram ? {} : railHelpers(api), isTram ? {} : bridgeHelpers(api));
         /* A model that is written in the frame of the station PATCH (physical world, forward direction: `physical: true` in its reg()) is built as seen from the forward
            service, then rotated half a turn about the station's vertical axis when the track runs the other way (x -> -x, z -> -z), so it stands where the real thing

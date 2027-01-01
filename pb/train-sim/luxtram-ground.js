@@ -333,7 +333,7 @@
     '    if (w < 0.004) continue;',
     '    vec3 c = uFar > 0.5 ? FARC[k] * (0.9 + 0.2 * m3) : gcell(k, wp, dx, dy);',
     '    if (k == 2) c *= mix(vec3(1.0), vec3(1.1, 1.05, 0.74), m1) * (0.92 + 0.16 * m2);',
-    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.12, 1.04, 0.72), m1) * (0.9 + 0.2 * m2);',
+    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.04, 1.01, 0.8), m1) * (0.9 + 0.2 * m2);',
     '    else if (k == 4) c *= 0.82 + 0.3 * m2;',
     '    else if (k == 0) c *= 0.9 + 0.16 * m2;',
     '    else c *= 0.92 + 0.14 * m2;',
@@ -404,10 +404,17 @@
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying float vNy;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vWP = position; vNy = normal.y;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMat; varying vec3 vWP; varying float vNy; uniform sampler2D uAtlas; uniform vec3 uCellMean[8];\n' + (clip ? PIT_GLSL + '\n' : '') + GLSL_CORE)
-          .replace('#include <map_fragment>', (clip ? 'if (inPit(vWP.xz)) discard;\n' : '') + 'vec2 swp = mix(vWP.xz, vec2(vWP.x + vWP.z, vWP.y * 1.25), smoothstep(0.78, 0.6, vNy)); vec2 sdx = dFdx(swp); vec2 sdy = dFdy(swp);   /* steep slope: side projection (no streaks)\n*/ if (vMat < 7.5) { diffuseColor.rgb *= gcell(int(vMat + 0.5), swp, sdx, sdy) * (0.94 + 0.12 * lvn(swp * 0.4)); }');
+          .replace('#include <map_fragment>', (clip ? 'if (inPit(vWP.xz)) discard;\n' : '') + 'vec2 swp = mix(vWP.xz, vec2(vWP.x + vWP.z, vWP.y * 1.25), smoothstep(0.78, 0.6, vNy)); vec2 sdx = dFdx(swp); vec2 sdy = dFdy(swp);   /* steep slope: side projection (no streaks)\n*/ if (vMat < 7.5) { diffuseColor.rgb *= gcell(int(vMat + 0.5), swp, sdx, sdy) * (0.94 + 0.12 * lvn(swp * 0.4)); }')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            #ifdef PAINT_ON
+            if (vMat > 7.5) {                                          // parked cars: windows mirror the sky
+              vec3 pn = normalize(vPn); vec3 look = normalize(vPw - cameraPosition); if (dot(pn, look) > 0.0) pn = -pn;
+              gPane = paintMirror(look, pn) * step(vColor.r * 1.5, vColor.b) * step(vColor.b, 0.5);
+            }
+            #endif`);
       };
-      m.customProgramCacheKey = () => (clip ? 'lt-surface-v5' : 'lt-surface-v5-noclip');
-      return m;
+      m.customProgramCacheKey = () => (clip ? 'lt-surface-v6' : 'lt-surface-v6-noclip');
+      return TS.paint.tools(m);
     }
     const matSurface = surfaceMaterial(true);
     const matPitSurface = surfaceMaterial(false);      // the same asphalt / concrete look for the pit's own floor (inside the footprint: not cut away)
