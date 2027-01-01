@@ -14,6 +14,13 @@ import { createGhost, createPlayer } from './cars.js';
 import { createCamera } from './camera.js';
 
 const T = window.THREE;
+/** WebKit collects large arrays far too late (700 MB after a few days of tracks): hand their memory back at once. */
+const free = (a) => { const b = a && a.array && a.array.buffer; if (b && b.transfer && !b.detached) b.transfer(0); };
+function freeMesh(m) {
+  if (m.geometry) { Object.values(m.geometry.attributes).forEach((a) => free(a.data || a)); free(m.geometry.index); m.geometry.dispose(); }
+  if (m.isInstancedMesh) { free(m.instanceMatrix); free(m.instanceColor); m.dispose(); }
+}
+function freeTexture(t) { t.dispose(); if (t.image instanceof HTMLCanvasElement) t.image.width = t.image.height = 0; }
 const SQUARE = 150;                    // m: things are collected in squares of this size
 const SHARE = Object.freeze({ low: 0.5, medium: 0.8, high: 1.15 });          // of the soft plants
 const SLOW = 21, WINDOW = 50, LEAST = 0.75;                                  // ms of a frame, frames that are averaged, the lowest pixel ratio
@@ -38,7 +45,7 @@ export function createStage(canvas, level) {
   function dispose() {
     if (!scene) return;
     const kept = new Set([textures.asphalt, textures.cobble, textures.ground, textures.noise, textures.sky, brush]);
-    scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.material) { for (const u of Object.values(m.material.uniforms || {})) if (u.value && u.value.isTexture && !kept.has(u.value)) u.value.dispose(); m.material.dispose(); } });
+    scene.traverse((m) => { freeMesh(m); if (m.material) { for (const u of Object.values(m.material.uniforms || {})) if (u.value && u.value.isTexture && !kept.has(u.value)) freeTexture(u.value); m.material.dispose(); } });
     for (const m of maps.splice(0)) { m.depthTexture.dispose(); m.dispose(); }
     scene.onBeforeRender = () => {}; scene.clear(); scene = now = null;
   }

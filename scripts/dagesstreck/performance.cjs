@@ -26,14 +26,15 @@ const pages = () => { try { return execSync("pgrep -f 'webkit.*WebContent'").toS
       const ok = r.fps >= LIMIT.fps && r.calls <= LIMIT.calls && r.triangles <= LIMIT.triangles && r.memory <= LIMIT.memory && r.again <= LIMIT.again; if (!ok) bad++;
       console.log(ok ? 'ok  ' : 'BAD ', day, r.world.padEnd(10), `ready ${ready} ms, ${r.fps.toFixed(1)} fps, ${r.slow} slow frames, ${r.calls} calls, ${Math.round(r.triangles / 1000)}k triangles, ${r.memory} MB, sharpness ${r.ratio.toFixed(2)}, again in ${Math.round(r.again)} ms`);
     }
-    // other days one after the other in the same page: it may grow while WebKit waits to clear up, but it has to stop
-    const seen = [memory()];
+    // other days one after the other in the same page. Held = after a forced collection: that must not grow. The peak holds garbage WebKit has not collected yet.
+    const peak = [], held = [], collect = async () => { for (let k = 0; k < 2; k++) { await page.requestGC(); await page.waitForTimeout(1200); } held.push(memory()); };
+    await collect();
     for (let round = 0; round < 3; round++) {
-      for (let n = 1; n <= 7; n++) { await page.evaluate((k) => { document.querySelector(`#days button:nth-child(${k})`).click(); }, n); await page.waitForTimeout(200); await page.waitForFunction(() => !dagesstreck.loading, null, { timeout: 60000 }); await page.waitForTimeout(500); }
-      await page.waitForTimeout(2500); seen.push(memory());
+      for (let n = 1; n <= 7; n++) { await page.evaluate((k) => { document.querySelector(`#days button:nth-child(${k})`).click(); }, n); await page.waitForTimeout(200); await page.waitForFunction(() => !dagesstreck.loading, null, { timeout: 60000 }); await page.waitForTimeout(400); }
+      peak.push(memory()); await collect();
     }
-    const info = await page.evaluate(() => dagesstreck.stage.info), fine = Math.max(...seen) < 620 && seen[3] < seen[2] + 60; if (!fine) bad++;
-    console.log(fine ? 'ok  ' : 'BAD ', `21 other days in one page: ${seen.join(', ')} MB, ${info.geometries} geometries, ${info.textures} textures`);
+    const fine = Math.max(...held) < 250 && held[3] < held[1] + 25; if (!fine) bad++;
+    console.log(fine ? 'ok  ' : 'BAD ', `21 other days in one page: held ${held.join(', ')} MB, before collecting ${peak.join(', ')} MB`);
   } finally { await b.close(); }
   process.exit(bad ? 1 : 0);
 })();
