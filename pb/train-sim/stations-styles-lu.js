@@ -160,6 +160,12 @@
       at(0.05, 1.55, z, 0.08, 1.5, 1.06, STEEL); at(0.06, 1.55, z, 0.1, 1.38, 0.94, PAPER); at(0.07, 1.78, z, 0.1, 0.78, 0.8, tone[0]); at(0.08, 1.62, z + 0.08, 0.1, 0.4, 0.5, tone[1]);
       at(0.07, 1.22, z, 0.1, 0.09, 0.7, '#3c4450'); at(0.07, 1.06, z + 0.1, 0.1, 0.05, 0.5, '#8a9099');
     };
+    /* the round station clock on its arm, read from along the platform: a disc out of strips, ten past ten */
+    const clock = (z) => {
+      const y = 2.75; at(0.3, y + 0.1, z, 0.6, 0.06, 0.06, '#2b3035');
+      [[0.34, 0.11, '#22272c'], [0.29, 0.13, '#f4f2ea']].forEach(([r, thick, c]) => { for (let i = 0; i < 16; i++) { const h = (i - 7.5) / 8 * r; at(0.85, y + h, z, 2 * Math.sqrt(r * r - h * h), r / 8 + 0.003, thick, c); } });
+      for (let i = 1; i < 5; i++) [-1, 1].forEach((d) => at(0.85 + d * i * 0.042, y + i * 0.028 * (d < 0 ? 0.75 : 1), z, 0.05, 0.036, 0.15, '#22272c'));
+    };
     const tones = [['#8fb4c8', '#e8d9a0'], ['#c98a5a', '#f0e2c4'], ['#7fa083', '#dfe6cf'], ['#a8596a', '#ecd3c8']];
     const props = [info, null, timetable, bench, bin, (z, k) => poster(z, tones[(k >> 1) % 4])];
     GC_BAYS.forEach(({ z, k, door }) => {
@@ -174,6 +180,7 @@
       if (k % 6 === 5) {                                    // a pilaster of stone blocks and the downpipe beside it
         for (let y = P; y < 4.9; y += 0.52) on(0.16, y + 0.24, gap, 0.47, 0.74 - 0.06 * (Math.round(y / 0.52) % 2), BLOCK);
         on(0.14, P + 1.0, gap + 0.58, 2.0, 0.12, '#c9ccc6'); on(0.13, P + 3.0, gap + 0.58, 2.1, 0.11, '#4b5157');
+        if (k % 12 === 5) clock(gap);
       } else if (props[(k + Math.floor(k / 6)) % 6]) props[(k + Math.floor(k / 6)) % 6](gap, k);
       if (k % 4 === 1) { on(0.3, 4.55, gap + 0.3, 0.26, 0.2, '#d5d0c0'); }                    // loudspeaker
     });

@@ -1257,7 +1257,6 @@
     tower(k, BACK + 5.4, -9, 5.2, -0.55, 12.5, 4.2, cfg, '#434a52', false);
     building(k, { lat0: BACK + 3.2, lat1: BACK + 9.2, z0: 28, z1: 60, floors: 1, floorH: 5.0, cfg: Object.assign({}, cfg, { ww: 0.5 }), trim: '#d4c49c', roof: { type: 'gable', h: 2.4, col: '#434a52' } });
     canopy(k, { lat0: BACK + 3.0, lat1: k.edge + 0.9, hIn: 4.9, hOut: 4.1, z0: -64, z1: 66, colLat: k.edge + 3.4, col: '#7a1d2a', roof: '#c4ced1', fascia: '#7a1d2a', spacing: 5.5, colSize: 0.2 });
-    for (let z = -60; z <= 62; z += 5.5) k.between(k.vc, [k.edge + 3.4, 3.9, z], [k.edge + 0.9, 4.25, z], 0.07, k.col('#7a1d2a'), 0.07);
     stairCanopy(k, { lat: k.edge + 3.0, z: -40, col: '#7a1d2a', w: 2.6, len: 5 });
     shelter(k, k.edge + 3.0, 70, 8, 2.2, '#7a1d2a', true);
     furnish(k, { totems: [30], voie: [['Voie 1', -50], ['Voie 1', 45]], benches: [-20, 10, 40], bins: [0] });
