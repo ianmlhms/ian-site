@@ -282,7 +282,7 @@ function confirm(){S.start();if(mode==='menu'){if(!play.disabled)play.click();}e
 window.addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=false;});
 const release=()=>{for(const k in keys)keys[k]=false;document.querySelectorAll('.pedal.on').forEach(n=>n.classList.remove('on'));};
 window.addEventListener('blur',release);document.addEventListener('visibilitychange',()=>{if(document.hidden){release();S.suspend();}else last=0;});
-document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());document.querySelectorAll('.pedal').forEach(n=>n.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}));document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault();},{passive:false});
 for(const [id,key] of [['gas','gas'],['brake','brake'],['tiltL','back'],['tiltR','fwd']]){
   const el=$(id),off=()=>{keys[key]=false;el.classList.remove('on');};
