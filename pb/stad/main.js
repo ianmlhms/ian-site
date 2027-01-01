@@ -422,7 +422,7 @@ requestAnimationFrame(warmup);
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('test'))
   window.stad = {
-    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, SPOTS, inHouse,
+    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, SPOTS, inHouse, drivers,
     advance, put, begin, paint, pause, use, action, surroundings,
     setManual(value) {
       manual = value;

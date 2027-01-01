@@ -99,7 +99,7 @@ function campusPaint(d, m) {
 
 // The old tower on the Bock and the rock under it reach into the Montée de Clausen: the tower moves a few
 // metres aside and goes down to the rock, and the rock stays below the road.
-const TOWER = { x: 37684.3, z: 74782.8, radius: 6.5, foot: 285.3, aside: [2.2, 6.2], rock: 1182 };
+const TOWER = { x: 37684.3, z: 74782.8, radius: 6.5, foot: 285.3, aside: [2.2, 6.2], rock: 1182, road: 'Montée de Clausen' };
 function clearTower(pos, world) {
   for (let i = 0; i < pos.length; i += 3) {
     const x = pos[i],
@@ -107,9 +107,8 @@ function clearTower(pos, world) {
       z = pos[i + 2],
       far = Math.hypot(x - TOWER.x, z - TOWER.z);
     if (i < TOWER.rock * 9) {
-      if (far > 22) continue;
       const q = world.near(x, z, 284);
-      if (q && q.dist < q.e.w + 2.4) pos[i + 1] = Math.min(y, q.h - 0.5);
+      if (q?.e.name === TOWER.road && q.dist < q.e.w + 2.4 && y < q.h + 12) pos[i + 1] = Math.min(y, q.h - 0.5);
     } else if (far < TOWER.radius && y > TOWER.foot - 0.2) {
       pos[i] = x + TOWER.aside[0];
       pos[i + 2] = z + TOWER.aside[1];

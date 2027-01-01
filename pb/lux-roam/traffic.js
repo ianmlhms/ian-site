@@ -28,6 +28,7 @@ const NARROW = 2.9, // m from the middle to the edge
 const PATIENCE = 5,
   STALLED = 2.5, // the same for a car that somebody left on the road (`stalled`, the city game)
   BONNET = 7, // m between the middles of the two cars
+  HARD = 8.5, // m/s², no car stops faster for somebody who steps in front of it
   SIGHT = 30, // m, a car that has made room waits for a player this close
   BACK_OFF = 8, // m
   BACK_SPEED = 2.6,
@@ -635,7 +636,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     const side = z * dx - x * dz,
       reach = c.width / 2 + 0.7,
       soon = side + (player.vz * dx - player.vx * dz) * Math.min(1.7, along / Math.max(c.v, 2));
-    return Math.abs(side) < reach || Math.abs(soon) < reach || soon * side < 0 ? Math.max(0, along - c.length / 2 - 1.3) : Infinity;
+    return Math.abs(side) < reach || Math.abs(soon) < reach || soon * side < 0 ? Math.max((c.v * c.v) / (2 * HARD), along - c.length / 2 - 1.6) : Infinity;
   }
   // Decide what a car does that the player has kept waiting.
   function standoff(c, player) {

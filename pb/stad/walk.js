@@ -128,9 +128,13 @@ export function createWalk({ floor, solid, moving, inHouse }) {
           if (hit.vehicle) hit.vehicle.hold = Math.max(hit.vehicle.hold || 0, 2);
         }
         const out = Math.min(4.5, Math.max(0, into) + 1);
-        if (into > 0.8 && out > Math.hypot(push.x, push.z)) {
-          push.x = hit.nx * out;
-          push.z = hit.nz * out;
+        if (into > 0.8 && Math.hypot(push.x, push.z) < 2.5) {
+          // Out of the way of the car and not along in front of it.
+          const v = Math.hypot(hit.vx, hit.vz),
+            c = hit.vehicle || p,
+            side = (p.z - (c.z ?? p.z)) * hit.vx - (p.x - (c.x ?? p.x)) * hit.vz < 0 ? -1 : 1;
+          push.x = hit.nx * out * 0.5 - (hit.vz / v) * side * 4.2;
+          push.z = hit.nz * out * 0.5 + (hit.vx / v) * side * 4.2;
         }
         move(hit.nx * hit.pen, hit.nz * hit.pen);
       }

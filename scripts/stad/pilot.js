@@ -50,6 +50,29 @@ window.pilot = (() => {
       return e.len < 8 && i && i < path.length - 1 ? [at(0.5)] : [at(Math.min(0.3, 3 / e.len)), at(Math.max(0.7, 1 - 3 / e.len))];
     });
   }
+  /** The points of a walk as walk.cjs describes it. */
+  function way(walk) {
+    if (Array.isArray(walk)) return street(...walk);
+    if (walk.points) return walk.points.map(([x, z]) => ({ x, z }));
+    if (walk.tube) {
+      // The two ends of a tunnel that are furthest from each other, and some metres of the street on both sides.
+      const ends = world.edges.filter((e) => e.tube && e.name === walk.tube).flatMap((e) => [e.a, e.b]);
+      let best = [ends[0], ends[0]],
+        most = -1;
+      for (const a of ends) for (const b of ends) if (Math.hypot(a.x - b.x, a.z - b.z) > most) [best, most] = [[a, b], Math.hypot(a.x - b.x, a.z - b.z)];
+      const all = street([best[0].x, best[0].z], [best[1].x, best[1].z], 1, (e) => e.name === walk.tube || !e.tube);
+      return all;
+    }
+    // Both platforms of a stop from end to end, over the tracks between them.
+    const on = (track, along) => {
+        const stop = land.transport.network.stops[track === land.transport.network.tracks[0] ? 0 : 1].find((q) => q.name.startsWith(walk.stop)),
+          at = track.at(stop.s + along, {}),
+          side = (stop.z - at.z) * at.dx - (stop.x - at.x) * at.dz;
+        return along ? { x: stop.x + at.dx * along, z: stop.z + at.dz * along } : { x: stop.x, z: stop.z, side };
+      },
+      [a, b] = land.transport.network.tracks;
+    return [on(a, 0), on(a, 14), on(a, -14), on(a, 0), on(b, 0), on(b, 12)];
+  }
   async function settle(x, z, y, heading = 0) {
     stad.setManual(true);
     if (!stad.playing) stad.begin({ x, z, y, heading });
@@ -112,5 +135,5 @@ window.pilot = (() => {
     }
     return { ok: !faults.length, metres: Math.round(metres), faults, skipped };
   }
-  return { street, follow, settle, pause };
+  return { way, street, follow, settle, pause };
 })();

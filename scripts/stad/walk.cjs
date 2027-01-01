@@ -1,9 +1,9 @@
-// Walks through the city and tries the cars: node scripts/stad/walk.cjs [part of a name]
+// Walks through the city, tries the cars, the map and touch: node scripts/stad/walk.cjs [walks | cars | checks | part of a name]
 // Needs HOST (a server of this folder), CHROME and NODE_PATH with playwright, as the other tests of Lux Roam.
 const { chromium } = require('playwright'),
   path = require('path');
 const ONLY = process.argv[2] || '';
-// name: [from], [to], side of the street (1 right, -1 left, 0 the middle). On the way: every corner, kerb and crossing between the two.
+// name: { points } straight on, or [from], [to], side of the street (1 right, -1 left, 0 the middle). On the way: every corner, kerb and crossing between the two.
 const WALKS = {
   'Hamilius': [[36985, 74780], [36960, 74960], 1],
   'Groussgaass and Knuedler': [[37150, 74850], [37420, 74880], 1],
@@ -11,7 +11,7 @@ const WALKS = {
   'Pont Adolphe, left side': [[37090, 75260], [36960, 75020], -1],
   'Rout Bréck': [[37130, 74150], [37620, 74030], 1],
   'Passerelle': [[37540, 75300], [37470, 75560], 1],
-  'Gëlle Fra': [[37130, 75080], [37330, 75060], 1],
+  'Gëlle Fra': { points: [[37199, 75078], [37199, 75049], [37189, 75039], [37199, 75030], [37209, 75039], [37203, 75046], [37240, 75050], [37300, 75062]] },
   'Gare': [[37420, 75900], [37620, 76200], 1],
   'Grond': [[37560, 75080], [37760, 75230], 1],
   'Clausen': [[37950, 74620], [38280, 74640], 1],
@@ -22,9 +22,158 @@ const WALKS = {
   'Bouneweg': [[37850, 76400], [38100, 76700], -1],
   'Merl': [[35800, 75450], [36050, 75750], 1],
   'Hollerech': [[36950, 76350], [36700, 76150], 1],
+  'Tram platform Hamilius': { stop: 'Hamilius' },
+  'Tram platform Gare': { stop: 'Gare Centrale' },
+  'Tram platform Rout Bréck': { stop: 'Rout Bréck' },
+  'Tunnel Rue du Fort Thüngen': { tube: 'Rue du Fort Thüngen' },
+  'Tunnel Schuman': { tube: 'Desserte Schuman' },
   'Bock': [[37600, 74830], [37840, 74700], 0],
 };
-const SPOTS = ['hamilius', 'gare', 'kirchberg', 'gellefra', 'grund'];
+// Further checks: each one gets the page and answers { ok, text }.
+const check = (...pairs) => {
+  const wrong = pairs.filter(([ok]) => !ok).map(([, text]) => text);
+  return { ok: !wrong.length, text: wrong.join(' | ') };
+};
+const CHECKS = {
+  async 'start places'(page) {
+    const wrong = await page.evaluate(async () => {
+      const wrong = [];
+      for (const [id, spot] of Object.entries(stad.SPOTS)) {
+        await pilot.settle(spot.x, spot.z, spot.y, spot.heading);
+        stad.begin(spot);
+        const { player, walk, floor, inHouse, vehicles, ai } = stad,
+          off = Math.hypot(player.x - spot.x, player.z - spot.z);
+        if (off > 1.5) wrong.push(`${id}: ${off.toFixed(1)} m beside`);
+        if (walk.blocked(player.x, player.z, player.y) || inHouse(player.x, player.z, player.y + 0.5)) wrong.push(id + ': in a wall');
+        if (!(Math.abs(floor.ground(player.x, player.z, player.y + 0.1, player.y - 1).y - player.y) < 0.1)) wrong.push(id + ': no floor');
+        const car = vehicles.ownCar,
+          d = car ? Math.hypot(car.x - player.x, car.z - player.z) : Infinity;
+        if (d > 60) wrong.push(`${id}: own car ${d.toFixed(0)} m away`);
+        if (!ai.cars.length) wrong.push(id + ': no traffic');
+      }
+      return wrong;
+    });
+    return { ok: !wrong.length, text: wrong.join(' | ') };
+  },
+  async 'the end of the city'(page) {
+    return page.evaluate(async () => {
+      // Out of the commune along the road to Strassen; 45 m after the border it is over.
+      await pilot.settle(33440, 75930, undefined, Math.PI);
+      const { player, area } = stad;
+      let most = 0;
+      for (let k = 0; k < 2400; k++) {
+        stad.advance(1 / 30, false, { x: 0, y: 1, run: true });
+        const out = area.outside(player.x, player.z);
+        stad.orbit.o.yaw = out.d > 0 ? Math.atan2(-out.z, -out.x) : Math.PI;
+        most = Math.max(most, out.d);
+        if (k % 6 === 0) await pilot.pause(0);
+      }
+      const text = document.getElementById('tip').textContent;
+      return { ok: most > 1 && most < 46 && !document.getElementById('tip').hidden, text: `${most.toFixed(0)} m, "${text}"` };
+    });
+  },
+  async 'the river stops'(page) {
+    return page.evaluate(async () => {
+      await pilot.settle(37647, 75114, 246, 0);
+      const { player, orbit, floor } = stad;
+      const wrong = [];
+      for (let turn = 0; turn < 8; turn++) {
+        orbit.o.yaw = (turn * Math.PI) / 4;
+        for (let k = 0; k < 60; k++) {
+          stad.advance(1 / 30, false, { x: 0, y: 1, run: true });
+          if (floor.ground(player.x, player.z, player.y + 0.1, player.y - 1).kind === 5) wrong.push('in the water');
+        }
+        await pilot.pause(0);
+      }
+      return { ok: !wrong.length, text: wrong[0] || '' };
+    });
+  },
+  async 'big map'(page) {
+    const go = async () => {
+      await page.evaluate(() => stad.action('map'));
+      await page.waitForTimeout(300);
+      const { width, height } = page.viewportSize();
+      await page.mouse.click(width / 2, height / 2);
+      await page.waitForTimeout(300);
+      const street = await page.evaluate(
+        ([w, h]) => {
+          const { x, z, s } = stad.atlas.view,
+            e = stad.world
+              .area(x, z, 200)
+              .filter((q) => q.kind < 7 && q.kind > 2 && !q.tube && !q.round && q.len > 12 && q.name)
+              .map((q) => ({ name: q.name, u: w / 2 + ((q.a.x + q.b.x) / 2 - x) * s, v: h / 2 + ((q.a.z + q.b.z) / 2 - z) * s }))
+              .filter(({ u, v }) => Math.abs(u - w / 2) < w * 0.35 && Math.abs(v - h / 2) < h * 0.25);
+          return e[Math.floor(e.length / 2)];
+        },
+        [width, height],
+      );
+      await page.mouse.click(street.u, street.v);
+      await page.waitForSelector('#atlasCard:not([hidden])', { timeout: 4000 });
+      await page.click('#atlasGo');
+      await page.waitForTimeout(200);
+      return page.evaluate((name) => {
+        stad.advance(1 / 60, true, { x: 0, y: 0, run: false, throttle: 0, brake: 0, steer: 0 });
+        const { player, world, walk } = stad,
+          q = world.near(player.x, player.z, player.y);
+        return { open: stad.atlas.isOpen, playing: stad.playing, mode: player.mode, name, road: document.getElementById('road').textContent, off: q.dist - q.e.w, stuck: player.mode === 'foot' && !!walk.blocked(player.x, player.z, player.y) };
+      }, street.name);
+    };
+    await page.evaluate(async () => pilot.settle(36978, 74830));
+    const foot = await go();
+    await page.evaluate(async () => {
+      const { vehicles, player } = stad;
+      stad.begin(stad.SPOTS.hamilius);
+      await pilot.settle(36978, 74830);
+      vehicles.bring();
+      const c = vehicles.ownCar;
+      stad.put({ x: c.x + Math.sin(c.h) * 1.45, z: c.z - Math.cos(c.h) * 1.45, y: c.y, heading: c.h });
+      stad.use();
+      for (let k = 0; k < 260 && player.mode !== 'car'; k++) stad.advance(1 / 60, false, { x: 0, y: 0, run: false });
+    });
+    const car = await go();
+    return check([foot.playing && !foot.open && foot.mode === 'foot' && !foot.stuck && foot.off > -3, 'on foot ' + JSON.stringify(foot)], [car.playing && !car.open && car.mode === 'car' && car.off < 0 && car.road === car.name, 'in the car ' + JSON.stringify(car)]);
+  },
+};
+/** Two thumbs on a tablet: walk, look, run, get in. Real touch events. */
+async function touch(browser, say) {
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true }),
+    page = await context.newPage(),
+    hand = await context.newCDPSession(page),
+    send = (type, ...points) => hand.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) }),
+    state = () => page.evaluate(() => ({ x: stad.player.x, z: stad.player.z, speed: stad.player.speed, yaw: stad.orbit.o.yaw, mode: stad.player.mode, scroll: scrollX + scrollY + document.documentElement.scrollTop }));
+  page.on('pageerror', (e) => say(false, 'page error (touch)', e.message));
+  await page.goto(process.env.HOST + '/pb/stad.html?test');
+  await page.waitForFunction(() => window.stad && !document.getElementById('go').disabled, null, { timeout: 60000 });
+  await page.tap('#go');
+  await page.waitForTimeout(2500);
+  const a = await state();
+  await send('touchStart', [1, 170, 650]);
+  await send('touchMove', [1, 170, 612]);
+  await page.waitForTimeout(900);
+  const b = await state();
+  await send('touchStart', [1, 170, 612], [2, 760, 380]);
+  for (let k = 1; k <= 8; k++) await send('touchMove', [1, 170, 612], [2, 760 + k * 14, 380]);
+  const c = await state();
+  await send('touchMove', [1, 170, 560], [2, 872, 380]);
+  await page.tap('.runButton').catch(() => {});
+  await page.waitForTimeout(900);
+  const d = await state();
+  await send('touchEnd');
+  await page.waitForTimeout(900);
+  const e = await state();
+  await page.evaluate(() => {
+    const q = stad.vehicles.ownCar;
+    stad.put({ x: q.x + Math.sin(q.h) * 1.45, z: q.z - Math.cos(q.h) * 1.45, y: q.y, heading: q.h });
+  });
+  await page.waitForTimeout(400);
+  await page.tap('#use');
+  await page.waitForTimeout(3200);
+  const f = await state(),
+    pads = await page.evaluate(() => ({ pad: !!document.querySelector('#touchControls .pad')?.offsetParent, stick: document.getElementById('walkControls').hidden }));
+  const r = check([Math.hypot(b.x - a.x, b.z - a.z) > 0.5, 'the stick does not walk'], [Math.abs(c.yaw - b.yaw) > 0.3, 'the swipe does not look'], [d.speed > 2.5, 'does not run'], [e.speed < 0.2, 'does not stop'], [f.mode === 'car', 'the button does not get in'], [pads.pad && pads.stick, 'the pedals do not come'], [!f.scroll, 'the page scrolls']);
+  say(r.ok, 'touch', r.text);
+  await context.close();
+}
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu'] });
   let bad = 0;
@@ -38,20 +187,34 @@ const SPOTS = ['hamilius', 'gare', 'kirchberg', 'gellefra', 'grund'];
     await page.goto(process.env.HOST + '/pb/stad.html?test');
     await page.waitForFunction(() => window.stad && !document.getElementById('go').disabled, null, { timeout: 60000 });
     await page.addScriptTag({ path: path.join(__dirname, 'pilot.js') });
-    for (const [name, [from, to, side]] of Object.entries(WALKS)) {
-      if (!name.toLowerCase().includes(ONLY.toLowerCase())) continue;
+    await page.addScriptTag({ path: path.join(__dirname, 'cars.js') });
+    const wanted = (name, group) => [name, group].some((text) => text.toLowerCase().includes(ONLY.toLowerCase()));
+    for (const [name, walk] of Object.entries(WALKS)) {
+      if (!wanted(name, 'walks')) continue;
       const r = await page.evaluate(
-        async ([from, to, side]) => {
-          const way = pilot.street(from, to, side);
+        async (walk) => {
+          const way = pilot.way(walk);
           if (way.length < 2) return { ok: false, faults: ['no way'] };
           const [a, b] = way;
           await pilot.settle(a.x, a.z, a.y, Math.atan2(b.z - a.z, b.x - a.x));
           return pilot.follow(way.slice(1));
         },
-        [from, to, side],
+        walk,
       );
       say(r.ok, name, `${r.metres} m ${r.faults.join(' | ')}`);
     }
+    for (const name of await page.evaluate(() => Object.keys(carTests))) {
+      if (!wanted(name, 'cars')) continue;
+      const r = await page.evaluate((name) => carTests[name](), name);
+      say(r.ok, name, r.text);
+    }
+    for (const [name, run] of Object.entries(CHECKS)) {
+      if (!wanted(name, 'checks')) continue;
+      const r = await run(page);
+      say(r.ok, name, r.text);
+    }
+    await page.close();
+    if (wanted('touch', 'checks')) await touch(browser, say);
   } finally {
     await browser.close();
   }

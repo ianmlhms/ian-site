@@ -15,6 +15,7 @@ const T = THREE,
   RIDE = 0.42, // m of the physics over the road
   LEFT = 5, // borrowed cars that stay where they were left
   REACH = 2.1, // m from a door
+  ROUND = 3.3, // m from it for a standing car in a row, where nobody gets closer
   CREEP = 2.2, // m/s: the fastest a car may roll for somebody to get in or out
   ROOM = 0.42, // m between the door and whoever stands at it
   SEAT = 0.37, // m from the middle of the car
@@ -124,24 +125,24 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
       z = side * (car.width / 2 + out);
     return { x: car.x + c * x - n * z, z: car.z + n * x + c * z, y: car.y };
   }
-  const canEnter = (c) => c.e && !c.bus && (c.own || DESIGNS[c.type]);
+  const canEnter = (c) => !c.bus && (c.own || DESIGNS[c.type]);
   let target = null;
   function look() {
     target = null;
     if (act || player.mode !== 'foot') return;
-    let best = REACH;
+    let best = Infinity;
     const test = (car, kind, block) => {
       if (Math.abs(car.x - player.x) + Math.abs(car.z - player.z) > 8 || !canEnter(car) || Math.abs(car.y - player.y) > 1.5) return;
       for (const side of [-1, 1]) {
         const d = doorOf(car, side),
           m = Math.hypot(d.x - player.x, d.z - player.z);
-        if (m < best) {
+        if (m < best && m < (kind === 'traffic' ? REACH : ROUND)) {
           best = m;
           target = { car, kind, side, block };
         }
       }
     };
-    for (const c of ai.cars) if (c.stalled || c.v < CREEP) test(c, c.own ? 'own' : c.stalled ? 'left' : 'traffic');
+    for (const c of ai.cars) if (c.e && (c.stalled || c.v < CREEP)) test(c, c.own ? 'own' : c.stalled ? 'left' : 'traffic');
     for (const b of land.blocks.values()) if (b.life && Math.abs(b.x + 125 - player.x) < 150 && Math.abs(b.z + 125 - player.z) < 150) for (const c of b.life.cars) test(c, 'parked', b);
   }
 
@@ -156,7 +157,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     }
     if (kind === 'traffic') car.e = null;
     if (kind === 'parked') {
-      live.paint = pool.paint(car.type, mulberry(car.seed)) // as things.js paints it;
+      live.paint = pool.paint(car.type, mulberry(car.seed)); // as things.js paints it
       block.life.cars.splice(block.life.cars.indexOf(car), 1);
       const at = block.walls.findIndex((w) => Math.hypot((w[0] + w[2]) / 2 - car.x, (w[1] + w[3]) / 2 - car.z) < 0.2);
       if (at >= 0) block.walls.splice(at, 1);
@@ -192,10 +193,24 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     target = null;
     if (driver) onDriver({ ...live }, side);
     const at = doorOf(live, side),
-      way = Math.hypot(at.x - player.x, at.z - player.z);
-    act = { kind: 'in', side, t: driver ? -WAIT : 0, walk: Math.max(0.12, way / PACE), from: { x: player.x, y: player.y, z: player.z, heading: player.heading }, at, door: createDoor(modelOf(live), hinge(live), side, live), car };
+      path = round(at, side),
+      way = path.reduce((sum, q, i) => sum + (i ? Math.hypot(q.x - path[i - 1].x, q.z - path[i - 1].z) : 0), 0);
+    act = { kind: 'in', side, t: driver ? -WAIT : 0, walk: Math.max(0.12, way / PACE), way, path, from: { y: player.y }, at, door: createDoor(modelOf(live), hinge(live), side, live), car };
     act.at.y = floor.ground(at.x, at.z, live.y + 0.5, live.y - 0.8).y;
     if (!(act.at.y > -1e9)) act.at.y = live.y;
+  }
+  // From where the player stands to the door, round the corner of the car and not through it.
+  function round(at, side) {
+    const from = { x: player.x, z: player.z },
+      c = Math.cos(live.h),
+      n = Math.sin(live.h),
+      ahead = (from.x - live.x) * c + (from.z - live.z) * n,
+      beside = ((from.z - live.z) * c - (from.x - live.x) * n) * side,
+      out = live.width / 2 + 0.3;
+    if (beside >= out - 0.05) return [from, at];
+    const end = Math.sign(ahead) * Math.max(Math.abs(ahead), live.length / 2 + 0.2),
+      corner = { x: live.x + c * end - n * side * out, z: live.z + n * end + c * side * out };
+    return [from, corner, at];
   }
   function free(side) {
     const d = doorOf(live, side, ROOM + 0.05),
@@ -241,16 +256,25 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
       if (t < act.walk) {
         // To the door, facing the car at the end.
         const k = clamp(t / act.walk),
-          { from, at } = act,
-          last = signed(live.h - (side * Math.PI) / 2),
-          way = Math.hypot(at.x - from.x, at.z - from.z);
+          { from, at, path, way } = act,
+          last = signed(live.h - (side * Math.PI) / 2);
+        let ahead = last;
         if (t >= 0) {
-          player.x = from.x + (at.x - from.x) * k;
-          player.z = from.z + (at.z - from.z) * k;
+          let gone = k * way,
+            i = 1;
+          const long = (j) => Math.hypot(path[j].x - path[j - 1].x, path[j].z - path[j - 1].z);
+          while (i < path.length - 1 && gone > long(i)) gone -= long(i++);
+          const a = path[i - 1],
+            b = path[i],
+            f = Math.min(1, gone / (long(i) || 1)),
+            speed = way > 0.15 ? way / act.walk : 0;
+          ahead = Math.atan2(b.z - a.z, b.x - a.x);
+          player.x = a.x + (b.x - a.x) * f;
+          player.z = a.z + (b.z - a.z) * f;
           player.y = from.y + (at.y - from.y) * k;
-          Object.assign(player, { speed: way > 0.15 ? way / act.walk : 0, vx: (at.x - from.x) / act.walk, vz: (at.z - from.z) / act.walk });
+          Object.assign(player, { speed, vx: Math.cos(ahead) * speed, vz: Math.sin(ahead) * speed });
         }
-        const aim = way > 0.5 && k < 0.6 && t > 0 ? Math.atan2(at.z - from.z, at.x - from.x) : last;
+        const aim = way > 0.5 && k < 0.75 && t > 0 ? ahead : last;
         player.heading = signed(player.heading + signed(aim - player.heading) * Math.min(1, dt * 9));
         return true;
       }
