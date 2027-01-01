@@ -173,6 +173,7 @@
     painted.forEach((m) => { m.needsUpdate = true; });
   }
   const withPlane = (sh, extra) => {
+    if (sh.fragmentShader.includes('uniform sampler2D uPaint')) return; // painted twice: declared once, else the shader fails without a word and the mesh is gone
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <begin_vertex>', VERT_MAIN);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_COMMON + TONE).replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + (extra || ''));
   };

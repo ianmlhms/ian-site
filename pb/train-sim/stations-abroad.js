@@ -581,7 +581,7 @@
     k.dbPaving(-L / 2, L / 2);
     k.track(-4.6, -L * 0.6, L * 0.6);
     // Festung Ehrenbreitstein across the Rhine: a hill with a stone fortress on top
-    const hill = k.sets.get('ab:koblenz-hill', () => k.mat('ab:koblenz-hill', () => window.TS.paint.ground(new k.T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }))), false);
+    const hill = colB('koblenz-hill', { roughness: 1, metalness: 0 }, false);
     frustum(hill, -215, -62, -300, -50, FORM_Y - 10, 24, 34, 44, col('#67824c')); // wooded foot
     frustum(hill, -190, -84, -262, -84, 14, 46, 26, 22, col('#7a7d5c')); // rock below the walls
     box(hill, -160, -118, -210, -150, 44, 56, col('#a39a87'));
