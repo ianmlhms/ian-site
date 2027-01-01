@@ -165,7 +165,9 @@ export function frame(e, curved = true) {
 }
 // A point on the drawn road, u along and v across.
 const SPOT = [0, 0],
-  QUAD = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  QUAD = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+  WALL = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+  PROBE = [0, 0, 0];
 export function roadPoint(e, f, u, v, into = [0, 0]) {
   const { a, b, len } = e,
     t = u / len;
@@ -424,16 +426,17 @@ export function street(batch, tube, world, e, detail) {
     for (let i = 0; i < cuts.length; i++) if (cuts[i] > start + 0.03 && cuts[i] < end - 0.03) return cuts[i];
     return 0;
   };
-  // A quad between two edges [v, height at the start, height at the end].
-  function loft(l, r, tint, start, end) {
+  // A quad between two edges: v, height at the start, height at the end, of the left and of the right one.
+  // Plain numbers, not a pair of lists: there are 30 of these quads to a street.
+  function loft(lv, ly0, ly1, rv, ry0, ry1, tint, start, end) {
     if (end - start <= 0.025) return;
     // The corners are copied into the batch at once: four arrays serve every quad.
     const cut = split(start, end);
     if (!cut && tint.lanes) {
-      const a = at(start, l[0], 0, QUAD[0]),
-        b = at(start, r[0], 0, QUAD[1]),
-        c = at(end, r[0], 0, QUAD[2]),
-        d = at(end, l[0], 0, QUAD[3]),
+      const a = at(start, lv, 0, QUAD[0]),
+        b = at(start, rv, 0, QUAD[1]),
+        c = at(end, rv, 0, QUAD[2]),
+        d = at(end, lv, 0, QUAD[3]),
         left = tint.lanes[0],
         right = tint.lanes[1],
         kind = tint.kind;
@@ -446,16 +449,22 @@ export function street(batch, tube, world, e, detail) {
       return;
     }
     if (!cut) {
-      batch.quad(at(start, l[0], l[1], QUAD[0]), at(start, r[0], r[1], QUAD[1]), at(end, r[0], r[2], QUAD[2]), at(end, l[0], l[2], QUAD[3]), tint);
+      batch.quad(at(start, lv, ly0, QUAD[0]), at(start, rv, ry0, QUAD[1]), at(end, rv, ry1, QUAD[2]), at(end, lv, ly1, QUAD[3]), tint);
       return;
     }
     const k = (cut - start) / (end - start),
-      middle = (p) => mix(p[1], p[2], k);
-    loft([l[0], l[1], middle(l)], [r[0], r[1], middle(r)], tint, start, cut);
-    loft([l[0], middle(l), l[2]], [r[0], middle(r), r[2]], tint, cut, end);
+      lm = mix(ly0, ly1, k),
+      rm = mix(ry0, ry1, k);
+    loft(lv, ly0, lm, rv, ry0, rm, tint, start, cut);
+    loft(lv, lm, ly1, rv, rm, ry1, tint, cut, end);
   }
-  const strip = (l, r, tint, y = 0, start = 0, end = len) => loft([l, y, y], [r, y, y], tint, start, end);
-  const up = (v, low, high, tint, start = 0, end = len) => loft([v, low, low], [v, high, high], tint, start, end);
+  // Is this spot of the deck free of other roads?  Asked all along both sides: one array for every question.
+  const free = (u, v, margin) => {
+    const p = at(u, v, 0, PROBE);
+    return clear(world, p[0], p[1], p[2], e, margin);
+  };
+  const strip = (l, r, tint, y = 0, start = 0, end = len) => loft(l, y, y, r, y, y, tint, start, end);
+  const up = (v, low, high, tint, start = 0, end = len) => loft(v, low, low, v, high, high, tint, start, end);
   // The ground follows the lower of two adjacent roads in a cutting.
   // Bring the raised verge down to that ground, leaving bridge spans
   // open. Never extend a skirt into another traffic lane below it.
@@ -471,13 +480,18 @@ export function street(batch, tube, world, e, detail) {
     let prev, base, above;
     for (let i = 0; i <= n; i++) {
       const u = mix(start, end, i / n);
-      const p = at(u, v, high);
-      const [x, y, z] = p;
+      const p = at(u, v, high, WALL[i % 2]);
+      const x = p[0],
+        y = p[1],
+        z = p[2];
       const roof = world.tunnelRoof(x, z);
       const foot = Math.max(Math.min(y - 0.1, world.bed(x, z) - 0.55), roof);
       const depth = y - foot;
       const lower = depth > 0.15 && !world.occupied(x, foot + 0.55, z, e, 0.12);
-      const q = [x, lower ? foot : y, z];
+      const q = WALL[2 + (i % 2)];
+      q[0] = x;
+      q[1] = lower ? foot : y;
+      q[2] = z;
       if (i && (q[1] < y || base[1] < prev[1])) {
         // Beside a tunnel the wall stays above its roof on the whole piece,
         // or its slanted foot cuts through the corner of the tube.
@@ -566,8 +580,8 @@ export function street(batch, tube, world, e, detail) {
         return merging.some((q) => covers(q, x, z, -0.25) && Math.abs(heightBeside(q, x, z) - y) < 1);
       };
       const dash = (u, t) => {
-        if (a.degree > 2) while (u < t && world.occupied(...at(u, v), e, -0.12)) u += 0.48;
-        if (b.degree > 2) while (t > u && world.occupied(...at(t, v), e, -0.12)) t -= 0.48;
+        if (a.degree > 2) while (u < t && !free(u, v, -0.12)) u += 0.48;
+        if (b.degree > 2) while (t > u && !free(t, v, -0.12)) t -= 0.48;
         if (t - u > 0.3) strip(v - MARK.lineHalf, v + MARK.lineHalf, WHITE, 0.034, u, t);
       };
       if (l.dashed) {
@@ -669,10 +683,10 @@ export function street(batch, tube, world, e, detail) {
         let out = v + side * part.ledge;
         if (part.walk) {
           out = v + side * hw;
-          loft([v, -0.1, -0.1], [v, KERB_TOP, KERB_TOP], 0xaeaba3, l, r);
+          loft(v, -0.1, -0.1, v, KERB_TOP, KERB_TOP, 0xaeaba3, l, r);
           strip(v - side * 0.19, v, 0x7f7b73, 0.014, l, r);
-          loft([v, KERB_TOP + 0.009, KERB_TOP + 0.009], [v + side * 0.19, KERB_TOP + 0.009, KERB_TOP + 0.009], stones(e, 16, 0.19), l, r);
-          loft([v + side * 0.19, KERB_TOP, KERB_TOP], [out, KERB_TOP, KERB_TOP], stones(e, 15, hw - 0.19), l, r);
+          loft(v, KERB_TOP + 0.009, KERB_TOP + 0.009, v + side * 0.19, KERB_TOP + 0.009, KERB_TOP + 0.009, stones(e, 16, 0.19), l, r);
+          loft(v + side * 0.19, KERB_TOP, KERB_TOP, out, KERB_TOP, KERB_TOP, stones(e, 15, hw - 0.19), l, r);
         } else if (part.ledge) strip(v, out, CONCRETE.light, 0.02, l, r);
         underside(batch, at, l, r, v, out);
         deckSide(batch, at, l, r, out, side);
@@ -697,14 +711,16 @@ export function street(batch, tube, world, e, detail) {
       // The map may ask for a footway where there is no room for one.
       const n = Math.ceil(len / 7), widest = hw ? hw + 0.2 : ISLAND;
       const gap = (u) => {
-        for (let g = 0.5; g <= widest; g += 0.25) if (!clear(world, ...at(u, v + side * g), e, 0)) return g / 2;
+        for (let g = 0.5; g <= widest; g += 0.25) if (!free(u, v + side * g, 0)) return g / 2;
         return 0;
       };
       for (let i = 0; i < n; i++) {
         const l = (len * i) / n, r = (len * (i + 1)) / n;
-        const half = [l + 0.1, (l + r) / 2, r - 0.1].map(detail && e.one ? gap : () => 0);
-        if (half.every((g) => g > 0.3)) {
-          const row = (x, y) => [at(l, v + side * (x < 0 ? half[0] : x), y), at(r, v + side * (x < 0 ? half[2] : x), y)];
+        // Half the gap to the other carriageway at both ends, on a one-way road with one beside it all along.
+        let near = 0,
+          far = 0;
+        if (e.one && (near = gap(l + 0.1)) > 0.3 && gap((l + r) / 2) > 0.3 && (far = gap(r - 0.1)) > 0.3) {
+          const row = (x, y) => [at(l, v + side * (x < 0 ? near : x), y), at(r, v + side * (x < 0 ? far : x), y)];
           const rows = [row(0, -0.1), row(0, 0.09), row(0.19, 0.095), row(-1, 0.1)];
           [0xaeaba3, 0, batch.verge || GRASS].forEach((tint, k) => tint && batch.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1], tint));
           const [[p, q], [p2, q2]] = [rows[1], rows[2]], [inner, outer] = kerb.lanes;
@@ -713,8 +729,8 @@ export function street(batch, tube, world, e, detail) {
           continue;
         }
         // A shoulder of grass instead of a bare edge.
-        if (!hw && [l, (l + r) / 2, r].every((u) => clear(world, ...at(u, v + side * 0.62), e, 0)))
-          loft([v, 0.004, 0.004], [v + side * SHOULDER, -0.36, -0.36], batch.verge || GRASS, l, r);
+        if (!hw && free(l, v + side * 0.62, 0) && free((l + r) / 2, v + side * 0.62, 0) && free(r, v + side * 0.62, 0))
+          loft(v, 0.004, 0.004, v + side * SHOULDER, -0.36, -0.36, batch.verge || GRASS, l, r);
       }
       if (!hw) continue;
     }
@@ -758,13 +774,13 @@ export function street(batch, tube, world, e, detail) {
           y0 = left === from && !(before && left === 0) ? 0.02 : top,
           y1 = right === to && !(after && right === len) ? 0.02 : top,
           outer = v + side * hw;
-        loft([v, -0.55, -0.55], [v, y0, y1], 0xaeaba3, left, right);
+        loft(v, -0.55, -0.55, v, y0, y1, 0xaeaba3, left, right);
         strip(v - side * 0.19, v, 0x7f7b73, 0.014, left, right);
-        loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], kerb, left, right);
-        loft([v + side * 0.19, y0, y1], [outer, y0, y1], slabs, left, right);
+        loft(v, y0 + 0.009, y1 + 0.009, v + side * 0.19, y0 + 0.009, y1 + 0.009, kerb, left, right);
+        loft(v + side * 0.19, y0, y1, outer, y0, y1, slabs, left, right);
         if (before && left === 0) wedge(before, 0, top);
         if (after && right === len) wedge(after, len, top);
-        loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
+        loft(outer, y0, y1, outer + side * VERGE, -0.3, -0.3, batch.verge || GRASS, left, right);
         support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
       }
       if (guard) {
@@ -778,8 +794,8 @@ export function street(batch, tube, world, e, detail) {
         mid = u + (hi - lo) / segments / 2;
       const ok =
         i < segments &&
-        clear(world, ...at(mid, v + side * (hw || 0.43)), e) &&
-        (!hw || clear(world, ...at(mid, v + side * 0.36), e, -0.06));
+        free(mid, v + side * (hw || 0.43)) &&
+        (!hw || free(mid, v + side * 0.36, -0.06));
       if (ok && start == null) start = u;
       if (!ok && start != null) {
         section(start, u);
