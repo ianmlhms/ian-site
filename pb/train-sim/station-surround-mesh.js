@@ -26,12 +26,13 @@
     lu: ['#f1ead8', '#f5f2ea', '#ead9b4', '#e9e2d2', '#e0c48e', '#f3eee0', '#e6cdb8', '#dcd7ca', '#cfd2cf', '#e8d6a6', '#d6ab7c', '#efe3c6', '#c9d0c0', '#d9b9a8'],
     fr: ['#eadfc4', '#e4d5b2', '#efe8d8', '#d9c7a0', '#e6dccb', '#d8cdb8'],
     be: ['#f0ebe0', '#e4dccb', '#d8d3c8', '#efe4ca'],
-    brick: ['#8f4433', '#9c5340', '#7d3b2e', '#a5604a'],
+    brick: ['#8a5a49', '#96685a', '#79503f', '#a07560'],
     hall: ['#b9bdbe', '#a9afb2', '#c6c2b6', '#8f9a9f', '#aeb5a8', '#9fabb5'],
   };
   const STATION_HALF_W = 8;         // furniture closer to the player's track than this belongs to the platforms
   const RAIL_CLEAR = 3;
   const STEPPED_W = 9;
+  const SLOPE_FOOT = 2.4;            // on a slope the front starts at most this far above the lowest corner: below it would be a blank wall
   const MAX_BASEMENT = 0.45;        // a building sunk into a slope: at most this share of its height may lie under the ground line of the facade
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -439,7 +440,7 @@
         const height = b.h || levels * 3;
         /* the ground line of the front: the highest ground at the foot of the walls (a window half under the grass looks broken), in the patch frame */
         const grounds = b.ground.map((p) => { const w = world(p[0], p[1]); return track.terrainHeightAt(w.x, w.z) - w.form; });
-        const footY = clamp(Math.max(...grounds), baseY, baseY + height * MAX_BASEMENT);
+        const footY = clamp(Math.min(Math.max(...grounds), Math.max(baseY, Math.min(...grounds)) + SLOPE_FOOT), baseY, baseY + height * MAX_BASEMENT);
         const storeys = Math.max(1, Math.round((baseY + height - footY) / 3));
         const floorH = clamp((baseY + height - footY) / storeys, 2.3, 4.2);
         const addFace = (mb, ring, kind) => {
@@ -622,7 +623,7 @@
           mb.box(w.x + 0.2, y + 0.48, w.z - 0.42, 2.2, 0.07, 0.4, [0.3, 0.18, 0.1]); mb.box(w.x + 0.2, y + 0.22, w.z - 0.42, 1.8, 0.44, 0.08, steel);
         }
         else if (p.t === 'bike_parking') mb.box(w.x, y + 0.45, w.z, 2.4, 0.9, 0.3, [0.6, 0.62, 0.65]);
-        else if (p.t === 'ticket') mb.box(w.x, y + 1.0, w.z, 0.6, 2.0, 0.5, [0.69, 0.16, 0.43]);
+        else if (p.t === 'ticket') mb.box(w.x, y + 1.0, w.z, 0.6, 1.8, 0.5, [0.36, 0.1, 0.2]);
       });
       if (!mb.empty) {
         const mat = new T.MeshLambertMaterial({ vertexColors: true });

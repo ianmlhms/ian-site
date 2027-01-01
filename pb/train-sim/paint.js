@@ -7,6 +7,7 @@
  *   TS.paint.mirror(material, share, upOnly)         plain glass and rail heads mirror the sky
  *   TS.paint.house()                                 house fronts from four numbers per vertex (aWall, aHouse): windows with depth, shutters, doors, shops, balconies
  *   TS.paint.stones(ctx, w, h, seed)                 crushed stone on a canvas (the ballast of every track)
+ *   TS.paint.pane / masonry                          a window pane, coursed stone on the canvas of a facade
  * The material functions return the material.  At quality 'low' (TS.paint.setQuality) the additions are left out or cut down. */
 (function () {
   'use strict';
@@ -74,6 +75,34 @@
         const blob = (dx, dy, k, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x + ox + dx, y + oy + dy, rx * k, ry * k, turn, 0, 6.3); ctx.fill(); };
         blob(1.2, 1.6, 1, 'rgba(24,22,20,0.42)'); blob(0, 0, 1, tone); blob(-0.8, -1, 0.6, 'rgba(255,250,238,0.16)');
       }));
+    }
+  }
+
+  /* ---------------------------------------------------------------- parts of painted facades (canvas) */
+  const GLASS = '#2c4056';           // blue on purpose: wall({ glass }) finds the panes by it and lets them mirror the sky
+  /* the glass of a window without its frame: a dark room, in some of them curtains or a blind, the shade of the lintel and of one jamb (arched: the top half circle is clipped) */
+  function pane(ctx, x, y, w, h, rnd, arched) {
+    ctx.save(); ctx.beginPath();
+    if (arched) { ctx.moveTo(x, y + h); ctx.lineTo(x, y + w / 2); ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); ctx.lineTo(x + w, y + h); } else ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = GLASS; ctx.fillRect(x, y, w, h);
+    const veil = rnd(); ctx.fillStyle = 'rgba(226,218,198,0.8)';
+    if (veil < 0.3) { ctx.fillRect(x, y, w * 0.24, h); ctx.fillRect(x + w * 0.76, y, w * 0.24, h); } else if (veil < 0.5) ctx.fillRect(x, y, w, h * (0.2 + rnd() * 0.3));
+    ctx.fillStyle = 'rgba(8,8,12,0.5)'; ctx.fillRect(x, y, w, h * 0.07); ctx.fillStyle = 'rgba(8,8,12,0.32)'; ctx.fillRect(x, y, w * 0.08, h);
+    ctx.restore();
+  }
+  /* coursed stone: rows of blocks that differ a little, thin joints; the tile repeats in both directions */
+  function masonry(ctx, w, h, base, row, rnd) {
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+    const rows = Math.max(1, Math.round(h / row)); const rh = h / rows;
+    for (let k = 0; k < rows; k++) {
+      const n = Math.max(1, Math.round(w / (rh * (1.6 + rnd() * 0.9)))); const bw = w / n; const shift = (k % 2) * bw * 0.5;
+      for (let i = 0; i < n; i++) {
+        const t = rnd() - 0.5; ctx.fillStyle = (t > 0 ? 'rgba(255,246,224,' : 'rgba(44,34,20,') + (Math.abs(t) * 0.34).toFixed(3) + ')';
+        [i * bw + shift, i * bw + shift - w].forEach((x) => ctx.fillRect(x, k * rh, bw - 1, rh - 1));
+        ctx.fillStyle = 'rgba(50,40,26,0.2)'; ctx.fillRect((i * bw + shift) % w, k * rh, 1, rh);
+      }
+      ctx.fillStyle = 'rgba(50,40,26,0.2)'; ctx.fillRect(0, (k + 1) * rh - 1, w, 1);
     }
   }
 
@@ -198,7 +227,7 @@
       sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         {
           vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.33)); float hi = max(c.r, max(c.g, c.b)); float lo = min(c.r, min(c.g, c.b));
-          float grey = 1.0 - smoothstep(0.16, 0.34, (hi - lo) / max(hi, 0.01));
+          float grey = 1.0 - smoothstep(0.34, 0.5, (hi - lo) / max(hi, 0.01));
           float paved = grey * smoothstep(0.24, 0.34, l); float tar = grey * (1.0 - smoothstep(0.17, 0.25, l));
           vec2 q = vPw.xz; float fw = max(length(dFdx(q)), length(dFdy(q)));
           vec2 s = vec2(q.x / 0.4, q.y / 0.8 + 0.5 * mod(floor(q.x / 0.4), 2.0)); vec2 f = fract(s);
@@ -277,7 +306,7 @@
         #endif
         // plinth, corner stones, a band between the floors, the shade of the eaves
         float plinth = upper ? 0.0 : 1.0 - OVY(0.5, y);
-        col = mix(col, (old ? vec3(0.47, 0.41, 0.31) : base * vec3(0.52, 0.52, 0.53)) * (0.9 + 0.2 * ph2(floor(vec2(x / 0.55 + 0.5 * mod(floor(y / 0.28), 2.0), y / 0.28)) + seed)), plinth);
+        col = mix(col, (old ? vec3(0.47, 0.41, 0.31) : base * vec3(0.52, 0.52, 0.53)) * (0.95 + (old ? 0.2 : 0.06) * (ph2(floor(vec2(x / 0.55 + 0.5 * mod(floor(y / 0.28), 2.0), y / 0.28)) + seed) - 0.25)), plinth);
         if (brick) { vec2 bq = vec2(x / 0.22 + 0.5 * mod(floor(y / 0.075), 2.0), y / 0.075); vec2 bf = fract(bq); col *= mix(0.93, (0.78 + 0.36 * ph2(floor(bq))) * mix(1.25, 1.0, step(0.09, bf.x) * step(0.16, bf.y)), 1.0 - smoothstep(0.012, 0.05, max(ax, ay))); }
         float corner = min(x, W - x);
         if (old && k2 < 0.55 && !upper) col = mix(col, trim * (0.88 + 0.2 * ph(floor(y / 0.33) + seed)), step(3.5, W) * (1.0 - OVX(0.26 + 0.17 * step(0.5, fract(y / 0.66)), corner)) * (1.0 - plinth) * (1.0 - OVY(H, y)));
@@ -339,7 +368,7 @@
           float open = INX(half0, dx) * INY(1.15, s.y);
           vec2 shelf = vec2((d.x + fi * cw) * 2.7, d.y * 2.1); vec2 c = floor(shelf); vec2 f = fract(shelf);
           vec3 goods = mix(mix(vec3(0.30, 0.12, 0.08), vec3(0.08, 0.14, 0.17), ph2(c + 7.0)), vec3(0.60, 0.52, 0.36), step(0.6, ph2(c + 11.0)));
-          vec3 hall = mix(vec3(0.30, 0.27, 0.21), goods, step(0.3, ph2(c + shopId)) * step(f.y, 0.5 + 0.4 * ph2(c + 3.0)) * step(0.1, f.x) * 0.8);
+          vec3 hall = mix(vec3(0.17, 0.155, 0.13), goods, step(0.3, ph2(c + shopId)) * step(f.y, 0.5 + 0.4 * ph2(c + 3.0)) * step(0.1, f.x) * 0.55 * (1.0 - smoothstep(0.04, 0.16, ax)));
           if (d.y > 1.15) hall = vec3(0.24, 0.22, 0.19) + 0.55 * step(abs(fract(d.x * 0.8) - 0.5), 0.17); else if (d.y < -1.15) hall = vec3(0.10, 0.085, 0.07);
           float fr = max(OVX(half0 - 0.07, abs(dx)), max(OVY(1.08, abs(s.y)), INX(0.03, dx)));
           col = mix(col, mix(hall, vec3(0.07, 0.075, 0.08), fr), open); glass = open * (1.0 - fr) * 0.6; lit = open * (1.0 - fr);
@@ -366,5 +395,5 @@
     }, true);
   }
 
-  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house, stones });
+  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house, stones, pane, masonry, GLASS });
 })();

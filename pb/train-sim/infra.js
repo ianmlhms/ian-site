@@ -373,7 +373,7 @@
       m = make();
       if (m.isMeshStandardMaterial && !m.emissiveMap) {
         if (m.roughness <= GLASS_ROUGHNESS) TS.paint.mirror(m, 0.8);
-        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: key.startsWith('tex:facade') });
+        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: /^tex:(facade|ab:|lub:f:)/.test(key) });
       }
       matCache.set(key, m);
     }
@@ -2066,7 +2066,17 @@
           T, THREE: T, sets, M, mat, col, shade, WHITE, FORM_Y, hashStr, q, st, idx, track, isTram, opposite: oppPlat, variant,
           sx, pf, spot, place, curved, H, W, edge, L, sMid, zA, zB, zOf, gapX: edge + W + 3.2, extra, helpers: null,
         };
-        api.helpers = Object.assign({ addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
+        /* the paved top of another platform: kerb and tactile strip along xEdge, slabs up to xBack (the texture is 5.2 m wide, the slabs behind the strip are mirrored on a wider one) */
+        const platformTop = (xA, xB, y, z0, z1) => {
+          const wide = Math.abs(xB - xA); const d = Math.sign(xB - xA);
+          for (let from = 0, n = 0; from < wide - 0.05; n++) {
+            const u0 = n === 0 ? 0 : n % 2 ? 1 : 0.2; const u1 = n === 0 ? 1 : n % 2 ? 0.2 : 1;
+            const step = Math.min(wide - from, Math.abs(u1 - u0) * 5.2); const ue = u0 + (Math.sign(u1 - u0) * step) / 5.2;
+            plat.quad([xA + d * from, y, z0], [xA + d * (from + step), y, z0], [xA + d * (from + step), y, z1], [xA + d * from, y, z1], [0, 1, 0], WHITE, [[u0, z0 / 4], [ue, z0 / 4], [ue, z1 / 4], [u0, z1 / 4]]);
+            from += step;
+          }
+        };
+        api.helpers = Object.assign({ platformTop, addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
           isTram ? {} : railHelpers(api), isTram ? {} : bridgeHelpers(api));
         /* A model that is written in the frame of the station PATCH (physical world, forward direction: `physical: true` in its reg()) is built as seen from the forward
            service, then rotated half a turn about the station's vertical axis when the track runs the other way (x -> -x, z -> -z), so it stands where the real thing

@@ -87,18 +87,7 @@
       c.arc(x + ww / 2, y + ww / 2, ww / 2 + t, Math.PI, 0);
       c.fill();
     } else c.fillRect(x - t, y - t, ww + 2 * t, wh + 2 * t + 0.1 * PX);
-    const g = c.createLinearGradient(0, y, 0, y + wh);
-    g.addColorStop(0, s.glassTop || '#51677a');
-    g.addColorStop(1, s.glassBot || '#93aabb');
-    c.fillStyle = g;
-    c.beginPath();
-    if (kind === 'arch') {
-      c.moveTo(x, y + wh);
-      c.lineTo(x, y + ww / 2);
-      c.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0);
-      c.lineTo(x + ww, y + wh);
-    } else c.rect(x, y, ww, wh);
-    c.fill();
+    window.TS.paint.pane(c, x, y, ww, wh, mulb(Math.round(x * 7 + y * 13 + wh)), kind === 'arch');
     c.strokeStyle = frame;
     c.lineWidth = Math.max(2, 0.05 * PX);
     c.strokeRect(x + 0.5, y + 0.5, ww - 1, wh - 1);
@@ -117,6 +106,8 @@
     if (s.sill !== false) {
       c.fillStyle = trim;
       c.fillRect(x - t * 1.3, y + wh, ww + t * 2.6, 0.12 * PX);
+      c.fillStyle = 'rgba(24,20,14,0.32)';
+      c.fillRect(x - t, y + wh + 0.12 * PX, ww + t * 2, 0.12 * PX);
     }
     if (s.shutters) {
       c.fillStyle = s.shutters;
@@ -341,8 +332,11 @@
       const rb = roofBatch(o.mat || 'slate');
       const ov = o.ov == null ? 0.5 : o.ov;
       const l0 = o.l0 - ov, l1 = o.l1 + ov, z0 = o.z0 - ov, z1 = o.z1 + ov;
-      const y0 = o.y;
-      const yr = y0 + o.rise;
+      const yr = o.y + o.rise;
+      const wallTop = o.y;
+      const lm0 = (o.l1 - o.l0) / 2 + ov; const zm0 = (o.z1 - o.z0) / 2 + ov;
+      const run = { gable: lm0, gableX: zm0, hip: Math.min(lm0, zm0) * (o.hipK == null ? 1 : o.hipK), pyr: Math.min(lm0, zm0) }[o.kind];
+      const y0 = run ? wallTop - (ov * o.rise) / Math.max(0.3, run - ov) : wallTop;      // the eaves hang lower than the wall top, so that the roof lies on the wall
       const lm = (o.l0 + o.l1) / 2, zm = (o.z0 + o.z1) / 2;
       const hint = [X(lm), y0 - 1, zm];
       const uvL = (len) => [[0, 0], [len / 2, 0], [len / 2, Math.hypot(o.rise, (l1 - l0) / 2) / 2], [0, Math.hypot(o.rise, (l1 - l0) / 2) / 2]];
@@ -357,12 +351,12 @@
       if (o.kind === 'gable') {
         quadO(rb, [X(l0), y0, z0], [X(l0), y0, z1], [X(lm), yr, z1], [X(lm), yr, z0], hint, WHITE, uvL(z1 - z0));
         quadO(rb, [X(l1), y0, z0], [X(l1), y0, z1], [X(lm), yr, z1], [X(lm), yr, z0], hint, WHITE, uvL(z1 - z0));
-        [o.z0, o.z1].forEach((z) => gableTri([X(o.l0), y0, z], [X(o.l1), y0, z], [X(lm), yr, z]));
+        [o.z0, o.z1].forEach((z) => gableTri([X(o.l0), wallTop, z], [X(o.l1), wallTop, z], [X(lm), yr, z]));
         vc.box(X(lm), yr + 0.04, zm, 0.22, 0.14, z1 - z0 + 0.1, col(o.ridgeCol || '#3b3e43'));
       } else if (o.kind === 'gableX') {
         quadO(rb, [X(l0), y0, z0], [X(l1), y0, z0], [X(l1), yr, zm], [X(l0), yr, zm], hint, WHITE, uvL(l1 - l0));
         quadO(rb, [X(l0), y0, z1], [X(l1), y0, z1], [X(l1), yr, zm], [X(l0), yr, zm], hint, WHITE, uvL(l1 - l0));
-        [o.l0, o.l1].forEach((l) => gableTri([X(l), y0, o.z0], [X(l), y0, o.z1], [X(l), yr, zm]));
+        [o.l0, o.l1].forEach((l) => gableTri([X(l), wallTop, o.z0], [X(l), wallTop, o.z1], [X(l), yr, zm]));
         vc.box(X((l0 + l1) / 2), yr + 0.04, zm, l1 - l0 + 0.1, 0.14, 0.22, col(o.ridgeCol || '#3b3e43'));
       } else if (o.kind === 'hip') {
         const inset = Math.min((l1 - l0) / 2, (z1 - z0) / 2) * (o.hipK == null ? 1 : o.hipK);
@@ -504,7 +498,7 @@
       const conc = sets.get('lubconc', () => api.mat('lub:conc', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
       conc.box(X(lm), (H + FORM_Y) / 2, (z0 + z1) / 2, w, H - FORM_Y, z1 - z0, col('#aaa79f'));
       conc.box(X(lEdge), H - 0.05, (z0 + z1) / 2, 0.14, 0.3, z1 - z0, col('#8f8c85'));
-      vc.box(X(lEdge + dir * 0.55), H + 0.012, (z0 + z1) / 2, 0.55, 0.02, z1 - z0, col('#c9b25a'));
+      api.helpers.platformTop(X(lEdge), X(lEdge + dir * w), H + 0.006, z0, z1);
     }
 
     /* Wavy canopy (Ettelbréck): strip lA..lB over z0..z1, height y0 + amp*sin(z), dark steel top, timber soffit, slanted columns. */
@@ -623,9 +617,9 @@
     function paveStrip(lA, lB2, z0, z1, hex, key) {
       const b = tex('pv:' + (key || hex), { w: 128, h: 128, draw: (c, w, h) => {
         const r = mulb(hashCode(hex) + 5);
-        c.fillStyle = mix(hex, 0.45);
+        c.fillStyle = mix(hex, 0.66);
         c.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { c.fillStyle = mix(hex, 0.7 + r() * 0.35); c.fillRect(x + 1.2, y + 1.2, 13.6, 13.6); }
+        for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { c.fillStyle = mix(hex, 0.86 + r() * 0.2); c.fillRect(x + 1.2, y + 1.2, 13.6, 13.6); }
       } }, false);
       const y = H + 0.02;
       quadO(b, [X(lA), y, z0], [X(lB2), y, z0], [X(lB2), y, z1], [X(lA), y, z1], [X((lA + lB2) / 2), -5, (z0 + z1) / 2], WHITE, [[0, 0], [Math.abs(lB2 - lA) / 2, 0], [Math.abs(lB2 - lA) / 2, (z1 - z0) / 2], [0, (z1 - z0) / 2]]);
@@ -891,7 +885,7 @@
       k.house({ l0: l0 + 0.2, dep: 8.6, z0: cz + 10.6, z1: cz + 28, floors: 1, FL: 3.9, spec: specW, specEnd: specE, key: 'walWR', kind: 'hip', rise: 2.4, mat: 'slate', gab });
       k.chimney(l0 + 6.5, cz - 2, H + 2 * 3.7 + 3.2, 2.0, '#a98466');
       // yellow-brick paving across the platform, maroon timber gabled shelter over the underpass, white block shelter, totems
-      k.paveStrip(edge + 1.2, lB, cz - 30, cz + 34, '#bfa05c', 'brkWa');
+      k.paveStrip(edge + 1.2, lB, cz - 30, cz + 34, '#b5a184', 'brkWa');
       k.postShelter(lB - 5.2, 20, 2.8, 5, '#6a2b3a', '#6a2b3a');
       k.boxShelter(lB - 3.0, -78, 5, 2.2, '#e8e6e0', '#a4a8ab', 4);
       [-64, -30, 10, 40, 60].forEach((z) => k.totem(edge + 1.5, z));

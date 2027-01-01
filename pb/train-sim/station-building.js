@@ -22,7 +22,6 @@
   const MAX_TEX_H = 1024;
   const MIN_FACE = 0.8;              // faces smaller than this get no texture
   const FLOOR_H = 3.3;
-  const GLASS = '#2c4056';           // blue on purpose: TS.paint.wall finds the panes by it and lets them mirror the sky
   const ROOF_TINT_BOOST = 1.5;       // linear multiplier of a style's roof tint
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -124,7 +123,7 @@
       const shade = g.createLinearGradient(0, Y(eave) + 0.22 * sy, 0, Y(eave) + 0.95 * sy); shade.addColorStop(0, 'rgba(24,20,14,0.42)'); shade.addColorStop(1, 'rgba(24,20,14,0)');      // the eaves keep the sun off the top of the wall
       g.fillStyle = shade; g.fillRect(0, Y(eave) + 0.22 * sy, px, 0.73 * sy);
       // corner stones
-      if (st.trim && !st.boards && w > 5) for (let y = Y(eave) + 0.22 * sy, k = 0; y < Y(plinthTop); y += 0.36 * sy, k++) {
+      if (st.trim && !st.boards && w > 5 && !(st.wallFor && st.wallFor(face))) for (let y = Y(eave) + 0.22 * sy, k = 0; y < Y(plinthTop); y += 0.36 * sy, k++) {
         const q = (k % 2 ? 0.3 : 0.48) * sx; const qh = Math.min(0.36 * sy, Y(plinthTop) - y) - 1;
         g.globalAlpha = 0.85; g.fillStyle = st.trim; g.fillRect(0, y, q, qh); g.fillRect(px - q, y, q, qh); g.globalAlpha = 1;
         g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, y + qh, q, 1); g.fillRect(px - q, y + qh, q, 1);
@@ -145,7 +144,7 @@
       if (win.shutter && kind !== 'round') { g.fillStyle = win.shutter; g.fillRect(x - 0.4 * sx, y, 0.36 * sx, hpx); g.fillRect(x + wpx + 0.04 * sx, y, 0.36 * sx, hpx); }
       g.fillStyle = win.reveal || '#dcd4bc'; g.fillRect(x - 0.12 * sx, y - 0.1 * sx, wpx + 0.24 * sx, hpx + 0.2 * sx);
       g.fillStyle = win.frame || '#f4f1ea'; g.fillRect(x, y, wpx, hpx);
-      g.fillStyle = GLASS;
+      g.fillStyle = TS.paint.GLASS;
       if (kind === 'arch') {
         g.beginPath(); g.moveTo(x + 0.07 * sx, y + hpx - 0.07 * sx); g.lineTo(x + 0.07 * sx, y + wpx / 2); g.arc(x + wpx / 2, y + wpx / 2, wpx / 2 - 0.07 * sx, Math.PI, 0); g.lineTo(x + wpx - 0.07 * sx, y + hpx - 0.07 * sx); g.closePath(); g.fill();
       } else if (kind === 'round') {
@@ -188,7 +187,7 @@
       g.fillStyle = st.trim || '#d8cfae';
       if (d.arch) { archPath(x - 0.26 * sx, y - 0.26 * sx, wpx + 0.52 * sx, hpx + 0.26 * sx); g.fill(); g.fillStyle = d.col || '#7d1c2d'; archPath(x, y, wpx, hpx); g.fill(); }       // d.arch: round-headed door in a stone surround
       else { g.fillRect(x - 0.18 * sx, y - 0.14 * sx, wpx + 0.36 * sx, hpx + 0.14 * sx); g.fillStyle = d.col || '#7d1c2d'; g.fillRect(x, y, wpx, hpx); }
-      if (d.glass !== false) { g.fillStyle = GLASS; g.fillRect(x + 0.12 * sx, y + 0.14 * sx, wpx - 0.24 * sx, hpx * 0.5); }
+      if (d.glass !== false) { g.fillStyle = TS.paint.GLASS; g.fillRect(x + 0.12 * sx, y + 0.14 * sx, wpx - 0.24 * sx, hpx * 0.5); }
       g.fillStyle = 'rgba(8,8,12,0.4)'; g.fillRect(x, y, wpx, 0.12 * sy); g.fillRect(x, y, 0.07 * sx, hpx);
       g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + wpx / 2 - 1, y, 2, hpx);
       g.fillStyle = '#d8d2c0'; g.fillRect(x - 0.3 * sx, Y(base + plinthH * 0.3) , wpx + 0.6 * sx, 0.1 * sx);    // step
