@@ -56,17 +56,17 @@
     },
     // 2 lawn: mown grass, soft tone drift, blade speckle
     (g, w, r) => {
-      g.fillStyle = '#728f48'; g.fillRect(0, 0, w, w);
+      g.fillStyle = '#6f8750'; g.fillRect(0, 0, w, w);
       for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '146,166,84' : '78,108,54') + ',' + (0.12 + r() * 0.12) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 20, 5 + r() * 14, r() * 3, 0, 6.3); g.fill(); }
       for (let i = 0; i < 3800; i++) { const t = r(); g.fillStyle = t < 0.4 ? 'rgba(122,154,70,0.45)' : t < 0.75 ? 'rgba(66,98,46,0.45)' : 'rgba(164,180,100,0.4)'; g.fillRect(r() * w, r() * w, 1, 1 + r() * 2.5); }
       for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(r() * w, r() * w, 1.5, 1.5); }
     },
     // 3 meadow: taller, drier, yellower; stems and seed heads
     (g, w, r) => {
-      g.fillStyle = '#8c9a4a'; g.fillRect(0, 0, w, w);
-      for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '176,168,84' : '88,112,48') + ',' + (0.14 + r() * 0.14) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 22, 5 + r() * 16, r() * 3, 0, 6.3); g.fill(); }
-      for (let i = 0; i < 2600; i++) { const t = r(); g.strokeStyle = t < 0.4 ? 'rgba(200,190,100,0.55)' : t < 0.75 ? 'rgba(96,126,50,0.55)' : 'rgba(150,150,70,0.5)'; g.lineWidth = 1; const x = r() * w; const y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4); g.stroke(); }
-      for (let i = 0; i < 40; i++) { const c = ['#f2f0e0', '#e8d54a', '#d9a0c6'][(r() * 3) | 0]; g.fillStyle = c; g.fillRect(r() * w, r() * w, 1.6, 1.6); }
+      g.fillStyle = '#87905a'; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '168,162,100' : '92,110,62') + ',' + (0.14 + r() * 0.14) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 22, 5 + r() * 16, r() * 3, 0, 6.3); g.fill(); }
+      for (let i = 0; i < 2600; i++) { const t = r(); g.strokeStyle = t < 0.4 ? 'rgba(188,182,116,0.5)' : t < 0.75 ? 'rgba(98,120,62,0.5)' : 'rgba(146,148,86,0.45)'; g.lineWidth = 1; const x = r() * w; const y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4); g.stroke(); }
+      for (let i = 0; i < 40; i++) { const c = ['#e6e4d4', '#d8cc74', '#c9a8bd'][(r() * 3) | 0]; g.fillStyle = c; g.fillRect(r() * w, r() * w, 1.6, 1.6); }
     },
     // 4 forest floor: leaf litter, moss, twigs
     (g, w, r) => {
@@ -332,8 +332,8 @@
     '    float w = k < 4 ? (k == 0 ? a.x : k == 1 ? a.y : k == 2 ? a.z : a.w) : (k == 4 ? b.x : k == 5 ? b.y : k == 6 ? b.z : b.w);',
     '    if (w < 0.004) continue;',
     '    vec3 c = uFar > 0.5 ? FARC[k] * (0.9 + 0.2 * m3) : gcell(k, wp, dx, dy);',
-    '    if (k == 2) c *= mix(vec3(1.0), vec3(1.1, 1.05, 0.74), m1) * (0.92 + 0.16 * m2);',
-    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.04, 1.01, 0.8), m1) * (0.9 + 0.2 * m2);',
+    '    if (k == 2) c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.86), m1) * (0.92 + 0.16 * m2);',
+    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.02, 1.0, 0.86), m1) * (0.9 + 0.2 * m2);',
     '    else if (k == 4) c *= 0.82 + 0.3 * m2;',
     '    else if (k == 0) c *= 0.9 + 0.16 * m2;',
     '    else c *= 0.92 + 0.14 * m2;',
