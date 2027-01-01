@@ -148,30 +148,31 @@ window.TS = window.TS || {};
     g.fillRect(w * 0.045, 0, 3, h); g.fillRect(w * 0.955 - 3, 0, 3, h);
     g.fillRect(w * 0.5 - 2, 0, 4, h * 0.45);
   });
-  /* The clouds: heaps with flat undersides.  Red = where the cloud is, green = its light, blue = thin high veils. */
-  const texClouds = () => canvasTexture('clouds', 1536, 384, (g, w, h) => {
-    const r = mulberry(77), img = g.createImageData(w, h), F = new Float32Array(w * h).fill(-9), B = new Float32Array(w * h);
-    const noise = (u, v, n, m) => tileNoise(u * n + Math.sin(v * 31) * 0.3, v * m + Math.sin(u * 94.2478) * 0.5, n, m), ball = (u, v, n, m) => 1 - Math.abs(2 * noise(u, v, n, m) - 1);      // ball: round heads with sharp creases
-    // far clouds low and small, near ones high and big
-    const COUNT = 16;
-    for (let c = 0; c < COUNT; c++) {
-      const t = (c + 0.5) / COUNT, big = lerp(0.34, 1, t) * (0.35 + 1.5 * r() * r()), x0 = (c * 0.618034 % 1) * w + (r() - 0.5) * 260, base = h * (0.95 - 0.74 * t) + (r() - 0.5) * 50, half = 135 * big, tall = 62 * big * (0.7 + 0.5 * r()), lean = (r() - 0.5) * 0.7;
-      for (let y = Math.max(0, base - tall * 1.9 | 0); y < Math.min(h, base + tall * 0.4); y++) for (let k = -half * 1.3 | 0; k < half * 1.3; k++) {
-        const x = ((x0 + k | 0) % w + w) % w, dx = k / half, up = (base - y) / tall, i = y * w + x, u = x / w, v = y / h, d = dx - lean * Math.max(0, up) * 0.5;
-        if (up < -0.35 + 0.25 * noise(u, v, 90, 24)) continue;
-        // a wide foot and a heap on it; the balls get smaller the smaller the cloud is
-        const fine = big < 0.55 ? 2 : 1, n = ball(u, v, 26 * fine, 8 * fine) * 0.5 + ball(u, v, 62 * fine, 19 * fine) * 0.3 + ball(u, v, 150 * fine, 46 * fine) * 0.17 + noise(u, v, 400, 110) * 0.08;
-        const e = 0.72 - d * d * (0.75 + Math.max(0, up) * 1.1) - Math.max(0, up) ** 1.5 * 0.8 + (n - 0.5) * 1.25 * smooth(-0.3, 0.25, up + 0.2) - (up < 0 ? up * up * 9 : 0);
-        if (e > F[i]) { F[i] = e; B[i] = up; }
+  /* The clouds, painted ball by ball from the back to the front: every ball is round, lit from above and soft at its edge.  Half a turn wide, 50 degrees up.
+     Red = how much cloud is there, green = its light, blue = thin high veils. */
+  const texClouds = () => canvasTexture('clouds', 2048, 512, (g, w, h) => {
+    const r = mulberry(41), between = (a, b) => a + (b - a) * r(), img = g.createImageData(w, h), cover = new Float32Array(w * h), light = new Float32Array(w * h);
+    const fray = noisePicture(w, h, [[40, 10, 0.4], [96, 24, 0.3], [210, 52, 0.18], [460, 115, 0.12]]), veils = noisePicture(w, h, [[6, 8, 0.55], [15, 26, 0.3], [48, 70, 0.15]]);
+    const ball = (bx, by, size, flat, base, tall, strength) => {
+      const ry = size * flat, soft = lerp(-0.4, 0.35, smooth(8, 30, size));      // (small ones are hardly more than a haze)
+      for (let y = Math.max(0, by - ry * 1.35 | 0); y < Math.min(h, by + ry * 1.35); y++) for (let k = -size * 1.35 | 0; k < size * 1.35; k++) {
+        const o = y * w + ((bx + k | 0) % w + w) % w, dx = k / size, dy = (by - y) / ry, d = Math.sqrt(dx * dx + dy * dy) + (fray[o] - 0.5) * 1.5;
+        if (d > 1) continue;
+        const a = smooth(1, soft, d) * strength * smooth(base + tall * 0.22, base - tall * 0.12, y + (fray[o] - 0.5) * tall * 0.5);
+        const l = clamp(0.34 + 0.3 * dy - 0.13 * dx + 0.4 * clamp((base - y) / tall, -0.2, 1), 0, 1);
+        light[o] = cover[o] + a > 0 ? lerp(light[o], l, a / (a + cover[o] * (1 - a))) : l; cover[o] += a * (1 - cover[o]);
       }
+    };
+    // [how many, half width, height against the width, lowest and highest base (share of the picture from the top)]: a few heaps, smaller ones, flat shreds near the horizon
+    for (const [count, wide0, wide1, rise0, rise1, top, low] of [[4, 90, 165, 0.4, 0.75, 0.3, 0.66], [7, 45, 85, 0.35, 0.75, 0.2, 0.86], [11, 24, 60, 0.14, 0.32, 0.35, 0.95]]) for (let c = 0; c < count; c++) {
+      const cx = (c + between(0.1, 0.9)) / count * w, base = h * between(top, low), half = between(wide0, wide1), tall = half * between(rise0, rise1);
+      const towers = Array.from({ length: 1 + Math.floor(r() * 3.5) }, () => ({ x: between(-0.55, 0.55), wide: between(0.3, 0.62), high: between(0.45, 1) }));
+      const heap = (x) => Math.max(0.2, ...towers.map((t) => t.high * Math.exp(-(((x - t.x) / t.wide) ** 2)))) * smooth(1.05, 0.6, Math.abs(x));
+      const balls = Array.from({ length: Math.round(16 + half * 0.35) }, () => { const x = between(-1, 1), y = heap(x) * r() ** 0.7; return { x, y, size: half * between(0.13, 0.32) * (0.6 + 0.6 * heap(x)) + 3 }; }).sort((p, q) => q.y - p.y);
+      for (const b of balls) ball(cx + b.x * half, base - b.y * tall, b.size, half < 45 ? 0.5 : 0.8, base, tall, between(0.55, 0.95));
     }
-    const veils = noisePicture(w, h, [[6, 8, 0.55], [15, 26, 0.3], [48, 70, 0.15]]);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 5) * w + (x + w - 4) % w];
-      img.data[o] = smooth(0.0, 0.34, f) * 255;
-      img.data[o + 1] = clamp(0.22 + 0.62 * smooth(-0.2, 1.0, B[i]) + 0.75 * clamp(f - Math.max(above, -0.3), -0.3, 0.45), 0, 1) * 255;      // the side to the light is bright, creases and the underside are grey
-      img.data[o + 2] = smooth(0.45, 0.95, veils[i]) * 255;
-      img.data[o + 3] = 255;
+    for (let i = 0; i < w * h; i++) {
+      img.data[i * 4] = cover[i] * 255; img.data[i * 4 + 1] = light[i] * 255; img.data[i * 4 + 2] = smooth(0.45, 0.95, veils[i]) * 255; img.data[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
   }, { linear: true });
@@ -360,17 +361,20 @@ window.TS = window.TS || {};
       mb.addGeo(g, m, (v) => mixColor(C('#4a6f2a'), C('#a3b45a'), clamp(v.y / 0.55, 0, 1)), true);
     });
     kit.tuft = mb.build();
-    mb = new MB(); // cow (black/white patches by vertex colour)
-    const cowCol = (v) => (hash2(Math.floor(v.x * 3.1) + 7, Math.floor(v.z * 2.3)) > 0.62 ? C('#26221f') : C('#ece8e0'));
-    mb.addGeo(new T.BoxGeometry(0.85, 0.8, 1.7), placeM(0, 1.0, 0), cowCol, true);
-    mb.addGeo(new T.BoxGeometry(0.45, 0.48, 0.5), placeM(0, 1.25, -1.05), C('#d9cfc2'), true);
-    mb.addGeo(new T.BoxGeometry(0.3, 0.2, 0.2), placeM(0, 1.0, -1.34), C('#d3a6a0'), true);
-    [[-0.3, -0.65], [0.3, -0.65], [-0.3, 0.65], [0.3, 0.65]].forEach(([x, z]) => mb.addGeo(new T.BoxGeometry(0.16, 0.65, 0.16), placeM(x, 0.32, z), C('#2c2824'), true));
+    /* grazing animals, head to -z.  The cow is black and white; the brown herds come from the instance tint */
+    const egg = (x, y, z, rx, ry, rz, color, tilt) => mb.addGeo(new T.SphereGeometry(1, 12, 9), new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), tilt || 0), new T.Vector3(rx, ry, rz)), color, true);
+    const leg = (x, z, r, h, color) => mb.addGeo(cylGeo(r, r * 0.75, h, 5), placeM(x, h / 2, z), color, true);
+    mb = new MB();
+    const hide = (v) => (v.y > 0.72 && fbm(v.x * 1.5 + 4.2, v.z * 1.5 + v.y * 0.9) > 0.53 ? C('#2a2522') : C('#e9e4da'));
+    egg(0, 1.02, 0.28, 0.4, 0.43, 0.72, hide); egg(0, 1.04, -0.42, 0.36, 0.42, 0.52, hide);      // belly and shoulders
+    egg(0, 0.88, -0.98, 0.17, 0.22, 0.46, hide, -0.75); egg(0, 0.5, -1.3, 0.13, 0.15, 0.3, C('#2a2522'), -1.0); egg(0, 0.29, -1.44, 0.1, 0.1, 0.1, C('#c79f97'));      // neck down to the grass, head, muzzle
+    for (const x of [-1, 1]) { egg(x * 0.2, 0.68, -1.14, 0.11, 0.035, 0.05, C('#2a2522')); leg(x * 0.2, -0.62, 0.075, 0.78, C('#cfc8bb')); leg(x * 0.22, 0.68, 0.085, 0.8, C('#cfc8bb')); }
+    egg(0, 0.66, 0.5, 0.17, 0.14, 0.2, C('#d9b0a4')); mb.addGeo(cylGeo(0.02, 0.03, 0.75, 4), placeM(0, 0.9, 1.0), C('#cfc8bb'), true);
     kit.cow = mb.build();
-    mb = new MB(); // sheep
-    mb.addGeo(new T.IcosahedronGeometry(0.5, 0), placeM(0, 0.7, 0, 0, 1.0, 0.85, 1.4), C('#efece4'), true);
-    mb.addGeo(new T.BoxGeometry(0.22, 0.26, 0.3), placeM(0, 0.78, -0.72), C('#3a332e'), true);
-    [[-0.15, -0.3], [0.15, -0.3], [-0.15, 0.3], [0.15, 0.3]].forEach(([x, z]) => mb.addGeo(new T.BoxGeometry(0.08, 0.4, 0.08), placeM(x, 0.2, z), C('#3a332e'), true));
+    mb = new MB();
+    const wool = (v) => C('#ddd8ca').multiplyScalar(0.82 + 0.3 * vnoise(v.x * 9, v.z * 9 + v.y * 7));
+    egg(0, 0.66, 0, 0.3, 0.3, 0.52, wool); egg(0, 0.7, -0.5, 0.1, 0.12, 0.2, C('#3a332e'), -0.5);
+    for (const x of [-1, 1]) { egg(x * 0.13, 0.76, -0.44, 0.07, 0.02, 0.035, C('#3a332e')); leg(x * 0.14, -0.28, 0.035, 0.42, C('#3a332e')); leg(x * 0.14, 0.3, 0.035, 0.42, C('#3a332e')); }
     kit.sheep = mb.build();
     mb = new MB(); // street lamp: pole + arm (head is a separate emissive mesh)
     mb.addGeo(cylGeo(0.07, 0.11, 7.2, 6), placeM(0, 3.6, 0), C('#3a3f44'), true);
@@ -639,9 +643,10 @@ window.TS = window.TS || {};
         vec4 cl = textureGrad(uClouds, vec2(az + uTime * 0.0006, el), vec2(grad.x / 3.14159, 0.0), vec2(0.0, grad.y / 0.87));       // (own gradients: no seam where the angle jumps)
         vec2 q = d.xz / (h + 0.2) * 0.22 + vec2(uTime * 0.0012, 0.0);
         float veil = texture2D(uClouds, q).b * 0.6 + texture2D(uClouds, q.yx * 2.1 + 0.3).b * 0.4, sheet = smoothstep(0.6, 0.95, uCloud);
-        float heap = smoothstep(0.05, 0.75, cl.r) * (1.0 - step(1.0, el)) * smoothstep(0.1, 0.45, uCloud) * (1.0 - 0.7 * sheet);
+        float shred = texture2D(uClouds, vec2(az, el * 0.28) * 7.0).b - 0.3;      // fine shreds at the edge, where the picture itself is too coarse
+        float heap = smoothstep(0.0, 1.0, cl.r + shred * 0.35 * cl.r * (1.0 - cl.r) * 4.0) * (1.0 - smoothstep(0.85, 1.0, el)) * smoothstep(0.1, 0.45, uCloud) * (1.0 - 0.7 * sheet);
         float glow = pow(sd, 6.0) * uSunVis;
-        vec3 heapCol = mix(uCloudDark * 1.15, uCloudLit * 1.4, smoothstep(0.12, 0.95, cl.g)) + uSunCol * glow * 0.35;
+        vec3 heapCol = mix(mix(uCloudDark, uTop, 0.22) * 1.05, uCloudLit * 1.3, smoothstep(0.2, 1.0, cl.g)) + uSunCol * glow * 0.35;
         // clear: thin veils high up; rain, fog and snow: one closed blanket with lighter and darker places
         col = mix(col, uCloudLit * 1.2, veil * 0.5 * smoothstep(0.12, 0.6, h) * (1.0 - sheet));
         col = mix(col, mix(uCloudDark, uCloudLit, 0.15 + 0.75 * veil), sheet * smoothstep(0.0, 0.3, h) * 0.92);
@@ -1323,10 +1328,10 @@ window.TS = window.TS || {};
         addGrid(mb, grid, kind === 'meadow' ? (p) => [p.x / 9, p.z / 9] : (kind === 'vines' || !across) ? (p) => [(p.lat - la) / tile, (p.s - sa) / tile] : (p) => [(p.s - sa) / tile, (p.lat - la) / tile],
           (p) => tint.clone().multiplyScalar(vary * (0.92 + 0.16 * vnoise(p.x * 0.05, p.z * 0.05))), 0.09);
         if (kind === 'meadow' && biome !== 'suburb' && biome !== 'vineyard' && r() < 0.6 && (lb - la) > 25 && (sb - sa) > 30) { // grazing animals
-          const herd = r() < 0.5 ? 'cow' : 'sheep', n = (herd === 'cow' ? 3 : 5) + Math.floor(r() * 5), cx = (sa + sb) / 2, cl = (la + lb) / 2;
+          const herd = r() < 0.5 ? 'cow' : 'sheep', n = (herd === 'cow' ? 3 : 5) + Math.floor(r() * 5), cx = (sa + sb) / 2, cl = (la + lb) / 2, brown = herd === 'cow' && hash2(Math.round(sa), Math.round(la)) < 0.4;
           for (let i = 0; i < n; i++) {
             const ps = clamp(cx + (r() - 0.5) * (sb - sa) * 0.7, sa + 3, sb - 3), pl = clamp(cl + (r() - 0.5) * (lb - la) * 0.7, la + 3, lb - 3), p = place(ps, pl);
-            trees[herd].push({ x: p.x, y: p.y, z: p.z, rot: r() * 6.28, sc: 0.9 + r() * 0.25, tint: C('#ffffff') });
+            trees[herd].push({ x: p.x, y: p.y, z: p.z, rot: r() * 6.28, sc: 0.9 + r() * 0.25, tint: C(brown ? '#b9794c' : '#ffffff'), s: ps, lat: pl });
           }
         }
         if (kind === 'vines') { // 3D vine rows: low green hedges (plain-uv geometry in the block mesh)
@@ -1416,6 +1421,8 @@ window.TS = window.TS || {};
         }
         return false;
       });
+      // no cow on the road or in the river
+      for (const herd of ['cow', 'sheep']) trees[herd] = trees[herd].filter((t) => { const wat = rowInfo(t.s).wat; return !onChunkRoad(t.x, t.z, 2) && !(wat && Math.abs(t.lat - riverLat(wat)) < wat.halfWidth + 9); });
       for (let n = TUFTS[quality] || 0; n > 0; n--) {
         const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1, lat = side * (6.4 + Math.pow(rng(), 2) * 24), info = rowInfo(s);
         if (info.biome === 'city' || info.biome === 'tramcity' || info.biome === 'industrial' || inTunnel(s, 10) || riverBridgeAt(s, 40) || nearStation(s, 8) && Math.abs(lat) < 14) continue;
@@ -1647,7 +1654,7 @@ window.TS = window.TS || {};
       const night = smooth(0.0, -0.22, sinE), day = smooth(-0.08, 0.28, sinE);
       skyMat.uniforms.uSunDir.value.copy(sunDir); skyMat.uniforms.uMoonDir.value.copy(moonDir); skyMat.uniforms.uSunCol.value.copy(k.sun);
       skyMat.uniforms.uGlow.value = night * 0.2; skyMat.uniforms.uNight.value = night; skyMat.uniforms.uCloud.value = wx.cloud; skyMat.uniforms.uSunVis.value = smooth(-0.1, 0.0, sinE); skyMat.uniforms.uMoonVis.value = night;
-      const litBase = mixColor(C('#06080f'), mixColor(C('#fbfbf8'), k.sun, 0.28 * (1 - day * 0.6)), day);
+      const litBase = mixColor(C('#06080f'), mixColor(C('#fbfbf8'), k.sun, 0.6 * (1 - day * 0.8)), day);
       skyMat.uniforms.uCloudLit.value.copy(mixColor(mixColor(litBase, greyOf(litBase).multiplyScalar(0.92), wx.dark), hor, fogAmt * 0.8));
       skyMat.uniforms.uCloudDark.value.copy(mixColor(mixColor(litBase.clone().multiplyScalar(0.5), hor, 0.45).multiplyScalar(1 - 0.35 * wx.dark), hor, fogAmt * 0.85));
       const dim = 1 - 0.82 * wx.dark, sunI = 3.1 * smooth(-0.04, 0.24, sinE) * dim * (1 - 0.2 * wx.cloud);
