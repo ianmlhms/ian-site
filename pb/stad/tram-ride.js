@@ -63,7 +63,8 @@ export function createRide({ scene, world, transport, day, player, sound, root, 
   function door() {
     let best = null;
     for (const tr of sim.trams) {
-      if (tr.hidden || tr.doors < OPEN || Math.hypot(tr.sections[3].fx - player.x, tr.sections[3].fz - player.z) > 40) continue;
+      // At its last stop it takes nobody: it only turns round.
+      if (tr.hidden || tr.stop >= network.stops[tr.track].length - 1 || tr.doors < OPEN || Math.hypot(tr.sections[3].fx - player.x, tr.sections[3].fz - player.z) > 40) continue;
       for (const at of [1.2, ...doors]) {
         const p = place(tr, at, TRAM.bodyHalfWidth),
           d = Math.hypot(p.x - player.x, p.z - player.z) - (at < 2 ? CAB_FIRST : 0);

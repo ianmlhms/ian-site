@@ -4,6 +4,7 @@ const STRIDE = [0.74, 1.15], // m per step, walking and running
   CARS = 45, // m in which a car is heard by itself
   CITY = 220, // m for the hum
   BUSY = 14, // moving cars that make the hum full
+  LOUD = 3, // over the other sounds of Lux Roam, which are made for a car with an engine
   BIRDS = [2.5, 9]; // s between two calls
 const clamp = (v) => Math.min(1, Math.max(0, v));
 
@@ -32,7 +33,10 @@ export function createStreetSound(sound) {
     foot = 1,
     bird = 3;
   const info = { steps: 0, near: 0, hum: 0 };
-  function build({ ctx, out, noise }) {
+  function build({ ctx, out: master, noise }) {
+    const out = ctx.createGain();
+    out.gain.value = LOUD;
+    out.connect(master);
     const voice = (type, hz, q) => {
       const source = ctx.createBufferSource(),
         filter = ctx.createBiquadFilter(),

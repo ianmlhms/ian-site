@@ -175,7 +175,7 @@ async function keyboard(browser, say) {
         const { player, orbit, vehicles } = stad,
           car = vehicles.ownCar,
           a = Math.atan2(car.z - player.z, car.x - player.x) - orbit.o.yaw;
-        return { turn: Math.atan2(Math.sin(a), Math.cos(a)), far: Math.hypot(car.x - player.x, car.z - player.z), button: !document.getElementById('use').hidden };
+        return { turn: Math.atan2(Math.sin(a), Math.cos(a)), far: Math.hypot(car.x - player.x, car.z - player.z), button: !document.getElementById('use').hidden && vehicles.near() === 'getIn' };
       });
   let now = await off();
   const start = now.far;

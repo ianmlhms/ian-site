@@ -69,6 +69,12 @@ summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
   #tip { max-width: 60vw; top: 126px; left: 10px; translate: none; text-align: left; font-size: 14px; }
   #use { bottom: 166px; }
   #speed { left: 9px; top: 62px; }
+  /* In the cab the lever stands on the right: the button goes over the doors. */
+  body:has(#cabControls:not([hidden])) #use { left: 30px; translate: none; max-width: 210px; bottom: calc(138px + var(--safe-b)); padding: 12px 18px; font-size: 16px; }
+}
+/* A phone on its side: the lever needs the height of the small map. */
+@media (max-height: 480px) {
+  body:has(#cabControls:not([hidden])) #map { display: none; }
 }
 @media (max-height: 560px) and (min-width: 620px) {
   #where { display: none; }
