@@ -137,7 +137,7 @@ window.carTests = (() => {
           if (behind.has(o) && !passed.has(o)) longest = Math.max(longest, o.wait || 0);
         }
       }
-      return answer(passed.size ? [] : [`nobody passes, ${behind.size} came`], `${passed.size} of ${behind.size} passed, longest wait ${longest.toFixed(0)} s`);
+      return answer(passed.size ? [] : [`nobody passes, ${behind.size} came: ${[...behind].map((o) => `${o.reason} ${o.behind} wait ${o.wait.toFixed(0)} back ${o.back} half width ${o.e?.w}`)}, left car ${q.id} side ${q.side.toFixed(1)}, other left cars ${ai.cars.filter((o) => o.stalled && o !== q && far(o, q) < 40).map((o) => `${far(o, q).toFixed(0)} m side ${o.side.toFixed(1)}`)}`], `${passed.size} of ${behind.size} passed, longest wait ${longest.toFixed(0)} s`);
     },
     async 'people get out of the way of the player'() {
       const c = await moving(36900, 74560);

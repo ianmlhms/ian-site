@@ -252,6 +252,7 @@ function back() {
 }
 /** The player on foot at a place, with everything around it loaded. */
 function put(place) {
+  tries = 2;
   vehicles.stop();
   drivers.clear();
   Object.assign(player, { mode: 'foot', x: place.x, y: place.y ?? world.height(place.x, place.z), z: place.z, heading: place.heading, speed: 0, vx: 0, vz: 0 });
@@ -348,6 +349,22 @@ let mode = '',
   frames = 0,
   stamp = last,
   fps = 0;
+// Simpler when it is too slow. Loading a place makes it slow as well, so after some good seconds it tries again, twice at most.
+const GOOD = 56, // frames per second
+  PROOF = 4; // windows of 1.5 s
+let good = 0,
+  tries = 2;
+function tune() {
+  good = fps > GOOD ? good + 1 : 0;
+  let next = quality;
+  if (fps < SLOW) next = Math.max(LOWEST, quality * 0.8);
+  else if (good >= PROOF && tries && quality < sharpest()) {
+    next = Math.min(sharpest(), quality / 0.8 / 0.8);
+    tries--;
+    good = 0;
+  }
+  if (next !== quality) sharpen(next, next < 0.85 ? 610 : next < sharpest() ? 850 : FAR, next < 0.85 ? 0.0035 : next < sharpest() ? 0.0026 : clearHaze);
+}
 const STALL = 80; // ms, a longer frame is loading and says nothing about the drawing speed
 function frame(now) {
   if (now - last > STALL) stamp += now - last - STALL;
@@ -358,10 +375,7 @@ function frame(now) {
     frames++;
     if (now - stamp > 1500) {
       fps = (frames * 1000) / (now - stamp);
-      if (picture === 'auto' && fps < SLOW && quality > LOWEST) {
-        const next = Math.max(LOWEST, quality * 0.8);
-        sharpen(next, next < 0.85 ? 610 : 850, next < 0.85 ? 0.0035 : 0.0026);
-      }
+      if (picture === 'auto') tune();
       stamp = now;
       frames = 0;
     }

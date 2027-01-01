@@ -27,6 +27,9 @@ const NARROW = 2.9, // m from the middle to the edge
 // enough. Otherwise it leaves room and, if nothing moves, backs out of sight.
 const PATIENCE = 5,
   STALLED = 2.5, // the same for a car that somebody left on the road (`stalled`, the city game)
+  SWING = 4.5, // m it stops further away from it, to get round without backing up
+  SQUEEZE = 0.2, // m to a car without anybody in it
+  KERB = 1.3, // m on the pavement to get past it
   BONNET = 7, // m between the middles of the two cars
   HARD = 8.5, // m/s², no car stops faster for somebody who steps in front of it
   SIGHT = 30, // m, a car that has made room waits for a player this close
@@ -611,8 +614,8 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       dz = Math.sin(h),
       turn = (player.h ?? player.heading) - h;
     const beside = (player.z - a.z) * dx - (player.x - a.x) * dz,
-      need = (c.width + 1.86 * Math.abs(Math.cos(turn)) + 4.4 * Math.abs(Math.sin(turn))) / 2 + ELBOW,
-      most = e.w + verge(e) - c.width / 2,
+      need = (c.width + 1.86 * Math.abs(Math.cos(turn)) + 4.4 * Math.abs(Math.sin(turn))) / 2 + (player.stalled ? SQUEEZE : ELBOW),
+      most = e.w + verge(e) + (player.stalled ? KERB : 0) - c.width / 2,
       own = lane(e, c.passing);
     const shift = [beside + need, beside - need]
       .filter((q) => Math.abs(q) <= most)
@@ -623,7 +626,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       if (!q.e || q === c || Math.cos(q.h - h) > 0 || !level(q, c, e, 2.5)) return false;
       const along = (q.x - c.x) * dx + (q.z - c.z) * dz,
         side = (q.z - a.z) * dx - (q.x - a.x) * dz;
-      return along > -4 && along < 45 && Math.abs(side - own - shift) < (c.width + q.width) / 2 + ELBOW;
+      return along > -4 && along < 45 && Math.abs(side - own - shift) < (c.width + q.width) / 2 + (q.stalled ? 0.05 : ELBOW);
     });
     return oncoming ? null : shift;
   }
@@ -643,7 +646,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
     const shift = detour(c, player);
     if (shift !== null) {
       c.round = player;
-      c.back = BACK_OFF;
+      c.back = player.stalled && distance(c, player) > (c.length + player.length) / 2 + SWING ? 0 : BACK_OFF;
     } else c.back = c.yielded ? 400 : BACK_OFF;
     c.yielded = shift === null;
     c.wait = 0;
@@ -845,7 +848,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         if (q !== player && !q.stalled && facing < 0.5) continue;
         if ((q === player || q.stalled) && facing < 0.5 && along > c.length * 0.5 + 4) continue;
         const rate = Math.max(0, facing * (q === player ? q.speed : q.v));
-        const gap = along - (c.length + (q.length || 4.4)) * 0.5 - 1.15 - 0.68 * rate;
+        const gap = along - (c.length + (q.length || 4.4)) * 0.5 - 1.15 - 0.68 * rate - (q.stalled && c.round !== q ? SWING : 0);
         // Come to a finite stop behind a stationary car. Chasing a
         // fraction of the remaining gap alone makes a queue creep forever.
         const pace =
