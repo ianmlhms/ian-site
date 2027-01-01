@@ -1943,11 +1943,11 @@
         const c = landGroup.children[i];
         if (c.visible && c.name && c.name.indexOf('ls-chunk') === 0) c.visible = false;
         else if (c.visible && c.isMesh && c.geometry && c.material && !c.userData.ltChecked && c.material.isMeshLambertMaterial) {
-          // the huge procedural far-land / horizon-hill discs (renderOrder <= -1): the far ring replaces the land, the hills sink below the real ground
+          // the huge procedural far-land discs (renderOrder <= -1): the far ring replaces the land
           c.userData.ltChecked = true;
           if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
           const b = c.geometry.boundingBox;
-          if (b.max.x - b.min.x > 1200) { if (c.material.map) c.visible = false; else c.position.y -= 90; }
+          if (b.max.x - b.min.x > 1200) c.visible = false;
         }
       }
     }

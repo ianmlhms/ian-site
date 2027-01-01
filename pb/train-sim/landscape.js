@@ -12,7 +12,7 @@ window.TS = window.TS || {};
   const TREE_CLEAR_LAT = 17.5;     // no tree trunks closer than this to the track axis: the chase camera sits ~10 m to the side, ~4 m up and used to end up inside a crown
   const FLAT_UV = 0.03;            // uv pointing at a plain patch of every facade texture
 
-  const TUFTS = { high: 800, medium: 400, low: 0 };
+  const TUFTS = { high: 1400, medium: 700, low: 0 };
   const QUALITY = {
     high:   { ahead: 7, behind: 2, strip: 150, trees: 1.0, shadow: 2048, rain: 6500, houses: 1.0, rowStep: 10, cars: 70, far: true },
     medium: { ahead: 5, behind: 2, strip: 120, trees: 0.6, shadow: 1024, rain: 3500, houses: 0.8, rowStep: 12.5, cars: 40, far: true },
@@ -50,7 +50,7 @@ window.TS = window.TS || {};
   }
   /* value noise that repeats after n cells to the right and m cells down (for pictures that tile) */
   function tileNoise(x, y, n, m) {
-    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), at = (i, j) => hash2((xi + i) % n + n * 7, (yi + j) % m + n);
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), at = (i, j) => hash2((xi + i + n) % n + n * 7, (yi + j + m) % m + n);
     return lerp(lerp(at(0, 0), at(1, 0), u), lerp(at(0, 1), at(1, 1), u), v);
   }
   const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.1 + 7, y * 2.1 + 3) * 0.28 + vnoise(x * 4.3 + 1, y * 4.3 + 9) * 0.17;
@@ -68,7 +68,7 @@ window.TS = window.TS || {};
     const g = c.getContext('2d'); draw(g, w, h);
     const tex = new T.CanvasTexture(c);
     tex.colorSpace = o.linear ? T.NoColorSpace : T.SRGBColorSpace;
-    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = o.anisotropy || 4;
     texCache.set(key, tex); return tex;
   }
   const speckle = (g, w, h, n, alpha, size) => {
@@ -93,7 +93,7 @@ window.TS = window.TS || {};
       img.data[o + 1] = clamp((n(4) * 0.5 + n(9) * 0.3 + n(21) * 0.2 - 0.5) * 1.5 + 0.5, 0, 1) * 255; img.data[o + 2] = clamp((n(26) * 0.55 + n(61) * 0.45 - 0.5) * 1.5 + 0.5, 0, 1) * 255;
     }
     g.putImageData(img, 0, 0);
-  }, { linear: true });
+  }, { linear: true, anisotropy: 8 });
   const texRows = () => canvasTexture('rows', 128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4; i++) { // 4 crop rows per 3 m tile
@@ -133,24 +133,25 @@ window.TS = window.TS || {};
   });
   /* The clouds: heaps with flat undersides.  Red = where the cloud is, green = its light, blue = thin high veils. */
   const texClouds = () => canvasTexture('clouds', 1536, 384, (g, w, h) => {
-    const r = mulberry(77), img = g.createImageData(w, h), F = new Float32Array(w * h), B = new Float32Array(w * h);
-    const noise = (u, v, n, m) => tileNoise(u * n, v * m, n, m);
+    const r = mulberry(77), img = g.createImageData(w, h), F = new Float32Array(w * h).fill(-9), B = new Float32Array(w * h);
+    const noise = (u, v, n, m) => tileNoise(u * n + Math.sin(v * 31) * 0.3, v * m + Math.sin(u * 94.2478) * 0.5, n, m), ball = (u, v, n, m) => 1 - Math.abs(2 * noise(u, v, n, m) - 1);      // ball: round heads with sharp creases
     // far clouds low and small, near ones high and big
-    const COUNT = 17, heaps = Array.from({ length: COUNT }, (_, i) => { const t = (i + 0.5) / COUNT, big = lerp(0.35, 1, t) * (0.45 + 1.1 * r() * r() + 0.25 * r()); return { x: (i * 0.618034 % 1) * w + r() * 60, y: h * (0.95 - 0.78 * t) + r() * 24, half: 120 * big, tall: 50 * big * (0.7 + 0.5 * r()) }; });
-    F.fill(-9);
-    for (const c of heaps) for (let y = Math.max(0, c.y - c.tall * 1.9 | 0); y < Math.min(h, c.y + c.tall * 0.5); y++) for (let k = -c.half * 1.5 | 0; k < c.half * 1.5; k++) {
-      const x = ((c.x + k | 0) % w + w) % w, dx = k / c.half, up = (c.y - y) / c.tall, i = y * w + x;
-      const e = 0.75 - dx * dx - (up > 0 ? up * up * 0.55 : up * up * 16);
-      if (e > F[i]) { F[i] = e; B[i] = up; }
+    const COUNT = 21;
+    for (let c = 0; c < COUNT; c++) {
+      const t = (c + 0.5) / COUNT, big = lerp(0.34, 1, t) * (0.5 + 1.1 * r() * r()), x0 = (c * 0.618034 % 1) * w + r() * 60, base = h * (0.95 - 0.74 * t) + r() * 20, half = 135 * big, tall = 62 * big * (0.7 + 0.5 * r()), lean = (r() - 0.5) * 0.7;
+      for (let y = Math.max(0, base - tall * 1.9 | 0); y < Math.min(h, base + tall * 0.4); y++) for (let k = -half * 1.3 | 0; k < half * 1.3; k++) {
+        const x = ((x0 + k | 0) % w + w) % w, dx = k / half, up = (base - y) / tall, i = y * w + x, u = x / w, v = y / h, d = dx - lean * Math.max(0, up) * 0.5;
+        if (up < -0.35 + 0.25 * noise(u, v, 90, 24)) continue;
+        // a wide foot and a heap on it; the balls get smaller the smaller the cloud is
+        const fine = big < 0.55 ? 2 : 1, n = ball(u, v, 26 * fine, 8 * fine) * 0.5 + ball(u, v, 62 * fine, 19 * fine) * 0.3 + ball(u, v, 150 * fine, 46 * fine) * 0.17 + noise(u, v, 400, 110) * 0.08;
+        const e = 0.72 - d * d * (0.75 + Math.max(0, up) * 1.1) - Math.max(0, up) ** 1.5 * 0.8 + (n - 0.5) * 1.25 * smooth(-0.3, 0.25, up + 0.2) - (up < 0 ? up * up * 9 : 0);
+        if (e > F[i]) { F[i] = e; B[i] = up; }
+      }
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, u = x / w;
-      if (F[i] > -1.2) F[i] += (noise(u, y / h, 40, 10) - 0.5) * 1.15 + (noise(u, y / h, 96, 26) - 0.5) * 0.62 + (noise(u, y / h, 220, 60) - 0.5) * 0.34 + (noise(u, y / h, 480, 130) - 0.5) * 0.16;
-    }
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 7) * w + (x + w - 5) % w], u = x / w, v = y / h;
-      img.data[o] = smooth(-0.1, 0.5, f) * 255;
-      img.data[o + 1] = clamp(0.3 + 0.38 * smooth(-0.15, 0.95, B[i]) + 0.75 * clamp(f - Math.max(above, -0.5), -0.35, 0.6), 0, 1) * 255;      // the side to the light is bright, the underside grey
+      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 5) * w + (x + w - 4) % w], u = x / w, v = y / h;
+      img.data[o] = smooth(0.0, 0.34, f) * 255;
+      img.data[o + 1] = clamp(0.22 + 0.62 * smooth(-0.2, 1.0, B[i]) + 0.75 * clamp(f - Math.max(above, -0.3), -0.3, 0.45), 0, 1) * 255;      // the side to the light is bright, creases and the underside are grey
       img.data[o + 2] = smooth(0.45, 0.95, noise(u, v, 6, 8) * 0.55 + noise(u, v, 15, 26) * 0.3 + noise(u, v, 48, 70) * 0.15) * 255;
       img.data[o + 3] = 255;
     }
@@ -584,7 +585,7 @@ window.TS = window.TS || {};
 #endif
 ` + T.ShaderChunk.fog_fragment;
 
-  const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; mat4 mv = modelViewMatrix; mv[3] = vec4(0.0, 0.0, 0.0, 1.0); /* always centred on the eye: no translucent dome when a camera sits far from the sky mesh */ vec4 p = projectionMatrix * mv * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.99999; }`;
+  const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; mat4 mv = modelViewMatrix; mv[3] = vec4(0.0, 0.0, 0.0, 1.0); /* always centred on the eye: no translucent dome when a camera sits far from the sky mesh */ vec4 p = projectionMatrix * mv * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.9999995; /* behind the last hills */ }`;
   const SKY_FRAG = `
     uniform vec3 uTop, uHor, uSunDir, uSunCol, uMoonDir, uCloudLit, uCloudDark; uniform float uNight, uCloud, uTime, uSunVis, uMoonVis, uGlow; uniform vec3 uGlowCol; uniform sampler2D uClouds;
     varying vec3 vDir;
@@ -704,19 +705,24 @@ window.TS = window.TS || {};
           float patchy = broad.g * 0.6 + mid.g * 0.4;
           ${mode === 'field' ? `
           c *= 0.82 + 0.36 * mid.g; c *= mix(0.9 + 0.2 * texture2D(uGrass, P * 0.23).r, 1.0, smoothstep(30.0, 90.0, dist));` : `
-          float green = smoothstep(0.0, 0.12, c.g - c.r), wood = 1.0 - smoothstep(0.37, 0.45, c.r / max(c.g, 0.001));
+          float green = smoothstep(0.0, 0.12, c.g - c.r), grassy = smoothstep(0.25, 0.45, (c.g - c.b) / max(c.g, 0.001)) * smoothstep(-0.12, 0.0, (c.g - c.r) / max(c.g, 0.001)), wood = 1.0 - smoothstep(0.37, 0.45, c.r / max(c.g, 0.001));
           c *= mix(vec3(1.0), mix(vec3(1.28, 1.04, 0.86), vec3(0.72, 0.9, 0.84), smoothstep(0.25, 0.75, patchy)), green);      // dry and lush places
-          c *= 0.74 + 0.52 * mix(mid.b, broad.b, 0.35);
-          ${mode === 'far' ? `
+          c *= (0.74 + 0.52 * mix(mid.b, broad.b, 0.35)) * mix(1.0, 0.8, grassy);
+          // from far away a wood is its crowns
           float crowns = texture2D(uGrass, P * 0.0125).b * 0.6 + texture2D(uGrass, P.yx * 0.021).b * 0.4;
-          c *= mix(1.0, 0.45 + 1.15 * smoothstep(0.25, 0.8, crowns), wood);` : `
+          c *= mix(vec3(1.0), vec3(1.25, 1.15, 0.8) * (0.4 + 1.25 * smoothstep(0.25, 0.8, crowns)), wood${mode === 'far' ? '' : ' * smoothstep(70.0, 180.0, dist)'});
+          ${mode === 'far' ? '' : `
           float near1 = 1.0 - smoothstep(14.0, 60.0, dist), near2 = 1.0 - smoothstep(60.0, 220.0, dist);
           // on a bank the growth is taller and hangs down the slope
           vec2 down = normalize(vWN.xz + 1e-4), Q = mix(P, vec2(dot(P, vec2(-down.y, down.x)), vGround.y * 1.6), step(0.5, steep));
-          float blades = texture2D(uGrass, P * 0.43).r, tall = texture2D(uGrass, Q * vec2(0.17, 0.12)).r;
-          c *= 1.0 + green * ((blades - 0.5) * 1.1 * near1 + (tall - 0.5) * (0.7 + 0.5 * steep) * near2);
-          c = mix(c, c * vec3(1.25, 0.98, 0.72), green * steep * smoothstep(0.4, 0.75, mid.g) * 0.8);      // dead stalks
-          c = mix(c, vec3(0.085, 0.07, 0.04) * (0.6 + 0.9 * mid.b), wood * (0.25 + 0.5 * smoothstep(0.35, 0.7, mid.g)));      // the floor of a wood`}`}
+          float blades = texture2D(uGrass, P * 0.21).r, tall = texture2D(uGrass, Q * vec2(0.17, 0.12)).r;
+          c *= 1.0 + grassy * ((blades - 0.53) * 2.3 * near1 + (tall - 0.53) * (0.9 + 0.6 * steep) * near2);
+          // the earth beside the ballast: stones, and weeds that creep in
+          vec3 dirt = texture2D(uGrass, P * 0.33).rgb; float weeds = (1.0 - grassy) * smoothstep(0.0, 0.1, (c.r - c.b) / max(c.r, 0.001)) * smoothstep(0.42, 0.62, dirt.b * 0.6 + mid.b * 0.4) * near2;
+          c *= mix(1.0, 0.7 + 0.6 * dirt.r, (1.0 - grassy) * near1);
+          c = mix(c, vec3(0.1, 0.135, 0.032) * (0.5 + 0.9 * blades), weeds * 0.85);
+          c = mix(c, c * vec3(1.25, 0.98, 0.72), grassy * steep * smoothstep(0.4, 0.75, mid.g) * 0.8);      // dead stalks
+          c = mix(c, vec3(0.085, 0.07, 0.04) * (0.6 + 0.9 * mid.b), wood * (0.25 + 0.5 * smoothstep(0.35, 0.7, mid.g)) * (1.0 - smoothstep(70.0, 180.0, dist)));      // the floor of a wood`}`}
           float l = dot(c, vec3(0.3, 0.59, 0.11));
           diffuseColor.rgb = mix(vec3(l), c, 0.86);
         }`);
@@ -876,8 +882,7 @@ window.TS = window.TS || {};
     const matSmoke = new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false });
     const waterNormal = texWaterNormal(); waterNormal.repeat.set(1, 1);
     const matWater = new T.MeshPhongMaterial({ side: T.DoubleSide, color: '#2c5a63', specular: '#6d868e', shininess: 60, normalMap: waterNormal, normalScale: new T.Vector2(0.38, 0.38), transparent: true, opacity: 0.86, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
-    const matFar = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texGrass() }), 1);
-    const mats = [matLamp, matSmoke, matTerrain, matFieldRows, matFieldVines, matFieldMeadow, matHouse, matBlock, matRoof, matRoad, matLeaf, matCar, matWater, matFar];
+    const mats = [matLamp, matSmoke, matTerrain, matFieldRows, matFieldVines, matFieldMeadow, matHouse, matBlock, matRoof, matRoad, matLeaf, matCar, matWater];
     const treeKit = buildTreeKit(), carGeo = buildCarGeo();
     /* painted trees (tree-kit.js) in one LOD-sorted, frustum-culled pool for the whole route (tree-field.js); the chunks only hand over their per-species lists */
     let treeFieldKit = null, treeField = null;
@@ -1365,7 +1370,7 @@ window.TS = window.TS || {};
         return false;
       });
       for (let n = TUFTS[quality] || 0; n > 0; n--) {
-        const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1, lat = side * (7 + Math.pow(rng(), 1.6) * 24), info = rowInfo(s);
+        const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1, lat = side * (6.4 + Math.pow(rng(), 2) * 24), info = rowInfo(s);
         if (info.biome === 'city' || info.biome === 'tramcity' || info.biome === 'industrial' || inTunnel(s, 10) || riverBridgeAt(s, 40) || nearStation(s, 8) && Math.abs(lat) < 14) continue;
         if (info.wat && Math.abs(lat - riverLat(info.wat)) < info.wat.halfWidth + 4) continue;
         const f = frame(s), x = f.x + f.rx * lat, z = f.z + f.rz * lat;
@@ -1537,20 +1542,25 @@ window.TS = window.TS || {};
     let flatY = null;
     const flat = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#6f8f48' }));
     flat.scale.set(80000, 1, 80000); flat.frustumCulled = false; flat.renderOrder = -3; root.add(flat);
-    // soften far-away white: the flat plane takes the average far colour
-    function makeHills(seed, elev, tintA, tintB) {
-      const seg = 128, pos = [], col = [], idx = [], a = C(tintA), b = C(tintB);
+    /* the last hills on the horizon: two rings of wooded ridges, paler with the distance and sinking into the haze at their feet (colours from applyLook) */
+    function makeHills(seed, elev) {
+      const seg = 320, pos = [], up = [], idx = [], round = (i, n) => tileNoise(i / seg * n, seed + 0.5, n, 64);
       for (let i = 0; i <= seg; i++) {
-        const t = i / seg * Math.PI * 2, w = i === seg ? 0 : i;
-        const hgt = elev * (0.35 + 1.1 * fbm(Math.cos(t) * 2.2 + seed, Math.sin(t) * 2.2 + seed) + 0.5 * vnoise(w * 0.35 + seed, 3)), c = mixColor(a, b, vnoise(i * 0.2, seed));
-        pos.push(Math.cos(t), hgt, Math.sin(t), Math.cos(t), -0.05, Math.sin(t)); col.push(b.r, b.g, b.b, c.r, c.g, c.b);
+        const t = i / seg * Math.PI * 2;
+        const hgt = elev * (0.35 + 1.1 * fbm(Math.cos(t) * 2.2 + seed, Math.sin(t) * 2.2 + seed) + 0.34 * round(i, 40) + 0.07 * round(i, 160));
+        pos.push(Math.cos(t), hgt, Math.sin(t), Math.cos(t), -0.05, Math.sin(t)); up.push(1, 0);
         if (i < seg) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const nrm = g.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);
-      const m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })); m.frustumCulled = false; m.renderOrder = -1; root.add(m); mats.push(m.material); return m;
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aUp', new T.Float32BufferAttribute(up, 1)); g.setIndex(idx);
+      const mat = new T.ShaderMaterial({
+        side: T.DoubleSide, fog: false, uniforms: { uHaze: { value: new T.Color() }, uLand: { value: new T.Color() }, uGrass: { value: texGrass() } },
+        vertexShader: 'attribute float aUp; varying float vUp; varying vec2 vAt; void main(){ vUp = aUp; vAt = vec2(atan(position.z, position.x), position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying float vUp; varying vec2 vAt; uniform vec3 uHaze, uLand; uniform sampler2D uGrass;
+          void main(){ float woods = texture2D(uGrass, vAt * vec2(5.0, 14.0)).g; gl_FragColor = vec4(mix(uHaze, uLand, smoothstep(0.1, 1.0, vUp) * (0.72 + 0.5 * woods)), 1.0); }`,
+      });
+      const m = new T.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1; root.add(m); mats.push(mat); return m;
     }
-    const hills = [makeHills(3, 0.05, '#5d7d55', '#47663f'), makeHills(11, 0.075, '#6e8798', '#5c7685')];
+    const hills = [makeHills(3, 0.05), makeHills(11, 0.075)];
 
     /* ================= sky, lights, weather ================= */
     const skyMat = new T.ShaderMaterial({
@@ -1610,7 +1620,8 @@ window.TS = window.TS || {};
       const wet = 1 - 0.32 * wx.dark * (wx.snow > 0.5 ? 0 : 1); [matTerrain, matFieldRows, matFieldVines, matFieldMeadow].forEach(m => m.color.setScalar(wet)); wetFactor = wet;
       const tint = FAR_TINT[currentBiome] || FAR_TINT.farmland; farTintTarget.setRGB(tint[0], tint[1], tint[2]);
       matWater.color.copy(mixColor(C('#244f5a'), hor, 0.2)); matWater.opacity = 0.9;
-      hills[0].material.color.copy(mixColor(C('#ffffff'), hor, 0.0)); hills[1].material.color.copy(mixColor(C('#ffffff'), hor, 0.0));
+const land = mixColor(C('#070b12'), C('#3f6650'), day), screen = (c) => filmic(c).convertLinearToSRGB();      // (the hills are painted past the tone curve)
+      hills.forEach((m, i) => { m.material.uniforms.uHaze.value.copy(screen(hor)); m.material.uniforms.uLand.value.copy(screen(mixColor(hor, land, (i ? 0.26 : 0.5) * (1 - fogAmt)))); });
     }
     const look = { night: 0, dark: 0, haze: 0, covered: 0 };
     let wetFactor = 1, visCap = 1e9;
