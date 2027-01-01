@@ -8,14 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import game_importmap as modules
 import gamedata_manifest as game
 
-# The tram comes from Lux Drive and the tram simulator.
-SHARED = (
-    "pb/lux-tram-model.js",
-    "pb/lux-drive/light-glsl.js",
-    "pb/lux-drive/tram-body.js",
-    "pb/lux-drive/tram-material.js",
-    "pb/lux-drive/tram-sim.js",
-)
+SHARED = modules.LUX_TRAM
 
 if __name__ == "__main__":
     files = game.compute_hashes("lux-roam")

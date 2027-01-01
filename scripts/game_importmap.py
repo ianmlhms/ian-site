@@ -36,13 +36,15 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HASH_LEN = 10
 # page -> (folders whose modules go into its map, entry module). Every module of a folder is listed, so a computed import() is covered as well.
+# The tram of Lux Roam comes from Lux Drive and the tram simulator.
+LUX_TRAM = ("pb/lux-tram-model.js", "pb/lux-drive/light-glsl.js", "pb/lux-drive/tram-body.js", "pb/lux-drive/tram-material.js", "pb/lux-drive/tram-sim.js")
 PAGES = {
     "pb/ski.html": (("pb/ski", "pb/gfx-ctl"), "pb/ski/main.js"),
     "pb/towerdefense.html": (("pb/towerdefense",), "pb/towerdefense/main.js"),
     "pb/mtb.html": (("pb/mtb", "pb/gfx-ctl"), "pb/mtb/main.js"),
     "pb/surf.html": (("pb/surf", "pb/gfx-ctl"), "pb/surf/main.js"),
     "pb/wou.html": (("pb/wou",), "pb/wou/main.js"),
-    "pb/dagesstreck.html": (("pb/dagesstreck", "pb/lux-roam"), "pb/dagesstreck/main.js"),
+    "pb/dagesstreck.html": (("pb/dagesstreck", "pb/lux-roam", *LUX_TRAM), "pb/dagesstreck/main.js"),
     "pb/findel.html": (("pb/findel", "pb/surf", "pb/gfx-ctl", "pb/fouer"), "pb/findel/main.js"),      # the sky of Findel uses the clouds and the noise of Surf Spot
     "pb/fouer.html": (("pb/fouer", "pb/park"), "pb/fouer/main.js"),        # the Schueberfouer imports the frozen v1 kernel in pb/park computed (legacy.js)
     "pb/park.html": (("pb/park",), "pb/park/main.js"),                      # the old Theme Park Tycoon page, same modules
