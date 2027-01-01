@@ -48,6 +48,8 @@ window.TS = window.TS || {};
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.setColorAt(0, new T.Color(1, 1, 1));
       mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      mesh.customDepthMaterial = kit.shadowMaterial;
+      mesh.userData.camObstacle = lod < 2;           // the chase camera avoids parking inside a crown
       mesh.frustumCulled = false;                   // culled per instance below
       mesh.castShadow = shadows && lod < 2 && !(kit.meta[species[si]] || {}).noShadow; mesh.receiveShadow = false;
       mesh.count = 0; mesh.visible = false;
@@ -142,7 +144,7 @@ window.TS = window.TS || {};
       });
       for (let si = 0; si < n; si++) for (let lod = 0; lod < 3; lod++) {
         const p = pools[si][lod], cnt = out[si][lod].n; counts[si][lod] = cnt;
-        p.mesh.count = cnt; p.mesh.visible = cnt > 0;
+        p.mesh.count = cnt; p.mesh.visible = cnt > 0; p.mesh.boundingSphere = null;      // (the ray test of the chase camera builds it again)
         const im = p.mesh.instanceMatrix, ic = p.mesh.instanceColor;
         if (im.clearUpdateRanges) { im.clearUpdateRanges(); im.addUpdateRange(0, Math.max(1, cnt * 16)); ic.clearUpdateRanges(); ic.addUpdateRange(0, Math.max(1, cnt * 3)); }
         im.needsUpdate = true; ic.needsUpdate = true;

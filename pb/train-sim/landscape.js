@@ -792,7 +792,7 @@ window.TS = window.TS || {};
     try {
       if (TS.treeKit && TS.treeField) {
         treeFieldKit = TS.treeKit.create({ decorate: (m) => withSnow(m, 0.55), antialias: quality !== 'low' });
-        treeField = TS.treeField.create({ parent: root, kit: treeFieldKit, quality, shadows: !!Q.shadow });
+        treeField = TS.treeField.create({ parent: root, kit: treeFieldKit, quality, shadows: !!Q.shadow && !(track.kind === 'tram' && quality === 'medium') });      // (the ground of the tram world takes no shadows at medium)
       }
     } catch (e) { console.warn(TAG + 'tree field failed, using the plain trees', e); treeField = null; treeFieldKit = null; }
 

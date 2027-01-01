@@ -748,9 +748,8 @@
     function buildBuildings(t) { return fx.buildTile(t); }
 
     /* ---- canopy trees from the LiDAR (t/<i>_<j>.bin: u16 x, u16 z (0.1 m from the tile corner), u8 height (0.25 m), u8 crown radius (0.05 m), u16 rgb565) */
-    const matTree = new T.MeshLambertMaterial({ vertexColors: true });
-    mats.push(matTree);
-    const tmpM = new T.Matrix4(); const tmpQ = new T.Quaternion(); const tmpP = new T.Vector3(); const tmpS = new T.Vector3(); const tmpC = new T.Color(); const yAxis = new T.Vector3(0, 1, 0);
+    const treeField = landscape && landscape.treeField ? landscape.treeField() : null;      // the pooled painted trees of the landscape (tree-field.js) draw them
+    const treeKey = (t) => 'lt:' + t.key;
     /* painted class map: is (x, z) (scene metres) asphalt, or within `margin` m of asphalt?  (class 0 of the 0.5 m ground map; false when the map is not loaded) */
     function onAsphalt(t, x, z, margin) {
       const cls = t.ground && t.ground.cls; if (!cls) return false;
@@ -766,11 +765,11 @@
     }
     const lmNoTree = (x, z) => { const lm = TS.luxLandmarks; if (!lm || !lm.noTreeAt) return false; const ll = sceneToLonLat(x, z); return lm.noTreeAt(ll.lat, ll.lon); };
     function buildTileTrees(t) {
-      if (!t.trees || t.trees.byteLength < 8) return null;
+      if (!treeField || !t.trees || t.trees.byteLength < 8) return;
       const dv = new DataView(t.trees);
       const n = Math.floor(t.trees.byteLength / 8);
       const x0 = t.info.i * TS_ - ox; const z0 = t.info.j * TS_ - oz;
-      const items = { dec: [], con: [] };
+      const lists = { oak: [], beech: [], birch: [], poplar: [], spruce: [], bush: [] };
       for (let k = 0; k < n; k++) {
         if (Q.trees < 1 && hash2(k * 7 + t.info.i, t.info.j * 13 + 1) > Q.trees) continue;
         const lx = dv.getUint16(k * 8, true) / 10; const lz = dv.getUint16(k * 8 + 2, true) / 10;
@@ -782,116 +781,15 @@
         const cr = ((c565 >> 11) & 31) / 31; const cg = ((c565 >> 5) & 63) / 63; const cb = (c565 & 31) / 31;
         const lum = (cr + cg + cb) / 3;
         const con = lum < 0.26 && cg > cr * 1.05 && hash2(k, t.info.i * 5 + t.info.j) < 0.75;
-        items[con ? 'con' : 'dec'].push([x, z, h, r, cr, cg, cb]);
+        const slim = h / Math.max(r, 0.5);
+        const name = con ? 'spruce' : h < 3 ? 'bush' : slim > 7 ? 'poplar' : slim > 4.2 && hash2(k * 5, 3) < 0.3 ? 'birch' : slim > 3 ? 'beech' : 'oak';
+        const meta = treeField.meta[name]; const sc = r / meta.r;
+        // the aerial picture only shifts the hue: lighter / darker, warmer / cooler than the species' own green
+        const tone = clamp(0.86 + 0.5 * lum, 0.88, 1.14); const warm = clamp((cr - cg) * 1.2 + 0.08, -0.1, 0.16);
+        lists[name].push({ x, y: gy(x, z) - 0.15, z, rot: hash2(k * 3, 11) * 6.283, sc, sy: h / (meta.h * sc), tint: { r: tone * (1 + warm), g: tone, b: tone * (1 - warm) } });
       }
-      const all = items.dec.map((e) => [0, e]).concat(items.con.map((e) => [1, e]));
-      if (!all.length) return null;
-      const im = new T.InstancedMesh(treeTplBoth, matTree, all.length);
-      im.userData.camObstacle = true;   // the chase camera avoids parking inside a canopy
-      im.userData.sharedGeo = true;
-      const kinds = new Float32Array(all.length);
-      all.forEach(([kind, it], k) => {
-        const y = gy(it[0], it[1]) - 0.15;
-        const rot = hash2(k * 3, 11) * 6.283;
-        tmpQ.setFromAxisAngle(yAxis, rot);
-        tmpP.set(it[0], y, it[1]);
-        tmpS.set(it[3] * (0.9 + 0.2 * hash2(k, 5)), it[2], it[3] * (0.9 + 0.2 * hash2(k, 9)));
-        tmpM.compose(tmpP, tmpQ, tmpS);
-        im.setMatrixAt(k, tmpM);
-        kinds[k] = kind;
-        const lum = (it[4] + it[5] + it[6]) / 3;
-        const boost = clamp(0.34 / (lum + 0.02), 0.9, 2.1);
-        tmpC.setRGB(clamp(it[4] * boost * 0.85, 0.05, 0.75), clamp(it[5] * boost * 1.08, 0.08, 0.85), clamp(it[6] * boost * 0.7, 0.03, 0.6));
-        im.setColorAt(k, tmpC);
-      });
-      im.geometry = treeTplBoth.clone();
-      im.userData.sharedGeo = false;
-      im.geometry.setAttribute('iKind', new T.InstancedBufferAttribute(kinds, 1));
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      im.castShadow = Q.castShadow;
-      im.frustumCulled = true;
-      im.computeBoundingSphere();
-      const grp = new T.Group();
-      grp.add(im);
-      return grp;
+      treeField.add(treeKey(t), lists);
     }
-    // unit tree templates: height 1, crown radius 1 (scaled per instance)
-    function unitTree(conifer) {
-      const m = new Mesher();
-      const trunk = C('#5a4636');
-      const seg = 5;
-      for (let k = 0; k < seg; k++) {
-        const a0 = (k / seg) * Math.PI * 2; const a1 = ((k + 1) / seg) * Math.PI * 2; const am = (a0 + a1) / 2;
-        const nx = Math.cos(am); const nz = Math.sin(am);
-        const rr = 0.07;
-        const i0 = m.vert(Math.cos(a0) * rr, 0, Math.sin(a0) * rr, nx, 0, nz, 0, 0, trunk);
-        const i1 = m.vert(Math.cos(a1) * rr, 0, Math.sin(a1) * rr, nx, 0, nz, 1, 0, trunk);
-        const i2 = m.vert(Math.cos(a1) * rr * 0.7, 0.45, Math.sin(a1) * rr * 0.7, nx, 0, nz, 1, 1, trunk);
-        const i3 = m.vert(Math.cos(a0) * rr * 0.7, 0.45, Math.sin(a0) * rr * 0.7, nx, 0, nz, 0, 1, trunk);
-        m.quad(i0, i3, i2, i1);
-      }
-      if (conifer) {
-        const lo = C('#1c3b2a'); const hi = C('#3a7550');
-        const lv = 3;
-        for (let k = 0; k < lv; k++) {
-          const y0 = 0.14 + k * 0.2; const y1 = y0 + 0.5 - k * 0.06; const r = 1 - k * 0.22;
-          for (let s = 0; s < 7; s++) {
-            const a0 = (s / 7) * Math.PI * 2; const a1 = ((s + 1) / 7) * Math.PI * 2; const am = (a0 + a1) / 2;
-            const nl = Math.hypot(y1 - y0, r); const nx = Math.cos(am) * (y1 - y0) / nl; const nz = Math.sin(am) * (y1 - y0) / nl; const ny = r / nl;
-            const i0 = m.vert(Math.cos(a0) * r, y0, Math.sin(a0) * r, nx, ny, nz, 0, 0, mix3(lo, hi, 0.25 + k * 0.2));
-            const i1 = m.vert(Math.cos(a1) * r, y0, Math.sin(a1) * r, nx, ny, nz, 1, 0, mix3(lo, hi, 0.25 + k * 0.2));
-            const i2 = m.vert(0, y1, 0, nx, ny, nz, 0.5, 1, mix3(lo, hi, 0.8));
-            m.tri(i0, i2, i1);
-          }
-        }
-      } else {
-        const lo = C('#4d7a35'); const hi = C('#9bbf55');
-        const geo = new T.IcosahedronGeometry(1, 1);
-        const pos = geo.attributes.position; const nor = geo.attributes.normal;
-        const base = m.count;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pos.getX(i); const y = pos.getY(i); const z = pos.getZ(i);
-          const j = 0.88 + 0.24 * hash2(Math.round(x * 40) + Math.round(z * 31), Math.round(y * 37));
-          const tt = clamp(y * 0.5 + 0.5, 0, 1);
-          m.vert(x * j, 0.62 + y * 0.38 * j, z * j, nor.getX(i), nor.getY(i), nor.getZ(i), 0, 0, mix3(lo, hi, tt * 0.8 + 0.1));
-        }
-        for (let i = 0; i < pos.count; i += 3) m.tri(base + i, base + i + 1, base + i + 2);
-        geo.dispose();
-      }
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute(m.p, 3));
-      g.setAttribute('normal', new T.Float32BufferAttribute(m.n, 3));
-      g.setAttribute('color', new T.Float32BufferAttribute(m.c, 3));
-      g.setIndex(m.i);
-      return g;
-    }
-    const treeTplDec = unitTree(false);
-    const treeTplCon = unitTree(true);
-    // both shapes in one geometry; the instance's iKind picks which one is drawn (the other collapses to a point in the vertex shader)
-    const treeTplBoth = (() => {
-      const g = new T.BufferGeometry();
-      const parts = [treeTplDec, treeTplCon];
-      let nv = 0; parts.forEach((p) => { nv += p.attributes.position.count; });
-      const P = new Float32Array(nv * 3); const N = new Float32Array(nv * 3); const Cc = new Float32Array(nv * 3); const K = new Float32Array(nv);
-      const idx = [];
-      let o = 0;
-      parts.forEach((p, kind) => {
-        const n = p.attributes.position.count;
-        P.set(p.attributes.position.array, o * 3); N.set(p.attributes.normal.array, o * 3); Cc.set(p.attributes.color.array, o * 3);
-        for (let i = 0; i < n; i++) K[o + i] = kind;
-        const ix = p.index.array; for (let i = 0; i < ix.length; i++) idx.push(ix[i] + o);
-        o += n;
-      });
-      g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3)); g.setAttribute('aKind', new T.BufferAttribute(K, 1));
-      g.setIndex(idx);
-      return g;
-    })();
-    matTree.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aKind;\nattribute float iKind;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (abs(aKind - iKind) > 0.5) transformed = vec3(0.0);');
-    };
-    matTree.customProgramCacheKey = () => 'lt-tree-v1';
 
     function buildTile(t, s) {
       const group = new T.Group();
@@ -909,7 +807,7 @@
       t.mesh = mesh;
       t.group = group;
       try { t.bgroup = buildBuildings(t); if (t.bgroup) group.add(t.bgroup); } catch (e) { console.warn(TAG + 'buildings ' + t.key, e); }
-      try { t.tgroup = buildTileTrees(t); if (t.tgroup) group.add(t.tgroup); } catch (e) { console.warn(TAG + 'trees ' + t.key, e); }
+      try { buildTileTrees(t); } catch (e) { console.warn(TAG + 'trees ' + t.key, e); }
       try { buildDecksFor(t, group); } catch (e) { console.warn(TAG + 'decks ' + t.key, e); }
       try { buildCapsFor(t, group); } catch (e) { console.warn(TAG + 'caps ' + t.key, e); }
       root.add(group);
@@ -952,6 +850,7 @@
         root.remove(t.group);
         t.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); });
       }
+      if (treeField) treeField.remove(treeKey(t));
       if (t.ctrl) t.ctrl.forEach((x) => x.dispose());
       if (t.mat) t.mat.dispose();
       if (t.capMat) t.capMat.dispose();
@@ -2053,9 +1952,8 @@
       }
     }
     /* ---- distance LOD of the draw-call heavy small stuff (budget: <= 280 draws in the city).  Throttled to ~2.5 Hz:
-       - canopy tree meshes (one InstancedMesh per tile) vanish beyond LOD_TREE_R (a 400 m tree is a few pixels, the buildings hide the rest);
-       - a Luxtram stop (24 draws) keeps only its shelter / platform meshes beyond LOD_STOP_DETAIL_R and disappears beyond LOD_STOP_R. */
-    const LOD_POND_R = 160; const LOD_TREE_R = 400; const LOD_STOP_DETAIL_R = 230; const LOD_STOP_R = 500; const LOD_HYST = 30;
+        - a Luxtram stop (24 draws) keeps only its shelter / platform meshes beyond LOD_STOP_DETAIL_R and disappears beyond LOD_STOP_R. */
+    const LOD_POND_R = 160; const LOD_STOP_DETAIL_R = 230; const LOD_STOP_R = 500; const LOD_HYST = 30;
     let lodClock = 0; let infraRoot = null;
     const lodBox = new T.Box3(); const lodC = new T.Vector3();
     function distanceLod(camera, dt) {
@@ -2064,14 +1962,11 @@
       lodClock = 0.4;
       const cx = camera.position.x; const cz = camera.position.z;
       tiles.forEach((t) => {
-        if (!t.tgroup || !t.info) return;
+        const wm = t.decor && t.decor.water;       // tiny ponds / basins: a draw call for a few pixels
+        if (!wm || !t.info || !wm.geometry || !wm.geometry.index || wm.geometry.index.count >= 450) return;
         const x0 = t.info.i * TS_ - ox; const z0 = t.info.j * TS_ - oz;
         const d = Math.hypot(Math.max(x0 - cx, 0, cx - (x0 + TS_)), Math.max(z0 - cz, 0, cz - (z0 + TS_)));
-        const was = t.tgroup.visible;
-        const vis = d < LOD_TREE_R + (was ? LOD_HYST : 0);
-        if (vis !== was) t.tgroup.visible = vis;
-        const wm = t.decor && t.decor.water;       // tiny ponds / basins: a draw call for a few pixels
-        if (wm && wm.geometry && wm.geometry.index && wm.geometry.index.count < 450) { const wv = d < LOD_POND_R + (wm.visible ? LOD_HYST : 0); if (wv !== wm.visible) wm.visible = wv; }
+        const wv = d < LOD_POND_R + (wm.visible ? LOD_HYST : 0); if (wv !== wm.visible) wm.visible = wv;
       });
       if (!infraRoot || !infraRoot.parent) infraRoot = scene.children.find((c) => c.name === 'train-sim-infra') || null;
       if (!infraRoot) return;
@@ -2170,7 +2065,6 @@
       if (traffic) traffic.dispose();
       if (pits) pits.dispose();
       ground.dispose();
-      treeTplDec.dispose(); treeTplCon.dispose(); treeTplBoth.dispose();
       treeTpl.length = 0;
       activeOrigin = null;
       if (TS.luxRoadMargin === roadMargin) TS.luxRoadMargin = null;
