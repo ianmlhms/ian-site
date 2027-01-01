@@ -92,7 +92,7 @@ const LEVELS=[
   p.start(14);p.wreck(3,5.4,{period:3.4});p.flat(10);p.wreck(3,5.4,{period:2.8,phase:.4});p.flat(8).slope(5,1.2).flat(3);p.wreck(3.4,5,{period:2.5,phase:.1,r:1});p.coin(3.4,1.4);p.flat(8).slope(5,-1.2);p.crates(0,3,3,.8,{kind:'scrapcube'});p.flat(8).finish();}},
 {lb:'D\'Press',en:'The press',hintLb:'Tëscht de Pressen ass Plaz. Setz de Gas gutt.',hintEn:'There is room between the presses.',par:11,build(p){
   p.start(14);p.press(2,{period:3});p.flat(8);p.press(2,{period:2.6,phase:.3});p.flat(8);p.press(1.6,{period:3.4,phase:0});p.press(6.8,{period:3.4,phase:.42});p.flat(11).ramp(4,.8);p.coin(3,2.8);p.gap(5,{kind:'fire',dh:-.6}).flat(6);p.press(1,{period:2,phase:.5,w:2.6});p.flat(6).finish();}},
-{lb:'De Magnéit',en:'The magnet',hintLb:'Um Magnéit: Gas = lassloossen.',hintEn:'On the magnet: gas lets go.',par:23,build(p){
+{lb:'De Magnéit',en:'The magnet',hintLb:'Um Magnéit: Gas = lassloossen.',hintEn:'On the magnet: gas lets go.',par:20,build(p){
   p.start(13);magnet(p,3,17,5);p.flat(7);p.step(3.4).flat(3).step(-3.4);p.coin(-1.5,4.7);p.flat(.5);p.gap(5,{kind:'fire',depth:2});p.flat(10);p.crates(0,2,3,.9,{kind:'scrapcube'});p.flat(8).slope(6,1).flat(3);
   magnet(p,3,15.5,4.6);p.flat(5);p.gap(11,{kind:'fire',depth:2.4});p.flat(8).finish();}},
 {lb:'Den Autosbierg',en:'Wreck mountain',hintLb:'Iwwer d\'Wracken klammen, d\'Nues erof.',hintEn:'Climb the wrecks and keep the nose down.',par:16,build(p){

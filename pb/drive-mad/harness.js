@@ -86,7 +86,8 @@ function clumsy(sim,seed){
   };
 }
 module.exports={bot,play,replay,search,clumsy,unpack,pack,keys,FILE};
-if(require.main!==module)return;
+if(require.main===module)main();
+function main(){
 
 const runs=fs.existsSync(FILE)?JSON.parse(fs.readFileSync(FILE,'utf8')):{};
 if(process.argv[2]==='solve'){
@@ -108,4 +109,5 @@ if(process.argv[2]==='solve'){
   });
   for(const i of [0,1,2]){let won=0;for(let s=1;s<=40;s++)won+=play(LEVELS[i],sim=>clumsy(sim,s*101+i)).won?1:0;console.log(`clumsy players, level ${i+1}: ${won} of 40 finish at the first try`);if(won<(i?16:30))bad.push('clumsy '+(i+1));}
   assert.ok(LEVELS.length>=30,'thirty levels');assert.deepEqual(bad,[],'every level: finish, time star and coin with the first car');
+}
 }

@@ -327,7 +327,9 @@ function physics(sim,h,quiet){
   const car=sim.car;
   for(const w of car.wheels){if(w.ground)w.ground--;if(!w.ground)w.prop=null;}
   if(car.roofHit)car.roofHit--;
-  if(!quiet){for(const p of sim.props)if(p.tick)p.tick(h);if(sim.state==='play'&&!sim.held)drive(sim,sim.input);else if(car.whole!==false)for(const w of car.wheels){w.joint.setMotorSpeed(0);w.joint.setMaxMotorTorque(sim.state==='won'?car.spec.power*.35:2);}}
+  if(!quiet){for(const p of sim.props)if(p.tick)p.tick(h);
+    if(sim.hold){const b=car.body,t=(sim.input.back?.5:0)-(sim.input.fwd?.5:0);b.applyTorque(((t-b.getAngle())*26-b.getAngularVelocity()*7)*b.getInertia(),true);}   // hangs level, the nose keys still tip it
+    if(sim.state==='play'&&!sim.held)drive(sim,sim.input);else if(car.whole!==false)for(const w of car.wheels){w.joint.setMotorSpeed(0);w.joint.setMaxMotorTorque(sim.state==='won'?car.spec.power*.35:2);}}
   sim.world.step(h,10,6);
 }
 
