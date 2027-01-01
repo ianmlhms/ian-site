@@ -14,8 +14,14 @@
 [hidden] {
   display: none !important;
 }
+html {
+  touch-action: pan-x pan-y; /* no pinch or double-tap zoom: Safari ignores the viewport tag */
+}
 body {
   margin: 0;
+  user-select: none; /* a long press on a pedal must not select its symbol */
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: linear-gradient(155deg, #20485c, #11262f);
   color: #fff;
   font:

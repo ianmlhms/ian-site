@@ -23,6 +23,7 @@ summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
 #speed { left: auto; right: calc(270px + var(--safe-r)); transform: none; }
 #dark { position: fixed; inset: 0; background: #07131c; opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 24; }
 #walkControls { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+#walkControls * { user-select: none; -webkit-user-select: none; }
 #walkControls .stickArea { position: absolute; left: 0; bottom: 0; width: 38vw; height: 62vh; pointer-events: auto; touch-action: none; }
 #walkControls .stick {
   position: absolute; left: calc(34px + var(--safe-l)); bottom: calc(34px + var(--safe-b)); width: 132px; height: 132px; border-radius: 50%;
