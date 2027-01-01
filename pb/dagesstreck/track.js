@@ -69,7 +69,7 @@ function pave(surface, r) {
 /* What stands around. A prop: { t: kind, x, y, z, a: yaw, l, w, h: size, v: 0..1 which one }. */
 function furnish(plan, surface) {
   const { main, alts, near, rng: _, seed, worldId, pieces, K } = plan, world = WORLDS[worldId], rng = createRng(seed ^ 0x5eed);
-  const props = [], rails = [], trees = [], taken = [];
+  const props = [], rails = [], trees = [], lamps = [], taken = [];
   for (const r of [main, ...alts.map((a) => a.ribbon)]) for (let i = 0; i < r.n; i++) near.add(r.x[i], r.z[i], r.hw[i], i);
   const clear = (x, z, r) => taken.every((t) => { const d = len(t.x - x, t.z - z); return d > t.r + r; });
   const outline = (x, z, a, l, w) => {
@@ -132,9 +132,20 @@ function furnish(plan, surface) {
       if (main.deck[i]) { rail(main, i, 1); rail(main, i, -1); } else if (bendy && Math.abs(K[i]) > 0.007 && i > p.from + 3 && i < p.to - 4) rail(main, i, K[i] > 0 ? -1 : 1);
     }
   }
+  // ---- street lamps where there is a town
+  if (world.lamps) for (let i = 8, side = 1; i < main.n - 4; i += 13) {
+    side = -side;
+    const d = side * (main.hw[i] + 1.5), x = main.x[i] - main.tz[i] * d, z = main.z[i] + main.tx[i] * d;
+    if (main.deck[i] || near.free(x, z, 8) < 1.2 || !clear(x, z, 0.6) || !dry(x, z)) continue;
+    const y = surface.land(x, z);
+    lamps.push({ x, y, z, a: datan2(main.tz[i], main.tx[i]) + (side > 0 ? 3.141592653589793 : 0) }); surface.bar(x, z, x, z, 0.1, y - 1, y + 6);
+  }
   // ---- single things and trees, more of them near the road
   const beside = (reach) => { const i = Math.floor(rng() * main.n), side = rng() < 0.5 ? -1 : 1, q = rng(), d = side * (main.hw[i] + 4 + reach * q * q), e = (rng() - 0.5) * 24; return [main.x[i] - main.tz[i] * d + e, main.z[i] + main.tx[i] * d + e]; };
   const inLand = (x, z) => x > surface.x0 + 8 && z > surface.z0 + 8 && x < surface.x0 + surface.cols * CELL - 12 && z < surface.z0 + surface.rows * CELL - 12;
+  // (first the few big ones one sees from far away)
+  const [ml, mw, mh] = world.mark;
+  for (let i = 0, n = 0; i < 160 && n < 5; i++) { const [x, z] = beside(62); if (inLand(x, z) && put('mark', x, z, Math.floor(rng() * 8) * 0.7853981633974483, ml, mw, mh, { gap: 7, apart: 30 })) n++; }
   const THING = { musel: 'house', minett: 'rock', mellerdall: 'rock', schmelz: 'hall', wanter: 'cabin', stad: 'townhouse' }[worldId];
   for (let i = 0; i < world.things; i++) { const [x, z] = beside(70); if (inLand(x, z)) { const [l, w, h] = SIZE[THING](); put(THING, x, z, Math.floor(rng() * 16) * 0.39269908169872414, l, w, h, { gap: 3.5, apart: 4 }); } }
   for (let i = 0; i < world.trees * 2 && trees.length < world.trees; i++) {
@@ -144,7 +155,7 @@ function furnish(plan, surface) {
     trees.push({ x, y, z, h, v: rng() });
     surface.bar(x, z, x, z, 0.16 + h * 0.018, y - 2, y + h * 0.7);
   }
-  return { props, rails, trees };
+  return { props, rails, trees, lamps };
 }
 
 export function build(plan) {

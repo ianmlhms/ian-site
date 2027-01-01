@@ -19,43 +19,44 @@ export const MAT = Object.freeze(Object.fromEntries(GROUND.map((g, i) => [g.id, 
 const waves = (amp, scale, octaves) => (x, z, seed) => amp * fbm(x, z, scale, octaves, seed);
 
 /* land(x, z, seed): the height of the country before the road.  river: a wide river beside the track; the land falls to it by `fall`.
- * pieces: how often each part comes; cuts: the kinds of short cut; row: what stands along a street. */
+ * pieces: how often each part comes; cuts: the kinds of short cut; row: what stands along a street;
+ * mark: length, width and height of the landmark (a church, a mine tower, a castle rock, a blast furnace, a mountain hut, a city tower). */
 export const WORLDS = Object.freeze({
   musel: {
     land: waves(7, 150, 2), river: { fall: 0.115, rise: 60 }, road: 'asphalt', slick: 'gravel', deck: 'asphalt',
     pieces: { bend: 5, fast: 4, chicane: 2, hairpin: 3, jump: 5, bridge: 1, narrow: 2, waves: 1, slick: 1, cross: 3 },
-    cuts: ['jump', 'alley', 'plank'], row: 'house', trees: 260, things: 30,
+    cuts: ['jump', 'alley', 'plank'], row: 'house', trees: 260, things: 30, mark: [11, 11, 15],
     light: [{ time: 'evening', weather: 'clear', season: 'autumn' }, { time: 'morning', weather: 'clear', season: 'summer' }],
   },
   minett: {
     land: (x, z, seed) => { const v = 19 * fbm(x, z, 165, 2, seed) + 40, n = Math.floor(v / 6.5); return (n + smooth(0.62, 1, v / 6.5 - n)) * 6.5 - 40; },
     road: 'asphalt', slick: 'gravel', deck: 'metal',
     pieces: { bend: 4, fast: 4, chicane: 2, hairpin: 2, jump: 9, bridge: 1, narrow: 2, waves: 2, slick: 3, cross: 3 },
-    cuts: ['jump', 'plank', 'jump', 'alley'], row: 'rock', trees: 170, things: 60,
+    cuts: ['jump', 'plank', 'jump', 'alley'], row: 'rock', trees: 170, things: 60, mark: [13, 13, 24],
     light: [{ time: 'noon', weather: 'clear', season: 'summer' }, { time: 'evening', weather: 'clear', season: 'summer' }],
   },
   mellerdall: {
     land: waves(13, 125, 3), road: 'asphalt', slick: 'gravel', deck: 'wood',
     pieces: { bend: 5, fast: 2, chicane: 4, hairpin: 2, jump: 5, bridge: 3, narrow: 3, waves: 2, slick: 1, cross: 3 },
-    cuts: ['alley', 'plank', 'jump'], row: 'rock', trees: 760, things: 90,
+    cuts: ['alley', 'plank', 'jump'], row: 'rock', trees: 1050, things: 90, mark: [17, 14, 25],
     light: [{ time: 'morning', weather: 'fog', season: 'summer' }, { time: 'noon', weather: 'clear', season: 'spring' }],
   },
   schmelz: {
     land: waves(4.5, 190, 2), road: 'asphalt', slick: 'gravel', deck: 'metal',
     pieces: { bend: 4, fast: 4, chicane: 3, hairpin: 1, jump: 7, bridge: 2, narrow: 2, waves: 1, slick: 1, cross: 7 },
-    cuts: ['roof', 'alley', 'jump'], row: 'hall', trees: 40, things: 70,
+    cuts: ['roof', 'alley', 'jump'], row: 'hall', trees: 40, things: 70, mark: [19, 15, 27], lamps: true,
     light: [{ time: 'night', weather: 'clear', season: 'summer' }, { time: 'dusk', weather: 'clear', season: 'autumn' }],
   },
   wanter: {
     land: waves(16, 195, 2), road: 'asphalt', slick: 'ice', deck: 'wood',
     pieces: { bend: 4, fast: 4, chicane: 2, hairpin: 2, jump: 7, bridge: 1, narrow: 1, waves: 2, slick: 5, cross: 3 },
-    cuts: ['jump', 'plank', 'alley'], row: 'cabin', trees: 520, things: 30,
+    cuts: ['jump', 'plank', 'alley'], row: 'cabin', trees: 620, things: 30, mark: [12, 12, 12],
     light: [{ time: 'dawn', weather: 'snow', season: 'winter' }, { time: 'morning', weather: 'snow', season: 'winter' }, { time: 'dusk', weather: 'snow', season: 'winter' }],
   },
   stad: {
     land: waves(6, 210, 2), road: 'asphalt', slick: 'cobble', deck: 'cobble',
     pieces: { bend: 5, fast: 2, chicane: 3, hairpin: 2, jump: 5, bridge: 3, narrow: 4, waves: 1, slick: 2, cross: 5 },
-    cuts: ['roof', 'alley', 'roof', 'jump'], row: 'townhouse', trees: 130, things: 150,
+    cuts: ['roof', 'alley', 'roof', 'jump'], row: 'townhouse', trees: 130, things: 150, mark: [13, 13, 26], lamps: true,
     light: [{ time: 'dusk', weather: 'clear', season: 'summer' }, { time: 'noon', weather: 'cloudy', season: 'spring' }, { time: 'morning', weather: 'rain', season: 'autumn' }],
   },
 });

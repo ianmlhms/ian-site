@@ -90,3 +90,14 @@ export function unpackLog(text) {
   }
   return log.reduce((t, v, i) => t + (i % 2 ? v : 0), 0) > LONGEST + 1 ? null : log;
 }
+
+/** Another race that drives a log beside the player's, one step for each of theirs. */
+export function createFollower(track, log) {
+  const race = createRace(track), next = reader(log);
+  return { race, step() { const input = next(); if (input) race.step(input); } };
+}
+/** The keys of a log, step by step; null at its end. */
+export function reader(log) {
+  let i = 0, left = log[1] || 0;
+  return () => { if (i >= log.length) return null; const input = keys(log[i]); if (--left <= 0) { i += 2; left = log[i + 1] || 0; } return input; };
+}
