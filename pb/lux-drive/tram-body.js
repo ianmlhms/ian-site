@@ -54,13 +54,13 @@ export function addPerson(m, x, z, facing, sitting, look) {
   }
 }
 /** Who sits where in module k: about every third place is taken. */
+const dice = (k, i, j, n) => (k * 37 + i * 17 + j * 29 + n * 53) % 31, isTaken = (...seat) => dice(...seat) % 3 === 0, standsAt = (k) => 0.5 - (k % 3) * 0.4;
 function buildPeople(kind, k) {
   const m = createMesh();
   SEATS[kind].forEach(([x, facing], i) => [-1, 1].forEach((s, j) => [0.58, 1.0].forEach((z, n) => {
-    const dice = (k * 37 + i * 17 + j * 29 + n * 53) % 31;
-    if (dice % 3 === 0) addPerson(m, x - facing * 0.02, s * z, facing, true, dice);
+    if (isTaken(k, i, j, n)) addPerson(m, x - facing * 0.02, s * z, facing, true, dice(k, i, j, n));
   })));
-  if (kind === 'S') addPerson(m, 1.9, 0.5 - (k % 3) * 0.4, k % 2 ? 1 : -1, false, k * 5 + 3);
+  if (kind === 'S') addPerson(m, 1.9, standsAt(k), k % 2 ? 1 : -1, false, k * 5 + 3);
   return m;
 }
 
@@ -156,6 +156,14 @@ function buildBogie() {
   for (const s of [-1, 1]) box(m, [-1.2, 1.2], [0.2, 0.36], s > 0 ? [0.84, 0.98] : [-0.98, -0.84], FRAME);
   return m;
 }
+
+/** Where the player can be in the saloon, every place in its module: x from the middle towards the front of the vehicle, z to the right. */
+export const INSIDE = Object.freeze({
+  floor: FLOOR, cabWall: CAB_WALL,
+  seats: MODULES.flatMap(({ kind, facing: f }, k) => SEATS[kind].flatMap(([x, facing], i) => [-1, 1].flatMap((s, j) => [0.58, 1.0].map((z, n) => ({ k, x: x * f, z: s * z * f, facing: facing * f, taken: isTaken(k, i, j, n) }))))),
+  standing: MODULES.flatMap(({ kind, facing: f }, k) => (kind === 'S' ? [{ k, x: 1.9 * f, z: standsAt(k) * f }] : [])),
+  doors: MODULES.flatMap(({ kind, facing: f }, k) => OPENINGS[kind].doors.map(([a, b]) => ({ k, x: (a + b) / 2 * f }))),
+});
 
 /** The arrays of a whole vehicle: { opaque, glass } near, { opaque } far (everything in one, the panes dark).  `texts`: the board of each direction. */
 export function buildTramBody({ far = false, texts = ['T1', 'T1'], wire = 5.6, people = false } = {}) {

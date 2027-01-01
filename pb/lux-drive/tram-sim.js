@@ -22,6 +22,7 @@ const OBSTACLE_STEP = 3;            // m between the points of the track that ar
 const OBSTACLE_CLEAR = 2.9;         // m: a car this close to the centre line of the track is in the way (half the body + the car + a margin)
 const DOOR_TIME = 1.3;              // s the doors take to open or close
 const DOORS_SHUT = 2;               // s before it leaves the doors begin to close
+const HERE = 9;                     // m: a vehicle this close to its mark stands at the stop
 const BUS_NEAR = 30;                // m: a bus farther than this beyond the look ahead is not looked at
 const OBSTACLE_STOP_GAP = 9;        // m: the vehicle stops this far from the car in its way
 
@@ -120,13 +121,14 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
   }
 
   function step(tram, dt) {
+    if (tram.driven) return;                            // the player has the lever: they set s, v and the doors
     if (tram.mode === 'turn') {
       tram.timer -= dt;
       if (tram.timer <= 0) place(tram, 1 - tram.track, 0, cfg.dwell * 0.6);
       return;
     }
     if (tram.mode === 'dwell') {
-      tram.timer -= dt;
+      if (!tram.held) tram.timer -= dt;
       if (tram.timer > 0) return;
       if (tram.stop >= stops[tram.track].length - 1) { tram.mode = 'turn'; tram.timer = cfg.turnback; tram.hidden = true; return; }
       tram.mode = 'run'; tram.stop += 1;
@@ -176,7 +178,7 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     for (const tram of trams) {
       step(tram, dt);
       const open = tram.mode === 'dwell' && tram.timer > DOORS_SHUT;
-      tram.doors = Math.max(0, Math.min(1, tram.doors + (open ? dt : -dt) / DOOR_TIME));
+      if (!tram.driven) tram.doors = Math.max(0, Math.min(1, tram.doors + (open ? dt : -dt) / DOOR_TIME));
       if (!tram.hidden) updateSections(tram);
     }
   }
@@ -208,11 +210,31 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     return best;
   }
 
+  /** The vehicle runs on by itself after the player has driven it: it waits at the stop it stands at, otherwise it goes to the next one. */
+  function release(tram) {
+    const list = stops[tram.track], here = list.findIndex((_, i) => Math.abs(frontMark(tram.track, i) - tram.s) < HERE);
+    tram.driven = false;
+    if (here >= 0 && tram.v < 0.1) { tram.stop = here; tram.mode = 'dwell'; tram.timer = cfg.dwell; return; }
+    const stopping = tram.v * tram.v / (2 * cfg.decel), next = list.findIndex((_, i) => frontMark(tram.track, i) > tram.s + stopping);
+    tram.stop = next < 0 ? list.length - 1 : next; tram.mode = 'run';
+  }
+  /** Sends a vehicle that `free(tram)` allows to `away` m before a stop, when none is on its way there. Somebody waits: the line has only a few vehicles. */
+  function summon(track, stopIdx, away, free) {
+    const mark = frontMark(track, stopIdx), s = mark - away;
+    if (s < length || trams.some((t) => !t.hidden && t.track === track && t.s > s - length && t.s < mark + length)) return null;
+    const tram = trams.find((t) => !t.driven && !t.held && free(t));
+    if (!tram) return null;
+    const next = stops[track].findIndex((_, i) => frontMark(track, i) > s + 60);
+    Object.assign(tram, { track, stop: next, s, v: 8, mode: 'run', hidden: false, doors: 0 });
+    updateSections(tram);
+    return tram;
+  }
+
   /** The player's car (null: nothing in the way): the vehicles brake for it when it stands on their track. */
   function setObstacle(x, z) { obstacle.active = x !== null; obstacle.x = x; obstacle.z = z; }
 
   /** The city buses (bus-sim.js): the vehicles wait for one on their track. */
   function setBuses(sim) { busSim = sim; }
 
-  return { trams, update, collide, setObstacle, setBuses, length, middles, bogieAt, tracks, stops };
+  return { trams, update, release, summon, frontMark, limitAt, collide, setObstacle, setBuses, length, middles, bogieAt, tracks, stops };
 }

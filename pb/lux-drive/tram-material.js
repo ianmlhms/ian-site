@@ -9,6 +9,7 @@ const k = (name) => `${KIND[name]}.0`;
 const PANTOGRAPH = 2, FOLD = '3.72';      // its module, and the height (m) from which it folds
 const VERTEX = (vehicles) => `
   attribute vec3 color; attribute vec4 part; attribute float tram; attribute float board; attribute vec2 moved;      // moved: how far the doors are open, how far the pantograph is down
+  uniform float uCab;      // the vehicle whose own cab is not drawn, -1: none (the player sits in a better one)
   uniform mat4 uPlace[${vehicles * MATRICES}];
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; varying float vKind; varying float vRear;
   void main(){
@@ -20,10 +21,11 @@ const VERTEX = (vehicles) => `
     vec4 wp = M * vec4(p, 1.0);
     if (part.y > 0.0) wp = mix(wp, uPlace[at + 1] * vec4(position.x + part.z, position.yz, 1.0), part.y);
     vN = normalize(mat3(M) * normal); vC = color; vWorld = wp.xyz; vRear = step(2.5, part.x); vKind = part.w;
+    bool noCab = abs(tram - uCab) < 0.5 && part.x < 0.5 && position.x > 1.9;
     vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
     if (abs(part.w - ${k('shine')}) < 0.5) mv.xyz *= 1.0 - min(0.35, vDist * 0.02) / max(vDist, 0.1);          // the light on the road lies over the road
     gl_Position = projectionMatrix * mv;
-    if ((abs(part.w - ${k('board')}) < 0.5 && board > 0.5) || (abs(part.w - ${k('boardBack')}) < 0.5 && board < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // the other direction's text
+    if (noCab || (abs(part.w - ${k('board')}) < 0.5 && board > 0.5) || (abs(part.w - ${k('boardBack')}) < 0.5 && board < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // the other direction's text
   }
 `;
 const HEAD = (light) => `
@@ -93,11 +95,11 @@ const GLASS = (light) => `${HEAD(light)}
  *  { solid, glass, places }: `places` is the array of matrices (vehicles x MATRICES) the view fills every frame. */
 export function createTramMaterials(env, vehicles, light = PAINT_LIGHT_GLSL) {
   const places = Array.from({ length: vehicles * MATRICES }, () => new THREE.Matrix4());
-  const uniforms = { ...env.uniforms, uPlace: { value: places } };
+  const uniforms = { ...env.uniforms, uPlace: { value: places }, uCab: { value: -1 } };
   const solid = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX(vehicles), fragmentShader: SOLID(light), side: THREE.DoubleSide });
   const glass = new THREE.ShaderMaterial({
     uniforms, vertexShader: VERTEX(vehicles), fragmentShader: GLASS(light), side: THREE.DoubleSide, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,                     // premultiplied: tinted glass and added light in one draw
   });
-  return { solid, glass, places };
+  return { solid, glass, places, cab: uniforms.uCab };
 }

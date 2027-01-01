@@ -41,10 +41,17 @@ export function createHud() {
     g.stroke();
   }
   // What the player has done already needs no explaining any more.
-  const done = { walked: 0, drove: 0, rode: false, told: 0 };
+  const done = { walked: 0, drove: 0, rode: false, told: 0, inTram: 0, drivenTram: 0 };
   let left = 0,
     note = '';
-  function lesson({ player, touch, near, busy }) {
+  const minutes = (s) => (s < 50 ? t.soon : t.inMinutes(Math.max(1, Math.round(s / 60))));
+  function lesson({ player, touch, near, busy, tram, wait }) {
+    if (player.mode === 'tramcab') {
+      if (done.drivenTram < 7) return touch ? t.howTramTouch : t.howTram;
+      return tram.advice ? t.advice[tram.advice](tram) : '';
+    }
+    if (player.mode === 'tram') return done.inTram < 9 ? t.howRide : '';
+    if (wait) return wait.here ? t.tramHere(wait.to) : wait.seconds < Infinity ? t.tramComes(wait.to, minutes(wait.seconds)) : '';
     if (player.mode === 'car') return done.drove < 60 && !busy ? (touch ? t.howCarTouch : t.howCar) : '';
     if (done.walked < 5) return touch ? t.howWalkTouch : t.howWalk;
     if (!done.rode && !near && done.told < TELL) return t.howEnter;
@@ -89,11 +96,15 @@ export function createHud() {
       left = seconds;
     },
     update(dt, now) {
-      const { player, out, near, road, speed, busy } = now;
+      const { player, out, near, road, speed, busy, tram } = now,
+        cab = player.mode === 'tramcab';
       if (player.mode === 'car') {
         done.rode = true;
         done.drove += Math.abs(speed) * dt;
       } else done.walked += player.speed * dt;
+      if (player.mode === 'tram') done.inTram += dt;
+      if (player.mode === 'tramcab') done.drivenTram += dt;
+      if (now.note) this.tip(t.notes[now.note.key](...(now.note.values || [])), now.note.seconds);
       left -= dt;
       if (words === t.howEnter) done.told += dt;
       const text = left > 0 ? note : out.d > 0 ? t.edge : lesson(now);
@@ -104,12 +115,15 @@ export function createHud() {
         $('tip').hidden = !text;
       }
       $('tip').classList.toggle('alert', left <= 0 && out.d > 0);
-      $('road').textContent = road || t.title;
+      $('road').textContent = tram ? (tram.here ? tram.next : t.nextStop(tram.next, tram.metres)) : road || t.title;
       $('use').hidden = busy || !near;
       if (near) $('useText').textContent = t[near];
-      $('speed').hidden = player.mode !== 'car';
+      $('speed').hidden = player.mode !== 'car' && !cab;
+      $('limit').hidden = !cab;
+      if (cab) $('limit').textContent = Math.round(tram.limit);
       $('hud').classList.toggle('driving', player.mode === 'car');
-      $('km').textContent = Math.round(Math.abs(speed) * 3.6);
+      $('hud').classList.toggle('cab', cab);
+      $('km').textContent = Math.round(Math.abs(cab ? tram.speed : speed) * 3.6);
     },
     map(world, player, ai, land, time, car) {
       drawMap($('map'), world, player, [], 0, ai, land, time);

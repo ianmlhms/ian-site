@@ -361,5 +361,5 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
   }
 
   const stats = () => ({ chunks: chunks.length, built: chunks.filter((c) => c.mesh).length, building: chunks.filter((c) => c.state === 'building').length });
-  return { update, group, stats, chunks, trams: sim.trams, instanced: inst, platformMesh: () => platformMesh };
+  return { update, group, stats, chunks, trams: sim.trams, instanced: inst, cab: materials.cab, platformMesh: () => platformMesh };
 }

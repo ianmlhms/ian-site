@@ -1,4 +1,4 @@
-// The loop of the game and the player, who is on foot or in a car. The world is the one of Lux Roam.
+// The loop of the game and the player, who is on foot, in a car or in the tram. The world is the one of Lux Roam.
 import { t, onLanguage } from './i18n.js';
 import { paintedDay } from '/pb/lux-roam/city.js';
 import { load } from '/pb/lux-roam/world.js';
@@ -16,6 +16,7 @@ import { createFloor } from './floor.js';
 import { createWalk, createOrbit } from './walk.js';
 import { createPerson, loadPerson } from './person.js';
 import { createVehicles } from './vehicles.js';
+import { createRide } from './tram-ride.js';
 import { createDrivers } from './driver.js';
 import { createControls } from './controls.js';
 import { createHouses } from './houses.js';
@@ -97,8 +98,24 @@ const track = land.transport.network.tracks[0],
 const player = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, turn: 0, bumped: 0 };
 // Somebody on foot as the traffic and the scenery see them: they look where the camera looks.
 const walker = { foot: true, x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 0.6, length: 0.6, grounded: false };
+// Somebody in the tram: to everybody else they are a part of it.
+const rider = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 2.6, length: 5, grounded: false };
 const drivers = createDrivers({ scene, env: day.env, body: far, ground: footing, floor, solid: collider.solid, moving: (...at) => vehicles.hit(...at) || moving(...at), inHouse, world });
 const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, onDriver: drivers.add });
+const ride = createRide({
+  scene, world, transport: land.transport, day, player, sound, root: document.body, labels: t,
+  blocked: () => !playing,
+  onUse: () => use(),
+  inWay: (x, z, r, y) => !!ai.collide(x, z, r, y) || !!vehicles.hit(x, z, r, y),
+  free: (x, y, z) => !collider.solid(x, z, 0.4, y) && world.height(x, z, y) < y - 0.3,
+  putDown(place) {
+    Object.assign(player, { mode: 'foot', ...place, speed: 0, vx: 0, vz: 0 });
+    floor.update(player.x, player.z, true);
+    orbit.snap(place.heading);
+    walk.enter(player, { ...player });
+    person.plant(player);
+  },
+});
 await rest();
 const snow = createSnow(scene, day.env, vehicles.model);
 
@@ -133,11 +150,12 @@ const skies = skyMenu(day.env, () => paint(0), {
 
 const follows = () => {
   if (player.mode === 'car') return vehicles.state;
+  if (ride.active) return Object.assign(rider, { x: player.x, y: player.y, z: player.z, heading: player.heading, h: player.heading, speed: player.speed, vx: player.vx, vz: player.vz });
   return Object.assign(walker, { x: player.x, y: player.y + 0.4, z: player.z, heading: orbit.o.yaw, speed: Math.min(player.speed, 3), vx: player.vx, vz: player.vz });
 };
 function surroundings(dt, all = false) {
   const s = follows();
-  land.transport.sim.setObstacle(s.x, s.z);
+  land.transport.sim.setObstacle(ride.active ? null : s.x, s.z);
   land.update(s, dt);
   collider.update(s);
   ai.move(s, dt, elapsed);
@@ -168,7 +186,7 @@ function paint(dt) {
   const menu = !$('menu').hidden;
   if (menu && innerWidth > 720 && innerHeight > 560) camera.setViewOffset(innerWidth, innerHeight, -Math.min(innerWidth * 0.2, 230), 0, innerWidth, innerHeight);
   else if (camera.view?.enabled) camera.clearViewOffset();
-  const view = glide(vehicles.camera(dt, elapsed) || orbit.update(player, dt), dt);
+  const view = glide(vehicles.camera(dt, elapsed) || ride.camera() || orbit.update(player, dt), dt);
   camera.position.set(view.x, view.y, view.z);
   camera.lookAt(view.tx, view.ty, view.tz);
   if (Math.abs(camera.fov - view.fov) > 0.05) {
@@ -182,27 +200,30 @@ function paint(dt) {
   sun.color.setHex(0xffedd5).multiply(tint).multiplyScalar(uShade.value);
   if (day.env.state.night > 0.05) land.furniture.light(camera.position, day.env.uniforms.uPools.value);
   const s = follows(),
-    covered = world.tunnelRoof(s.x, s.z) > s.y + 2;
+    covered = ride.inside || world.tunnelRoof(s.x, s.z) > s.y + 2;
   vehicles.draw(dt, covered);
-  person.show(vehicles.personVisible && !(player.mode === 'foot' && orbit.o.close && !vehicles.busy));
+  person.show(vehicles.personVisible && !ride.active && !(player.mode === 'foot' && orbit.o.close && !vehicles.busy));
   snow.update(renderer, camera, s, dt, { deep: player.mode === 'car' ? 0.6 : 0, covered });
   ai.draw(elapsed, camera.position);
   renderer.render(scene, camera);
 }
 
-const controls = createControls({ view: $('view'), root: document.body, labels: t, onUse: use, onLook: (dx, dy) => (player.mode === 'car' ? vehicles.look(dx, dy) : orbit.look(dx, dy)) });
+const controls = createControls({ view: $('view'), root: document.body, labels: t, onUse: use, onLook: (dx, dy) => (player.mode === 'car' ? vehicles : ride.active ? ride : orbit).look(dx, dy) });
 const pedals = createInput({ root: document.body, onAction: action, labels: t });
 onLanguage(() => {
   pedals.setLabels(t);
+  ride.label();
   controls.label();
 });
 function hands() {
   const touch = playing && controls.touch,
-    car = player.mode === 'car';
+    car = player.mode === 'car',
+    lever = player.mode === 'tramcab';
   pedals.setBlocked(!playing || !car || vehicles.busy);
   controls.block(!playing);
   pedals.showTouchUi(touch && car);
-  controls.show(touch && !car);
+  controls.show(touch && !car && !lever);
+  ride.cab.show(touch && lever);
 }
 function pause(value) {
   playing = !value && ready;
@@ -212,6 +233,7 @@ function pause(value) {
   if (value) {
     sound.update(0, vehicles.state, { throttle: 0 }, 0, false);
     hearStreet(0);
+    ride.hush();
     if (ready) paint(0);
   } else {
     document.activeElement?.blur();
@@ -223,8 +245,12 @@ function pause(value) {
 /** The one button: get in or out. */
 function use() {
   if (!playing || vehicles.busy) return;
-  const answer = vehicles.use();
-  if (answer) hud.tip(t[answer], 2.4);
+  // A tram with open doors comes before a car beside it.
+  if (ride.near()) ride.use();
+  else if (!ride.active) {
+    const answer = vehicles.use();
+    if (answer) hud.tip(t[answer], 2.4);
+  }
   hands();
 }
 function action(key) {
@@ -236,12 +262,12 @@ function action(key) {
   if (key === 'map') openAtlas();
   if (!playing) return;
   if (key === 'time' || key === 'weather') skies.toggle();
-  if (key === 'camera') player.mode === 'car' ? vehicles.nextCamera() : orbit.snap(player.heading);
+  if (key === 'camera') player.mode === 'car' ? vehicles.nextCamera() : ride.active ? ride.nextCamera() : orbit.snap(player.heading);
   if (key === 'reset') back();
 }
 // Back to the nearest road, for whoever is lost.
 function back() {
-  if (vehicles.busy) return;
+  if (vehicles.busy || ride.active) return;
   const { x, y, z } = player;
   if (player.mode === 'car') vehicles.reset();
   else {
@@ -256,6 +282,7 @@ function back() {
 /** The player on foot at a place, with everything around it loaded. */
 function put(place) {
   tries = 2;
+  ride.stop();
   vehicles.stop();
   drivers.clear();
   Object.assign(player, { mode: 'foot', x: place.x, y: place.y ?? world.height(place.x, place.z), z: place.z, heading: place.heading, speed: 0, vx: 0, vz: 0 });
@@ -326,6 +353,8 @@ function advance(dt, draw = true, hand = null) {
   if (player.mode === 'car') {
     drive = vehicles.update(dt, hand || pedals.read(), out, area.hold(out));
     if (drive.answer) hud.tip(t[drive.answer], 2.4);
+  } else if (ride.active) {
+    ride.update(dt, player.mode === 'tram' ? hand || controls.read(dt) : null);
   } else {
     const input = hand || controls.read(dt);
     if (!vehicles.step(dt)) {
@@ -341,7 +370,7 @@ function advance(dt, draw = true, hand = null) {
   }
   drivers.update(dt, player);
   surroundings(dt);
-  hud.update(dt, { player, out, near: vehicles.near(), touch: controls.touch, road: street(), speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
+  hud.update(dt, { player, out, near: ride.near() || (ride.active ? null : vehicles.near()), tram: ride.info(), wait: player.mode === 'foot' ? ride.waiting(dt) : null, note: ride.note(), touch: controls.touch, road: street(), speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
   if (mode !== player.mode + vehicles.busy + controls.touch) {
     mode = player.mode + vehicles.busy + controls.touch;
     hands();
@@ -354,6 +383,7 @@ function advance(dt, draw = true, hand = null) {
   const { night, rain } = day.env.state;
   sound.update(dt, vehicles.state, drive || { throttle: 0 }, rain || 0, player.mode === 'car');
   hearStreet(dt, night > 0.5, rain || 0);
+  ride.sound(dt, { rain: rain || 0, muted: sound.muted });
   paint(dt);
 }
 let mode = '',
@@ -453,7 +483,7 @@ requestAnimationFrame(warmup);
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('test'))
   window.stad = {
-    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, sound, streetSound, SPOTS, inHouse, drivers,
+    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, sound, streetSound, ride, SPOTS, inHouse, drivers,
     advance, put, begin, paint, pause, use, action, surroundings,
     setManual(value) {
       manual = value;

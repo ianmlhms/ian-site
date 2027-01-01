@@ -38,6 +38,26 @@ summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
 #walkControls .runButton small { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: #fff7e0; }
 #walkControls .runButton svg { width: 30px; height: 30px; }
 #walkControls .runButton[aria-pressed='true'] { background: #4fb870cc; }
+#limit {
+  display: grid; place-items: center; width: 42px; height: 42px; margin-right: 10px; border: 5px solid #c8372d; border-radius: 50%;
+  background: #fff; color: #17222b; font: 800 16px/1 inherit; font-style: normal;
+}
+#limit[hidden] { display: none; }
+#cabControls { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+#cabControls[hidden] { display: none; }
+#cabControls * { user-select: none; -webkit-user-select: none; }
+#cabControls .left, #cabControls .lever { position: absolute; bottom: calc(34px + var(--safe-b)); display: flex; gap: 14px; align-items: center; }
+#cabControls .left { left: calc(30px + var(--safe-l)); }
+#cabControls .lever { right: calc(30px + var(--safe-r)); flex-direction: column; gap: 8px; }
+#cabControls button {
+  width: 96px; height: 88px; flex-direction: column; border-radius: 22px; background: #10201aa6; border: 2px solid #fff7e04d; pointer-events: auto; touch-action: none;
+}
+#cabControls button:active { background: #4fb870cc; }
+#cabControls svg { width: 34px; height: 34px; }
+#cabControls small { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: #fff7e0; }
+#cabControls output { min-width: 56px; padding: 5px 0; border-radius: 12px; text-align: center; font-size: 20px; font-weight: 800; color: #fff; background: #10201acc; }
+#cabControls output[data-way='1'] { background: #2f8f55; }
+#cabControls output[data-way='-1'] { background: #b9542c; }
 @media (pointer: coarse) {
   #use { bottom: calc(40px + var(--safe-b)); padding: 20px 30px; font-size: 20px; }
   #use kbd { display: none; }
