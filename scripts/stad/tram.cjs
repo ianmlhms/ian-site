@@ -1,7 +1,8 @@
 // Ride the tram, then drive it, as a player does it: with keys, and on glass. HOST, CHROME and NODE_PATH as the other tests.
 // node scripts/stad/tram.cjs [ride|drive|touch]
 const { chromium } = require('playwright');
-const only = process.argv[2];
+const only = process.argv[2],
+  STOPS = Number(process.env.STOPS) || 3; // on the lever, from Hamilius towards the stadium
 let bad = 0;
 const check = (ok, what) => {
   console.log(ok ? 'ok  ' : 'BAD ', what);
@@ -84,20 +85,26 @@ async function drive(browser) {
   await page.waitForFunction(() => stad.player.mode === 'tramcab', null, { timeout: 30000 });
   check(true, 'in the cab');
   // Whoever does what the tip says gets to the next stop.
-  const shift = await page.evaluate(async () => {
+  const shift = await page.evaluate(async (wanted) => {
     const { ride } = stad,
       key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })),
       tap = (code) => (key('keydown', code), key('keyup', code)),
       said = new Set();
+    const waits = [];
+    let waited = 0;
     let stops = 0,
       fast = 0,
       last = '';
-    for (let n = 0; n < 30 * 420 && stops < 3; n++) {
+    for (let n = 0; n < 30 * 140 * wanted && stops < wanted; n++) {
       stad.advance(1 / 30, n % 30 === 0);
       if (n % 20 === 0) await new Promise((done) => setTimeout(done));
       const s = ride.cab.state,
         advice = ride.cab.advice();
       if (advice) said.add(advice);
+      // Somebody in the way for long, and where.
+      if (advice === 'ringBell') waited++;
+      else waited = 0;
+      if (waited === 30 * 20) waits.push([ride.info().next, Math.round(stad.player.x), Math.round(stad.player.z)].join(' '));
       fast = Math.max(fast, s.v * 3.6 - s.limitKmh);
       if (n % 5) continue;
       if (advice === 'shutDoors' && last !== advice) tap('KeyD');
@@ -114,9 +121,9 @@ async function drive(browser) {
     }
     const marks = ride.cab.summary;
     await run(3);
-    return { stops, fast, said: [...said], perfect: marks.perfectStops, missed: marks.missedStops, at: ride.info(), calls: stad.renderer.info.render.calls, triangles: stad.renderer.info.render.triangles };
-  });
-  check(shift.stops === 3 && !shift.missed, 'three stops: ' + JSON.stringify(shift));
+    return { stops, waits, fast, said: [...said], perfect: marks.perfectStops, missed: marks.missedStops, at: ride.info(), calls: stad.renderer.info.render.calls, triangles: stad.renderer.info.render.triangles };
+  }, STOPS);
+  check(shift.stops === STOPS && !shift.missed, STOPS + ' stops: ' + JSON.stringify(shift));
   const out = await page.evaluate(async () => {
     const tram = stad.ride.tram,
       key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyS', bubbles: true }));
