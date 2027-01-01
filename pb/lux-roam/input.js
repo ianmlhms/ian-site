@@ -75,6 +75,7 @@ export function createInput({ root, onAction, labels = {} }) {
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     // a long press must not open the iOS context menu / selection loupe on a control
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });   // an iPad otherwise selects the symbol on a long press
   };
   bindPointer(pad, 'steer');
   for (const b of ui.querySelectorAll('.tbtn')) bindPointer(b, b.dataset.btn);

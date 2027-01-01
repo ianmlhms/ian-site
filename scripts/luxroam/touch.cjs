@@ -32,10 +32,12 @@ fs.mkdirSync(dir, { recursive: true });
       const page = await p.evaluate(() => {
         const pinch = new Event('gesturestart', { bubbles: true, cancelable: true });
         document.querySelector('#touchControls .tbtn').dispatchEvent(pinch);
+        const press = new Event('touchstart', { bubbles: true, cancelable: true });
+        document.querySelector('#touchControls .tbtn i').dispatchEvent(press);
         const sign = getComputedStyle(document.querySelector('#touchControls .tbtn i'));
-        return { zoom: getComputedStyle(document.documentElement).touchAction, pinch: pinch.defaultPrevented, select: sign.userSelect || sign.webkitUserSelect };
+        return { zoom: getComputedStyle(document.documentElement).touchAction, pinch: pinch.defaultPrevented, press: press.defaultPrevented, select: sign.userSelect || sign.webkitUserSelect };
       });
-      assert.deepEqual(page, { zoom: 'pan-x pan-y', pinch: true, select: 'none' }, 'the page can zoom or a pedal can be selected');
+      assert.deepEqual(page, { zoom: 'pan-x pan-y', pinch: true, press: true, select: 'none' }, 'the page can zoom or a pedal can be selected');
       await p.waitForFunction(() => window.roam?.land.tiles.size > 4);
       assert.equal(await p.locator('#drive').textContent(), 'Start driving');
       await p.screenshot({ path: dir + '/menu-' + width + '.png' });
