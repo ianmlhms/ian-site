@@ -599,7 +599,7 @@ window.TS = window.TS || {};
     vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.25) * mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.1, 0.7, l));
     // no neon lawns: a strong green or yellow-green is calmed towards olive
-    float neon = smoothstep(0.55, 0.9, (c.g - c.b) / max(c.g, 0.01)) * smoothstep(-0.11, 0.02, c.g - c.r) * smoothstep(0.12, 0.35, c.g);
+    float neon = smoothstep(0.55, 0.9, (c.g - c.b) / max(c.g, 0.01)) * smoothstep(-0.11, 0.02, c.g - c.r) * smoothstep(0.45, 0.75, c.g);
     c = mix(c, mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.55) * vec3(0.93, 0.9, 0.92), neon);
     gl_FragColor.rgb = mix(gl_FragColor.rgb, c, smoothstep(4.0, 9.0, vFogDepth));
   }
