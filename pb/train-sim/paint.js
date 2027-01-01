@@ -99,7 +99,7 @@
     for (let k = 0; k < rows; k++) {
       const n = Math.max(1, Math.round(w / (rh * (1.6 + rnd() * 0.9)))); const bw = w / n; const shift = (k % 2) * bw * 0.5;
       for (let i = 0; i < n; i++) {
-        const t = rnd() - 0.5; ctx.fillStyle = (t > 0 ? 'rgba(255,246,224,' : 'rgba(44,34,20,') + (Math.abs(t) * 0.34).toFixed(3) + ')';
+        const t = rnd() - 0.5; ctx.fillStyle = (t > 0 ? 'rgba(255,246,224,' : 'rgba(44,34,20,') + (Math.abs(t) * 0.26).toFixed(3) + ')';
         [i * bw + shift, i * bw + shift - w].forEach((x) => ctx.fillRect(x, k * rh, bw - 1, rh - 1));
         ctx.fillStyle = 'rgba(50,40,26,0.2)'; ctx.fillRect((i * bw + shift) % w, k * rh, 1, rh);
       }
@@ -147,7 +147,7 @@
     vec3 paintTone(vec2 q, bool up) {
       vec4 near = texture2D(uPaint, q * 0.9); vec4 far = texture2D(uPaint, q * 0.023 + 0.3);
       float run = up ? 0.0 : smoothstep(0.5, 0.78, texture2D(uPaint, vec2(q.x * 0.31, q.y * 0.017)).r);
-      return (1.0 + 0.2 * (far.r - 0.5) + 0.26 * (far.b - 0.5) + 0.14 * (near.g - 0.5) + 0.06 * (near.r - 0.5) - 0.15 * run) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.03), far.b);
+      return (1.0 + 0.2 * (far.r - 0.5) + 0.26 * (far.b - 0.5) + 0.14 * (near.g - 0.5) + 0.06 * (near.r - 0.5) - 0.1 * run) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.03), far.b);
     }`;
 
   /* the materials of infra.js live as long as the page: a change of quality compiles them again */

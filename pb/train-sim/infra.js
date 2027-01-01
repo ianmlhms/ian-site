@@ -96,10 +96,8 @@
   const tex = {
     ballast: () => canvasTex('ballast', 512, 512, (c, w, h) => TS.paint.stones(c, w, h, 7)),
     concrete: () => canvasTex('concrete', 256, 256, (c, w, h) => {
-      // one formwork panel: soft stains, a joint round it, the four holes of the ties
-      speckle(c, w, h, '#a4a29d', 60, 2600, 2);
-      const rnd = mulberry(31);
-      for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(66,62,54,' + (0.03 + rnd() * 0.05).toFixed(3) + ')'; c.fillRect(rnd() * w, 0, 4 + rnd() * 22, h); }
+      // one formwork panel: a joint round it, the four holes of the ties
+      speckle(c, w, h, '#b3b1ac', 40, 2200, 2);
       c.fillStyle = 'rgba(48,46,42,0.5)'; c.fillRect(0, 0, w, 2); c.fillRect(0, 0, 2, h);
       c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, 2, w, 1); c.fillRect(2, 0, 1, h);
       [0.25, 0.75].forEach((u) => [0.25, 0.75].forEach((v) => { c.fillStyle = 'rgba(50,48,44,0.55)'; c.beginPath(); c.arc(u * w, v * h, 2.6, 0, 6.3); c.fill(); }));
@@ -114,23 +112,7 @@
       [0.25, 0.75].forEach((u) => { c.fillStyle = 'rgba(40,37,33,0.4)'; c.fillRect(u * w - 4, 14, 8, 5); c.fillRect(u * w - 4, h - 16, 8, 5); });
     }),
     asphalt: () => canvasTex('asphalt', 256, 256, (c, w, h) => speckle(c, w, h, '#4b4d50', 110, 4200, 3)),
-    stone: () => canvasTex('stone', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#b59f7c', 60, 2000, 5);
-      c.strokeStyle = 'rgba(70,56,38,0.35)';
-      c.lineWidth = 2;
-      for (let y = 0; y < h; y += 32) {
-        c.beginPath();
-        c.moveTo(0, y);
-        c.lineTo(w, y);
-        c.stroke();
-        for (let x = (y / 32) % 2 ? 0 : 32; x < w; x += 64) {
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(x, y + 32);
-          c.stroke();
-        }
-      }
-    }),
+    stone: () => canvasTex('stone', 256, 256, (c, w, h) => TS.paint.masonry(c, w, h, '#b3ab99', 26, mulberry(17))),
     slate: () => canvasTex('slate', 128, 128, (c, w, h) => {
       c.fillStyle = '#4c5159';
       c.fillRect(0, 0, w, h);
@@ -907,8 +889,8 @@
   const WING_ABOVE_GROUND = 0.5;
   const WING_MIN_TOP = 1.5;
   function addPortalWings(track, concrete, s, dirOut, C) {
-    const color = col('#a9a69f');
-    const coping = col('#c3c0b8');
+    const color = col(PORTAL_STONE);
+    const coping = col('#fbf7ec');
     const hw = RT_R + 6.9;      // the half width of the portal face wall (railPortalGeometry)
     [-1, 1].forEach((sd) => {
       const base = [];
@@ -939,6 +921,7 @@
       concrete.quad(face(e, -1, base[e].foot), face(e, 1, base[e].foot), face(e, 1, base[e].top), face(e, -1, base[e].top), [te[0], 0, te[1]], color);
     });
   }
+  const PORTAL_STONE = '#ece6d8';
   function addRailPortal(ctx, s, entry, C) {
     const { track, sets, env } = ctx;
     const f = track.frameAt(s);
@@ -946,11 +929,17 @@
     const yaw = entry ? -th : -th + Math.PI;
     const { wallGeo, ringGeo } = railPortalGeometry(env);
     const m = new T.Matrix4().compose(new T.Vector3(f.pos.x + f.right.x * C, f.pos.y, f.pos.z + f.right.z * C), new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0)), new T.Vector3(1, 1, 1));
-    const concrete = sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
-    concrete.geom(wallGeo, m, col('#b4b1aa'), 0.2);
     const stone = sets.get('stone', () => M.tex('stone', tex.stone()), true);
-    stone.geom(ringGeo, m, col('#e6dcc4'), 0.25);
-    addPortalWings(track, concrete, s, entry ? -1 : 1, C);
+    stone.geom(wallGeo, m, col(PORTAL_STONE), 0.3);
+    stone.geom(ringGeo, m, col('#fbf7ec'), 0.12);
+    // cornice, coping, two pilasters and the keystone (portal frame: x across, z = 0 the face, +z out of the hill)
+    const block = (x, y, z, w, h, d, c) => { const p = new T.Vector3(x, y, z).applyMatrix4(m); stone.box(p.x, p.y, p.z, w, h, d, col(c), yaw); };
+    const hw = RT_R + 6.9;
+    block(0, 11.75, -0.9, 2 * hw + 0.5, 0.5, 2.6, '#fbf7ec');
+    block(0, 9.9, 0.1, 2 * hw, 0.35, 0.34, '#fbf7ec');
+    [-1, 1].forEach((sd) => block(sd * (RT_R + 2.3), (9.8 + FORM_Y) / 2, 0.1, 1.3, 9.8 - FORM_Y, 0.36, '#efe3c8'));
+    block(0, RT_CY + RT_R + 0.75, 0.3, 0.8, 1.5, 0.5, '#fbf7ec');
+    addPortalWings(track, stone, s, entry ? -1 : 1, C);
     const glow = sets.get('glow', M.glow);
     const lamp = posAt(track, s + (entry ? -0.2 : 0.2), C, RT_CY + RT_R + 0.9);
     glow.box(lamp[0], lamp[1], lamp[2], 0.3, 0.3, 0.3, col('#ffe9b0'));
@@ -1435,7 +1424,7 @@
     const { wallGeo, ringGeo } = portalGeometry(env);
     const m = new T.Matrix4().compose(f.pos.clone(), new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0)), new T.Vector3(1, 1, 1));
     const concrete = sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
-    concrete.geom(wallGeo, m, col('#b4b1aa'), 0.2);
+    concrete.geom(wallGeo, m, col('#d6d4ce'), 0.2);
     const stone = sets.get('stone', () => M.tex('stone', tex.stone()), true);
     stone.geom(ringGeo, m, col('#e6dcc4'), 0.25);
     // wing walls
@@ -1525,7 +1514,10 @@
     } else {
       const body = br.kind === 'viaduct' ? stone : sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
       sweep(body, frames, [[lo, -0.5], [hi, -0.5], [hi, -1.7], [lo, -1.7]], br.kind === 'viaduct' ? [col('#f0e6cf')] : [col('#c9c6bf')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });
-      [[lo - 0.05, lo + 0.28], [hi - 0.28, hi + 0.05]].forEach(([l, r]) => sweep(body, frames, [[l, 0.6], [r, 0.6], [r, -0.5], [l, -0.5]], [col('#efe3c8')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 }));
+      [[lo - 0.05, lo + 0.28], [hi - 0.28, hi + 0.05]].forEach(([l, r]) => {
+        sweep(body, frames, [[l, 0.55], [r, 0.55], [r, -0.5], [l, -0.5]], [col(br.kind === 'viaduct' ? '#efe3c8' : '#d8d8d6')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });
+        sweep(body, frames, [[l - 0.05, 0.66], [r + 0.05, 0.66], [r + 0.05, 0.55], [l - 0.05, 0.55]], [col('#fbf9f4')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });   // coping
+      });
       addBridgePiers(ctx, br, half, { lo, hi });
     }
   }

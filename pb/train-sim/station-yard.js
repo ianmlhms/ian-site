@@ -195,6 +195,9 @@
     const mainLat = (z) => (track.second ? track.second.lat(patch.sMid - z) : 0);
     const free = (x, z) => {
       if (Math.abs(x) < MAIN_CLEAR || Math.abs(x - mainLat(z)) < MAIN_CLEAR - 1.4) return false;
+      // where the ground climbs or falls away (a tunnel hill, a river) the real tracks are in a cutting or on a bridge that the terrain does not have
+      const w = world(x, z); const rise = track.terrainHeightAt(w.x, w.z) - w.form;
+      if (rise > 0.9 || rise < -0.9 || [-35, 0, 35].some((d) => track.inTunnel && track.inTunnel(patch.sMid - z + d))) return false;
       return Math.abs(z) > THROAT_Z || Math.abs(x) > (x * side > 0 ? clear.near : clear.far);
     };
     const rings = platforms ? (data.platforms || []).filter((p) => p.ring && p.ring.length > 2 && p.ring.every((q) => q[0] * side < 0) && p.ring.some((q) => Math.abs(q[0]) > clear.far + 2.5))
