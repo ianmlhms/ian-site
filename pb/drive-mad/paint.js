@@ -35,8 +35,10 @@ function profile(points,d,bevel=.05,curve=false){
   g.translate(0,0,-(d-bevel*2)/2);return curve?g:g;
 }
 
+/* workspaces of the kits: used again and again, a level has over a million numbers */
+const pool=[];
 class Kit{
-  constructor(){this.p=[];this.n=[];this.c=[];}
+  constructor(){this.v=null;this.len=0;}
   /* o: x y z, rx ry rz, sx sy sz or s, shade = how much darker the bottom is, jitter, flat */
   add(geo,color,o={}){
     const g=geo.index?geo.toNonIndexed():geo;
@@ -47,12 +49,15 @@ class Kit{
     const P=g.attributes.position,N=g.attributes.normal;g.computeBoundingBox();
     const y0=g.boundingBox.min.y,hh=Math.max(.001,g.boundingBox.max.y-y0),shade=o.shade??.22,j=o.jitter??.05,k=1+(rnd()-.5)*j*2;
     const top=o.top?new T.Color(o.top):null;col.set(color);const r=col.r,gg=col.g,b=col.b;
-    for(let i=0;i<P.count;i++){
+    this.v=this.v||pool.pop()||new Float32Array(9*20000);
+    if(this.len+P.count*9>this.v.length){const w=new Float32Array(Math.max(this.v.length*2,this.len+P.count*9));w.set(this.v);this.v=w;}
+    const V=this.v;let at=this.len;this.len+=P.count*9;
+    for(let i=0;i<P.count;i++,at+=9){
       v3.fromBufferAttribute(P,i);const t=(v3.y-y0)/hh;
-      const f=k*(1-shade+shade*1.35*t);v3.applyMatrix4(m4);this.p.push(v3.x,v3.y,v3.z);
-      v3.fromBufferAttribute(N,i).applyMatrix3(n3).normalize();this.n.push(v3.x,v3.y,v3.z);
+      const f=k*(1-shade+shade*1.35*t);v3.applyMatrix4(m4);V[at]=v3.x;V[at+1]=v3.y;V[at+2]=v3.z;
+      v3.fromBufferAttribute(N,i).applyMatrix3(n3).normalize();V[at+3]=v3.x;V[at+4]=v3.y;V[at+5]=v3.z;
       const u=top?Math.max(0,t*1.6-.6):0;
-      this.c.push((top?r+(top.r-r)*u:r)*f,(top?gg+(top.g-gg)*u:gg)*f,(top?b+(top.b-b)*u:b)*f);
+      V[at+6]=(top?r+(top.r-r)*u:r)*f;V[at+7]=(top?gg+(top.g-gg)*u:gg)*f;V[at+8]=(top?b+(top.b-b)*u:b)*f;
     }
     if(g!==geo)g.dispose();geo.dispose();return this;
   }
@@ -77,11 +82,12 @@ class Kit{
   at(x,y,z,ry=0,s=1,rz=0){this.base=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,ry,rz)),new T.Vector3(s,s,s));return this;}
   end(){this.base=null;return this;}
   geometry(){
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
-    this.p=this.n=this.c=[];return g;
+    const g=new T.BufferGeometry(),n=this.len/9,V=this.v;
+    ['position','normal','color'].forEach((name,k)=>{const a=new Float32Array(n*3);for(let i=0,s=k*3,d=0;i<n;i++,s+=9){a[d++]=V[s];a[d++]=V[s+1];a[d++]=V[s+2];}g.setAttribute(name,new T.BufferAttribute(a,3));});
+    if(V)pool.push(V);this.v=null;this.len=0;return g;
   }
   mesh(material=paintMat(),shadow=true){const m=new T.Mesh(this.geometry(),material);m.castShadow=m.receiveShadow=shadow;return m;}
-  get empty(){return!this.p.length;}
+  get empty(){return!this.len;}
 }
 const paintMat=()=>mats.paint||(mats.paint=new T.MeshLambertMaterial({vertexColors:true}));
 const metalMat=()=>mats.metal||(mats.metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.35,envMapIntensity:.9}));
@@ -90,7 +96,7 @@ const glowMat=()=>mats.glow||(mats.glow=new T.MeshBasicMaterial({vertexColors:tr
 /* ---- painted textures ---- */
 function canvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c;}
 function texture(w,h,draw,o={}){
-  const t=new T.CanvasTexture(canvas(w,h,draw));t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
+  const t=new T.CanvasTexture(canvas(w,h,draw));t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.onUpdate=()=>{t.image.width=t.image.height=0;};   // once it is on the graphics chip the canvas is only memory (Safari keeps it for long)
   if(o.repeat!==false)t.wrapS=T.RepeatWrapping,t.wrapT=o.clampT?T.ClampToEdgeWrapping:T.RepeatWrapping;return t;
 }
 const mix=(a,b,t)=>'#'+new T.Color(a).lerp(new T.Color(b),t).getHexString();

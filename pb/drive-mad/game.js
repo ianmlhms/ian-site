@@ -51,12 +51,15 @@ let mode='menu',sim=null,level=LEVELS[0],view=null,carView=null,ghostView=null,b
 const keys={gas:false,brake:false,back:false,fwd:false};
 const dispose=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();const ms=Array.isArray(m.material)?m.material:m.material?[m.material]:[];for(const x of ms)if(x!==P.paintMat()&&x!==P.metalMat()&&x!==P.glowMat()){if(x.map)x.map.dispose();x.dispose();}});
 
+function freeArray(){this.array=null;}
 /* builds the picture of a level; a new attempt at the same level keeps it */
 function buildView(){
-  if(view){scene.remove(view.root);dispose(view.root);backScene.remove(view.back.group);view.back.dispose();}
-  const world=WORLDS[level.world].id,L=window.DriveMadBackdrop.LOOKS[world],root=new T.Group();
-  const back=window.DriveMadBackdrop.create(world,low()),land=window.DriveMadLand.buildLand(sim,world,L,low()),water=window.DriveMadLand.buildWater(land.waters,L),props=window.DriveMadProps.build(sim,world,land,low()),decor=window.DriveMadDecor.build(sim,world,L,land,low());
-  backScene.add(back.group);root.add(land.group,water.group,props.group,decor.group);scene.add(root);
+  const world=WORLDS[level.world].id,same=view&&view.world===world&&view.quality===gfx();
+  if(view){scene.remove(view.root);dispose(view.root);if(!same){backScene.remove(view.back.group);view.back.dispose();}}
+  const L=window.DriveMadBackdrop.LOOKS[world],root=new T.Group();
+  const back=same?view.back:window.DriveMadBackdrop.create(world,low()),land=window.DriveMadLand.buildLand(sim,world,L,low()),water=window.DriveMadLand.buildWater(land.waters,L),props=window.DriveMadProps.build(sim,world,land,low()),decor=window.DriveMadDecor.build(sim,world,L,land,low());
+  backScene.add(back.group);for(const g of [land.group,decor.group])g.traverse(m=>{if(m.geometry){m.geometry.computeBoundingSphere();for(const a of [m.geometry.index,...Object.values(m.geometry.attributes)])if(a)a.onUpload(freeArray);}});   // never changes again: no second copy beside the one on the graphics chip
+  root.add(land.group,water.group,props.group,decor.group);scene.add(root);
   scene.fog=new T.Fog(L.fog,L.fogNear+22,L.fogFar+22);hemi.color.set(L.hemi[0]);hemi.groundColor.set(L.hemi[1]);hemi.intensity=L.hemi[2];sun.color.set(L.key[0]);sun.intensity=L.key[1];renderer.toneMappingExposure=L.exposure;
   view={root,back,land,water,props,decor,L,world,level,quality:gfx()};
 }
