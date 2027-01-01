@@ -12,13 +12,15 @@
  *     TS.stationStyles.register('Roodt-Syr', { wall: '#e9e3cf', ... })
  * style = { wall, trim, plinth: { h, col }, groundY: patch height of the visible ground (default: lowest LOD2 point), band: col | null, roof: 'slate' | 'tile' | 'flat' | 'zinc', fascia: col, floorH, bayM,
  *           win: { w, h, kind: 'rect' | 'arch', frame, shutter, sill, ground: bool }, gableWin: 'round' | null, doors: [{ z (front/back faces) | x (end faces), w, h, col, glass, face: 'front' | 'back' | 'end' }],
+ *           bays: (face) => null | { windows: [z], doors: [door], y, w, h, plinth } (openings at given places of one wall),
  *           skipFaces: (face) => bool, mapWall: (ring) => ring (a wall face moved / reshaped before it is drawn: new array, never mutate), mapGround: ([x, z]) => [x, z] (the same move for the plinth skirt), canopyRoof: (ring, yMean) => bool (a roof face that is a platform canopy: light sheet metal, visible from below), extras: (api) => void, wallFor: (face) => colour | null (own plaster colour of one face, e.g. a white wing of a stone building), hidden: bool (draw nothing: the station model replaces it) } */
 (function () {
   'use strict';
   const TS = (window.TS = window.TS || {});
   const styles = new Map();
   const PXM = 28;                    // texture pixels per metre of a wall face
-  const MAX_TEX = 1024;
+  const MAX_TEX_W = 2040;            // one face never wider than an atlas page
+  const MAX_TEX_H = 1024;
   const MIN_FACE = 0.8;              // faces smaller than this get no texture
   const FLOOR_H = 3.3;
   const ROOF_TINT_BOOST = 1.5;       // linear multiplier of a style's roof tint
@@ -79,27 +81,38 @@
   }
 
   /* ---- paint one face */
+  const faceSize = (face) => [Math.max(8, Math.min(MAX_TEX_W, Math.round(face.width * PXM))), Math.max(8, Math.min(MAX_TEX_H, Math.round(Math.max(0.5, face.ymax - face.ymin) * PXM)))];
   function paintFace(face, st, seed, doors) {
     const w = face.width; const h = Math.max(0.5, face.ymax - face.ymin);
-    const px = Math.max(8, Math.min(MAX_TEX, Math.round(w * PXM))); const py = Math.max(8, Math.min(MAX_TEX, Math.round(h * PXM)));
+    const [px, py] = faceSize(face);
     const sx = px / w; const sy = py / h;
     const c = document.createElement('canvas'); c.width = px; c.height = py;
     const g = c.getContext('2d');
-    const r = mulberry(seed);
+    let r = mulberry(seed);
+    const bays = st.bays && st.bays(face);           // style.bays(face) -> { windows: [patch z], doors: [door], y, w, h, plinth }: openings at given places instead of the regular rhythm
+    const Y = (y) => (face.ymax - y) * sy;                      // patch y -> canvas y
     const copper = st.copperAbove !== undefined && face.ymin > st.copperAbove - 3;
     g.fillStyle = copper ? (st.copperTint || '#5f9d8a') : ((st.wallFor && st.wallFor(face)) || st.wall); g.fillRect(0, 0, px, py);
     if (copper) { for (let i = 0; i < px * py / 90; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(20,50,40,0.12)'; g.fillRect(r() * px, r() * py, 1 + r() * 2, 2 + r() * 6); } return c; }
-    for (let i = 0; i < (px * py) / 220; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(70,60,40,0.06)'; g.fillRect(r() * px, r() * py, 1 + r() * 3, 1 + r() * 3); }
+    for (let i = 0; i < (px * py) / 220; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(70,60,40,0.06)'; g.fillRect(r() * px, r() * py, 1 + r(), 1 + r()); }
     if (st.boards) { for (let x = 0; x < px; x += 0.24 * sx) { g.fillStyle = 'rgba(70,58,40,' + (0.1 + r() * 0.14) + ')'; g.fillRect(x, 0, 1.5, py); } for (let i = 0; i < px * py / 900; i++) { g.fillStyle = 'rgba(60,60,60,' + (0.1 + r() * 0.2) + ')'; g.fillRect(r() * px, r() * py, 2 + r() * 3, 8 + r() * 30); } }
     if (st.stone && !(st.wallFor && st.wallFor(face))) { const ch = 0.32 * sx; for (let y = 0, row = 0; y < py; y += ch, row++) { for (let x = -(row % 2) * ch; x < px; x += ch * (1.4 + r())) { const f = 0.85 + r() * 0.3; g.fillStyle = 'rgba(' + (r() > 0.5 ? '255,235,190' : '60,40,20') + ',' + (0.05 + r() * 0.1) * f + ')'; g.fillRect(x + 1, y + 1, ch * 1.3, ch - 2); } g.fillStyle = 'rgba(60,45,30,0.25)'; g.fillRect(0, y, px, 1); } }
-    if (st.stain !== false && !st.boards && !(st.stone && !(st.wallFor && st.wallFor(face)))) for (let i = 0; i < Math.max(2, Math.round(w / 3)); i++) { g.fillStyle = 'rgba(80,70,50,' + (0.03 + r() * 0.05) + ')'; g.fillRect(r() * px, 0, 6 + r() * 26, (0.25 + r() * 0.5) * py); }
-    const Y = (y) => (face.ymax - y) * sy;                      // patch y -> canvas y
+    // what the rain leaves: thin runs that fade out downwards (the large soft patches come from TS.paint.wall)
+    if (!bays && st.stain !== false && !st.boards && !(st.stone && !(st.wallFor && st.wallFor(face)))) for (let i = 0; i < Math.round(w * 0.7); i++) {
+      const x = r() * px; const y0 = Y(face.eave); const len = (0.15 + r() * 0.35) * py; const run = g.createLinearGradient(0, y0, 0, y0 + len);
+      run.addColorStop(0, 'rgba(74,64,46,' + (0.05 + r() * 0.09).toFixed(3) + ')'); run.addColorStop(1, 'rgba(74,64,46,0)');
+      g.fillStyle = run; g.fillRect(x, y0, 2 + r() * 7, len);
+    }
     const poly = face.ring.map((p) => [(p[0] * face.hx + p[2] * face.hz - face.pmin) * sx, Y(p[1])]);
-    const plinthH = st.plinth ? st.plinth.h : 0.6;
+    const plinthH = bays ? bays.plinth : st.plinth ? st.plinth.h : 0.6;
     // style.groundY: patch height of the visible ground at the facade; the LOD2 part below it (a building sunk into a slope) is painted as plinth stone
     const base = st.groundY !== undefined ? clamp(st.groundY, face.ymin, face.ymax - 1) : face.ymin;
     const plinthTop = base + plinthH;
-    if (plinthTop > face.ymin) { g.fillStyle = st.plinth ? st.plinth.col : '#8e887a'; g.fillRect(0, Y(plinthTop), px, (plinthTop - face.ymin) * sy + 2); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, Y(plinthTop), px, 2); }
+    if (plinthTop > face.ymin) { g.fillStyle = st.plinth ? st.plinth.col : '#8e887a'; g.fillRect(0, Y(plinthTop), px, (plinthTop - face.ymin) * sy + 2); 
+      const rows = Math.max(1, Math.round((plinthTop - face.ymin) / 0.32)); const rh = ((plinthTop - face.ymin) * sy) / rows;
+      for (let k = 0; k < rows; k++) for (let x = -(k % 2) * 0.35 * sx; x < px; x += 0.7 * sx) { g.fillStyle = r() > 0.5 ? 'rgba(255,248,230,' + (r() * 0.12).toFixed(3) + ')' : 'rgba(30,24,16,' + (r() * 0.14).toFixed(3) + ')'; g.fillRect(x, Y(plinthTop) + k * rh, 0.7 * sx - 1, rh - 1); }
+      g.fillStyle = 'rgba(255,250,235,0.35)'; g.fillRect(0, Y(plinthTop), px, 2); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, Y(plinthTop) + 2, px, 1.5);
+    }
     const eave = face.eave;
     const floorH = st.floorH || FLOOR_H;
     const avail = eave - base - plinthH;
@@ -109,13 +122,21 @@
       // floor bands
       if (st.band) for (let f = 1; f < floors; f++) { g.fillStyle = st.band; g.fillRect(0, Y(base + plinthH + f * fh) - 2, px, 4); }
       // eave cornice
-      g.fillStyle = st.trim || st.wall; g.fillRect(0, Y(eave), px, 0.22 * sy); g.fillStyle = 'rgba(0,0,0,0.1)'; g.fillRect(0, Y(eave) + 0.22 * sy, px, 2);
+      g.fillStyle = st.trim || st.wall; g.fillRect(0, Y(eave), px, 0.22 * sy); 
+      const shade = g.createLinearGradient(0, Y(eave) + 0.22 * sy, 0, Y(eave) + 0.95 * sy); shade.addColorStop(0, 'rgba(24,20,14,0.42)'); shade.addColorStop(1, 'rgba(24,20,14,0)');      // the eaves keep the sun off the top of the wall
+      g.fillStyle = shade; g.fillRect(0, Y(eave) + 0.22 * sy, px, 0.73 * sy);
+      // corner stones
+      if (st.trim && !st.boards && w > 5 && !(st.wallFor && st.wallFor(face))) for (let y = Y(eave) + 0.22 * sy, k = 0; y < Y(plinthTop); y += 0.36 * sy, k++) {
+        const q = (k % 2 ? 0.3 : 0.48) * sx; const qh = Math.min(0.36 * sy, Y(plinthTop) - y) - 1;
+        g.globalAlpha = 0.85; g.fillStyle = st.trim; g.fillRect(0, y, q, qh); g.fillRect(px - q, y, q, qh); g.globalAlpha = 1;
+        g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0, y + qh, q, 1); g.fillRect(px - q, y + qh, q, 1);
+      }
     }
     const win = st.win || {};
     const wwid = win.w || 1.05; const whgt = win.h || 1.55;
     const bayM = st.bayM || 3.2;
     const nb = Math.max(1, Math.round(w / bayM));
-    const doorList = (doors || []).filter((d) => (d.face || 'front') === face.kind && (d.nz === undefined || Math.sign(face.nz) === d.nz));       // d.nz: only the face looking towards -z (ahead) / +z
+    const doorList = bays ? bays.doors : (doors || []).filter((d) => (d.face || 'front') === face.kind && (d.nz === undefined || Math.sign(face.nz) === d.nz));       // d.nz: only the face looking towards -z (ahead) / +z
     const doorT = (d) => {
       // door centre along the face: the patch z maps to t = z * hz + x * hx (x is constant on a face parallel to the track)
       const t = d.x !== undefined ? d.x * face.hx + face.zc * face.hz : d.z * face.hz + face.xc * face.hx;       // d.x: door of an 'end' face (a wall across the track), positioned by patch x
@@ -126,8 +147,7 @@
       if (win.shutter && kind !== 'round') { g.fillStyle = win.shutter; g.fillRect(x - 0.4 * sx, y, 0.36 * sx, hpx); g.fillRect(x + wpx + 0.04 * sx, y, 0.36 * sx, hpx); }
       g.fillStyle = win.reveal || '#dcd4bc'; g.fillRect(x - 0.12 * sx, y - 0.1 * sx, wpx + 0.24 * sx, hpx + 0.2 * sx);
       g.fillStyle = win.frame || '#f4f1ea'; g.fillRect(x, y, wpx, hpx);
-      const gl = g.createLinearGradient(0, y, 0, y + hpx); gl.addColorStop(0, '#a9c3d6'); gl.addColorStop(1, '#5d7388');
-      g.fillStyle = gl;
+      g.fillStyle = TS.paint.GLASS;
       if (kind === 'arch') {
         g.beginPath(); g.moveTo(x + 0.07 * sx, y + hpx - 0.07 * sx); g.lineTo(x + 0.07 * sx, y + wpx / 2); g.arc(x + wpx / 2, y + wpx / 2, wpx / 2 - 0.07 * sx, Math.PI, 0); g.lineTo(x + wpx - 0.07 * sx, y + hpx - 0.07 * sx); g.closePath(); g.fill();
       } else if (kind === 'round') {
@@ -136,11 +156,18 @@
       } else {
         g.fillRect(x + 0.07 * sx, y + 0.07 * sx, wpx - 0.14 * sx, hpx * 0.5 - 0.1 * sx); g.fillRect(x + 0.07 * sx, y + hpx * 0.53, wpx - 0.14 * sx, hpx * 0.47 - 0.1 * sx);
       }
+      // behind the glass: curtains or a blind; in front of it the shade of the lintel (the wall is deeper than the window)
+      const veil = r(); const in0 = 0.07 * sx; const top = kind === 'arch' ? wpx * 0.35 : in0;
+      g.fillStyle = 'rgba(226,218,198,0.8)';
+      if (veil < 0.3) { g.fillRect(x + in0, y + top, wpx * 0.24, hpx - top - in0); g.fillRect(x + wpx * 0.76 - in0, y + top, wpx * 0.24, hpx - top - in0); } else if (veil < 0.5) g.fillRect(x + in0, y + top, wpx - 2 * in0, hpx * (0.2 + r() * 0.3));
+      if (kind !== 'arch') { g.fillStyle = 'rgba(8,8,12,0.5)'; g.fillRect(x, y, wpx, 0.13 * sy); }
+      g.fillStyle = 'rgba(8,8,12,0.32)'; g.fillRect(x, y + top * 0.5, 0.08 * sx, hpx - top * 0.5);
       if (!glassOnly) { g.fillStyle = win.frame || '#f4f1ea'; g.fillRect(x + wpx / 2 - 0.03 * sx, y + 0.07 * sx, 0.06 * sx, hpx - 0.14 * sx); }
-      if (win.sill !== false) { g.fillStyle = '#cfc7aa'; g.fillRect(x - 0.18 * sx, y + hpx + 0.1 * sx, wpx + 0.36 * sx, 0.12 * sx); }
+      if (win.sill !== false) { g.fillStyle = '#cfc7aa'; g.fillRect(x - 0.18 * sx, y + hpx + 0.1 * sx, wpx + 0.36 * sx, 0.12 * sx); g.fillStyle = 'rgba(24,20,14,0.34)'; g.fillRect(x - 0.15 * sx, y + hpx + 0.22 * sx, wpx + 0.34 * sx, 0.13 * sx); }
     };
     const insidePoly = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every((p) => inside(poly, p[0], p[1]));
-    if (!st.noWindows && (w >= 1.8 && face.kind !== 'end' || (face.kind === 'end' && w >= 3.0 && st.endWindows !== false))) {
+    if (bays) bays.windows.forEach((z) => { const t = doorT({ z }); if (t < -sx || t > px + sx) return; r = mulberry(Math.round(z * 10) + 9000); drawWindow(t, bays.y, 'rect', bays.w, bays.h, false); });
+    else if (!st.noWindows && (w >= 1.8 && face.kind !== 'end' || (face.kind === 'end' && w >= 3.0 && st.endWindows !== false))) {
       for (let f = 0; f < floors; f++) {
         const yb = base + plinthH + f * fh + (fh - whgt) * 0.45;
         for (let b = 0; b < nb; b++) {
@@ -164,7 +191,8 @@
       g.fillStyle = st.trim || '#d8cfae';
       if (d.arch) { archPath(x - 0.26 * sx, y - 0.26 * sx, wpx + 0.52 * sx, hpx + 0.26 * sx); g.fill(); g.fillStyle = d.col || '#7d1c2d'; archPath(x, y, wpx, hpx); g.fill(); }       // d.arch: round-headed door in a stone surround
       else { g.fillRect(x - 0.18 * sx, y - 0.14 * sx, wpx + 0.36 * sx, hpx + 0.14 * sx); g.fillStyle = d.col || '#7d1c2d'; g.fillRect(x, y, wpx, hpx); }
-      if (d.glass !== false) { const gl = g.createLinearGradient(0, y, 0, y + hpx); gl.addColorStop(0, '#9fb8c8'); gl.addColorStop(1, '#5a7184'); g.fillStyle = gl; g.fillRect(x + 0.12 * sx, y + 0.14 * sx, wpx - 0.24 * sx, hpx * 0.5); }
+      if (d.glass !== false) { g.fillStyle = TS.paint.GLASS; g.fillRect(x + 0.12 * sx, y + 0.14 * sx, wpx - 0.24 * sx, hpx * 0.5); }
+      g.fillStyle = 'rgba(8,8,12,0.4)'; g.fillRect(x, y, wpx, 0.12 * sy); g.fillRect(x, y, 0.07 * sx, hpx);
       g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + wpx / 2 - 1, y, 2, hpx);
       g.fillStyle = '#d8d2c0'; g.fillRect(x - 0.3 * sx, Y(base + plinthH * 0.3) , wpx + 0.6 * sx, 0.1 * sx);    // step
     });
@@ -196,7 +224,7 @@
     };
     const flush = () => {
       // textured faces -> atlas pages (shelf packing, tallest first)
-      const items = faces.filter((f) => f.canvas && f.idx.length).sort((a, b) => b.ph - a.ph);
+      const items = faces.filter((f) => f.idx.length).sort((a, b) => b.ph - a.ph);
       const pages = [];
       const place = (f) => {
         const w = f.pw + 2 * GUTTER; const h = f.ph + 2 * GUTTER;
@@ -216,7 +244,7 @@
         const g = c.getContext('2d');
         const mb = new MB();
         pg.faces.forEach((f) => {
-          const x = f.x + GUTTER; const y = f.y + GUTTER; const cv = f.canvas; const w = f.pw; const h = f.ph;
+          const x = f.x + GUTTER; const y = f.y + GUTTER; const cv = f.paint(); const w = f.pw; const h = f.ph;
           g.drawImage(cv, x, y);
           // edge extrusion: the gutter repeats the border pixels (no bleeding from the neighbours into mip levels / linear filtering)
           g.drawImage(cv, 0, 0, 1, h, x - GUTTER, y, GUTTER, h); g.drawImage(cv, w - 1, 0, 1, h, x + w, y, GUTTER, h);
@@ -228,12 +256,12 @@
           cv.width = 0; cv.height = 0;                 // release the face canvas
         });
         const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-        const mat = new T.MeshLambertMaterial({ map: tex, color: 0xffffff, side: T.DoubleSide });
+        const mat = TS.paint.wall(new T.MeshLambertMaterial({ map: tex, color: 0xffffff, side: T.DoubleSide }), { glass: true, deep: 0.12 });
         disposables.push(mat, tex);
         emit(mb, mat, true);
       });
       faces.length = 0;
-      plain.forEach((g) => { const mat = g.makeMat(); disposables.push(mat); emit(g.mb, mat, g.cast); });
+      plain.forEach((g) => { const mat = g.makeMat(); if (!mat.transparent) TS.paint.wall(mat); disposables.push(mat); emit(g.mb, mat, g.cast); });
       plain.clear();
     };
     return { faces, plainMB, flush, atlasFace(f) { faces.push(f); } };
@@ -260,7 +288,7 @@
       const { tris } = triangulate3(ring);
       if (!tris.length) return;
       const big = face.width >= MIN_FACE && face.ymax - face.ymin >= MIN_FACE;
-      const canvas = big ? paintFace(face, st, (seed += 7) * 31 + wi, doors) : null;
+      const faceSeed = big ? (seed += 7) * 31 + wi : 0;
       const verts = ring.map((p) => {
         const w = world(p[0], p[2]);
         const u = (p[0] * face.hx + p[2] * face.hz - face.pmin) / face.width;
@@ -268,7 +296,7 @@
         const rn = api.rotN ? api.rotN(p[2], face.nx, face.nz) : [face.nx, face.nz];
         return [w.x, w.form + p[1], w.z, rn[0], rn[1], u, v];
       });
-      if (canvas) { batch.atlasFace({ canvas, pw: canvas.width, ph: canvas.height, verts, idx: tris }); return; }
+      if (big) { const [pw, ph] = faceSize(face); batch.atlasFace({ paint: () => paintFace(face, st, faceSeed, doors), pw, ph, verts, idx: tris }); return; }      // painted when it is packed: one face canvas at a time, not hundreds (memory on iPads)
       // a face too small for a texture: plain plaster colour, merged with the others of its colour
       const wallHex = new T.Color(st.wall).getHexString();
       const mb = batch.plainMB('wall|' + wallHex, () => new T.MeshLambertMaterial({ color: new T.Color(st.wall), side: T.DoubleSide }), true);

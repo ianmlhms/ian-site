@@ -39,18 +39,15 @@
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { g.save(); g.translate(dx * w, dy * w); paint(g); g.restore(); }
   }
   const PAINTERS = [
-    // 0 asphalt: dark grey, fine stone speckle, patched repairs, hairline cracks
+    // 0 asphalt: one calm grey, fine stone (a tile with cracks repeats every 5 m)
     (g, w, r) => {
-      g.fillStyle = '#5b5e62'; g.fillRect(0, 0, w, w);
-      for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '255,255,255' : '0,0,0') + ',' + (0.025 + r() * 0.035) + ')'; g.fillRect(r() * w, r() * w, 14 + r() * 40, 10 + r() * 34); }
-      for (let i = 0; i < 2600; i++) { const v = 70 + r() * 90; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 4) + ',' + (0.1 + r() * 0.18) + ')'; g.fillRect(r() * w, r() * w, 1 + r() * 1.4, 1 + r() * 1.4); }
-      g.strokeStyle = 'rgba(30,30,32,0.35)'; g.lineWidth = 0.9;
-      for (let i = 0; i < 4; i++) { g.beginPath(); let x = r() * w; let y = r() * w; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 18; y += 6 + r() * 12; g.lineTo(x, y); } g.stroke(); }
+      g.fillStyle = '#63666a'; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 2600; i++) { const v = 74 + r() * 76; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 3) + ',' + (0.08 + r() * 0.14) + ')'; g.fillRect(r() * w, r() * w, 1 + r() * 1.2, 1 + r() * 1.2); }
     },
     // 1 paving: pale concrete slabs 0.6 m with joints and per-slab tone
     (g, w, r) => {
       const n = 4; const s = w / n;
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = 168 + r() * 26; g.fillStyle = 'rgb(' + (v | 0) + ',' + ((v - 1) | 0) + ',' + ((v - 4) | 0) + ')'; g.fillRect(i * s, j * s, s, s); }
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = 158 + r() * 24; g.fillStyle = 'rgb(' + (v | 0) + ',' + ((v - 3) | 0) + ',' + ((v - 10) | 0) + ')'; g.fillRect(i * s, j * s, s, s); }
       for (let i = 0; i < 2200; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.1)' : 'rgba(60,55,45,0.1)'; g.fillRect(r() * w, r() * w, 1.5, 1.5); }
       g.fillStyle = 'rgba(70,66,58,0.55)';
       for (let k = 0; k < n; k++) { g.fillRect(k * s - 0.7, 0, 1.4, w); g.fillRect(0, k * s - 0.7, w, 1.4); }
@@ -59,17 +56,17 @@
     },
     // 2 lawn: mown grass, soft tone drift, blade speckle
     (g, w, r) => {
-      g.fillStyle = '#6c9a3a'; g.fillRect(0, 0, w, w);
-      for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '150,190,70' : '60,110,40') + ',' + (0.12 + r() * 0.12) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 20, 5 + r() * 14, r() * 3, 0, 6.3); g.fill(); }
-      for (let i = 0; i < 3800; i++) { const t = r(); g.fillStyle = t < 0.4 ? 'rgba(120,170,50,0.5)' : t < 0.75 ? 'rgba(48,96,34,0.5)' : 'rgba(170,200,90,0.45)'; g.fillRect(r() * w, r() * w, 1, 1 + r() * 2.5); }
+      g.fillStyle = '#6f8750'; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '146,166,84' : '78,108,54') + ',' + (0.12 + r() * 0.12) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 20, 5 + r() * 14, r() * 3, 0, 6.3); g.fill(); }
+      for (let i = 0; i < 3800; i++) { const t = r(); g.fillStyle = t < 0.4 ? 'rgba(122,154,70,0.45)' : t < 0.75 ? 'rgba(66,98,46,0.45)' : 'rgba(164,180,100,0.4)'; g.fillRect(r() * w, r() * w, 1, 1 + r() * 2.5); }
       for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(r() * w, r() * w, 1.5, 1.5); }
     },
     // 3 meadow: taller, drier, yellower; stems and seed heads
     (g, w, r) => {
-      g.fillStyle = '#8c9a4a'; g.fillRect(0, 0, w, w);
-      for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '176,168,84' : '88,112,48') + ',' + (0.14 + r() * 0.14) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 22, 5 + r() * 16, r() * 3, 0, 6.3); g.fill(); }
-      for (let i = 0; i < 2600; i++) { const t = r(); g.strokeStyle = t < 0.4 ? 'rgba(200,190,100,0.55)' : t < 0.75 ? 'rgba(96,126,50,0.55)' : 'rgba(150,150,70,0.5)'; g.lineWidth = 1; const x = r() * w; const y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4); g.stroke(); }
-      for (let i = 0; i < 40; i++) { const c = ['#f2f0e0', '#e8d54a', '#d9a0c6'][(r() * 3) | 0]; g.fillStyle = c; g.fillRect(r() * w, r() * w, 1.6, 1.6); }
+      g.fillStyle = '#87905a'; g.fillRect(0, 0, w, w);
+      for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(' + (r() > 0.5 ? '168,162,100' : '92,110,62') + ',' + (0.14 + r() * 0.14) + ')'; g.beginPath(); g.ellipse(r() * w, r() * w, 6 + r() * 22, 5 + r() * 16, r() * 3, 0, 6.3); g.fill(); }
+      for (let i = 0; i < 2600; i++) { const t = r(); g.strokeStyle = t < 0.4 ? 'rgba(188,182,116,0.5)' : t < 0.75 ? 'rgba(98,120,62,0.5)' : 'rgba(146,148,86,0.45)'; g.lineWidth = 1; const x = r() * w; const y = r() * w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4); g.stroke(); }
+      for (let i = 0; i < 40; i++) { const c = ['#e6e4d4', '#d8cc74', '#c9a8bd'][(r() * 3) | 0]; g.fillStyle = c; g.fillRect(r() * w, r() * w, 1.6, 1.6); }
     },
     // 4 forest floor: leaf litter, moss, twigs
     (g, w, r) => {
@@ -335,8 +332,8 @@
     '    float w = k < 4 ? (k == 0 ? a.x : k == 1 ? a.y : k == 2 ? a.z : a.w) : (k == 4 ? b.x : k == 5 ? b.y : k == 6 ? b.z : b.w);',
     '    if (w < 0.004) continue;',
     '    vec3 c = uFar > 0.5 ? FARC[k] * (0.9 + 0.2 * m3) : gcell(k, wp, dx, dy);',
-    '    if (k == 2) c *= mix(vec3(1.0), vec3(1.1, 1.05, 0.74), m1) * (0.92 + 0.16 * m2);',
-    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.12, 1.04, 0.72), m1) * (0.9 + 0.2 * m2);',
+    '    if (k == 2) c *= mix(vec3(1.0), vec3(1.03, 1.0, 0.86), m1) * (0.92 + 0.16 * m2);',
+    '    else if (k == 3) c *= mix(vec3(0.95, 0.95, 0.9), vec3(1.02, 1.0, 0.86), m1) * (0.9 + 0.2 * m2);',
     '    else if (k == 4) c *= 0.82 + 0.3 * m2;',
     '    else if (k == 0) c *= 0.9 + 0.16 * m2;',
     '    else c *= 0.92 + 0.14 * m2;',
@@ -407,10 +404,17 @@
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMat; varying float vMat; varying vec3 vWP; varying float vNy;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vWP = position; vNy = normal.y;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vMat; varying vec3 vWP; varying float vNy; uniform sampler2D uAtlas; uniform vec3 uCellMean[8];\n' + (clip ? PIT_GLSL + '\n' : '') + GLSL_CORE)
-          .replace('#include <map_fragment>', (clip ? 'if (inPit(vWP.xz)) discard;\n' : '') + 'vec2 swp = mix(vWP.xz, vec2(vWP.x + vWP.z, vWP.y * 1.25), smoothstep(0.78, 0.6, vNy)); vec2 sdx = dFdx(swp); vec2 sdy = dFdy(swp);   /* steep slope: side projection (no streaks)\n*/ if (vMat < 7.5) { diffuseColor.rgb *= gcell(int(vMat + 0.5), swp, sdx, sdy) * (0.94 + 0.12 * lvn(swp * 0.4)); }');
+          .replace('#include <map_fragment>', (clip ? 'if (inPit(vWP.xz)) discard;\n' : '') + 'vec2 swp = mix(vWP.xz, vec2(vWP.x + vWP.z, vWP.y * 1.25), smoothstep(0.78, 0.6, vNy)); vec2 sdx = dFdx(swp); vec2 sdy = dFdy(swp);   /* steep slope: side projection (no streaks)\n*/ if (vMat < 7.5) { diffuseColor.rgb *= gcell(int(vMat + 0.5), swp, sdx, sdy) * (0.94 + 0.12 * lvn(swp * 0.4)); }')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            #ifdef PAINT_ON
+            if (vMat > 7.5) {                                          // parked cars: windows mirror the sky
+              vec3 pn = normalize(vPn); vec3 look = normalize(vPw - cameraPosition); if (dot(pn, look) > 0.0) pn = -pn;
+              gPane = paintMirror(look, pn) * step(vColor.r * 1.5, vColor.b) * step(vColor.b, 0.5);
+            }
+            #endif`);
       };
-      m.customProgramCacheKey = () => (clip ? 'lt-surface-v5' : 'lt-surface-v5-noclip');
-      return m;
+      m.customProgramCacheKey = () => (clip ? 'lt-surface-v6' : 'lt-surface-v6-noclip');
+      return TS.paint.tools(m);
     }
     const matSurface = surfaceMaterial(true);
     const matPitSurface = surfaceMaterial(false);      // the same asphalt / concrete look for the pit's own floor (inside the footprint: not cut away)

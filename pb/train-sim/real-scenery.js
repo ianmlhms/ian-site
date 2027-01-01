@@ -215,6 +215,7 @@
 
   function placeForest(c, cells, segs) {
     const dens = FOREST_DENSITY * c.Q.trees;
+    const more = c.mulberry(c.k * 7919 + 31);      // (own dice for the extra trees: houses and fields stand where they always stood)
     cells.forEach((row) => row.forEach((cell) => {
       if (cell.cls !== c.real.CLASS.forest && cell.cls !== c.real.CLASS.scrub) return;
       const cl = Math.abs((cell.l0 + cell.l1) / 2);
@@ -222,18 +223,19 @@
       const forest = cell.cls === c.real.CLASS.forest;
       const area = (cell.s1 - cell.s0) * (cell.l1 - cell.l0);
       let n = area * (forest ? dens : SCRUB_DENSITY * c.Q.trees) * (cl > c.W ? 0.55 : 1);
-      n = Math.floor(n) + (c.rng() < n % 1 ? 1 : 0);
-      for (let i = 0; i < n; i++) {
-        const s = cell.s0 + c.rng() * (cell.s1 - cell.s0);
-        const lat = cell.l0 + c.rng() * (cell.l1 - cell.l0);
+      const plant = (count, rng) => { for (let i = 0; i < count; i++) {
+        const s = cell.s0 + rng() * (cell.s1 - cell.s0);
+        const lat = cell.l0 + rng() * (cell.l1 - cell.l0);
         if (!treeOk(c, s, lat)) continue;
         const p = c.place(s, lat);
         if (segs.length && roadClearance(segs, p.x, p.z).d < 2.2) continue;
         if (c.isOcc(s - 1, s + 1, lat - 1, lat + 1)) continue;
-        const name = forest ? c.pickSpecies('forest', c.rng()) : 'bush';
+        const name = forest ? c.pickSpecies('forest', rng()) : 'bush';
         const sc = c.SPECIES_SCALE[name];
-        c.addTree(name, p.x, p.y - 0.15, p.z, sc[0] + (sc[1] - sc[0]) * c.rng(), c.rng);
-      }
+        c.addTree(name, p.x, p.y - 0.15, p.z, sc[0] + (sc[1] - sc[0]) * rng(), rng);
+      } };
+      plant(Math.floor(n) + (c.rng() < n % 1 ? 1 : 0), c.rng);
+      if (forest) plant(Math.round(n * c.MORE_WOOD + more() - 0.5), more);
     }));
   }
 

@@ -472,8 +472,6 @@
     const grd = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
     grd.addColorStop(0, tint ? tint[0] : '#7a93a3'); grd.addColorStop(0.5, tint ? tint[1] : '#34495b'); grd.addColorStop(1, tint ? tint[2] : '#1e2c38');
     g.fillStyle = grd; g.fillRect(wx, wy, ww, wh);
-    g.fillStyle = 'rgba(255,255,255,0.2)';
-    g.beginPath(); g.moveTo(wx, wy + wh * 0.62); g.lineTo(wx + ww * 0.62, wy); g.lineTo(wx + ww, wy); g.lineTo(wx, wy + wh * 0.96); g.fill();
   };
   PAINT.stonewin = function (g, x, y, lit, v) { // 19th-century stone bay: tall window with architrave + sill (v1 iron balcony, v2 shutters, v3 pediment)
     const ww = 100; const wh = 156; const wx = x + 78; const wy = y + 54;
@@ -2786,7 +2784,7 @@
     root.name = 'luxtram-landmarks';
     scene.add(root);
     const tex = makeAtlas();
-    const mat = new T.MeshLambertMaterial({ vertexColors: true, map: tex.day, emissive: new T.Color('#ffffff'), emissiveMap: tex.lit, emissiveIntensity: 0, side: T.DoubleSide });
+    const mat = TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, map: tex.day, emissive: new T.Color('#ffe6bd'), emissiveMap: tex.lit, emissiveIntensity: 0, side: T.DoubleSide }), { glass: true, grid: [COLS, ROWS] });
     const state = DEFS.map((d) => {
       const L = landmarkData(d.key);
       const a = d.anchor || L.anchor;
@@ -2860,7 +2858,7 @@
     function update(sTrack, camera) {
       if (disposed) return;
       const n = typeof ctx.night === 'function' ? ctx.night() : (ctx.nightK || 0);
-      if (n !== nightK) { nightK = n; mat.emissiveIntensity = clamp(n, 0, 1) * 1.15; }
+      if (n !== nightK) { nightK = n; mat.emissiveIntensity = clamp(n, 0, 1) * 0.8; }
       if (camera && camera.getWorldPosition) camera.getWorldPosition(camPos); else if (camera && camera.position) camPos.copy(camera.position);
       let built = 0;
       if (lodState === 1) return; // wait for the detail data (a few hundred ms) so the first mesh is the detailed one

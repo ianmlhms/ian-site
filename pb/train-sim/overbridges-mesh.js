@@ -72,8 +72,7 @@
     const g = c.getContext('2d');
     g.fillStyle = '#d4d2cc'; g.fillRect(0, 0, 128, 128);
     const r = mulberry(7);
-    for (let i = 0; i < 1400; i++) { const v = 150 + r() * 90; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v - 4) + ',' + (0.12 + r() * 0.2) + ')'; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
-    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(60,62,58,' + (0.04 + r() * 0.05) + ')'; g.fillRect(r() * 128, 0, 3 + r() * 9, 128); }
+    for (let i = 0; i < 1400; i++) { const v = 150 + r() * 90; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v - 4) + ',' + (0.06 + r() * 0.1) + ')'; g.fillRect(r() * 128, r() * 128, 1 + r() * 2, 1 + r() * 2); }
     g.fillStyle = 'rgba(70,70,66,0.22)';
     for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 1);
     const t = new T.CanvasTexture(c);
@@ -83,7 +82,7 @@
   function materials() {
     if (SHARED.m) return SHARED.m;
     const base = TS.crossingRoadsMesh.materials();
-    SHARED.m = { asphalt: base.asphalt, paint: base.paint, concrete: new T.MeshLambertMaterial({ vertexColors: true, map: concreteTexture() }), steel: new T.MeshLambertMaterial({ vertexColors: true }) };
+    SHARED.m = { asphalt: base.asphalt, paint: base.paint, concrete: TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, map: concreteTexture() })), steel: new T.MeshLambertMaterial({ vertexColors: true }) };
     return SHARED.m;
   }
 

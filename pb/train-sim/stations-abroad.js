@@ -74,7 +74,8 @@
     }
     const glassB = () => sets.get('glass', M.glass);
     // canopy decks get a faint emissive so the underside does not turn brown/black under the hemisphere light
-    const deckB = (key, props) => colB(key, Object.assign({ emissive: new T.Color(0x6a6a6a) }, props));
+    const sheetB = (key, props) => sets.get('ab:' + key, () => mat('ab:' + key, () => window.TS.paint.soffit(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.6 }, props)))), true);
+    const deckB = (key, props) => sheetB(key, Object.assign({ metalness: 0.1, emissive: new T.Color(0x6a6a6a) }, props));
 
     /* axis aligned box by lateral/z/y ranges */
     function box(b, d0, d1, z0, z1, y0, y1, color, ry) {
@@ -198,7 +199,8 @@
       if (o.roof === 'flat') {
         vcB().box(X(o.d0 + o.dep / 2), yT + 0.15, (o.z0 + o.z1) / 2, o.dep + 0.8, 0.3, len + 0.8, col(o.capCol || '#8b8e90'));
       } else if (o.roof === 'hip') {
-        frustum(roofB || vcB(), o.d0 - ov, o.d0 + o.dep + ov, o.z0 - ov, o.z1 + ov, yT, yT + o.roofH, Math.min(o.dep / 2 + ov - 0.01, o.hipIn === undefined ? 1e9 : o.hipIn), Math.min((o.dep / 2 + ov), len / 2 - 0.01), roofB ? WHITE : col(o.roofCol || '#555'));
+        const run = Math.max(0.5, Math.min(o.dep, len) / 2);           // the eaves hang below the wall top, so that the roof lies on the wall
+        frustum(roofB || vcB(), o.d0 - ov, o.d0 + o.dep + ov, o.z0 - ov, o.z1 + ov, yT - (ov * o.roofH) / (o.hipIn === undefined ? run : Math.min(run, o.hipIn)), yT + o.roofH, Math.min(o.dep / 2 + ov - 0.01, o.hipIn === undefined ? 1e9 : o.hipIn), Math.min((o.dep / 2 + ov), len / 2 - 0.01), roofB ? WHITE : col(o.roofCol || '#555'));
       } else if (o.roof === 'gable') {
         gableZ(roofB || vcB(), pl, o.d0, o.d0 + o.dep, o.z0, o.z1, yT, yT + o.roofH, ov, roofB ? WHITE : col(o.roofCol || '#555'), WHITE);
       }
@@ -248,7 +250,7 @@
       // declared to infra.js (helpers.addSiding): turnouts at both ends, or a buffer stop at a terminus; -4.6 is the second main track (drawn by infra.js)
       helpers.addSiding({ lat: dT });
     }
-    k = { fit, hallD0: BACK + fit.dLat, dbPaving, deckB, bldg, canopy, furnish, paving, track, X, vc, glow, BACK, texB, colB, glassB, box, quadO, triO, wallD, wallZ, frustum, gableZ, gableD, clockD, clockZ, ctex, col, shade, WHITE, FORM_Y, sx, pf, H, W, edge, L, zA, zB, sets, M, mat, T, helpers };
+    k = { fit, hallD0: BACK + fit.dLat, dbPaving, deckB, sheetB, bldg, canopy, furnish, paving, track, X, vc, glow, BACK, texB, colB, glassB, box, quadO, triO, wallD, wallZ, frustum, gableZ, gableD, clockD, clockZ, ctex, col, shade, WHITE, FORM_Y, sx, pf, H, W, edge, L, zA, zB, sets, M, mat, T, helpers };
     return k;
   }
 
@@ -280,51 +282,51 @@
      ground: 'arch' | 'rect' | 'none', band, plinth } */
   function facadeTex(k, key, o) {
     const rows = o.rows || 2;
-    const BW = 128, SH = 112;
+    const BW = 256, SH = 224;
     return k.ctex('ab-fac-' + key, BW, SH * rows, (c, w, h) => {
       const r = rng(hash(key));
-      c.fillStyle = o.base; c.fillRect(0, 0, w, h);
-      const sp = o.speck === undefined ? 0.1 : o.speck;
-      for (let i = 0; i < 900 * rows; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (sp * (0.3 + r())).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 5, 1 + r() * 4); }
-      if (o.course) { c.fillStyle = 'rgba(40,30,20,0.16)'; for (let y = 0; y < h; y += o.course) c.fillRect(0, y, w, 1); }
+      if (o.course) window.TS.paint.masonry(c, w, h, o.base, o.course * 2, r); else plaster(c, w, h, o.base, o.speck, r);
       if (o.timber) {
-        c.strokeStyle = o.timber; c.lineWidth = 5;
-        for (let i = 0; i < rows; i++) { const y0 = i * SH; c.strokeRect(2, y0 + 2, BW - 4, SH - 4); c.lineWidth = 3; c.beginPath(); c.moveTo(2, y0 + SH * 0.82); c.lineTo(BW / 2 - 14, y0 + SH * 0.5); c.moveTo(BW - 2, y0 + SH * 0.82); c.lineTo(BW / 2 + 14, y0 + SH * 0.5); c.moveTo(2, y0 + 2); c.lineTo(BW / 2 - 14, y0 + SH * 0.3); c.moveTo(BW - 2, y0 + 2); c.lineTo(BW / 2 + 14, y0 + SH * 0.3); c.stroke(); c.lineWidth = 5; }
-      }
-      for (let i = 0; i < rows; i++) {
-        const y0 = i * SH;
-        const ground = i === rows - 1;
-        const ww = (o.win ? o.win[0] : 0.4) * BW;
-        const wh = (o.win ? o.win[1] : 0.55) * SH;
-        const wx = (BW - ww) / 2;
-        const wy = y0 + SH * 0.2;
-        const frame = o.frame || '#e9e4d6';
-        if (ground && o.ground === 'none') continue;
-        if (ground && o.ground === 'arch') {
-          const gw = ww * 1.15, gx = (BW - gw) / 2, gh = SH * 0.72, gy = y0 + SH - gh - 6;
-          c.fillStyle = frame;
-          c.beginPath(); c.moveTo(gx - 4, y0 + SH - 6); c.lineTo(gx - 4, gy + gw / 2); c.arc(BW / 2, gy + gw / 2, gw / 2 + 4, Math.PI, 0); c.lineTo(gx + gw + 4, y0 + SH - 6); c.closePath(); c.fill();
-          c.fillStyle = o.winCol || '#51697a';
-          c.beginPath(); c.moveTo(gx, y0 + SH - 6); c.lineTo(gx, gy + gw / 2); c.arc(BW / 2, gy + gw / 2, gw / 2, Math.PI, 0); c.lineTo(gx + gw, y0 + SH - 6); c.closePath(); c.fill();
-          c.fillStyle = frame; c.fillRect(BW / 2 - 1.5, gy + gw / 2, 3, gh); c.fillRect(gx, gy + gw / 2 + gh * 0.35, gw, 2.5);
-        } else {
-          c.fillStyle = frame; c.fillRect(wx - 4, wy - 4, ww + 8, wh + 8);
-          const g = c.createLinearGradient(0, wy, 0, wy + wh);
-          g.addColorStop(0, o.winCol || '#5b7488'); g.addColorStop(1, o.winCol2 || '#9db4c4');
-          c.fillStyle = g; c.fillRect(wx, wy, ww, wh);
-          c.fillStyle = frame; c.fillRect(wx + ww / 2 - 1.5, wy, 3, wh); c.fillRect(wx, wy + wh * 0.42, ww, 2.5);
+        c.strokeStyle = o.timber; c.lineWidth = 10;
+        for (let i = 0; i < rows; i++) {
+          if (i === rows - 1 && o.ground && o.ground !== 'none') continue;
+          const y0 = i * SH; c.lineWidth = 10; c.strokeRect(4, y0 + 4, BW - 8, SH - 8); c.lineWidth = 6;
+          c.beginPath(); c.moveTo(4, y0 + SH * 0.82); c.lineTo(BW / 2 - 28, y0 + SH * 0.5); c.moveTo(BW - 4, y0 + SH * 0.82); c.lineTo(BW / 2 + 28, y0 + SH * 0.5); c.stroke();
         }
-        if (o.band) { c.fillStyle = o.band; c.fillRect(0, y0 + SH - 4, w, 4); }
       }
-      if (o.plinth) { c.fillStyle = o.plinth; c.fillRect(0, h - 10, w, 10); }
+      const frame = o.frame || '#e9e4d6';
+      for (let i = 0; i < rows; i++) {
+        const y0 = i * SH; const ground = i === rows - 1;
+        if (ground && o.ground === 'none') continue;
+        const ww = (o.win ? o.win[0] : 0.4) * BW; const wh = (o.win ? o.win[1] : 0.55) * SH;
+        if (ground && o.ground === 'arch') {
+          const gw = ww * 1.15; const gx = (BW - gw) / 2; const gh = SH * 0.72; const gy = y0 + SH - gh - 12;
+          c.fillStyle = frame;
+          c.beginPath(); c.moveTo(gx - 9, y0 + SH - 12); c.lineTo(gx - 9, gy + gw / 2); c.arc(BW / 2, gy + gw / 2, gw / 2 + 9, Math.PI, 0); c.lineTo(gx + gw + 9, y0 + SH - 12); c.closePath(); c.fill();
+          window.TS.paint.pane(c, gx, gy, gw, gh, r, true);
+          c.fillStyle = frame; c.fillRect(BW / 2 - 2.5, gy, 5, gh); c.fillRect(gx, gy + gw / 2, gw, 4); c.fillRect(gx, gy + gw / 2 + gh * 0.35, gw, 4);
+        } else {
+          const wx = (BW - ww) / 2; const wy = y0 + SH * 0.2;
+          c.fillStyle = frame; c.fillRect(wx - 9, wy - 9, ww + 18, wh + 16); c.fillRect(wx - 15, wy + wh + 3, ww + 30, 8);
+          c.fillStyle = 'rgba(24,20,14,0.3)'; c.fillRect(wx - 11, wy + wh + 11, ww + 24, 8);
+          window.TS.paint.pane(c, wx, wy, ww, wh, r);
+          c.fillStyle = frame; c.fillRect(wx + ww / 2 - 2.5, wy, 5, wh); c.fillRect(wx, wy + wh * 0.34, ww, 4);
+        }
+        if (o.band) { c.fillStyle = o.band; c.fillRect(0, y0 + SH - 8, w, 8); c.fillStyle = 'rgba(24,20,14,0.18)'; if (!ground) c.fillRect(0, y0 + SH, w, 5); }
+      }
+      const shade = c.createLinearGradient(0, 0, 0, SH * 0.2); shade.addColorStop(0, 'rgba(24,20,14,0.4)'); shade.addColorStop(1, 'rgba(24,20,14,0)');      // under the eaves
+      c.fillStyle = shade; c.fillRect(0, 0, w, SH * 0.2);
+      if (o.plinth) { c.fillStyle = o.plinth; c.fillRect(0, h - 22, w, 22); }
     });
   }
+  /* calm plaster: a few soft grains; the large patches and the runs come from TS.paint.wall */
+  function plaster(c, w, h, base, speck, r) {
+    c.fillStyle = base; c.fillRect(0, 0, w, h);
+    const a = speck === undefined ? 0.1 : speck;
+    for (let i = 0; i < (w * h) / 40; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (a * 0.5 * r()).toFixed(3) + ')'; c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+  }
   function plainTex(k, key, base, speck) {
-    return k.ctex('ab-plain-' + key, 64, 64, (c, w, h) => {
-      const r = rng(hash(key));
-      c.fillStyle = base; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 260; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + ((speck || 0.1) * (0.3 + r())).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 4, 1 + r() * 3); }
-    });
+    return k.ctex('ab-plain-' + key, 128, 128, (c, w, h) => plaster(c, w, h, base, speck, rng(hash(key))));
   }
   function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
@@ -342,18 +344,15 @@
     // wall textures (cached by key)
     const wingTex = () => ctex('ab-metz-wing', 128, 256, (c, w, h) => {
       const r = rng(5);
-      c.fillStyle = STONE; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 1400; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.04 + r() * 0.1).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 6, 2 + r() * 4); }
-      c.fillStyle = 'rgba(60,50,30,0.25)';
-      for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 1);
+      window.TS.paint.masonry(c, w, h, STONE, 15, r);
       // upper floor: two small arched windows pair (Romanesque bifora)
-      c.fillStyle = '#2f3b44';
+      c.fillStyle = window.TS.paint.GLASS;
       [[38, 28], [78, 28]].forEach(([x, y]) => { c.beginPath(); c.moveTo(x, y + 60); c.lineTo(x, y + 14); c.arc(x + 6, y + 14, 6, Math.PI, 0); c.lineTo(x + 12, y + 60); c.closePath(); c.fill(); });
       c.fillStyle = STONE_LT; c.fillRect(30, 20, 60, 3);
       // ground floor: tall round arch window
       c.fillStyle = STONE_LT;
       c.beginPath(); c.moveTo(24, h - 4); c.lineTo(24, 168); c.arc(64, 168, 40, Math.PI, 0); c.lineTo(104, h - 4); c.closePath(); c.fill();
-      c.fillStyle = '#34444f';
+      c.fillStyle = window.TS.paint.GLASS;
       c.beginPath(); c.moveTo(32, h - 4); c.lineTo(32, 168); c.arc(64, 168, 32, Math.PI, 0); c.lineTo(96, h - 4); c.closePath(); c.fill();
       c.fillStyle = 'rgba(220,235,245,0.25)'; c.fillRect(60, 140, 8, h);
       c.fillStyle = 'rgba(40,30,20,0.4)'; c.fillRect(0, h - 3, w, 3);
@@ -367,29 +366,22 @@
     });
     const gableTex = () => ctex('ab-metz-gable', 256, 256, (c, w, h) => {
       const r = rng(9);
-      c.fillStyle = STONE; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2200; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.04 + r() * 0.1).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 8, 2 + r() * 5); }
-      c.fillStyle = 'rgba(60,50,30,0.22)';
-      for (let y = 0; y < h; y += 14) c.fillRect(0, y, w, 1);
+      window.TS.paint.masonry(c, w, h, STONE, 15, r);
       // big arch with three tall windows
       c.fillStyle = STONE_LT;
       c.beginPath(); c.moveTo(34, h); c.lineTo(34, 130); c.arc(128, 130, 94, Math.PI, 0); c.lineTo(222, h); c.closePath(); c.fill();
-      c.fillStyle = '#2d3a44';
+      c.fillStyle = window.TS.paint.GLASS;
       c.beginPath(); c.moveTo(46, h); c.lineTo(46, 132); c.arc(128, 132, 82, Math.PI, 0); c.lineTo(210, h); c.closePath(); c.fill();
       c.fillStyle = STONE_LT;
       [78, 128, 178].forEach((x) => { c.fillRect(x - 3, 70, 6, h); });
-      c.fillStyle = '#ecd9a0';
-      [[56, 100], [92, 70], [140, 70], [176, 100]].forEach(([x, y]) => { c.fillStyle = 'rgba(245,225,150,0.55)'; c.fillRect(x, y + 18, 24, 120); });
+      for (let y = 84; y < h; y += 30) c.fillRect(48, y, 160, 2);
       c.fillStyle = STONE_LT; c.fillRect(44, 150, 168, 5);
       c.fillStyle = 'rgba(40,30,20,0.4)'; c.fillRect(0, h - 3, w, 3);
     });
     const towerTex = () => ctex('ab-metz-tower', 128, 256, (c, w, h) => {
       const r = rng(13);
-      c.fillStyle = STONE; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 1400; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.04 + r() * 0.1).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 6, 2 + r() * 4); }
-      c.fillStyle = 'rgba(60,50,30,0.25)';
-      for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 1);
-      c.fillStyle = '#2f3b44';
+      window.TS.paint.masonry(c, w, h, STONE, 15, r);
+      c.fillStyle = window.TS.paint.GLASS;
       [h * 0.62, h * 0.42, h * 0.22].forEach((y) => c.fillRect(56, y, 16, 34));
       c.fillStyle = STONE_LT; c.fillRect(0, h * 0.8, w, 4);
     });
@@ -400,8 +392,7 @@
     const tower = texB('metz-tower', towerTex);
     const arcade = texB('metz-arcade', arcadeTex);
     const plain = texB('metz-plain', () => ctex('ab-metz-plain', 128, 128, (c, w, h) => {
-      const r = rng(21); c.fillStyle = STONE; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 900; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.04 + r() * 0.1).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 6, 2 + r() * 4); }
+      const r = rng(21); window.TS.paint.masonry(c, w, h, STONE, 15, r);
     }));
     const d0 = k.hallD0, DEP = 10;
     const wallH = 10.5;
@@ -417,8 +408,8 @@
       wallZ(plain, zb, d0, d0 + DEP, y0, wallH, 1, 2, 1);
       // Romanesque arcaded cornice (Lombard band) just under the eave, both long faces
       const archBays = Math.round(len / 2.1);
-      wallD(arcade, d0 - 0.02, za, zb, y0 + wallH - 0.95, 0.95, -1, archBays, 1);
-      wallD(arcade, d0 + DEP + 0.02, za, zb, y0 + wallH - 0.95, 0.95, 1, archBays, 1);
+      wallD(arcade, d0 - 0.02, za, zb, y0 + wallH - 0.95, y0 + wallH, -1, archBays, 1);
+      wallD(arcade, d0 + DEP + 0.02, za, zb, y0 + wallH - 0.95, y0 + wallH, 1, archBays, 1);
       vc.box(X(d0 + DEP / 2), wallH + 0.15, (za + zb) / 2, DEP + 0.6, 0.3, len + 0.6, col(STONE_LT));
       gableZ(slate, plain, d0, d0 + DEP, za, zb, wallH + 0.3, wallH + 5.4, 0.6, WHITE, WHITE);
       // dormers: little gabled windows along the roof
@@ -497,9 +488,7 @@
   function archWallTex(k, key, o) {
     return k.ctex('ab-arch-' + key, 256, 256, (c, w, h) => {
       const r = rng(hash(key));
-      c.fillStyle = o.base; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2000; i++) { const v = r() > 0.5 ? 255 : 0; c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (0.04 + r() * 0.1).toFixed(2) + ')'; c.fillRect(r() * w, r() * h, 2 + r() * 7, 2 + r() * 4); }
-      c.fillStyle = 'rgba(60,50,30,0.2)'; for (let y = 0; y < h; y += 14) c.fillRect(0, y, w, 1);
+      window.TS.paint.masonry(c, w, h, o.base, 15, r);
       const cx = w / 2, R = o.R || 88, top = o.top || 120;
       c.fillStyle = o.trim;
       c.beginPath(); c.moveTo(cx - R - 12, h); c.lineTo(cx - R - 12, top); c.arc(cx, top, R + 12, Math.PI, 0); c.lineTo(cx + R + 12, h); c.closePath(); c.fill();
@@ -509,7 +498,7 @@
       const n = o.bars || 3;
       for (let i = 1; i < n; i++) c.fillRect(cx - R + (2 * R * i) / n - 3, top - R, 6, h);
       c.fillRect(cx - R, top + 36, 2 * R, 5);
-      if (o.lit) { c.fillStyle = 'rgba(245,225,150,0.35)'; c.fillRect(cx - R + 8, top - R * 0.6, 2 * R - 16, h); }
+      for (let y = top - R; y < h; y += 30) c.fillRect(cx - Math.sqrt(Math.max(0, R * R - Math.max(0, top - y) ** 2)), y, 2 * Math.sqrt(Math.max(0, R * R - Math.max(0, top - y) ** 2)), 2);
       if (o.clock) { c.fillStyle = '#efe9d6'; c.beginPath(); c.arc(cx, top - R * 0.45, 18, 0, 6.3); c.fill(); c.strokeStyle = '#222'; c.lineWidth = 2; c.stroke(); c.beginPath(); c.moveTo(cx, top - R * 0.45); c.lineTo(cx, top - R * 0.45 - 12); c.moveTo(cx, top - R * 0.45); c.lineTo(cx + 9, top - R * 0.45 + 4); c.stroke(); }
       c.fillStyle = 'rgba(40,30,20,0.4)'; c.fillRect(0, h - 3, w, 3);
     });
@@ -560,12 +549,12 @@
     const k = kit(api);
     const { X, vc, glow, texB, colB, glassB, box, wallD, wallZ, frustum, gableD, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const d0 = k.hallD0;
-    const OCHRE = '#d4b777', TRIM = '#e7d6a2', SLATE = '#3a3d42';
+    const OCHRE = '#cdb78a', TRIM = '#e7d6a2', SLATE = '#3a3d42';
     const FAC = { key: 'koblenz', base: OCHRE, speck: 0.1, course: 12, win: [0.4, 0.5], winCol: '#40505c', winCol2: '#7d93a2', frame: TRIM, ground: 'arch', band: '#bfa468' };
     [[26, 90], [-90, -26]].forEach(([z0, z1]) => k.bldg({ d0, dep: 11, z0, z1, rows: 2, sh: 4.5, fac: FAC, bayW: 4.6, roof: 'hip', roofH: 4.2, roofKey: 'kob', roofBase: SLATE, roofOv: 0.6 }));
     // central block: big arched window, mansard roof with dormers
     const cz0 = -26, cz1 = 26, cH = 14.5, cDep = 16;
-    const gableT = texB('koblenz-arch', () => archWallTex(k, 'koblenz', { base: OCHRE, trim: TRIM, R: 86, top: 118, bars: 4, lit: true, glass: '#3b4a56' }));
+    const gableT = texB('koblenz-arch', () => archWallTex(k, 'koblenz', { base: OCHRE, trim: TRIM, R: 86, top: 118, bars: 4, glass: window.TS.paint.GLASS }));
     const pl = texB('plain-koblenz', () => ctex('ab-plain-koblenz', 64, 64, (c, w, h) => { c.fillStyle = OCHRE; c.fillRect(0, 0, w, h); }));
     wallD(gableT, d0 - 1.2, cz0 + 10, cz1 - 10, FORM_Y, cH, -1, 1, 1);
     wallD(pl, d0 - 1.2, cz0, cz0 + 10, FORM_Y, cH, -1, 3, 1);
@@ -593,7 +582,8 @@
     k.track(-4.6, -L * 0.6, L * 0.6);
     // Festung Ehrenbreitstein across the Rhine: a hill with a stone fortress on top
     const hill = colB('koblenz-hill', { roughness: 1, metalness: 0 }, false);
-    frustum(hill, -190, -80, -250, -90, FORM_Y - 10, 48, 38, 28, col('#5e7a48'));
+    frustum(hill, -215, -62, -300, -50, FORM_Y - 10, 24, 34, 44, col('#67824c')); // wooded foot
+    frustum(hill, -190, -84, -262, -84, 14, 46, 26, 22, col('#7a7d5c')); // rock below the walls
     box(hill, -160, -118, -210, -150, 44, 56, col('#a39a87'));
     box(hill, -150, -128, -200, -160, 56, 62, col('#8f877a'));
   }
@@ -671,12 +661,12 @@
     const k = kit(api);
     const { X, vc, texB, colB, box, wallD, wallZ, frustum, gableD, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L } = k;
     const d0 = k.hallD0;
-    const OC = '#c9984f', TRIM = '#e3c88b';
-    const F = { key: 'nancy', base: OC, speck: 0.1, course: 11, win: [0.36, 0.55], winCol: '#3f5460', winCol2: '#7d949f', frame: TRIM, ground: 'arch', band: '#a97d3c' };
+    const OC = '#c3a577', TRIM = '#e3d0a4';
+    const F = { key: 'nancy', base: OC, speck: 0.1, course: 11, win: [0.36, 0.55], winCol: '#3f5460', winCol2: '#7d949f', frame: TRIM, ground: 'arch', band: '#a88a5c' };
     [[17, 85], [-85, -17]].forEach(([z0, z1]) => k.bldg({ d0, dep: 9, z0, z1, rows: 2, sh: 4.6, fac: F, bayW: 4.6, roof: 'hip', roofH: 2.3, roofKey: 'nan', roofBase: '#6a6e72', roofOv: 0.5 }));
     // central pavilion: big arched clock window, curved gable pediment
     const cz0 = -17, cz1 = 17, cH = 12.4;
-    const arch = texB('nancy-arch', () => archWallTex(k, 'nancy', { base: OC, trim: TRIM, R: 74, top: 130, bars: 2, glass: '#46606c', clock: true, lit: false }));
+    const arch = texB('nancy-arch', () => archWallTex(k, 'nancy', { base: OC, trim: TRIM, R: 74, top: 130, bars: 2, glass: window.TS.paint.GLASS, clock: true, lit: false }));
     const pl = texB('plain-nancy', () => ctex('ab-plain-nancy', 64, 64, (c, w, h) => { c.fillStyle = OC; c.fillRect(0, 0, w, h); }));
     wallD(arch, d0 - 0.7, cz0 + 4, cz1 - 4, FORM_Y, cH, -1, 1, 1);
     wallD(pl, d0 - 0.7, cz0, cz0 + 4, FORM_Y, cH, -1, 2, 1);
@@ -714,7 +704,7 @@
     [[10, 24], [-24, -10]].forEach(([z0, z1]) => k.bldg({ d0, dep: 9, z0, z1, rows: 2, sh: 4.5, fac: F, bayW: 4.8, roof: 'hip', roofH: 3.4, roofKey: 'nam', roofBase: '#5a6470', roofOv: 0.6 }));
     // central pavilion with the clock pediment
     const cz0 = -10, cz1 = 10, cH = 13.2;
-    const arch = texB('namur-arch', () => archWallTex(k, 'namur', { base: CR, trim: TRIM, R: 78, top: 140, bars: 1, glass: '#4a6a7e', clock: true }));
+    const arch = texB('namur-arch', () => archWallTex(k, 'namur', { base: CR, trim: TRIM, R: 78, top: 140, bars: 1, glass: window.TS.paint.GLASS, clock: true }));
     const pl = texB('plain-namur', () => ctex('ab-plain-namur', 64, 64, (c, w, h) => { c.fillStyle = CR; c.fillRect(0, 0, w, h); }));
     wallD(arch, d0 - 1.0, cz0, cz1, FORM_Y, cH, -1, 1, 1);
     wallD(arch, d0 + 9, cz0, cz1, FORM_Y, cH, 1, 1, 1);   // the forecourt face carries the big arch and the round clock too (photo "Namur - Gare de Namur"): it was a plain wall
@@ -820,8 +810,8 @@
     const k = kit(api);
     const { X, vc, glow, texB, colB, box, wallD, wallZ, frustum, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
     k.paving('cat-asphalt', () => ctex('ab-cat-asphalt', 128, 128, (c, w, h) => {
-      const r = rng(17); c.fillStyle = '#3c3e41'; c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 700; i++) { const v = 40 + Math.floor(r() * 40); c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.5)'; c.fillRect(r() * w, r() * h, 2, 2); }
+      const r = rng(17); c.fillStyle = '#6a6b6b'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 700; i++) { const v = 84 + Math.floor(r() * 46); c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.5)'; c.fillRect(r() * w, r() * h, 2, 2); }
     }), edge + 0.75, edge + W, -L / 2, L / 2, 6);
     const d0 = k.hallD0 + 5;
     const FIN = { key: 'cat', base: '#cdb68e', speck: 0.05, rows: 1, win: [0.7, 0.7], winCol: '#3a5668', winCol2: '#5f8296', frame: '#d9c9a4', ground: 'rect' };
@@ -872,7 +862,7 @@
      the crown, four parallel tracks with buffer stops; at the head the limestone end wall with the giant glazed fan window. */
   function buildParisEst(api) {
     const k = kit(api);
-    const { T, X, vc, glow, texB, colB, glassB, box, wallD, wallZ, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
+    const { T, X, vc, glow, texB, colB, sheetB, glassB, box, wallD, wallZ, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const term = api.idx === 0 ? 1 : -1;
     const zBuf = term * (L / 2 + (api.idx === 0 ? 42.5 : 28));      // where the generic buffer stop of our track stands
     const zEnd = zBuf + term * 4;
@@ -891,7 +881,7 @@
       for (let i = 3; i < segs - 2; i += 3) steel.between([X(arch[i][0]), arch[i][1] - 0.4, z], [X(arch[segs - i][0]), arch[segs - i][1] - 0.4, z], 0.07, col('#52606c'));
     }
     // opaque zinc roof (double sided) with a glazed band along the crown
-    const roof = colB('pe-roof', { roughness: 0.6, metalness: 0.3, side: T.DoubleSide, emissive: new T.Color(0x3a3d40) });
+    const roof = sheetB('pe-roof', { roughness: 0.6, metalness: 0.3, side: T.DoubleSide, emissive: new T.Color(0x3a3d40) });
     const gl = glassB();
     for (let i = 0; i < segs; i++) {
       const p = arch[i], q = arch[i + 1];
@@ -914,7 +904,7 @@
       // ground floor: tall round-arched opening with iron glazing
       c.fillStyle = '#c6b992';
       c.beginPath(); c.moveTo(14, h); c.lineTo(14, 120); c.arc(64, 120, 50, Math.PI, 0); c.lineTo(114, h); c.closePath(); c.fill();
-      c.fillStyle = '#35414b';
+      c.fillStyle = window.TS.paint.GLASS;
       c.beginPath(); c.moveTo(22, h); c.lineTo(22, 120); c.arc(64, 120, 42, Math.PI, 0); c.lineTo(106, h); c.closePath(); c.fill();
       c.fillStyle = 'rgba(190,205,215,0.35)'; c.fillRect(22, 100, 84, 20);
       c.fillStyle = '#c6b992'; c.fillRect(62, 78, 4, h); c.fillRect(22, 130, 84, 3);
@@ -1009,7 +999,7 @@
     const F = { key: 'arlon', base: OC, speck: 0.09, course: 11, win: [0.36, 0.56], winCol: '#445a68', winCol2: '#82989f', frame: TRIM, ground: 'arch', band: '#b19a63' };
     [[14, 52], [-52, -14]].forEach(([z0, z1]) => k.bldg({ d0, dep: 9, z0, z1, rows: 2, sh: 4.6, fac: F, bayW: 4.6, roof: 'hip', roofH: 3.6, roofKey: 'arl', roofBase: '#616b77', roofOv: 0.6 }));
     const cz0 = -14, cz1 = 14, cH = 13.6;
-    const arch = texB('arlon-arch', () => archWallTex(k, 'arlon', { base: OC, trim: TRIM, R: 80, top: 128, bars: 3, glass: '#42596a', clock: true, lit: true }));
+    const arch = texB('arlon-arch', () => archWallTex(k, 'arlon', { base: OC, trim: TRIM, R: 80, top: 128, bars: 3, glass: window.TS.paint.GLASS, clock: true }));
     const pl = texB('plain-arlon', () => ctex('ab-plain-arlon', 64, 64, (c, w, h) => { c.fillStyle = OC; c.fillRect(0, 0, w, h); }));
     wallD(arch, d0 - 0.8, cz0 + 3, cz1 - 3, FORM_Y, cH, -1, 1, 1);
     wallD(pl, d0 - 0.8, cz0, cz0 + 3, FORM_Y, cH, -1, 2, 1);
@@ -1126,7 +1116,7 @@
      of it Scott's red brick Midland Grand Hotel with its steep slate roofs, pinnacles and the clock tower. */
   function buildStPancras(api) {
     const k = kit(api);
-    const { T, sets, X, vc, glow, texB, colB, glassB, box, wallD, wallZ, frustum, ctex, col, WHITE, FORM_Y, sx, H, W, edge, L, helpers } = k;
+    const { T, sets, X, vc, glow, texB, colB, sheetB, glassB, box, wallD, wallZ, frustum, ctex, col, WHITE, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const term = api.idx === 0 ? 1 : -1;
     const zBuf = term * (L / 2 + (api.idx === 0 ? 42.5 : 28));
     const zEnd = zBuf + term * 4;
@@ -1145,7 +1135,7 @@
       [-a, a].forEach((d) => steel.box(X(d * 0.985), (FORM_Y + spring) / 2 + 0.6, z, 0.5, spring - FORM_Y + 1.2, 0.45, blue));
     }
     [2, 5, 8, 10, 12, 15, 18].forEach((i) => steel.box(X(arch[i][0]), arch[i][1] - 0.15, (zLo + zHi) / 2, 0.14, 0.14, len, blue));   // purlins
-    const slate = colB('sp-slate', { roughness: 0.7, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x2c3238) });
+    const slate = sheetB('sp-slate', { roughness: 0.7, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x2c3238) });
     const gl = glassB();
     for (let i = 0; i < segs; i++) {
       const p = arch[i], q = arch[i + 1], glazed = i >= 6 && i <= 13;
@@ -1153,13 +1143,13 @@
     }
     for (let z = zLo + 10; z < zHi; z += 24) glow.box(X(edge + W * 0.5), 6.2, z, 0.6, 0.1, 1.6, col('#fff2cc'));
     const brickBase = (c, w, h, seed) => {
-      const r = rng(seed); c.fillStyle = '#a4513a'; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : -8; x < w; x += 16) { const v = Math.floor(r() * 34 - 17); c.fillStyle = 'rgb(' + (164 + v) + ',' + (81 + v) + ',' + (58 + v) + ')'; c.fillRect(x + 1, y + 1, 15, 5); }
+      const r = rng(seed); c.fillStyle = '#90604e'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : -8; x < w; x += 16) { const v = Math.floor(r() * 26 - 13); c.fillStyle = 'rgb(' + (146 + v) + ',' + (92 + v) + ',' + (74 + v) + ')'; c.fillRect(x + 1, y + 1, 15, 5); }
     };
     const gothic = (c, x, y, w, h, fill) => { c.fillStyle = '#e4d3b0'; c.beginPath(); c.moveTo(x - 4, y + h); c.lineTo(x - 4, y + w * 0.5); c.quadraticCurveTo(x - 4, y - 4, x + w / 2, y - 12); c.quadraticCurveTo(x + w + 4, y - 4, x + w + 4, y + w * 0.5); c.lineTo(x + w + 4, y + h); c.fill();
       c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w * 0.5); c.quadraticCurveTo(x, y, x + w / 2, y - 6); c.quadraticCurveTo(x + w, y, x + w, y + w * 0.5); c.lineTo(x + w, y + h); c.fill();
       c.fillStyle = '#e4d3b0'; c.fillRect(x + w / 2 - 1, y, 2, h); };
-    const side = texB('sp-side', () => ctex('ab-sp-side', 128, 128, (c, w, h) => { brickBase(c, w, h, 71); gothic(c, 30, 40, 68, 88, '#3a3f45'); }));
+    const side = texB('sp-side', () => ctex('ab-sp-side', 128, 128, (c, w, h) => { brickBase(c, w, h, 71); gothic(c, 30, 40, 68, 88, window.TS.paint.GLASS); }));
     [[-a - 0.2, 1], [a + 0.2, -1]].forEach(([d, f]) => { wallD(side, d, zLo, zHi, FORM_Y, spring + 0.6, f, len / 7, 1); wallD(side, d - f * 0.5, zLo, zHi, FORM_Y, spring + 0.6, -f, len / 7, 1); });
     /* the glass screen at the head of the shed: a lattice of pale blue iron, the clock in the middle; transparent above, solid brick arcade below */
     for (let d = -a + 2; d < a; d += 2.4) steel.box(X(d), (6 + curve(d)) / 2, zEnd, 0.14, curve(d) - 6, 0.14, blue);
@@ -1173,7 +1163,7 @@
     const hz0 = zEnd + term * 5, hz1 = zEnd + term * 19, za = Math.min(hz0, hz1), zb = Math.max(hz0, hz1), street = term > 0 ? zb : za;
     const front = texB('sp-front', () => ctex('ab-sp-front', 128, 512, (c, w, h) => {
       brickBase(c, w, h, 72);
-      for (let row = 0; row < 5; row++) { const y = 22 + row * 100; gothic(c, 18, y, 36, 70, '#3b4650'); gothic(c, 74, y, 36, 70, '#3b4650'); c.fillStyle = '#e4d3b0'; c.fillRect(0, y + 80, w, 5); }
+      for (let row = 0; row < 5; row++) { const y = 22 + row * 100; gothic(c, 18, y, 36, 70, window.TS.paint.GLASS); gothic(c, 74, y, 36, 70, window.TS.paint.GLASS); c.fillStyle = '#e4d3b0'; c.fillRect(0, y + 80, w, 5); }
     }));
     const slateRoof = colB('sp-roof', { roughness: 0.65, metalness: 0.2 });
     const stone = col('#d9c7a2'), dark = col('#47515b');

@@ -46,7 +46,6 @@
     const { sets, M, col, H, FORM_Y, zA, zB, pf, helpers } = api;
     const { toL, toZ } = stationFrame(api, layout);
     const vc = sets.get('vc', M.vc, true);
-    const plat = sets.get('platform');
     const slab = col(PLATFORM_COLOR);
     const lip = col(EDGE_COLOR);
     const zLo = Math.min(zA, zB) + END_MARGIN;
@@ -72,8 +71,7 @@
       const cz = (p.z0 + p.z1) / 2;
       vc.box(pf(mid), (H + FORM_Y) / 2 - 0.005, cz, outer - inner, H - FORM_Y - 0.01, len, slab);
       vc.box(pf(p.edge - Math.sign(p.edge) * 0.06), H - 0.3, cz, 0.12, 0.6, len, lip);
-      plat.quad([pf(inner), H + 0.001, p.z0], [pf(outer), H + 0.001, p.z0], [pf(outer), H + 0.001, p.z1], [pf(inner), H + 0.001, p.z1], [0, 1, 0], api.WHITE,
-        [[0, p.z0 / 4], [(outer - inner) / 4, p.z0 / 4], [(outer - inner) / 4, p.z1 / 4], [0, p.z1 / 4]]);
+      helpers.platformTop(pf(p.edge), pf(p.far), H + 0.001, p.z0, p.z1);
       if (len >= MIN_SHELTER_PLATFORM_LEN) addShelter(api, vc, pf(mid), cz, Math.min(14, len * 0.25), p.edge);
       farthest = Math.min(farthest, inner - 0.6);
       if (outer > 0) farthest = Math.min(farthest, -9.6);
@@ -98,7 +96,8 @@
     const back = Math.sign(edge || 1) * 0.9;     // the back wall is on the side away from the track
     [-1, 1].forEach((d) => vc.box(x, H + 1.25, z + d * (len / 2 - 0.1), 0.1, 2.5, 0.1, c));
     vc.box(x + back * 0.2, H + 2.55, z, 2.0, 0.1, len + 0.4, c);
-    vc.box(x + back, H + 1.0, z, 0.06, 1.7, len - 0.3, col('#9fb4bd'));
+    api.sets.get('glass', api.M.glass).box(x + back, H + 1.15, z, 0.05, 1.9, len - 0.3, api.WHITE);
+    for (let k = 0, n = Math.max(1, Math.round(len / 2.2)); k <= n; k++) vc.box(x + back, H + 1.2, z + (k / n - 0.5) * (len - 0.3), 0.07, 2.4, 0.07, c);
     vc.box(x + back * 0.4, H + 0.45, z, 0.4, 0.06, len * 0.6, col('#8a5a30'));
   }
 
