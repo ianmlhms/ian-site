@@ -28,15 +28,18 @@ Stage 1: on foot and by car. Stage 2: riding the tram and driving it. Not in the
 - `node scripts/luxroam/bridges.mjs` every bridge: open edges and steps between two carriageways
 - `python3 -B scripts/stad/hashes.py` after every change, for both games
 
-## Measured (Mac Mini, WebKit 1180x820, 1 January 2027)
-- 59 to 60 fps on foot and in the car at full sharpness, up to 151 draw calls, up to 386k triangles. Under heavy load of the Mac one place fell to 43 fps once (rain at night).
-- Memory 440 to 485 MB in the menu and while walking. After several jumps across the city up to 658 MB, over the limit of 520 (Lux Roam alone reaches 544 with the same jumps).
+## Measured (Mac Mini, WebKit 1180x820, 1 January 2027, `performance.cjs`)
+- 59 to 60 fps on foot, in the car and on the lever of the tram, full sharpness, up to 144 draw calls, up to 384k triangles.
+- Memory is NOT under the limit of 520 MB. Five runs over nine places, a jump every 9 s: usually 470 to 630 MB, on the lever up to 703, and in two of the five runs over 1000 MB for a moment after the jump to the Rout Bréck. Stage 1 (a79573a4) does the same: three runs, 430 to 625 MB, one of them up to 1018. So it is not new, and not solved.
+- What it is: after a forced collection 447 to 455 MB are left (stage 1: 390 to 424). The rest is waste of JavaScript that Safari has not collected yet. A jump makes about 650 MB of it (stage 1: 780), 7 s of walking 85 MB (stage 1: 118). One single run says nothing, the spread is too large.
+- Next steps for it: `ground()` in `scene.js` (340 MB of waste per jump), `gableWalls()` in `building-mesh.js` (77 MB); the figure of the player sends 25 MB/s to the graphics card (`person.js`, skinned on the processor).
+- Tram by itself, whole line both ways: 24 of 24 stops perfect. By the test on the lever from Hamilius to the Stadion: no stop missed, at most 3 km/h too fast.
+- Sound level (RMS): on foot 0.008 to 0.010, car 0.012 standing and 0.028 driving, tram 0.062.
 - 23 walks (bridges, platforms, two tunnels, valley, old town), about 10 km: no hole, no wall passed, not stuck, camera in no wall.
-- Lux Roam: `transfer gameplay traffic touch cars atlas views transit tunnels underpasses streets` passed. `keyboard` (one tram contact, Niederanven) and `starts` (grade limit) fail in the same way without these changes.
 
 ## Known faults
-- Memory after jumps across the city, see above: `performance.cjs` fails on it.
-- A long drive has not been measured for memory.
-- No sounds on foot yet (steps, city).
+- Memory, see above: `performance.cjs` fails on it.
+- Lux Roam's `keyboard` (one tram contact, Niederanven) and `starts` (grade limit) failed before this work too and were not run again.
+- At the south end of the Pont Buchler road pieces overlap, a faint change of tone can be seen. One open edge at the Rue Millbich (`bridges.mjs`).
 - Lux Roam has no stairs in its data, only steps at houses and monuments.
-- Checked in WebKit and Chromium on the Mac, not on a real iPad.
+- Checked in WebKit and Chromium on the Mac, not on a real iPad. Nobody has listened to the sounds, only their level was measured.

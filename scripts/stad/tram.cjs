@@ -95,7 +95,7 @@ async function drive(browser) {
     let stops = 0,
       fast = 0,
       last = '';
-    for (let n = 0; n < 30 * 140 * wanted && stops < wanted; n++) {
+    for (let n = 0; n < 30 * 180 * wanted && stops < wanted; n++) {
       stad.advance(1 / 30, n % 30 === 0);
       if (n % 20 === 0) await new Promise((done) => setTimeout(done));
       const s = ride.cab.state,
