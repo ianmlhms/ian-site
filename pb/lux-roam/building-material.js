@@ -62,6 +62,7 @@ const FRAGMENT = `
   vec4 shopWindow(float u, float v, float bay, float seed){
     float bi = floor(u / bay), shop = floor(bi / 3.0) + seed * 97.0, k = h1(shop), one = h2(vec2(bi, seed * 41.0));
     vec2 p = vec2((fract(u / bay) - 0.5) * bay, v - 1.75), g = p + gView * 1.5;
+    float seen = 1.0 - smoothstep(0.22, 0.75, 2.6 * length(fwidth(g)));          // goods smaller than a few pixels would only flicker
     vec3 wall = k < 0.35 ? vec3(0.78, 0.68, 0.52) : k < 0.7 ? vec3(0.70, 0.70, 0.66) : vec3(0.52, 0.56, 0.54);
     vec3 room;
     if (g.y > 1.15) room = vec3(0.62, 0.58, 0.50) + 0.55 * step(abs(fract((p.x + gView.x * 0.9) * 0.9) - 0.5), 0.16) * step(abs(g.y - 1.6), 0.22);      // the ceiling with its lamps
@@ -70,11 +71,11 @@ const FRAGMENT = `
       vec2 q = vec2((g.x + bi * bay) * 3.1, g.y * 2.3), c = floor(q), f = fract(q);
       float thing = step(0.3, h2(c + shop)) * step(f.y, 0.45 + 0.4 * h2(c + 3.0)) * step(0.1, f.x);
       vec3 goods = mix(mix(vec3(0.50, 0.30, 0.22), vec3(0.27, 0.36, 0.38), h2(c + 7.0)), vec3(0.76, 0.70, 0.56), step(0.55, h2(c + 11.0)));
-      room = mix(wall * 0.85, goods, thing * 0.75) * (1.0 - 0.4 * step(0.93, f.y)) * (0.72 + 0.30 * smoothstep(-1.4, 1.1, g.y));
+      room = mix(wall * 0.85, mix(vec3(0.48, 0.44, 0.38), goods, seen), mix(0.34, thing * 0.75, seen)) * (1.0 - 0.4 * mix(0.07, step(0.93, f.y), seen)) * (0.72 + 0.30 * smoothstep(-1.4, 1.1, g.y));
     }
     room *= 0.62;
     vec2 n = p + gView * 0.3;                                      // what stands in the window itself
-    float stand = step(n.y, -0.62 + 0.55 * h2(vec2(floor((n.x + bi * bay) * 2.4), one))) * step(0.15, fract((n.x + bi * bay) * 2.4));
+    float stand = step(n.y, -0.62 + 0.55 * h2(vec2(floor((n.x + bi * bay) * 2.4), one))) * step(0.15, fract((n.x + bi * bay) * 2.4)) * seen;
     room = mix(room, mix(vec3(0.60, 0.54, 0.44), vec3(0.24, 0.27, 0.30), h2(vec2(floor((n.x + bi * bay) * 2.4), 5.0))), stand * 0.8);
     bool door = one < 0.3;
     float bar = max(step(0.90, abs(p.x)), max(step(abs(v - 2.42), 0.035), step(2.92, v)));
@@ -93,7 +94,11 @@ const FRAGMENT = `
       return vec4(cloth, step(hem, v) * step(v, high) * step(abs(x), bay * 0.5 - 0.1));
     }
     float mid = (low + high) * 0.5, word = step(abs(x), 0.35 + 0.35 * h1(shop * 7.7));
-    float letter = word * step(abs(v - mid), 0.085) * step(0.28, fract(u * 5.5)) * step(0.2, h2(vec2(floor(u * 5.5), floor((v - mid) * 24.0))));
+    // Strokes like those of capitals: a stem, and two or three bars or a second stem.
+    vec2 glyph = vec2(fract(u * 4.2) * 1.45, (v - mid) / 0.12);
+    float sort = h2(vec2(floor(u * 4.2), shop)), bars = max(step(0.66, glyph.y), max(step(glyph.y, -0.66) * step(0.3, sort), step(abs(glyph.y), 0.17) * step(sort, 0.7)));
+    float letter = word * step(abs(glyph.y), 1.0) * step(glyph.x, 1.0) * max(max(step(glyph.x, 0.3), step(0.7, glyph.x) * step(0.45, sort)), bars);
+    letter = mix(0.45 * word * step(abs(glyph.y), 1.0), letter, 1.0 - smoothstep(0.25, 0.8, 9.0 * fwidth(v)));
     c = mix(c, dot(c, vec3(0.33)) > 0.42 ? vec3(0.22, 0.20, 0.18) : vec3(0.88, 0.84, 0.74), letter * (1.0 - smoothstep(25.0, 60.0, vDist)));
     return vec4(c, step(low, v) * step(v, high) * step(abs(x), bay * 0.5 - 0.22));
   }

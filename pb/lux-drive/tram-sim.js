@@ -20,6 +20,8 @@ const STOP_MARGIN = 0.4;            // m: the vehicle is "at the stop" this clos
 const OBSTACLE_LOOK = 20;           // m: how far beyond its braking distance the driver sees a car or a bus on the track
 const OBSTACLE_STEP = 3;            // m between the points of the track that are tested
 const OBSTACLE_CLEAR = 2.9;         // m: a car this close to the centre line of the track is in the way (half the body + the car + a margin)
+const DOOR_TIME = 1.3;              // s the doors take to open or close
+const DOORS_SHUT = 2;               // s before it leaves the doors begin to close
 const BUS_NEAR = 30;                // m: a bus farther than this beyond the look ahead is not looked at
 const OBSTACLE_STOP_GAP = 9;        // m: the vehicle stops this far from the car in its way
 
@@ -70,7 +72,7 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     let track = preferred, idx = stops[track].findIndex((s) => s.name === want);
     if (idx < 0) { track = 1 - track; idx = stops[track].findIndex((s) => s.name === want); }
     if (idx < 0) { track = 0; idx = Math.min(stops[0].length - 1, 1 + i * 3); }
-    const tram = { id: i, track, s: 0, v: 0, stop: 0, mode: 'dwell', timer: 0, hidden: false, sections: [] };
+    const tram = { id: i, track, s: 0, v: 0, stop: 0, mode: 'dwell', timer: 0, hidden: false, doors: 1, sections: [] };
     for (let k = 0; k <= last; k++) tram.sections.push({ fx: 0, fz: 0, rx: 0, rz: 0 });
     tram.bogies = bogieAt.map(() => ({ x: 0, z: 0, dx: 0, dz: 0 }));
     place(tram, track, idx, 6 + i * 5);
@@ -173,6 +175,8 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
   function update(dt) {
     for (const tram of trams) {
       step(tram, dt);
+      const open = tram.mode === 'dwell' && tram.timer > DOORS_SHUT;
+      tram.doors = Math.max(0, Math.min(1, tram.doors + (open ? dt : -dt) / DOOR_TIME));
       if (!tram.hidden) updateSections(tram);
     }
   }
@@ -210,5 +214,5 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
   /** The city buses (bus-sim.js): the vehicles wait for one on their track. */
   function setBuses(sim) { busSim = sim; }
 
-  return { trams, update, collide, setObstacle, setBuses, length, tracks, stops };
+  return { trams, update, collide, setObstacle, setBuses, length, middles, bogieAt, tracks, stops };
 }

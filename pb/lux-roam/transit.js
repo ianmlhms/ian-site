@@ -1,7 +1,8 @@
 import { TRAM } from './config.js';
 import { createTramNetwork } from './tram-network.js';
-import { createTramSim } from './tram-sim.js';
+import { createTramSim } from '../lux-drive/tram-sim.js';
 import { createTramView } from './tram-view.js';
+import { calmed } from './tram-profile.js';
 import { railway } from './railway.js';
 import { clamp, mix } from './world.js';
 import { tramDecks } from './decks.js';
@@ -80,23 +81,21 @@ export function transit(scene, world, day) {
     if (q?.e.bridge && q.dist < q.e.w + 4 && Math.abs(Math.cos(q.e.h) * tz - Math.sin(q.e.h) * tx) < 0.42)
       return q.h + 0.075;
     if (q?.e.tube) return world.elevation(x, z);
-    return world.height(x, z) + 0.075;
+    // A road that goes down beside the tram pulls the survey down with it.
+    const ground = world.height(x, z),
+      raw = world.elevation(x, z);
+    return (q && q.dist > q.e.w && raw - ground > 1 ? raw : ground) + 0.075;
   }
   // A single longitudinal profile per track. Filter out segments of the DEM
   // which jump to a different layer, then constrain both directions of travel.
   for (const track of network.tracks) {
     const n = Math.ceil(track.length) + 1,
-      curve = new Float64Array(n);
+      ground = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const { x, z, dx, dz } = track.at(i, {});
-      curve[i] = railGround(x, z, dx, dz);
+      ground[i] = railGround(x, z, dx, dz);
     }
-    for (let pass = 0; pass < 4; pass++) {
-      const prev = curve.slice();
-      for (let i = 1; i < n - 1; i++) curve[i] = (prev[i - 1] + prev[i] * 2 + prev[i + 1]) / 4;
-    }
-    for (let i = 1; i < n; i++) curve[i] = Math.max(curve[i], curve[i - 1] - 0.085);
-    for (let i = n - 2; i >= 0; i--) curve[i] = Math.max(curve[i], curve[i + 1] - 0.085);
+    const curve = calmed(ground);
     track.level = (s) => {
       const at = Math.min(n - 1, Math.max(0, s)),
         i = Math.min(n - 2, Math.floor(at));

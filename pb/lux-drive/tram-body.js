@@ -3,10 +3,10 @@
  * trams of the line are one draw call.  Pure arrays (no THREE): the Node harness counts its faces.
  *
  * Attribute `part` = (module, blend, dx, kind).  Modules 0..6 front to back, 7..10 the four bogies.  A corner with blend > 0 lies between two modules (a bellows): it is mixed from its place
- * in this module and its place in the next one, dx metres further along. */
+ * in this module and its place in the next one, dx metres further along.  blend = -1: a door leaf, it slides dx metres when the doors open. */
 import '../lux-tram-model.js';
 
-const { MODULES, HALF, GAP, COLOURS, OPENINGS, rgb, createMesh, quad, box, bar, facePoint, faceNormal, buildShell, buildPantograph, bellowsRings, boardRuns } = globalThis.LuxTram;
+const { MODULES, HALF, GAP, COLOURS, OPENINGS, rgb, createMesh, createParts, quad, box, bar, facePoint, faceNormal, buildShell, buildLeaf, buildPantograph, bellowsRings, boardRuns } = globalThis.LuxTram;
 
 /** What a face is made of (the shader paints by it). */
 export const KIND = Object.freeze({ paint: 0, gloss: 1, dark: 2, inside: 3, lamp: 4, led: 5, board: 6, boardBack: 7, pane: 8, glass: 10, film: 11, shine: 12 });
@@ -19,6 +19,50 @@ const BOARD = Object.freeze({ y: 2.74, height: 0.19, inset: -0.05 });
 const IN = { floor: rgb('#565d66'), wall: rgb('#dcd9cf'), ceiling: rgb('#ebe9e2'), portal: rgb('#58a3aa'), seat: rgb('#2a919e'), seatLow: rgb('#3f3a38'), pod: rgb('#8b9297'), pole: rgb('#c9ced2'), desk: rgb('#2a2d31'), cab: rgb('#3c4146'), chair: rgb('#33373c') };
 const WHEEL = rgb('#3b3f43'), FRAME = rgb('#26292c');
 const SEATS = Object.freeze({ C: [[-3.3, 1], [-2.25, -1], [-1.6, 1], [-0.55, -1]], S: [[-0.95, 1], [0.95, -1]], R: [[-1.5, 1], [-0.3, -1], [0.3, 1], [1.5, -1]] });
+
+const LEAF = 0.6;                                              // m a door leaf slides
+/** Adds a door leaf: only the doors on the right of the travel direction open, that is where the platforms are. */
+function addLeaf(body, mesh, section, kind, facing, side, slide) {
+  const from = body.part.length;
+  add(body, mesh, section, kind, facing);
+  if (side * facing < 0) return;
+  for (let i = from; i < body.part.length; i += 4) { body.part[i + 1] = -1; body.part[i + 2] = slide * facing; }
+}
+
+/* The passengers: a few soft shapes each, they are seen through tinted glass. */
+const CLOTHES = ['#3a4a63', '#7b3b3f', '#4d6650', '#c2a878', '#2f3136', '#8a6f9c', '#b9bdc1', '#c77b3a'].map(rgb), TROUSERS = ['#2c3442', '#3d3a38', '#54606e'].map(rgb);
+const SKIN = ['#e5bd9c', '#c99672', '#8a5a3e', '#f0cdb2'].map(rgb), HAIR = ['#2a211c', '#6b4a2e', '#b58d52', '#4a4a4c'].map(rgb);
+/** An egg of a few faces. */
+function egg(m, [x, y, z], [rx, ry, rz], colour) {
+  const AROUND = 6, UP = 3, at = (i, j) => { const a = (i / AROUND) * Math.PI * 2, b = (j / UP - 0.5) * Math.PI; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
+  for (let i = 0; i < AROUND; i++) for (let j = 0; j < UP; j++) {
+    const n = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+    quad(m, n.map((d) => [x + d[0] * rx, y + d[1] * ry, z + d[2] * rz]), n, colour);
+  }
+}
+/** Somebody at x, z: sitting on a seat or standing, looking along +x (facing 1) or -x. */
+export function addPerson(m, x, z, facing, sitting, look) {
+  const coat = CLOTHES[look % CLOTHES.length], legs = TROUSERS[look % 3], skin = SKIN[look % 4], hair = HAIR[(look >> 1) % 4], f = facing, hip = sitting ? 0.94 : FLOOR + 0.88;
+  egg(m, [x - f * 0.05, hip + 0.28, z], [0.15, 0.36, 0.21], coat);
+  egg(m, [x - f * 0.02, hip + 0.77, z], [0.095, 0.125, 0.085], skin);
+  egg(m, [x - f * 0.05, hip + 0.81, z], [0.1, 0.115, 0.098], hair);
+  for (const s of [-1, 1]) {
+    const knee = sitting ? [x + f * 0.4, hip - 0.02, z + s * 0.1] : [x + f * 0.02, FLOOR + 0.46, z + s * 0.09], foot = [knee[0] - f * 0.02, FLOOR + 0.04, knee[2]];
+    bar(m, [x, hip, z + s * 0.09], knee, 0.075, legs, 4); bar(m, knee, foot, 0.06, legs, 4); box(m, [foot[0] + f * 0.06 - 0.12, foot[0] + f * 0.06 + 0.12], [FLOOR, FLOOR + 0.08], [foot[2] - 0.045, foot[2] + 0.045], FRAME, '-y');
+    const shoulder = [x - f * 0.05, hip + 0.5, z + s * 0.2], elbow = [x + f * 0.05, hip + 0.22, z + s * 0.25];
+    bar(m, shoulder, elbow, 0.05, coat, 4); bar(m, elbow, sitting ? [x + f * 0.3, hip + 0.13, z + s * 0.1] : [x + f * 0.2, hip + 0.3, z + s * 0.16], 0.042, coat, 4);
+  }
+}
+/** Who sits where in module k: about every third place is taken. */
+function buildPeople(kind, k) {
+  const m = createMesh();
+  SEATS[kind].forEach(([x, facing], i) => [-1, 1].forEach((s, j) => [0.58, 1.0].forEach((z, n) => {
+    const dice = (k * 37 + i * 17 + j * 29 + n * 53) % 31;
+    if (dice % 3 === 0) addPerson(m, x - facing * 0.02, s * z, facing, true, dice);
+  })));
+  if (kind === 'S') addPerson(m, 1.9, 0.5 - (k % 3) * 0.4, k % 2 ? 1 : -1, false, k * 5 + 3);
+  return m;
+}
 
 const createBody = () => ({ pos: [], nor: [], col: [], part: [], idx: [] });
 /** Adds a mesh of the shared model to a body: module `section`, turned round when it faces backwards. */
@@ -114,10 +158,16 @@ function buildBogie() {
 }
 
 /** The arrays of a whole vehicle: { opaque, glass } near, { opaque } far (everything in one, the panes dark).  `texts`: the board of each direction. */
-export function buildTramBody({ far = false, texts = ['T1', 'T1'], wire = 5.6 } = {}) {
+export function buildTramBody({ far = false, texts = ['T1', 'T1'], wire = 5.6, people = false } = {}) {
   const opaque = createBody(), glass = createBody();
   MODULES.forEach((mod, k) => {
-    const shell = buildShell(mod.kind, { far, doorColour: mod.doorColour }), f = mod.facing;
+    const shell = buildShell(mod.kind, { far, leaves: false, doorColour: mod.doorColour }), f = mod.facing;
+    if (!far) for (const [a, b] of OPENINGS[mod.kind].doors) for (const side of [-1, 1]) for (const [from, to, slide] of [[a, (a + b) / 2, -LEAF], [(a + b) / 2, b, LEAF]]) {
+      const leaf = createParts();
+      buildLeaf(leaf, from, to, side, rgb(mod.doorColour || '#1c5fa8'));
+      for (const name of ['gloss', 'paint']) addLeaf(opaque, leaf[name], k, KIND[name], f, side, slide);
+      addLeaf(glass, leaf.film, k, KIND.film, f, side, slide);
+    }
     for (const name of ['paint', 'gloss', 'dark', 'led']) add(opaque, shell[name], k, KIND[name], f);
     for (const name of ['glass', 'screen', 'film']) add(far ? opaque : glass, shell[name], k, far ? KIND.pane : name === 'film' ? KIND.film : KIND.glass, f);
     if (mod.pantograph) { const p = createMesh(); buildPantograph(p, wire); add(opaque, p, k, KIND.dark); }
@@ -127,6 +177,7 @@ export function buildTramBody({ far = false, texts = ['T1', 'T1'], wire = 5.6 } 
     if (far) return;
     const saloon = buildSaloon(mod.kind);
     add(opaque, saloon.m, k, KIND.inside, f); add(opaque, saloon.lamps, k, KIND.lamp, f);
+    if (people) add(opaque, buildPeople(mod.kind, k), k, KIND.inside, f);
     if (mod.kind !== 'C') return;
     add(opaque, buildCab(), k, KIND.inside, f); add(opaque, buildBoardPanel(), k, KIND.dark, f);
   });

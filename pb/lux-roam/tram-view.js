@@ -4,19 +4,27 @@
  * The rails are built from the SAME centre lines the vehicles run on (tram-network.js), so a tram is on its rails exactly.
  * The track is built in chunks when the car comes near and only drawn close by (a rail is 7 cm wide: a mile away it is not
  * there); building a chunk reads the ground, which is not free, so the work is spread over frames with a time budget.
- * The vehicles are three instanced meshes (the end sections, the sections with a pantograph, the plain ones): all the
- * trams of the line are three draw calls. */
+ * The vehicles are those of Lux Drive: the detailed trams near the camera (their solid parts and their glass) and the simple ones
+ * far away, three draw calls at most, and a box per module that only the sun sees. */
 import { TRAM } from './config.js';
 import { PartBuilder } from './part-builder.js';
 import { createPartMaterial } from './part-material.js';
-import { buildMiddleSection, buildEndSection, buildPole, buildShelter } from './tram-parts.js';
+import { buildPole, buildShelter } from './tram-parts.js';
+import { buildTramBody, FIRST_BOGIE, MATRICES } from '../lux-drive/tram-body.js';
+import { createTramMaterials } from '../lux-drive/tram-material.js';
+import { sidings } from './tram-profile.js';
+import { PAINT_LIGHT_GLSL } from './light-glsl.js';
 
 const THREE = window.THREE;
+const MOVING = 2;                   // the layer of sun-shadow.js
 const DEFAULT_SHOW_RADIUS = 700;    // m: a chunk of track is drawn while the camera is this close (the quality level sets it: quality.railRadius)
 const BUILD_MARGIN = 60;            // m: and built a little earlier, so it is there when it is needed
 const BUDGET_MS = 1.8;              // ms of building per frame
 const SECTION_STEP = 3;             // m between the cross sections of the track mesh
-const WIRE_STEP = 4;                // m between the points of the contact wire
+const SPANS = [38, 30, 24, 19, 15, 12, 10];   // m between two poles: the longest whose straight wire stays over the track
+const WIRE_OFF = 0.3, WIRE_HIGH = 0.12, WIRE_SAG = 0.07, STAGGER = 0.14;      // m: how far the wire may leave the middle and its height, its sag, its zigzag
+const POLE_PLACES = [1, 1.3, 1.65, 2.05, 2.6, 3.2];   // times the normal distance from the track, where a road or a platform is in the way
+const NEAR_TRAM = 110;              // m: with seats and people inside
 const HALF_BED = 1.45;              // m: half the width of the slab / grass bed
 const GROOVE = 0.16;                // m: the dark groove around a rail
 const BED_EDGE_TOLERANCE = 0.6;     // m: on a deck, an edge of the bed that differs from the middle by more than this is off the deck
@@ -35,6 +43,7 @@ function settShade(key) {
 
 const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+const UNDER = 0.006;                                                     // m: a crossover lies under the bed of the track it joins
 export function createTramView({ scene, network, sim, surface, railGround, env, quality = {} }) {
   const material = createPartMaterial(env);
   const bedMaterial = createPartMaterial(env, { offset: -2 });
@@ -45,18 +54,9 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
 
   // ---- the polylines of the track: the two tracks of the line, and the rails of the network that are not on them
   const lines = network.tracks.map((t) => ({ pts: t.pts, track: t, wire: true }));
-  const near = new Map();                                                // a 4 m grid of the points of the two tracks
-  const cellKey = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4);
-  for (const t of network.tracks) for (let i = 0; i < t.pts.length; i += 2) near.set(cellKey(t.pts[i], t.pts[i + 1]), true);
-  const onLine = (x, z) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (near.has(cellKey(x + dx * 4, z + dz * 4))) return true; return false; };
-  for (const way of network.ways) {            // crossovers, branches and sidings: the pieces that no track of the line covers
-    let run = [];
-    const flush = () => { if (run.length >= 4) lines.push({ pts: Float32Array.from(run), track: null, wire: false }); run = []; };
-    for (let i = 0; i < way.length; i += 2) {
-      if (onLine(way[i], way[i + 1])) flush(); else run.push(way[i], way[i + 1]);
-    }
-    flush();
-  }
+  for (const { pts, levels } of sidings(network, railGround)) lines.push({ pts, levels, track: null, wire: false });
+
+  for (const line of lines) if (line.wire) line.supports = wireSupports(line.track);
 
   // ---- the chunks: pieces of a polyline of about TRAM.chunk metres
   const chunks = [];
@@ -94,7 +94,7 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
       const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       const x = pts[i * 2], z = pts[i * 2 + 1];
       const rx = -tz, rz = tx;                                                   // to the right of the travel direction
-      const yc = line.track ? line.track.level(line.track.cum[i]) : railGround(x, z, tx, tz);
+      const yc = line.track ? line.track.level(line.track.cum[i]) : line.levels[i] - UNDER;
       const onDeck = yc - surface.height(x, z) > 0.4;                             // on a bridge: a slab, never a lawn in the air
       // the bed is 2.9 m wide, the baked deck of a bridge may be narrower than the track's offset: an edge that falls off the deck finds the
       // valley floor 60 m down and the slab would hang there as a grey wall under the whole bridge (the Pont Rouge).  On a deck the bed is level with it.
@@ -140,34 +140,61 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
       }
       if (k % 8 === 7) yield;
     }
-    // the catenary: the contact wire along the line, and a pole every TRAM.catenary.spacing metres on the outer side
-    if (line.wire) {
-      const H = TRAM.catenary.height + TRAM.lift + TRAM.railHeight;
-      const poleGeom = new PartBuilder(); buildPole(poleGeom);
-      const absStart = a * 1.0;                                                   // the points of a track are 1 m apart: the index is the distance along it
-      let nextPole = Math.ceil(absStart / TRAM.catenary.spacing) * TRAM.catenary.spacing;
-      for (let k = 0; k + 1 < sections.length; k++) {
-        const s0 = sections[k], s1 = sections[k + 1];
-        {                                                                         // the wire: a flat ribbon, seen from the side and from above
-          const w0 = [s0.x, s0.yc + H, s0.z], w1 = [s1.x, s1.yc + H, s1.z];
-          const wl = 0.022;
-          wire.quad([w0[0], w0[1] - wl, w0[2]], [w1[0], w1[1] - wl, w1[2]], [w1[0], w1[1] + wl, w1[2]], [w0[0], w0[1] + wl, w0[2]], COL.wire);
-          wire.quad([w0[0] + s0.rx * wl, w0[1], w0[2] + s0.rz * wl], [w1[0] + s1.rx * wl, w1[1], w1[2] + s1.rz * wl], [w1[0] - s1.rx * wl, w1[1], w1[2] - s1.rz * wl], [w0[0] - s0.rx * wl, w0[1], w0[2] - s0.rz * wl], COL.wire);
-        }
-        if (line.track && (absStart + s0.along) >= nextPole) {
-          nextPole += TRAM.catenary.spacing;
-          const lat = TRAM.catenary.arm + 0.4;                                    // the pole stands this far to the right of the track, its arm reaches left over it
-          const px = s0.x + s0.rx * lat, pz = s0.z + s0.rz * lat;
-          if (!(surface.roadInfoAt(px, pz, road), road.sdCar < 0.3)) {            // never in a carriageway
-            const py = s0.yc;                                                         // the level of the track (a pole on a bridge stands on the deck)
-            wire.append(poleGeom, { x: px, y: py + TRAM.lift + TRAM.railHeight, z: pz, yaw: Math.atan2(-s0.rx, -s0.rz) });
-          }
-        }
-      }
+    if (line.wire) for (const i of line.supports.keys()) {
+      const p = line.supports[i], q = line.supports[i + 1];
+      if (p.s < a || p.s >= b) continue;                                          // the points of a track are 1 m apart: the index is the distance along it
+      placePole(wire, line.track, p);
+      if (q && !p.last) hangWire(wire, p, q);
+      if (i % 4 === 3) yield;
     }
     const origin = [chunk.cx, sections[0].yc, chunk.cz];
     const geometries = [bed.count ? bed.build(THREE, origin) : null, wire.count ? wire.build(THREE, origin) : null];
     return { geometries, origin };
+  }
+  /** Where the wire of a track hangs: a pole about every 38 m, closer in the curves, so that the wire between two of them stays over the track. */
+  function wireSupports(track) {
+    const H = TRAM.catenary.height + TRAM.lift + TRAM.railHeight, stops = network.stops[network.tracks.indexOf(track)];
+    const ends = TRAM.wireless.map((name) => stops.find((s) => s.name === name)?.s ?? -1).sort((p, q) => p - q), half = TRAM.platform.length / 2 + 6;
+    const wireless = (s) => s > ends[0] + half && s < ends[1] - half;
+    const point = (s) => { const p = track.at(s, {}); return { s, x: p.x, z: p.z, dx: p.dx, dz: p.dz, y: track.level(s) + H }; };
+    const fits = (p, d) => [0.25, 0.5, 0.75].every((t) => {
+      const q = point(p.s + d), m = point(p.s + d * t), x = p.x + (q.x - p.x) * t - m.x, z = p.z + (q.z - p.z) * t - m.z;
+      return Math.hypot(x, z) < WIRE_OFF && Math.abs(p.y + (q.y - p.y) * t - m.y) < WIRE_HIGH;
+    });
+    const list = [];
+    for (let s = 2; s < track.length - 2; ) {
+      const p = point(s);
+      if (wireless(s)) { if (list.length) list[list.length - 1].last = true; s += 5; continue; }
+      const side = (list.length % 2 ? 1 : -1) * STAGGER;
+      list.push({ ...p, side, wx: p.x - p.dz * side, wz: p.z + p.dx * side });
+      s += SPANS.find((d) => fits(p, d)) || SPANS[SPANS.length - 1];
+    }
+    return list;
+  }
+  const poles = new Map();
+  const poleOf = (arm) => { const k = arm.toFixed(2); if (!poles.has(k)) { const b = new PartBuilder(); buildPole(b, { arm }); poles.set(k, b); } return poles.get(k); };
+  function placePole(builder, track, p) {
+    const inPlatform = network.stops[network.tracks.indexOf(track)].some((s) => Math.abs(s.s - p.s) < TRAM.platform.length / 2 + 1);
+    const far = TRAM.width / 2 + TRAM.platform.setback + TRAM.platform.width + 0.3;
+    for (const k of POLE_PLACES) {
+      const lat = TRAM.catenary.arm * k;
+      if (inPlatform && lat < far) continue;
+      const x = p.x - p.dz * lat, z = p.z + p.dx * lat;
+      if (surface.roadInfoAt(x, z, road), road.sdCar < 0.3) continue;             // never in a carriageway
+      if (network.tracks.some((t) => t.project(x, z, {}).dist < TRAM.width / 2 + 0.3)) continue;
+      builder.append(poleOf(lat - p.side), { x, y: p.y - TRAM.catenary.height, z, yaw: Math.atan2(p.dz, -p.dx) });
+      return;
+    }
+  }
+  /** The contact wire between two poles: it hangs through a little. */
+  function hangWire(builder, p, q) {
+    const PARTS = 4, r = 0.016, l = Math.hypot(q.wx - p.wx, q.wz - p.wz), nx = (-(q.wz - p.wz) / l) * r, nz = ((q.wx - p.wx) / l) * r;
+    const at = (t) => [p.wx + (q.wx - p.wx) * t, p.y + (q.y - p.y) * t - WIRE_SAG * 4 * t * (1 - t), p.wz + (q.wz - p.wz) * t];
+    for (let i = 0; i < PARTS; i++) {
+      const a = at(i / PARTS), b = at((i + 1) / PARTS);
+      builder.quad([a[0], a[1] - r, a[2]], [b[0], b[1] - r, b[2]], [b[0], b[1] + r, b[2]], [a[0], a[1] + r, a[2]], COL.wire);
+      builder.quad([a[0] + nx, a[1], a[2] + nz], [b[0] + nx, b[1], b[2] + nz], [b[0] - nx, b[1], b[2] - nz], [a[0] - nx, a[1], a[2] - nz], COL.wire);
+    }
   }
   // a two-colour quad (the second colour is for the far edge: the gradient of the road / grass change reads as one calm surface)
   function b2(builder, a, b, c, d, c0, c1) { builder.quad(a, b, c, d, c0 === c1 ? c0 : lerp3(c0, c1, 0.5), 0, [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2 - 1, (a[2] + c[2]) / 2]); }
@@ -223,53 +250,67 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
     return mesh;
   }
 
-  // ---- the vehicles: three instanced meshes (the geometry is in the frame of a section: +x forward, y = 0 at the rail head)
-  const geo = {};
-  { const b1 = new PartBuilder(); buildEndSection(b1); geo.end = b1.build(THREE);
-    const b2_ = new PartBuilder(); buildMiddleSection(b2_, { pantograph: true }); geo.pan = b2_.build(THREE);
-    const b3 = new PartBuilder(); buildMiddleSection(b3); geo.mid = b3.build(THREE); }
-  const perTram = { end: 2, pan: 2, mid: TRAM.sections - 4 };
-  const inst = {};
-  for (const key of ['end', 'pan', 'mid']) {
-    inst[key] = new THREE.InstancedMesh(geo[key], material, Math.max(1, perTram[key] * sim.trams.length));
-    inst[key].frustumCulled = false;                    // a tram is 45 m long and the instances move: three draw calls are cheaper than the maths
-    inst[key].count = perTram[key] * sim.trams.length;
-    inst[key].layers.enable(2);                         // moves and casts a sun shadow (sun-shadow.js)
-    group.add(inst[key]);
+  // ---- the vehicles (lux-drive/tram-body.js: one geometry is a whole vehicle; tram-material.js moves its modules)
+  const vehicles = sim.trams.length;
+  const materials = createTramMaterials(env, vehicles, PAINT_LIGHT_GLSL + 'vec3 streetLight(vec3 P, vec3 N){ return vec3(0.0); }');
+  const texts = network.stops.map((stops) => 'T1 ' + stops[stops.length - 1].name.split(/[\s,-]/)[0]);       // the board of each direction: its last stop
+  function vehicleMesh(body, vehicleMaterial) {
+    const g = new THREE.InstancedBufferGeometry();
+    for (const [name, from, size] of [['position', body.pos, 3], ['normal', body.nor, 3], ['color', body.col, 3], ['part', body.part, 4]]) g.setAttribute(name, new THREE.BufferAttribute(Float32Array.from(from), size));
+    g.setIndex(new THREE.BufferAttribute(Uint16Array.from(body.idx), 1));
+    for (const [name, size] of [['tram', 1], ['board', 1], ['moved', 2]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(vehicles * size), size).setUsage(THREE.DynamicDrawUsage));
+    g.instanceCount = 0;
+    const mesh = new THREE.Mesh(g, vehicleMaterial);
+    mesh.frustumCulled = false;                          // a tram is 45 m long and its modules move in the shader
+    mesh.visible = false;
+    group.add(mesh);
+    return mesh;
   }
-  /** Which instanced mesh draws section k of a vehicle, and which of its instances: [kind, local index]. */
-  const last = TRAM.sections - 1;
-  const slotFor = (k) => (k === 0 ? ['end', 0] : k === last ? ['end', 1] : k % 2 === 1 ? ['pan', (k - 1) / 2] : ['mid', k / 2 - 1]);
-  const m4 = new THREE.Matrix4(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
-  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  const wireHeight = TRAM.catenary.height, nearBody = buildTramBody({ texts, wire: wireHeight, people: true });
+  const inst = { solid: vehicleMesh(nearBody.opaque, materials.solid), glass: vehicleMesh(nearBody.glass, materials.glass), far: vehicleMesh(buildTramBody({ far: true, texts, wire: wireHeight }).opaque, materials.solid) };
+  const shadow = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 3.1, TRAM.width), new THREE.MeshBasicMaterial(), vehicles * TRAM.modules.length);
+  shadow.frustumCulled = false;
+  shadow.layers.set(MOVING);                             // only the sun sees it
+  group.add(shadow);
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), stretch = new THREE.Matrix4();
+  const joints = [0, ...TRAM.modules.map((m, k) => sim.middles[k] + m.half)];                                // m from the nose to each joint
 
-  function updateVehicles(cx,cz) {
-    const n={end:0,pan:0,mid:0};
-    sim.trams.forEach((tram) => {
-      if(tram.hidden||Math.hypot(tram.sections[2].fx-cx,tram.sections[2].fz-cz)>500)return;
-      for (let k = 0; k < TRAM.sections; k++) {
-        const [kind] = slotFor(k);
-        const slot=n[kind]++;
-        if (tram.hidden) { inst[kind].setMatrixAt(slot, ZERO); continue; }
-        const sec = tram.sections[k];
-
-        const track=network.tracks[tram.track],front=tram.s-k*sim.pitch;
-        const yf=track.level(front), yr=track.level(front-TRAM.sectionLength);
-        X.set(sec.fx - sec.rx, yf - yr, sec.fz - sec.rz);
-        if (k === last) X.negate();                              // the rear end section faces backwards: its nose is the rear of the vehicle
-        X.normalize();
-        Y.set(0, 1, 0);
-        Z.crossVectors(X, Y).normalize();
-        Y.crossVectors(Z, X).normalize();
-        T.set((sec.fx + sec.rx) / 2, (yf + yr) / 2 + TRAM.lift + TRAM.railHeight, (sec.fz + sec.rz) / 2);
-        m4.makeBasis(X, Y, Z).setPosition(T);
-        inst[kind].setMatrixAt(slot, m4);
-      }
+  /** The matrix of a module from its front and rear point: x along it, y up, z to the right, on the rail head. */
+  function setPlace(slot, fx, fy, fz, rx, ry, rz) {
+    X.set(fx - rx, fy - ry, fz - rz).normalize();
+    Z.crossVectors(X, Y.set(0, 1, 0)).normalize();
+    Y.crossVectors(Z, X);
+    materials.places[slot].makeBasis(X, Y, Z).setPosition((fx + rx) / 2, (fy + ry) / 2 + TRAM.lift + TRAM.railHeight, (fz + rz) / 2);
+  }
+  function placeVehicle(tram, ti) {
+    const track = network.tracks[tram.track];
+    tram.sections.forEach((sec, k) => setPlace(ti * MATRICES + k, sec.fx, track.level(tram.s - joints[k]), sec.fz, sec.rx, track.level(tram.s - joints[k + 1]), sec.rz));
+    tram.bogies.forEach((b, i) => {
+      const s = tram.s - sim.bogieAt[i];
+      setPlace(ti * MATRICES + FIRST_BOGIE + i, b.x + b.dx, track.level(s + 1), b.z + b.dz, b.x - b.dx, track.level(s - 1), b.z - b.dz);
     });
-    for (const key of ['end', 'pan', 'mid']){
-      inst[key].count=n[key];
-      inst[key].visible=n[key]>0;
-      if(n[key])inst[key].instanceMatrix.needsUpdate = true;
+  }
+  const supported = (tram) => { const s = tram.s - sim.middles[2], list = lines[tram.track].supports; return list.some((p, i) => !p.last && list[i + 1] && p.s <= s && list[i + 1].s > s); };
+  function updateVehicles(camX, camZ, dt) {
+    const lists = { near: [], far: [] };
+    let boxes = 0;
+    sim.trams.forEach((tram, ti) => {
+      const mid = tram.sections[tram.sections.length >> 1], away = Math.hypot(mid.fx - camX, mid.fz - camZ) - sim.length / 2;
+      if (tram.hidden || away > 500) return;
+      placeVehicle(tram, ti);
+      tram.folded = Math.max(0, Math.min(1, (tram.folded ?? 0) + (supported(tram) ? -dt : dt) / 2));
+      lists[away < NEAR_TRAM ? 'near' : 'far'].push([ti, tram]);
+      if (away < 120) TRAM.modules.forEach((m, k) => shadow.setMatrixAt(boxes++, stretch.makeScale(2 * m.half, 1, 1).setPosition(0, 1.9, 0).premultiply(materials.places[ti * MATRICES + k])));
+    });
+    shadow.count = boxes;
+    shadow.visible = boxes > 0;
+    shadow.instanceMatrix.needsUpdate = true;
+    for (const [mesh, list] of [[inst.solid, lists.near], [inst.glass, lists.near], [inst.far, lists.far]]) {
+      const { tram: number, board, moved } = mesh.geometry.attributes;
+      list.forEach(([ti, tram], i) => { number.array[i] = ti; board.array[i] = tram.track; moved.array[2 * i] = tram.doors; moved.array[2 * i + 1] = tram.folded; });
+      for (const attribute of [number, board, moved]) attribute.needsUpdate = true;
+      mesh.geometry.instanceCount = list.length;
+      mesh.visible = list.length > 0;
     }
   }
 
@@ -279,7 +320,7 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
 
   function update(dt, camX, camZ) {
     sim.update(dt);
-    updateVehicles(camX,camZ);
+    updateVehicles(camX, camZ, dt);
     if(Math.hypot(camX-builtX,camZ-builtZ)>250){
       builtX=camX; builtZ=camZ;
       if(platformMesh){group.remove(platformMesh);platformMesh.geometry.dispose()}

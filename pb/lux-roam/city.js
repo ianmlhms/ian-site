@@ -19,7 +19,7 @@ let treeMat; // one material for all trees, made with the light of the day
 export function paintedDay(scene, renderer) {
   const textures = createPaintTextures(renderer, 'low');
   const env = createEnv({ noiseTexture: textures.noise, params: Object.fromEntries(new URLSearchParams(location.search)) });
-  env.uniforms.uSkyPaint.value = textures.sky;
+  env.uniforms.uClouds.value = textures.clouds;
   scene.add(env.sky);
   const material = createBuildingMaterial(env, textures.noise);
   const foliage = createFoliage(renderer, env);

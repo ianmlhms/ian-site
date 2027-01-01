@@ -110,6 +110,8 @@ export function createSound({ muted = false } = {}) {
     get running() { return !!ctx && ctx.state === 'running'; },
     get started() { return !!ctx; },
     get muted() { return isMuted; },
+    /** For sounds of another module: the context, the node to play into, two seconds of noise. */
+    get bus() { return graph && { ctx, out: graph.master, noise: graph.noise }; },
     /** Mute or unmute (the setting of the player). */
     setMuted(value) {
       isMuted = !!value;

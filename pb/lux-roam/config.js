@@ -63,7 +63,7 @@ export const CAR = Object.freeze({
 });
 
 /* The Luxtram (CAF Urbos 100, 45 m, 2.65 m wide): the rails are the OSM tram ways of the bake (lines.bin, kind 2), the vehicles
- * run on them in a simulation of their own (tram-sim.js).  Rails and vehicles are drawn by tram-view.js. */
+ * run on them in a simulation of their own (pb/lux-drive/tram-sim.js).  Rails and vehicles are drawn by tram-view.js. */
 export const TRAM = Object.freeze({
   gauge: 1.435,             // m between the inner faces of the rails
   railWidth: 0.07, railHeight: 0.11, lift: 0.045,     // m: the head of the rail, and how far the track stands over the ground it is laid in
@@ -76,12 +76,15 @@ export const TRAM = Object.freeze({
   turnback: 16,             // s the tram is out of sight at a terminus (it changes tracks there)
   stopSnap: 2.0,            // m: a tram stop is a node ON the rails of its track (the other track's stop node is 3-4 m away)
   stopMerge: 45,            // m: two platform nodes of one stop closer than this along the track are one stop
-  sections: 5, sectionLength: 8.6, gap: 0.5,          // the 45 m vehicle: five articulated sections
-  width: 2.65, height: 3.55, floor: 0.45,
+  // the 45.4 m vehicle, front to back (pb/lux-tram-model.js): a cab end, a door module hung between its neighbours, a short module on a bogie ... half = half its pitch, joint to joint
+  modules: ['C', 'S', 'R', 'S', 'R', 'S', 'C'].map((kind) => Object.freeze({ kind, half: { C: 4.1, S: 3.3, R: 2.3 }[kind] })),
+  endGuide: 5.9, bogieGuide: 1.8, endBogie: 5.6,      // m: the points that follow the rails (pb/lux-drive/config.js)
+  width: 2.65,
   vehicles: 3,
   bodyHalfWidth: 1.35,      // m: the collision capsule of a section
   poleRadius: 0.22,         // m: the collision circle of a catenary pole
-  catenary: { spacing: 38, height: 5.6, arm: 1.9 },   // m between the poles, the height of the contact wire, the reach of the arm
+  catenary: { spacing: 38, height: 5.6, arm: 2.3 },   // m between the poles at most, the height of the contact wire, from the pole to the track
+  wireless: ['Rout Bréck - Pafendall', 'Gare Centrale'],   // between these stops the real trams run on their batteries, there is no wire
   platform: { length: 46, width: 3.0, height: 0.28, setback: 0.35 },
 });
 export const CAMERA = Object.freeze({

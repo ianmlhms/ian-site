@@ -6,6 +6,7 @@ import { landscape } from '/pb/lux-roam/scene.js';
 import { traffic } from '/pb/lux-roam/traffic.js';
 import { solids } from '/pb/lux-roam/collisions.js';
 import { createSound } from '/pb/lux-roam/sound.js';
+import { createStreetSound } from './street-sound.js';
 import { createSnow } from '/pb/lux-roam/snow.js';
 import { skyMenu } from '/pb/lux-roam/sky-menu.js';
 import { createAtlas } from '/pb/lux-roam/atlas.js';
@@ -67,6 +68,7 @@ await rest();
 const ai = traffic(scene, world, land.transport, day.env),
   collider = solids(world, land, ai),
   sound = createSound(),
+  streetSound = createStreetSound(sound),
   floor = createFloor(scene);
 await rest();
 const [near, far] = await bodies,
@@ -209,6 +211,7 @@ function pause(value) {
   hands();
   if (value) {
     sound.update(0, vehicles.state, { throttle: 0 }, 0, false);
+    hearStreet(0);
     if (ready) paint(0);
   } else {
     document.activeElement?.blur();
@@ -280,6 +283,7 @@ function openAtlas() {
   skies.close();
   hands();
   sound.update(0, vehicles.state, { throttle: 0 }, 0, false);
+  hearStreet(0);
   atlas.open(player, [], (nodes) => {
     if (!nodes) {
       if (was) pause(false);
@@ -307,6 +311,12 @@ const atlas = createAtlas(world);
 function street() {
   const q = world.near(player.x, player.z, player.y);
   return q && Math.abs(q.h - player.y) < 7 && q.dist < q.e.w + 45 ? q.e.name : '';
+}
+const PAVED = 4; // m beside a road that are paved
+function hearStreet(dt, night = false, rain = 0) {
+  const q = world.near(player.x, player.z, player.y),
+    soft = player.mode === 'foot' && !(q && q.dist < q.e.w + PAVED) && (!land.bare(player.x, player.z) || world.rails.near(player.x, player.z)?.dist < 6) && !inHouse(player.x, player.z, player.y);
+  streetSound.update(dt, { player, yaw: orbit.o.yaw, cars: ai.cars, soft, outside: player.mode === 'foot' ? 1 : 0.15, night, rain, active: playing });
 }
 function advance(dt, draw = true, hand = null) {
   if (!playing) return;
@@ -341,7 +351,9 @@ function advance(dt, draw = true, hand = null) {
     hud.map(world, player, ai, land, elapsed, vehicles.beacon(), orbit.o.yaw);
     mapTime = elapsed + 0.085;
   }
-  sound.update(dt, vehicles.state, drive || { throttle: 0 }, 0, player.mode === 'car');
+  const { night, rain } = day.env.state;
+  sound.update(dt, vehicles.state, drive || { throttle: 0 }, rain || 0, player.mode === 'car');
+  hearStreet(dt, night > 0.5, rain || 0);
   paint(dt);
 }
 let mode = '',
@@ -441,7 +453,7 @@ requestAnimationFrame(warmup);
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('test'))
   window.stad = {
-    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, SPOTS, inHouse, drivers,
+    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, sound, streetSound, SPOTS, inHouse, drivers,
     advance, put, begin, paint, pause, use, action, surroundings,
     setManual(value) {
       manual = value;

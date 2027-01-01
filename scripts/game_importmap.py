@@ -84,6 +84,9 @@ def modules_of(folders: tuple) -> list:
     """Repo-relative paths of every browser module below the folders, sorted."""
     found = []
     for folder in folders:
+        if folder.endswith(".js"):       # one module of another game
+            found.append(folder)
+            continue
         for root, dirs, files in os.walk(os.path.join(REPO, folder)):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
             found.extend(os.path.relpath(os.path.join(root, name), REPO).replace(os.sep, "/")

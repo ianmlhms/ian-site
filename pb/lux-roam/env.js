@@ -101,7 +101,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uFogColor: { value: V() }, uFogDensity: { value: 0.0004 }, uFogBase: { value: 0 }, uFogHD: { value: 0 }, uFogHF: { value: 0.045 },
     uTime: { value: 0 }, uCloud: { value: 0.3 }, uWet: { value: 0 }, uRain: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uGlow: { value: 0 }, uOvercast: { value: 0 }, uMilk: { value: 0 },
     uYear: { value: V() }, uSnow: { value: 0 }, uDay: { value: V() }, uShadeDay: { value: V() }, uSunMap: { value: null }, uSunMatrix: { value: new THREE.Matrix4() }, uSunAt: { value: new THREE.Vector4(0, 0, 0, 1) }, uShade: { value: 1 }, uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uTracks: { value: null }, uTrail: { value: V() }, uWind: { value: new THREE.Vector2(0.6, 0.25) }, uNoise: { value: noiseTexture },
-    uMoon: { value: V() }, uSkyPaint: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
+    uMoon: { value: V() }, uClouds: { value: noiseTexture }, uLampPos: { value: V() }, uLampDir: { value: new THREE.Vector3(1, -0.1, 0) }, uLampColor: { value: new THREE.Vector3(1.0, 0.86, 0.62) }, uLampOn: { value: 0 },
   };
   const cur = { cloud: 0.3, sun: 1, fog: 1, grey: 0, dim: 1, wet: 0, rain: 0, amb: 1, hd: 0, milk: 0 };
   let target = WEATHER[weatherId];
@@ -159,7 +159,7 @@ export function createEnv({ noiseTexture, params = {} }) {
     uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w * 0.99999; }`,
     fragmentShader: `
-      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uMilk; uniform vec2 uWind; uniform sampler2D uNoise, uSkyPaint;
+      uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyHorizon, uMoon, uFogColor; uniform float uTime, uCloud, uStars, uNight, uGlow, uOvercast, uRain, uMilk; uniform vec2 uWind; uniform sampler2D uNoise, uClouds;
       varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
@@ -187,20 +187,24 @@ export function createEnv({ noiseTexture, params = {} }) {
         float md = max(dot(d, normalize(uMoon + vec3(0.0, 0.0001, 0.0))), 0.0);
         float moonOn = step(0.01, length(uMoon)) * (1.0 - uOvercast * 0.8) * smoothstep(0.0, 0.08, d.y);
         col += vec3(0.86, 0.92, 1.0) * (smoothstep(0.99935, 0.99965, md) * 1.3 + pow(md, 160.0) * 0.28 + pow(md, 14.0) * 0.06) * moonOn * length(uMoon);
-        // clouds: a painted cloud tile on a plane above the viewer, drifting with the wind (white tops, lilac-grey undersides); more cover = a lower threshold
+        // clouds (those of the train simulator): heaps seen from the side, the picture runs round the horizon, half a turn wide and 50 degrees up
         if (d.y > 0.0) {
-          vec2 uv = d.xz / (d.y + 0.22) * 0.5;
-          vec2 w = uWind * uTime * 0.006;
-          vec3 pc = texture2D(uSkyPaint, uv * 0.85 + w).rgb;
-          vec3 pc2 = texture2D(uSkyPaint, uv * 0.37 + w * 0.6 + 0.43).rgb;
-          float cl = smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, pc.r * 0.7 + pc2.r * 0.3);
-          cl *= smoothstep(0.0, 0.2, d.y);
-          float lit = clamp(0.95 + 0.25 * dot(normalize(uSunDir.xz + 0.001), normalize(d.xz + 0.001)), 0.0, 1.2);
-          vec3 cloudCol = pc * mix(vec3(0.5, 0.55, 0.7), vec3(1.0, 0.98, 0.94) * (0.7 + 0.45 * clamp(uSunDir.y * 2.2, 0.0, 1.0)), lit * 0.8 * (1.0 - uNight));
-          cloudCol = mix(cloudCol, cloudCol * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.75 * uNight);
-          cloudCol = mix(cloudCol, uSkyHorizon * (0.6 - 0.18 * uRain), uOvercast * 0.65);
-          cloudCol = mix(cloudCol, uSkyHorizon * (0.9 + 0.12 * pc.r), uMilk);      // fog and snow clouds: one pale blanket
-          col = mix(col, cloudCol, cl * (0.95 - 0.2 * uCloud) * (1.0 - smoothstep(0.35, 0.0, d.y) * 0.5));
+          float az = atan(d.z, d.x) / 3.14159, el = asin(clamp(d.y, 0.0, 1.0)) / 0.87, t = length(uWind) * uTime;
+          vec2 grad = vec2(length(dFdx(d)), length(dFdy(d)));
+          vec4 cl = textureGrad(uClouds, vec2(az + t * 0.0009, el), vec2(grad.x / 3.14159, 0.0), vec2(0.0, grad.y / 0.87));       // (own gradients: no seam where the angle jumps)
+          vec2 q = d.xz / (d.y + 0.2) * 0.22 + uWind * uTime * 0.002;
+          float veil = texture2D(uClouds, q).b * 0.6 + texture2D(uClouds, q.yx * 2.1 + 0.3).b * 0.4, sheet = smoothstep(0.55, 0.95, uCloud);
+          float shred = texture2D(uClouds, vec2(az, el * 0.28) * 7.0).b - 0.3;      // fine shreds at the edge, where the picture itself is too coarse
+          float heap = smoothstep(0.0, 1.0, cl.r + shred * 0.35 * cl.r * (1.0 - cl.r) * 4.0) * (1.0 - smoothstep(0.85, 1.0, el)) * smoothstep(0.02, 0.26, uCloud) * (1.0 - 0.7 * sheet);
+          vec3 lit = vec3(1.0, 0.985, 0.95) * (0.74 + 0.4 * clamp(uSunDir.y * 2.2, 0.0, 1.0));
+          lit = mix(lit, lit * (uSunColor * 0.6 + 0.5), 0.5) * (1.0 - 0.82 * uNight);
+          lit = mix(lit, uSkyHorizon * (1.0 - 0.2 * uRain), uOvercast * 0.6);
+          lit = mix(lit, uSkyHorizon, uMilk);      // fog and snow clouds: one pale blanket
+          vec3 dark = mix(lit * 0.55, uSkyHorizon, 0.45);
+          vec3 heapCol = mix(mix(dark, uSkyTop, 0.2), lit * 1.06, smoothstep(0.15, 0.95, cl.g)) + sunTint * pow(sd, 6.0) * 0.2 * sunAmt;
+          col = mix(col, lit, veil * 0.45 * smoothstep(0.12, 0.6, d.y) * (1.0 - sheet) * smoothstep(0.0, 0.2, uCloud));
+          col = mix(col, mix(dark, lit, 0.15 + 0.75 * veil), sheet * smoothstep(0.0, 0.3, d.y) * 0.8);
+          col = mix(col, mix(uSkyHorizon, heapCol, smoothstep(0.0, 0.22, d.y) * 0.55 + 0.45), heap * smoothstep(0.015, 0.09, d.y) * 0.96);
         }
         // stars
         if (uStars > 0.01 && d.y > 0.0) {

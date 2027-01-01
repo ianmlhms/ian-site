@@ -6,14 +6,18 @@ import { KIND, MATRICES } from './tram-body.js';
 
 const THREE = window.THREE;
 const k = (name) => `${KIND[name]}.0`;
+const PANTOGRAPH = 2, FOLD = '3.72';      // its module, and the height (m) from which it folds
 const VERTEX = (vehicles) => `
-  attribute vec3 color; attribute vec4 part; attribute float tram; attribute float board;
+  attribute vec3 color; attribute vec4 part; attribute float tram; attribute float board; attribute vec2 moved;      // moved: how far the doors are open, how far the pantograph is down
   uniform mat4 uPlace[${vehicles * MATRICES}];
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; varying float vKind; varying float vRear;
   void main(){
     int at = int(tram + 0.5) * ${MATRICES} + int(part.x + 0.5);
     mat4 M = uPlace[at];
-    vec4 wp = M * vec4(position, 1.0);
+    vec3 p = position;
+    if (part.y < 0.0) { p.x += part.z * moved.x; p.z += sign(p.z) * 0.07 * smoothstep(0.0, 0.12, moved.x); }
+    if (abs(part.x - ${PANTOGRAPH}.0) < 0.5 && p.y > ${FOLD}) p.y = mix(p.y, ${FOLD} + (p.y - ${FOLD}) * 0.12, moved.y);
+    vec4 wp = M * vec4(p, 1.0);
     if (part.y > 0.0) wp = mix(wp, uPlace[at + 1] * vec4(position.x + part.z, position.yz, 1.0), part.y);
     vN = normalize(mat3(M) * normal); vC = color; vWorld = wp.xyz; vRear = step(2.5, part.x); vKind = part.w;
     vec4 mv = viewMatrix * wp; vDist = length(mv.xyz);
@@ -22,10 +26,10 @@ const VERTEX = (vehicles) => `
     if ((abs(part.w - ${k('board')}) < 0.5 && board > 0.5) || (abs(part.w - ${k('boardBack')}) < 0.5 && board < 0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // the other direction's text
   }
 `;
-const HEAD = `
+const HEAD = (light) => `
   precision highp float;
   varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying float vDist; varying float vKind; varying float vRear;
-  ${PAINT_LIGHT_GLSL}
+  ${light}
   bool is(float kind){ return abs(vKind - kind) < 0.5; }
   // what a glossy side mirrors: the sky over a dark, uneven skyline, the street below, the sun
   vec3 mirrored(vec3 R){
@@ -38,7 +42,7 @@ const HEAD = `
     return env + uSunColor * 0.5 * pow(max(dot(R, normalize(uSunDir)), 0.0), 180.0);
   }
 `;
-const SOLID = `${HEAD}
+const SOLID = (light) => `${HEAD(light)}
   void main(){
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vWorld), R = reflect(-V, N);
@@ -61,7 +65,7 @@ const SOLID = `${HEAD}
     gl_FragColor = vec4(applyFogW(pow(max(c, 0.0), vec3(0.97)), vDist, vWorld.y), 1.0);
   }
 `;
-const GLASS = `${HEAD}
+const GLASS = (light) => `${HEAD(light)}
   void main(){
     if (is(${k('shine')})) {
       // vC = (across, along, which): 1 the light on the road, 2 the glow round a strip
@@ -85,13 +89,14 @@ const GLASS = `${HEAD}
   }
 `;
 
-/** { solid, glass, places }: `places` is the array of matrices (vehicles x MATRICES) the view fills every frame. */
-export function createTramMaterials(env, vehicles) {
+/** `light`: the paint light of the game that draws it (light-glsl.js, with streetLight).
+ *  { solid, glass, places }: `places` is the array of matrices (vehicles x MATRICES) the view fills every frame. */
+export function createTramMaterials(env, vehicles, light = PAINT_LIGHT_GLSL) {
   const places = Array.from({ length: vehicles * MATRICES }, () => new THREE.Matrix4());
   const uniforms = { ...env.uniforms, uPlace: { value: places } };
-  const solid = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX(vehicles), fragmentShader: SOLID, side: THREE.DoubleSide });
+  const solid = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX(vehicles), fragmentShader: SOLID(light), side: THREE.DoubleSide });
   const glass = new THREE.ShaderMaterial({
-    uniforms, vertexShader: VERTEX(vehicles), fragmentShader: GLASS, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    uniforms, vertexShader: VERTEX(vehicles), fragmentShader: GLASS(light), side: THREE.DoubleSide, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,                     // premultiplied: tinted glass and added light in one draw
   });
   return { solid, glass, places };

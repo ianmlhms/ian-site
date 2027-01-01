@@ -45,7 +45,8 @@ export function corner(classAt, x, z) {
   return { wet: wet / 16, land: wet < 16 ? sum.map((v) => v / (16 - wet)) : PALETTE[0] };
 }
 // Split a convex ring where one of its values passes a level: the share of water
-// at the shore, the distance to the edge of a paved area.
+// at the shore, the distance to the edge of a paved area
+// or of the gravel along a railway.
 export function clip(ring, key, level, above) {
   // Most rings lie on one side. A tile has 2,500 of them: no new objects for those.
   let inside = 0;
@@ -66,6 +67,7 @@ export function clip(ring, key, level, above) {
       tint: a.tint.map((v, k) => v + (b.tint[k] - v) * t),
       wet: blend('wet'),
       paved: blend('paved'),
+      gravel: blend('gravel'),
       [key]: level,
     });
   });

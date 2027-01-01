@@ -27,11 +27,14 @@ const surfaces = new Map([
   [0x4c772e, 11],
   [0xf5f2e3, 14], // lines on the road
   [0x91ac73, 4],
+  [0x9a948b, 18],
   ...Object.values(CONCRETE).map((tint) => [tint, 17]),
 ]);
 const pool = [],
   SPARE = 10; // blocks kept for reuse, up to 2 MB each
-const PAVING = 0xbbb4a7;
+const PAVING = 0xbbb4a7,
+  GRAVEL = 0x9a948b, // along the tracks
+  GRAVEL_WIDE = 9; // m from a track
 // Unindexed flat triangles, recycled in buckets of 2^k and 1.5 * 2^k corners. One block is
 // built at a time, so all of them are collected in the same two arrays.
 let points3 = new Float32Array(3 * 2 ** 16),
@@ -113,6 +116,7 @@ const between = (ring, u, v) => {
     p: [0, 1, 2].map((i) => sum((c) => c.p[i])),
     wet: sum((c) => c.wet),
     paved: sum((c) => c.paved),
+    gravel: sum((c) => c.gravel),
     tint: [0, 1, 2].map((i) => sum((c) => c.tint[i])),
   };
 };
@@ -178,6 +182,7 @@ export function landscape(scene, world, day) {
       j = Math.floor(Z / 250);
     return (
       isInnerCity(i * 250, j * 250) ||
+      world.rails.near(X, Z)?.dist < GRAVEL_WIDE ||
       pavedAt(world.streets.get(i * 4096 + j), X, Z) ||
       transport.keepClear(X, Z) ||
       places.hidden(X, Z)
@@ -225,10 +230,11 @@ export function landscape(scene, world, day) {
           Y = detail ? world.bed(X, Z) : world.elevation(X, Z) - 1,
           { wet, land } = corner(classAt, X, Z),
           k = light(X, Z),
-          rail = detail && world.rails.near(X, Z);
+          rail = world.rails.near(X, Z);
         // Railway land is only paved level with the track, not down a bank.
         const paved = !detail || (rail && rail.y - Y > 1) ? -1 : pavedDepth(site, X, Z);
-        rows[j].push({ p: [X, Y - 0.095, Z], wet, paved, tint: land.map((v) => Math.min(255, v * k)) });
+        const gravel = rail ? GRAVEL_WIDE - rail.dist : -4;
+        rows[j].push({ p: [X, Y - 0.095, Z], wet, paved, gravel, tint: land.map((v) => Math.min(255, v * k)) });
       }
     }
     // The slope at a tunnel mouth passes the driving space. Leave a hole there.
@@ -263,7 +269,12 @@ export function landscape(scene, world, day) {
           square = ring.reduce((sum, v) => sum + v.paved, 0) > 0;
         // At a river the ground follows the bank, not the squares of the paving.
         const oldTown = innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet > 0.2);
-        lay(ring, (r) => {
+        const railside = ring.some((v) => v.gravel > 0);
+        lay(ring, (whole) => {
+          const stones = railside ? clip(whole, 'gravel', 0, true) : [],
+            r = stones.length ? clip(whole, 'gravel', 0, false) : whole;
+          for (let k = 2; k < stones.length; k++) batch.tri(stones[0].p, stones[k - 1].p, stones[k].p, GRAVEL);
+          if (!r.length) return;
           const part = oldTown ? r : clip(r, 'paved', 0, true);
           for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, PAVING);
           if (!oldTown) paintCell(batch, part.length ? clip(r, 'paved', 0, false) : r);
@@ -436,6 +447,7 @@ export function landscape(scene, world, day) {
     transport,
     furniture,
     life,
+    bare,
     under: (x, z) => blocks.get(Math.floor(x / 250) * 4096 + Math.floor(z / 250)),
   };
 }

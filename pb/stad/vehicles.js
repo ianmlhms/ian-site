@@ -9,6 +9,7 @@ import { SPEC, trafficModels, mulberry } from '/pb/lux-roam/motor-pool.js';
 import { gradeAt } from '/pb/lux-roam/profiles.js';
 import { pose } from '/pb/lux-roam/departures.js';
 import { contact } from '/pb/lux-roam/collisions.js';
+import { CAMERA } from '/pb/lux-roam/config.js';
 import { createDoor } from './door.js';
 const T = THREE,
   DESIGNS = trafficDesigns(SPEC),
@@ -24,7 +25,11 @@ const T = THREE,
   OPEN = 0.3, // s
   SIT = 0.62,
   CLOSE = 0.28,
-  WAIT = 0.85; // s the driver needs to get out first
+  WAIT = 0.85, // s the driver needs to get out first
+  ASIDE = [0, 0.4, -0.4, 0.8, -0.8, 1.25, -1.25, 1.8, -1.8], // rad: where the camera goes when a wall is behind the car
+  ROOMY = 0.8, // share of the boom that has to be free
+  SLOW = 9, // m/s: a faster car keeps the camera behind it
+  NEAR = [2.6, 5.4]; // m from the car: the closer the camera, the more it looks at the car and not past it
 const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h)),
   ease = (t) => t * t * (3 - 2 * t),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -84,6 +89,9 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     act = null,
     view = 0,
     turned = 0, // rad the player looks to the side
+    aside = 0, // rad the camera stands aside because of a wall
+    bestAside = 0,
+    nextLook = 0,
     lastLook = 9,
     ids = 1000,
     known = false;
@@ -300,7 +308,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     person.sit(0);
     player.mode = 'car';
     chase.snap(s);
-    turned = 0;
+    turned = aside = bestAside = 0;
     sync();
   }
   function finishOut() {
@@ -405,21 +413,40 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
       lastLook += dt;
       if (lastLook > 1.2) turned -= turned * Math.min(1, dt * 2.5);
       const v = chase.update(s, dt, view, time);
-      if (Math.abs(turned) < 0.002 || view === 1) return v;
-      const c = Math.cos(turned),
-        n = Math.sin(turned),
-        turn = (x, z) => [s.x + (x - s.x) * c - (z - s.z) * n, s.z + (x - s.x) * n + (z - s.z) * c];
-      let [x, z] = turn(v.x, v.z);
-      const [tx, tz] = turn(v.tx, v.tz);
-      // Closer where a wall is in the way.
-      for (let k = 1; k <= 10; k++) {
-        const t = k / 10;
-        if (!collider.solid(s.x + (x - s.x) * t, s.z + (z - s.z) * t, 0.4, s.y + (v.y - s.y) * t)) continue;
-        x = s.x + ((x - s.x) * (k - 1)) / 10;
-        z = s.z + ((z - s.z) * (k - 1)) / 10;
-        break;
+      if (view === 1) return v;
+      const yaw = Math.atan2(v.tz - s.z, v.tx - s.x),
+        boom = view === 2 ? CAMERA.farDistance : CAMERA.followDistance,
+        high = s.y + (view === 2 ? CAMERA.farHeight : CAMERA.followHeight);
+      // The share of the boom that is free in a direction.
+      const open = (a) => {
+        const c = Math.cos(yaw + a) * boom,
+          n = Math.sin(yaw + a) * boom;
+        let k = 1;
+        while (k <= 10 && !collider.solid(s.x - (c * k) / 10, s.z - (n * k) / 10, 0.4, s.y + 0.8 + ((high - s.y - 0.8) * k) / 10)) k++;
+        return (k - 1) / 10;
+      };
+      if (time > nextLook || time < nextLook - 1) {
+        nextLook = time + 0.2;
+        const share = Math.abs(s.speed) < SLOW ? ASIDE.map((a) => [a, open(a)]) : [[0, 1]];
+        // It stays where it is as long as there is room.
+        const here = share.find(([a]) => a === bestAside);
+        if (!(here && here[1] >= ROOMY && share[0][1] < ROOMY)) bestAside = (share.find(([, k]) => k >= ROOMY) || share.reduce((p, q) => (q[1] > p[1] ? q : p)))[0];
       }
-      return { ...v, x, z, tx, tz };
+      aside += (bestAside - aside) * Math.min(1, dt * 2.2);
+      const a = turned + aside;
+      let { x, y, z, tx, ty, tz } = v;
+      if (Math.abs(a) > 0.01) {
+        const k = open(a),
+          c = Math.cos(yaw + a),
+          n = Math.sin(yaw + a);
+        x = s.x - c * boom * k;
+        z = s.z - n * boom * k;
+        y = Math.max(s.y + 0.8 + (high - s.y - 0.8) * Math.max(k, 0.5), world.height(x, z, s.y) + CAMERA.minClearance);
+        tx = s.x + c * CAMERA.lookAhead;
+        tz = s.z + n * CAMERA.lookAhead;
+      }
+      const close = clamp((NEAR[1] - Math.hypot(x - s.x, z - s.z)) / (NEAR[1] - NEAR[0]));
+      return { ...v, x, y, z, tx: tx + (s.x - tx) * close, ty: ty + (s.y + 0.5 - ty) * close, tz: tz + (s.z - tz) * close };
     },
     draw(dt, covered) {
       const night = uniforms.uLampOn.value;

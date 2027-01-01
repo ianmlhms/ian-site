@@ -232,6 +232,14 @@ void main(){
    if(!flat17) c*=1.-.24*smoothstep(.5,.74,texture2D(uNoise,vec2(uv.x*.27,uv.y*.035)).g);
    vec2 f=abs(fract(uv/vec2(3.,1.25))-.5),e=fwidth(uv)/vec2(3.,1.25)+vec2(.006,.014);
    if(!flat17) c*=1.-.24*near17*max(smoothstep(.5-e.x,.5,f.x),smoothstep(.5-e.y,.5,f.y));
+ } else if(kind==18.) {
+   // Gravel along the tracks: rusty and dark between the rails, green where nobody walks.
+   vec3 spread=texture2D(uNoise,P*.043).rgb,broad18=texture2D(uNoise,P*.0071).rgb;
+   c=mix(vec3(.55,.52,.48),vec3(.47,.40,.34),smoothstep(.35,.7,broad18.r))*(.84+.3*spread.g);
+   c*=.55+1.75*texture2D(uAsphalt,P*.62).r;
+   c*=1.+close*.5*(hash(floor(P*17.))-.5);
+   float weeds=smoothstep(.56,.70,spread.b*.55+broad18.g*.5)*(1.-.5*winter);
+   c=mix(c,mix(vec3(.43,.50,.27),vec3(.55,.52,.32),spread.r)*(.62+.66*texture2D(uLeaves,P*.5).r),weeds*.85);
  } else if(kind==8.||kind==9.) {
    // A flower bed, or the stones of an old garden wall.
    float close=1.-smoothstep(25.,60.,dist);

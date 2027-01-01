@@ -43,7 +43,7 @@ const VERTEX = `
 const FRAGMENT = `
   precision highp float;
   varying vec3 vN, vC, vWorld, vRel, vBody, vLights; varying vec4 vMat; varying vec2 vUv; varying float vDist, vHigh;
-  uniform vec3 uSkyTop, uSkyHorizon; uniform float uOvercast, uWhite, uOpen; uniform sampler2D uSkin, uSkyPaint; uniform vec2 uWind;
+  uniform vec3 uSkyTop, uSkyHorizon; uniform float uOvercast, uWhite, uOpen; uniform sampler2D uSkin, uClouds;
   ${PAINT_LIGHT_GLSL}
   #ifdef PLAYER
     uniform vec4 uPools[12];
@@ -54,8 +54,8 @@ const FRAGMENT = `
     vec3 sky = mix(uSkyHorizon, uSkyTop, pow(max(R.y, 0.0), 0.62));
     #ifdef PLAYER
       if (R.y > 0.0) {
-        float cloud = texture2D(uSkyPaint, R.xz / (R.y + 0.22) * 0.42 + uWind * uTime * 0.006).r;
-        sky = mix(sky, uSkyHorizon * 1.12, smoothstep(0.64 - uCloud * 0.34, 0.9 - uCloud * 0.34, cloud) * 0.36 * smoothstep(0.05, 0.4, R.y) * (1.0 - uNight));
+        float cloud = textureLod(uClouds, vec2(atan(R.z, R.x) / 3.14159, asin(min(R.y, 1.0)) / 0.87), 1.0).r;
+        sky = mix(sky, uSkyHorizon * 1.12, cloud * smoothstep(0.02, 0.26, uCloud) * 0.36 * smoothstep(0.05, 0.4, R.y) * (1.0 - uNight));
       }
     #endif
     vec3 road = vec3(0.17, 0.18, 0.2) * day;

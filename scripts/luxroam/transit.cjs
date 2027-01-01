@@ -83,7 +83,7 @@ mkdirSync(out, { recursive: true });
             land.update(car.state);
             if (i % 5 === 0) await new Promise((r) => setTimeout(r, 25));
           }
-          if (id === 'Luxtram' && tram.instanced.end.count === 0) throw Error('No tram on screen');
+          if (id === 'Luxtram' && tram.instanced.solid.geometry.instanceCount + tram.instanced.far.geometry.instanceCount === 0) throw Error('No tram on screen');
           if (!name && !rail.active.size) throw Error('No railway on screen');
           const height = id === 'Gare' ? 11 : stop ? 6 : id === 'Crossing' ? 7 : 23;
           const reach = id === 'Crossing' ? 14 : id === 'Gare' ? 20 : 32;
@@ -96,7 +96,7 @@ mkdirSync(out, { recursive: true });
             x,
             z,
             tram.stats(),
-            tram.instanced.end.count,
+            tram.instanced.solid.geometry.instanceCount,
             rail.active.size,
             renderer.info.render.triangles,
           ];

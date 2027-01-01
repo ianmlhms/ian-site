@@ -7,9 +7,10 @@ import { createRng } from './noise.js';
 const T = () => window.THREE;
 const TAU = Math.PI * 2;
 
-function canvas(size) {
+function canvas(size, height = size) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size;
+  c.height = height;
   return c;
 }
 
@@ -139,25 +140,6 @@ function ground(size, seed) {
   return c;
 }
 
-/** The clouds of the sky: soft white cumulus on the blue of the sky. The painted tile (data/tex/sky.webp, the same
- *  file the MTB engine uses) replaces this canvas before the first frame; this is the fallback when it is missing. */
-function sky(size, seed) {
-  const rng = createRng(seed), c = canvas(size), ctx = c.getContext('2d');
-  ctx.fillStyle = 'rgb(112,166,214)'; ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 90; i++) {
-    const x = rng() * size, y = rng() * size, r = size * (0.04 + rng() * 0.10);
-    wrapped(ctx, size, x, y, r, (g, px, py) => {
-      const grad = g.createRadialGradient(px, py - r * 0.22, r * 0.08, px, py, r);
-      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-      grad.addColorStop(0.55, 'rgba(238,240,246,0.62)');
-      grad.addColorStop(1, 'rgba(214,220,232,0)');
-      g.fillStyle = grad;
-      g.beginPath(); g.ellipse(px, py, r, r * 0.72, 0, 0, TAU); g.fill();
-    });
-  }
-  return c;
-}
-
 /** Tileable noise: R fbm(low) G fbm(mid) B fbm(high) A ridged. Periodic value noise. */
 function noiseData(size, seed) {
   const rng = createRng(seed);
@@ -185,10 +167,8 @@ function noiseData(size, seed) {
   return data;
 }
 
-/* The painted sky tile (data/tex/sky.webp): a hand-painted sky with white cumulus clouds, the same file the MTB engine
- * uses (pb/mtb/data/tex/sky.webp - it is a copy of it, the file is committed with the repo). The sky shader reads it as
- * uSkyPaint; with the RGB noise texture instead the clouds were the coloured specks (purple, red, blue) the reviewer saw:
- * the channels of the noise are independent, so every cloud got a colour of its own. */
+/* The clouds (data/tex/clouds.webp), painted ball by ball by texClouds() of the train simulator (pb/train-sim/landscape.js):
+ * red = how much cloud is there, green = its light, blue = thin high veils. Half a turn wide, 50 degrees up. */
 const TEX_URL = new URL('./data/tex/', import.meta.url);
 
 function loadImage(name) {
@@ -223,17 +203,17 @@ export function createPaintTextures(renderer, quality) {
   noise.colorSpace = THREE.NoColorSpace; noise.needsUpdate = true;
   const textures = {
     asphalt: make(asphalt(size, 21)), pavement: make(pavement(size, 22)), cobble: make(cobble(size, 23)),
-    ground: make(ground(size, 25)), sky: make(sky(512, 28)), noise, size,
+    ground: make(ground(size, 25)), clouds: make(canvas(2048, 512)), noise, size,
   };
-  // The game can render before the WebP arrives. Keep the 512 px storage
-  // allocated at first paint, even if the other materials use small tiles.
-  textures.ready = loadImage('sky')
+  // The game can render before the WebP arrives. Until then the
+  // sky has no clouds; its storage is there from the first paint.
+  textures.ready = loadImage('clouds')
     .then((img) => {
-      const tile = textures.sky.image;
+      const tile = textures.clouds.image;
       tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
-      textures.sky.needsUpdate = true;
+      textures.clouds.needsUpdate = true;
       return textures;
     })
-    .catch((error) => { console.warn('[lux-roam] painted sky missing, using the canvas fallback:', error); return textures; });
+    .catch((error) => { console.warn('[lux-roam] the clouds are missing:', error); return textures; });
   return textures;
 }
