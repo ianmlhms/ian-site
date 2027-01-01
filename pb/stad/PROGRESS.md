@@ -30,7 +30,7 @@ Stage 1: on foot and by car. Stage 2: riding the tram and driving it. Not in the
 
 ## Measured (Mac Mini, WebKit 1180x820, 1 January 2027, `performance.cjs`)
 - 59 to 60 fps on foot, in the car and on the lever of the tram, full sharpness, up to 144 draw calls, up to 384k triangles.
-- Memory is NOT under the limit of 520 MB. Five runs over nine places, a jump every 9 s: usually 470 to 630 MB, on the lever up to 703, and in two of the five runs over 1000 MB for a moment after the jump to the Rout Bréck. Stage 1 (a79573a4) does the same: three runs, 430 to 625 MB, one of them up to 1018. So it is not new, and not solved.
+- Memory is NOT under the limit of 520 MB. Five runs over nine places, a jump every 9 s: usually 470 to 630 MB, on the lever up to 703, and in two of the five runs over 1000 MB after the jump to the Rout Bréck; in one of them it stayed over 850 MB for about a minute. Stage 1 (a79573a4) does the same: three runs, two of them 430 to 625 MB, one up to 1018 and then over 850. So it is not new, and not solved.
 - What it is: after a forced collection 447 to 455 MB are left (stage 1: 390 to 424). The rest is waste of JavaScript that Safari has not collected yet. A jump makes about 650 MB of it (stage 1: 780), 7 s of walking 85 MB (stage 1: 118). One single run says nothing, the spread is too large.
 - Next steps for it: `ground()` in `scene.js` (340 MB of waste per jump), `gableWalls()` in `building-mesh.js` (77 MB); the figure of the player sends 25 MB/s to the graphics card (`person.js`, skinned on the processor).
 - Tram by itself, whole line both ways: 24 of 24 stops perfect. By the test on the lever from Hamilius to the Stadion: no stop missed, at most 3 km/h too fast.
