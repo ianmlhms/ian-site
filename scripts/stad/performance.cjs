@@ -4,7 +4,7 @@ const { execSync } = require('node:child_process'),
   { webkit } = require('playwright');
 const SECONDS = 7,
   LIMIT = { fps: 45, calls: 180, triangles: 600000, memory: 520 };
-// Places with a long view or a lot around: x, z, heading, in the car.
+// Places with a long view or a lot around: x, z, heading, in the car or on the lever of a tram.
 const PLACES = {
   Hamilius: [36978, 74830, 1.5],
   'Pont Adolphe': [36985, 75050, 1.05],
@@ -14,6 +14,7 @@ const PLACES = {
   Grond: [37650, 75115, 0],
   'Hamilius, Auto': [36978, 74830, 1.5, true],
   'Kierchbierg, Auto': [38500, 73790, -0.5, true],
+  'Hamilius, Tram': [36978, 74830, 1.5, 'tram'],
 };
 const pages = () => {
   try {
@@ -41,7 +42,19 @@ const pages = () => {
           const S = stad;
           S.begin({ x, z, heading });
           await new Promise((done) => setTimeout(done, 1500));
-          if (car) {
+          if (car === 'tram') {
+            // At the nose of the next tram that stands at a stop.
+            const { sim } = S.land.transport;
+            let tram;
+            while (S.ride.near() !== 'driveTram') {
+              tram = sim.trams.find((t) => !t.hidden && t.mode === 'dwell' && t.timer > 5 && t.stop < 20);
+              if (tram) S.put(S.ride.place(tram, 1.2, 2.3));
+              await new Promise((done) => setTimeout(done, 400));
+            }
+            S.use();
+            while (S.player.mode !== 'tramcab') await new Promise((done) => setTimeout(done, 200));
+            await new Promise((done) => setTimeout(done, 2000));
+          } else if (car) {
             const c = S.vehicles.ownCar,
               side = c.width / 2 + 0.5;
             S.put({ x: c.x - Math.sin(c.h) * side, y: c.y, z: c.z + Math.cos(c.h) * side, heading: c.h });
@@ -72,10 +85,10 @@ const pages = () => {
           key('keyup', 'ShiftLeft');
           return { mode: S.player.mode, fps: (frames * 1000) / (last - start), long, calls, triangles, quality: S.quality, way: Math.hypot(S.player.x - x, S.player.z - z) };
         },
-        [...place.slice(0, 3), !!place[3], SECONDS],
+        [...place.slice(0, 3), place[3], SECONDS],
       );
       r.memory = memory();
-      const ok = r.fps >= LIMIT.fps && r.calls <= LIMIT.calls && r.triangles <= LIMIT.triangles && r.memory <= LIMIT.memory && (r.mode === 'car') === !!place[3];
+      const ok = r.fps >= LIMIT.fps && r.calls <= LIMIT.calls && r.triangles <= LIMIT.triangles && r.memory <= LIMIT.memory && r.mode === (place[3] === 'tram' ? 'tramcab' : place[3] ? 'car' : 'foot');
       if (!ok) bad++;
       console.log(ok ? 'ok  ' : 'BAD ', name.padEnd(18), `${r.fps.toFixed(1)} fps, longest ${r.long.toFixed(0)} ms, ${r.calls} calls, ${Math.round(r.triangles / 1000)}k triangles, ${r.memory} MB, sharpness ${r.quality.toFixed(2)}, ${r.mode} ${r.way.toFixed(0)} m`);
     }

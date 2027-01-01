@@ -101,10 +101,8 @@ async function drive(browser) {
       fast = Math.max(fast, s.v * 3.6 - s.limitKmh);
       if (n % 5) continue;
       if (advice === 'shutDoors' && last !== advice) tap('KeyD');
-      if (advice === 'openDoors' && last !== advice) {
-        tap('KeyD');
-        stops++;
-      }
+      if (advice === 'openDoors' && s.v === 0) tap('KeyD');
+      stops = ride.cab.summary.perfectStops + ride.cab.summary.okStops + ride.cab.summary.fairStops - 1; // the first is where the shift began
       last = advice;
       const go = s.distanceToHeading,
         red = s.signalAspect === 'red' ? Math.sqrt(1.2 * Math.max(0, s.nextSignalDistance - 6)) : 99,
@@ -120,7 +118,10 @@ async function drive(browser) {
   });
   check(shift.stops === 3 && !shift.missed, 'three stops: ' + JSON.stringify(shift));
   const out = await page.evaluate(async () => {
-    const tram = stad.ride.tram;
+    const tram = stad.ride.tram,
+      key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyS', bubbles: true }));
+    for (let n = 0; n < 12; n++) (key('keydown'), key('keyup'));
+    await run(20, () => tram.v < 0.05);
     stad.use();
     await run(2);
     const s = tram.s;
@@ -142,23 +143,29 @@ async function touch(browser) {
   }, i);
   await page.waitForFunction(() => stad.player.mode === 'tramcab', null, { timeout: 30000 });
   const r = await page.evaluate(async () => {
-    await run(0.5);
+    await run(1.5);
     const ui = document.getElementById('cabControls'),
       boxes = [...document.querySelectorAll('#cabControls button, #cabControls output, #use, #tools button, #map, #tip, #nav, #speed')].filter((b) => b.offsetParent !== null || getComputedStyle(b).position === 'fixed').filter((b) => !b.hidden && b.getBoundingClientRect().width).map((b) => [b.id || b.dataset.do || b.tagName, b.getBoundingClientRect()]);
     const over = [];
     boxes.forEach(([a, p], n) => boxes.slice(n + 1).forEach(([b, q]) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom && over.push(a + '/' + b)));
-    const lever = () => stad.ride.cab.state.lever,
-      press = (name, type) => ui.querySelector(`[data-do=${name}]`).dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch' }));
-    press('up', 'pointerdown');
-    await run(0.8);
-    press('up', 'pointerup');
-    const up = lever();
-    press('down', 'pointerdown');
-    await run(0.1);
-    press('down', 'pointerup');
-    await run(0.1);
-    return { shown: !ui.hidden, over, up, down: lever() };
+    const at = (name) => {
+      const b = ui.querySelector(`[data-do=${name}]`).getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    return { shown: !ui.hidden, over, upAt: at('up'), downAt: at('down') };
   });
+  // A real finger.
+  const cdp = await page.context().newCDPSession(page),
+    finger = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }),
+    lever = (seconds) => page.evaluate(async (t) => (await run(t), stad.ride.cab.state.lever), seconds);
+  await finger('touchStart', [r.upAt]);
+  r.up = await lever(0.8);
+  await finger('touchEnd', []);
+  await lever(0.1);
+  await finger('touchStart', [r.downAt]);
+  await lever(0.07);
+  await finger('touchEnd', []);
+  r.down = await lever(0.1);
   check(r.shown && !r.over.length, 'buttons on the glass, none over another ' + JSON.stringify(r));
   check(r.up >= 3 && r.down === r.up - 1, 'the lever goes up while a finger holds it, and one notch back');
   await page.screenshot({ path: (process.env.SHOT || require('node:os').tmpdir()) + '/stad-cab.jpg', type: 'jpeg', quality: 85 });

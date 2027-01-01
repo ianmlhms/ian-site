@@ -49,7 +49,7 @@ const TEXTS = {
       brakeHard: () => 'Brems méi staark!',
       tooQuick: ({ limit }) => `Ze séier, hei si ${Math.round(limit)} km/h erlaabt.`,
       redAhead: () => 'D’Signal steet op Halt: brems.',
-      waitRed: () => 'Waart, bis de Stréch um Signal opriicht steet.',
+      waitRed: () => 'Waart, bis de Stréch um Signal riicht steet.',
       ringBell: () => 'Do ass een am Wee: schell!',
       terminus: () => 'Hei ass de leschten Arrêt. Gutt gefuer!',
     },

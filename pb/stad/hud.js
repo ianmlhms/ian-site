@@ -118,7 +118,8 @@ export function createHud() {
       $('road').textContent = tram ? (tram.here ? tram.next : t.nextStop(tram.next, tram.metres)) : road || t.title;
       $('use').hidden = busy || !near;
       if (near) $('useText').textContent = t[near];
-      $('speed').hidden = player.mode !== 'car' && !cab;
+      // The desk of the tram shows the speed and the limit itself, big enough on everything but a phone.
+      $('speed').hidden = cab ? tram.desk && innerWidth >= 900 : player.mode !== 'car';
       $('limit').hidden = !cab;
       if (cab) $('limit').textContent = Math.round(tram.limit);
       $('hud').classList.toggle('driving', player.mode === 'car');

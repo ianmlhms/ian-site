@@ -279,7 +279,7 @@ export function createCab({ scene, world, transport, day, root, labels, blocked,
       if (s.doorPhase !== 'closed') return null;
       if (s.signalAspect === 'red' && s.nextSignalDistance < 220) return s.v > 0.3 ? 'redAhead' : 'waitRed';
       if (s.readyToDepart) return 'pullUp';
-      if (s.v < 0.3 && s.platformIndex === s.nextStationIndex && s.platformIndex >= 0) return 'openDoors';
+      if (s.v < 0.13 && s.platformIndex === s.nextStationIndex && s.platformIndex >= 0) return 'openDoors';
       if (s.overspeed) return 'tooQuick';
       if (s.guide.state === 'late') return 'brakeHard';
       if (s.guide.state === 'brake') return s.guide.kind === 'stop' ? 'brakeStop' : 'brakeLimit';
