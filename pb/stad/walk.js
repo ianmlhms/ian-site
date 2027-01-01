@@ -161,6 +161,7 @@ export function createWalk({ floor, solid, moving }) {
         stuck = 0;
       }
     },
+    shift: move,
     leave: () => ({ x: p.x, y: p.y, z: p.z, heading: p.heading }),
     blocked,
     stand,

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="lb">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>D’Stad · ian.lu</title>
+  <script src="/lang.js"></script>
+  <!-- importmap:start -->
+  <!-- importmap:end -->
+  <meta name="robots" content="noindex" /><meta name="description" content="D’Stad · Zu Fouss an am Auto duerch d’Stad Lëtzebuerg." />
+  <link rel="canonical" href="https://ian.lu/pb/stad.html" />
+  <link rel="stylesheet" href="/pb/lux-roam/touch.css" />
+  <link rel="stylesheet" href="/pb/lux-roam/roam.css" />
+  <link rel="stylesheet" href="/pb/stad/stad.css" />
+  <body>
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14" /></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24">
+        <path d="M3 7h4l2-3h6l2 3h4v13H3Z" />
+        <circle cx="12" cy="13" r="4" />
+      </symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14" /></symbol>
+      <symbol id="i-sky" viewBox="0 0 24 24">
+        <path d="M7 19a4 4 0 1 1 .6-8A5.5 5.5 0 0 1 18 12.5a3.3 3.3 0 0 1-.5 6.5ZM12.5 3v1.5M6 5.5l1 1M19 5.5l-1 1" />
+      </symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6" /></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="i-go" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="i-door" viewBox="0 0 24 24"><path d="M3 20V12l4-7h10v15ZM7 12h10M13 15.5h2" /></symbol>
+    </svg>
+    <canvas id="view"></canvas>
+    <section id="menu">
+      <form id="start">
+        <header>
+          <h1>D’<em>Stad</em></h1>
+          <span class="flag" aria-hidden="true"></span>
+        </header>
+        <p id="lead"></p>
+        <p id="result" role="status"></p>
+        <button type="submit" id="go" disabled><span id="play">…</span><svg><use href="#i-go" /></svg></button>
+        <div class="sub"><span id="where"></span></div>
+        <div id="spots" role="group" aria-labelledby="where"></div>
+        <details>
+          <summary id="settings"></summary>
+          <div><div id="skies"></div></div>
+        </details>
+      </form>
+    </section>
+    <div id="hud" hidden>
+      <div class="glass" id="nav"><div id="road"></div></div>
+      <div id="tools">
+        <button id="reset"><svg><use href="#i-reset" /></svg></button>
+        <button id="cam"><svg><use href="#i-camera" /></svg></button>
+        <button id="sky" aria-expanded="false" aria-controls="skyPanel"><svg><use href="#i-sky" /></svg></button>
+        <button id="audio"><svg><use href="#i-sound" /></svg></button>
+        <button id="pause"><svg><use href="#i-pause" /></svg></button>
+      </div>
+      <div class="glass" id="skyPanel" hidden></div>
+      <canvas id="map" role="button" tabindex="0" width="520" height="520"></canvas>
+      <div class="glass" id="speed" hidden><div><b id="km">0</b> <span>km/h</span></div></div>
+      <div id="tip" class="glass" role="status" hidden></div>
+      <button id="use" hidden><kbd>E</kbd><svg><use href="#i-door" /></svg><span id="useText"></span></button>
+    </div>
+    <div id="dark" aria-hidden="true"></div>
+    <section id="atlas" hidden>
+      <canvas id="atlasView" role="application" tabindex="0"></canvas>
+      <button type="button" class="glass" id="atlasClose"><svg><use href="#i-close" /></svg></button>
+      <div class="glass" id="atlasZoom">
+        <button type="button" id="atlasIn"><svg><use href="#i-plus" /></svg></button>
+        <button type="button" id="atlasOut"><svg><use href="#i-minus" /></svg></button>
+      </div>
+      <p class="glass" id="atlasHint"></p>
+      <div class="glass" id="atlasCard" hidden>
+        <strong id="atlasStreet"></strong>
+        <button type="button" id="atlasGo"></button>
+      </div>
+    </section>
+    <footer>
+      © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · ODbL · ACT 3D, <a href="https://data.public.lu/fr/datasets/orthophoto-officielle-du-grand-duche-de-luxembourg-edition-ete-2025/">Ortho 2025</a>, LiDAR 2024 (CC0) · SRTM
+    </footer>
+    <script
+      src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"
+      integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O"
+      crossorigin="anonymous"
+    ></script>
+    <script type="module">import '/pb/stad/main.js'</script>
+  </body>
+</html>

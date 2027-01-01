@@ -1,0 +1,50 @@
+#view { touch-action: none; user-select: none; -webkit-user-select: none; }
+body { -webkit-touch-callout: none; }
+#lead { margin: 10px 2px 0; font-size: 15px; font-weight: 600; color: #4f6472; }
+#start #go { width: 100%; margin-top: 20px; padding: 19px 14px; font-size: 21px; gap: 12px; }
+#spots { display: flex; flex-wrap: wrap; gap: 7px; }
+#spots button { flex: 1 1 30%; padding: 12px 8px; font-size: 14px; background: #ecf0ee; border: 2px solid transparent; }
+#spots button[aria-pressed='true'] { background: #e3f3fb; border-color: #1983b7; color: #085780; }
+#where { font-weight: 780; }
+details { margin-top: 16px; }
+summary { cursor: pointer; font-size: 13px; color: #4f6472; padding: 6px 2px; }
+#nav { padding: 11px 17px; }
+#tip {
+  left: 50%; translate: -50%; bottom: calc(112px + var(--safe-b)); padding: 12px 20px; max-width: min(560px, 62vw);
+  font-size: 16px; line-height: 1.4; text-align: center; pointer-events: none;
+}
+#tip b { color: var(--yellow); }
+#tip.alert { background: #a8452c; }
+#use {
+  position: fixed; left: 50%; translate: -50%; bottom: calc(34px + var(--safe-b)); z-index: 26;
+  background: var(--yellow); color: #102d41; padding: 15px 24px; gap: 11px; font-size: 18px; border-radius: 30px; box-shadow: 0 6px 22px #0b1e2c66;
+}
+#use kbd { font: inherit; font-size: 14px; border: 2px solid #102d4166; border-radius: 7px; padding: 1px 7px; }
+#speed { left: auto; right: calc(270px + var(--safe-r)); transform: none; }
+#dark { position: fixed; inset: 0; background: #07131c; opacity: 0; pointer-events: none; transition: opacity 0.16s; z-index: 24; }
+#walkControls { position: fixed; inset: 0; z-index: 25; pointer-events: none; }
+#walkControls .stickArea { position: absolute; left: 0; bottom: 0; width: 38vw; height: 62vh; pointer-events: auto; touch-action: none; }
+#walkControls .stick {
+  position: absolute; left: calc(34px + var(--safe-l)); bottom: calc(34px + var(--safe-b)); width: 132px; height: 132px; border-radius: 50%;
+  background: #10201a66; border: 2px solid #fff7e04d; display: grid; place-items: center; pointer-events: none;
+}
+#walkControls .stick div { width: 62px; height: 62px; border-radius: 50%; background: #fff7e0d1; box-shadow: 0 3px 10px #0007; }
+#walkControls .stick.on { background: #10201a99; }
+#walkControls .runButton {
+  position: absolute; right: calc(34px + var(--safe-r)); bottom: calc(40px + var(--safe-b)); width: 92px; height: 92px; border-radius: 50%; flex-direction: column;
+  background: #10201a80; border: 2px solid #fff7e04d; pointer-events: auto; touch-action: none;
+}
+#walkControls .runButton small { margin: 2px 0 0; font-size: 12px; }
+#walkControls .runButton svg { width: 30px; height: 30px; }
+#walkControls .runButton[aria-pressed='true'] { background: #4fb870cc; }
+@media (pointer: coarse) {
+  #use { bottom: calc(40px + var(--safe-b)); padding: 20px 30px; font-size: 20px; }
+  #use kbd { display: none; }
+  #speed { right: auto; left: 50%; translate: -50%; }
+  #tip { bottom: calc(128px + var(--safe-b)); }
+}
+@media (max-width: 560px) {
+  #tip { max-width: 88vw; bottom: 230px; font-size: 14px; }
+  #use { bottom: 160px; }
+  #speed { translate: none; }
+}
