@@ -173,6 +173,7 @@
     painted.forEach((m) => { m.needsUpdate = true; });
   }
   const withPlane = (sh, extra) => {
+    if (sh.fragmentShader.includes('uniform sampler2D uPaint')) return; // painted twice: declared once, else the shader fails without a word and the mesh is gone
     sh.vertexShader = sh.vertexShader.replace('#include <common>', VERT_COMMON).replace('#include <begin_vertex>', VERT_MAIN);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', FRAG_COMMON + TONE).replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + (extra || ''));
   };
@@ -333,6 +334,9 @@
         // plinth, corner stones, a band between the floors, the shade of the eaves
         float plinth = upper ? 0.0 : 1.0 - OVY(0.5, y);
         col = mix(col, (old ? vec3(0.47, 0.41, 0.31) : base * vec3(0.52, 0.52, 0.53)) * (0.95 + (old ? 0.2 : 0.06) * (ph2(floor(vec2(x / 0.55 + 0.5 * mod(floor(y / 0.28), 2.0), y / 0.28)) + seed) - 0.25)), plinth);
+        // a building on a slope: below the ground floor the wall goes on, with small cellar windows
+        float cellar = upper ? 0.0 : 1.0 - OVY(-0.35, y); col = mix(col, (old ? vec3(0.52, 0.46, 0.36) : base * 0.8) * paintTone(vec2(x + seed * 50.0, y), false), cellar);
+        float hatch = INX(min(0.42, cw * 0.5 - 0.3), dx) * INY(0.24, y + 0.85) * step(1.5, W) * cellar; col = mix(col, mix(vec3(0.05, 0.06, 0.07), trim * 0.8, max(INX(0.025, dx), OVX(0.35, abs(dx)))), hatch); glass = max(glass, hatch * 0.5);
         if (brick) { vec2 bq = vec2(x / 0.22 + 0.5 * mod(floor(y / 0.075), 2.0), y / 0.075); vec2 bf = fract(bq); col *= mix(0.93, (0.78 + 0.36 * ph2(floor(bq))) * mix(1.25, 1.0, step(0.09, bf.x) * step(0.16, bf.y)), 1.0 - smoothstep(0.012, 0.05, max(ax, ay))); }
         float corner = min(x, W - x);
         if (old && k2 < 0.55 && !upper) col = mix(col, trim * (0.88 + 0.2 * ph(floor(y / 0.33) + seed)), step(3.5, W) * (1.0 - OVX(0.26 + 0.17 * step(0.5, fract(y / 0.66)), corner)) * (1.0 - plinth) * (1.0 - OVY(H, y)));

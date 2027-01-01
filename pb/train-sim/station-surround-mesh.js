@@ -442,11 +442,14 @@
         const tint = 0.9 + 0.2 * hash2(bi, 13);
         const cx = b.ground.reduce((s, p) => s + p[0], 0) / b.ground.length; const cz = b.ground.reduce((s, p) => s + p[1], 0) / b.ground.length;
         const height = b.h || levels * 3;
-        /* the ground line of the front: the highest ground at the foot of the walls (a window half under the grass looks broken), in the patch frame */
-        const grounds = b.ground.map((p) => { const w = world(p[0], p[1]); return track.terrainHeightAt(w.x, w.z) - w.form; });
-        const footY = clamp(Math.min(Math.max(...grounds), Math.max(baseY, Math.min(...grounds)) + SLOPE_FOOT), baseY, baseY + height * MAX_BASEMENT);
-        const storeys = Math.max(1, Math.round((baseY + height - footY) / 3));
-        const floorH = clamp((baseY + height - footY) / storeys, 2.3, 4.2);
+        /* the ground line of a front: the highest ground at the foot of this wall (a window half under the grass looks broken; on a slope the lower side gets its own ground floor), in the patch frame */
+        const heightAt = (p) => { const w = world(p[0], p[1]); return track.terrainHeightAt(w.x, w.z) - w.form; };
+        const lineOf = (pts) => {
+          const grounds = pts.map(heightAt);
+          const footY = clamp(Math.min(Math.max(...grounds), Math.max(baseY, Math.min(...grounds)) + SLOPE_FOOT), baseY, baseY + height * MAX_BASEMENT);
+          const storeys = Math.max(1, Math.round((baseY + height - footY) / 3));
+          return { footY, floorH: clamp((baseY + height - footY) / storeys, 2.3, 4.2) };
+        };
         const addFace = (mb, ring, kind) => {
           if (ring.length < 3) return;
           const { tris, normal } = triangulate3(ring);
@@ -460,6 +463,7 @@
           if (kind === 'wall') { const l2 = Math.hypot(nzn, nxn) || 1; hx = -nzn / l2; hz = nxn / l2; }
           let pmin = Infinity; let pmax = -Infinity; let ymin = Infinity; let ymax = -Infinity;
           ring.forEach((p) => { const t = p[0] * hx + p[2] * hz; pmin = Math.min(pmin, t); pmax = Math.max(pmax, t); ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); });
+          const { footY, floorH } = kind === 'wall' ? lineOf(ring.filter((p) => p[1] < ymin + 0.6).map((p) => [p[0], p[2]])) : { footY: 0, floorH: 3 };
           // a wall that starts on a roof (dormer, tower) counts its storeys from its own foot; a gable has its eaves at its lowest corner
           const upper = ymin > footY + 2.2; const foot = upper ? ymin : footY;
           const corners = ring.filter((p) => p[1] > Math.min(ymax, ymin + 0.6)).map((p) => p[1]);
@@ -487,6 +491,7 @@
           const mx = (wa.x + wc.x) / 2; const mz = (wa.z + wc.z) / 2; const wcn = world(cx, cz);
           if (nxn * (mx - wcn.x) + nzn * (mz - wcn.z) < 0) { nxn = -nxn; nzn = -nzn; }
           const y0 = wa.form + baseY - SKIRT; const y1 = wa.form + baseY + 0.05; const y1c = wc.form + baseY + 0.05; const y0c = wc.form + baseY - SKIRT;
+          const { footY, floorH } = lineOf([a, c2]);
           const corner = (w, y, x) => { wmb.front(x, Math.min(-0.01, y - w.form - footY), el, height, front.kind, seed, floorH, false); return wmb.vert(w.x, y, w.z, nxn, 0, nzn, front.colour, 0, 0); };
           const ids = [corner(wa, y0, 0), corner(wc, y0c, el), corner(wc, y1c, el), corner(wa, y1, 0)];
           wmb.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
@@ -521,6 +526,15 @@
         });
         group.add(rec.group); disposables.push(rec); stats.tris += rec.stats.tris;
       } catch (error) { console.warn('[Lokféierer] station roads of ' + patch.name + ' failed', error); }
+    }
+
+    /* ---- car parks: bays along the lanes, parked cars, planted islands (station-parking.js) */
+    let parkTrees = [];
+    if (TS.stationParking) {
+      try {
+        const rec = TS.stationParking.build({ data, world, groundY: (wx, wz) => track.terrainHeightAt(wx, wz), MB, quality, maxX: Math.min(78, stripW - 8) });
+        if (rec) { group.add(rec.group); disposables.push(rec); stats.tris += rec.tris; parkTrees = rec.trees; }
+      } catch (error) { console.warn('[Lokféierer] car parks of ' + patch.name + ' failed', error); }
     }
 
     /* ---- the yard of a big station (tracks, platforms, canopies; station-yard.js) */
@@ -561,6 +575,7 @@
           const v = hash2(i, 41);
           lists[name].push({ x: w.x, y, z: w.z, rot: hash2(i, 31) * 6.28, sc, sy, tint: { r: 0.9 + v * 0.2, g: 0.92 + v * 0.16, b: 0.88 + v * 0.18 } });
         });
+        parkTrees.forEach((p, i) => { const sc = 1.7 / meta.beech.r; lists.beech.push({ x: p.x, y: p.y - 0.1, z: p.z, rot: i * 2.1, sc, sy: clamp(5.2 / (meta.beech.h * sc), 0.6, 1.8), tint: { r: 1, g: 1, b: 0.96 } }); });
         treeKey = 'surround:' + patch.name;
         o.treeField.add(treeKey, lists); stats.trees += list.length;
       } else if (list.length) {
