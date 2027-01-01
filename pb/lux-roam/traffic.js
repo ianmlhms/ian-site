@@ -28,7 +28,7 @@ const NARROW = 2.9, // m from the middle to the edge
 const PATIENCE = 5,
   STALLED = 2.5, // the same for a car that somebody left on the road (`stalled`, the city game)
   SWING = 4.5, // m it stops further away from it, to get round without backing up
-  SQUEEZE = 0.2, // m to a car without anybody in it
+  SQUEEZE = 0.32, // m to a car without anybody in it
   KERB = 1.3, // m on the pavement to get past it
   BONNET = 7, // m between the middles of the two cars
   HARD = 8.5, // m/s², no car stops faster for somebody who steps in front of it
@@ -613,19 +613,21 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
       dx = Math.cos(h),
       dz = Math.sin(h),
       turn = (player.h ?? player.heading) - h;
-    const beside = (player.z - a.z) * dx - (player.x - a.x) * dz,
+    // A left car further along the route counts on its own piece of road: this one may bend before it.
+    const beside = player.stalled && player.e !== e && Math.cos(player.h - h) > 0.5 ? player.side : (player.z - a.z) * dx - (player.x - a.x) * dz,
       need = (c.width + 1.86 * Math.abs(Math.cos(turn)) + 4.4 * Math.abs(Math.sin(turn))) / 2 + (player.stalled ? SQUEEZE : ELBOW),
       most = e.w + verge(e) + (player.stalled ? KERB : 0) - c.width / 2,
       own = lane(e, c.passing);
     const shift = [beside + need, beside - need]
       .filter((q) => Math.abs(q) <= most)
       .map((q) => q - own)
-      .sort((p, q) => Math.abs(p) - Math.abs(q))[0];
+      // Past a left car on the left, over the pavement only where that is the only way.
+      .sort((p, q) => (player.stalled ? p - q : Math.abs(p) - Math.abs(q)))[0];
     if (shift === undefined) return null;
     const oncoming = cars.some((q) => {
       if (!q.e || q === c || Math.cos(q.h - h) > 0 || !level(q, c, e, 2.5)) return false;
       const along = (q.x - c.x) * dx + (q.z - c.z) * dz,
-        side = (q.z - a.z) * dx - (q.x - a.x) * dz;
+        side = q.stalled && q.e !== e ? -q.side : (q.z - a.z) * dx - (q.x - a.x) * dz;
       return along > -4 && along < 45 && Math.abs(side - own - shift) < (c.width + q.width) / 2 + (q.stalled ? 0.05 : ELBOW);
     });
     return oncoming ? null : shift;
@@ -781,7 +783,7 @@ export function traffic(scene, world, transport, env = { uniforms: {} }, lines =
         const side = z * dx - x * dz;
         // Further along its road, round a bend or up a hill?
         const place = q === player ? playerPlace : { e: q.e, a: q.a, u: q.u, side: q.side ?? lane(q.e, q.passing) },
-          sameLane = place && Math.abs(place.side - lane(place.e, c.passing)) < reach,
+          sameLane = place && Math.abs(place.side - lane(place.e, c.passing) - (q.stalled && c.round === q ? c.aside : 0)) < reach,
           ahead = sameLane && (!near || along < 0.1 || Math.abs(side) > reach) ? onRoute(c, place) : Infinity,
           follows = ahead > 0 && ahead < Infinity;
         if (follows) {

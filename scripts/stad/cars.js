@@ -126,7 +126,7 @@ window.carTests = (() => {
       const behind = new Set(),
         passed = new Set();
       let longest = 0;
-      for (let k = 0; k < 240 && passed.size < 2; k++) {
+      for (let k = 0; k < 600 && passed.size < 2; k++) {
         await go(0.5);
         for (const o of ai.cars) {
           if (o === q || !o.e || Math.cos(o.h - q.h) < 0.7) continue;

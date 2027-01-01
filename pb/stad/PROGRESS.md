@@ -20,7 +20,7 @@ Stage 1: on foot and by car. Not in the arcade, no link, `noindex`. Page: `/pb/s
 - `node scripts/stad/performance.cjs` WebKit at iPad size
 - `python3 -B scripts/stad/hashes.py` after every change, for both games
 
-## Measured (Mac Mini, WebKit 1180x820, 31 December / 1 January)
+## Measured (Mac Mini, WebKit 1180x820, 1 January 2027)
 - 55 to 60 fps on foot and in the car, up to 138 draw calls, up to 367k triangles.
 - Memory 440 to 485 MB in the menu and while walking. After several jumps across the city 520 to 616 MB, over the limit of 520 (Lux Roam alone reaches 544 with the same jumps).
 - 23 walks (bridges, platforms, two tunnels, valley, old town), about 10 km: no hole, no wall passed, not stuck, camera in no wall.
