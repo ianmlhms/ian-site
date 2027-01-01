@@ -105,9 +105,13 @@
       [0.25, 0.75].forEach((u) => [0.25, 0.75].forEach((v) => { c.fillStyle = 'rgba(50,48,44,0.55)'; c.beginPath(); c.arc(u * w, v * h, 2.6, 0, 6.3); c.fill(); }));
     }),
     lining: () => canvasTex('lining', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#8f8d88', 80, 2200, 3);
-      c.fillStyle = 'rgba(30,28,26,0.55)';
-      c.fillRect(0, 0, w, 3);
+      // cast concrete rings of 3 m: soft water stains along the wall (u runs round the profile), a dark joint, bolt pockets
+      speckle(c, w, h, '#96928a', 26, 1500, 2);
+      const rnd = mulberry(53);
+      for (let k = 0; k < 16; k++) { c.fillStyle = (rnd() < 0.7 ? 'rgba(44,40,34,' : 'rgba(214,206,190,') + (0.02 + rnd() * 0.035).toFixed(3) + ')'; c.fillRect(0, rnd() * h, w, 6 + rnd() * 26); }
+      c.fillStyle = 'rgba(30,28,26,0.5)'; c.fillRect(0, 0, w, 4);
+      c.fillStyle = 'rgba(255,250,238,0.14)'; c.fillRect(0, 4, w, 2);
+      [0.25, 0.75].forEach((u) => { c.fillStyle = 'rgba(40,37,33,0.4)'; c.fillRect(u * w - 4, 14, 8, 5); c.fillRect(u * w - 4, h - 16, 8, 5); });
     }),
     asphalt: () => canvasTex('asphalt', 256, 256, (c, w, h) => speckle(c, w, h, '#4b4d50', 110, 4200, 3)),
     stone: () => canvasTex('stone', 256, 256, (c, w, h) => {
@@ -373,7 +377,7 @@
       m = make();
       if (m.isMeshStandardMaterial && !m.emissiveMap) {
         if (m.roughness <= GLASS_ROUGHNESS) TS.paint.mirror(m, 0.8);
-        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: /^tex:(facade|ab:|lub:f:)/.test(key) });
+        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: /^tex:(facade|ab:|lub:f:|luA:(fac|wing|gable|tower|btfac))/.test(key) });
       }
       matCache.set(key, m);
     }

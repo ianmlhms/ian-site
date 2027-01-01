@@ -32,6 +32,7 @@
   const STATION_HALF_W = 8;         // furniture closer to the player's track than this belongs to the platforms
   const RAIL_CLEAR = 3;
   const STEPPED_W = 9;
+  const BARE_YARD = new Set(['Metz-Ville', 'Thionville', 'Nancy-Ville', 'Koblenz Hbf', 'Namur', 'Bruxelles-Midi', 'Tréier Hbf', 'Libramont', 'Arlon', 'Cochem', 'Pont-à-Mousson']);
   const SLOPE_FOOT = 2.4;            // on a slope the front starts at most this far above the lowest corner: below it would be a blank wall
   const MAX_BASEMENT = 0.45;        // a building sunk into a slope: at most this share of its height may lie under the ground line of the facade
 
@@ -276,7 +277,7 @@
     [112, 154, 78],    // 2 lawn
     [138, 166, 84],    // 3 meadow / field
     [64, 94, 56],      // 4 forest floor
-    [156, 148, 134],   // 5 gravel / bare soil
+    [134, 127, 115],   // 5 gravel / bare soil
     [58, 98, 112],     // 6 water
     [140, 136, 128],   // 7 building ground
     [136, 130, 120],   // 8 rail bed (not painted)
@@ -312,6 +313,9 @@
           const dry = smooth01((fbm(x * 0.05 + 11, z * 0.05 - 4) - 0.52) / 0.25);
           r = lerp(r, 168, dry * 0.5); gg = lerp(gg, 160, dry * 0.4); b = lerp(b, 92, dry * 0.4);
           if (cls === 3) { const row = 0.5 + 0.5 * Math.sin((x * 0.9 + z * 0.35) * 2.2); k *= 0.96 + 0.06 * row; }
+        } else if (cls === 5) {                // gravel: weeds in patches, darker where it is oily
+          const weed = smooth01((fbm(x * 0.07 + 31, z * 0.03 + 8) - 0.5) / 0.22) * (0.35 + 0.65 * vnoise(x * 0.8, z * 0.8));
+          r = lerp(r, 112, weed * 0.7); gg = lerp(gg, 128, weed * 0.7); b = lerp(b, 78, weed * 0.7); k *= 0.88 + 0.24 * fbm(x * 0.04 - 7, z * 0.015 + 3);
         } else if (cls === 4) { k *= 0.9 + 0.2 * vnoise(x * 0.6, z * 0.6); }
         const i4 = (py * TEX_W + pxl) * 4;
         px[i4] = clamp(r * k, 0, 255); px[i4 + 1] = clamp(gg * k, 0, 255); px[i4 + 2] = clamp(b * k, 0, 255);
@@ -524,6 +528,10 @@
       const ys = TS.stationStyles && TS.stationStyles.get(patch.name);
       if (ys && ys.yard && TS.stationYard) {
         try { TS.stationYard.build({ patch, data, world, track, group, disposables, MB, triangulate2, triangulate3, stats, style: ys, quality }); } catch (error) { console.warn('[Lokféierer] station yard of ' + patch.name + ' failed', error); }
+      } else if (TS.stationYard && data.rails) {
+        const bare = BARE_YARD.has(patch.name);      // its model stops at the second main track
+        const clear = bare ? { near: 42, far: 6.5 } : { near: 42, far: TS.osmStations && TS.osmStations.layoutOf(patch.name) ? 42 : 19 };
+        try { TS.stationYard.buildReal({ patch, data, world, track, group, disposables, MB, triangulate2, stats, clear, side: data.side === 'left' ? -1 : 1, platforms: bare }); } catch (error) { console.warn('[Lokféierer] real tracks of ' + patch.name + ' failed', error); }
       }
     }
 

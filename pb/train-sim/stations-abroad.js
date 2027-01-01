@@ -74,7 +74,8 @@
     }
     const glassB = () => sets.get('glass', M.glass);
     // canopy decks get a faint emissive so the underside does not turn brown/black under the hemisphere light
-    const deckB = (key, props) => colB(key, Object.assign({ emissive: new T.Color(0x6a6a6a) }, props));
+    const sheetB = (key, props) => sets.get('ab:' + key, () => mat('ab:' + key, () => window.TS.paint.soffit(new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.6 }, props)))), true);
+    const deckB = (key, props) => sheetB(key, Object.assign({ metalness: 0.1, emissive: new T.Color(0x6a6a6a) }, props));
 
     /* axis aligned box by lateral/z/y ranges */
     function box(b, d0, d1, z0, z1, y0, y1, color, ry) {
@@ -249,7 +250,7 @@
       // declared to infra.js (helpers.addSiding): turnouts at both ends, or a buffer stop at a terminus; -4.6 is the second main track (drawn by infra.js)
       helpers.addSiding({ lat: dT });
     }
-    k = { fit, hallD0: BACK + fit.dLat, dbPaving, deckB, bldg, canopy, furnish, paving, track, X, vc, glow, BACK, texB, colB, glassB, box, quadO, triO, wallD, wallZ, frustum, gableZ, gableD, clockD, clockZ, ctex, col, shade, WHITE, FORM_Y, sx, pf, H, W, edge, L, zA, zB, sets, M, mat, T, helpers };
+    k = { fit, hallD0: BACK + fit.dLat, dbPaving, deckB, sheetB, bldg, canopy, furnish, paving, track, X, vc, glow, BACK, texB, colB, glassB, box, quadO, triO, wallD, wallZ, frustum, gableZ, gableD, clockD, clockZ, ctex, col, shade, WHITE, FORM_Y, sx, pf, H, W, edge, L, zA, zB, sets, M, mat, T, helpers };
     return k;
   }
 
@@ -548,7 +549,7 @@
     const k = kit(api);
     const { X, vc, glow, texB, colB, glassB, box, wallD, wallZ, frustum, gableD, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const d0 = k.hallD0;
-    const OCHRE = '#d4b777', TRIM = '#e7d6a2', SLATE = '#3a3d42';
+    const OCHRE = '#cdb78a', TRIM = '#e7d6a2', SLATE = '#3a3d42';
     const FAC = { key: 'koblenz', base: OCHRE, speck: 0.1, course: 12, win: [0.4, 0.5], winCol: '#40505c', winCol2: '#7d93a2', frame: TRIM, ground: 'arch', band: '#bfa468' };
     [[26, 90], [-90, -26]].forEach(([z0, z1]) => k.bldg({ d0, dep: 11, z0, z1, rows: 2, sh: 4.5, fac: FAC, bayW: 4.6, roof: 'hip', roofH: 4.2, roofKey: 'kob', roofBase: SLATE, roofOv: 0.6 }));
     // central block: big arched window, mansard roof with dormers
@@ -659,8 +660,8 @@
     const k = kit(api);
     const { X, vc, texB, colB, box, wallD, wallZ, frustum, gableD, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L } = k;
     const d0 = k.hallD0;
-    const OC = '#c9984f', TRIM = '#e3c88b';
-    const F = { key: 'nancy', base: OC, speck: 0.1, course: 11, win: [0.36, 0.55], winCol: '#3f5460', winCol2: '#7d949f', frame: TRIM, ground: 'arch', band: '#a97d3c' };
+    const OC = '#c3a577', TRIM = '#e3d0a4';
+    const F = { key: 'nancy', base: OC, speck: 0.1, course: 11, win: [0.36, 0.55], winCol: '#3f5460', winCol2: '#7d949f', frame: TRIM, ground: 'arch', band: '#a88a5c' };
     [[17, 85], [-85, -17]].forEach(([z0, z1]) => k.bldg({ d0, dep: 9, z0, z1, rows: 2, sh: 4.6, fac: F, bayW: 4.6, roof: 'hip', roofH: 2.3, roofKey: 'nan', roofBase: '#6a6e72', roofOv: 0.5 }));
     // central pavilion: big arched clock window, curved gable pediment
     const cz0 = -17, cz1 = 17, cH = 12.4;
@@ -860,7 +861,7 @@
      the crown, four parallel tracks with buffer stops; at the head the limestone end wall with the giant glazed fan window. */
   function buildParisEst(api) {
     const k = kit(api);
-    const { T, X, vc, glow, texB, colB, glassB, box, wallD, wallZ, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
+    const { T, X, vc, glow, texB, colB, sheetB, glassB, box, wallD, wallZ, ctex, col, WHITE, BACK, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const term = api.idx === 0 ? 1 : -1;
     const zBuf = term * (L / 2 + (api.idx === 0 ? 42.5 : 28));      // where the generic buffer stop of our track stands
     const zEnd = zBuf + term * 4;
@@ -879,7 +880,7 @@
       for (let i = 3; i < segs - 2; i += 3) steel.between([X(arch[i][0]), arch[i][1] - 0.4, z], [X(arch[segs - i][0]), arch[segs - i][1] - 0.4, z], 0.07, col('#52606c'));
     }
     // opaque zinc roof (double sided) with a glazed band along the crown
-    const roof = colB('pe-roof', { roughness: 0.6, metalness: 0.3, side: T.DoubleSide, emissive: new T.Color(0x3a3d40) });
+    const roof = sheetB('pe-roof', { roughness: 0.6, metalness: 0.3, side: T.DoubleSide, emissive: new T.Color(0x3a3d40) });
     const gl = glassB();
     for (let i = 0; i < segs; i++) {
       const p = arch[i], q = arch[i + 1];
@@ -902,7 +903,7 @@
       // ground floor: tall round-arched opening with iron glazing
       c.fillStyle = '#c6b992';
       c.beginPath(); c.moveTo(14, h); c.lineTo(14, 120); c.arc(64, 120, 50, Math.PI, 0); c.lineTo(114, h); c.closePath(); c.fill();
-      c.fillStyle = '#35414b';
+      c.fillStyle = window.TS.paint.GLASS;
       c.beginPath(); c.moveTo(22, h); c.lineTo(22, 120); c.arc(64, 120, 42, Math.PI, 0); c.lineTo(106, h); c.closePath(); c.fill();
       c.fillStyle = 'rgba(190,205,215,0.35)'; c.fillRect(22, 100, 84, 20);
       c.fillStyle = '#c6b992'; c.fillRect(62, 78, 4, h); c.fillRect(22, 130, 84, 3);
@@ -1114,7 +1115,7 @@
      of it Scott's red brick Midland Grand Hotel with its steep slate roofs, pinnacles and the clock tower. */
   function buildStPancras(api) {
     const k = kit(api);
-    const { T, sets, X, vc, glow, texB, colB, glassB, box, wallD, wallZ, frustum, ctex, col, WHITE, FORM_Y, sx, H, W, edge, L, helpers } = k;
+    const { T, sets, X, vc, glow, texB, colB, sheetB, glassB, box, wallD, wallZ, frustum, ctex, col, WHITE, FORM_Y, sx, H, W, edge, L, helpers } = k;
     const term = api.idx === 0 ? 1 : -1;
     const zBuf = term * (L / 2 + (api.idx === 0 ? 42.5 : 28));
     const zEnd = zBuf + term * 4;
@@ -1133,7 +1134,7 @@
       [-a, a].forEach((d) => steel.box(X(d * 0.985), (FORM_Y + spring) / 2 + 0.6, z, 0.5, spring - FORM_Y + 1.2, 0.45, blue));
     }
     [2, 5, 8, 10, 12, 15, 18].forEach((i) => steel.box(X(arch[i][0]), arch[i][1] - 0.15, (zLo + zHi) / 2, 0.14, 0.14, len, blue));   // purlins
-    const slate = colB('sp-slate', { roughness: 0.7, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x2c3238) });
+    const slate = sheetB('sp-slate', { roughness: 0.7, metalness: 0.2, side: T.DoubleSide, emissive: new T.Color(0x2c3238) });
     const gl = glassB();
     for (let i = 0; i < segs; i++) {
       const p = arch[i], q = arch[i + 1], glazed = i >= 6 && i <= 13;
@@ -1141,13 +1142,13 @@
     }
     for (let z = zLo + 10; z < zHi; z += 24) glow.box(X(edge + W * 0.5), 6.2, z, 0.6, 0.1, 1.6, col('#fff2cc'));
     const brickBase = (c, w, h, seed) => {
-      const r = rng(seed); c.fillStyle = '#a4513a'; c.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : -8; x < w; x += 16) { const v = Math.floor(r() * 34 - 17); c.fillStyle = 'rgb(' + (164 + v) + ',' + (81 + v) + ',' + (58 + v) + ')'; c.fillRect(x + 1, y + 1, 15, 5); }
+      const r = rng(seed); c.fillStyle = '#90604e'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 6) for (let x = (y / 6) % 2 ? 0 : -8; x < w; x += 16) { const v = Math.floor(r() * 26 - 13); c.fillStyle = 'rgb(' + (146 + v) + ',' + (92 + v) + ',' + (74 + v) + ')'; c.fillRect(x + 1, y + 1, 15, 5); }
     };
     const gothic = (c, x, y, w, h, fill) => { c.fillStyle = '#e4d3b0'; c.beginPath(); c.moveTo(x - 4, y + h); c.lineTo(x - 4, y + w * 0.5); c.quadraticCurveTo(x - 4, y - 4, x + w / 2, y - 12); c.quadraticCurveTo(x + w + 4, y - 4, x + w + 4, y + w * 0.5); c.lineTo(x + w + 4, y + h); c.fill();
       c.fillStyle = fill; c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w * 0.5); c.quadraticCurveTo(x, y, x + w / 2, y - 6); c.quadraticCurveTo(x + w, y, x + w, y + w * 0.5); c.lineTo(x + w, y + h); c.fill();
       c.fillStyle = '#e4d3b0'; c.fillRect(x + w / 2 - 1, y, 2, h); };
-    const side = texB('sp-side', () => ctex('ab-sp-side', 128, 128, (c, w, h) => { brickBase(c, w, h, 71); gothic(c, 30, 40, 68, 88, '#3a3f45'); }));
+    const side = texB('sp-side', () => ctex('ab-sp-side', 128, 128, (c, w, h) => { brickBase(c, w, h, 71); gothic(c, 30, 40, 68, 88, window.TS.paint.GLASS); }));
     [[-a - 0.2, 1], [a + 0.2, -1]].forEach(([d, f]) => { wallD(side, d, zLo, zHi, FORM_Y, spring + 0.6, f, len / 7, 1); wallD(side, d - f * 0.5, zLo, zHi, FORM_Y, spring + 0.6, -f, len / 7, 1); });
     /* the glass screen at the head of the shed: a lattice of pale blue iron, the clock in the middle; transparent above, solid brick arcade below */
     for (let d = -a + 2; d < a; d += 2.4) steel.box(X(d), (6 + curve(d)) / 2, zEnd, 0.14, curve(d) - 6, 0.14, blue);
@@ -1161,7 +1162,7 @@
     const hz0 = zEnd + term * 5, hz1 = zEnd + term * 19, za = Math.min(hz0, hz1), zb = Math.max(hz0, hz1), street = term > 0 ? zb : za;
     const front = texB('sp-front', () => ctex('ab-sp-front', 128, 512, (c, w, h) => {
       brickBase(c, w, h, 72);
-      for (let row = 0; row < 5; row++) { const y = 22 + row * 100; gothic(c, 18, y, 36, 70, '#3b4650'); gothic(c, 74, y, 36, 70, '#3b4650'); c.fillStyle = '#e4d3b0'; c.fillRect(0, y + 80, w, 5); }
+      for (let row = 0; row < 5; row++) { const y = 22 + row * 100; gothic(c, 18, y, 36, 70, window.TS.paint.GLASS); gothic(c, 74, y, 36, 70, window.TS.paint.GLASS); c.fillStyle = '#e4d3b0'; c.fillRect(0, y + 80, w, 5); }
     }));
     const slateRoof = colB('sp-roof', { roughness: 0.65, metalness: 0.2 });
     const stone = col('#d9c7a2'), dark = col('#47515b');

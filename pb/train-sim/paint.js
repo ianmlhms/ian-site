@@ -5,6 +5,7 @@
  *                                                    (grid = [columns, rows] of a texture atlas: the view into a window never leaves its cell)
  *   TS.paint.ground(material)                        painted ground seen from close by: slab joints, asphalt grain, grass, chosen by the colour underneath
  *   TS.paint.mirror(material, share, upOnly)         plain glass and rail heads mirror the sky
+ *   TS.paint.soffit(material)                        the underside of a canopy or a hall roof: panels with joints instead of one grey sheet
  *   TS.paint.house()                                 house fronts from four numbers per vertex (aWall, aHouse): windows with depth, shutters, doors, shops, balconies
  *   TS.paint.stones(ctx, w, h, seed)                 crushed stone on a canvas (the ballast of every track)
  *   TS.paint.pane / masonry                          a window pane, coursed stone on the canvas of a facade
@@ -253,6 +254,22 @@
     });
   }
 
+  /* ---------------------------------------------------------------- canopy decks and hall roofs: sheets of 0.6 x 3 m along the platform (in the frame of the station, which is turned to its track) */
+  function soffit(material) {
+    return chain(material, 'paint-soffit1', (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSheet;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheet = vec3(position.xz, abs(normal.y));');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vSheet;').replace('#include <color_fragment>', `#include <color_fragment>
+        float sheetTone = 1.0;
+        if (vSheet.z > 0.4) {
+          vec2 s = vSheet.xy / vec2(0.6, 3.0); vec2 fw = max(fwidth(s), vec2(0.0001)); vec2 f = abs(fract(s) - 0.5);
+          vec2 seam = smoothstep(vec2(0.5) - vec2(0.035, 0.012) - fw, vec2(0.5) - vec2(0.02, 0.006) + fw, f) * (1.0 - smoothstep(0.15, 0.6, fw));
+          float one = fract(sin(dot(floor(s), vec2(12.9898, 78.233))) * 43758.5453);
+          sheetTone = (1.0 - 0.34 * max(seam.x, seam.y)) * (0.95 + 0.1 * one);
+          diffuseColor.rgb *= sheetTone;
+        }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= sheetTone;');
+    });
+  }
+
   /* ---------------------------------------------------------------- house fronts
    * aWall  = (x along the wall, y over the ground, width of the wall, height of the eaves over the ground), metres
    * aHouse = (kind, seed 0..1, storey height, 1 = a wall that starts on a roof: a dormer, a tower)
@@ -395,5 +412,5 @@
     }, true);
   }
 
-  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house, stones, pane, masonry, GLASS });
+  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, soffit, house, stones, pane, masonry, GLASS });
 })();

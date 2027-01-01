@@ -55,13 +55,17 @@
       c.fillStyle = 'rgba(255,250,240,0.2)'; c.fillRect(x, y, sw, 3);
     }
   });
-  const paverTexture = () => canvasTexture('yard:pavers', 128, 128, (c, w, h) => {
-    const r = mulberry(23);
-    c.fillStyle = '#868a90'; c.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 32) {
-      const v = 128 + Math.floor(r() * 30);
-      c.fillStyle = 'rgb(' + v + ',' + (v + 2) + ',' + (v + 6) + ')'; c.fillRect(x + ((y / 16) % 2) * 16 + 1, y + 1, 30, 14);
+  /* concrete slabs of 0.5 x 0.5 m in a running bond (3 m a tile), the same as on the player's platform */
+  const paverTexture = () => canvasTexture('yard:pavers', 256, 256, (c, w, h) => {
+    const r = mulberry(23); const cell = w / 6;
+    c.fillStyle = '#77746d'; c.fillRect(0, 0, w, h);
+    for (let y = 0; y < 6; y++) for (let x = -1; x < 6; x++) {
+      const v = Math.round(156 + r() * 26); const px = (x + (y % 2) * 0.5) * cell;
+      const fill = 'rgb(' + (v + 2) + ',' + v + ',' + (v - 6) + ')';
+      c.fillStyle = x === -1 ? 'rgb(171,169,163)' : fill; c.fillRect(px + 1, y * cell + 1, cell - 2, cell - 2);
+      if (x === 5 && y % 2) { c.fillStyle = 'rgb(171,169,163)'; c.fillRect(px + 1, y * cell + 1, cell - 2, cell - 2); }   // the slab cut by the seam is the same on both sides
     }
+    for (let i = 0; i < 900; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(50,46,40,0.11)'; c.fillRect(r() * w, r() * h, 1.6, 1.6); }
   });
   const glassTexture = () => canvasTexture('yard:glass', 128, 128, (c, w, h) => {
     const r = mulberry(5);
@@ -128,6 +132,130 @@
     for (let i = 0; i + 1 < ids.length; i++) mb.i.push(ids[i][0], ids[i][1], ids[i + 1][0], ids[i + 1][0], ids[i][1], ids[i + 1][1]);
   }
 
+  /* raised paved slabs with a tactile band along the track edges; rings in the patch frame, top: height over the formation */
+  function addPlatforms(rings, platTop, world, triangulate2, MB, add, mat) {
+    const top = new MB(); const side = new MB(); const band = new MB();
+    rings.forEach((ring) => {
+      const ws = ring.map((q) => world(q[0], q[1]));
+      const tris = triangulate2(ring);
+      const ids = ring.map((q, i) => top.vert(ws[i].x, ws[i].form + platTop, ws[i].z, 0, 1, 0, [1, 1, 1], q[0] / 3, q[1] / 3));
+      for (let t = 0; t < tris.length; t += 3) top.i.push(ids[tris[t]], ids[tris[t + 1]], ids[tris[t + 2]]);
+      let area = 0;
+      ring.forEach((q, i) => { const b = ring[(i + 1) % ring.length]; area += q[0] * b[1] - b[0] * q[1]; });
+      const sgn = area >= 0 ? 1 : -1;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i]; const b = ring[(i + 1) % ring.length];
+        const wa = ws[i]; const wb = ws[(i + 1) % ring.length];
+        const dx = b[0] - a[0]; const dz = b[1] - a[1]; const len = Math.hypot(dx, dz);
+        if (len < 0.3) continue;
+        // edge wall (down to below the ground)
+        const ex = dz / len * sgn; const ez = -dx / len * sgn;      // outward in patch (x, z) for the polygon winding
+        const nW = world(a[0] + ex, a[1] + ez); const nx = nW.x - wa.x; const nz = nW.z - wa.z; const nl = Math.hypot(nx, nz) || 1;
+        const v0 = side.vert(wa.x, wa.form + platTop, wa.z, nx / nl, 0, nz / nl, [0.62, 0.62, 0.6], 0, 0);
+        const v1 = side.vert(wb.x, wb.form + platTop, wb.z, nx / nl, 0, nz / nl, [0.62, 0.62, 0.6], 1, 0);
+        const v2 = side.vert(wb.x, wb.form - 0.4, wb.z, nx / nl, 0, nz / nl, [0.4, 0.4, 0.4], 1, 1);
+        const v3 = side.vert(wa.x, wa.form - 0.4, wa.z, nx / nl, 0, nz / nl, [0.4, 0.4, 0.4], 0, 1);
+        side.i.push(v0, v1, v2, v0, v2, v3);
+        // tactile band along the long edges that run with the track
+        if (Math.abs(dx) < Math.abs(dz) * 0.25 && len > 6) {
+          const BAND = 0.79;
+          const ia = [a[0] - ex * BAND, a[1] - ez * BAND]; const ib = [b[0] - ex * BAND, b[1] - ez * BAND];
+          const wia = world(ia[0], ia[1]); const wib = world(ib[0], ib[1]);
+          const yy = platTop + 0.012;
+          const c = [0.6, 0.39, 0.05];
+          const q0 = band.vert(wa.x, wa.form + yy, wa.z, 0, 1, 0, c, 0, 0); const q1 = band.vert(wb.x, wb.form + yy, wb.z, 0, 1, 0, c, 1, 0);
+          const q2 = band.vert(wib.x, wib.form + yy, wib.z, 0, 1, 0, c, 1, 1); const q3 = band.vert(wia.x, wia.form + yy, wia.z, 0, 1, 0, c, 0, 1);
+          band.i.push(q0, q1, q2, q0, q2, q3);
+          const w0 = world(a[0] - ex * 0.27, a[1] - ez * 0.27); const w1 = world(b[0] - ex * 0.27, b[1] - ez * 0.27);
+          const wh = [0.66, 0.64, 0.58]; const yw = yy + 0.004;
+          const p0 = band.vert(wa.x, wa.form + yw, wa.z, 0, 1, 0, wh, 0, 0); const p1 = band.vert(wb.x, wb.form + yw, wb.z, 0, 1, 0, wh, 1, 0);
+          const p2 = band.vert(w1.x, w1.form + yw, w1.z, 0, 1, 0, wh, 1, 1); const p3 = band.vert(w0.x, w0.form + yw, w0.z, 0, 1, 0, wh, 0, 1);
+          band.i.push(p0, p1, p2, p0, p2, p3);
+        }
+      }
+    });
+    if (!top.empty) add(new T.Mesh(top.geometry(), mat(new T.MeshLambertMaterial({ map: paverTexture(), vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))));
+    if (!side.empty) add(new T.Mesh(side.geometry(), mat(TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })))));
+    if (!band.empty) add(new T.Mesh(band.geometry(), mat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))));
+  }
+
+  /* ---------------------------------------------------------------- the real tracks around a station that has its own model (or only the OSM one)
+   * The model draws the tracks next to the player; the rest of the real yard (OSM) was bare ground.  o.clear = { near, far }: metres from the player's track that belong to the model on the
+   * player's platform side and on the other side, within the station; beyond the platforms only the two main tracks are in the way.  o.platforms: the real far platforms as well. */
+  const REAL_STEP = 7;
+  const REAL_TOP = 0.77;                // platform height over the formation
+  const REAL_BAY = 9;                   // m between the posts of a platform roof
+  const THROAT_Z = 205;                 // beyond this distance from the middle of the station the model has no tracks of its own any more
+  const MAIN_CLEAR = 3.6;               // no second ballast bed nearer to a main track than this
+  const REAL_LIFT = 0.12;               // over the painted ground (station-surround-mesh.js lays it 0.15 m over the terrain)
+  function buildReal(o) {
+    const { patch, data, world, track, group, disposables, MB, triangulate2, stats, clear, side, platforms } = o;
+    const add = (mesh) => { mesh.receiveShadow = true; group.add(mesh); disposables.push(mesh.geometry); stats.tris += mesh.geometry.index.count / 3; return mesh; };
+    const mat = (m) => { disposables.push(m); return m; };
+    const mainLat = (z) => (track.second ? track.second.lat(patch.sMid - z) : 0);
+    const free = (x, z) => {
+      if (Math.abs(x) < MAIN_CLEAR || Math.abs(x - mainLat(z)) < MAIN_CLEAR - 1.4) return false;
+      return Math.abs(z) > THROAT_Z || Math.abs(x) > (x * side > 0 ? clear.near : clear.far);
+    };
+    const rings = platforms ? (data.platforms || []).filter((p) => p.ring && p.ring.length > 2 && p.ring.every((q) => q[0] * side < 0) && p.ring.some((q) => Math.abs(q[0]) > clear.far + 2.5))
+      .map((p) => p.ring.map((q) => [Math.abs(q[0]) < clear.far ? -side * clear.far : q[0], q[1]])) : [];
+    const bed = new MB(); const rails = new MB();
+    const WHITE = [1, 1, 1]; const SHOULDER = [0.9, 0.88, 0.84]; const RUST = [0.19, 0.11, 0.065]; const HEAD = [0.5, 0.47, 0.43];
+    (data.rails || []).forEach((r, ri) => {
+      if (r.kind === 'tram' || !r.pts || r.pts.length < 2) return;
+      const runs = [[]];
+      resample(r.pts, REAL_STEP).forEach((p) => { if (free(p[0], p[1]) && !rings.some((ring) => inRing(ring, p[0], p[1]))) runs[runs.length - 1].push(p); else if (runs[runs.length - 1].length) runs.push([]); });
+      runs.filter((run) => run.length > 2).forEach((run) => {
+        const rows = run.map((p) => { const w = world(p[0], p[1]); return { x: w.x, z: w.z, ground: Math.max(w.form - 0.3, track.terrainHeightAt(w.x, w.z)) }; });
+        rows.forEach((q, i) => {
+          const a = rows[Math.max(0, i - 1)]; const b = rows[Math.min(rows.length - 1, i + 1)]; const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          q.dx = (b.x - a.x) / l; q.dz = (b.z - a.z) / l; q.y = (a.ground + q.ground + b.ground) / 3 + REAL_LIFT;
+          q.v = i ? rows[i - 1].v + Math.hypot(q.x - rows[i - 1].x, q.z - rows[i - 1].z) / sleeperRepeat : 0;
+        });
+        const top = BED_TOP - 0.06 + 0.003 * (ri % 8);
+        ribbon(bed, rows, BED_HALF_TOP, -BED_HALF_TOP, top, top, WHITE, WHITE, 0, 1, 1);
+        ribbon(bed, rows, BED_HALF_BASE, BED_HALF_TOP, -0.1, top, SHOULDER, SHOULDER, 0, 0.12, 1);
+        ribbon(bed, rows, -BED_HALF_TOP, -BED_HALF_BASE, top, -0.1, SHOULDER, SHOULDER, 0.12, 0, 1);
+        [-GAUGE_HALF, GAUGE_HALF].forEach((g) => {
+          ribbon(rails, rows, g + 0.045, g - 0.045, top + 0.17, top + 0.17, HEAD, HEAD, 0, 0, 1);
+          ribbon(rails, rows, g + 0.045, g + 0.045, top, top + 0.17, RUST, RUST, 0, 0, 1);
+          ribbon(rails, rows, g - 0.045, g - 0.045, top + 0.17, top, RUST, RUST, 0, 0, 1);
+        });
+      });
+    });
+    if (!bed.empty) add(new T.Mesh(bed.geometry(), mat(new T.MeshLambertMaterial({ map: ballastTexture(), vertexColors: true, side: T.DoubleSide }))));
+    if (!rails.empty) add(new T.Mesh(rails.geometry(), mat(TS.paint.mirror(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 0.16, true))));
+    if (!rings.length) return;
+    addPlatforms(rings, REAL_TOP, world, triangulate2, MB, add, mat);
+    /* a roof on a row of steel posts over the middle of every far platform, lamps on the rest */
+    const roofs = new MB(); const STEEL = [0.1, 0.13, 0.15]; const DECK = [0.5, 0.51, 0.5]; const LAMP = [0.8, 0.8, 0.74];
+    rings.forEach((ring) => {
+      const zs = ring.map((q) => q[1]); const z0 = Math.min(...zs); const z1 = Math.max(...zs); const mid = (z0 + z1) / 2; const half = Math.min(70, (z1 - z0) * 0.3);
+      for (let z = z0 + 6; z < z1 - 4; z += REAL_BAY) {
+        const cut = cutRing(ring, z);
+        if (!cut || cut[1] - cut[0] < 2.4) continue;
+        const x = (cut[0] + cut[1]) / 2; const w = world(x, z); const ahead = world(x, z - 1); const yaw = Math.atan2(ahead.x - w.x, ahead.z - w.z); const y = w.form + REAL_TOP;
+        if (Math.abs(z - mid) > half) {
+          roofs.box(w.x, y + 2.4, w.z, 0.12, 4.8, 0.12, STEEL, yaw); roofs.box(w.x, y + 4.8, w.z, 1.5, 0.08, 0.22, LAMP, yaw);
+          continue;
+        }
+        const wide = Math.min(6.4, cut[1] - cut[0] - 0.8);
+        roofs.box(w.x, y + 1.75, w.z, 0.24, 3.5, 0.24, STEEL, yaw); roofs.box(w.x, y + 3.4, w.z, wide * 0.9, 0.2, 0.16, STEEL, yaw);
+        roofs.box(w.x, y + 3.6, w.z, wide, 0.2, REAL_BAY + 0.1, DECK, yaw);
+      }
+    });
+    if (!roofs.empty) add(new T.Mesh(roofs.geometry(), mat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))));
+  }
+  /* the widest stretch of a platform ring at z: [x0, x1] */
+  function cutRing(ring, z) {
+    const xs = [];
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; if ((a[1] > z) !== (b[1] > z)) xs.push(a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1])); });
+    xs.sort((p, q) => p - q);
+    let best = null;
+    for (let i = 0; i + 1 < xs.length; i += 2) if (!best || xs[i + 1] - xs[i] > best[1] - best[0]) best = [xs[i], xs[i + 1]];
+    return best;
+  }
+
   function build(o) {
     const { patch, data, world, track, group, disposables, MB, triangulate2, triangulate3, stats, style } = o;
     const Y = style.yard || {};
@@ -183,7 +311,7 @@
         const m = mat(new T.MeshLambertMaterial({ map: ballastTexture(), vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
         add(new T.Mesh(bed.geometry(), m));
       }
-      if (!rails.empty) add(new T.Mesh(rails.geometry(), mat(TS.paint.mirror(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.3, true))));
+      if (!rails.empty) add(new T.Mesh(rails.geometry(), mat(TS.paint.mirror(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0.16, true))));
       if (wireLines.length) {
         const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(wireLines, 3));
         const l = new T.LineSegments(g, mat(new T.LineBasicMaterial({ color: 0x2c2f33 })));
@@ -219,54 +347,9 @@
       if (Y.trains && TS.stationYardTrains && o.quality !== 'low') TS.stationYardTrains.build(Object.assign({}, o, { rowsOf, resample, inRing, RAIL_HEAD }));
     }
 
-    /* ---- platforms: raised paved slabs with a tactile band along the track edges */
+    /* ---- platforms */
     const railPlatforms = (data.platforms || []).filter((p) => p.ring && p.ring.length > 2 && p.ring.every((q) => q[0] > platFrom));
-    {
-      const top = new MB(); const side = new MB(); const band = new MB();
-      railPlatforms.forEach((p) => {
-        const ring = p.ring;
-        const ws = ring.map((q) => world(q[0], q[1]));
-        const tris = triangulate2(ring);
-        const ids = ring.map((q, i) => top.vert(ws[i].x, ws[i].form + platTop, ws[i].z, 0, 1, 0, [1, 1, 1], q[0] / 3, q[1] / 3));
-        for (let t = 0; t < tris.length; t += 3) top.i.push(ids[tris[t]], ids[tris[t + 1]], ids[tris[t + 2]]);
-        let area = 0;
-        ring.forEach((q, i) => { const b = ring[(i + 1) % ring.length]; area += q[0] * b[1] - b[0] * q[1]; });
-        const sgn = area >= 0 ? 1 : -1;
-        for (let i = 0; i < ring.length; i++) {
-          const a = ring[i]; const b = ring[(i + 1) % ring.length];
-          const wa = ws[i]; const wb = ws[(i + 1) % ring.length];
-          const dx = b[0] - a[0]; const dz = b[1] - a[1]; const len = Math.hypot(dx, dz);
-          if (len < 0.3) continue;
-          // edge wall (down to below the ground)
-          const ex = dz / len * sgn; const ez = -dx / len * sgn;      // outward in patch (x, z) for the polygon winding
-          const nW = world(a[0] + ex, a[1] + ez); const nx = nW.x - wa.x; const nz = nW.z - wa.z; const nl = Math.hypot(nx, nz) || 1;
-          const v0 = side.vert(wa.x, wa.form + platTop, wa.z, nx / nl, 0, nz / nl, [0.62, 0.62, 0.6], 0, 0);
-          const v1 = side.vert(wb.x, wb.form + platTop, wb.z, nx / nl, 0, nz / nl, [0.62, 0.62, 0.6], 1, 0);
-          const v2 = side.vert(wb.x, wb.form - 0.4, wb.z, nx / nl, 0, nz / nl, [0.4, 0.4, 0.4], 1, 1);
-          const v3 = side.vert(wa.x, wa.form - 0.4, wa.z, nx / nl, 0, nz / nl, [0.4, 0.4, 0.4], 0, 1);
-          side.i.push(v0, v1, v2, v0, v2, v3);
-          // tactile band along the long edges that run with the track
-          if (Math.abs(dx) < Math.abs(dz) * 0.25 && len > 6) {
-            const BAND = 0.9;
-            const ia = [a[0] - ex * BAND, a[1] - ez * BAND]; const ib = [b[0] - ex * BAND, b[1] - ez * BAND];
-            const wia = world(ia[0], ia[1]); const wib = world(ib[0], ib[1]);
-            const yy = platTop + 0.012;
-            const c = [0.78, 0.74, 0.62];
-            const q0 = band.vert(wa.x, wa.form + yy, wa.z, 0, 1, 0, c, 0, 0); const q1 = band.vert(wb.x, wb.form + yy, wb.z, 0, 1, 0, c, 1, 0);
-            const q2 = band.vert(wib.x, wib.form + yy, wib.z, 0, 1, 0, c, 1, 1); const q3 = band.vert(wia.x, wia.form + yy, wia.z, 0, 1, 0, c, 0, 1);
-            band.i.push(q0, q1, q2, q0, q2, q3);
-            const w0 = world(a[0] - ex * 0.12, a[1] - ez * 0.12); const w1 = world(b[0] - ex * 0.12, b[1] - ez * 0.12);
-            const wh = [0.95, 0.95, 0.93]; const yw = yy + 0.004;
-            const p0 = band.vert(wa.x, wa.form + yw, wa.z, 0, 1, 0, wh, 0, 0); const p1 = band.vert(wb.x, wb.form + yw, wb.z, 0, 1, 0, wh, 1, 0);
-            const p2 = band.vert(w1.x, w1.form + yw, w1.z, 0, 1, 0, wh, 1, 1); const p3 = band.vert(w0.x, w0.form + yw, w0.z, 0, 1, 0, wh, 0, 1);
-            band.i.push(p0, p1, p2, p0, p2, p3);
-          }
-        }
-      });
-      if (!top.empty) add(new T.Mesh(top.geometry(), mat(new T.MeshLambertMaterial({ map: paverTexture(), vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }))));
-      if (!side.empty) add(new T.Mesh(side.geometry(), mat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))));
-      if (!band.empty) add(new T.Mesh(band.geometry(), mat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }))));
-    }
+    addPlatforms(railPlatforms.map((p) => p.ring), platTop, world, triangulate2, MB, add, mat);
 
     /* ---- canopies: the LOD2 roofs of the platform roofs, columns under them */
     {
@@ -360,5 +443,5 @@
     void wired; void clamp;
   }
 
-  TS.stationYard = Object.freeze({ build, inRing, resample });
+  TS.stationYard = Object.freeze({ build, buildReal, inRing, resample });
 })();
