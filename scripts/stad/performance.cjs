@@ -46,13 +46,16 @@ const pages = () => {
             // At the nose of the next tram that stands at a stop.
             const { sim } = S.land.transport;
             let tram;
-            while (S.ride.near() !== 'driveTram') {
+            for (let n = 0; n < 150 && S.ride.near() !== 'driveTram'; n++) {
               tram = sim.trams.find((t) => !t.hidden && t.mode === 'dwell' && t.timer > 5 && t.stop < 20);
-              if (tram) S.put(S.ride.place(tram, 1.2, 2.3));
+              if (tram) {
+                const p = S.ride.place(tram, 1.2, 2.3);
+                S.put({ x: p.x, z: p.z, heading: p.h });
+              }
               await new Promise((done) => setTimeout(done, 400));
             }
             S.use();
-            while (S.player.mode !== 'tramcab') await new Promise((done) => setTimeout(done, 200));
+            for (let n = 0; n < 60 && S.player.mode !== 'tramcab'; n++) await new Promise((done) => setTimeout(done, 200));
             await new Promise((done) => setTimeout(done, 2000));
           } else if (car) {
             const c = S.vehicles.ownCar,
