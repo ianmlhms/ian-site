@@ -154,6 +154,8 @@ void main(){
    float corn=smoothstep(.0,.025,c.r-c.g)*smoothstep(.14,.24,c.r-c.b);
    vec3 mid=texture2D(uNoise,P*.019).rgb;
    vec3 broad=texture2D(uNoise,P*.0037).rgb;
+   // Yards, halls and railway land: old asphalt and trodden gravel in large patches, weeds along their seams.
+   float yard=smoothstep(.84,.92,c.b/c.g),lit4=light;
    // The floor of a wood, and far away the wood itself.
    wood=1.-smoothstep(.66,.76,c.r/c.g);
    float rows=.5+.5*sin(dot(P,vec2(.80,.60))*7.4);
@@ -173,6 +175,13 @@ void main(){
    c *= mix(vec3(1.04,.99,.88),vec3(.92,1.,.90),smoothstep(.35,.65,broad.g));
    c *= 1.+close*(texture2D(uLeaves,P*1.13).r-.58)*.15;
    if(autumn>.5) c=litter(c,P,.05+.30*mask.r*w+.16*smoothstep(.45,.75,mid.g),dist);
+   if(yard>0.){
+     float patch4=texture2D(uNoise,P*.0083).r*.6+mid.g*.4,stony=smoothstep(.46,.50,patch4),grit=texture2D(uAsphalt,P*.5).r;
+     vec3 ground4=mix(vec3(.46,.46,.47)*(.62+1.5*grit),vec3(.63,.59,.52)*(.50+1.9*grit),stony)*(.86+.28*texture2D(uNoise,P*.061).b);
+     float green=(1.-smoothstep(.0,.035,abs(patch4-.48)))*smoothstep(.42,.60,texture2D(uNoise,P*.13).g)*(1.-.6*winter);
+     ground4=mix(ground4,vec3(.45,.52,.28)*(.6+.7*texture2D(uLeaves,P*.5).r),green*.8);
+     c=mix(c,ground4*min(1.15,lit4/.68),yard);
+   }
    c=mix(c,vec3(.69,.67,.61),mask.g*w*.9);
  } else if(kind==5.) {
    c=river(P,vRel/dist,dist);

@@ -146,7 +146,7 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     if (obstacle.active) {
       for (let d = 0; d <= look; d += OBSTACLE_STEP) {
         track.at(tram.s + d, tmp);
-        if (Math.hypot(tmp.x - obstacle.x, tmp.z - obstacle.z) < OBSTACLE_CLEAR) {
+        if (Math.hypot(tmp.x - obstacle.x, tmp.z - obstacle.z) < obstacle.clear) {
           vMax = Math.min(vMax, Math.sqrt(2 * cfg.decel * 1.4 * Math.max(0, d - OBSTACLE_STOP_GAP)));
           break;
         }
@@ -230,8 +230,8 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
     return tram;
   }
 
-  /** The player's car (null: nothing in the way): the vehicles brake for it when it stands on their track. */
-  function setObstacle(x, z) { obstacle.active = x !== null; obstacle.x = x; obstacle.z = z; }
+  /** The player's car (null: nothing in the way): the vehicles brake for it when it stands on their track. `clear`: m from the middle of the track, less for a walker on a platform. */
+  function setObstacle(x, z, clear = OBSTACLE_CLEAR) { obstacle.active = x !== null; obstacle.x = x; obstacle.z = z; obstacle.clear = clear; }
 
   /** The city buses (bus-sim.js): the vehicles wait for one on their track. */
   function setBuses(sim) { busSim = sim; }

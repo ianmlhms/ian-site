@@ -54,9 +54,9 @@ const SOLID = (light) => `${HEAD(light)}
     else if (is(${k('board')}) || is(${k('boardBack')})) c = vec3(1.0, 0.62, 0.13);
     else if (is(${k('lamp')})) c = mix(vec3(0.92, 0.93, 0.92), vec3(1.0, 0.98, 0.92), uNight);
     else if (is(${k('inside')})) {
-      // by day the saloon is dimmer than the street; at night its own lamps light it
+      // by day the saloon is dimmer than the street, its own lamps help; at night they light it
       vec3 day = paintLightW(vC * 0.9, N, 0.45, 1.3, vWorld);
-      c = mix(day, vC * vec3(1.02, 0.97, 0.86) * (0.80 + 0.20 * abs(N.y) - 0.10 * abs(N.x)), uNight);
+      c = mix(day, vC * vec3(1.02, 0.97, 0.86) * (0.80 + 0.20 * abs(N.y) - 0.10 * abs(N.x)), mix(0.42, 1.0, uNight));
     } else {
       float gloss = is(${k('gloss')}) || is(${k('pane')}) ? 1.0 : is(${k('paint')}) ? 0.22 : 0.0;
       c = paintLightW(vC * (1.0 - 0.2 * uWet), N, mix(1.0, 0.8, uCloud * 0.6), 1.15, vWorld);

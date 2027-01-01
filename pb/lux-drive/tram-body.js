@@ -33,8 +33,8 @@ function addLeaf(body, mesh, section, kind, facing, side, slide) {
 const CLOTHES = ['#3a4a63', '#7b3b3f', '#4d6650', '#c2a878', '#2f3136', '#8a6f9c', '#b9bdc1', '#c77b3a'].map(rgb), TROUSERS = ['#2c3442', '#3d3a38', '#54606e'].map(rgb);
 const SKIN = ['#e5bd9c', '#c99672', '#8a5a3e', '#f0cdb2'].map(rgb), HAIR = ['#2a211c', '#6b4a2e', '#b58d52', '#4a4a4c'].map(rgb);
 /** An egg of a few faces. */
-function egg(m, [x, y, z], [rx, ry, rz], colour) {
-  const AROUND = 6, UP = 3, at = (i, j) => { const a = (i / AROUND) * Math.PI * 2, b = (j / UP - 0.5) * Math.PI; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
+function egg(m, [x, y, z], [rx, ry, rz], colour, AROUND = 6, UP = 3) {
+  const at = (i, j) => { const a = (i / AROUND) * Math.PI * 2, b = (j / UP - 0.5) * Math.PI; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
   for (let i = 0; i < AROUND; i++) for (let j = 0; j < UP; j++) {
     const n = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
     quad(m, n.map((d) => [x + d[0] * rx, y + d[1] * ry, z + d[2] * rz]), n, colour);
@@ -44,8 +44,9 @@ function egg(m, [x, y, z], [rx, ry, rz], colour) {
 export function addPerson(m, x, z, facing, sitting, look) {
   const coat = CLOTHES[look % CLOTHES.length], legs = TROUSERS[look % 3], skin = SKIN[look % 4], hair = HAIR[(look >> 1) % 4], f = facing, hip = sitting ? 0.94 : FLOOR + 0.88;
   egg(m, [x - f * 0.05, hip + 0.28, z], [0.15, 0.36, 0.21], coat);
-  egg(m, [x - f * 0.02, hip + 0.77, z], [0.095, 0.125, 0.085], skin);
-  egg(m, [x - f * 0.05, hip + 0.81, z], [0.1, 0.115, 0.098], hair);
+  egg(m, [x - f * 0.02, hip + 0.77, z], [0.095, 0.125, 0.085], skin, 10, 5);
+  for (const s of [-0.034, 0.034]) { const e = x + f * 0.071; quad(m, [[e, hip + 0.775, z + s - 0.012], [e, hip + 0.775, z + s + 0.012], [e, hip + 0.8, z + s + 0.012], [e, hip + 0.8, z + s - 0.012]], [f, 0, 0], FRAME); }
+  egg(m, [x - f * 0.05, hip + 0.81, z], [0.1, 0.115, 0.098], hair, 10, 5);
   for (const s of [-1, 1]) {
     const knee = sitting ? [x + f * 0.4, hip - 0.02, z + s * 0.1] : [x + f * 0.02, FLOOR + 0.46, z + s * 0.09], foot = [knee[0] - f * 0.02, FLOOR + 0.04, knee[2]];
     bar(m, [x, hip, z + s * 0.09], knee, 0.075, legs, 4); bar(m, knee, foot, 0.06, legs, 4); box(m, [foot[0] + f * 0.06 - 0.12, foot[0] + f * 0.06 + 0.12], [FLOOR, FLOOR + 0.08], [foot[2] - 0.045, foot[2] + 0.045], FRAME, '-y');

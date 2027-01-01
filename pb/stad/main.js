@@ -97,6 +97,7 @@ const track = land.transport.network.tracks[0],
 /** Who plays. Everything in the world follows `player`; in the car it is the car. */
 const player = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, turn: 0, bumped: 0 };
 // Somebody on foot as the traffic and the scenery see them: they look where the camera looks.
+const ON_TRACK = 1.7; // m from the middle of a track: nearer, a tram waits for somebody on foot
 const walker = { foot: true, x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 0.6, length: 0.6, grounded: false };
 // Somebody in the tram: to everybody else they are a part of it.
 const rider = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 2.6, length: 5, grounded: false };
@@ -155,7 +156,7 @@ const follows = () => {
 };
 function surroundings(dt, all = false) {
   const s = follows();
-  land.transport.sim.setObstacle(ride.active ? null : s.x, s.z);
+  land.transport.sim.setObstacle(ride.active ? null : s.x, s.z, player.mode === 'foot' ? ON_TRACK : undefined);
   land.update(s, dt);
   collider.update(s);
   ai.move(s, dt, elapsed);

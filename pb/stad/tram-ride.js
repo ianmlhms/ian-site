@@ -5,7 +5,7 @@ import { createCab } from './tram-cab.js';
 import { soundKit } from './tram-kit.js';
 const RAIL = TRAM.lift + TRAM.railHeight,
   OPEN = 0.6, // the share of a door that lets somebody through
-  REACH = 2.1, // m to a door
+  REACH = 4.5, // m to a door: the next one is never further along a tram
   AISLE = 0.3, // m to each side
   WIDE = 0.95, // the same between the doors
   DOOR_ROOM = 0.75, // m along the tram that belong to a door
@@ -16,7 +16,7 @@ const RAIL = TRAM.lift + TRAM.railHeight,
   WAIT_NEAR = 34, // m from a stop
   LONG_WAIT = 45, // s: longer than that nobody waits here
   COMES_FROM = 430, // m
-  OUT_OF_SIGHT = 900,
+  OUT_OF_SIGHT = 420, // m: a tram beyond it may be sent somewhere else
   AWAY = [13, 4.5]; // m behind and over the tram, from outside
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
