@@ -197,7 +197,7 @@ export function createTramSim(network, cfg, { vehicles = cfg.vehicles, seed = 11
         let t = ((x - sec.rx) * ex + (z - sec.rz) * ez) / ll;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const qx = sec.rx + ex * t, qz = sec.rz + ez * t;
-        const d = Math.hypot(x - qx, z - qz);
+        const d = Math.sqrt((x - qx) * (x - qx) + (z - qz) * (z - qz));
         if (d >= reach) continue;
         const pen = reach - d;
         if (best && pen <= best.pen) continue;

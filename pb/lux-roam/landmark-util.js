@@ -139,7 +139,7 @@ export function scalePoly(pts, k) {
 export function insidePoly(pts, x, z) {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
+    const xi = pts[i][0], zi = pts[i][1], xj = pts[j][0], zj = pts[j][1];          // unpacking the pairs would leave waste, this runs for every corner of the ground
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;

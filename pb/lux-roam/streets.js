@@ -98,12 +98,16 @@ export function pavedDepth(c, x, z) {
     if (x < x0 + best || x > x1 - best || z < z0 + best || z > z1 - best) continue;
     let d = Infinity;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [ax, az] = poly[j],
+      const ax = poly[j][0],
+        az = poly[j][1],
         dx = poly[i][0] - ax,
         dz = poly[i][1] - az,
-        t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      d = Math.min(d, Math.hypot(x - ax - t * dx, z - az - t * dz));
+        t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))),
+        px = x - ax - t * dx,
+        pz = z - az - t * dz;
+      d = Math.min(d, px * px + pz * pz);
     }
+    d = Math.sqrt(d);
     best = Math.max(best, insidePoly(poly, x, z) ? d : -d);
   }
   return best;

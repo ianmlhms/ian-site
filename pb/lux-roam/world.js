@@ -58,12 +58,17 @@ function railbed(tracks) {
   function near(x, z) {
     let dist = 13,
       y = 0;
-    for (const [ax, az, dx, dz, len2, ya, yb] of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || none) {
-      const t = clamp(((x - ax) * dx + (z - az) * dz) / len2),
-        d = Math.hypot(x - ax - t * dx, z - az - t * dz);
+    // (Without unpacking the lists: that alone left 300 MB of waste on a jump across the city.)
+    const list = bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || none;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i],
+        t = clamp(((x - s[0]) * s[2] + (z - s[1]) * s[3]) / s[4]),
+        px = x - s[0] - t * s[2],
+        pz = z - s[1] - t * s[3],
+        d = Math.sqrt(px * px + pz * pz);
       if (d < dist) {
         dist = d;
-        y = mix(ya, yb, t);
+        y = mix(s[5], s[6], t);
       }
     }
     return dist < 13 ? { dist, y } : null;
@@ -248,7 +253,9 @@ export async function load() {
         dz = b.z - a.z;
       const u = ((x - a.x) * dx + (z - a.z) * dz) / len;
       const t = clamp(u / len);
-      const dist = Math.hypot(x - a.x - t * dx, z - a.z - t * dz),
+      const px = x - a.x - t * dx,
+        pz = z - a.z - t * dz,
+        dist = Math.sqrt(px * px + pz * pz),
         h = roadHeight(e, t);
       // On a broad avenue a side street's centreline can be several metres
       // closer than the player's own. Match within the full carriageway,
@@ -282,7 +289,9 @@ export async function load() {
       dz = b.z - a.z;
     const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (len * len));
     deck = roadHeight(e, t);
-    beyond = Math.hypot(x - a.x - t * dx, z - a.z - t * dz) - e.w - 5;
+    const px = x - a.x - t * dx,
+      pz = z - a.z - t * dz;
+    beyond = Math.sqrt(px * px + pz * pz) - e.w - 5;
   }
   // Lower the terrain lattice in every overlapping corridor, including under decks.
   // One cell of margin keeps coarse triangles from cutting across the carriageway.

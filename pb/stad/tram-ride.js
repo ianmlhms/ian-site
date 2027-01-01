@@ -14,8 +14,8 @@ const RAIL = TRAM.lift + TRAM.railHeight,
   SEATED = 1.31,
   FRONT = 3.1, // m from the nose: here somebody can go to the lever
   WAIT_NEAR = 34, // m from a stop
-  LONG_WAIT = 45, // s: longer than that nobody waits here
-  COMES_FROM = 430, // m
+  LONG_WAIT = 30, // s: longer than that nobody waits here
+  COMES_FROM = 260, // m
   OUT_OF_SIGHT = 420, // m: a tram beyond it may be sent somewhere else
   AWAY = [13, 4.5]; // m behind and over the tram, from outside
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),

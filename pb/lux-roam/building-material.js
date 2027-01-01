@@ -476,7 +476,10 @@ const FRAGMENT = `
       albedo *= 1.0 + seen * ((tiled ? 0.16 : 0.20) * (tint - 0.5) - 0.42 * smoothstep(0.16, 0.0, ty) - 0.16 * step(tx, 0.06) + (tiled ? 0.14 * sin(tx * 3.14159) : 0.08 * ty) - 0.04);
       albedo = mix(albedo, vec3(0.30, 0.34, 0.20), smoothstep(0.58, 0.82, fine * 0.5 + wide * 0.5) * 0.35);
     } else {                                                        // the flat roof: tar and gravel
-      albedo = vC * (0.8 + 0.4 * grain);
+      vec2 q = P.xz - floor(cameraPosition.xz / 512.0) * 512.0;
+      float near0 = 1.0 - smoothstep(40.0, 130.0, vDist);
+      albedo = vC * (0.78 + 0.26 * texture2D(uNoise, q * 0.043).r + 0.20 * mix(0.5, texture2D(uNoise, q * 0.9).g, near0));
+      albedo *= 1.0 - 0.16 * near0 * step(abs(fract(q.x + 0.35 * q.y) - 0.5), 0.02);
     }
     if (uSnow > 0.01 && kind > 0.5) {
       // A thick blanket on every roof. Close by the rows of the tiles show in it, and here and there a thin place.

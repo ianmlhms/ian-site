@@ -173,9 +173,9 @@ export function landscape(scene, world, day) {
     if (mesh.material === material && pool.length < SPARE) pool.push(mesh.geometry);
     else discard(mesh);
   }
-  // The 250 m squares of the old town and the station quarter are paved.
+  // The 250 m squares of the old town and the station quarter are paved, the railway land behind the station is not.
   const isInnerCity = (x, z) =>
-    Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 || Math.hypot(x + 125 - 37600, z + 125 - 76100) < 440;
+    Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 || Math.hypot(x + 125 - 37400, z + 125 - 76000) < 330;
   // Rails, landmarks with their own ground and paving: no grass there.
   function bare(X, Z) {
     const i = Math.floor(X / 250),

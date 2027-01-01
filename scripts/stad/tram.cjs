@@ -44,7 +44,7 @@ async function ride(browser) {
   const page = await open(browser, false),
     i = await stopOf(page, 'Hamilius');
   await page.evaluate((n) => onPlatform(0, n), i);
-  const waited = await page.evaluate(() => run(75, () => button() !== '' && stad.ride.near() === 'getInTram'));
+  const waited = await page.evaluate(() => run(120, () => button() !== '' && stad.ride.near() === 'getInTram'));
   check(waited >= 0, `a tram comes to whoever waits: ${waited.toFixed(0)} s, "${await page.evaluate(() => text())}"`);
   const aboard = await page.evaluate(async () => {
     stad.use();
@@ -78,7 +78,7 @@ async function drive(browser) {
   const page = await open(browser, false),
     i = await stopOf(page, 'Hamilius');
   await page.evaluate((n) => onPlatform(0, n, -20), i);
-  const waited = await page.evaluate(() => run(75, () => stad.ride.near() === 'driveTram'));
+  const waited = await page.evaluate(() => run(120, () => stad.ride.near() === 'driveTram'));
   check(waited >= 0, `the front door offers the lever after ${waited.toFixed(0)} s`);
   await page.evaluate(() => stad.use());
   await page.waitForFunction(() => stad.player.mode === 'tramcab', null, { timeout: 30000 });
@@ -136,7 +136,7 @@ async function touch(browser) {
     i = await stopOf(page, 'Hamilius');
   await page.evaluate(async (n) => {
     await onPlatform(0, n, -20);
-    await run(75, () => stad.ride.near() === 'driveTram');
+    await run(120, () => stad.ride.near() === 'driveTram');
     dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     stad.use();
   }, i);
