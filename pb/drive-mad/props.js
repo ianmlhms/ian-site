@@ -101,6 +101,7 @@ function build(sim,id,land,low){
   for(const d of sim.deco){
     if(d.kind==='bridgeposts'){for(const [X,Y] of [[d.x,d.y],[d.x1,d.y1]])for(const z of [-1.55,1.55]){k.bar([X,Y-1,z],[X,Y+1.5,z],.13,'#6b4c30');k.cyl(.17,.12,'#8a6440',{x:X,y:Y+1.52,z});}}
     if(d.kind==='stack'){const cs=['#c84b3c','#2f7fa8','#e2a03a','#4b9a7a','#8a949a','#6b5a8e'],n=Math.round(d.w/4.2),h=1.75,fl=x.floor(d.x+1);let r=0;for(let y=d.y-h;y>fl-h;y-=h,r++)for(let c=0;c<n;c++){const w=d.w/n-.05,cc=cs[(c*2+r*3+sim.level.index)%6];k.box(w,h-.04,D,cc,{x:d.x+(c+.5)*d.w/n,y:y+h/2,r:.05,shade:.3});for(let i=0;i<Math.round(w/.36);i++)k.box(.1,h*.84,D+.05,mix(cc,'#000000',.2),{x:d.x+c*d.w/n+.25+i*.36,y:y+h/2,r:.02});}}
+    if(d.ramp){const [a,l,h]=d.ramp,pts=[[0,-.02]];for(let i=0;i<=8;i++)pts.push([l*i/8,h*(i/8)**2+.02]);pts.push([l,-.02]);k.add(profile(pts,2.9,.02),'#c9a06a',{x:d.x+a,y:d.y});}
     if(d.kind==='ferris'){const X=d.x;for(const z of [-2.1,2.1]){for(const s of [-1,1])k.bar([X+s*4,x.floor(X)-.5,z*1.05],[X,d.cy,z],.2,'#f2e2cc',{square:true});}k.cyl(.5,4.6,'#ffd24a',{x:X,y:d.cy,rx:Math.PI/2});}
     if(d.kind==='ropeway'){for(const t of [-.06,.5,1.06]){const X=d.x+d.dx*t,Y=d.y+d.dy*t;k.lattice([X,x.floor(X)-1,-3.2],[X,Y+6.6,-3.2],.6,'#8795a8');k.bar([X,Y+6.5,-3.2],[X,Y+6.5,-1.2],.12,'#6f7d90',{square:true});}rope(k,[d.x-10,d.y+6.5-d.dy*.37,-1.45],[d.x+d.dx+8,d.y+d.dy*1.3+6.5,-1.45],.04);}
   }

@@ -91,8 +91,8 @@ function buildLand(sim,id,L,low){
     a.floor=fl;
   }
   // land behind, up to where the painted ridge takes over
-  const zs=[BACK,-8,-10,-13,-17,-21,FAR],far=[];
-  if(!L.sea){for(let x=xMin-14;x<=xMax+14;x+=2)far.push(zs.map(z=>[x,B(x)+hills(x,z),z,x/5,z/5,1,landCol(x,z)]));const m=sheet(far,landMat);group.add(m);}
+  const zs=[BACK+1.2,BACK,-8,-10,-13,-17,-21,FAR],far=[];
+  if(!L.sea){for(let x=xMin-14;x<=xMax+14;x+=2)far.push(zs.map(z=>[x,B(x)+hills(x,z)-(z>BACK?.5:0),z,x/5,z/5,1,landCol(x,z)]));const m=sheet(far,landMat);group.add(m);}
   else{
     const seaY=areas.length?Math.min(...areas.map(a=>a.y)):-3;waters.push({x0:xMin-60,x1:xMax+60,y:seaY,z0:-95,z1:BACK-.02,open:true});
     for(const run of runs){const a=run[0].x,b=run[run.length-1].x;const xs=[];for(let x=a;x<b;x+=3)xs.push(x);xs.push(b);group.add(sheet(xs.map(x=>[[x,B(x),BACK,x/7,0,.9],[x,seaY-1,BACK-.05,x/7,1,.6]]),faceMat));}

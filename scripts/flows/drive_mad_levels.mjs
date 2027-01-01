@@ -1,30 +1,15 @@
-/* Stunt Driver levels 17-24 ("Beyond the Machine"): a player who finished all 16 levels keeps their
- * progress, level 17 is the next stage, the picker shows 24 stages, best times of the new levels are saved,
- * and the real game (physics + three.js) can be driven through a new level with the same reactive bot the
- * node harness (pb/drive-mad/harness.js) uses. */
+/* Stunt-Foerer with 30 levels: a player of the old version (16 finished levels) keeps them, the map opens the next one,
+ * stars, score and best times are saved, and the recorded runs of scripts/drivemad/runs.json (see pb/drive-mad/harness.js)
+ * finish the same levels in the real page: physics in the browser = physics in node. */
+import { readFileSync } from "node:fs";
 import { runIfMain } from "./lib.mjs";
 
 const OLD_BEST_TIMES = [295, 307, 306, 361, 230, 440, 356, 598, 259, 240, 516, 538, 386, 303, 412, 944];
+const RUNS = JSON.parse(readFileSync(new URL("../drivemad/runs.json", import.meta.url), "utf8"));
+const unpack = (text) => text.split(" ").flatMap((part) => Array(+part.slice(1)).fill(parseInt(part[0], 16)));
 
-/** The save the previous release wrote for a player who finished all 16 levels (schema: dmSnapshot). */
+/** The save the 24-level release wrote for a player who finished 16 levels. */
 const legacySave = () => ({ v: 1, done: 16, bt: Object.fromEntries(OLD_BEST_TIMES.map((time, index) => [index, time])) });
-
-async function gameFrame(h, selector) {
-  await h.page.waitForFunction((sel) => document.getElementById("gf")?.contentWindow?.document.querySelector(sel), selector, { timeout: 60000 });
-  return h.page.frames().find((candidate) => candidate.parentFrame());
-}
-
-/** Drives the level with the reactive bot (the one the node harness uses) until the game says won or dead. */
-async function driveWithBot(page, levelNumber, timeoutMs) {
-  await page.evaluate((index) => {
-    __driveMad.startLevel(index);
-    window.__bot = setInterval(() => {
-      if (__driveMad.getState().state === "play") __driveMad.setKeys(__driveMad.botInput());
-    }, 8);
-  }, levelNumber - 1);
-  await page.waitForFunction(() => ["won", "dead"].includes(__driveMad.getState().state), null, { timeout: timeoutMs });
-  return page.evaluate(() => { clearInterval(window.__bot); return __driveMad.getState(); });
-}
 
 export const flow = {
   name: "drive-mad-levels", touch: false,
@@ -32,49 +17,54 @@ export const flow = {
     const { page } = h;
     const problems = [];
     page.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
+    page.on("pageerror", (error) => problems.push(error.message));
     await page.addInitScript((save) => {
       if (sessionStorage.getItem("drive-mad-seeded")) return;
       sessionStorage.setItem("drive-mad-seeded", "1");
       localStorage.setItem("pb_save_drive-mad", JSON.stringify(save));
     }, legacySave());
 
-    h.step("player with 16 finished levels opens the picker");
+    h.step("player with 16 finished levels opens the map");
     await h.goto("/pixelbreak.html?g=drive-mad&lang=en");
-    const game = await gameFrame(h, "#levels button");
-    const picker = await game.evaluate(() => ({
-      total: document.querySelectorAll("#levels button").length,
-      enabled: [...document.querySelectorAll("#levels button")].filter((button) => !button.disabled).length,
-      done: document.querySelectorAll("#levels button.done").length,
-      names: [...document.querySelectorAll("#levels button")].slice(16).map((button) => button.title),
-      hud: document.getElementById("levelText").textContent,
-      message: document.getElementById("message").textContent,
-    }));
-    h.eq(picker.total, 24, "picker shows 24 stages");
-    h.eq([picker.done, picker.enabled], [16, 17], "16 stages done, stage 17 is the next one, 18-24 stay locked");
-    h.eq(picker.names.length, 8, "eight new levels");
-    h.expect(new Set(picker.names).size === 8 && picker.names.every((name) => name.length > 3), `new level names are distinct (${picker.names.join(", ")})`);
-    h.expect(picker.message.includes("twenty-four"), "intro text says twenty-four");
-    const preserved = await game.evaluate(() => ({ done: localStorage.getItem("pb_dm_done"), first: localStorage.getItem("pb_dm_bt_0"), last: localStorage.getItem("pb_dm_bt_15") }));
-    h.eq(preserved, { done: "16", first: "295", last: "944" }, "old progress and best times preserved");
+    await page.waitForFunction(() => document.getElementById("gf")?.contentWindow?.document.querySelector("#levels button.next"), null, { timeout: 60000 });
+    const game = page.frames().find((candidate) => candidate.parentFrame());
+    const readMap = () => game.evaluate(() => {
+      const buttons = [...document.querySelectorAll("#levels button")];
+      return { total: buttons.length, open: buttons.filter((b) => !b.disabled).length, next: +document.querySelector("#levels button.next").dataset.level + 1,
+        finished: buttons.filter((b) => b.querySelector(".star.got")).length, names: new Set(buttons.map((b) => b.title)).size, start: document.getElementById("play").textContent };
+    });
+    await page.waitForFunction(() => document.getElementById("gf").contentWindow.document.querySelector("#levels button.next").dataset.level === "16", null, { timeout: 15000 });
+    h.eq(await readMap(), { total: 30, open: 18, next: 17, finished: 16, names: 30, start: "Go on: level 17" }, "16 levels stay finished, 17 is next, 18 may be tried too, the rest is locked");
 
-    h.step("play the real level 17 with the bot (page opened directly with the test handle)");
+    h.step("the real page with the test handle: recorded runs win in the browser too");
     await h.goto("/pb/drive-mad.html?dmTest=1&lang=en");
-    await h.page.waitForFunction(() => window.__driveMad, null, { timeout: 60000 });
-    const outcome17 = await driveWithBot(h.page, 17, 60000);
-    h.eq(outcome17.state, "won", `level 17 won in the browser (${(outcome17.ticks / 60).toFixed(1)} s)`);
-    const after17 = await h.page.evaluate(() => __driveMad.snapshot());
-    h.eq(after17.done, 17, "done goes to 17");
-    h.expect(Number.isFinite(after17.bt[16]) && after17.bt[16] > 0, "best time of level 17 is saved (snapshot covers all 24 levels)");
+    await page.waitForFunction(() => window.__driveMad, null, { timeout: 60000 });
+    await page.evaluate(() => __driveMad.unlock(0));
+    const play = (level, kind) => page.evaluate(([index, list]) => {
+      __driveMad.startLevel(index);
+      const state = __driveMad.replay(list);
+      return { state, ...__driveMad.getState() };
+    }, [level - 1, unpack(RUNS[level][kind])]);
+    for (const level of [1, 7, 12, 18, 23, 30]) {
+      const outcome = await play(level, "coin");
+      h.eq([outcome.state, outcome.coin], ["won", true], `level ${level}: won with the hidden star (${(outcome.ticks / 60).toFixed(1)} s)`);
+    }
+    const saved = await page.evaluate(() => ({ snapshot: __driveMad.snapshot(), score: window.score }));
+    h.eq([saved.snapshot.v, saved.snapshot.done, saved.score], [1, 6, 6], "score = number of finished levels");
+    h.expect(saved.snapshot.lv[0][0] > 0 && saved.snapshot.lv[0][1] === 1, "best time and star of level 1 are in the save");
+    await page.evaluate(() => { __driveMad.manual(false); });
+    await page.waitForSelector("#result:not(.hidden)", { timeout: 15000 });
+    await h.shot("drive-mad-finish");
 
-    h.step("the last level in the real game");
-    await h.page.evaluate(() => __driveMad.unlock(23));
-    const outcome24 = await driveWithBot(h.page, 24, 120000);
-    h.eq(outcome24.state, "won", `level 24 won in the browser (${(outcome24.ticks / 60).toFixed(1)} s)`);
-    await h.pause(1500); // the win screen appears after a short delay
-    const final = await h.page.evaluate(() => ({ snapshot: __driveMad.snapshot(), button: document.getElementById("play").textContent, score: window.score }));
-    h.eq([final.snapshot.done, final.score], [24, 24], "all 24 done, score 24");
-    h.eq(final.button, "LEVEL SELECT", "after the last level the button returns to the picker");
-    await h.shot("drive-mad-24");
+    h.step("a crash, then one key starts again at once");
+    await page.evaluate(() => { __driveMad.startLevel(1); __driveMad.replay(Array(2000).fill(1)); __driveMad.manual(false); });
+    const first = await page.evaluate(() => __driveMad.getState().state);
+    if (first === "dead") {
+      await page.waitForTimeout(400);
+      const ms = await page.evaluate(() => { const t = performance.now(); dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })); return [__driveMad.getState().state, performance.now() - t]; });
+      h.eq(ms[0], "ready", "space starts again");
+      h.expect(ms[1] < 500, `a new attempt is ready in ${Math.round(ms[1])} ms`);
+    }
     h.eq(problems.filter((text) => !/Failed to load resource/.test(text)), [], "no console errors");
   },
 };

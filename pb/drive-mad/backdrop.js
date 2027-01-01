@@ -13,8 +13,8 @@ const LOOKS={
   sawmill:{sky:['#6aa7b8','#b9d5b4','#ffe6a3'],fog:'#d9dcae',fogNear:20,fogFar:66,key:['#ffe2a0',3.3,[-9,10,8]],hemi:['#dff0d0','#4f5a2c',1.35],exposure:1,
     top:['#8d6a42','#7c5b37','#a07c50','#6c4d2d','#b5905f'],face:['#5f4327','#4e361f','#70512f','#3f2b18','#836040'],land:['#6f8a3c','#5f7a33','#839c49'],lip:'#6f9a38',dust:'#c7a878',hill:2.2,water:['#4c9a8f','#14433f']},
   snow:{sky:['#4d7fc4','#a8c6ea','#ffd9cf'],fog:'#dbe4f4',fogNear:24,fogFar:80,key:['#fff0dd',2.7,[-9,9,9]],hemi:['#dce9ff','#8fa4c9',1.7],exposure:.96,
-    top:['#f2f6ff','#e4ecfb','#ffffff','#d6e2f7','#eaf1ff'],face:['#8fb0d8','#7c9eca','#a9c5e6','#6685b3','#c6dbf2'],land:['#edf3ff','#dfe9fb','#ffffff'],lip:'#ffffff',dust:'#ffffff',hill:4,water:['#3f8fb5','#123a5c']},
-  scrap:{sky:['#0d1230','#2b2a5a','#a5543f'],fog:'#3a2c4c',fogNear:22,fogFar:76,key:['#b9c8ff',1.9,[-6,13,9]],hemi:['#7f8fd0','#5a3d3a',1.25],exposure:1.12,
+    top:['#f2f6ff','#e4ecfb','#ffffff','#d6e2f7','#eaf1ff'],face:['#7d8799','#6d7688','#8f9aad','#5c6476','#a7b3c6'],land:['#edf3ff','#dfe9fb','#ffffff'],lip:'#ffffff',dust:'#ffffff',hill:4,water:['#3f8fb5','#123a5c']},
+  scrap:{sky:['#0d1230','#2b2a5a','#a5543f'],fog:'#3a2c4c',fogNear:22,fogFar:76,key:['#b9c8ff',1.9,[-6,13,9]],hemi:['#7f8fd0','#5a3d3a',1.25],exposure:1.3,
     top:['#6b5f63','#5e5358','#7b6d6e','#51474d','#8a7a76'],face:['#6b4636','#573729','#80553f','#44291f','#93643f'],land:['#5a4f58','#4d434d','#695c62'],lip:'#a8683c',dust:'#9a8580',hill:2,night:true,water:['#46355e','#150f26']},
   fair:{sky:['#2a1f62','#a8477f','#ffb46b'],fog:'#a8587c',fogNear:26,fogFar:84,key:['#ffc59a',2.5,[-9,9,9]],hemi:['#c9a5e6','#7d4a50',1.5],exposure:1.06,
     top:['#b9824f','#a87343','#c99460','#95633a','#d8a873'],face:['#7d4a33','#693c2a','#915a3d','#552f22','#a66c48'],land:['#5d8a4c','#4f7a42','#6f9a57'],lip:'#f4d06a',dust:'#ffd9b0',hill:1.4,night:true,water:['#6a4b9c','#25154a']}
@@ -118,14 +118,15 @@ function create(id,low){
   };
   const W=low?1024:2048,H=low?256:512,paint=i=>texture(W,H,(ctx)=>{ctx.scale(W/2048,H/512);RIDGES[id][i](ctx,2048,512,L);},{clampT:true});
   add(paintSky(id,L),90,1.5,.18,.0004,0,0,2.4);add(paintClouds(id),88,.42,.52,.0011,.0022,1,4);
-  add(paint(0),80,.62,.1,.0032,0,2,4);add(paint(1),70,.5,-.055,.0075,0,3,4);
+  add(paint(0),80,.62,.2,.0032,0,2,4);add(paint(1),70,.5,.05,.0075,0,3,4);
   return{group,look:L,
     update(cam,t){
       const fov=cam.fov*Math.PI/180,q=cam.quaternion;group.position.copy(cam.position);group.quaternion.copy(q);
       const pitch=-Math.asin(Math.max(-1,Math.min(1,new T.Vector3(0,0,-1).applyQuaternion(q).y)));
       for(const l of layers){
         const h=2*Math.tan(fov/2)*l.dist,w=h*Math.max(cam.aspect,1.2)*1.05,hh=h*l.hgt;
-        l.m.scale.set(w,hh,1);l.m.position.set(0,h*(l.y)+(Math.tan(pitch)-.2)*l.dist*.55-cam.position.y*l.slide*9,-l.dist);
+        const deep=l===layers[3]?3:1;   // the nearest ridge goes on downwards in the colour of its foot, for tracks that lead downhill
+        l.m.scale.set(w,hh*deep,1);l.tex.repeat.y=deep;l.tex.offset.y=1-deep;l.m.position.set(0,h*l.y-hh*(deep-1)/2+(Math.tan(pitch)-.2)*l.dist*.55-cam.position.y*l.slide*9,-l.dist);
         l.tex.repeat.x=w/hh/l.repeat;l.tex.offset.x=cam.position.x*l.slide+t*l.drift;
       }
     },

@@ -51,7 +51,7 @@ function mutate(g,at,r){
   for(let i=0,m=1+Math.floor(r()*3);i<m;i++){
     const k=near(),q=r();
     if(q<.42){const s=SPEEDS[Math.floor(r()*SPEEDS.length)];for(let j=0,l=1+Math.floor(r()*4);j<l;j++)n.v[k+j]=s;}
-    else if(q<.66){if(r()<.3)delete n.w[k];else n.w[k]=r()<.12?-(.3+r()*1.6):.1+r()*3.6;}
+    else if(q<.66){if(r()<.3)delete n.w[k];else n.w[k]=r()<(at===0?.7:.12)?-(.3+r()*2):.1+r()*3.6;}
     else if(q<.82){const a=(r()-.5)*1.5;for(let j=0;j<4;j++)n.a[k+j]=a;}
     else if(q<.9){const on=r()<.5;for(let j=0;j<3;j++)n.g[k+j]=on;}
     else{n.h0=.4+r()*6;if(r()<.5)for(let j=0;j<8;j++)n.h[k+j]=.4+r()*6;}
@@ -69,7 +69,7 @@ function search(level,goal,{seed=1,from=null,budget=25000,car}={}){
   let g=from||{v:{},w:{},a:{},g:{},h:{},h0:1.2},best=play(level,s=>bot(s,g),car),bv=value(best),n=1,stale=0;
   while(Date.now()-t0<budget){
     if(goal==='win'&&best.won||goal==='coin'&&best.coin&&best.won)break;
-    const at=goal==='fast'?r()*best.far:goal==='coin'&&!best.coin?best.coinX-r()*6:best.won?r()*best.far:Math.min(best.far,best.lastX+6);
+    const at=goal==='fast'?r()*best.far:goal==='coin'&&!best.coin?(best.coinX<0?0:best.coinX-r()*6):best.won?r()*best.far:Math.min(best.far,best.lastX+6);
     const m=mutate(g,at+(stale>60?-r()*20:0),r),q=play(level,s=>bot(s,m),car),qv=value(q);n++;
     if(qv>bv-(stale>150?1.5:0)){if(qv>bv+.5)stale=0;g=m;best=q;bv=qv;}else stale++;
   }

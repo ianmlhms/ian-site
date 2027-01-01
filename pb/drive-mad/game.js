@@ -39,7 +39,8 @@ const ratio=()=>Math.min(window.devicePixelRatio||1,{low:1.25,medium:1.5,high:2}
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
 document.body.insertBefore(renderer.domElement,document.body.firstChild);
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.5,170),hemi=new T.HemisphereLight(0xffffff,0x888888,1.5),sun=new T.DirectionalLight(0xffffff,3);
+renderer.autoClear=false;
+const scene=new T.Scene(),backScene=new T.Scene(),camera=new T.PerspectiveCamera(30,1,.5,170),hemi=new T.HemisphereLight(0xffffff,0x888888,1.5),sun=new T.DirectionalLight(0xffffff,3);
 scene.add(hemi,sun,sun.target);sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
 const fx=window.DriveMadFx.create();scene.add(fx.points);
 const blob=new T.Mesh(new T.PlaneGeometry(3.2,1.9),new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.5,map:P.texture(64,64,(q,w)=>{const g=q.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'#000');g.addColorStop(.45,'#000a');g.addColorStop(1,'#0000');q.fillStyle=g;q.fillRect(0,0,w,w);},{repeat:false})}));blob.rotation.x=-Math.PI/2;blob.renderOrder=2;scene.add(blob);
@@ -52,10 +53,10 @@ const dispose=o=>o.traverse(m=>{if(m.geometry)m.geometry.dispose();const ms=Arra
 
 /* builds the picture of a level; a new attempt at the same level keeps it */
 function buildView(){
-  if(view){scene.remove(view.root);dispose(view.root);view.back.dispose();}
+  if(view){scene.remove(view.root);dispose(view.root);backScene.remove(view.back.group);view.back.dispose();}
   const world=WORLDS[level.world].id,L=window.DriveMadBackdrop.LOOKS[world],root=new T.Group();
   const back=window.DriveMadBackdrop.create(world,low()),land=window.DriveMadLand.buildLand(sim,world,L,low()),water=window.DriveMadLand.buildWater(land.waters,L),props=window.DriveMadProps.build(sim,world,land,low()),decor=window.DriveMadDecor.build(sim,world,L,land,low());
-  root.add(back.group,land.group,water.group,props.group,decor.group);scene.add(root);
+  backScene.add(back.group);root.add(land.group,water.group,props.group,decor.group);scene.add(root);
   scene.fog=new T.Fog(L.fog,L.fogNear+22,L.fogFar+22);hemi.color.set(L.hemi[0]);hemi.groundColor.set(L.hemi[1]);hemi.intensity=L.hemi[2];sun.color.set(L.key[0]);sun.intensity=L.key[1];renderer.toneMappingExposure=L.exposure;
   view={root,back,land,water,props,decor,L,world,level,quality:gfx()};
 }
@@ -91,7 +92,7 @@ function showKeys(){
   const k=$('keys'),show=!touchDevice()&&level.index<5;k.classList.toggle('hidden',!show);if(!show)return;
   k.innerHTML=(padSeen?[['RT',tr('Gas','Gas')],['LT',tr('Brems','Brake')],['◀▶',tr('Kippen','Tilt')],['Y',tr('Nei','Again')]]:[['→',tr('Gas','Gas')],['←',tr('Brems','Brake')],['↑ ↓',tr('Kippen','Tilt')],['R',tr('Nei','Again')]]).map(([a,b])=>`<span>${a.split(' ').map(q=>`<kbd>${q}</kbd>`).join('')}${b}</span>`).join('');
 }
-const WHY={press:['Plattgedréckt!','Flattened!'],water:['Nass Féiss!','Splash!'],icewater:['Brrr, kal!','Brrr, cold!'],pit:['Erofgefall!','Down you go!'],fire:['Ze waarm!','Too hot!'],saw:['Duerchgeseet!','Sawn in two!'],boulder:['Iwwerrullt!','Rolled over!'],roof:['Um Daach gelant!','Landed on the roof!'],stuck:['Hänke bliwwen!','Stuck!']};
+const WHY={press:['Plattgedréckt!','Flattened!'],water:['Naass Féiss!','Splash!'],icewater:['Brrr, kal!','Brrr, cold!'],pit:['Erofgefall!','Down you go!'],fire:['Ze waarm!','Too hot!'],saw:['Duerchgeseet!','Sawn in two!'],boulder:['Iwwerrullt!','Rolled over!'],roof:['Um Daach gelant!','Landed on the roof!'],stuck:['Hänke bliwwen!','Stuck!']};
 function crashed(){
   deadAt=clock;shake=.5;const r=sim.reason;S.play(/water/.test(r)?'splash':r==='press'?'squash':'crash');
   const list=window.DriveMadCars.pieces(sim,sim.spec.id);for(const m of list){scene.add(m);bits.push(m);}
@@ -160,19 +161,22 @@ function loopShift(x){let z=0;for(const L of sim.loops){const d=x-L.x;if(L.z>=.9
 function groundBelow(x,y){let g=sim.heightAt(x);for(const p of sim.props){const q=p.body.getPosition();if(p.w>3&&Math.abs(q.x-x)<p.w/2&&q.y<y&&(g==null||q.y>g))g=q.y+(p.path?0:p.h/2);}return g;}
 function moveCamera(dt,f){
   const b=sim.car.body,c=b.getPosition(),v=b.getLinearVelocity(),x=lerp(sim.car.px0,c.x,f),y=lerp(sim.car.py0,c.y,f),u=camera.userData,menu=mode==='menu',g=groundBelow(x,y);
-  const air=g==null?clamp(Math.abs(v.y)*.3,0,3):clamp(y-g-1.2,0,9),wantD=(menu?15.5:(22+clamp(Math.abs(v.x)*.28,0,4.5)+air*1.15)*(level.zoom||1));
+  const air=g==null?clamp(Math.abs(v.y)*.3,0,3):clamp(y-g-1.2,0,9),wantD=(menu?(stageRect().narrow?15.5*Math.max(1,innerHeight/560):15.5):(22+clamp(Math.abs(v.x)*.28,0,4.5)+air*1.15)*(level.zoom||1));
   const aspect=camera.aspect,wide=Math.max(wantD,(menu?8.5:13.5)/(2*Math.tan(camera.fov*Math.PI/360)*aspect));
-  const tx=menu?x+(aspect>1.2?2.6:0):x+clamp(v.x*.3,-1.5,4.2)+(aspect>1?1.6:.8),ty=(menu?y+.9:Math.max(y,g==null?-99:g+.6)+.9)-(menu?0:air*.25);
+  const tx=menu?x+(stageRect().narrow?.2:2.6):x+clamp(v.x*.3,-1.5,4.2)+(aspect>1?1.6:.8),ty=(menu?y+.9:Math.max(y,g==null?-99:g+.6)+.9)-(menu?0:air*.25);
   if(!u.ready){u.x=tx;u.y=ty;u.d=wide;u.ready=true;}
   const k=1-Math.exp(-dt*5.5),ky=1-Math.exp(-dt*(Math.abs(ty-u.y)>3.5?6:3.4));u.x+=(tx-u.x)*k;u.y+=(ty-u.y)*ky;u.d+=(wide-u.d)*(1-Math.exp(-dt*1.9));
   shake*=Math.exp(-dt*7);const sx=shake*Math.sin(clock*71),sy=shake*Math.cos(clock*63),yaw=menu?.3+Math.sin(clock*.25)*.07:.15,lift=menu?.16:.2,ex=-Math.sin(yaw)*u.d,ez=Math.cos(yaw)*u.d;
   // the menu covers the lower part of the screen: the car stands in the middle of what is left
-  const r=menu?stageRect():null;if(r)camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-(r.left+r.width/2),innerHeight/2-(r.top+r.height*.56),innerWidth,innerHeight);else if(camera.view?.enabled)camera.clearViewOffset();
-  camera.position.set(u.x+ex+sx,u.y+u.d*lift+sy,ez);camera.lookAt(u.x+sx,u.y+(menu?-.2:.35),0);
+  const r=menu?stageRect():null;if(r)camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-(r.left+r.width/2),innerHeight/2-r.mid,innerWidth,innerHeight);else if(camera.view?.enabled)camera.clearViewOffset();
+  camera.position.set(u.x+ex+sx,u.y+u.d*lift+sy,ez);camera.lookAt(u.x+sx,u.y+(menu?-.2:1.5),0);
   const s=sun,key=view.L.key[2];s.target.position.set(u.x+2,u.y,-1);s.position.set(u.x+2+key[0]*1.8,u.y+key[1]*1.8,key[2]*1.8);
   return{x,y,g};
 }
-let rectCache=null;const stageRect=()=>rectCache||(rectCache=document.querySelector('.stage').getBoundingClientRect());
+let rectCache=null;const stageRect=()=>{
+  if(rectCache)return rectCache;const r=document.querySelector('.stage').getBoundingClientRect(),go=document.querySelector('.go').getBoundingClientRect(),narrow=go.width>r.width*.6;   // on a phone the car stands between title and button
+  return rectCache={left:r.left,width:r.width,narrow,mid:narrow?(document.querySelector('.title').getBoundingClientRect().bottom+go.top)/2+6:r.top+r.height*.56};
+};
 function applyQuality(){
   renderer.setPixelRatio(ratio());const on=!low();renderer.shadowMap.enabled=on;renderer.shadowMap.type=gfx()==='high'?T.PCFSoftShadowMap:T.PCFShadowMap;sun.castShadow=on;
   const n=gfx()==='high'?2048:1024,c=sun.shadow.camera;sun.shadow.mapSize.set(n,n);c.left=-21;c.right=21;c.top=15;c.bottom=-15;c.near=1;c.far=60;c.updateProjectionMatrix();if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
@@ -209,7 +213,7 @@ function draw(dt){
   ambient(dt);fx.update(dt,renderer.getDrawingBufferSize(size2).y/(2*Math.tan(camera.fov*Math.PI/360)));
   view.back.update(camera,clock);
   if(mode==='level'){const w=sim.car.wheels[0],v=sim.car.body.getLinearVelocity();S.engine(sim.state==='dead'?-1:clamp(Math.abs(w.body.getAngularVelocity())*sim.spec.r/19,0,1),keys.gas?1:0,w.ground?clamp(Math.abs(v.x)/15,0,1):0,10/Math.max(6,Math.min(20,sim.spec.mass))*.5+.6);}
-  renderer.render(scene,camera);
+  renderer.clear();renderer.render(backScene,camera);renderer.clearDepth();renderer.render(scene,camera);   // the painted distance first, everything real over it
 }
 const size2=new T.Vector2();
 /* slow frames for two seconds: one quality step down, never above what the player chose */
@@ -222,7 +226,7 @@ function picture(id){return pics[id]||'';}
 function shootCars(){
   const s=new T.Scene();s.environment=scene.environment;s.add(new T.HemisphereLight(0xffffff,0x998877,1.4));const l=new T.DirectionalLight(0xfff2dd,2.6);l.position.set(-3,6,7);s.add(l);
   const cam=new T.PerspectiveCamera(24,1.6,.1,50),W=240,H=150,was=renderer.getPixelRatio(),out=document.createElement('canvas');out.width=W;out.height=H;renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.setClearColor(0,0);renderer.toneMappingExposure=1.05;
-  for(const c of CARS){const fake=C.createSim(LEVELS[0],c.id),v=window.DriveMadCars.build(c);window.DriveMadCars.sync(v,fake,1,0,0,0);s.add(v);const wd=c.hull[1][0]-c.hull[0][0],b=fake.car.body.getPosition();cam.position.set(b.x+2.2,b.y+2,wd*2.15+2.5);cam.lookAt(b.x+.05,b.y+.18,0);renderer.render(s,cam);const q=out.getContext('2d');q.clearRect(0,0,W,H);q.drawImage(renderer.domElement,0,0,W,H);pics[c.id]=out.toDataURL('image/png');s.remove(v);dispose(v);}
+  for(const c of CARS){const fake=C.createSim(LEVELS[0],c.id),v=window.DriveMadCars.build(c);window.DriveMadCars.sync(v,fake,1,0,0,0);s.add(v);renderer.clear();const wd=c.hull[1][0]-c.hull[0][0],b=fake.car.body.getPosition();cam.position.set(b.x+2.2,b.y+2,wd*2.15+2.5);cam.lookAt(b.x+.05,b.y+.18,0);renderer.render(s,cam);const q=out.getContext('2d');q.clearRect(0,0,W,H);q.drawImage(renderer.domElement,0,0,W,H);pics[c.id]=out.toDataURL('image/png');s.remove(v);dispose(v);}
   renderer.setPixelRatio(was);
 }
 function showMenu(){
@@ -286,7 +290,7 @@ $('gfx').addEventListener('click',e=>{const g=e.target.dataset?.g;if(g)window.Ar
 window.ArcadeGfx?.onChange(()=>{cap=null;applyQuality();if(sim)buildView();paintGfx();});
 window.addEventListener('langdom',()=>{if(!sim)return;if(mode==='menu')renderMenu();else{ui();showKeys();if(shownResult)result();}});
 window.Arcade?.onMute?.(m=>S.mute(m));window.Arcade?.onRestart?.(()=>{if(mode==='level')again();});
-window.addEventListener('resize',resize,{passive:true});
+window.addEventListener('resize',resize,{passive:true});window.addEventListener('load',resize);   // the arcade bar is put in after this script
 
 shootCars();applyQuality();showMenu();resize();
 document.documentElement.dataset.threeReady='1';

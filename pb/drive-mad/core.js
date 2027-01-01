@@ -24,7 +24,7 @@ const CARS=[
   {id:'pickup',stars:24,lb:'Camionnette',en:'Pickup',infoLb:'Schwéier, dréckt alles ewech',infoEn:'Heavy, shoves everything aside',
     mass:17,wheelMass:1.6,r:.46,rear:-1.02,front:1.04,axle:-.3,hz:3.2,damp:.7,power:150,top:15.5,air:8.5,grip:1.6,
     hull:[[-1.5,-.1],[1.4,-.1],[1.5,.12],[1.4,.38],[-1.5,.4]],roof:[[-.42,.38],[.72,.38],[.44,1],[-.36,1]]},
-  {id:'monster',stars:42,lb:'Monstertruck',en:'Monster truck',infoLb:'Rieseg Rieder, klëmmt iwwer alles',infoEn:'Huge wheels, climbs over anything',
+  {id:'monster',stars:42,lb:'Monstertruck',en:'Monster truck',infoLb:'Riseg Rieder, klëmmt iwwer alles',infoEn:'Huge wheels, climbs over anything',
     mass:14,wheelMass:2.6,r:.72,rear:-.98,front:1.02,axle:-.5,hz:2.3,damp:.55,power:165,top:15,air:10,grip:1.9,
     hull:[[-1.3,-.02],[1.25,-.02],[1.38,.2],[1.25,.44],[-1.32,.46]],roof:[[-.6,.46],[.5,.44],[.22,1.06],[-.5,1.06]]},
   {id:'bus',stars:62,lb:'Schoulbus',en:'School bus',infoLb:'Laang a gemittlech. Vill Gléck!',infoEn:'Long and comfy. Good luck!',
@@ -56,7 +56,8 @@ function createPen(sim){
       sim.pits.push({x0,x1:x0+len,y:Math.min(y0,y1)-(o.depth||3.4),kind:o.kind||sim.level.fluid||'pit'});
       p.x=x0+len;p.y=y1;run=[V(p.x,p.y)];return p;
     },
-    deco(kind,dx=0,o={}){sim.deco.push({kind,x:p.x+dx,y:p.y,...o});return p;},
+    deco(kind,dx=0,o={}){if(kind==='stack')run.skin=kind;   // containers carry this piece, no soil is drawn there
+      sim.deco.push({kind,x:p.x+dx,y:p.y,...o});return p;},
     coin(dx,dy){sim.coin={x:p.x+dx,y:p.y+dy,taken:false};return p;},
     sign(dx,icon){return p.deco('sign',dx,{icon});},
     finish(){p.flat(9);sim.finishX=p.x;p.flat(26);p.to(p.x+.01,p.y+7);p.endRun();return p;},
@@ -377,7 +378,7 @@ function crash(sim,reason){
   const car=sim.car,b=car.body,c=b.getPosition(),v=b.getLinearVelocity(),{world}=sim;
   if(sim.hold){world.destroyJoint(sim.hold);sim.hold=null;}sim.held=null;
   sim.emit('crash',c,{reason});
-  const wet=reason==='water'||reason==='ice water',flat=reason==='press';
+  const wet=reason==='water'||reason==='icewater',flat=reason==='press';
   const mask=CAT.GROUND|CAT.PROP|CAT.DEBRIS|CAT.CAR;
   for(const w of car.wheels){world.destroyJoint(w.joint);w.joint=null;for(let f=w.body.getFixtureList();f;f=f.getNext())f.setFilterData({groupIndex:0,categoryBits:CAT.DEBRIS,maskBits:mask&~CAT.CAR});}
   for(let f=b.getFixtureList();f;f=f.getNext()){f.setFilterData({groupIndex:0,categoryBits:CAT.DEBRIS,maskBits:mask&~CAT.CAR});}
