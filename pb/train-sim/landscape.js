@@ -153,9 +153,9 @@ window.TS = window.TS || {};
     const r = mulberry(77), img = g.createImageData(w, h), F = new Float32Array(w * h).fill(-9), B = new Float32Array(w * h);
     const noise = (u, v, n, m) => tileNoise(u * n + Math.sin(v * 31) * 0.3, v * m + Math.sin(u * 94.2478) * 0.5, n, m), ball = (u, v, n, m) => 1 - Math.abs(2 * noise(u, v, n, m) - 1);      // ball: round heads with sharp creases
     // far clouds low and small, near ones high and big
-    const COUNT = 21;
+    const COUNT = 16;
     for (let c = 0; c < COUNT; c++) {
-      const t = (c + 0.5) / COUNT, big = lerp(0.34, 1, t) * (0.5 + 1.1 * r() * r()), x0 = (c * 0.618034 % 1) * w + r() * 60, base = h * (0.95 - 0.74 * t) + r() * 20, half = 135 * big, tall = 62 * big * (0.7 + 0.5 * r()), lean = (r() - 0.5) * 0.7;
+      const t = (c + 0.5) / COUNT, big = lerp(0.34, 1, t) * (0.35 + 1.5 * r() * r()), x0 = (c * 0.618034 % 1) * w + (r() - 0.5) * 260, base = h * (0.95 - 0.74 * t) + (r() - 0.5) * 50, half = 135 * big, tall = 62 * big * (0.7 + 0.5 * r()), lean = (r() - 0.5) * 0.7;
       for (let y = Math.max(0, base - tall * 1.9 | 0); y < Math.min(h, base + tall * 0.4); y++) for (let k = -half * 1.3 | 0; k < half * 1.3; k++) {
         const x = ((x0 + k | 0) % w + w) % w, dx = k / half, up = (base - y) / tall, i = y * w + x, u = x / w, v = y / h, d = dx - lean * Math.max(0, up) * 0.5;
         if (up < -0.35 + 0.25 * noise(u, v, 90, 24)) continue;
@@ -739,9 +739,9 @@ window.TS = window.TS || {};
           float blades = texture2D(uGrass, P * 0.21).r, tall = texture2D(uGrass, Q * vec2(0.17, 0.12)).r;
           c *= 1.0 + grassy * ((blades - 0.53) * 2.3 * near1 + (tall - 0.53) * (0.9 + 0.6 * steep) * near2);
           // the earth beside the ballast: stones, and weeds that creep in
-          vec3 dirt = texture2D(uGrass, P * 0.33).rgb; float weeds = (1.0 - grassy) * smoothstep(0.0, 0.1, (c.r - c.b) / max(c.r, 0.001)) * smoothstep(0.42, 0.62, dirt.b * 0.6 + mid.b * 0.4) * near2;
+          vec3 dirt = texture2D(uGrass, P * 0.33).rgb; float weeds = (1.0 - grassy) * smoothstep(0.0, 0.1, (c.r - c.b) / max(c.r, 0.001)) * smoothstep(0.3, 0.75, dirt.b * 0.5 + mid.b * 0.5) * near2;
           c *= mix(1.0, 0.7 + 0.6 * dirt.r, (1.0 - grassy) * near1);
-          c = mix(c, vec3(0.1, 0.135, 0.032) * (0.5 + 0.9 * blades), weeds * 0.85);
+          c = mix(c, vec3(0.1, 0.135, 0.032) * (0.5 + 0.9 * blades), weeds * 0.5);
           c = mix(c, c * vec3(1.25, 0.98, 0.72), grassy * steep * smoothstep(0.4, 0.75, mid.g) * 0.8);      // dead stalks
           c = mix(c, vec3(0.085, 0.07, 0.04) * (0.6 + 0.9 * mid.b), wood * (0.25 + 0.5 * smoothstep(0.35, 0.7, mid.g)) * (1.0 - smoothstep(70.0, 180.0, dist)));      // the floor of a wood`}`}
           float l = dot(c, vec3(0.3, 0.59, 0.11));
@@ -883,7 +883,7 @@ window.TS = window.TS || {};
       else if (info.biome === 'city') { if (a < 25) c.lerp(COL.yard, smooth(26, 20, a) * 0.95); if (a > 21 && a < 25) c.lerp(COL.side, 0.35); }
       c.multiplyScalar(b);
       if (info.biome === 'tramcity') { if (a < 3.4) c.lerp(PAVED, smooth(4.2, 3.0, a)); }
-      else if (a < 6.5 && !(track.express && inTunnel(info.s, 0))) c.lerp(COL.bed, smooth(6.1, 4.6, a));   // (no ballast stripe over the Channel Tunnel hill)
+      else if (a < 6.5 && !inTunnel(info.s, 0)) c.lerp(COL.bed, smooth(6.1, 4.6, a));   // (no ballast stripe over the hill of a tunnel)
       return c;
     }
 
@@ -1097,6 +1097,7 @@ window.TS = window.TS || {};
       for (const [name, p] of tab) { acc += p; if (r <= acc) return name; }
       return tab[0][0];
     }
+    const PATCH_WOOD_DENSITY = 1 / 45, CLASS_WOOD = 4;      // trees per m2; forest in the class map of station-surround.js
     const MORE_WOOD = 0.6;      // extra trees inside the woods, so that the crowns close
     const SPECIES_SCALE = { oak: [0.7, 1.25], beech: [0.75, 1.3], birch: [0.7, 1.15], spruce: [0.8, 1.6], poplar: [0.8, 1.4], bush: [0.6, 1.3] };
 
@@ -1390,6 +1391,18 @@ window.TS = window.TS || {};
           k, s0, s1, rng, Q, W, track, real: track.real, place, frame, rowInfo, groundY, yawOf, placeM, addTree, pickSpecies, addField, fieldMB, mbHouse, mbBlock, mbRoof, mbRoad, addGrid,
           addHouse, addBlock, addChurch, addShed, chunkRoads, isOcc, markOcc, inTunnel, inBridge, riverBridgeAt, nearStation, onRoad, TREE_CLEAR_LAT, C, pick, T, SPECIES_SCALE, mulberry, MORE_WOOD,
         });
+      }
+
+      /* ---- woods of the station surroundings abroad: their class map knows where forest is, but there is no LiDAR canopy with the single trees ---- */
+      for (const p of track.surroundPatches || []) {
+        const d = p.meshReady && p.data; if (!d || !d.classGrid || (d.trees || []).length) continue;
+        const r = mulberry(k * 104729 + p.index), ext = TS.stationSurround.EXT_Z, a = Math.max(s0, p.sMid - ext), b = Math.min(s1, p.sMid + ext), latMax = Math.min(TS.stationSurround.EXT_X, W) - 6;
+        if (b <= a) continue;
+        for (let n = Math.round((b - a) * latMax * 2 * PATCH_WOOD_DENSITY * Q.trees); n > 0; n--) {
+          const s = a + r() * (b - a), lat = (r() * 2 - 1) * latMax, name = pickSpecies('forest', r()), sc = SPECIES_SCALE[name], size = r(), turn = r() * 6.28;
+          if (Math.abs(lat) < TREE_CLEAR_LAT + 3 || inTunnel(s, 15) || [-3, 0, 3].some((m) => TS.stationSurround.classAt(d.classGrid, lat + m, p.sMid - s) !== CLASS_WOOD)) continue;
+          const at = place(s, lat); trees[name].push({ x: at.x, y: at.y - 0.15, z: at.z, rot: turn, sc: lerp(sc[0], sc[1], size), tint: new T.Color().setScalar(0.85 + size * 0.25) });
+        }
       }
 
       /* ---- grass tufts on the verge (cab-view texture) ---- */

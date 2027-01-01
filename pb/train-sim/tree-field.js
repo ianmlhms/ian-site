@@ -169,12 +169,18 @@ window.TS = window.TS || {};
       species.forEach((sp, si) => [0, 1, 2].forEach((lod) => { const n = counts[si][lod]; if (!n) return; draws++; inst += n; lods[lod] += n; tris += n * kit.geos[sp][lod].index.count / 3; }));
       return { instances: inst, triangles: Math.round(tris), draws, lods, registered: totals.reduce((a, b) => a + b, 0) };
     }
+    /* every registered trunk [x, z] of the keys that start with prefix (tests) */
+    function trunks(prefix) {
+      const out = [];
+      regs.forEach((per, key) => { if (key.startsWith(prefix)) per.forEach((a) => { if (a) for (let b = 0; b < a.length; b += STRIDE) out.push([a[b], a[b + 2]]); }); });
+      return out;
+    }
     function dispose() {
       if (disposed) return; disposed = true;
       pools.forEach((row) => row.forEach((p) => { if (p) { group.remove(p.mesh); p.mesh.dispose(); } }));
       parent.remove(group); regs.clear();
     }
-    return { add, remove, update, refresh, stats, dispose, has: (name) => index[name] !== undefined, group, levels: lv, meta: kit.meta };
+    return { add, remove, update, refresh, stats, trunks, dispose, has: (name) => index[name] !== undefined, group, levels: lv, meta: kit.meta };
   }
 
   TS.treeField = Object.freeze({ create, LEVELS });
