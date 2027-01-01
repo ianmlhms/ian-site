@@ -284,9 +284,35 @@
   ];
   const CLASS_ALPHA = [1, 1, 1, 1, 1, 1, 1, 0, 0];
 
+  /* the class at a point of the 1 m map with its stair steps rounded off: the cells around vote, the near ones count more.  Cells with like neighbours answer at once */
+  const HARD = [0, 1];                       // asphalt, paving: a clean edge; everything else keeps its ragged one
+  function smoothClasses(cg) {
+    const at = (x, z) => TS.stationSurround.classAt(cg, x, z);
+    const X = TS.stationSurround.EXT_X; const Z = TS.stationSurround.EXT_Z; const w = 2 * X; const h = 2 * Z;
+    const plain = new Uint8Array(w * h);
+    for (let k = 1; k < h - 1; k++) for (let i = 1; i < w - 1; i++) {
+      const x = i - X + 0.5; const z = k - Z + 0.5; const c = at(x, z); let same = 1;
+      for (let d = 0; d < 9 && same; d++) if (at(x + (d % 3) - 1, z + Math.floor(d / 3) - 1) !== c) same = 0;
+      plain[k * w + i] = same;
+    }
+    const votes = new Float32Array(16);
+    return (x, z) => {
+      const i = Math.floor(x + X); const k = Math.floor(z + Z);
+      if (i < 1 || k < 1 || i >= w - 1 || k >= h - 1 || plain[k * w + i]) return at(x, z);
+      let best = at(x, z); if (!CLASS_ALPHA[best]) return best;      // houses and ballast keep their place
+      votes.fill(0);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const cx = i + dx - X + 0.5; const cz = k + dz - Z + 0.5; const c = at(cx, cz);
+        if (c >= 0) votes[c] += Math.max(0, 1.5 - Math.abs(cx - x)) * Math.max(0, 1.5 - Math.abs(cz - z));
+      }
+      for (let c = 0; c < 16; c++) if (votes[c] > votes[best]) best = c;
+      return best;
+    };
+  }
+
   function paintGround(patch, data, quality) {
     const TEX_W = quality === 'low' ? TEX_W_FULL / 2 : TEX_W_FULL, TEX_H = quality === 'low' ? TEX_H_FULL / 2 : TEX_H_FULL;   // low (iPads): a quarter of the pixels to paint, 2 m x 2 m per texel instead of 1 m
-    const cg = data.classGrid;
+    const classOf = smoothClasses(data.classGrid);
     const canvas = document.createElement('canvas'); canvas.width = TEX_W; canvas.height = TEX_H;
     const g = canvas.getContext('2d');
     const img = g.createImageData(TEX_W, TEX_H);
@@ -297,9 +323,9 @@
       const z = z0 + (py + 0.5) * sz;
       for (let pxl = 0; pxl < TEX_W; pxl++) {
         const x = x0 + (pxl + 0.5) * sx;
-        // ragged edges: sample the 1 m class map at a jittered position
+        // ragged edges of everything that grows: sample at a jittered position
         const jx = (hash2(pxl, py) - 0.5) * 0.9; const jz = (hash2(py + 17, pxl + 5) - 0.5) * 0.9;
-        const cls = TS.stationSurround.classAt(cg, x + jx, z + jz);
+        let cls = classOf(x, z); if (!HARD.includes(cls)) { const near = classOf(x + jx, z + jz); if (!HARD.includes(near)) cls = near; }
         const col = CLASS_COL[cls] || CLASS_COL[2];
         const a = CLASS_ALPHA[cls] === undefined ? 1 : CLASS_ALPHA[cls];
         let k = 0.92 + 0.16 * fbm(x * 0.35, z * 0.35) + 0.07 * (hash2(pxl, py) - 0.5);
