@@ -9,7 +9,7 @@ const TEXTS = {
     keys: [['W A S D', 'fueren'], ['Espace', 'sprangen, rutschen'], ['R', 'vu vir ufänken'], ['B', 'zeréck bei d’Paart'], ['C', 'Kamera'], ['Esc', 'Paus']],
     pad: 'Gamepad: RT Gas, LT Brems, B sprangen, Y vu vir, X zeréck bei d’Paart.',
     settings: 'Bild a Toun', light: 'Dageszäit', weather: 'Wieder', ofDay: 'vum Dag', times: { dawn: 'fréi', morning: 'Moien', noon: 'Mëtteg', evening: 'Owend', dusk: 'spéit', night: 'Nuecht' }, weathers: { clear: 'kloer', cloudy: 'Wolleken', fog: 'Niwwel', rain: 'Reen', snow: 'Schnéi' },
-    lookOnly: 'Ännert nëmmen d’Bild, net d’Fueren.', graphics: 'Grafik', sound: 'Toun', on: 'un', off: 'aus', camera: 'Kamera', views: { far: 'wäit', near: 'no' }, ghosts: 'Geescht',
+    lookOnly: 'Ännert nëmmen d’Bild, net d’Fueren.', graphics: 'Grafik', sound: 'Toun', on: 'un', off: 'aus', camera: 'Kamera', views: { far: 'wäit', near: 'no' }, ghosts: 'Geeschter',
     steer: 'Lenken', gas: 'Gas', brake: 'Brems', hop: 'Sprong', gate: 'Paart', finish: 'Zil', start: 'Géi op d’Gas!', restart: 'Vu vir', back: 'Zeréck bei d’Paart', pause: 'Paus',
     newBest: 'Nei bescht Zäit!', firstBest: 'Am Zil!', done: 'Am Zil', missing: (s, m) => `Nach ${s} s bis ${m}`, got: (m) => `${m}!`, against: (w) => `Wou d’Zäit bliwwen ass, géint ${w}`, yourBest: 'deng bescht Zäit', opened: 'Neit Auto fräi', share: 'Deelen', copied: 'Kopéiert', failed: 'Dat huet net geklappt. Lued d’Säit nei.',
     cars: { hatch: 'Klengen', estate: 'Break', suv: 'Jeep', taxi: 'Taxi', van: 'Camionnette', coupe: 'Coupé' }, locale: 'lb-LU', weekdays: ['So', 'Mé', 'Dë', 'Më', 'Do', 'Fr', 'Sa'], months: ['Januar', 'Februar', 'Mäerz', 'Abrëll', 'Mee', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
