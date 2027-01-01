@@ -795,13 +795,12 @@ window.TS = window.TS || {};
     /* --- track helpers --- */
     const frameCache = new Map();
     function frame(s) {
-      const key = Math.round(s * 2);
-      let f = frameCache.get(key); if (f) return f;
+      let f = frameCache.get(s); if (f) return f;      // (the exact s: with rounded keys two chunks got different frames for their shared edge when the cache was emptied between them, a slit in the ground)
       const sc = clamp(s, 0, L), r = track.frameAt(sc);
       let tx = r.tangent.x, tz = r.tangent.z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
       f = { s, x: r.pos.x + (s - sc) * tx, y: r.pos.y, z: r.pos.z + (s - sc) * tz, tx, tz, rx: -tz, rz: tx };
       if (frameCache.size > 30000) frameCache.clear();
-      frameCache.set(key, f); return f;
+      frameCache.set(s, f); return f;
     }
     const biomeAt = s => { try { return track.biomeAt(clamp(s, 0, L)) || 'farmland'; } catch (e) { return 'farmland'; } };
     const terrainH = (x, z) => { const h = track.terrainHeightAt ? track.terrainHeightAt(x, z) : 0; return Number.isFinite(h) ? h : 0; };
