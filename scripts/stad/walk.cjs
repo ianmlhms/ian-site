@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'),
   path = require('path');
 const ONLY = process.argv[2] || '';
-// name: [from], [to], side of the street. On the way: every corner, kerb and crossing between the two.
+// name: [from], [to], side of the street (1 right, -1 left, 0 the middle). On the way: every corner, kerb and crossing between the two.
 const WALKS = {
   'Hamilius': [[36985, 74780], [36960, 74960], 1],
   'Groussgaass and Knuedler': [[37150, 74850], [37420, 74880], 1],
@@ -21,8 +21,8 @@ const WALKS = {
   'Limpertsbierg': [[36600, 73900], [36850, 73600], 1],
   'Bouneweg': [[37850, 76400], [38100, 76700], -1],
   'Merl': [[35800, 75450], [36050, 75750], 1],
-  'Zens': [[37050, 76650], [37250, 76900], 1],
-  'Bock': [[37600, 74830], [37840, 74700], 1],
+  'Hollerech': [[36950, 76350], [36700, 76150], 1],
+  'Bock': [[37600, 74830], [37840, 74700], 0],
 };
 const SPOTS = ['hamilius', 'gare', 'kirchberg', 'gellefra', 'grund'];
 (async () => {

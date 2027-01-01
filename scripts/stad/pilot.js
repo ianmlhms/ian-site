@@ -45,7 +45,7 @@ window.pilot = (() => {
     for (let n = b; came.has(n); n = came.get(n).n) path.unshift({ e: came.get(n).e, a: came.get(n).n, b: n });
     return path.flatMap(({ e, a, b }, i) => {
       const h = Math.atan2(b.z - a.z, b.x - a.x),
-        off = side * (e.landmark || e.tube ? e.w - 0.7 : e.w + (e.flags & 3 ? 0.9 : -0.5)),
+        off = side && side * (e.landmark || e.tube ? e.w - 0.7 : e.w + (e.flags & 3 ? 0.9 : -0.5)),
         at = (t) => ({ x: a.x + (b.x - a.x) * t - Math.sin(h) * off, z: a.z + (b.z - a.z) * t + Math.cos(h) * off, y: a.y + (b.y - a.y) * t, landmark: e.landmark, tube: e.tube });
       return e.len < 8 && i && i < path.length - 1 ? [at(0.5)] : [at(Math.min(0.3, 3 / e.len)), at(Math.max(0.7, 1 - 3 / e.len))];
     });

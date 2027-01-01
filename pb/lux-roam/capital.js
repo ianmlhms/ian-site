@@ -97,6 +97,27 @@ function campusPaint(d, m) {
   return mesh;
 }
 
+// The old tower on the Bock and the rock under it reach into the Montée de Clausen: the tower moves a few
+// metres aside and goes down to the rock, and the rock stays below the road.
+const TOWER = { x: 37684.3, z: 74782.8, radius: 6.5, foot: 285.3, aside: [2.2, 6.2], rock: 1182 };
+function clearTower(pos, world) {
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i],
+      y = pos[i + 1],
+      z = pos[i + 2],
+      far = Math.hypot(x - TOWER.x, z - TOWER.z);
+    if (i < TOWER.rock * 9) {
+      if (far > 22) continue;
+      const q = world.near(x, z, 284);
+      if (q && q.dist < q.e.w + 2.4) pos[i + 1] = Math.min(y, q.h - 0.5);
+    } else if (far < TOWER.radius && y > TOWER.foot - 0.2) {
+      pos[i] = x + TOWER.aside[0];
+      pos[i + 2] = z + TOWER.aside[1];
+      if (y < TOWER.foot + 0.1) pos[i + 1] = y - 6;
+    }
+  }
+}
+
 function decode(bytes, m, world, day) {
   const T = THREE;
   const d = new DataView(bytes),
@@ -114,6 +135,7 @@ function decode(bytes, m, world, day) {
       colors[9 * i + j] = d.getUint8(off + 18 + a);
     }
   }
+  if (m.id === 'bock') clearTower(pos, world);
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('color', new T.BufferAttribute(colors, 3, true));

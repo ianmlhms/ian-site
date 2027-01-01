@@ -255,7 +255,7 @@ function put(place) {
   vehicles.stop();
   drivers.clear();
   Object.assign(player, { mode: 'foot', x: place.x, y: place.y ?? world.height(place.x, place.z), z: place.z, heading: place.heading, speed: 0, vx: 0, vz: 0 });
-  orbit.snap(place.heading);
+  orbit.snap(place.heading, place.up);
   shown = way = null;
   // The floor needs the blocks around; the first call makes them.
   for (let k = 0; k < 3; k++) surroundings(0, true);
@@ -267,7 +267,7 @@ function begin(place) {
   elapsed = mapTime = 0;
   ai.reset();
   put(place);
-  vehicles.bring(place.car);
+  vehicles.bring();
   started = true;
   hud.begin();
   pause(false);

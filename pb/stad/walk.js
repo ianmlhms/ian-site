@@ -199,9 +199,9 @@ export function createOrbit({ floor, solid, moving }) {
       o.yaw = signed(yaw);
       o.share = 0.6;
     },
-    snap(heading) {
+    snap(heading, up = 0) {
       o.yaw = heading;
-      o.pitch = 0.16;
+      o.pitch = 0.16 - up;
       o.share = 1;
       o.height = null;
       idle = 9;

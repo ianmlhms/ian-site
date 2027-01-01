@@ -429,10 +429,10 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
       }
       player.mode = 'foot';
     },
-    /** The own car waits at the kerb near the player, at `place` or wherever there is room. */
-    bring(place) {
+    /** The own car waits at the kerb near the player, wherever there is room. */
+    bring() {
       forget();
-      const spot = place || kerb();
+      const spot = kerb();
       if (!spot) return;
       const y = spot.y ?? world.height(spot.x, spot.z, player.y);
       ownCar = park({ ...OWN, own: true, x: spot.x, y, z: spot.z, h: spot.h, pitch: 0 });
