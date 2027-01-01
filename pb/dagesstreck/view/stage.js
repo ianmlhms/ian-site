@@ -44,7 +44,7 @@ export function createStage(canvas, level) {
 
   function dispose() {
     if (!scene) return;
-    const kept = new Set([textures.asphalt, textures.cobble, textures.ground, textures.noise, textures.sky, brush]);
+    const kept = new Set([textures.asphalt, textures.cobble, textures.ground, textures.noise, textures.clouds, brush]);
     scene.traverse((m) => { freeMesh(m); if (m.material) { for (const u of Object.values(m.material.uniforms || {})) if (u.value && u.value.isTexture && !kept.has(u.value)) freeTexture(u.value); m.material.dispose(); } });
     for (const m of maps.splice(0)) { m.depthTexture.dispose(); m.dispose(); }
     scene.onBeforeRender = () => {}; scene.clear(); scene = now = null;
@@ -54,7 +54,7 @@ export function createStage(canvas, level) {
   async function load(track, light, carId, share = SHARE[level]) {
     dispose();
     const env = createEnv({ noiseTexture: textures.noise, params: light }), world = track.worldId, look = { ...LOOKS[world], signRgb: rgbOf(LOOKS[world].sign) };
-    env.uniforms.uSkyPaint.value = textures.sky;
+    env.uniforms.uClouds.value = textures.clouds;
     const made = new T.Scene(), add = (...m) => m.forEach((x) => { x.matrixAutoUpdate = false; x.updateMatrix(); made.add(x); }), things = thingMaterial(env, brush), rows = world === 'musel' ? [Math.cos(0.9), Math.sin(0.9)] : null;
     made.fog = new T.FogExp2(0xffffff, 0.001);
     const ground = groundMeshes(track, env, textures, look, rows); add(...ground); await rest();
