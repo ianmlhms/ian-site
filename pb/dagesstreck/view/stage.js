@@ -24,6 +24,7 @@ export function createStage(canvas, level) {
   renderer.outputColorSpace = T.LinearSRGBColorSpace;                         // the shaders write display values
   const textures = createPaintTextures(renderer, level === 'low' ? 'low' : 'medium'), brush = brushTexture(renderer), cam = createCamera(), { camera } = cam;
   const rest = () => new Promise((done) => setTimeout(done));
+  const maps = [];
   let scene = null, now = null, ratio = 1, elapsed = 0, height = 1, times = 0, frames = 0;
 
   function resize() {
@@ -38,6 +39,7 @@ export function createStage(canvas, level) {
     if (!scene) return;
     const kept = new Set([textures.asphalt, textures.cobble, textures.ground, textures.noise, textures.sky, brush]);
     scene.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); if (m.material) { for (const u of Object.values(m.material.uniforms || {})) if (u.value && u.value.isTexture && !kept.has(u.value)) u.value.dispose(); m.material.dispose(); } });
+    for (const m of maps.splice(0)) { m.depthTexture.dispose(); m.dispose(); }
     scene.onBeforeRender = () => {}; scene.clear(); scene = now = null;
   }
 
@@ -62,7 +64,9 @@ export function createStage(canvas, level) {
     const gates = createGates(track, look, things); add(...gates.meshes);
     const player = createPlayer(env, carId), ghosts = { own: createGhost(env, GHOST_COLOURS.own), medal: createGhost(env, GHOST_COLOURS.gold) }, effects = createEffects(env, look, light.weather);
     made.add(player.group, player.blob, ghosts.own.group, ghosts.medal.group, effects.group, env.sky);
-    sunShadow(made, renderer, env, plants.material);
+    // the two shadow maps have no dispose of their own: note them while they are made
+    const set = renderer.setRenderTarget; renderer.setRenderTarget = (t, ...rest_) => { if (t) maps.push(t); set.call(renderer, t, ...rest_); };
+    try { sunShadow(made, renderer, env, plants.material); } finally { renderer.setRenderTarget = set; }
     made.matrixWorldAutoUpdate = true;
     scene = made; now = { track, env, look, gates, player, ghosts, effects, light }; cam.start(); times = frames = 0;
   }

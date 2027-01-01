@@ -136,7 +136,6 @@ export function roadMaterial(env, tex, brush, look, sign) {
           float worn = smoothstep(0.9, 0.0, abs(abs(x) - 1.15));
           c = vec3(0.415, 0.405, 0.405) * (0.84 + 0.28 * wide.r + 0.16 * (mid.g - 0.5)) * mix(1.0, texture2D(uAsphalt, q * 0.33).g / 0.252, close * 0.55);
           c *= 1.0 - 0.10 * worn;
-          float patch_ = step(0.90, h1(floor(s / 9.0) + 3.0)) * step(abs(x - (h1(floor(s / 9.0)) - 0.5) * 5.0), 1.5); c *= 1.0 - 0.12 * patch_;
           float line = smoothstep(0.34, 0.38, side) * smoothstep(0.58, 0.54, side) * smoothstep(0.28, 0.42, fine.g + 0.10);
           c = mix(c, vec3(0.93, 0.91, 0.84), line * 0.86);
           float mid_ = smoothstep(0.085, 0.06, abs(x)) * step(0.0, 3.0 - mod(s, 9.0)) * step(3.6, half_) * smoothstep(0.26, 0.40, fine.g + 0.10); c = mix(c, vec3(0.93, 0.91, 0.84), mid_ * 0.8);

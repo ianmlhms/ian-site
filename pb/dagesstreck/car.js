@@ -9,7 +9,7 @@ export const CAR = Object.freeze({
   gravity: 17, power: 270, launch: 12.5, top: 55, brake: 21, reverse: 8, roll: 0.35,
   wheelX: 1.34, wheelZ: 0.8, hang: 0.16, rest: 0.66, spring: 44, damp: 3.5, stop: 420,       // hang: how far over the middle the springs start; rest: their length with the wheel
   hold: 21, tight: 5.6, turn: 8.5, steerIn: 6.5, steerOut: 10,                             // hold: m/s2 the steering expects of the tyres; tight: m, the smallest radius
-  slideGrip: 0.86, slideTurn: 1.75, slideDrag: 3.1, slideFrom: 11,
+  slideGrip: 1.3, slideTurn: 1.75, slideDrag: 4, slideSoft: 3, slideFrom: 11,
   hop: 4.3, airTurn: 1.5, airShift: 4.5, airPitch: 1.6,
   hit: 0.18, scrape: 0.55, circle: 0.98, circleX: 1.18,
 });
@@ -98,7 +98,7 @@ export function step(c, input) {
     if (sliding) { if (c.slide === 0) c.slide = c.steer > 0 ? 1 : -1; } else c.slide = 0;
     if (sliding) {
       // the nose turns in, the tyres pull at a right angle to the way the car moves: it turns tighter and loses a little speed
-      const side = vs * c.slide < 0 ? c.slide : vs * c.slide > 0.2 ? -c.slide : 0, pull = C.slideGrip * hold * side * Math.min(1, Math.abs(vs) / 4);
+      const side = vs * c.slide < 0 ? c.slide : vs * c.slide > 0.2 ? -c.slide : 0, pull = C.slideGrip * hold * side * Math.min(1, Math.abs(vs) / C.slideSoft);
       const mx = (c.vx * sx + c.vy * sy + c.vz * sz) / (speed || 1), mf = vf / (speed || 1);      // direction of travel in (right, forward)
       const ox = mf, of = -mx;                                                                  // and its right hand
       const across = pull * ox, along = pull * of - C.slideDrag * (gas ? 1 : 2.4);
