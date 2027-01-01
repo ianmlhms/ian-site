@@ -4,7 +4,7 @@
  *   TS.paint.wall(material, { glass, grid, deep })   weathered plaster / concrete; glass: the blue panes of the material's own texture mirror the sky and lie in the wall
  *                                                    (grid = [columns, rows] of a texture atlas: the view into a window never leaves its cell)
  *   TS.paint.ground(material)                        painted ground seen from close by: slab joints, asphalt grain, grass, chosen by the colour underneath
- *   TS.paint.ballast(material)                       track ballast: stones, rust and oil between the rails
+ *   TS.paint.mirror(material, share, upOnly)         plain glass and rail heads mirror the sky
  *   TS.paint.house()                                 house fronts from four numbers per vertex (aWall, aHouse): windows with depth, shutters, doors, shops, balconies
  * All of them return the material.  At quality 'low' (TS.paint.setQuality) the additions are left out or cut down. */
 (function () {
@@ -59,7 +59,12 @@
 
   /* ---------------------------------------------------------------- shared shader parts */
   const VERT_COMMON = '#include <common>\nvarying vec3 vPw; varying vec3 vPn;';
-  const VERT_MAIN = '#include <begin_vertex>\nvPw = (modelMatrix * vec4(transformed, 1.0)).xyz; vPn = mat3(modelMatrix) * normal;';
+  const VERT_MAIN = `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+    vPw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz; vPn = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
+    #else
+    vPw = (modelMatrix * vec4(transformed, 1.0)).xyz; vPn = mat3(modelMatrix) * normal;
+    #endif`;
   const FRAG_COMMON = `#include <common>
     varying vec3 vPw; varying vec3 vPn;
     uniform sampler2D uPaint;
@@ -189,15 +194,14 @@
     });
   }
 
-  /* ---------------------------------------------------------------- ballast: vMapUv.x runs across the bed in metres / 3 from its left edge; stones come from the texture, the dirt from here */
-  function ballast(material) {
-    return chain(material, 'paint-ballast1', (sh) => {
-      withPlane(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  /* ---------------------------------------------------------------- smooth things: panes of plain glass, and rail heads (share < 1, only what looks up) */
+  function mirror(material, share, upOnly) {
+    return chain(material, 'paint-mirror1' + share + (upOnly ? 'u' : ''), (sh) => {
+      withPlane(sh, FRAG_SKY);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
-          vec2 q = vPw.xz;
-          float wide = texture2D(uPaint, q * 0.045).r - 0.5; float soft = texture2D(uPaint, q * 0.21).b - 0.5;
-          diffuseColor.rgb *= (1.0 + 0.34 * wide + 0.16 * soft) * mix(vec3(1.05, 0.98, 0.9), vec3(0.97, 1.0, 1.02), smoothstep(-0.2, 0.2, wide));
+          vec3 pn = normalize(vPn); vec3 look = normalize(vPw - cameraPosition); if (dot(pn, look) > 0.0) pn = -pn;
+          totalEmissiveRadiance += paintMirror(look, pn) * ${share.toFixed(2)}${upOnly ? ' * smoothstep(0.9, 0.97, pn.y)' : ''};
         }`);
     });
   }
@@ -337,12 +341,12 @@
   function house() {
     return chain(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'paint-house1', (sh) => {
       withPlane(sh, FRAG_SKY);
-      sh.vertexShader = sh.vertexShader.replace('varying vec3 vPw;', 'attribute vec4 aWall; attribute vec4 aHouse; varying vec4 vWall; varying vec4 vHouse; varying vec3 vPw;').replace('vPw = (', 'vWall = aWall; vHouse = aHouse; vPw = (');
+      sh.vertexShader = sh.vertexShader.replace('varying vec3 vPw;', 'attribute vec4 aWall; attribute vec4 aHouse; varying vec4 vWall; varying vec4 vHouse; varying vec3 vPw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = aWall; vHouse = aHouse;');
       sh.fragmentShader = (lite ? '#define PAINT_LITE\n' : '') + sh.fragmentShader.replace('varying vec3 vPw;', 'varying vec4 vWall; varying vec4 vHouse; varying vec3 vPw;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + HOUSE_BODY)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gPane;');
     }, true);
   }
 
-  TS.paint = Object.freeze({ setQuality, wall, ground, ballast, house });
+  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, house });
 })();

@@ -93,22 +93,34 @@
       ctx.fillRect(rnd() * w, rnd() * h, s, s * (0.5 + rnd()));
     }
   }
+  /* crushed stone, one stone = 4 to 7 cm (512 px = 3 m): each with its own grey, a light upper edge and its shade below; drawn again over the border, so the tile has no seam */
+  function paintStones(ctx, w, h, seed) {
+    const rnd = mulberry(seed);
+    const tones = ['#8f8b84', '#a39e94', '#7b7770', '#989083', '#6b6862', '#b0aa9e', '#877a6b'];
+    ctx.fillStyle = '#4d4944';
+    ctx.fillRect(0, 0, w, h);
+    const step = 9;
+    for (let gy = 0; gy < h; gy += step) for (let gx = 0; gx < w; gx += step) {
+      const x = gx + rnd() * step; const y = gy + rnd() * step;
+      const rx = 4 + rnd() * 3.6; const ry = rx * (0.6 + rnd() * 0.35); const turn = rnd() * 3.14;
+      const tone = tones[Math.floor(rnd() * tones.length)];
+      const wrapX = x < 10 ? [0, w] : x > w - 10 ? [0, -w] : [0]; const wrapY = y < 10 ? [0, h] : y > h - 10 ? [0, -h] : [0];
+      wrapX.forEach((ox) => wrapY.forEach((oy) => {
+        const blob = (dx, dy, k, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x + ox + dx, y + oy + dy, rx * k, ry * k, turn, 0, 6.3); ctx.fill(); };
+        blob(1.2, 1.6, 1, 'rgba(20,18,16,0.6)'); blob(0, 0, 1, tone); blob(-0.8, -1, 0.6, 'rgba(255,250,238,0.22)');
+      }));
+    }
+  }
   const tex = {
-    ballast: () => canvasTex('ballast', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#8c8a86', 150, 5200, 4);
-      const rnd = mulberry(7);
-      for (let i = 0; i < 700; i++) {
-        c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '40,38,36' : '200,196,188') + ',0.35)';
-        c.beginPath();
-        c.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 1 + rnd() * 2, rnd() * 3, 0, 6.3);
-        c.fill();
-      }
-    }),
+    ballast: () => canvasTex('ballast', 512, 512, (c, w, h) => paintStones(c, w, h, 7)),
     concrete: () => canvasTex('concrete', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#a4a29d', 90, 2600, 3);
-      c.strokeStyle = 'rgba(60,58,54,0.25)';
-      c.lineWidth = 1;
-      c.strokeRect(0.5, 0.5, w - 1, h - 1);
+      // one formwork panel: soft stains, a joint round it, the four holes of the ties
+      speckle(c, w, h, '#a4a29d', 60, 2600, 2);
+      const rnd = mulberry(31);
+      for (let i = 0; i < 9; i++) { c.fillStyle = 'rgba(66,62,54,' + (0.03 + rnd() * 0.05).toFixed(3) + ')'; c.fillRect(rnd() * w, 0, 4 + rnd() * 22, h); }
+      c.fillStyle = 'rgba(48,46,42,0.5)'; c.fillRect(0, 0, w, 2); c.fillRect(0, 0, 2, h);
+      c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, 2, w, 1); c.fillRect(2, 0, 1, h);
+      [0.25, 0.75].forEach((u) => [0.25, 0.75].forEach((v) => { c.fillStyle = 'rgba(50,48,44,0.55)'; c.beginPath(); c.arc(u * w, v * h, 2.6, 0, 6.3); c.fill(); }));
     }),
     lining: () => canvasTex('lining', 256, 256, (c, w, h) => {
       speckle(c, w, h, '#8f8d88', 80, 2200, 3);
@@ -144,23 +156,24 @@
         }
       }
     }),
-    platform: () => canvasTex('platform', 256, 256, (c, w, h) => {
-      // u: 0 = track edge, 1 = back (5.2 m); v: 4 m repeat
-      speckle(c, w, h, '#a8a6a0', 70, 2600, 3);
-      const mpx = w / 5.2;
-      c.fillStyle = '#e8e6df';
-      c.fillRect(0, 0, 0.1 * mpx, h);
-      c.fillStyle = '#e3c022';
-      c.fillRect(0.28 * mpx, 0, 0.5 * mpx, h);
-      c.fillStyle = 'rgba(90,70,0,0.45)';
-      for (let y = 4; y < h; y += 10) for (let x = 0.32 * mpx; x < 0.76 * mpx; x += 10) c.fillRect(x, y, 4, 4);
-      c.strokeStyle = 'rgba(70,68,64,0.35)';
-      c.beginPath();
-      c.moveTo(0, h - 0.5);
-      c.lineTo(w, h - 0.5);
-      c.moveTo(w / 2, 0);
-      c.lineTo(w / 2, h);
-      c.stroke();
+    platform: () => canvasTex('platform', 512, 512, (c, w, h) => {
+      // u: 0 = track edge, 1 = back (5.2 m); v: 4 m repeat.  Concrete slabs 0.5 x 0.5 m in a running bond, kerb stone, tactile strip
+      const rnd = mulberry(70);
+      const mpx = w / 5.2; const row = h / 8;
+      c.fillStyle = '#77746d'; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 8; k++) for (let i = -1; i < 11; i++) {
+        const x = (i + (k % 2) * 0.5) * 0.5 * mpx; const v = 158 + rnd() * 24;
+        c.fillStyle = 'rgb(' + [v + 2, v, v - 6].map(Math.round).join(',') + ')'; c.fillRect(x + 1, k * row + 1, 0.5 * mpx - 2, row - 2);
+        c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 1, k * row + 1, 0.5 * mpx - 2, 1);
+      }
+      for (let i = 0; i < 4200; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(50,46,40,0.11)'; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+      c.fillStyle = '#d5d2c9'; c.fillRect(0, 0, 0.27 * mpx, h);
+      c.fillStyle = 'rgba(70,66,58,0.55)'; c.fillRect(0.26 * mpx, 0, 2, h); for (let k = 0; k < 4; k++) c.fillRect(0, k * row * 2, 0.27 * mpx, 2);
+      c.fillStyle = '#d2ac38'; c.fillRect(0.29 * mpx, 0, 0.5 * mpx, h);
+      for (let y = 5; y < h; y += 12.8) for (let x = 0.33 * mpx; x < 0.76 * mpx; x += 8) {
+        c.fillStyle = 'rgba(84,60,8,0.5)'; c.fillRect(x + 1, y + 1.5, 5, 5); c.fillStyle = '#e2c358'; c.fillRect(x, y, 4.5, 4.5);
+      }
+      c.fillStyle = 'rgba(84,60,8,0.4)'; for (let k = 0; k < 8; k++) c.fillRect(0.29 * mpx, k * row, 0.5 * mpx, 1.5);
     }),
     tramPave: () => canvasTex('trampave', 128, 128, (c, w, h) => {
       speckle(c, w, h, '#9b9a96', 60, 1600, 3);
@@ -369,18 +382,24 @@
   }, { clampU: true, clampV: true });
 
   /* -------------------------------------------------------------- materials */
+  const GLASS_ROUGHNESS = 0.3;       // as smooth as this: a pane
+  const STEEL_ROUGHNESS = 0.6;       // up to this: painted steel, rougher: masonry, paving, ground
   const matCache = new Map();
   function mat(key, make) {
     let m = matCache.get(key);
     if (!m) {
       m = make();
+      if (m.isMeshStandardMaterial && !m.emissiveMap) {
+        if (m.roughness <= GLASS_ROUGHNESS) TS.paint.mirror(m, 0.8);
+        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: key.startsWith('tex:facade') });
+      }
       matCache.set(key, m);
     }
     return m;
   }
   const M = {
     vc: () => mat('vc', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 })),
-    steel: () => mat('steel', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.72 })),
+    steel: () => mat('steel', () => TS.paint.mirror(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), 0.55, true)),
     glow: () => mat('glow', () => new T.MeshBasicMaterial({ vertexColors: true })),
     tex: (key, texture, extra) => mat('tex:' + key, () => new T.MeshStandardMaterial(Object.assign({ map: texture, vertexColors: true, roughness: 0.9, metalness: 0.02 }, extra || {}))),
     lining: () => mat('lining', () => new T.MeshStandardMaterial({ vertexColors: true, map: tex.lining(), emissive: new T.Color(0x3a342c), emissiveMap: tex.lining(), roughness: 0.95, metalness: 0 })),
@@ -579,7 +598,8 @@
 
   /* ============================================================ track bed */
   const RAIL_PROFILE = [[-0.034, 0], [0.034, 0], [0.036, -0.012], [0.036, -0.032], [0.012, -0.046], [0.0095, -0.12], [0.075, -0.162], [0.075, -0.172], [-0.075, -0.172], [-0.075, -0.162], [-0.0095, -0.12], [-0.012, -0.046], [-0.036, -0.032], [-0.036, -0.012]];
-  const RAIL_COLORS = [col('#e6e3dc'), col('#a8a298'), col('#a8a298'), col('#948e84'), col('#948e84'), col('#867f75'), col('#6f6a62'), col('#6f6a62'), col('#6f6a62'), col('#867f75'), col('#948e84'), col('#948e84'), col('#a8a298'), col('#a8a298')];
+  /* a bright running surface on a rusty rail */
+  const RAIL_COLORS = ['#d9dadb', '#b4aca2', '#86705c', '#7d6450', '#765c48', '#6f5542', '#6a5140', '#6a5140', '#6a5140', '#6f5542', '#765c48', '#7d6450', '#86705c', '#b4aca2'].map(col);
   const WHITE = [1, 1, 1];
   const mark = () => mat('mark', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }));
 
@@ -592,7 +612,7 @@
      paving strip lies between the road surface and the rails. */
   const RAIL_LIFT = 0.05;
   const PAVE_LIFT = 0.035;
-  const tramSteel = () => mat('steelTram', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.72, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5 }));
+  const tramSteel = () => mat('steelTram', () => TS.paint.mirror(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5 }), 0.55, true));
   const tramGroove = () => mat('grooveTram', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 }));
   const tramPaveMat = () => mat('paveTram', () => new T.MeshStandardMaterial({ map: tex.tramPave(), vertexColors: true, roughness: 0.9, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -3 }));
   const lifted = (profile, dx) => profile.map((p) => [p[0] + dx, p[1] + RAIL_LIFT]);
@@ -710,6 +730,8 @@
     return { lat, frames2 };
   }
 
+  const BALLAST_CLEAN = col('#fbf8f2');
+  const BALLAST_OILY = col('#cdbfae');        // rust and grease between the rails
   function addRailBed(ctx) {
     const { sets, frames, pair } = ctx;
     const ballast = sets.get('ballast', () => M.tex('ballast', tex.ballast()));
@@ -717,7 +739,7 @@
     const trough = sets.get('vc', M.vc);
     const troughCols = [col('#a9a69f'), col('#908d87'), col('#908d87'), col('#908d87')];
     if (!pair) {
-      sweep(ballast, frames, [[-3.5, -0.52], [-2.0, -0.25], [2.0, -0.25], [3.5, -0.52]], WHITE, { uvU: 1 / 3, uvV: 1 / 3 });
+      sweep(ballast, frames, [[-3.5, -0.52], [-2.0, -0.25], [-RAIL_X, -0.25], [RAIL_X, -0.25], [2.0, -0.25], [3.5, -0.52]], [BALLAST_CLEAN, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_CLEAN], { uvU: 1 / 3, uvV: 1 / 3 });
       [-RAIL_X, RAIL_X].forEach((x) => sweep(steel, frames, shifted(RAIL_PROFILE, x), RAIL_COLORS, { closed: true }));
       [-1, 1].forEach((sd) => sweep(trough, frames, [[sd * 2.4, -0.1], [sd * 2.75, -0.1], [sd * 2.75, -0.45], [sd * 2.4, -0.45]], troughCols, { closed: true, flip: sd < 0 }));
       return;
@@ -725,7 +747,9 @@
     // one ballast bed for the pair (its width follows the second track, also while it swings across), rails of both tracks, cable troughs on the outer sides
     const lo = (i) => Math.min(0, pair.lat[i]);
     const hi = (i) => Math.max(0, pair.lat[i]);
-    sweepP(ballast, frames, (i) => [[lo(i) - 3.5, -0.52], [lo(i) - 2.0, -0.25], [hi(i) + 2.0, -0.25], [hi(i) + 3.5, -0.52]], WHITE, { uvU: 1 / 3, uvV: 1 / 3 });
+    const mid = (i) => (lo(i) + hi(i)) / 2;       // where the tracks swing across each other their dirty strips meet in the middle
+    sweepP(ballast, frames, (i) => [[lo(i) - 3.5, -0.52], [lo(i) - 2.0, -0.25], [lo(i) - RAIL_X, -0.25], [Math.min(mid(i), lo(i) + RAIL_X), -0.25], [Math.max(mid(i), hi(i) - RAIL_X), -0.25], [hi(i) + RAIL_X, -0.25], [hi(i) + 2.0, -0.25], [hi(i) + 3.5, -0.52]],
+      [BALLAST_CLEAN, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_CLEAN], { uvU: 1 / 3, uvV: 1 / 3 });
     [-RAIL_X, RAIL_X].forEach((x) => {
       sweep(steel, frames, shifted(RAIL_PROFILE, x), RAIL_COLORS, { closed: true });
       sweep(steel, pair.frames2, shifted(RAIL_LITE, x), RAIL_LITE_COLORS, { closed: true });   // the second main uses the 8-edge rail profile (fewer triangles)
@@ -2109,7 +2133,7 @@
   const BED_HW = 2.1;
   const SECOND_ST_LAT = -4.5;
   const RAIL_LITE = [[-0.034, 0], [0.034, 0], [0.036, -0.03], [0.0095, -0.12], [0.075, -0.17], [-0.075, -0.17], [-0.0095, -0.12], [-0.036, -0.03]];
-  const RAIL_LITE_COLORS = [col('#e6e3dc'), col('#a8a298'), col('#948e84'), col('#867f75'), col('#6f6a62'), col('#867f75'), col('#948e84'), col('#a8a298')];
+  const RAIL_LITE_COLORS = ['#d9dadb', '#a08c7a', '#765c48', '#6f5542', '#6a5140', '#6f5542', '#765c48', '#a08c7a'].map(col);
   const railBedTex = () => canvasTex('railbed2', 256, 256, (c, w, h) => {
     speckle(c, w, h, '#85837f', 150, 3400, 4);
     const rnd = mulberry(5);
@@ -2593,6 +2617,7 @@
   /* ============================================================ public API */
   function create(scene, track, options) {
     const qualityName = (options && options.quality) || 'medium';
+    TS.paint.setQuality(qualityName);
     const q = QUALITY[qualityName] || QUALITY.medium;
     const isTram = track.kind === 'tram';
     const platformHeight = track.stations.length ? track.platformInfo(0).height : isTram ? PLATFORM_H_TRAM : PLATFORM_H_RAIL;
@@ -2603,7 +2628,7 @@
       track, q, platformHeight,
       geoCache: new Map(),
       sleeperGeo,
-      sleeperMat: new T.MeshStandardMaterial({ color: 0x8e8b86, roughness: 0.92 }),
+      sleeperMat: TS.paint.wall(new T.MeshStandardMaterial({ color: 0x9a958b, roughness: 0.92 })),
       signalState: track.signals.map(() => 'green'),
       signalObjs: new Map(),
       crossingState: track.crossings.map(() => false),
