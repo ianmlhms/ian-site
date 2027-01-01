@@ -7,6 +7,7 @@
  * The vehicles are those of Lux Drive: the detailed trams near the camera (their solid parts and their glass) and the simple ones
  * far away, three draw calls at most, and a box per module that only the sun sees. */
 import { TRAM } from './config.js';
+import { discard } from './discard.js';
 import { PartBuilder } from './part-builder.js';
 import { createPartMaterial } from './part-material.js';
 import { buildPole, buildShelter } from './tram-parts.js';
@@ -323,7 +324,7 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
     updateVehicles(camX, camZ, dt);
     if(Math.hypot(camX-builtX,camZ-builtZ)>250){
       builtX=camX; builtZ=camZ;
-      if(platformMesh){group.remove(platformMesh);platformMesh.geometry.dispose()}
+      if(platformMesh){group.remove(platformMesh);discard(platformMesh)}
       platformMesh=buildPlatforms(camX,camZ);
     }
     frame++;
@@ -333,7 +334,7 @@ export function createTramView({ scene, network, sim, surface, railGround, env, 
     for (const c of chunks) {
       const d = Math.hypot(c.cx - camX, c.cz - camZ) - c.radius;
       if(c.mesh&&d>showRadius+350){
-        for(const mesh of c.mesh){group.remove(mesh);mesh.geometry.dispose()}
+        for(const mesh of c.mesh){group.remove(mesh);discard(mesh)}
         c.mesh=null;c.state='idle';
       }
       if (c.mesh) { const vis = d < showRadius; for (const m of c.mesh) m.visible = vis; }

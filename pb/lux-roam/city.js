@@ -418,7 +418,7 @@ export function city(scene, world, day, hidden) {
   function update(s) {
     const queue = [];
     for (const c of all) {
-      const d = Math.hypot(c.x - s.x, c.z - s.z);
+      const d = Math.sqrt((c.x - s.x) * (c.x - s.x) + (c.z - s.z) * (c.z - s.z));
       const level = d < (c.level === 2 ? 285 : 235) ? 2 : d < (c.level ? 650 : 565) ? 1 : 0;
       if (level === c.level) continue;
       if (!level) drop(c);

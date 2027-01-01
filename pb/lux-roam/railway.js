@@ -1,6 +1,7 @@
 // Adapted from Lokféierer infra.js (rail bed, catenary, warning crosses,
 // furniture, station signs) and stations-lu-b.js (glassRoofShelter).
 // Geometry is grouped by 250 m cell. The station patches are in sites.py.
+import { discard } from './discard.js';
 import { KL } from './kart.js';
 import { mix } from './world.js';
 const L = KL.lm,
@@ -418,7 +419,7 @@ export function railway(scene, world, day, tracks, stops, crossings, platforms) 
   function drop(k, g) {
     scene.remove(g);
     g.traverse((o) => {
-      o.geometry?.dispose();
+      if (o.isMesh) discard(o);
       if (o.material?.map) {
         o.material.map.dispose();
         o.material.dispose();
