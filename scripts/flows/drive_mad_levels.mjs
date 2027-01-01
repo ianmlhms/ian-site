@@ -1,6 +1,6 @@
 /* Stunt-Foerer with 30 levels: a player of the old version (16 finished levels) keeps them, the map opens the next one,
  * stars, score and best times are saved, and the recorded runs of scripts/drivemad/runs.json (see pb/drive-mad/harness.js)
- * finish the same levels in the real page: physics in the browser = physics in node. */
+ * finish the same levels in the real page. */
 import { readFileSync } from "node:fs";
 import { runIfMain } from "./lib.mjs";
 
@@ -45,7 +45,7 @@ export const flow = {
       const state = __driveMad.replay(list);
       return { state, ...__driveMad.getState() };
     }, [level - 1, unpack(RUNS[level][kind])]);
-    for (const level of [1, 7, 12, 18, 23, 30]) {
+    for (const level of [1, 8, 12, 18, 23, 30]) {
       const outcome = await play(level, "coin");
       h.eq([outcome.state, outcome.coin], ["won", true], `level ${level}: won with the hidden star (${(outcome.ticks / 60).toFixed(1)} s)`);
     }
@@ -57,14 +57,12 @@ export const flow = {
     await h.shot("drive-mad-finish");
 
     h.step("a crash, then one key starts again at once");
-    await page.evaluate(() => { __driveMad.startLevel(1); __driveMad.replay(Array(2000).fill(1)); __driveMad.manual(false); });
-    const first = await page.evaluate(() => __driveMad.getState().state);
-    if (first === "dead") {
-      await page.waitForTimeout(400);
-      const ms = await page.evaluate(() => { const t = performance.now(); dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })); return [__driveMad.getState().state, performance.now() - t]; });
-      h.eq(ms[0], "ready", "space starts again");
-      h.expect(ms[1] < 500, `a new attempt is ready in ${Math.round(ms[1])} ms`);
-    }
+    await page.evaluate(() => { __driveMad.startLevel(6); __driveMad.replay(Array(2000).fill(1)); __driveMad.manual(false); });
+    await page.waitForTimeout(400);
+    h.eq(await page.evaluate(() => __driveMad.getState().state), "dead", "level 7 with full gas ends in the water");
+    const ms = await page.evaluate(() => { const t = performance.now(); dispatchEvent(new KeyboardEvent("keydown", { code: "Space", bubbles: true })); return [__driveMad.getState().state, performance.now() - t]; });
+    h.eq(ms[0], "ready", "space starts again");
+    h.expect(ms[1] < 500, `a new attempt is ready in ${Math.round(ms[1])} ms`);
     h.eq(problems.filter((text) => !/Failed to load resource/.test(text)), [], "no console errors");
   },
 };

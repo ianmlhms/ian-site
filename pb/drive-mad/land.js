@@ -76,7 +76,7 @@ function buildLand(sim,id,L,low){
     group.add(sheet(cols,topMat),sheet(face,faceMat),sheet(back,L.sea?topMat:landMat,{}));
     // the two ends
     for(const [q,dir] of [[pts[0],-1],[pts[pts.length-1],1]])
-      group.add(sheet([0,1].map(k=>{const z=k?BACK:HALF+.04;return[0,.3,1.5,4,8,DEEP].map(d=>[q.x+dir*.01,(k?Math.min(q.y,B(q.x)):q.y)-.02-d,z,z/7,(q.y-d)/7,(k?.7:.86)*shade(d)]);}),faceMat));
+      group.add(sheet([[HALF+.04,0],[-HALF,0],[-2.1,.12],[-3,.35],[-4.4,.75],[BACK,1]].map(([z,t])=>{const top=q.y*(1-t)+B(q.x)*t-(t?.2:.02);return[0,.3,1.5,4,8,DEEP].map(d=>[q.x+dir*.01,top-d,z,z/7,(q.y-d)/7,(.86-.16*t)*shade(d)]);}),faceMat));   // follows the shape of the ground, nothing sticks out above it
   }
   // pits: neighbours with only a tower between them share one floor
   const areas=[];for(const p of [...sim.pits].sort((a,b)=>a.x0-b.x0)){const l=areas[areas.length-1];if(l&&sim.runs.some(r=>r.skin&&Math.abs(r[0].x-l.x1)<.1&&Math.abs(r[r.length-1].x-p.x0)<.1)){l.x1=p.x1;l.y=Math.min(l.y,p.y);}else areas.push({...p});}

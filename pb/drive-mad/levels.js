@@ -38,9 +38,9 @@ const LEVELS=[
   p.flat(2).slope(14,-3.4).bumps(3,5,.6).slope(12,-3).flat(4);p.pyramid(0,3,.8,{kind:'rock'});p.flat(7).ramp(5,1).gap(5,{dh:-.8}).slope(12,-3).bumps(2,6,.8);
   p.flat(4).ramp(5,1.5);p.coin(4.2,3.4);p.gap(8,{dh:-1.4,depth:5}).slope(8,-1.6).flat(6).finish();}},
 /* ---------------- 2 harbour ---------------- */
-{lb:'Pontonen',en:'Pontoons',hintLb:'Si schwammen. Fuer iwwer, ier se kippen.',hintEn:'They float. Cross before they tip.',par:11,build(p){
+{lb:'Pontonen',en:'Pontoons',hintLb:'Si schwammen. Fuer iwwer, ier se kippen.',hintEn:'They float. Cross before they tip.',par:10,build(p){
   p.start(10).slope(5,-.6).flat(2);p.pontoon(5.4,{off:.5});p.pontoon(5.4,{off:6.6});p.pontoon(5.4,{off:12.7});p.gap(18.6,{depth:1.5});
-  p.flat(7).ramp(4,.8);p.pontoon(7,{off:8,low:.7});p.coin(4.5,3);p.gap(15.8,{dh:-.8,depth:1.5}).flat(8).finish();}},
+  p.flat(7).ramp(4,.8);p.pontoon(7,{off:8,low:.7});p.coin(4.5,3);p.gap(14.4,{dh:-.8,depth:1.5}).flat(8).finish();}},
 {lb:'Um Hoken',en:'On the hook',hintLb:'Waart, bis de Container bei dir ass.',hintEn:'Wait until the container swings to you.',par:23,build(p){
   p.start(12).flat(2);p.hook(6.5,7,9,{swing:.36,period:6,phase:.5,y:-.1});p.gap(14,{depth:3});
   p.flat(9).slope(6,1.2).flat(2).ramp(3,.6);p.hook(6.5,7.6,8,{swing:.42,period:5,y:-.5,skin:1});p.coin(5,2.6);p.gap(15.2,{depth:4});p.flat(8).finish();}},

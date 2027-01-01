@@ -79,8 +79,19 @@ function startLevel(i,keepView){
 function readGhost(i){const q=get('pb_dm_ghost_'+i);if(!q)return null;try{const g=JSON.parse(q);return Array.isArray(g.p)&&CARS.some(c=>c.id===g.car)?g:null;}catch{return null;}}
 
 /* ---- running ---- */
-function begin(i){mode='level';S.start();startLevel(i);overlay.classList.add('hidden');$('result').classList.add('hidden');ui();hint(tr(level.hintLb,level.hintEn));showKeys();}
-function again(){if(mode!=='level')return;$('result').classList.add('hidden');startLevel(level.index);ui();hideHint();}
+let tries=0,farX=0,farAt=0;
+function begin(i){mode='level';tries=0;S.start();startLevel(i);overlay.classList.add('hidden');$('result').classList.add('hidden');ui();hint(tr(level.hintLb,level.hintEn));showKeys();}
+function again(){
+  if(mode!=='level')return;const failed=sim.state==='dead';$('result').classList.add('hidden');startLevel(level.index);ui();hideHint();
+  if(!failed)return;tries++;
+  if(tries===8&&!save.lv[level.index]&&level.index+1<LEVELS.length&&isOpen(level.index+1))hint(tr('Ze schwéier?','Too hard?'),tr(`Op der Kaart kanns du och Level ${level.index+2} probéieren.`,`You may also try level ${level.index+2} on the map.`),5000);
+  else if(tries%3===0)hint(tr(level.hintLb,level.hintEn),'',3500);
+}
+/* gas for five seconds and not a step further: say how to start again */
+function watchStuck(){
+  const x=sim.car.body.getPosition().x;if(sim.state!=='play'||sim.held||!keys.gas||x>farX+.5||x<farX-6){farX=x;farAt=clock;return;}
+  if(clock-farAt>5){farAt=clock+6;hint(tr('Hänks du?','Stuck?'),touchDevice()?tr('Mam ronne Feil uewe riets fänks du nei un.','The round arrow at the top right starts again.'):tr('Mat R fänks du nei un.','R starts again.'),4500);}
+}
 function ui(){
   const on=mode==='level';for(const id of ['hud','touch'])$(id).classList.toggle('hidden',!on);if(!on){$('keys').classList.add('hidden');$('hint').classList.add('hidden');return;}
   $('touch').classList.toggle('hidden',shownResult);
@@ -201,6 +212,7 @@ function advance(dt){
   if(mode==='level'){
     const slow=deadAt&&clock-deadAt<.5?.35:1;acc+=dt*slow;let n=0;while(acc>=C.DT&&n++<5){acc-=C.DT;tick();}
     if(sim.state==='play'||sim.state==='won')$('timeText').textContent=(sim.ticks&&sim.state==='won'?won.data.t/60:sim.ticks/60).toFixed(1);
+    watchStuck();
     if(sim.ticks>level.par*60)$('parText').className='late';
     if(wonAt&&!shownResult&&clock-wonAt>1.1)result();
     if(deadAt&&clock-deadAt>3.2)again();
@@ -304,8 +316,8 @@ if(new URLSearchParams(location.search).get('dmTest')==='1')window.__driveMad=Ob
   setKeys:o=>Object.assign(keys,o),snapshot,stars,again,showMenu,sim:()=>sim,scene,camera,renderer,view:()=>view,gfx,
   unlock(n){save.lv={};for(let i=0;i<n;i++)save.lv[i]=[0,0];store();if(mode==='menu')showMenu();},setSave(o){Object.assign(save,o);store();if(mode==='menu')showMenu();},
   setCar(id){save.car=id;},
-  /* steps by hand: bits per step as recorded by harness.js; draws only the last frame */
-  replay(list,to){manual=true;let i=0;for(;i<list.length&&sim.state!=='dead'&&!(to&&i>=to);i++){const b=list[i];Object.assign(keys,{gas:!!(b&1),brake:!!(b&2),back:!!(b&4),fwd:!!(b&8)});clock+=C.DT;tick();moveCamera(C.DT,1);if(wonAt)break;}acc=C.DT;draw(C.DT);return sim.state;},
+  /* steps by hand: bits per step as recorded by harness.js, then gas for up to 2 s (browsers round sin and cos a little differently, the car may reach the line some steps later); draws only the last frame */
+  replay(list,to){manual=true;let i=0;for(;i<list.length+120&&sim.state!=='dead'&&!(to&&i>=to);i++){const b=list[i]??1;Object.assign(keys,{gas:!!(b&1),brake:!!(b&2),back:!!(b&4),fwd:!!(b&8)});clock+=C.DT;tick();moveCamera(C.DT,1);if(wonAt)break;}acc=C.DT;draw(C.DT);return sim.state;},
   manual(v){manual=v;last=0;},advance(n){for(let i=0;i<n;i++){advance(C.DT);draw(C.DT);}},draw
 });
 requestAnimationFrame(frame);

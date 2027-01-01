@@ -71,7 +71,7 @@ const springGeo=()=>{const pts=[];for(let i=0;i<=54;i++){const t=i/54;pts.push(n
 function build(spec,ghost){
   const id=spec.id,root=new T.Group(),body=new T.Group();root.add(body);
   const k=new Kit(),g=new Kit(),f=new Kit();BODY[id](k,g,f);
-  const gm=ghost?new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.2,depthWrite:false,fog:false}):null;
+  const gm=ghost?new T.MeshBasicMaterial({color:'#e8f4ff',transparent:true,opacity:.42,depthWrite:false,fog:false}):null;
   const main=k.mesh(gm||metalMat(),!ghost);body.add(main);
   const lamps=g.mesh(gm||glowMat(),false);if(!ghost){body.add(lamps);if(!f.empty)body.add(f.mesh(metalMat(),false));}
   // the ground pan gets a shallow dark belly so that the springs have something to hang on
