@@ -121,4 +121,9 @@ export const TUNING = Object.freeze({
   hatch: { mass:1140,power:104000,maxSpeed:47,brakeDecel:8.7,launchCap:4.7,wheelbase:2.52,steerMax:.68,cornerGrip:.97,steerRate:6.4,bodyCircles:[1.08,-1.08,0],bodyRadius:.91 },
   coupe: { mass:1380,power:211000,maxSpeed:60,brakeDecel:9.8,launchCap:6.2,wheelbase:2.69,steerMax:.63,cornerGrip:1.10,steerRate:6,bodyCircles:[1.27,-1.27,0],bodyRadius:.96 },
   taxi: { mass:1720,power:129000,maxSpeed:51,brakeDecel:8.2,launchCap:4.3,wheelbase:2.9,steerMax:.67,cornerGrip:.94,steerRate:5.7,bodyCircles:[1.4,-1.4,0],bodyRadius:.96 },
+  // Cars of the traffic that can be borrowed in the city game.
+  sedan: { mass:1520,power:118000,maxSpeed:52,brakeDecel:8.8,launchCap:4.6,wheelbase:2.75,steerMax:.66,cornerGrip:.98,steerRate:5.9,bodyCircles:[1.4,-1.4,0],bodyRadius:.95 },
+  estate: { mass:1600,power:120000,maxSpeed:51,brakeDecel:8.7,launchCap:4.5,wheelbase:2.8,steerMax:.66,cornerGrip:.97,steerRate:5.8,bodyCircles:[1.4,-1.4,0],bodyRadius:.95 },
+  suv: { mass:1820,power:132000,maxSpeed:50,brakeDecel:8.4,launchCap:4.4,wheelbase:2.75,steerMax:.66,cornerGrip:.92,steerRate:5.6,bodyCircles:[1.3,-1.3,0],bodyRadius:.99 },
+  van: { mass:2250,power:105000,maxSpeed:42,brakeDecel:7.8,launchCap:3.5,wheelbase:3.4,steerMax:.7,cornerGrip:.86,steerRate:5,bodyCircles:[1.7,-1.7,0.6,-0.6],bodyRadius:1.02 },
 });
