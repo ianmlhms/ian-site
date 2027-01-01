@@ -81,9 +81,10 @@
   }
 
   /* ---- paint one face */
+  const faceSize = (face) => [Math.max(8, Math.min(MAX_TEX_W, Math.round(face.width * PXM))), Math.max(8, Math.min(MAX_TEX_H, Math.round(Math.max(0.5, face.ymax - face.ymin) * PXM)))];
   function paintFace(face, st, seed, doors) {
     const w = face.width; const h = Math.max(0.5, face.ymax - face.ymin);
-    const px = Math.max(8, Math.min(MAX_TEX_W, Math.round(w * PXM))); const py = Math.max(8, Math.min(MAX_TEX_H, Math.round(h * PXM)));
+    const [px, py] = faceSize(face);
     const sx = px / w; const sy = py / h;
     const c = document.createElement('canvas'); c.width = px; c.height = py;
     const g = c.getContext('2d');
@@ -223,7 +224,7 @@
     };
     const flush = () => {
       // textured faces -> atlas pages (shelf packing, tallest first)
-      const items = faces.filter((f) => f.canvas && f.idx.length).sort((a, b) => b.ph - a.ph);
+      const items = faces.filter((f) => f.idx.length).sort((a, b) => b.ph - a.ph);
       const pages = [];
       const place = (f) => {
         const w = f.pw + 2 * GUTTER; const h = f.ph + 2 * GUTTER;
@@ -243,7 +244,7 @@
         const g = c.getContext('2d');
         const mb = new MB();
         pg.faces.forEach((f) => {
-          const x = f.x + GUTTER; const y = f.y + GUTTER; const cv = f.canvas; const w = f.pw; const h = f.ph;
+          const x = f.x + GUTTER; const y = f.y + GUTTER; const cv = f.paint(); const w = f.pw; const h = f.ph;
           g.drawImage(cv, x, y);
           // edge extrusion: the gutter repeats the border pixels (no bleeding from the neighbours into mip levels / linear filtering)
           g.drawImage(cv, 0, 0, 1, h, x - GUTTER, y, GUTTER, h); g.drawImage(cv, w - 1, 0, 1, h, x + w, y, GUTTER, h);
@@ -287,7 +288,7 @@
       const { tris } = triangulate3(ring);
       if (!tris.length) return;
       const big = face.width >= MIN_FACE && face.ymax - face.ymin >= MIN_FACE;
-      const canvas = big ? paintFace(face, st, (seed += 7) * 31 + wi, doors) : null;
+      const faceSeed = big ? (seed += 7) * 31 + wi : 0;
       const verts = ring.map((p) => {
         const w = world(p[0], p[2]);
         const u = (p[0] * face.hx + p[2] * face.hz - face.pmin) / face.width;
@@ -295,7 +296,7 @@
         const rn = api.rotN ? api.rotN(p[2], face.nx, face.nz) : [face.nx, face.nz];
         return [w.x, w.form + p[1], w.z, rn[0], rn[1], u, v];
       });
-      if (canvas) { batch.atlasFace({ canvas, pw: canvas.width, ph: canvas.height, verts, idx: tris }); return; }
+      if (big) { const [pw, ph] = faceSize(face); batch.atlasFace({ paint: () => paintFace(face, st, faceSeed, doors), pw, ph, verts, idx: tris }); return; }      // painted when it is packed: one face canvas at a time, not hundreds (memory on iPads)
       // a face too small for a texture: plain plaster colour, merged with the others of its colour
       const wallHex = new T.Color(st.wall).getHexString();
       const mb = batch.plainMB('wall|' + wallHex, () => new T.MeshLambertMaterial({ color: new T.Color(st.wall), side: T.DoubleSide }), true);
