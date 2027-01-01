@@ -97,7 +97,6 @@
             else if (q < 0.55) { this.shine2(x, y, w * 0.28, h, 'rgba(232,222,204,0.5)'); }
             else if (q < 0.7) { this.shine2(x + w * 0.72, y, w * 0.28, h, 'rgba(232,222,204,0.5)'); }
           }
-          gD.fillStyle = 'rgba(255,255,255,0.16)'; gD.beginPath(); gD.moveTo(x, y + h * 0.62); gD.lineTo(x + w * 0.58, y); gD.lineTo(x + w, y); gD.lineTo(x, y + h); gD.closePath(); gD.fill();
           if (o.lit !== false) { const lg = gL.createLinearGradient(0, y, 0, y + h); lg.addColorStop(0, '#fff0cc'); lg.addColorStop(1, '#d9a468'); gL.fillStyle = lg; gL.fillRect(x, y, w, h); }
         },
         shine2(x, y, w, h, col) { gD.fillStyle = col; gD.fillRect(x, y, w, h); },
@@ -250,18 +249,18 @@
     cell(0, 2, 31, (P) => { // entrance: glazed door under a canopy
       baseWall(P, 0.97);
       P.wall(10, 18, 108, 7, 0.8); P.shade(10, 25, 108, 6, 0.3);
-      P.acc(28, 30, 70, 98, 0.22); P.glass(32, 34, 28, 94, { tone: 'dark' }); P.glass(64, 34, 30, 94, { tone: 'dark' }); P.acc(61, 34, 3, 94, 0.2);
+      P.acc(28, 30, 70, 98, 0.46); P.glass(32, 34, 28, 94, { tone: 'dark' }); P.glass(64, 34, 30, 94, { tone: 'dark' }); P.acc(61, 34, 3, 94, 0.44);
       P.fix(72, 84, 3, 12, '#b9bcc0'); P.lit(32, 34, 62, 94, '#ffe6b8');
     });
     cell(1, 2, 32, (P) => { // ground floor window above a plinth
       baseWall(P, 0.97);
-      P.acc(18, 24, 92, 74, 0.2); P.glass(21, 27, 86, 68, { tone: 'dark' }); P.acc(62, 27, 3, 68, 0.2);
+      P.acc(18, 24, 92, 74, 0.44); P.glass(21, 27, 86, 68, { tone: 'dark' }); P.acc(62, 27, 3, 68, 0.44);
       P.wall(14, 98, 100, 6, 0.8); P.shade(14, 104, 100, 5, 0.3);
     });
     cell(2, 2, 33, (P) => { // modern shop front
       baseWall(P, 0.97);
       P.wall(0, 6, 128, 20, 0.86); P.fix(10, 10, 108, 12, '#2c3034'); for (let i = 0; i < 5; i++) P.fix(18 + i * 20, 13, 12, 6, '#eceae2');
-      P.acc(6, 32, 116, 90, 0.2); P.glass(9, 35, 110, 84, { tone: 'dark', curtain: false }); P.acc(63, 35, 2.5, 84, 0.2);
+      P.acc(6, 32, 116, 90, 0.44); P.glass(9, 35, 110, 84, { tone: 'dark', curtain: false }); P.acc(63, 35, 2.5, 84, 0.44);
       P.lit(9, 35, 110, 84, '#ffe6b8');
     });
     cell(3, 2, 34, (P) => { // garage door
@@ -270,23 +269,23 @@
     });
     cell(4, 2, 35, (P) => { // upper floor: tall dark-framed window
       baseWall(P, 0.97);
-      P.acc(26, 14, 76, 92, 0.2); P.glass(30, 18, 68, 84, { tone: 'dark' }); P.acc(63, 18, 2.5, 84, 0.2);
+      P.acc(26, 14, 76, 92, 0.44); P.glass(30, 18, 68, 84, { tone: 'dark' }); P.acc(63, 18, 2.5, 84, 0.44);
       P.shade(30, 18, 68, 5, 0.3); P.wall(24, 106, 80, 5, 0.9); P.shade(24, 111, 80, 3, 0.25);
     });
     cell(5, 2, 36, (P) => { // balcony with glass railing
       baseWall(P, 0.97);
-      P.acc(30, 8, 68, 84, 0.2); P.glass(34, 12, 60, 76, { tone: 'dark' }); P.acc(63, 12, 2.5, 76, 0.2);
+      P.acc(30, 8, 68, 84, 0.44); P.glass(34, 12, 60, 76, { tone: 'dark' }); P.acc(63, 12, 2.5, 76, 0.44);
       P.wall(6, 92, 116, 9, 0.85); P.shade(6, 101, 116, 8, 0.3);
       P.glass(6, 64, 116, 28, { tone: 'light', curtain: false, lit: false }); P.fix(6, 62, 116, 2.4, '#454a50');
     });
     cell(6, 2, 37, (P) => { // window with a dark cladding panel
       baseWall(P, 0.97);
-      P.acc(0, 0, 40, 128, 0.42); for (let x = 5; x < 40; x += 7) P.shade(x, 0, 1.2, 128, 0.25);
-      P.acc(54, 16, 62, 80, 0.2); P.glass(57, 19, 56, 74, { tone: 'dark' }); P.shade(57, 19, 56, 5, 0.3);
+      P.acc(0, 0, 40, 128, 0.72); for (let x = 5; x < 40; x += 7) P.shade(x, 0, 1.2, 128, 0.25);
+      P.acc(54, 16, 62, 80, 0.44); P.glass(57, 19, 56, 74, { tone: 'dark' }); P.shade(57, 19, 56, 5, 0.3);
     });
     cell(7, 2, 38, (P) => { // slit window
       baseWall(P, 0.97);
-      P.acc(54, 14, 20, 96, 0.2); P.glass(56, 16, 16, 92, { tone: 'dark' });
+      P.acc(54, 14, 20, 96, 0.44); P.glass(56, 16, 16, 92, { tone: 'dark' });
     });
 
     /* ---------------------------------------------------------------- 3 house (suburb) */
@@ -446,7 +445,7 @@
    * per vertex  aTex  = (u [bays] | roof: metres along the contour, h [m above the wall base] | roof: metres down the slope, typology (0-7) | 90+ special | 100+ roof material, accent + seed)
    *             aTex2 = (floor height, ground floor height, number of upper storeys under the eaves, mode bits)
    * mode bits: gMode (2 bits: 0 dwelling, 1 shop front, 2 blank) + 4 * shop type (3 bits) + 32 * blind + 64 * awning accent (4 bits) + 1024 * overlay (0 plaster, 1 brick, 2 ashlar) */
-  const SHADER_KEY = 'lt-facade-v2';
+  const SHADER_KEY = 'lt-facade-v3';
   function makeMaterial(T, atlasTex, quality) {
     const mat = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true, emissive: new T.Color('#ffffff'), emissiveIntensity: 0 });
     const accC = ACCENTS.map((h) => { const c = new T.Color(h); return new T.Vector3(c.r, c.g, c.b); });
@@ -471,9 +470,10 @@
           '  return mix(mix(lhash(i), lhash(i + vec2(1.0, 0.0)), f.x), mix(lhash(i + vec2(0.0, 1.0)), lhash(i + vec2(1.0, 1.0)), f.x), f.y); }',
         ].join('\n'))
         .replace('#include <color_fragment>', FRAG_BODY)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= gLitC * uNight * 0.8;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= gLitC * uNight * 0.8;\n#include <emissivemap_fragment>');
     };
     mat.customProgramCacheKey = () => SHADER_KEY + quality;
+    TS.paint.tools(mat);
     return { mat, uniforms };
   }
 
@@ -603,11 +603,32 @@
         fade = smoothstep(0.011, 0.03, L);
         dc = textureGrad(uAtlas, atl, gx, gy2).rgb;
         mk = textureGrad(uMask, atl, gx, gy2).rgb;
+        #ifdef PAINT_ON
+        // panes lie behind the wall and mirror the sky: the same look goes on to the pane, how far that is on the wall comes from the screen derivatives
+        float pane = mk.b * (1.0 - fade);
+        if (pane > 0.02) {
+          vec3 pn = normalize(vPn); if (dot(pn, vPw - cameraPosition) > 0.0) pn = -pn;
+          vec3 look = normalize(vPw - cameraPosition);
+          vec3 into = look / max(0.25, -dot(look, pn)); into = (into - pn * dot(into, pn)) * (typR > 3.5 && typR < 5.5 ? 0.1 : 0.2);
+          vec3 px = dFdx(vPw); vec3 py = dFdy(vPw); float xx = dot(px, px); float yy = dot(py, py); float xy = dot(px, py); float det = xx * yy - xy * xy;
+          float still = 1.0;
+          if (det > 1e-12) {
+            float ix = dot(into, px); float iy = dot(into, py); float sx = (ix * yy - iy * xy) / det; float sy = (iy * xx - ix * xy) / det;
+            vec2 in2 = vec2(fract(bayU) + dFdx(bayU) * sx + dFdy(bayU) * sy, rowY + (dFdx(hh) * sx + dFdy(hh) * sy) / rowH);
+            vec2 atl2 = vec2((cellIx + clamp(in2.x, 0.01, 0.99)) * 0.125, 1.0 - (typR + 1.0 - clamp(in2.y, 0.01, 0.99)) * 0.125);
+            vec3 back = textureGrad(uAtlas, atl2, gx, gy2).rgb; still = textureGrad(uMask, atl2, gx, gy2).b;
+            dc = mix(dc, back * mix(0.3, 0.6, still), pane);
+          }
+          gPane = paintMirror(look, pn) * pane * mix(0.25, 1.0, still);
+        }
+        #endif
         vec3 lc = uNight > 0.001 ? textureGrad(uAtlasLit, atl, gx, gy2).rgb : vec3(0.0);
         float lt = lhash(vec2(bx * 1.7 + seed * 13.0, fi + 4.1 + inG * 7.0));
         float thr = shopRow > 0.5 ? 0.92 : (typR > 3.5 && typR < 4.5 ? 0.5 : 0.42);
         float warm = step(0.82, lhash(vec2(bx + 3.0, fi * 2.0 + seed * 9.0)));
-        gLitC = lc * step(lt, thr) * mix(vec3(1.0, 0.84, 0.58), vec3(0.78, 0.9, 1.0), warm) * (0.8 + 0.4 * lhash(vec2(bx, fi + 9.0)));
+        gLitC = lc * step(lt, thr) * mix(vec3(1.0, 0.8, 0.5), vec3(0.82, 0.92, 1.0), warm) * (0.3 + 0.6 * lhash(vec2(bx, fi + 9.0)));
+        // a lit room is brighter under its ceiling, has darker things in it, and the frames stay dark
+        gLitC *= mk.b * (0.5 + 0.5 * rowY) * (0.62 + 0.38 * lnoise(vec2(bayU * 5.0, hh * 1.3) + seed * 31.0));
         // glass varies a little from window to window
         dc *= 1.0 + mk.b * (lhash(vec2(bx * 3.1 + 0.7, fi + seed * 5.0)) - 0.5) * 0.35;
       }
@@ -644,6 +665,9 @@
       float dirt = mix(0.74, 1.0, smoothstep(-0.2, 1.7, hh));
       float mott = 0.94 + 0.1 * lnoise(vec2(xm * 0.8, hh * 0.45) + seed * 40.0);
       alb *= mix(1.0, dirt * mott, 0.9);
+      #ifdef PAINT_ON
+      alb *= mix(vec3(1.0), paintTone(vec2(xm + seed * 50.0, hh), false), mw);
+      #endif
       // plinth
       alb *= mix(1.0, 0.72, (1.0 - smoothstep(0.0, 0.06, abs(hh - 0.25) - 0.25)) * step(0.0, hh + 0.5));
       // far away: fade the cell pattern into the typology's average colour
@@ -710,7 +734,7 @@
         P(['#d6c9ab', '#cbbe9f', '#c0b59c']),                                                                                                                                 // church
       ],
       bright: P(['#d9894e', '#e3c04a', '#dba8b0', '#e2b48a', '#d6b84c', '#e8a070', '#cfd7a6', '#c9a9c0']),
-      dark: P(['#8d7b6d', '#7f6e62', '#757b82', '#a09282']),
+      dark: P(['#a8937f', '#9a8672', '#8d949b', '#b3a48f']),
       brick: P(['#a65a45', '#9a5240', '#b3694f', '#8f4c3a', '#a9654c']),
       slate: P(['#626972', '#596069', '#6c737c', '#555c65', '#666d76']),
       clay: P(['#8f4b36', '#7f4130', '#9b563a', '#74392c', '#a45f40']),

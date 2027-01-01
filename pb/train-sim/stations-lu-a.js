@@ -100,7 +100,7 @@
     };
   }
   const SAND = '#c1b08d';
-  function archWindow(c, x, y, ww, hh, glass) {
+  function archWindow(c, x, y, ww, hh) {
     // round-arched window with a stone surround
     const r = ww / 2;
     c.fillStyle = '#b39c74';
@@ -111,16 +111,7 @@
     c.lineTo(x + ww + 5, y + hh);
     c.closePath();
     c.fill();
-    c.fillStyle = glass || '#3b4650';
-    c.beginPath();
-    c.moveTo(x, y + hh);
-    c.lineTo(x, y + r);
-    c.arc(x + r, y + r, r, Math.PI, 0);
-    c.lineTo(x + ww, y + hh);
-    c.closePath();
-    c.fill();
-    c.fillStyle = 'rgba(190,210,225,0.28)';
-    c.fillRect(x + 3, y + r, ww - 6, hh - r - 3);
+    window.TS.paint.pane(c, x, y, ww, hh, seeded(Math.round(x * 7 + y)), true);
     c.fillStyle = '#e9e3d3';
     c.fillRect(x + r - 1.5, y + 2, 3, hh - 2);
     c.fillRect(x, y + hh * 0.5, ww, 3);
@@ -151,7 +142,7 @@
     c.beginPath();
     c.ellipse(w / 2, 52, 17, 20, 0, 0, 6.3);
     c.fill();
-    c.fillStyle = '#3b4650';
+    c.fillStyle = window.TS.paint.GLASS;
     c.beginPath();
     c.ellipse(w / 2, 52, 12, 15, 0, 0, 6.3);
     c.fill();
@@ -169,13 +160,13 @@
     c.fillStyle = '#bda885';
     c.fillRect(0, 10, w, 12);
     const top = h - 26 - 116;
-    archWindow(c, 34, top, 56, 116, '#2b3036');
-    archWindow(c, w - 90, top + 22, 56, 94, '#3b4650');
+    archWindow(c, 34, top, 56, 116);
+    archWindow(c, w - 90, top + 22, 56, 94);
     // small square windows on the upper floor
     [48, w - 80].forEach((x) => {
       c.fillStyle = '#b39c74';
       c.fillRect(x - 5, 70, 42, 62);
-      c.fillStyle = '#3b4650';
+      c.fillStyle = window.TS.paint.GLASS;
       c.fillRect(x, 75, 32, 52);
       c.fillStyle = '#e4dcc6';
       c.fillRect(x + 14, 75, 4, 52);
@@ -698,16 +689,14 @@
   // facade tile: one bay (BAYW m wide) x `floors` floors; windows with trim, optional arched ground floor, plinth, cornice
   function facadeTile(c, w, h, cfg) {
     const rnd = seeded(cfg.seed || 7);
-    c.fillStyle = cfg.wall;
-    c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 700; i++) {
-      const v = Math.floor(rnd() * 60);
-      c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '255,250,235' : '60,50,40') + ',' + (v / 600).toFixed(3) + ')';
-      c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);
-    }
-    if (cfg.coursing) {
-      c.fillStyle = 'rgba(70,56,36,0.22)';
-      for (let y = 0; y < h; y += 12) c.fillRect(0, y, w, 1);
+    if (cfg.coursing) window.TS.paint.masonry(c, w, h, cfg.wall, 13, rnd);
+    else {
+      c.fillStyle = cfg.wall;
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 700; i++) {
+        c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '255,250,235' : '60,50,40') + ',' + (rnd() * 0.08).toFixed(3) + ')';
+        c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);
+      }
     }
     const fl = cfg.floors;
     const fh = h / fl;
@@ -727,17 +716,7 @@
         c.lineTo(wx + ww + 5, wy + wh);
         c.fill();
       } else c.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
-      c.fillStyle = cfg.glass || '#4a5a68';
-      if (ground && cfg.arch) {
-        c.beginPath();
-        c.moveTo(wx, wy + wh);
-        c.lineTo(wx, wy + ww / 2);
-        c.arc(w / 2, wy + ww / 2, ww / 2, Math.PI, 0);
-        c.lineTo(wx + ww, wy + wh);
-        c.fill();
-      } else c.fillRect(wx, wy, ww, wh);
-      c.fillStyle = 'rgba(210,225,235,0.22)';
-      c.fillRect(wx + 2, wy + wh * 0.45, ww - 4, wh * 0.5);
+      window.TS.paint.pane(c, wx, wy, ww, wh, rnd, ground && cfg.arch);
       c.fillStyle = cfg.frame || '#ece6d6';
       c.fillRect(wx + ww / 2 - 1.5, wy, 3, wh);
       c.fillRect(wx, wy + wh * 0.38, ww, 3);
@@ -758,6 +737,7 @@
       c.fillStyle = cfg.plinth;
       c.fillRect(0, h - h * 0.07, w, h * 0.07);
     }
+    const eave = c.createLinearGradient(0, 0, 0, fh * 0.2); eave.addColorStop(0, 'rgba(24,20,14,0.4)'); eave.addColorStop(1, 'rgba(24,20,14,0)'); c.fillStyle = eave; c.fillRect(0, 0, w, fh * 0.2);
     c.fillStyle = cfg.band || 'rgba(60,50,40,0.28)';
     for (let f = 1; f < fl; f++) c.fillRect(0, f * fh - 3, w, 5);
   }
@@ -961,7 +941,8 @@
   // CFL blue totem (information pylon) and blue 'Voie' board
   function totem(k, lat, z) {
     k.box(k.vc, lat, k.H + 1.2, z, 0.5, 2.4, 0.3, k.col('#1d4f94'));
-    k.box(k.vc, lat, k.H + 1.6, z, 0.4, 0.9, 0.32, k.col('#0f2547'));
+    const b = k.sets.get('infoscreen', k.helpers.infoScreen);
+    [-1, 1].forEach((d) => k.helpers.textQuad(b, [k.pf(lat), k.H + 1.55, z + d * 0.156], 0.44, 0.88, [0, 0, d], [d, 0, 0], [0, 1, 0], k.helpers.INFO_UV.screen));
     k.box(k.vc, lat, k.H + 2.35, z, 0.5, 0.12, 0.34, k.col('#b4232b'));
   }
   function voieBoard(k, label, lat, z, y) {
@@ -1121,7 +1102,7 @@
   }
 
   /* ---------------------------------------------------------------- the small stations */
-  const SANDSTONE = { wall: '#c9b88e', trim: '#e2d8bc', frame: '#6b4a34', glass: '#3f4d58', arch: true, coursing: true, shutter: null };
+  const SANDSTONE = { wall: '#c9b88e', trim: '#e2d8bc', frame: '#6b4a34', arch: true, coursing: true, shutter: null };
 
   // Hollerich: pale sage-cream two-storey building with arched ground-floor windows, hipped slate roof; small red booth, glazed stair
   // canopy (dark-red frame) to the underpass, black technical cube; several tracks and a yard beside the line
@@ -1129,7 +1110,7 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'grey');
-    building(k, { lat0: BACK + 3.2, lat1: BACK + 12.6, z0: 6, z1: 34, floors: 2, floorH: 3.7, cfg: { wall: '#d2d9bd', trim: '#efe2c4', frame: '#efe9d6', glass: '#5a4038', arch: true, ww: 0.4, band: 'rgba(214,160,140,0.55)', plinth: '#c8a98c', seed: 4 }, trim: '#e9d4b4', roof: { type: 'hip', h: 3.2, col: '#444b54', chimney: [14, 26] } });
+    building(k, { lat0: BACK + 3.2, lat1: BACK + 12.6, z0: 6, z1: 34, floors: 2, floorH: 3.7, cfg: { wall: '#d2d9bd', trim: '#efe2c4', frame: '#efe9d6', arch: true, ww: 0.4, band: 'rgba(214,160,140,0.55)', plinth: '#c8a98c', seed: 4 }, trim: '#e9d4b4', roof: { type: 'hip', h: 3.2, col: '#444b54', chimney: [14, 26] } });
     // black technical cube: charcoal body (never a pure-black void), pale roof cap, service door and vent on the platform face
     k.box(k.vc, BACK + 4.5, 2.0, 46, 3.6, 4.2, 4.2, k.col('#2b2f34'));
     k.box(k.vc, BACK + 4.5, 4.28, 46, 3.9, 0.22, 4.5, k.col('#6a7076'));
@@ -1146,8 +1127,8 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'brick');
-    building(k, { lat0: BACK + 2.4, lat1: BACK + 10.4, z0: -12, z1: 10, floors: 2, floorH: 3.6, cfg: { wall: '#dcd8bd', trim: '#efe6c2', frame: '#7a5232', glass: '#4b4c4e', arch: true, ww: 0.3, wh: 0.5, plinth: '#c4bfa6', seed: 9 }, roof: { type: 'gable', h: 3.4, col: '#4a4b50', chimney: [-6, 6] } });
-    building(k, { lat0: BACK + 2.4, lat1: BACK + 7.4, z0: 10, z1: 18, floors: 1, floorH: 3.6, cfg: { wall: '#dcd8bd', trim: '#efe6c2', frame: '#7a5232', glass: '#4b4c4e', arch: true, ww: 0.3, plinth: '#c4bfa6' }, roof: { type: 'hip', h: 2.0, col: '#4a4b50' } });
+    building(k, { lat0: BACK + 2.4, lat1: BACK + 10.4, z0: -12, z1: 10, floors: 2, floorH: 3.6, cfg: { wall: '#dcd8bd', trim: '#efe6c2', frame: '#7a5232', arch: true, ww: 0.3, wh: 0.5, plinth: '#c4bfa6', seed: 9 }, roof: { type: 'gable', h: 3.4, col: '#4a4b50', chimney: [-6, 6] } });
+    building(k, { lat0: BACK + 2.4, lat1: BACK + 7.4, z0: 10, z1: 18, floors: 1, floorH: 3.6, cfg: { wall: '#dcd8bd', trim: '#efe6c2', frame: '#7a5232', arch: true, ww: 0.3, plinth: '#c4bfa6' }, roof: { type: 'hip', h: 2.0, col: '#4a4b50' } });
     // long low glazed shelter (concrete frame, band of windows), flat roof
     k.box(k.vc, k.edge + 4.2, k.H + 1.35, -34, 2.3, 2.7, 15, k.col('#bfc1be'));
     k.box(k.vc, k.edge + 3.0, k.H + 1.65, -34, 0.08, 1.0, 13.6, k.col('#2f3b45'));
@@ -1167,7 +1148,7 @@
     const zr = api.track && api.track.reverse ? -1 : 1;
     const DZ = 22;
     const zs = (a, b) => ({ z0: Math.min(zr * (a + DZ), zr * (b + DZ)), z1: Math.max(zr * (a + DZ), zr * (b + DZ)) });
-    const cfg = { wall: '#e4d9a4', trim: '#f2eee0', frame: '#f2eee0', glass: '#4e3a3e', arch: false, ww: 0.36, wh: 0.52, plinth: '#cdbf86', frameOuter: false, seed: 14, band: 'rgba(120,100,60,0.25)' };
+    const cfg = { wall: '#e4d9a4', trim: '#f2eee0', frame: '#f2eee0', arch: false, ww: 0.36, wh: 0.52, plinth: '#cdbf86', frameOuter: false, seed: 14, band: 'rgba(120,100,60,0.25)' };
     building(k, Object.assign({ lat0: BACK + 3.4, lat1: BACK + 11.6, floors: 2, floorH: 3.5, cfg, trim: '#f0ead6', roof: { type: 'gable', h: 2.6, col: '#5a5f66', chimney: [-20 + DZ, 4 + DZ, 18 + DZ] } }, zs(-34, 26)));
     tower(k, BACK + 5.2, zr * (-4 + DZ), 5.4, -0.55, 11.5, 3.6, cfg, '#3f444b', true);
     canopy(k, { lat0: BACK + 3.2, lat1: k.edge + 1.4, hIn: 4.9, hOut: 4.0, z0: Math.min(zr * -28, zr * 60), z1: Math.max(zr * -28, zr * 60), colLat: k.edge + 3.9, col: MAROON, roof: '#bfc6c6', fascia: '#6f1f2c', spacing: 6, colSize: 0.2, lights: true });
@@ -1187,7 +1168,7 @@
        authored version are dropped: the LOD2 buildings of the station patch are the real ones.  A reversed service sees the hall mirrored in z. */
     const zr = api.track && api.track.reverse ? -1 : 1;
     const zs = (a, b) => ({ z0: Math.min(zr * a, zr * b), z1: Math.max(zr * a, zr * b) });
-    building(k, Object.assign({ lat0: BACK + 2.4, lat1: BACK + 14, floors: 2, floorH: 4.2, cfg: { wall: '#43474d', trim: '#c9672b', frame: '#23272b', glass: '#6d90a4', arch: false, ww: 0.78, wh: 0.58, plinth: '#2f3236', seed: 22, band: 'rgba(201,103,43,0.9)' }, trim: '#2f3236', roof: { type: 'flat', col: '#7d8286' } }, zs(-92, -42)));
+    building(k, Object.assign({ lat0: BACK + 2.4, lat1: BACK + 14, floors: 2, floorH: 4.2, cfg: { wall: '#45484b', trim: '#c9672b', frame: '#23272b', arch: false, ww: 0.78, wh: 0.58, plinth: '#2f3236', seed: 22, band: 'rgba(201,103,43,0.9)' }, trim: '#2f3236', roof: { type: 'flat', col: '#7d8286' } }, zs(-92, -42)));
     k.box(k.vc, BACK + 2.35, 4.4, zr * -41.6, 0.4, 9.2, 0.7, k.col('#d6762a'));
     k.box(k.vc, BACK + 2.35, 4.4, zr * -92.4, 0.4, 9.2, 0.7, k.col('#d6762a'));
     canopy(k, { lat0: BACK + 0.2, lat1: k.edge + 1.2, hIn: 5.4, hOut: 4.5, z0: -96, z1: 96, colLat: k.edge + 4.8, col: '#4a413b', roof: '#d9dcde', fascia: '#5b4b43', spacing: 8, colSize: 0.24, lights: true });
@@ -1216,7 +1197,7 @@
     sphere(k, k.vc, BACK + 3.5, 5.2, zr * 70, 7.2, 3.6, 13, k.col('#ecebe6'), 18);
     sphere(k, k.vc, BACK + 3.5, 4.4, zr * 70, 7.4, 2.0, 13.2, k.col('#5d8195'), 18);
     k.box(k.vc, BACK + 3.5, 1.1, zr * 70, 3.6, 4.0, 8, k.col('#d9d8d2'));
-    building(k, { lat0: BACK + 14, lat1: BACK + 24, z0: -60, z1: 40, floors: 4, floorH: 3.4, cfg: { wall: '#9a4b33', trim: '#c9a090', frame: '#2c2e30', glass: '#3f4c58', arch: false, ww: 0.5, wh: 0.46, seed: 51, band: 'rgba(60,30,20,0.35)' }, roof: { type: 'flat', col: '#767b7f' } });
+    building(k, { lat0: BACK + 14, lat1: BACK + 24, z0: -60, z1: 40, floors: 4, floorH: 3.4, cfg: { wall: '#9a4b33', trim: '#c9a090', frame: '#2c2e30', arch: false, ww: 0.5, wh: 0.46, seed: 51, band: 'rgba(60,30,20,0.35)' }, roof: { type: 'flat', col: '#767b7f' } });
     furnish(k, { totems: [10], voie: [['Voie 1', -50], ['Voie 1', 50]], benches: [-40, 0, 40], bins: [24] });
     yardTracks(k, [-4.5, -9, -13.5], k.zB - 40, k.zA + 40);
   }
@@ -1234,7 +1215,7 @@
     k.box(k.vc, BACK + 0.6, hT + 0.55, 0, 0.7, 0.2, 128, k.col('#a99f88'));
     for (let z = -63; z <= 63; z += 3) k.box(k.vc, BACK + 0.6, hT + 0.55, z, 0.05, 1.1, 0.05, k.col('#5a6066'));
     k.box(k.vc, BACK + 0.6, hT + 1.1, 0, 0.04, 0.05, 128, k.col('#5a6066'));
-    building(k, { lat0: BACK + 4, lat1: BACK + 13, z0: -20, z1: 20, baseY: hT, floors: 3, floorH: 3.4, cfg: { wall: '#dcc27c', trim: '#eee4c6', frame: '#f0ead8', glass: '#4a4a50', arch: false, ww: 0.36, seed: 61, plinth: '#c7ae6a' }, trim: '#b9a05c', roof: { type: 'hip', h: 4.6, col: '#5c4a42', chimney: [-10, 8] } });
+    building(k, { lat0: BACK + 4, lat1: BACK + 13, z0: -20, z1: 20, baseY: hT, floors: 3, floorH: 3.4, cfg: { wall: '#dcc27c', trim: '#eee4c6', frame: '#f0ead8', arch: false, ww: 0.36, seed: 61, plinth: '#c7ae6a' }, trim: '#b9a05c', roof: { type: 'hip', h: 4.6, col: '#5c4a42', chimney: [-10, 8] } });
     dormers(k, BACK + 5.2, -16, 16, hT + 0.55 + 3 * 3.4 + 1.6, -1, 5.5, '#dcc27c', '#5c4a42');
     shelter(k, k.edge + 3.1, 0, 12, 2.4, '#8a1f33', true);
     k.box(k.vc, k.edge + 3.2, k.H + 1.3, -40, 3.0, 2.6, 3.4, k.col('#15181b'));
@@ -1254,7 +1235,7 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'grey');
-    const cfg = { wall: '#c3ad82', trim: '#e0d3b4', frame: '#6b2a2a', glass: '#3d3f44', arch: true, ww: 0.4, coursing: true, plinth: '#a8946a', seed: 71 };
+    const cfg = { wall: '#c3ad82', trim: '#e0d3b4', frame: '#6b2a2a', arch: true, ww: 0.4, coursing: true, plinth: '#a8946a', seed: 71 };
     building(k, { lat0: BACK + 3.2, lat1: BACK + 11.2, z0: -4, z1: 28, floors: 2, floorH: 3.9, cfg, trim: '#d4c49c', roof: { type: 'hip', h: 3.6, col: '#434a52', chimney: [4, 20] } });
     tower(k, BACK + 5.4, -9, 5.2, -0.55, 12.5, 4.2, cfg, '#434a52', false);
     building(k, { lat0: BACK + 3.2, lat1: BACK + 9.2, z0: 28, z1: 60, floors: 1, floorH: 5.0, cfg: Object.assign({}, cfg, { ww: 0.5 }), trim: '#d4c49c', roof: { type: 'gable', h: 2.4, col: '#434a52' } });
@@ -1273,7 +1254,7 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'slab');
-    building(k, { lat0: BACK + 5, lat1: BACK + 13.5, z0: -62, z1: -22, floors: 2, floorH: 3.7, cfg: { wall: '#e9e0b0', trim: '#c9b27a', frame: '#e8e2cf', glass: '#3d3a38', arch: false, ww: 0.34, frameOuter: false, plinth: '#c8b88a', seed: 81, coursing: false }, trim: '#c9b27a', roof: { type: 'hip', h: 3.2, col: '#5e5148', chimney: [-52, -32] } });
+    building(k, { lat0: BACK + 5, lat1: BACK + 13.5, z0: -62, z1: -22, floors: 2, floorH: 3.7, cfg: { wall: '#e9e0b0', trim: '#c9b27a', frame: '#e8e2cf', arch: false, ww: 0.34, frameOuter: false, plinth: '#c8b88a', seed: 81, coursing: false }, trim: '#c9b27a', roof: { type: 'hip', h: 3.2, col: '#5e5148', chimney: [-52, -32] } });
     canopy(k, { lat0: BACK + 0.4, lat1: k.edge + 1.3, hIn: 5.3, hOut: 4.6, z0: -100, z1: 100, colLat: k.edge + 4.4, col: '#2b3035', roof: '#4b5157', fascia: '#22272b', spacing: 9, colSize: 0.18, lights: true });
     const op = otherPlatform(k, { width: 6, variant: 'slab', shelter: false });
     canopy(k, { lat0: op.e1 + 0.4, lat1: op.e0 - 1.0, hIn: 5.0, hOut: 4.5, z0: -90, z1: 90, colLat: (op.e0 + op.e1) / 2, col: '#2b3035', roof: '#4b5157', fascia: '#22272b', spacing: 9, colSize: 0.18 });
@@ -1329,18 +1310,7 @@
     const h = (v1 - v0) * M;
     c.fillStyle = 'rgba(30,30,34,0.5)';
     c.fillRect(x - 2, y - 2, w + 4, h + 4);
-    c.fillStyle = o.glass || '#3a424b';
-    c.fillRect(x, y, w, h);
-    const g = c.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0, 'rgba(200,214,230,0.55)');
-    g.addColorStop(0.55, 'rgba(190,205,222,0.12)');
-    g.addColorStop(1, 'rgba(130,150,175,0.38)');
-    c.fillStyle = g;
-    c.fillRect(x, y, w, h);
-    if (o.inside) {
-      c.fillStyle = 'rgba(15,15,18,0.45)';
-      c.fillRect(x, y + h * 0.55, w, h * 0.45);
-    }
+    window.TS.paint.pane(c, x, y, w, h, seeded(Math.round(x * 13 + y)));
     c.fillStyle = o.frame || BT_RED;
     const fw = o.fw || 4;
     c.fillRect(x, y, w, fw);
@@ -1836,14 +1806,11 @@
 
   // a few parked cars on the forecourt (body + cabin boxes, nose towards the track)
   function btCars(k) {
-    const { vc, col, H, glass } = k;
+    const { col, H, helpers, sets, M, pf } = k;
     const list = [[12.5, 9.0, '#2c4f86'], [15.1, 9.0, '#c9ccd0'], [17.7, 9.2, '#1f2326'], [20.3, 9.0, '#e4e5e6'], [23.0, 9.0, '#8d9196']];
     list.forEach(([u, lat, hex]) => {
       const z = btZ(k, u);
-      k.box(vc, lat, H + 0.62, z, 4.2, 0.62, 1.78, col(hex));
-      k.box(vc, lat + 0.2, H + 1.12, z, 2.2, 0.5, 1.6, col(hex));
-      k.box(glass, lat + 0.2, H + 1.12, z, 2.22, 0.34, 1.62, k.WHITE);
-      k.box(vc, lat, H + 0.22, z, 3.6, 0.3, 1.6, col('#1a1a1c'));
+      helpers.parkedCar(sets.get('steel', M.steel), pf(lat), H, z, pf(1) > 0 ? Math.PI : 0, col(hex));
     });
   }
 
@@ -2120,7 +2087,7 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'brick');
-    const cfg = { wall: '#919fae', trim: '#eceae4', frame: MAROON, glass: '#463b3f', arch: false, ww: 0.34, wh: 0.52, frameOuter: true, plinth: '#7d8998', seed: 101 };
+    const cfg = { wall: '#9aa0a6', trim: '#eceae4', frame: MAROON, arch: false, ww: 0.34, wh: 0.52, frameOuter: true, plinth: '#7d8998', seed: 101 };
     building(k, { lat0: BACK + 3.2, lat1: BACK + 11.6, z0: -6, z1: 20, floors: 2, floorH: 3.6, cfg, trim: '#eceae4', roof: { type: 'hip', h: 3.0, col: '#4a4f57', chimney: [2, 12] } });
     building(k, { lat0: BACK + 3.2, lat1: BACK + 8.2, z0: 20, z1: 28, floors: 1, floorH: 3.4, cfg, roof: { type: 'hip', h: 1.6, col: '#4a4f57' } });
     shelter(k, k.edge + 3.2, -30, 12, 2.4, MAROON, true);
@@ -2136,7 +2103,7 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'grey');
-    const cfg = { wall: '#efe4bd', trim: '#f0e9cc', frame: '#f0ead8', glass: '#4b4b4f', arch: true, ww: 0.3, wh: 0.46, plinth: '#c9bb87', seed: 111 };
+    const cfg = { wall: '#efe4bd', trim: '#f0e9cc', frame: '#f0ead8', arch: true, ww: 0.3, wh: 0.46, plinth: '#c9bb87', seed: 111 };
     building(k, { lat0: BACK + 2.4, lat1: BACK + 9.4, z0: -5.5, z1: 4.5, floors: 2, floorH: 4.0, cfg, trim: '#dcd2a4', roof: { type: 'pent', h: 1.2, col: '#5b5048' } });
     building(k, { lat0: BACK + 2.4, lat1: BACK + 6.4, z0: -13, z1: -5, floors: 1, floorH: 3.0, cfg, roof: { type: 'pent', h: 0.6, col: '#5b5048' } });
     shelter(k, k.edge + 3.0, -26, 7, 2.2, '#7a2230', true);
@@ -2150,9 +2117,9 @@
     const k = kit(api);
     const BACK = k.edge + k.W;
     platformSurface(k, 'slab');
-    building(k, { lat0: k.edge + 2.6, lat1: BACK + 0.3, z0: -22, z1: 4, floors: 1, floorH: 3.2, cfg: { wall: '#dfe2e3', trim: '#b4232b', frame: '#2c3136', glass: '#41505b', arch: false, ww: 0.86, wh: 0.58, floorH: 3.2, plinth: '#a4a8aa', seed: 121, band: '#b4232b' }, trim: '#b4232b', roof: { type: 'flat', col: '#8d9296' } });
+    building(k, { lat0: k.edge + 2.6, lat1: BACK + 0.3, z0: -22, z1: 4, floors: 1, floorH: 3.2, cfg: { wall: '#dfe2e3', trim: '#b4232b', frame: '#2c3136', arch: false, ww: 0.86, wh: 0.58, floorH: 3.2, plinth: '#a4a8aa', seed: 121, band: '#b4232b' }, trim: '#b4232b', roof: { type: 'flat', col: '#8d9296' } });
     k.box(k.vc, k.edge + 2.6, 3.65, -9, 0.1, 0.45, 26, k.col('#b4232b'));
-    building(k, { lat0: BACK + 4, lat1: BACK + 11, z0: 22, z1: 36, floors: 2, floorH: 3.3, cfg: { wall: '#e4dcc2', trim: '#f0ead8', frame: '#f0ead8', glass: '#46484c', ww: 0.36, plinth: '#c9bda0', seed: 131 }, roof: { type: 'gable', h: 3.2, col: '#50555c' } });
+    building(k, { lat0: BACK + 4, lat1: BACK + 11, z0: 22, z1: 36, floors: 2, floorH: 3.3, cfg: { wall: '#e4dcc2', trim: '#f0ead8', frame: '#f0ead8', ww: 0.36, plinth: '#c9bda0', seed: 131 }, roof: { type: 'gable', h: 3.2, col: '#50555c' } });
     // grain silos (corrugated silver) on a pale mill block
     const siloC = k.col('#bcc2c6');
     [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [2, 1]].forEach(([i, j]) => {

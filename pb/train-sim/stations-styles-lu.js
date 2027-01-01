@@ -90,7 +90,7 @@
    * Grande vitesse, Hall Gare centrale).  Yellow-ochre sandstone building (1907-1913), arched windows, mansard slate roofs, the clock tower with its
    * green copper spire; the real LOD2 model (667 roof faces) gives the volumes. */
   const GC_WING_X = -5.2;            // real platform-side wall of the wings (patch x; the track axis is 0, the platform edge 1.7 m left of it)
-  const GC_CANOPY_EDGE_X = -2.0;     // LOD2 canopy fascia plane (x -2.5 / -2.4)
+  const GC_CANOPY_EDGE_X = -3.0;     // LOD2 canopy fascia plane: x -2.6 to -2.4, everything nearer to the track than this is fascia
   const GC_CANOPY_MIN_X = -10.9;     // faces of the wings only (the hall front at x -10.1 rises above 6.5 m)
   const GC_CANOPY_MAX_Y = 6.5;
   const GC_COLUMN_X = -2.95;

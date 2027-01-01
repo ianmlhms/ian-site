@@ -173,8 +173,8 @@
 
   function materials() {
     if (SHARED.m) return SHARED.m;
-    const asphalt = new T.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
-    const gravel = new T.MeshLambertMaterial({ vertexColors: true, map: gravelTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 });
+    const asphalt = TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, map: asphaltTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    const gravel = TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, map: gravelTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3 }));
     const paint = new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
     const post = new T.MeshLambertMaterial({ vertexColors: true });
     const sign = new T.MeshLambertMaterial({ vertexColors: true, map: signAtlas(), alphaTest: 0.5, side: T.DoubleSide });
