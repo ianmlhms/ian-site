@@ -683,7 +683,7 @@ window.TS = window.TS || {};
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvWN = normalize(mat3(modelMatrix) * objectNormal);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;\nuniform float uSnow;')
-        .replace('#include <color_fragment>', `#include <color_fragment>\n{ float up = smoothstep(0.35, 0.8, normalize(vWN).y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.97), uSnow * up * ${strength.toFixed(2)}); }`);
+        .replace('#include <color_fragment>', `#include <color_fragment>\n{ float up = smoothstep(0.35, 0.8, normalize(vWN).y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.88, 1.0), uSnow * up * ${strength.toFixed(2)}); }`);
     };
     return material;
   }
@@ -880,8 +880,17 @@ window.TS = window.TS || {};
     const matCar = new T.MeshLambertMaterial({ vertexColors: true });
     const matLamp = new T.MeshBasicMaterial({ color: '#9a9a96' });
     const matSmoke = new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false });
-    const waterNormal = texWaterNormal(); waterNormal.repeat.set(1, 1);
-    const matWater = new T.MeshPhongMaterial({ side: T.DoubleSide, color: '#2c5a63', specular: '#6d868e', shininess: 60, normalMap: waterNormal, normalScale: new T.Vector2(0.38, 0.38), transparent: true, opacity: 0.86, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
+    const waterNormal = texWaterNormal(); waterNormal.repeat.set(3, 3);
+    const matWater = new T.MeshPhongMaterial({ side: T.DoubleSide, color: '#2c5a63', specular: '#6d868e', shininess: 60, normalMap: waterNormal, normalScale: new T.Vector2(0.2, 0.2), transparent: true, opacity: 0.86, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 });
+    /* the water mirrors the sky: its horizon colour far off, the deep blue where you look down on it */
+    const waterSky = { uTop: { value: new T.Color() }, uHor: { value: new T.Color() } };
+    matWater.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, waterSky);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uTop, uHor;').replace('#include <opaque_fragment>', `
+        vec3 toEye = normalize(vViewPosition); float facing = clamp(abs(dot(toEye, normal)), 0.0, 1.0), up = abs(inverseTransformDirection(reflect(-toEye, normal), viewMatrix).y);
+        outgoingLight = mix(outgoingLight, mix(uHor, uTop, 0.7 * smoothstep(0.0, 1.0, sqrt(up))) * vec3(0.72, 0.82, 0.78), 0.12 + 0.7 * pow(1.0 - facing, 3.0));
+        #include <opaque_fragment>`);
+    };
     const mats = [matLamp, matSmoke, matTerrain, matFieldRows, matFieldVines, matFieldMeadow, matHouse, matBlock, matRoof, matRoad, matLeaf, matCar, matWater];
     const treeKit = buildTreeKit(), carGeo = buildCarGeo();
     /* painted trees (tree-kit.js) in one LOD-sorted, frustum-culled pool for the whole route (tree-field.js); the chunks only hand over their per-species lists */
@@ -1067,6 +1076,7 @@ window.TS = window.TS || {};
       for (const [name, p] of tab) { acc += p; if (r <= acc) return name; }
       return tab[0][0];
     }
+    const MORE_WOOD = 0.6;      // extra trees inside the woods, so that the crowns close
     const SPECIES_SCALE = { oak: [0.7, 1.25], beech: [0.75, 1.3], birch: [0.7, 1.15], spruce: [0.8, 1.6], poplar: [0.8, 1.4], bush: [0.6, 1.3] };
 
     function buildChunk(k) {
@@ -1321,13 +1331,14 @@ window.TS = window.TS || {};
 
       /* ---- trees ---- */
       const nAttempt = realMode ? 0 : Math.round((wild ? 1150 : 600) * Q.trees);
-      for (let n = 0; n < nAttempt; n++) {
+      const plant = (count, rng, moreWood) => { for (let n = 0; n < count; n++) {
         const s = s0 + rng() * CHUNK, side = rng() < 0.5 ? -1 : 1;
         const lmin = nearStation(s, 25) ? 18 : TREE_CLEAR_LAT, lat = side * (lmin + (W - 8 - lmin) * Math.pow(rng(), 1.3));
         const info = rowInfo(s), pal = PAL[info.biome] || PAL.farmland;
         if (inTunnel(s, 15)) continue;
         let accept = pal.trees;
         const wood = woods.find(w => s > w.s0 && s < w.s1 && lat > w.l0 && lat < w.l1);
+        if (moreWood && !wood && !wild) continue;
         if (wood) accept = 0.9; else if (isOcc(s - 1, s + 1, lat - 1, lat + 1)) continue;
         const f = frame(s), x = f.x + f.rx * lat, z = f.z + f.rz * lat;
         const cl = fbm(x * 0.012, z * 0.012);
@@ -1337,7 +1348,9 @@ window.TS = window.TS || {};
         if (riverBridgeAt(s, 25) && Math.abs(lat) < 110) continue;
         const name = wood ? pickSpecies(rng() < 0.5 ? 'forest' : 'def', rng()) : pickSpecies(info.biome, rng()), sc = SPECIES_SCALE[name];
         addTree(name, x, groundY(info, lat, x, z) - 0.15, z, lerp(sc[0], sc[1], rng()), rng);
-      }
+      } };
+      plant(nAttempt, rng, false);
+      plant(nAttempt * MORE_WOOD, mulberry(k * 7919 + 31), true);      // (own dice: everything after this stands where it always stood)
       // tree belt right beside the track in open country (gives depth to the cab view)
       if (!realMode && !cityBiomes && !wild && bMid !== 'industrial') for (let s = s0 + 4; s < s1; s += 7 + rng() * 8) {
         if (rng() > 0.45 * Q.trees + 0.15 || nearStation(s, 30) || inTunnel(s, 20) || inBridge(s, 30)) continue;
@@ -1354,7 +1367,7 @@ window.TS = window.TS || {};
       if (realMode) {
         TS.realScenery.fill({
           k, s0, s1, rng, Q, W, track, real: track.real, place, frame, rowInfo, groundY, yawOf, placeM, addTree, pickSpecies, addField, fieldMB, mbHouse, mbBlock, mbRoof, mbRoad, addGrid,
-          addHouse, addBlock, addChurch, addShed, chunkRoads, isOcc, markOcc, inTunnel, inBridge, riverBridgeAt, nearStation, onRoad, TREE_CLEAR_LAT, C, pick, T, SPECIES_SCALE,
+          addHouse, addBlock, addChurch, addShed, chunkRoads, isOcc, markOcc, inTunnel, inBridge, riverBridgeAt, nearStation, onRoad, TREE_CLEAR_LAT, C, pick, T, SPECIES_SCALE, mulberry, MORE_WOOD,
         });
       }
 
@@ -1375,7 +1388,7 @@ window.TS = window.TS || {};
         if (info.wat && Math.abs(lat - riverLat(info.wat)) < info.wat.halfWidth + 4) continue;
         const f = frame(s), x = f.x + f.rx * lat, z = f.z + f.rz * lat;
         if (onRoad(x, z, 0.8) || onChunkRoad(x, z, 1.2)) continue;      // W5: no grass tuft grows out of the asphalt (real street ribbons, planned crossing roads, station patches)
-        const y = groundY(info, lat, x, z), tint = groundColor(info, x, z, 1, lat, y).multiplyScalar(0.85 + rng() * 0.3).lerp(DRY_TIP, rng() < 0.2 ? 0.35 : 0);      // the grass of its own place, some of it gone to seed
+        const y = groundY(info, lat, x, z), tint = groundColor(info, x, z, 1, lat, y).multiplyScalar(0.7 + rng() * 0.25).lerp(DRY_TIP, rng() < 0.15 ? 0.25 : 0);      // the grass of its own place, some of it gone to seed
         trees.tuft.push({ x, y: y - 0.05, z, rot: rng() * 6.28, sc: 0.7 + rng() * 0.9, tint });
       }
 
@@ -1619,8 +1632,8 @@ window.TS = window.TS || {};
       matLamp.color.copy(mixColor(C('#8d8e8c'), C('#ffe0a8').multiplyScalar(1.6), Math.max(smooth(0.08, -0.08, sinE), wx.dark * 0.5 * smooth(-0.05, 0.2, sinE))));
       const wet = 1 - 0.32 * wx.dark * (wx.snow > 0.5 ? 0 : 1); [matTerrain, matFieldRows, matFieldVines, matFieldMeadow].forEach(m => m.color.setScalar(wet)); wetFactor = wet;
       const tint = FAR_TINT[currentBiome] || FAR_TINT.farmland; farTintTarget.setRGB(tint[0], tint[1], tint[2]);
-      matWater.color.copy(mixColor(C('#244f5a'), hor, 0.2)); matWater.opacity = 0.9;
-const land = mixColor(C('#070b12'), C('#3f6650'), day), screen = (c) => filmic(c).convertLinearToSRGB();      // (the hills are painted past the tone curve)
+      matWater.color.copy(mixColor(C('#244f5a'), hor, 0.08)); matWater.opacity = 0.92; waterSky.uTop.value.copy(top); waterSky.uHor.value.copy(hor);
+      const land = mixColor(C('#070b12'), C('#3f6650'), day), screen = (c) => filmic(c).convertLinearToSRGB();      // (the hills are painted past the tone curve)
       hills.forEach((m, i) => { m.material.uniforms.uHaze.value.copy(screen(hor)); m.material.uniforms.uLand.value.copy(screen(mixColor(hor, land, (i ? 0.26 : 0.5) * (1 - fogAmt)))); });
     }
     const look = { night: 0, dark: 0, haze: 0, covered: 0 };
