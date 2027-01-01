@@ -21,13 +21,14 @@ Stage 1: on foot and by car. Not in the arcade, no link, `noindex`. Page: `/pb/s
 - `python3 -B scripts/stad/hashes.py` after every change, for both games
 
 ## Measured (Mac Mini, WebKit 1180x820, 1 January 2027)
-- 55 to 60 fps on foot and in the car, up to 138 draw calls, up to 367k triangles.
-- Memory 440 to 485 MB in the menu and while walking. After several jumps across the city 520 to 616 MB, over the limit of 520 (Lux Roam alone reaches 544 with the same jumps).
+- 59 to 60 fps on foot and in the car at full sharpness, up to 151 draw calls, up to 386k triangles. Under heavy load of the Mac one place fell to 43 fps once (rain at night).
+- Memory 440 to 485 MB in the menu and while walking. After several jumps across the city up to 658 MB, over the limit of 520 (Lux Roam alone reaches 544 with the same jumps).
 - 23 walks (bridges, platforms, two tunnels, valley, old town), about 10 km: no hole, no wall passed, not stuck, camera in no wall.
-- Lux Roam: `transfer gameplay traffic touch cars atlas views transit tunnels underpasses streets` passed. `keyboard` (one tram contact, Niederanven) and `starts` (grade limit) fail in the same way without these changes. After the last changes to `traffic.js` they have to run once more.
+- Lux Roam: `transfer gameplay traffic touch cars atlas views transit tunnels underpasses streets` passed. `keyboard` (one tram contact, Niederanven) and `starts` (grade limit) fail in the same way without these changes.
 
 ## Known faults
-- A borrowed car left in the lane right behind a junction can hold up the traffic: cars try to get round it and fall back (`node scripts/stad/walk.cjs 'left car'` fails). `detour` in `traffic.js` measures the side on the edge of the waiting car, which bends at the junction.
+- Memory after jumps across the city, see above: `performance.cjs` fails on it.
+- A long drive has not been measured for memory.
 - No sounds on foot yet (steps, city).
 - Lux Roam has no stairs in its data, only steps at houses and monuments.
 - Checked in WebKit and Chromium on the Mac, not on a real iPad.
