@@ -401,8 +401,8 @@
     });
     const matWall = fx.matWall;
     const matBed = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true, map: texBed(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4 });
-    const matMisc = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-    const matSteel = new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.45, metalness: 0.7 });
+    const matMisc = TS.paint.wall(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+    const matSteel = TS.paint.mirror(new T.MeshStandardMaterial({ side: T.DoubleSide, vertexColors: true, roughness: 0.45, metalness: 0.25 }), 0.16, true);
     const matLeaf = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true });
     const matLampGlow = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true });
     const mats = [matWall, matBed, matMisc, matSteel, matLeaf, matLampGlow];

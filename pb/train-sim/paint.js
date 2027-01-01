@@ -6,6 +6,7 @@
  *   TS.paint.ground(material)                        painted ground seen from close by: slab joints, asphalt grain, grass, chosen by the colour underneath
  *   TS.paint.mirror(material, share, upOnly)         plain glass and rail heads mirror the sky
  *   TS.paint.soffit(material)                        the underside of a canopy or a hall roof: panels with joints instead of one grey sheet
+ *   TS.paint.tools(material)                         only the shader functions (sky mirror, weathering) for a material that paints itself
  *   TS.paint.house()                                 house fronts from four numbers per vertex (aWall, aHouse): windows with depth, shutters, doors, shops, balconies
  *   TS.paint.stones(ctx, w, h, seed)                 crushed stone on a canvas (the ballast of every track)
  *   TS.paint.pane / masonry                          a window pane, coursed stone on the canvas of a facade
@@ -254,6 +255,14 @@
     });
   }
 
+  /* ---------------------------------------------------------------- only the functions above, for a material with a shader of its own (luxtram-facades.js): it asks for PAINT_ON and adds to gPane */
+  function tools(material) {
+    return chain(material, 'paint-tools1', (sh) => {
+      withPlane(sh, FRAG_SKY);
+      sh.fragmentShader = ('#define PAINT_ON\n' + sh.fragmentShader).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gPane;');
+    });
+  }
+
   /* ---------------------------------------------------------------- canopy decks and hall roofs: sheets of 0.6 x 3 m along the platform (in the frame of the station, which is turned to its track) */
   function soffit(material) {
     return chain(material, 'paint-soffit1', (sh) => {
@@ -412,5 +421,5 @@
     }, true);
   }
 
-  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, soffit, house, stones, pane, masonry, GLASS });
+  TS.paint = Object.freeze({ setQuality, wall, ground, mirror, tools, soffit, house, stones, pane, masonry, GLASS });
 })();
