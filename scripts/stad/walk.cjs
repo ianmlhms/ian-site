@@ -158,6 +158,62 @@ const CHECKS = {
     return check([foot.playing && !foot.open && foot.mode === 'foot' && !foot.stuck && foot.off > -3, 'on foot ' + JSON.stringify(foot)], [car.playing && !car.open && car.mode === 'car' && car.off < 0 && car.road === car.name, 'in the car ' + JSON.stringify(car)]);
   },
 };
+/** The first minute of a new player in real time: start, turn the camera with the mouse to the own car, run there, get in, drive, get out. */
+async function keyboard(browser, say) {
+  const page = await browser.newPage({ viewport: { width: 1180, height: 740 } }),
+    shot = async (name) => process.env.PICTURES && page.screenshot({ path: `${process.env.PICTURES}/first-${name}.jpg`, type: 'jpeg', quality: 85 });
+  page.on('pageerror', (e) => say(false, 'page error (keyboard)', e.message));
+  await page.goto(process.env.HOST + '/pb/stad.html?test');
+  await page.waitForFunction(() => window.stad && !document.getElementById('go').disabled, null, { timeout: 60000 });
+  await shot('menu');
+  await page.click('#go');
+  await page.waitForTimeout(600);
+  await shot('start');
+  const from = Date.now(),
+    off = () =>
+      page.evaluate(() => {
+        const { player, orbit, vehicles } = stad,
+          car = vehicles.ownCar,
+          a = Math.atan2(car.z - player.z, car.x - player.x) - orbit.o.yaw;
+        return { turn: Math.atan2(Math.sin(a), Math.cos(a)), far: Math.hypot(car.x - player.x, car.z - player.z), button: !document.getElementById('use').hidden };
+      });
+  let now = await off();
+  const start = now.far;
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('Shift');
+  for (let k = 0; k < 120 && !now.button; k++) {
+    // As with the hand: press, pull, let go.
+    await page.mouse.move(590, 300);
+    await page.mouse.down();
+    await page.mouse.move(590 + Math.max(-260, Math.min(260, now.turn / 0.0052)), 300, { steps: 4 });
+    await page.mouse.up();
+    if (now.far < 7) await page.keyboard.up('Shift');
+    await page.waitForTimeout(150);
+    if (k === 6) await shot('run');
+    now = await off();
+  }
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('Shift');
+  const seconds = (Date.now() - from) / 1000;
+  await shot('door');
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(3200);
+  const mode = await page.evaluate(() => stad.player.mode);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(2500);
+  await shot('drive');
+  const speed = await page.evaluate(() => stad.player.speed);
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyS');
+  for (let k = 0; k < 60 && (await page.evaluate(() => stad.vehicles.state.speed > 0.6)); k++) await page.waitForTimeout(100);
+  await page.keyboard.up('KeyS');
+  await page.keyboard.press('KeyE');
+  await page.waitForTimeout(3500);
+  await shot('out');
+  const r = check([mode === 'car', 'not in the car'], [speed > 4, 'does not drive'], [await page.evaluate(() => stad.player.mode === 'foot'), 'not out again'], [seconds < 30, 'too long to the car']);
+  say(r.ok, 'keyboard and mouse', `${start.toFixed(0)} m to the car in ${seconds.toFixed(0)} s ${r.text}`);
+  await page.close();
+}
 /** Two thumbs on a tablet: walk, look, run, get in. Real touch events. */
 async function touch(browser, say) {
   const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true }),
@@ -240,6 +296,7 @@ async function touch(browser, say) {
       say(r.ok, name, r.text);
     }
     await page.close();
+    if (wanted('keyboard and mouse', 'checks')) await keyboard(browser, say);
     if (wanted('touch', 'checks')) await touch(browser, say);
   } finally {
     await browser.close();

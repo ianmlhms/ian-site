@@ -302,6 +302,11 @@ function openAtlas() {
 }
 const atlas = createAtlas(world);
 
+// The street the player is in, not the bridge high over them.
+function street() {
+  const q = world.near(player.x, player.z, player.y);
+  return q && Math.abs(q.h - player.y) < 7 && q.dist < q.e.w + 45 ? q.e.name : '';
+}
 function advance(dt, draw = true, hand = null) {
   if (!playing) return;
   elapsed += dt;
@@ -325,7 +330,7 @@ function advance(dt, draw = true, hand = null) {
   }
   drivers.update(dt, player);
   surroundings(dt);
-  hud.update(dt, { player, out, near: vehicles.near(), touch: controls.touch, road: world.near(player.x, player.z, player.y)?.e.name, speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
+  hud.update(dt, { player, out, near: vehicles.near(), touch: controls.touch, road: street(), speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
   if (mode !== player.mode + vehicles.busy + controls.touch) {
     mode = player.mode + vehicles.busy + controls.touch;
     hands();

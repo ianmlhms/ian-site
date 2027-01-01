@@ -105,6 +105,40 @@ window.carTests = (() => {
       else if (far(d.p, d.car) < 3) more.push('the driver does not walk off');
       return answer(more, `${c.type} stopped ${gap.toFixed(1)} m before the player`);
     },
+    async 'the traffic drives round a left car'() {
+      const c = await moving(36900, 74560);
+      if (!c) return answer(['no traffic']);
+      S.put(door(c, -1));
+      c.v = 0;
+      c.hold = 3;
+      await go(0.1);
+      S.use();
+      await go(4);
+      await go(1.2, GAS);
+      await halt();
+      const q = vehicles.live;
+      S.use();
+      await go(3.5);
+      if (player.mode !== 'foot') return answer(['not out']);
+      // Out of the way, onto the pavement.
+      const right = q.e.w + 2.2 + (q.side || 0);
+      S.put({ x: q.x - Math.sin(q.h) * -right, z: q.z + Math.cos(q.h) * -right, y: q.y, heading: q.h });
+      const behind = new Set(),
+        passed = new Set();
+      let longest = 0;
+      for (let k = 0; k < 240 && passed.size < 2; k++) {
+        await go(0.5);
+        for (const o of ai.cars) {
+          if (o === q || !o.e || Math.cos(o.h - q.h) < 0.7) continue;
+          const along = (o.x - q.x) * Math.cos(q.h) + (o.z - q.z) * Math.sin(q.h),
+            beside = Math.abs((o.z - q.z) * Math.cos(q.h) - (o.x - q.x) * Math.sin(q.h));
+          if (along < -4 && along > -40 && beside < 5) behind.add(o);
+          if (along > 3 && along < 30 && beside < 6 && behind.has(o)) passed.add(o);
+          if (behind.has(o) && !passed.has(o)) longest = Math.max(longest, o.wait || 0);
+        }
+      }
+      return answer(passed.size ? [] : [`nobody passes, ${behind.size} came`], `${passed.size} of ${behind.size} passed, longest wait ${longest.toFixed(0)} s`);
+    },
     async 'people get out of the way of the player'() {
       const c = await moving(36900, 74560);
       if (!c) return answer(['no traffic']);

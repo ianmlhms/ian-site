@@ -1,6 +1,7 @@
 // Everything that is written over the picture: the menu, the small map, one tip and one button.
 import { drawMap } from '/pb/lux-roam/map.js';
 import { onLanguage, t } from './i18n.js';
+const TELL = 14; // s the way to a car is explained
 const $ = (id) => document.getElementById(id);
 export function createHud() {
   let chosen = 'hamilius',
@@ -40,13 +41,13 @@ export function createHud() {
     g.stroke();
   }
   // What the player has done already needs no explaining any more.
-  const done = { walked: 0, ran: 0, drove: 0, rode: false };
+  const done = { walked: 0, drove: 0, rode: false, told: 0 };
   let left = 0,
     note = '';
   function lesson({ player, touch, near, busy }) {
     if (player.mode === 'car') return done.drove < 60 && !busy ? (touch ? t.howCarTouch : t.howCar) : '';
     if (done.walked < 5) return touch ? t.howWalkTouch : t.howWalk;
-    if (!done.rode && !near) return t.howEnter;
+    if (!done.rode && !near && done.told < TELL) return t.howEnter;
     return '';
   }
   return {
@@ -94,6 +95,7 @@ export function createHud() {
         done.drove += Math.abs(speed) * dt;
       } else done.walked += player.speed * dt;
       left -= dt;
+      if (words === t.howEnter) done.told += dt;
       const text = left > 0 ? note : out.d > 0 ? t.edge : lesson(now);
       if (text !== words) {
         words = text;
