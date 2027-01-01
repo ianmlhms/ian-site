@@ -30,7 +30,7 @@ export function stranger(seed) {
 let bodies = null;
 /** The two bodies, close and far. */
 export function loadPerson() {
-  bodies ||= fetch('/pb/stad/person.bin?v=1')
+  bodies ||= fetch('/pb/stad/person.bin?v=6d271cb54c')
     .then((r) => {
       if (!r.ok) throw new Error('person.bin ' + r.status);
       return r.arrayBuffer();

@@ -10,7 +10,7 @@ const TEXTS = {
     where: 'Wou geet et lass?',
     settings: 'Wieder a Bild',
     spots: { hamilius: 'Hamilius', gare: 'Gare', kirchberg: 'Kierchbierg', gellefra: 'Gëlle Fra', grund: 'Grond' },
-    getIn: 'Aklammen',
+    getIn: 'Eraklammen',
     getOut: 'Erausklammen',
     tooFast: 'Fir d’éischt bremsen',
     noRoom: 'Hei ass keng Plaz fir erauszeklammen',
@@ -21,7 +21,7 @@ const TEXTS = {
     howWalkTouch: 'Lénks goen, riets wëschen a ronderëm kucken',
     howCar: '<b>W</b> Gas · <b>S</b> Brems · <b>A D</b> lenken · <b>E</b> eraus',
     howCarTouch: 'Lénks lenken, riets Gas a Brems',
-    howEnter: 'Gees du bei en Auto, da kanns du aklammen.',
+    howEnter: 'Géi bei en Auto, da kanns du eraklammen.',
     back: 'Zeréck op de Wee',
   },
   en: {

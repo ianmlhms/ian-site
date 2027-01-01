@@ -16,7 +16,7 @@ const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h));
 const approach = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 
 /** `solid(x, z, r, y)` are the walls and things of the world, `moving(x, z, r, y)` cars and trams. */
-export function createWalk({ floor, solid, moving }) {
+export function createWalk({ floor, solid, moving, inHouse }) {
   const push = { x: 0, z: 0 },
     good = { x: 0, y: 0, z: 0 };
   let p = null,
@@ -87,16 +87,17 @@ export function createWalk({ floor, solid, moving }) {
     enter(player, { x, y, z, heading }) {
       p = player;
       Object.assign(p, { mode: 'foot', x, z, heading, speed: 0, wish: 0, vx: 0, vz: 0, turn: 0, bumped: 0 });
-      const g = floor.ground(x, z, y + 1.2, y - 4);
-      p.y = g.y > -Infinity ? g.y : y;
+      const taken = () => blocked(p.x, p.z, p.y) || moving(p.x, p.z, RADIUS, p.y) || !(stand(p.x, p.z, p.y) > -1e9) || inHouse(p.x, p.z, p.y + KNEE);
+      p.y = y;
       push.x = push.z = stuck = 0;
-      // Out of whatever stands there.
-      for (let ring = 0; ring < 28 && (blocked(p.x, p.z, p.y) || moving(p.x, p.z, RADIUS, p.y) || !(stand(p.x, p.z, p.y) > -1e9)); ring++) {
+      // Out of whatever stands there, in growing circles.
+      for (let ring = 0; ring < 90; ring++) {
         const a = ring * 2.4,
-          r = 0.25 + ring * 0.12,
+          r = ring && 0.3 + 1.2 * Math.sqrt(ring),
           h = floor.ground(x + Math.cos(a) * r, z + Math.sin(a) * r, y + 1.2, y - 4).y;
         if (h === -Infinity) continue;
         Object.assign(p, { x: x + Math.cos(a) * r, y: h, z: z + Math.sin(a) * r });
+        if (!taken()) break;
       }
       Object.assign(good, { x: p.x, y: p.y, z: p.z });
     },
@@ -237,7 +238,7 @@ export function createOrbit({ floor, solid, moving }) {
         break;
       }
       o.share = clear < o.share ? clear : o.share + (clear - o.share) * Math.min(1, dt * 3);
-      const t = Math.max(0.06, o.share);
+      const t = o.share < 0.1 ? 0 : o.share; // no room at all: through the eyes
       o.x = ax + (bx - ax) * t;
       o.y = ay + (by - ay) * t;
       o.z = az + (bz - az) * t;

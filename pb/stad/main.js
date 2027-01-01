@@ -17,6 +17,7 @@ import { createPerson, loadPerson } from './person.js';
 import { createVehicles } from './vehicles.js';
 import { createDrivers } from './driver.js';
 import { createControls } from './controls.js';
+import { createHouses } from './houses.js';
 import { createArea } from './area.js';
 import { createHud } from './hud.js';
 import { SPOTS } from './spots.js';
@@ -83,7 +84,8 @@ const inSight = (x, z, r, y) => {
   const hit = ai.collide(x, z, r, y, true);
   return (hit && hit.vehicle !== vehicles.live) || land.transport.sim.collide(x, z, r);
 };
-const walk = createWalk({ floor, solid: collider.solid, moving }),
+const inHouse = createHouses(world, land);
+const walk = createWalk({ floor, solid: collider.solid, moving, inHouse }),
   orbit = createOrbit({ floor, solid: collider.solid, moving: inSight });
 const track = land.transport.network.tracks[0],
   line = Array.from({ length: Math.ceil(track.length / 40) + 1 }, (_, i) => track.at(i * 40, {})).map(({ x, z }) => [x, z]),
@@ -93,7 +95,7 @@ const track = land.transport.network.tracks[0],
 const player = { mode: 'foot', x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, turn: 0, bumped: 0 };
 // Somebody on foot as the traffic and the scenery see them: they look where the camera looks.
 const walker = { foot: true, x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 0.6, length: 0.6, grounded: false };
-const drivers = createDrivers({ scene, env: day.env, body: far, ground: footing, floor, solid: collider.solid, moving, world });
+const drivers = createDrivers({ scene, env: day.env, body: far, ground: footing, floor, solid: collider.solid, moving, inHouse, world });
 const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, onDriver: drivers.add });
 await rest();
 const snow = createSnow(scene, day.env, vehicles.model);
@@ -420,7 +422,7 @@ requestAnimationFrame(warmup);
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('test'))
   window.stad = {
-    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, SPOTS,
+    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, SPOTS, inHouse,
     advance, put, begin, paint, pause, use, action, surroundings,
     setManual(value) {
       manual = value;

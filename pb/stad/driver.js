@@ -4,7 +4,7 @@ import { createWalk } from './walk.js';
 const OUT = 0.75, // s to get out
   STAY = 45, // s until nobody looks any more
   FAR = 60; // m
-export function createDrivers({ scene, env, body, ground, floor, solid, moving, world }) {
+export function createDrivers({ scene, env, body, ground, floor, solid, moving, inHouse, world }) {
   let list = [];
   const ease = (t) => t * t * (3 - 2 * t);
   return {
@@ -20,7 +20,7 @@ export function createDrivers({ scene, env, body, ground, floor, solid, moving, 
         // To the nearer side of the road, then back the way the car came.
         q = world.near(car.x, car.z, car.y),
         side = q && (car.z - q.e.a.z) * Math.cos(q.e.h) - (car.x - q.e.a.x) * Math.sin(q.e.h) > 0 ? 1 : -1;
-      list.push({ person: createPerson({ scene, env, body, ground, look: stranger(Math.round(car.x * 7 + car.z * 13)) }), walk: createWalk({ floor, solid, moving }), p, from: { ...p }, out, car, road: q?.e, side, t: 0 });
+      list.push({ person: createPerson({ scene, env, body, ground, look: stranger(Math.round(car.x * 7 + car.z * 13)) }), walk: createWalk({ floor, solid, moving, inHouse }), p, from: { ...p }, out, car, road: q?.e, side, t: 0 });
       return p;
     },
     update(dt, player) {
