@@ -51,7 +51,7 @@ window.TS = window.TS || {};
       mesh.customDepthMaterial = kit.shadowMaterial;
       mesh.userData.camObstacle = lod < 2;           // the chase camera avoids parking inside a crown
       mesh.frustumCulled = false;                   // culled per instance below
-      mesh.castShadow = shadows && lod < 2 && !(kit.meta[species[si]] || {}).noShadow; mesh.receiveShadow = false;
+      mesh.castShadow = shadows && lod < 2 && !(kit.meta[species[si]] || {}).noShadow; mesh.receiveShadow = !!(kit.meta[species[si]] || {}).noShadow;      // (grass lies in the shade of the trees like the ground it stands on)
       mesh.count = 0; mesh.visible = false;
       mesh.name = 'trees-' + species[si] + '-lod' + lod;
       group.add(mesh);

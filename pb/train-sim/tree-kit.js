@@ -191,7 +191,7 @@ window.TS = window.TS || {};
   }
 
   /* ---------------------------------------------------------------- species */
-  const BARK = { oak: '#8a7460', beech: '#98897b', birch: '#ffffff', spruce: '#7a6450', poplar: '#8a7c6a', bush: '#7a6450' };
+  const BARK = { oak: '#7d6e5e', beech: '#8b8378', birch: '#ffffff', spruce: '#7a6450', poplar: '#8a7c6a', bush: '#7a6450' };
   const trunkColor = (sp) => { const c = C(BARK[sp]); return (y, t) => shadeC(c, lerp(0.7, 1, smooth(0, 0.3, t))); };
 
   /* [faces of the crown (icosphere detail), sprays as a share of def.sprays, sides of the trunk] per level of detail */
@@ -227,41 +227,36 @@ window.TS = window.TS || {};
     });
   }
 
-  /* grass tuft of the verge (cab-view texture): 3 blades near, 2 crossed quads mid, nothing far (meta.range) */
+  /* a patch of tall grass beside the track; its colour comes with the instance (the ground it stands on) */
   function tuftSpecies() {
-    const out = [], lo = C('#5d8a34'), hi = C('#b6c760');
-    const mk = (lod) => {
-      const gb = new GB(), uv = [WHITE[0] / ATLAS, 1 - WHITE[1] / ATLAS], blades = lod === 0 ? [[0.12, 0, 0], [0.4, 2.1, 0.1], [-0.38, 4.2, -0.1]] : [[0.2, 0.4, 0], [-0.2, 2.2, 0]];
-      blades.forEach(([tilt, rot, off], i) => {
-        const h = 0.55 + i * 0.06, w = lod === 0 ? 0.09 : 0.12, sides = lod === 0 ? 3 : 2, cr = Math.cos(rot), sr = Math.sin(rot);
-        const rotY = (x, y, z) => [x * cr + z * sr, y, -x * sr + z * cr];
-        const ring = [];
-        for (let k = 0; k < sides; k++) { const a = (k / sides) * Math.PI * 2, q = rotY(off * 0.2 + Math.cos(a) * w, 0, Math.sin(a) * w); ring.push(gb.vert(q[0], q[1], q[2], 0, 1, 0, uv, lo)); }
-        const t = rotY(off * 0.2 - Math.sin(tilt) * h, Math.cos(tilt) * h, 0), tip = gb.vert(t[0], t[1], t[2], 0, 1, 0, uv, hi);
-        for (let k = 0; k < sides; k++) gb.tri(ring[k], tip, ring[(k + 1) % sides]);
-      });
+    const mk = (blades, wide) => {
+      const gb = new GB(), r = mulberry(77), uv = [WHITE[0] / ATLAS, 1 - WHITE[1] / ATLAS], foot = col3(0.72, 0.72, 0.72);
+      for (let i = 0; i < blades; i++) {
+        const d = 0.62 * Math.sqrt(r()), a = r() * 6.283, x = Math.cos(a) * d, z = Math.sin(a) * d, turn = r() * 3.14, w = wide * (0.7 + 0.6 * r()), h = (0.34 + 0.36 * r()) * (1.15 - 0.5 * d), lean = 0.2;
+        const dx = Math.cos(turn) * w, dz = Math.sin(turn) * w, k = 1.25 + 0.5 * r();
+        gb.tri(gb.vert(x - dx, -0.2, z - dz, 0, 1, 0, uv, foot), gb.vert(x + dx, -0.2, z + dz, 0, 1, 0, uv, foot), gb.vert(x + (r() - 0.5) * lean, h, z + (r() - 0.5) * lean, 0, 1, 0, uv, col3(k * 1.06, k, k * 0.85)));
+      }
       return gb.geometry();
     };
-    out.push(mk(0), mk(1), mk(1));
-    return out;
+    return [mk(22, 0.032), mk(9, 0.06), mk(9, 0.06)];
   }
 
   const limb = (y, a, out, rise, r) => ({ pts: [[0, y, 0], [Math.cos(a) * out * 0.5, y + rise * 0.45, Math.sin(a) * out * 0.5], [Math.cos(a) * out, y + rise, Math.sin(a) * out]], radii: [r, r * 0.7, r * 0.4] });
   /* colour = linear albedo of the leaves */
   const DEFS = {
-    oak: { sprays: 64, trunk: { pts: [[0, 0, 0], [0, 0.45, 0], [0, 1.6, 0.05], [0, 3.6, 0.1]], radii: [0.46, 0.33, 0.26, 0.2] },
+    oak: { sprays: 64, trunk: { pts: [[0, 0, 0], [0, 0.45, 0], [0, 1.6, 0.05], [0, 3.6, 0.1]], radii: [0.36, 0.25, 0.2, 0.15] },
       limbs: [limb(1.9, 0.4, 1.5, 1.5, 0.14), limb(2.1, 2.5, 1.5, 1.4, 0.14), limb(2.3, 4.5, 1.4, 1.5, 0.12)],
-      crown: { seed: 1, cy: 4.7, r: 3.5, up: 3.4, down: 2.5, limbs: 11, leaves: 4.0, card: 2.0, colour: [0.178, 0.262, 0.072] } },
-    beech: { sprays: 60, trunk: { pts: [[0, 0, 0], [0, 0.5, 0], [0, 1.9, 0], [0, 4, 0]], radii: [0.36, 0.26, 0.21, 0.16] },
+      crown: { seed: 1, cy: 4.7, r: 3.5, up: 3.4, down: 2.7, limbs: 11, leaves: 4.0, card: 2.0, colour: [0.108, 0.2, 0.034] } },
+    beech: { sprays: 60, trunk: { pts: [[0, 0, 0], [0, 0.5, 0], [0, 1.9, 0], [0, 4, 0]], radii: [0.27, 0.19, 0.155, 0.12] },
       limbs: [limb(2.0, 1.0, 0.9, 1.6, 0.11), limb(2.3, 3.2, 0.9, 1.6, 0.11)],
-      crown: { seed: 5, cy: 4.9, r: 2.5, up: 3.9, down: 3.2, limbs: 10, leaves: 3.6, card: 1.75, colour: [0.215, 0.305, 0.088] } },
-    birch: { sprays: 46, trunk: { pts: [[0, 0, 0], [0.05, 1.5, 0], [0, 3.0, 0.05], [-0.05, 5, 0]], radii: [0.17, 0.13, 0.11, 0.07] },
+      crown: { seed: 5, cy: 4.7, r: 2.5, up: 4.1, down: 3.6, limbs: 10, leaves: 3.6, card: 1.75, colour: [0.136, 0.238, 0.044] } },
+    birch: { sprays: 46, trunk: { pts: [[0, 0, 0], [0.05, 1.5, 0], [0, 3.0, 0.05], [-0.05, 5, 0]], radii: [0.13, 0.1, 0.085, 0.05] },
       limbs: [limb(3.0, 0.3, 0.8, 1.3, 0.06)],
-      crown: { seed: 9, cy: 4.9, r: 1.95, up: 2.9, down: 2.5, limbs: 9, leaves: 3.2, card: 1.5, colour: [0.27, 0.36, 0.115] } },
+      crown: { seed: 9, cy: 4.9, r: 1.95, up: 2.9, down: 2.5, limbs: 9, leaves: 3.2, card: 1.5, colour: [0.18, 0.285, 0.066] } },
     poplar: { sprays: 56, trunk: { pts: [[0, 0, 0], [0, 1.4, 0], [0, 3, 0]], radii: [0.34, 0.26, 0.2] },
-      crown: { seed: 13, cy: 6.4, r: 1.4, up: 6.2, down: 5, limbs: 12, leaves: 3.4, card: 1.5, colour: [0.2, 0.3, 0.085] } },
+      crown: { seed: 13, cy: 6.4, r: 1.4, up: 6.2, down: 5, limbs: 12, leaves: 3.4, card: 1.5, colour: [0.125, 0.225, 0.042] } },
     bush: { sprays: 14, trunk: { pts: [[0, 0, 0], [0, 0.25, 0]], radii: [0.05, 0.04] },
-      crown: { seed: 17, cy: 0.55, r: 1.3, up: 0.85, down: 0.65, limbs: 7, leaves: 1.7, card: 0.75, colour: [0.19, 0.285, 0.08] } },
+      crown: { seed: 17, cy: 0.55, r: 1.3, up: 0.85, down: 0.65, limbs: 7, leaves: 1.7, card: 0.75, colour: [0.118, 0.215, 0.04] } },
   };
   /* approximate height / crown radius of every species at scale 1 (the station patch maps LiDAR heights onto them) */
   const META = {
@@ -298,7 +293,7 @@ window.TS = window.TS || {};
           if (vKind > 0.5) {
             leafAlpha = clamp(keep / max(fwidth(keep), 0.001) + 0.5, 0.0, 1.0);
             if (leafAlpha < 0.3) discard;
-            diffuseColor.rgb *= 0.42 + 1.0 * leafTone;
+            diffuseColor.rgb *= 0.3 + 1.25 * leafTone;
           }
         }`)
       .replace('#include <lights_lambert_pars_fragment>', T.ShaderChunk.lights_lambert_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', `

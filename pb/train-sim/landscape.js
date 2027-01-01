@@ -48,6 +48,11 @@ window.TS = window.TS || {};
     const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
     return lerp(lerp(hash2(xi, yi), hash2(xi + 1, yi), u), lerp(hash2(xi, yi + 1), hash2(xi + 1, yi + 1), u), v);
   }
+  /* value noise that repeats after n cells to the right and m cells down (for pictures that tile) */
+  function tileNoise(x, y, n, m) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), at = (i, j) => hash2((xi + i) % n + n * 7, (yi + j) % m + n);
+    return lerp(lerp(at(0, 0), at(1, 0), u), lerp(at(0, 1), at(1, 1), u), v);
+  }
   const fbm = (x, y) => vnoise(x, y) * 0.55 + vnoise(x * 2.1 + 7, y * 2.1 + 3) * 0.28 + vnoise(x * 4.3 + 1, y * 4.3 + 9) * 0.17;
   const hashString = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   const pick = (rng, list) => list[Math.floor(rng() * list.length) % list.length];
@@ -73,16 +78,22 @@ window.TS = window.TS || {};
       g.fillRect(r() * w, r() * h, size, size);
     }
   };
-  const texGrass = () => canvasTexture('grass', 256, 256, (g, w, h) => {
-    g.fillStyle = '#d8ddd0'; g.fillRect(0, 0, w, h);
+  /* The grass picture of every meadow and bank.  Red = blades (light), green = lush and dry patches, blue = clumps. */
+  const texGrass = () => canvasTexture('grass', 512, 512, (g, w, h) => {
     const r = mulberry(5);
-    for (let i = 0; i < 26; i++) { g.fillStyle = r() < 0.6 ? 'rgba(255,252,235,0.85)' : r() < 0.5 ? 'rgba(255,225,90,0.8)' : 'rgba(210,150,230,0.7)'; g.fillRect(r() * w, r() * h, 2, 2); }
-    for (let i = 0; i < 9000; i++) {
-      const v = 150 + r() * 105;
-      g.fillStyle = `rgba(${v * 0.9 | 0},${v | 0},${v * 0.85 | 0},0.20)`;
-      g.fillRect(r() * w, r() * h, 1 + r() * 1.2, 2 + r() * 4);
+    g.fillStyle = 'rgb(118,0,0)'; g.fillRect(0, 0, w, h); g.lineCap = 'round';
+    for (let i = 0; i < 15000; i++) {
+      const x = r() * w, y = r() * h, l = 4 + r() * 11, lean = (r() - 0.5) * 7, v = 62 + r() * 105 + (i / 15000) * 45;
+      g.strokeStyle = `rgb(${v | 0},0,0)`; g.lineWidth = 0.9 + r() * 1.3;
+      for (const px of [x, x - w]) for (const py of [y, y - h]) { if (px < -16 || py < -16) continue; g.beginPath(); g.moveTo(px, py + l); g.quadraticCurveTo(px, py + l * 0.4, px + lean, py); g.stroke(); }
     }
-  });
+    const img = g.getImageData(0, 0, w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4, u = x / w, v = y / h, n = (a) => tileNoise(u * a, v * a, a, a);
+      img.data[o + 1] = clamp((n(4) * 0.5 + n(9) * 0.3 + n(21) * 0.2 - 0.5) * 1.5 + 0.5, 0, 1) * 255; img.data[o + 2] = clamp((n(26) * 0.55 + n(61) * 0.45 - 0.5) * 1.5 + 0.5, 0, 1) * 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, { linear: true });
   const texRows = () => canvasTexture('rows', 128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4; i++) { // 4 crop rows per 3 m tile
@@ -120,6 +131,31 @@ window.TS = window.TS || {};
     g.fillRect(w * 0.045, 0, 3, h); g.fillRect(w * 0.955 - 3, 0, 3, h);
     g.fillRect(w * 0.5 - 2, 0, 4, h * 0.45);
   });
+  /* The clouds: heaps with flat undersides.  Red = where the cloud is, green = its light, blue = thin high veils. */
+  const texClouds = () => canvasTexture('clouds', 1536, 384, (g, w, h) => {
+    const r = mulberry(77), img = g.createImageData(w, h), F = new Float32Array(w * h), B = new Float32Array(w * h);
+    const noise = (u, v, n, m) => tileNoise(u * n, v * m, n, m);
+    // far clouds low and small, near ones high and big
+    const COUNT = 17, heaps = Array.from({ length: COUNT }, (_, i) => { const t = (i + 0.5) / COUNT, big = lerp(0.35, 1, t) * (0.45 + 1.1 * r() * r() + 0.25 * r()); return { x: (i * 0.618034 % 1) * w + r() * 60, y: h * (0.95 - 0.78 * t) + r() * 24, half: 120 * big, tall: 50 * big * (0.7 + 0.5 * r()) }; });
+    F.fill(-9);
+    for (const c of heaps) for (let y = Math.max(0, c.y - c.tall * 1.9 | 0); y < Math.min(h, c.y + c.tall * 0.5); y++) for (let k = -c.half * 1.5 | 0; k < c.half * 1.5; k++) {
+      const x = ((c.x + k | 0) % w + w) % w, dx = k / c.half, up = (c.y - y) / c.tall, i = y * w + x;
+      const e = 0.75 - dx * dx - (up > 0 ? up * up * 0.55 : up * up * 16);
+      if (e > F[i]) { F[i] = e; B[i] = up; }
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, u = x / w;
+      if (F[i] > -1.2) F[i] += (noise(u, y / h, 40, 10) - 0.5) * 1.15 + (noise(u, y / h, 96, 26) - 0.5) * 0.62 + (noise(u, y / h, 220, 60) - 0.5) * 0.34 + (noise(u, y / h, 480, 130) - 0.5) * 0.16;
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, o = i * 4, f = F[i], above = F[Math.max(0, y - 7) * w + (x + w - 5) % w], u = x / w, v = y / h;
+      img.data[o] = smooth(-0.1, 0.5, f) * 255;
+      img.data[o + 1] = clamp(0.3 + 0.38 * smooth(-0.15, 0.95, B[i]) + 0.75 * clamp(f - Math.max(above, -0.5), -0.35, 0.6), 0, 1) * 255;      // the side to the light is bright, the underside grey
+      img.data[o + 2] = smooth(0.45, 0.95, noise(u, v, 6, 8) * 0.55 + noise(u, v, 15, 26) * 0.3 + noise(u, v, 48, 70) * 0.15) * 255;
+      img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, { linear: true });
   /* Window facades. Day map + emissive map share a layout so night lights line up. */
   function drawWindow(g, x, y, ww, wh, lit, style) {
     if (style === 'house') {
@@ -517,8 +553,8 @@ window.TS = window.TS || {};
     { e: -0.01, top: '#26356a', hor: '#8a5a62', hemiSky: '#6a6f98', hemiGnd: '#3a3238', hemiI: 0.9, sun: '#ff9a5a' },
     { e: 0.05, top: '#4468ab', hor: '#f0a66e', hemiSky: '#aeb9d2', hemiGnd: '#7a6a58', hemiI: 1.15, sun: '#ffb070' },
     { e: 0.2, top: '#4f88cf', hor: '#d6cdb9', hemiSky: '#cfe0f2', hemiGnd: '#8b8065', hemiI: 1.4, sun: '#ffe2b8' },
-    { e: 0.6, top: '#3b82d8', hor: '#b3d1ec', hemiSky: '#dfeaf1', hemiGnd: '#8b8065', hemiI: 1.55, sun: '#fff2dc' },
-    { e: 1.0, top: '#3b82d8', hor: '#b3d1ec', hemiSky: '#dfeaf1', hemiGnd: '#8b8065', hemiI: 1.55, sun: '#fff2dc' }
+    { e: 0.6, top: '#2c74d4', hor: '#a8ccf0', hemiSky: '#dfeaf1', hemiGnd: '#8b8065', hemiI: 1.55, sun: '#fff2dc' },
+    { e: 1.0, top: '#2c74d4', hor: '#a8ccf0', hemiSky: '#dfeaf1', hemiGnd: '#8b8065', hemiI: 1.55, sun: '#fff2dc' }
   ].map(k => ({ e: k.e, top: C(k.top), hor: C(k.hor), hemiSky: C(k.hemiSky), hemiGnd: C(k.hemiGnd), hemiI: k.hemiI, sun: C(k.sun) }));
   const WEATHER = {
     clear: { cloud: 0.5, dark: 0, vis: 3800, rain: 0, snow: 0, grey: C('#aab3ba'), snowCover: 0 },
@@ -532,13 +568,26 @@ window.TS = window.TS || {};
     return { top: mixColor(a.top, b.top, t), hor: mixColor(a.hor, b.hor, t), hemiSky: mixColor(a.hemiSky, b.hemiSky, t), hemiGnd: mixColor(a.hemiGnd, b.hemiGnd, t), hemiI: lerp(a.hemiI, b.hemiI, t), sun: mixColor(a.sun, b.sun, t) };
   }
 
+  /* three's ACES tone curve (exposure 1).  The sky goes through it and the fog does not: with the plain horizon colour the far hills stood out pale against the sky. */
+  function filmic(c) {
+    const r = c.r / 0.6, g = c.g / 0.6, b = c.b / 0.6, fit = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081);
+    const x = fit(0.59719 * r + 0.35458 * g + 0.04823 * b), y = fit(0.076 * r + 0.90834 * g + 0.01566 * b), z = fit(0.0284 * r + 0.13383 * g + 0.83777 * b), k = (v) => clamp(v, 0, 1);
+    return new T.Color(k(1.60475 * x - 0.53108 * y - 0.07367 * z), k(-0.10208 * x + 1.10813 * y - 0.00605 * z), k(-0.00327 * x - 0.07276 * y + 1.07602 * z));
+  }
+  /* The look of the picture outside: a little more depth in the dark tones, warm lights, cool shade.  It starts a few metres away, so the cab keeps its own balance. */
+  T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  {
+    vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11));
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.25) * mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.1, 0.7, l));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, c, smoothstep(4.0, 9.0, vFogDepth));
+  }
+#endif
+` + T.ShaderChunk.fog_fragment;
+
   const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; mat4 mv = modelViewMatrix; mv[3] = vec4(0.0, 0.0, 0.0, 1.0); /* always centred on the eye: no translucent dome when a camera sits far from the sky mesh */ vec4 p = projectionMatrix * mv * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z = p.w * 0.99999; }`;
   const SKY_FRAG = `
-    uniform vec3 uTop, uHor, uSunDir, uSunCol, uMoonDir, uCloudLit, uCloudDark; uniform float uNight, uCloud, uTime, uSunVis, uMoonVis, uGlow; uniform vec3 uGlowCol;
+    uniform vec3 uTop, uHor, uSunDir, uSunCol, uMoonDir, uCloudLit, uCloudDark; uniform float uNight, uCloud, uTime, uSunVis, uMoonVis, uGlow; uniform vec3 uGlowCol; uniform sampler2D uClouds;
     varying vec3 vDir;
-    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-    float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + vec2(13.1, 7.7); a *= 0.5; } return s; }
     void main(){
       vec3 d = normalize(vDir); float h = d.y;
       vec3 col = mix(uHor, uTop, smoothstep(0.0, 1.0, pow(clamp(h, 0.0, 1.0), 0.55)));
@@ -562,14 +611,19 @@ window.TS = window.TS || {};
       float md = dot(d, uMoonDir);
       col += vec3(0.85, 0.9, 1.0) * smoothstep(0.9993, 0.9996, md) * 2.4 * uMoonVis * (1.0 - uCloud * 0.7) + vec3(0.35, 0.45, 0.75) * pow(max(md, 0.0), 36.0) * 0.18 * uMoonVis;
       if (h > 0.0) {
-        vec2 p = d.xz / (h + 0.14) * 0.85 + vec2(uTime * 0.012, uTime * 0.005);
-        float n = fbm(p * 1.5) + fbm(p * 0.45 + 3.0) * 0.28;
-        float lo = 1.12 - uCloud * 0.85;
-        float cov = smoothstep(lo, lo + 0.3, n);
-        float n2 = fbm((p + uSunDir.xz * 0.07) * 1.5) + fbm((p + uSunDir.xz * 0.02) * 0.45 + 3.0) * 0.28;
-        float lit = clamp(0.62 + (n - n2) * 4.5, 0.0, 1.0);
-        vec3 cc = mix(uCloudDark, uCloudLit, lit);
-        col = mix(col, cc, cov * smoothstep(0.0, 0.16, h) * 0.94);
+        // cumulus seen from the side: the picture runs round the horizon (half a turn wide) and 50 degrees up
+        float az = atan(d.z, d.x) / 3.14159, el = asin(clamp(h, 0.0, 1.0)) / 0.87;
+        vec2 grad = vec2(length(dFdx(d)), length(dFdy(d)));
+        vec4 cl = textureGrad(uClouds, vec2(az + uTime * 0.0006, el), vec2(grad.x / 3.14159, 0.0), vec2(0.0, grad.y / 0.87));       // (own gradients: no seam where the angle jumps)
+        vec2 q = d.xz / (h + 0.2) * 0.22 + vec2(uTime * 0.0012, 0.0);
+        float veil = texture2D(uClouds, q).b * 0.6 + texture2D(uClouds, q.yx * 2.1 + 0.3).b * 0.4, sheet = smoothstep(0.6, 0.95, uCloud);
+        float heap = smoothstep(0.05, 0.75, cl.r) * (1.0 - step(1.0, el)) * smoothstep(0.1, 0.45, uCloud) * (1.0 - 0.7 * sheet);
+        float glow = pow(sd, 6.0) * uSunVis;
+        vec3 heapCol = mix(uCloudDark * 1.15, uCloudLit * 1.4, smoothstep(0.12, 0.95, cl.g)) + uSunCol * glow * 0.35;
+        // clear: thin veils high up; rain, fog and snow: one closed blanket with lighter and darker places
+        col = mix(col, uCloudLit * 1.2, veil * 0.5 * smoothstep(0.12, 0.6, h) * (1.0 - sheet));
+        col = mix(col, mix(uCloudDark, uCloudLit, 0.15 + 0.75 * veil), sheet * smoothstep(0.0, 0.3, h) * 0.92);
+        col = mix(col, mix(uHor, heapCol, smoothstep(0.0, 0.22, h) * 0.55 + 0.45), heap * smoothstep(0.015, 0.09, h) * 0.96);
       }
       gl_FragColor = vec4(col, 1.0);
       #include <tonemapping_fragment>
@@ -633,6 +687,44 @@ window.TS = window.TS || {};
     return material;
   }
 
+  /* Painted ground: blades close by, clumps, lush and dry patches, rougher growth on the banks; the far land shows its woods as crowns.
+     mode: 'grass' (meadows, banks), 'field' (keeps the crop rows of its own map), 'far' (the distant land) */
+  function withGround(material, mode) {
+    const before = material.onBeforeCompile;
+    material.onBeforeCompile = (shader, renderer) => {
+      before(shader, renderer);
+      shader.uniforms.uGrass = { value: texGrass() };
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGround; uniform sampler2D uGrass;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 c = diffuseColor.rgb; vec2 P = vGround.xz;
+          float dist = length(vGround - cameraPosition), steep = smoothstep(0.03, 0.22, 1.0 - normalize(vWN).y);
+          vec3 broad = texture2D(uGrass, P * 0.0061).rgb, mid = texture2D(uGrass, vec2(P.y, -P.x) * 0.031 + 0.37).rgb;
+          float patchy = broad.g * 0.6 + mid.g * 0.4;
+          ${mode === 'field' ? `
+          c *= 0.82 + 0.36 * mid.g; c *= mix(0.9 + 0.2 * texture2D(uGrass, P * 0.23).r, 1.0, smoothstep(30.0, 90.0, dist));` : `
+          float green = smoothstep(0.0, 0.12, c.g - c.r), wood = 1.0 - smoothstep(0.37, 0.45, c.r / max(c.g, 0.001));
+          c *= mix(vec3(1.0), mix(vec3(1.28, 1.04, 0.86), vec3(0.72, 0.9, 0.84), smoothstep(0.25, 0.75, patchy)), green);      // dry and lush places
+          c *= 0.74 + 0.52 * mix(mid.b, broad.b, 0.35);
+          ${mode === 'far' ? `
+          float crowns = texture2D(uGrass, P * 0.0125).b * 0.6 + texture2D(uGrass, P.yx * 0.021).b * 0.4;
+          c *= mix(1.0, 0.45 + 1.15 * smoothstep(0.25, 0.8, crowns), wood);` : `
+          float near1 = 1.0 - smoothstep(14.0, 60.0, dist), near2 = 1.0 - smoothstep(60.0, 220.0, dist);
+          // on a bank the growth is taller and hangs down the slope
+          vec2 down = normalize(vWN.xz + 1e-4), Q = mix(P, vec2(dot(P, vec2(-down.y, down.x)), vGround.y * 1.6), step(0.5, steep));
+          float blades = texture2D(uGrass, P * 0.43).r, tall = texture2D(uGrass, Q * vec2(0.17, 0.12)).r;
+          c *= 1.0 + green * ((blades - 0.5) * 1.1 * near1 + (tall - 0.5) * (0.7 + 0.5 * steep) * near2);
+          c = mix(c, c * vec3(1.25, 0.98, 0.72), green * steep * smoothstep(0.4, 0.75, mid.g) * 0.8);      // dead stalks
+          c = mix(c, vec3(0.085, 0.07, 0.04) * (0.6 + 0.9 * mid.b), wood * (0.25 + 0.5 * smoothstep(0.35, 0.7, mid.g)));      // the floor of a wood`}`}
+          float l = dot(c, vec3(0.3, 0.59, 0.11));
+          diffuseColor.rgb = mix(vec3(l), c, 0.86);
+        }`);
+    };
+    material.customProgramCacheKey = () => 'ls-ground-' + mode;
+    return material;
+  }
+
   /* ---------- biome palettes ---------- */
   const PAL = {
     city:       { g1: '#7d8a6a', g2: '#8c9778', rock: '#8a877d', trees: 0.02 },
@@ -647,7 +739,7 @@ window.TS = window.TS || {};
     highspeed:  { g1: '#8ea24c', g2: '#a8ab52', rock: '#8a8576', trees: 0.12 }
   };
   Object.keys(PAL).forEach(k => { PAL[k].g1 = C(PAL[k].g1); PAL[k].g2 = C(PAL[k].g2); PAL[k].rock = C(PAL[k].rock); });
-  const DRY = C('#a39a55');
+  const DRY = C('#a39a55'), DRY_TIP = C('#b9a968');
   const PAVED = C('#74726d');
   const COL = { bed: C('#6a655c'), asphalt: C('#4d5154'), side: C('#aaa69b'), yard: C('#7c7870'), mud: C('#8c7f66'), sand: C('#b6a784'), red: C('#7d5242'), dark: C('#4a4540'), slag: C('#3b3a3a') };
   const FIELD_KINDS = {
@@ -764,16 +856,16 @@ window.TS = window.TS || {};
       else if (info.biome === 'city') { if (a < 25) c.lerp(COL.yard, smooth(26, 20, a) * 0.95); if (a > 21 && a < 25) c.lerp(COL.side, 0.35); }
       c.multiplyScalar(b);
       if (info.biome === 'tramcity') { if (a < 3.4) c.lerp(PAVED, smooth(4.2, 3.0, a)); }
-      else if (a < 6.5 && !(track.express && inTunnel(info.s, 0))) c.lerp(COL.bed, smooth(6.5, 3.4, a));   // (no ballast stripe over the Channel Tunnel hill)
+      else if (a < 6.5 && !(track.express && inTunnel(info.s, 0))) c.lerp(COL.bed, smooth(6.1, 4.6, a));   // (no ballast stripe over the Channel Tunnel hill)
       return c;
     }
 
     /* --- shared materials --- */
     const facadeHouse = makeFacade('fH', 256, 2, 'house'), facadeBlock = makeFacade('fB', 512, 4, 'block');
-    const matTerrain = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texGrass() }), 1);
-    const matFieldRows = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texRows(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.9);
+    const matTerrain = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true }), 1), 'grass');
+    const matFieldRows = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texRows(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.9), 'field');
     const matFieldVines = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texVines(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.7);
-    const matFieldMeadow = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texGrass(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.95);
+    const matFieldMeadow = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }), 0.95), 'grass');
     const matHouse = new T.MeshLambertMaterial({ vertexColors: true, map: facadeHouse.day, emissive: new T.Color('#ffffff'), emissiveMap: facadeHouse.lit, emissiveIntensity: 0 });
     const matBlock = new T.MeshLambertMaterial({ vertexColors: true, map: facadeBlock.day, emissive: new T.Color('#ffffff'), emissiveMap: facadeBlock.lit, emissiveIntensity: 0 });
     const matRoof = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texSlate(), side: T.DoubleSide }), 0.95);
@@ -1278,7 +1370,8 @@ window.TS = window.TS || {};
         if (info.wat && Math.abs(lat - riverLat(info.wat)) < info.wat.halfWidth + 4) continue;
         const f = frame(s), x = f.x + f.rx * lat, z = f.z + f.rz * lat;
         if (onRoad(x, z, 0.8) || onChunkRoad(x, z, 1.2)) continue;      // W5: no grass tuft grows out of the asphalt (real street ribbons, planned crossing roads, station patches)
-        const tint = r3(rng); trees.tuft.push({ x, y: groundY(info, lat, x, z) - 0.02, z, rot: rng() * 6.28, sc: 0.8 + rng() * 1.2, tint });
+        const y = groundY(info, lat, x, z), tint = groundColor(info, x, z, 1, lat, y).multiplyScalar(0.85 + rng() * 0.3).lerp(DRY_TIP, rng() < 0.2 ? 0.35 : 0);      // the grass of its own place, some of it gone to seed
+        trees.tuft.push({ x, y: y - 0.05, z, rot: rng() * 6.28, sc: 0.7 + rng() * 0.9, tint });
       }
 
       /* ---- water ---- */
@@ -1411,7 +1504,7 @@ window.TS = window.TS || {};
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
       geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const mat = withSnow(new T.MeshLambertMaterial({ vertexColors: true, map: texGrass(), polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: offset }), 1);
+      const mat = withGround(withSnow(new T.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: offset }), 1), 'far');
       mats.push(mat);
       const mesh = new T.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = false; mesh.renderOrder = -2; root.add(mesh);
       const level = { mesh, mat, last: null, spacing, cells };
@@ -1462,7 +1555,7 @@ window.TS = window.TS || {};
     /* ================= sky, lights, weather ================= */
     const skyMat = new T.ShaderMaterial({
       vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: T.BackSide, depthWrite: false, fog: false,
-      uniforms: { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color() }, uMoonDir: { value: new T.Vector3(0, -1, 0) }, uCloudLit: { value: new T.Color() }, uCloudDark: { value: new T.Color() }, uNight: { value: 0 }, uCloud: { value: 0.4 }, uTime: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uGlow: { value: 0 }, uGlowCol: { value: new T.Color('#e08a46') } }
+      uniforms: { uTop: { value: new T.Color() }, uHor: { value: new T.Color() }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color() }, uMoonDir: { value: new T.Vector3(0, -1, 0) }, uCloudLit: { value: new T.Color() }, uCloudDark: { value: new T.Color() }, uNight: { value: 0 }, uCloud: { value: 0.4 }, uTime: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uGlow: { value: 0 }, uGlowCol: { value: new T.Color('#e08a46') }, uClouds: { value: texClouds() } }
     });
     const sky = new T.Mesh(new T.SphereGeometry(100, 32, 16), skyMat); sky.userData.noRainOcc = true; sky.frustumCulled = false; sky.renderOrder = 999; root.add(sky);
     const hemi = new T.HemisphereLight('#dfeaf1', '#8b8065', 1.5); root.add(hemi);
@@ -1510,7 +1603,7 @@ window.TS = window.TS || {};
         look.haze = clamp(Math.max(night * 0.18, dusk * 0.08, fogAmt * 0.7, wx.rain * 0.4, wx.snow * 0.5), 0, 1);
       }
       if (scene.fog !== ownFog) scene.fog = ownFog;
-      ownFog.color.copy(hor); ownFog.density = 2.15 / Math.max(Math.min(wx.vis, visCap), 120);
+      ownFog.color.copy(filmic(hor)); ownFog.density = 2.15 / Math.max(Math.min(wx.vis, visCap), 120);
       matHouse.emissiveIntensity = matBlock.emissiveIntensity = Math.max(smooth(0.06, -0.1, sinE), wx.dark * 0.45 * day) * 1.3;
       SNOW_UNIFORM.value = wx.snowCover;
       matLamp.color.copy(mixColor(C('#8d8e8c'), C('#ffe0a8').multiplyScalar(1.6), Math.max(smooth(0.08, -0.08, sinE), wx.dark * 0.5 * smooth(-0.05, 0.2, sinE))));
