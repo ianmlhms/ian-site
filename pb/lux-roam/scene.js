@@ -8,6 +8,7 @@ import { fittings } from './fittings.js';
 import { grass } from './grass.js';
 import { street, island, pavedAt, pavedDepth } from './streets.js';
 import { CONCRETE } from './decks.js';
+import { insidePoly } from './landmark-util.js';
 import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
@@ -33,6 +34,7 @@ const surfaces = new Map([
 const pool = [],
   SPARE = 10; // blocks kept for reuse, up to 2 MB each
 const PAVING = 0xbbb4a7,
+  CAR_PARK = 0x505963, // asphalt
   GRAVEL = 0x9a948b, // along the tracks
   GRAVEL_WIDE = 9; // m from a track
 // Unindexed flat triangles, recycled in buckets of 2^k and 1.5 * 2^k corners. One block is
@@ -269,6 +271,7 @@ export function landscape(scene, world, day) {
           square = ring.reduce((sum, v) => sum + v.paved, 0) > 0;
         // At a river the ground follows the bank, not the squares of the paving.
         const oldTown = innerCity && c !== 8 && c < 7 && c !== 1 && c !== 2 && !ring.some((v) => v.wet > 0.2);
+        const lot = square && site.paved.some((m) => m.park && insidePoly(m.poly, X - step / 2, Z - step / 2));
         const railside = ring.some((v) => v.gravel > 0);
         lay(ring, (whole) => {
           const stones = railside ? clip(whole, 'gravel', 0, true) : [],
@@ -276,7 +279,7 @@ export function landscape(scene, world, day) {
           for (let k = 2; k < stones.length; k++) batch.tri(stones[0].p, stones[k - 1].p, stones[k].p, GRAVEL);
           if (!r.length) return;
           const part = oldTown ? r : clip(r, 'paved', 0, true);
-          for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, PAVING);
+          for (let k = 2; k < part.length; k++) batch.tri(part[0].p, part[k - 1].p, part[k].p, lot ? CAR_PARK : PAVING);
           if (!oldTown) paintCell(batch, part.length ? clip(r, 'paved', 0, false) : r);
         });
         if (!detail || square || oldTown) continue;

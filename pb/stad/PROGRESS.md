@@ -25,7 +25,7 @@ Stage 1: on foot and by car. Stage 2: riding the tram and driving it. Not in the
 - `node scripts/stad/tram.mjs` the whole line in both directions without a browser: limits, signals, every stop
 - `node scripts/stad/tram.cjs [ride | drive | touch]` the same as a player does it
 - `node scripts/stad/performance.cjs` WebKit at iPad size
-- `node scripts/stad/bridges.mjs` every bridge: open edges and steps between two carriageways
+- `node scripts/luxroam/bridges.mjs` every bridge: open edges and steps between two carriageways
 - `python3 -B scripts/stad/hashes.py` after every change, for both games
 
 ## Measured (Mac Mini, WebKit 1180x820, 1 January 2027)

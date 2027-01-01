@@ -72,7 +72,7 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,float dist,bool ribbon){
       c*=1.-.26*close*smoothstep(.975,.995,vein.a)*smoothstep(.45,.6,wide.b);
     }
     float dirt=1.-smoothstep(.012,.075,edge+.03*(mid.r-.5));
-    c=mix(c,c*vec3(.74,.70,.62),dirt*.5);
+    c=mix(c,c*vec3(.74,.70,.62),dirt*.3);
   }
   float grain=texture2D(uAsphalt,P*.285).r;
   return c*(.44+2.25*grain);

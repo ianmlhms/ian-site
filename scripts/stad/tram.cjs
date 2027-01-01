@@ -108,7 +108,7 @@ async function drive(browser) {
         red = s.signalAspect === 'red' ? Math.sqrt(1.2 * Math.max(0, s.nextSignalDistance - 6)) : 99,
         next = s.nextLimit ? Math.sqrt((s.nextLimit.kmh / 3.6) ** 2 + 1.2 * Math.max(0, s.nextLimit.distance - 8)) : 99,
         want = Math.min(red, next, s.limitKmh / 3.6 - 0.5, Math.sqrt(1.2 * Math.max(0, go - 0.5))),
-        lever = s.doorPhase !== 'closed' || !s.readyToDepart && advice === 'openDoors' ? 0 : s.v < want - 0.5 ? 4 : s.v > want + 0.15 ? Math.max(-6, -Math.ceil((s.v - want) * 4)) : 0;
+        lever = advice === 'openDoors' ? 0 : go < 1 && !s.readyToDepart && s.doorPhase === 'closed' ? -3 : s.doorPhase !== 'closed' || !s.readyToDepart && advice === 'openDoors' ? 0 : s.v < want - 0.5 ? 4 : s.v > want + 0.15 ? Math.max(-6, -Math.ceil((s.v - want) * 4)) : 0;
       if (s.lever < lever) tap('KeyW');
       else if (s.lever > lever) tap('KeyS');
     }
@@ -157,7 +157,7 @@ async function touch(browser) {
   // A real finger.
   const cdp = await page.context().newCDPSession(page),
     finger = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points }),
-    lever = (seconds) => page.evaluate(async (t) => (await run(t), stad.ride.cab.state.lever), seconds);
+    lever = (seconds) => page.evaluate(async (t) => (await run(t), Number(document.querySelector('#cabControls output').textContent)), seconds);
   await finger('touchStart', [r.upAt]);
   r.up = await lever(0.8);
   await finger('touchEnd', []);
