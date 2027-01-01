@@ -6,6 +6,7 @@ import { soundKit } from './tram-kit.js';
 const RAIL = TRAM.lift + TRAM.railHeight,
   OPEN = 0.6, // the share of a door that lets somebody through
   REACH = 4.5, // m to a door: the next one is never further along a tram
+  HERE = 2.1, // m: a door right in front of somebody
   CAB_FIRST = 1.5, // m: at the nose of a tram the driver's door counts as nearer
   AISLE = 0.3, // m to each side
   WIDE = 0.95, // the same between the doors
@@ -156,13 +157,13 @@ export function createRide({ scene, world, transport, day, player, sound, root, 
     },
     place,
     label: cab.label,
-    /** What the button would do now: a text key, or null. */
-    near() {
+    /** What the button would do now: a text key, or null. `car`: one stands beside the player, so the door has to be right here. */
+    near(car = null) {
       if (loading) return null;
       if (player.mode === 'tramcab') return cab.state.v < 0.1 ? 'leaveCab' : null;
       if (player.mode !== 'tram') {
         const d = door();
-        return d && (d.at < 2 ? 'driveTram' : 'getInTram');
+        return d && (!car || d.d < HERE) && (d.at < 2 ? 'driveTram' : 'getInTram');
       }
       if (u < FRONT && atStop() && tram.stop < network.stops[tram.track].length - 1) return 'driveTram';
       if (atStop()) return 'getOffTram';

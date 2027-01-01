@@ -244,10 +244,11 @@ function pause(value) {
   }
 }
 /** The one button: get in or out. */
+// What the player could get into or do in the tram: the car beside them, or the door of a tram when that is closer.
+const carHere = () => (ride.active ? null : vehicles.near());
 function use() {
   if (!playing || vehicles.busy) return;
-  // A tram with open doors comes before a car beside it.
-  if (ride.near()) ride.use();
+  if (ride.near(carHere())) ride.use();
   else if (!ride.active) {
     const answer = vehicles.use();
     if (answer) hud.tip(t[answer], 2.4);
@@ -371,7 +372,7 @@ function advance(dt, draw = true, hand = null) {
   }
   drivers.update(dt, player);
   surroundings(dt);
-  hud.update(dt, { player, out, near: ride.near() || (ride.active ? null : vehicles.near()), tram: ride.info(), wait: player.mode === 'foot' ? ride.waiting(dt) : null, note: ride.note(), touch: controls.touch, road: street(), speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
+  hud.update(dt, { player, out, near: ride.near(carHere()) || carHere(), tram: ride.info(), wait: player.mode === 'foot' ? ride.waiting(dt) : null, note: ride.note(), touch: controls.touch, road: street(), speed: vehicles.state.speed, busy: vehicles.busy, beacon: vehicles.beacon() });
   if (mode !== player.mode + vehicles.busy + controls.touch) {
     mode = player.mode + vehicles.busy + controls.touch;
     hands();
