@@ -101,6 +101,7 @@ export function createControls({ view, root, onUse, onLook, labels }) {
   // Safari now and then forgets to end a pointer: without a finger on the glass nobody walks.
   for (const type of ['touchend', 'touchcancel']) addEventListener(type, (e) => e.touches.length || letGo());
   ui.addEventListener('contextmenu', (e) => e.preventDefault());
+  ui.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // an iPad otherwise selects the text on a long press
   const run = (value) => {
     running = value;
     runButton.setAttribute('aria-pressed', String(value));

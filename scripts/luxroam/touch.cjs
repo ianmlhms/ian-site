@@ -28,6 +28,16 @@ fs.mkdirSync(dir, { recursive: true });
       const errors = [];
       p.on('pageerror', (e) => errors.push(e.message));
       await p.goto((process.env.HOST || 'http://127.0.0.1:8743') + '/pb/lux-roam.html?test&lang=en');
+      await p.waitForSelector('#touchControls .tbtn', { state: 'attached' });
+      const page = await p.evaluate(() => {
+        const pinch = new Event('gesturestart', { bubbles: true, cancelable: true });
+        document.querySelector('#touchControls .tbtn').dispatchEvent(pinch);
+        const press = new Event('touchstart', { bubbles: true, cancelable: true });
+        document.querySelector('#touchControls .tbtn i').dispatchEvent(press);
+        const sign = getComputedStyle(document.querySelector('#touchControls .tbtn i'));
+        return { zoom: getComputedStyle(document.documentElement).touchAction, pinch: pinch.defaultPrevented, press: press.defaultPrevented, select: sign.userSelect || sign.webkitUserSelect };
+      });
+      assert.deepEqual(page, { zoom: 'pan-x pan-y', pinch: true, press: true, select: 'none' }, 'the page can zoom or a pedal can be selected');
       await p.waitForFunction(() => window.roam?.land.tiles.size > 4);
       assert.equal(await p.locator('#drive').textContent(), 'Start driving');
       await p.screenshot({ path: dir + '/menu-' + width + '.png' });

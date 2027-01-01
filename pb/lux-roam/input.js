@@ -38,6 +38,9 @@ export function createInput({ root, onAction, labels = {} }) {
   window.addEventListener('keyup', (e) => onKey(e, false));
   const releaseAll = () => { down.clear(); pointers.clear(); knob.style.transform = ''; for (const node of ui.querySelectorAll('.on')) node.classList.remove('on'); };
   window.addEventListener('blur', () => releaseAll());
+  // Two fingers on the pedals would zoom the whole page in Safari, and the buttons would slide off the screen.
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   // ---- the touch overlay: the steering pad on the left, the pedals on the right
@@ -72,6 +75,7 @@ export function createInput({ root, onAction, labels = {} }) {
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
     // a long press must not open the iOS context menu / selection loupe on a control
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });   // an iPad otherwise selects the symbol on a long press
   };
   bindPointer(pad, 'steer');
   for (const b of ui.querySelectorAll('.tbtn')) bindPointer(b, b.dataset.btn);
