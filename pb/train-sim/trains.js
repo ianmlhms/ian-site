@@ -171,7 +171,7 @@
         if (y < 0.86 && d < 2.0) return [0.12, 0.13, 0.15];
         return null;
       },
-      scr: { kind: 'roof', hw: 0.72, y0: 2.35, y1: 3.3 }, cabFloor: 1.45, mirror: 0.2, tilt: true, cabFrame: { dz: 4.0, capSx: 0.66, rake: 0.1 },
+      scr: { kind: 'roof', hw: 0.9, y0: 2.3, y1: 3.5 }, cabFloor: 1.45, mirror: 0.2, tilt: true, cabFrame: { dz: 4.0, capSx: 0.75, rake: 0.1 },
       pc: { floor: 1.45, cabFloor: 1.45, wb: 3.0, wheelR: 0.46, double: false, sill: 1.75, head: 2.85 },
       kinds: { pcF: { body: 22.15, bogie: 7.4, front: true, pcar: true, doors: 0, panto: [5.5] }, trailer: { body: 18.2, bogie: 9.35, doors: 2, shared: true }, pcR: { body: 22.15, bogie: 7.4, rear: true, pcar: true, doors: 0, panto: [-5.5] } },
     },
@@ -2387,6 +2387,7 @@
       setCabView(on) { // cab camera: hide the outside skin of the front car's nose (keeps lining + shadows) so the track stays visible
         cabViewOn = !!on; applyGlass(); applyLightFx();
         if (darkFwd) mats.inside.emissive.setHex(cabViewOn ? CAB_CEIL_EMIT : cabinOn ? emitOn : emitOff);   // the hood over the driver is the lining of the nose: lit like a cab ceiling, not the dim saloon grey
+        if (!tramLook) mats.inside.visible = !cabViewOn;   // the train cabs bring their own walls: this lining would stand behind their side windows
         // tram: the cab lining is dark seen from outside (through the tinted screen) but warm-white painted from the driver's seat, like the real Urbos cab
         if (tramLook && !interiorViewOn) { const c = on ? 0xcfcdc5 : 0x4a4f56; mats.inside.color.setHex(c); mats.insideFwd.color.setHex(c); }
         if (rainMesh) rainMesh.visible = cabViewOn && rainMesh.material.uniforms.uWet.value > 0.01;

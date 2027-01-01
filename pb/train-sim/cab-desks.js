@@ -104,7 +104,7 @@
 
   /* TGV Duplex: black desk in a blue cab, red seat. */
   const hst = {
-    pal: 'tgv', seat: '#a82436', foot: FOOT, edge: EDGE, joints: false, radius: 0.09, topInset: 0.12,
+    pal: 'tgv', seat: '#a82436', foot: FOOT, edge: EDGE, joints: false, radius: 0.09, topInset: 0.12, sideWindow: { gap: 0.07, len: 1.05 },
     colors: { hood: '#26282c', face: '#17191c', desk: '#1e2023', low: '#16181a', wall: '#5f83c9', plate: '#0f1113', screen: '#0a0b0c', bezel: '#6b6f73', metal: '#a6acb2', accent: '#b8e03a', blind: '#26282c', cassette: '#4a6cb0', frame: '#26282c' },
     plate: ['TGV 4704', 'V MAX 320 km/h'], lever: { grip: 'ball', reach: 0.08, color: '#121315' },
     face(k) {
