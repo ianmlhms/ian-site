@@ -7,6 +7,7 @@ import { yards } from './yards.js';
 import { fittings } from './fittings.js';
 import { grass } from './grass.js';
 import { street, island, pavedAt, pavedDepth } from './streets.js';
+import { CONCRETE } from './decks.js';
 import { tunnels } from './tunnels.js';
 import { transit } from './transit.js';
 import { capital } from './capital.js';
@@ -26,6 +27,7 @@ const surfaces = new Map([
   [0x4c772e, 11],
   [0xf5f2e3, 14], // lines on the road
   [0x91ac73, 4],
+  ...Object.values(CONCRETE).map((tint) => [tint, 17]),
 ]);
 const pool = [],
   SPARE = 10; // blocks kept for reuse, up to 2 MB each
@@ -311,6 +313,7 @@ export function landscape(scene, world, day) {
         street(batch, tube, world, e, detail);
       }
     }
+    if (detail) transport.deck(batch, x, z);
     const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     const trunks = [...town.all].filter((c) => Math.abs(c.x - x - 125) < 190 && Math.abs(c.z - z - 125) < 190).flatMap((c) => c.trees);
     const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces, surveyed }) : null;

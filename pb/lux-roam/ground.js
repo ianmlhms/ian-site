@@ -53,8 +53,8 @@ vec3 litter(vec3 c,vec2 P,float many,float dist){
  vec3 leaf=t<.4?vec3(.80,.50,.16):t<.75?vec3(.72,.33,.13):vec3(.86,.69,.24);
  return mix(c,mix(leaf*(.8+.4*h),mix(c,vec3(.72,.46,.18),many*.55),smoothstep(14.,40.,dist)),mix(on,1.,smoothstep(14.,40.,dist)));
 }
-// Asphalt with a history: big soft tones, tracks polished by the wheels, repairs with a sealed edge, a dirty gutter.
-vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
+// Asphalt with a history: big soft tones, tracks polished by the wheels, a dirty gutter.
+vec3 asphalt(vec3 c,vec2 P,vec3 lane,float dist,bool ribbon){
   vec3 wide=texture2D(uNoise,P*.0097).rgb,mid=texture2D(uNoise,P*.083).rgb;
   float close=1.-smoothstep(25.,75.,dist);
   c*=.90+.20*wide.r+.10*(mid.g-.5);
@@ -65,20 +65,11 @@ vec3 asphalt(vec3 c,vec2 P,vec3 lane,vec2 dir,float dist,bool ribbon){
     float rut=(1.-smoothstep(.03,.16,x+.05*(mid.r-.5)))*(1.-smoothstep(.2,.7,blur));
     float oil=1.-smoothstep(.0,.14,abs(fract(across)-.5));
     c*=1.-(.04+.07*main)*rut-.05*oil*main;
-    float along=dot(vNear,dir),edge=min(lane.g,1.-lane.g);
+    float edge=min(lane.g,1.-lane.g);
     if(close>0.){
-      // One stretch of road in five was dug up once.
-      float half2=step(.5,lane.g),cell=floor(along/11.+half2*.37),h=hash(vec2(cell,half2*7.+dir.x*31.));
-      vec2 q=vec2(fract(along/11.+half2*.37)-.5,abs(fract(lane.g*2.)-.5));
-      float reach=.12+.33*hash(vec2(h*91.,3.)),side=.18+.24*hash(vec2(h*57.,9.));
-      vec2 rim=vec2((reach-abs(q.x))*11.,(side-q.y)*6.);
-      float patchy=step(h,.11)*close,inside=step(0.,min(rim.x,rim.y));
-      c*=mix(1.,h<.07?.86:1.08,patchy*inside);
-      c*=1.-.22*patchy*inside*(1.-smoothstep(.03,.07,min(rim.x,rim.y)));
-      // Bitumen in the cracks and the seam down the middle.
+      // Bitumen in the cracks.
       vec4 vein=texture2D(uNoise,P*.021+vec2(mid.g,mid.b)*.012);
       c*=1.-.26*close*smoothstep(.975,.995,vein.a)*smoothstep(.45,.6,wide.b);
-      c*=1.-.20*close*(1.-smoothstep(.0015,.004,abs(lane.g-.5+.004*(mid.r-.5))))*step(.35,wide.r);
     }
     float dirt=1.-smoothstep(.012,.075,edge+.03*(mid.r-.5));
     c=mix(c,c*vec3(.74,.70,.62),dirt*.5);
@@ -138,7 +129,7 @@ void main(){
  float close=1.-smoothstep(8.,30.,dist);
  // Each surface uses the same world coordinates in neighbouring cells.
  if (kind==1.) {
-   c=asphalt(ASPHALT,P,lane,dir,dist,ribbon);
+   c=asphalt(ASPHALT,P,lane,dist,ribbon);
  } else if(kind==14.) {
    // Paint that has been driven over.
    vec2 worn=vec2(texture2D(uNoise,P*.93).b,texture2D(uAsphalt,P*.285).r);
@@ -231,6 +222,16 @@ void main(){
      if(abs(fract(along)-.5)>.17&&abs(fract(vWorld.y*2.6)-.5)>.06&&dist<90.) discard;
      c=mix(vec3(.38,.30,.24),vec3(.84,.87,.90),uSnow*.45*step(.5,fract(along*.5)));
    }
+ } else if(kind==17.) {
+   // Concrete: the boards and the joints of the formwork, water marks under the edge.
+   bool flat17=abs(N.y)>.6;
+   vec2 uv=flat17?P:vec2(dot(vNear,normalize(vec2(N.z,-N.x)+1e-4)),vWorld.y);
+   float tone=texture2D(uNoise,uv*.031).r,spot=texture2D(uNoise,uv*.19).g,near17=1.-smoothstep(30.,110.,dist);
+   c*=.86+.18*tone+.14*spot;
+   c*=.82+.6*texture2D(uAsphalt,uv*.5).r;
+   if(!flat17) c*=1.-.24*smoothstep(.5,.74,texture2D(uNoise,vec2(uv.x*.27,uv.y*.035)).g);
+   vec2 f=abs(fract(uv/vec2(3.,1.25))-.5),e=fwidth(uv)/vec2(3.,1.25)+vec2(.006,.014);
+   if(!flat17) c*=1.-.24*near17*max(smoothstep(.5-e.x,.5,f.x),smoothstep(.5-e.y,.5,f.y));
  } else if(kind==8.||kind==9.) {
    // A flower bed, or the stones of an old garden wall.
    float close=1.-smoothstep(25.,60.,dist);
@@ -257,7 +258,7 @@ void main(){
      }
    }
  }
-  if(uWet>.3&&(kind==1.||kind==6.||kind==2.||kind>=14.)){
+  if(uWet>.3&&(kind==1.||kind==6.||kind==2.||(kind>=14.&&kind<17.))){
    // Wet stone is darker and holds the sky, most of all in the hollows.
    float pool=smoothstep(.45,.70,texture2D(uNoise,P*.061).r*.6+texture2D(uNoise,P*.19).g*.4);
    float low=1.-clamp(-vRel.y/dist,0.,1.);
@@ -294,7 +295,7 @@ void main(){
    } else if(kind==14.){
      if(n2.g*.5+n1.r*.5>.56) discard;
      deep=.12;
-   } else if(kind==2.||kind==3.||kind>=15.){
+   } else if(kind==2.||kind==3.||kind==15.||kind==16.){
      c*=vec3(.84,.89,.97); deep=.95-.4*smoothstep(.52,.74,n1.r*.45+n2.r*.55); slush=.15;
    } else {
      deep=snowCover(N,vWorld);

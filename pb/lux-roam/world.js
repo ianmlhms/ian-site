@@ -6,6 +6,7 @@ import { cityHeights } from './capital.js';
 import { tileReader } from './tiles.js';
 import { roadStore, roadGrid } from './road-store.js';
 import { release } from './discard.js';
+import { levelDecks } from './decks.js';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angle = (a, b) => Math.atan2(b.z - a.z, b.x - a.x);
 export const mix = (a, b, t) => a + (b - a) * t;
@@ -231,6 +232,7 @@ export async function load() {
     });
     return [...found];
   }
+  levelDecks(edges, area, rails);
   // Height continuity keeps a vehicle on its current deck at crossings.
   function near(x, z, y, terrain = false, heading, previous) {
     let best = Infinity,
@@ -354,6 +356,7 @@ export async function load() {
     }
     return ceiling;
   }
+  /** The road that lies at a point on this level, or null. */
   function occupied(x, y, z, except, pad = 0) {
     for (const e of bins.get(Math.floor(x / 50) * 4096 + Math.floor(z / 50)) || []) {
       if (e === except) continue;
@@ -366,9 +369,9 @@ export async function load() {
       if (Math.abs(roadHeight(e, u) - y) > 3.7) continue;
       const ex = x - a.x - u * dx,
         ez = z - a.z - u * dz;
-      if (ex * ex + ez * ez < (roadWidth(e, u) + pad) ** 2) return true;
+      if (ex * ex + ez * ez < (roadWidth(e, u) + pad) ** 2) return e;
     }
-    return false;
+    return null;
   }
   function height(x, z, y, heading, previous) {
     const q = near(x, z, y, y == null, heading, previous);

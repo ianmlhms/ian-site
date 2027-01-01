@@ -5,6 +5,7 @@ import { other, piece } from './world.js';
 import { MARK, laneLayout, stopLine, controls } from './markings.js';
 import { insidePoly } from './landmark-util.js';
 import { PAVED_SQUARES } from './paved-squares.js';
+import { CONCRETE, besides, covers, deckSide, heightBeside, piers, underside } from './decks.js';
 const PAVED_NEAR = 8; // m, more than a ground cell across
 
 const classes =
@@ -24,6 +25,9 @@ const KERB_TOP = 0.145,
   KERB_LOW = 0.038, // at a pedestrian crossing
   RAMP = 1.1,
   SHOULDER = 0.95, // m, the same beside a road without one
+  MEDIAN = 4.2, // m, the same on a bridge
+  LEVEL = 0.45, // m, less is the same level
+  LEDGE = 0.45, // m from the lane to the railing of a bridge
   ISLAND = 4, // m, the widest gap between two carriageways that is filled
   VERGE = 0.7, // m of grass between the footway and the ground
   GRASS = 0x97b06f;
@@ -224,6 +228,32 @@ function patch(batch, n, r, tint) {
   ];
   for (let i = 0; i < 12; i++) batch.tri(centre, around(i), around(i + 1), tint);
 }
+// A fork needs only as much as its narrowest arm, a wider patch would stick out beside the lanes.
+function patchRadius(world, n) {
+  if (n.patch) return n.patch;
+  const arms = n.degree > 2 ? world.area(n.x, n.z, 1).filter((q) => q.a === n || q.b === n) : [],
+    fork = arms.length > 2 && arms.every((q) => parallel(q, arms[0]));
+  return (n.patch = fork ? Math.min(...arms.map((q) => q.w)) : n.w);
+}
+const parallel = (e, q) => Math.abs(Math.cos(e.h - q.h)) > 0.9;
+// The railing round such a patch on a bridge, where no road leaves it.
+function rim(batch, world, n, radius) {
+  const roads = world.area(n.x, n.z, radius + 1).filter((q) => !q.tube && Math.abs(heightBeside(q, n.x, n.z) - n.y) < 2);
+  if (!roads.some((q) => q.bridge && (q.a === n || q.b === n))) return;
+  const STEPS = Math.ceil(radius * 5),
+    turn = (2 * Math.PI) / STEPS,
+    at = (u, v, y = 0) => {
+      const r = radius + v,
+        k = u * turn;
+      return [n.x + Math.cos(k) * r, n.y + 0.05 + y, n.z + Math.sin(k) * r];
+    };
+  for (let i = 0; i < STEPS; i++) {
+    const [x, , z] = at(i + 0.5, 0.15);
+    if (world.bed(x, z) > n.y - 0.6 || world.besideTram?.(x, z) || roads.some((q) => covers(q, x, z))) continue;
+    deckSide(batch, at, i, i + 1, 0, 1);
+    barrier(batch, { bridge: true, along: i }, at, 0, i, i + 1);
+  }
+}
 // Metres of `e` from its end `n` that stay without a crash barrier: room to
 // turn from an ordinary road into a slip road.
 const MOUTH = 14;
@@ -233,7 +263,7 @@ function mouth(n, e, left = MOUTH) {
   const next = roads.length === 1 && roads[0];
   return next && next.len < left ? mouth(other(next, n), next, left - next.len) : 0;
 }
-function barrier(batch, e, at, v, lo, hi) {
+export function barrier(batch, e, at, v, lo, hi) {
   const l = at(lo, v),
     r = at(hi, v);
   batch.walls.push([
@@ -251,7 +281,6 @@ function barrier(batch, e, at, v, lo, hi) {
   const wall = (low, high, tint, start = lo, end = hi, o = v) =>
     batch.quad(at(start, o, low), at(end, o, low), at(end, o, high), at(start, o, high), tint);
   if (bridge) {
-    wall(-0.95, 0.16, 0x93989b);
     for (const [a, b] of SLIM_RAILS) wall(a, b, 0x69818a);
   } else {
     wall(0.42, 0.71, 0xb7c2c6);
@@ -476,7 +505,10 @@ export function street(batch, tube, world, e, detail) {
     [a, f.aJoin, 0],
     [b, f.bJoin, len],
   ]) {
-    if (!joined && n.first === e) patch(batch, n, n.w, ASPHALT);
+    if (!joined && n.first === e) {
+      patch(batch, n, patchRadius(world, n), ASPHALT);
+      rim(batch, world, n, patchRadius(world, n));
+    }
     if (n.cross === e) {
       const sw = Math.min(1.64, w * 0.6);
       for (let v = -w + 0.29; v < w - 0.5; v += 0.92) strip(v, v + 0.48, WHITE, 0.062, t - sw, t + sw);
@@ -508,8 +540,13 @@ export function street(batch, tube, world, e, detail) {
     }
   }
   if (!e.round && e.kind <= 6 && e.lanes >= 1 && (e.one || e.kind < 6 || e.w >= 3.4)) {
+    const merging = e.one ? besides(world, e).filter((q) => parallel(e, q)) : [];
     for (const l of lines(e)) {
       const v = l.o;
+      const inside = (u) => {
+        const [x, y, z] = at(u, v);
+        return merging.some((q) => covers(q, x, z, -0.25) && Math.abs(heightBeside(q, x, z) - y) < 1);
+      };
       const dash = (u, t) => {
         if (a.degree > 2) while (u < t && world.occupied(...at(u, v), e, -0.12)) u += 0.48;
         if (b.degree > 2) while (t > u && world.occupied(...at(t, v), e, -0.12)) t -= 0.48;
@@ -521,8 +558,22 @@ export function street(batch, tube, world, e, detail) {
           u < last;
           u += MARK.dashPeriod
         )
-          dash(Math.max(first, u), Math.min(last, u + MARK.dashLength));
-      } else dash(first, last);
+          if (!merging.length || !inside(u + MARK.dashLength / 2)) dash(Math.max(first, u), Math.min(last, u + MARK.dashLength));
+      } else if (!merging.length) dash(first, last);
+      else {
+        // Where two carriageways run into one, the line between them ends.
+        const n = Math.ceil((last - first) / 2);
+        let from = null;
+        for (let i = 0; i <= n; i++) {
+          const u = mix(first, last, i / n),
+            free = i < n && !inside(mix(first, last, (i + 0.5) / n));
+          if (free) from ??= u;
+          else if (from !== null) {
+            dash(from, u);
+            from = null;
+          }
+        }
+      }
     }
     if (e.one && e.kind > 0 && len > 24 && e.lanes === 1) {
       const k = len * 0.48;
@@ -531,13 +582,97 @@ export function street(batch, tube, world, e, detail) {
     }
   }
   if (e.landmark) return;
+  // What lies beside the deck at a point: nothing, another lane on this level, or one across a gap.
+  const neighbours = e.bridge ? besides(world, e) : [],
+    discs = [a, b].filter((n) => n.degree !== 2);
+  function beside(u, v, side) {
+    const [X, , Z] = at(u, v + (side * MEDIAN) / 2),
+      close = neighbours.filter((q) => covers(q, X, Z, MEDIAN / 2));
+    for (let g = 0.1; (close.length || discs.length) && g <= MEDIAN; g += 0.25) {
+      const [x, y, z] = at(u, v + side * g),
+        disc = discs.find((n) => Math.hypot(x - n.x, z - n.z) < patchRadius(world, n));
+      if (disc) return { g, step: disc.y + 0.05 - y };
+      const q = close.find((q) => covers(q, x, z) && Math.abs(heightBeside(q, x, z) - y) < 3.7);
+      if (q) return { g, step: heightBeside(q, x, z) + 0.07 - y };
+    }
+    return null;
+  }
+  // The edge of a bridge: a railing wherever it goes down, paving up to a second carriageway on the same level.
+  function bridgeSide(side, v, hw) {
+    const n = neighbours.length + discs.length ? Math.ceil(len) : 1,
+      level = (m) => m && Math.abs(m.step) < LEVEL,
+      parts = [];
+    for (let i = 0; i < n; i++) {
+      const l = (len * i) / n,
+        r = (len * (i + 1)) / n,
+        m = beside((l + r) / 2, v, side);
+      let part;
+      if (m && m.g < 0.3 && m.step > -LEVEL && beside((l + r) / 2, v + side * 0.45, side)?.g < 0.3) part = { kind: 'open' };
+      else if (level(m) && m.g >= 0.3) {
+        const [p, q] = [l + 0.02, r - 0.02].map((u) => beside(u, v, side)).map((k) => (level(k) ? k : m));
+        part = { kind: 'fill', from: p.g, to: q.g, y0: p.step, y1: q.step };
+      } else {
+        const g = m ? m.g : MEDIAN;
+        part = { kind: 'rail', walk: hw && g > hw + 0.6, ledge: Math.min(LEDGE, g * 0.45) };
+      }
+      const before = parts.at(-1);
+      if (before && part.kind === before.kind && part.kind !== 'fill' && part.walk === before.walk && part.ledge === before.ledge) before.r = r;
+      else parts.push({ ...part, l, r });
+    }
+    const to = (u, o, y) => at(u, v + side * o, y);
+    parts.forEach((part, i) => {
+      if (part.kind === 'fill') {
+        const { l, r, from, to: till, y0, y1 } = part;
+        const row = (k, o, y) => [to(l, k ? from : o, k ? y0 + y : y), to(r, k ? till : o, k ? y1 + y : y)];
+        // The slabs lie across the whole gap, the other bridge lays the same ones: only the kerbs stand out.
+        const rows = [row(0, 0, -0.1), row(0, 0, 0.1), row(0, 0.19, 0.105), row(0, 0, 0.09), row(1, 0, 0.09)];
+        const put = (a, b, tint) => {
+          const [inner, outer] = tint.lanes;
+          batch.blend([a[0], b[0], b[1]], [inner, outer, outer], tint.kind);
+          batch.blend([a[0], b[1], a[1]], [inner, outer, inner], tint.kind);
+        };
+        batch.quad(rows[0][0], rows[1][0], rows[1][1], rows[0][1], 0xaeaba3);
+        put(rows[1], rows[2], stones(e, 16, 0.19));
+        put(rows[3], rows[4], stones(e, 15, Math.max(from, till)));
+        batch.quad(to(l, 0, -0.86), to(r, 0, -0.86), to(r, till, -0.86), to(l, from, -0.86), CONCRETE.under);
+        // Where the other carriageway leaves, the paving ends at a railing.
+        for (const [other, u, wide] of [[parts[i - 1], l, from], [parts[i + 1], r, till]])
+          if (other?.kind === 'rail' && wide > 0.3) {
+            const across = (o, _, y) => to(u, o, y);
+            barrier(batch, { bridge: true, along: 0 }, across, 0, 0, wide);
+          }
+        return;
+      }
+      if (part.kind === 'open') return;
+      // Straight pieces between the cuts of a bend.
+      const stops = [part.l, ...cuts.filter((c) => c > part.l + 0.05 && c < part.r - 0.05), part.r];
+      for (let k = 1; k < stops.length; k++) {
+        const [l, r] = [stops[k - 1], stops[k]];
+        let out = v + side * part.ledge;
+        if (part.walk) {
+          out = v + side * hw;
+          loft([v, -0.1, -0.1], [v, KERB_TOP, KERB_TOP], 0xaeaba3, l, r);
+          strip(v - side * 0.19, v, 0x7f7b73, 0.014, l, r);
+          loft([v, KERB_TOP + 0.009, KERB_TOP + 0.009], [v + side * 0.19, KERB_TOP + 0.009, KERB_TOP + 0.009], stones(e, 16, 0.19), l, r);
+          loft([v + side * 0.19, KERB_TOP, KERB_TOP], [out, KERB_TOP, KERB_TOP], stones(e, 15, hw - 0.19), l, r);
+        } else if (part.ledge) strip(v, out, CONCRETE.light, 0.02, l, r);
+        underside(batch, at, l, r, v, out);
+        deckSide(batch, at, l, r, out, side);
+        barrier(batch, e, at, out, l, r);
+      }
+    });
+  }
   // Keep the whole embankment connected to the ribbon, even on steep slopes.
   for (const side of [-1, 1]) {
     const v = side * w,
       hw = footway(e, side);
-    up(v, e.bridge ? -0.86 : -1.25, 0, e.bridge ? 0x777e81 : 0x837f70);
+    if (e.bridge) {
+      bridgeSide(side, v, hw);
+      continue;
+    }
+    up(v, -1.25, 0, 0x837f70);
     support(v, -1.25, 0x766f64);
-    const guard = e.bridge || (e.kind === 0 && !e.round);
+    const guard = e.kind === 0 && !e.round;
     const kerb = stones(e, 16, 0.19), slabs = stones(e, 15, hw - 0.19);
     if (!guard) {
       // Between two carriageways: half of a low kerbed island, the other road builds the rest.
@@ -565,7 +700,7 @@ export function street(batch, tube, world, e, detail) {
       }
       if (!hw) continue;
     }
-    const open = guard && !e.bridge && !hw;
+    const open = guard && !hw;
     const lo = guard ? Math.max(leftCut, open ? mouth(a, e) : 0) : 0,
       hi = guard ? len - Math.max(rightCut, open ? mouth(b, e) : 0) : len;
     if (hi - lo < 0.15) continue;
@@ -586,7 +721,7 @@ export function street(batch, tube, world, e, detail) {
     function section(left, right, from = left, to = right) {
       const bend =
         split(left, right) ||
-        (hw && !e.bridge && right - left > 2.2 * RAMP
+        (hw && right - left > 2.2 * RAMP
           ? left === from
             ? left + RAMP
             : right === to
@@ -609,13 +744,10 @@ export function street(batch, tube, world, e, detail) {
         strip(v - side * 0.19, v, 0x7f7b73, 0.014, left, right);
         loft([v, y0 + 0.009, y1 + 0.009], [v + side * 0.19, y0 + 0.009, y1 + 0.009], kerb, left, right);
         loft([v + side * 0.19, y0, y1], [outer, y0, y1], slabs, left, right);
-        if (e.bridge) up(outer, -1, top, 0x949087, left, right);
-        else {
-          if (before && left === 0) wedge(before, 0, top);
-          if (after && right === len) wedge(after, len, top);
-          loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
-          support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
-        }
+        if (before && left === 0) wedge(before, 0, top);
+        if (after && right === len) wedge(after, len, top);
+        loft([outer, y0, y1], [outer + side * VERGE, -0.3, -0.3], batch.verge || GRASS, left, right);
+        support(outer + side * VERGE, -0.3, 0x8e897e, left, right);
       }
       if (guard) {
         const r = v + side * (hw || 0.45);
@@ -638,26 +770,7 @@ export function street(batch, tube, world, e, detail) {
     }
   }
   if (e.bridge) {
-    strip(-w, w, 0x686862, -0.84);
-    for (let u = 18; u < len - 12; u += 31) {
-      const [x, y, z] = at(u, 0),
-        q = world.near(x, z, undefined, true);
-      if (q && q.dist < q.e.w + 4) continue;
-      batch.quad(
-        at(u, -w * 0.58, -0.8),
-        at(u, w * 0.58, -0.8),
-        at(u, w * 0.58, -34),
-        at(u, -w * 0.58, -34),
-        0x9c9b95,
-      );
-      for (const side of [-1, 1])
-        batch.quad(
-          at(u - 0.8, side * w * 0.58, -0.8),
-          at(u + 0.8, side * w * 0.58, -0.8),
-          at(u + 0.8, side * w * 0.58, -34),
-          at(u - 0.8, side * w * 0.58, -34),
-          0x858580,
-        );
-    }
+    underside(batch, at, 0, len, -w, w);
+    piers(batch, world, at, len, e.along, w, [f.c, f.s]);
   }
 }

@@ -4,6 +4,7 @@ import { createTramSim } from './tram-sim.js';
 import { createTramView } from './tram-view.js';
 import { railway } from './railway.js';
 import { clamp, mix } from './world.js';
+import { tramDecks } from './decks.js';
 
 export function transit(scene, world, day) {
   const [tracks, stops, crossings, platforms] = world.transit;
@@ -53,6 +54,7 @@ export function transit(scene, world, day) {
   // As in Lux Drive rail-ground, a crossing deck counts only if it runs along
   // the track. Use the actual model deck elevations on Pont Rouge and Adolphe.
   const decks = world.capital.models.filter((m) => m.profile && m.id !== 'passerelle');
+  const onBridge = tramDecks(world, tracks, network);
   function railGround(x, z, tx, tz) {
     for (const m of decks) {
       if (Math.hypot(m.x - x, m.z - z) > m.radius + 20) continue;
@@ -72,6 +74,8 @@ export function transit(scene, world, day) {
         i = Math.min(ys.length - 2, Math.floor(f));
       return mix(ys[i], ys[i + 1], f - i) + 0.1;
     }
+    const level = onBridge.level(x, z);
+    if (level !== null) return level;
     const q = world.near(x, z);
     if (q?.e.bridge && q.dist < q.e.w + 4 && Math.abs(Math.cos(q.e.h) * tz - Math.sin(q.e.h) * tx) < 0.42)
       return q.h + 0.075;
@@ -120,5 +124,5 @@ export function transit(scene, world, day) {
     rail.update(s);
     tram.update(dt, s.x, s.z);
   }
-  return { update, rail, tram, sim, network, railGround, keepClear };
+  return { update, rail, tram, sim, network, railGround, keepClear, deck: onBridge.build };
 }
