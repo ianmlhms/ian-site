@@ -19,10 +19,17 @@
   const WIDTH_MARGIN = 4;          // the painted ground stays this far inside the terrain strip
   const BUILDING_MARGIN = 7;
   const SKIRT = 1.6;               // wall foundation below the LOD2 ground line
-  const BAY = 3.0;                 // facade bay width and floor height of the facade textures (m)
   const WATER_LIFT = 0.02;
   const TREE_SHARE = { high: 1, medium: 0.6, low: 0.3 };
-  const WALL_TINTS = [[1, 1, 1], [1, 0.95, 0.86], [0.94, 0.96, 1], [1, 0.9, 0.88], [0.9, 0.95, 0.9], [1, 0.98, 0.92]];   // plaster colours (multiply the facade texture)
+  /* render colours of the houses: cream and white most of all, now and then a stronger one; abroad lime render (fr) and brick (be) */
+  const WALL_COLOURS = {
+    lu: ['#f1ead8', '#f5f2ea', '#ead9b4', '#e9e2d2', '#e0c48e', '#f3eee0', '#e6cdb8', '#dcd7ca', '#cfd2cf', '#e8d6a6', '#d6ab7c', '#efe3c6', '#c9d0c0', '#d9b9a8'],
+    fr: ['#eadfc4', '#e4d5b2', '#efe8d8', '#d9c7a0', '#e6dccb', '#d8cdb8'],
+    be: ['#f0ebe0', '#e4dccb', '#d8d3c8', '#efe4ca'],
+    brick: ['#8f4433', '#9c5340', '#7d3b2e', '#a5604a'],
+    hall: ['#b9bdbe', '#a9afb2', '#c6c2b6', '#8f9a9f', '#aeb5a8', '#9fabb5'],
+  };
+  const MAX_BASEMENT = 0.45;        // a building sunk into a slope: at most this share of its height may lie under the ground line of the facade
 
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -191,6 +198,18 @@
     }
   }
 
+  /* walls carry the numbers TS.paint.house() draws the front from */
+  class WallMB extends MB {
+    constructor() { super(); this.wall = []; this.house = []; }
+    front(x, y, width, eave, kind, seed, floorH, upper) { this.wall.push(x, y, width, eave); this.house.push(kind, seed, floorH, upper ? 1 : 0); }
+    geometry() {
+      const g = super.geometry();
+      g.setAttribute('aWall', new T.Float32BufferAttribute(this.wall, 4));
+      g.setAttribute('aHouse', new T.Float32BufferAttribute(this.house, 4));
+      return g;
+    }
+  }
+
   /* ---------------------------------------------------------------- painted textures */
   const texCache = new Map();
   function canvasTexture(key, w, h, draw, repeat) {
@@ -202,56 +221,6 @@
     if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
     texCache.set(key, t);
     return t;
-  }
-  const PXM = 128 / BAY;           // facade texture pixels per metre
-  function windowAt(c, x, y, w, h, frame, shutter) {
-    c.fillStyle = '#d9d6cc'; c.fillRect(x - 0.1 * PXM, y - 0.1 * PXM, w + 0.2 * PXM, h + 0.24 * PXM);        // reveal / sill
-    c.fillStyle = frame; c.fillRect(x, y, w, h);
-    const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#a9c3d6'); g.addColorStop(1, '#5d7388');
-    c.fillStyle = g; c.fillRect(x + 0.07 * PXM, y + 0.07 * PXM, w - 0.14 * PXM, h * 0.5 - 0.1 * PXM); c.fillRect(x + 0.07 * PXM, y + h * 0.52, w - 0.14 * PXM, h * 0.48 - 0.1 * PXM);
-    c.fillStyle = frame; c.fillRect(x + w / 2 - 0.03 * PXM, y, 0.06 * PXM, h);
-    if (shutter) { c.fillStyle = shutter; c.fillRect(x - 0.38 * PXM, y, 0.34 * PXM, h); c.fillRect(x + w + 0.04 * PXM, y, 0.34 * PXM, h); }
-  }
-  const FACADES = {
-    houseA: { wall: '#ece1c5', frame: '#f4f1ea', shutter: null, kind: 'house' },
-    houseB: { wall: '#f1eee6', frame: '#5a4636', shutter: '#6d7f66', kind: 'house' },
-    apart: { wall: '#d9d1c1', frame: '#f2f0ea', shutter: null, kind: 'apart' },
-    brick: { wall: '#a9573f', frame: '#f1ede4', shutter: null, kind: 'brick' },
-    shop: { wall: '#cfc9bd', frame: '#2f3438', shutter: null, kind: 'shop' },
-    industrial: { wall: '#aeb4b8', frame: '#4a5157', shutter: null, kind: 'industrial' },
-    /* W3 abroad patches (build_abroad_station_patch.py, no LOD2 wall-face detail, a footprint + a height only): regional render instead of the Luxembourg mix,
-     * picked from the patch's own "region" field (see FACADE_BY_KIND_REGION below) -- French lime render / stone dressing, Belgian brick row houses. */
-    frenchRender: { wall: '#e7dbbd', frame: '#8c9094', shutter: '#5c6a53', kind: 'frenchRender' },
-    belgianBrick: { wall: '#893a2c', frame: '#efece2', shutter: null, kind: 'belgianBrick' },
-  };
-  function facadeTexture(name) {
-    const spec = FACADES[name];
-    return canvasTexture('surf:facade:' + name, 128, 128, (c, w, h) => {
-      const r = mulberry(hashStr(name));
-      c.fillStyle = spec.wall; c.fillRect(0, 0, w, h);
-      if (spec.kind === 'brick' || spec.kind === 'belgianBrick') {
-        for (let y = 0; y < h; y += 8) for (let x = ((y / 8) % 2) * 8; x < w + 8; x += 16) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '255,235,210' : '40,20,10') + ',' + (0.06 + r() * 0.1) + ')'; c.fillRect(x, y, 15, 7); }
-        c.fillStyle = 'rgba(210,200,185,0.45)'; for (let y = 0; y < h; y += 8) c.fillRect(0, y + 7, w, 1);
-      } else {
-        for (let i = 0; i < 480; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(60,50,40,0.06)'; c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
-      }
-      if (spec.kind === 'industrial') {
-        c.fillStyle = 'rgba(40,46,52,0.22)'; for (let y = 0; y < h; y += 10) c.fillRect(0, y, w, 2);
-        c.fillStyle = '#39434d'; c.fillRect(8, 40, w - 16, 26); c.fillStyle = 'rgba(150,175,195,0.8)'; c.fillRect(11, 43, w - 22, 20);
-        return;
-      }
-      if (spec.kind === 'shop') {
-        c.fillStyle = '#2f3438'; c.fillRect(6, 30, w - 12, 76);
-        const g = c.createLinearGradient(0, 30, 0, 106); g.addColorStop(0, '#8aa3b4'); g.addColorStop(1, '#46586a'); c.fillStyle = g; c.fillRect(10, 34, w - 20, 68);
-        c.fillStyle = '#2f3438'; c.fillRect(w / 2 - 2, 30, 4, 76);
-        return;
-      }
-      const ww = 1.15 * PXM; const wh = 1.5 * PXM;
-      const wy = h - 0.95 * PXM - wh;
-      windowAt(c, (w - ww) / 2, wy, ww, wh, spec.frame, spec.shutter);
-      if (spec.kind === 'belgianBrick') { c.fillStyle = '#efece2'; c.fillRect((w - ww) / 2 - 0.12 * PXM, wy - 0.22 * PXM, ww + 0.24 * PXM, 0.16 * PXM); }   // a pale stone lintel over the brick
-      if (spec.kind === 'apart') { c.fillStyle = '#b8b3a6'; c.fillRect(0, h - 0.18 * PXM, w, 0.18 * PXM); c.fillStyle = 'rgba(90,90,90,0.5)'; c.fillRect(0, h - 0.18 * PXM - 0.55 * PXM, w, 0.05 * PXM); }
-    }, true);
   }
   function roofTexture(kind) {
     /* W5 roads3: 'glass' = the glazed platform canopy (steel glazing bars round panes of light glass, translucent: the sky shows through, it does not close the view) */
@@ -265,27 +234,36 @@
     }
     return canvasTexture('surf:roof:' + kind, 128, 128, (c, w, h) => {
       const r = mulberry(hashStr(kind));
-      const base = { slate: '#80868e', tile: '#b4694c', flat: '#8c8f93', zinc: '#a6adb3' }[kind];
+      const base = { slate: '#6b7078', tile: '#9a5b45', flat: '#8c8f93', zinc: '#a6adb3' }[kind];
       c.fillStyle = base; c.fillRect(0, 0, w, h);
       if (kind === 'slate' || kind === 'tile') {
-        const rows = 12;
-        for (let k = 0; k < rows; k++) { const y = (k * h) / rows; for (let x = -(k % 2) * 8; x < w; x += 16) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '255,255,255' : '0,0,0') + ',' + (0.05 + r() * 0.09) + ')'; c.fillRect(x, y, 15, h / rows - 1); } c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(0, y + h / rows - 1.5, w, 1.5); }
+        // staggered rows of 0.2 m, every stone its own tone, a dark line where the next row lies on it (the tile is 2.4 m wide)
+        const rows = 12; const rowH = h / rows; const cols = kind === 'slate' ? 10 : 8; const cw = w / cols;
+        for (let k = 0; k < rows; k++) for (let i = -1; i < cols; i++) {
+          const x = (i + (k % 2) * 0.5) * cw; const tone = r();
+          c.fillStyle = (tone > 0.5 ? 'rgba(255,250,240,' : 'rgba(10,10,20,') + (Math.abs(tone - 0.5) * 0.3).toFixed(3) + ')'; c.fillRect(x, k * rowH, cw, rowH);
+          c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x, k * rowH, 1, rowH);
+          c.fillStyle = 'rgba(0,0,0,0.34)'; c.fillRect(x, (k + 1) * rowH - 2, cw, 2);
+        }
       } else { for (let i = 0; i < 900; i++) { c.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.1)'; c.fillRect(r() * w, r() * h, 2, 2); } }
     }, true);
   }
-  const FACADE_BY_KIND = {
-    house: ['houseA', 'houseB', 'houseA'], apartments: ['apart', 'apart', 'houseA'], commercial: ['shop', 'apart'], retail: ['shop'], industrial: ['industrial'],
-    garage: ['industrial', 'houseB'], shed: ['industrial'], church: ['houseA'], other: ['houseA', 'apart'],
+  /* kinds of fronts of TS.paint.house() by building kind */
+  const FRONT = { OLD: 0, NEW: 1, FLATS: 2, BRICK: 3, SHOP: 4, HALL: 5 };
+  const FRONT_BY_KIND = {
+    house: [FRONT.OLD, FRONT.NEW, FRONT.OLD], apartments: [FRONT.FLATS], commercial: [FRONT.SHOP, FRONT.FLATS], retail: [FRONT.SHOP], industrial: [FRONT.HALL],
+    garage: [FRONT.HALL, FRONT.NEW], shed: [FRONT.HALL], church: [FRONT.OLD], other: [FRONT.NEW, FRONT.FLATS],
   };
-  /* abroad patches (data.region 'fr' | 'be', set by build_abroad_station_patch.py): French lime render / stone for Thionville, Metz-Ville, Pont-à-Mousson,
-   * Nancy-Ville, Champagne-Ardenne TGV, Paris-Est; Belgian brick row houses for Arlon, Libramont, Namur, Bruxelles-Midi. */
-  const FACADE_BY_KIND_REGION = {
-    fr: { house: ['frenchRender', 'frenchRender', 'houseA'], apartments: ['frenchRender', 'apart'], commercial: ['shop', 'frenchRender'], retail: ['shop'],
-          industrial: ['industrial'], garage: ['industrial', 'frenchRender'], shed: ['industrial'], church: ['frenchRender'], other: ['frenchRender', 'apart'] },
-    be: { house: ['belgianBrick', 'belgianBrick', 'houseB'], apartments: ['belgianBrick', 'apart'], commercial: ['shop', 'belgianBrick'], retail: ['shop'],
-          industrial: ['industrial'], garage: ['industrial', 'belgianBrick'], shed: ['industrial'], church: ['belgianBrick'], other: ['belgianBrick', 'apart'] },
-  };
-  const facadeTableFor = (data) => (data.region && FACADE_BY_KIND_REGION[data.region]) || FACADE_BY_KIND;
+  const BRICK_KINDS = ['house', 'other', 'commercial'];          // Belgian streets (data.region 'be'): two of three of these are brick
+  /* -> { kind, colour: [r, g, b] linear } of a building's walls */
+  function frontOf(b, bi, region) {
+    const list = FRONT_BY_KIND[b.kind] || FRONT_BY_KIND.other;
+    const brick = region === 'be' && BRICK_KINDS.includes(b.kind) && hash2(bi, 3) < 0.66;
+    const kind = brick ? FRONT.BRICK : list[Math.floor(hash2(bi, 5) * list.length) % list.length];
+    const colours = WALL_COLOURS[kind === FRONT.BRICK ? 'brick' : kind === FRONT.HALL ? 'hall' : WALL_COLOURS[region] ? region : 'lu'];
+    const c = new T.Color(colours[Math.floor(hash2(bi, 21) * colours.length) % colours.length]);
+    return { kind, colour: [c.r, c.g, c.b] };
+  }
 
   /* ground colours (sRGB 0-255) */
   const CLASS_COL = [
@@ -347,6 +325,7 @@
     const track = o.track;
     const data = patch.data;
     const quality = o.quality || 'medium';
+    TS.paint.setQuality(quality);
     const EXT_X = o.EXT_X; const EXT_Z = o.EXT_Z;
     const stripW = o.width || 120;
     const capX = Math.min(EXT_X, stripW - WIDTH_MARGIN);
@@ -400,7 +379,7 @@
         if (at(ix, iz)[3] <= 0 && at(ix + 1, iz)[3] <= 0 && at(ix, iz + 1)[3] <= 0 && at(ix + 1, iz + 1)[3] <= 0) continue;
         mb.i.push(i0, i2, i1, i1, i2, i3);
       }
-      const mat = new T.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+      const mat = TS.paint.ground(new T.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
       disposables.push(mat);
       const mesh = new T.Mesh(mb.geometry(), mat);
       mesh.receiveShadow = true; mesh.renderOrder = 1;
@@ -410,8 +389,7 @@
 
     /* ---- buildings */
     {
-      const walls = {}; const roofs = {};
-      const wallMB = (name) => walls[name] || (walls[name] = new MB());
+      const wmb = new WallMB(); const roofs = {};
       const roofMB = (name) => roofs[name] || (roofs[name] = new MB());
       /* the painted LOD2 faces of the station building and of the styled buildings are batched into texture atlases + a few meshes (W2e: 657 single-face meshes -> a handful of draws) */
       const batch = TS.stationBuilding && TS.stationBuilding.newBatch ? TS.stationBuilding.newBatch({ T, group, disposables, stats, MB }) : null;
@@ -442,16 +420,18 @@
           /* a building of the station area that the photos show (goods shed, toilet hut ...): painted from its own style entry */
           try { TS.stationBuilding.build({ T, b, style: Object.assign({}, sty.otherBase || {}, sty.others[b.id], { doors: sty.others[b.id].doors || [], extras: sty.others[b.id].extras || null }), world, rotN, group, disposables, triangulate3, MB, roofTexture, stats, batch }); stats.buildings += 1; return; } catch (error) { console.warn('[Lokféierer] station-area building ' + b.id + ' failed', error); }
         }
-        const kindTable = facadeTableFor(data);
-        const names = kindTable[b.kind] || kindTable.other;
-        const facade = names[Math.floor(hash2(bi, 5) * names.length) % names.length];
+        const front = frontOf(b, bi, data.region); const seed = hash2(bi, 77);
         const roofKind = b.roof === 'flat' ? (b.kind === 'industrial' ? 'zinc' : 'flat') : (hash2(bi, 9) < 0.28 ? 'tile' : 'slate');
         const levels = Math.max(1, b.levels || Math.round((b.h || 6) / 3));
         const baseY = b.base !== undefined ? b.base : 0;
         const tint = 0.9 + 0.2 * hash2(bi, 13);
-        const wt = WALL_TINTS[Math.floor(hash2(bi, 21) * WALL_TINTS.length) % WALL_TINTS.length];
-        const wmb = wallMB(facade);
         const cx = b.ground.reduce((s, p) => s + p[0], 0) / b.ground.length; const cz = b.ground.reduce((s, p) => s + p[1], 0) / b.ground.length;
+        const height = b.h || levels * 3;
+        /* the ground line of the front: the highest ground at the foot of the walls (a window half under the grass looks broken), in the patch frame */
+        const grounds = b.ground.map((p) => { const w = world(p[0], p[1]); return track.terrainHeightAt(w.x, w.z) - w.form; });
+        const footY = clamp(Math.max(...grounds), baseY, baseY + height * MAX_BASEMENT);
+        const storeys = Math.max(1, Math.round((baseY + height - footY) / 3));
+        const floorH = clamp((baseY + height - footY) / storeys, 2.3, 4.2);
         const addFace = (mb, ring, kind) => {
           if (ring.length < 3) return;
           const { tris, normal } = triangulate3(ring);
@@ -463,20 +443,18 @@
           // texture coordinates
           let hx = 1; let hz = 0;
           if (kind === 'wall') { const l2 = Math.hypot(nzn, nxn) || 1; hx = -nzn / l2; hz = nxn / l2; }
-          let pmin = Infinity; let pmax = -Infinity; let ymin = Infinity;
-          ring.forEach((p) => { const t = p[0] * hx + p[2] * hz; pmin = Math.min(pmin, t); pmax = Math.max(pmax, t); ymin = Math.min(ymin, p[1]); });
-          const width = Math.max(0.5, pmax - pmin);
-          const bays = Math.max(1, Math.round(width / BAY));
-          const eave = (b.h || levels * 3);
-          const floorH = Math.max(2.4, eave / levels);
+          let pmin = Infinity; let pmax = -Infinity; let ymin = Infinity; let ymax = -Infinity;
+          ring.forEach((p) => { const t = p[0] * hx + p[2] * hz; pmin = Math.min(pmin, t); pmax = Math.max(pmax, t); ymin = Math.min(ymin, p[1]); ymax = Math.max(ymax, p[1]); });
+          // a wall that starts on a roof (dormer, tower) counts its storeys from its own foot; a gable has its eaves at its lowest corner
+          const upper = ymin > footY + 2.2; const foot = upper ? ymin : footY;
+          const corners = ring.filter((p) => p[1] > Math.min(ymax, ymin + 0.6)).map((p) => p[1]);
+          const eave = (corners.length ? Math.min(...corners) : ymax) - foot;
           const ids = ring.map((p) => {
             const w = world(p[0], p[2]);
-            const y = w.form + p[1];
-            let u; let v;
-            if (kind === 'wall') { u = ((p[0] * hx + p[2] * hz - pmin) / width) * bays; v = (p[1] - baseY) / floorH; } else { u = p[0] / 2.4; v = p[2] / 2.4; }
-            const tn = kind === 'roof' ? tint : 1;
             const rn = rotN(p[2], nxn, nzn);
-            return mb.vert(w.x, y, w.z, rn[0], nyn, rn[1], kind === 'roof' ? [tn, tn, tn] : wt, u, v);
+            if (kind === 'roof') return mb.vert(w.x, w.form + p[1], w.z, rn[0], nyn, rn[1], [tint, tint, tint], p[0] / 2.4, p[2] / 2.4);
+            mb.front(p[0] * hx + p[2] * hz - pmin, p[1] - foot, Math.max(0.5, pmax - pmin), eave, front.kind, seed, upper ? Math.min(floorH, Math.max(2.1, eave)) : floorH, upper);
+            return mb.vert(w.x, w.form + p[1], w.z, rn[0], nyn, rn[1], front.colour, 0, 0);
           });
           for (let t = 0; t < tris.length; t += 3) mb.i.push(ids[tris[t]], ids[tris[t + 1]], ids[tris[t + 2]]);
         };
@@ -494,24 +472,22 @@
           const mx = (wa.x + wc.x) / 2; const mz = (wa.z + wc.z) / 2; const wcn = world(cx, cz);
           if (nxn * (mx - wcn.x) + nzn * (mz - wcn.z) < 0) { nxn = -nxn; nzn = -nzn; }
           const y0 = wa.form + baseY - SKIRT; const y1 = wa.form + baseY + 0.05; const y1c = wc.form + baseY + 0.05; const y0c = wc.form + baseY - SKIRT;
-          const bays = Math.max(1, Math.round(el / BAY));
-          const ids = [wmb.vert(wa.x, y0, wa.z, nxn, 0, nzn, [0.8, 0.8, 0.8], 0, -SKIRT / BAY), wmb.vert(wc.x, y0c, wc.z, nxn, 0, nzn, [0.8, 0.8, 0.8], bays, -SKIRT / BAY),
-            wmb.vert(wc.x, y1c, wc.z, nxn, 0, nzn, [0.8, 0.8, 0.8], bays, 0), wmb.vert(wa.x, y1, wa.z, nxn, 0, nzn, [0.8, 0.8, 0.8], 0, 0)];
+          const corner = (w, y, x) => { wmb.front(x, Math.min(-0.01, y - w.form - footY), el, height, front.kind, seed, floorH, false); return wmb.vert(w.x, y, w.z, nxn, 0, nzn, front.colour, 0, 0); };
+          const ids = [corner(wa, y0, 0), corner(wc, y0c, el), corner(wc, y1c, el), corner(wa, y1, 0)];
           wmb.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
         }
         stats.buildings += 1;
       });
       if (batch) batch.flush();
-      Object.keys(walls).forEach((name) => {
-        if (walls[name].empty) return;
-        const mat = new T.MeshLambertMaterial({ map: facadeTexture(name), vertexColors: true, side: T.DoubleSide });
+      if (!wmb.empty) {
+        const mat = TS.paint.house();
         disposables.push(mat);
-        const mesh = new T.Mesh(walls[name].geometry(), mat); mesh.castShadow = true; mesh.receiveShadow = true;
-        group.add(mesh); disposables.push(mesh.geometry); stats.tris += walls[name].i.length / 3;
-      });
+        const mesh = new T.Mesh(wmb.geometry(), mat); mesh.castShadow = true; mesh.receiveShadow = true;
+        group.add(mesh); disposables.push(mesh.geometry); stats.tris += wmb.i.length / 3;
+      }
       Object.keys(roofs).forEach((name) => {
         if (roofs[name].empty) return;
-        const mat = new T.MeshLambertMaterial({ map: roofTexture(name), vertexColors: true, side: T.DoubleSide });
+        const mat = TS.paint.wall(new T.MeshLambertMaterial({ map: roofTexture(name), vertexColors: true, side: T.DoubleSide }));
         disposables.push(mat);
         const mesh = new T.Mesh(roofs[name].geometry(), mat); mesh.castShadow = true; mesh.receiveShadow = true;
         group.add(mesh); disposables.push(mesh.geometry); stats.tris += roofs[name].i.length / 3;
