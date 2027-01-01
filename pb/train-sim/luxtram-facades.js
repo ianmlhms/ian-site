@@ -626,7 +626,9 @@
         float lt = lhash(vec2(bx * 1.7 + seed * 13.0, fi + 4.1 + inG * 7.0));
         float thr = shopRow > 0.5 ? 0.92 : (typR > 3.5 && typR < 4.5 ? 0.5 : 0.42);
         float warm = step(0.82, lhash(vec2(bx + 3.0, fi * 2.0 + seed * 9.0)));
-        gLitC = lc * step(lt, thr) * mix(vec3(1.0, 0.84, 0.58), vec3(0.78, 0.9, 1.0), warm) * (0.8 + 0.4 * lhash(vec2(bx, fi + 9.0)));
+        gLitC = lc * step(lt, thr) * mix(vec3(1.0, 0.8, 0.5), vec3(0.82, 0.92, 1.0), warm) * (0.3 + 0.6 * lhash(vec2(bx, fi + 9.0)));
+        // a lit room is brighter under its ceiling, has darker things in it, and the frames stay dark
+        gLitC *= mk.b * (0.5 + 0.5 * rowY) * (0.62 + 0.38 * lnoise(vec2(bayU * 5.0, hh * 1.3) + seed * 31.0));
         // glass varies a little from window to window
         dc *= 1.0 + mk.b * (lhash(vec2(bx * 3.1 + 0.7, fi + seed * 5.0)) - 0.5) * 0.35;
       }

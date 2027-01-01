@@ -92,6 +92,8 @@
     const { H, col } = api;
     const zc = (z0 + z1) / 2;
     k.vc.box(k.X((lA + lB) / 2), H + h, zc, Math.abs(lB - lA), 0.28, z1 - z0, col(hex));
+    const ceiling = api.sets.get('deb:soffit', () => api.mat('deb:soffit', () => TS.paint.soffit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: new THREE.Color(0x4a4640) }))), true);
+    ceiling.box(k.X((lA + lB) / 2), H + h - 0.16, zc, Math.abs(lB - lA) - 0.1, 0.04, z1 - z0 - 0.1, col('#c4a884'));
     k.vc.box(k.X(lA), H + h - 0.1, zc, 0.12, 0.5, z1 - z0, col('#bdbbb4'));
     for (let z = z0 + 1; z <= z1 - 0.5; z += 5.5) k.vc.box(k.X(postL), H + h / 2, z, 0.22, h, 0.22, col('#c9c7c0'));
   }
