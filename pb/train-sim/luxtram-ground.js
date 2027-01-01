@@ -39,7 +39,7 @@
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { g.save(); g.translate(dx * w, dy * w); paint(g); g.restore(); }
   }
   const PAINTERS = [
-    // 0 asphalt: one calm grey, fine stone, soft worn patches
+    // 0 asphalt: one calm grey, fine stone (a tile with cracks repeats every 5 m)
     (g, w, r) => {
       g.fillStyle = '#63666a'; g.fillRect(0, 0, w, w);
       for (let i = 0; i < 2600; i++) { const v = 74 + r() * 76; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 3) + ',' + (0.08 + r() * 0.14) + ')'; g.fillRect(r() * w, r() * w, 1 + r() * 1.2, 1 + r() * 1.2); }
