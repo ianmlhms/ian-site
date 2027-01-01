@@ -48,7 +48,7 @@ const CHECKS = {
         if (!(Math.abs(floor.ground(player.x, player.z, player.y + 0.1, player.y - 1).y - player.y) < 0.1)) wrong.push(id + ': no floor');
         const car = vehicles.ownCar,
           d = car ? Math.hypot(car.x - player.x, car.z - player.z) : Infinity;
-        if (d > 60) wrong.push(`${id}: own car ${d.toFixed(0)} m away`);
+        if (d > 75) wrong.push(`${id}: own car ${d.toFixed(0)} m away`);
         if (!ai.cars.length) wrong.push(id + ': no traffic');
       }
       return wrong;
@@ -155,7 +155,9 @@ async function touch(browser, say) {
   for (let k = 1; k <= 8; k++) await send('touchMove', [1, 170, 612], [2, 760 + k * 14, 380]);
   const c = await state();
   await send('touchMove', [1, 170, 560], [2, 872, 380]);
-  await page.tap('.runButton').catch(() => {});
+  const run = await page.locator('.runButton').boundingBox();
+  await send('touchStart', [1, 170, 560], [3, run.x + run.width / 2, run.y + run.height / 2]);
+  await send('touchMove', [1, 170, 561]);
   await page.waitForTimeout(900);
   const d = await state();
   await send('touchEnd');

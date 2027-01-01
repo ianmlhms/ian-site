@@ -27,12 +27,15 @@ export function createControls({ view, root, onUse, onLook, labels }) {
     touched = coarse.matches;
   const input = { x: 0, y: 0, run: false };
 
-  function release() {
-    held.clear();
-    looks.clear();
+  function letGo() {
     thumb = null;
     stick.classList.remove('on');
     knob.style.transform = stick.style.transform = '';
+  }
+  function release() {
+    held.clear();
+    looks.clear();
+    letGo();
   }
   addEventListener('keydown', (e) => {
     if (/input|textarea|select/i.test(e.target?.tagName || '')) return;
@@ -93,11 +96,10 @@ export function createControls({ view, root, onUse, onLook, labels }) {
   });
   for (const type of ['pointerup', 'pointercancel'])
     area.addEventListener(type, (e) => {
-      if (thumb?.id !== e.pointerId) return;
-      thumb = null;
-      stick.classList.remove('on');
-      knob.style.transform = stick.style.transform = '';
+      if (thumb?.id === e.pointerId) letGo();
     });
+  // Safari now and then forgets to end a pointer: without a finger on the glass nobody walks.
+  for (const type of ['touchend', 'touchcancel']) addEventListener(type, (e) => e.touches.length || letGo());
   ui.addEventListener('contextmenu', (e) => e.preventDefault());
   const run = (value) => {
     running = value;
