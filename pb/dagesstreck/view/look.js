@@ -13,17 +13,17 @@ export const LOOKS = Object.freeze({
   minett: {
     land: { a: c('#7f8746'), b: c('#b08350'), earth: c('#a65a40'), rock: c('#a65c44'), bare: 1, layers: 1 }, water: { colour: c('#2f8f86'), kind: 0 },
     walls: list('#b98a6a', '#a9745a'), roofs: list('#6b3a30', '#7a4636'), trim: c('#5b4038'), rock: c('#a8604a'), wood: c('#7b5238'), deck: c('#7c6e68'),
-    far: [c('#8a7a50'), c('#b08468')], hills: 70, sign: '#f2b632', trees: [[1, 1.02, 0.8], [1.1, 1, 0.75]], haze: 0.001,
+    far: [c('#8a7a50'), c('#b08468')], hills: 70, sign: '#16958c', trees: [[1, 1.02, 0.8], [1.1, 1, 0.75]], haze: 0.001,
   },
   mellerdall: {
     land: { a: c('#4f6a2c'), b: c('#6a8038'), earth: c('#6f5738'), rock: c('#9b8a68'), bare: 0.75, layers: 0.7 }, water: { colour: c('#27473c'), kind: 0 },
     walls: list('#a89a7c', '#b8a888'), roofs: list('#5a5348'), trim: c('#5b4a33'), rock: c('#a3906c'), wood: c('#7d5c3c'), deck: c('#7d5c3c'),
-    far: [c('#4f6f45'), c('#6a8a66')], hills: 90, sign: '#f08a24', trees: [[0.86, 0.96, 0.86], [1, 1.04, 0.9]], haze: 0.00115,
+    far: [c('#4f6f45'), c('#6a8a66')], hills: 90, sign: '#7b52c4', trees: [[0.86, 0.96, 0.86], [1, 1.04, 0.9]], haze: 0.00115,
   },
   schmelz: {
     land: { a: c('#77756a'), b: c('#8b8068'), earth: c('#7a6c60'), rock: c('#75665c'), bare: 0.9, layers: 0.4, edge: 10 }, water: { colour: c('#ff6a1c'), kind: 1 },
     walls: list('#8d4b3a', '#7d4536', '#6f6a66', '#94614a'), roofs: list('#3c4046', '#494c50', '#5b4b45'), trim: c('#2e3338'), rock: c('#59504b'), wood: c('#5d5a58'), deck: c('#5f666c'),
-    far: [c('#4a4f5a'), c('#5a606c')], hills: 40, sign: '#ffb22e', trees: [[0.8, 0.85, 0.75], [0.9, 0.85, 0.7]], haze: 0.0013,
+    far: [c('#4a4f5a'), c('#5a606c')], hills: 40, sign: '#6fae2c', trees: [[0.8, 0.85, 0.75], [0.9, 0.85, 0.7]], haze: 0.0013,
   },
   wanter: {
     land: { a: c('#8b9468'), b: c('#9aa074'), earth: c('#7c6a55'), rock: c('#7f858f'), bare: 0.3, layers: 0.4 }, water: { colour: c('#1d3a4c'), kind: 2 },

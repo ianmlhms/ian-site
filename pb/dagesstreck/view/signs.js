@@ -62,9 +62,9 @@ export function buildArrows(track, soupAt, look) {
     // the sign: beside the mouth of the short cut, on the side away from the road
     const m = Math.min(r.n - 2, 7), d = side * (r.hw[m] + 1.6), x = r.x[m] - r.tz[m] * d, z = r.z[m] + r.tx[m] * d;
     if (near.free(x, z, 6) < 0.6) continue;
-    const f = new Frame(soupAt(x, z), x, S.land(x, z), z, Math.atan2(r.tz[m], r.tx[m])), t = -side;
+    const f = new Frame(soupAt(x, z), x, S.land(x, z), z, Math.atan2(r.tz[m], r.tx[m]));
     f.beam([0, -0.5, 0], [0, 3.4, 0], 0.09, POLE, METAL);
     f.face([[-0.1, 2, -1.1], [-0.1, 2, 1.1], [-0.1, 3.5, 1.1], [-0.1, 3.5, -1.1]], CUT_COLOUR, STROKES, 1.6, [-1, 0, 0]);
-    for (const e of [-0.45, 0.35]) for (const s of [-1, 1]) f.face([[-0.15, 2.75, t * (e + 0.5)], [-0.15, 2.75 + s * 0.52, t * e], [-0.15, 2.75 + s * 0.52, t * (e - 0.28)], [-0.15, 2.75, t * (e + 0.2)]], BLACK, STROKES, 0, [-1, 0, 0]);
+    for (const e of [2.35, 2.9]) for (const s of [-1, 1]) f.face([[-0.15, e + 0.44, 0], [-0.15, e, s * 0.75], [-0.15, e - 0.26, s * 0.75], [-0.15, e + 0.18, 0]], BLACK, STROKES, 0, [-1, 0, 0]);          // straight on, into the short cut
   }
 }
