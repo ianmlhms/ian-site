@@ -131,8 +131,6 @@ export function createTrack(pts, name) {
     out.dx = (bx - ax) / seg; out.dz = (bz - az) / seg;
     return out;
   }
-  let longest = 1e-3;
-  for (let i = 1; i < n; i++) longest = Math.max(longest, cum[i] - cum[i - 1]);
   /** The distance along the track of the point of the track nearest to (x, z): { s, dist, side } (side > 0: to the right of the travel direction). */
   function project(x, z, out) {
     let best = Infinity, bs = 0, side = 0, next = 0;
@@ -142,7 +140,7 @@ export function createTrack(pts, name) {
       let t = ll > 1e-9 ? ((x - ax) * ex + (z - az) * ez) / ll : 0;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
       const px = x - (ax + ex * t), pz = z - (az + ez * t), d = Math.sqrt(px * px + pz * pz);
-      next = i + Math.max(1, Math.floor((d - best) / longest));                          // that many segments cannot reach closer than the best so far
+      next = Math.max(i + 1, segmentOf(cum[i] + d - best));                              // the segments until there cannot reach closer than the best so far
       if (d < best) { best = d; bs = cum[i] + Math.sqrt(ll) * t; side = ((x - ax) * -ez + (z - az) * ex) / (Math.sqrt(ll) || 1); }
     }
     out.s = bs; out.dist = best; out.side = side;

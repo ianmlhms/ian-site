@@ -77,7 +77,7 @@ async function ride(browser) {
 async function drive(browser) {
   const page = await open(browser, false),
     i = await stopOf(page, 'Hamilius');
-  await page.evaluate((n) => onPlatform(0, n, -20), i);
+  await page.evaluate((n) => onPlatform(0, n, -21), i);
   const waited = await page.evaluate(() => run(120, () => stad.ride.near() === 'driveTram'));
   check(waited >= 0, `the front door offers the lever after ${waited.toFixed(0)} s`);
   await page.evaluate(() => stad.use());
@@ -135,7 +135,7 @@ async function touch(browser) {
   const page = await open(browser, true),
     i = await stopOf(page, 'Hamilius');
   await page.evaluate(async (n) => {
-    await onPlatform(0, n, -20);
+    await onPlatform(0, n, -21);
     await run(120, () => stad.ride.near() === 'driveTram');
     dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
     stad.use();

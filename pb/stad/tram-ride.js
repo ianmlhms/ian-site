@@ -6,6 +6,7 @@ import { soundKit } from './tram-kit.js';
 const RAIL = TRAM.lift + TRAM.railHeight,
   OPEN = 0.6, // the share of a door that lets somebody through
   REACH = 4.5, // m to a door: the next one is never further along a tram
+  CAB_FIRST = 1.5, // m: at the nose of a tram the driver's door counts as nearer
   AISLE = 0.3, // m to each side
   WIDE = 0.95, // the same between the doors
   DOOR_ROOM = 0.75, // m along the tram that belong to a door
@@ -64,7 +65,7 @@ export function createRide({ scene, world, transport, day, player, sound, root, 
       if (tr.hidden || tr.doors < OPEN || Math.hypot(tr.sections[3].fx - player.x, tr.sections[3].fz - player.z) > 40) continue;
       for (const at of [1.2, ...doors]) {
         const p = place(tr, at, TRAM.bodyHalfWidth),
-          d = Math.hypot(p.x - player.x, p.z - player.z);
+          d = Math.hypot(p.x - player.x, p.z - player.z) - (at < 2 ? CAB_FIRST : 0);
         if (Math.abs(p.y - player.y) < 1.2 && d < (best?.d ?? REACH)) best = { tr, at, d };
       }
     }

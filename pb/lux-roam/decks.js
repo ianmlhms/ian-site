@@ -200,6 +200,7 @@ export function tramDecks(world, ways, network) {
   const near = (x, z) => {
     for (const p of spans)
       for (let i = 2; i < p.length; i += 2) {
+        if (Math.max(p[i], p[i - 2]) < x - 1.2 || Math.min(p[i], p[i - 2]) > x + 1.2) continue;
         const dx = p[i] - p[i - 2],
           dz = p[i + 1] - p[i - 1],
           t = clamp(((x - p[i - 2]) * dx + (z - p[i - 1]) * dz) / (dx * dx + dz * dz || 1));
