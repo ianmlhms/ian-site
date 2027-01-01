@@ -9,6 +9,12 @@
   const reg = window.TS.realStations.register;
 
   const PX = 64; // facade texture density: pixels per metre
+  /* a steep grassy bank on a canvas: soft patches, then single blades (the painter of one tile of about 4 m) */
+  const grassBank = (seed, base) => (c, w, h) => {
+    const r = mulb(seed); c.fillStyle = base; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 26; i++) { c.fillStyle = (r() > 0.5 ? 'rgba(40,62,30,' : 'rgba(132,140,88,') + (0.06 + r() * 0.08).toFixed(3) + ')'; c.beginPath(); c.ellipse(20 + r() * (w - 40), 20 + r() * (h - 40), 8 + r() * 12, 6 + r() * 12, r() * 3, 0, 6.3); c.fill(); }
+    for (let i = 0; i < 2600; i++) { c.fillStyle = r() > 0.5 ? 'rgba(34,54,26,0.28)' : 'rgba(150,160,96,0.24)'; c.fillRect(r() * w, r() * h, 1, 3 + r() * 5); }
+  };
   const mulb = (seed) => {
     let a = seed >>> 0;
     return () => {
@@ -87,18 +93,7 @@
       c.arc(x + ww / 2, y + ww / 2, ww / 2 + t, Math.PI, 0);
       c.fill();
     } else c.fillRect(x - t, y - t, ww + 2 * t, wh + 2 * t + 0.1 * PX);
-    const g = c.createLinearGradient(0, y, 0, y + wh);
-    g.addColorStop(0, s.glassTop || '#51677a');
-    g.addColorStop(1, s.glassBot || '#93aabb');
-    c.fillStyle = g;
-    c.beginPath();
-    if (kind === 'arch') {
-      c.moveTo(x, y + wh);
-      c.lineTo(x, y + ww / 2);
-      c.arc(x + ww / 2, y + ww / 2, ww / 2, Math.PI, 0);
-      c.lineTo(x + ww, y + wh);
-    } else c.rect(x, y, ww, wh);
-    c.fill();
+    window.TS.paint.pane(c, x, y, ww, wh, mulb(Math.round(x * 7 + y * 13 + wh)), kind === 'arch');
     c.strokeStyle = frame;
     c.lineWidth = Math.max(2, 0.05 * PX);
     c.strokeRect(x + 0.5, y + 0.5, ww - 1, wh - 1);
@@ -117,6 +112,8 @@
     if (s.sill !== false) {
       c.fillStyle = trim;
       c.fillRect(x - t * 1.3, y + wh, ww + t * 2.6, 0.12 * PX);
+      c.fillStyle = 'rgba(24,20,14,0.32)';
+      c.fillRect(x - t, y + wh + 0.12 * PX, ww + t * 2, 0.12 * PX);
     }
     if (s.shutters) {
       c.fillStyle = s.shutters;
@@ -341,8 +338,11 @@
       const rb = roofBatch(o.mat || 'slate');
       const ov = o.ov == null ? 0.5 : o.ov;
       const l0 = o.l0 - ov, l1 = o.l1 + ov, z0 = o.z0 - ov, z1 = o.z1 + ov;
-      const y0 = o.y;
-      const yr = y0 + o.rise;
+      const yr = o.y + o.rise;
+      const wallTop = o.y;
+      const lm0 = (o.l1 - o.l0) / 2 + ov; const zm0 = (o.z1 - o.z0) / 2 + ov;
+      const run = { gable: lm0, gableX: zm0, hip: Math.min(lm0, zm0) * (o.hipK == null ? 1 : o.hipK), pyr: Math.min(lm0, zm0) }[o.kind];
+      const y0 = run ? wallTop - (ov * o.rise) / Math.max(0.3, run - ov) : wallTop;      // the eaves hang lower than the wall top, so that the roof lies on the wall
       const lm = (o.l0 + o.l1) / 2, zm = (o.z0 + o.z1) / 2;
       const hint = [X(lm), y0 - 1, zm];
       const uvL = (len) => [[0, 0], [len / 2, 0], [len / 2, Math.hypot(o.rise, (l1 - l0) / 2) / 2], [0, Math.hypot(o.rise, (l1 - l0) / 2) / 2]];
@@ -357,12 +357,12 @@
       if (o.kind === 'gable') {
         quadO(rb, [X(l0), y0, z0], [X(l0), y0, z1], [X(lm), yr, z1], [X(lm), yr, z0], hint, WHITE, uvL(z1 - z0));
         quadO(rb, [X(l1), y0, z0], [X(l1), y0, z1], [X(lm), yr, z1], [X(lm), yr, z0], hint, WHITE, uvL(z1 - z0));
-        [o.z0, o.z1].forEach((z) => gableTri([X(o.l0), y0, z], [X(o.l1), y0, z], [X(lm), yr, z]));
+        [o.z0, o.z1].forEach((z) => gableTri([X(o.l0), wallTop, z], [X(o.l1), wallTop, z], [X(lm), yr, z]));
         vc.box(X(lm), yr + 0.04, zm, 0.22, 0.14, z1 - z0 + 0.1, col(o.ridgeCol || '#3b3e43'));
       } else if (o.kind === 'gableX') {
         quadO(rb, [X(l0), y0, z0], [X(l1), y0, z0], [X(l1), yr, zm], [X(l0), yr, zm], hint, WHITE, uvL(l1 - l0));
         quadO(rb, [X(l0), y0, z1], [X(l1), y0, z1], [X(l1), yr, zm], [X(l0), yr, zm], hint, WHITE, uvL(l1 - l0));
-        [o.l0, o.l1].forEach((l) => gableTri([X(l), y0, o.z0], [X(l), y0, o.z1], [X(l), yr, zm]));
+        [o.l0, o.l1].forEach((l) => gableTri([X(l), wallTop, o.z0], [X(l), wallTop, o.z1], [X(l), yr, zm]));
         vc.box(X((l0 + l1) / 2), yr + 0.04, zm, l1 - l0 + 0.1, 0.14, 0.22, col(o.ridgeCol || '#3b3e43'));
       } else if (o.kind === 'hip') {
         const inset = Math.min((l1 - l0) / 2, (z1 - z0) / 2) * (o.hipK == null ? 1 : o.hipK);
@@ -430,10 +430,10 @@
     }
     // CFL blue passenger info totem (stainless foot + blue screen), faces the track
     function totem(l, z) {
-      const b = sets.get('lubtotemscreen', () => api.mat('lub:totemscreen', () => new T.MeshStandardMaterial({ color: 0x1a3fa6, emissive: new T.Color(0x0d2670), emissiveIntensity: 0.9, roughness: 0.3, vertexColors: true })));
+      const b = sets.get('infoscreen', helpers.infoScreen);
       vc.box(X(l), H + 0.5, z, 0.6, 1.0, 0.9, col('#b9bec2'));
       vc.box(X(l), H + 1.65, z, 0.28, 1.4, 0.8, col('#1d3a8a'));
-      b.box(X(l) - sx * 0.15, H + 1.7, z, 0.04, 1.15, 0.64, WHITE);
+      textQuad(b, [X(l) - sx * 0.16, H + 1.68, z], 0.66, 1.2, [-sx, 0, 0], [0, 0, sx], [0, 1, 0], helpers.INFO_UV.screen);
     }
     function sign(l, z, label, kind) {
       const key = 'lublbl:' + label + ':' + (kind || 'blue');
@@ -504,7 +504,7 @@
       const conc = sets.get('lubconc', () => api.mat('lub:conc', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
       conc.box(X(lm), (H + FORM_Y) / 2, (z0 + z1) / 2, w, H - FORM_Y, z1 - z0, col('#aaa79f'));
       conc.box(X(lEdge), H - 0.05, (z0 + z1) / 2, 0.14, 0.3, z1 - z0, col('#8f8c85'));
-      vc.box(X(lEdge + dir * 0.55), H + 0.012, (z0 + z1) / 2, 0.55, 0.02, z1 - z0, col('#c9b25a'));
+      api.helpers.platformTop(X(lEdge), X(lEdge + dir * w), H + 0.006, z0, z1);
     }
 
     /* Wavy canopy (Ettelbréck): strip lA..lB over z0..z1, height y0 + amp*sin(z), dark steel top, timber soffit, slanted columns. */
@@ -530,7 +530,7 @@
       const colEvery = o.colEvery || 15;
       for (let z = o.z0 + 4; z < o.z1; z += colEvery) {
         const lf = o.colFoot, lt = o.colTop == null ? o.lA + (o.lB - o.lA) * 0.35 : o.colTop;
-        [-0.5, 0.5].forEach((dz) => k_between([X(lf), H, z + dz * 2.2], [X(lt), yAt(z + dz * 2.2, lt) - 0.1, z + dz * 2.2], 0.2, col(o.colCol || '#2e353b')));
+        [-0.5, 0.5].forEach((dz) => k_between([X(lf), H, z + dz * 2.2], [X(lt), yAt(z + dz * 2.2, lt) - 0.1, z + dz * 2.2], 0.2, col(o.colCol || '#6d767d')));
       }
     }
     function paving(lA, lB, z0, z1, hex) {
@@ -550,11 +550,18 @@
     function stairOpening(l, z, len) {
       const b = sets.get('lubdark', () => api.mat('lub:dark', () => new T.MeshStandardMaterial({ color: 0x15171a, roughness: 1 })));
       b.box(X(l), H + 0.015, z, 2.4, 0.02, len, WHITE);
+      // the flight going down: treads that get darker with the depth, each with its light edge, between two low walls
+      const steps = Math.floor((len - 0.6) / 0.42);
+      for (let i = 0; i < steps; i++) {
+        const t = Math.pow(1 - i / steps, 1.6); const at = z + len / 2 - 0.3 - (i + 0.5) * 0.42;
+        vc.box(X(l), H + 0.022, at, 2.3, 0.02, 0.4, [0.02 + 0.4 * t, 0.02 + 0.39 * t, 0.022 + 0.37 * t]); vc.box(X(l), H + 0.026, at + 0.17, 2.3, 0.02, 0.05, [0.04 + 0.66 * t, 0.04 + 0.63 * t, 0.04 + 0.5 * t]);
+      }
+      [-1.25, 1.25].forEach((d) => vc.box(X(l + d), H + 0.22, z, 0.14, 0.44, len, col('#b9b5ab'))); vc.box(X(l), H + 0.22, z - len / 2, 2.64, 0.44, 0.14, col('#b9b5ab'));
       [-1.25, 1.25].forEach((d) => {
-        vc.box(X(l + d), H + 0.55, z, 0.05, 0.05, len, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z, 0.04, 0.55, 0.04, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z - len / 2, 0.04, 0.55, 0.04, col('#9aa0a4'));
-        vc.box(X(l + d), H + 0.28, z + len / 2, 0.04, 0.55, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 1.0, z, 0.05, 0.05, len, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z, 0.04, 1.0, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z - len / 2, 0.04, 1.0, 0.04, col('#9aa0a4'));
+        vc.box(X(l + d), H + 0.5, z + len / 2, 0.04, 1.0, 0.04, col('#9aa0a4'));
       });
     }
 
@@ -623,9 +630,9 @@
     function paveStrip(lA, lB2, z0, z1, hex, key) {
       const b = tex('pv:' + (key || hex), { w: 128, h: 128, draw: (c, w, h) => {
         const r = mulb(hashCode(hex) + 5);
-        c.fillStyle = mix(hex, 0.45);
+        c.fillStyle = mix(hex, 0.66);
         c.fillRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { c.fillStyle = mix(hex, 0.7 + r() * 0.35); c.fillRect(x + 1.2, y + 1.2, 13.6, 13.6); }
+        for (let y = 0; y < h; y += 16) for (let x = -((y / 16) % 2) * 8; x < w; x += 16) { c.fillStyle = mix(hex, 0.86 + r() * 0.2); c.fillRect(x + 1.2, y + 1.2, 13.6, 13.6); }
       } }, false);
       const y = H + 0.02;
       quadO(b, [X(lA), y, z0], [X(lB2), y, z0], [X(lB2), y, z1], [X(lA), y, z1], [X((lA + lB2) / 2), -5, (z0 + z1) / 2], WHITE, [[0, 0], [Math.abs(lB2 - lA) / 2, 0], [Math.abs(lB2 - lA) / 2, (z1 - z0) / 2], [0, (z1 - z0) / 2]]);
@@ -723,8 +730,7 @@
         const z = z0 + ((z1 - z0) * (i + 0.5)) / n;
         if (r() < 0.2) continue;
         const c = col(palette[Math.floor(r() * palette.length)]);
-        vc.box(X(l), FORM_Y + 0.75, z, 1.7, 0.7, 4.3, c);
-        vc.box(X(l), FORM_Y + 1.35, z - 0.1, 1.5, 0.55, 2.3, col('#26303a'));
+        api.helpers.parkedCar(sets.get('steel', api.M.steel), X(l), FORM_Y + 0.13, z, r() < 0.5 ? Math.PI / 2 : -Math.PI / 2, c);
       }
     }
 
@@ -751,7 +757,7 @@
       const steel = k.steel();
       // low concrete retaining wall + steel posts behind the platform, wooded rock bank rising above
       k.texBox(conc, lB + 0.05, lB + 0.6, FORM_Y, 1.9, -115, 115, 2.4);
-      const bank = k.tex('lubbank', { w: 64, h: 64, draw: (c, w, h) => { const r = mulb(77); c.fillStyle = '#4f5f3c'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '25,45,20' : '110,98,76') + ',0.3)'; c.fillRect(r() * w, r() * h, 2 + r() * 5, 2 + r() * 3); } } });
+      const bank = k.tex('lubbank', { w: 128, h: 128, draw: grassBank(77, '#5c7145') });
       const bz0 = -120, bz1 = 120;
       k.quadO(bank, [X(lB + 0.6), 1.9, bz0], [X(lB + 0.6), 1.9, bz1], [X(lB + 12), 14, bz1], [X(lB + 12), 14, bz0], [X(lB), 0, 0], WHITE, [[0, 0], [60, 0], [60, 6], [0, 6]]);
       // silver folded canopy over the platform (sawtooth in z gives the faceted look), anthracite soffit, LED strips
@@ -891,7 +897,7 @@
       k.house({ l0: l0 + 0.2, dep: 8.6, z0: cz + 10.6, z1: cz + 28, floors: 1, FL: 3.9, spec: specW, specEnd: specE, key: 'walWR', kind: 'hip', rise: 2.4, mat: 'slate', gab });
       k.chimney(l0 + 6.5, cz - 2, H + 2 * 3.7 + 3.2, 2.0, '#a98466');
       // yellow-brick paving across the platform, maroon timber gabled shelter over the underpass, white block shelter, totems
-      k.paveStrip(edge + 1.2, lB, cz - 30, cz + 34, '#bfa05c', 'brkWa');
+      k.paveStrip(edge + 1.2, lB, cz - 30, cz + 34, '#b5a184', 'brkWa');
       k.postShelter(lB - 5.2, 20, 2.8, 5, '#6a2b3a', '#6a2b3a');
       k.boxShelter(lB - 3.0, -78, 5, 2.2, '#e8e6e0', '#a4a8ab', 4);
       [-64, -30, 10, 40, 60].forEach((z) => k.totem(edge + 1.5, z));
@@ -1038,7 +1044,7 @@
       const specA = Object.assign({}, sp, { floors: [{ k: 'rect', ww: 1.1, wh: 1.7, sy: 0.9 }] });
       k.house({ l0: lB + 1.0, dep: 6.0, z0: cz + 24, z1: cz + 31, floors: 1, FL: 3.4, spec: specA, specEnd: specA, key: 'kauA', kind: 'gable', rise: 2.2, mat: 'slateb', wall });
       // wooded rock slope right behind the building (the valley side)
-      const bank = k.tex('lubbank2', { w: 64, h: 64, draw: (c, w, h) => { const r = mulb(91); c.fillStyle = '#3f5a33'; c.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { c.fillStyle = 'rgba(' + (r() > 0.5 ? '20,48,22' : '100,92,70') + ',0.32)'; c.fillRect(r() * w, r() * h, 2 + r() * 5, 2 + r() * 3); } } });
+      const bank = k.tex('lubbank2', { w: 128, h: 128, draw: grassBank(91, '#4f6c3e') });
       k.quadO(bank, [X(lB + 16), FORM_Y, cz - 60], [X(lB + 16), FORM_Y, cz + 60], [X(lB + 34), 26, cz + 60], [X(lB + 34), 26, cz - 60], [X(lB), 0, 0], WHITE, [[0, 0], [60, 0], [60, 8], [0, 8]]);
       // platform furniture: totem, red bench, lamps, orange bins
       [-60, -22, 26, 54].forEach((z) => k.totem(edge + 1.5, z));

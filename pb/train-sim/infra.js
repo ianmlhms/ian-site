@@ -94,45 +94,25 @@
     }
   }
   const tex = {
-    ballast: () => canvasTex('ballast', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#8c8a86', 150, 5200, 4);
-      const rnd = mulberry(7);
-      for (let i = 0; i < 700; i++) {
-        c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '40,38,36' : '200,196,188') + ',0.35)';
-        c.beginPath();
-        c.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 1 + rnd() * 2, rnd() * 3, 0, 6.3);
-        c.fill();
-      }
-    }),
+    ballast: () => canvasTex('ballast', 512, 512, (c, w, h) => TS.paint.stones(c, w, h, 7)),
     concrete: () => canvasTex('concrete', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#a4a29d', 90, 2600, 3);
-      c.strokeStyle = 'rgba(60,58,54,0.25)';
-      c.lineWidth = 1;
-      c.strokeRect(0.5, 0.5, w - 1, h - 1);
+      // one formwork panel: a joint round it, the four holes of the ties
+      speckle(c, w, h, '#b3b1ac', 40, 2200, 2);
+      c.fillStyle = 'rgba(48,46,42,0.5)'; c.fillRect(0, 0, w, 2); c.fillRect(0, 0, 2, h);
+      c.fillStyle = 'rgba(255,255,255,0.2)'; c.fillRect(0, 2, w, 1); c.fillRect(2, 0, 1, h);
+      [0.25, 0.75].forEach((u) => [0.25, 0.75].forEach((v) => { c.fillStyle = 'rgba(50,48,44,0.55)'; c.beginPath(); c.arc(u * w, v * h, 2.6, 0, 6.3); c.fill(); }));
     }),
     lining: () => canvasTex('lining', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#8f8d88', 80, 2200, 3);
-      c.fillStyle = 'rgba(30,28,26,0.55)';
-      c.fillRect(0, 0, w, 3);
+      // cast concrete rings of 3 m: soft water stains along the wall (u runs round the profile), a dark joint, bolt pockets
+      speckle(c, w, h, '#96928a', 26, 1500, 2);
+      const rnd = mulberry(53);
+      for (let k = 0; k < 16; k++) { c.fillStyle = (rnd() < 0.7 ? 'rgba(44,40,34,' : 'rgba(214,206,190,') + (0.02 + rnd() * 0.035).toFixed(3) + ')'; c.fillRect(0, rnd() * h, w, 6 + rnd() * 26); }
+      c.fillStyle = 'rgba(30,28,26,0.5)'; c.fillRect(0, 0, w, 4);
+      c.fillStyle = 'rgba(255,250,238,0.14)'; c.fillRect(0, 4, w, 2);
+      [0.25, 0.75].forEach((u) => { c.fillStyle = 'rgba(40,37,33,0.4)'; c.fillRect(u * w - 4, 14, 8, 5); c.fillRect(u * w - 4, h - 16, 8, 5); });
     }),
     asphalt: () => canvasTex('asphalt', 256, 256, (c, w, h) => speckle(c, w, h, '#4b4d50', 110, 4200, 3)),
-    stone: () => canvasTex('stone', 256, 256, (c, w, h) => {
-      speckle(c, w, h, '#b59f7c', 60, 2000, 5);
-      c.strokeStyle = 'rgba(70,56,38,0.35)';
-      c.lineWidth = 2;
-      for (let y = 0; y < h; y += 32) {
-        c.beginPath();
-        c.moveTo(0, y);
-        c.lineTo(w, y);
-        c.stroke();
-        for (let x = (y / 32) % 2 ? 0 : 32; x < w; x += 64) {
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(x, y + 32);
-          c.stroke();
-        }
-      }
-    }),
+    stone: () => canvasTex('stone', 256, 256, (c, w, h) => TS.paint.masonry(c, w, h, '#b3ab99', 26, mulberry(17))),
     slate: () => canvasTex('slate', 128, 128, (c, w, h) => {
       c.fillStyle = '#4c5159';
       c.fillRect(0, 0, w, h);
@@ -144,23 +124,24 @@
         }
       }
     }),
-    platform: () => canvasTex('platform', 256, 256, (c, w, h) => {
-      // u: 0 = track edge, 1 = back (5.2 m); v: 4 m repeat
-      speckle(c, w, h, '#a8a6a0', 70, 2600, 3);
-      const mpx = w / 5.2;
-      c.fillStyle = '#e8e6df';
-      c.fillRect(0, 0, 0.1 * mpx, h);
-      c.fillStyle = '#e3c022';
-      c.fillRect(0.28 * mpx, 0, 0.5 * mpx, h);
-      c.fillStyle = 'rgba(90,70,0,0.45)';
-      for (let y = 4; y < h; y += 10) for (let x = 0.32 * mpx; x < 0.76 * mpx; x += 10) c.fillRect(x, y, 4, 4);
-      c.strokeStyle = 'rgba(70,68,64,0.35)';
-      c.beginPath();
-      c.moveTo(0, h - 0.5);
-      c.lineTo(w, h - 0.5);
-      c.moveTo(w / 2, 0);
-      c.lineTo(w / 2, h);
-      c.stroke();
+    platform: () => canvasTex('platform', 512, 512, (c, w, h) => {
+      // u: 0 = track edge, 1 = back (5.2 m); v: 4 m repeat.  Concrete slabs 0.5 x 0.5 m in a running bond, kerb stone, tactile strip
+      const rnd = mulberry(70);
+      const mpx = w / 5.2; const row = h / 8;
+      c.fillStyle = '#77746d'; c.fillRect(0, 0, w, h);
+      for (let k = 0; k < 8; k++) for (let i = -1; i < 11; i++) {
+        const x = (i + (k % 2) * 0.5) * 0.5 * mpx; const v = 158 + rnd() * 24;
+        c.fillStyle = 'rgb(' + [v + 2, v, v - 6].map(Math.round).join(',') + ')'; c.fillRect(x + 1, k * row + 1, 0.5 * mpx - 2, row - 2);
+        c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x + 1, k * row + 1, 0.5 * mpx - 2, 1);
+      }
+      for (let i = 0; i < 4200; i++) { c.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(50,46,40,0.11)'; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.6, 1 + rnd() * 1.6); }
+      c.fillStyle = '#d5d2c9'; c.fillRect(0, 0, 0.27 * mpx, h);
+      c.fillStyle = 'rgba(70,66,58,0.55)'; c.fillRect(0.26 * mpx, 0, 2, h); for (let k = 0; k < 4; k++) c.fillRect(0, k * row * 2, 0.27 * mpx, 2);
+      c.fillStyle = '#d2ac38'; c.fillRect(0.29 * mpx, 0, 0.5 * mpx, h);
+      for (let y = 5; y < h; y += 12.8) for (let x = 0.33 * mpx; x < 0.76 * mpx; x += 8) {
+        c.fillStyle = 'rgba(84,60,8,0.5)'; c.fillRect(x + 1, y + 1.5, 5, 5); c.fillStyle = '#e2c358'; c.fillRect(x, y, 4.5, 4.5);
+      }
+      c.fillStyle = 'rgba(84,60,8,0.4)'; for (let k = 0; k < 8; k++) c.fillRect(0.29 * mpx, k * row, 0.5 * mpx, 1.5);
     }),
     tramPave: () => canvasTex('trampave', 128, 128, (c, w, h) => {
       speckle(c, w, h, '#9b9a96', 60, 1600, 3);
@@ -369,20 +350,27 @@
   }, { clampU: true, clampV: true });
 
   /* -------------------------------------------------------------- materials */
+  const GLASS_ROUGHNESS = 0.3;       // as smooth as this: a pane
+  const STEEL_ROUGHNESS = 0.6;       // up to this: painted steel, rougher: masonry, paving, ground
   const matCache = new Map();
   function mat(key, make) {
     let m = matCache.get(key);
     if (!m) {
       m = make();
+      if (m.isMeshStandardMaterial && !m.emissiveMap) {
+        if (m.roughness <= GLASS_ROUGHNESS) TS.paint.mirror(m, 0.8);
+        else if (!m.transparent && m.roughness > STEEL_ROUGHNESS) TS.paint.wall(m, { glass: /^tex:(facade|ab:|lub:f:|luA:(fac|wing|gable|tower|btfac))/.test(key) });
+      }
       matCache.set(key, m);
     }
     return m;
   }
   const M = {
     vc: () => mat('vc', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.04 })),
-    steel: () => mat('steel', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.72 })),
+    steel: () => mat('steel', () => TS.paint.mirror(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2 }), 0.55, true)),
     glow: () => mat('glow', () => new T.MeshBasicMaterial({ vertexColors: true })),
     tex: (key, texture, extra) => mat('tex:' + key, () => new T.MeshStandardMaterial(Object.assign({ map: texture, vertexColors: true, roughness: 0.9, metalness: 0.02 }, extra || {}))),
+    ceiling: () => mat('ceiling', () => TS.paint.soffit(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: new T.Color(0x3c3d3e) }))),
     lining: () => mat('lining', () => new T.MeshStandardMaterial({ vertexColors: true, map: tex.lining(), emissive: new T.Color(0x3a342c), emissiveMap: tex.lining(), roughness: 0.95, metalness: 0 })),
     glass: () => mat('glass', () => new T.MeshStandardMaterial({ color: 0x9fc4d6, transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.3, side: T.DoubleSide, depthWrite: false })),
     sign: (key, texture) => mat('signm:' + key, () => new T.MeshStandardMaterial({ map: texture, emissive: new T.Color(0xffffff), emissiveMap: texture, emissiveIntensity: 0.32, roughness: 0.6, vertexColors: true })),
@@ -579,7 +567,8 @@
 
   /* ============================================================ track bed */
   const RAIL_PROFILE = [[-0.034, 0], [0.034, 0], [0.036, -0.012], [0.036, -0.032], [0.012, -0.046], [0.0095, -0.12], [0.075, -0.162], [0.075, -0.172], [-0.075, -0.172], [-0.075, -0.162], [-0.0095, -0.12], [-0.012, -0.046], [-0.036, -0.032], [-0.036, -0.012]];
-  const RAIL_COLORS = [col('#e6e3dc'), col('#a8a298'), col('#a8a298'), col('#948e84'), col('#948e84'), col('#867f75'), col('#6f6a62'), col('#6f6a62'), col('#6f6a62'), col('#867f75'), col('#948e84'), col('#948e84'), col('#a8a298'), col('#a8a298')];
+  /* a bright running surface on a rusty rail */
+  const RAIL_COLORS = ['#d9dadb', '#b4aca2', '#86705c', '#7d6450', '#765c48', '#6f5542', '#6a5140', '#6a5140', '#6a5140', '#6f5542', '#765c48', '#7d6450', '#86705c', '#b4aca2'].map(col);
   const WHITE = [1, 1, 1];
   const mark = () => mat('mark', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }));
 
@@ -592,7 +581,7 @@
      paving strip lies between the road surface and the rails. */
   const RAIL_LIFT = 0.05;
   const PAVE_LIFT = 0.035;
-  const tramSteel = () => mat('steelTram', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.72, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5 }));
+  const tramSteel = () => mat('steelTram', () => TS.paint.mirror(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -5 }), 0.55, true));
   const tramGroove = () => mat('grooveTram', () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 }));
   const tramPaveMat = () => mat('paveTram', () => new T.MeshStandardMaterial({ map: tex.tramPave(), vertexColors: true, roughness: 0.9, metalness: 0.02, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -3 }));
   const lifted = (profile, dx) => profile.map((p) => [p[0] + dx, p[1] + RAIL_LIFT]);
@@ -710,6 +699,8 @@
     return { lat, frames2 };
   }
 
+  const BALLAST_CLEAN = col('#fbf8f2');
+  const BALLAST_OILY = col('#cdbfae');        // rust and grease between the rails
   function addRailBed(ctx) {
     const { sets, frames, pair } = ctx;
     const ballast = sets.get('ballast', () => M.tex('ballast', tex.ballast()));
@@ -717,7 +708,7 @@
     const trough = sets.get('vc', M.vc);
     const troughCols = [col('#a9a69f'), col('#908d87'), col('#908d87'), col('#908d87')];
     if (!pair) {
-      sweep(ballast, frames, [[-3.5, -0.52], [-2.0, -0.25], [2.0, -0.25], [3.5, -0.52]], WHITE, { uvU: 1 / 3, uvV: 1 / 3 });
+      sweep(ballast, frames, [[-3.5, -0.52], [-2.0, -0.25], [-RAIL_X, -0.25], [RAIL_X, -0.25], [2.0, -0.25], [3.5, -0.52]], [BALLAST_CLEAN, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_CLEAN], { uvU: 1 / 3, uvV: 1 / 3 });
       [-RAIL_X, RAIL_X].forEach((x) => sweep(steel, frames, shifted(RAIL_PROFILE, x), RAIL_COLORS, { closed: true }));
       [-1, 1].forEach((sd) => sweep(trough, frames, [[sd * 2.4, -0.1], [sd * 2.75, -0.1], [sd * 2.75, -0.45], [sd * 2.4, -0.45]], troughCols, { closed: true, flip: sd < 0 }));
       return;
@@ -725,7 +716,9 @@
     // one ballast bed for the pair (its width follows the second track, also while it swings across), rails of both tracks, cable troughs on the outer sides
     const lo = (i) => Math.min(0, pair.lat[i]);
     const hi = (i) => Math.max(0, pair.lat[i]);
-    sweepP(ballast, frames, (i) => [[lo(i) - 3.5, -0.52], [lo(i) - 2.0, -0.25], [hi(i) + 2.0, -0.25], [hi(i) + 3.5, -0.52]], WHITE, { uvU: 1 / 3, uvV: 1 / 3 });
+    const mid = (i) => (lo(i) + hi(i)) / 2;       // where the tracks swing across each other their dirty strips meet in the middle
+    sweepP(ballast, frames, (i) => [[lo(i) - 3.5, -0.52], [lo(i) - 2.0, -0.25], [lo(i) - RAIL_X, -0.25], [Math.min(mid(i), lo(i) + RAIL_X), -0.25], [Math.max(mid(i), hi(i) - RAIL_X), -0.25], [hi(i) + RAIL_X, -0.25], [hi(i) + 2.0, -0.25], [hi(i) + 3.5, -0.52]],
+      [BALLAST_CLEAN, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_OILY, BALLAST_CLEAN, BALLAST_CLEAN], { uvU: 1 / 3, uvV: 1 / 3 });
     [-RAIL_X, RAIL_X].forEach((x) => {
       sweep(steel, frames, shifted(RAIL_PROFILE, x), RAIL_COLORS, { closed: true });
       sweep(steel, pair.frames2, shifted(RAIL_LITE, x), RAIL_LITE_COLORS, { closed: true });   // the second main uses the 8-edge rail profile (fewer triangles)
@@ -897,8 +890,8 @@
   const WING_ABOVE_GROUND = 0.5;
   const WING_MIN_TOP = 1.5;
   function addPortalWings(track, concrete, s, dirOut, C) {
-    const color = col('#a9a69f');
-    const coping = col('#c3c0b8');
+    const color = col(PORTAL_STONE);
+    const coping = col('#fbf7ec');
     const hw = RT_R + 6.9;      // the half width of the portal face wall (railPortalGeometry)
     [-1, 1].forEach((sd) => {
       const base = [];
@@ -929,6 +922,30 @@
       concrete.quad(face(e, -1, base[e].foot), face(e, 1, base[e].foot), face(e, 1, base[e].top), face(e, -1, base[e].top), [te[0], 0, te[1]], color);
     });
   }
+  /* a parked car: the silhouette of body and windows pulled across its width (forward = +x), four wheels; steel = the batch of the painted steel (its bonnet and roof shine) */
+  let carParts = null;
+  function parkedCar(steel, x, y, z, yaw, color) {
+    if (!carParts) {
+      const loft = (points, width) => { const s = new T.Shape(points.map((p) => new T.Vector2(p[0], p[1]))); const g = new T.ExtrudeGeometry(s, { depth: width, bevelEnabled: false }); g.translate(0, 0, -width / 2); return g; };
+      carParts = {
+        body: loft([[-2.1, 0.3], [2.1, 0.3], [2.14, 0.62], [1.95, 0.82], [1.0, 0.95], [-1.95, 0.98], [-2.14, 0.72]], 1.78),
+        glass: loft([[1.05, 0.94], [0.3, 1.38], [-1.25, 1.4], [-1.9, 0.96]], 1.5),
+        roof: loft([[0.36, 1.37], [0.2, 1.45], [-1.2, 1.46], [-1.36, 1.39]], 1.42),
+        wheel: new T.CylinderGeometry(0.32, 0.32, 0.2, 10).rotateX(Math.PI / 2),
+      };
+    }
+    const m = new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
+    steel.geom(carParts.body, m, color); steel.geom(carParts.glass, m, col('#33424f')); steel.geom(carParts.roof, m, color);
+    [[-1.3, -0.8], [-1.3, 0.8], [1.3, -0.8], [1.3, 0.8]].forEach(([wx, wz]) => steel.geom(carParts.wheel, new T.Matrix4().makeTranslation(wx, 0.32, wz).premultiply(m), col('#1b1b1e')));
+    [-0.62, 0.62].forEach((wz) => {
+      const f = new T.Vector3(2.11, 0.68, wz).applyMatrix4(m); const r = new T.Vector3(-2.12, 0.78, wz).applyMatrix4(m);
+      steel.box(f.x, f.y, f.z, 0.1, 0.13, 0.34, col('#e9e6da'), yaw); steel.box(r.x, r.y, r.z, 0.1, 0.13, 0.3, col('#9a1f1a'), yaw);
+    });
+  }
+
+  TS.parkedCar = parkedCar;     // station-parking.js
+
+  const PORTAL_STONE = '#ece6d8';
   function addRailPortal(ctx, s, entry, C) {
     const { track, sets, env } = ctx;
     const f = track.frameAt(s);
@@ -936,11 +953,17 @@
     const yaw = entry ? -th : -th + Math.PI;
     const { wallGeo, ringGeo } = railPortalGeometry(env);
     const m = new T.Matrix4().compose(new T.Vector3(f.pos.x + f.right.x * C, f.pos.y, f.pos.z + f.right.z * C), new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0)), new T.Vector3(1, 1, 1));
-    const concrete = sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
-    concrete.geom(wallGeo, m, col('#b4b1aa'), 0.2);
     const stone = sets.get('stone', () => M.tex('stone', tex.stone()), true);
-    stone.geom(ringGeo, m, col('#e6dcc4'), 0.25);
-    addPortalWings(track, concrete, s, entry ? -1 : 1, C);
+    stone.geom(wallGeo, m, col(PORTAL_STONE), 0.3);
+    stone.geom(ringGeo, m, col('#fbf7ec'), 0.12);
+    // cornice, coping, two pilasters and the keystone (portal frame: x across, z = 0 the face, +z out of the hill)
+    const block = (x, y, z, w, h, d, c) => { const p = new T.Vector3(x, y, z).applyMatrix4(m); stone.box(p.x, p.y, p.z, w, h, d, col(c), yaw); };
+    const hw = RT_R + 6.9;
+    block(0, 11.75, -0.9, 2 * hw + 0.5, 0.5, 2.6, '#fbf7ec');
+    block(0, 9.9, 0.1, 2 * hw, 0.35, 0.34, '#fbf7ec');
+    [-1, 1].forEach((sd) => block(sd * (RT_R + 2.3), (9.8 + FORM_Y) / 2, 0.1, 1.3, 9.8 - FORM_Y, 0.36, '#efe3c8'));
+    block(0, RT_CY + RT_R + 0.75, 0.3, 0.8, 1.5, 0.5, '#fbf7ec');
+    addPortalWings(track, stone, s, entry ? -1 : 1, C);
     const glow = sets.get('glow', M.glow);
     const lamp = posAt(track, s + (entry ? -0.2 : 0.2), C, RT_CY + RT_R + 0.9);
     glow.box(lamp[0], lamp[1], lamp[2], 0.3, 0.3, 0.3, col('#ffe9b0'));
@@ -1425,7 +1448,7 @@
     const { wallGeo, ringGeo } = portalGeometry(env);
     const m = new T.Matrix4().compose(f.pos.clone(), new T.Quaternion().setFromEuler(new T.Euler(0, yaw, 0)), new T.Vector3(1, 1, 1));
     const concrete = sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
-    concrete.geom(wallGeo, m, col('#b4b1aa'), 0.2);
+    concrete.geom(wallGeo, m, col('#d6d4ce'), 0.2);
     const stone = sets.get('stone', () => M.tex('stone', tex.stone()), true);
     stone.geom(ringGeo, m, col('#e6dcc4'), 0.25);
     // wing walls
@@ -1515,7 +1538,10 @@
     } else {
       const body = br.kind === 'viaduct' ? stone : sets.get('concrete', () => M.tex('concrete', tex.concrete()), true);
       sweep(body, frames, [[lo, -0.5], [hi, -0.5], [hi, -1.7], [lo, -1.7]], br.kind === 'viaduct' ? [col('#f0e6cf')] : [col('#c9c6bf')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });
-      [[lo - 0.05, lo + 0.28], [hi - 0.28, hi + 0.05]].forEach(([l, r]) => sweep(body, frames, [[l, 0.6], [r, 0.6], [r, -0.5], [l, -0.5]], [col('#efe3c8')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 }));
+      [[lo - 0.05, lo + 0.28], [hi - 0.28, hi + 0.05]].forEach(([l, r]) => {
+        sweep(body, frames, [[l, 0.55], [r, 0.55], [r, -0.5], [l, -0.5]], [col(br.kind === 'viaduct' ? '#efe3c8' : '#d8d8d6')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });
+        sweep(body, frames, [[l - 0.05, 0.66], [r + 0.05, 0.66], [r + 0.05, 0.55], [l - 0.05, 0.55]], [col('#fbf9f4')], { closed: true, uvU: 1 / 3, uvV: 1 / 3 });   // coping
+      });
       addBridgePiers(ctx, br, half, { lo, hi });
     }
   }
@@ -1842,9 +1868,94 @@
     batch.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), nrm, WHITE, uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]);
   }
 
+  /* left half: departures on the blue information pillars (INFO_UV.screen), right half: the timetable case of a platform (INFO_UV.posters); lines and blocks, no readable text */
+  const INFO_UV = { screen: [[0, 0], [0.5, 0], [0.5, 1], [0, 1]], posters: [[0.5, 0], [1, 0], [1, 1], [0.5, 1]] };
+  const infoScreen = () => M.sign('infoscreen', canvasTex('infoscreen', 256, 256, (c, w2, h) => {
+    const rnd = mulberry(61);
+    const w = w2 / 2;
+    c.fillStyle = '#123a86'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#0c2a66'; c.fillRect(0, 0, w, 40);
+    c.fillStyle = '#f4f6fa'; c.beginPath(); c.arc(20, 20, 11, 0, 6.3); c.fill(); c.fillRect(40, 14, 62, 5); c.fillRect(40, 23, 40, 4);
+    for (let k = 0; k < 9; k++) {
+      const y = 50 + k * 20;
+      c.fillStyle = k % 2 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.13)'; c.fillRect(4, y, w - 8, 18);
+      c.fillStyle = '#f2c94c'; c.fillRect(9, y + 6, 18, 6);
+      c.fillStyle = '#e9eef7'; c.fillRect(34, y + 6, 24 + rnd() * 42, 6); c.fillRect(w - 18, y + 6, 8, 6);
+    }
+    c.strokeStyle = '#8f99a6'; c.lineWidth = 5; c.strokeRect(0, 0, w, h);
+    c.fillStyle = '#1b3c66'; c.fillRect(w, 0, w, h);
+    c.fillStyle = '#f4f6fa'; c.fillRect(w + 12, 12, 70, 8);
+    [[10, 32, '#f3ecd0'], [68, 32, '#f6f5f0'], [10, 142, '#f6f5f0'], [68, 142, '#e7eef2']].forEach(([x, y, paper], n) => {
+      c.fillStyle = paper; c.fillRect(w + x, y, 50, 102);
+      c.fillStyle = ['#c9a227', '#b4232b', '#1d4f94', '#3d7a4a'][n]; c.fillRect(w + x, y, 50, 11);
+      c.fillStyle = 'rgba(40,44,52,0.6)';
+      for (let k = 0; k < 15; k++) { c.fillRect(w + x + 4, y + 17 + k * 5.5, 8, 2); c.fillRect(w + x + 16, y + 17 + k * 5.5, 10 + rnd() * 20, 2); }
+    });
+  }, { clampU: true, clampV: true }));
+
   function clockMat() {
     const t = new Date();
     return mat('clockm' + t.getHours() + ':' + t.getMinutes(), () => new T.MeshStandardMaterial({ map: clockTexture(), alphaTest: 0.5, vertexColors: true, roughness: 0.5 }));
+  }
+
+  /* what stands along the back of a real platform between the things its model already put there: timetable cases, benches, bins, ticket machines, poles with loudspeakers and a clock, section signs.
+     o: { sets, pf, H, edge, W, zA, zB, rich, island }.  A place counts as free if no triangle of the model reaches into the strip there. */
+  const FURNITURE_STEP = 9;
+  const sectionSigns = () => M.sign('sections', canvasTex('sections', 192, 64, (c) => {
+    ['A', 'B', 'C'].forEach((t, i) => { c.fillStyle = '#1d4f94'; c.fillRect(i * 64, 0, 64, 64); c.strokeStyle = '#e9eef7'; c.lineWidth = 3; c.strokeRect(i * 64 + 4, 4, 56, 56); c.fillStyle = '#ffffff'; c.font = 'bold 44px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, i * 64 + 32, 34); });
+  }, { clampU: true, clampV: true }));
+  function furnishPlatform(o) {
+    const { sets, pf, H, zA, zB, rich } = o;
+    const lat = o.island ? o.edge + o.W / 2 : o.edge + o.W - 0.5;
+    const x = pf(lat); const reach = 0.55; const cell = 0.5; const n = Math.ceil((zA - zB) / cell);
+    const taken = new Uint8Array(n);
+    sets.map.forEach((e) => {
+      const { pos, idx } = e.batch;
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i] * 3; const b = idx[i + 1] * 3; const c = idx[i + 2] * 3;
+        if (Math.max(pos[a], pos[b], pos[c]) < x - reach || Math.min(pos[a], pos[b], pos[c]) > x + reach) continue;
+        if (Math.max(pos[a + 1], pos[b + 1], pos[c + 1]) < H + 0.06 || Math.min(pos[a + 1], pos[b + 1], pos[c + 1]) > H + 2.2) continue;
+        const k0 = Math.max(0, Math.floor((Math.min(pos[a + 2], pos[b + 2], pos[c + 2]) - zB) / cell)); const k1 = Math.min(n - 1, Math.floor((Math.max(pos[a + 2], pos[b + 2], pos[c + 2]) - zB) / cell));
+        for (let k = k0; k <= k1; k++) taken[k] = 1;
+      }
+    });
+    const isFree = (z, half) => { for (let k = Math.floor((z - half - zB) / cell); k <= Math.floor((z + half - zB) / cell); k++) if (k < 0 || k >= n || taken[k]) return false; return true; };
+    const vc = sets.get('vc', M.vc, true);
+    const steel = col('#4d555c'); const pale = col('#a9afb2'); const dark = col('#22272c'); const wood = col('#8a6238'); const blue = col('#1d4f94');
+    const box = (dl, y, z, sl, sy, sz, colour) => vc.box(pf(lat + dl), H + y, z, sl, sy, sz, colour);
+    const bench = (z) => {
+      [0.1, -0.05, -0.2].forEach((d) => box(d, 0.46, z, 0.12, 0.04, 1.9, wood)); [0.72, 0.88].forEach((y) => box(0.24, y, z, 0.04, 0.12, 1.9, wood));
+      [-0.75, 0.75].forEach((d) => { box(-0.02, 0.22, z + d, 0.42, 0.44, 0.06, steel); box(0.27, 0.66, z + d, 0.04, 0.6, 0.06, steel); });
+    };
+    const bin = (z) => { box(0, 0.46, z, 0.42, 0.92, 0.44, pale); box(0, 0.95, z, 0.46, 0.07, 0.48, steel); box(-0.02, 0.74, z, 0.42, 0.13, 0.3, dark); };
+    const machine = (z) => {
+      box(0.05, 0.95, z, 0.5, 1.9, 0.82, col('#8b2027')); box(0.05, 1.94, z, 0.56, 0.1, 0.88, steel); box(-0.02, 1.34, z + 0.1, 0.4, 0.42, 0.46, col('#aac4cf')); box(-0.01, 1.34, z + 0.1, 0.39, 0.54, 0.6, dark);
+      box(-0.02, 1.3, z - 0.28, 0.4, 0.3, 0.14, pale); box(-0.02, 0.62, z, 0.4, 0.18, 0.5, dark); box(-0.02, 1.74, z, 0.4, 0.14, 0.66, col('#efe9dc'));
+    };
+    const timetable = (z) => {
+      if (!rich) return bench(z);
+      [-0.56, 0.56].forEach((d) => box(0, 1.1, z + d, 0.07, 2.2, 0.07, steel)); box(0, 1.5, z, 0.08, 1.24, 1.06, steel);
+      [-1, 1].forEach((d) => textQuad(sets.get('infoscreen', infoScreen), [x + d * 0.045, H + 1.5, z], 0.94, 1.12, [d, 0, 0], [0, 0, -d], [0, 1, 0], INFO_UV.posters));
+    };
+    const pole = (z) => {
+      box(0, 1.75, z, 0.1, 3.5, 0.1, steel); box(0, 0.12, z, 0.24, 0.24, 0.24, pale); [-1, 1].forEach((d) => { box(0, 3.25, z + d * 0.2, 0.2, 0.24, 0.26, pale); box(0, 3.25, z + d * 0.34, 0.15, 0.18, 0.03, dark); });
+      if (!rich) return;
+      const cx = pf(lat - 0.45); box(-0.24, 2.86, z, 0.5, 0.05, 0.05, steel); vc.box(cx, H + 2.7, z, 0.66, 0.66, 0.1, dark);
+      [-1, 1].forEach((d) => textQuad(sets.get('clock', clockMat), [cx, H + 2.7, z + d * 0.06], 0.6, 0.6, [0, 0, d], [d, 0, 0], [0, 1, 0]));
+    };
+    let letter = 0;
+    const section = (z) => {
+      if (!rich) return bin(z);
+      box(0, 1.5, z, 0.08, 3.0, 0.08, steel); box(-0.3, 2.62, z, 0.66, 0.66, 0.05, blue);
+      const u = (letter++ % 3) / 3; [-1, 1].forEach((d) => textQuad(sets.get('sections', sectionSigns), [pf(lat - 0.3), H + 2.62, z + d * 0.03], 0.6, 0.6, [0, 0, d], [d, 0, 0], [0, 1, 0], [[u, 0], [u + 1 / 3, 0], [u + 1 / 3, 1], [u, 1]]));
+    };
+    const items = [[timetable, 0.9], [bench, 1.2], [pole, 0.5], [bin, 0.5], [section, 0.5], [bench, 1.2], [machine, 0.7]];
+    for (let z = zA - 7, i = 0; z > zB + 6; z -= FURNITURE_STEP) {
+      const [draw, half] = items[i % items.length];
+      const at = [0, 1.5, -1.5, 3, -3].map((d) => z + d).find((p) => isFree(p, half));
+      if (at !== undefined) { draw(at); i += 1; }
+    }
+
   }
 
   /* variant = { opposite: true, lat } builds the platform of the OPPOSITE track (side platform on the far left of the double track,
@@ -1933,7 +2044,7 @@
       const ang = Math.atan2(yA - yB, rampLen);
       const tc = (rampLen - ov) / 2;
       const rp = spot(z + dir * tc, edge + W / 2);
-      concrete.box(rp.x, yA + (yB - yA) * (tc / rampLen) - 0.125, rp.z, W, 0.25, Math.hypot(rampLen, yA - yB) + ov, col('#b2afa8'), rp.yaw, dir * ang);
+      concrete.box(rp.x, yA + (yB - yA) * (tc / rampLen) - 0.125, rp.z, W, 0.25, Math.hypot(rampLen, yA - yB) + ov, col('#d4d4d2'), rp.yaw, dir * ang);
     });
     // stop marker
     const zm = zOf(st.s);
@@ -1960,11 +2071,14 @@
     const colX = pf(edge + (isTram ? Math.min(2.6, W - 0.4) : W - 0.9));
     if (!gare && !(real && real.canopy === false)) {
       vc.box(pf(edge + (isTram ? 1.4 : W / 2 + 0.2)), roofH + 0.1, cz, roofW, 0.16, canopyLen, col(isTram ? '#2f6b57' : '#c5c9cb'), 0, 0, sx * 0.05);
+      if (!isTram) sets.get('ceiling', M.ceiling, true).box(pf(edge + W / 2 + 0.2), roofH + 0.005, cz, roofW - 0.16, 0.03, canopyLen - 0.1, col('#cfd3d4'), 0, 0, sx * 0.05);
       vc.box(pf(edge + (isTram ? 0.05 : 0.1)), roofH - 0.05, cz, 0.08, 0.34, canopyLen, col(isTram ? '#1e4b3d' : '#17406e'));
       const cols = Math.max(2, Math.round(canopyLen / 9));
       for (let i = 0; i <= cols; i++) {
         const z = cz - canopyLen / 2 + (i * canopyLen) / cols;
         vc.box(colX, H + (roofH - H) / 2, z, 0.18, roofH - H, 0.18, col('#7f868b'));
+        vc.box(pf(edge + (isTram ? 1.4 : W / 2 + 0.2)), roofH - 0.08, z, roofW - 0.3, 0.22, 0.12, col('#6d757b'), 0, 0, sx * 0.05);       // a beam over every column
+        for (let k = 1; !isTram && k < 4 && i < cols; k++) vc.box(pf(edge + W / 2 + 0.2), roofH - 0.01, z + (k * canopyLen) / cols / 4, roofW - 0.3, 0.09, 0.07, col('#8b9297'), 0, 0, sx * 0.05);
         glow.box(pf(edge + (isTram ? 1.2 : W / 2)), roofH - 0.12, z + canopyLen / cols / 2, 0.6, 0.05, 0.3, col('#fff3d0'));
       }
       if (isTram && pinfo.kind !== 'island') {
@@ -1986,7 +2100,11 @@
     if (!isTram && furniture) {
       for (let z = cz - canopyLen / 2 + 9; z < cz + canopyLen / 2; z += 24) {
         vc.cyl(pf(edge + W - 0.5), H + 0.38, z, 0.22, 0.76, col('#3b5a47'));
-        vc.box(colX, H + 1.5, z + 1.2, 0.04, 1.3, 0.8, col('#1d3555'));
+        // timetable case on two legs
+        const steel = col('#3a4046');
+        [0.75, 1.75].forEach((dz) => vc.box(colX, H + 1.1, z + dz, 0.07, 2.2, 0.07, steel));
+        vc.box(colX, H + 1.5, z + 1.25, 0.08, 1.24, 1.04, steel);
+        [-1, 1].forEach((d) => textQuad(sets.get('infoscreen', infoScreen), [colX + d * 0.045, H + 1.5, z + 1.25], 0.92, 1.12, [d, 0, 0], [0, 0, -d], [0, 1, 0], INFO_UV.posters));
       }
     }
     // clocks (double faced)
@@ -2029,7 +2147,17 @@
           T, THREE: T, sets, M, mat, col, shade, WHITE, FORM_Y, hashStr, q, st, idx, track, isTram, opposite: oppPlat, variant,
           sx, pf, spot, place, curved, H, W, edge, L, sMid, zA, zB, zOf, gapX: edge + W + 3.2, extra, helpers: null,
         };
-        api.helpers = Object.assign({ addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
+        /* the paved top of another platform: kerb and tactile strip along xEdge, slabs up to xBack (the texture is 5.2 m wide, the slabs behind the strip are mirrored on a wider one) */
+        const platformTop = (xA, xB, y, z0, z1) => {
+          const wide = Math.abs(xB - xA); const d = Math.sign(xB - xA);
+          for (let from = 0, n = 0; from < wide - 0.05; n++) {
+            const u0 = n === 0 ? 0 : n % 2 ? 1 : 0.2; const u1 = n === 0 ? 1 : n % 2 ? 0.2 : 1;
+            const step = Math.min(wide - from, Math.abs(u1 - u0) * 5.2); const ue = u0 + (Math.sign(u1 - u0) * step) / 5.2;
+            plat.quad([xA + d * from, y, z0], [xA + d * (from + step), y, z0], [xA + d * (from + step), y, z1], [xA + d * from, y, z1], [0, 1, 0], WHITE, [[u0, z0 / 4], [ue, z0 / 4], [ue, z1 / 4], [u0, z1 / 4]]);
+            from += step;
+          }
+        };
+        api.helpers = Object.assign({ platformTop, parkedCar, addBuilding, addPyramid, addFence, addBench, addLampPost, textQuad, facadeTexture, signTexture, clockMat, infoScreen, INFO_UV, canvasTex, addTrainShed, buildGare, buildModern, addBufferStop, stopTexture },
           isTram ? {} : railHelpers(api), isTram ? {} : bridgeHelpers(api));
         /* A model that is written in the frame of the station PATCH (physical world, forward direction: `physical: true` in its reg()) is built as seen from the forward
            service, then rotated half a turn about the station's vertical axis when the track runs the other way (x -> -x, z -> -z), so it stands where the real thing
@@ -2050,6 +2178,8 @@
           });
         }
         if (!isTram) {
+          const lod = window.TS.stationStyles && window.TS.stationStyles.get(st.name);
+          if (!(lod && lod.yard)) try { furnishPlatform({ sets, pf, H, edge, W, zA, zB, rich: q !== QUALITY.low, island: real.fence === false }); } catch (err) { console.warn('[Lokféierer] platform furniture failed', st.name, err); }
           try { finishStationRail(api); } catch (err) { console.warn('[Lokféierer] station tracks failed', st.name, err); }
           extra.bridgeEnds = api.bridges || [];
         }
@@ -2109,25 +2239,15 @@
   const BED_HW = 2.1;
   const SECOND_ST_LAT = -4.5;
   const RAIL_LITE = [[-0.034, 0], [0.034, 0], [0.036, -0.03], [0.0095, -0.12], [0.075, -0.17], [-0.075, -0.17], [-0.0095, -0.12], [-0.036, -0.03]];
-  const RAIL_LITE_COLORS = [col('#e6e3dc'), col('#a8a298'), col('#948e84'), col('#867f75'), col('#6f6a62'), col('#867f75'), col('#948e84'), col('#a8a298')];
-  const railBedTex = () => canvasTex('railbed2', 256, 256, (c, w, h) => {
-    speckle(c, w, h, '#85837f', 150, 3400, 4);
-    const rnd = mulberry(5);
-    for (let i = 0; i < 380; i++) {
-      c.fillStyle = 'rgba(' + (rnd() > 0.5 ? '40,38,36' : '200,196,188') + ',0.32)';
-      c.beginPath();
-      c.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 2.5, 1 + rnd() * 2, rnd() * 3, 0, 6.3);
-      c.fill();
-    }
-    // four sleepers per 2.4 m tile (0.6 m pitch), 2.6 m long, centred in a 5.6 m wide tile (plain ballast either side, repeats sideways)
+  const RAIL_LITE_COLORS = ['#d9dadb', '#a08c7a', '#765c48', '#6f5542', '#6a5140', '#6f5542', '#765c48', '#a08c7a'].map(col);
+  const railBedTex = () => canvasTex('railbed2', 512, 256, (c, w, h) => {
+    // a 5.6 m x 2.4 m tile: four sleepers 2.6 m long (0.6 m pitch), plain ballast either side
+    TS.paint.stones(c, w, h, 5);
     for (let k = 0; k < 4; k++) {
-      const y = k * 64 + 18;
-      c.fillStyle = '#6a645c';
-      c.fillRect(w * 0.2679, y, w * 0.4643, 26);
-      c.fillStyle = 'rgba(255,255,255,0.10)';
-      c.fillRect(w * 0.2679, y, w * 0.4643, 3);
-      c.fillStyle = 'rgba(0,0,0,0.25)';
-      c.fillRect(w * 0.2679, y + 23, w * 0.4643, 3);
+      const y = k * 64 + 18; const x = w * 0.2679; const sw = w * 0.4643;
+      c.fillStyle = 'rgba(20,18,16,0.5)'; c.fillRect(x, y, sw, 29);
+      c.fillStyle = ['#8b867c', '#827d73', '#918b80', '#7d786f'][k]; c.fillRect(x, y, sw, 26);
+      c.fillStyle = 'rgba(255,250,240,0.2)'; c.fillRect(x, y, sw, 3);
     }
   });
   const railBedMat = () => mat('railbed2', () => new T.MeshStandardMaterial({ map: railBedTex(), vertexColors: true, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -2 }));
@@ -2593,6 +2713,7 @@
   /* ============================================================ public API */
   function create(scene, track, options) {
     const qualityName = (options && options.quality) || 'medium';
+    TS.paint.setQuality(qualityName);
     const q = QUALITY[qualityName] || QUALITY.medium;
     const isTram = track.kind === 'tram';
     const platformHeight = track.stations.length ? track.platformInfo(0).height : isTram ? PLATFORM_H_TRAM : PLATFORM_H_RAIL;
@@ -2603,7 +2724,7 @@
       track, q, platformHeight,
       geoCache: new Map(),
       sleeperGeo,
-      sleeperMat: new T.MeshStandardMaterial({ color: 0x8e8b86, roughness: 0.92 }),
+      sleeperMat: TS.paint.wall(new T.MeshStandardMaterial({ color: 0x9a958b, roughness: 0.92 })),
       signalState: track.signals.map(() => 'green'),
       signalObjs: new Map(),
       crossingState: track.crossings.map(() => false),
