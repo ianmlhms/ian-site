@@ -11,6 +11,8 @@ const DT=1/60,SUB=2,G=14,START_X=0,WALL_DEPTH=16;
 const CAT={GROUND:1,CAR:2,PROP:4,DEBRIS:8,LOOP_UP:16,LOOP_DOWN:32};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 
+const BREAKS=new Set(['crate','rock','iceblock']);   // these burst when the car hits them, so nothing can pile up in its way
+
 /* ---- cars: every one drives differently. hull/roof are the collision shapes, view data lives in car-view.js ---- */
 const CARS=[
   {id:'buggy',stars:0,lb:'Buggy',en:'Buggy',infoLb:'Brav an allem gutt',infoEn:'Good at everything',
@@ -66,7 +68,7 @@ function createPen(sim){
       const prop={kind,body,...o};body.setUserData(prop);sim.props.push(prop);return prop;
     },
     box(kind,dx,dy,w,h,o={}){
-      return p.add(kind,{type:'dynamic',position:V(p.x+dx,p.y+dy+h/2),angle:o.angle||0},[{shape:new PL.Box(w/2,h/2),density:o.density??.9,friction:o.friction??.6}],{w,h,loose:true,...o});
+      return p.add(kind,{type:'dynamic',position:V(p.x+dx,p.y+dy+h/2),angle:o.angle||0},[{shape:new PL.Box(w/2,h/2),density:o.density??.9,friction:o.friction??.6}],{w,h,loose:true,fragile:BREAKS.has(kind)?.12:0,...o});
     },
     ball(kind,dx,dy,r,o={}){
       return p.add(kind,{type:'dynamic',position:V(p.x+dx,p.y+dy+r),angularDamping:o.drag??.4},[{shape:new PL.Circle(r),density:o.density??.8,friction:o.friction??.7,restitution:o.bounce??.1}],{r,loose:true,...o});
@@ -150,7 +152,7 @@ function createPen(sim){
     },
     /* spring ground: throws the car up with a fixed speed */
     tramp(len,up,o={}){
-      p.add(o.kind||'tramp',{type:'static',position:V(p.x+len/2,p.y+.3)},[{shape:new PL.Box(len/2,.3),friction:.9}],{w:len,h:.6,up,push:o.push||0});
+      p.add(o.kind||'tramp',{type:'static',position:V(p.x+len/2,p.y-.25)},[{shape:new PL.Box(len/2,.3),friction:.9}],{w:len,h:.6,up,push:o.push||0});
       return p.flat(len);
     },
     boost(len,force=90){const x0=p.x,y0=p.y;p.flat(len);sim.boosts.push({x0,x1:p.x,y:y0,force});return p;},
@@ -158,7 +160,7 @@ function createPen(sim){
     pontoon(w,o={}){
       const x=p.x+w/2+(o.off||0),y=p.y-(o.low??.1),h=.55;
       const prop=p.add(o.kind||'pontoon',{type:'dynamic',position:V(x,y-h/2),linearDamping:.6,angularDamping:1.6},[{shape:new PL.Box(w/2,h/2),density:o.density??3.2,friction:1}],{w,h,x0:x});
-      const m=prop.body.getMass(),k=(o.k||5.2)*m,c=1.1*m;
+      const m=prop.body.getMass(),k=o.k||190,c=3.2*m;
       prop.tick=()=>{const b=prop.body;b.applyForceToCenter(V(-(b.getPosition().x-x)*m*14-b.getLinearVelocity().x*m*3,0),true);for(const s of [-1,1]){const q=b.getWorldPoint(V(s*w*.42,0)),v=b.getLinearVelocityFromWorldPoint(q),d=y-h/2-q.y;b.applyForce(V(0,m*G/2+clamp(d,-.6,2)*k*2-v.y*c),q,true);}};
       return prop;
     },
@@ -180,12 +182,12 @@ function createPen(sim){
         if(v.x<want&&b.getPosition().x<(o.stop??1e9))b.applyForceToCenter(V((want-v.x)*b.getMass()*2.2,0),true);};
       return prop;
     },
-    /* slowly turning drum with paddles, its top is level with the ground */
+    /* slowly turning drum with paddles. o.drop: only its top looks out of the ground, that much lower at the edges; else the whole drum hangs in the pit */
     drum(r,n,w,o={}){
-      const x=p.x+r+(o.pad||.25),y=p.y-r+(o.rise||0),fx=[{shape:new PL.Circle(r-.35),friction:1.2}];
-      for(let i=0;i<n;i++)fx.push({shape:new PL.Box(.11,.28,V(-Math.sin(i*2*Math.PI/n)*(r-.2),Math.cos(i*2*Math.PI/n)*(r-.2)),i*2*Math.PI/n),friction:1.2});
+      const half=o.drop?Math.sqrt(r*r-(r-(o.rise||0)-o.drop)**2):r+(o.pad||.25),x=p.x+half,y=p.y-r+(o.rise||0),fx=[{shape:new PL.Circle(r-.35),friction:1.2}];
+      for(let i=0;i<n;i++)fx.push({shape:new PL.Box(.11,.22,V(-Math.sin(i*2*Math.PI/n)*(r-.28),Math.cos(i*2*Math.PI/n)*(r-.28)),i*2*Math.PI/n),friction:1.2});
       p.mover(o.kind||'drum',0,0,t=>({x,y,a:-w*t}),{r,n,fixtures:fx,ground:p.y,spin:w});
-      return p.gap(2*r+2*(o.pad||.25),{depth:o.depth||r*1.25,dh:o.dh||0,...o});
+      return p.gap(2*half,{depth:o.depth||r*1.25,dh:o.dh||0,...o});
     },
     rotor(dx,dy,arm,n,w,o={}){
       const x=p.x+dx,y=p.y+dy,fx=[];
@@ -277,6 +279,7 @@ function wireContacts(sim){
     if(prop.deadly&&(!prop.on||force>.02))sim.pending=prop.kind;
     else if(prop.crush&&prop.body.getLinearVelocity().y<-1.5&&sim.car.body.getPosition().y<prop.body.getPosition().y)sim.pending='press';
     if(part==='roof'&&(prop.kind==='ground'||!prop.loose))sim.car.roofHit=3;
+    if(prop.fragile&&(force>prop.fragile||(prop.pushed=(prop.pushed||0)+1)>30))prop.burst=true;
     if(prop.up&&part!=='roof')sim.bounce=prop;
     if(force>1.1&&pt)sim.emit(part==='wheel'?'land':'bang',pt,{force});
     else if(part!=='wheel'&&force>.03&&pt&&sim.ticks%3===0)sim.emit('scrape',pt,{force});
@@ -315,8 +318,7 @@ function loops(sim){
     else if(L.phase===1&&dy>L.r*.2&&dx>L.r*.6)L.phase=0,setCarMask(car,0xffff&~CAT.LOOP_DOWN);
     if(dx>-L.r&&(L.phase||dy>-L.r*.75))sim.inLoop=L;
     // L.z: 0 at the way in (near side) to 1 at the way out (far side), for the picture
-    const a=Math.atan2(dx,-dy);L.z=clamp((L.phase?(a<0?a+2*Math.PI:a):Math.max(0,a))/(2*Math.PI),0,1);
-    if(dx<0&&!L.phase)L.z=0;
+    const a=Math.atan2(dx,-dy);L.z=L.phase&&dx>0&&dy<0?1:clamp((L.phase?(a<0?a+2*Math.PI:a):Math.max(0,a))/(2*Math.PI),0,1);
   }
 }
 
@@ -339,6 +341,7 @@ function step(sim,input){
   sim.input=input;
   const car=sim.car,b=car.body,wasAir=car.airTime;
   for(let i=0;i<SUB;i++){sim.bounce=null;physics(sim,DT/SUB);sim.t+=DT/SUB;if(sim.bounce&&sim.state==='play')bounce(sim,sim.bounce);if(sim.state==='play')loops(sim);}
+  for(const p of sim.props)if(p.burst&&!p.dead){p.dead=true;sim.emit('smash',p.body.getPosition(),{kind:p.kind});p.body.setActive(false);}
   sim.ticks++;if(sim.boosting)sim.boosting--;
   if(sim.state!=='play')return sim.events;
   const c=b.getPosition(),a=b.getAngle(),grounded=car.wheels[0].ground||car.wheels[1].ground;
