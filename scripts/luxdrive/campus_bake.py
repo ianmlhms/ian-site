@@ -151,6 +151,7 @@ def bake_buildings(lod2):
 
 PATH_WIDTH = {"footway": 2.4, "pedestrian": 3.0, "path": 1.9, "cycleway": 2.6}
 PATH_COLOR = [0.60, 0.58, 0.52]
+OPEN_YARD = (3644, 9912, 3830, 9991)          # the yard of the Lycée Aline Mayrisch is paved all over, no path is painted across it
 
 
 def bake_paths(buildings, lod2):
@@ -168,6 +169,9 @@ def bake_paths(buildings, lod2):
         parts = list(line.geoms) if line.geom_type == "MultiLineString" else [line]
         for seg in parts:
             if seg.geom_type != "LineString" or seg.length < 3:
+                continue
+            x0, z0, x1, z1 = seg.bounds
+            if x0 > OPEN_YARD[0] and z0 > OPEN_YARD[1] and x1 < OPEN_YARD[2] and z1 < OPEN_YARD[3]:
                 continue
             seg = seg.simplify(0.4)
             out.append({"pts": [[round(x, 1), round(z, 1)] for x, z in seg.coords], "w": PATH_WIDTH[r["kind"]], "c": PATH_COLOR})

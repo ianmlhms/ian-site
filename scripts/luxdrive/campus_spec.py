@@ -189,35 +189,10 @@ building("hall-150", "Hall 41424150", "C", [
 # ====================================================================================================================
 # LYCÉE ALINE MAYRISCH (OSM way 37764733): a long white block on a concrete plinth along the boulevard, ribbon windows, pilotis entrance
 LA = 37764733
-LAML_WALL = [0.95, 0.93, 0.88]         # pale greige render panels (photos LAML_04, Aline_Mayrisch_101); the north faces get `northLift` on top (the game's light on a north wall)
-LAML_FP = {"floorH": 3.78, "inset": 0.25, "pitch": 3.0, "sill": 0.95, "h": 2.35, "pier": 1.0, "mull": 1.7, "surround": 0.2, "frameW": 0.11, "surroundDepth": 0.24, "reveal": 0.15, "endWall": 13.0,
-           "groups": [10, 14, 20, 26], "groupsTop": [7, 8.5, 10], "gapMin": 1.6, "gapMax": 3.2, "gapTop": 0.9,
-           "band": [0.88, 0.84, 0.74], "spandrel": [0.80, 0.76, 0.66], "pilaster": [0.94, 0.90, 0.80], "frame": [0.90, 0.91, 0.90],
-           "glass": [0.50, 0.50, 0.48], "mullion": [0.92, 0.93, 0.92],
-           "sky": [0.58, 0.78, 1.0], "room": [0.20, 0.32, 0.50],     # the glass reflects the sky in the sun (photos 101-103): sky blue over the dark rooms
-           "northLift": 1.9, "edge": {"h": 0.2, "out": 0.1},          # the thin roof edge of the photos instead of the thick coping
-           "plinth": {"h": 5.0, "color": [0.80, 0.79, 0.76], "facing": "south", "holes": 5.5},
-           "gf": {"h": 3.7, "lift": 3.9, "abs": [273.85, 277.55], "depth": 1.8, "facing": "north", "glass": [0.22, 0.30, 0.38], "skyTop": 1.9, "pier": [0.80, 0.78, 0.74], "stone": [0.80, 0.78, 0.74], "pitch": 3.4, "every": 2, "pierW": 1.2,
-                  "mullion": [0.90, 0.91, 0.90], "rail": [0.64, 0.66, 0.68], "railOut": 2.2, "railBreaks": [{"x": 3716.0, "w": 16.0}]}}
-# the entrances, read off the orthophoto (bridges over the sunken court at x 3685.6 / 3747.5 / 3792.5 and the projecting lobby at 3716) and checked against the
-# photo LAML_04 (the main entrance with the sign is the third bridge from the west end: 19 % of the length from the east end; the ochre block is the lobby at 3716)
-PORCH = {"lift": 3.9, "glass": [0.28, 0.34, 0.40], "frame": [0.95, 0.93, 0.86], "cheek": [1.0, 0.92, 0.76], "soffit": [1.0, 0.95, 0.84]}
-building("laml", "Lycée Aline Mayrisch", "S", [
-    part("laml", whole(LA), LAML_WALL, "laml", LAML_FP,
-         ft=[{**PORCH, "k": "recess", "x": 3792.5, "z": 9966.5, "w": 10.0, "h": 7.7, "depth": 3.0, "doors": 5.0, "transoms": [2.5, 5.4],
-              "sign": {"text": "Lycée Aline Mayrisch", "cap": 0.36, "y": 2.9, "color": [0.97, 0.97, 0.97], "weight": 0.14, "board": {"color": [0.10, 0.44, 0.72], "pad": 0.3}}},
-             {**PORCH, "k": "recess", "x": 3747.5, "z": 9966.5, "w": 4.6, "h": 3.7, "depth": 1.2, "doors": 3.0, "transoms": [2.5]},
-             {**PORCH, "k": "recess", "x": 3685.6, "z": 9966.5, "w": 4.6, "h": 3.7, "depth": 1.2, "doors": 3.0, "transoms": [2.5]},
-             {"k": "panel", "x": 3716.0, "z": 9966.5, "w": 13.0, "y0": 3.9, "y1": 11.7, "color": [0.88, 0.60, 0.20]},
-             {"k": "sign", "x": 3654.0, "z": 9985.0, "text": "Lycée Aline Mayrisch Luxembourg", "cap": 0.2, "y": 2.6, "color": [0.30, 0.32, 0.34], "weight": 0.14}]),
-], lod2=[19798])
+# The whole model is by hand (custom model campus-laml.js, measured in the photos LAML_04 and Aline-Mayrisch_101..103), with the court and its bridges.
+building("laml", "Lycée Aline Mayrisch", "S", [part("laml", whole(LA), [0.90, 0.875, 0.83])], lod2=[19798], custom="laml")
 for lx in (3662, 3707, 3724, 3769, 3814):         # the yard lamps along the edge of the court (orthophoto: poles at z 9945..9947; photo LAML_04)
     FREE.append({"k": "lamp", "x": float(lx), "z": 9946.0, "h": 7.5})
-for bx_, bw in ((3792.5, 5.0), (3747.5, 4.0), (3685.6, 4.4)):
-    FREE.append({"k": "bridge", "x": bx_, "z0": 9952.5, "z1": 9966.5, "w": bw, "wall": [0.90, 0.84, 0.70]})
-
-# the glazed lobby at 3716 (orthophoto: a block 16 m wide filling the sunken court up to the edge of the yard, no bridge there)
-FREE.append({"k": "lobby", "x": 3716.0, "z0": 9952.5, "z1": 9964.3, "w": 16.0, "frame": [0.92, 0.93, 0.92], "fascia": [0.80, 0.80, 0.78]})
 
 # FORUM (OSM way 29050032): the round hall with its solar petals (custom model campus-custom.js)
 building("forum", "Forum Geesseknäppchen", "S", [
@@ -394,7 +369,7 @@ def bake_grounds(osm, ortho_color):
         lines.append({"pts": [[round(x, 1), round(z, 1)] for x, z in pts], "w": w, "c": color, "lift": lift})
 
     # -- the big schoolyard in front of the Lycée Aline Mayrisch (above the underground car park) ------------------------------
-    plaza = Pg([(3687, 9906), (3702, 9906), (3702, 9898), (3722, 9898), (3722, 9909), (3860, 9909), (3868, 9925), (3866, 9950), (3838, 9955), (3690, 9955), (3687, 9930)])
+    plaza = Pg([(3687, 9906), (3702, 9906), (3702, 9898), (3722, 9898), (3722, 9909), (3860, 9909), (3868, 9925), (3866, 9950), (3838, 9955), (3836, 9988), (3823, 9991), (3823, 9955), (3654.5, 9955), (3654.5, 9978), (3644.5, 9978), (3644.5, 9941.5), (3687, 9941.5)])
     plaza = plaza.difference(Point(FOREST_CENTER).buffer(41))
     area("schoolyard", plaza, PAVE)
     for ln in ([(3721, 9918), (3733, 9918), (3733, 9929), (3721, 9929), (3721, 9918)], [(3745, 9928), (3745, 9940), (3757, 9940), (3757, 9928), (3745, 9928)]):

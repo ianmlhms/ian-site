@@ -65,7 +65,8 @@ export function buildZone(campus, zone, ground) {
     if (b.custom) {
       const build = CUSTOM[b.custom];
       if (!build) throw new Error(`campus: building ${b.key} wants the custom model '${b.custom}', which does not exist`);
-      build(soup, ground, b);
+      const own = build(soup, ground, b);          // a model with arcades, bridges and courts brings its own collision walls
+      if (own) { walls.push(...own); continue; }
     } else {
       const parts = b.parts.map((p, i) => prepare(p, i, ground));
       for (const p of parts) buildPart(soup, ground, p, parts);
