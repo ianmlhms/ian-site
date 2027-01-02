@@ -271,7 +271,6 @@ for key, lod, wall in (("apt-a", 16796, [0.92, 0.90, 0.82]), ("apt-b", 20511, [0
 # ====================================================================================================================
 # THE GROUNDS: paved squares, car parks, sports grounds (flat coloured areas draped on the terrain), their painted lines, the bus
 # shelters and the small furniture.  Polygons are traced on the orthophoto (SURVEY.md); the OSM ones are used where OSM has them.
-PAVE = [0.34, 0.29, 0.24]
 PAVE_LIGHT = [0.50, 0.49, 0.47]
 ASPHALT = [0.22, 0.22, 0.24]
 TURF = [0.10, 0.19, 0.14]
@@ -369,9 +368,9 @@ def bake_grounds(osm, ortho_color):
         lines.append({"pts": [[round(x, 1), round(z, 1)] for x, z in pts], "w": w, "c": color, "lift": lift})
 
     # -- the big schoolyard in front of the Lycée Aline Mayrisch (above the underground car park) ------------------------------
-    plaza = Pg([(3687, 9906), (3702, 9906), (3702, 9898), (3722, 9898), (3722, 9909), (3860, 9909), (3868, 9925), (3866, 9950), (3838, 9955), (3836, 9988), (3823, 9991), (3823, 9955), (3654.5, 9955), (3654.5, 9978), (3644.5, 9978), (3644.5, 9941.5), (3687, 9941.5)])
-    plaza = plaza.difference(Point(FOREST_CENTER).buffer(41))
-    area("schoolyard", plaza, PAVE)
+    plaza = Pg([(3687, 9906), (3702, 9906), (3702, 9898), (3722, 9898), (3722, 9909), (3860, 9909), (3868, 9925), (3866, 9950), (3838, 9955), (3659, 9955), (3659, 9967), (3654.5, 9967), (3654.5, 9978), (3644.5, 9978), (3644.5, 9941.5), (3687, 9941.5)])
+    plaza = plaza.difference(Point(FOREST_CENTER).buffer(41)).union(Pg([(3818, 9950), (3836, 9950), (3836, 9988), (3823, 9991), (3823, 9967), (3818, 9967)]))       # the way round the east end
+    area("schoolyard", plaza, [0.46, 0.40, 0.355])
     for ln in ([(3721, 9918), (3733, 9918), (3733, 9929), (3721, 9929), (3721, 9918)], [(3745, 9928), (3745, 9940), (3757, 9940), (3757, 9928), (3745, 9928)]):
         line(ln, 0.1, [0.88, 0.88, 0.8])
     # -- the plaza of the Athénée (tiled concrete over the sports hall), its west courtyard, the paved square at the Blumm ----------

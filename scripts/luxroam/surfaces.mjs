@@ -72,7 +72,8 @@ export function surfaceBytes(soup) {
   const corner = (i) => soup.pos.slice(3 * i, 3 * i + 3),
     tris = soup.mats.map((_, n) => [0, 1, 2].map((k) => corner(soup.idx[3 * n + k])));
   const trace = tracer(tris);
-  const out = Buffer.alloc(tris.length * 5);
+  const out = Buffer.alloc(tris.length * 5),
+    shared = new Map();
   tris.forEach((t, n) => {
     const mat = soup.mats[n],
       o = 5 * n;
@@ -97,10 +98,18 @@ export function surfaceBytes(soup) {
       }, 0) / rays.length;
     const far = (sign) => seen(middle, sign, FAR_RAYS, FAR, (r) => r);
     const sign = far(1) >= far(-1) ? 1 : -1;
-    out.set(
-      [mat, n % 251, ...t.map((p) => byte(255 * seen(p.map((v, k) => v + (middle[k] - v) * INWARD), sign, NEAR_RAYS, REACH, (r) => (r / REACH) ** 0.7)))],
-      o,
-    );
+    out.set([mat, n % 251], o);
+    t.forEach((p, k) => {
+      const sky = seen(p.map((v, a) => v + (middle[a] - v) * Math.min(INWARD, 0.25 / Math.hypot(...sub(middle, p)))), sign, NEAR_RAYS, REACH, (r) => (r / REACH) ** 0.7),
+        id = [...p.map((v) => Math.round(v * 50)), ...normal.map((v) => Math.round(v * sign * 8))].join();
+      if (!shared.has(id)) shared.set(id, { sum: 0, n: 0, at: [] });
+      const s = shared.get(id);
+      s.sum += sky;
+      s.n++;
+      s.at.push(o + 2 + k);
+    });
   });
+  // Faces that meet in one plane have the same shade at their common corners, or their triangles would show.
+  for (const s of shared.values()) for (const i of s.at) out[i] = byte((255 * s.sum) / s.n);
   return out;
 }

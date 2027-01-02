@@ -334,15 +334,26 @@ export function landscape(scene, world, day) {
     const edge = rows.map((r) => r.map((v) => v.p));
     for (const line of [edge[0], edge[n], edge.map((r) => r[0]), edge.map((r) => r[n])]) {
       for (let i = 1; i <= n; i++) {
-        const a = line[i - 1],
-          b = line[i];
+        let [a, b] = [line[i - 1], line[i]];
+        for (const [x0, z0, x1, z1] of pits) {
+          if (b[0] < x0 || a[0] > x1 || b[2] < z0 || a[2] > z1) continue;
+          // Across a court there is no skirt, only up to its edge.
+          const k = a[0] === b[0] ? 2 : 0,
+            [low, high] = k ? [z0, z1] : [x0, x1],
+            at = (v) => a.map((c, j) => c + ((b[j] - c) * (v - a[k])) / (b[k] - a[k]));
+          if (a[k] < low) b = at(low);
+          else if (b[k] > high) a = at(high);
+          else b = a;
+        }
+        if (a === b) continue;
         const skirt = [a, b, foot(b, a), foot(a, b)];
         if (!bored || !pierces(world, skirt.map((p) => ({ p })))) batch.quad(...skirt, 0x91ac73);
       }
     }
+    const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     batch.walls = walls;
     if (innerCity) batch.verge = PAVING;
-    if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, transport, walls, bushes);
+    if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, blocked, walls, bushes);
     if (detail && site) for (const m of site.islands) island(batch, m, world, points);
     for (const e of around) {
       const X = (e.a.x + e.b.x) / 2,
@@ -353,7 +364,6 @@ export function landscape(scene, world, day) {
       }
     }
     if (detail) transport.deck(batch, x, z);
-    const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     const trunks = [...town.all].filter((c) => Math.abs(c.x - x - 125) < 190 && Math.abs(c.z - z - 125) < 190).flatMap((c) => c.trees);
     const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces, surveyed }) : null;
     const mesh = batch.mesh(material);

@@ -9,7 +9,7 @@
 const TAU = Math.PI * 2;
 
 /** What a face is made of (soup.mat), drawn by pb/lux-roam/campus-material.js. A pane of glass is { k: MAT.GLASS, floor, ceil, seed }: the room behind it. */
-export const MAT = { PAINT: 0, RENDER: 1, CONCRETE: 2, GLASS: 3, PAVING: 4, LEAF: 5, METAL: 6, ROOF: 7, MESH: 8, SLABS: 9 };
+export const MAT = { PAINT: 0, RENDER: 1, CONCRETE: 2, GLASS: 3, PAVING: 4, LEAF: 5, METAL: 6, ROOF: 7, MESH: 8, SLABS: 9, STEEL: 10 };
 
 /** A colour with a little deterministic variation per face, so a flat wall reads as painted and not as plastic. */
 export function paint(base, key, amount = 0.035) {

@@ -6,7 +6,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { loadWorld } from '../luxdrive/world_node.mjs';
 import { createLandmarks } from '../../pb/lux-drive/landmarks.js';
 import { CAMPUS } from '../../pb/lux-drive/campus-data.js';
-import { COURT_PIT, YARD_LEVEL } from '../../pb/lux-drive/campus-laml.js';
+import { COURT_PIT, TERRACE, YARD_LEVEL } from '../../pb/lux-drive/campus-laml.js';
 import { surfaceBytes } from './surfaces.mjs';
 const { data, ground, surface, field } = await loadWorld();
 const all = createLandmarks({
@@ -51,7 +51,8 @@ for (const b of CAMPUS.buildings)
 // The sunken court of the Lycée Aline Mayrisch: a hole in the terrain, its floor and banks belong to the model.
 const [px, pz, pX, pZ] = COURT_PIT.map((v, i) => round(v + (i % 2 ? z0 : x0)));
 index.pits.push([px, pz, pX, pZ]);
-index.hide.push([[px, pz], [pX, pz], [pX, pZ], [px, pZ]]);
+for (const [a, b, A, B] of [COURT_PIT, TERRACE])
+  index.hide.push([[a, b], [A, b], [A, B], [a, B]].map(([x, z]) => [round(x + x0), round(z + z0)]));
 for (const w of all.walls) {
   if (w.levels || w.id.startsWith('oberanven')) continue;
   const x = x0 + (w.id === 'gelle-fra' ? mx : 0),

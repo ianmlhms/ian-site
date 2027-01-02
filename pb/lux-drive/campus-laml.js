@@ -14,6 +14,8 @@ const MID = [278.0, 280.6], HIGH = [281.45, 283.8], PORCH_TOP = 280.35;
 /** The court as a hole in the terrain [x0, z0, x1, z1], and the height of the terrain around it (it is drawn 0.1 m lower). */
 export const COURT_PIT = [X1 - 164.9, Z0 - 14.1, X1 - 4.2, Z0 + 0.1];
 export const YARD_LEVEL = YARD + 0.08;
+/** The way behind the concrete wall along the street side [x0, z0, x1, z1]. */
+export const TERRACE = [X0 + 19.7, Z1, X0 + 154.8, Z1 + 6.5];
 // across the court, metres in front of the yard side
 const EDGE = 14.15;                         // the railing at the edge of the yard
 const BANK = [13.9, 11.3];                  // the ivy bank under it
@@ -35,7 +37,7 @@ const WHITE = [0.90, 0.875, 0.83], STONE = [0.80, 0.785, 0.745], CONCRETE = [0.7
 const ALU = [0.74, 0.76, 0.78], PANEL = [0.69, 0.72, 0.75], FRAME = [0.82, 0.835, 0.845], JOINT = [0.10, 0.11, 0.12], STEEL = [0.55, 0.58, 0.61];
 const GLASS = [0.62, 0.72, 0.80], DARK_GLASS = [0.40, 0.47, 0.50], MULLION = [0.34, 0.36, 0.38];
 const OCHRE = [0.90, 0.62, 0.17], BLACK_BOX = [0.13, 0.14, 0.155], TEAL = [0.05, 0.42, 0.56];
-const SETTS = [0.60, 0.58, 0.55], IVY = [0.27, 0.42, 0.17], ORANGE = [0.93, 0.33, 0.09];
+const SETTS = [0.60, 0.58, 0.55], IVY = [0.29, 0.335, 0.20], ORANGE = [0.93, 0.33, 0.09];
 
 /** The four sides as frames: s from left to right for somebody in front of it, out towards them. */
 const SIDES = {
@@ -71,7 +73,7 @@ export function laml(soup) {
   function wall(f, s0, s1, y0, y1, holes, color, near = [], o = 0) {
     const cuts = (lo, hi, list) => [...new Set([lo, hi, ...list.filter((v) => v > lo + 0.02 && v < hi - 0.02)].map((v) => Math.round(v * 100) / 100))].sort((a, b) => a - b);
     const ss = cuts(s0, s1, [...holes.flatMap((h) => [h[0], h[1]]), ...near.flatMap((h) => [h[0], h[1]])]);
-    const ys = cuts(y0, y1, [...holes, ...near].flatMap((h) => [h[2], h[3]]).concat(near.flatMap((h) => [h[2] - 0.5, h[3] + 0.4])));
+    const ys = cuts(y0, y1, [...holes, ...near].flatMap((h) => [h[2], h[3]]).concat(near.flatMap((h) => [h[2] - 0.5, h[3] + 0.4]), [y0 + 0.6, y1 - 0.5]));
     const inside = (h, s, y) => s > h[0] && s < h[1] && y > h[2] && y < h[3];
     for (let j = 0; j + 1 < ys.length; j++) {
       let from = null;
@@ -302,7 +304,7 @@ export function laml(soup) {
     const n = Math.max(2, Math.round((b - a) / 1.3));
     on(MAT.LEAF);                                                                            // ivy on the bank, a little uneven
     const at = (i, j) => { const k = hashUnit(Math.round(a) * 97 + i * 31 + j * 7), e = i === 0 || i === n ? 0 : 1; return N.at(a + ((b - a) * i) / n, YARD - 0.12 - (YARD - 0.12 - COURT) * (j / 3) ** 1.15 + e * 0.35 * k * (j < 3 ? 1 : 0.1) * (j ? 1 : 0.2), BANK[0] + (BANK[1] - BANK[0]) * (j / 3) + e * 0.3 * (k - 0.5) * (j ? 1 : 0)); };
-    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) soup.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), paint(IVY, i * 3 + j, 0.16));
+    for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) soup.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), paint(IVY, i * 3 + j, 0.03));
     on(MAT.CONCRETE); face(N, a, b, COURT, YARD - 0.1, EDGE - 0.14, CONCRETE);                // the wall behind it
     railing([X1 - a, Z0 - EDGE], [X1 - b, Z0 - EDGE], YARD);
     stop(N, a, EDGE, b, EDGE, YARD - 1, YARD + 1.2, 0.1);
@@ -432,6 +434,26 @@ export function laml(soup) {
     stop(S, 0, 0, LEN, 0, COURT - 4, TOP, 0.3);
     stop(S, 54.5, BOX_S, 70.9, BOX_S, COURT - 4, TOP, 0.1);
   }
+  // The way along the street side lies behind a concrete wall with round openings, for the car park below (photo 103).
+  {
+    const O = 5.7, low = 265.2, rim = 270.95, holes = [268.9, 269.75], from = TERRACE[0] - X0, to = TERRACE[2] - X0, LONG = to - from;
+    on(MAT.PAVING); flat(S, from, to, 0, O, COURT + 0.06, SETTS);
+    on(MAT.CONCRETE);
+    for (let k = 0; k < 18; k++) {
+      const s0 = from + (LONG * k) / 18, s1 = from + (LONG * (k + 1)) / 18;
+      face(S, s0, s1, low, rim - 1.25, O, DARK_CONCRETE);
+      face(S, s0 + 0.01, s1 - 0.01, rim - 1.2, rim, O + 0.06, shade(CONCRETE, 1.05));
+      flat(S, s0, s1, O - 0.2, O + 0.06, rim, CONCRETE); face(S, s0, s1, COURT, rim, O - 0.2, CONCRETE);
+    }
+    flat(S, from, to, O - 0.1, O + 0.06, rim - 1.2, JOINT);
+    for (const s of [from, to]) { block(S, s - 0.12, s + 0.12, low, rim, 0, O + 0.06, CONCRETE, 'bu'); stop(S, s, 0, s, O, COURT - 6, rim, 0.12); }
+    on(MAT.PAINT);
+    for (let s = from + 2.2; s < to - 1; s += 2.58) for (const y of holes) {
+      const ring = Array.from({ length: 10 }, (_, i) => S.at(s + Math.cos((i / 10) * Math.PI * 2) * 0.13, y - 0.6 + Math.sin((i / 10) * Math.PI * 2) * 0.13, O + 0.012));
+      for (let i = 1; i < 9; i++) soup.tri(ring[0], ring[i], ring[i + 1], [0.07, 0.07, 0.08]);
+    }
+    stop(S, from, O, to, O, COURT - 6, rim, 0.12);
+  }
   /* ------------------------------------------------------------------------------------------ the two ends */
   for (const f of [E, W]) {
     const m = f === E ? 11.2 : 18.5, win = [m, m + 3.4], low = f === E ? [DEEP - 7.9, DEEP] : null;
@@ -485,20 +507,25 @@ export function laml(soup) {
     for (const x of [3663, 3817]) soup.box(x, ROOF, 9976.6, 5.6, 0.7, 0.9, 0, MULLION);
   }
 
-  /** A lump of leaves: an uneven octahedron. */
+  /** A plant: a low mound of leaves with sprigs of `color` standing out of it. */
   function bush(x, y, z, r, color, seed) {
-    const k = (i) => r * (0.8 + 0.4 * hashUnit(seed * 11 + i));
-    const ring = [0, 1, 2, 3, 4].map((i) => { const a = (i / 5) * Math.PI * 2 + seed; return [x + Math.cos(a) * k(i), y + (hashUnit(seed + i) - 0.5) * r * 0.5, z + Math.sin(a) * k(i)]; });
-    for (let i = 0; i < 5; i++) {
-      soup.tri(ring[i], ring[(i + 1) % 5], [x, y + k(7), z], paint(color, seed + i, 0.18));
-      soup.tri(ring[(i + 1) % 5], ring[i], [x, y - k(8) * 0.8, z], shade(color, 0.7));
+    const k = (i) => hashUnit(seed * 11 + i), turn = (a, q, h) => [x + Math.cos(a) * q, y + h, z + Math.sin(a) * q], SIDES = 6, SPRIGS = 22;
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * Math.PI * 2, b = ((i + 1) / SIDES) * Math.PI * 2;
+      soup.quad(turn(a, r * 0.75, -r), turn(b, r * 0.75, -r), turn(b, r, 0), turn(a, r, 0), paint([0.20, 0.29, 0.13], seed + i, 0.15));
+      soup.tri(turn(a, r, 0), turn(b, r, 0), [x, y + r * 0.6, z], paint([0.27, 0.37, 0.17], seed + i, 0.15));
+    }
+    for (let i = 0; i < SPRIGS; i++) {
+      const a = k(i) * Math.PI * 2, q = r * 0.95 * Math.sqrt(k(i + 20)), w = r * 0.13, h = r * (0.75 + 0.75 * k(i + 40)), lean = 1 + 0.45 * k(i + 60), side = a + 1.2 + k(i + 80);
+      const foot = turn(a, q, 0), d = [Math.cos(side) * w, Math.sin(side) * w], tip = turn(a, q * lean, h), mid = (sign) => [foot[0] + d[0] * sign + (tip[0] - foot[0]) * 0.5, y + h * 0.55, foot[2] + d[1] * sign + (tip[2] - foot[2]) * 0.5];
+      soup.tri(foot, mid(1), mid(-1), paint(color, seed + i, 0.2)); soup.tri(mid(-1), mid(1), tip, paint(shade(color, 1.15), seed + i, 0.2));
     }
   }
   /** The big air vent of stainless steel in the court: louvres below, cut off at a slant on top. */
   function vent(x, z) {
-    const R = 0.92, n = 16, low = 272.35, P = (i, r, y) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
+    const R = 0.92, n = 26, low = 272.35, P = (i, r, y) => { const a = (i / n) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; };
     const INOX = [0.72, 0.73, 0.73];
-    on(MAT.METAL);
+    on(MAT.STEEL);
     soup.frustum(x, z, R * 0.94, R * 0.94, COURT, 270.9, n, INOX, { cap: false });
     for (let k = 0; k < 8; k++) soup.frustum(x, z, R * 1.1, R * 0.95, 270.8 + k * 0.19, 270.8 + k * 0.19 + 0.17, n, shade(INOX, 0.8 + 0.2 * (k % 2)), { cap: false });
     soup.frustum(x, z, R * 1.12, R, low - 0.02, low + 0.12, n, INOX, { cap: false });

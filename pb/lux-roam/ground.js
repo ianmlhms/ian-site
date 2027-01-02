@@ -271,6 +271,10 @@ void main(){
      vec2 uv=(P-uBounds.xy)/uBounds.zw;
      if(min(uv.x,uv.y)>=0. && max(uv.x,uv.y)<=1.){
        vec4 area=texture2D(uCampus,uv);
+       // Squares and yards are asphalt or small stones of their own colour, lawns stay as they are.
+       vec3 tone=texture2D(uNoise,P*.013).rgb,spot=texture2D(uNoise,P*.11).rgb;
+       float hard=step(area.g,max(area.r,area.b)*1.04);
+       area.rgb*=mix(1.,(.87+.16*tone.r+.08*spot.g)*(.72+1.1*texture2D(uAsphalt,P*.4).r),hard);
        c=mix(c,area.rgb,area.a);
      }
    }

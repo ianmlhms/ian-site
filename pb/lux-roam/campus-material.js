@@ -7,19 +7,20 @@ const { THREE } = globalThis;
 export const GLASS = 3; // MAT.GLASS of landmark-soup.js
 const VERTEX = `
   attribute vec3 color; attribute vec4 surface;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec3 vRel; varying float vDist; varying vec2 vOpen; flat varying vec2 vKind;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec3 vRel; varying vec2 vOpen; flat varying vec2 vKind;
   void main(){
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vN = normalize(mat3(modelMatrix) * normal); vC = color; vWorld = wp.xyz; vRel = wp.xyz - cameraPosition;
     vKind = surface.xy; vOpen = surface.zw;
-    vec4 mv = viewMatrix * wp; vDist = length(mv.xyz); gl_Position = projectionMatrix * mv;
+    vec4 mv = viewMatrix * wp; gl_Position = projectionMatrix * mv;      // in two steps: the coordinates are large
   }
 `;
 const FRAGMENT = `
   precision highp float;
   uniform sampler2D uNoise; uniform vec3 uSkyTop, uSkyHorizon;
-  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec3 vRel; varying float vDist; varying vec2 vOpen; flat varying vec2 vKind;
+  varying vec3 vN; varying vec3 vC; varying vec3 vWorld; varying vec3 vRel; varying vec2 vOpen; flat varying vec2 vKind;
   ${PAINT_LIGHT_GLSL}
+  float dist;
   float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
   float h2(vec2 p){ return fract(sin(dot(mod(p, 311.0), vec2(12.99, 78.23))) * 43758.5); }
   // A thin dark line every so often, gone where it is finer than a pixel.
@@ -52,7 +53,7 @@ const FRAGMENT = `
     float cloth = seed < 127.0 ? 0.20 + 0.75 * fract(seed * 0.377) : 0.0;
     float tall = down + up - 1.15, top = up - 0.25;
     float drawn = step(top, tall * cloth) * step(seed, 127.0);
-    vec3 slats = vec3(0.60, 0.62, 0.64) * (0.72 + 0.28 * mix(0.5 + 0.5 * sin(vWorld.y * 78.0), 0.5, smoothstep(8.0, 30.0, vDist)));
+    vec3 slats = vec3(0.60, 0.62, 0.64) * (0.72 + 0.28 * mix(0.5 + 0.5 * sin(vWorld.y * 78.0), 0.5, smoothstep(8.0, 30.0, dist)));
     vec3 inside = mix(room * 0.42, slats * 0.72, drawn);
     bool door = seed > 199.0 && seed < 205.0;
     float lit = door ? 1.0 : step(0.66, h1(seed * 1.7 + 0.3));
@@ -62,16 +63,17 @@ const FRAGMENT = `
   }
   void main(){
     vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
-    vec3 look = vRel / max(0.001, length(vRel)), P = vWorld;
+    dist = length(vRel);                                    // not in the vertex shader: some faces are 90 m long
+    vec3 look = vRel / max(0.001, dist), P = vWorld;
     float kind = floor(vKind.x + 0.5), open = kind == 3.0 ? 1.0 : vOpen.x / 255.0;
     bool level = abs(N.y) > 0.6;
     vec2 uv = level ? P.xz : vec2(dot(P.xz, normalize(vec2(N.z, -N.x) + 1e-5)), P.y);
-    float broad = texture2D(uNoise, uv * 0.031).r, fine = texture2D(uNoise, uv * 0.37).g, close = 1.0 - smoothstep(12.0, 45.0, vDist);
+    float broad = texture2D(uNoise, uv * 0.031).r, fine = texture2D(uNoise, uv * 0.37).g, close = 1.0 - smoothstep(12.0, 45.0, dist);
     vec3 c = vC;
     if (kind == 1.0) {                                       // render, with water marks below the edges
       float run = texture2D(uNoise, vec2(uv.x * 0.45, uv.y * 0.035)).g;
       c *= 0.955 + 0.08 * broad + 0.05 * close * (fine - 0.5);
-      if (!level) c *= 1.0 - 0.10 * smoothstep(0.50, 0.72, run) * (0.4 + 0.6 * (1.0 - open));
+      if (!level) c *= 1.0 - 0.07 * smoothstep(0.50, 0.72, run) * (0.4 + 0.6 * (1.0 - open));
       c *= mix(vec3(0.90, 0.885, 0.86), vec3(1.0), smoothstep(0.25, 0.8, open));
     } else if (kind == 2.0 || kind == 9.0) {                 // concrete in big boards, stone in slabs
       c *= 0.86 + 0.20 * broad + 0.14 * close * (fine - 0.5) + 0.03;
@@ -82,20 +84,20 @@ const FRAGMENT = `
       }
     } else if (kind == 4.0) {                                // small stones in rows
       vec2 q = uv / vec2(0.22, 0.11); q.x += 0.5 * mod(floor(q.y), 2.0);
-      float seen = 1.0 - smoothstep(7.0, 26.0, vDist);
+      float seen = 1.0 - smoothstep(7.0, 26.0, dist);
       c *= 1.0 + seen * 0.22 * (h2(floor(q)) - 0.5);
       vec2 f = abs(fract(q) - 0.5);
       c *= 1.0 - 0.26 * seen * max(smoothstep(0.44, 0.49, f.x), smoothstep(0.41, 0.48, f.y));
       c *= 0.88 + 0.22 * broad;
     } else if (kind == 5.0) {                                // leaves
       float leaf = texture2D(uNoise, uv * 1.7).b * 0.6 + texture2D(uNoise, uv * 5.3).g * 0.4;
-      c *= 0.52 + 0.98 * mix(leaf, 0.5, smoothstep(20.0, 60.0, vDist));
+      c *= 0.40 + 1.15 * mix(leaf, 0.5, smoothstep(20.0, 60.0, dist));
       if (uYear.z > 0.5) c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * vec3(1.12, 0.98, 0.78), 0.45);
     } else if (kind == 7.0) {
       c *= 0.86 + 0.16 * broad + 0.10 * fine; c *= 1.0 - 0.10 * joint(uv.x, 5.0, 0.03);
     } else if (kind == 8.0) {                                // perforated sheet
       vec2 f = fract(uv / 0.028) - 0.5;
-      c *= mix(0.9, 1.0 - 0.45 * step(length(f), 0.3), 1.0 - smoothstep(1.5, 5.0, vDist));
+      c *= mix(0.9, 1.0 - 0.45 * step(length(f), 0.3), 1.0 - smoothstep(1.5, 5.0, dist));
     }
     float sunMul = mix(1.0, 0.8, uCloud * 0.6), glow = 0.0;
     vec3 col;
@@ -110,14 +112,19 @@ const FRAGMENT = `
       col = grade(col) + uSunColor * pow(max(0.0, dot(R, uSunDir)), 400.0) * 0.5 * sunShadow(P, N);
       col += vC * lampLight(P, N) * 0.25;
     } else {
-      float shade = 1.62 * mix(0.30, 1.0, open);
+      float shade = (1.95 - 0.75 * uNight - 0.35 * uRain) * mix(0.28, 1.0, open);
       float coat = snowCover(N, P) * smoothstep(0.35, 0.75, open);
       c = mix(c * (1.0 - (level ? 0.34 : 0.14) * uWet * open), SNOW, coat);
-      col = paintLightW(c, N, sunMul, shade, P);
+      // Under a ledge comes light from the walls and the paving around, not only the brown of the ground.
+      col = paintLightW(c * mix(vec3(1.0), vec3(0.93, 0.98, 1.06), step(N.y, 0.6)), normalize(vec3(N.x, max(N.y, 0.0), N.z) + vec3(1e-4)), sunMul * step(-0.6, N.y), shade * mix(1.0, 0.8, step(N.y, -0.6)), P);
+      if (kind == 10.0) {                                    // stainless steel, rolled
+        float streak = texture2D(uNoise, vec2(uv.x * 2.1, uv.y * 0.02)).g - 0.5;
+        col = mix(col, mix(skyAt(normalize(R + vec3(0.0, 0.25 * streak, 0.0)), 0.8), vec3(0.74, 0.75, 0.76) * uDay, 0.55) * vC * (0.95 + 0.4 * streak), 0.66 * (1.0 - coat));
+      }
       if (kind == 6.0) col = mix(col, skyAt(R, broad) * vC, (0.14 + 0.45 * grazing) * (1.0 - coat) * open);
       if (level && N.y > 0.0) col = mix(col, skyAt(R, broad), uWet * open * (0.06 + 0.5 * grazing) * smoothstep(0.35, 0.65, broad));
     }
-    gl_FragColor = vec4(applyFogW(pow(col, vec3(0.97)), vDist, P.y), 1.0);
+    gl_FragColor = vec4(applyFogW(pow(col, vec3(0.97)), dist, P.y), 1.0);
   }
 `;
 export function createCampusMaterial(env, noise) {

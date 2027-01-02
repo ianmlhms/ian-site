@@ -21,6 +21,9 @@ const WALKS = {
   'Limpertsbierg': [[36600, 73900], [36850, 73600], 1],
   'Bouneweg': [[37850, 76400], [38100, 76700], -1],
   'Merl': [[35800, 75450], [36050, 75750], 1],
+  // From the yard over the bridge to the door of the school, and back.
+  ...Object.fromEntries([['main', 35984.25], ['middle', 35939.7], ['west', 35877.3]].map(([name, x]) => [`Mayrisch, ${name} bridge`, { points: [[x + 4, 75972], [x, 75981], [x, 75990], [x, 76001.2], [x - 1.5, 76000.5], [x, 75996], [x, 75981], [x - 5, 75970]] }])),
+  'Mayrisch, hall': { points: [[35908, 75975], [35908, 75981], [35908, 75989], [35904, 75988], [35908, 75978]] },
   'Hollerech': [[36950, 76350], [36700, 76150], 1],
   'Tram platform Hamilius': { stop: 'Hamilius' },
   'Tram platform Gare': { stop: 'Gare Centrale' },
@@ -35,6 +38,32 @@ const check = (...pairs) => {
   return { ok: !wrong.length, text: wrong.join(' | ') };
 };
 const CHECKS = {
+  // The court in front of the school is 3.6 m deep: nobody gets in, from the yard, the ends, a bridge or the arcade.
+  async 'Mayrisch, nobody falls into the court'(page) {
+    return page.evaluate(async () => {
+      const south = Math.PI / 2,
+        tries = [];
+      for (let x = 35852; x < 36011; x += 5.3) tries.push([x, 75981, south]);
+      for (const z of [75988, 75994]) tries.push([35845, z, 0], [36018, z, Math.PI]);
+      for (const x of [35877.3, 35939.7, 35984.25]) for (const z of [75987, 75993, 76000]) tries.push([x, z, 0], [x, z, Math.PI]);
+      const wrong = [];
+      let last = -Infinity;
+      for (const [x, z, heading] of tries) {
+        if (Math.abs(x - last) > 15) await pilot.settle(x, z, 273.7, heading);
+        last = x;
+        // Straight at it, then along it to both sides: a gap shows on the way.
+        for (const lean of [0, 0.7, -0.7]) {
+          stad.put({ x, z, y: 273.7, heading });
+          stad.orbit.o.yaw = heading + lean;
+          for (let k = 0; k < 110; k++) stad.advance(1 / 30, false, { x: 0, y: 1, run: true });
+          await pilot.pause(0);
+          const { player } = stad;
+          if (!(player.y > 273.2)) wrong.push(`${x.toFixed(1)},${z} ${lean}: fell to ${player.y.toFixed(1)} at ${player.x.toFixed(1)},${player.z.toFixed(1)}`);
+        }
+      }
+      return { ok: !wrong.length, text: `${tries.length * 3} tries ` + wrong.slice(0, 8).join(' | ') };
+    });
+  },
   async 'start places'(page) {
     const wrong = await page.evaluate(async () => {
       const wrong = [];
