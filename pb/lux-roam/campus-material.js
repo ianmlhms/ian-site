@@ -79,7 +79,7 @@ const FRAGMENT = `
       c *= 0.86 + 0.20 * broad + 0.14 * close * (fine - 0.5) + 0.03;
       if (!level) {
         float run = texture2D(uNoise, vec2(uv.x * 0.33, uv.y * 0.04)).g;
-        c *= 1.0 - 0.20 * smoothstep(0.48, 0.72, run) * step(kind, 2.5);
+        c *= 1.0 - 0.13 * smoothstep(0.48, 0.72, run) * step(kind, 2.5);
         c *= 1.0 - 0.45 * (kind == 9.0 ? joint(uv.y - 273.7, 1.06, 0.012) : max(joint(uv.x, 3.875, 0.010), 0.6 * joint(uv.y, 1.25, 0.008)));
       }
     } else if (kind == 4.0) {                                // small stones in rows

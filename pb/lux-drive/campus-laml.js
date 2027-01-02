@@ -441,8 +441,8 @@ export function laml(soup) {
     on(MAT.CONCRETE);
     for (let k = 0; k < 18; k++) {
       const s0 = from + (LONG * k) / 18, s1 = from + (LONG * (k + 1)) / 18;
-      face(S, s0, s1, low, rim - 1.25, O, DARK_CONCRETE);
-      face(S, s0 + 0.01, s1 - 0.01, rim - 1.2, rim, O + 0.06, shade(CONCRETE, 1.05));
+      face(S, s0, s1, low, rim - 1.25, O, [0.50, 0.50, 0.49]);
+      face(S, s0 + 0.01, s1 - 0.01, rim - 1.2, rim, O + 0.06, [0.60, 0.61, 0.62]);
       flat(S, s0, s1, O - 0.2, O + 0.06, rim, CONCRETE); face(S, s0, s1, COURT, rim, O - 0.2, CONCRETE);
     }
     flat(S, from, to, O - 0.1, O + 0.06, rim - 1.2, JOINT);
