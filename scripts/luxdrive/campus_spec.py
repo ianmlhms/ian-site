@@ -375,11 +375,14 @@ def bake_grounds(osm, ortho_color):
     area("car-park-ne", ne, ASPHALT)
     for seg in hatch(ne, 62, 2.6):
         line(seg, 0.1, LINE, 1)
-    for way in (1011039832, 1011039831):
-        cp = Pg(osm[way]["pts"][:-1]).buffer(0)
-        area("car-park-laml", cp, ASPHALT)
-        for seg in hatch(cp, 8 if way == 1011039832 else 22, 2.6):
-            line(seg, 0.1, LINE, 1)
+    cp = Pg(osm[1011039831]["pts"][:-1]).buffer(0)
+    area("car-park-laml", cp, ASPHALT)
+    for seg in hatch(cp, 22, 2.6):
+        line(seg, 0.1, LINE, 1)
+    # the street behind the Lycée Aline Mayrisch with its bays (orthophoto): the part along the school is a model of its own (campus-street.js), painted here are both its ends
+    area("laml-street", Pg([(3563.5, 9998), (3600, 9997), (3640, 10001.9), (3820, 10001.9), (3831, 10001), (3838, 9996), (3845, 10000), (3843, 10012), (3836, 10018), (3826, 10008.5), (3709, 10008.5), (3709, 10014.5), (3625, 10013.5), (3571.6, 10007.5)]), [0.37, 0.37, 0.375])
+    # the broad way from there round the Forum, behind its low wall
+    area("forum-way", Pg([(3808, 9991.5), (3838, 9991.5), (3842, 9987), (3847, 9993), (3856, 9999.5), (3868, 10004), (3866, 10007.5), (3853, 10002.8), (3846.5, 9999.3), (3808, 9999.3)]), [0.52, 0.50, 0.47], lift=1)
     # -- sports grounds ----------------------------------------------------------------------------------------------------
     pitch = Pg(osm[31693578]["pts"][:-1])
     area("football", pitch, TURF)

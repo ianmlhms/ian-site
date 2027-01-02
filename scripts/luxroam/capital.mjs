@@ -6,7 +6,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { loadWorld } from '../luxdrive/world_node.mjs';
 import { createLandmarks } from '../../pb/lux-drive/landmarks.js';
 import { CAMPUS } from '../../pb/lux-drive/campus-data.js';
-import { COURT_PIT, TERRACE, YARD_LEVEL } from '../../pb/lux-drive/campus-laml.js';
+import { COURT_PIT, STREET_STRIP, TERRACE, YARD_LEVEL } from '../../pb/lux-drive/campus-laml.js';
+import { STREET_LEVEL } from '../../pb/lux-drive/campus-street.js';
 import { STAIR } from '../../pb/lux-drive/campus-lmrl.js';
 import { surfaceBytes } from './surfaces.mjs';
 const { data, ground, surface, field } = await loadWorld();
@@ -52,7 +53,7 @@ for (const b of CAMPUS.buildings)
 // The sunken court of the Lycée Aline Mayrisch: a hole in the terrain, its floor and banks belong to the model.
 const [px, pz, pX, pZ] = COURT_PIT.map((v, i) => round(v + (i % 2 ? z0 : x0)));
 index.pits.push([px, pz, pX, pZ]);
-for (const [a, b, A, B] of [COURT_PIT, TERRACE, STAIR])
+for (const [a, b, A, B] of [COURT_PIT, TERRACE, STREET_STRIP, STAIR])
   index.hide.push([[a, b], [A, b], [A, B], [a, B]].map(([x, z]) => [round(x + x0), round(z + z0)]));
 for (const w of all.walls) {
   if (w.levels || w.id.startsWith('oberanven')) continue;
@@ -126,6 +127,10 @@ for (const m of all.list) {
 write();
 // The valley and plateau must keep the original vertical datum around the landmarks.
 // A 6 m crop plus shared graph-node samples costs less than a single region pack.
+// The street behind the school runs level at the foot of its wall: the survey smoothed the wall into a bank.
+const inStreet = (x, z) =>
+  (z > TERRACE[1] && z <= TERRACE[3] - 1 && x > TERRACE[0] + 6 && x < TERRACE[2] - 6) ||
+  (z > TERRACE[3] - 1 && z < STREET_STRIP[3] + 8 && x > STREET_STRIP[0] - 6 && x < STREET_STRIP[2] + (z > TERRACE[3] + 3 ? 24 : 0));
 const grid = { x: 34900, z: 72400, step: 6, width: 851, height: 721 };
 const raw = Buffer.alloc(grid.width * grid.height * 2);
 for (let j = 0; j < grid.height; j++) {
@@ -134,7 +139,7 @@ for (let j = 0; j < grid.height; j++) {
     const X = grid.x + grid.step * i, Z = grid.z + grid.step * j;
     // The survey measured the floor of the court, the yard runs level to its edge.
     const atCourt = X > px - 2 * grid.step && X < pX + grid.step && Z > pz - grid.step && Z < pZ + 3;
-    const h = Math.round((atCourt ? YARD_LEVEL : field.baseHeight(X - x0, Z - z0)) * 10);
+    const h = Math.round((atCourt ? YARD_LEVEL : inStreet(X - x0, Z - z0) ? STREET_LEVEL : field.baseHeight(X - x0, Z - z0)) * 10);
     raw.writeInt16LE(h - prev, 2 * (j * grid.width + i));
     prev = h;
   }

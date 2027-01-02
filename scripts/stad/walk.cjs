@@ -23,6 +23,7 @@ const WALKS = {
   'Merl': [[35800, 75450], [36050, 75750], 1],
   // From the yard over the bridge to the door of the school, and back.
   ...Object.fromEntries([['main', 35984.25], ['middle', 35939.7], ['west', 35877.3]].map(([name, x]) => [`Mayrisch, ${name} bridge`, { points: [[x + 4, 75972], [x, 75981], [x, 75990], [x, 76001.2], [x - 1.5, 76000.5], [x, 75996], [x, 75981], [x - 5, 75970]] }])),
+  'Mayrisch, stair to the street': { points: [[35885, 76037], [35880.5, 76030.6], [35870, 76030.6], [35867.5, 76030.4], [35867.5, 76026], [35900, 76026.5], [35990, 76026], [36004, 76025.3]] },
   'Mayrisch, hall': { points: [[35908, 75975], [35908, 75981], [35908, 75989], [35904, 75988], [35908, 75978]] },
   'Hollerech': [[36950, 76350], [36700, 76150], 1],
   'Tram platform Hamilius': { stop: 'Hamilius' },
