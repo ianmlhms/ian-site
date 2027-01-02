@@ -73,18 +73,18 @@ function bollard(soup, ground, b) {
   bx(soup, b.x, ground(b.x, b.z) - 0.1, b.z, 0.42, 0.75, 0.42, 0, [0.66, 0.65, 0.62], [0.74, 0.73, 0.70]);
 }
 
-/** One coloured zig-zag seat of the Forum square: three slabs bent at an angle (the photo: green, red, blue, yellow). */
+/** A seat of the Forum square (photo Forum_Geesseknäppchen_101): one heavy coloured piece, flat in the middle, both ends raised and leaning out. */
+const SEAT = { half: 1.27, deep: 0.42, side: [[-0.86, 0], [0.86, 0], [1.27, 0.62], [1.27, 0.84], [0.98, 0.86], [0.60, 0.42], [-0.60, 0.42], [-0.98, 0.86], [-1.27, 0.84], [-1.27, 0.62]] };
 function seat(soup, ground, s) {
-  const y = ground(s.x, s.z);
-  const turn = [0.0, 0.9, -0.9];
-  const pos = [[0, 0], [1.9, 0.3], [3.6, -0.5]];
-  for (let i = 0; i < 3; i++) {
-    const th = s.yaw + turn[i] * 0.55;
-    const x = s.x + Math.cos(s.yaw) * pos[i][0] - Math.sin(s.yaw) * pos[i][1], z = s.z + Math.sin(s.yaw) * pos[i][0] + Math.cos(s.yaw) * pos[i][1];
-    bx(soup, x, y - 0.1, z, 2.1, 0.55, 0.9, th, paint(s.color, i, 0.03), shadeTop(s.color));
-    bx(soup, x, y + 0.45, z - Math.cos(th) * 0.0, 2.1, 0.5, 0.25, th + 0.0, shade(s.color, 0.9));
-  }
+  const [a, b] = seatLine(s), y = Math.min(ground(...a), ground(...b)), c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+  const at = ([u, h], v) => [s.x + u * c - v * n, y + (h || -0.05), s.z + u * n + v * c];
+  const { side, deep } = SEAT;
+  for (const v of [-deep, deep]) for (const q of [[0, 1, 5, 6], [1, 2, 4, 5], [0, 6, 7, 9]]) soup.quad(...q.map((i) => at(side[i], v)), s.color);
+  for (const v of [-deep, deep]) { soup.tri(at(side[2], v), at(side[3], v), at(side[4], v), s.color); soup.tri(at(side[7], v), at(side[8], v), at(side[9], v), s.color); }
+  side.forEach((p, i) => { if (i) soup.quad(at(p, -deep), at(p, deep), at(side[(i + 1) % side.length], deep), at(side[(i + 1) % side.length], -deep), i > 3 && i < 7 ? shadeTop(s.color) : s.color); });
 }
+/** Where a seat stands, end to end: nobody walks through it. */
+export const seatLine = (s) => [-1, 1].map((k) => [s.x + Math.cos(s.yaw) * k * (SEAT.half - 0.3), s.z + Math.sin(s.yaw) * k * (SEAT.half - 0.3)]);
 
 const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 

@@ -5,7 +5,7 @@
  * Pure (no THREE). */
 import { paint } from './landmark-soup.js';
 import { STYLES } from './campus-styles.js';
-import { SINK, MIN_VISIBLE, OUT_1, OUT_2, quad, ledge, pier, shade, inGap, wallBase, recessBox, matchOnRun, paintLit, gradientQuad, hashUnit } from './campus-kit.js';
+import { SINK, MIN_VISIBLE, OUT_1, OUT_2, quad, glassQuad, ledge, pier, shade, inGap, wallBase, recessBox, matchOnRun, paintLit, hashUnit } from './campus-kit.js';
 import { drawWallFeatures } from './campus-wallfx.js';
 
 const WALL_STEP = 6;               // m: the wall base follows the ground at least this often
@@ -130,11 +130,11 @@ function drawRecessedFloor(ctx, run, g, ground, gf) {
     if (depth > 0.3 && gf.mural && hashUnit(k * 7 + run.i * 13 + 5) < gf.mural.share) {
       drawMural(ctx, sa + 0.12, sb - 0.12, base - 0.2, g.yt - 0.45, -depth + 0.06, gf.mural.palette, k * 31 + run.i);
     } else if (depth > 0.3) {
-      { const gl = paint(gf.glass, k + run.i * 3, 0.1); gradientQuad(ctx, sa + 0.12, sb - 0.12, base - 0.2, g.yt - 0.45, -depth + 0.05, shade(gl, gf.skyTop ?? 1.0), gl); }   // the sky reflected in the upper part of the glass
+      glassQuad(ctx, sa + 0.12, sb - 0.12, base - 0.2, g.yt - 0.45, -depth + 0.05, paint(gf.glass, k + run.i * 3, 0.1), k + run.i * 7);
       quad(ctx, sa - 0.04, sa + 0.04, base - 0.2, g.yt - 0.45, -depth + 0.1, gf.mullion || gf.pier);
       if (gf.rail && gf.railOut === undefined) { quad(ctx, sa + 0.3, sb - 0.3, base, base + 1.0, -0.25, gf.rail); quad(ctx, sa + 0.3, sb - 0.3, base + 1.0, base + 1.08, -0.24, shade(gf.rail, 1.25)); }
     } else {
-      quad(ctx, sa + 0.3, sb - 0.3, base - 0.3, g.yt - 0.5, OUT_1, paint(gf.glass, k + run.i * 3, 0.1));
+      glassQuad(ctx, sa + 0.3, sb - 0.3, base - 0.3, g.yt - 0.5, OUT_1, paint(gf.glass, k + run.i * 3, 0.1), k + run.i * 7);
     }
     if (k % (gf.every || 2) === 0) drawPier(ctx, sa - (gf.pierW ?? 0.6) / 2, sa + (gf.pierW ?? 0.6) / 2, base - 0.3, g.yt, depth > 0.3 ? Math.min(depth, 1.0) : 0.3, gf, depth > 0.3 ? -Math.min(depth, 1.0) + 0.05 : OUT_1, k + run.i);
   }

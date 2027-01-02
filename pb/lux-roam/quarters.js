@@ -156,6 +156,10 @@ export function styleFor(b, character) {
   return { style: STYLE.town | (withShop ? STYLE_SHOP : 0), palette };
 }
 
+/** The 250 m squares (their corner x, z) of the old town and the station quarter are paved, the railway land behind the station is not. */
+export const isInnerCity = (x, z) =>
+  Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 || Math.hypot(x + 125 - 37400, z + 125 - 76000) < 330;
+
 /** The buildings of the world with the style of their place: new objects, the decoded ones are left alone. */
 export function restyleBuildings(buildings, places) {
   const resolved = resolvePlaces(places);

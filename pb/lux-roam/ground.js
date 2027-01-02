@@ -265,8 +265,9 @@ void main(){
      c*=mix(1.,(.84+.3*tone)*(1.-.3*joint),close);
    }
  }
- if(kind==2.||kind==4.){
-   c=mix(c,mask.b>.65?vec3(.62,.35,.30):vec3(.42,.44,.47),w*min(1.,mask.b*1.9));
+ bool yardRoad=ribbon&&lane.b<.12;                        // a delivery road over a painted square is not seen
+ if(kind==2.||kind==4.||yardRoad){
+   if(!yardRoad) c=mix(c,mask.b>.65?vec3(.62,.35,.30):vec3(.42,.44,.47),w*min(1.,mask.b*1.9));
    if(uBounds.z>0.){
      vec2 uv=(P-uBounds.xy)/uBounds.zw;
      if(min(uv.x,uv.y)>=0. && max(uv.x,uv.y)<=1.){
@@ -276,6 +277,7 @@ void main(){
        float hard=step(area.g,max(area.r,area.b)*1.04);
        area.rgb*=mix(1.,(.87+.16*tone.r+.08*spot.g)*(.72+1.1*texture2D(uAsphalt,P*.4).r),hard);
        c=mix(c,area.rgb,area.a);
+       if(hard*area.a>.5) kind=2.;                          // in rain and snow it is paving too, whatever lies below
      }
    }
  }

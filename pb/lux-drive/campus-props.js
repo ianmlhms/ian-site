@@ -3,7 +3,7 @@
  * (benches, picnic tables, seats, the pergola ...).  One mesh.  Pure (no THREE). */
 import { Soup, paint } from './landmark-soup.js';
 import { edgeWalls } from './landmark-util.js';
-import { drawFree, FREE_KINDS } from './campus-free.js';
+import { drawFree, FREE_KINDS, seatLine } from './campus-free.js';
 import { campusSpeciesTrees } from './campus-trees.js';
 import { STAIR } from './campus-lmrl.js';
 import { freeFrame } from './campus-wallfx.js';
@@ -188,6 +188,7 @@ export function buildProps(campus, ground) {
     else throw new Error(`campus: unknown furniture '${s.k}'`);
   }
   for (const item of campus.free) (item.k === 'birch' ? birch : drawFree)(soup, ground, item);          // a birch placed by hand (the Athénée forecourt) is a free item too
+  for (const s of campus.free) if (s.k === 'seat') walls.push(...edgeWalls(seatLine(s), 0.4, 'campus-seat'));
   for (const w of campus.walls) {
     wallWithHedge(soup, ground, w);
     walls.push(...edgeWalls([...w.pts, ...[...w.pts].reverse().slice(1, -1)], Math.max(0.3, w.w / 2 - 0.05), 'campus-wall'));     // a planter island is as thick as it is wide: the car keeps off its whole width

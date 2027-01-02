@@ -153,10 +153,7 @@ building("ecg-hall", "ECG hall", "N", [
 building("complexe", "Complexe sportif LMAL", "N", [
     part("complexe", whole(232278824), [0.64, 0.64, 0.62], "ribbon", {"floorH": 4.5, "pitch": 5.0, "h": 1.0, "sill": 3.0, "glass": [0.35, 0.40, 0.46], "frame": CONCRETE}),
 ], lod2=[])
-building("piscine", "Piscine", "C", [
-    part("piscine", whole(41424117), [0.62, 0.66, 0.70], "ribbon", {"floorH": 4.5, "pitch": 5.0, "h": 1.2, "sill": 3.2, "glass": [0.35, 0.42, 0.50], "frame": CONCRETE},
-         rf={"sawtooth": [[3798, 9853, 76, 12, 0, 3.0]]}),
-], lod2=[22106])
+building("piscine", "Piscine", "C", [part("piscine", whole(41424117), [0.64, 0.57, 0.455])], lod2=[22106], custom="pool")
 
 # ====================================================================================================================
 # LYCÉE MICHEL RODANGE (OSM way 37764513): by hand (custom model campus-lmrl.js), after photos (LOD2 block 21934)
@@ -258,7 +255,7 @@ TURF = [0.10, 0.19, 0.14]
 TRACK = [0.66, 0.31, 0.23]
 COURT = [0.40, 0.58, 0.53]
 LINE = [0.92, 0.92, 0.88]
-FOREST_CENTER = (3873.0, 9966.0)            # the Forum
+FOREST_CENTER = (3873.9, 9969.0)            # the Forum
 
 
 def circle(cx, cz, r, n=40, a0=0.0, a1=360.0):
@@ -350,7 +347,7 @@ def bake_grounds(osm, ortho_color):
 
     # -- the big schoolyard in front of the Lycée Aline Mayrisch (above the underground car park) ------------------------------
     plaza = Pg([(3687, 9906), (3702, 9906), (3702, 9898), (3722, 9898), (3722, 9909), (3860, 9909), (3868, 9925), (3866, 9950), (3838, 9955), (3659, 9955), (3659, 9967), (3654.5, 9967), (3654.5, 9978), (3644.5, 9978), (3644.5, 9941.5), (3687, 9941.5)])
-    plaza = plaza.difference(Point(FOREST_CENTER).buffer(41)).union(Pg([(3818, 9950), (3836, 9950), (3836, 9988), (3823, 9991), (3823, 9967), (3818, 9967)]))       # the way round the east end
+    plaza = plaza.union(Pg([(3818, 9935), (3836, 9912), (3836, 9906.5), (3857.5, 9906.5), (3864, 9893.5), (3899, 9893.5), (3910, 9913), (3908, 9919.5), (3887, 9919.5), (3887, 9926), (3897, 9938), FOREST_CENTER, (3836, 9974), (3818, 9974)])).difference(Point(FOREST_CENTER).buffer(30)).union(Pg([(3818, 9950), (3836, 9950), (3836, 9988), (3823, 9991), (3823, 9967), (3818, 9967)]))       # the way round the east end
     area("schoolyard", plaza, [0.46, 0.40, 0.355])
     for ln in ([(3721, 9918), (3733, 9918), (3733, 9929), (3721, 9929), (3721, 9918)], [(3745, 9928), (3745, 9940), (3757, 9940), (3757, 9928), (3745, 9928)]):
         line(ln, 0.1, [0.88, 0.88, 0.8])
@@ -382,7 +379,7 @@ def bake_grounds(osm, ortho_color):
     # the street behind the Lycée Aline Mayrisch with its bays (orthophoto): the part along the school is a model of its own (campus-street.js), painted here are both its ends
     area("laml-street", Pg([(3563.5, 9998), (3600, 9997), (3640, 10001.9), (3820, 10001.9), (3831, 10001), (3838, 9996), (3845, 10000), (3843, 10012), (3836, 10018), (3826, 10008.5), (3709, 10008.5), (3709, 10014.5), (3625, 10013.5), (3571.6, 10007.5)]), [0.37, 0.37, 0.375])
     # the broad way from there round the Forum, behind its low wall
-    area("forum-way", Pg([(3808, 9991.5), (3838, 9991.5), (3842, 9987), (3847, 9993), (3856, 9999.5), (3868, 10004), (3866, 10007.5), (3853, 10002.8), (3846.5, 9999.3), (3808, 9999.3)]), [0.52, 0.50, 0.47], lift=1)
+    area("forum-way", Pg([(3808, 9991.5), (3838, 9991.5), (3846, 9982), (3853, 9992), (3864, 9999.5), (3876, 10001), (3876, 10008), (3866, 10007.5), (3853, 10002.8), (3846.5, 9999.3), (3808, 9999.3)]), [0.52, 0.50, 0.47], lift=1)
     # -- sports grounds ----------------------------------------------------------------------------------------------------
     pitch = Pg(osm[31693578]["pts"][:-1])
     area("football", pitch, TURF)
@@ -497,13 +494,12 @@ def bake_furniture(osm):
             xs, zs = [p[0] for p in o["pts"]], [p[1] for p in o["pts"]]
             if x0 < sum(xs) / len(xs) < x1:
                 out.append({"k": "playground", "bounds": [round(min(xs), 1), round(min(zs), 1), round(max(xs), 1), round(max(zs), 1)]})
-    # the seats in front of the Forum: groups of three slabs on the schoolyard side, in the four colours of the photo (positions read off the orthophoto, approximate)
-    fx, fz = FOREST_CENTER
-    for i, ang in enumerate([196, 204, 212, 221, 229, 238]):
-        a = math.radians(ang)
-        r = 44.0 + (3.0 if i % 2 else 0.0)
-        out.append({"k": "seat", "x": round(fx + math.cos(a) * r, 1), "z": round(fz + math.sin(a) * r, 1), "yaw": round(a + math.pi / 2, 3), "color": SEAT_COLORS[i % 4]})
-    for i in range(14):                                           # the concrete cubes along the edge of the plaza
-        a = math.radians(184 + i * 5.5)
-        out.append({"k": "bollard", "x": round(fx + math.cos(a) * 41.5, 1), "z": round(fz + math.sin(a) * 41.5, 1)})
+    # the seats in front of the Forum and the row of concrete cubes, read off the orthophoto; the colours also after photo Forum_Geesseknäppchen_101
+    green, red, blue, yellow = SEAT_COLORS
+    for x, z, deg, color in [(3827.8, 9955.2, -37, green), (3830.5, 9954.5, 0, red), (3833.1, 9955.1, 35, green), (3828.1, 9965.9, -30, yellow), (3830.6, 9964.4, -33, green), (3832.8, 9962.6, -42, blue), (3834.4, 9960.5, -75, red),
+                             (3823.3, 9958.5, -53, yellow), (3822.4, 9961.5, -76, blue), (3855.9, 9932.9, -66, red), (3857.9, 9931.7, -18, green), (3860.5, 9931.0, -6, yellow), (3862.9, 9931.3, 14, blue),
+                             (3850.3, 9908.6, -30, blue), (3853.0, 9907.8, 0, green), (3855.5, 9908.6, 30, yellow)]:
+        out.append({"k": "seat", "x": x, "z": z, "yaw": round(math.radians(deg), 3), "color": color})
+    for i in range(9):
+        out.append({"k": "bollard", "x": round(3822.3 + 2.04 * i, 1), "z": 9951.8})
     return out

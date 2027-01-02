@@ -1,169 +1,126 @@
-/* The Forum Geesseknäppchen (photo Luxembourg_Forum_Geesseknäppchen_101): a round hall of about 36 m radius, glass all round.
- *
- * From the ground: a tall glazed ground floor with white mullions, the entrance doors and the name FORUM in stacked letters; a first rim, a
- * slab ring that stands out of the glass; a glazed second storey; a slim second rim; a third storey with large white roller blinds on the
- * sunny side and glass on the other; the top rim; and over it all the canopy: a ring of faceted PETALS of dark blue solar glass with white
- * ribs, reaching out over the facade.  Inside the canopy the roof steps up in two rings to a drum with an oculus.
+/* The Forum Geesseknäppchen (photo Luxembourg_Forum_Geesseknäppchen_101, orthophoto): a round hall of three glazed storeys, a fourth one where the
+ * ground falls away towards the boulevard.  48 bays, each a wide pane and a narrow one that stands back a little, thin dark rims between the storeys,
+ * grey roller blinds upstairs towards the school, and over it all a ring of blue solar panels, one shallow vault for every bay.
  * Pure (no THREE): the Node harness builds the very same soup. */
-import { paint } from './landmark-soup.js';
+import { MAT, Soup, paint } from './landmark-soup.js';
+import { edgeWalls } from './landmark-util.js';
 import { drawText } from './campus-text.js';
-import { gradientTri } from './campus-kit.js';
+import { hashUnit, shade } from './campus-kit.js';
+import { CONCRETE, STEEL, tools } from './campus-tools.js';
 
-const TAU = Math.PI * 2;
-const SINK = 1.0;
-const SIDES = 36;                       // the facets of the cylinder
-const PETALS = 24;                      // the petals of the canopy
+const TAU = Math.PI * 2, BAYS = 48, STEP = TAU / BAYS;
+const MIDDLE = [3873.9, 9969];                     // from the orthophoto
+const GLASS_R = 31.9, BACK = 0.34, WIDE = 0.72;    // m: the glass; how far the narrow pane stands back; the share of the wide pane
+const FLOORS = [269.9, 273.72, 277.85, 282.2];     // the storeys: below the square, the entrance, the two above
+const ROOF_Y = 287.6, EAVE = 287.2;
+const RIM = 0.24, RIM_OUT = 32.55;
+const PANEL_IN = 31.0, PANEL_OUT = 35.65;          // the solar panels
+const DOORS = [30, 31, 32];                        // the bays with the entrance doors, towards the north-west
+const WORDS = [['WILLKOMMEN', 'WELCOME'], ['MOIEN', 'WILLKOMMEN'], ['WELCOME', 'BIENVENUE']];
+const BLINDS = [26, 31];                           // the bays with drawn blinds [first, last]
 
-const GLASS_LOWER = [0.42, 0.56, 0.68];
-const GLASS_UPPER = [0.46, 0.66, 0.84];
-const BLIND = [0.82, 0.82, 0.79];
-const RIM = [0.72, 0.73, 0.74];
-const RIM_TOP = [0.84, 0.85, 0.86];
-const MULLION = [0.88, 0.89, 0.90];
-const PETAL_DARK = [0.14, 0.32, 0.78];
-const PETAL_LIGHT = [0.34, 0.54, 0.95];
-const PETAL_RIB = [0.90, 0.92, 0.94];
-const ROOF = [0.62, 0.64, 0.67];
-const DRUM = [0.58, 0.60, 0.64];
-const OCULUS = [0.15, 0.22, 0.34];
-const LETTER = [0.94, 0.95, 0.96];
+const PANE = [0.40, 0.47, 0.51], NARROW = [0.33, 0.41, 0.45], BLIND = [0.66, 0.65, 0.665], DARK = [0.20, 0.22, 0.24], BAR = [0.62, 0.65, 0.67];
+const SOLAR = [0.10, 0.125, 0.24], SOLAR_BELOW = [0.10, 0.22, 0.52], GRID = [0.03, 0.05, 0.12], ROOF = [0.60, 0.63, 0.66], WHITE = [0.93, 0.94, 0.95];
 
-const GF_HEIGHT = 5.0;                  // m: the ground floor
-const STOREY = 4.3;                     // m: the second storey
-const RIM_1 = 0.9, RIM_2 = 0.4;         // m: thickness of the first and second rim
-const RIM_OUT = 0.75;                   // m: how far a rim stands out of the glass
+const polar = (r, a, y) => [MIDDLE[0] + Math.cos(a) * r, y, MIDDLE[1] + Math.sin(a) * r];
 
-/** The middle and the mean radius of a polygon [[x, z], ...]. */
-function circleOf(pts) {
-  let cx = 0, cz = 0;
-  for (const [x, z] of pts) { cx += x; cz += z; }
-  cx /= pts.length; cz /= pts.length;
-  const r = pts.reduce((s, [x, z]) => s + Math.hypot(x - cx, z - cz), 0) / pts.length;
-  return { cx, cz, r };
+/** The frame of a pane from a to b (left to right for somebody outside). */
+function paneFrame(a, b) {
+  const len = Math.hypot(b[0] - a[0], b[2] - a[2]), d = [(b[0] - a[0]) / len, (b[2] - a[2]) / len], n = [-d[1], d[0]];
+  return { len, dir: d, normal: n, at: (s, y, o = 0) => [a[0] + d[0] * s + n[0] * o, y, a[2] + d[1] * s + n[1] * o] };
 }
 
-const ring = (cx, cz, r, y, n = SIDES, a0 = 0) => Array.from({ length: n }, (_, i) => {
-  const a = a0 + (i / n) * TAU;
-  return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
-});
+/** A word that runs up a post: drawn flat on the side and turned. */
+function upright(soup, text, f, s, y, out, cap, color) {
+  const flat = new Soup();
+  drawText(flat, text, { x: 0, z: 0, dir: [1, 0], normal: [0, 1], y: 0, cap, out: 0, color, weight: 0.17 });
+  const p = (i) => { const k = flat.idx[i] * 3; return f.at(s - flat.pos[k + 1], y + flat.pos[k], out); };
+  for (let i = 0; i < flat.idx.length; i += 3) soup.tri(p(i), p(i + 1), p(i + 2), color);
+}
 
-/** A band of facets on a circle between two heights: colour(i) per facet. */
-function bandRing(soup, cx, cz, r, y0, y1, colorOf) {
-  const lo = ring(cx, cz, r, y0), hi = ring(cx, cz, r, y1);
-  for (let i = 0; i < SIDES; i++) {
-    const j = (i + 1) % SIDES;
-    soup.quad(lo[i], lo[j], hi[j], hi[i], colorOf(i));
+export function forum(soup, ground) {
+  const { on, face, block } = tools(soup);
+  const ring = (r0, y0, r1, y1, color) => { for (let i = 0; i < BAYS; i++) soup.quad(polar(r0, i * STEP, y0), polar(r0, (i + 1) * STEP, y0), polar(r1, (i + 1) * STEP, y1), polar(r1, i * STEP, y1), color); };
+
+  /** One pane: glass, its bars at the heights `bars`, a post on its left. */
+  const pane = (f, y0, y1, color, bars, post, seed) => {
+    on({ k: MAT.GLASS, floor: y0 - 0.1, ceil: y1 + 0.2, seed });
+    face(f, 0, f.len, y0, y1, 0, color);
+    on(MAT.METAL);
+    block(f, 0, post, y0, y1, 0, post * 1.3, BAR, 'btu');
+    for (const y of bars) { face(f, post, f.len, y - 0.035, y + 0.035, 0.05, BAR); }
+  };
+
+  for (let i = 0; i < BAYS; i++) {
+    // somebody outside sees the angle fall from left to right
+    const hi = (i + 1) * STEP, lo = i * STEP, turn = hi - (hi - lo) * WIDE;
+    const wide = paneFrame(polar(GLASS_R, hi, 0), polar(GLASS_R - BACK, turn, 0)), narrow = paneFrame(polar(GLASS_R - BACK, turn, 0), polar(GLASS_R, lo, 0));
+    const low = Math.min(...[lo, (lo + hi) / 2, hi].map((a) => { const p = polar(GLASS_R + 0.5, a, 0); return ground(p[0], p[2]); }));
+    const seed = (k) => 128 + Math.floor(hashUnit(i * 11 + k) * 70);                          // rooms without blinds
+    if (low < FLOORS[1] - 0.35) {
+      on(MAT.CONCRETE); for (const f of [wide, narrow]) face(f, 0, f.len, Math.min(low, FLOORS[0]) - 1, FLOORS[0] + 0.15, 0.02, CONCRETE);
+      pane(wide, FLOORS[0] + 0.15, FLOORS[1] - RIM, PANE, [FLOORS[0] + 2.5], 0.12, seed(1)); pane(narrow, FLOORS[0] + 0.15, FLOORS[1] - RIM, NARROW, [FLOORS[0] + 2.5], 0.07, seed(2));
+    }
+    const isDoor = DOORS.includes(i), isBlind = i >= BLINDS[0] && i <= BLINDS[1];
+    pane(wide, FLOORS[1] - 0.25, FLOORS[2] - RIM, PANE, [FLOORS[1] + 0.05, FLOORS[1] + 2.45], 0.12, seed(3)); pane(narrow, FLOORS[1] - 0.25, FLOORS[2] - RIM, NARROW, [FLOORS[1] + 2.45], 0.07, seed(4));
+    pane(wide, FLOORS[2], FLOORS[3] - RIM, PANE, [FLOORS[2] + 1.0, FLOORS[3] - 0.75], 0.12, seed(5)); pane(narrow, FLOORS[2], FLOORS[3] - RIM, NARROW, [FLOORS[2] + 1.0], 0.07, seed(6));
+    pane(wide, FLOORS[3], EAVE, PANE, [FLOORS[3] + 0.85, FLOORS[3] + 2.3, EAVE - 0.9], 0.12, seed(7)); pane(narrow, FLOORS[3], EAVE, NARROW, [FLOORS[3] + 0.85], 0.07, seed(8));
+    if (isBlind) {
+      for (const f of [wide, narrow]) {
+        on(MAT.RENDER); face(f, 0.1, f.len - 0.02, FLOORS[3] + 0.95, EAVE, 0.13, BLIND);
+        on(MAT.PAINT); for (let s = 1; s < f.len - 0.3; s += 1) face(f, s - 0.02, s + 0.02, FLOORS[3] + 0.95, EAVE, 0.17, shade(BLIND, 0.8));
+      }
+    }
+    if (isDoor) {
+      const m = wide.len / 2, y = FLOORS[1];
+      on(MAT.METAL);
+      for (const s of [m - 1.0, m, m + 1.0]) block(wide, s - 0.045, s + 0.045, y, y + 2.45, 0, 0.1, BAR, 'btu');
+      for (const s of [m - 0.12, m + 0.12]) block(wide, s - 0.02, s + 0.02, y + 0.7, y + 1.7, 0.12, 0.16, WHITE, 'tu');
+      on(MAT.PAINT);
+      WORDS[DOORS.indexOf(i)].forEach((text, k) => { const p = wide.at(m, 0, 0); drawText(soup, text, { x: p[0], z: p[2], dir: wide.dir, normal: wide.normal, y: y + 3.15 - k * 0.38, cap: 0.24, out: 0.04, color: WHITE, align: 'center', weight: 0.2 }); });
+    }
+    if (isDoor || i === DOORS[0] - 1) {                                                        // the name runs up the narrow panes
+      on(MAT.PAINT);
+      face(narrow, 0.12, narrow.len - 0.06, FLOORS[2] + 0.1, FLOORS[3] - RIM, 0.03, [0.05, 0.06, 0.07]);
+      upright(soup, 'FORUM', narrow, 0.72, FLOORS[2] + 0.45, 0.05, 0.5, WHITE); upright(soup, 'GEESSEKNÄPPCHEN', narrow, 0.98, FLOORS[2] + 0.45, 0.05, 0.17, WHITE);
+    }
   }
-}
 
-/** A slab ring standing out of the glass: front, top and underside (the underside is seen from the plaza under the rim). */
-function slabRing(soup, cx, cz, rIn, rOut, y0, y1, color, topColor) {
-  const fLo = ring(cx, cz, rOut, y0), fHi = ring(cx, cz, rOut, y1), tIn = ring(cx, cz, rIn, y1), bIn = ring(cx, cz, rIn, y0);
-  for (let i = 0; i < SIDES; i++) {
-    const j = (i + 1) % SIDES;
-    soup.quad(fLo[i], fLo[j], fHi[j], fHi[i], color);
-    soup.quad(fHi[i], fHi[j], tIn[j], tIn[i], topColor);
-    soup.quad(bIn[i], bIn[j], fLo[j], fLo[i], [color[0] * 0.78, color[1] * 0.78, color[2] * 0.78]);
+  /* the rims between the storeys, the edge of the roof */
+  on(MAT.METAL);
+  for (const y of FLOORS.slice(1)) {
+    const sunk = y === FLOORS[1];                                                              // at the level of the square: only where the ground is lower
+    const out = sunk ? GLASS_R + 0.25 : RIM_OUT, top = y - (sunk ? 0.05 : 0);
+    ring(out, top - RIM, out, top, [0.46, 0.49, 0.51]); ring(out, top, GLASS_R - BACK, top, [0.58, 0.61, 0.63]); ring(GLASS_R - BACK, top - RIM, out, top - RIM, DARK);
   }
-}
+  ring(GLASS_R + 0.1, EAVE, GLASS_R + 0.1, ROOF_Y + 0.15, [0.70, 0.73, 0.75]); ring(GLASS_R - BACK, EAVE, GLASS_R + 0.1, EAVE, DARK);
 
-function discTop(soup, cx, cz, r, y, color, n = SIDES) {
-  const p = ring(cx, cz, r, y, n);
-  for (let i = 0; i < n; i++) soup.tri([cx, y, cz], p[(i + 1) % n], p[i], color);
-}
-
-/** The glass of a storey: one quad per facet, dark at the top (the shadow of the rim above), lighter at the bottom. */
-function glassStorey(soup, cx, cz, r, y0, y1, colorOf, outset = 0.05) {
-  const lo = ring(cx, cz, r + outset, y0), hi = ring(cx, cz, r + outset, y1);
-  for (let i = 0; i < SIDES; i++) {
-    const j = (i + 1) % SIDES;
-    const base = colorOf(i);
-    const dark = [base[0] * 0.66, base[1] * 0.66, base[2] * 0.66];
-    gradientTri(soup, lo[i], lo[j], hi[j], base, base, dark);
-    gradientTri(soup, lo[i], hi[j], hi[i], base, dark, dark);
+  /* ---------------------------------------------------------------- the solar panels */
+  const radial = (t) => PANEL_IN + (PANEL_OUT - PANEL_IN) * t;
+  for (let i = 0; i < BAYS; i++) {
+    const vault = [0, 1, 1, 0];
+    const at = (k, t, dy = 0) => polar(radial(t), (i + 0.02 + (k / 3) * 0.96) * STEP, EAVE + 0.5 + t * 0.45 + vault[k] * (0.12 + 0.14 * t) + dy);
+    for (let k = 0; k < 3; k++) {
+      on(MAT.METAL); soup.quad(at(k, 0), at(k + 1, 0), at(k + 1, 1), at(k, 1), paint(SOLAR, i * 3 + k, 0.12));
+      on(MAT.PAINT); soup.quad(at(k, 0, -0.06), at(k + 1, 0, -0.06), at(k + 1, 1, -0.06), at(k, 1, -0.06), paint(SOLAR_BELOW, i * 3 + k, 0.14));
+      for (const t of [0.25, 0.5, 0.75]) soup.quad(at(k, t - 0.009, -0.09), at(k + 1, t - 0.009, -0.09), at(k + 1, t + 0.009, -0.09), at(k, t + 0.009, -0.09), GRID);
+      on(MAT.METAL); soup.quad(at(k, 1, -0.1), at(k + 1, 1, -0.1), at(k + 1, 1, 0.02), at(k, 1, 0.02), [0.10, 0.17, 0.36]);
+      if (k) { const w = 0.035 / PANEL_OUT, edge = (t, s) => { const p = at(k, t, -0.09), a = Math.atan2(p[2] - MIDDLE[1], p[0] - MIDDLE[0]) + s * w; return polar(radial(t), a, p[1]); }; on(MAT.PAINT); soup.quad(edge(0, -1), edge(0, 1), edge(1, 1), edge(1, -1), GRID); }
+    }
+    // the beam between two vaults
+    const a = i * STEP, beam = (r, s, dy) => polar(r, a + (s * 0.07) / r, EAVE + 0.45 + ((r - PANEL_IN) / (PANEL_OUT - PANEL_IN)) * 0.45 + dy);
+    for (const s of [-1, 1]) soup.quad(beam(30.6, s, -0.3), beam(35.5, s, -0.14), beam(35.5, s, 0.12), beam(30.6, s, 0.12), STEEL);
+    soup.quad(beam(30.6, -1, -0.3), beam(30.6, 1, -0.3), beam(35.5, 1, -0.14), beam(35.5, -1, -0.14), shade(STEEL, 0.8)); soup.quad(beam(30.6, -1, 0.12), beam(30.6, 1, 0.12), beam(35.5, 1, 0.12), beam(35.5, -1, 0.12), WHITE);
   }
-}
 
-/** White mullions: two per facet, a thin quad from y0 to y1 standing a little out of the glass. */
-function mullions(soup, cx, cz, r, y0, y1, perFacet = 2) {
-  const n = SIDES * perFacet;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU, da = 0.012;
-    const p = (rr, aa, y) => [cx + Math.cos(aa) * rr, y, cz + Math.sin(aa) * rr];
-    soup.quad(p(r + 0.12, a - da, y0), p(r + 0.12, a + da, y0), p(r + 0.12, a + da, y1), p(r + 0.12, a - da, y1), MULLION);
-  }
-}
+  /* ---------------------------------------------------------------- the roof: two flat steps, a round skylight, three glazed wedges */
+  on(MAT.ROOF);
+  ring(GLASS_R + 0.1, ROOF_Y, 20.5, ROOF_Y + 0.5, ROOF); ring(20.5, ROOF_Y + 0.5, 20.5, ROOF_Y + 0.9, shade(ROOF, 0.6)); ring(20.5, ROOF_Y + 0.9, 13.3, ROOF_Y + 1.2, shade(ROOF, 1.04)); ring(13.3, ROOF_Y + 1.2, 13.3, ROOF_Y + 1.6, shade(ROOF, 0.6));
+  ring(13.3, ROOF_Y + 1.6, 5.7, ROOF_Y + 1.9, ROOF);
+  on(MAT.METAL);
+  for (let i = 0; i < BAYS; i += 4) soup.tri(polar(0, 0, ROOF_Y + 2.5), polar(5.7, i * STEP, ROOF_Y + 1.9), polar(5.7, (i + 4) * STEP, ROOF_Y + 1.9), SOLAR);
+  for (const [from, to] of [[27, 31], [37, 42], [15, 20]]) for (let i = from; i < to; i++) soup.quad(polar(20.2, i * STEP, ROOF_Y + 0.98), polar(20.2, (i + 0.9) * STEP, ROOF_Y + 0.98), polar(14, (i + 0.9) * STEP, ROOF_Y + 1.25), polar(14, i * STEP, ROOF_Y + 1.25), SOLAR);
 
-/** A word in stacked letters on the glass at angle `a` (the vertical FORUM of the photo): one letter above the other, facing out. */
-function stackedWord(soup, cx, cz, r, a, y0, word, cap) {
-  const nx = Math.cos(a), nz = Math.sin(a);
-  const x = cx + nx * (r + 0.16), z = cz + nz * (r + 0.16);
-  [...word].forEach((ch, k) => drawText(soup, ch, { x, z, dir: [nz, -nx], normal: [nx, nz], y: y0 - k * cap * 1.5, cap, out: 0, color: LETTER, align: 'center', weight: 0.2 }));
-}
-
-/** The canopy: a ring of faceted petals that rise to a tip, white ribs along the valleys.  Petal i is centred on the angle a_i. */
-function petals(soup, cx, cz, rWall, yEdge) {
-  const reach = 4.8, valley = 2.6, rise = 1.6;
-  const at = (rr, a, y) => [cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr];
-  const half = Math.PI / PETALS;
-  for (let i = 0; i < PETALS; i++) {
-    const a = (i / PETALS) * TAU;
-    const innerL = at(rWall, a - half, yEdge), innerR = at(rWall, a + half, yEdge);
-    const valL = at(rWall + valley, a - half, yEdge + rise * 0.4), valR = at(rWall + valley, a + half, yEdge + rise * 0.4);
-    const tip = at(rWall + reach, a, yEdge + rise);
-    const mid = at(rWall + valley * 0.6, a, yEdge + rise * 0.45);
-    const dark = i % 2 ? PETAL_DARK : PETAL_LIGHT, light = i % 2 ? PETAL_LIGHT : PETAL_DARK;
-    soup.tri(innerL, valL, mid, paint(dark, i, 0.05));
-    soup.tri(innerL, mid, innerR, paint(light, i + 9, 0.05));
-    soup.tri(innerR, mid, valR, paint(dark, i + 3, 0.05));
-    soup.tri(valL, tip, mid, paint(light, i + 5, 0.05));
-    soup.tri(valR, mid, tip, paint(dark, i + 7, 0.05));
-    // the white rib along the valley to the next petal
-    const next = at(rWall + valley, a + half, yEdge + rise * 0.4);
-    soup.quad(at(rWall, a + half, yEdge + 0.05), at(rWall, a + half, yEdge - 0.25), at(rWall + valley, a + half, yEdge + rise * 0.4 - 0.25), next, PETAL_RIB);
-    // the white edge under the tip
-    soup.tri(valR, tip, [tip[0], tip[1] - 0.5, tip[2]], PETAL_RIB);
-    soup.tri(valL, [tip[0], tip[1] - 0.5, tip[2]], tip, PETAL_RIB);
-  }
-}
-
-/** The Forum: `b` is the baked building (its first part is the footprint ring and the LiDAR roof height). */
-export function forum(soup, ground, b) {
-  const part = b.parts[0];
-  const { cx, cz, r } = circleOf(part.pts);
-  // the plaza on the north-west side stands about 4 m higher than the street on the south-east: the floors count from the plaza (the entrance level),
-  // the glass reaches down to the lowest ground on the other side
-  const around = Array.from({ length: 24 }, (_, i) => ground(cx + Math.cos((i / 24) * TAU) * r, cz + Math.sin((i / 24) * TAU) * r)).sort((a, b) => a - b);
-  const lowest = around[0], low = around[Math.floor(around.length * 0.8)];
-  const eave = part.top;                                   // the roof of the outer ring (LiDAR)
-  const rg = r - 0.6;                                      // the glass
-  const y1 = low + GF_HEIGHT, y2 = y1 + RIM_1 + STOREY, y3 = y2 + RIM_2;
-  // the ground floor: glass under the first rim, white mullions, entrance doors and the stacked name
-  glassStorey(soup, cx, cz, rg, lowest - SINK, y1, (i) => paint(GLASS_LOWER, i, 0.1));
-  mullions(soup, cx, cz, rg, lowest - 0.3, y1, 2);
-  slabRing(soup, cx, cz, rg, rg + RIM_OUT, y1, y1 + RIM_1, RIM, RIM_TOP);
-  for (const deg of [195, 225, 255, 285]) stackedWord(soup, cx, cz, rg, (deg * Math.PI) / 180, low + 4.5, 'FORUM', 0.5);
-  // the second storey, glazed, between the rims
-  glassStorey(soup, cx, cz, rg, y1 + RIM_1, y2, (i) => paint(GLASS_UPPER, i + 40, 0.1));
-  mullions(soup, cx, cz, rg, y1 + RIM_1, y2, 2);
-  slabRing(soup, cx, cz, rg, rg + RIM_OUT * 0.5, y2, y3, RIM, RIM_TOP);
-  // the top storeys: white roller blinds on the sunny (southern) side, glass elsewhere
-  const topY = eave - 1.0;
-  glassStorey(soup, cx, cz, rg, y3, topY, (i) => (i >= 20 && i < 34 ? paint(BLIND, i, 0.03) : paint(GLASS_UPPER, i + 80, 0.1)));
-  mullions(soup, cx, cz, rg, y3, topY, 1);
-  slabRing(soup, cx, cz, rg, rg + RIM_OUT * 0.6, topY, eave + 0.3, RIM, RIM_TOP);
-  petals(soup, cx, cz, rg + RIM_OUT * 0.6, eave + 0.3);
-  // the roofs: a flat outer ring (inside the petals), the inner ring, the drum with the oculus
-  const outerRing = r - 5;
-  discTop(soup, cx, cz, outerRing, eave, paint(ROOF, 1, 0.02));
-  const mid = eave + 2.2, drumTop = eave + 6.5;
-  bandRing(soup, cx, cz, outerRing, eave, mid, () => DRUM);
-  discTop(soup, cx, cz, outerRing, mid, paint(ROOF, 3, 0.02));
-  bandRing(soup, cx, cz, r * 0.36, mid, drumTop, () => DRUM);
-  discTop(soup, cx, cz, r * 0.36, drumTop, paint(ROOF, 5, 0.02));
-  discTop(soup, cx, cz, 3.4, drumTop + 0.06, OCULUS, 12);
-  for (let k = 0; k < 4; k++) {                              // the glazed wedges of the inner roof
-    const a = ((k + 0.5) / 4) * TAU, rr = r * 0.62;
-    soup.box(cx + Math.cos(a) * rr, mid, cz + Math.sin(a) * rr, 7, 0.5, 4, -a, paint(OCULUS, k, 0.05));
-  }
+  on(MAT.PAINT);
+  return edgeWalls(Array.from({ length: 24 }, (_, i) => { const p = polar(GLASS_R, i * 2 * STEP, 0); return [p[0], p[2]]; }), 0.15, 'campus-forum');
 }

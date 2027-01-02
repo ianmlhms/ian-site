@@ -152,6 +152,7 @@ def bake_buildings(lod2):
 PATH_WIDTH = {"footway": 2.4, "pedestrian": 3.0, "path": 1.9, "cycleway": 2.6}
 PATH_COLOR = [0.60, 0.58, 0.52]
 OPEN_YARD = (3644, 9912, 3830, 9991)          # the yard of the Lycée Aline Mayrisch is paved all over, no path is painted across it
+FORUM_SQUARE = Polygon([(3818, 9906.5), (3857, 9906.5), (3864, 9893.5), (3897, 9893.5), (3897, 9938), (3870, 9945), (3842, 9991), (3818, 9991)])       # the same for the square in front of the Forum
 
 
 def bake_paths(buildings, lod2):
@@ -165,7 +166,7 @@ def bake_paths(buildings, lod2):
     for r in json.load(open(os.path.join(REFS, "roads_campus.json"))):
         if r["kind"] not in PATH_WIDTH or r.get("layer", 0) != 0 or len(r["pts"]) < 2:
             continue
-        line = LineString(r["pts"]).intersection(campus).difference(solid)
+        line = LineString(r["pts"]).intersection(campus).difference(solid).difference(FORUM_SQUARE)
         parts = list(line.geoms) if line.geom_type == "MultiLineString" else [line]
         for seg in parts:
             if seg.geom_type != "LineString" or seg.length < 3:

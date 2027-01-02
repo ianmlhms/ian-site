@@ -4,7 +4,7 @@
  * real geometry that reads from the road: floor-slab edges and sills project from the wall, sun blinds are boxes, pilasters stand out,
  * and a darker strip under every overhang and beside every reveal is the painted shadow.  Pure (no THREE). */
 import { paint } from './landmark-soup.js';
-import { quad, ledge, pier, shelf, shade, hashUnit, gradientQuad, disc, transom } from './campus-kit.js';
+import { quad, glassQuad, ledge, pier, shelf, shade, hashUnit, gradientQuad, disc, transom } from './campus-kit.js';
 
 const GAP = 0.12;                                       // m: the mullion between two panes
 const OUT_1_PANEL = 0.05;                               // m: the spandrel band of the École de Commerce, behind its windows
@@ -15,10 +15,9 @@ const SHADOW_TOP = 0.62;                                // the glass under a hea
 /** The colour between a and b (t = 0 is a). */
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
-/** The glass of a window with its painted shadow: one gradient quad, dark under the head, clear at the sill (the recessed look for 2 triangles). */
+/** The glass of a window. */
 function recessedGlass(cell, s0, s1, y0, y1, glass, out = cell.out1) {
-  const base = paint(glass, cell.seed, 0.12);
-  gradientQuad(cell, s0, s1, y0, y1, out, shade(base, SHADOW_TOP), base);
+  glassQuad(cell, s0, s1, y0, y1, out, paint(glass, cell.seed, 0.12), cell.seed);
 }
 
 /** How far a sun blind is drawn in a bay (m), irregular like the real ones: groups of bays share a level. */
@@ -53,7 +52,7 @@ export const STYLES = {
       const { s0, s1, y0, y1 } = cell;
       if (isAttic(y0 - cell.base, p)) {                                                           // the blank cream band under the roof: a row of small square slit windows
         const sm = (s0 + s1) / 2, yc = y0 + (y1 - y0) * 0.62;
-        quad(cell, sm - 0.25, sm + 0.25, yc - 0.28, yc + 0.28, cell.out1, shade(p.glass, 0.5));
+        glassQuad(cell, sm - 0.25, sm + 0.25, yc - 0.28, yc + 0.28, cell.out1, p.glass, cell.seed);
         return;
       }
       const wy0 = y0 + p.sill, wy1 = Math.min(y1 - 0.55, y0 + p.sill + p.h);
@@ -86,7 +85,7 @@ export const STYLES = {
         quad(cell, sm - hw, sm + hw, wy0, wy1, cell.out1, paneColor);
         quad(cell, sm - hw, sm + hw, wy1 - 0.22, wy1, cell.out1 + 0.01, p.blindEdge);
       } else {
-        gradientQuad(cell, sm - hw, sm + hw, wy0, wy1, cell.out1, shade(paneColor, SHADOW_TOP), paneColor);
+        glassQuad(cell, sm - hw, sm + hw, wy0, wy1, cell.out1, paneColor, cell.seed);
       }
       quad(cell, sm - hw - 0.1, sm + hw + 0.1, wy0 - 0.14, wy0, cell.out2 + 0.03, p.sillColor || cell.run.wallColor);      // the sill: a lit band under the window
     },
@@ -146,8 +145,9 @@ export const STYLES = {
       const a = s0 + pil + 0.5, b = s1 - 0.5;
       quad(cell, a, b, wy0, wy1, cell.out2, p.frame);
       const blind = hashUnit(cell.seed) < 0.35;
-      const inner = blind ? [0.50, 0.52, 0.54] : paint(p.glass, cell.seed, 0.1);
-      gradientQuad(cell, a + 0.22, b - 0.22, wy0 + 0.22, wy1 - 0.22, cell.out2 + 0.04, shade(inner, SHADOW_TOP), inner);
+      const inside = [a + 0.22, b - 0.22, wy0 + 0.22, wy1 - 0.22, cell.out2 + 0.04];
+      if (blind) gradientQuad(cell, ...inside, shade([0.50, 0.52, 0.54], SHADOW_TOP), [0.50, 0.52, 0.54]);
+      else glassQuad(cell, ...inside, paint(p.glass, cell.seed, 0.1), cell.seed);
     },
   },
 
@@ -155,7 +155,7 @@ export const STYLES = {
   glass: {
     cell(cell, p) {
       const { s0, s1, y0, y1 } = cell;
-      quad(cell, s0 + 0.08, s1 - 0.08, y0 + 0.1, y1 - 0.1, cell.out1, paint(p.glass, cell.seed, 0.14));
+      glassQuad(cell, s0 + 0.08, s1 - 0.08, y0 + 0.1, y1 - 0.1, cell.out1, paint(p.glass, cell.seed, 0.14), cell.seed);
       quad(cell, s0 - 0.04, s0 + 0.06, y0, y1, cell.out2, p.mullion || [0.84, 0.85, 0.84]);
     },
     row(row, p) {
@@ -182,12 +182,12 @@ export const STYLES = {
         quad(cell, s0 + 0.06, s1 - 0.06, y0 + 0.02, y0 + p.spandrel, cell.out1, paint(p.dark, cell.seed, 0.05));
         g0 = y0 + p.spandrel;
       }
-      gradientQuad(cell, s0 + 0.06, s1 - 0.06, g0, y1 - 0.2, cell.out1, shade(glass, 1.3), shade(glass, 0.78));       // reflected sky: lighter at the top
+      glassQuad(cell, s0 + 0.06, s1 - 0.06, g0, y1 - 0.2, cell.out1, glass, cell.seed);
       pier(cell, s0 - 0.12, s0 + 0.12, y0, y1, 0.18, p.frameColor);                                  // the mullion
       if (hashUnit(cell.col * 5 + 3) < 0.28 && k >= 0) {                                              // a slim opening light with its own frame
         const sm = (s0 + s1) / 2;
         quad(cell, sm - 0.46, sm + 0.46, g0, y1 - 0.2, cell.out2 + 0.06, p.frameColor);
-        quad(cell, sm - 0.34, sm + 0.34, g0 + 0.12, y1 - 0.32, cell.out2 + 0.07, shade(glass, 1.2));
+        glassQuad(cell, sm - 0.34, sm + 0.34, g0 + 0.12, y1 - 0.32, cell.out2 + 0.07, glass, cell.seed + 1);
       }
     },
   },

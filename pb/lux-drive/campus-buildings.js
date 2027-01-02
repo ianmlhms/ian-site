@@ -5,7 +5,7 @@
  * every corner (never a floating floor); the facades (campus-facades.js) are windows, panels and piers in front of the wall; the
  * footprint of the whole building is the collision of the car.  Pure (no THREE): the Node harness builds the very same soup.
  * A building with `custom` (the Forum) has its own model (campus-custom.js) instead of the plain parts. */
-import { Soup, paint, triangulate } from './landmark-soup.js';
+import { MAT, Soup, paint, triangulate } from './landmark-soup.js';
 import { edgeWalls } from './landmark-util.js';
 import { wallRuns, boundsOfPoly } from './campus-walls.js';
 import { drawWall, drawCoping, drawFacade, planRun } from './campus-facades.js';
@@ -35,6 +35,7 @@ function drawRoof(soup, part) {
 
 /** One plain part: walls with facade, roof, roof extras. */
 function buildPart(soup, ground, part, all) {
+  soup.mat = { k: MAT.RENDER, plain: true };
   for (const bare of wallRuns(part, all)) {
     const run = planRun(bare, part, ground);
     // `northLift`: the render of a north face is brighter than its paint (the game's ambient light alone makes it far darker than in the photos)
@@ -43,13 +44,16 @@ function buildPart(soup, ground, part, all) {
     if (run.lowerY === null || run.s1 - run.s0 > 6) drawCoping(soup, run, part.top + PARAPET, part.coping || COPING_DEFAULT, part.fp.edge || null);
     drawFacade(soup, run, part, ground);
   }
+  soup.mat = { k: MAT.ROOF, plain: true };
   if (part.rf && part.rf.hip) {
     const { ridge, y } = hippedRoof(soup, part, part.rf.hip);
     drawRoof(soup, { ...part, pts: ridge, top: y });          // the flat top of the hip
   } else {
     drawRoof(soup, part);
   }
+  soup.mat = { k: MAT.METAL, plain: true };
   drawRoofExtras(soup, part);
+  soup.mat = MAT.PAINT;
 }
 
 /**
