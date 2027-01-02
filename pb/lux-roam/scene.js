@@ -7,6 +7,7 @@ import { yards } from './yards.js';
 import { fittings } from './fittings.js';
 import { grass } from './grass.js';
 import { street, island, pavedAt, pavedDepth } from './streets.js';
+import { isInnerCity } from './quarters.js';
 import { CONCRETE } from './decks.js';
 import { insidePoly } from './landmark-util.js';
 import { tunnels } from './tunnels.js';
@@ -175,9 +176,6 @@ export function landscape(scene, world, day) {
     if (mesh.material === material && pool.length < SPARE) pool.push(mesh.geometry);
     else discard(mesh);
   }
-  // The 250 m squares of the old town and the station quarter are paved, the railway land behind the station is not.
-  const isInnerCity = (x, z) =>
-    Math.hypot(x + 125 - 37300, z + 125 - 75010) < 660 || Math.hypot(x + 125 - 37400, z + 125 - 76000) < 330;
   // Rails, landmarks with their own ground and paving: no grass there.
   function bare(X, Z) {
     const i = Math.floor(X / 250),

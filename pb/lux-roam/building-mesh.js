@@ -261,7 +261,7 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
   const seed = hash01(b.id);
   // the style byte carries the kind of façade and the bit "there is a shop on the ground floor"
   const style = (b.style | 0) & 7;
-  const sty = [b.style | 0, Math.max(1, b.levels | 0)];
+  const sty = [(look?.style ?? b.style) | 0, Math.max(1, b.levels | 0)];
   // houses17: a house of the roof area gets the roof colour measured from its ACT photo (roof-data.js); the wall stays the palette's
   const wall = paint && paint.wall ? paint.wall : wallColour(style, seed, b.palette);
   const roof = paint && paint.roof ? paint.roof : roofColour(style, b.roof, seed, b.palette);
@@ -297,6 +297,8 @@ export function addBuilding(m, b, heightAt, landAt, drop = 0, paint = null, floo
       code[0] -= 256 * TRAIT.gable;
       Object.assign(top, { e, code, sty: look2 });
     }
+    // The wall above may stand further back: then the windows that reach over the end of this one are left out (town houses have no gate).
+    if (style === STYLE.town) code[3] = top && !carriesOn(b, frame, e) ? LEVEL + Math.round(100 * facadeH) : LEVEL;
     const foot = footOf(bottom, drop, floorAt);
     for (let k = 0; k + 1 < foot.length; k++) {
       const a = foot[k], b2 = foot[k + 1];
@@ -548,6 +550,16 @@ function gableWalls(b, { edges, eaveY, groundY, ref }) {
     if (Math.abs(at0 - at1) < 0.5) raised.set(i, { eave: Math.min(at0, at1) });
   }
   return found;
+}
+// Whether a measured roof goes up in the very plane of a wall.
+function carriesOn(b, { eaveY, groundY }, e) {
+  const dx = (e.bx - e.ax) / e.len,
+    dz = (e.bz - e.az) / e.len,
+    on = ([x, z, h]) => {
+      const u = (x - e.ax) * dx + (z - e.az) * dz;
+      return groundY + h > eaveY + 0.7 && u > -NEAR_CORNER && u < e.len + NEAR_CORNER && Math.abs((x - e.ax) * dz - (z - e.az) * dx) < NEAR_CORNER;
+    };
+  return b.planes.some((ring) => ring.some((p, i) => on(p) && on(ring[(i + 1) % ring.length])));
 }
 // The two ends of the longest edge at the top of a measured roof.
 function ridgeOf(b, groundY) {

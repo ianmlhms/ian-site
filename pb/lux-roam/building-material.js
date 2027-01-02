@@ -238,6 +238,7 @@ const FRAGMENT = `
           float present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), 0.97);
           float hasRow = step(0.0, row) * step(row, floors - 0.999) * step(0.3, v) * (1.0 - shopFloor) * present;
           if (upper) hasRow *= step((vFront.z - 1000.0) / 100.0 + 0.1, row * fh + 0.5);                  // no window cut by the roof below it
+          else if (vFront.w > 1060.0) hasRow *= step(row * fh + 0.5 + winH, (vFront.w - 1000.0) / 100.0 + 0.1);      // nor by the end of the wall
           float inner = step(fx, 0.5) * step(0.0, wy) * step(wy, winH);
           float surround = step(fx, 0.66) * step(-0.16, wy) * step(wy, winH + 0.22) * (1.0 - inner);
           float lintel = step(winH, wy) * step(wy, winH + 0.22) * step(fx, 0.72);
@@ -316,7 +317,7 @@ const FRAGMENT = `
           float isGate = step(abs(fi - gateBay), 0.5) * (1.0 - shopFloor);
           float dv = v - max(0.0, (vFront.z - 1000.0) / 100.0), gv = v - (vFront.w - 1000.0) / 100.0;
           // The windows of a block of flats stand in columns.
-          float fx = abs(dx), present = flats ? step(h2(vec2(fi + floor(len * 7.0), seed * 17.0)), len > 7.0 ? 1.0 : 0.7) : step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
+          float fx = abs(dx), present = flats ? step(h2(vec2(fi + floor(len * 7.0), seed * 17.0)), len > 3.6 ? 1.0 : 0.7) : step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
           float ww = min(old ? 0.47 : (flats ? 0.62 : 0.5) + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : flats ? 0.70 : 0.62;
           float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), over = (vFront.z - 1000.0) / 100.0;
           if (upper) vc = max(vc, over + wh + 0.35);                    // clear of the roof below it

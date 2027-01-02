@@ -1,12 +1,14 @@
 // The side of a house that looks at its street, with the place of the door and
 // of the garage. The walls (building-mesh.js) and the yards (yards.js) share it.
-import { hash01 } from './quarters.js';
+import { hash01, isInnerCity } from './quarters.js';
+import { pavedAt } from './streets.js';
 import { STYLE } from './building-style.js';
 const BAY = 2.9, // m of wall for a window or a door
   REACH = 34, // m from the middle of a house to its street
   SERVICE = 9,
   BEHIND_SERVICE = 9, // m: a yard road only counts if the street is much further
-  FACING = 0.6;
+  FACING = 0.6,
+  GARDEN = [3, 24]; // m of lawn from the house to the footway: a tall house this far back has a garden in front, no shop
 export const TRAIT = Object.freeze({ front: 1, old: 2, barn: 4, garage: 8, gable: 16, upper: 32 });
 export const bays = (len) => (len < 1.7 ? 0 : Math.max(1, Math.floor(len / BAY)));
 
@@ -28,6 +30,38 @@ function streetOf(world, x, z) {
     }
   }
   return best;
+}
+
+export const footway = (e) => (e.flags & 3 ? (e.kind <= 4 ? 1.85 : 1.43) + 0.75 : 0.7);
+// The garden of a tall house keeps the width of a footway from a main road, even where no footway is mapped: a car on the shoulder needs it.
+const MAIN_FOOTWAY = { kind: 4, flags: 1 };
+export const gardenEdge = (f, e) => footway(f.tall && e.kind <= 4 ? MAIN_FOOTWAY : e);
+// From the front of the house to the line behind the footway.
+export function depthAt(world, f, u) {
+  let v = 0;
+  for (let k = 0; k < 14; k++) {
+    const q = world.near(...before(f, u, v)),
+      room = q ? q.dist - q.e.w - gardenEdge(f, q.e) : 10;
+    if (room < 0.1) return v + room;
+    v += Math.min(10, room);
+    if (v > GARDEN[1]) return Infinity;
+  }
+  return v;
+}
+/** The style of a house with `depth` metres of lawn in front: a tall one far enough back has a garden and a door instead of a shop. */
+export function setBack(style, depth) {
+  const kind = style & 7,
+    garden = (kind === STYLE.town || kind === STYLE.apartment) && depth >= GARDEN[0] && depth <= GARDEN[1];
+  return { garden, style: garden ? kind : style };
+}
+// Metres of lawn between the middle of a front and its footway, 0 where the ground is paved.
+function lawnBefore(world, f) {
+  if (!f?.road || f.len < 4.5) return 0;
+  const depth = depthAt(world, f, f.len / 2);
+  if (!(depth >= GARDEN[0] && depth <= GARDEN[1])) return 0;
+  const [x, z] = before(f, f.len / 2, depth / 2),
+    [i, j] = [Math.floor(x / 250), Math.floor(z / 250)];
+  return isInnerCity(i * 250, j * 250) || pavedAt(world.streets.get(i * 4096 + j), x, z) ? 0 : depth;
 }
 
 const OLD_SHARE = 0.68; // of the village houses, with stone frames and shutters
@@ -71,9 +105,9 @@ export function frontOf(b, world) {
       barn = house && old && side.len > 13 && b.eave > 4.2 && pick < 0.6,
       garage = house && !old && cells >= 3 && pick < 0.7;
     const door = cells < 2 ? 0 : barn || garage ? (last ? Math.floor((cells - 1) / 2) : Math.ceil(cells / 2)) : Math.floor(cells / 2);
-    front = { ...side, road, cells, door, gate: barn || garage ? last : -1, barn, garage };
+    front = { ...side, road, cells, door, gate: barn || garage ? last : -1, barn, garage, tall: style === STYLE.town };
   }
-  const result = { old, front };
+  const result = { old, front, ...setBack(b.style, style === STYLE.town || style === STYLE.apartment ? lawnBefore(world, front) : 0) };
   known.set(b, result);
   return result;
 }

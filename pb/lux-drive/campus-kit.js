@@ -4,6 +4,7 @@
  * The layers in front of a wall are OUT_1 (the first) and OUT_2 (the second); they are further apart than the landmarks' 4 cm because the
  * campus is seen from 200 m away, where a 4 cm gap z-fights.  Pure (no THREE). */
 import { panel } from './landmark-facade.js';
+import { MAT } from './landmark-soup.js';
 
 export const SINK = 1.0;                    // m: walls go this far under the ground (the ground is a carved lattice: no cracks)
 export const OUT_1 = 0.07;
@@ -12,6 +13,14 @@ export const MIN_VISIBLE = 1.3;             // m: a row with less wall above the
 
 /** A coloured quad flush in front of the wall (s0..s1 along, y0..y1 up) at `out`. */
 export const quad = (ctx, s0, s1, y0, y1, out, color) => panel(ctx.soup, ctx.f, s0, s1, y0, y1, out, color);
+
+/** A pane of real glass in front of the wall: it mirrors the sky and there is a room behind it. */
+export function glassQuad(ctx, s0, s1, y0, y1, out, color, seed = 0) {
+  const { soup } = ctx, before = soup.mat;
+  soup.mat = { k: MAT.GLASS, floor: y0 - 0.9, ceil: y1 + 0.3, seed: 128 + Math.floor(hashUnit(seed) * 70) };
+  quad(ctx, s0, s1, y0, y1, out, [color[0] + (1 - color[0]) * 0.22, color[1] + (1 - color[1]) * 0.22, color[2] + (1 - color[2]) * 0.22]);       // the colours were mixed for painted glass
+  soup.mat = before;
+}
 
 /** A projecting ledge on the wall (s0..s1, y0..y1) `depth` deep: its front and its top face only (4 triangles): the underside and the ends are
  * seen so rarely, and so thinly, that the triangles are better spent on more windows.  `topColor` lights the upper face. */

@@ -6,6 +6,7 @@ const CELL = 1, // m
   REACH = 3, // m: what stands further away gives no shade
   FAR = 30, // m: what a side of a face sees when it is not inside a wall
   OFF = 0.03, // m in front of the face
+  PLAIN_SKY = 225,
   INWARD = 0.12; // from a corner towards the middle of its face, so that the corner is not inside its neighbour
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
@@ -85,6 +86,7 @@ export function surfaceBytes(soup) {
       out.set([MAT.WINDOW, mat.seed, ...t.map(([x, y, z]) => (Math.hypot(x - mat.left[0], z - mat.left[1]) > 0.01) + 2 * (y > mat.base + 0.01))], o);
       return;
     }
+    if (mat.plain) return void out.set([mat.k, n % 251, PLAIN_SKY, PLAIN_SKY, PLAIN_SKY], o);      // the plain buildings have their shadows painted on
     const raw = cross(sub(t[1], t[0]), sub(t[2], t[0])),
       size = Math.hypot(...raw) || 1,
       normal = raw.map((v) => v / size),

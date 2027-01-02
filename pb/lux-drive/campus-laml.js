@@ -5,6 +5,7 @@
 import { paint, MAT } from './landmark-soup.js';
 import { drawText } from './campus-text.js';
 import { hashUnit, shade } from './campus-kit.js';
+import { street, STREET } from './campus-street.js';
 import { tools, ALU, CONCRETE, DARK_GLASS, FRAME, GLASS, JOINT, MULLION, STEEL } from './campus-tools.js';
 
 const X0 = 3653.8, X1 = 3823.6, Z0 = 9966.5, Z1 = 9991.7;
@@ -16,7 +17,9 @@ const MID = [278.0, 280.6], HIGH = [281.45, 283.8], PORCH_TOP = 280.35;
 export const COURT_PIT = [X1 - 164.9, Z0 - 14.1, X1 - 4.2, Z0 + 0.1];
 export const YARD_LEVEL = YARD + 0.08;
 /** The way behind the concrete wall along the street side [x0, z0, x1, z1]. */
-export const TERRACE = [X0 + 19.7, Z1, X0 + 154.8, Z1 + 6.5];
+export const TERRACE = [X0 - 4, Z1, X0 + 154.8, Z1 + 6.5];
+/** The street in front of it [x0, z0, x1, z1]: no grass, trees or parked cars on the road. */
+export const STREET_STRIP = [X0 + STREET[0], Z1 + 6.5, X0 + STREET[1], Z1 + 17.4];
 // across the court, metres in front of the yard side
 const EDGE = 14.15;                         // the railing at the edge of the yard
 const BANK = [13.9, 11.3];                  // the ivy bank under it
@@ -26,6 +29,7 @@ const BRIDGES = [31.35, 75.9, 138.3];
 const BRIDGE_W = 3.85;
 const BOX = [98.9, 115.2];                  // the newer part
 const BOX_N = 9.0, BOX_S = 3.3;
+const LEAN = 1.6;                           // the ends of the dark box lean out on the street side: below it is this much shorter
 const PORCH_DEEP = 3.6, ARCADE_DEEP = 1.9;
 // the columns of the top storey, and the pillars below
 const COLUMNS = [11.85, 19.55, 27.3, 35.0, 42.75, 50.5, 56.2, 64.0, 71.8, 79.5, 87.2, 95.0, 118.3, 126.2, 133.95, 141.7, 149.5, 157.3];
@@ -270,12 +274,12 @@ export function laml(soup) {
     for (let k = 0; k < 9; k++) { const s = a + 0.9 + ((b - a - 1.8) * k) / 8; block(N, s - 0.2, s + 0.2, YARD - 0.1, YARD + 0.42, EDGE + 0.7, EDGE + 1.1, CONCRETE, 'u'); }
     darkBox(N, a, b, bottom, top, 0, BOX_N);
     const u = LEN - b, v = LEN - a;
-    darkBox(S, u, v, 275.6, top, 0, BOX_S);
+    darkBox(S, u, v, 275.6, top, 0, BOX_S, LEAN);
     // under the dark box on the street side: white, with louvres in front of the windows
     on(MAT.RENDER);
-    const holes = [0, 1, 2, 3].map((k) => [u + 1.5 + k * 3.6, u + 4.0 + k * 3.6, 271.6, 274.9]);
-    wall(S, u, v, 269.5, 275.6, holes, WHITE, [], 1.9);
-    for (const s of [u, v]) cheek(S, s, 0, 1.9, 269.5, 275.6, WHITE);
+    const holes = [0, 1, 2, 3].map((k) => [u + 2.25 + k * 3.3, u + 4.55 + k * 3.3, 271.6, 274.9]);
+    wall(S, u + LEAN, v - LEAN, 269.5, 275.6, holes, WHITE, [], 1.9);
+    for (const s of [u + LEAN, v - LEAN]) cheek(S, s, 0, 1.9, 269.5, 275.6, WHITE);
     for (const [p, q, y0, y1] of holes) {
       on({ k: MAT.GLASS, floor: y0 - 1, ceil: y1 + 0.3, seed: 180 }); face(S, p, q, y0, y1, 1.6, GLASS);
       on(MAT.METAL);
@@ -284,22 +288,26 @@ export function laml(soup) {
     }
   }
 
-  /** A box clad in dark metal sheets with a band of windows behind slats. */
-  function darkBox(f, a, b, y0, y1, o0, o1) {
+  /** A box clad in dark metal sheets with a band of windows behind slats.  With `lean` its ends lean out: the bottom is that much shorter on both sides. */
+  function darkBox(f, a, b, y0, y1, o0, o1, lean = 0) {
     const band = [y0 + (y1 - y0) * 0.42, y0 + (y1 - y0) * 0.74], n = 5, w = (b - a) / n;
-    on(MAT.PAINT); face(f, a, b, y0, y1, o1 - 0.06, JOINT);
-    for (const s of [a, b]) cheek(f, s + (s === a ? 0.06 : -0.06), o0, o1, y0, y1, JOINT);
+    const inset = (y) => lean * Math.max(0, 1 - (y - y0) / (y1 - y0));
+    const at = (s, y) => a + inset(y) + ((s - a) * (b - a - 2 * inset(y))) / (b - a);          // a place along the box, squeezed between its leaning ends
+    const sheet = (s0, s1, p, q, o, c) => soup.quad(f.at(at(s0, p), p, o), f.at(at(s1, p), p, o), f.at(at(s1, q), q, o), f.at(at(s0, q), q, o), c);
+    const side = (s, d, u0, u1, p, q, c) => soup.quad(f.at(at(s, p) + d, p, u0), f.at(at(s, p) + d, p, u1), f.at(at(s, q) + d, q, u1), f.at(at(s, q) + d, q, u0), c);
+    on(MAT.PAINT); sheet(a, b, y0, y1, o1 - 0.06, JOINT);
+    for (const s of [a, b]) side(s, s === a ? 0.06 : -0.06, o0, o1, y0, y1, JOINT);
     on(MAT.METAL);
     for (const [p, q] of [[y0, (y0 + band[0]) / 2], [(y0 + band[0]) / 2, band[0]], [band[1], y1]]) {
-      for (let k = 0; k < n; k++) face(f, a + k * w + 0.015, a + (k + 1) * w - 0.015, p + 0.015, q - 0.015, o1, paint(BLACK_BOX, k * 3 + Math.round(p), 0.05));
+      for (let k = 0; k < n; k++) sheet(a + k * w + 0.015, a + (k + 1) * w - 0.015, p + 0.015, q - 0.015, o1, paint(BLACK_BOX, k * 3 + Math.round(p), 0.05));
     }
-    for (const s of [a, b]) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) cheek(f, s, o0 + ((o1 - o0) * j) / 3 + 0.015, o0 + ((o1 - o0) * (j + 1)) / 3 - 0.015, y0 + ((y1 - y0) * k) / 3 + 0.015, y0 + ((y1 - y0) * (k + 1)) / 3 - 0.015, paint(BLACK_BOX, j + k * 5, 0.05));
-    flat(f, a, b, o0, o1, y0, shade(BLACK_BOX, 1.2));
-    for (const [s0, s1] of [[a, a + 0.9], [b - 0.9, b]]) face(f, s0, s1, ...band, o1, BLACK_BOX);
+    for (const s of [a, b]) for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) side(s, 0, o0 + ((o1 - o0) * j) / 3 + 0.015, o0 + ((o1 - o0) * (j + 1)) / 3 - 0.015, y0 + ((y1 - y0) * k) / 3 + 0.015, y0 + ((y1 - y0) * (k + 1)) / 3 - 0.015, paint(BLACK_BOX, j + k * 5, 0.05));
+    flat(f, a + lean, b - lean, o0, o1, y0, shade(BLACK_BOX, 1.2));
+    for (const [s0, s1] of [[a, a + 0.9], [b - 0.9, b]]) sheet(s0, s1, ...band, o1, BLACK_BOX);
     on({ k: MAT.GLASS, floor: band[0] - 1, ceil: band[1] + 0.5, seed: 190 });
-    for (let k = 0; k < n; k++) { const s0 = a + 0.9 + ((b - a - 1.8) * k) / n; face(f, s0, s0 + (b - a - 1.8) / n, ...band, o1 - 0.05, DARK_GLASS); }
+    for (let k = 0; k < n; k++) { const s0 = a + 0.9 + ((b - a - 1.8) * k) / n; sheet(s0, s0 + (b - a - 1.8) / n, ...band, o1 - 0.05, DARK_GLASS); }
     on(MAT.METAL);
-    for (let y = band[0] + 0.1; y < band[1]; y += 0.19) block(f, a + 0.9, b - 0.9, y, y + 0.045, o1 - 0.02, o1 + 0.05, shade(BLACK_BOX, 1.5), 'blr');
+    for (let y = band[0] + 0.1; y < band[1]; y += 0.19) block(f, at(a + 0.9, y), at(b - 0.9, y), y, y + 0.045, o1 - 0.02, o1 + 0.05, shade(BLACK_BOX, 1.5), 'blr');
     on(MAT.ROOF); flat(f, a, b, o0, o1, y1, [0.56, 0.60, 0.64]);
     on(MAT.METAL); block(f, a - 0.03, b + 0.03, y1 - 0.05, y1 + 0.12, o1 - 0.1, o1 + 0.03, shade(BLACK_BOX, 1.3), 'b');
     for (const s of [a, b]) block(f, s - 0.05, s + 0.05, y1 - 0.05, y1 + 0.12, o0, o1, shade(BLACK_BOX, 1.3), 'bu');
@@ -313,7 +321,7 @@ export function laml(soup) {
     const columns = []; for (let s = 4.3; s < LEN - 4; s += 7.68) columns.push(Math.round(s * 100) / 100);
     const end = columns.at(-1);
     on(MAT.RENDER);
-    wall(S, 0, LEN, COURT - 1, TOP, [[4.3, end, ...HIGH], [54.5, 70.9, 269, HIGH[0]], [105.6, 108.3, COURT, HIGH[0]], ...tall.map(([a, b]) => [a + 0.3, b - 0.2, 271, HIGH[0] - 0.4])], WHITE, near);
+    wall(S, 0, LEN, COURT - 1, TOP, [[4.3, end, ...HIGH], [56.1, 69.3, 269, HIGH[0]], [105.6, 108.3, COURT, HIGH[0]], ...tall.map(([a, b]) => [a + 0.3, b - 0.2, 271, HIGH[0] - 0.4])], WHITE, near);
     on(MAT.RENDER); face(S, 105.6, 108.3, COURT - 1, HIGH[0], 0.12, [0.93, 0.68, 0.20]);          // the yellow strip
     for (const s of [105.6, 108.3]) cheek(S, s, 0, 0.12, COURT, HIGH[0], [0.93, 0.68, 0.20]);
     flat(S, 105.6, 108.3, 0, 0.12, HIGH[0], [0.93, 0.68, 0.20]);
@@ -324,26 +332,7 @@ export function laml(soup) {
     stop(S, 0, 0, LEN, 0, COURT - 4, TOP, 0.3);
     stop(S, 54.5, BOX_S, 70.9, BOX_S, COURT - 4, TOP, 0.1);
   }
-  // The way along the street side lies behind a concrete wall with round openings, for the car park below (photo 103).
-  {
-    const O = 5.7, low = 265.2, rim = 270.95, holes = [268.9, 269.75], from = TERRACE[0] - X0, to = TERRACE[2] - X0, LONG = to - from;
-    on(MAT.PAVING); flat(S, from, to, 0, O, COURT + 0.06, SETTS);
-    on(MAT.CONCRETE);
-    for (let k = 0; k < 18; k++) {
-      const s0 = from + (LONG * k) / 18, s1 = from + (LONG * (k + 1)) / 18;
-      face(S, s0, s1, low, rim - 1.25, O, [0.50, 0.50, 0.49]);
-      face(S, s0 + 0.01, s1 - 0.01, rim - 1.2, rim, O + 0.06, [0.60, 0.61, 0.62]);
-      flat(S, s0, s1, O - 0.2, O + 0.06, rim, CONCRETE); face(S, s0, s1, COURT, rim, O - 0.2, CONCRETE);
-    }
-    flat(S, from, to, O - 0.1, O + 0.06, rim - 1.2, JOINT);
-    for (const s of [from, to]) { block(S, s - 0.12, s + 0.12, low, rim, 0, O + 0.06, CONCRETE, 'bu'); stop(S, s, 0, s, O, COURT - 6, rim, 0.12); }
-    on(MAT.PAINT);
-    for (let s = from + 2.2; s < to - 1; s += 2.58) for (const y of holes) {
-      const ring = Array.from({ length: 10 }, (_, i) => S.at(s + Math.cos((i / 10) * Math.PI * 2) * 0.13, y - 0.6 + Math.sin((i / 10) * Math.PI * 2) * 0.13, O + 0.012));
-      for (let i = 1; i < 9; i++) soup.tri(ring[0], ring[i], ring[i + 1], [0.07, 0.07, 0.08]);
-    }
-    stop(S, from, O, to, O, COURT - 6, rim, 0.12);
-  }
+  street(soup, { on, face, flat, cheek, block, wall }, stop, S, { court: COURT, rim: 270.95, from: TERRACE[0] - X0, to: TERRACE[2] - X0 });
   /* ------------------------------------------------------------------------------------------ the two ends */
   for (const f of [E, W]) {
     const m = f === E ? 11.2 : 18.5, win = [m, m + 3.4], low = f === E ? [DEEP - 7.9, DEEP] : null;

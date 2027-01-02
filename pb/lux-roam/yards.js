@@ -1,7 +1,7 @@
 // What stands between a village house and its street: hedge, wall or fence with
 // gaps for the door and the drive, paving, a parked car, shrubs and flowers.
 // Everything is worked out from the real house and the real road.
-import { before, frontOf } from './fronts.js';
+import { before, depthAt, footway, frontOf, gardenEdge } from './fronts.js';
 import { STYLE } from './building-style.js';
 import { insidePoly } from './landmark-util.js';
 import { SPEC, mulberry } from './motor-pool.js';
@@ -23,7 +23,6 @@ const HEDGES = [0x4f7a41, 0x5b8447, 0x456f43, 0x6b8a48],
   LIDS = [0x2c5f9e, 0x3f7a42, 0x7a4f32, 0x2d2f31];
 export const KIND = Object.freeze({ plain: 0, leaves: 10, flowers: 8, masonry: 9 });
 const channels = (tint) => [tint >> 16, (tint >> 8) & 255, tint & 255];
-const footway = (e) => (e.flags & 3 ? (e.kind <= 4 ? 1.85 : 1.43) + 0.75 : 0.7);
 
 // Four corners in one colour, darker at the first two. A garden has hundreds of
 // these, so nothing here may leave an object behind.
@@ -101,19 +100,6 @@ function crosses(ax, az, bx, bz, [cx, cz, dx, dz]) {
     sideOf(cx, cz, dx, dz, ax, az) * sideOf(cx, cz, dx, dz, bx, bz) < 0
   );
 }
-// From the front of the house to the line behind the footway.
-function depthAt(world, f, u) {
-  let v = 0;
-  for (let k = 0; k < 14; k++) {
-    const q = world.near(...before(f, u, v)),
-      room = q ? q.dist - q.e.w - footway(q.e) : 10;
-    if (room < 0.1) return v + room;
-    v += Math.min(10, room);
-    if (v > REACH) return Infinity;
-  }
-  return v;
-}
-
 export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bushes, points, spruces, surveyed }) {
   const older = walls.length,
     cars = [],
@@ -137,8 +123,10 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
   halls.forEach(hall);
   for (const house of houses) {
     const { b } = house;
-    if ((b.style & 7) > STYLE.apartment || b.style & 8 || b.eave < 2.3) continue;
-    const { front: f, old } = frontOf(b, world);
+    if (b.eave < 2.3 || ((b.style & 7) > STYLE.apartment && (b.style & 7) !== STYLE.town)) continue;
+    const { front: f, old, garden, style } = frontOf(b, world);
+    if (!garden && (style & 7) === STYLE.town) continue;
+    if (style & 8) continue;
     if (!f?.road || f.len < 4.5) continue;
     const [mx, mz] = before(f, f.len / 2, 0);
     if (mx < x || mx >= x + 250 || mz < z || mz >= z + 250) continue;
@@ -316,7 +304,7 @@ export function yards(batch, world, x, z, houses, trunks, keepClear, { walls, bu
     }
     function offRoad(px, pz, gap = -0.25) {
       const q = world.near(px, pz);
-      return !q || q.dist > q.e.w + footway(q.e) + gap;
+      return !q || q.dist > q.e.w + gardenEdge(f, q.e) + gap;
     }
     // Draw the pieces that cross nothing.
     function fence(row, look) {

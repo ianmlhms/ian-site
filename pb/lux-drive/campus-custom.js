@@ -3,5 +3,6 @@
 import { forum } from './campus-forum.js';
 import { laml } from './campus-laml.js';
 import { lmrl } from './campus-lmrl.js';
+import { pool } from './campus-pool.js';
 
-export const CUSTOM = { forum, laml, lmrl };
+export const CUSTOM = { forum, laml, lmrl, pool };
