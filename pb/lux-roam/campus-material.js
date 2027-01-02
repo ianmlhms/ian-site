@@ -29,11 +29,11 @@ const FRAGMENT = `
     return (1.0 - smoothstep(wide, wide + w, d)) * min(1.0, wide * 2.0 / max(w, 1e-4));
   }
   vec3 skyAt(vec3 R, float low){
-    vec3 sky = mix(uSkyHorizon, uSkyTop, pow(max(R.y, 0.0), 0.55));
+    vec3 sky = mix(uSkyHorizon, uSkyTop, pow(max(R.y, 0.0), 0.32));      // glass takes the glare of the horizon away
     vec2 q = R.xz / (abs(R.y) + 0.35);
     float cloud = texture2D(uNoise, q * 0.11 + 0.3).r * 0.65 + texture2D(uNoise, q * 0.34).g * 0.35;
     sky = mix(sky, mix(sky, vec3(1.0, 0.99, 0.97) * max(max(sky.r, sky.g), sky.b) * 1.06, 0.75), smoothstep(0.46, 0.66, cloud) * (1.0 - uNight));
-    vec3 town = mix(vec3(0.34, 0.37, 0.33), vec3(0.50, 0.48, 0.45), low) * uDay;      // trees, houses and the yard
+    vec3 town = mix(vec3(0.36, 0.43, 0.27), vec3(0.62, 0.59, 0.53), smoothstep(0.02, -0.10, R.y) * (0.5 + 0.5 * low)) * uDay;      // trees, houses and the yard
     return mix(sky, town, smoothstep(0.10, -0.02, R.y + 0.10 * (texture2D(uNoise, q * 0.9).b - 0.5)));
   }
   vec3 pane(vec3 N, vec3 look, vec2 uv, out float glow){
@@ -107,12 +107,12 @@ const FRAGMENT = `
       vec3 R2 = R; R2.xz += 0.02 * (h1(vKind.y) - 0.5);      // no two panes hang quite alike
       vec3 room = pane(N, look, uv, glow);
       float clear = dot(vC, vec3(0.33));                     // dark panes let more of the room through
-      float mirror = clamp(mix(0.20, 0.52, smoothstep(0.35, 0.75, clear)) + 0.6 * grazing, 0.0, 0.92) * (1.0 - 0.75 * glow * uNight);
+      float mirror = clamp(mix(0.36, 0.72, smoothstep(0.40, 0.70, clear)) + 0.6 * grazing, 0.0, 0.92) * (1.0 - 0.75 * glow * uNight);
       col = mix(room * mix(vec3(1.0), vC * 1.35, 0.5), skyAt(R2, broad) * mix(vec3(1.0), vC * 1.35, 0.35), mirror);
       col = grade(col) + uSunColor * pow(max(0.0, dot(R, uSunDir)), 400.0) * 0.5 * sunShadow(P, N);
       col += vC * lampLight(P, N) * 0.25;
     } else {
-      float shade = (1.95 - 0.75 * uNight - 0.35 * uRain) * mix(0.28, 1.0, open);
+      float shade = (2.5 - 1.3 * uNight - 0.8 * uRain) * mix(0.28, 1.0, open);
       float coat = snowCover(N, P) * smoothstep(0.35, 0.75, open);
       c = mix(c * (1.0 - (level ? 0.34 : 0.14) * uWet * open), SNOW, coat);
       // Under a ledge comes light from the walls and the paving around, not only the brown of the ground.

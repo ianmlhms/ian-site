@@ -512,8 +512,8 @@ export function laml(soup) {
     const k = (i) => hashUnit(seed * 11 + i), turn = (a, q, h) => [x + Math.cos(a) * q, y + h, z + Math.sin(a) * q], SIDES = 6, SPRIGS = 22;
     for (let i = 0; i < SIDES; i++) {
       const a = (i / SIDES) * Math.PI * 2, b = ((i + 1) / SIDES) * Math.PI * 2;
-      soup.quad(turn(a, r * 0.75, -r), turn(b, r * 0.75, -r), turn(b, r, 0), turn(a, r, 0), paint([0.20, 0.29, 0.13], seed + i, 0.15));
-      soup.tri(turn(a, r, 0), turn(b, r, 0), [x, y + r * 0.6, z], paint([0.27, 0.37, 0.17], seed + i, 0.15));
+      soup.quad(turn(a, r * 0.75, -r), turn(b, r * 0.75, -r), turn(b, r, 0), turn(a, r, 0), paint([0.21, 0.26, 0.15], seed + i, 0.15));
+      soup.tri(turn(a, r, 0), turn(b, r, 0), [x, y + r * 0.6, z], paint([0.27, 0.32, 0.20], seed + i, 0.15));
     }
     for (let i = 0; i < SPRIGS; i++) {
       const a = k(i) * Math.PI * 2, q = r * 0.95 * Math.sqrt(k(i + 20)), w = r * 0.13, h = r * (0.75 + 0.75 * k(i + 40)), lean = 1 + 0.45 * k(i + 60), side = a + 1.2 + k(i + 80);
