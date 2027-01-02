@@ -55,13 +55,20 @@ window.carTests = (() => {
     want(kind === 'own' ? vehicles.ownCar === live : vehicles.left.includes(live), 'the car is not remembered');
     return wrong;
   }
-  // On a busy road, without the cars that earlier tests left there: the traffic stops at them and drives round.
-  async function moving(x, z) {
+  // Another car in its lane: one that drives (the player would stand in it) or one that an earlier test left there.
+  const ahead = (q) =>
+    ai.cars.some((o) => {
+      const x = o.x - q.x,
+        z = o.z - q.z,
+        along = x * Math.cos(q.h) + z * Math.sin(q.h);
+      return o !== q && along > -6 && along < (o.stalled ? 50 : 32) && Math.abs(z * Math.cos(q.h) - x * Math.sin(q.h)) < 3.5;
+    });
+  async function moving(x, z, road) {
     await settle(x, z);
     vehicles.bring();
     for (let k = 0; k < 120; k++) {
       await go(0.5);
-      const c = ai.cars.find((q) => q.e && !q.stalled && !q.bus && q.v > 4 && q.e.name === 'Boulevard Royal' && !ai.cars.some((o) => o.stalled && far(o, q) < 60) && q.e.len > 30 && !q.e.tube && !q.e.bridge && q.u < q.e.len - 26 && far(q, player) < 130);
+      const c = ai.cars.find((q) => q.e && !q.stalled && !q.bus && q.v > 4 && (!road || q.e.name === road) && !ahead(q) && !q.round && Math.abs(Math.sin(q.h - q.e.h)) < 0.03 && q.e.len > 30 && !q.e.tube && !q.e.bridge && q.u < q.e.len - 26 && far(q, player) < 130);
       if (c) return c;
     }
     return null;
@@ -94,7 +101,7 @@ window.carTests = (() => {
         wrong = [];
       S.put({ x: c.x + Math.cos(c.h) * 18, z: c.z + Math.sin(c.h) * 18, y: c.y, heading: c.h + Math.PI });
       await go(5);
-      if (c.v > 0.3) wrong.push('does not stop for the player');
+      if (c.v > 0.3) wrong.push(`does not stop for the player: ${c.v.toFixed(1)} m/s, ${far(c, player).toFixed(0)} m, side ${((player.z - c.z) * Math.cos(c.h) - (player.x - c.x) * Math.sin(c.h)).toFixed(1)}, ${c.reason} ${c.behind} ${c.round ? 'round ' + c.round.id : ''}, ${c.e?.name}`);
       if (walk.bumps !== bumps) wrong.push('runs into the player');
       if (wrong.length) return answer(wrong);
       const gap = far(c, player) - c.length / 2;
@@ -108,7 +115,7 @@ window.carTests = (() => {
       return answer(more, `${c.type} stopped ${gap.toFixed(1)} m before the player`);
     },
     async 'the traffic drives round a left car'() {
-      const c = await moving(36900, 74560);
+      const c = await moving(36900, 74560, 'Boulevard Royal');
       if (!c) return answer(['no traffic']);
       S.put(door(c, -1));
       c.v = 0;
