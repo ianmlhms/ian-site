@@ -12,6 +12,7 @@ const PLACES = {
   Gare: [37478, 76112, -0.75],
   Kierchbierg: [38092, 73935, 0.9],
   Grond: [37650, 75115, 0],
+  'Lycée Aline Mayrisch': [36010, 75950, 2.2],
   'Hamilius, Auto': [36978, 74830, 1.5, true],
   'Kierchbierg, Auto': [38500, 73790, -0.5, true],
   'Hamilius, Tram': [36978, 74830, 1.5, 'tram'],

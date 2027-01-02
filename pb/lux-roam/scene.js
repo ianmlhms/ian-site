@@ -251,6 +251,19 @@ export function landscape(scene, world, day) {
       }
       return false;
     };
+    // Around a sunken court the ground is cut off at its edge.
+    const pits = detail ? places.pits.filter(([a, b, c, d]) => a < x + 250 && c > x && b < z + 250 && d > z) : [];
+    function dig(ring, put) {
+      const pit = pits.find(([a, b, c, d]) => ring[2].p[0] > a && ring[0].p[0] < c && ring[2].p[2] > b && ring[0].p[2] < d);
+      if (!pit) return put(ring);
+      let rest = ring.map((v) => ({ ...v, x: v.p[0], z: v.p[2] }));
+      for (const [key, level, above] of [['x', pit[0], true], ['z', pit[1], true], ['x', pit[2], false], ['z', pit[3], false]]) {
+        const off = clip(rest, key, level, !above);
+        if (off.length > 2) put(off);
+        rest = clip(rest, key, level, above).map((v) => ({ ...v, x: v.p[0], z: v.p[2] }));
+        if (rest.length < 3) return;
+      }
+    }
     function lay(ring, put) {
       if (!bored || !nearTube(ring) || !pierces(world, ring)) put(ring);
       else quarter(ring, PIECES).forEach((part) => pierces(world, part) || put(part));
@@ -292,7 +305,8 @@ export function landscape(scene, world, day) {
         lot = false;
         if (square) for (const m of site.paved) lot ||= m.park && insidePoly(m.poly, X - step / 2, Z - step / 2);
         railside = p.gravel > 0 || q.gravel > 0 || r.gravel > 0 || s.gravel > 0;
-        lay(ring, paint);
+        if (pits.length) dig(ring, paint);
+        else lay(ring, paint);
         if (!detail || square || oldTown) continue;
         // Vineyard rows follow the slope of individual OSM parcels.
         if (c === 7) {
@@ -320,15 +334,26 @@ export function landscape(scene, world, day) {
     const edge = rows.map((r) => r.map((v) => v.p));
     for (const line of [edge[0], edge[n], edge.map((r) => r[0]), edge.map((r) => r[n])]) {
       for (let i = 1; i <= n; i++) {
-        const a = line[i - 1],
-          b = line[i];
+        let [a, b] = [line[i - 1], line[i]];
+        for (const [x0, z0, x1, z1] of pits) {
+          if (b[0] < x0 || a[0] > x1 || b[2] < z0 || a[2] > z1) continue;
+          // Across a court there is no skirt, only up to its edge.
+          const k = a[0] === b[0] ? 2 : 0,
+            [low, high] = k ? [z0, z1] : [x0, x1],
+            at = (v) => a.map((c, j) => c + ((b[j] - c) * (v - a[k])) / (b[k] - a[k]));
+          if (a[k] < low) b = at(low);
+          else if (b[k] > high) a = at(high);
+          else b = a;
+        }
+        if (a === b) continue;
         const skirt = [a, b, foot(b, a), foot(a, b)];
         if (!bored || !pierces(world, skirt.map((p) => ({ p })))) batch.quad(...skirt, 0x91ac73);
       }
     }
+    const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     batch.walls = walls;
     if (innerCity) batch.verge = PAVING;
-    if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, transport, walls, bushes);
+    if (detail) frontage(batch, (x / 250) * 4096 + z / 250, world, blocked, walls, bushes);
     if (detail && site) for (const m of site.islands) island(batch, m, world, points);
     for (const e of around) {
       const X = (e.a.x + e.b.x) / 2,
@@ -339,7 +364,6 @@ export function landscape(scene, world, day) {
       }
     }
     if (detail) transport.deck(batch, x, z);
-    const blocked = (X, Z) => transport.keepClear(X, Z) || places.hidden(X, Z) || world.inTube(X, Z);
     const trunks = [...town.all].filter((c) => Math.abs(c.x - x - 125) < 190 && Math.abs(c.z - z - 125) < 190).flatMap((c) => c.trees);
     const life = detail && !innerCity ? yards(batch, world, x, z, houses, trunks, blocked, { walls, bushes, points, spruces, surveyed }) : null;
     const mesh = batch.mesh(material);

@@ -1,7 +1,7 @@
 {"v":1,"files":{
 "atlas.png":"e7053fdd94",
-"capital.json":"cef5cb8bf7",
-"capital0.bin":"dce25362c0",
+"capital.json":"ffa38dd838",
+"capital0.bin":"5d41164f09",
 "dem0.bin":"65afcc1457",
 "dem1.bin":"2b62d7a2d9",
 "dem2.bin":"d65d185764",
@@ -84,7 +84,7 @@
 "streets.bin":"e5ebf4dccc",
 "tex/clouds.webp":"663d7c38b6",
 "transit.bin":"cc345d096e",
-"valley.bin":"75b9f4a92c",
+"valley.bin":"efad6bf74c",
 "verges.bin":"d874c6e043",
 "world.json":"2c70cb9b54"
 }}

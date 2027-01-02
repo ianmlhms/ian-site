@@ -94,10 +94,10 @@ function wall(batch, x, z, X, Z, world, walls) {
     walls.push([a.x, a.z, b.x, b.z, 0.34, Math.min(a.bottom, b.bottom), Math.max(a.top, b.top)]);
   }
 }
-export function frontage(batch, k, world, transport, walls, bushes) {
+export function frontage(batch, k, world, blocked, walls, bushes) {
   world.verges.each(k, (kind, x, z, X, Z) => {
     if (kind < 6) return;
-    if (transport.keepClear((x + X) * 0.5, (z + Z) * 0.5)) return;
+    if (blocked((x + X) * 0.5, (z + Z) * 0.5)) return;
     if (kind === 7) {
       wall(batch, x, z, X, Z, world, walls);
       return;

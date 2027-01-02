@@ -6,6 +6,8 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { loadWorld } from '../luxdrive/world_node.mjs';
 import { createLandmarks } from '../../pb/lux-drive/landmarks.js';
 import { CAMPUS } from '../../pb/lux-drive/campus-data.js';
+import { COURT_PIT, TERRACE, YARD_LEVEL } from '../../pb/lux-drive/campus-laml.js';
+import { surfaceBytes } from './surfaces.mjs';
 const { data, ground, surface, field } = await loadWorld();
 const all = createLandmarks({
   buildings: data.buildings,
@@ -17,7 +19,7 @@ const dir = 'pb/lux-roam/data/';
 const x0 = 32192,
   z0 = 66032,
   round = (v) => Math.round(v * 10) / 10;
-const index = { models: [], walls: [], hide: [], decks: [] };
+const index = { models: [], walls: [], hide: [], decks: [], pits: [] };
 // The old memorial anchor falls on a traffic lane. Use the monument point
 // (OSM 7773018734) and take its elevation at the new location.
 const memorial = all.list.find((m) => m.id === 'gelle-fra');
@@ -46,6 +48,11 @@ for (const id of all.hiddenBuildings) {
 }
 for (const b of CAMPUS.buildings)
   for (const ring of b.outline) index.hide.push(ring.map(([x, z]) => [round(x + x0), round(z + z0)]));
+// The sunken court of the Lycée Aline Mayrisch: a hole in the terrain, its floor and banks belong to the model.
+const [px, pz, pX, pZ] = COURT_PIT.map((v, i) => round(v + (i % 2 ? z0 : x0)));
+index.pits.push([px, pz, pX, pZ]);
+for (const [a, b, A, B] of [COURT_PIT, TERRACE])
+  index.hide.push([[a, b], [A, b], [A, B], [a, B]].map(([x, z]) => [round(x + x0), round(z + z0)]));
 for (const w of all.walls) {
   if (w.levels || w.id.startsWith('oberanven')) continue;
   const x = x0 + (w.id === 'gelle-fra' ? mx : 0),
@@ -90,7 +97,8 @@ for (const m of all.list) {
     }
     for (let c = 0; c < 3; c++) raw[pos++] = Math.min(255, Math.round(soup.col[soup.idx[j] * 3 + c] * 255));
   }
-  const bytes = gzipSync(raw, { level: 9 });
+  const surfaced = soup.mats.some(Boolean);
+  const bytes = gzipSync(surfaced ? Buffer.concat([raw, surfaceBytes(soup)]) : raw, { level: 9 });
   if (bytes.length > 1500000) throw Error(id + ' too large');
   if (buf.length + bytes.length > 1450000) write();
   const rec = {
@@ -104,6 +112,7 @@ for (const m of all.list) {
     step,
     range: [part, buf.length, bytes.length],
     triangles: soup.triangleCount,
+    ...(surfaced && { surfaced }),
   };
   if (bridge) {
     const w = all.walls.find((w) => w.id.startsWith(id) && w.levels);
@@ -121,7 +130,10 @@ const raw = Buffer.alloc(grid.width * grid.height * 2);
 for (let j = 0; j < grid.height; j++) {
   let prev = 0;
   for (let i = 0; i < grid.width; i++) {
-    const h = Math.round(field.baseHeight(grid.x + grid.step * i - x0, grid.z + grid.step * j - z0) * 10);
+    const X = grid.x + grid.step * i, Z = grid.z + grid.step * j;
+    // The survey measured the floor of the court, the yard runs level to its edge.
+    const atCourt = X > px - 2 * grid.step && X < pX + grid.step && Z > pz - grid.step && Z < pZ + 3;
+    const h = Math.round((atCourt ? YARD_LEVEL : field.baseHeight(X - x0, Z - z0)) * 10);
     raw.writeInt16LE(h - prev, 2 * (j * grid.width + i));
     prev = h;
   }

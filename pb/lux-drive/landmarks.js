@@ -61,7 +61,7 @@ export function createLandmarks({ buildings, decks, ground, roads = [], only = n
   /** A wall with its height (a NEW object): a guard rail of a bridge carries its deck's level along it (`levels`, set by the builder: landmark-util.js deckLevels); any
    *  other wall stands from the ground under its ends to the top of its landmark. */
   const levelled = (w, top) => (Array.isArray(w.levels) && w.levels.length ? { ...w, level: 'deck' }
-    : { ...w, level: 'ground', y0: Math.min(ground(w.ax, w.az), ground(w.bx, w.bz)), y1: top });
+    : w.y0 !== undefined ? { ...w, level: 'ground' } : { ...w, level: 'ground', y0: Math.min(ground(w.ax, w.az), ground(w.bx, w.bz)), y1: top });
   const ctx = { buildings, decks, ground, roads };
   const list = [];
   const hiddenBuildings = new Set();

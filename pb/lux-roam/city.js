@@ -2,6 +2,7 @@ import { discard } from './discard.js';
 import { Soup } from './landmark-soup.js';
 import { steeple } from './steeple.js';
 import { createSolidMaterial } from './solid-material.js';
+import { createCampusMaterial } from './campus-material.js';
 // Adapted from Lux Drive's building-view. Keep only offsets into the tile
 // while distant. Decode detailed ACT roof polygons within the near ring.
 import { createBuildingMaterial } from './building-material.js';
@@ -28,6 +29,7 @@ export function paintedDay(scene, renderer) {
   sunShadow(scene, renderer, env, foliage.material);
   return {
     solid: createSolidMaterial(env),
+    campus: createCampusMaterial(env, textures.noise),
     bodywork: createSolidMaterial(env, true),
     haze: scene.fog.density, // on a clear day
     material,

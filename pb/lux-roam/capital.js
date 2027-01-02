@@ -2,8 +2,10 @@ import { fairSeason, loadFair } from './fair.js';
 import { tileReader } from './tiles.js';
 import { insidePoly } from './landmark-util.js';
 import { createSolidMaterial } from './solid-material.js';
+import { GLASS } from './campus-material.js';
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
+const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v)));
 const mix = (a, b, t) => a + (b - a) * t;
 const decks = {
   'Pont Adolphe': 'pont-adolphe',
@@ -78,7 +80,7 @@ function campusPaint(d, m) {
     sz = tile.height / 65535;
   g.lineJoin = 'round';
   g.lineWidth = 0.85;
-  for (let off = 0; off < d.byteLength; off += 21) {
+  for (let off = 0; off < m.triangles * 21; off += 21) {
     const colour =
       'rgb(' + d.getUint8(off + 18) + ',' + d.getUint8(off + 19) + ',' + d.getUint8(off + 20) + ')';
     g.fillStyle = g.strokeStyle = colour;
@@ -118,11 +120,30 @@ function clearTower(pos, world) {
   }
 }
 
+// After the triangles: five bytes for each. The kind of surface and its number, then the open sky at the three
+// corners, or for a pane of glass how far it is down to the floor and up to the ceiling behind it.
+function surfaces(d, n, pos) {
+  const out = new Uint8Array(n * 12);
+  for (let i = 0, off = n * 21; i < n; i++, off += 5) {
+    const kind = d.getUint8(off),
+      y = pos[9 * i + 1];
+    for (let k = 0; k < 3; k++) {
+      const o = 12 * i + 4 * k,
+        up = (pos[9 * i + 3 * k + 1] - y) * 20;
+      out[o] = kind;
+      out[o + 1] = d.getUint8(off + 1);
+      out[o + 2] = kind === GLASS ? clampByte(d.getUint8(off + 2) + up) : d.getUint8(off + 2 + k);
+      out[o + 3] = kind === GLASS ? clampByte(d.getUint8(off + 3) - up) : 255;
+    }
+  }
+  return out;
+}
+
 function decode(bytes, m, world, day) {
   const T = THREE;
   const d = new DataView(bytes),
     n = m.triangles;
-  if (bytes.byteLength !== n * 21) throw Error('Incorrect landmark stream ' + m.id);
+  if (bytes.byteLength !== n * (m.surfaced ? 26 : 21)) throw Error('Incorrect landmark stream ' + m.id);
   if (m.id === 'campus-ground') return campusPaint(d, m);
   const pos = new Float32Array(n * 9),
     colors = new Uint8Array(n * 9);
@@ -139,11 +160,12 @@ function decode(bytes, m, world, day) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(pos, 3));
   g.setAttribute('color', new T.BufferAttribute(colors, 3, true));
+  if (m.surfaced) g.setAttribute('surface', new T.BufferAttribute(surfaces(d, n, pos), 4));
   g.computeVertexNormals();
   g.computeBoundingSphere();
   // The red bridge is made of steel plates; the profile of a bridge runs from one end to the other.
   const [x, z, X, Z] = m.profile || [];
-  const mesh = new T.Mesh(g, m.id === 'pont-rouge' ? createSolidMaterial(day.env, false, [X - x, Z - z]) : day.solid);
+  const mesh = new T.Mesh(g, m.id === 'pont-rouge' ? createSolidMaterial(day.env, false, [X - x, Z - z]) : m.surfaced ? day.campus : day.solid);
   mesh.name = m.id;
   return mesh;
 }
@@ -221,7 +243,7 @@ export function capital(scene, world, day) {
             if (child.isInstancedMesh) child.dispose();
             else {
               child.geometry?.dispose();
-              if (child.material !== day.solid) child.material?.dispose();
+              if (child.material !== day.solid && child.material !== day.campus) child.material?.dispose();
             }
             child.userData.foam?.dispose();
             child.userData.paint?.dispose();
@@ -231,5 +253,5 @@ export function capital(scene, world, day) {
       }
     }
   }
-  return { update, active, pending, hidden };
+  return { update, active, pending, hidden, pits: meta.pits };
 }

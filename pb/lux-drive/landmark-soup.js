@@ -8,6 +8,9 @@
 
 const TAU = Math.PI * 2;
 
+/** What a face is made of (soup.mat), drawn by pb/lux-roam/campus-material.js. A pane of glass is { k: MAT.GLASS, floor, ceil, seed }: the room behind it. */
+export const MAT = { PAINT: 0, RENDER: 1, CONCRETE: 2, GLASS: 3, PAVING: 4, LEAF: 5, METAL: 6, ROOF: 7, MESH: 8, SLABS: 9, STEEL: 10 };
+
 /** A colour with a little deterministic variation per face, so a flat wall reads as painted and not as plastic. */
 export function paint(base, key, amount = 0.035) {
   // the key is any number: a cheap integer hash gives a stable -1..1 value
@@ -61,7 +64,7 @@ export function triangulate(pts) {
 }
 
 export class Soup {
-  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; this.faces = 0; }
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.idx = []; this.mats = []; this.mat = MAT.PAINT; this.faces = 0; }   // mats: what each face is made of
   get vertexCount() { return this.pos.length / 3; }
   get triangleCount() { return this.idx.length / 3; }
 
@@ -76,6 +79,7 @@ export class Soup {
     const base = this.vertexCount;
     for (const p of [a, b, c]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(nx, ny, nz); this.col.push(color[0], color[1], color[2]); }
     this.idx.push(base, base + 1, base + 2);
+    this.mats.push(this.mat);
     this.faces += 1;
   }
 
@@ -84,6 +88,7 @@ export class Soup {
     const base = this.vertexCount;
     for (let k = 0; k < 3; k++) { this.pos.push(p[k][0], p[k][1], p[k][2]); this.nor.push(n[k][0], n[k][1], n[k][2]); this.col.push(c[k][0], c[k][1], c[k][2]); }
     this.idx.push(base, base + 1, base + 2);
+    this.mats.push(this.mat);
     this.faces += 1;
   }
 
@@ -146,6 +151,7 @@ export class Soup {
       this.col.push(other.col[i], other.col[i + 1], other.col[i + 2]);
     }
     for (const i of other.idx) this.idx.push(base + i);
+    for (const m of other.mats) this.mats.push(m);
     this.faces += other.faces;
   }
 

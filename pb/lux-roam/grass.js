@@ -37,7 +37,7 @@ function tuft() {
 }
 const VERTEX = `
 attribute float tip; attribute vec4 place; attribute vec4 hue;
-uniform vec3 uCar,uTrail; uniform sampler2D uMask,uTracks; uniform vec2 uCentre;
+uniform vec3 uCar,uTrail; uniform sampler2D uMask,uTracks; uniform vec2 uCentre; uniform sampler2D uCampus; uniform vec4 uBounds;
 ${PAINT_LIGHT_GLSL}
 varying vec3 vHue;
 void main(){
@@ -46,6 +46,9 @@ void main(){
   // Paths and paving are painted on the ground (ground.js).
   vec3 paint=texture2D(uMask,(place.xz-uCentre)/224.+.5).rgb;
   grow*=step(max(paint.g,paint.b),.12);
+  // So is the yard of a school (capital.js). Its lawns keep their grass.
+  vec2 yard=(place.xz-uBounds.xy)/max(uBounds.zw,vec2(1.));
+  if(uBounds.z>0.&&min(yard.x,yard.y)>0.&&max(yard.x,yard.y)<1.){ vec4 area=texture2D(uCampus,yard); grow*=1.-step(.5,area.a)*step(area.g,max(area.r,area.b)*1.04); }
   if(uSnow>0.){
     // The snow bends most of it down, a wheel all of it.
     vec2 tr=(place.xz-cameraPosition.xz+uTrail.xy)*uTrail.z;
@@ -69,7 +72,7 @@ void main(){
 }`;
 const FRAGMENT = `varying vec3 vHue; void main(){ gl_FragColor=vec4(vHue,1.); }`;
 
-export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre }) {
+export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre, uCampus, uBounds }) {
   const g = tuft(),
     count = SIDE * SIDE,
     place = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4),
@@ -81,7 +84,7 @@ export function grass(scene, world, day, classAt, tiles, bare, { uMask, uCentre 
   const mesh = new T.Mesh(
     g,
     new T.ShaderMaterial({
-      uniforms: { ...day.env.uniforms, uCar, uMask, uCentre },
+      uniforms: { ...day.env.uniforms, uCar, uMask, uCentre, uCampus, uBounds },
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       side: T.DoubleSide,
