@@ -95,15 +95,20 @@ window.carTests = (() => {
       return answer(['no parked car']);
     },
     async 'car in the traffic'() {
-      const c = await moving(36900, 74560);
-      if (!c) return answer(['no traffic']);
-      const bumps = walk.bumps,
-        wrong = [];
-      S.put({ x: c.x + Math.cos(c.h) * 18, z: c.z + Math.sin(c.h) * 18, y: c.y, heading: c.h + Math.PI });
-      await go(5);
-      if (c.v > 0.3) wrong.push(`does not stop for the player: ${c.v.toFixed(1)} m/s, ${far(c, player).toFixed(0)} m, side ${((player.z - c.z) * Math.cos(c.h) - (player.x - c.x) * Math.sin(c.h)).toFixed(1)}, ${c.reason} ${c.behind} ${c.round ? 'round ' + c.round.id : ''}, ${c.e?.name}`);
-      if (walk.bumps !== bumps) wrong.push('runs into the player');
-      if (wrong.length) return answer(wrong);
+      let c,
+        side = 0;
+      for (let tries = 0; tries < 4; tries++) {
+        c = await moving(36900, 74560);
+        if (!c) return answer(['no traffic']);
+        const bumps = walk.bumps;
+        S.put({ x: c.x + Math.cos(c.h) * 18, z: c.z + Math.sin(c.h) * 18, y: c.y, heading: c.h + Math.PI });
+        await go(5);
+        side = (player.z - c.z) * Math.cos(c.h) - (player.x - c.x) * Math.sin(c.h);
+        if (walk.bumps !== bumps) return answer(['runs into the player']);
+        // One that was just changing lanes has room to drive past: take the next one.
+        if (c.v < 0.3 || Math.abs(side) < 1.3) break;
+      }
+      if (c.v > 0.3) return answer([`does not stop for the player: ${c.v.toFixed(1)} m/s, side ${side.toFixed(1)}, ${c.reason}, ${c.e?.name}`]);
       const gap = far(c, player) - c.length / 2;
       S.put(door(c, -1));
       const drive = ride(c, 'traffic');
