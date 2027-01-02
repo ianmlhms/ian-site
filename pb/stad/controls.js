@@ -1,7 +1,8 @@
 // Hands on foot: keys and mouse, or a thumb stick, a swipe to look, one action button and one to run.
 // In the car the pedals and the wheel of Lux Roam's input.js take over; looking round stays here.
-const KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], run: ['ShiftLeft', 'ShiftRight'] };
+const KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA'], right: ['KeyD'], turnLeft: ['ArrowLeft'], turnRight: ['ArrowRight'], run: ['ShiftLeft', 'ShiftRight'] };
 const USE = ['KeyE', 'KeyF'],
+  TURN = 2.1, // rad/s with the arrow keys
   MOUSE = 0.0052, // rad per pixel
   FINGER = 0.0075,
   STICK = 52, // px to the edge of the stick
@@ -119,6 +120,8 @@ export function createControls({ view, root, onUse, onLook, labels }) {
       input.x = has('right') - has('left');
       input.y = has('up') - has('down');
       input.run = has('run') > 0;
+      const turn = has('turnRight') - has('turnLeft');
+      if (turn) onLook(turn * TURN * dt, 0);
       if (thumb) {
         const far = Math.hypot(thumb.dx, thumb.dy);
         input.x = thumb.dx;

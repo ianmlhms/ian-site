@@ -1,4 +1,4 @@
-// The player on foot: where they can go, how fast, and the camera over the shoulder.
+// The player on foot: where they can go, how fast, and what they see.
 import { WATER } from './floor.js';
 export const WALK = 1.75, // m/s
   RUN = 5.6;
@@ -189,81 +189,40 @@ export function createWalk({ floor, solid, moving, inHouse }) {
   };
 }
 
-const AIM = 1.5, // m over the ground the camera looks at
-  LENS = 0.2, // m, a ball that touches nothing
-  NEAR = 0.75;
-/** The camera turns round the player and comes closer where something is in the way. */
-export function createOrbit({ floor, solid, moving }) {
-  const o = { yaw: 0, pitch: 0.16, share: 1, height: null, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 60, close: false },
-    boom = { far: 3.5 };
-  let idle = 9;
-  const free = (x, y, z) =>
-    !solid(x, z, LENS, y) &&
-    !floor.wall(x, z, LENS, y) &&
-    !moving(x, z, LENS, y) &&
-    floor.ground(x, z, y + 0.5, y - 60).y < y - LENS &&
-    floor.overhead(x, z, y - 0.3) > y + LENS;
+const EYES = 1.62, // m over the ground
+  SEATED = 0.62, // m less in the seat of a car
+  LOWEST = 1.25, // rad down and up
+  LEVEL = 0.03;
+/** The view through the eyes of the player. It turns with the hand only, never by itself. */
+export function createEyes() {
+  const o = { yaw: 0, pitch: LEVEL, height: null, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, fov: 66 };
   return {
     o,
-    /** Radians from the finger or the mouse. */
+    /** Radians from the finger, the mouse or the keys. */
     look(dx, dy) {
-      if (!dx && !dy) return;
-      idle = 0;
       o.yaw = signed(o.yaw + dx);
-      o.pitch = Math.max(-0.55, Math.min(1.15, o.pitch + dy));
+      o.pitch = Math.max(-LOWEST, Math.min(LOWEST, o.pitch + dy));
     },
     turn(yaw) {
       o.yaw = signed(yaw);
-      o.share = 0.6;
     },
     snap(heading, up = 0) {
       o.yaw = heading;
-      o.pitch = 0.16 - up;
-      o.share = 1;
+      o.pitch = LEVEL - up;
       o.height = null;
-      idle = 9;
     },
     update(p, dt) {
-      idle += dt;
-      // Without a hand on it the camera slowly comes round behind a walking player.
-      if (idle > 1.4 && p.speed > 0.6) {
-        const off = signed(p.heading - o.yaw);
-        if (Math.abs(off) < 2.5) o.yaw = signed(o.yaw + off * Math.min(1, dt * 1.1 * Math.min(1, p.speed / 2.5)));
-        if (idle > 3) o.pitch += (0.16 - o.pitch) * Math.min(1, dt * 0.5);
-      }
-      if (o.height === null || Math.abs(p.y - o.height) > 3) o.height = p.y;
-      o.height += (p.y - o.height) * Math.min(1, dt * 9);
-      boom.far += (3.3 + 0.16 * p.speed - boom.far) * Math.min(1, dt * 2.5);
-      const c = Math.cos(o.yaw),
-        s = Math.sin(o.yaw),
-        flat = Math.cos(o.pitch),
-        up = Math.sin(o.pitch),
-        // A little over the right shoulder.
-        side = 0.28,
-        ax = p.x,
-        ay = Math.max(o.height + AIM, p.y + 1.1),
-        az = p.z,
-        bx = p.x - c * flat * boom.far - s * side,
-        by = ay + up * boom.far + 0.12,
-        bz = p.z - s * flat * boom.far + c * side,
-        n = 22;
-      let clear = 1;
-      for (let k = 1; k <= n; k++) {
-        const t = k / n;
-        if (free(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t)) continue;
-        clear = (k - 1) / n;
-        break;
-      }
-      o.share = clear < o.share ? clear : o.share + (clear - o.share) * Math.min(1, dt * 3);
-      const t = o.share < 0.1 ? 0 : o.share; // no room at all: through the eyes
-      o.x = ax + (bx - ax) * t;
-      o.y = ay + (by - ay) * t;
-      o.z = az + (bz - az) * t;
-      o.tx = ax - s * side * t + c * flat * 2;
-      o.ty = ay - up * 2;
-      o.tz = az + c * side * t + s * flat * 2;
-      o.fov = 58 + Math.max(0, p.speed - 2) * 1.5;
-      o.close = t * boom.far < NEAR;
+      // Steps are smoothed, a fall or a jump to another place is not.
+      if (o.height === null || Math.abs(p.y - o.height) > 1.2) o.height = p.y;
+      o.height += (p.y - o.height) * Math.min(1, dt * 11);
+      const flat = Math.cos(o.pitch);
+      o.x = p.x;
+      o.y = o.height + EYES - SEATED * (p.seat || 0);
+      o.z = p.z;
+      o.tx = o.x + Math.cos(o.yaw) * flat * 2;
+      o.ty = o.y - Math.sin(o.pitch) * 2;
+      o.tz = o.z + Math.sin(o.yaw) * flat * 2;
+      o.fov = 66 + Math.max(0, p.speed - 2);
       return o;
     },
   };

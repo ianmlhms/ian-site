@@ -95,8 +95,8 @@ const FRAGMENT = `
     }
     float mid = (low + high) * 0.5, word = step(abs(x), 0.35 + 0.35 * h1(shop * 7.7));
     // Strokes like those of capitals: a stem, and two or three bars or a second stem.
-    vec2 glyph = vec2(fract(u * 4.2) * 1.45, (v - mid) / 0.12);
-    float sort = h2(vec2(floor(u * 4.2), shop)), bars = max(step(0.66, glyph.y), max(step(glyph.y, -0.66) * step(0.3, sort), step(abs(glyph.y), 0.17) * step(sort, 0.7)));
+    vec2 glyph = vec2(fract(-u * 4.2) * 1.45, (v - mid) / 0.12);
+    float sort = h2(vec2(floor(-u * 4.2), shop)), bars = max(step(0.66, glyph.y), max(step(glyph.y, -0.66) * step(0.3, sort), step(abs(glyph.y), 0.17) * step(sort, 0.7)));
     float letter = word * step(abs(glyph.y), 1.0) * step(glyph.x, 1.0) * max(max(step(glyph.x, 0.3), step(0.7, glyph.x) * step(0.45, sort)), bars);
     letter = mix(0.45 * word * step(abs(glyph.y), 1.0), letter, 1.0 - smoothstep(0.25, 0.8, 9.0 * fwidth(v)));
     c = mix(c, dot(c, vec3(0.33)) > 0.42 ? vec3(0.22, 0.20, 0.18) : vec3(0.88, 0.84, 0.74), letter * (1.0 - smoothstep(25.0, 60.0, vDist)));

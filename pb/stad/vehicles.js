@@ -34,7 +34,7 @@ const signed = (h) => Math.atan2(Math.sin(h), Math.cos(h)),
   ease = (t) => t * t * (3 - 2 * t),
   clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-export function createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, onDriver }) {
+export function createVehicles({ scene, world, land, ai, day, collider, floor, walk, player, onDriver }) {
   const { uniforms } = day.env;
   let reference = 0,
     bearing = 0,
@@ -254,7 +254,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     player.z = act.at.z + (d.z - act.at.z) * e;
     player.y = act.at.y + (live.y - 0.1 - act.at.y) * e;
     player.heading = signed(live.h - act.side * (1 - ease(clamp(k * 1.5))) * heading);
-    person.sit(ease(clamp(k * 1.25)));
+    player.seat = ease(clamp(k * 1.25));
   }
   function step(dt) {
     if (!act || act.kind === 'stop') return false;
@@ -288,6 +288,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
         return true;
       }
       const a = t - act.walk;
+      if (!act.outside) stepBack();
       door.open(clamp(a / OPEN) * clamp(1 - (a - OPEN - SIT * 0.8) / CLOSE));
       between((a - OPEN * 0.7) / SIT, Math.PI / 2);
       if (a > OPEN + SIT * 0.8 + CLOSE) finishIn();
@@ -298,24 +299,28 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     if (t > OPEN + SIT + 0.1 + CLOSE) finishOut();
     return true;
   }
+  // From the first step into the car the camera is outside: no eye goes through its roof.
+  function stepBack() {
+    act.outside = true;
+    settle(live);
+    chase.snap(s);
+    turned = aside = bestAside = 0;
+  }
   function finishIn() {
     act.door.remove();
     act = null;
     unpark(live);
     known = known || live.own;
     if (live.own) ownCar = null;
-    settle(live);
-    person.sit(0);
+    player.seat = 0;
     player.mode = 'car';
-    chase.snap(s);
-    turned = aside = bestAside = 0;
     sync();
   }
   function finishOut() {
     act.door.remove();
     const at = { ...act.at, heading: player.heading };
     act = null;
-    person.sit(0);
+    player.seat = 0;
     leaveCar();
     walk.enter(player, at);
   }
@@ -343,6 +348,10 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     get busy() {
       return !!act;
     },
+    /** In the car, or on the way between the door and the seat. */
+    get outside() {
+      return player.mode === 'car' || player.seat > 0;
+    },
     get live() {
       return live;
     },
@@ -351,9 +360,6 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     },
     get ownCar() {
       return ownCar;
-    },
-    get personVisible() {
-      return player.mode === 'foot';
     },
     /** What the button would do now: a text key, or null. */
     near() {
@@ -409,7 +415,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
       chase.snap(s);
     },
     camera(dt, time) {
-      if (player.mode !== 'car') return null;
+      if (!this.outside) return null;
       lastLook += dt;
       if (lastLook > 1.2) turned -= turned * Math.min(1, dt * 2.5);
       const v = chase.update(s, dt, view, time);
@@ -482,7 +488,7 @@ export function createVehicles({ scene, world, land, ai, day, collider, floor, w
     stop() {
       act?.door?.remove();
       act = null;
-      person.sit(0);
+      player.seat = 0;
       if (live) {
         Object.assign(live, player.mode === 'car' ? { x: s.x, y: s.y - RIDE, z: s.z, h: s.heading, pitch: s.pitch } : {});
         leaveCar();

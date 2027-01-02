@@ -13,8 +13,8 @@ import { createAtlas } from '/pb/lux-roam/atlas.js';
 import { createInput } from '/pb/lux-roam/input.js';
 import { readChoice, writeChoice } from '/pb/lux-roam/env.js';
 import { createFloor } from './floor.js';
-import { createWalk, createOrbit } from './walk.js';
-import { createPerson, loadPerson } from './person.js';
+import { createWalk, createEyes } from './walk.js';
+import { loadPerson } from './person.js';
 import { createVehicles } from './vehicles.js';
 import { createRide } from './tram-ride.js';
 import { createDrivers } from './driver.js';
@@ -72,24 +72,18 @@ const ai = traffic(scene, world, land.transport, day.env),
   streetSound = createStreetSound(sound),
   floor = createFloor(scene);
 await rest();
-const [near, far] = await bodies,
+const [, far] = await bodies,
   footing = (x, z, most) => {
     const g = floor.ground(x, z, most, most - 1.2);
     return g.y > -Infinity ? g.y : NaN;
   };
-const person = createPerson({ scene, env: day.env, body: near, ground: footing });
 const moving = (x, z, r, y) => {
   const hit = collider.collide(x, z, r, y);
   return hit && 'vx' in hit ? hit : null;
 };
-// The same for the camera, which may look over a car.
-const inSight = (x, z, r, y) => {
-  const hit = ai.collide(x, z, r, y, true);
-  return (hit && hit.vehicle !== vehicles.live) || land.transport.sim.collide(x, z, r);
-};
 const inHouse = createHouses(world, land);
 const walk = createWalk({ floor, solid: collider.solid, moving, inHouse }),
-  orbit = createOrbit({ floor, solid: collider.solid, moving: inSight });
+  orbit = createEyes();
 const track = land.transport.network.tracks[0],
   line = Array.from({ length: Math.ceil(track.length / 40) + 1 }, (_, i) => track.at(i * 40, {})).map(({ x, z }) => [x, z]),
   area = createArea(line);
@@ -102,7 +96,7 @@ const walker = { foot: true, x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 
 // Somebody in the tram: to everybody else they are a part of it.
 const rider = { x: 0, y: 0, z: 0, heading: 0, speed: 0, vx: 0, vz: 0, width: 2.6, length: 5, grounded: false };
 const drivers = createDrivers({ scene, env: day.env, body: far, ground: footing, floor, solid: collider.solid, moving: (...at) => vehicles.hit(...at) || moving(...at), inHouse, world });
-const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, person, player, onDriver: drivers.add });
+const vehicles = createVehicles({ scene, world, land, ai, day, collider, floor, walk, player, onDriver: drivers.add });
 const ride = createRide({
   scene, world, transport: land.transport, day, player, sound, root: document.body, labels: t,
   blocked: () => !playing,
@@ -114,7 +108,6 @@ const ride = createRide({
     floor.update(player.x, player.z, true);
     orbit.snap(place.heading);
     walk.enter(player, { ...player });
-    person.plant(player);
   },
 });
 await rest();
@@ -169,7 +162,7 @@ const SEEN = ['x', 'y', 'z', 'tx', 'ty', 'tz', 'fov'],
 let shown = null,
   way = null;
 function glide(view, dt) {
-  const mode = player.mode;
+  const mode = vehicles.outside ? 'car' : player.mode;
   if (shown && mode !== shown.mode) {
     if (mode === 'foot') orbit.turn(Math.atan2(shown.tz - shown.z, shown.tx - shown.x));
     way = { from: shown, t: 0 };
@@ -203,7 +196,6 @@ function paint(dt) {
   const s = follows(),
     covered = ride.inside || world.tunnelRoof(s.x, s.z) > s.y + 2;
   vehicles.draw(dt, covered);
-  person.show(vehicles.personVisible && !ride.active && !(player.mode === 'foot' && orbit.o.close && !vehicles.busy));
   snow.update(renderer, camera, s, dt, { deep: player.mode === 'car' ? 0.6 : 0, covered });
   ai.draw(elapsed, camera.position);
   renderer.render(scene, camera);
@@ -250,6 +242,7 @@ function use() {
   if (!playing || vehicles.busy) return;
   if (ride.near(carHere())) ride.use();
   else if (!ride.active) {
+    player.heading = orbit.o.yaw; // the eyes follow the body to the door
     const answer = vehicles.use();
     if (answer) hud.tip(t[answer], 2.4);
   }
@@ -264,7 +257,7 @@ function action(key) {
   if (key === 'map') openAtlas();
   if (!playing) return;
   if (key === 'time' || key === 'weather') skies.toggle();
-  if (key === 'camera') player.mode === 'car' ? vehicles.nextCamera() : ride.active ? ride.nextCamera() : orbit.snap(player.heading);
+  if (key === 'camera') player.mode === 'car' ? vehicles.nextCamera() : ride.active ? ride.nextCamera() : orbit.snap(orbit.o.yaw);
   if (key === 'reset') back();
 }
 // Back to the nearest road, for whoever is lost.
@@ -293,7 +286,6 @@ function put(place) {
   // The floor needs the blocks around; the first call makes them.
   for (let k = 0; k < 3; k++) surroundings(0, true);
   walk.enter(player, { ...player });
-  person.plant(player);
   hands();
 }
 function begin(place) {
@@ -359,7 +351,8 @@ function advance(dt, draw = true, hand = null) {
     ride.update(dt, player.mode === 'tram' ? hand || controls.read(dt) : null);
   } else {
     const input = hand || controls.read(dt);
-    if (!vehicles.step(dt)) {
+    if (vehicles.step(dt)) orbit.turn(player.heading);
+    else {
       const { x, z } = player;
       walk.update(dt, input, orbit.o.yaw);
       // Beyond the border every step further out gets shorter.
@@ -368,7 +361,6 @@ function advance(dt, draw = true, hand = null) {
         if (away > 0) walk.shift(out.x * away, out.z * away);
       }
     }
-    person.update(dt, player);
   }
   drivers.update(dt, player);
   surroundings(dt);
@@ -452,7 +444,6 @@ hud.spots(SPOTS, (id) => {
     put(spot);
     started = false;
     hud.menu(true, false);
-    person.update(0, player);
     paint(0);
     warm = 0;
     requestAnimationFrame(warmup);
@@ -467,7 +458,6 @@ $('go').onclick = $('start').onsubmit = (e) => {
 
 await rest();
 put(spot);
-person.update(0, player);
 await rest();
 paint(0);
 ready = true;
@@ -477,7 +467,6 @@ let warm = 0;
 function warmup() {
   if (playing || manual || started) return;
   surroundings(0.016);
-  person.update(0.016, player);
   paint(0.016);
   if (++warm < 90) requestAnimationFrame(warmup);
 }
@@ -485,7 +474,7 @@ requestAnimationFrame(warmup);
 requestAnimationFrame(frame);
 if (new URLSearchParams(location.search).has('test'))
   window.stad = {
-    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, person, player, vehicles, area, atlas, controls, hud, sound, streetSound, ride, SPOTS, inHouse, drivers,
+    world, land, scene, camera, renderer, day, ai, collider, floor, walk, orbit, player, vehicles, area, atlas, controls, hud, sound, streetSound, ride, SPOTS, inHouse, drivers,
     advance, put, begin, paint, pause, use, action, surroundings,
     setManual(value) {
       manual = value;
