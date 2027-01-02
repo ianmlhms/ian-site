@@ -2,5 +2,6 @@
  * (`custom` in campus_spec.py).  Every model: (soup, ground, building) -> nothing, or its own collision walls; it adds its faces. */
 import { forum } from './campus-forum.js';
 import { laml } from './campus-laml.js';
+import { lmrl } from './campus-lmrl.js';
 
-export const CUSTOM = { forum, laml };
+export const CUSTOM = { forum, laml, lmrl };

@@ -55,7 +55,6 @@ SANDSTONE = [0.80, 0.72, 0.55]        # Athénée: the rough sandstone of the ha
 CONCRETE = [0.72, 0.71, 0.68]
 CONCRETE_DARK = [0.52, 0.52, 0.51]
 WHITE = [0.93, 0.92, 0.88]
-BEIGE = [0.70, 0.58, 0.40]            # Lycée Michel Rodange: beige concrete
 GLASS = [0.36, 0.50, 0.64]
 GLASS_DARK = [0.30, 0.38, 0.48]
 RED_FRAME = [0.70, 0.12, 0.10]
@@ -160,22 +159,9 @@ building("piscine", "Piscine", "C", [
 ], lod2=[22106])
 
 # ====================================================================================================================
-# LYCÉE MICHEL RODANGE (OSM way 37764513): beige concrete, deep window bays with red frames and white / orange blinds,
-# brown flat roofs with solar panels (LOD2 block 21934)
+# LYCÉE MICHEL RODANGE (OSM way 37764513): by hand (custom model campus-lmrl.js), after photos (LOD2 block 21934)
 LM = 37764513
-LM_FP = {"floorH": 3.2, "pitch": 4.0, "w": 1.5, "h": 1.7, "sill": 0.75, "frame": [0.64, 0.46, 0.22], "pane": [0.22, 0.32, 0.42], "blind": [0.93, 0.92, 0.88], "blindEdge": [0.82, 0.28, 0.20], "blindShare": 0.45, "pier": 0.5, "slab": [0.80, 0.74, 0.58], "sillColor": [0.80, 0.74, 0.58]}
-def lm(key, rc, order, **kw):
-    return part(key, rect(*rc), BEIGE, "punched", LM_FP, clip=True, order=order, **kw)
-fp_lm = whole(LM).buffer(0.5)
-building("lmrl", "Lycée Michel Rodange", "C", [
-    part("lmrl-nw1", rect(3621, 9803, 21, 19), BEIGE, "punched", LM_FP, clip=True, order=1, rf={"solar": [[3621, 9803, 14, 12, 90]]}),
-    part("lmrl-nw2", rect(3621, 9831, 22, 24), BEIGE, "punched", LM_FP, clip=True, order=1, rf={"solar": [[3621, 9829, 15, 16, 90]]}),
-    part("lmrl-main", rect(3646, 9864, 86, 27), BEIGE, "punched", LM_FP, clip=True, order=1, rf={"solar": [[3642, 9860, 70, 12, 0]]}),
-    part("lmrl-sw", rect(3621, 9912, 48, 46), BEIGE, "punched", LM_FP, clip=True, order=0),
-    part("lmrl-se1", rect(3668.5, 9898, 21, 19), BEIGE, "punched", LM_FP, clip=True, order=1, rf={"solar": [[3668, 9898, 15, 16, 90]]}),
-    part("lmrl-se2", rect(3670.5, 9925.5, 21, 18), BEIGE, "punched", LM_FP, clip=True, order=1, rf={"solar": [[3671, 9926, 14, 14, 90]]}),
-    part("lmrl-rest", whole(LM), BEIGE, "punched", LM_FP, clip=False, order=-1),
-], lod2=[21934], footprint=fp_lm)
+building("lmrl", "Lycée Michel Rodange", "C", [part("lmrl", whole(LM), [0.755, 0.665, 0.545])], lod2=[21934], footprint=whole(LM).buffer(0.5), custom="lmrl")
 
 # ====================================================================================================================
 # the halls between the Athénée and the Lycée Michel Rodange: the Gymnasium (41424146) and the building 41424150
@@ -247,8 +233,8 @@ building("skate", "Skate Park Hollerich", "S", [
 
 
 # ====================================================================================================================
-# THE NEIGHBOURS (zone E): the Quilvest bank west of the Conservatoire (OSM way 97672784) and the apartment blocks of the Rue de Merl east of the
-# campus, which the LOD2 of the bake draws as plain blocks.  Their own styles: an office with a stone skin and ribbon glazing, render with balconies.
+# THE NEIGHBOURS (zone E): the Quilvest bank west of the Conservatoire (OSM way 97672784), an office with a stone skin and ribbon glazing.
+# The blocks of flats of the Rue de Merl are houses of the city like all others.
 LOD2_BLOCKS = {b["id"]: b for b in json.load(open(os.path.join(REFS, "lod2_campus.json")))}
 
 
@@ -262,11 +248,6 @@ building("quilvest", "Quilvest Banque Privée", "E", [
     part("quilvest", Polygon(QUILVEST), [0.80, 0.77, 0.70], "curtain", {"floorH": 3.7, "inset": 0.4, "pitch": 5.2, "spandrel": 1.2, "glass": [0.36, 0.48, 0.58], "dark": [0.30, 0.31, 0.32],
                                                                        "frameColor": [0.32, 0.33, 0.35]}),
 ], lod2=[15925, 21561])
-APT_FP = {"floorH": 3.0, "inset": 0.3, "pitch": 4.2, "sill": 0.9, "h": 1.5, "w": 1.4, "glass": [0.34, 0.44, 0.56], "rail": [0.84, 0.86, 0.86], "slab": [0.80, 0.80, 0.78]}
-for key, lod, wall in (("apt-a", 16796, [0.92, 0.90, 0.82]), ("apt-b", 20511, [0.90, 0.80, 0.62]), ("apt-c", 17891, [0.90, 0.88, 0.84]), ("apt-d", 18618, [0.80, 0.70, 0.60]),
-                       ("apt-e", 20802, [0.88, 0.86, 0.80])):
-    building(key, "Apartments (Rue de Merl)", "E", [part(key, lod2_poly(lod), wall, "balcony", APT_FP)], lod2=[lod])
-
 
 # ====================================================================================================================
 # THE GROUNDS: paved squares, car parks, sports grounds (flat coloured areas draped on the terrain), their painted lines, the bus

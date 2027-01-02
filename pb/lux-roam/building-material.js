@@ -237,6 +237,7 @@ const FRAGMENT = `
           float wy = ly - 0.5;                                                                        // the sill is half a metre over the floor
           float present = step(h2(vec2(fi + row * 5.0, seed * 17.0)), 0.97);
           float hasRow = step(0.0, row) * step(row, floors - 0.999) * step(0.3, v) * (1.0 - shopFloor) * present;
+          if (upper) hasRow *= step((vFront.z - 1000.0) / 100.0 + 0.1, row * fh + 0.5);                  // no window cut by the roof below it
           float inner = step(fx, 0.5) * step(0.0, wy) * step(wy, winH);
           float surround = step(fx, 0.66) * step(-0.16, wy) * step(wy, winH + 0.22) * (1.0 - inner);
           float lintel = step(winH, wy) * step(wy, winH + 0.22) * step(fx, 0.72);
@@ -287,6 +288,8 @@ const FRAGMENT = `
         float k1 = h1(seed * 43.0), k2 = h1(seed * 13.0), k3 = h1(seed * 31.0);
         vec3 trim = old ? (k1 < 0.45 ? vec3(0.83, 0.69, 0.44) : k1 < 0.7 ? vec3(0.80, 0.76, 0.68) : vec3(0.95, 0.93, 0.87))
                         : (k1 < 0.6 ? vec3(0.95, 0.95, 0.93) : vec3(0.29, 0.30, 0.32));
+        bool flats = style > 0.5 && style < 1.5;
+        if (flats && k1 < 0.88) trim = mix(albedo, vec3(0.86, 0.84, 0.79), 0.65);                        // pale stone round the windows of a block of flats
         vec3 base = old ? trim * 0.86 : albedo * vec3(0.62, 0.62, 0.64);
         albedo *= 0.97 + 0.07 * grain;
         albedo *= 1.0 - 0.06 * smoothstep(0.55, 0.9, grain2) * (1.0 - smoothstep(0.0, 5.0, v));        // a little weather low on the wall
@@ -312,9 +315,8 @@ const FRAGMENT = `
           float isDoor = step(abs(fi - doorBay), 0.5) * (1.0 - shopFloor);
           float isGate = step(abs(fi - gateBay), 0.5) * (1.0 - shopFloor);
           float dv = v - max(0.0, (vFront.z - 1000.0) / 100.0), gv = v - (vFront.w - 1000.0) / 100.0;
-          bool flats = style > 0.5 && style < 1.5;
           // The windows of a block of flats stand in columns.
-          float fx = abs(dx), present = flats ? step(h2(vec2(fi, seed * 17.0)), len > 7.0 ? 1.0 : 0.6) : step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
+          float fx = abs(dx), present = flats ? step(h2(vec2(fi + floor(len * 7.0), seed * 17.0)), len > 7.0 ? 1.0 : 0.7) : step(h2(vec2(fi + row * 5.0, seed * 17.0)), front ? 0.97 : 0.72);
           float ww = min(old ? 0.47 : (flats ? 0.62 : 0.5) + 0.28 * k2, cw * 0.5 - 0.34), wh = old ? 0.74 : flats ? 0.70 : 0.62;
           float vc = min((row + 0.5) * rowH + 0.38, eave - wh - 0.3), over = (vFront.z - 1000.0) / 100.0;
           if (upper) vc = max(vc, over + wh + 0.35);                    // clear of the roof below it
@@ -342,7 +344,7 @@ const FRAGMENT = `
           float bars = max(step(ww - 0.06, gx), step(wh - 0.06, abs(gy)));                                     // the casement
           bars = max(bars, rich * step(gx, old || ww > 0.6 ? 0.035 : 0.0));
           bars = max(bars, rich * float(old) * step(abs(gy - wh * 0.3), 0.025)) * (1.0 - blind);
-          vec3 pane = mix(glass, k3 < 0.7 ? vec3(0.93, 0.93, 0.9) : vec3(0.34, 0.24, 0.17), bars);
+          vec3 pane = mix(glass, k3 < 0.7 || flats ? vec3(0.93, 0.93, 0.9) : vec3(0.34, 0.24, 0.17), bars);
           pane = mix(pane, (old ? trim : albedo) * revealTone(vec2(dx, wy), hole, deep), g.z);             // the window lies in the wall
           gGlass = 0.34 * inner * on * (1.0 - clamp(bars + g.z + blind, 0.0, 1.0));
           gSunny *= mix(1.0, sunInside(g.xy, hole, deep), inner * on * rich);
@@ -388,7 +390,7 @@ const FRAGMENT = `
             albedo = mix(albedo, wood, leaf * on);
           }
           // a box of geraniums on the sill
-          float box = float(front) * step(0.62, k3 * 0.6 + k2 * 0.4 + (old ? 0.12 : 0.0)) * step(fx, ww + 0.04) * on * rich;
+          float box = float(front) * (flats ? step(0.72, who) : 1.0) * step(0.62, k3 * 0.6 + k2 * 0.4 + (old ? 0.12 : 0.0)) * step(fx, ww + 0.04) * on * rich;
           float fly = wy + wh;
           float plants = step(-0.02, fly) * step(fly, 0.2 + 0.12 * h1(floor(vInfo.x * 11.0) + row));
           vec2 dot2 = floor(vec2(vInfo.x, v) * 15.0);

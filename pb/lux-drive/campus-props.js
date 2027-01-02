@@ -5,6 +5,7 @@ import { Soup, paint } from './landmark-soup.js';
 import { edgeWalls } from './landmark-util.js';
 import { drawFree, FREE_KINDS } from './campus-free.js';
 import { campusSpeciesTrees } from './campus-trees.js';
+import { STAIR } from './campus-lmrl.js';
 import { freeFrame } from './campus-wallfx.js';
 import { drawText, printable } from './campus-text.js';
 
@@ -191,6 +192,7 @@ export function buildProps(campus, ground) {
     wallWithHedge(soup, ground, w);
     walls.push(...edgeWalls([...w.pts, ...[...w.pts].reverse().slice(1, -1)], Math.max(0.3, w.w / 2 - 0.05), 'campus-wall'));     // a planter island is as thick as it is wide: the car keeps off its whole width
   }
-  for (const t of campusSpeciesTrees()) SPECIES_DRAW[t.kind](soup, ground, t);
+  const onStair = ({ x, z }) => x > STAIR[0] && x < STAIR[2] && z > STAIR[1] && z < STAIR[3];
+  for (const t of campusSpeciesTrees()) if (!onStair(t)) SPECIES_DRAW[t.kind](soup, ground, t);
   return { soup, walls, hideBuildings: [], info: { furniture: campus.furniture.length, free: campus.free.length } };
 }

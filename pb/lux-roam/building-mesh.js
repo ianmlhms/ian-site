@@ -57,7 +57,7 @@ function wallBase(style, seed, palette) {
   if (style === STYLE.stone) list = CHURCHES;
   else if (palette === PALETTE.sandstone) list = SANDSTONE_WALLS;
   else if (palette === PALETTE.city) list = CITY_WALLS;
-  else if (palette === PALETTE.village) list = VILLAGE_WALLS;
+  else if (palette === PALETTE.village && style !== STYLE.apartment) list = VILLAGE_WALLS;
   else list = style === STYLE.apartment ? BLOCKS : WALLS;
   return list[Math.floor(seed * list.length) % list.length];
 }
@@ -432,12 +432,14 @@ function addSurveyRoof(m,b,frame,wall,roof,seed,sty,old,raised) {
     const width=Math.hypot(a[0]-b[0],a[2]-b[2]);
     if(width<.05)continue;
     const low=frame.eaveY-.06, bottom=p=>[p[0],low,p[2]];
-    const at=(p,x,z)=>Math.hypot(p[0]-x,p[2]-z)<NEAR_CORNER;
-    const whole=raised.find(({e})=>(at(a,e.ax,e.az)&&at(b,e.bx,e.bz))||(at(b,e.ax,e.az)&&at(a,e.bx,e.bz)));
-    const [p,q]=(whole?at(a,whole.e.ax,whole.e.az):a[1]>b[1])?[a,b]:[b,a];
     const v=p=>p[1]-frame.ref;
+    // A piece of a wall that is raised as a whole goes on with the windows of that wall.
+    const along=({e},p)=>((p[0]-e.ax)*(e.bx-e.ax)+(p[2]-e.az)*(e.bz-e.az))/e.len;
+    const on=(r,p)=>{const u=along(r,p);return u>-NEAR_CORNER&&u<r.e.len+NEAR_CORNER&&Math.abs((p[0]-r.e.ax)*(r.e.bz-r.e.az)-(p[2]-r.e.az)*(r.e.bx-r.e.ax))/r.e.len<NEAR_CORNER;};
+    const whole=raised.find(r=>on(r,a)&&on(r,b)&&Math.min(v(a),v(b))>r.eave-0.5);
+    const [p,q]=(whole?along(whole,a)<along(whole,b):a[1]>b[1])?[a,b]:[b,a];
     if(whole){
-      face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[0,v(bottom(p))],[width,v(bottom(q))],[width,v(q)],[0,v(p)]],width,whole.eave,whole.sty,whole.code);
+      face(m,[bottom(p),bottom(q),q,p],wall,KIND.wall,seed,[[along(whole,p),v(bottom(p))],[along(whole,q),v(bottom(q))],[along(whole,q),v(q)],[along(whole,p),v(p)]],whole.e.len,whole.eave,whole.sty,whole.code);
       continue;
     }
     // A gable has a window under its point, a wall over a lower part of the house its own rows.

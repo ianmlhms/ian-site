@@ -2,7 +2,7 @@ import { fairSeason, loadFair } from './fair.js';
 import { tileReader } from './tiles.js';
 import { insidePoly } from './landmark-util.js';
 import { createSolidMaterial } from './solid-material.js';
-import { GLASS } from './campus-material.js';
+import { GLASS, WINDOW } from './campus-material.js';
 
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v)));
@@ -134,6 +134,7 @@ function surfaces(d, n, pos) {
       out[o + 1] = d.getUint8(off + 1);
       out[o + 2] = kind === GLASS ? clampByte(d.getUint8(off + 2) + up) : d.getUint8(off + 2 + k);
       out[o + 3] = kind === GLASS ? clampByte(d.getUint8(off + 3) - up) : 255;
+      if (kind === WINDOW) for (const bit of [0, 1]) out[o + 2 + bit] = (d.getUint8(off + 2 + k) >> bit) & 1 ? 255 : 0;
     }
   }
   return out;

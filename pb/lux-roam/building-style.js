@@ -17,10 +17,10 @@ export const WALLS = [
   [0.93, 0.90, 0.80], [0.88, 0.80, 0.62], [0.95, 0.95, 0.92], [0.86, 0.74, 0.64],
   [0.82, 0.86, 0.80], [0.80, 0.82, 0.84], [0.90, 0.84, 0.70],
 ];
-/** The walls of the blocks of flats: the same render, but plainer and greyer than the houses. */
+/** The walls of the blocks of flats, in the towns and the villages alike, after photos of the Rue de Merl: light render, cream, white, peach, a pale pink. */
 export const BLOCKS = [
-  [0.86, 0.85, 0.80], [0.84, 0.79, 0.70], [0.88, 0.87, 0.84], [0.78, 0.78, 0.76],
-  [0.83, 0.80, 0.73], [0.80, 0.82, 0.81],
+  [0.91, 0.85, 0.71], [0.91, 0.90, 0.86], [0.90, 0.77, 0.61], [0.88, 0.79, 0.75], [0.86, 0.85, 0.80],
+  [0.91, 0.87, 0.77], [0.81, 0.81, 0.78], [0.86, 0.80, 0.69], [0.90, 0.88, 0.83],
 ];
 /** The stone city: cream, ochre, light grey, pale yellow, warm grey (the Gare, the Ville Haute, Limpertsberg, Belair). */
 export const CITY_WALLS = [

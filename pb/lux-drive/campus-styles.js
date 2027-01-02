@@ -192,24 +192,6 @@ export const STYLES = {
     },
   },
 
-  /** Apartment blocks (the neighbours of the campus): render, a window per bay, a balcony slab with a glass rail on every third bay. */
-  balcony: {
-    row(row, p) {
-      ledge(row, row.run.s0, row.run.s1, row.y1 - 0.25, row.y1 - 0.02, 0.1, shade(row.run.wallColor, 0.9), shade(row.run.wallColor, 1.08));
-    },
-    cell(cell, p) {
-      const { s0, s1, y0, y1 } = cell;
-      const sm = (s0 + s1) / 2, hw = Math.min(p.w / 2, (s1 - s0) / 2 - 0.2);
-      const wy0 = y0 + p.sill, wy1 = Math.min(y1 - 0.45, wy0 + p.h);
-      if (wy1 - wy0 < 0.6) return;
-      recessedGlass(cell, sm - hw, sm + hw, wy0, wy1, p.glass, cell.out1);
-      if (cell.row > 0 && (cell.col + cell.row) % 3 === 0) {
-        ledge(cell, s0 + 0.2, s1 - 0.2, y0 - 0.02, y0 + 0.2, 1.3, p.slab || [0.8, 0.8, 0.78]);
-        gradientQuad(cell, s0 + 0.2, s1 - 0.2, y0 + 0.2, y0 + 1.05, 1.3, p.rail, shade(p.rail, 0.8));
-      }
-    },
-  },
-
   /** The round windows of a concrete stair tower (International School): one porthole per bay and storey, some with a white blind, a slab edge between storeys. */
   portholes: {
     row(row, p) {

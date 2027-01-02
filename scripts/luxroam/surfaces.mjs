@@ -81,6 +81,10 @@ export function surfaceBytes(soup) {
       out.set([MAT.GLASS, mat.seed, byte((t[0][1] - mat.floor) * 20), byte((mat.ceil - t[0][1]) * 20), 0], o);
       return;
     }
+    if (mat.k === MAT.WINDOW) {                                       // which corner of the window each corner is
+      out.set([MAT.WINDOW, mat.seed, ...t.map(([x, y, z]) => (Math.hypot(x - mat.left[0], z - mat.left[1]) > 0.01) + 2 * (y > mat.base + 0.01))], o);
+      return;
+    }
     const raw = cross(sub(t[1], t[0]), sub(t[2], t[0])),
       size = Math.hypot(...raw) || 1,
       normal = raw.map((v) => v / size),
@@ -98,7 +102,7 @@ export function surfaceBytes(soup) {
       }, 0) / rays.length;
     const far = (sign) => seen(middle, sign, FAR_RAYS, FAR, (r) => r);
     const sign = far(1) >= far(-1) ? 1 : -1;
-    out.set([mat, n % 251], o);
+    out.set(mat.k ? [mat.k, mat.seed] : [mat, n % 251], o);
     t.forEach((p, k) => {
       const sky = seen(p.map((v, a) => v + (middle[a] - v) * Math.min(INWARD, 0.25 / Math.hypot(...sub(middle, p)))), sign, NEAR_RAYS, REACH, (r) => (r / REACH) ** 0.7),
         id = [...p.map((v) => Math.round(v * 50)), ...normal.map((v) => Math.round(v * sign * 8))].join();

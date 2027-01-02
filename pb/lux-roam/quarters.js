@@ -105,6 +105,17 @@ export function placeAt(resolved, x, z) {
   return best;
 }
 
+/** A house as wide (m2) and as high (m of eave) as this is a block of flats, whatever the map calls it. */
+const BLOCK_AREA = 260, BLOCK_EAVE = 8.4;
+/** The survey gives the lowest eave, often that of a garage in the yard: the walls of a tall house end about this far under its ridge. */
+const MOST_ROOF = 6;
+const wallHeight = (b) => Math.max(b.eave, b.ridge - MOST_ROOF);
+function areaOf(pts) {
+  let a = 0;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) a += pts[j] * pts[i + 1] - pts[i] * pts[j + 1];
+  return Math.abs(a / 2);
+}
+
 /** The middle of a footprint. */
 function middleOf(pts) {
   let cx = 0, cz = 0;
@@ -131,14 +142,15 @@ export function styleFor(b, character) {
     if (b.eave > TOWER_EAVE) return keep;
     // a village house: render, shutters, a tile roof.  A block of flats stays one, but in the render of the village.  A house that is
     // tall (a farm, a big old house) stays a house: the walls of a village are never glass bands or balcony rows.
-    if (base === STYLE.house || b.eave <= VILLAGE_HOUSE_EAVE) return { style: STYLE.house | (shop ? STYLE_SHOP : 0), palette: PALETTE.village };
+    const block = wallHeight(b) > BLOCK_EAVE && areaOf(b.pts) > BLOCK_AREA;
+    if (!block && (base === STYLE.house || b.eave <= VILLAGE_HOUSE_EAVE)) return { style: STYLE.house | (shop ? STYLE_SHOP : 0), palette: PALETTE.village };
     return { style: STYLE.apartment | (shop ? STYLE_SHOP : 0), palette: PALETTE.village };
   }
 
   // the old town: low buildings are houses with shutters, the rest is the stone façade with tall windows
   const sand = character === CHARACTER.sandstone;
   const palette = sand ? PALETTE.sandstone : PALETTE.city;
-  if (b.eave < 6.5) return { style: STYLE.house | (shop ? STYLE_SHOP : 0), palette };
+  if (wallHeight(b) < 6.5) return { style: STYLE.house | (shop ? STYLE_SHOP : 0), palette };
   if (b.eave > CITY_STONE_EAVE) return { style: b.style, palette };
   const withShop = shop || (!sand && seed < CITY_SHOP_SHARE);
   return { style: STYLE.town | (withShop ? STYLE_SHOP : 0), palette };
