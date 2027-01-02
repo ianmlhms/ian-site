@@ -17,15 +17,15 @@ export const WALLS = [
   [0.93, 0.90, 0.80], [0.88, 0.80, 0.62], [0.95, 0.95, 0.92], [0.86, 0.74, 0.64],
   [0.82, 0.86, 0.80], [0.80, 0.82, 0.84], [0.90, 0.84, 0.70],
 ];
-/** The walls of the blocks of flats, in the towns and the villages alike, after photos of the Rue de Merl: light render, white, light grey, pastel yellow, rose, ochre, now and then brick. */
+/** The walls of the blocks of flats, in the towns and the villages alike, after photos of the Rue de Merl: light render, white, light grey, pastel yellow, rose, ochre, now and then terracotta. */
 export const BLOCKS = [
   [0.91, 0.85, 0.71], [0.91, 0.90, 0.86], [0.90, 0.77, 0.61], [0.88, 0.79, 0.75], [0.86, 0.85, 0.80],
-  [0.95, 0.95, 0.94], [0.76, 0.77, 0.78], [0.93, 0.85, 0.63], [0.88, 0.67, 0.60], [0.87, 0.73, 0.50], [0.52, 0.33, 0.27], [0.95, 0.94, 0.90],
+  [0.95, 0.95, 0.94], [0.76, 0.77, 0.78], [0.93, 0.85, 0.63], [0.88, 0.67, 0.60], [0.87, 0.73, 0.50], [0.80, 0.58, 0.48], [0.95, 0.94, 0.90],
 ];
-/** The stone city: cream, white, light and cool grey, pastel yellow, rose, ochre, now and then a brick house (the Gare, the Ville Haute, Limpertsberg, Belair). */
+/** The stone city: cream, white, light and cool grey, pastel yellow, rose, ochre, now and then terracotta (the Gare, the Ville Haute, Limpertsberg, Belair). */
 export const CITY_WALLS = [
   [0.93, 0.89, 0.77], [0.95, 0.95, 0.94], [0.78, 0.78, 0.77], [0.93, 0.85, 0.63], [0.87, 0.66, 0.59], [0.87, 0.73, 0.50], [0.90, 0.84, 0.70],
-  [0.52, 0.33, 0.27], [0.95, 0.94, 0.90], [0.72, 0.75, 0.78], [0.91, 0.77, 0.69], [0.93, 0.88, 0.68],
+  [0.80, 0.58, 0.48], [0.95, 0.94, 0.90], [0.72, 0.75, 0.78], [0.91, 0.77, 0.69], [0.93, 0.88, 0.68],
 ];
 /** The sandstone of the valley quarters (Grund, Clausen, Pfaffenthal): ochre-cream, a darker honey, the odd pink render. */
 export const SANDSTONE_WALLS = [
