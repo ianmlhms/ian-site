@@ -55,11 +55,13 @@ window.carTests = (() => {
     want(kind === 'own' ? vehicles.ownCar === live : vehicles.left.includes(live), 'the car is not remembered');
     return wrong;
   }
+  // On a busy road, without the cars that earlier tests left there: the traffic stops at them and drives round.
   async function moving(x, z) {
     await settle(x, z);
-    for (let k = 0; k < 60; k++) {
+    vehicles.bring();
+    for (let k = 0; k < 120; k++) {
       await go(0.5);
-      const c = ai.cars.find((q) => q.e && !q.stalled && !q.bus && q.v > 4 && q.e.len > 30 && !q.e.tube && !q.e.bridge && q.u < q.e.len - 26 && far(q, player) < 130);
+      const c = ai.cars.find((q) => q.e && !q.stalled && !q.bus && q.v > 4 && q.e.name === 'Boulevard Royal' && !ai.cars.some((o) => o.stalled && far(o, q) < 60) && q.e.len > 30 && !q.e.tube && !q.e.bridge && q.u < q.e.len - 26 && far(q, player) < 130);
       if (c) return c;
     }
     return null;
